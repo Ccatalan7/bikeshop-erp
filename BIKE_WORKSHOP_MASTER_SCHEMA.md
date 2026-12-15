@@ -4953,7 +4953,8 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
 
   Los tres llaman, al final de su comando y con el presupuesto ya aprobado, a
   `mechanic_job_invoice_late_approval_internal`, que mira el modo, que el
-  trabajo siga en `FINALIZADO` y que no tenga factura. En el portal aprueba el
+  trabajo siga en `FINALIZADO` o en `ENTREGADO` (desde 20261215220000) y que no
+  tenga factura. En el portal aprueba el
   cliente con su propia sesión: mientras se hace la factura la sesión es la
   del servicio, y después vuelve a la suya. Si no se puede facturar, la
   aprobación queda igual. La respuesta automática del chat no le promete
@@ -4971,6 +4972,39 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   Se apaga con `job_accounting_gates_set_mode_v1('shadow')`; la vuelta atrás
   está en
   `supabase/manual_checks/recovery/rollback_20261215070000_job_invoice_at_finish.sql`.
+- **La factura sigue al trabajo (B5.2 en `on`, 20261215220000; 2026-12-15).**
+  Son los tramos 2 y 3 del bloque 4 del flujo. Con el modo en `on`, el mismo
+  comando llama después de cada cambio a
+  `mechanic_job_invoice_follow_status_internal`, con el estado de antes, el de
+  ahora y cómo estaba la factura:
+
+  | Cambio | La factura | `accounting_gate_result` |
+  |---|---|---|
+  | a Terminado | la deja confirmada (tramo 1) | `facturada`, `confirmada`, `sin_si`… |
+  | a Entregado | lo mismo: 58 de 211 entregas en 120 días no pasaron por Terminado | los mismos |
+  | a Entregado, desde Retiro sin servicio | nada: no hay servicio que cobrar | — |
+  | a Cancelado | confirmada sin pagos: anulada con su reverso de stock y asiento; borrador: anulado | `anulada`, `descartada` |
+  | de Terminado o Entregado a cualquier otro, menos Contactar | confirmada sin pagos: vuelve a borrador con su mismo número, y el formulario la corrige | `reabierta` |
+  | de Cancelado a cualquier otro | la que se anuló con el trabajo vuelve a borrador | `recuperada` |
+  | «Deshacer» una vuelta o un cancelado | queda confirmada otra vez, con su fecha | `repuesta` |
+
+  - Con pagos no se toca (`con_pagos`), ni con una nota de crédito o devolución
+    (`con_correcciones`): se corrige en Ventas. Si algo falla, el cambio de
+    estado pasa igual y el registro guarda `error` con su motivo.
+  - En una vuelta, la fila del registro lleva `accounting_gate = 'volver'`; en
+    «Deshacer», `'deshacer'`.
+  - La anulación tiene un solo dueño, `void_sales_invoice_internal`: es el
+    cuerpo de `void_sales_invoice` (el comando de Ventas, que pone la sesión y
+    el permiso `delete_invoices`). Quien cancela el trabajo no necesita ese
+    permiso. Ventas sigue sin anular la factura de un trabajo vivo. La operación
+    queda con `source_channel = 'mechanic_job_cancel'` y el `job_id`.
+  - Una garantía cubierta lleva su documento interno con su propio disparador
+    (`sync_covered_warranty_invoice_lifecycle`); la puerta lo encuentra hecho.
+  - Si la puerta hizo algo, `job` y `response_snapshot.job` de la respuesta son
+    el trabajo como quedó después: antes la app recibía la fila sin su factura
+    y con la fecha de cambio vieja, y el próximo guardado chocaba con ella.
+  - La vuelta atrás está en
+    `supabase/manual_checks/recovery/rollback_20261215220000_job_invoice_follows_the_job.sql`.
 - **El disparador viejo** `handle_mechanic_job_change` (después de
   actualizar el trabajo): al entregar pasa un borrador a `sent`, y al cancelar
   anula sólo lo no contabilizado (borrador o enviada). Hasta B5.3

@@ -15,6 +15,10 @@ enum JobReviewFinding {
   /// La columna Factura dice «Borrador»; la etiqueta corta cabe en el estado.
   draftInvoiceDelivered('Revisar: borrador'),
 
+  /// Cancelado con la factura confirmada o pagada: tiene pagos que devolver,
+  /// o su anulación no se pudo hacer (flujo del trabajo, bloque 4).
+  cancelledWithInvoice('Revisar: con factura'),
+
   /// Treinta días o más para retirar: o la vinieron a buscar y nadie lo
   /// marcó, o sigue en el local.
   pickupPending('Revisar: ¿la retiraron?');
@@ -41,6 +45,7 @@ JobReviewFinding? jobReviewFindingFor({
   required bool quotationApproved,
   required bool hasInvoice,
   required bool invoiceIsDraft,
+  required bool invoiceIsPosted,
   required double total,
   required DateTime? statusUpdatedAt,
   required DateTime now,
@@ -49,6 +54,9 @@ JobReviewFinding? jobReviewFindingFor({
   final code = (statusCode ?? '').trim().toUpperCase();
 
   if (stage == JobStage.closed) {
+    if (code == 'CANCELADO') {
+      return invoiceIsPosted ? JobReviewFinding.cancelledWithInvoice : null;
+    }
     if (code != 'ENTREGADO') return null;
     if (hasInvoice) {
       return invoiceIsDraft ? JobReviewFinding.draftInvoiceDelivered : null;

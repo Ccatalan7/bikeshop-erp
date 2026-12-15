@@ -220,17 +220,17 @@ sombra apruebe.
   estaba en contacto o ya había contestado, y uno habría salido (el retiro
   de un trabajo terminado sin noticias del cliente en tres días). Salen en
   la hora abierta siguiente del taller. Se apagan con el mismo interruptor.
-- Las reglas contables (B5.1 y B5.2) se encienden en el bloque 4 del flujo
-  del trabajo (`docs/architecture/flujo-del-trabajo.md`), con su ensayo
-  contra los cuadres. La regla de las etapas (B4.1) y la espera por repuesto
+- Las reglas contables (B5.1 y B5.2) se encendieron el 2026-12-15 en el bloque
+  4 del flujo del trabajo (`docs/architecture/flujo-del-trabajo.md`), con su
+  ensayo contra los cuadres. La regla de las etapas (B4.1) y la espera por repuesto
   (B6.4) siguen en sombra: su revisión queda pendiente.
 
 B3.3 cerró el 2026-12-09. Su base y sus funciones están en producción desde
 las 08:09, y la app salió en la 1.0.92. Sus dos plantillas y las tres de la
 etapa 6, que mandó Claude, las aprobó Meta ese día como Utilidad (leído a las
 07:38; §5 tiene su texto).
-- B5.1 y B5.2 anotan en sombra hasta la revisión del 2026-12-14. Después se
-  enciende `on`, ensayado antes contra los cuadres.
+- B5.1 y B5.2 están en `on` desde el 2026-12-15 (20261215070000 y
+  20261215220000).
 - B5.3 está hecho.
 - B6.1 y B6.4 están aplicados en producción desde el 2026-12-08 (20:29–20:30,
   con su relectura): tocaban la pasada de los avisos y los guardados de

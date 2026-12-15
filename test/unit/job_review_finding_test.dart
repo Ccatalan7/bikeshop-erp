@@ -19,6 +19,7 @@ void main() {
     bool quotationApproved = false,
     bool invoice = false,
     bool draft = false,
+    bool posted = false,
     double total = 50000,
     int daysInStatus = 1,
   }) =>
@@ -32,6 +33,7 @@ void main() {
         quotationApproved: quotationApproved,
         hasInvoice: invoice,
         invoiceIsDraft: draft,
+        invoiceIsPosted: posted,
         total: total,
         statusUpdatedAt: now.subtract(Duration(days: daysInStatus)),
         now: now,
@@ -91,6 +93,29 @@ void main() {
       JobReviewFinding.noInvoice,
     );
     expect(find(stage: JobStage.closed, code: 'CANCELADO'), isNull);
+  });
+
+  test('cancelado con la factura confirmada o pagada', () {
+    expect(
+      find(
+        stage: JobStage.closed,
+        code: 'CANCELADO',
+        quotation: false,
+        invoice: true,
+        posted: true,
+      ),
+      JobReviewFinding.cancelledWithInvoice,
+    );
+    // Anulada con el trabajo, que es lo normal: calza.
+    expect(
+      find(
+        stage: JobStage.closed,
+        code: 'CANCELADO',
+        quotation: false,
+        invoice: true,
+      ),
+      isNull,
+    );
   });
 
   test('treinta días para retirar (como PG-00658 y PG-00414)', () {

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "job-invoice-follows-the-job",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Trabajos: la factura sigue al trabajo",
+  "summary": "Entregar sin pasar por Terminado también deja la factura confirmada. Cancelar un trabajo anula la suya y devuelve las piezas al stock. Devolverlo al taller la deja en borrador, para corregir piezas y precios en el mismo trabajo.",
+  "items": [
+    "Una factura con pagos no se toca: un cancelado que la conserva aparece en «Revisar una vez» como «Revisar: con factura».",
+    "«Deshacer» la repone con su fecha, y un trabajo cancelado que se retoma recupera la suya."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_review_finding.dart",
+      "sha256": "b236a6206ba7f4af1749e8c8179971981dd3d08d2b9f19e1d303638df1fa5841"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "358769a13a183cefe6d3502e4946af840d97ed3af69fbcecc61a54f669745fdd"
+    },
+    {
+      "path": "supabase/migrations/20261215220000_job_invoice_follows_the_job.sql",
+      "sha256": "dc4a05235e59fe58f1505c88750c1e59cc6240f2ee1077ef150681dd08399493"
+    }
+  ]
+}

@@ -1577,6 +1577,13 @@ class _PegasTablePageState extends State<PegasTablePage>
       quotationApproved: job.quotationStatus == QuotationStatus.approved,
       hasInvoice: job.invoiceId != null || job.isInvoiced,
       invoiceIsDraft: invoice?.status == InvoiceStatus.draft,
+      invoiceIsPosted: switch (invoice?.status) {
+        InvoiceStatus.confirmed ||
+        InvoiceStatus.paid ||
+        InvoiceStatus.overdue =>
+          true,
+        _ => false,
+      },
       total: job.totalCost,
       statusUpdatedAt: job.statusUpdatedAt,
       now: DateTime.now(),

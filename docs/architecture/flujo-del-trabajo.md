@@ -1,7 +1,7 @@
 # Flujo del trabajo, de raíz
 
 Estado: activo, desde el 2026-12-14. Bloques 1, 2 y 3 publicados (1.0.110,
-1.0.111 y 1.0.112) y el tramo 1 del bloque 4 prendido; las fases, que
+1.0.111 y 1.0.112) y los tramos 1 a 3 del bloque 4 prendidos; las fases, que
 reemplazan la pantalla del bloque 1, construidas el 2026-12-15 (§3).
 Diseño: lienzo de Claude Design «Flujo del trabajo, de raíz» (Hoy, Corregido,
 Qué cambia y Paso a paso), aprobado entero por el dueño el 2026-12-14, y
@@ -40,7 +40,7 @@ cobrar). Este archivo es el plan escrito y el registro de su ejecución.
 | 1 | El siguiente paso, y las fases en que se muestra: la tabla, el teléfono, el formulario y el chat | La regla, aplicada y prendida el 2026-12-14; la columna «Siguiente» pasó a ser las fases el 2026-12-15 |
 | 2 | El presupuesto: versiones, «Reenviar» cuando cambió, una sola aprobación | Versiones en la base y en pantalla el 2026-12-15; falta la casilla del sí y bajar el PDF de una versión |
 | 3 | El comienzo: «Recibir» en vez del formulario completo, con el sí del mesón | Construido el 2026-12-15, con su interruptor |
-| 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Tramo 1 (la factura nace al terminar) y 1b (la aprobación tardía) aplicados y prendidos el 2026-12-15; tramos 2 a 6 pendientes (§6) |
+| 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Tramos 1 a 3 (la factura nace al terminar o entregar, se anula al cancelar y se reabre al volver) aplicados y prendidos el 2026-12-15; tramos 4 a 6 pendientes (§6) |
 
 Cada bloque trae su interruptor, parte en sombra cuando cambia lo que hace el
 taller, y se verifica con los trabajos reales antes de prenderlo.
@@ -232,7 +232,10 @@ cuadres (`just db-accounting`, documento por documento) y su relectura:
    cambio de estado: si algo no cuadra, pasa igual y queda marcado.
 2. **Cancelado y Entregado** (B5.2): anular con su reverso, descartar el
    borrador, dejar escrita la deuda.
-3. **Volver desde Terminado** anula la factura sin pagos con su reverso.
+3. **Volver desde Terminado o Entregado** reabre la factura sin pagos, con su
+   reverso. El plan decía «anula»; quedó en borrador con su mismo número, igual
+   que «Deshacer» y que «Volver a borrador» en Ventas: el próximo «Terminar»
+   confirma ese documento, en vez de gastar un número por cada vuelta.
 4. **El abono**: «Registrar abono» desde la aprobación, a una cuenta de
    anticipos de clientes, descontado al cobrar.
 5. **La pantalla**: sale «Facturar presupuesto»; «Cobrar» cobra el saldo (la
@@ -286,8 +289,41 @@ al final de su comando, nunca desde un disparador ni a mitad de él.
 **Lo que cambia en el taller.** Con la factura confirmada al terminar, el
 formulario protege productos y precios, que se corrigen desde la factura (ella
 rehace stock y asiento). En los 60 días anteriores, 9 de 92 trabajos
-terminados recibieron una línea nueva después de terminar. El tramo 3 (volver
-desde Terminado) es el que lo hace directo.
+terminados recibieron una línea nueva después de terminar. Con el tramo 3,
+volver el trabajo al taller los deja corregir en su formulario.
+
+### Tramos 2 y 3, aplicados (20261215220000, 2026-12-15)
+
+El detalle está en `BIKE_WORKSHOP_MASTER_SCHEMA.md` («La factura sigue al
+trabajo»). Es sólo base: rige para cualquier versión de la app.
+
+**Lo medido, en 120 días:**
+- 58 de 211 entregas no pasaron por Terminado; en la mitad, la factura se hizo
+  recién después de entregar.
+- 16 vueltas desde Terminado o Entregado, contando Retiro sin servicio y sin
+  contar Contactar; 10 de esos trabajos tienen hoy la factura pagada, así que
+  «con pagos no se toca» es el caso más común.
+- 24 cancelados; ninguno tiene hoy la factura viva.
+
+**Prueba.** `supabase/tests/job_invoice_follows_the_job.sql` (60 casos) y las 60
+pruebas que tocan estados, aprobaciones o anulaciones, en verde. Encontró que
+deshacer una vuelta sobre un trabajo entregado no reponía la factura: el
+disparador viejo ya la había pasado a `sent`.
+
+**Ensayo contra producción,** en `begin … rollback`, con seis trabajos reales:
+- **PG-00745**, confirmada sin pagos: al volver quedó en borrador, sin asiento y
+  con su pieza en stock; al deshacer, confirmada con su fecha; al cancelar,
+  anulada; al deshacer, repuesta.
+- **PG-00744**, con la factura en borrador, y **PG-00752**, presupuesto aprobado:
+  entregados, quedaron facturados con su asiento y su stock. Cancelado y
+  retomado, el segundo siguió con una sola factura.
+- **PG-00718**, pagado: volver y cancelar no tocaron nada.
+- **PG-00756**, sin aprobación: se entregó sin factura y la aprobación la dejó.
+- **PG-00749**, garantía cubierta: su documento siguió llevándolo su disparador.
+- **Los cuadres** (`accounting_integrity.sql`) no cambiaron.
+
+**En la pantalla,** un cancelado con la factura viva (con pagos, o porque no se
+pudo anular) entra a «Revisar una vez» con «Revisar: con factura».
 
 ## 7. Después de los cuatro bloques
 

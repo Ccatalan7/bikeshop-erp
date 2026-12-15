@@ -96,14 +96,15 @@ solo. Lo que falta es ponerle un precio, y eso necesita mirar el mercado:
 5. No se toca un precio que esté en una historia o una promoción vigente sin
    avisarle a la sesión que la lleva.
 
-## Todas las noches, antes del área: las facturas que no nacieron al terminar
+## Todas las noches, antes del área: las facturas que no siguieron al trabajo
 
-Desde el 2026-12-15 la factura nace confirmada al pasar a Terminado (flujo del
-trabajo, bloque 4, tramo 1). Si no puede, el trabajo pasa igual y nadie lo
-dice fuera de «Revisar». Se corre
+Desde el 2026-12-15 la factura sigue al trabajo (flujo del trabajo, bloque 4,
+tramos 1 a 3): nace confirmada al pasar a Terminado o a Entregado y se anula al
+pasar a Cancelado. Si no puede, el trabajo pasa igual y nadie lo dice fuera de
+«Revisar». Se corre
 `scripts/db/query.sh production --file supabase/manual_checks/diagnostics/jobs_finished_without_invoice.sql`;
-cada fila es un trabajo terminado en los últimos tres días que sigue sin
-factura confirmada.
+cada fila es un trabajo terminado o entregado en los últimos tres días que
+sigue sin factura confirmada, o uno cancelado con la factura viva.
 
 - **`error` o `borrador`.** Se anota con su motivo. El arreglo es el comando
   que ya existe: completar el componente, resolver la garantía o «Facturar
@@ -111,6 +112,8 @@ factura confirmada.
   una falla y va a `AGENT_ROOT_FIX_PLAN.md`.
 - **`sin_si`.** El taller terminó sin la aprobación: lo muestra «Revisar: sin
   el sí» y no se toca de noche.
+- **`con_pagos`, en un cancelado.** Hay dinero que devolver o dejar a favor:
+  lo decide el dueño, que es quien mueve la plata. Se anota y no se toca.
 - **`sin puerta`.** El cambio no pasó por el comando, o el modo estaba en
   sombra. Se mira `company_settings.job_accounting_gates_mode` antes de
   creerlo.
