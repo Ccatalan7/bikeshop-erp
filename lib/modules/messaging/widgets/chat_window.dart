@@ -20,6 +20,7 @@ import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/services/chat_review_service.dart';
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
+import '../../bikeshop/services/job_quote_versions_service.dart';
 import '../../bikeshop/widgets/job_next_step_bar.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
 import '../../bikeshop/widgets/chat_review_note.dart';
@@ -1240,6 +1241,7 @@ class _ChatWindowState extends State<ChatWindow> {
     _syncChatReviewNotes();
     _syncConversationJobs();
     JobNextStepService.shared.addListener(_onNextStepsChanged);
+    JobQuoteVersionsService.shared.addListener(_onNextStepsChanged);
   }
 
   ChatReviewNotesController? _chatReviewNotes;
@@ -1307,6 +1309,9 @@ class _ChatWindowState extends State<ChatWindow> {
     }
     _conversationNextStepsSignature = signature;
     unawaited(JobNextStepService.shared
+        .loadJobs(controller.jobs.map((job) => job.jobId)));
+    // Y lo que vio el cliente de cada presupuesto (bloque 2).
+    unawaited(JobQuoteVersionsService.shared
         .loadJobs(controller.jobs.map((job) => job.jobId)));
   }
 
@@ -1392,6 +1397,7 @@ class _ChatWindowState extends State<ChatWindow> {
           unawaited(_openConversationJobStatus(job, anchor)),
       onAction: (action) => unawaited(_runConversationJobAction(job, action)),
       nextStep: _conversationNextStep(job),
+      quote: JobQuoteVersionsService.shared.historyFor(job.jobId),
     );
   }
 
@@ -1576,6 +1582,7 @@ class _ChatWindowState extends State<ChatWindow> {
       ?..removeListener(_onConversationJobsChanged)
       ..dispose();
     JobNextStepService.shared.removeListener(_onNextStepsChanged);
+    JobQuoteVersionsService.shared.removeListener(_onNextStepsChanged);
     _composerFocusTimer?.cancel();
     _saveComposerDraft(widget.conversation.id);
     _saveAttachmentDraft(widget.conversation.id);

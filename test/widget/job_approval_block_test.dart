@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_quote_version.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_approval_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_approval_block.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -156,5 +157,82 @@ void main() {
     );
     expect(find.text('Sin presupuesto'), findsOneWidget);
     expect(find.text('Enviar presupuesto'), findsNothing);
+  });
+
+  // Flujo del trabajo, bloque 2: la versión que le llegó al cliente y lo que
+  // cambió desde entonces (lienzo «Lo que vio el cliente, al lado del sí»).
+  JobQuoteHistory history({Map<String, Object?>? pending}) =>
+      JobQuoteHistory.fromMap({
+        'job_id': 'job-1',
+        'versions': [
+          {
+            'id': 'v1',
+            'version': 1,
+            'total': 67000,
+            'first_sent_at': '2026-12-09T20:15:00Z',
+            'last_sent_at': '2026-12-09T20:15:00Z',
+            'sends': 1,
+            'source': 'envio',
+            'has_lines': true,
+            'approved': false,
+          },
+        ],
+        'pending': pending,
+      })!;
+
+  testWidgets('sent and unchanged: the version, no second «Enviar»',
+      (tester) async {
+    await _pump(
+      tester,
+      JobApprovalBlock(
+        job: _proposal(total: 67000),
+        approval: null,
+        quoteHistory: history(),
+        onRegister: (_) {},
+        onSendQuote: () {},
+        onReject: () {},
+      ),
+    );
+    expect(find.text('Enviado v1'), findsOneWidget);
+    expect(find.textContaining('\$67.000'), findsOneWidget);
+    expect(find.text('Enviar presupuesto'), findsNothing);
+    expect(find.text('Reenviar presupuesto'), findsNothing);
+    expect(find.text('Registrar aprobación'), findsOneWidget);
+  });
+
+  testWidgets('changed after sending: what changed and «Reenviar»',
+      (tester) async {
+    var resent = false;
+    await _pump(
+      tester,
+      JobApprovalBlock(
+        job: _proposal(total: 73000),
+        approval: null,
+        quoteHistory: history(pending: {
+          'total': 73000,
+          'changes': {
+            'lines': [
+              {
+                'kind': 'added',
+                'name': 'Puños 10TEN Niño Black Grey 92mm',
+                'amount': 6000,
+                'after_quantity': 1,
+              },
+            ],
+            'discount': 0,
+            'amount': 6000,
+          },
+        }),
+        onRegister: (_) {},
+        onSendQuote: () => resent = true,
+        onReject: () {},
+      ),
+    );
+    expect(find.text('Enviado v1 · \$67.000'), findsOneWidget);
+    expect(find.text('Hoy \$73.000'), findsOneWidget);
+    expect(find.text('+ Puños 10TEN Niño Black Grey 92mm · \$6.000'),
+        findsOneWidget);
+    await tester.tap(find.text('Reenviar presupuesto'));
+    expect(resent, isTrue);
   });
 }

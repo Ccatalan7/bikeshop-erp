@@ -6,6 +6,7 @@ import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../services/job_approval_service.dart';
+import '../services/job_quote_versions_service.dart';
 import '../widgets/job_approval_block.dart';
 import '../services/job_status_service.dart';
 import '../models/bikeshop_models.dart';
@@ -375,6 +376,8 @@ class _JobStatusManagerState extends State<JobStatusManager> {
               JobApprovalBlock(
                 job: widget.job,
                 approval: widget.approval,
+                quoteHistory:
+                    JobQuoteVersionsService.shared.historyFor(widget.job.id),
                 density: widget.asPopover ? VbDensity.compact : null,
                 onRegister: widget.job.isQuotationWorkflow
                     ? widget.onRegisterApproval

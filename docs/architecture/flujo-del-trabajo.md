@@ -34,7 +34,7 @@ cobrar). Este archivo es el plan escrito y el registro de su ejecución.
 | Bloque | Qué | Estado |
 |---|---|---|
 | 1 | El siguiente paso: un botón por trabajo, en la tabla, el teléfono, el formulario y el chat | Aplicado y prendido el 2026-12-14 |
-| 2 | El presupuesto: versiones, «Reenviar» cuando cambió, una sola aprobación | Pendiente |
+| 2 | El presupuesto: versiones, «Reenviar» cuando cambió, una sola aprobación | Versiones en la base y en pantalla el 2026-12-15; falta la casilla del sí y bajar el PDF de una versión |
 | 3 | El comienzo: «Nuevo trabajo» y los trabajos abiertos que figuran como cotización | Pendiente |
 | 4 | La factura y el abono | Pendiente |
 
@@ -79,5 +79,50 @@ repite un salto, la regla le debe una salida.
 
 ## 4. Primer bloque pendiente
 
-Bloque 2, el presupuesto. Parte por medir con los trabajos reales cuántos
-presupuestos cambian después de enviados y cuántos se reenvían a mano.
+Bloque 2, el presupuesto. Medido el 2026-12-14, en los 90 días anteriores:
+31 trabajos con un presupuesto enviado por WhatsApp (desde el 2026-11-05) y
+34 envíos. Sólo 3 se reenviaron, siempre con el mismo monto; en cambio, 12 de
+los 31 tienen hoy un total distinto del que vio el cliente (4 subieron y 8
+bajaron). Lo que falta es que el cambio se vea y se reenvíe en un toque, no
+otra forma de mandarlo.
+
+Lo que existe: un solo aviso `quote_ready` por trabajo, que cada reenvío pisa;
+de los envíos anteriores sólo queda el mensaje con su monto. El sí ya guarda la
+foto de lo aprobado (`mechanic_job_quotation_content_snapshot`). El botón
+«Reenviar presupuesto» ya lo propone el bloque 1 cuando el total cambió.
+
+El bloque, según el lienzo:
+
+- Cada envío que sale guarda su versión: número, total, la foto de las líneas,
+  el mensaje y la hora. Un reenvío sin cambios suma el envío a la misma
+  versión.
+- La versión dice qué cambió frente a la anterior y frente a lo que hay hoy
+  («+ Pastillas de freno, $14.000»), en la ficha y en la franja del chat. El
+  botón compara las líneas, no sólo el total.
+- El sí queda atado a la versión que vio el cliente.
+- Si el cliente no contesta en dos días, un recordatorio por WhatsApp. Ya
+  existía desde el ciclo del trabajo (B6.2, `taller_presupuesto_recordatorio_v1`)
+  y estaba en sombra; se encendió el 2026-12-14 con su revisión.
+- Cada envío guarda también su PDF.
+- La casilla `approved_by_customer` deja de ser un dato propio: se lee del
+  hecho (`mechanic_job_approvals`).
+- Cómo se prueba (lienzo): los presupuestos ya enviados cuentan su historia
+  completa, con sus envíos, montos y el sí.
+
+Hecho el 2026-12-15 (`20261215040000_job_quote_versions`): cada envío guarda
+su versión y la ficha, la tabla y el chat dicen «Enviado v1» y lo que cambió
+desde el envío, con «Reenviar presupuesto». La historia de los 29 presupuestos
+enviados se rehízo de sus mensajes. El diseño de la pantalla es el tablero
+«Lo que vio el cliente, al lado del sí» del lienzo. Falta: que
+`approved_by_customer` se lea del hecho y poder bajar el PDF de una versión
+anterior (lo que dibuja el PDF ya queda guardado).
+
+## 5. Después de los cuatro bloques
+
+El lienzo también aprobó «La fila abierta»: «⋯» abre la fila en su sitio, sin
+menú flotante, con las etapas ordenadas (atrás, aquí, adelante), las esperas
+aparte, el documento (presupuesto, aprobado, factura, pago) y lo que le llegó
+al cliente. Reemplaza al menú de estados, así que va recién cuando el botón
+esté probado («no toca el menú de hoy hasta que esté probado»). Después,
+Claude en la operación: aprieta los mismos botones que un coworker, con su
+nombre en el registro y con «Deshacer».

@@ -42,6 +42,8 @@ import '../../ai_assistant/services/ai_assistant_context_service.dart';
 import '../services/bikeshop_service.dart';
 import '../services/job_approval_service.dart';
 import '../services/job_next_step_service.dart';
+import '../services/job_quote_lines.dart';
+import '../services/job_quote_versions_service.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_next_step_bar.dart';
 import '../widgets/job_next_step_runner.dart';
@@ -543,6 +545,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     // Listen to BikeshopService changes (realtime updates for jobs AND invoices)
     _bikeshopService.addListener(_onBikeshopServiceChanged);
     JobNextStepService.shared.addListener(_onNextStepsChanged);
+    JobQuoteVersionsService.shared.addListener(_onNextStepsChanged);
 
     _initializeColumns();
     _loadColumnOrder(); // Load saved column order
@@ -940,6 +943,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
     _bikeshopService.removeListener(_onBikeshopServiceChanged);
     JobNextStepService.shared.removeListener(_onNextStepsChanged);
+    JobQuoteVersionsService.shared.removeListener(_onNextStepsChanged);
     // A response that arrives after the page is gone owns nothing.
     _jobsLoadCoordinator.dispose();
     _reloadDebounceTimer?.cancel();
@@ -1392,6 +1396,18 @@ class _PegasTablePageState extends State<PegasTablePage>
         });
         _applyFiltersAndSort();
         _openInitialJobOnce();
+        // Las versiones del presupuesto de los que esperan el sí (flujo del
+        // trabajo, bloque 2), en una lectura aparte: si no llega, la línea
+        // dice lo de siempre.
+        unawaited(JobQuoteVersionsService.shared.loadJobs([
+          for (final job in jobs)
+            if (job.id != null &&
+                !approvalsByJob.containsKey(job.id) &&
+                job.isQuotationWorkflow &&
+                job.quotationStatus == QuotationStatus.pending &&
+                !_isClosedForApproval(job))
+              job.id,
+        ]));
       }
     } catch (e) {
       // A STALE load says nothing — not to the screen and not to its caller.
@@ -1504,6 +1520,10 @@ class _PegasTablePageState extends State<PegasTablePage>
         _isClosedForApproval(job)) {
       return null;
     }
+    // Ya salió: la versión y si cambió desde el envío (bloque 2).
+    final sentLine =
+        jobQuoteStatusLine(JobQuoteVersionsService.shared.historyFor(job.id));
+    if (sentLine != null) return sentLine;
     return job.totalCost <= 0 ? 'Sin presupuesto' : 'Sin aprobación';
   }
 
@@ -1623,9 +1643,11 @@ class _PegasTablePageState extends State<PegasTablePage>
 
   IconData _approvalMetaIcon(MechanicJob job) {
     final approval = job.id == null ? null : _approvalsByJob[job.id!];
-    return approval == null
-        ? Icons.pending_actions_outlined
-        : Icons.verified_outlined;
+    if (approval != null) return Icons.verified_outlined;
+    final history = JobQuoteVersionsService.shared.historyFor(job.id);
+    if (jobQuoteChangedSinceSent(history)) return Icons.change_circle_outlined;
+    if (history?.sent == true) return Icons.send_outlined;
+    return Icons.pending_actions_outlined;
   }
 
   Future<Map<String, JobSupplyAttention>> _loadJobSupplyAttentionSummaries(

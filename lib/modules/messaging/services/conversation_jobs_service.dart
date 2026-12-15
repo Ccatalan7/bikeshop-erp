@@ -2,7 +2,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../bikeshop/models/job_stage.dart';
 import '../../bikeshop/services/chat_review_service.dart' show chatReviewMoney;
+import '../../bikeshop/models/job_quote_version.dart';
 import '../../bikeshop/services/job_approval_service.dart';
+import '../../bikeshop/services/job_quote_lines.dart';
 import 'conversation_job_events.dart';
 
 /// Un trabajo del chat, como lo devuelve `conversation_jobs_v1` (B2.1): el
@@ -193,7 +195,13 @@ ConversationJob? conversationFocusJob(
 /// Lo aprobado, en una línea: `Aprobado $43.000`, `Sin aprobación ·
 /// $43.000`. La misma regla de la tabla (B1.4): un trabajo de servicio o
 /// cerrado sin aprobación registrada no dice nada.
-String? conversationJobApprovalLine(ConversationJob job) {
+/// Con [quote] (las versiones del presupuesto, flujo del trabajo, bloque 2),
+/// un presupuesto que ya salió dice su versión y si cambió desde el envío:
+/// `Enviado v1 $67.000 · Cambió +$6.000`.
+String? conversationJobApprovalLine(
+  ConversationJob job, {
+  JobQuoteHistory? quote,
+}) {
   final approval = job.approval;
   if (approval != null) {
     final approved = approval.approvedTotal ?? job.jobTotal;
@@ -214,6 +222,8 @@ String? conversationJobApprovalLine(ConversationJob job) {
       return 'Aprobado ${chatReviewMoney(job.jobTotal)}';
   }
   if (job.stage == JobStage.closed) return null;
+  final sent = jobQuoteMoneyLine(quote);
+  if (sent != null) return sent;
   return job.jobTotal <= 0
       ? 'Sin presupuesto'
       : 'Sin aprobación · ${chatReviewMoney(job.jobTotal)}';

@@ -4,7 +4,10 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../models/bikeshop_models.dart';
-import '../services/chat_review_service.dart' show chatReviewMoney;
+import '../models/job_quote_version.dart';
+import '../services/chat_review_service.dart'
+    show chatReviewMoney, chatReviewWhen;
+import '../services/job_quote_lines.dart';
 import '../services/job_approval_service.dart';
 
 /// La aprobación del trabajo en un bloque (B1.4 del plan del ciclo del
@@ -26,10 +29,15 @@ class JobApprovalBlock extends StatelessWidget {
     this.onReopen,
     this.busy = false,
     this.density,
+    this.quoteHistory,
   });
 
   final MechanicJob job;
   final JobApproval? approval;
+
+  /// Las versiones del presupuesto que le llegaron al cliente (flujo del
+  /// trabajo, bloque 2): «Enviado v1» y lo que cambió desde el envío.
+  final JobQuoteHistory? quoteHistory;
 
   /// «Registrar aprobación ▾»: en persona, por teléfono o autorización del
   /// taller.
@@ -63,6 +71,11 @@ class JobApprovalBlock extends StatelessWidget {
     // Lo de hoy supera lo aprobado: el sí a ese cambio se registra igual que
     // el primero (B3.2); la base lo anota como cambio.
     var increase = false;
+    // Lo que cambió desde la última versión que le llegó al cliente.
+    var changeLines = const <String>[];
+    final sent = quoteHistory?.latest;
+    final changedSinceSent = quoteHistory?.pending;
+    final versions = quoteHistory?.versions ?? const <JobQuoteVersion>[];
     if (current != null) {
       tone = roles.success;
       headline = current.headline;
@@ -88,6 +101,19 @@ class JobApprovalBlock extends StatelessWidget {
       tone = roles.success;
       headline = 'Aprobado';
       detail = chatReviewMoney(job.totalCost);
+    } else if (sent != null && changedSinceSent != null) {
+      tone = roles.warning;
+      headline = 'Enviado v${sent.version} · ${chatReviewMoney(sent.total)}';
+      detail = 'Hoy ${chatReviewMoney(changedSinceSent.total)}';
+      changeLines = jobQuoteChangeLines(changedSinceSent.changes);
+    } else if (sent != null) {
+      tone = roles.neutral;
+      headline = 'Enviado v${sent.version}';
+      detail = [
+        chatReviewWhen(sent.lastSentAt),
+        chatReviewMoney(sent.total),
+        if (sent.sends > 1) '${sent.sends} envíos',
+      ].join(' · ');
     } else {
       tone = roles.warning;
       headline = job.totalCost <= 0 ? 'Sin presupuesto' : 'Sin aprobación';
@@ -95,6 +121,13 @@ class JobApprovalBlock extends StatelessWidget {
           ? null
           : '${job.proposalDocumentLabel} ${chatReviewMoney(job.totalCost)}';
     }
+    // Con más de una versión, cada una con su total.
+    final versionTrail = versions.length > 1
+        ? [
+            for (final version in versions.reversed)
+              'v${version.version} ${chatReviewMoney(version.total)}',
+          ].join(' · ')
+        : null;
 
     final actions = <Widget>[
       if (current != null && onUndo != null)
@@ -113,16 +146,20 @@ class JobApprovalBlock extends StatelessWidget {
           busy: busy,
           onPressed: busy ? null : onReopen,
         ),
+      // Enviado y sin cambios no se ofrece otra vez; cambiado, se reenvía.
       if (current == null &&
           !rejected &&
           !expired &&
           !legacyApproved &&
           job.totalCost > 0 &&
+          (sent == null || changedSinceSent != null) &&
           onSendQuote != null)
         VbButton(
-          label: 'Enviar presupuesto',
+          label: sent == null ? 'Enviar presupuesto' : 'Reenviar presupuesto',
           icon: Icons.send_outlined,
-          variant: VbButtonVariant.secondary,
+          variant: sent == null
+              ? VbButtonVariant.secondary
+              : VbButtonVariant.primary,
           density: density,
           onPressed: busy ? null : onSendQuote,
         ),
@@ -130,6 +167,10 @@ class JobApprovalBlock extends StatelessWidget {
         JobApprovalRegisterMenu(
           density: density,
           busy: busy,
+          // Con «Reenviar presupuesto» como principal, el sí va con borde.
+          variant: current == null && sent != null && changedSinceSent != null
+              ? VbButtonVariant.secondary
+              : VbButtonVariant.primary,
           onRegister: onRegister!,
           // «No aceptó…» rechaza el presupuesto entero; lo que no acepta de un
           // cambio se marca en su línea (B3.1).
@@ -143,6 +184,8 @@ class JobApprovalBlock extends StatelessWidget {
       label: [
         headline,
         if (detail != null) detail,
+        ...changeLines,
+        if (versionTrail != null) versionTrail,
         if (pending != null) pending
       ].join(' · '),
       child: Container(
@@ -172,7 +215,11 @@ class JobApprovalBlock extends StatelessWidget {
                             ? Icons.verified_outlined
                             : rejected
                                 ? Icons.block_outlined
-                                : Icons.pending_actions_outlined,
+                                : changedSinceSent != null && sent != null
+                                    ? Icons.change_circle_outlined
+                                    : sent != null
+                                        ? Icons.send_outlined
+                                        : Icons.pending_actions_outlined,
                         size: 16,
                         color: tone.accent,
                       ),
@@ -208,6 +255,41 @@ class JobApprovalBlock extends StatelessWidget {
                           color: theme.colorScheme.onSurfaceVariant,
                           fontStyle: FontStyle.italic,
                         ),
+                      ),
+                    ),
+                  ],
+                  for (final line in changeLines.take(3)) ...[
+                    const SizedBox(height: 2),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Text(
+                        line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: tone.onContainer,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (changeLines.length > 3) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'y ${changeLines.length - 3} más',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: tone.onContainer,
+                      ),
+                    ),
+                  ],
+                  if (versionTrail != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      versionTrail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
