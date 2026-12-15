@@ -25,6 +25,7 @@ import '../../../shared/widgets/operational_status_badge.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/services/whatsapp_service.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
+import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
 import '../../../shared/utils/responsive_viewport.dart';
@@ -40,7 +41,10 @@ import '../../../shared/services/image_service.dart';
 import '../../ai_assistant/services/ai_assistant_context_service.dart';
 import '../services/bikeshop_service.dart';
 import '../services/job_approval_service.dart';
+import '../services/job_next_step_service.dart';
 import '../widgets/job_approval_block.dart';
+import '../widgets/job_next_step_bar.dart';
+import '../widgets/job_next_step_runner.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/workshop_command_outbox.dart';
@@ -56,6 +60,7 @@ import '../services/workshop_jobs_load_coordinator.dart';
 import '../services/delivery_document_policy.dart';
 import '../models/bikeshop_models.dart';
 import '../models/customer_notice_reach.dart';
+import '../models/job_next_step.dart';
 import '../models/job_review_finding.dart';
 import '../models/job_stage.dart';
 import '../widgets/customer_account_qr_dialog.dart';
@@ -467,10 +472,20 @@ class _PegasTablePageState extends State<PegasTablePage>
   String? _draggingColumnId;
   int? _dragTargetIndex;
 
+  /// El paso del botón que está corriendo, para dejar quietos los demás.
+  String? _runningStepJobId;
+  JobStepCode? _runningStep;
+
+  /// «Siguiente» se ve sólo con el botón encendido en el taller
+  /// (`job_next_step_mode`); en sombra o apagado, la tabla es la de siempre.
+  bool _isColumnShown(ColumnConfig col) =>
+      col.visible &&
+      col.id != 'status' &&
+      (col.id != 'next' || JobNextStepService.shared.enabled);
+
   /// Get columns in display order (with live preview during drag)
   List<ColumnConfig> get _displayColumns {
-    final visibleColumns =
-        _columns.where((col) => col.visible && col.id != 'status').toList();
+    final visibleColumns = _columns.where(_isColumnShown).toList();
     if (_draggingColumnId != null && _dragTargetIndex != null) {
       final sourceIndex =
           visibleColumns.indexWhere((c) => c.id == _draggingColumnId);
@@ -527,6 +542,7 @@ class _PegasTablePageState extends State<PegasTablePage>
 
     // Listen to BikeshopService changes (realtime updates for jobs AND invoices)
     _bikeshopService.addListener(_onBikeshopServiceChanged);
+    JobNextStepService.shared.addListener(_onNextStepsChanged);
 
     _initializeColumns();
     _loadColumnOrder(); // Load saved column order
@@ -923,6 +939,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       owner: _aiAssistantContextOwner,
     );
     _bikeshopService.removeListener(_onBikeshopServiceChanged);
+    JobNextStepService.shared.removeListener(_onNextStepsChanged);
     // A response that arrives after the page is gone owns nothing.
     _jobsLoadCoordinator.dispose();
     _reloadDebounceTimer?.cancel();
@@ -1003,6 +1020,16 @@ class _PegasTablePageState extends State<PegasTablePage>
         minWidth: 184,
         visible: true,
         sortable: true,
+      ),
+      // El paso que sigue (flujo del trabajo, bloque 1): un botón y hasta
+      // dos salidas. Sólo con el botón encendido en el taller.
+      ColumnConfig(
+        id: 'next',
+        label: 'Siguiente',
+        width: 300,
+        minWidth: 240,
+        visible: true,
+        sortable: false,
       ),
       // La etapa del trabajo en vez de Flujo (B4.2, cambio 2 del lienzo
       // «Ciclo del trabajo»): las cinco etapas del menú, en el mismo orden.
@@ -1274,6 +1301,9 @@ class _PegasTablePageState extends State<PegasTablePage>
     bool forceInvoiceRefresh = false,
   }) async {
     final ticket = _jobsLoadCoordinator.start();
+    // Lo que sigue en cada trabajo, en paralelo y aparte: si no llega, la
+    // tabla carga igual y queda el menú de siempre.
+    unawaited(JobNextStepService.shared.loadOpen());
 
     // Only instant-render when all companion caches are still fresh.
     // Rendering from an expired jobs cache causes the stale first frame the user sees
@@ -2092,8 +2122,22 @@ class _PegasTablePageState extends State<PegasTablePage>
             }
           }
 
-          // Add any new columns that weren't in the saved order (at the end)
-          reorderedColumns.addAll(columnMap.values);
+          // Una columna nueva va donde la pone la tabla de fábrica: después
+          // de la que la antecede, no al final.
+          final defaults = _columns.map((col) => col.id).toList();
+          for (final column in columnMap.values) {
+            final defaultIndex = defaults.indexOf(column.id);
+            var insertAt = reorderedColumns.length;
+            for (var i = defaultIndex - 1; i >= 0; i--) {
+              final previous = reorderedColumns
+                  .indexWhere((candidate) => candidate.id == defaults[i]);
+              if (previous != -1) {
+                insertAt = previous + 1;
+                break;
+              }
+            }
+            reorderedColumns.insert(insertAt, column);
+          }
 
           _columns = reorderedColumns;
         });
@@ -5872,6 +5916,8 @@ class _PegasTablePageState extends State<PegasTablePage>
                   ),
                   if (job.tramo != null && !job.isSaleWorkflow)
                     _buildMobileStageLine(job, jobKey: jobKey),
+                  if (_buildMobileNextStep(job) case final Widget nextStep)
+                    nextStep,
                   AnimatedSize(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
@@ -7516,7 +7562,7 @@ class _PegasTablePageState extends State<PegasTablePage>
 
   /// Apply column reorder using display indices (for live preview drag)
   void _applyColumnReorder(String sourceId, int targetDisplayIndex) {
-    final visibleColumns = _columns.where((col) => col.visible).toList();
+    final visibleColumns = _columns.where(_isColumnShown).toList();
     final sourceDisplayIndex =
         visibleColumns.indexWhere((c) => c.id == sourceId);
     if (sourceDisplayIndex == -1 || sourceDisplayIndex == targetDisplayIndex) {
@@ -7719,6 +7765,25 @@ class _PegasTablePageState extends State<PegasTablePage>
     final isPerBikeDetail = jobBike != null;
 
     switch (columnId) {
+      case 'next':
+        if (isPerBikeDetail || job.deletedAt != null) {
+          return const SizedBox.shrink();
+        }
+        final plan = JobNextStepService.shared.planFor(job.id);
+        if (plan == null || plan.primary == null) {
+          return const SizedBox.shrink();
+        }
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: JobNextStepBar(
+            key: ValueKey('job-next-step-bar-${job.id}'),
+            plan: plan,
+            density: VbDensity.compact,
+            busyStep: _runningStepJobId == job.id ? _runningStep : null,
+            onStep: (option, anchor) =>
+                unawaited(_runNextStep(job, plan, option, anchor)),
+          ),
+        );
       case 'checkbox':
         // Per-bike detail: hide checkbox (selection is at job level)
         if (isPerBikeDetail) {
@@ -11781,6 +11846,72 @@ class _PegasTablePageState extends State<PegasTablePage>
     } finally {
       _endLocalOperation();
     }
+  }
+
+  void _onNextStepsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Un toque en el botón del siguiente paso (o en una de sus salidas), por
+  /// la misma pieza que usan el formulario, el chat y el teléfono.
+  Future<void> _runNextStep(
+    MechanicJob job,
+    JobNextPlan plan,
+    JobStepOption option,
+    BuildContext anchor,
+  ) async {
+    final jobId = job.id;
+    if (jobId == null || _runningStepJobId != null) return;
+    setState(() {
+      _runningStepJobId = jobId;
+      _runningStep = option.step;
+    });
+    _startLocalOperation();
+    try {
+      await runJobNextStep(
+        context,
+        jobId: jobId,
+        jobNumber: job.jobNumber,
+        plan: plan,
+        option: option,
+        anchorContext: anchor,
+        navigate: (route) => context.push<Object?>(route),
+        onJobUpdated: _applyAuthoritativeJobUpdate,
+        onChanged: () => unawaited(_loadData(surfaceErrors: false)),
+        onMissingPart: (updated) => _showStatusMenu(
+          updated,
+          initiallyCapturingSupplyNeed: true,
+        ),
+      );
+    } finally {
+      _endLocalOperation();
+      if (mounted) {
+        setState(() {
+          _runningStepJobId = null;
+          _runningStep = null;
+        });
+      }
+    }
+  }
+
+  /// La fila del botón en la tarjeta del teléfono: el paso que sigue, con
+  /// el alto táctil de 48.
+  Widget? _buildMobileNextStep(MechanicJob job) {
+    if (job.deletedAt != null) return null;
+    final plan = JobNextStepService.shared.planFor(job.id);
+    if (plan == null || plan.primary == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: JobNextStepBar(
+        key: ValueKey('job-next-step-bar-mobile-${job.id}'),
+        plan: plan,
+        density: VbDensity.touch,
+        wrap: true,
+        busyStep: _runningStepJobId == job.id ? _runningStep : null,
+        onStep: (option, anchor) =>
+            unawaited(_runNextStep(job, plan, option, anchor)),
+      ),
+    );
   }
 
   void _showStatusMenu(

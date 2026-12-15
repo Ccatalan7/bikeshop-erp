@@ -7,10 +7,13 @@ select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 select plan(23);
 
+-- Desde 20261215003000 el comando lleva además el paso, el canal del sí y el
+-- estado que se veía, todos opcionales: la llamada de seis sigue igual.
 select has_function('public', 'transition_mechanic_job_status_v2',
-  array['uuid', 'uuid', 'text', 'text', 'text', 'uuid'], 'el comando con motivo existe');
+  array['uuid', 'uuid', 'text', 'text', 'text', 'uuid', 'text', 'text', 'uuid'],
+  'el comando con motivo existe');
 select ok(not has_function_privilege('anon',
-  'public.transition_mechanic_job_status_v2(uuid,uuid,text,text,text,uuid)', 'EXECUTE'),
+  'public.transition_mechanic_job_status_v2(uuid,uuid,text,text,text,uuid,text,text,uuid)', 'EXECUTE'),
   'sin sesión no se llama');
 
 insert into public.tenants (id, shop_name, owner_email, timezone) values

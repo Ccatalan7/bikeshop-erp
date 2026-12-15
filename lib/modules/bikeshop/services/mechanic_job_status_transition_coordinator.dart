@@ -18,12 +18,18 @@ class MechanicJobStatusTransitionRequest {
     String? reasonCode,
     String? reasonNote,
     String? undoesTransitionId,
+    String? step,
+    String? approvalChannel,
+    String? seenStatusId,
   })  : jobId = _required(jobId, 'jobId'),
         statusId = _required(statusId, 'statusId'),
         operationKey = _required(operationKey, 'operationKey'),
         reasonCode = _optional(reasonCode),
         reasonNote = _optional(reasonNote),
-        undoesTransitionId = _optional(undoesTransitionId);
+        undoesTransitionId = _optional(undoesTransitionId),
+        step = _optional(step),
+        approvalChannel = _optional(approvalChannel),
+        seenStatusId = _optional(seenStatusId);
 
   final String jobId;
   final String statusId;
@@ -39,8 +45,20 @@ class MechanicJobStatusTransitionRequest {
   /// diez minutos.
   final String? undoesTransitionId;
 
+  /// El paso del botón que pidió el cambio (`start`, `finish`…; flujo del
+  /// trabajo, bloque 1). Nulo: se eligió el estado en el menú.
+  final String? step;
+
+  /// Cómo aprobó el cliente, cuando el mismo toque lo anota («Empezar ·
+  /// aprobó en persona»): `in_person`, `phone` o `workshop`.
+  final String? approvalChannel;
+
+  /// El estado que veía la persona al tocar el paso: si otro equipo ya movió
+  /// el trabajo, la base no aplica el paso (`job_status_moved`).
+  final String? seenStatusId;
+
   /// Los parámetros de `transition_mechanic_job_status_v2`. Lo que no se
-  /// pidió no viaja: un comando sin motivo es igual al de antes de B4.2.
+  /// pidió no viaja: un comando sin motivo ni paso es igual al de antes.
   Map<String, dynamic> toRpcParams() => {
         'p_job_id': jobId,
         'p_status_id': statusId,
@@ -49,6 +67,9 @@ class MechanicJobStatusTransitionRequest {
         if (reasonNote != null) 'p_reason_note': reasonNote,
         if (undoesTransitionId != null)
           'p_undoes_transition_id': undoesTransitionId,
+        if (step != null) 'p_step': step,
+        if (approvalChannel != null) 'p_approval_channel': approvalChannel,
+        if (seenStatusId != null) 'p_seen_status_id': seenStatusId,
       };
 
   bool matchesReceipt(Object? raw) {
@@ -146,6 +167,10 @@ class MechanicJobStatusTransitionResult {
     final value = receipt['transition_id']?.toString().trim();
     return value == null || value.isEmpty ? null : value;
   }
+
+  /// Lo que sigue ahora en el trabajo (`next_steps`, 20261215003000); nulo
+  /// en un comprobante releído o con una base anterior.
+  Object? get nextSteps => receipt['next_steps'];
 
   /// El estado de antes del cambio, según el comprobante.
   String? get fromStatusId {

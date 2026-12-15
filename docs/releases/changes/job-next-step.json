@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "job-next-step",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Trabajos: el siguiente paso en un botón",
+  "summary": "Cada trabajo abierto muestra el paso que sigue (armar o enviar el presupuesto, empezar, terminar, cobrar y entregar) en la tabla, el teléfono, la ficha y el chat, y el estado queda como consecuencia.",
+  "items": [
+    "Enviar el presupuesto deja el trabajo en Esperando Aprobación, y el sí del cliente, por cualquier canal, lo deja en COMENZAR sin moverlo a mano.",
+    "Empezar o terminar sin el sí pregunta cómo aprobó en el mismo toque, y Cobrar y entregar crea la factura si falta y entrega cuando no queda saldo.",
+    "Si el estado ya cambió en otra pantalla, el botón dice «El trabajo ya cambió de estado» en vez de pisarlo; el menú de estados sigue igual."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_bar.dart",
+      "sha256": "b28539e50abeb9231bd148667bc397b400cb2fa07cb9a44e8cf2c56858e06b17"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "33ecd1fd52d6a5a8bf9bae7a56ddabb957d3e65e41ae37be0ce40ffc37b1663c"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_next_step_service.dart",
+      "sha256": "0cdf20f430a77271c481009f9c09fc0cf68a366f9b0b794395536a32be83527f"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_next_step.dart",
+      "sha256": "3852fb8d74fc20923bacff0cf57a938355fed9726bf6ea60d626624545becdfc"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "bb9d652ace66a9347979fa15e6d8354457ba8bdf2a4a6304602addf1677f31c5"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "489a23e1ac2ab6a02150c6c86f82885de16eacb2cab6838bd5b012b3466539a5"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_strip.dart",
+      "sha256": "2a59c945f0fd258791a35cd273f5ab2ac92cd0c1bb69350e24ff1fe3f68a4ec0"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "14b0704d5160d9cf2be670b30bfddf163a3d8592a2a523d78f95313f10848961"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "4e242345a3460be45913501b0a5bb7957d5d39061cf5b120eb94009b3c1d06d8"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_status_transition_coordinator.dart",
+      "sha256": "d21607a30894314239407fcf135add2518b582443b0afa0cca009d132cf61d38"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_stage.dart",
+      "sha256": "53746e759be197e89592dbf09a8fec6c4abf2796726d75f33aa572507aaee4d7"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "c606033bcd311a64ba688ca15eb31e124a0261cc284ede95e1ae3b2bc7787093"
+    }
+  ]
+}

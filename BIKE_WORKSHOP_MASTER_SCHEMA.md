@@ -4921,6 +4921,85 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   nombre por estado: `sales_invoice_status_canonical` y el disparador
   `a00_sales_invoices_status_one_name` traducen cualquier sinónimo.
 
+### El siguiente paso (20261215003000 y 20261215013000)
+
+Es el bloque 1 del flujo del trabajo (`docs/architecture/flujo-del-trabajo.md`).
+Una sola función de la base dice qué sigue en cada trabajo abierto, y la leen
+igual la tabla, el formulario, el chat y el teléfono: el coworker hace una
+acción y el estado queda como consecuencia. Los estados, sus nombres y el menú
+no cambian, y el menú sigue ofreciendo todos.
+
+- **La regla.** `mechanic_job_next_step_codes(...)` es pura: recibe el estado,
+  la etapa, la etapa de origen de una espera, el tipo de trabajo, cómo entró,
+  el estado de la cotización, el total, el sí (hecho y monto), el saldo, el
+  último presupuesto enviado y su total, si el cliente se alcanza por
+  WhatsApp y si es una garantía cubierta. Devuelve los pasos en orden: el
+  primero es el botón y los demás, salidas. Una espera (REPUESTOS, En Pausa,
+  Contactar) primero se cierra; en el taller, un total mayor que el aprobado
+  pide su propio sí; en Para retirar, se cobra y entrega o se vuelve al
+  taller. Venta y Cancelado no tienen paso; Cerrado sólo «Cobrar» si queda
+  saldo.
+- **Los hechos.** `mechanic_job_step_facts_internal` lee de cada trabajo lo
+  que la regla necesita. La etapa sale de `job_statuses.stage` o, si el
+  trabajo no tiene `status_id`, de `job_status_default_stage(upper(status))`
+  (20261215013000: un trabajo viejo sin `status_id` proponía «Diagnosticar»
+  estando terminado). El envío es el último aviso `quote_ready` que salió
+  (los que WhatsApp marcó `failed` no cuentan), con el total de su tarjeta.
+- **El destino.** `mechanic_job_step_target_code(step)`: `diagnose` →
+  DIAGNOSTICO; `send_quote` y `resend_quote` → ESPERANDO_APROBACION;
+  `approve` y `approve_phone` → COMENZAR; `decline` y `release` →
+  RETIRO_SIN_SERVICIO; `picked_up` → CANCELADO; `start` y `back_to_workshop`
+  → EN_CURSO; `missing_part` → ESPERANDO_REPUESTOS; `pause` → EN_PAUSA;
+  `finish` → FINALIZADO; `deliver` y `collect_deliver` → ENTREGADO. Cerrar una
+  espera vuelve al estado del que salió, leído del registro
+  (`mechanic_job_wait_origin_internal`; sin registro, Contactar vuelve a
+  PENDIENTE y las demás esperas a COMENZAR). Los pasos sin estado (armar el
+  presupuesto, pedir o notificar un cambio, cobrar) abren su pantalla.
+- **«Retiró» cierra en Cancelado, no en Entregado.** Entregado manda el
+  comprobante de entrega con garantía, y en un retiro sin servicio no hubo
+  servicio. El taller ya cerraba esos trabajos como Cancelado (4 de 8 en 90
+  días); el paso lo hace con el motivo «no aprobó». El lienzo aprobado decía
+  «Entregar»: se cambió por esto.
+- **El cambio.** `transition_mechanic_job_status_v2` suma `p_step`,
+  `p_approval_channel` y `p_seen_status_id` (SECURITY DEFINER, para
+  `authenticated` y `service_role`). Primero mira si la llave ya se aplicó;
+  con `p_seen_status_id`, si el estado actual no es ni el visto ni el destino
+  responde `job_status_moved` (P0001) sin cambiar nada. Un paso desconocido no
+  se anota, pero el cambio de estado sigue. Empezar o terminar sin el sí
+  registra la aprobación con el canal elegido en el mismo toque, y deshacer el
+  cambio se la lleva, igual que el «no aceptó». Acepta el motivo
+  `fallo_prueba` («Falló en la prueba») para volver al taller. Responde con
+  `next_steps`, el plan nuevo del trabajo.
+- **Las consecuencias.** Con el interruptor en `on`, el sí del cliente con
+  alcance `quote`, por cualquier canal, sigue el paso `approve`
+  (`register_mechanic_job_approval_internal`): un trabajo que todavía no
+  entraba al taller queda en COMENZAR, y deshacer ese sí lo devuelve
+  (`undo_mechanic_job_approval_internal` → `mechanic_job_unfollow_step_internal`).
+  Un presupuesto que sale por `send_job_quote_v1` sigue `send_quote` y deja el
+  trabajo en Esperando Aprobación. Esas filas del registro quedan con
+  `step_source = 'accion'`; las del botón, con `'boton'`.
+- **El registro.** Cada cambio anota en `mechanic_job_status_transitions` lo
+  que el botón proponía antes de que pasara (`next_step_mode`, `next_steps`,
+  `next_step_targets`) y el paso tomado (`step`, `step_source`,
+  `step_approval_id`). Lo dejan `trg_mechanic_jobs_capture_next_step` (antes
+  de actualizar el trabajo) y `trg_mechanic_job_status_transitions_next_step`,
+  que no corre al restaurar un respaldo (`workshop_restore_effect_suppressed`).
+  `mechanic_job_step_agreement` clasifica cada cambio frente a lo propuesto:
+  botón, salida, consecuencia, misma etapa o distinto.
+- **La lectura.** `mechanic_job_next_steps_v1(job_ids)`, con los permisos de
+  quien lee, da el plan de cada trabajo: el modo, los pasos con su efecto y
+  su destino, y el sí y el saldo con que se armó.
+- **El interruptor.** `company_settings.job_next_step_mode`
+  (`job_next_step_mode()`, `job_next_step_set_mode_v1`): `shadow` sin fila
+  (anota lo propuesto, no muestra nada ni corre consecuencias), `on` (desde
+  el 2026-12-15 00:31 UTC) u `off`. Se apaga sin publicar la app; la vuelta
+  atrás completa está en
+  `supabase/manual_checks/recovery/rollback_20261215003000_job_next_step.sql`.
+- **Medido antes de prender** (90 días, comparando con las líneas que existían
+  en cada momento): el cambio que hizo la persona coincidió con el botón en el
+  45,9 %, con una salida en el 18,4 %, quedó en la misma etapa en el 7,6 % y
+  fue distinto en el 27,6 %, casi siempre un salto de varios pasos.
+
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
 - Con el sí del cliente, el equipo **mueve el trabajo al estado de partida**
@@ -5183,6 +5262,10 @@ devuelve a `pending`.
   (`job_parts_wait_mode_v1` / `job_parts_wait_set_mode_v1`; sin fila,
   `shadow`); `on` todavía no mueve ningún estado: lo decide la revisión de
   la semana en sombra.
+- **El siguiente paso (20261215003000).** Con `job_next_step_mode = 'on'`,
+  registrar un sí con alcance `quote` también sigue el paso `approve`: el
+  trabajo que todavía no entraba al taller pasa a COMENZAR, y deshacer ese sí
+  lo devuelve. Ver «El siguiente paso».
 
 ### Modos y qué registra solo (20261203010000)
 

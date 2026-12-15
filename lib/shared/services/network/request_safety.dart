@@ -167,6 +167,12 @@ const Set<String> _readsWithoutReadName = {
   'supplier_brand_index_v1',
   'supplier_catalog_page_v1',
   'customer_quote_sold_out_summary_v1',
+  // Lo que sigue en cada trabajo (20261215003000), los trabajos de un chat y
+  // el contexto de un cambio: leen, y un corte no los deja como «Sin
+  // guardar».
+  'mechanic_job_next_steps_v1',
+  'conversation_jobs_v1',
+  'mechanic_job_change_context_v1',
 };
 
 /// Funciones con nombre de lectura que hacen algo (volátiles en producción el

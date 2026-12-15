@@ -80,6 +80,10 @@ import '../services/job_status_service.dart';
 import '../widgets/bike_fact_problems_snackbar.dart';
 import '../widgets/job_status_manager.dart';
 import '../widgets/job_status_undo_snackbar.dart';
+import '../widgets/job_next_step_bar.dart';
+import '../widgets/job_next_step_runner.dart';
+import '../services/job_next_step_service.dart';
+import '../models/job_next_step.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_stage.dart';
@@ -93,6 +97,7 @@ import '../../../shared/widgets/form_draft_scope.dart';
 import '../../../shared/routes/route_exit_guard.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/widgets/vb_button.dart';
+import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 
 /// Una pestaña a la que se puede pasar una línea, como la ofrece su menú.
 typedef JobLineMoveTarget = ({
@@ -2093,6 +2098,8 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
     };
     final jobId = widget.jobId;
     if (jobId != null) {
+      JobNextStepService.shared.addListener(_onNextStepsChanged);
+      unawaited(JobNextStepService.shared.loadJobs([jobId]));
       _requestedChatReviewLinesActionId = widget.chatReviewActionId;
       _chatReviewService = widget.chatReviewService ?? ChatReviewService();
       _chatReviewNotes = ChatReviewNotesController(
@@ -2325,6 +2332,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
     if (exitGuardScope != null) {
       RouteExitGuard.unregister(exitGuardScope, this);
     }
+    JobNextStepService.shared.removeListener(_onNextStepsChanged);
     _unbindWorkspaceCloseGuard();
     _chatReviewNotes
       ?..removeListener(_onChatReviewNotesChanged)
@@ -6589,9 +6597,16 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         );
 
         if (isCompact) {
-          return _buildInlineWorkspaceHeader(
+          final header = _buildInlineWorkspaceHeader(
             theme,
             isEditing: isEditing,
+          );
+          final nextStep = isEditing ? _buildFormNextStep(compact: true) : null;
+          if (nextStep == null) return header;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [header, nextStep],
           );
         }
 
@@ -6692,7 +6707,17 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                       Expanded(
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: _buildHeaderStatusChip(theme),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildHeaderStatusChip(theme),
+                              if (_buildFormNextStep(compact: false)
+                                  case final Widget nextStep) ...[
+                                const SizedBox(width: 12),
+                                Flexible(child: nextStep),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -19322,6 +19347,104 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         ),
       ),
     );
+  }
+
+  JobStepCode? _runningFormStep;
+
+  void _onNextStepsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// El paso que sigue, junto al estado (flujo del trabajo, bloque 1). En el
+  /// teléfono va en su propia fila bajo el encabezado, con el alto táctil.
+  Widget? _buildFormNextStep({required bool compact}) {
+    final job = _existingJob;
+    final jobId = job?.id;
+    if (job == null || jobId == null || job.deletedAt != null) return null;
+    final plan = JobNextStepService.shared.planFor(jobId);
+    if (plan == null || plan.primary == null) return null;
+    final bar = JobNextStepBar(
+      key: ValueKey('job-next-step-bar-form-$jobId'),
+      plan: plan,
+      density: compact ? VbDensity.touch : VbDensity.comfortable,
+      wrap: compact,
+      busyStep: _runningFormStep,
+      onStep: (option, anchor) =>
+          unawaited(_runFormNextStep(job, plan, option, anchor)),
+    );
+    if (!compact) return bar;
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
+      ),
+      child: bar,
+    );
+  }
+
+  Future<void> _runFormNextStep(
+    MechanicJob job,
+    JobNextPlan plan,
+    JobStepOption option,
+    BuildContext anchor,
+  ) async {
+    final jobId = job.id;
+    if (jobId == null || _runningFormStep != null || _jobStatusChanging) {
+      return;
+    }
+    // El estado se cambia sobre lo guardado: con cambios sin guardar, primero
+    // se guarda (igual que el menú de estado).
+    if (_inlineDraftHasUnsavedChanges &&
+        option.step.effect != JobStepEffect.opens) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Cambios sin guardar'),
+          action: _canSaveJob
+              ? SnackBarAction(label: 'Guardar', onPressed: _saveJob)
+              : null,
+        ),
+      );
+      return;
+    }
+    final statusService = context.read<JobStatusService>();
+    setState(() => _runningFormStep = option.step);
+    try {
+      await runJobNextStep(
+        context,
+        jobId: jobId,
+        jobNumber: job.jobNumber,
+        plan: plan,
+        option: option,
+        anchorContext: anchor,
+        // Las líneas del trabajo ya están aquí: se abre su pestaña.
+        navigate: (route) async {
+          if (route.startsWith('/taller/pegas/$jobId')) {
+            _selectWorkbenchTab(_JobWorkbenchTab.products);
+            return null;
+          }
+          return context.push<Object?>(route);
+        },
+        onJobUpdated: (updated) {
+          if (!mounted) return;
+          setState(() {
+            _existingJob = updated;
+            _selectedStatus = updated.status;
+            _selectedCustomStatus =
+                statusService.getStatusById(updated.statusId) ??
+                    _selectedCustomStatus;
+          });
+        },
+        onChanged: () => unawaited(_reloadAfterChatReview()),
+      );
+    } finally {
+      if (mounted) setState(() => _runningFormStep = null);
+    }
   }
 
   /// El menú de estado de la tabla, anclado al estado en escritorio y como

@@ -18,6 +18,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/services/chat_review_service.dart';
+import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/services/job_next_step_service.dart';
+import '../../bikeshop/widgets/job_next_step_bar.dart';
+import '../../bikeshop/widgets/job_next_step_runner.dart';
 import '../../bikeshop/widgets/chat_review_note.dart';
 import '../../purchases/models/purchase_invoice.dart';
 import '../../purchases/services/purchase_service.dart';
@@ -61,6 +65,7 @@ import '../../../shared/services/whatsapp_service.dart';
 import '../../../shared/services/route_share_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
+import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/services/inventory_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/file_download.dart';
@@ -1234,6 +1239,7 @@ class _ChatWindowState extends State<ChatWindow> {
     _messageController.addListener(_onTextChanged);
     _syncChatReviewNotes();
     _syncConversationJobs();
+    JobNextStepService.shared.addListener(_onNextStepsChanged);
   }
 
   ChatReviewNotesController? _chatReviewNotes;
@@ -1291,6 +1297,67 @@ class _ChatWindowState extends State<ChatWindow> {
 
   void _onConversationJobsChanged() {
     if (mounted) setState(() {});
+    // Lo que sigue en los trabajos del chat, cuando cambia cuáles son.
+    final controller = _conversationJobs;
+    if (controller == null) return;
+    final signature =
+        controller.jobs.map((job) => '${job.jobId}:${job.statusId}').join(',');
+    if (signature.isEmpty || signature == _conversationNextStepsSignature) {
+      return;
+    }
+    _conversationNextStepsSignature = signature;
+    unawaited(JobNextStepService.shared
+        .loadJobs(controller.jobs.map((job) => job.jobId)));
+  }
+
+  String? _conversationNextStepsSignature;
+  JobStepCode? _conversationRunningStep;
+
+  void _onNextStepsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// El botón del siguiente paso en la franja: el mismo de la tabla, con el
+  /// número de este chat para «Enviar presupuesto».
+  Widget? _conversationNextStep(ConversationJob job) {
+    final plan = JobNextStepService.shared.planFor(job.jobId);
+    if (plan == null || plan.primary == null) return null;
+    return JobNextStepBar(
+      key: ValueKey('job-next-step-bar-chat-${job.jobId}'),
+      plan: plan,
+      density: widget.compact ? VbDensity.touch : VbDensity.comfortable,
+      wrap: widget.compact,
+      maxExits: widget.compact ? 1 : 2,
+      busyStep: _conversationRunningStep,
+      onStep: (option, anchor) =>
+          unawaited(_runConversationNextStep(job, plan, option, anchor)),
+    );
+  }
+
+  Future<void> _runConversationNextStep(
+    ConversationJob job,
+    JobNextPlan plan,
+    JobStepOption option,
+    BuildContext anchor,
+  ) async {
+    if (_conversationRunningStep != null) return;
+    setState(() => _conversationRunningStep = option.step);
+    final workspace = context.read<WorkspaceManager>();
+    try {
+      await runJobNextStep(
+        context,
+        jobId: job.jobId,
+        jobNumber: job.jobNumber,
+        plan: plan,
+        option: option,
+        anchorContext: anchor,
+        conversationId: _isWhatsAppConversation ? widget.conversation.id : null,
+        navigate: (route) => workspace.pushActiveWorkspace<Object?>(route),
+        onChanged: _reloadConversationJobs,
+      );
+    } finally {
+      if (mounted) setState(() => _conversationRunningStep = null);
+    }
   }
 
   void _reloadConversationJobs() {
@@ -1324,6 +1391,7 @@ class _ChatWindowState extends State<ChatWindow> {
       onStatusTap: (anchor) =>
           unawaited(_openConversationJobStatus(job, anchor)),
       onAction: (action) => unawaited(_runConversationJobAction(job, action)),
+      nextStep: _conversationNextStep(job),
     );
   }
 
@@ -1507,6 +1575,7 @@ class _ChatWindowState extends State<ChatWindow> {
     _conversationJobs
       ?..removeListener(_onConversationJobsChanged)
       ..dispose();
+    JobNextStepService.shared.removeListener(_onNextStepsChanged);
     _composerFocusTimer?.cancel();
     _saveComposerDraft(widget.conversation.id);
     _saveAttachmentDraft(widget.conversation.id);

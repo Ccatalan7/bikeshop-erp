@@ -74,6 +74,7 @@ class JobStatusChange {
     required this.changed,
     this.transitionId,
     this.fromStatusId,
+    this.nextSteps,
   });
 
   final MechanicJob job;
@@ -87,6 +88,10 @@ class JobStatusChange {
 
   /// El estado de antes del cambio.
   final String? fromStatusId;
+
+  /// Lo que sigue ahora, tal como lo devolvió la base (`next_steps`): lo lee
+  /// [JobNextStepService.applyTransitionResponse].
+  final Object? nextSteps;
 
   bool get canUndo =>
       changed &&
@@ -3561,6 +3566,9 @@ class BikeshopService extends ChangeNotifier {
     String? label,
     JobStageMoveReason? reason,
     String? undoesTransitionId,
+    String? step,
+    String? approvalChannel,
+    String? seenStatusId,
   }) {
     final request = MechanicJobStatusTransitionRequest(
       jobId: jobId,
@@ -3569,6 +3577,9 @@ class BikeshopService extends ChangeNotifier {
       reasonCode: reason?.code.code,
       reasonNote: reason?.note,
       undoesTransitionId: undoesTransitionId,
+      step: step,
+      approvalChannel: approvalChannel,
+      seenStatusId: seenStatusId,
     );
     return PendingWorkshopCommand(
       operationKey: request.operationKey,
@@ -4096,6 +4107,11 @@ class BikeshopService extends ChangeNotifier {
   /// volver atrás, cancelar o reabrir; [undoesTransitionId], el cambio que
   /// éste deshace (la base lo acepta si sigue siendo el último y tiene menos
   /// de diez minutos; si no, `job_status_undo_expired`).
+  ///
+  /// El botón del siguiente paso manda además [step], el canal del sí que
+  /// anota el mismo toque ([approvalChannel]) y el estado que veía la persona
+  /// ([seenStatusId]; si otro equipo ya movió el trabajo,
+  /// `job_status_moved`).
   Future<JobStatusChange> changeJobStatus(
     String jobId,
     String statusId, {
@@ -4105,6 +4121,9 @@ class BikeshopService extends ChangeNotifier {
     void Function(List<String> problems)? onBikeFactProblems,
     JobStageMoveReason? reason,
     String? undoesTransitionId,
+    String? step,
+    String? approvalChannel,
+    String? seenStatusId,
   }) async {
     final request = MechanicJobStatusTransitionRequest(
       jobId: jobId,
@@ -4113,6 +4132,9 @@ class BikeshopService extends ChangeNotifier {
       reasonCode: reason?.code.code,
       reasonNote: reason?.note,
       undoesTransitionId: undoesTransitionId,
+      step: step,
+      approvalChannel: approvalChannel,
+      seenStatusId: seenStatusId,
     );
     final cacheLease = _cacheScope.capture();
     final cachedPreviousJob = _cachedJobById(request.jobId);
@@ -4132,6 +4154,9 @@ class BikeshopService extends ChangeNotifier {
           operationKey: request.operationKey,
           reason: reason,
           undoesTransitionId: request.undoesTransitionId,
+          step: request.step,
+          approvalChannel: request.approvalChannel,
+          seenStatusId: request.seenStatusId,
         ),
       );
       if (!run.outcome.wrote) {
@@ -4214,6 +4239,7 @@ class BikeshopService extends ChangeNotifier {
         changed: result.changed,
         transitionId: result.transitionId,
         fromStatusId: result.fromStatusId,
+        nextSteps: result.nextSteps,
       );
     } catch (_) {
       // The server may have committed even when the acknowledgement was lost.

@@ -23,6 +23,7 @@ class ConversationJobStrip extends StatelessWidget {
     this.onOpenJob,
     this.onStatusTap,
     this.onAction,
+    this.nextStep,
   });
 
   /// El trabajo que se muestra.
@@ -42,6 +43,10 @@ class ConversationJobStrip extends StatelessWidget {
   /// Recibe el contexto del estado, para anclar el menú a él.
   final void Function(BuildContext anchorContext)? onStatusTap;
   final ValueChanged<ConversationJobAction>? onAction;
+
+  /// El botón del siguiente paso (flujo del trabajo, bloque 1): con el botón
+  /// encendido en el taller, reemplaza a la acción de la franja.
+  final Widget? nextStep;
 
   @override
   Widget build(BuildContext context) {
@@ -69,15 +74,16 @@ class ConversationJobStrip extends StatelessWidget {
       onTap: onStatusTap,
     );
     final moneyText = money.isEmpty ? null : _MoneyLine(text: money);
-    final actionButton = action == null || onAction == null
-        ? null
-        : VbButton(
-            key: ValueKey('conversation-job-action-${action.name}'),
-            label: action.label,
-            busy: actionBusy,
-            density: compact ? VbDensity.touch : VbDensity.comfortable,
-            onPressed: () => onAction!(action),
-          );
+    final actionButton = nextStep ??
+        (action == null || onAction == null
+            ? null
+            : VbButton(
+                key: ValueKey('conversation-job-action-${action.name}'),
+                label: action.label,
+                busy: actionBusy,
+                density: compact ? VbDensity.touch : VbDensity.comfortable,
+                onPressed: () => onAction!(action),
+              ));
 
     Widget twoRows() => Column(
           mainAxisSize: MainAxisSize.min,
@@ -90,18 +96,25 @@ class ConversationJobStrip extends StatelessWidget {
                 status,
               ],
             ),
-            if (moneyText != null || actionButton != null)
+            if (moneyText != null || (actionButton != null && nextStep == null))
               Padding(
                 padding: EdgeInsets.only(top: compact ? 0 : 4),
                 child: Row(
                   children: [
                     Expanded(child: moneyText ?? const SizedBox.shrink()),
-                    if (actionButton != null) ...[
+                    if (actionButton != null && nextStep == null) ...[
                       const SizedBox(width: 8),
                       actionButton,
                     ],
                   ],
                 ),
+              ),
+            // El siguiente paso va en su fila, a lo ancho: el monto no se
+            // aprieta y las salidas bajan si no caben.
+            if (nextStep != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: Align(alignment: Alignment.centerLeft, child: nextStep),
               ),
           ],
         );

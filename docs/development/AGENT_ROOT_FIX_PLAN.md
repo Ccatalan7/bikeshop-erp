@@ -1847,6 +1847,37 @@ $5.260.058,89 y quedó igual a «Costo inventario» (separación $0,01, la de
 antes); ninguna archivada sigue bajo cero. Falta que las activas se vean en
 Productos para contarlas: un filtro «Bajo cero», con lienzo.
 
+**R-93 · La app trata como guardados 24 lecturas porque las reconoce por el
+nombre (2026-12-14).** `request_safety.dart` decide si un pedido lee o escribe
+por el prefijo del nombre (`get_`, `list_`…) y una lista escrita a mano
+(`_readsWithoutReadName`). Una lectura nueva que se llama `*_v1` cae como
+escritura: si se corta, la pantalla dice «Sin guardar» por algo que nadie
+cambió, y no se reintenta. Medido el 2026-12-14: de 127 funciones que la app
+llama por nombre, trata 98 como escritura, y 24 de esas son `STABLE` en
+producción, o sea lecturas que la base no deja escribir (los correos, el
+directorio de marcas, el detalle de una cotización, `user_tenant_id`…). El
+siguiente paso trajo tres más (`mechanic_job_next_steps_v1`,
+`conversation_jobs_v1`, `mechanic_job_change_context_v1`), que se agregaron a
+la lista: es el síntoma, no el arreglo. Raíz: lo que ya declara la base
+(`STABLE`/`IMMUTABLE`) se repite a mano en la app. Arreglo: que la lista de
+lecturas salga de las migraciones, y una prueba que lea la última definición
+de cada función que la app llama y falle si una `STABLE` no está clasificada
+como lectura, o si una lista de lectura apunta a una `VOLATILE`. Dónde:
+`lib/shared/services/network/request_safety.dart` y su prueba. Liviano.
+
+**R-94 · Seis trabajos dicen dos estados distintos (2026-12-14).** Un trabajo
+guarda su estado dos veces: el texto `mechanic_jobs.status` y el estado elegido
+`status_id`. En PG-00005, PG-00265, PG-00331 (sin `status_id`), PG-00332,
+PG-00360 y PG-00455, creados entre el 2025-11-21 y el 2026-07-08, no coinciden
+(por ejemplo, el texto dice Entregado y el elegido, Terminado). Desde julio
+ninguno nuevo quedó así, pero nada lo impide: un camino que escriba sólo una
+columna vuelve a separarlas. El siguiente paso lee el elegido y, sin él, la
+etapa del texto (`20261215013000`), así que ya no propone «Diagnosticar» a un
+trabajo terminado. Raíz: el mismo hecho en dos columnas. Arreglo: que una
+derive de la otra en un disparador de la base, y alinear los seis con el
+registro de cambios de cada uno (cuál fue el último estado de verdad), por un
+comando con su rastro. Liviano.
+
 ### Cerrado
 
 - 2026-12-14 · **R-92 · Las fotos copiadas en ráfaga quedaban a medias, con la

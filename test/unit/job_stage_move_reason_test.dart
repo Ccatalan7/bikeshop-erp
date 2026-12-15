@@ -121,10 +121,14 @@ void main() {
     });
 
     test('cada código es uno de los que acepta la base', () {
+      // La última versión del comando (20261215003000, el siguiente paso)
+      // agregó «Falló en la prueba».
       final migration = File(
-        'supabase/migrations/20261207170000_job_stage_move_reason_and_undo.sql',
+        'supabase/migrations/20261215003000_job_next_step.sql',
       ).readAsStringSync();
-      final list = RegExp(r"not in \(([^)]*)\)").firstMatch(migration)!;
+      final command = migration.substring(migration
+          .indexOf('create function public.transition_mechanic_job_status_v2'));
+      final list = RegExp(r"not in \(([^)]*)\)").firstMatch(command)!;
       final accepted = RegExp(r"'([a-z_]+)'")
           .allMatches(list.group(1)!)
           .map((m) => m.group(1))
@@ -181,6 +185,26 @@ void main() {
         'p_reason_code': 'reclamo',
         'p_reason_note': 'Pedal izquierdo cambiado',
         'p_undoes_transition_id': 'transition-9',
+      });
+    });
+
+    test('el botón del siguiente paso lleva el paso, el sí y lo que se veía',
+        () {
+      final request = MechanicJobStatusTransitionRequest(
+        jobId: 'job-1',
+        statusId: 'status-2',
+        operationKey: 'op-1',
+        step: 'start',
+        approvalChannel: 'in_person',
+        seenStatusId: 'status-1',
+      );
+      expect(request.toRpcParams(), {
+        'p_job_id': 'job-1',
+        'p_status_id': 'status-2',
+        'p_operation_key': 'op-1',
+        'p_step': 'start',
+        'p_approval_channel': 'in_person',
+        'p_seen_status_id': 'status-1',
       });
     });
 

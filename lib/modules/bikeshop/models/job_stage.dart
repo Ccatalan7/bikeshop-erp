@@ -95,6 +95,8 @@ enum JobStageRulesMode {
 /// `transition_mechanic_job_status_v2`.
 enum JobStageMoveReasonCode {
   pendingWork('trabajo_pendiente', 'Trabajo pendiente'),
+  // «Volver al taller» desde terminado (flujo del trabajo, bloque 1).
+  failedTest('fallo_prueba', 'Falló en la prueba'),
   customerRequest('pedido_cliente', 'Pedido del cliente'),
   complaint('reclamo', 'Reclamo'),
   notApproved('no_aprobo', 'No aprobó'),
