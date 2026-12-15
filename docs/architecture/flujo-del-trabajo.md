@@ -79,5 +79,9 @@ repite un salto, la regla le debe una salida.
 
 ## 4. Primer bloque pendiente
 
-Bloque 2, el presupuesto. Parte por medir con los trabajos reales cuántos
-presupuestos cambian después de enviados y cuántos se reenvían a mano.
+Bloque 2, el presupuesto. Medido el 2026-12-14, en los 90 días anteriores:
+31 trabajos con un presupuesto enviado por WhatsApp (desde el 2026-11-05) y
+34 envíos. Sólo 3 se reenviaron, siempre con el mismo monto; en cambio, 12 de
+los 31 tienen hoy un total distinto del que vio el cliente (4 subieron y 8
+bajaron). Lo que falta es que el cambio se vea y se reenvíe en un toque, no
+otra forma de mandarlo.

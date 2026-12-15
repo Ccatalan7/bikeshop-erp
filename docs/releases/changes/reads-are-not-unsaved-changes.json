@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "reads-are-not-unsaved-changes",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Una lectura cortada ya no dice «Sin guardar»",
+  "summary": "Si la conexión se corta mientras la app lee algo (correos, el stock de un trabajo, una cotización), la pantalla vuelve a pedirlo sola en vez de avisar «Sin guardar» por un cambio que nadie hizo.",
+  "items": [
+    "Sesenta y nueve lecturas que la app trataba como guardados ahora se reintentan solas después de un corte y no muestran «Sin guardar»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "0696b90512002727a2eb5a57101165970581806b2416c5aa8ec4ffb6829facab"
+    }
+  ]
+}
