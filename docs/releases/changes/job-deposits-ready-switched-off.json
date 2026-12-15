@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "job-deposits-ready-switched-off",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "supabase/migrations/20261215230000_job_deposits.sql",
+      "sha256": "37e15da33ee85c7b8cb4c7bc6d7a99db0297993f588075465b6cd49cef208c54"
+    },
+    {
+      "path": "scripts/db/accounting_integrity.sql",
+      "sha256": "f682f531d46a481e5a6548cf578f1021988b901983991438f6ed73f215e802a3"
+    }
+  ]
+}

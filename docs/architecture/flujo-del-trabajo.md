@@ -334,3 +334,24 @@ al cliente. Reemplaza al menú de estados, así que va recién cuando el botón
 esté probado («no toca el menú de hoy hasta que esté probado»). Después,
 Claude en la operación: aprieta los mismos botones que un coworker, con su
 nombre en el registro y con «Deshacer».
+
+## Tramo 4, el abono: en la base y apagado (2026-12-15)
+
+`20261215230000_job_deposits.sql` está en producción con
+`company_settings.job_deposits_mode` en `off`: nada cambia hasta prenderlo.
+
+- **Prendido**, lo que se cobra con el trabajo sin terminar es un abono: el pago
+  se registra ese día, la factura sigue en borrador, el trabajo se sigue
+  editando y el dinero queda en 2140 «Anticipos de Clientes». «Terminar» o
+  «Entregar» confirman la factura con el abono aplicado
+  (`sales_payment_applications`). Volver, cancelar y «Deshacer» no lo pierden.
+- **Ensayado** en `begin … rollback` con siete trabajos reales: los cuadres no
+  cambiaron y los anticipos igualaron a los abonos en espera. `just
+  db-accounting` lo sigue comparando.
+- **Falta la pantalla antes de prenderlo:** «Abonado» y «Pagado» sobre un
+  borrador, «Revisar: con abono» en un cancelado, el nombre del asiento en el
+  diario y `chat_review_lookup`. Se prende cuando el Mac del taller tenga esa
+  versión (`workshop_command_attempts.app_version`).
+- **Límite conocido:** un abono se devuelve eliminando el pago; no hay un
+  reembolso con su propia fecha. En 180 días ningún trabajo cancelado tenía
+  pagos.

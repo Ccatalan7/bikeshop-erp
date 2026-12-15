@@ -28,6 +28,25 @@ sale_pay as (
   select p.tenant_id, p.invoice_id, sum(p.amount) as paid, count(*) as n
   from public.sales_payments p where p.deleted_at is null group by 1, 2
 ),
+-- Lo abonado por un trabajo sin terminar (20261215230000): el dinero está en
+-- «Anticipos de Clientes» (2140) mientras su factura siga sin confirmar, y sale
+-- de ahí al confirmarla.
+deposit_owed as (
+  select p.tenant_id, sum(p.amount) as amount
+  from public.sales_payments p
+  join public.sales_invoices si on si.tenant_id = p.tenant_id and si.id = p.invoice_id
+  where p.deleted_at is null
+    and not exists (select 1 from sale_posted posted
+      where posted.tenant_id = si.tenant_id and posted.id = si.id)
+  group by 1
+),
+deposit_booked as (
+  select l.tenant_id, sum(l.credit_amount - l.debit_amount) as amount
+  from public.journal_lines l
+  join public.journal_entries e on e.id = l.entry_id and e.tenant_id = l.tenant_id
+  where l.account_code = '2140' and lower(e.status) = 'posted'
+  group by 1
+),
 reversed as (
   select r.tenant_id, r.reversal_of_id as id
   from public.journal_entries r where r.reversal_of_id is not null
@@ -102,8 +121,14 @@ finding(check_name, tenant_id, document) as (
   select 'venta: pagado distinto de sus pagos', si.tenant_id, si.invoice_number
   from public.sales_invoices si
   left join sale_pay p on p.tenant_id = si.tenant_id and p.invoice_id = si.id
-  where lower(si.status) not in ('draft', 'borrador')
-    and abs(si.paid_amount - coalesce(p.paid, 0)) > 0.5
+  where abs(coalesce(si.paid_amount, 0) - coalesce(p.paid, 0)) > 0.5
+  union all
+  select 'anticipos de clientes (2140) distintos de lo abonado sin terminar',
+         coalesce(booked.tenant_id, owed.tenant_id),
+         'libro ' || coalesce(booked.amount, 0)::bigint || ', abonos ' || coalesce(owed.amount, 0)::bigint
+  from deposit_booked booked
+  full join deposit_owed owed on owed.tenant_id = booked.tenant_id
+  where abs(coalesce(booked.amount, 0) - coalesce(owed.amount, 0)) > 0.5
   union all
   select 'venta cobrada de más', si.tenant_id, si.invoice_number
   from public.sales_invoices si
