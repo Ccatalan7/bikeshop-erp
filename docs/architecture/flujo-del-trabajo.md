@@ -221,15 +221,17 @@ en la misma transacción:
 - No se gastó ningún número de trabajo, factura ni asiento.
 
 **Lo que falta del tramo (1b).** Un sí que llega con el trabajo ya terminado
-por el «Aprobado» del menú de la tabla, el botón de WhatsApp, el portal o la
-revisión de chats no factura en ese momento: el trabajo queda en «Revisar:
-sin factura» y se factura al cobrar.
+por el botón de WhatsApp, el portal o la revisión de chats no factura en ese
+momento: el trabajo queda en «Revisar: sin factura» y se factura al cobrar.
 - **Cifras.** De los dos sí tardíos de la semana en sombra, PG-00735 entró
-  por ese «Aprobado» viejo y PG-00755 por la app. De 20 sí en 14 días, 12
-  llegaron por el botón de WhatsApp, todos antes de terminar.
-- **El arreglo de raíz.** Un solo comando para el sí: la tabla deja el
-  «Aprobado» viejo por «Registrar aprobación», que ya factura. WhatsApp y el
-  portal llaman la puerta al final de su comando, nunca desde un disparador.
+  por el «Aprobado» viejo de la tabla y PG-00755 por la app. Ese «Aprobado»
+  ya no existe: desde la B1.4 (2026-12-09) la tabla registra el sí con
+  «Registrar aprobación», que factura, y el último sí por el camino viejo
+  (`erp`) es del 2026-12-07. De 20 sí en 14 días, 12 llegaron por el botón de
+  WhatsApp, todos antes de terminar.
+- **El arreglo de raíz.** Un solo comando para el sí: WhatsApp y el portal
+  llaman la puerta al final de su comando, nunca desde un disparador ni a
+  mitad de él (el comando sigue usando el trabajo después de anotar el sí).
 
 **Lo que cambia en el taller.** Con la factura confirmada al terminar, el
 formulario protege productos y precios, que se corrigen desde la factura (ella

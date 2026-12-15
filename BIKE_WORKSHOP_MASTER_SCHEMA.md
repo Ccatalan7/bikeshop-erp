@@ -4950,10 +4950,12 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   **Todavía no** factura en el momento un sí que llega por
   `transition_mechanic_job_quotation`, con el trabajo ya terminado. Esos
   caminos son:
-  - el «Aprobado» del menú de cotización de la tabla;
   - el botón de WhatsApp;
   - el portal;
   - la revisión de chats.
+
+  La tabla ya no aprueba por ese camino: desde la B1.4 (2026-12-09) usa
+  «Registrar aprobación» (`register_mechanic_job_approval_v1`).
 
   Ese trabajo queda en «Revisar: sin factura» y se factura al cobrar.
 
