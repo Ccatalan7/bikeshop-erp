@@ -1,6 +1,7 @@
 # Flujo del trabajo, de raíz
 
-Estado: activo, desde el 2026-12-14. Bloque 1 aplicado y prendido.
+Estado: activo, desde el 2026-12-14. Bloques 1 y 2 publicados (1.0.110 y
+1.0.111); bloque 3, «Recibir», construido el 2026-12-15.
 Diseño: lienzo de Claude Design «Flujo del trabajo, de raíz» (Hoy, Corregido,
 Qué cambia y Paso a paso), aprobado entero por el dueño el 2026-12-14.
 Sigue a `docs/architecture/ciclo-del-trabajo-por-etapas.md` (etapas, aprobación
@@ -35,8 +36,8 @@ cobrar). Este archivo es el plan escrito y el registro de su ejecución.
 |---|---|---|
 | 1 | El siguiente paso: un botón por trabajo, en la tabla, el teléfono, el formulario y el chat | Aplicado y prendido el 2026-12-14 |
 | 2 | El presupuesto: versiones, «Reenviar» cuando cambió, una sola aprobación | Versiones en la base y en pantalla el 2026-12-15; falta la casilla del sí y bajar el PDF de una versión |
-| 3 | El comienzo: «Nuevo trabajo» y los trabajos abiertos que figuran como cotización | Pendiente |
-| 4 | La factura y el abono | Pendiente |
+| 3 | El comienzo: «Recibir» en vez del formulario completo, con el sí del mesón | Construido el 2026-12-15, con su interruptor |
+| 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Pendiente |
 
 Cada bloque trae su interruptor, parte en sombra cuando cambia lo que hace el
 taller, y se verifica con los trabajos reales antes de prenderlo.
@@ -77,7 +78,7 @@ el 27,6 %, casi siempre un salto de varios pasos. La revisión de la primera
 semana con el botón prendido compara esas cifras y mira los «distinto»: si se
 repite un salto, la regla le debe una salida.
 
-## 4. Primer bloque pendiente
+## 4. Bloque 2: el presupuesto
 
 Bloque 2, el presupuesto. Medido el 2026-12-14, en los 90 días anteriores:
 31 trabajos con un presupuesto enviado por WhatsApp (desde el 2026-11-05) y
@@ -117,7 +118,45 @@ enviados se rehízo de sus mensajes. El diseño de la pantalla es el tablero
 `approved_by_customer` se lea del hecho y poder bajar el PDF de una versión
 anterior (lo que dibuja el PDF ya queda guardado).
 
-## 5. Después de los cuatro bloques
+## 5. Bloque 3: así parte un trabajo
+
+Medido el 2026-12-15, los trabajos creados en los 90 días anteriores: 168
+nacieron como presupuesto con bicicleta, 15 como componente, 3 como cotización
+sin objeto, 2 como garantía y 1 como «Facturar ahora». Ninguno como «Venta /
+cobro». De 237 trabajos en 120 días, 5 tenían una entrega comprometida. Los
+componentes recibidos en un año: rueda trasera 12, rueda delantera 5, cámara 2.
+El aviso «Trabajo recibido» no salió por falta de celular 9 veces en 90 días
+(`no_mobile`).
+
+Hecho, según el tablero «Así parte un trabajo» del lienzo:
+
+- «Recibir» es el modo de alta del formulario de siempre, no otra pantalla: el
+  mismo guardado (`_saveJob`), el mismo editor de líneas y las mismas reglas.
+  Pregunta quién es, qué deja (Bicicleta, Componente, Sólo cotiza, Garantía),
+  qué pide y el presupuesto. El tipo lo decide «Deja» y el documento no se
+  elige: todo trabajo nace con su presupuesto.
+- «Aprobó en el mesón» anota el sí en persona después de las líneas; el bloque
+  1 deja el trabajo en COMENZAR. Ensayado en producción dentro de `begin …
+  rollback`: alta en Pendiente, sí en persona, presupuesto aprobado y COMENZAR.
+  El aviso «Trabajo recibido» lo encola cada minuto el proceso de avisos desde
+  el recibo del alta, y COMENZAR no lo descarta.
+- «Sin celular» se ve al elegir al cliente, con «Agregar celular», que guarda
+  sólo el teléfono.
+- «Nuevo trabajo» de la tabla ya no pregunta el tipo, y «Venta / cobro» sale del
+  alta.
+- Interruptor `company_settings.job_intake_mode`: con `on` abre «Recibir»;
+  apagado, sin fila o sin poder leerlo, el formulario de antes. Se prendió el
+  2026-12-15; las versiones anteriores de la app no lo leen.
+
+Decisión que no estaba en el lienzo: **el tipo del trabajo va con el bloque
+4.** Los 12 trabajos abiertos con bicicleta que figuran como cotización lo
+están porque el tipo pasa de cotización a servicio al facturar
+(`convert_mechanic_job_to_billable_service_internal`). Ese momento es el que
+rehace el bloque 4 (la factura nace al terminar), y 52 funciones de la base
+leen `workflow_kind = 'quotation'` como «presupuesto todavía sin factura». Se
+cambian juntos, con la prueba de los reportes antes y después.
+
+## 6. Después de los cuatro bloques
 
 El lienzo también aprobó «La fila abierta»: «⋯» abre la fila en su sitio, sin
 menú flotante, con las etapas ordenadas (atrás, aquí, adelante), las esperas

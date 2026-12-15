@@ -20,6 +20,7 @@ import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/vb_money_text.dart';
 import '../../../shared/widgets/product_autocomplete_field.dart';
 import '../../../shared/widgets/smart_product_field.dart';
 import '../../../shared/widgets/line_row_wrapper.dart';
@@ -84,6 +85,10 @@ import '../widgets/job_next_step_bar.dart';
 import '../widgets/job_next_step_runner.dart';
 import '../services/job_next_step_service.dart';
 import '../services/job_quote_versions_service.dart';
+import '../models/job_intake.dart';
+import '../services/job_intake_service.dart';
+import '../widgets/job_intake_parts.dart';
+import '../../crm/services/client_data_draft.dart';
 import '../models/job_next_step.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/bikeshop_models.dart';
@@ -1929,6 +1934,25 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
   final JobLineStockService _jobLineStockService = JobLineStockService();
   Map<String, JobLineStock> _jobLineStock = const {};
   final JobApprovalService _jobApprovalService = JobApprovalService();
+
+  /// «Recibir» (flujo del trabajo, bloque 3): con el interruptor del taller
+  /// prendido, un trabajo nuevo se abre con la ficha del mesón —quién es, qué
+  /// deja, qué pide y su presupuesto— en vez del formulario completo. El
+  /// guardado es el mismo ([_saveJob]).
+  JobIntakeMode _intakeMode = JobIntakeService.shared.mode;
+  JobIntakeApproval _intakeApproval = JobIntakeApproval.toSend;
+  Map<String, int> _intakeSubjectUsage = const {};
+  bool _intakeAddingPhone = false;
+
+  /// La llave del sí del mesón: un segundo intento del mismo alta no lo
+  /// anota dos veces.
+  String? _intakeApprovalOperationKey;
+
+  bool get _showsIntakeLayout =>
+      widget.jobId == null && _intakeMode == JobIntakeMode.on;
+
+  JobIntakeLeaves get _intakeLeaves => JobIntakeLeaves.fromJobType(_jobType);
+
   DateTime? _quotationValidUntil = DateTime.now().add(const Duration(days: 30));
 
   bool get _isServiceBudget =>
@@ -1995,6 +2019,10 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
       GlobalKey(debugLabel: 'mechanic-job-customer');
   final GlobalKey _costSummarySectionKey =
       GlobalKey(debugLabel: 'mechanic-job-cost-summary');
+
+  /// El presupuesto de «Recibir»: ahí lleva un problema de las líneas.
+  final GlobalKey _intakeBudgetSectionKey =
+      GlobalKey(debugLabel: 'mechanic-job-intake-budget');
 
   // Image handling
   List<String> _imageUrls = [];
@@ -2165,7 +2193,6 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
       (index) => _systemOfLine(items[index]),
     );
     final showHeaders = groups.length > 1;
-    final money = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
     var number = 0;
     Widget spaced(Widget child) => mobileLayout
         ? Padding(padding: const EdgeInsets.only(bottom: 10), child: child)
@@ -2177,7 +2204,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
             key: ValueKey('job_line_group_${group.system.name}'),
             label: group.system.label,
             lineCount: group.lines.length,
-            subtotal: money.format(group.lines.fold<double>(
+            subtotal: VbMoneyText.formatClp(group.lines.fold<double>(
               0,
               (sum, index) =>
                   sum + items[index].quantity * items[index].unitPrice,
@@ -2433,12 +2460,19 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
                     .toList(),
               )
             : inventoryService.getProductsByType(ProductType.service),
+        // «Recibir»: el interruptor y los componentes que más se reciben.
+        // Ninguna de las dos lecturas falla: sin ellas abre el formulario
+        // de antes o queda sólo «Otro».
+        JobIntakeService.shared.load(),
+        JobIntakeService.shared.subjectUsage(),
       ]);
       if (!mounted || loadGeneration != _initialLoadGeneration) return;
 
       List<Customer> customers = results[0] as List<Customer>;
       List<Product> products = results[1] as List<Product>;
       final subjects = results[3] as List<JobSubject>;
+      final intakeMode = results[5] as JobIntakeMode;
+      final intakeSubjectUsage = results[6] as Map<String, int>;
 
       final targetCustomerId = widget.customerId;
       if (targetCustomerId != null) {
@@ -2465,6 +2499,8 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
           _serviceProducts = serviceProducts;
           _customStatuses = customStatuses;
           _availableSubjects = subjects;
+          _intakeMode = intakeMode;
+          _intakeSubjectUsage = intakeSubjectUsage;
           if (_customStatuses.isNotEmpty && _selectedCustomStatus == null) {
             _selectedCustomStatus = _customStatuses.firstWhere(
               (s) => s.phase == StatusPhase.todo,
@@ -2485,6 +2521,14 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
               _quotationValidUntil = null;
             }
           }
+          // Una venta ya no nace en el taller: va al punto de venta. Con
+          // «Recibir», un alta que llegara como venta parte como bicicleta.
+          if (_showsIntakeLayout && _jobType == JobType.sale) {
+            _jobType = JobType.service;
+            _serviceCommercialPath = ServiceCommercialPath.budgetFirst;
+            _quotationStatus = QuotationStatus.pending;
+            _quotationValidUntil = DateTime.now().add(const Duration(days: 30));
+          }
         });
       }
 
@@ -2498,6 +2542,8 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
               initialBike.isActive &&
               initialBike.customerId == customer.id) {
             _addBikeTab(initialBike);
+          } else {
+            _selectIntakeOnlyBike();
           }
         }
       }
@@ -4876,9 +4922,16 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      // En «Recibir» las líneas y el total van en el presupuesto, y «Deja»
+      // ocupa el lugar del área de trabajo.
+      final intake = _showsIntakeLayout;
       final targetContext = switch (owner) {
         _MechanicJobFormIssueOwner.customer =>
           _customerSectionKey.currentContext,
+        _MechanicJobFormIssueOwner.products when intake =>
+          _intakeBudgetSectionKey.currentContext,
+        _MechanicJobFormIssueOwner.costSummary when intake =>
+          _intakeBudgetSectionKey.currentContext,
         _MechanicJobFormIssueOwner.general ||
         _MechanicJobFormIssueOwner.products =>
           _workbenchSectionKey.currentContext,
@@ -6067,6 +6120,13 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
         }
       }
 
+      // El sí del mesón («Recibir», flujo del trabajo bloque 3), después del
+      // estado y de las líneas: aprueba lo que se recibió y el trabajo entra
+      // a la cola del taller. Si no se anota, el trabajo queda recibido.
+      final counterApprovalNotice = widget.jobId == null
+          ? await _registerIntakeCounterApproval(jobId)
+          : null;
+
       // Refresh bicycle memory only after the guarded commercial phase. When a
       // payment exists, this reads the persisted job aggregate; it does not
       // rewrite job lines from the invoice. Un trabajo terminado escribe aquí
@@ -6095,7 +6155,11 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
         }
         final savedLabel = widget.jobId != null
             ? 'Trabajo actualizado correctamente'
-            : 'Trabajo creado correctamente';
+            : _showsIntakeLayout
+                ? (_intakeLeaves == JobIntakeLeaves.quoteOnly
+                    ? 'Cotización guardada'
+                    : 'Trabajo recibido')
+                : 'Trabajo creado correctamente';
         _captureInlineDraftBaseline();
         _draftScope.currentState?.markSaved();
         if (bikeFactProblems.isEmpty) {
@@ -6118,6 +6182,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
           if (warrantyDecisionPendingNotice != null)
             warrantyDecisionPendingNotice,
           if (statusPendingNotice != null) statusPendingNotice,
+          if (counterApprovalNotice != null) counterApprovalNotice,
         ];
         if (pendingNotices.isNotEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -6372,13 +6437,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     return '#${id.substring(0, 8)}';
   }
 
-  String _formatJobCurrency(double amount) {
-    return NumberFormat.currency(
-      locale: 'es_CL',
-      symbol: r'$',
-      decimalDigits: 0,
-    ).format(amount);
-  }
+  // La plata se escribe con su dueño, `VbMoneyText.formatClp` («$25.000»).
+  String _formatJobCurrency(double amount) => VbMoneyText.formatClp(amount);
 
   Future<void> _confirmDeleteBike(Bike bike) async {
     final confirmed = await showDialog<bool>(
@@ -6505,14 +6565,25 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         key: _formKey,
         child: Column(
           children: [
-            _buildHeader(theme),
+            if (_showsIntakeLayout)
+              _buildIntakeHeader(theme)
+            else
+              _buildHeader(theme),
             Expanded(
               child: _isLoading
                   ? const Center(child: BrandedLoading())
                   : _existingJobLoadError != null
                       ? _buildExistingJobLoadFailure(theme)
-                      : _buildForm(theme),
+                      : _showsIntakeLayout
+                          ? _buildIntakeForm(theme)
+                          : _buildForm(theme),
             ),
+            if (_showsIntakeLayout &&
+                !_isLoading &&
+                MechanicJobResponsivePolicy.usesCompactComposition(
+                  ResponsiveViewport.widthOf(context),
+                ))
+              _buildIntakeBottomBar(theme),
           ],
         ),
       ),
@@ -7417,6 +7488,628 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         }
       },
     );
+  }
+
+  // ============================================================
+  // «RECIBIR» (flujo del trabajo, bloque 3)
+  // ============================================================
+  //
+  // El modo de alta con el interruptor `job_intake_mode` prendido: lo que
+  // pasa en el mesón, en ese orden. Quién es, qué deja, qué pide y su
+  // presupuesto, con el sí si lo dio ahí. El tipo y el documento no se
+  // eligen: «Deja» decide el tipo y todo trabajo nace con su presupuesto. El
+  // estado, la ficha completa, el diagnóstico y los adjuntos siguen en el
+  // trabajo abierto. Guarda con [_saveJob], el mismo de siempre.
+
+  bool get _intakeCompact => MechanicJobResponsivePolicy.usesCompactComposition(
+        ResponsiveViewport.widthOf(context),
+      );
+
+  Widget _buildIntakeHeader(ThemeData theme) {
+    final compact = _intakeCompact;
+    final roles = VinabikeThemeRoles.of(context);
+    return Container(
+      padding: EdgeInsets.fromLTRB(compact ? 4 : 24, compact ? 4 : 16,
+          compact ? 16 : 24, compact ? 4 : 16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(bottom: BorderSide(color: roles.hairline)),
+      ),
+      child: Row(
+        children: [
+          if (compact)
+            IconButton(
+              key: const ValueKey('job-intake-close'),
+              tooltip: 'Cancelar',
+              onPressed: _isSaving ? null : _handleCancel,
+              icon: const Icon(Icons.close),
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            ),
+          Text(
+            'Recibir',
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            jobIntakeHeaderDate(_selectedArrivalDate),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIntakeForm(ThemeData theme) {
+    final compact = _intakeCompact;
+    final sections = <Widget>[
+      _buildIntakeCustomerSection(theme, compact: compact),
+      _buildIntakeLeavesSection(theme, compact: compact),
+      _buildIntakeRequestSection(theme, compact: compact),
+      _buildIntakeBudgetSection(theme, compact: compact),
+    ];
+    if (compact) {
+      return ColoredBox(
+        color: theme.colorScheme.surface,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: sections,
+          ),
+        ),
+      );
+    }
+    final roles = VinabikeThemeRoles.of(context);
+    return ColoredBox(
+      color: theme.colorScheme.surfaceContainerLow,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: roles.hairline),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(30, 8, 30, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...sections,
+                    _buildIntakeActions(theme),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIntakeCustomerSection(
+    ThemeData theme, {
+    required bool compact,
+  }) {
+    final scheme = theme.colorScheme;
+    final customer = _selectedCustomer;
+    final phone = customer?.phone?.trim();
+    final hasPhone = jobIntakeHasReachablePhone(phone);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    return KeyedSubtree(
+      key: _customerSectionKey,
+      child: JobIntakeSection(
+        label: 'Cliente',
+        first: true,
+        children: [
+          JobIntakeField(
+            key: const ValueKey('mechanic-job-customer-selector'),
+            onTap: _isSaving ? null : _pickIntakeCustomer,
+            error: _hasAttemptedSave && customer == null,
+            semanticLabel: customer == null
+                ? 'Elegir cliente'
+                : 'Cliente ${customer.name}',
+            trailing: Icon(
+              Icons.unfold_more_rounded,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+            child: customer == null
+                ? Text('Elegir cliente', style: muted)
+                : Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        customer.name,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (hasPhone) Text(phone!, style: muted),
+                    ],
+                  ),
+          ),
+          if (customer != null && !hasPhone)
+            _buildIntakeNoPhone(theme, compact: compact),
+          if (customer != null && _intakeLeaves == JobIntakeLeaves.bike)
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final bike in _bikes)
+                  JobIntakeChip(
+                    key: ValueKey('job-intake-bike-${bike.id}'),
+                    label: bike.displayName,
+                    icon: Icons.pedal_bike_outlined,
+                    selected: _bikeTabs.any((tab) => tab.bike?.id == bike.id),
+                    touch: compact,
+                    onTap: _isSaving ? null : () => _toggleIntakeBike(bike),
+                  ),
+                JobIntakeChip(
+                  key: const ValueKey('job-intake-bike-new'),
+                  label:
+                      _bikes.isEmpty ? 'Agregar bicicleta' : 'Otra bicicleta',
+                  icon: Icons.add,
+                  selected: false,
+                  touch: compact,
+                  onTap: _isSaving ? null : _addIntakeBike,
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIntakeNoPhone(ThemeData theme, {required bool compact}) {
+    final tone = VinabikeThemeRoles.of(context).warning;
+    return Container(
+      key: const ValueKey('job-intake-no-phone'),
+      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: tone.container,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tone.border),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.phone_disabled_outlined,
+              size: 18, color: tone.onContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Sin celular · sin avisos por WhatsApp',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: tone.onContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          VbButton(
+            key: const ValueKey('job-intake-add-phone'),
+            label: 'Agregar celular',
+            variant: VbButtonVariant.text,
+            density: compact ? VbDensity.touch : VbDensity.comfortable,
+            busy: _intakeAddingPhone,
+            onPressed: _intakeAddingPhone || _isSaving ? null : _addIntakePhone,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIntakeLeavesSection(ThemeData theme, {required bool compact}) {
+    final leaves = _intakeLeaves;
+    return KeyedSubtree(
+      key: _workbenchSectionKey,
+      child: JobIntakeSection(
+        label: 'Deja',
+        children: [
+          JobIntakeTabs<JobIntakeLeaves>(
+            values: JobIntakeLeaves.values,
+            selected: leaves,
+            labelOf: (value) => value.label,
+            touch: compact,
+            keyOf: (value) => ValueKey('job-intake-leaves-${value.name}'),
+            onSelected: _isSaving
+                ? null
+                : (value) => unawaited(_selectIntakeLeaves(value)),
+          ),
+          if (leaves == JobIntakeLeaves.component)
+            ..._buildIntakeComponentChoice(theme, compact: compact),
+          if (leaves == JobIntakeLeaves.warranty) _buildWarrantySection(),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildIntakeComponentChoice(
+    ThemeData theme, {
+    required bool compact,
+  }) {
+    final top = jobIntakeTopSubjects(_availableSubjects, _intakeSubjectUsage);
+    final selected = _selectedSubject;
+    final selectedOutsideTop =
+        selected != null && !top.any((subject) => subject.id == selected.id);
+    return [
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final subject in top)
+            JobIntakeChip(
+              key: ValueKey('job-intake-subject-${subject.id}'),
+              label: subject.name,
+              selected: selected?.id == subject.id,
+              touch: compact,
+              onTap: _isSaving
+                  ? null
+                  : () => setState(() => _selectedSubject =
+                      selected?.id == subject.id ? null : subject),
+            ),
+          if (selectedOutsideTop)
+            JobIntakeChip(
+              label: selected.name,
+              selected: true,
+              touch: compact,
+              onTap: _isSaving
+                  ? null
+                  : () => setState(() => _selectedSubject = null),
+            ),
+          JobIntakeChip(
+            key: const ValueKey('job-intake-subject-other'),
+            label: 'Otro',
+            icon: Icons.search,
+            selected: false,
+            touch: compact,
+            onTap: _isSaving ? null : _showSubjectSearchPicker,
+          ),
+        ],
+      ),
+      TextField(
+        key: const ValueKey('job-intake-subject-notes'),
+        controller: _subjectNotesController,
+        minLines: 1,
+        maxLines: 3,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          hintText: 'Detalle del componente',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildIntakeRequestSection(ThemeData theme, {required bool compact}) {
+    final leaves = _intakeLeaves;
+    final nextDay = jobIntakeNextWorkshopDay(DateTime.now());
+    final deadline = _selectedDeadline;
+    final isNextDay = jobIntakeSameDay(deadline, nextDay);
+    final isOther = deadline != null && !isNextDay;
+    return JobIntakeSection(
+      label: 'Pide',
+      children: [
+        TextFormField(
+          key: const ValueKey('job-intake-request'),
+          controller: _clientRequestController,
+          minLines: 2,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            hintText: leaves == JobIntakeLeaves.quoteOnly
+                ? 'Qué cotiza'
+                : 'Lo que pide el cliente',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+        if (leaves != JobIntakeLeaves.quoteOnly)
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Entrega',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              JobIntakeChip(
+                key: const ValueKey('job-intake-deadline-none'),
+                label: 'Sin fecha',
+                selected: deadline == null,
+                touch: compact,
+                onTap: _isSaving
+                    ? null
+                    : () => setState(() => _selectedDeadline = null),
+              ),
+              JobIntakeChip(
+                key: const ValueKey('job-intake-deadline-next'),
+                label: jobIntakeDayLabel(nextDay),
+                selected: isNextDay,
+                touch: compact,
+                onTap: _isSaving
+                    ? null
+                    : () => setState(() => _selectedDeadline = nextDay),
+              ),
+              JobIntakeChip(
+                key: const ValueKey('job-intake-deadline-other'),
+                label: isOther ? jobIntakeDayLabel(deadline.toLocal()) : 'Otra',
+                icon: Icons.event_outlined,
+                selected: isOther,
+                touch: compact,
+                onTap: _isSaving ? null : _pickIntakeDeadline,
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildIntakeBudgetSection(ThemeData theme, {required bool compact}) {
+    final leaves = _intakeLeaves;
+    final physicalBikes =
+        _bikeTabs.where((tab) => !tab.isGeneralTab && tab.bike != null).length;
+    final total = _total;
+    return KeyedSubtree(
+      key: _intakeBudgetSectionKey,
+      child: JobIntakeSection(
+        label:
+            leaves == JobIntakeLeaves.quoteOnly ? 'Cotización' : 'Presupuesto',
+        trailing: Text(
+          VbMoneyText.formatClp(total),
+          key: const ValueKey('job-intake-total'),
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        children: [
+          if (physicalBikes > 1) _buildInlineBikeTabs(theme),
+          FormDraftSkip(child: _buildPartsSection()),
+          if (leaves.takesCounterApproval)
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Aprobación',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                for (final choice in JobIntakeApproval.values)
+                  JobIntakeChip(
+                    key: ValueKey('job-intake-approval-${choice.name}'),
+                    label: choice.label,
+                    selected: _intakeApproval == choice,
+                    touch: compact,
+                    // Sin líneas no hay qué aprobar.
+                    onTap: _isSaving ||
+                            (choice == JobIntakeApproval.atCounter &&
+                                total <= 0)
+                        ? null
+                        : () => setState(() => _intakeApproval = choice),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIntakeActions(ThemeData theme) {
+    final roles = VinabikeThemeRoles.of(context);
+    return Container(
+      padding: const EdgeInsets.only(top: 20),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: roles.hairline)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          VbButton(
+            label: 'Cancelar',
+            variant: VbButtonVariant.text,
+            onPressed: _isSaving ? null : _handleCancel,
+          ),
+          const SizedBox(width: 12),
+          VbButton(
+            key: const ValueKey('job-intake-submit'),
+            label: _intakeLeaves.submitLabel,
+            busy: _isSaving,
+            onPressed: _canSaveJob && !_isSaving ? _submitIntake : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// En el teléfono el botón queda abajo, siempre a mano, con el total.
+  Widget _buildIntakeBottomBar(ThemeData theme) {
+    final roles = VinabikeThemeRoles.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: roles.hairline)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  VbMoneyText.formatClp(_total),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              VbButton(
+                key: const ValueKey('job-intake-submit'),
+                label: _intakeLeaves.submitLabel,
+                density: VbDensity.touch,
+                busy: _isSaving,
+                onPressed: _canSaveJob && !_isSaving ? _submitIntake : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickIntakeCustomer() async {
+    await _showCustomerSelector();
+    if (!mounted) return;
+    _selectIntakeOnlyBike();
+  }
+
+  /// Un cliente con una sola bici la deja elegida: es la que trae.
+  void _selectIntakeOnlyBike() {
+    if (!_showsIntakeLayout ||
+        _intakeLeaves != JobIntakeLeaves.bike ||
+        _hasPhysicalBikeTabs) {
+      return;
+    }
+    final active = _bikes.where((bike) => bike.isActive).toList();
+    if (active.length == 1) _addBikeTab(active.single);
+  }
+
+  void _toggleIntakeBike(Bike bike) {
+    final index = _bikeTabs.indexWhere((tab) => tab.bike?.id == bike.id);
+    if (index == -1) {
+      _addBikeTab(bike);
+    } else {
+      _removeBikeTab(index);
+    }
+  }
+
+  Future<void> _addIntakeBike() async {
+    final newBike = await _openBikeDialog(selectSavedBike: true);
+    if (!mounted || newBike == null) return;
+    _addBikeTab(newBike);
+  }
+
+  Future<void> _selectIntakeLeaves(JobIntakeLeaves leaves) async {
+    if (leaves == _intakeLeaves) return;
+    await _selectJobType(leaves.jobType);
+    if (!mounted || _intakeLeaves != leaves) return;
+    if (!leaves.takesCounterApproval &&
+        _intakeApproval != JobIntakeApproval.toSend) {
+      setState(() => _intakeApproval = JobIntakeApproval.toSend);
+    }
+    _selectIntakeOnlyBike();
+  }
+
+  Future<void> _pickIntakeDeadline() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _selectedDeadline?.toLocal() ??
+          jobIntakeNextWorkshopDay(now).add(const Duration(days: 1)),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date != null && mounted) setState(() => _selectedDeadline = date);
+  }
+
+  Future<void> _addIntakePhone() async {
+    final customer = _selectedCustomer;
+    final customerId = customer?.id;
+    if (customer == null || customerId == null) return;
+    final phone = await showDialog<String>(
+      context: context,
+      builder: (_) => _IntakePhoneDialog(customerName: customer.name),
+    );
+    if (phone == null || !jobIntakeHasReachablePhone(phone) || !mounted) {
+      return;
+    }
+    final customerService = context.read<CustomerService>();
+    final danger = VinabikeThemeRoles.of(context).danger.accent;
+    setState(() => _intakeAddingPhone = true);
+    try {
+      final record = await customerService.getClientRecord(customerId);
+      if (record == null) throw const ClientDataStaleException();
+      final draft = ClientDataDraft(record)..set(ClientDataField.phone, phone);
+      final saved = await customerService.saveClientData(draft);
+      if (!mounted) return;
+      setState(() {
+        final updated = customer.copyWith(phone: saved.phone);
+        if (_selectedCustomer?.id == customerId) _selectedCustomer = updated;
+        final index = _customers.indexWhere((item) => item.id == customerId);
+        if (index >= 0) _customers[index] = updated;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ClientDataSaveException
+                ? error.message
+                : 'El celular no se guardó: $error',
+          ),
+          backgroundColor: danger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _intakeAddingPhone = false);
+    }
+  }
+
+  Future<void> _submitIntake() async {
+    // Una cotización sin objeto se describe con lo que pide el cliente.
+    if (_intakeLeaves == JobIntakeLeaves.quoteOnly &&
+        _subjectNotesController.text.trim().isEmpty) {
+      final request = _clientRequestController.text.trim();
+      if (request.isNotEmpty) _subjectNotesController.text = request;
+    }
+    // El documento no se elige: todo trabajo nace con su presupuesto.
+    if (_jobType == JobType.service &&
+        _serviceCommercialPath != ServiceCommercialPath.budgetFirst) {
+      _selectServiceCommercialPath(ServiceCommercialPath.budgetFirst);
+    }
+    await _saveJob();
+  }
+
+  /// El sí que el cliente dio en el mesón, anotado después de las líneas
+  /// para que lo aprobado sea lo que se recibió. Devuelve qué decir si no se
+  /// anotó: el trabajo queda recibido igual y el sí se registra desde la
+  /// tabla.
+  Future<String?> _registerIntakeCounterApproval(String jobId) async {
+    if (!_showsIntakeLayout ||
+        !_intakeLeaves.takesCounterApproval ||
+        _intakeApproval != JobIntakeApproval.atCounter ||
+        _total <= 0) {
+      return null;
+    }
+    try {
+      await _jobApprovalService.register(
+        jobId: jobId,
+        channel: JobApprovalChannel.inPerson,
+        operationKey: _intakeApprovalOperationKey ??= const Uuid().v4(),
+      );
+      return null;
+    } catch (error) {
+      return 'Recibido sin la aprobación del mesón: '
+          '${JobApprovalService.describeError(error)}';
+    }
   }
 
   Widget _lockFormContent(Widget child, {required bool locked}) {
@@ -21082,15 +21775,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     Semantics(
                       key: ValueKey('mobile_service_total_${item.id}'),
                       label: 'Total del servicio',
-                      value: NumberFormat.currency(
-                        symbol: '\$',
-                        decimalDigits: 0,
-                      ).format(item.total),
+                      value: VbMoneyText.formatClp(item.total),
                       child: Text(
-                        NumberFormat.currency(
-                          symbol: '\$',
-                          decimalDigits: 0,
-                        ).format(item.total),
+                        VbMoneyText.formatClp(item.total),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -21282,8 +21969,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           showRightBorder: false,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Text(
-            NumberFormat.currency(symbol: '\$', decimalDigits: 0)
-                .format(item.total),
+            VbMoneyText.formatClp(item.total),
             style: theme.textTheme.bodyMedium
                 ?.copyWith(fontWeight: FontWeight.w600),
             textAlign: TextAlign.right,
@@ -21322,7 +22008,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                 validator: (value) {
                   final discount = double.tryParse(value ?? '') ?? 0;
                   if (discount < 0 || discount > _subtotal) {
-                    return 'Máximo: ${NumberFormat.currency(symbol: '\$', decimalDigits: 0).format(_subtotal)}';
+                    return 'Máximo: ${VbMoneyText.formatClp(_subtotal)}';
                   }
                   return null;
                 },
@@ -21351,7 +22037,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
         ),
         Text(
-          NumberFormat.currency(symbol: '\$', decimalDigits: 0).format(amount),
+          VbMoneyText.formatClp(amount),
           style: TextStyle(
             fontSize: fontSize,
             fontWeight: bold ? FontWeight.bold : FontWeight.normal,
@@ -22547,8 +23233,7 @@ class _PartItemRowState extends State<_PartItemRow> {
   }
 
   String _formattedTotal(JobPartItem item) {
-    return NumberFormat.currency(symbol: '\$', decimalDigits: 0)
-        .format(item.quantity * item.unitPrice);
+    return VbMoneyText.formatClp(item.quantity * item.unitPrice);
   }
 
   Widget _buildTotalText(
@@ -24301,5 +24986,64 @@ class _JobLinesPendingWithFollowUps implements Exception {
         '$names: se envían solos, en ese orden, cuando las líneas lleguen '
         '(también al abrir este trabajo). Hasta entonces la cobertura y el '
         'documento siguen como estaban.';
+  }
+}
+
+/// El celular de un cliente que llegó sin él («Recibir»): se escribe con el
+/// cliente al frente, antes de que el aviso «Trabajo recibido» no salga.
+class _IntakePhoneDialog extends StatefulWidget {
+  const _IntakePhoneDialog({required this.customerName});
+
+  final String customerName;
+
+  @override
+  State<_IntakePhoneDialog> createState() => _IntakePhoneDialogState();
+}
+
+class _IntakePhoneDialogState extends State<_IntakePhoneDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final text = _controller.text.trim();
+    if (!jobIntakeHasReachablePhone(text)) return;
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Celular · ${widget.customerName}'),
+      content: TextField(
+        key: const ValueKey('job-intake-phone-field'),
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.phone,
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
+        ],
+        decoration: const InputDecoration(
+          hintText: '+56 9 1234 5678',
+          border: OutlineInputBorder(),
+        ),
+        onSubmitted: (_) => _save(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const ValueKey('job-intake-phone-save'),
+          onPressed: _save,
+          child: const Text('Guardar'),
+        ),
+      ],
+    );
   }
 }

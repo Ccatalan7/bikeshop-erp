@@ -5033,6 +5033,35 @@ mensaje con su monto y nada decía qué líneas vio el cliente.
   envíos, con `source = 'historia'` y sin líneas (`document` nulo), y 14 sí
   atados a su versión. Dos trabajos tuvieron una segunda versión.
 
+### Recibir: así parte un trabajo (bloque 3 del flujo, sin migración)
+
+Un trabajo nuevo se abre con «Recibir» cuando `company_settings.job_intake_mode`
+vale `on` (lo lee la app directo, filtrado por `tenant_id`; sin fila, apagado o
+sin poder leerlo, abre el formulario completo de antes). No cambia la base: es
+el mismo camino de alta con menos preguntas y un paso más al final.
+
+- **El alta.** «Deja» decide los ejes con que se guarda: Bicicleta →
+  `workflow_kind = quotation`, `intake_kind = bike` (presupuestar primero, igual
+  que antes); Componente → `service` + `component`; Sólo cotiza → `quotation`
+  sin objeto, con la solicitud como `subject_notes` si no hay otro detalle;
+  Garantía → `warranty` con su trabajo original. El documento inicial no se
+  elige y «Venta / cobro» no nace aquí. Guarda `create_mechanic_job_v1`, después
+  las líneas (`save_mechanic_job_lines_v1`) y el estado, como siempre.
+- **El sí del mesón.** Con «Aprobó en el mesón» y al menos una línea, la app
+  llama `register_mechanic_job_approval_v1` con canal `in_person` después de
+  las líneas y del estado, con una llave propia del alta. El sí abre la puerta
+  del presupuesto (`quotation_status = approved`) y el bloque 1 deja el
+  trabajo en COMENZAR. Si falla, el trabajo queda recibido y la pantalla lo
+  dice; el sí se registra desde la tabla.
+- **El aviso.** «Trabajo recibido» lo encola `process_workshop_customer_notices_v1`
+  desde `mechanic_job_creations` (cada minuto, doce horas hacia atrás); pasar a
+  COMENZAR no lo descarta (`workshop_notice_stale_reason_internal` sólo lo bota
+  si el trabajo se entregó o se canceló). Sin celular sale como `no_mobile`:
+  «Recibir» lo muestra al elegir al cliente y guarda el teléfono que se escriba
+  (`saveClientData`, sólo esa columna, contra la versión leída).
+- **Componentes a un toque.** Los tres con más trabajos en el último año
+  (`mechanic_jobs.subject_id`, leído por la app con `tenant_id`).
+
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
 - Con el sí del cliente, el equipo **mueve el trabajo al estado de partida**

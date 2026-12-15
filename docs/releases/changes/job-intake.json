@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "job-intake",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Trabajos: un trabajo nuevo se recibe como en el mesón",
+  "summary": "«Nuevo trabajo» abre «Recibir»: quién es el cliente, qué deja, qué pide y el presupuesto, en ese orden, sin elegir tipo ni documento, y con el sí del cliente si lo dio ahí.",
+  "items": [
+    "«Recibir» pregunta qué deja el cliente (bicicleta, componente, sólo cotiza o garantía) y con eso guarda el tipo; la bici, si es una sola, queda elegida.",
+    "Si el cliente aprueba en el mesón, se marca ahí y el trabajo entra directo a la cola del taller con su aprobación anotada.",
+    "Un cliente sin celular se ve al elegirlo y el celular se agrega en el momento; los montos de las líneas se escriben como $25.000."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_intake.dart",
+      "sha256": "342fca89a22727d1aa2c80b2c24ab93a2ef72163de804b491b51e8ae04df9459"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_intake_service.dart",
+      "sha256": "7858431b7635dffddfd9941913361edb58b4f8a9f5bdbfa7e3e5811f0bcfb0cb"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_intake_parts.dart",
+      "sha256": "d5f06ba66e1028a3deca980650fb55fb576c8aa91cf1d4657bfe1434f4bd7c2c"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "8fffdb2ee3eb73bee4b14bd7669516edb2066eb74507b67510288b3268127ced"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "838c6f6cafad74a7267d33e2eaba9459858c88b38cb58f1d6f248b31c910eb28"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "eff60236a829a31d8b9bcbc1eeb0dae09d6817befcea80a9527eb4f0ac607684"
+    }
+  ]
+}

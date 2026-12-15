@@ -5618,9 +5618,13 @@ class BikeshopService extends ChangeNotifier {
   Future<List<JobSubject>> getJobSubjects({bool forceRefresh = false}) async {
     if (!forceRefresh && _cachedSubjects != null) return _cachedSubjects!;
     try {
+      // El catálogo es del taller: se filtra aunque RLS ya lo haga.
+      final tenantId = await _tenantService.getTenantId();
+      if (tenantId == null || tenantId.isEmpty) return const [];
       final data = await Supabase.instance.client
           .from('job_subjects')
           .select()
+          .eq('tenant_id', tenantId)
           .eq('is_active', true)
           .order('category')
           .order('sort_order')
@@ -5637,9 +5641,12 @@ class BikeshopService extends ChangeNotifier {
 
   Future<List<JobSubject>> getAllJobSubjects() async {
     try {
+      final tenantId = await _tenantService.getTenantId();
+      if (tenantId == null || tenantId.isEmpty) return const [];
       final data = await Supabase.instance.client
           .from('job_subjects')
           .select()
+          .eq('tenant_id', tenantId)
           .order('category')
           .order('sort_order')
           .order('name') as List<dynamic>;

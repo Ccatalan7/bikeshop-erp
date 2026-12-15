@@ -44,6 +44,7 @@ import '../services/job_approval_service.dart';
 import '../services/job_next_step_service.dart';
 import '../services/job_quote_lines.dart';
 import '../services/job_quote_versions_service.dart';
+import '../services/job_intake_service.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_next_step_bar.dart';
 import '../widgets/job_next_step_runner.dart';
@@ -546,6 +547,10 @@ class _PegasTablePageState extends State<PegasTablePage>
     _bikeshopService.addListener(_onBikeshopServiceChanged);
     JobNextStepService.shared.addListener(_onNextStepsChanged);
     JobQuoteVersionsService.shared.addListener(_onNextStepsChanged);
+    // «Recibir» (flujo del trabajo, bloque 3): con el interruptor prendido,
+    // «Nuevo trabajo» no pregunta el tipo; lo dice «Deja» en el alta.
+    JobIntakeService.shared.addListener(_onNextStepsChanged);
+    unawaited(JobIntakeService.shared.load());
 
     _initializeColumns();
     _loadColumnOrder(); // Load saved column order
@@ -944,6 +949,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     _bikeshopService.removeListener(_onBikeshopServiceChanged);
     JobNextStepService.shared.removeListener(_onNextStepsChanged);
     JobQuoteVersionsService.shared.removeListener(_onNextStepsChanged);
+    JobIntakeService.shared.removeListener(_onNextStepsChanged);
     // A response that arrives after the page is gone owns nothing.
     _jobsLoadCoordinator.dispose();
     _reloadDebounceTimer?.cancel();
@@ -4197,6 +4203,26 @@ class _PegasTablePageState extends State<PegasTablePage>
   }
 
   Widget _buildNewJobDropdown() {
+    // Con «Recibir» el tipo no se elige aquí: el alta pregunta qué deja el
+    // cliente, y una venta va al punto de venta (flujo del trabajo, bloque 3).
+    if (JobIntakeService.shared.enabled) {
+      final scheme = Theme.of(context).colorScheme;
+      return FilledButton.icon(
+        key: const ValueKey('pegas-new-job'),
+        onPressed: () {
+          _markNeedsRefresh();
+          context.push('/taller/pegas/nueva');
+        },
+        icon: const Icon(Icons.add, size: 20),
+        label: const Text('Nuevo trabajo'),
+        style: FilledButton.styleFrom(
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          minimumSize: const Size(0, 40),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+    }
     return MenuAnchor(
       builder: (context, controller, child) {
         // A split button is ONE control drawn as two halves, so the two halves

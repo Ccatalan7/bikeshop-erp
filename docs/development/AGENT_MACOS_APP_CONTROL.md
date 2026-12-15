@@ -339,7 +339,15 @@ from the same session:
 
 - **Dark**: Configuración → Apariencia → `Oscuro`. It writes the owner's
   persisted preference, so **put it back on `Claro` when you finish** — the
-  app is theirs, not a test rig.
+  app is theirs, not a test rig. El atajo es el pie del menú lateral:
+  `app_control.sh tap --key sidebar-appearance-entry` (por `--label
+  "Apariencia"` toca el texto, no el botón) y en la hoja, `Sistema · Claro ·
+  Oscuro`; se cierra con `key 53`.
+- **No se cambia tamaño ni tema con una ficha de trabajo sin guardar**
+  (2026-12-15, R-96). El router vuelve a pasar la ficha por su guardia de
+  salida, la guardia abre su diálogo en medio del dibujo y la app de prueba
+  ya no abre diálogos ni el menú de Apariencia hasta un `restart`. Primero
+  se achica la ventana o se cambia el tema, y después se escribe en la ficha.
 - **Compact (390)**: resize the window instead of booting the Simulator when
   you only need the composition:
 

@@ -1888,6 +1888,35 @@ derive de la otra en un disparador de la base, y alinear los seis con el
 registro de cambios de cada uno (cuál fue el último estado de verdad), por un
 comando con su rastro. Liviano.
 
+**R-95 · La plata se escribe de dos maneras (2026-12-15).** El dueño de cómo se
+escribe un monto es `VbMoneyText.formatClp` («$25.000», punto de miles), pero
+`lib/` tiene 57 `NumberFormat.currency` y sólo 8 llevan `es_CL`: los otros
+escriben «$25,000». En el formulario del trabajo la línea decía «$25,000» al
+lado de un total «$25.000». La tabla de Trabajos dice «Total: $412,000». Raíz:
+cada pantalla arma su formato en vez de pedírselo al dueño. Arreglo: que todo
+monto en pesos pase por `formatClp` y una prueba que falle con un
+`NumberFormat.currency` nuevo sin pasar por él. Dónde: los 49 restantes, la
+tabla de Trabajos primero. El formulario del trabajo se pasó al dueño el
+2026-12-15 (bloque 3 del flujo). Liviano.
+
+**R-96 · Cambiar el tamaño de la ventana o el tema con un trabajo sin guardar
+traba la app de prueba (2026-12-15).** Al cambiar algo que el `Router` lee
+(tamaño, tema), `_RouterState.didChangeDependencies` vuelve a leer la ruta y
+go_router llama `onExit` de la ficha empujada, aunque nadie navegó. La guardia
+(`RouteExitGuard` → `_decideLeave`) abre «¿Descartar cambios?» con
+`showDialog` en medio del dibujo: en debug, «setState() called during build» y
+después `!_debugLocked`, y la app no abre más diálogos hasta reiniciarla.
+Reproducido el 2026-12-15 con «Recibir» con un cliente elegido y
+`app_control.sh resize 430 900`; la pila es la de antes de «Recibir». En el
+teléfono puede pasar al girarlo. Raíz: la guardia de salida no distingue una
+navegación de una relectura de la misma ruta, y pregunta dentro de un build.
+Arreglo: que el router no llame la salida cuando la ruta leída es la misma, o
+que la guardia responda «quedarse» sin diálogo en ese caso y deje la pregunta
+para una navegación de verdad; con su prueba de widget (cambiar el
+`MediaQuery` con la ficha sucia no abre nada). Dónde:
+`lib/shared/routes/route_exit_guard.dart` y `app_router.dart`. Mientras tanto,
+una ronda de capturas achica la ventana antes de escribir en la ficha.
+
 ### Cerrado
 
 - 2026-12-14 · **R-92 · Las fotos copiadas en ráfaga quedaban a medias, con la

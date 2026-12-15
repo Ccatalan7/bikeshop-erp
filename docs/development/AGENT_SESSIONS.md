@@ -42,6 +42,17 @@ Nada de eso rige:
      El ensayo corre con `ON_ERROR_STOP`: si el mismo archivo lleva el
      `--verify` de «falla antes», su error corta todo lo que sigue. Ese
      chequeo va en un archivo aparte (2026-12-06, costó una vuelta).
+  - **El `rollback` no devuelve una secuencia** (2026-12-15). Un ensayo que
+    crea un trabajo gasta su número `PG-`: `mechanic_job_number_seq` avanza
+    aunque todo se deshaga, y el próximo trabajo real saldría con un hueco.
+    Tres ensayos de «Recibir» gastaron PG-00761 a 00763. Al terminar, si el
+    mayor número real sigue siendo el de antes, se devuelve con
+    `setval('public.mechanic_job_number_seq', <último real>, true)`.
+  - **Una función de la app se ensaya como la llama la app**: `set local
+    role authenticated` y `set_config('request.jwt.claims',
+    '{"sub": "<user_id activo>", "role": "authenticated"}', true)`. Una
+    función `_internal` o una tabla sin permiso para `authenticated` se lee
+    después de un `reset role` dentro de la misma transacción.
   - **El chequeo de cuadres** (`just db-accounting`) se corre antes y
     después: cada fila es un descuadre entre el libro y los documentos.
   4. Un dato contable mal hecho se corrige con su reverso o su anulación, no
