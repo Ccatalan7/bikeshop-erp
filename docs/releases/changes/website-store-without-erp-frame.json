@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "website-store-without-erp-frame",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/widgets/erp_frame.dart",
+      "sha256": "8bbdbba0356c9c9e84916be9bac4c20921f8aa2b1257b33be546fd49f279371d"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "b82dd07958b93ad43c7292262562bc1961961d1a5fafe61814b04304f27644aa"
+    },
+    {
+      "path": "lib/modules/inventory/pages/hierarchical_category_page.dart",
+      "sha256": "fd1ee5b3256ef195bbd1530f5be53991c0805724fa611c84665a18473beb4e1f"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "43e30e6f6c14da7302a345bd288952b4d7467db20886325649210be621a3b629"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_set_conversion_page.dart",
+      "sha256": "55e50d124d695fa0d0861ac6c4b0371fbb4dd5d3fe44cb998b8eb384eab17a9c"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_form_page.dart",
+      "sha256": "8b5727abb6e74a93d99e09b3279398ec57674cd51882387c72ba15f28d698488"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_admin_ui.dart",
+      "sha256": "ce21374a3e76230aa509e2664b05054fbf5db989af85afdcca9eb3b32505d4be"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "dea3af36f0a4a8aefaa9fc6ae535665c9c80fae81b87d70022c11e098ccb1135"
+    },
+    {
+      "path": "scripts/check_storefront_bundle_budget.sh",
+      "sha256": "e18976bd8514dc50504e0fb26685d912f27b3e0e6f11e749ef310ca2bb904d01"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ import '../../../shared/services/supplier_variant_resolution_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
-import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/widgets/smart_product_field.dart';
 import '../../../shared/widgets/search_bar_widget.dart';
 import '../../../shared/widgets/line_row_wrapper.dart';
@@ -3232,7 +3232,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
           );
 
     // Embedded: the app shell is already on screen, around the host. Wrapping
-    // in MainLayout would paint a second sidebar inside someone else's panel.
+    // in ErpFrame would paint a second sidebar inside someone else's panel.
     if (_isEmbedded) {
       return Scaffold(
         backgroundColor: Theme.of(context).colorScheme.surface,
@@ -3240,7 +3240,7 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
       );
     }
 
-    return MainLayout(child: body);
+    return ErpFrame(child: body);
   }
 
   /// Closes the form and returns to whatever opened it.

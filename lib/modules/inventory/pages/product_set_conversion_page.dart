@@ -8,7 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/app_button.dart';
-import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/widgets/vb_money_text.dart';
 import '../models/product_set_conversion.dart';
 import '../services/product_set_conversion_service.dart';
@@ -532,7 +532,7 @@ class _ProductSetConversionPageState extends State<ProductSetConversionPage> {
   @override
   Widget build(BuildContext context) {
     final body = _buildBody(context);
-    return widget.includeWorkspaceShell ? MainLayout(child: body) : body;
+    return widget.includeWorkspaceShell ? ErpFrame(child: body) : body;
   }
 
   Widget _buildBody(BuildContext context) {

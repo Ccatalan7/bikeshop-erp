@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:excel/excel.dart' as excel_lib;
 
-import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/services/database_service.dart';
@@ -348,7 +348,7 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
 
     if (widget.embedded) return body;
 
-    return MainLayout(
+    return ErpFrame(
       title: 'Categorías',
       child: body,
     );

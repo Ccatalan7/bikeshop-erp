@@ -83,7 +83,7 @@ void main() {
     final build = form.substring(form.indexOf('Widget build(BuildContext'));
     expect(
       build.indexOf('if (_isEmbedded) {'),
-      lessThan(build.indexOf('return MainLayout(child: body);')),
+      lessThan(build.indexOf('return ErpFrame(child: body);')),
       reason: 'The shell is the routed form\'s wrapper, not the embedded one.',
     );
   });
@@ -99,7 +99,7 @@ void main() {
     expect(form, contains('ReturnNavigation.close(context'));
     expect(
       form,
-      contains('return MainLayout(child: body);'),
+      contains('return ErpFrame(child: body);'),
       reason: 'Opened as a route, the form still lives inside the app shell.',
     );
   });

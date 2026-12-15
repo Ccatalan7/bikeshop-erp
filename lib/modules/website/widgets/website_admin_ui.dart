@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
-import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/widgets/safe_layout_builder.dart';
 import 'website_editor_control_density.dart';
 import 'website_editor_look.dart';
@@ -128,7 +128,7 @@ class WebsiteAdminShell extends StatelessWidget {
     );
 
     if (embedded) return content;
-    return MainLayout(child: content);
+    return ErpFrame(child: content);
   }
 }
 

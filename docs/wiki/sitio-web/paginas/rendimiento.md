@@ -559,21 +559,38 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
 
 ## Presupuesto del bundle
 
-El build falla si `main.dart.js` y compañía pasan 7,3 MB crudos o 1,95 MB gzip
+El build falla si `main.dart.js` pasa 6,9 MB crudos o 1,95 MB gzip
 (`check_storefront_bundle_budget.sh`). Es el freno para que el peso no crezca
 sin que nadie lo decida.
 
-También limita lo que se carga aparte (los fragmentos `deferred`: 3,6 MB en
-total, 1,6 MB el más grande). **El 2026-10-10 la tienda dejó de publicarse**
+También limita lo que se carga aparte (los fragmentos `deferred`: 3,5 MB en
+total, 1,6 MB el más grande). Cuenta sólo los que el programa usa: en el Mac,
+Flutter copia además los de compilaciones anteriores, y el 2026-12-15 eso
+mostró 59 fragmentos donde había 32.
+
+**Las páginas del ERP que abre el editor piden el marco con `ErpFrame`
+(2026-12-15).** `main.dart` instala ahí `MainLayout`; la tienda no instala
+nada, y el compilador deja afuera el menú, las bandejas y el chat.
+`test/unit/storefront_without_erp_frame_test.dart` recorre lo que la tienda
+importa y falla si reaparece cualquiera de los dos. Era la tercera vez que un
+cambio del ERP dejaba a la tienda sin publicar por lo mismo, y la regla escrita
+de más abajo no lo había evitado: la 1.0.114 rehízo la tabla de trabajos, sus
+pasos venían colgando del chat, y un fragmento llegó a 1,63 MB. Con el marco y
+el chat afuera, lo diferido bajó de 4,02 a 2,98 MB y el principal de 1.850 a
+1.786 KB gzip `[Repo, medido en el Mac]`. El botón «WhatsApp» de un pedido se
+ofrece sólo en el ERP: la tienda no tiene barra donde abrir el chat, y ahí el
+toque no hacía nada.
+
+**El 2026-10-10 la tienda dejó de publicarse**
 con la 1.0.20: el fragmento del ERP que el editor carga pasó de 1,41 a 2,09 MB
 porque el catálogo nuevo envolvía su página en `WebsiteAdminShell`, y ese
 marco trae el `MainLayout` del ERP entero (mensajería, avisos, correo), aunque
 el editor sólo usaba la versión sin marco. Se separó: el editor usa
 `WebsiteCatalogWorkspace` y sólo la ruta del ERP usa `WebsiteCatalogPage` con
 el marco; quedó en 1,43 MB y el principal bajó 200 KB. Lo que el editor de la
-tienda importa no puede tocar `website_admin_ui.dart` ni `main_layout.dart`;
-se mide con `flutter build web --release -t lib/main_store.dart` y el script,
-igual que CI, antes de subir.
+tienda importa no puede tocar `main_layout.dart`; se mide con
+`flutter build web --release -t lib/main_store.dart` y el script, igual que CI,
+antes de subir.
 
 ## Trampas
 

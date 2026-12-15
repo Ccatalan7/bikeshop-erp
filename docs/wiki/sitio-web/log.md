@@ -4,6 +4,8 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-15 — corrección — [rendimiento](paginas/rendimiento.md#presupuesto-del-bundle): la tienda ya no compila el marco ni el
+  chat del ERP; lo diferido baja un 26 % y una prueba lo cuida. La 1.0.114 no se había publicado por eso `[Repo]`.
 - 2026-12-15 — publicación — [catálogo](paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15): la guía de tallas, en vivo
   en las 8 fichas del cuadro 715IND; su descripción ya no repite la estatura ni el reach `[Prod 2026-12-15]`.
 - 2026-12-15 — ingesta — [catálogo](paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15),

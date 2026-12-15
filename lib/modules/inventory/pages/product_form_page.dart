@@ -23,7 +23,7 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/gtin_utils.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
-import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/models/supplier.dart';
 import '../../../public_store/models/public_commerce_product_projection.dart';
 import '../../../public_store/models/public_product_seo_copy.dart';
@@ -92,7 +92,7 @@ enum _ProductRemovalChoice { productOnly, withComponents }
 
 class ProductFormPage extends StatefulWidget {
   final String? productId;
-  final bool showInDialog; // Hide MainLayout when true
+  final bool showInDialog; // Without the ERP frame when true
   final ProductType initialProductType;
   final bool lockProductType;
   final ProductFormSection initialSection;
@@ -5904,12 +5904,12 @@ class _ProductFormPageState extends State<ProductFormPage>
       child: form,
     );
 
-    // Skip MainLayout when shown in dialog
+    // No ERP frame inside a dialog
     if (widget.showInDialog) {
       return content;
     }
 
-    return MainLayout(child: content);
+    return ErpFrame(child: content);
   }
 
   Widget _buildHeader(ThemeData theme) {

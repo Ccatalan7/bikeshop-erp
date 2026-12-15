@@ -39,7 +39,7 @@
     },
     {
       "path": "lib/modules/inventory/pages/product_form_page.dart",
-      "sha256": "fe206ea8c632e2dd91ee94c8a00c538f20910aab84b9109b2193113b1852a3b3"
+      "sha256": "43e30e6f6c14da7302a345bd288952b4d7467db20886325649210be621a3b629"
     },
     {
       "path": "lib/modules/inventory/services/product_code_scan_reader.dart",

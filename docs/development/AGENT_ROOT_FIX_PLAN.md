@@ -1981,8 +1981,26 @@ función por función, mirando que la app reconozca el código nuevo, como en la
 ficha de producto (`20261215214128`). La consulta que las lista está en
 `AGENT_DATABASE_CONTRACT.md`. Liviano por función.
 
+**R-102 · Seis trabajos antiguos tienen dos estados (2026-12-15).** El texto
+(`mechanic_jobs.status`) y el enlace (`status_id`) no coinciden: PG-00005,
+PG-00265, PG-00331 (sin enlace), PG-00332, PG-00360 y PG-00455. La pantalla
+muestra el enlace y varias funciones de la base leen el texto, así que el mismo
+trabajo está terminado para una y pendiente para la otra. Raíz: dos columnas
+para un solo dato; el comando de hoy escribe las dos, y estos vienen de antes
+(causa exacta sin medir). Arreglo: ver en su historial cuál vale, igualarlos y
+que la base derive el texto del enlace. Los encontró el ensayo de los abonos.
+Liviano.
+
 ### Cerrado
 
+- 2026-12-15 · La tienda se llevaba el menú, las bandejas y el chat del ERP.
+  Las páginas que abre el editor del sitio importaban `MainLayout` para cuando
+  se abren fuera de él, y la de pedidos web, además, el chat para un botón que
+  en la tienda no podía funcionar. Con la tabla de trabajos nueva un fragmento
+  pasó su tope y la 1.0.114 no se publicó en la tienda; ya había pasado el 10 y
+  el 14 de octubre. → `ErpFrame`: el marco lo instala el ERP al partir. Lo
+  diferido bajó de 4,02 a 2,98 MB, y `storefront_without_erp_frame_test.dart`
+  falla si vuelve a entrar.
 - 2026-12-15 · 127 productos creados por SQL no abrían su ficha técnica ni se
   podían guardar (los 8 cuadros 715IND entre ellos): no tenían fecha de
   cambio, y la app la exige para saber qué versión edita. Con el lector de la

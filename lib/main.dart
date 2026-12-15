@@ -39,6 +39,8 @@ import 'shared/config/supabase_config.dart';
 import 'shared/services/network/network_resilience.dart';
 import 'shared/services/network/operation_identity.dart';
 import 'shared/widgets/deferred_load_notice.dart';
+import 'shared/widgets/erp_frame.dart';
+import 'shared/widgets/main_layout.dart';
 import 'shared/widgets/workspace_tab_bar.dart';
 import 'shared/widgets/workspace_shell_scope.dart';
 import 'shared/utils/internal_chat_link.dart';
@@ -394,6 +396,9 @@ Future<void> main() async {
     // The site editor's «Vista HTML» choice on this device, read before the
     // editor can open (a read of local storage, a few milliseconds).
     await WebsiteHtmlCanvasPreference.load();
+    ErpFrame.install(
+      (child, title) => MainLayout(title: title, child: child),
+    );
     runApp(const VinabikeApp());
     _logTiming('RUN_APP');
 

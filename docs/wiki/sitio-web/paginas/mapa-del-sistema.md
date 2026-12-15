@@ -129,8 +129,8 @@ productos siguen por compatibilidad. Detalle en [seguridad](seguridad.md).
 1. `scripts/sync_seo_index.sh` escribe en `web/index.html` los datos SEO del
    sitio (título, descripción, OG, GA) leídos de la base.
 2. `flutter build web --release -t lib/main_store.dart -o build/web_store`.
-3. `scripts/check_storefront_bundle_budget.sh` (techo: 7,3 MB crudos, 1,95 MB
-   gzip, diferidos 3,6 MB) — falla el build si se pasa.
+3. `scripts/check_storefront_bundle_budget.sh` (techo: 6,9 MB crudos, 1,95 MB
+   gzip, diferidos 3,5 MB) — falla el build si se pasa.
 4. `sync_seo_index.sh --check`: si alguien guardó en el editor durante el build,
    se aborta en vez de publicar mezclado.
 5. `scripts/generate_product_seo_snapshots.dart`: HTML por ficha, categoría y

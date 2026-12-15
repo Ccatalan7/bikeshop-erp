@@ -43,9 +43,17 @@ BUNDLE="$BUILD_DIR/main.dart.js"
 # 1 776 317 gzip, deferred total 3 574 133 and largest 1 283 940: the Mac and
 # the runner no longer split the parts identically, so a number taken on the
 # Mac is a bound, and the runner's log is the measurement.
-MAX_RAW_BYTES="${STOREFRONT_MAX_RAW_BYTES:-7300000}"
+#
+# 2026-12-15, lowered: 1.0.114 was not published to the store, with one part
+# at 1 631 177. It was the third time with the same cause (10 and 14 October):
+# the ERP frame (`MainLayout`: menu, trays, chat) came in with the pages the
+# site editor opens, and the chat again with the orders page. Both are out
+# through `ErpFrame`, and `test/unit/storefront_without_erp_frame_test.dart`
+# fails if any of them is imported again. Measured on the Mac: main 6 213 112 /
+# 1 785 574 gzip, 32 parts, deferred total 2 984 540, largest 1 459 785.
+MAX_RAW_BYTES="${STOREFRONT_MAX_RAW_BYTES:-6900000}"
 MAX_GZIP_BYTES="${STOREFRONT_MAX_GZIP_BYTES:-1950000}"
-MAX_DEFERRED_TOTAL_BYTES="${STOREFRONT_MAX_DEFERRED_TOTAL_BYTES:-4000000}"
+MAX_DEFERRED_TOTAL_BYTES="${STOREFRONT_MAX_DEFERRED_TOTAL_BYTES:-3500000}"
 MAX_DEFERRED_CHUNK_BYTES="${STOREFRONT_MAX_DEFERRED_CHUNK_BYTES:-1600000}"
 
 for budget in \
@@ -66,16 +74,25 @@ fi
 
 RAW_BYTES=$(wc -c < "$BUNDLE" | tr -d '[:space:]')
 GZIP_BYTES=$(gzip -9 -c "$BUNDLE" | wc -c | tr -d '[:space:]')
-PART_COUNT=$(find "$BUILD_DIR" -maxdepth 1 -type f -name 'main.dart.js_*.part.js' | wc -l | tr -d '[:space:]')
+PART_COUNT=0
 PART_TOTAL_BYTES=0
 PART_MAX_BYTES=0
-while IFS= read -r -d '' part; do
+# Only the parts this bundle loads. Flutter copies to the output the parts of
+# the earlier builds of the same checkout too: on 2026-12-15 the Mac counted 59
+# parts and 4 188 697 bytes where the bundle used 32 and 2 984 540.
+while IFS= read -r part_name; do
+    part="$BUILD_DIR/$part_name"
+    if [ ! -f "$part" ]; then
+        echo "The storefront bundle loads a part that is not in the build: $part_name" >&2
+        exit 66
+    fi
     part_bytes=$(wc -c < "$part" | tr -d '[:space:]')
+    PART_COUNT=$((PART_COUNT + 1))
     PART_TOTAL_BYTES=$((PART_TOTAL_BYTES + part_bytes))
     if [ "$part_bytes" -gt "$PART_MAX_BYTES" ]; then
         PART_MAX_BYTES="$part_bytes"
     fi
-done < <(find "$BUILD_DIR" -maxdepth 1 -type f -name 'main.dart.js_*.part.js' -print0)
+done < <(grep -oE 'main\.dart\.js_[0-9]+\.part\.js' "$BUNDLE" | sort -u)
 
 echo "Storefront bundle budget:"
 echo "  main.dart.js raw:  $RAW_BYTES / $MAX_RAW_BYTES bytes"

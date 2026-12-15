@@ -15,6 +15,7 @@ import 'package:vinabike_erp/modules/website/models/website_models.dart';
 import 'package:vinabike_erp/modules/website/pages/online_orders_page.dart';
 import 'package:vinabike_erp/modules/website/services/website_service.dart';
 import 'package:vinabike_erp/modules/website/widgets/online_order_sheet.dart';
+import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/utils/chilean_utils.dart';
 import 'package:vinabike_erp/shared/utils/file_share.dart';
@@ -505,6 +506,28 @@ void main() {
       });
     }
   }
+
+  testWidgets(
+      'inside the storefront editor, without the ERP rail, the order offers '
+      'the call and not a chat that cannot open', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      _host(brightness: Brightness.light, inStorefrontEditor: true),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Cliente de Prueba'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Llamar al cliente'), findsOneWidget);
+    expect(find.byTooltip('Escribir por WhatsApp'), findsNothing);
+  });
 }
 
 /// The dialog's own surface, not the overlay the [Dialog] widget fills.
@@ -523,10 +546,16 @@ Widget _host({
   required Brightness brightness,
   double textScale = 1,
   _OrdersFake? service,
+  bool inStorefrontEditor = false,
 }) {
-  service ??= _OrdersFake([_paidOrderWaitingForItsSale()]);
-  return ChangeNotifierProvider<WebsiteService>.value(
-    value: service,
+  final orders = service ?? _OrdersFake([_paidOrderWaitingForItsSale()]);
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<WebsiteService>.value(value: orders),
+      // The rail with the chats is the ERP's; the storefront has none.
+      if (!inStorefrontEditor)
+        ChangeNotifierProvider(create: (_) => RightToolbarService()),
+    ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.resolve(

@@ -35,9 +35,10 @@ hora o plazo máximo `[Repo]`.
 
 1. `scripts/sync_seo_index.sh` escribe los datos SEO del sitio en `web/index.html`.
 2. `flutter build web --release -t lib/main_store.dart -o build/web_store`.
-3. Presupuesto del bundle (`scripts/check_storefront_bundle_budget.sh`): 7,3 MB
-   crudos, 1,95 MB gzip, 3,6 MB diferidos (1,6 MB por pedazo). Si se pasa, no
-   publica.
+3. Presupuesto del bundle (`scripts/check_storefront_bundle_budget.sh`): 6,9 MB
+   crudos, 1,95 MB gzip, 3,5 MB diferidos (1,6 MB por pedazo). Si se pasa, no
+   publica; qué lo hace crecer está en
+   [rendimiento](rendimiento.md#presupuesto-del-bundle).
 4. `sync_seo_index.sh --check`: si alguien guardó durante el build, aborta.
 5. `scripts/generate_product_seo_snapshots.dart` lee configuración, productos,
    disponibilidad, marcas, categorías, alias, páginas y bloques **como una sola

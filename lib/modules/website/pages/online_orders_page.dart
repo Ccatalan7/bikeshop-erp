@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../messaging/providers/chat_provider.dart';
-import '../../../shared/services/deferred_load_failure.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/notification_service.dart';
@@ -30,15 +29,9 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../services/website_service.dart';
 import '../models/website_models.dart';
 import '../models/online_order_workflow_policy.dart';
-// Deferred: the phone's messages screen carries the whole chat (~0.5 MB of
-// JavaScript), and this page also runs inside the storefront's editor, whose
-// bundle outgrew its budget with it (2026-10-14). It loads the first time
-// «WhatsApp» opens a conversation on a phone; in the ERP it is already loaded.
-import '../../../shared/widgets/compact_messages_host.dart'
-    deferred as messages_host;
-// Deferred for the same reason: the order's mail (Correo que trabaja) brings
-// the mail reader with it, and the storefront's editor does not need it until
-// an order is opened.
+// Deferred: this page also runs inside the storefront's editor, and the
+// order's mail (Correo que trabaja) brings the mail reader with it. The editor
+// does not need it until an order is opened.
 import '../../mail/work/mail_record_list.dart' deferred as mail_history;
 
 /// Page for managing online orders from the website
@@ -2501,6 +2494,8 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     final hasAddress = order.shippingAddressLine1?.trim().isNotEmpty == true ||
         order.customerAddress?.trim().isNotEmpty == true;
     void leave() => Navigator.pop(dialogContext);
+    // The chats live in the ERP: the storefront's editor has no rail to open.
+    final toolbar = context.read<RightToolbarService?>();
 
     return OnlineOrderSheet(
       order: order,
@@ -2515,10 +2510,10 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       ),
       primaryAction: _nextOrderAction(order),
       waitingLabel: _orderWaitingLabel(order),
-      onWhatsApp: reachable
+      onWhatsApp: reachable && toolbar != null
           ? () {
               leave();
-              _openCustomerWhatsApp(order);
+              _openCustomerWhatsApp(order, toolbar);
             }
           : null,
       onCall: reachable ? () => _callCustomer(phoneNumber) : null,
@@ -2659,10 +2654,13 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
   }
 
   /// The customer's WhatsApp inside the ERP, where the shop already talks to
-  /// customers: the right rail on a desktop, its own screen on a phone.
-  Future<void> _openCustomerWhatsApp(OnlineOrder order) async {
+  /// customers: the right rail on a desktop, its own screen on a phone. The
+  /// rail opens either one (`RightToolbar`); this page only asks for the chat.
+  Future<void> _openCustomerWhatsApp(
+    OnlineOrder order,
+    RightToolbarService toolbar,
+  ) async {
     final chat = context.read<ChatProvider>();
-    final toolbar = context.read<RightToolbarService>();
     try {
       final conversationId = await chat.openWhatsAppConversationForHandoff(
         phoneNumber: order.customerPhone!.trim(),
@@ -2671,9 +2669,6 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       );
       if (!mounted) return;
       toolbar.openChat(conversationId);
-      await messages_host.loadLibrary();
-      if (!mounted) return;
-      messages_host.CompactMessagesHost.ensureOpen(context);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2681,9 +2676,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
           content: Text(
             error is StateError
                 ? error.message.toString()
-                : DeferredLoadFailure.of(error) != null
-                    ? 'El chat no se pudo cargar: recarga la página.'
-                    : 'No se pudo abrir el chat de WhatsApp: $error',
+                : 'No se pudo abrir el chat de WhatsApp: $error',
           ),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
