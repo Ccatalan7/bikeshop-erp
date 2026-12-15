@@ -96,6 +96,25 @@ solo. Lo que falta es ponerle un precio, y eso necesita mirar el mercado:
 5. No se toca un precio que esté en una historia o una promoción vigente sin
    avisarle a la sesión que la lleva.
 
+## Todas las noches, antes del área: las facturas que no nacieron al terminar
+
+Desde el 2026-12-15 la factura nace confirmada al pasar a Terminado (flujo del
+trabajo, bloque 4, tramo 1). Si no puede, el trabajo pasa igual y nadie lo
+dice fuera de «Revisar». Se corre
+`scripts/db/query.sh production --file supabase/manual_checks/diagnostics/jobs_finished_without_invoice.sql`;
+cada fila es un trabajo terminado en los últimos tres días que sigue sin
+factura confirmada.
+
+- **`error` o `borrador`.** Se anota con su motivo. El arreglo es el comando
+  que ya existe: completar el componente, resolver la garantía o «Facturar
+  presupuesto». Si el mismo motivo se repite en dos trabajos, la puerta tiene
+  una falla y va a `AGENT_ROOT_FIX_PLAN.md`.
+- **`sin_si`.** El taller terminó sin la aprobación: lo muestra «Revisar: sin
+  el sí» y no se toca de noche.
+- **`sin puerta`.** El cambio no pasó por el comando, o el modo estaba en
+  sombra. Se mira `company_settings.job_accounting_gates_mode` antes de
+  creerlo.
+
 ## Orden de las áreas
 
 El taller primero, porque es lo que más usa el negocio.
