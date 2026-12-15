@@ -456,7 +456,8 @@ const toolContracts = {
     ],
   },
   analyze_cash_and_receivables: {
-    rpc: "assistant_analyze_cash_and_receivables_v2",
+    // v3 (2026-12-15): lo que la máquina de tarjetas aún no deposita va aparte.
+    rpc: "assistant_analyze_cash_and_receivables_v3",
     parameters: (args: JsonObject) => ({
       p_horizon: args.horizon,
       p_limit: args.limit,
@@ -3926,6 +3927,7 @@ function validateCashAndReceivablesEnvelope(
     "horizon",
     "cashSourceStatus",
     "bookLiquidFundsBalance",
+    "fundsToReceiveBalance",
     "cashAccountCount",
     "receivablesSourceStatus",
     "receivablesTotal",
@@ -3983,7 +3985,7 @@ function validateCashSummary(item: JsonObject, args: JsonObject): void {
   ) throw new Error("invalid cash summary");
   validateSourceMetrics(
     item.cashSourceStatus,
-    [item.bookLiquidFundsBalance],
+    [item.bookLiquidFundsBalance, item.fundsToReceiveBalance],
     [item.cashAccountCount],
   );
   if (

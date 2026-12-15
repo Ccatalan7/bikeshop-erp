@@ -1031,7 +1031,7 @@ const salesPeriodSchema: StrictJsonSchema = {
     },
     invoiceStatus: enumProperty(
       ["any", "open", "paid", "cancelled"],
-      "Estado comercial opcional aplicado a las facturas; any conserva todos los documentos válidos para la base elegida.",
+      "Estado comercial opcional aplicado a las facturas; any conserva todos los documentos válidos para la base elegida: las anuladas sólo salen con cancelled.",
     ),
   },
   required: [
@@ -1474,7 +1474,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "search_purchase_invoices",
-      "Busca facturas de compra autorizadas por folio, proveedor o estado, y responde totales por período. Con relativePeriod cada fila trae matchedCount, matchedTotal y matchedBalance del conjunto completo del período —no de la página—, así que «qué le compré a mis proveedores este mes» o «cuánto gasté en compras la semana pasada» se contestan con esta misma herramienta, sin sumar a mano y sin declarar que falta una capacidad.",
+      "Busca facturas de compra autorizadas por folio, proveedor o estado, y responde totales por período. Con relativePeriod cada fila trae matchedCount, matchedTotal y matchedBalance del conjunto completo del período —no de la página, y sin borradores ni anuladas—, así que «qué le compré a mis proveedores este mes» o «cuánto gasté en compras la semana pasada» se contestan con esta misma herramienta, sin sumar a mano y sin declarar que falta una capacidad.",
       purchaseInvoiceSearchSchema,
       purchasesRead,
     ),
@@ -1486,7 +1486,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "analyze_cash_and_receivables",
-      "Cobranza: responde «cuánto me deben», «a quién le cobro primero», «qué está vencido» y cualquier pregunta sobre saldos pendientes. Devuelve cada factura por cobrar con su saldo y si está vencida, por vencer o sin fecha, así que NO hace falta combinarla con search_sales_invoices —esa trae las más recientes aunque estén pagadas y ensucia la respuesta con saldos cero—. Analiza además el saldo contable de cuentas configuradas en un horizonte cerrado; no representa saldo bancario, conciliado ni disponible.",
+      "Cobranza: responde «cuánto me deben», «a quién le cobro primero», «qué está vencido» y cualquier pregunta sobre saldos pendientes. Devuelve cada factura por cobrar con su saldo y si está vencida, por vencer o sin fecha, así que NO hace falta combinarla con search_sales_invoices —esa trae las más recientes aunque estén pagadas y ensucia la respuesta con saldos cero—. Analiza además el saldo contable de caja y banco (bookLiquidFundsBalance) y, aparte, lo cobrado con tarjeta que la máquina todavía no figura depositando (fundsToReceiveBalance): no los sumes como plata disponible. Son saldos del libro; no representan saldo bancario ni conciliado.",
       cashAndReceivablesSchema,
       accountingRead,
     ),

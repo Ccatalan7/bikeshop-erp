@@ -103,13 +103,14 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
       if (name === "assistant_get_business_snapshot_v2") {
         return Promise.resolve(envelope(businessSnapshotItems("next_7_days", {})));
       }
-      if (name === "assistant_analyze_cash_and_receivables_v2") {
+      if (name === "assistant_analyze_cash_and_receivables_v3") {
         return Promise.resolve(envelope([{
           kind: "summary",
           asOfDate: "2026-08-11",
           horizon: "next_7_days",
           cashSourceStatus: "success",
           bookLiquidFundsBalance: 100000,
+          fundsToReceiveBalance: 40000,
           cashAccountCount: 2,
           receivablesSourceStatus: "verifiedEmpty",
           receivablesTotal: 0,
@@ -222,7 +223,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     "assistant_search_purchase_invoices_v1",
     "assistant_find_inventory_risks_v1",
     "assistant_list_recent_expenses_v1",
-    "assistant_analyze_cash_and_receivables_v2",
+    "assistant_analyze_cash_and_receivables_v3",
     "assistant_search_conversations_v1",
   ], "only fixed RPC names are reachable");
   assertEquals(
@@ -2302,6 +2303,7 @@ Deno.test("cash analysis enforces source availability and overdue timing semanti
     horizon: "today",
     cashSourceStatus: "unavailable",
     bookLiquidFundsBalance: null,
+    fundsToReceiveBalance: null,
     cashAccountCount: null,
     receivablesSourceStatus: "success",
     receivablesTotal: 40000,
@@ -2855,6 +2857,7 @@ Deno.test("cash summary cannot contradict returned receivables or requested limi
     horizon: "today",
     cashSourceStatus: "verifiedEmpty",
     bookLiquidFundsBalance: 0,
+    fundsToReceiveBalance: 0,
     cashAccountCount: 0,
     receivablesSourceStatus: "verifiedEmpty",
     receivablesTotal: 0,

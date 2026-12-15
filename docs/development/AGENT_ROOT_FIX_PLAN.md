@@ -1917,8 +1917,43 @@ para una navegación de verdad; con su prueba de widget (cambiar el
 `lib/shared/routes/route_exit_guard.dart` y `app_router.dart`. Mientras tanto,
 una ronda de capturas achica la ventana antes de escribir en la ficha.
 
+**R-97 · 18 funciones del asistente siguen vivas sin que nadie las llame
+(2026-12-15).** Cada versión nueva dejó la anterior abierta a los usuarios, con
+su regla vieja adentro. Buscadas en `lib/`, en las funciones de Supabase y en
+los cuerpos de la base: `assistant_search_inventory_v1` a `_v6`,
+`assistant_analyze_cash_and_receivables_v1` y `_v2`,
+`assistant_prepare_supply_request_v1` y `_v2`,
+`assistant_inspect_inventory_schema_v2`, `assistant_query_workshop_jobs_v2`,
+`assistant_search_workshop_jobs_v1`, `assistant_search_tasks_v1`,
+`assistant_rank_sales_customers_v1`, la versión de dos parámetros de
+`assistant_search_purchase_invoices_v1`, `assistant_delete_thread_v1` y
+`assistant_request_run_cancel_v1`. Arreglo: borrarlas en una migración, junto
+con las pruebas que todavía las fijan (varias suites prueban la v1 y no la que
+corre). Antes, confirmar que ninguna versión publicada de la app las llama.
+Dónde: `supabase/tests/ai_assistant_*.sql`. Liviano. Incluye las dos de R-24.
+
+**R-98 · Los depósitos de la máquina de tarjetas no se registran desde
+septiembre (2026-12-15).** Los cobros con tarjeta entran a la cuenta puente
+«Fondos por recibir» y sólo 8 depósitos la han descargado, el último en
+septiembre. Desde entonces la cuenta sólo crece y el banco del libro queda por
+debajo del real en la misma cifra. Raíz: descargarla depende de que alguien
+concilie la cartola, y los abonos de Transbank quedan fuera del análisis
+masivo (`docs/architecture/bank-reconciliation-contract.md`). Arreglo: mirar
+con la cartola de octubre a diciembre qué abonos ya llegaron y qué le falta al
+camino para proponerlos solo. Dónde: `payment_terminal_settlements` y la
+conciliación. Se toma con el área 13 de la inspección. Es contabilidad: se
+prueba como R-21.
+
 ### Cerrado
 
+- 2026-12-15 · El asistente contaba dos veces lo que sale de bodega. La línea
+  de un trabajo facturado es la misma línea de su factura, y la demanda sumaba
+  las dos, más los presupuestos anulados o sin facturar (1.180 unidades contra
+  779 en 90 días); la suma estaba copiada en dos funciones. → Una sola,
+  `product_units_sold_internal_v1`, con lo facturado vigente
+  (`20261215080000`; prueba `ai_assistant_figures_match_the_screens.sql`). Con
+  ella salieron otras cuatro cifras mal contadas: el registro de
+  `INSPECCION_DEL_ERP.md`, 2026-12-15.
 - 2026-12-14 · **R-92 · Las fotos copiadas en ráfaga quedaban a medias, con la
   dirección ajena a la vista.** Al publicar 17 fichas con 61 fotos grandes, el
   servidor de funciones cortó 48 por falta de recursos (código 546) antes de que

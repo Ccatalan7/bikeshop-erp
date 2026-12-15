@@ -725,3 +725,77 @@ Propuestas:
 2. **Que el receptor de Resend registre también los correos de los avisos**
    del taller, para que un rebote se vea igual que en WhatsApp. Nace de los 24
    correos sin un solo evento. No cambia lo que recibe el cliente.
+
+### 2026-12-15 · Asistente IA contra las pantallas (tarea nocturna)
+
+Medido entre las 02:40 y las 03:30 de Chile. Se llamaron las lecturas que el
+asistente usa, con una cuenta del taller, y se compararon con la pantalla, los
+reportes y la base.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Con menos de 15 % de margen sólo queda la rodillera Leatt 3DF XXL (dos
+  colores, 9,8 %), que ya se había decidido dejar así el 2026-12-14.
+- Un terminado sin factura: PG-00756, «sin puerta», porque se terminó el 12 de
+  diciembre, tres días antes de que la puerta existiera.
+
+Lo que calza:
+- Taller: el resumen del asistente y «Trabajos activos» salen de la misma
+  función (15).
+- Tareas abiertas y vencidas: la misma regla de la bandeja (24 y 16).
+- Stock bajo: 109 en los dos lados. Los agotados difieren en 3: el asistente
+  cuenta los juegos incompletos y la pantalla, sólo las piezas.
+- Por cobrar: el mismo conjunto que las tarjetas de Ventas › Facturas (14
+  facturas).
+
+Encontrado:
+- **«Qué hay que reponer» sumaba dos veces la misma pieza.** La demanda de 90
+  días juntaba las facturas y las líneas de los trabajos, pero la línea de un
+  trabajo facturado es la misma línea de su factura. Además contaba
+  presupuestos anulados (7, con 56 unidades), borrados o sin facturar, y
+  borradores. Daba 1.180 unidades contra 779 facturadas.
+  El producto más urgente salía con 49 vendidas y «pide 17»; son 18 y 6. La
+  misma suma estaba copiada en el buscador de inventario («qué tengo que nunca
+  se vende»). Las líneas de trabajo se leían además sin filtrar el taller: no
+  se filtró nada, porque el producto sí se filtraba. **Arreglado esa noche.**
+- **Lo cobrado con tarjeta y no depositado salía como plata disponible.** El
+  «saldo de fondos líquidos» sumaba la cuenta puente de la máquina de
+  tarjetas, que era el 60 % de la cifra. **Arreglado esa noche:** va aparte.
+  La causa de que pese tanto es otra: el último depósito de Transbank
+  registrado es de septiembre, y desde entonces los cobros con tarjeta entran
+  y nunca salen. Es del área 13: R-98.
+- **«Cuánto debo a proveedores» contaba borradores y anuladas.** Todo el saldo
+  que daba era de 4 borradores y una anulada: las facturas vigentes no deben
+  nada. El total comprado del año salía 5,6 % más alto. **Arreglado.**
+- **«Cuánto vendimos», sin decir estado, sumaba las facturas anuladas:** 36 en
+  el año, 3 % de más. Los reportes de ventas las sacan, y la descripción de la
+  herramienta también decía que sólo contaba las válidas. Lo cobrado siempre
+  estuvo bien. **Arreglado.**
+- **Al preguntar por mañana, lo que vence hoy salía «vencido».** La lista de
+  atención comparaba con el día pedido y no con hoy. **Arreglado.**
+- **«Carga actual» de Inicio cuenta 20 «trabajos abiertos» y la tabla 15.** Es
+  otra regla de «activo» más, dentro de `get_strategic_dashboard_metrics`: cuenta 9 que
+  la tabla no muestra (de prueba, vencidos o rechazados) y le faltan 4
+  terminados que siguen en el local. Va con el área 9, la siguiente, y con
+  R-24.
+- **PG-00006 está «pagada» sin ningún pago** y suma a «por cobrar» en el
+  asistente y en Facturas. Ya lo marca `just db-accounting`; va con el área 10.
+- **18 funciones del asistente sin quien las llame:** R-97.
+
+Arreglado esa noche:
+- Base, `20261215080000_assistant_figures_match_the_screens`:
+  `product_units_sold_internal_v1` es la única definición de demanda del
+  asistente, y las otras lecturas quedan como arriba. La caja es una función
+  nueva (`…_receivables_v3`), porque el gateway exige los campos exactos.
+- Gateway `ai-agent-gateway`: usa la v3 y le dice al modelo que no sume lo no
+  depositado como plata disponible.
+
+Propuestas:
+1. **Que «qué hay que reponer» mire lo apartado.** Las líneas de presupuestos
+   aprobados y sin facturar ya no cuentan como vendidas, y está bien, pero son
+   la mejor señal de lo que se va a necesitar esta semana. Irían en su propia
+   cifra («comprometido»), no mezcladas. Nace de los presupuestos que se
+   colaban en la demanda.
+2. **Que el asistente diga desde cuándo no se registra un depósito de la
+   máquina** cuando se le pregunta por la plata. Nace de los casi tres meses
+   sin uno.
