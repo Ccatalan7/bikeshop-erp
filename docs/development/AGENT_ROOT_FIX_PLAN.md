@@ -1991,6 +1991,16 @@ para un solo dato; el comando de hoy escribe las dos, y estos vienen de antes
 que la base derive el texto del enlace. Los encontró el ensayo de los abonos.
 Liviano.
 
+**R-103 · Una misma persona puede quedar con dos fichas de cliente
+(2026-12-15).** Con el nombre escrito de otra forma y sin celular nada avisa:
+el trabajo nuevo quedó en la ficha sin teléfono y la tabla no mostró su
+WhatsApp, aunque el taller hablaba con ella a diario. Se pasó ese trabajo a la
+ficha buena; el anterior está pagado y su cliente queda protegido. Raíz:
+`guard_customer_recent_duplicate` mira sólo las fichas recientes, y el ERP no
+tiene cómo unir dos. Arreglo: al crear o elegir un cliente, ofrecer el parecido
+que ya existe (nombre, bici y chat activo), y un comando que una dos fichas
+llevándose también los trabajos pagados, con rastro. Medir primero cuántas hay.
+
 ### Cerrado
 
 - 2026-12-15 · La tienda se llevaba el menú, las bandejas y el chat del ERP.
