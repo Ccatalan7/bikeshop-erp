@@ -37,7 +37,7 @@ cobrar). Este archivo es el plan escrito y el registro de su ejecución.
 | 1 | El siguiente paso: un botón por trabajo, en la tabla, el teléfono, el formulario y el chat | Aplicado y prendido el 2026-12-14 |
 | 2 | El presupuesto: versiones, «Reenviar» cuando cambió, una sola aprobación | Versiones en la base y en pantalla el 2026-12-15; falta la casilla del sí y bajar el PDF de una versión |
 | 3 | El comienzo: «Recibir» en vez del formulario completo, con el sí del mesón | Construido el 2026-12-15, con su interruptor |
-| 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Pendiente |
+| 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Tramo 1 (la factura nace al terminar) aplicado y prendido el 2026-12-15; tramos 2 a 6 pendientes (§6) |
 
 Cada bloque trae su interruptor, parte en sombra cuando cambia lo que hace el
 taller, y se verifica con los trabajos reales antes de prenderlo.
@@ -156,7 +156,88 @@ rehace el bloque 4 (la factura nace al terminar), y 52 funciones de la base
 leen `workflow_kind = 'quotation'` como «presupuesto todavía sin factura». Se
 cambian juntos, con la prueba de los reportes antes y después.
 
-## 6. Después de los cuatro bloques
+## 6. Bloque 4: la factura y el abono (plan)
+
+Según el lienzo: «Terminar» deja la factura confirmada con lo instalado, y ese
+mismo día sale el stock y queda el asiento; «Facturar presupuesto» deja de
+existir; el abono se recibe desde que hay aprobación y se descuenta al cobrar;
+volver atrás anula la factura con su reverso. Es B5.1 y B5.2 del ciclo del
+trabajo, que anotan en sombra desde el 2026-12-07
+(`mechanic_job_accounting_gate_action`, interruptor `job_accounting_gates_mode`).
+
+La semana en sombra, revisada el 2026-12-15 (20 pasos por las puertas):
+
+- **Terminado, 10.** «convertir» en 4: PG-00731 se facturó y pagó ese día;
+  PG-00744 tiene la factura en borrador desde el 12-12 y la puerta la habría
+  confirmado el 10-12; PG-00745 pasó dos veces y quedó confirmada el 12-12.
+  «revisar_sin_si» en 4: en dos (PG-00735, PG-00755) el sí se anotó después y
+  se pagó ese día, así que el sí que llega con el trabajo ya terminado tiene que
+  facturar en ese momento; PG-00756 sigue terminado sin el sí y PG-00753 volvió
+  a COMENZAR. «nada» en 2: una garantía en $0 y PG-00758, que en ese momento
+  sumaba $0.
+- **Entregado, 9.** Seis pagados, uno confirmado sin saldo, uno sin factura y uno
+  con la factura en borrador: los dos últimos ya los marca «Revisar».
+- **Cancelado, 1**, sin factura.
+
+Tramos, cada uno con su migración, su ensayo en `begin … rollback` contra los
+cuadres (`just db-accounting`, documento por documento) y su relectura:
+
+1. **Terminado factura.** En `on`: confirmar el borrador; convertir el
+   presupuesto con el sí y facturarlo; crear la factura de un servicio sin
+   ella. Sin el sí no hace nada y el trabajo queda en «Revisar»; si el sí llega
+   con el trabajo terminado, la puerta corre en ese momento. Nunca frena el
+   cambio de estado: si algo no cuadra, pasa igual y queda marcado.
+2. **Cancelado y Entregado** (B5.2): anular con su reverso, descartar el
+   borrador, dejar escrita la deuda.
+3. **Volver desde Terminado** anula la factura sin pagos con su reverso.
+4. **El abono**: «Registrar abono» desde la aprobación, a una cuenta de
+   anticipos de clientes, descontado al cobrar.
+5. **La pantalla**: sale «Facturar presupuesto»; «Cobrar y entregar» cobra el
+   saldo; «Lista para el retiro» dice el total y lo que falta.
+6. **El tipo del trabajo** deja de cambiar al facturar (§5), con los reportes
+   antes y después.
+
+### Tramo 1, aplicado (20261215070000, prendido el 2026-12-15)
+
+El detalle está en `BIKE_WORKSHOP_MASTER_SCHEMA.md` («La factura nace al
+terminar»).
+
+**Prueba.** `supabase/tests/job_invoice_at_finish.sql` pasa sus 33 casos. Las
+13 pruebas que ya tocaban el comando de estado, el sí y las puertas siguen en
+verde.
+
+**Ensayo contra producción,** dentro de `begin … rollback`, con la migración
+en la misma transacción:
+- **PG-00752**, presupuesto con el sí: se convirtió y quedó facturado con la
+  fecha del día. Su asiento lleva $52.000 de venta y $11.724 de costo contra
+  inventario, y las piezas salieron del stock.
+- **PG-00471**, con la factura en borrador: quedó confirmada con su asiento.
+- **PG-00754**, sin el sí: terminó sin factura.
+- **PG-00750**, ya confirmada: no se tocó.
+- **«Deshacer»** sobre PG-00752 devolvió el borrador, borró el asiento y
+  repuso el stock.
+- **Los cuadres** (`accounting_integrity.sql`, antes, después y tras deshacer)
+  no cambiaron.
+- No se gastó ningún número de trabajo, factura ni asiento.
+
+**Lo que falta del tramo (1b).** Un sí que llega con el trabajo ya terminado
+por el «Aprobado» del menú de la tabla, el botón de WhatsApp, el portal o la
+revisión de chats no factura en ese momento: el trabajo queda en «Revisar:
+sin factura» y se factura al cobrar.
+- **Cifras.** De los dos sí tardíos de la semana en sombra, PG-00735 entró
+  por ese «Aprobado» viejo y PG-00755 por la app. De 20 sí en 14 días, 12
+  llegaron por el botón de WhatsApp, todos antes de terminar.
+- **El arreglo de raíz.** Un solo comando para el sí: la tabla deja el
+  «Aprobado» viejo por «Registrar aprobación», que ya factura. WhatsApp y el
+  portal llaman la puerta al final de su comando, nunca desde un disparador.
+
+**Lo que cambia en el taller.** Con la factura confirmada al terminar, el
+formulario protege productos y precios, que se corrigen desde la factura (ella
+rehace stock y asiento). En los 60 días anteriores, 9 de 92 trabajos
+terminados recibieron una línea nueva después de terminar. El tramo 3 (volver
+desde Terminado) es el que lo hace directo.
+
+## 7. Después de los cuatro bloques
 
 El lienzo también aprobó «La fila abierta»: «⋯» abre la fila en su sitio, sin
 menú flotante, con las etapas ordenadas (atrás, aquí, adelante), las esperas

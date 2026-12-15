@@ -4912,6 +4912,59 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   de antes no se clasifica. Nada mueve factura, stock ni asiento. El
   interruptor es `company_settings.job_accounting_gates_mode`
   (`job_accounting_gates_mode_v1` / `_set_mode_v1`; sin fila, `shadow`).
+- **La factura nace al terminar (B5.1 en `on`, 20261215070000; prendida el
+  2026-12-15).** Es el tramo 1 del bloque 4 del flujo. Con el modo en `on`,
+  `transition_mechanic_job_status_v2` hacia `FINALIZADO` llama, después del
+  cambio, a `mechanic_job_invoice_at_finish_internal`:
+  - `convertir`: si la cotización sigue pendiente, primero abre su puerta;
+    después `convert_mechanic_job_to_billable_service_internal` con factura
+    (`item_service` si entró un componente; llave
+    `md5(<llave>:factura-al-terminar)`);
+  - `crear`: `create_billable_invoice_from_mechanic_job`;
+  - `confirmar`: el borrador que ya había.
+
+  La factura pasa a `confirmed` con la fecha del momento (vence a 30 días)
+  y `ensure_sales_invoice_journal_entry`: el stock sale y el asiento queda el
+  día en que se terminó. Una factura `sent` cuenta como borrador.
+
+  Corre en el comando y no en un disparador, porque
+  `handle_sales_invoice_change` no hace nada a más de un nivel de
+  disparadores: una factura confirmada desde otro disparador quedaría sin
+  stock ni asiento.
+
+  Nunca frena el cambio de estado:
+  - cada paso corre en su propia subtransacción;
+  - lo que hizo queda en `accounting_gate_result` (`facturada`, `confirmada`,
+    `borrador`, `sin_si`, `ya_confirmada`, `nada`, `error`),
+    `accounting_gate_error` y `accounting_gate_invoice_id`, y en la clave
+    `invoice` de la respuesta;
+  - una llave repetida devuelve su recibo sin volver a facturar.
+
+  «Deshacer», dentro de sus diez minutos, devuelve a borrador la factura que
+  confirmó si no tiene pagos: el disparador borra el asiento y devuelve el
+  stock. La conversión se queda.
+
+  `register_mechanic_job_approval_v1` factura en el momento un sí que llega
+  con el trabajo terminado y sin factura.
+
+  **Todavía no** factura en el momento un sí que llega por
+  `transition_mechanic_job_quotation`, con el trabajo ya terminado. Esos
+  caminos son:
+  - el «Aprobado» del menú de cotización de la tabla;
+  - el botón de WhatsApp;
+  - el portal;
+  - la revisión de chats.
+
+  Ese trabajo queda en «Revisar: sin factura» y se factura al cobrar.
+
+  Con la factura confirmada, el formulario protege productos y precios
+  («Factura FV-… confirmada»): se corrigen desde la factura, que rehace
+  stock y asiento. En los 60 días anteriores, 9 de 92 trabajos terminados
+  recibieron una línea nueva después de terminar.
+
+  Se apaga con `job_accounting_gates_set_mode_v1('shadow')`; la vuelta atrás
+  está en
+  `supabase/manual_checks/recovery/rollback_20261215070000_job_invoice_at_finish.sql`.
 - **El disparador viejo** `handle_mechanic_job_change` (después de
   actualizar el trabajo): al entregar pasa un borrador a `sent`, y al cancelar
   anula sólo lo no contabilizado (borrador o enviada). Hasta B5.3

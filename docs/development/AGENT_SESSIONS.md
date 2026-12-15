@@ -55,6 +55,14 @@ Nada de eso rige:
     después de un `reset role` dentro de la misma transacción.
   - **El chequeo de cuadres** (`just db-accounting`) se corre antes y
     después: cada fila es un descuadre entre el libro y los documentos.
+    - **Dentro del ensayo** (2026-12-15) se compara con
+      `create temp table cuadre_antes as <scripts/db/accounting_integrity.sql
+      sin su punto y coma>`, otra igual al final y un `except` en los dos
+      sentidos. La salida son sólo las filas que el arreglo agregó o sacó.
+    - **Una migración todavía no aplicada** se ensaya con su cuerpo (sin su
+      `begin`/`commit`) dentro de la misma transacción que se deshace.
+    - Si la migración altera una tabla, el candado exclusivo dura todo el
+      ensayo: va fuera del horario del taller.
   4. Un dato contable mal hecho se corrige con su reverso o su anulación, no
      borrándolo: el libro conserva la historia.
 - **Publicar no espera la palabra del dueño (2026-12-12).** Lo terminado y
