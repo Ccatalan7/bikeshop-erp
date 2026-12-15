@@ -184,12 +184,17 @@ vive en Reportes; ya no se actualiza.
   desde **Dublín** minutos después de publicar es el revisor de enlaces de
   Meta, no un cliente, y Seattle es el dueño probando el botón. **Prineville
   (Oregón)** también es Meta: ahí tiene un centro de datos, y su visita de
-  6 s llegó con `navidad_2026` (2026-11-30). Las visitas reales se cuentan
-  con `sessionSourceMedium` × `city` en Adquisición de tráfico, filtradas por
-  `instagram`, sacando esas tres ciudades. Lo que se
+  6 s llegó con `navidad_2026` (2026-11-30). El 2026-12-15 el mapa mostró
+  además un punto en el **norte de Suecia** minutos después de publicar; Meta
+  tiene un centro de datos en Luleå (la ciudad no se leyó). Las visitas reales
+  se cuentan con `sessionSourceMedium` × `city` en Adquisición de tráfico,
+  filtradas por `instagram`, sacando esas ciudades. Lo que se
   compara al día siguiente es `instagram / social` (el enlace de las
   historias, con `utm_campaign`) contra los «Link clicks» que cuenta
-  Instagram; `ig / social` es el enlace de la biografía.
+  Instagram; `ig / social` es el enlace de la biografía. La recolección diaria
+  (`web_presence_landing_daily`) guarda canal y página de entrada, no campaña
+  ni `utm_content`: dos historias se separan en «Reportes» sólo si cada una
+  lleva a una página distinta; si llevan a la misma, se miran en GA4.
 - **GA4, compras de hoy:** el informe «Hoy» no muestra una compra hasta horas
   después: el pedido de las 16:46 del 11-nov no aparecía a las 20:56. La fuente
   de una venta se mira al día siguiente.

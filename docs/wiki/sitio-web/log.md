@@ -4,6 +4,8 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-15 — consulta archivada — [consolas](fuentes/consolas-google.md): qué guarda «Reportes» de una historia de
+  Instagram (canal y página de entrada, no la campaña) y las visitas de Meta desde el norte de Suecia `[GA]` `[Repo]`.
 - 2026-12-15 — corrección — [rendimiento](paginas/rendimiento.md#presupuesto-del-bundle): la tienda ya no compila el marco ni el
   chat del ERP; lo diferido baja un 26 % y una prueba lo cuida. La 1.0.114 no se había publicado por eso `[Repo]`.
 - 2026-12-15 — publicación — [catálogo](paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15): la guía de tallas, en vivo
