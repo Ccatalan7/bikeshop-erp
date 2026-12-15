@@ -607,6 +607,14 @@ Lo que no calzaba con el primero:
   vende con 3 o más); vacío, rige la de siempre por precio. Se eligió midiendo:
   entre versiones seguidas ningún código con 2 o más unidades cayó a 0, y con 1
   cayó el 3,6 %.
+- **El plazo que se promete sale de `lead_time`, no de un colchón**
+  (2026-12-15). «Inmediato» es 3 a 5 días hábiles, como el primero, y «48
+  horas hábiles (armado en taller)», la rueda armada, 4 a 6. Las primeras
+  fichas salieron con 4 a 7 y 6 a 10 sin respaldo en el archivo, y el dueño
+  lo rechazó: «De 6 a 10 días? Nadie va a comprar esa mierda». El mismo
+  producto se compra en la tienda del proveedor con envío gratis desde
+  Santiago, así que un plazo largo regala la venta. Se ponen en «Se vende a
+  pedido» (`set_product_on_order_terms_v1`) al publicar.
 - **Un código que desaparece está agotado**, como en el primero: se deslista.
 - **Lo que no tiene columna queda en `attributes`:** `model` (lo que comparten
   las variantes), `title`, `kind`, `options`, `lead_time`, `weight_kg` y
