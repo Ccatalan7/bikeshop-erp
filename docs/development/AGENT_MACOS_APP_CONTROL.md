@@ -2103,6 +2103,12 @@ Medido en su Galaxy (pantalla en 1080 × 2316, Android 17, Instagram 457):
   `input text` sólo escribe letras sin tilde: el texto del sticker, que queda
   tapado, se elige sin tildes ni eñes («Ver la ruta al santuario»). Se lee de
   vuelta cada campo en el volcado antes de confirmar.
+- **El enlace cubre el botón casi entero.** Sólo abre quien toca encima del
+  sticker. El 2026-12-15 quedó chico en el centro, con el «VER CUADRO →»
+  afuera, y lo notó el dueño. Un texto largo lo ensancha («VER CUADRO 715IND
+  ENDURO HT 29» entra de 908 × 116) y un pellizco lo baja al alto del botón.
+  Con un enlace puesto el formulario no vuelve a abrir y tocarlo sólo le
+  cambia el color: para otro texto se arrastra al basurero y se pone de nuevo.
 - **Dónde quedó cada sticker:** `scripts/dev/phone_touch.sh stickers`. El
   editor expone cada uno con sus `bounds` exactos; no hace falta medir en la
   captura.
@@ -2142,6 +2148,11 @@ Medido en su Galaxy (pantalla en 1080 × 2316, Android 17, Instagram 457):
   el toque abre otra historia y el visor sigue con las de otras personas, que
   quedan como vistas a nombre del dueño. Un toque fuera del botón también
   pasa a la historia siguiente.
+- **Comprobar sin el teléfono** (2026-12-15): `instagram.com/stories/<cuenta>/`
+  en el Chrome del dueño. La flecha derecha del teclado pasa a la siguiente; un
+  clic a la derecha del marco cierra el visor. Un clic en el botón muestra
+  «Visit link», y la dirección se lee del `<a>` de ese globo sin abrirla, para
+  no sumar una visita propia en GA4.
 - **Los números de una historia:** en el visor, «Activity» muestra las
   historias vivas con sus espectadores; «Stories Insights» da vistas, toques
   al enlace («Link clicks») y cómo salió la gente. Se leen **antes** de
