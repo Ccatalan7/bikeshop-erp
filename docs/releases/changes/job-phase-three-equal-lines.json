@@ -31,6 +31,10 @@
     {
       "path": "lib/modules/bikeshop/widgets/deadline_cell.dart",
       "sha256": "655e158e45c7f87e5806fb13327840e4abca36e53876cb90e2f5c17a6309c7a4"
+    },
+    {
+      "path": "lib/shared/widgets/reveal_on_hover.dart",
+      "sha256": "946880af316abfd1434eecfd196e08010d875f9a0de10d5a57bdc5c989ed82b4"
     }
   ]
 }
