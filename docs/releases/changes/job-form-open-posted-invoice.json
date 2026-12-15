@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "job-form-open-posted-invoice",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Trabajos: la factura confirmada se abre desde el trabajo",
+  "summary": "Al terminar un trabajo su factura queda confirmada, con el stock descontado y su asiento. Si después hay que corregir una pieza o un precio, el aviso del trabajo trae «Abrir factura» y, al volver, el trabajo muestra lo corregido.",
+  "items": [
+    "El aviso «Factura confirmada» trae «Abrir factura» con su número: ahí se corrige, con stock y asiento rehechos, y el trabajo se relee al volver.",
+    "En el teléfono el aviso usa todo el ancho, porque la flecha de arriba ya vuelve a la tabla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "d9be0eee75a69e2483c8b37b3cb4ecf05fe19e5be9ff5d6ef68d8237dcbd172f"
+    }
+  ]
+}

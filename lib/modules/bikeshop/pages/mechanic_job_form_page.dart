@@ -8236,10 +8236,31 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     color: theme.colorScheme.onSecondaryContainer,
                   ),
                 ),
+                // Con la factura confirmada al terminar (bloque 4 del flujo)
+                // corregir una línea pasa por la factura: el aviso la abre
+                // en un toque.
+                if (postedInvoice && _existingJob?.invoiceId != null) ...[
+                  const SizedBox(height: 10),
+                  VbButton(
+                    key: const ValueKey('job-form-open-posted-invoice'),
+                    label: _linkedInvoiceNumber == null
+                        ? 'Abrir factura'
+                        : 'Abrir factura $_linkedInvoiceNumber',
+                    icon: Icons.receipt_long_outlined,
+                    variant: VbButtonVariant.secondary,
+                    onPressed: () =>
+                        unawaited(_openLinkedInvoiceForCorrection()),
+                  ),
+                ],
               ],
             ),
           ),
-          if (!widget.isInlineWorkspace) ...[
+          // En el teléfono la flecha de la cabecera ya vuelve a la tabla: el
+          // aviso usa todo el ancho.
+          if (!widget.isInlineWorkspace &&
+              !MechanicJobResponsivePolicy.usesCompactComposition(
+                ResponsiveViewport.widthOf(context),
+              )) ...[
             const SizedBox(width: 8),
             TextButton.icon(
               onPressed: _handleCancel,
@@ -8922,6 +8943,20 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       });
     }
     unawaited(_chatReviewNotes?.refresh());
+  }
+
+  /// La factura confirmada se corrige en su editor, que rehace stock y
+  /// asiento y trae las líneas al trabajo. Al volver, el formulario se relee
+  /// para mostrarlas, salvo que tenga algo sin guardar: eso no se pisa.
+  Future<void> _openLinkedInvoiceForCorrection() async {
+    final invoiceId = _existingJob?.invoiceId;
+    final jobId = _existingJob?.id;
+    if (invoiceId == null || jobId == null) return;
+    await context.push(
+      '/sales/invoices/$invoiceId/edit?referrer=job&jobId=$jobId',
+    );
+    if (!mounted || _inlineDraftHasUnsavedChanges) return;
+    await _reloadAfterChatReview();
   }
 
   /// Vuelve a leer el trabajo y deja el formulario como recién cargado.

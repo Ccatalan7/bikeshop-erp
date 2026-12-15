@@ -123,10 +123,22 @@ void main() {
     expect(commercialNotice, contains('minTileHeight: 52'));
     expect(
       commercialNotice,
-      contains('if (!widget.isInlineWorkspace)'),
+      contains('if (!widget.isInlineWorkspace &&'),
       reason:
           'The inline header already owns return navigation; its notice must '
           'not repeat the desktop table action.',
+    );
+    expect(
+      commercialNotice,
+      contains('MechanicJobResponsivePolicy.usesCompactComposition('),
+      reason: 'The phone header already owns return navigation too; there the '
+          'notice spans the full width instead of repeating it.',
+    );
+    expect(
+      commercialNotice,
+      contains("ValueKey('job-form-open-posted-invoice')"),
+      reason: 'A confirmed invoice is corrected from the invoice: the notice '
+          'opens it in one tap.',
     );
 
     final compactSectionCards = _section(
