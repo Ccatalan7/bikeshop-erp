@@ -1958,8 +1958,53 @@ fases y botones que cita con los del código; reescribir el de Trabajos con las
 tres fases. Dónde: `_openJobsTableManual` de `pegas_table_page.dart` y
 `asset_pdf_preview_dialog.dart`. Liviano.
 
+**R-100 · Cada pantalla lee la pistola de códigos a su manera (2026-12-15).**
+La lista de productos, el punto de venta, los dos formularios de venta y el de
+compra llevan cada uno su copia del mismo lector. La lista y el punto de venta
+no escuchan con el cursor en un campo. Los de venta y compra escuchan sólo con
+el escáner prendido, y ahí tres teclas rápidas ya son un código: un precio como
+4417 agregaría el producto que tiene ese SKU (leído en el código, sin un caso
+medido). Raíz: el lector no tiene dueño. Arreglo: llevar a `lib/shared` el que
+ya tiene la ficha de producto (`ProductCodeScanReader`, en «Cerrado») con la
+regla de cada pantalla como parámetro; en venta y compra, una etiqueta corta
+con el cursor en un campo cuenta sólo si termina en Enter. Dónde:
+`product_list_page.dart`, `pos_dashboard_page.dart`, `sales_invoice_editor.dart`,
+`invoice_form_page.dart` y `purchase_invoice_form_page.dart`. Liviano.
+
+**R-101 · Guardar un juego, convertir a juego o preparar una compra se queda
+esperando si otra persona guardó antes (2026-12-15).** 84 funciones rechazan
+un choque con `40001`, que PostgREST 14 repite sin tope: la app recibe un corte
+y no el aviso, y la base sigue dando vueltas. La app llama tres de ellas desde
+productos y compras (`save_product_set_aggregate`, la conversión a juego y
+`prepare_purchase_plan_product_v1`); las demás, sin revisar. Arreglo: `PT409`,
+función por función, mirando que la app reconozca el código nuevo, como en la
+ficha de producto (`20261215214128`). La consulta que las lista está en
+`AGENT_DATABASE_CONTRACT.md`. Liviano por función.
+
 ### Cerrado
 
+- 2026-12-15 · 127 productos creados por SQL no abrían su ficha técnica ni se
+  podían guardar (los 8 cuadros 715IND entre ellos): no tenían fecha de
+  cambio, y la app la exige para saber qué versión edita. Con el lector de la
+  propia app, la fecha vacía falla y con fecha abre. → La columna es
+  obligatoria y la base la pone si llega vacía, también al restaurar un
+  respaldo viejo (`20261215213512`).
+- 2026-12-15 · Guardar la ficha de un producto, o un modelo con tallas, que
+  otra persona guardó antes dejaba a la app esperando y a la base repitiendo
+  el intento: el rechazo salía con `40001`. → `PT409`, que llega al tiro
+  (`20261215214128`, `20261215201743`). Las que quedan, R-101.
+- 2026-12-15 · La ficha de producto tomaba por código escaneado lo que una
+  persona tecleaba rápido: escuchaba la pistola siempre y tres teclas seguidas
+  bastaban. Seis productos tenían de código de barras un pedazo de su nombre
+  («man», «REN», «USB», «RAMA», «ámara»…), y una estatura escrita rápido en la guía
+  de tallas hacía lo mismo. → Con el cursor en un campo cuenta sólo un código
+  de fábrica (ocho o más letras y números de corrido, cuatro de ellos números:
+  los 162 buenos lo cumplen) y los seis quedaron limpios
+  (`ProductCodeScanReader`). Las otras pantallas, R-100.
+- 2026-12-15 · Los botones llenos del ERP (`AppButton`, 92 usos) no se leían
+  en ninguno de los seis temas oscuros: texto blanco sobre un acento que ahí
+  es claro. → Toma el color de texto de su tema, y una prueba mide el
+  contraste en los doce.
 - 2026-12-15 · La búsqueda de Trabajos se recordaba sin mostrarse: en
   escritorio el campo no tenía controlador, así que al volver a la tabla la
   lista seguía filtrada con el campo vacío, y la ✕ quitaba el filtro y dejaba

@@ -1,10 +1,8 @@
 -- Synthetic scoped-member graph regression; no OEM/product population.
 begin;
 \ir fixtures/product_spec_reading_receipt_contract.sql
--- Review candidates remain local to this transaction until forward publication.
-\ir ../../scripts/inventory/sql/product_spec_strict_row_order_candidate.sql
-\ir ../../scripts/inventory/sql/product_spec_member_profiles_candidate.sql
-\ir ../../scripts/inventory/sql/product_spec_legacy_roundtrip_candidate.sql
+-- The published bodies are the ones under test (20260914213000 and what came
+-- after). Until 2026-12-15 this file laid the old review candidates over them.
 select no_plan();
 \ir fixtures/product_spec_member_graph.sql
 set local role authenticated;
@@ -40,7 +38,7 @@ select throws_ok($$select pg_temp.member_save('two-members',jsonb_build_array(pg
  'a changed member is part of the idempotency hash');
 select throws_ok($$select pg_temp.member_save('v1-collision',p_v1=>true); select pg_temp.member_save('v1-collision')$$,'23505',null,
  'v1 and v2 cannot collide on the same operation key');
-select throws_ok($$select pg_temp.member_save('stale',p_revision=>-1)$$,'40001',null,'stale revision rejects the entire graph');
+select throws_ok($$select pg_temp.member_save('stale',p_revision=>-1)$$,'PT409',null,'stale revision rejects the entire graph');
 select lives_ok($$select pg_temp.member_save('old-client',p_v1=>true,p_patch=>'{"price":120}')$$,
  'old client preserves member profiles when their rows are unchanged');
 select is(jsonb_array_length(public.get_product_spec_member_profiles_v1('99e10000-0000-4000-8000-000000000020')->'profiles'),2,
@@ -53,7 +51,7 @@ select throws_ok($$select pg_temp.member_save('wrong-row',jsonb_build_array(pg_t
 select throws_ok($$select pg_temp.member_save('changed-identity',p_root=>jsonb_set((select value from member_root_values),
  '{99e10000-0000-4000-8000-000000000051,rows,rows,0,values,identity_brand}','"Different"'))$$,'23514',null,
  'same row id cannot reinterpret observations as another brand');
-select throws_ok($$select pg_temp.member_save('wrong-version',jsonb_build_array(pg_temp.member_profile('r1','7.1','{"contract_version":-1}')))$$,'40001',null,
+select throws_ok($$select pg_temp.member_save('wrong-version',jsonb_build_array(pg_temp.member_profile('r1','7.1','{"contract_version":-1}')))$$,'PT409',null,
  'member template revision is guarded');
 select throws_ok($$select pg_temp.member_save('wrong-shape',jsonb_build_array(pg_temp.member_profile('r1','-1')),p_patch=>'{"price":999}')$$,'23514',null,
  'family measurement rules execute within the member');

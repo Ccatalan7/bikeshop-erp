@@ -2,9 +2,9 @@
 titulo: Catálogo, categorías y fichas de producto
 resumen: qué producto sale en la tienda y por qué, cómo se arman categorías, facetas, búsqueda y la ficha pública, y qué pasa con los agotados
 fuentes: [repositorio, google-search-central]
-archivos: [lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart, services/storefront_html/lib/src/retired_product_view.dart]
-tablas: [products, product_categories, product_url_aliases, website_settings, featured_products, catalog_issue_dismissals, catalog_search_terms, catalog_search_misses, catalog_search_documents, catalog_search_words, product_models, product_model_members]
-revisado: 2026-12-14
+archivos: [packages/vinabike_public_core/lib/public_store/models/public_size_guide.dart, lib/modules/inventory/models/product_size_guide.dart, lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart, services/storefront_html/lib/src/retired_product_view.dart]
+tablas: [products, spec_facts, product_categories, product_url_aliases, website_settings, featured_products, catalog_issue_dismissals, catalog_search_terms, catalog_search_misses, catalog_search_documents, catalog_search_words, product_models, product_model_members]
+revisado: 2026-12-15
 ---
 
 # Catálogo, categorías y fichas de producto
@@ -951,8 +951,9 @@ salir (la lista no las muestra); los que tienen, la llevan en su ficha.
   ajuste `product_page_template_v1` (`WebsiteProductPageTemplate`, en el núcleo)
   decide lo que rodea a los datos del producto: de qué lado van las fotos en
   escritorio, la nota bajo el precio (vacía no sale), los datos clave junto al
-  precio, el texto del botón de agregar, si sale «Comprar ahora» y con qué
-  texto, si salen despacho y retiro, el título de la ficha técnica (vacío:
+  precio, la guía de tallas (si sale, su título y su nota; 2026-12-15), el
+  texto del botón de agregar, si sale «Comprar ahora» y con qué texto, si
+  salen despacho y retiro, el título de la ficha técnica (vacío:
   «Ficha técnica» o «Detalles del producto» según el producto), la nota de
   origen, la tarjeta de ayuda (si sale, su pregunta y su texto) y los
   relacionados (si salen y su título). La leen la ficha Flutter y el servidor
@@ -1220,6 +1221,70 @@ la tienda» `[Dueño 2026-11-20]`.
   5.0» trae una sola tarjeta con «2 colores · 3 tallas», y la ficha de la
   Blanco/Negro L/XL marca su color y su talla, enlaza las otras tres
   variantes y declara las cuatro en su `ProductGroup` `[Prod 2026-11-20]`.
+
+### La guía de tallas (2026-12-15)
+
+Los cuadros a pedido se venden por talla, y para qué estatura es cada una sólo
+se decía en un párrafo de la descripción. El dueño vio el lienzo de la ficha
+con guía, en computador y teléfono: «si dale contruyelo, me gustó»
+`[Dueño 2026-12-15]`.
+
+- **Qué se ve.** La estatura de la talla elegida junto a su nombre («Talla:
+  S2 · 1,65 a 1,85 m») y bajo cada botón la suya; después, una tabla corta con
+  talla, estatura y reach, con la talla elegida marcada, y una línea para
+  quien queda entre dos: «Entre 1,80 y 1,85 m calzan dos tallas: S2 es más
+  corta y ágil; S3, más larga y estable». Al elegir otra talla, la estatura y
+  la fila de la tabla cambian al instante, antes de que llegue su página
+  `[Repo]`.
+- **Para qué modelos.** Para cualquiera con un eje de talla
+  (`isPublicSizeAxis`: «Talla», «Tamaño», «Size»), no sólo para cuadros. Hacen
+  falta estaturas en dos tallas o más; sin ellas no hay guía, ni vacía ni
+  inventada. El reach es columna sólo si todas las tallas lo tienen, y dos
+  tallas que se tocan en el mismo número (165) no son «entre dos» `[Repo]`.
+- **Dónde se escribe.** En el ERP, ficha del producto › «Modelo y variantes» ›
+  «Guía de tallas»: una fila por talla, con estatura desde, estatura hasta y
+  reach. Se escribe una vez y queda en la ficha de todos los colores de esa
+  talla. Acepta «1,65» y «165». Una talla sin estatura se avisa ahí mismo
+  («Sin estatura: S3») y no sale en la tienda `[Repo]`.
+- **Dónde vive.** En la ficha técnica de cada variante (`spec_facts`), con
+  definiciones que ya existían y nadie usaba: `rider_height_min_cm`,
+  `rider_height_max_cm` y la fila «Alcance (reach)» de
+  `frame_geometry_measurements`. No hay una tabla de guías ni un texto por
+  producto. `frame_size_label` queda vacía a propósito: la talla ya es la
+  opción de la variante, y con dos dueños un día dirían cosas distintas
+  `[Repo]`.
+- **Cómo llega.** `product_model_size_guide_save_v1` guarda las tallas que
+  cambiaron de una vez, o ninguna. `get_public_product_model_v1` entrega el
+  `fit` de cada variante en la misma lectura de la ficha, sin otro viaje, y
+  `PublicSizeGuide` (núcleo) arma la guía para la página y para Google
+  (`20261215201743`) `[Repo]`.
+- **Sus palabras se editan en el sitio.** Editor › ficha de producto › «Foto y
+  compra» › «Guía de tallas»: mostrarla o no, su título y la nota junto a los
+  botones («Medidas del fabricante»; vacía, no sale) `[Repo]`.
+- **Los botones dicen la talla que se compra**, también en un modelo con
+  tallas sin estatura (un casco): «Agregar al carrito · Talla S2», o «Agregar
+  · Talla S2» donde la columna es angosta. En el teléfono, la barra fija
+  cambia el nombre y el precio por la cantidad y «Agregar · Talla S2»; el
+  resto está en la capa que abre. La cantidad elegida se conserva al cambiar
+  de talla, hasta el tope de la otra `[Repo]`.
+- **Lo que no se llevó del lienzo, y por qué.**
+  - Los puntos de color: siguen las fotos de cada color, aprobadas el
+    2026-11-20. Muestran el cuadro de verdad, y ningún dato dice qué tono es
+    cada color.
+  - «IVA incluido» corto en el teléfono: la nota bajo el precio es un solo
+    texto del editor, y otro sólo para el teléfono sería uno más que mantener.
+  - «Caja pedalera»: la línea del reach dice «caja de motor», como la ficha
+    técnica de la misma página y el resto del catálogo.
+- **Qué tiene datos.** De los 6 modelos con talla, uno: «Cuadro 715IND Enduro
+  HT 29 UDH», con sus 8 variantes (S1 1,60 a 1,65 m y 440 mm; S2 1,65 a 1,85 m
+  y 470 mm; S3 1,80 a 1,90 m y 490 mm), cargadas con el mismo comando que usa
+  el ERP. Los otros cinco son cascos, guantes y rodilleras: su talla sale de
+  la cabeza, la mano o la pierna, no de la estatura, así que no llevan esta
+  guía `[Prod 2026-12-15]`.
+- **Falta.** Cuando la tienda nueva esté en vivo, sacar de la descripción de
+  esas 8 fichas las líneas «Estatura sugerida» y «Alcance (reach)», que
+  quedarían dichas dos veces. Antes no: hoy es el único lugar donde el cliente
+  las lee `[Prod 2026-12-15]`.
 
 ### La columna de compra desde el 2026-11-20
 
@@ -1829,6 +1894,13 @@ shox» y «horquilla», teléfono «weinmann»). Lo que quedó:
   `catalog_related_signals_refresh_v1` (pg_cron
   `vinabike_catalog_related_signals`, 07:41 UTC). La ficha
   (`get_public_product_page_v2`) arma `related` con ella.
+- Guía de tallas (2026-12-15): los datos, en `spec_facts` de cada variante; el
+  comando, `product_model_size_guide_save_v1`, con `product_size_fits_internal_v1`
+  para leerlos (`20261215201743`; pgTAP `supabase/tests/product_model_size_guide.sql`);
+  la guía pública, `public_size_guide.dart` del núcleo. En el ERP:
+  `lib/modules/inventory/models/product_size_guide.dart` (lo que se escribe y
+  sus validaciones) y `widgets/product_size_guide_block.dart`. En la tienda:
+  `_SizeGuide` y `_BuyBar` de `product_page_view.dart`.
 - Páginas: `product_catalog_page.dart`, `product_detail_page.dart`.
 - Guía, páginas por medida y textos de Google de cada categoría: el registro
   `catalog_category_presentations_v1` de `website_settings`

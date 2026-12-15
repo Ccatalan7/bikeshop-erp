@@ -189,6 +189,18 @@ class ProductSpecMemberProfiles {
   final List<ProductSpecMemberProfile> profiles;
   final List<ProductSpecArchivedMemberProfile> archivedProfiles;
 
+  /// The same components at [revision]: the product's sheet moved on without
+  /// touching them.
+  ProductSpecMemberProfiles atRevision(int revision) =>
+      ProductSpecMemberProfiles(
+        productId: productId,
+        revision: revision,
+        productUpdatedAt: productUpdatedAt,
+        collections: collections,
+        profiles: profiles,
+        archivedProfiles: archivedProfiles,
+      );
+
   /// The active profile bound to one row of one collection, if any.
   ProductSpecMemberProfile? activeFor(
           String collectionDefinitionId, String memberRowId) =>

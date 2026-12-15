@@ -487,6 +487,20 @@ A Storage outage is the real container:
 and routes again after `docker start` once `/storage/v1/status` is below 500.
 The launcher always leaves it started.
 
+## Capturar la tienda HTML con un Chrome sin ventana (2026-12-15)
+
+`services/storefront_html` arma de a una las páginas que piden los programas, y
+un Chrome sin ventana se presenta como `HeadlessChrome`: la segunda página
+seguida vuelve con 429 y la captura sale en blanco o con el texto del error,
+como si la tienda local estuviera rota (`isMachineAgent`, en `machine_turns.dart`).
+Se le da el nombre de un navegador de verdad: en Playwright,
+`browser.newContext({ userAgent: 'Mozilla/5.0 (Macintosh; …) Chrome/… Safari/537.36' })`.
+Un producto por vez y espaciado: cada página lee producción.
+
+Una captura de la página entera de un teléfono puede dejar la foto principal
+en blanco aunque en pantalla se vea: se confirma con una captura sólo de la
+pantalla antes de buscar una falla.
+
 ## Ver la tienda con una respuesta de la base aún no publicada (2026-10-01)
 
 La tienda del preview lee producción. Cuando el cambio de cliente depende de

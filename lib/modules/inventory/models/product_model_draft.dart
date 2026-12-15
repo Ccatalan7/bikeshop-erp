@@ -9,6 +9,8 @@
 /// repetida.
 library;
 
+import 'package:vinabike_public_core/public_store/models/public_size_guide.dart';
+
 /// Un eje del modelo y sus valores, en el orden en que se muestran.
 class ProductModelAxis {
   const ProductModelAxis({required this.name, required this.values});
@@ -44,6 +46,7 @@ class ProductModelMember {
     this.isActive = true,
     this.onWebsite = false,
     this.image,
+    this.fit,
   });
 
   factory ProductModelMember.fromJson(Map<String, dynamic> json) =>
@@ -62,6 +65,7 @@ class ProductModelMember {
         isActive: json['is_active'] != false,
         onWebsite: json['on_website'] == true,
         image: _blankToNull(json['image']),
+        fit: PublicSizeFit.fromJson(json['fit']),
       );
 
   final String productId;
@@ -75,6 +79,9 @@ class ProductModelMember {
   final bool onWebsite;
   final String? image;
 
+  /// Para quién es, si su ficha lo dice (la guía de tallas, 20261215201743).
+  final PublicSizeFit? fit;
+
   ProductModelMember withOptions(Map<String, String> options) =>
       ProductModelMember(
         productId: productId,
@@ -87,6 +94,7 @@ class ProductModelMember {
         isActive: isActive,
         onWebsite: onWebsite,
         image: image,
+        fit: fit,
       );
 }
 
@@ -98,6 +106,7 @@ class ProductModel {
     required this.axes,
     required this.members,
     this.updatedAt,
+    this.reachApplies = false,
   });
 
   static ProductModel? fromJson(Object? json) {
@@ -109,6 +118,7 @@ class ProductModel {
       id: id,
       name: (map['name'] ?? '').toString(),
       updatedAt: _blankToNull(map['updated_at']),
+      reachApplies: map['reach_applies'] == true,
       axes: [
         for (final axis in (map['axes'] as List?) ?? const [])
           if (axis is Map) ProductModelAxis.fromJson(Map.from(axis)),
@@ -128,6 +138,10 @@ class ProductModel {
   final String? updatedAt;
   final List<ProductModelAxis> axes;
   final List<ProductModelMember> members;
+
+  /// La ficha técnica de alguna de sus variantes lleva geometría (un cuadro,
+  /// una bicicleta): su guía de tallas también dice el reach.
+  final bool reachApplies;
 }
 
 /// Un producto que se puede sumar a un modelo (`product_model_candidates_v1`).

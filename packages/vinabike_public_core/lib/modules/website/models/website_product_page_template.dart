@@ -39,6 +39,9 @@ class WebsiteProductPageTemplate {
     this.photoSide = WebsiteProductPhotoSide.left,
     this.taxNote = defaultTaxNote,
     this.showHighlights = true,
+    this.showSizeGuide = true,
+    this.sizeGuideTitle = '',
+    this.sizeGuideNote = defaultSizeGuideNote,
     this.addToCartLabel = '',
     this.showBuyNow = true,
     this.buyNowLabel = '',
@@ -60,6 +63,8 @@ class WebsiteProductPageTemplate {
   });
 
   static const defaultTaxNote = 'Precio final con IVA incluido';
+  static const defaultSizeGuideTitle = 'Guía de tallas';
+  static const defaultSizeGuideNote = 'Medidas del fabricante';
   static const defaultAddToCartLabel = 'Agregar al carrito';
   static const defaultBuyNowLabel = 'Comprar ahora';
   static const defaultRelatedTitle = 'Productos relacionados';
@@ -86,6 +91,15 @@ class WebsiteProductPageTemplate {
 
   /// The key data next to the price («Ver ficha técnica completa»).
   final bool showHighlights;
+
+  /// The size guide of a model with sizes (2026-12-15): the height each one
+  /// is for, under its button and in a short table. The heights are the
+  /// product's, from its sheet in Inventario; without them there is no
+  /// guide. A blank title is «Guía de tallas»; the note says whose measures
+  /// they are, and blank hides it.
+  final bool showSizeGuide;
+  final String sizeGuideTitle;
+  final String sizeGuideNote;
   final String addToCartLabel;
   final bool showBuyNow;
   final String buyNowLabel;
@@ -136,6 +150,17 @@ class WebsiteProductPageTemplate {
   String get resolvedAddToCartLabel => addToCartLabel.trim().isEmpty
       ? defaultAddToCartLabel
       : addToCartLabel.trim();
+
+  /// The same where there is little room, as beside the size being bought:
+  /// «Agregar». A label a person wrote is said whole.
+  String get shortAddToCartLabel =>
+      resolvedAddToCartLabel == defaultAddToCartLabel
+      ? 'Agregar'
+      : resolvedAddToCartLabel;
+
+  String get resolvedSizeGuideTitle => sizeGuideTitle.trim().isEmpty
+      ? defaultSizeGuideTitle
+      : sizeGuideTitle.trim();
 
   String get resolvedBuyNowLabel =>
       buyNowLabel.trim().isEmpty ? defaultBuyNowLabel : buyNowLabel.trim();
@@ -201,6 +226,9 @@ class WebsiteProductPageTemplate {
       // Missing is the default note; an explicit empty one hides it.
       taxNote: text('tax_note', defaultTaxNote),
       showHighlights: flag('show_highlights'),
+      showSizeGuide: flag('show_size_guide'),
+      sizeGuideTitle: text('size_guide_title'),
+      sizeGuideNote: text('size_guide_note', defaultSizeGuideNote),
       addToCartLabel: text('add_to_cart_label'),
       showBuyNow: flag('show_buy_now'),
       buyNowLabel: text('buy_now_label'),
@@ -243,6 +271,9 @@ class WebsiteProductPageTemplate {
     'photo_side': photoSide.storageValue,
     'tax_note': taxNote.trim(),
     'show_highlights': showHighlights,
+    'show_size_guide': showSizeGuide,
+    'size_guide_title': sizeGuideTitle.trim(),
+    'size_guide_note': sizeGuideNote.trim(),
     'add_to_cart_label': addToCartLabel.trim(),
     'show_buy_now': showBuyNow,
     'buy_now_label': buyNowLabel.trim(),
@@ -269,6 +300,9 @@ class WebsiteProductPageTemplate {
     WebsiteProductPhotoSide? photoSide,
     String? taxNote,
     bool? showHighlights,
+    bool? showSizeGuide,
+    String? sizeGuideTitle,
+    String? sizeGuideNote,
     String? addToCartLabel,
     bool? showBuyNow,
     String? buyNowLabel,
@@ -291,6 +325,9 @@ class WebsiteProductPageTemplate {
     photoSide: photoSide ?? this.photoSide,
     taxNote: taxNote ?? this.taxNote,
     showHighlights: showHighlights ?? this.showHighlights,
+    showSizeGuide: showSizeGuide ?? this.showSizeGuide,
+    sizeGuideTitle: sizeGuideTitle ?? this.sizeGuideTitle,
+    sizeGuideNote: sizeGuideNote ?? this.sizeGuideNote,
     addToCartLabel: addToCartLabel ?? this.addToCartLabel,
     showBuyNow: showBuyNow ?? this.showBuyNow,
     buyNowLabel: buyNowLabel ?? this.buyNowLabel,

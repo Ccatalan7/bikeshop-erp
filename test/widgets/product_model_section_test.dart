@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/inventory/models/product_model_draft.dart';
+import 'package:vinabike_erp/modules/inventory/models/product_size_guide.dart';
 import 'package:vinabike_erp/modules/inventory/services/product_model_service.dart';
 import 'package:vinabike_erp/modules/inventory/widgets/product_model_section.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -17,6 +18,9 @@ class _FakeService implements ProductModelService {
   ProductModelDraft? saved;
   Object? failSave;
   String? deleted;
+  ProductSizeGuideDraft? savedGuide;
+  ProductModel? modelAfterGuide;
+  Object? failGuide;
 
   @override
   Future<ProductModel?> fetchForProduct(String productId) async => model;
@@ -49,6 +53,20 @@ class _FakeService implements ProductModelService {
   }
 
   @override
+  Future<({ProductModel? model, List<ProductSheetChange> sheets})>
+      saveSizeGuide(ProductModel model, ProductSizeGuideDraft draft) async {
+    final failure = failGuide;
+    if (failure != null) throw failure;
+    savedGuide = draft;
+    return (
+      model: modelAfterGuide ?? model,
+      sheets: const [
+        ProductSheetChange(productId: 'b', revisionBefore: 1, revisionAfter: 3),
+      ],
+    );
+  }
+
+  @override
   Future<void> delete(String modelId) async => deleted = modelId;
 }
 
@@ -76,9 +94,11 @@ Future<void> _pump(
   WidgetTester tester,
   _FakeService service, {
   List<String>? opened,
+  List<ProductSheetChange>? sheets,
   Brightness brightness = Brightness.light,
+  double width = 1100,
 }) async {
-  tester.view.physicalSize = const Size(1100, 2400);
+  tester.view.physicalSize = Size(width, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -94,6 +114,7 @@ Future<void> _pump(
             product: _self,
             service: service,
             onOpenProduct: (id) => opened?.add(id),
+            onSheetsChanged: (changes) => sheets?.addAll(changes),
           ),
         ),
       ),
@@ -225,6 +246,250 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.deleted, 'm1');
     expect(find.text('Agrupar tallas y colores'), findsOneWidget);
+  });
+
+  // La guía de tallas (20261215201743): el dueño preguntó si un cuadro que se
+  // vende por tallas tenía guía, y una persona tiene que poder escribirla
+  // aquí, una vez por talla.
+  group('its size guide', () {
+    ProductModelMember variant(
+      String id,
+      String color,
+      String size, [
+      Map<String, Object?>? fit,
+    ]) =>
+        ProductModelMember.fromJson({
+          'product_id': id,
+          'name': 'Rodillera $color $size',
+          'options': {'Color': color, 'Talla': size},
+          'on_website': true,
+          'fit': fit,
+        });
+    ProductModel model(
+      List<ProductModelMember> members, {
+      bool reachApplies = false,
+      String updatedAt = '2026-12-15T12:00:00+00:00',
+      String axis = 'Talla',
+    }) =>
+        ProductModel(
+          id: 'm1',
+          name: 'Rodillera Leatt 3DF 5.0',
+          updatedAt: updatedAt,
+          reachApplies: reachApplies,
+          axes: [
+            const ProductModelAxis(
+                name: 'Color', values: ['Blanco/Negro', 'Negra']),
+            ProductModelAxis(name: axis, values: const ['S/M', 'XXL']),
+          ],
+          members: members,
+        );
+    Finder field(String size, ProductSizeGuideField field) =>
+        find.byKey(ValueKey('size-guide-$size-${field.name}'));
+
+    testWidgets('is read as the store shows it, with what is missing', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeService(
+          model: model([
+            variant('b', 'Blanco/Negro', 'S/M',
+                {'height_min_cm': 160, 'height_max_cm': 175, 'reach_mm': 440}),
+            variant('d', 'Negra', 'XXL'),
+          ]),
+        ),
+      );
+      expect(find.text('GUÍA DE TALLAS'), findsOneWidget);
+      expect(find.text('1,60 a 1,75 m'), findsOneWidget);
+      expect(find.text('440 mm'), findsOneWidget);
+      expect(find.text('Sin estatura: XXL'), findsOneWidget);
+      expect(find.text('Editar guía'), findsOneWidget);
+    });
+
+    testWidgets('is written once per size and kept in every colour', (
+      tester,
+    ) async {
+      final sheets = <ProductSheetChange>[];
+      final service = _FakeService(
+        model: model([
+          variant('b', 'Blanco/Negro', 'S/M'),
+          variant('c', 'Negra', 'S/M'),
+          variant('d', 'Negra', 'XXL'),
+        ]),
+      )..modelAfterGuide = model([
+          variant('b', 'Blanco/Negro', 'S/M',
+              {'height_min_cm': 160, 'height_max_cm': 175}),
+          variant('c', 'Negra', 'S/M',
+              {'height_min_cm': 160, 'height_max_cm': 175}),
+          variant('d', 'Negra', 'XXL', {'height_min_cm': 175}),
+        ]);
+      await _pump(tester, service, sheets: sheets);
+      expect(find.text('Sin estaturas'), findsOneWidget);
+      await tester.tap(find.text('Agregar guía'));
+      await tester.pumpAndSettle();
+
+      // Una rodillera no tiene reach: se puede pedir.
+      expect(field('S/M', ProductSizeGuideField.reach), findsNothing);
+      expect(find.widgetWithText(ActionChip, 'Reach'), findsOneWidget);
+      expect(find.text('Se aplica a todos los colores'), findsOneWidget);
+
+      await tester.enterText(
+          field('S/M', ProductSizeGuideField.heightMin), '1,60');
+      await tester.enterText(
+          field('S/M', ProductSizeGuideField.heightMax), '150');
+      await tester.pumpAndSettle();
+      // Al revés: lo dice en su campo y no se guarda.
+      expect(find.text('Menor que desde'), findsOneWidget);
+      await tester.tap(find.text('Guardar guía'));
+      await tester.pumpAndSettle();
+      expect(service.savedGuide, isNull);
+
+      await tester.enterText(
+          field('S/M', ProductSizeGuideField.heightMax), '175');
+      await tester.enterText(
+          field('XXL', ProductSizeGuideField.heightMin), '175');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar guía'));
+      await tester.pumpAndSettle();
+      expect(service.savedGuide!.changes, [
+        {'value': 'S/M', 'height_min_cm': 160, 'height_max_cm': 175},
+        {'value': 'XXL', 'height_min_cm': 175},
+      ]);
+      // Guardada, se lee; y la ficha abierta sabe que su versión avanzó.
+      expect(find.text('Guardar guía'), findsNothing);
+      expect(find.text('1,60 a 1,75 m'), findsOneWidget);
+      expect(find.text('desde 1,75 m'), findsOneWidget);
+      expect(sheets.single.revisionAfter, 3);
+    });
+
+    testWidgets(
+        'a frame asks for its reach; someone else’s change does not '
+        'lose what was written', (tester) async {
+      final service = _FakeService(
+        model: model(
+          [
+            variant('b', 'Blanco/Negro', 'S/M', {'height_min_cm': 160}),
+            variant('d', 'Negra', 'XXL'),
+          ],
+          reachApplies: true,
+        ),
+      );
+      await _pump(tester, service);
+      await tester.tap(find.text('Editar guía'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('XXL', ProductSizeGuideField.reach), '490');
+      service.failGuide = const ProductModelException(
+        'product_model_stale',
+        'Otra persona cambió este modelo mientras tanto.',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar guía'));
+      await tester.pumpAndSettle();
+      expect(find.text('Otra persona cambió este modelo mientras tanto.'),
+          findsOneWidget);
+
+      service
+        ..failGuide = null
+        ..model = model(
+          [
+            variant('b', 'Blanco/Negro', 'S/M', {'height_min_cm': 158}),
+            variant('d', 'Negra', 'XXL'),
+          ],
+          reachApplies: true,
+          updatedAt: '2026-12-15T13:00:00+00:00',
+        );
+      await tester.tap(find.text('Ver lo último'));
+      await tester.pumpAndSettle();
+      expect(find.text('158'), findsOneWidget);
+      expect(find.text('490'), findsOneWidget);
+      await tester.tap(find.text('Guardar guía'));
+      await tester.pumpAndSettle();
+      expect(service.savedGuide!.changes, [
+        {'value': 'XXL', 'reach_mm': 490},
+      ]);
+    });
+
+    testWidgets('colours that differ are said, not chosen', (tester) async {
+      await _pump(
+        tester,
+        _FakeService(
+          model: model([
+            variant('b', 'Blanco/Negro', 'S/M', {'height_min_cm': 160}),
+            variant('c', 'Negra', 'S/M', {'height_min_cm': 162}),
+            variant('d', 'Negra', 'XXL', {'height_min_cm': 175}),
+          ]),
+        ),
+      );
+      expect(find.text('Distinto por color'), findsOneWidget);
+      await tester.tap(find.text('Editar guía'));
+      await tester.pumpAndSettle();
+      expect(find.text('Distintos'), findsOneWidget);
+    });
+
+    testWidgets('a model without sizes has none', (tester) async {
+      await _pump(
+        tester,
+        _FakeService(
+          model: model(
+            [
+              ProductModelMember.fromJson(const {
+                'product_id': 'b',
+                'name': 'Rueda negra',
+                'options': {'Color': 'Blanco/Negro', 'Núcleo': 'S/M'},
+              }),
+              ProductModelMember.fromJson(const {
+                'product_id': 'd',
+                'name': 'Rueda negra XD',
+                'options': {'Color': 'Negra', 'Núcleo': 'XXL'},
+              }),
+            ],
+            axis: 'Núcleo',
+          ),
+        ),
+      );
+      expect(find.text('GUÍA DE TALLAS'), findsNothing);
+      expect(find.text('Agregar guía'), findsNothing);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('fits a phone, written and read (${brightness.name})', (
+        tester,
+      ) async {
+        final service = _FakeService(
+          model: model(
+            [
+              variant('b', 'Blanco/Negro', 'S/M', {
+                'height_min_cm': 160,
+                'height_max_cm': 175,
+                'reach_mm': 440,
+              }),
+              variant('d', 'Negra', 'XXL', {
+                'height_min_cm': 172.5,
+                'height_max_cm': 187.5,
+                'reach_mm': 472.5,
+              }),
+            ],
+            reachApplies: true,
+          ),
+        );
+        await _pump(tester, service, width: 360, brightness: brightness);
+        expect(tester.takeException(), isNull);
+        expect(find.text('1,725 a 1,875 m'), findsOneWidget);
+        await tester.tap(find.text('Editar guía'));
+        await tester.pumpAndSettle();
+        await tester.enterText(field('XXL', ProductSizeGuideField.reach), '9');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('100 a 1000 mm'), findsOneWidget);
+        // Cada campo se toca con un dedo.
+        for (final wanted in ProductSizeGuideField.values) {
+          expect(
+            tester.getSize(field('S/M', wanted)).height,
+            greaterThanOrEqualTo(48),
+          );
+        }
+      });
+    }
   });
 
   testWidgets('the section reads in dark too', (tester) async {

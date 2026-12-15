@@ -156,7 +156,11 @@ para todas las fichas, con «Foto y compra», «Ficha técnica» y «Relacionado
 como secciones, el aviso «Plantilla · cambia todas las fichas», los títulos
 escritos en la página y los textos de despacho y retiro del sitio, que antes
 no tenían control. Detalle en [catálogo y fichas](catalogo-y-fichas.md)
-`[Repo]`. Con esto la propuesta aprobada quedó completa.
+`[Repo]`. Con esto la propuesta aprobada quedó completa. Desde el 2026-12-15
+«Foto y compra» suma «Guía de tallas»: mostrarla, su título y su nota, que
+también se tocan en la página. Las medidas no son del sitio: se escriben en la
+ficha del producto, y el panel dice dónde
+([guía de tallas](catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15)).
 
 ## Bloques
 

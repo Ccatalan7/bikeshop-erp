@@ -611,6 +611,7 @@ class Product {
     bool? isPartial,
     DateTime? createdAt,
     DateTime? updatedAt,
+    int? specRevision,
   }) {
     return Product(
       id: id ?? this.id,
@@ -777,7 +778,7 @@ class Product {
       isPartial: isPartial ?? this.isPartial,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      specRevision: specRevision,
+      specRevision: specRevision ?? this.specRevision,
     );
   }
 

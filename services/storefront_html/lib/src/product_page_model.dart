@@ -10,6 +10,7 @@ import 'package:vinabike_public_core/public_store/models/public_product_model.da
 import 'package:vinabike_public_core/public_store/models/public_product_seo_copy.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_spec_sheet.dart';
 import 'package:vinabike_public_core/public_store/models/public_shipping_promise.dart';
+import 'package:vinabike_public_core/public_store/models/public_size_guide.dart';
 import 'package:vinabike_public_core/public_store/seo/public_product_structured_data.dart';
 import 'package:vinabike_public_core/public_store/seo/storefront_seo_route.dart';
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
@@ -40,14 +41,19 @@ typedef VariantChoice = ({
   bool current,
   bool soldOut,
   String? image,
+
+  /// Who this size is for, as the page's guide says it (2026-12-15).
+  PublicSizeFit? fit,
 });
 
 /// One axis of the selector: «Color: Blanco/Negro» with photo tiles, «Talla:
-/// S/M» with buttons.
+/// S/M» with buttons, each with the height it is for when the model has a
+/// size guide ([guided]).
 typedef VariantAxis = ({
   String name,
   String current,
   bool swatches,
+  bool guided,
   List<VariantChoice> choices,
 });
 
@@ -79,6 +85,7 @@ class ProductPageModel {
     required this.isService,
     required this.group,
     required this.variantAxes,
+    required this.sizeGuide,
   });
 
   factory ProductPageModel.build({
@@ -184,6 +191,16 @@ class ProductPageModel {
           );
     // The model as Google reads it: one ProductGroup with every variant.
     final groupRead = PublicProductModel.fromJson(read['model']);
+    // Who each size is for (2026-12-15), from the variants' own sheets: the
+    // page shows it and Google reads it, or neither.
+    final sizeGuide =
+        isService ||
+            groupRead == null ||
+            !WebsiteProductPageTemplate.decode(
+              shell.setting(websiteProductPageTemplateSettingKey),
+            ).showSizeGuide
+        ? null
+        : PublicSizeGuide.of(groupRead, productId: id);
     final groupedData = isService || groupRead == null
         ? structuredData
         : withPublicProductGroup(
@@ -201,6 +218,9 @@ class ProductPageModel {
                   url:
                       '$storeUrl${publicProductPath(Product.fromJson(variant))}',
                   options: PublicProductModel.optionsOf(variant),
+                  fit: sizeGuide == null
+                      ? null
+                      : PublicSizeFit.fromJson(variant['fit']),
                 ),
             ],
             currentUrl: productUrl,
@@ -232,12 +252,14 @@ class ProductPageModel {
             current: PublicProductModel.optionsOf(group.variantById(id) ?? row),
             id: id,
             variants: variants,
+            guide: sizeGuide,
           );
 
     final photoCopies = PublicImageThumbnail.byUrl(rowsOf(read['thumbnails']));
     return ProductPageModel._(
       group: variantAxes.isEmpty ? null : group,
       variantAxes: variantAxes,
+      sizeGuide: sizeGuide,
       page: page,
       row: row,
       commerce: commerce,
@@ -317,6 +339,10 @@ class ProductPageModel {
   /// The page's selector: one row per axis that varies.
   final List<VariantAxis> variantAxes;
 
+  /// Who each size of the model is for, when the variants' sheets say it
+  /// and the template shows it (2026-12-15); null otherwise.
+  final PublicSizeGuide? sizeGuide;
+
   /// The brand above the title, as international brands' pages name it
   /// (2026-11-20): «LEATT», then «Rodillera 3DF 5.0».
   String get brandEyebrow => commerce.brand.trim();
@@ -344,9 +370,21 @@ class ProductPageModel {
   }
 
   /// «¿Dudas con la talla? Escríbenos» when there are sizes to choose.
-  bool get hasSizes => variantAxes.any(
-    (axis) => !axis.swatches && axis.name.toLowerCase() == 'talla',
-  );
+  bool get hasSizes => _sizeAxis != null;
+
+  VariantAxis? get _sizeAxis {
+    for (final axis in variantAxes) {
+      if (!axis.swatches && isPublicSizeAxis(axis.name)) return axis;
+    }
+    return null;
+  }
+
+  /// The size being bought, as the buttons name it: «Talla S2»; null when
+  /// there is none to choose.
+  String? get chosenSize => switch (_sizeAxis) {
+    final axis? when axis.current.isNotEmpty => '${axis.name} ${axis.current}',
+    _ => null,
+  };
 
   /// What this variant's photos show: its color (every axis named like
   /// one), empty when the model has none; null without a selector. The page
@@ -575,6 +613,7 @@ List<VariantAxis> _variantAxes(
     })
   >
   variants,
+  PublicSizeGuide? guide,
 }) {
   final axes = group.choosableAxes;
   if (axes.isEmpty) return const [];
@@ -598,6 +637,7 @@ List<VariantAxis> _variantAxes(
   for (var index = 0; index < axes.length; index++) {
     final axis = axes[index];
     final swatches = index == 0 && axis.name.toLowerCase().contains('color');
+    final guided = guide != null && guide.axis == axis.name;
     final choices = <VariantChoice>[];
     for (final value in axis.values) {
       final exact = find(group.exactVariant(current, axis.name, value));
@@ -627,6 +667,7 @@ List<VariantAxis> _variantAxes(
         image: target != null && target.commerce.imageUrls.isNotEmpty
             ? target.commerce.imageUrls.first
             : null,
+        fit: guided ? guide.fitOf(value) : null,
       ));
     }
     if (choices.length < 2) continue;
@@ -634,6 +675,7 @@ List<VariantAxis> _variantAxes(
       name: axis.name,
       current: current[axis.name] ?? '',
       swatches: swatches && choices.every((choice) => choice.image != null),
+      guided: guided,
       choices: choices,
     ));
   }

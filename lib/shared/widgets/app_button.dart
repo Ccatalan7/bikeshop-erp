@@ -26,13 +26,15 @@ class AppButton extends StatelessWidget {
     Color foregroundColor;
 
     switch (type) {
+      // En los temas oscuros el acento es claro: su texto va en el rol que le
+      // toca, no en blanco.
       case ButtonType.primary:
         backgroundColor = theme.primaryColor;
-        foregroundColor = Colors.white;
+        foregroundColor = theme.colorScheme.onPrimary;
         break;
       case ButtonType.secondary:
         backgroundColor = theme.colorScheme.secondary;
-        foregroundColor = Colors.white;
+        foregroundColor = theme.colorScheme.onSecondary;
         break;
       case ButtonType.danger:
         backgroundColor = Colors.red[600]!;
@@ -51,10 +53,7 @@ class AppButton extends StatelessWidget {
           const SizedBox(
             width: 16,
             height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2),
           ),
           const SizedBox(width: 8),
         ] else if (icon != null) ...[

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "filled-buttons-readable-in-dark",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Botones legibles en los temas oscuros",
+  "summary": "«Guardar» y los demás botones llenos se leían mal en los temas oscuros: texto blanco sobre un fondo casi blanco. Ahora toman el color de texto de su tema.",
+  "items": [
+    "Vale para todos los temas oscuros y para todas las pantallas que usan ese botón."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/widgets/app_button.dart",
+      "sha256": "f67d0d5d505e3621a18eb748227e11234892101cf14dc11aa54705fbc56bf4fa"
+    }
+  ]
+}

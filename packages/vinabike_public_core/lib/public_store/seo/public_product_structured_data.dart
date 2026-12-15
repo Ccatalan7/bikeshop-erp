@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/public_commerce_product_projection.dart';
 import '../models/public_product_spec_sheet.dart';
+import '../models/public_size_guide.dart';
 
 /// One step of the trail a product page shows above its title.
 class PublicStructuredDataCrumb {
@@ -187,6 +188,9 @@ typedef PublicProductGroupVariant = ({
   PublicCommerceProductProjection commerce,
   String url,
   Map<String, String> options,
+
+  /// Who its size is for, when its sheet says so (the page's size guide).
+  PublicSizeFit? fit,
 });
 
 /// The page of a product that is a size or color of a model
@@ -196,6 +200,12 @@ typedef PublicProductGroupVariant = ({
 /// «3 tallas» and take the visitor to the right one. Each variant page
 /// declares the whole group; the page's own variant keeps its full node
 /// (technical sheet, model, category).
+///
+/// The size stays the plain text Google reads for a variant («S2»), and what
+/// the page's size guide says of it goes beside it as `additionalProperty`,
+/// where the technical sheet already is: the height it is for and its reach.
+/// What Google reads of a `SizeSpecification` (name, group and system of a
+/// garment's size) has no place for them.
 ///
 /// [data] is what [buildPublicProductStructuredData] returned for the page's
 /// own product; without it, or with fewer than two variants, it is returned
@@ -259,11 +269,17 @@ Map<String, dynamic>? withPublicProductGroup(
               'seller': {'@type': 'Organization', 'name': storeName},
             },
           };
+    final fit = _sizeFitProperties(variant.fit);
     return {
       ...node,
       for (final entry in properties.entries)
         if (_clean(variant.options[entry.key] ?? '').isNotEmpty)
           entry.value: _clean(variant.options[entry.key]!),
+      if (fit.isNotEmpty)
+        'additionalProperty': [
+          ...node['additionalProperty'] as List? ?? const [],
+          ...fit,
+        ],
     };
   }
 
@@ -286,3 +302,18 @@ Map<String, dynamic>? withPublicProductGroup(
   };
   return {...data, '@graph': graph};
 }
+
+/// What the size guide says of a variant, as properties of its product.
+List<Map<String, dynamic>> _sizeFitProperties(PublicSizeFit? fit) => [
+  if (fit != null && fit.hasHeight)
+    {
+      '@type': 'PropertyValue',
+      'name': 'Estatura recomendada',
+      'value': fit.heightLabel,
+      'minValue': ?fit.toJson()['height_min_cm'],
+      'maxValue': ?fit.toJson()['height_max_cm'],
+      'unitCode': 'CMT',
+    },
+  if (fit != null && fit.reachMm != null)
+    {'@type': 'PropertyValue', 'name': 'Reach', 'value': fit.reachLabel},
+];

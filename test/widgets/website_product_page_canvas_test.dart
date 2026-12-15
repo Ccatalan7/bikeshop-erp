@@ -13,6 +13,8 @@ import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
 
+import '../support/frame_capture.dart';
+
 /// A real product of the store (2026-10-06): a fork with a technical sheet.
 const _fork = WebsiteProductCanvasContext(
   productName: 'Horquilla Suntour 29 Auron 35',
@@ -84,6 +86,8 @@ Future<void> _pumpInspector(
 }
 
 void main() {
+  setUpAll(prepareFrameCapture);
+
   group('the product page is one template on the canvas', () {
     test('its sections exist while a product page is drawn', () {
       final provider = _editor()
@@ -246,6 +250,68 @@ void main() {
       await tester.pump();
       expect(provider.effectiveProductPageTemplate.showAsk, isFalse);
       expect(find.byKey(const ValueKey('product-ask-title')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        '«Guía de tallas» is shown by default; its title, its note and whether '
+        'it shows are edited here, its measures in Inventario', (tester) async {
+      final provider = _editor()
+        ..selectBlock(_id(WebsiteProductPageSection.buy));
+      await _pumpInspector(tester, provider);
+
+      expect(find.text('Guía de tallas'), findsWidgets);
+      expect(provider.effectiveProductPageTemplate.showSizeGuide, isTrue);
+      await captureFrame('editor-ficha-guia-de-tallas');
+
+      Future<void> write(String key, String text) async {
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(TextFormField),
+          ),
+          text,
+        );
+        await tester.pump();
+      }
+
+      await write('product-size-guide-title', '¿Cuál es tu talla?');
+      await write('product-size-guide-note', '');
+      var template = provider.effectiveProductPageTemplate;
+      expect(template.resolvedSizeGuideTitle, '¿Cuál es tu talla?');
+      // An explicit empty note hides it; it does not fall back to its own.
+      expect(
+        WebsiteProductPageTemplate.decode(template.encode()).sizeGuideNote,
+        isEmpty,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Tooltip &&
+                  (widget.message ?? '').contains('Modelo y variantes') ||
+              widget is Text &&
+                  (widget.data ?? '').contains('Modelo y variantes'),
+        ),
+        findsOneWidget,
+      );
+
+      final toggle = find.descendant(
+        of: find.byKey(const ValueKey('product-show-size-guide')),
+        matching: find.byType(Switch),
+      );
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      template = provider.effectiveProductPageTemplate;
+      expect(template.showSizeGuide, isFalse);
+      expect(
+        find.byKey(const ValueKey('product-size-guide-title')),
+        findsNothing,
+      );
+      expect(
+        provider.pendingSiteSettings.keys,
+        [websiteProductPageTemplateSettingKey],
+      );
       expect(tester.takeException(), isNull);
     });
 

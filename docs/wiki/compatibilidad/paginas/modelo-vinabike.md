@@ -4,7 +4,7 @@ resumen: el mapa entre el oficio y el sistema — ficha de la bici, ficha técni
 fuentes: [bike-matrix]
 k: [K36, K51]
 claves_bici: [drivetrainPlatform, drivetrainPlatformFamily, shiftActuationFamily, largestCogTeeth, rearLargestCogTeeth, chainWidthFamily, bikeType, wheelSize, brakeType, rimBrakeFamily, suspensionLayout, frontHubSpacingMm, rearHubSpacingMm, freehubType, drivetrainSpeeds, drivetrainConfig, frontSpokeHoles, rearSpokeHoles, valveType, bottomBracketFamily, bbShellWidthMm, bbShellDiameterMm, spindleInterface, frontAxleInterface, rearAxleInterface, frontBrakeFluidType, rearBrakeFluidType, frontRotorSizeMm, rearRotorSizeMm, steererFit, headsetUpperShis, headsetLowerShis, handlebarClampMm, controlsBarDiameterMm, seatpostDiameterMm, seatpostKind]
-claves_producto: [bead_seat_diameter_mm, hub_old_mm, axle_type, spoke_hole_count, freehub_type, cassette_spline_standard, chain_speeds, shift_actuation_family, bb_shell_standard, crank_axle_interface_declarations, brake_type, rotor_diameter_mm, fluid_type, valve_type, steerer_fit, bar_clamp_diameter_mm, grip_area_diameter_mm, handlebar_clamp_mm, grip_bar_nominal_diameter_mm, stem_steerer_clamp_diameter_mm, seatpost_diameter_mm, seatpost_kind]
+claves_producto: [bead_seat_diameter_mm, hub_old_mm, axle_type, spoke_hole_count, freehub_type, cassette_spline_standard, chain_speeds, shift_actuation_family, bb_shell_standard, crank_axle_interface_declarations, brake_type, rotor_diameter_mm, fluid_type, valve_type, steerer_fit, bar_clamp_diameter_mm, grip_area_diameter_mm, handlebar_clamp_mm, grip_bar_nominal_diameter_mm, stem_steerer_clamp_diameter_mm, seatpost_diameter_mm, seatpost_kind, rider_height_min_cm, rider_height_max_cm, frame_geometry_measurements]
 revisado: 2026-11-30
 ---
 
@@ -90,6 +90,17 @@ guía que ninguna ficha tenía la llanta: tenían 12.
 | Dirección | `steererFit`, `headsetUpperShis`, `headsetLowerShis` | `steerer_fit`, `headset_upper_shis`, `headset_lower_shis`, `stem_steerer_clamp_diameter_mm` | [dirección](direccion.md) |
 | Manubrio y potencia | `handlebarClampMm` (la abrazadera del manubrio), `controlsBarDiameterMm` (zona de mandos) | `bar_clamp_diameter_mm` (manubrio; la potencia sólo en la matriz de la app), `grip_area_diameter_mm`, `handlebar_clamp_mm` (manillas y mandos), `grip_bar_nominal_diameter_mm` (puños) | [manubrio](manubrio-potencia-y-tija.md) |
 | Tija | `seatpostDiameterMm`, `seatpostKind` | `seatpost_diameter_mm`, `seatpost_kind` | [manubrio](manubrio-potencia-y-tija.md) |
+
+**Para quién es una talla no es compatibilidad de partes** (2026-12-15). La
+estatura recomendada de un cuadro o una bici y su reach viven en la ficha del
+producto (`rider_height_min_cm`, `rider_height_max_cm` y la fila «Alcance
+(reach)» de `frame_geometry_measurements`), y el motor no las juzga. Son un
+consejo para elegir talla, con medidas del fabricante: una persona fuera del
+rango no hace incompatible nada. Se escriben una vez por talla en «Modelo y
+variantes» › «Guía de tallas», quedan en todos los colores y la tienda arma con
+ellas su guía
+([sitio web](../../sitio-web/paginas/catalogo-y-fichas.md#la-guía-de-tallas-2026-12-15)).
+Las otras medidas de la geometría se siguen escribiendo en la ficha técnica.
 
 La bici y el producto comparten **conceptos y posiciones, no nombres de campo**:
 `spoke_hole_count` de una llanta trasera corresponde a `rearSpokeHoles` (visión

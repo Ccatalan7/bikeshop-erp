@@ -242,7 +242,7 @@ select throws_ok(
   format($$select public.product_model_save_v1('c1a00000-0000-4000-8000-000000000001',
     (select doc from saved_model) || jsonb_build_object('updated_at', %L))$$,
     '2020-01-01T00:00:00+00:00'),
-  '40001', 'product_model_stale',
+  'PT409', 'product_model_stale',
   'a save based on an old read is refused');
 
 select is(

@@ -6,6 +6,7 @@ import 'package:vinabike_public_core/modules/website/models/website_product_page
 import 'package:vinabike_public_core/modules/website/models/website_text_letters.dart';
 import 'package:vinabike_public_core/public_store/models/public_checkout_capabilities.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_spec_sheet.dart';
+import 'package:vinabike_public_core/public_store/models/public_size_guide.dart';
 
 import 'material_icons.dart';
 import 'quote_page_model.dart';
@@ -269,6 +270,7 @@ class _ProductSection extends StatelessComponent {
           ],
           hr(),
           if (page.variantAxes.isNotEmpty) _VariantPicker(page),
+          if (page.sizeGuide case final guide?) _SizeGuide(page, guide),
           if (page.isService)
             _ServiceBooking(page)
           else ...[
@@ -321,9 +323,15 @@ class _ProductSection extends StatelessComponent {
                     classes: 'add',
                     attributes: {'type': 'submit'},
                     [
-                      RawText(
-                        materialIcon(mdCartOutlined, size: 17, classes: 'idle'),
-                      ),
+                      // With a size to say there is no room for the cart.
+                      if (page.chosenSize == null)
+                        RawText(
+                          materialIcon(
+                            mdCartOutlined,
+                            size: 17,
+                            classes: 'idle',
+                          ),
+                        ),
                       RawText(
                         materialIcon(
                           mdCheckCircleOutline,
@@ -331,10 +339,13 @@ class _ProductSection extends StatelessComponent {
                           classes: 'done',
                         ),
                       ),
-                      span(
-                        attributes: {'data-add-label': ''},
-                        [.text(template.resolvedAddToCartLabel)],
-                      ),
+                      if (page.chosenSize case final size?)
+                        _addLabel(template, size)
+                      else
+                        span(
+                          attributes: {'data-add-label': ''},
+                          [.text(template.resolvedAddToCartLabel)],
+                        ),
                     ],
                   ),
                   if (template.showBuyNow)
@@ -345,47 +356,7 @@ class _ProductSection extends StatelessComponent {
                     ),
                 ],
               ),
-              if (template.showStickyBuyBar)
-                // On a phone, fixed at the bottom while the form's button is
-                // out of sight; its button submits that form.
-                div(
-                  classes: 'buybar',
-                  attributes: {'data-buybar': '', 'hidden': ''},
-                  [
-                    div(classes: 'buybar-info', [
-                      span(classes: 'buybar-name', [.text(c.title)]),
-                      span(classes: 'buybar-price', [
-                        .text(
-                          catalogHeroPriceLabel(c.price, mode: page.priceMode),
-                        ),
-                      ]),
-                    ]),
-                    button(
-                      classes: 'buybar-add',
-                      attributes: {'type': 'button', 'data-buybar-add': ''},
-                      [
-                        RawText(
-                          materialIcon(
-                            mdCartOutlined,
-                            size: 17,
-                            classes: 'idle',
-                          ),
-                        ),
-                        RawText(
-                          materialIcon(
-                            mdCheckCircleOutline,
-                            size: 17,
-                            classes: 'done',
-                          ),
-                        ),
-                        span(
-                          attributes: {'data-buybar-label': ''},
-                          [.text(template.resolvedAddToCartLabel)],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              if (template.showStickyBuyBar) _BuyBar(page),
             ] else if (page.quotable && c.price > 0)
               // Sold out is not the end when the shop quotes it: on order,
               // «Se cotiza» on its form or a brand it quotes without stock
@@ -460,14 +431,51 @@ class _VariantPicker extends StatelessComponent {
           classes: 'pick',
           attributes: {'role': 'group', 'aria-label': axis.name},
           [
-            p(classes: 'pick-head', [
-              .text('${axis.name}: '),
-              strong([.text(axis.current)]),
-            ]),
-            ul(classes: axis.swatches ? 'swatch-list' : 'size-list', [
-              for (final choice in axis.choices) li([_choice(axis, choice)]),
-            ]),
+            if (axis.guided)
+              _guidedHead(axis)
+            else
+              p(classes: 'pick-head', [
+                .text('${axis.name}: '),
+                strong([.text(axis.current)]),
+              ]),
+            ul(
+              classes: axis.swatches
+                  ? 'swatch-list'
+                  : axis.guided
+                  ? 'size-list guided'
+                  : 'size-list',
+              [
+                for (final choice in axis.choices) li([_choice(axis, choice)]),
+              ],
+            ),
           ],
+        ),
+    ]);
+  }
+
+  /// «Talla: S2 · 1,65 a 1,85 m», and whose measures they are.
+  Component _guidedHead(VariantAxis axis) {
+    final fit = page.sizeGuide?.fitOf(axis.current);
+    final note = page.template.sizeGuideNote.trim();
+    return p(classes: 'pick-head guided', [
+      span([
+        .text('${axis.name}: '),
+        strong([.text(axis.current)]),
+        // Filled by the page script too, when another size is chosen.
+        span(classes: 'pick-fit', [
+          if (fit != null) .text(' · ${fit.heightLabel}'),
+        ]),
+      ]),
+      if (note.isNotEmpty)
+        span(
+          classes: 'pick-note',
+          attributes: page.texts.of(
+            WebsitePartText.sizeGuideNote,
+            weight: 400,
+            fontSize: 13,
+            lineHeight: 1.3,
+          ),
+          page.texts.words(WebsitePartText.sizeGuideNote, note),
         ),
     ]);
   }
@@ -478,8 +486,10 @@ class _VariantPicker extends StatelessComponent {
       if (choice.current) 'on',
       if (choice.soldOut && !choice.current) 'off',
     ].join(' ');
+    final fit = choice.fit;
     final label = [
       '${axis.name} ${choice.label}',
+      if (fit != null) 'estatura ${fit.heightLabel}',
       if (choice.current) 'elegido',
       if (choice.soldOut && choice.path == null && !choice.current)
         'no viene en esta combinación'
@@ -496,7 +506,15 @@ class _VariantPicker extends StatelessComponent {
               loading: MediaLoading.lazy,
             ),
           ]
+        : axis.guided
+        ? [
+            b([.text(choice.label)]),
+            if (fit != null) span([.text(fit.heightSpan)]),
+          ]
         : [Component.text(choice.label)];
+    // The page script says it in the selector's line when the size is
+    // chosen, before its page arrives.
+    final says = {if (fit != null) 'data-fit': fit.heightLabel};
     if (choice.current) {
       return span(
         classes: classes,
@@ -504,6 +522,7 @@ class _VariantPicker extends StatelessComponent {
           'aria-current': 'true',
           'aria-label': label,
           'title': choice.label,
+          ...says,
         },
         content,
       );
@@ -516,6 +535,7 @@ class _VariantPicker extends StatelessComponent {
           'aria-disabled': 'true',
           'aria-label': label,
           'title': choice.label,
+          ...says,
         },
         content,
       );
@@ -523,8 +543,200 @@ class _VariantPicker extends StatelessComponent {
     return a(
       classes: classes,
       href: path,
-      attributes: {'aria-label': label, 'title': choice.label},
+      attributes: {'aria-label': label, 'title': choice.label, ...says},
       content,
+    );
+  }
+}
+
+/// «Guía de tallas» (canvas approved on 2026-12-15): a short table with who
+/// each size is for, the chosen one marked, and a line for whoever is
+/// between two. Every figure comes from the variants' sheets; a model
+/// without heights has no guide.
+class _SizeGuide extends StatelessComponent {
+  const _SizeGuide(this.page, this.guide);
+
+  final ProductPageModel page;
+  final PublicSizeGuide guide;
+
+  @override
+  Component build(BuildContext context) {
+    final chosen = [
+      for (final axis in page.variantAxes)
+        if (axis.guided) axis.current,
+    ].firstOrNull;
+    Component heading(String text) => Component.element(
+      tag: 'th',
+      attributes: const {'scope': 'col'},
+      children: [.text(text)],
+    );
+    return section(
+      classes: 'size-guide',
+      attributes: {'aria-labelledby': 'guia-de-tallas'},
+      [
+        h2(
+          id: 'guia-de-tallas',
+          attributes: page.texts.of(
+            WebsitePartText.sizeGuideTitle,
+            weight: 600,
+            fontSize: 16,
+            lineHeight: 1.3,
+            heading: true,
+          ),
+          page.texts.words(
+            WebsitePartText.sizeGuideTitle,
+            page.template.resolvedSizeGuideTitle,
+          ),
+        ),
+        Component.element(
+          tag: 'table',
+          children: [
+            Component.element(
+              tag: 'thead',
+              children: [
+                Component.element(
+                  tag: 'tr',
+                  children: [
+                    heading(guide.axis),
+                    heading('Estatura'),
+                    if (guide.showsReach) heading('Reach'),
+                  ],
+                ),
+              ],
+            ),
+            Component.element(
+              tag: 'tbody',
+              children: [
+                for (final row in guide.rows)
+                  Component.element(
+                    tag: 'tr',
+                    attributes: {
+                      'data-size': row.size,
+                      if (row.size == chosen) 'aria-current': 'true',
+                    },
+                    children: [
+                      Component.element(
+                        tag: 'th',
+                        attributes: const {'scope': 'row'},
+                        children: [.text(row.size)],
+                      ),
+                      Component.element(
+                        tag: 'td',
+                        children: [.text(row.fit.heightLabel)],
+                      ),
+                      if (guide.showsReach)
+                        Component.element(
+                          tag: 'td',
+                          children: [.text(row.fit.reachLabel)],
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ),
+        if (guide.note.isNotEmpty) p([.text(guide.note)]),
+      ],
+    );
+  }
+}
+
+/// The form button's words with the size it adds: «Agregar al carrito ·
+/// Talla S2», or «Agregar · Talla S2» where the column is narrow. The page
+/// script changes only what it says of the cart.
+Component _addLabel(WebsiteProductPageTemplate template, String size) {
+  final label = template.resolvedAddToCartLabel;
+  final short = template.shortAddToCartLabel;
+  return span(classes: 'add-text', [
+    span(
+      attributes: {'data-add-label': ''},
+      [
+        if (short == label)
+          .text(label)
+        else ...[
+          span(classes: 'add-wide', [.text(label)]),
+          span(classes: 'add-tight', [.text(short)]),
+        ],
+      ],
+    ),
+    span(classes: 'add-size', [.text(' · $size')]),
+  ]);
+}
+
+/// On a phone, fixed at the bottom while the form's button is out of sight
+/// (2026-10-24): the name, the price and a button that submits that form.
+/// With sizes, as in the canvas of the size guide (2026-12-15), how many and
+/// which size: the layer its button opens shows the rest.
+class _BuyBar extends StatelessComponent {
+  const _BuyBar(this.page);
+
+  final ProductPageModel page;
+
+  @override
+  Component build(BuildContext context) {
+    final c = page.commerce;
+    final size = page.chosenSize;
+    final template = page.template;
+    return div(
+      classes: size == null ? 'buybar' : 'buybar sized',
+      attributes: {'data-buybar': '', 'hidden': ''},
+      [
+        if (size == null)
+          div(classes: 'buybar-info', [
+            span(classes: 'buybar-name', [.text(c.title)]),
+            span(classes: 'buybar-price', [
+              .text(catalogHeroPriceLabel(c.price, mode: page.priceMode)),
+            ]),
+          ])
+        else
+          div(
+            classes: 'buybar-qty',
+            attributes: {'role': 'group', 'aria-label': 'Cantidad'},
+            [
+              button(
+                attributes: {
+                  'type': 'button',
+                  'data-bar-step': '-1',
+                  'aria-label': 'Quitar una unidad',
+                },
+                [RawText(materialIcon(mdRemove, size: 16))],
+              ),
+              button(
+                attributes: {
+                  'type': 'button',
+                  'data-bar-step': '1',
+                  'aria-label': 'Agregar una unidad',
+                },
+                [RawText(materialIcon(mdAdd, size: 16))],
+              ),
+              span(
+                attributes: {'data-bar-count': '', 'aria-live': 'polite'},
+                [.text('1')],
+              ),
+            ],
+          ),
+        button(
+          classes: 'buybar-add',
+          attributes: {'type': 'button', 'data-buybar-add': ''},
+          [
+            if (size == null)
+              RawText(materialIcon(mdCartOutlined, size: 17, classes: 'idle')),
+            RawText(
+              materialIcon(mdCheckCircleOutline, size: 17, classes: 'done'),
+            ),
+            span(
+              attributes: {'data-buybar-label': ''},
+              [
+                .text(
+                  size == null
+                      ? template.resolvedAddToCartLabel
+                      : '${template.shortAddToCartLabel} · $size',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

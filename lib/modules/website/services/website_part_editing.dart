@@ -379,6 +379,8 @@ final class WebsiteProductPartEditing extends WebsitePartEditing {
   Map<WebsitePartText, String> get names => switch (target.section) {
         WebsiteProductPageSection.buy => const {
             WebsitePartText.taxNote: 'Nota bajo el precio',
+            WebsitePartText.sizeGuideTitle: 'Guía de tallas',
+            WebsitePartText.sizeGuideNote: 'Nota de las medidas',
           },
         WebsiteProductPageSection.sheet => const {
             WebsitePartText.sheetTitle: 'Título de la sección',
@@ -398,6 +400,8 @@ final class WebsiteProductPartEditing extends WebsitePartEditing {
     final value = provider.effectiveProductPageTemplate;
     return switch (text) {
       WebsitePartText.taxNote => value.taxNote,
+      WebsitePartText.sizeGuideTitle => value.sizeGuideTitle,
+      WebsitePartText.sizeGuideNote => value.sizeGuideNote,
       WebsitePartText.sheetTitle => value.sheetTitle,
       WebsitePartText.helpTitle => value.helpTitle,
       WebsitePartText.helpText => value.helpText,
@@ -414,6 +418,8 @@ final class WebsiteProductPartEditing extends WebsitePartEditing {
   ) =>
       switch (text) {
         WebsitePartText.taxNote => value.copyWith(taxNote: words),
+        WebsitePartText.sizeGuideTitle => value.copyWith(sizeGuideTitle: words),
+        WebsitePartText.sizeGuideNote => value.copyWith(sizeGuideNote: words),
         WebsitePartText.sheetTitle => value.copyWith(sheetTitle: words),
         WebsitePartText.helpTitle => value.copyWith(helpTitle: words),
         WebsitePartText.helpText => value.copyWith(helpText: words),

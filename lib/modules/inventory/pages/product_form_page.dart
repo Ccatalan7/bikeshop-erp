@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:vinabike_public_core/public_store/models/public_size_guide.dart';
 
 import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/models/product_tax_treatment.dart';
@@ -41,6 +43,7 @@ import '../services/category_service.dart';
 import '../services/product_merge_service.dart';
 import '../services/brand_service.dart';
 import '../services/inventory_service.dart' as inventory_services;
+import '../services/product_code_scan_reader.dart';
 import '../services/product_image_fingerprint_service.dart';
 import '../services/product_on_order_terms_service.dart';
 import '../widgets/set_configuration_widget.dart';
@@ -50,6 +53,7 @@ import 'product_set_conversion_page.dart';
 import '../widgets/product_sku_field_row.dart';
 import '../widgets/product_on_order_terms_editor.dart';
 import '../models/product_model_draft.dart';
+import '../models/product_size_guide.dart';
 import '../widgets/product_model_section.dart';
 import '../utils/product_spec_inference_utils.dart';
 import '../utils/product_store_page.dart';
@@ -435,12 +439,8 @@ class _ProductFormPageState extends State<ProductFormPage>
 
   StreamSubscription? _scanSubscription;
 
-  // Hardware keyboard scanner state (for USB/Bluetooth barcode scanners)
-  final StringBuffer _scanBuffer = StringBuffer();
-  Timer? _hwScanTimer;
-  DateTime? _lastScanKeyTime;
-  static const Duration _scanKeyTimeout = Duration(milliseconds: 100);
-  static const int _minBarcodeLen = 3;
+  // La pistola de códigos (USB o Bluetooth) que teclea en esta ficha.
+  late final _codeScans = ProductCodeScanReader(_handleBarcodeScan);
 
   // ── Ficha Técnica (Spec Engine) ──────────────────────────────────────────
   SpecTemplate? _specTemplate;
@@ -467,6 +467,15 @@ class _ProductFormPageState extends State<ProductFormPage>
       _unassignedSpecFactsState ?? const [];
   set _unassignedSpecFacts(List<Map<String, dynamic>> value) =>
       _unassignedSpecFactsState = value;
+
+  /// Para qué estatura es esta talla, de la guía de «Modelo y variantes»
+  /// (20261215201743): es un dato de esta ficha que se escribe allá, una vez
+  /// para todos sus colores.
+  PublicSizeFit? _sizeGuideFit;
+  static const _sizeGuideSpecKeys = {
+    'rider_height_min_cm',
+    'rider_height_max_cm',
+  };
   String? _specBindingSource;
   ProductSpecReference? _specReference;
   List<ProductSpecReference> _specReferences = [];
@@ -561,8 +570,8 @@ class _ProductFormPageState extends State<ProductFormPage>
       }
     });
 
-    // HID scanning is also scoped to this form so barcode readers can fill the
-    // SKU even while a text field is focused.
+    // La pistola llena el código también con el cursor en un campo: el lector
+    // distingue el código de lo que una persona teclea.
     HardwareKeyboard.instance.addHandler(_hardwareKeyHandler);
   }
 
@@ -617,7 +626,7 @@ class _ProductFormPageState extends State<ProductFormPage>
     _retiredTabControllers.clear();
     _scanSubscription?.cancel();
     HardwareKeyboard.instance.removeHandler(_hardwareKeyHandler);
-    _hwScanTimer?.cancel();
+    _codeScans.dispose();
     _nameController.dispose();
     _skuController.dispose();
     _supplierCodeController.dispose();
@@ -726,44 +735,7 @@ class _ProductFormPageState extends State<ProductFormPage>
   bool _hardwareKeyHandler(KeyEvent event) {
     if (!mounted) return false;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    if (event is! KeyDownEvent) return false;
-
-    final now = DateTime.now();
-    if (_lastScanKeyTime != null &&
-        now.difference(_lastScanKeyTime!) > _scanKeyTimeout) {
-      _scanBuffer.clear();
-    }
-    _lastScanKeyTime = now;
-    _hwScanTimer?.cancel();
-
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.escape) {
-      _scanBuffer.clear();
-      return false;
-    }
-
-    if (key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter) {
-      final barcode = _scanBuffer.toString().trim();
-      _scanBuffer.clear();
-      if (barcode.length >= _minBarcodeLen) {
-        _handleBarcodeScan(barcode);
-      }
-      return false;
-    }
-
-    final char = event.character;
-    if (char != null && char.trim().isNotEmpty) {
-      _scanBuffer.write(char);
-      _hwScanTimer = Timer(_scanKeyTimeout, () {
-        final barcode = _scanBuffer.toString().trim();
-        _scanBuffer.clear();
-        if (barcode.length >= _minBarcodeLen && mounted) {
-          _handleBarcodeScan(barcode);
-        }
-      });
-    }
-
+    _codeScans.handle(event);
     return false;
   }
 
@@ -1533,9 +1505,7 @@ class _ProductFormPageState extends State<ProductFormPage>
         _specDisplayGeneration++;
         _loadedSpecDraftKey = draftKey;
         _specBindingSource = snapshot['binding_source'] as String? ?? 'none';
-        _unassignedSpecFacts = (snapshot['unassigned_facts'] as List? ?? [])
-            .map((row) => Map<String, dynamic>.from(row as Map))
-            .toList(growable: false);
+        _readSpecFactsApart(snapshot);
         _specReferences = references;
         // A reload of an existing draft must not bless a stale revision.
         if (previousMembers == null && draft == null)
@@ -1571,6 +1541,27 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (mounted && epoch == _specLoadEpoch)
         setState(() => _isLoadingSpecs = false);
     }
+  }
+
+  /// Los datos de la ficha que su plantilla no pide: las estaturas de la
+  /// guía de tallas tienen su lugar; el resto queda por revisar.
+  void _readSpecFactsApart(Map<String, dynamic> snapshot) {
+    final facts = [
+      for (final row in snapshot['unassigned_facts'] as List? ?? const [])
+        Map<String, dynamic>.from(row as Map),
+    ];
+    final values = snapshot['values'] as Map? ?? const {};
+    Object? read(String key) =>
+        facts.where((fact) => fact['key'] == key).firstOrNull?['value'] ??
+        values[key];
+    _sizeGuideFit = PublicSizeFit.fromJson({
+      'height_min_cm': read('rider_height_min_cm'),
+      'height_max_cm': read('rider_height_max_cm'),
+    });
+    _unassignedSpecFacts = [
+      for (final fact in facts)
+        if (!_sizeGuideSpecKeys.contains(fact['key'])) fact,
+    ];
   }
 
   bool _isMeaningfulSpecValue(dynamic value) {
@@ -5054,9 +5045,7 @@ class _ProductFormPageState extends State<ProductFormPage>
     _loadedSpecDraftKey =
         '${product.id}:${root.template?.id ?? 'unmapped:${product.categoryId}'}';
     _specBindingSource = context['binding_source'] as String?;
-    _unassignedSpecFacts = (context['unassigned_facts'] as List? ?? [])
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList();
+    _readSpecFactsApart(context);
     _specDrafts.clear();
     _specDraftReferences.clear();
     _manualSpecOverrideKeys.clear();
@@ -8115,6 +8104,20 @@ class _ProductFormPageState extends State<ProductFormPage>
     return Text(showLabel ? '$label: $text' : text);
   }
 
+  Widget _buildSizeGuideFact(ThemeData theme) => VbFormSection(
+        title: 'Guía de tallas',
+        children: [
+          Text('Estatura: ${_sizeGuideFit!.heightLabel}'),
+          const SizedBox(height: 4),
+          Text(
+            'Se edita en «Modelo y variantes»',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+
   Widget _buildUnassignedSpecFacts() => VbFormSection(
         title: 'Datos conservados por revisar',
         children: [
@@ -8234,6 +8237,10 @@ class _ProductFormPageState extends State<ProductFormPage>
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  if (_sizeGuideFit?.hasHeight ?? false) ...[
+                    const SizedBox(height: 16),
+                    _buildSizeGuideFact(theme),
+                  ],
                   if (_unassignedSpecFacts.isNotEmpty)
                     _buildUnassignedSpecFacts(),
                 ],
@@ -8260,6 +8267,10 @@ class _ProductFormPageState extends State<ProductFormPage>
             const SizedBox(height: 16),
           ],
           _buildSpecIdentitySection(theme),
+          if (_sizeGuideFit?.hasHeight ?? false) ...[
+            const SizedBox(height: 16),
+            _buildSizeGuideFact(theme),
+          ],
           if (_unassignedSpecFacts.isNotEmpty) _buildUnassignedSpecFacts(),
           const SizedBox(height: 16),
           ..._buildSpecIssueSummary(theme, template),
@@ -8336,6 +8347,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       _specDrafts.clear();
       _loadedSpecDraftKey = null;
       _unassignedSpecFacts = [];
+      _sizeGuideFit = null;
       _specReference = null;
       _specReferences = [];
       _specDraftReferences.clear();
@@ -8396,6 +8408,10 @@ class _ProductFormPageState extends State<ProductFormPage>
       // The root sheet asks for its source note with its identity, at the
       // top; it is not a datum of the sections below.
       if (member == null && specKey == SpecTemplate.specEvidenceSourceKey) {
+        return false;
+      }
+      // Nor the heights of the size guide, written in «Modelo y variantes».
+      if (member == null && _sizeGuideSpecKeys.contains(specKey)) {
         return false;
       }
       final hasValue = hasKnownSpecValue(values[specKey]);
@@ -9302,7 +9318,55 @@ class _ProductFormPageState extends State<ProductFormPage>
         options: const {},
       ),
       onOpenProduct: (id) => context.push('/inventory/products/$id/edit'),
+      onSheetsChanged: _followSizeGuideSave,
     );
+  }
+
+  /// La guía de tallas se guarda aparte y escribe en la ficha de cada
+  /// variante, también en ésta: su versión avanza. Si nadie más la cambió
+  /// entremedio, lo que aquí se está editando sigue desde esa versión (si no,
+  /// guardar el producto se rechazaría por un cambio propio); si alguien la
+  /// cambió, el guardado lo dice como siempre.
+  void _followSizeGuideSave(List<ProductSheetChange> sheets) {
+    final product = _existingProduct;
+    final change =
+        sheets.where((sheet) => sheet.productId == product?.id).firstOrNull;
+    if (product == null || change == null) return;
+    if (change.revisionBefore == _specRevision) {
+      const geometryKey = 'frame_geometry_measurements';
+      final hasGeometry = _specTemplate?.fields
+              .any((field) => field.definition?.key == geometryKey) ??
+          false;
+      final untouched = jsonEncode(_specValues[geometryKey]) ==
+          jsonEncode(_specStoredValues[geometryKey]);
+      Map<String, dynamic> withGeometry(
+              Map<String, dynamic> values, Map<String, dynamic>? geometry) =>
+          {
+            for (final entry in values.entries)
+              if (entry.key != geometryKey) entry.key: entry.value,
+            if (geometry != null) geometryKey: geometry,
+          };
+      setState(() {
+        _specRevision = change.revisionAfter;
+        _existingProduct = product.copyWith(specRevision: change.revisionAfter);
+        _specMemberDrafts?.adoptRevision(change.revisionAfter);
+        if (hasGeometry) {
+          _specValues = withGeometry(
+            _specValues,
+            untouched
+                ? change.geometry
+                : change.geometryOver(_specValues[geometryKey]),
+          );
+          _specStoredValues = withGeometry(_specStoredValues, change.geometry);
+          _specDisplayGeneration++;
+        }
+        _sizeGuideFit = change.fit;
+      });
+    }
+    // Su ficha venía en camino: se lee de nuevo, ya con la guía.
+    if (_isLoadingSpecs) {
+      unawaited(_loadSpecTemplate(_selectedCategoryId, productId: product.id));
+    }
   }
 
   Widget _buildSectionCard(

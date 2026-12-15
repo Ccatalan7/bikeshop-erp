@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "id": "product-size-guide",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "Guía de tallas en la ficha del producto",
+  "summary": "Un modelo con tallas guarda para qué estatura es cada una y, en un cuadro, su reach. La tienda arma con eso la guía que ve el cliente.",
+  "items": [
+    "En «Modelo y variantes» aparece «Guía de tallas»: se escribe una vez por talla y queda en todos sus colores. Una talla sin estatura se avisa ahí mismo.",
+    "Escribir rápido en la ficha ya no cambia el código de barras: seis productos tenían de código un pedazo de su nombre."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/models/inventory_models.dart",
+      "sha256": "f8ea321f8b6e2a1bd25124f4e833e4f729c0d31fce8ba3edd68bf26de317f789"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_model_draft.dart",
+      "sha256": "e638474af8c63ca6313db3ce4904afdc89430e06bc8947bd00edfdf0319361d4"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_size_guide.dart",
+      "sha256": "17da7bb1feda6b43a485f907d6ebfb30e1d8ef3e37653280f44ce2ed9d2cc20d"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_spec_member_draft.dart",
+      "sha256": "5453da570e01056f13862ee7016ba655d0f1ab8307ce092019d103ca23c66e61"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_spec_member_profile.dart",
+      "sha256": "351b8dcb76bd009c59ebeb15ea3e9f26d645a2148c5caddf85854eb8dc177c84"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "fe206ea8c632e2dd91ee94c8a00c538f20910aab84b9109b2193113b1852a3b3"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_code_scan_reader.dart",
+      "sha256": "dfd1b18286569c5ede9a1c8615e3fe0be64f39c5306e27df7129f79b85776cf1"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_model_service.dart",
+      "sha256": "487e707693f3610a573282e7c2e5741ee3024160ee3ced6744224b3acb27d14a"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_model_section.dart",
+      "sha256": "4619ba2a063596bbd249472d74b8bfbc43362cd1619d66d420a1c445d8878059"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_size_guide_block.dart",
+      "sha256": "2f86e569d52c3aa141543b1678ecc08344c9c7f294d1e93b691fc9d7a27bf701"
+    }
+  ]
+}

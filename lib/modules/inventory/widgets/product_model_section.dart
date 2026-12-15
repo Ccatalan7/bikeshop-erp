@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_model.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -9,19 +10,24 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_search_field.dart';
 import '../models/product_model_draft.dart';
+import '../models/product_size_guide.dart';
 import '../services/product_model_service.dart';
+
+part 'product_size_guide_block.dart';
 
 /// «Modelo y variantes» en la ficha del producto (20261120230000): las otras
 /// tallas y colores de lo mismo, que la tienda muestra en una sola ficha con
 /// un selector. Se lee y se arma aquí mismo («Editar» pone la sección en
 /// edición; nada de diálogos): el nombre del modelo, sus ejes con sus valores
 /// y cada variante con el valor que le toca. Al agrupar, el nombre de los
-/// productos sugiere el modelo, el color y la talla.
+/// productos sugiere el modelo, el color y la talla. Un modelo con tallas
+/// tiene aquí su guía: para qué estatura es cada una (20261215201743).
 class ProductModelSection extends StatefulWidget {
   const ProductModelSection({
     super.key,
     required this.product,
     required this.onOpenProduct,
+    this.onSheetsChanged,
     this.service,
   });
 
@@ -30,6 +36,10 @@ class ProductModelSection extends StatefulWidget {
 
   /// Abre la ficha de otra variante.
   final ValueChanged<String> onOpenProduct;
+
+  /// La guía de tallas escribió en la ficha de estas variantes (la de este
+  /// producto puede ser una): quien la tiene abierta sigue desde ahí.
+  final ValueChanged<List<ProductSheetChange>>? onSheetsChanged;
 
   /// Para las pruebas.
   final ProductModelService? service;
@@ -397,8 +407,39 @@ class _ProductModelSectionState extends State<ProductModelSection> {
             color: roles.faintForeground,
           ),
         ),
+        if (ProductSizeGuide.of(model) case final guide?) ...[
+          const SizedBox(height: 20),
+          _SizeGuideBlock(
+            key: ValueKey('size-guide-${model.id}'),
+            model: model,
+            guide: guide,
+            ownSize: [
+              for (final member in model.members)
+                if (member.productId == widget.product.productId)
+                  member.options[guide.axis],
+            ].firstOrNull,
+            service: _service,
+            onSaved: _adoptSizeGuide,
+            onReload: _refresh,
+          ),
+        ],
       ],
     );
+  }
+
+  void _adoptSizeGuide(ProductModel? model, List<ProductSheetChange> sheets) {
+    setState(() => _model = model ?? _model);
+    widget.onSheetsChanged?.call(sheets);
+  }
+
+  /// Vuelve a leer el modelo sin tapar lo que se está escribiendo.
+  Future<void> _refresh() async {
+    try {
+      final model = await _service.fetchForProduct(widget.product.productId);
+      if (mounted) setState(() => _model = model);
+    } catch (_) {
+      // Sigue lo que había: el guardado vuelve a decir qué pasa.
+    }
   }
 
   Widget _buildEditor(BuildContext context, ProductModelDraft draft) {

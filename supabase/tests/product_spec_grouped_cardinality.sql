@@ -90,7 +90,7 @@ create temp table grouped_saved as select md5(to_jsonb(p)::text) product_digest,
  from public.products p where id='c0df3500-0000-4000-8000-000000000020';
 set local role authenticated;
 select throws_ok($$select pg_temp.grouped_save('one_short_one_long_cannot_cancel','group-conflict')$$,'23514',null,'save cannot compensate one group with another');
-select throws_ok($$select pg_temp.grouped_save('both_configurations_complete_scalar_remains_two','group-stale',-1)$$,'40001',null,'old contract cannot bypass grouped validation');
+select throws_ok($$select pg_temp.grouped_save('both_configurations_complete_scalar_remains_two','group-stale',-1)$$,'PT409',null,'old contract cannot bypass grouped validation');
 reset role;
 select is((select md5(to_jsonb(p)::text) from public.products p where id='c0df3500-0000-4000-8000-000000000020'),
  (select product_digest from grouped_saved),'failed save preserves every product column');

@@ -3,6 +3,9 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-15 — ingesta — [modelo de Vinabike](paginas/modelo-vinabike.md): la estatura
+  recomendada y el reach de una talla viven en la ficha de cada variante y arman la guía de la
+  tienda; el motor no las juzga, porque elegir talla no es que una parte calce.
 - 2026-12-14 — consulta archivada — [cadenas](paginas/cadenas.md): la KMC HV408 en 6, 7 y 8
   piñones; la experiencia del taller y sus trabajos mandan sobre el aviso de una tienda.
 - 2026-12-14 — ingesta — [mazas, ejes y espaciado](paginas/mazas-ejes-y-espaciado.md) y [K53]: la

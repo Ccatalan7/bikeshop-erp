@@ -14,6 +14,7 @@ suspensiones de la cuenta 5635601285.
 
 | Fecha | Página | Qué se tomó |
 |---|---|---|
+| 2026-12-15 | Atributo `size` (`answer/6324492`) | un solo valor por producto, con la talla como la dice el mercado; no tiene dónde poner una estatura recomendada |
 | 2026-10-03 | Política de tergiversación (`answer/6150127`) | qué cuenta como tergiversación (identidad del negocio, costos totales, devoluciones, ofertas que no se pueden cumplir); cómo se corrige (arreglar el sitio, sacar productos, pedir revisión o apelar); revisión típica de ~7 días hábiles; casos graves sin aviso |
 | 2026-09-23 | Período de bloqueo (`answer/13693195`) | tras una apelación rechazada, la consola deja de ofrecer «Solicitar revisión» por un tiempo sin fecha; cuando termina, el botón vuelve |
 | 2026-10-09 | Formulario de soporte, completo | campos y opciones (una es «corregí la infracción, pero la cuenta está en período de bloqueo»); al enviar, Google contesta sólo si necesita más datos |
