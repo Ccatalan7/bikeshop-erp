@@ -32,7 +32,7 @@
     },
     {
       "path": ".github/workflows/macos-release.yml",
-      "sha256": "0807cb23c5f092ee856318461d6ee3f7b0f6cf7c04bebfa7534195eddf43bcd1"
+      "sha256": "dc6a2e40775791b95c3e7f5b814efcb506da2ad466fea6005e1f04088af2cacb"
     },
     {
       "path": ".github/workflows/windows-release.yml",
