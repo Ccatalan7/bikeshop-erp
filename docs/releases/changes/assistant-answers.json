@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "id": "assistant-answers",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "El asistente contesta con botones y gráficos",
+  "summary": "Las respuestas traen lo que hace falta para seguir: un gráfico que se recorre, el pedido por proveedor, la lista del día o el mensaje para un cliente ya escrito, cada cosa con su botón.",
+  "items": [
+    "«Cómo va el mes» dibuja las ventas día por día, las compara con el mes o el año anterior y ofrece qué preguntar después con un toque.",
+    "«Qué hay que pedir» y «Qué hago hoy» muestran el pedido por proveedor y la lista del día, con los mismos botones de Compras y de «Hoy».",
+    "Un mensaje para un cliente queda escrito en su chat y lo envía una persona. Una respuesta larga se lee desde el principio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_answer_blocks.dart",
+      "sha256": "5cddfe337590b41dfa211c3994205e1a7b45cd85600ca4090e692cc482013c90"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_turn_contracts.dart",
+      "sha256": "d94ceed63c7b7ffada2e1bfa6a5d30d1bd569446e3372077cbe2bbbcb7f84c57"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "a332fd1673f9253b5d3d57c4f0d04078ca5cf399903d5e68b35342dfb8bc11a7"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "01de5ee7c9f98346b3024991dfdeac46458d0fdb8734bfda7a9ed00566d9bd59"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "f52edfb1b99b828203a65beacdb0f05423582ee1159654ac9875c0e609d9fdda"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_action_cards.dart",
+      "sha256": "0c18159b1b7302ea1e87e8aa4bc756fd0f59fa79c84e9a425c6ff761f5efc509"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_body.dart",
+      "sha256": "2b723ea2701f27f9372d0932de8bff5e8359834bce9a480530c0003df4de003c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "8da8cddee28b9062e663190e594c4d15ab30ee46bdb4b33630e550f6580b7f3d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_chart.dart",
+      "sha256": "c0bcb3d2c335935c71e73563142047da3079f71bea0d4bd4762e67efd304d9e9"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_compact_action_tile.dart",
+      "sha256": "a96e5ca015a5273374f844baed4f4831b9f6245aef6239473bf7d619bbd56a45"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "4b95fb0e4363008155b224bce1cda9a350c011785cf1c73bf451c4709899d5af"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_row_button.dart",
+      "sha256": "87f731e4ef8dbf58d6d9fe91376f51ac84d86df40578d665631928c60bb820f1"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_controls.dart",
+      "sha256": "87f6104fe84f96adf2fe5e0eeacc968ec5b353a31dfea7bae5bc50e4e18a2264"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "7ebc59e355a7b6bd27269e4b2655e72b09b30daf686cb0e1b69e72b24928cbf9"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_actions.dart",
+      "sha256": "08571129e2929fc92446a142bf491c24727075ee92522d1188396e5d3256bf56"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "78c661ea41c9a84663ff0a7150f007e258e77f9b3c46bd2081a760b9aca61bf1"
+    }
+  ]
+}
