@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "one-suite-per-commit",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/commit-integrity.yml",
+      "sha256": "18d41cd90ecd0ab3c0c0bdda0947b79894f8aefb8aef1c4ca3c7177f26549325"
+    },
+    {
+      "path": ".github/workflows/erp-integrity-gate.yml",
+      "sha256": "ff16dd65709b1d9bfcace3c9cd3616416769951f91c226c11aff7da20a99932d"
+    },
+    {
+      "path": ".github/workflows/firebase-hosting-merge.yml",
+      "sha256": "0473430af0574ea48fccb282708e239e5471485278f4a6d881facf8622fda8f0"
+    },
+    {
+      "path": ".github/workflows/firebase-hosting-store.yml",
+      "sha256": "942a7e42a50eb56fc4860e22144e71bded2b5451d191f4e9fa19a14dd766ceed"
+    },
+    {
+      "path": ".github/workflows/macos-release.yml",
+      "sha256": "0807cb23c5f092ee856318461d6ee3f7b0f6cf7c04bebfa7534195eddf43bcd1"
+    },
+    {
+      "path": ".github/workflows/windows-release.yml",
+      "sha256": "0e9340bdc58c89df981a64f8ec58fdd67cb35c978c0eb1e6add8aa37f7ec56c8"
+    },
+    {
+      "path": "scripts/run_flutter_test_gate.sh",
+      "sha256": "77e1ed752cd3db21723a09b715a65a70ece783e842efc485d0ea2c0519f1358e"
+    },
+    {
+      "path": "scripts/releases/await_commit_integrity.mjs",
+      "sha256": "7ee0c9978cb52486fc29cef196951486fbc217397a6c94a501c9cb0e2f49aa93"
+    }
+  ]
+}

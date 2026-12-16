@@ -110,7 +110,10 @@ jobs:
   integrity:
     if: ${{ inputs.release_target != 'android' && inputs.integrity_run_id == '' }}
     needs: source-guard
-    uses: ./.github/workflows/erp-integrity-gate.yml
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/commit-integrity.yml
 
   qualification:
     if: ${{ inputs.release_target != 'android' && inputs.integrity_run_id != '' }}

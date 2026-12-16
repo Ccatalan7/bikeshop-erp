@@ -97,7 +97,10 @@ jobs:
   integrity:
     if: ${{ inputs.integrity_run_id == '' }}
     needs: source-guard
-    uses: ./.github/workflows/erp-integrity-gate.yml
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/commit-integrity.yml
 
   qualification:
     if: ${{ inputs.integrity_run_id != '' }}

@@ -127,6 +127,34 @@ changes and stop before upload if the source or another storefront deployment
 has advanced. The C5 receipt is
 `.tmp/e2e/store-publication-2706b1f8-20261001/evidence.json`.
 
+## Por qué volvió a tardar media hora (2026-12-16)
+
+Mac y Android esperaban 16 a 19 minutos en la fila de GitHub, y la tienda salía
+40 a 48 minutos después del push. Se leía como falta de equipos. Eran dos cosas
+nuestras:
+
+1. **Cinco copias de la suite por cada push.** «ERP Integrity Gate», la web, la
+   tienda, la revisión de Mac y la de Windows corrían cada una la suya: 25
+   trabajos a la vez. La cuenta corre
+   [20](https://docs.github.com/en/actions/reference/limits) y el resto queda en
+   fila. En la 1.0.120 el Mac de la publicación partió tres segundos después de
+   que terminaran dos partes de la revisión de la web.
+   → La suite de un commit corre una vez, en «ERP Integrity Gate», que ahora
+   corre en todo push a `main`. Las demás usan `commit-integrity.yml`:
+   `await_commit_integrity.mjs` espera ese resultado (si no pasó, se detienen) y
+   sólo un commit sin gate corre su copia. La tienda del cron diario lo
+   reutiliza al tiro.
+2. **Cada parte compilaba la suite entera.** `flutter test --total-shards` corta
+   dentro de cada archivo (`_shardSuite` de `test_core`): las cuatro partes
+   cargaban los 1.143 archivos y corrían una tajada de cada uno. Por eso un
+   cuarto tardaba casi lo mismo que todo, y al crecer la suite llegó a 16–25
+   minutos por parte.
+   → `run_flutter_test_gate.sh` reparte archivos, en seis partes.
+
+`test/unit/commit_integrity_contract_test.dart` falla si una corrida de push
+vuelve a llamar la suite directo, si las partes dejan un archivo fuera o lo
+repiten, o si vuelve `--total-shards`.
+
 ## Cuánto tarda publicar, y por qué (2026-08-07)
 
 Línea base medida en el run 31153201788, antes de tocar nada:
@@ -144,7 +172,7 @@ reutiliza todo lo compilado. La misma suite tarda 4 min local y 9 en CI.
 
 Lo aplicado:
 
-1. **El gate corre la suite en cuatro partes paralelas** (`FLUTTER_TEST_SHARD_INDEX`
+1. **El gate corre la suite en partes paralelas** (`FLUTTER_TEST_SHARD_INDEX`
    / `FLUTTER_TEST_SHARD_TOTAL` en `run_flutter_test_gate.sh`, matriz en el
    workflow). `fail-fast: false` a propósito: el reporte debe decir todo lo que
    está roto, no lo primero.
@@ -154,7 +182,7 @@ Lo aplicado:
    (8 de los 12,5 min de Android), no en Dart. La estimación optimista inicial
    era falsa.
 3. **Analyze, la compilación web y los contratos corren en un job hermano**
-   (`checks`), al lado de las cuatro partes.
+   (`checks`), al lado de las partes.
 4. **El gate corre al lado de los builds**, no delante: en macOS `build`
    depende sólo de `source-guard`, y `publish` exige el gate por las dos rutas
    —`qualification` con calificación externa, `integrity` sin ella—; en Android
@@ -181,12 +209,10 @@ compilación web y los contratos colgaban de `matrix.shard == 0`. El gate vale
 lo que su parte más lenta; poner el trabajo extra dentro de una parte es
 ponerlo en el camino crítico. Por eso existe ahora el job `checks`.
 
-**Un cuarto de la suite tarda 433 s, no 135.** `flutter test` paga un costo
-fijo de compilación en cada corredor, y ese costo no se reparte. La suite
-completa tardaba 541 s; un cuarto tarda 433 s. Subir de cuatro partes a ocho no
-baja el gate a la mitad —agrega ocho arranques en frío—, así que el techo de
-esta técnica ya está cerca. Lo que queda por atacar es el costo fijo, no el
-número de partes.
+**Un cuarto de la suite tardaba 433 s, no 135** (541 s la suite completa). Aquí
+se leyó como un costo fijo de compilación que no se reparte. **Corregido el
+2026-12-16: no era fijo, era el reparto** (ver «Por qué volvió a tardar media
+hora»).
 
 ### Lo medido, y lo que queda (2026-08-07)
 

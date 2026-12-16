@@ -1,0 +1,37 @@
+name: Commit Integrity
+
+# La suite de un commit corre una vez, en «ERP Integrity Gate». Lo demás que
+# necesita su resultado —la web, la tienda, la revisión de Mac y la de Windows—
+# lo espera aquí en vez de repetirla (2026-12-16). La copia propia queda para un
+# commit sin gate.
+on:
+  workflow_call:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  shared:
+    name: Use this commit's ERP Integrity Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      passed: ${{ steps.gate.outputs.passed }}
+    steps:
+      - name: Check out the exact source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Wait for the gate this commit already has
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/releases/await_commit_integrity.mjs --wait-seconds 3000
+
+  own:
+    needs: shared
+    if: needs.shared.outputs.passed != 'true'
+    uses: ./.github/workflows/erp-integrity-gate.yml

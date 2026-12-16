@@ -16,9 +16,9 @@ vez; el siguiente no parte hasta que el anterior pase su examen.
 | | Módulo | Queda hecho | Su examen |
 |---|---|---|---|
 | 1 | El comprador | Un pedido por semana calculado por necesidad, y un plan para lo que no se vende | Meses pasados: lo que habría pedido contra lo que se vendió |
-| 2 | Presupuestos | Parte armado, con lo indispensable al lado de lo completo | Los que el taller ya envió contra el borrador |
+| 2 | Presupuestos | Se revisa antes de enviarlo y lo indispensable queda listo para cuando el cliente duda; lo que se saca queda anotado en la bicicleta | Lo que una persona sacó de cada presupuesto contra lo que Claude habría sacado |
 | 3 | Cuentas | El mes cerrado y explicado | Los meses ya conciliados |
-| 4 | Que vuelvan | Recordatorio de mantención con lo que quedó pendiente; listo antes del invierno | Los que sí volvieron: cuándo y por qué |
+| 4 | Que vuelvan | Aviso por lo que quedó pendiente, a quien dijo que sí al retirar; listo antes del invierno | Los avisados contra los que no, con sorteo |
 | 5 | Vitrina | Todo lo que hay, publicado | Lo que hoy tiene stock y no está en la web |
 
 Los mensajes ya están prendidos y se siguen puliendo; no son un módulo.
@@ -51,6 +51,55 @@ proveedor se compra».
   distintos o doce veces en el año; «a veces» o «a pedido» si no. Se pide cuando
   lo que hay y lo que viene no alcanza para cinco semanas, hasta completar dos
   meses. Una persona puede corregir las dos cosas y su decisión manda.
+
+## Presupuestos: lo indispensable, cuando el cliente duda
+
+Medido el 2026-12-16 con los presupuestos grandes (las cifras y la propuesta
+están en la página 7 del lienzo). Muchos no se hacen enteros: el cliente pide
+«algo más básico» y quien más sabe lo arma a mano, conversando por chat. Lo que
+saca no quedaba anotado en ninguna parte, ni cuando el cliente dice que vuelve
+por el resto.
+
+- **El completo sale primero, solo.** Los dos precios a la vista desde el
+  principio le ofrecen el menor a quien iba a aceptar todo. El básico queda
+  listo al lado y se ofrece cuando el cliente pregunta, dice que es mucho o no
+  contesta. No apareció ningún ensayo sobre ofrecer un arreglo parcial contra uno
+  completo; sobre el orden de las opciones, en un
+  [ensayo con tres planes](https://knowledge.insead.edu/marketing/small-change-big-rewards)
+  mostrar primero el más alto dejó más ingreso. Se prueba con los propios datos.
+- **El motivo de cada línea sale del diagnóstico** (`service_configuration_data`
+  y la hoja de la bicicleta), no de una suposición. Desgaste, juego o un freno
+  que falla es indispensable; preventivo, limpieza y óxido puede esperar. Una
+  línea sin motivo anotado la decide una persona.
+- **Antes de enviarlo se compara con el diagnóstico:** lo que el mecánico marcó
+  para reemplazar y no está cobrado se avisa con su botón. Pasa con las pastillas
+  de freno gastadas.
+- **Lo que se saca queda pendiente en la bicicleta.** Desde `20261215040000`
+  cada envío guarda sus líneas, así que es una resta entre lo enviado y lo hecho;
+  de antes sólo quedó el total. Sale al abrir el próximo trabajo de esa bicicleta
+  y es el motivo del aviso del módulo 4.
+- **Cada corrección es un caso.** Lo que la persona mueve de un lado a otro se
+  guarda y se trae cuando aparece uno parecido; es la forma de que el criterio de
+  quien sabe quede en el taller.
+
+## Que vuelvan: sólo a quien dijo que sí
+
+- **Sin permiso no se escribe.** [WhatsApp](https://whatsappbusiness.com/policy/)
+  (leída el 2026-12-16, versión del 23 de septiembre) exige que la persona haya
+  aceptado recibir mensajes, y puede limitar un número por quejas. El taller vive
+  de ese número: una lista larga de clientes antiguos no se escribe de una vez.
+- **El permiso se pide al entregar**, en el mismo chat y con dos botones. Si el
+  cliente escribió en las últimas 24 horas va como mensaje normal, sin plantilla
+  ni costo. Una plantilla que invita a suscribirse Meta la cobra como publicidad.
+- **El aviso dice qué quedó pendiente** y nada más. En un
+  [ensayo con sorteo](https://docs.iza.org/dp6699.pdf) (Altmann y Traxler, una
+  consulta dental alemana) un aviso simple dobló las horas pedidas en un mes, y
+  agregarle argumentos no sirvió. Es otro rubro: acá se deja un grupo sin avisar
+  para saber si funciona.
+- **La ley.** Hoy manda la 19.496, art. 28 B: cada mensaje dice cómo dejar de
+  recibirlos y se respeta. La de datos personales (21.719) rige desde el 15 de
+  octubre de 2027, por la [21.855](https://www.bcn.cl/leychile/navegar?idNorma=1230520):
+  para entonces, cada permiso tiene que tener su fecha y su texto.
 
 ## Cómo se hace experto
 
@@ -150,7 +199,7 @@ resolver un reclamo o una garantía, borrar.
 - 2026-12-16 · La semana y las redes (`20261217003000`, `20261217010000`): cada
   lunes «Hoy» le muestra a quien manda la semana que terminó contra lo normal, y
   el Instagram se anota día a día desde hoy. Falta lo que se hace con eso:
-  cuando entran pocos trabajos, a quién invitar a volver (módulo 4).
+  cuando entran pocos trabajos, qué presupuesto viejo retomar (módulo 2).
 - 2026-12-16 · Lo construido llega solo (`20261217013000`): la versión nueva se
   instala cuando nadie usa la app, y «Hoy» le avisa a quien manda si un equipo
   sigue un día entero en una anterior. Antes un Mac podía llevar una semana sin

@@ -5,10 +5,15 @@ set -euo pipefail
 flutter_bin="${1:-flutter}"
 # Reparto opcional de la suite entre varios corredores. Sin estas variables el
 # script corre todo, que es lo que hace un desarrollador en su máquina; el gate
-# de CI las usa para partir ~9 minutos de pruebas en trabajos paralelos.
+# de CI las usa para partir las pruebas en trabajos paralelos.
+#
+# Se reparten ARCHIVOS, no pruebas (2026-12-16). `flutter test --total-shards`
+# corta dentro de cada archivo (`_shardSuite` de test_core): cada parte compilaba
+# los 1.143 y corría una tajada de cada uno. Compilar es casi todo el tiempo, así
+# que cuatro partes tardaban de 16 a 25 minutos cada una, lo mismo que una sola.
 shard_index="${FLUTTER_TEST_SHARD_INDEX:-}"
 shard_total="${FLUTTER_TEST_SHARD_TOTAL:-}"
-shard_args=()
+shard_files=()
 shard_label='la suite completa'
 if [[ -n "$shard_total" ]]; then
   if [[ ! "$shard_total" =~ ^[0-9]+$ ]] || (( shard_total < 1 )); then
@@ -19,8 +24,28 @@ if [[ -n "$shard_total" ]]; then
     echo "FLUTTER_TEST_SHARD_INDEX invalido: $shard_index de $shard_total" >&2
     exit 64
   fi
-  shard_args=(--total-shards "$shard_total" --shard-index "$shard_index")
-  shard_label="la parte $((shard_index + 1)) de $shard_total"
+  # De a uno por turno sobre la lista ordenada: los archivos vecinos son del
+  # mismo módulo y pesan parecido, así cada parte recibe un poco de todos.
+  while IFS= read -r test_file; do
+    shard_files+=("$test_file")
+  done < <(
+    find test -type f -name '*_test.dart' | LC_ALL=C sort |
+      awk -v total="$shard_total" -v own="$shard_index" '(NR - 1) % total == own'
+  )
+  if (( ${#shard_files[@]} == 0 )); then
+    echo "La parte $((shard_index + 1)) de $shard_total no tiene pruebas." >&2
+    exit 64
+  fi
+  shard_label="la parte $((shard_index + 1)) de $shard_total (${#shard_files[@]} archivos)"
+fi
+# Sólo la lista, para comprobar que ningún archivo queda fuera ni se repite.
+if [[ "${FLUTTER_TEST_SHARD_LIST:-}" == '1' ]]; then
+  if [[ -z "$shard_total" ]]; then
+    find test -type f -name '*_test.dart' | LC_ALL=C sort
+  else
+    printf '%s\n' "${shard_files[@]}"
+  fi
+  exit 0
 fi
 test_log="$(mktemp "${TMPDIR:-/tmp}/vinabike-flutter-test.XXXXXX")"
 diagnostics="$(mktemp "${TMPDIR:-/tmp}/vinabike-flutter-test-diagnostics.XXXXXX")"
@@ -75,7 +100,7 @@ trap on_cancel INT TERM
 printf '\n[flutter-test-gate] Corriendo %s de pruebas Flutter\n' "$shard_label"
 
 set +e
-"$flutter_bin" test --machine "${shard_args[@]+"${shard_args[@]}"}" >"$test_log" 2>&1 &
+"$flutter_bin" test --machine "${shard_files[@]+"${shard_files[@]}"}" >"$test_log" 2>&1 &
 test_pid=$!
 wait "$test_pid"
 test_status=$?

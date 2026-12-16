@@ -2047,6 +2047,11 @@ pregunta.
   (`write-durability-contract.md`). De paso, tres formas en que un Mac quedaba
   pegado para siempre sin decirlo (`RELEASES.md`), y «Hoy» avisa si uno se queda
   atrás (`20261217013000`).
+- 2026-12-16 · Cada publicación esperaba 16 a 19 minutos en la fila de GitHub y
+  la tienda salía 40 a 48 minutos después. La fila la hacíamos nosotros: cinco
+  copias de la suite por push (25 trabajos, y la cuenta corre 20), y cada parte
+  compilaba las 1.143 pruebas para correr un cuarto. → Una sola suite por commit,
+  repartida por archivo (`RELEASES.md`, «Por qué volvió a tardar media hora»).
 - 2026-12-16 · Una prueba que fallaba al azar según con quién le tocara correr
   tumbaba una publicación (`app_links` en 116 archivos). → Se reemplaza el plugin
   antes de cada archivo, en `test/flutter_test_config.dart`.

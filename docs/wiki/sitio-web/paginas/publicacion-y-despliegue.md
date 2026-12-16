@@ -2,9 +2,9 @@
 titulo: Publicación y despliegue de la tienda
 resumen: cuándo lo guardado en el editor llega al HTML que ve Google, cómo se construye y publica la tienda, y cómo saber qué versión está en vivo
 fuentes: [repositorio, flutter-web]
-archivos: [.github/workflows/firebase-hosting-store.yml, .github/workflows/storefront-html-server.yml, services/storefront_html/deploy_cloud_run.sh, scripts/sync_seo_index.sh, scripts/generate_product_seo_snapshots.dart, scripts/check_storefront_bundle_budget.sh, scripts/write_storefront_release_evidence.sh, supabase/functions/dispatch-storefront-publication/index.ts, lib/modules/website/services/storefront_publication_service.dart, supabase/migrations/20260728230000_add_storefront_publication_contract.sql]
+archivos: [.github/workflows/firebase-hosting-store.yml, .github/workflows/commit-integrity.yml, .github/workflows/storefront-html-server.yml, services/storefront_html/deploy_cloud_run.sh, scripts/sync_seo_index.sh, scripts/generate_product_seo_snapshots.dart, scripts/check_storefront_bundle_budget.sh, scripts/write_storefront_release_evidence.sh, supabase/functions/dispatch-storefront-publication/index.ts, lib/modules/website/services/storefront_publication_service.dart, supabase/migrations/20260728230000_add_storefront_publication_contract.sql]
 tablas: [website_settings, website_pages, website_blocks, products]
-revisado: 2026-12-12
+revisado: 2026-12-16
 ---
 
 # Publicación y despliegue de la tienda
@@ -32,6 +32,12 @@ invierno. Se describe como «una vez al día, pedido a las 08:00 UTC», nunca co
 hora o plazo máximo `[Repo]`.
 
 ## Los pasos del build
+
+Antes de construir espera que la suite de ese commit haya pasado. Desde el
+2026-12-16 usa el resultado de «ERP Integrity Gate» en vez de correr otra copia
+(`commit-integrity.yml`); el build diario, sobre un commit ya revisado, parte al
+tiro. Antes eran 20 minutos solo y 35 a 41 el día de una publicación
+`[Repo 2026-12-16]`.
 
 1. `scripts/sync_seo_index.sh` escribe los datos SEO del sitio en `web/index.html`.
 2. `flutter build web --release -t lib/main_store.dart -o build/web_store`.
