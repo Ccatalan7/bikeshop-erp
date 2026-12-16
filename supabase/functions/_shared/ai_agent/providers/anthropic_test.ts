@@ -188,6 +188,61 @@ Deno.test("Anthropic keeps model routing, effort, strict tools, and abort owners
   assertEquals(turn.finishReason, "stop", "end_turn is normalized");
 });
 
+Deno.test("Anthropic keeps the policy cached for an hour and screenshots for five minutes", async () => {
+  let payload: Record<string, unknown> | undefined;
+  const provider = createAnthropicMessagesProvider({
+    apiKey: "anthropic-test-key",
+    fetchImpl: (_input, init) => {
+      payload = JSON.parse(init?.body as string);
+      return Promise.resolve(
+        anthropicResponse({
+          content: [{ type: "text", text: "Listo." }],
+          stopReason: "end_turn",
+          usage: {
+            input_tokens: 10,
+            cache_creation_input_tokens: 900,
+            cache_creation: {
+              ephemeral_1h_input_tokens: 700,
+              ephemeral_5m_input_tokens: 200,
+            },
+            cache_read_input_tokens: 0,
+            output_tokens: 4,
+          },
+        }),
+      );
+    },
+  });
+  const turn = await provider.generate(
+    request([{
+      role: "user",
+      text: "mira",
+      images: [{ label: "Pantallazo 1", mediaType: "image/png", data: "UE5H" }],
+    }], { tools: [inventoryTool] }),
+    new AbortController().signal,
+  );
+
+  assertEquals(
+    payload?.system,
+    [{
+      type: "text",
+      text: "Server-owned policy",
+      cache_control: { type: "ephemeral", ttl: "1h" },
+    }],
+    "tools render before the policy, so this one mark keeps both for an hour",
+  );
+  // La API rechaza una marca de una hora puesta después de una de cinco
+  // minutos: ninguna marca de los mensajes puede durar más que la de arriba.
+  const marks = (payload?.messages as { content: Record<string, unknown>[] }[])
+    .flatMap((message) => message.content)
+    .flatMap((block) => block.cache_control ? [block.cache_control] : []);
+  assertEquals(marks, [{ type: "ephemeral" }], "the screenshot mark stays at five minutes");
+  assertEquals(
+    [turn.usage.cacheWriteInputTokens, turn.usage.cacheWrite1hInputTokens],
+    [900, 700],
+    "the hour-long write is reported apart because it pays a different rate",
+  );
+});
+
 Deno.test("Anthropic protocol-forces one named tool with adaptive thinking", async () => {
   const payloads: Array<Record<string, unknown>> = [];
   const provider = createAnthropicMessagesProvider({
@@ -723,7 +778,8 @@ Deno.test("Anthropic names a money stop and never retries it, even as a 429", as
     }, "credit_balance_too_low"],
     [400, {
       type: "invalid_request_error",
-      message: "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
+      message:
+        "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
     }, "spend_limit_reached"],
     [429, {
       type: "rate_limit_error",

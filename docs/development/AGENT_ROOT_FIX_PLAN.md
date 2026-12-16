@@ -2025,8 +2025,13 @@ turno y el modelo elegido— y sacar el interruptor `AI_AGENT_GATEWAY_ENABLED`.
 No es la respuesta: es lo que viaja con cada pregunta, la instrucción general
 (unos 20.000 caracteres, escrita a pedazos durante meses) y las fichas de las 29
 herramientas (53.000, y tres de ellas son 21.000: `search_inventory`,
-`prepare_supply_request` y `check_supplier_stock`). El proveedor lo guarda cinco
-minutos; pasado eso se paga de nuevo. Arreglo: medir con los casos de
+`prepare_supply_request` y `check_supplier_stock`). El proveedor lo guardaba cinco
+minutos; pasado eso se pagaba de nuevo. En 14 días fueron 161 llamadas con Opus
+5.5 por US$10,45, y 45 de ellas, las que llegaron tarde, costaron US$5,78.
+Hecho el 2026-12-16: se guarda una hora (escribirlo cuesta 2× y no 1,25×, y cada
+lectura reinicia el plazo); con esas mismas llamadas habría costado 23 % menos.
+Guardar también la conversación suma 2 % y no vale la complicación. Falta, que es
+lo que baja el resto: medir con los casos de
 `ai_assistant_agent_eval_cases.json` qué reglas cambian una respuesta y sacar
 las que no, acortar esas tres fichas y mandar sólo las herramientas de lo que se
 pregunta.
@@ -2849,7 +2854,16 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
      - PG-00006, «pagada» sin pagos;
      - AS-01303, el asiento de un gasto de Aliexpress borrado sin
        reemplazo.
-6. **Lo que se puede agregar o mejorar:** hasta tres propuestas, cada una
+7. **Los precios de servicios**, en la primera revisión de cada mes
+   (Master Schema «Precios de servicios»):
+   - Leer las páginas anotadas en `service_market_prices.url` y decir cuáles
+     cambiaron de precio.
+   - Por cada cambio con más de 30 días (`product_price_changes`), cuántas
+     veces al mes se vendía ese servicio antes y cuántas después. Uno que cayó
+     es un hallazgo; uno que se vendió igual confirma el criterio.
+   - Los servicios que volvieron a cobrarse sobre la lista en la mayoría de las
+     ventas son candidatos a un precio nuevo.
+8. **Lo que se puede agregar o mejorar:** hasta tres propuestas, cada una
    nacida de un dato real de la semana, no de una lista genérica.
 
 **Qué hace con lo que encuentra:**

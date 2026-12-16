@@ -119,6 +119,13 @@ export function createAnthropicMessagesProvider(
         // tokens: la primera pregunta real costó US$0,16 en tres turnos
         // (2026-12-04).
         //
+        // Dura una hora y no los cinco minutos de siempre (2026-12-16): en el
+        // taller se pregunta cada tanto, y en 14 días 45 de 161 llamadas
+        // volvieron a escribir lo mismo, más de la mitad del gasto. Escribir
+        // por una hora cuesta 2× la entrada y por cinco minutos 1,25×; leerlo
+        // reinicia el plazo. Las marcas de los pantallazos siguen en cinco
+        // minutos: van después, y la API exige la más larga primero.
+        //
         // Una herramienta exigida no se pide con `tool_choice: {type:
         // "tool"}` (con el pensamiento encendido la API lo rechaza, y en los
         // modelos 5.5 siempre) ni cambiando este `system`: el runtime la pide
@@ -129,7 +136,7 @@ export function createAnthropicMessagesProvider(
           {
             type: "text",
             text: request.systemInstruction,
-            cache_control: { type: "ephemeral" },
+            cache_control: { type: "ephemeral", ttl: "1h" },
           },
         ],
         messages: anthropicMessages(
