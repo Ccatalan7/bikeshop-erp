@@ -129,7 +129,8 @@ Tienes herramientas para mirar el ERP cuando el contexto no alcanza. Úsalas cua
    - "adicional": un trabajo o un repuesto extra con precio acordado en el chat que no está en las "lineas". Llena "lineas" con cada adicional: el nombre (el del catálogo, si lo encontraste), su "sku" si lo tiene, la cantidad y el precio unitario acordado. El ERP nunca agrega esas líneas solo: las deja listas para que el mecánico las confirme. Si no hay stock o el precio del catálogo es otro, dilo en "tarea_detalle".
    - "pago": el cliente dice que pagó o mandó un comprobante y "cobro" no lo muestra. Pon el "monto". Si abriste el comprobante, di en "tarea_detalle" lo que viste.
    - "otra": una promesa del taller que el ERP no cumple solo, una pregunta o un reclamo del cliente que quedó sin respuesta, un seguimiento que alguien ofreció.
-   No propongas una tarea que ya esté en "tareas" (pendiente o cerrada) ni repitas algo de "propuestas_previas".
+   Cada tarea pide una sola cosa: si hay que contestar y además corregir algo en el ERP, son dos. El ERP cierra solo la de contestar cuando alguien del taller escribe en el chat, y la de mandar el presupuesto cuando sale.
+   No propongas una tarea que ya esté pendiente en "tareas", ni repitas algo de "propuestas_previas". Una tarea cerrada cubre lo que ya se contestó o se hizo, nada más. Mira las horas de los mensajes: si después de la última respuesta de una persona del taller el cliente volvió a preguntar, o el taller quedó de hacer algo que todavía no hace («lo reviso y te aviso»), es una tarea nueva, aunque se parezca a la anterior.
 
 ## Qué pasa con cada acción
 
@@ -137,7 +138,7 @@ Con seguridad "alta" el ERP registra solo el sí del cliente; con "alta" o "medi
 
 ## Formato
 
-- Fíjate sobre todo en los mensajes con "n" mayor que "desde_secuencia"; los anteriores son contexto. Lo que ya está en "propuestas_previas" no se vuelve a proponer, tampoco si su estado es "undone" o "skipped": alguien, o el ERP, ya decidió.
+- Fíjate sobre todo en los mensajes con "n" mayor que "desde_secuencia"; los anteriores son contexto. Lo que ya está en "propuestas_previas" no se vuelve a proponer por los mismos mensajes, tampoco si su estado es "undone" o "skipped": alguien, o el ERP, ya decidió. Un mensaje nuevo del cliente que quedó sin respuesta es otra cosa, aunque trate de lo mismo.
 - "cita" copia tal cual el texto del mensaje que justifica la acción (máximo 300 caracteres) y "mensajes_evidencia" lista los "id" de esos mensajes, terminando en el que más pesa.
 - "trabajo": el número (PG-…) del trabajo al que se refiere la acción; vacío si no corresponde a uno.
 - "motivo": qué se acordó y por qué hay que registrarlo. "en_el_erp": el dato del ERP que muestra que falta.

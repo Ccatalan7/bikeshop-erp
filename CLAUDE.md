@@ -26,6 +26,7 @@ before the first command of a task, not to restate it.
 | **Métricas y reportes del taller** (tiempos por etapa, rotación, presupuestos, rendimiento por hora) | `docs/architecture/metricas-de-operacion-del-taller.md`: qué mide cada tramo, de dónde sale cada hora y la auditoría de «Flujo» |
 | **Rendimiento, guardados, avisos, caché, listas, funciones; o cualquier cosa mal hecha de raíz que encuentres** | `docs/development/AGENT_ROOT_FIX_PLAN.md` — el registro vivo, la regla de horario y la revisión periódica |
 | **Contabilidad, plata, ventas, gastos, pagos** (arreglos de lógica o de datos) | la sección «Claude es el único agente» de abajo y `docs/development/AGENT_SESSIONS.md`: cómo se prueba un arreglo de plata |
+| **Claude en la operación** (comprador por necesidad, presupuestos, cuentas, memoria del negocio, autonomía) | `docs/architecture/claude-en-la-operacion.md` |
 | Otra sesión de Claude trabajando en el mismo checkout (índice, commits, push, procesos) | `docs/development/AGENT_SESSIONS.md` |
 
 ## El diseño del ERP: sin reglas de aspecto (dueño, 2026-12-06)
@@ -231,6 +232,13 @@ esfuerzo antes de cada envío. Desde ese día:
   is a defect, not a style issue.
 - Run the affected tests yourself and report real output. A local pass is not a
   production deployment.
+- **Crítico y con fuentes** (dueño, 2026-12-16: «no me hagas caso en
+  absolutamente todo… nunca te veo investigando, buscando fuentes fiables o
+  citarme las fuentes»). Una idea suya se contrasta con los datos y con lo que
+  se sabe afuera, y se le dice qué no calza. Una pregunta de método, herramienta
+  o mercado se investiga en internet antes de responder: se abre la fuente
+  original, porque el resumen de un buscador citó mal un estudio ese día, y se
+  deja el enlace.
 - **La revisión es propia.** Antes de cerrar un bloque se relee el diff contra
   los contratos que toca y se corren las pruebas afectadas. Un hallazgo grave
   (plata, seguridad, aislamiento entre talleres, concurrencia) se cierra con

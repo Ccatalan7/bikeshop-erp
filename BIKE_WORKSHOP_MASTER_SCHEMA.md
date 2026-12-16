@@ -4531,7 +4531,13 @@ de nombres compuestos.
 - **Cada aviso espera y se vuelve a mirar el trabajo al salir**
   (`workshop_notice_stale_reason_internal`): 2 minutos la recepción y la
   entrega, 5 el presupuesto, 10 la bici lista. Si la retiraron antes, el
-  «está lista» no sale; si el cliente ya aprobó, el presupuesto tampoco. La
+  «está lista» no sale; si el cliente ya aprobó, el presupuesto tampoco. **Si
+  una persona ya le dijo que está lista** con el botón del chat (desde un día
+  antes, y sin otra bici del cliente en el taller), ese mensaje es el aviso:
+  la fila queda `sent` con `reason = 'told_by_person'`, su mensaje y su hora,
+  y los recordatorios de retiro se cuentan desde ahí
+  (`workshop_notice_told_by_person_internal`, 20261216080000, el mismo
+  interruptor que la reseña). Eran 9 de 55 en 60 días, todos minutos antes. La
   recepción vence a las 6 horas sin salir; los demás, a las 24.
 - **El correo** lo reclama el worker de los correos del pedido y de las
   cotizaciones (`claim_workshop_customer_notices_v1` →
@@ -5541,11 +5547,35 @@ las notas. Lo que ya está hecho queda `skipped` con su motivo en
 | `same_deadline` / `expired` | La entrega ya es ésa, o la fecha ya pasó |
 | `already_paid` | La factura quedó sin saldo, o hay un pago de ese monto desde 12 h antes del mensaje |
 | `already_added` | Cada línea propuesta ya está en el trabajo con el mismo precio, agregada desde una hora antes del mensaje |
+| `answered` | Tarea de contestar: una persona del taller escribió en ese chat después de lo que Claude leyó |
+| `quote_sent` | Tarea de mandar el presupuesto: salió una versión, o alguien adjuntó el PDF, después |
+| `job_delivered` | Cualquiera de esas dos, y la bici se entregó después |
 
-Una tarea que Claude ya dejó (un pago, un adicional) **se cierra sola** cuando
-el ERP muestra que alguien lo hizo (`result.closed_reason`); la agenda lo
-revisa cada 5 minutos (`chat_review_settle_internal`). La pantalla la muestra
-como «Pago registrado» o con las líneas agregadas.
+Una tarea que Claude ya dejó **se cierra sola** cuando el ERP muestra que
+alguien lo hizo (`result.closed_reason`); la agenda lo revisa cada 5 minutos
+(`chat_review_settle_internal`). La pantalla la muestra como «Pago
+registrado», con las líneas agregadas o como «Tarea hecha».
+
+**Claude cierra lo que abre (20261216080000).** Hasta ese día sólo se
+cerraban solas las de un pago o un adicional: de 14 tareas abiertas, 11 ya
+estaban contestadas, y una vieja tapaba lo nuevo (un cliente volvió a
+preguntar y Claude no avisó porque «ya la cubre la tarea pendiente»). Ahora:
+
+- Con qué se cierra lo dice el primer verbo del título
+  (`chat_review_task_closes_with_internal`): responder, confirmar, contactar o
+  aclarar → una respuesta; armar, mandar o rehacer **el presupuesto** → que
+  salga. Lo demás («avisar cuando llegue», «corregir la ficha», una tarea que
+  pide dos cosas) espera a una persona. **Un reclamo o una garantía también,
+  aunque alguien haya escrito**: contestarlo no es resolverlo.
+- Cuenta lo que pasó **después de lo que Claude leyó** (`chat_reviews.
+  to_sequence` y la hora de la revisión), no después del mensaje citado. El
+  ensayo con los datos reales lo mostró: con la hora de la cita, el «nos
+  vemos» de una conversación de diez días antes daba por hecho el seguimiento
+  de un reclamo. Un mensaje que no llegó (`failed`) no contesta nada.
+- Si una persona reabre la tarea, no se vuelve a cerrar.
+- La instrucción de Claude (`_shared/chat_review.ts`) dice lo mismo: una
+  tarea cerrada cubre lo que ya se contestó, no lo que el cliente escribió
+  después, y cada tarea pide una sola cosa.
 
 ### Dónde se ve
 
@@ -5732,6 +5762,15 @@ que decide con esa misma pregunta; el porqué y las cifras están en
   la conversación del cliente con el trabajo como contexto, con la plantilla
   `resena_google_v1`. Una re-entrega o garantía no vuelve a pedir; tampoco un
   segundo trabajo del mismo cliente o número en 365 días.
+- **A quien reclamó no se le pide (20261216080000).** Si el cliente escribió
+  por WhatsApp palabras de reclamo entre la entrega y el pedido
+  (`customer_complained_internal`), queda omitida con `open_complaint`. Había
+  pasado una vez en 68 pedidos: a un cliente que escribió que iría al Sernac
+  el ERP le pidió una reseña una hora y media después. Se mira desde la
+  entrega, porque antes «no frena» es lo que vino a arreglar. Interruptor:
+  `company_settings.customer_message_restraint_mode` (`off`, `shadow`, `on`;
+  sin fila, `shadow`: anota y no cambia nada). Viñabike en `on` desde el
+  2026-12-16, después de repasar 60 días de datos reales.
 - **Con botón desde el 2026-11-07 (20261107120000):** apenas Meta aprueba
   `resena_google_v2`, el pedido sale sin el link de Google en el texto. Lleva
   el pie del taller y el botón «Dejar una reseña», con el lugar de Google como

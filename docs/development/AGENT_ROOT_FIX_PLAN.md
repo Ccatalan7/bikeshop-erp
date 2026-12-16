@@ -2001,8 +2001,34 @@ tiene cómo unir dos. Arreglo: al crear o elegir un cliente, ofrecer el parecido
 que ya existe (nombre, bici y chat activo), y un comando que una dos fichas
 llevándose también los trabajos pagados, con rastro. Medir primero cuántas hay.
 
+**R-104 · Un mensaje que Meta entrega tarde se guarda con la hora en que llegó
+(2026-12-16).** Tres mensajes que un cliente escribió el 30 de noviembre a las
+20:51 entraron al ERP el 3 y el 4 de diciembre. `ingest_whatsapp_inbound_message`
+guarda `now()` en el mensaje y en `last_inbound_at`, así que el ERP creyó
+abierta la ventana de 24 horas: el taller contestó tres veces con texto libre,
+Meta rechazó las tres y nadie lo vio en doce días. Es un caso en 851 mensajes
+de 90 días (el resto llega en 2 segundos); no se sabe por qué los primeros
+intentos de Meta no entraron. Arreglo: `last_inbound_at` con la hora de Meta
+(`raw_payload.message.timestamp`), y la hora real a la vista cuando difiere.
+
+**R-105 · Un mensaje del taller que no llegó no le avisa a nadie
+(2026-12-16).** En 60 días fallaron 12 mensajes escritos por una persona; en
+tres casos no hubo otro que sí llegara. El chat pinta el error, pero quien lo
+mandó ya salió de ahí. Arreglo: cuenta como «sin responder» (la tarea de
+Claude ya lo trata así desde `20261216080000`) y aparece en el trabajo y en el
+chat hasta que otro llegue.
+
 ### Cerrado
 
+- 2026-12-16 · De 14 tareas de Claude abiertas, 11 ya estaban hechas: sólo se
+  cerraban solas las de un pago o un adicional, y una vieja tapaba la pregunta
+  nueva del mismo cliente. → Se cierran con lo que muestran el chat y el
+  trabajo después de lo que Claude leyó; un reclamo, nunca solo
+  (`20261216080000`). Quedaron 3 abiertas, las tres de verdad.
+- 2026-12-16 · El ERP repetía «está lista» minutos después de que una persona
+  lo dijera (9 de 55 en 60 días) y le pidió una reseña a un cliente que
+  acababa de reclamar. → El mensaje de la persona cuenta como el aviso, y con
+  un reclamo no se pide reseña (`20261216080000`).
 - 2026-12-15 · La tienda se llevaba el menú, las bandejas y el chat del ERP.
   Las páginas que abre el editor del sitio importaban `MainLayout` para cuando
   se abren fuera de él, y la de pedidos web, además, el chat para un botón que

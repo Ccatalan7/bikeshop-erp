@@ -1,0 +1,92 @@
+# Claude en la operación
+
+Plan vivo de la participación de Claude en el trabajo diario del taller (dueño,
+2026-12-14: que sea «cada vez más automática», por módulos, «de a poco», y que
+no choque con los coworkers). Lo visible está en el lienzo privado «Claude en la
+operación». **Las cifras del negocio, los clientes, los proveedores y el
+criterio comercial no van en este archivo: el repositorio es público.** Viven en
+la base y en la memoria del agente.
+
+## Orden
+
+Se ordena por la plata que hay en cada parte, medida en el ERP, no por lo que es
+más fácil (dueño, 2026-12-16: los mensajes son «la punta del iceberg»). Uno a la
+vez; el siguiente no parte hasta que el anterior pase su examen.
+
+| | Módulo | Queda hecho | Su examen |
+|---|---|---|---|
+| 1 | El comprador | Un pedido por semana calculado por necesidad, y un plan para lo que no se vende | Meses pasados: lo que habría pedido contra lo que se vendió |
+| 2 | Presupuestos | Parte armado, con lo indispensable al lado de lo completo | Los que el taller ya envió contra el borrador |
+| 3 | Cuentas | El mes cerrado y explicado | Los meses ya conciliados |
+| 4 | Que vuelvan | Recordatorio de mantención con lo que quedó pendiente; listo antes del invierno | Los que sí volvieron: cuándo y por qué |
+| 5 | Vitrina | Todo lo que hay, publicado | Lo que hoy tiene stock y no está en la web |
+
+Los mensajes ya están prendidos y se siguen puliendo; no son un módulo.
+
+## Comprar por necesidad, no por código
+
+El concepto es del dueño (2026-12-16): «el concepto detrás es si tenemos ejes
+traseros o delanteros perforados QR… más allá de la marca, más allá de qué
+proveedor se compra».
+
+- Una **necesidad** agrupa las fichas que sirven para lo mismo: familia más las
+  características que deciden si calza (aro, ancho, válvula, velocidades,
+  montaje). Sale de `spec_facts`, llena en cerca del 95 % de esas familias, y del
+  wiki de compatibilidad; del nombre sólo cuando falta el dato.
+- Cada necesidad tiene **gamas** (barata, media, buena) y cuántas unidades van
+  en cada una. El criterio del dueño manda sobre el cálculo; si las ventas no lo
+  pueden confirmar, se prueba con una o dos unidades y se mide.
+- Las ventas antiguas de una ficha unida (`merged_into_product_id`) se suman a
+  la que quedó. Sin eso, la cadena más vendida parecía no venderse.
+- **El examen** (2026-12-16): con lo que se sabía a fines de agosto se calculó
+  lo que se vendería de septiembre a noviembre en nueve familias. Por código, el
+  error fue el 99 % de las unidades; por necesidad, el 43 %. Un tercio de los
+  códigos vendidos no tenía ninguna venta antes.
+- Por código, el ERP ve quiebres que no existen: una cámara «agotada» con otras
+  cuatro equivalentes en el estante. La plata perdida por quiebres, contada así,
+  salía cinco veces más grande que la real.
+
+## Cómo se hace experto
+
+Revisado en las fuentes originales el 2026-12-16, por pedido del dueño («sé un
+poco más crítico, no me hagas caso en absolutamente todo»).
+
+| Técnica | Evidencia | Acá |
+|---|---|---|
+| Datos a la vista y pasos obligatorios antes de decidir | [Project Vend 2](https://www.anthropic.com/research/project-vend-2): una tienda real manejada por Claude casi dejó de tener semanas con pérdida al ver el costo y seguir un procedimiento; un agente «jefe» no ayudó | Sí, primero |
+| Surtido por características | [Fisher y Vaidyanathan, 2014](https://econpapers.repec.org/RePEc:inm:ormnsc:v:60:y:2014:i:10:p:2401-2415): +5,8 % de ventas en neumáticos en una cadena | Sí; con volúmenes chicos, el criterio de la persona pesa más |
+| Fórmula, IA y persona juntas | [Baek y otros, 2026](https://arxiv.org/abs/2602.12631): cada combinación le gana a sus partes. [AIM-Bench](https://arxiv.org/abs/2508.11416): los modelos solos repiten los sesgos de la gente al decidir cuánto pedir | Sí: **la cantidad sale de una fórmula**; Claude agrupa, compara y explica; una persona aprueba |
+| Memoria que se revisa contra lo que pasó | [Anthropic, noviembre 2026](https://www.anthropic.com/research/components-of-agent-memory): de 13 % a 48 % con repasos; una nota equivocada se cree después | Sí, chica, con fuente y fecha |
+| Instrucciones que se corrigen con los resultados | [ACE](https://arxiv.org/abs/2510.04618), [GEPA](https://arxiv.org/abs/2507.19457) | Después, cuando haya examen |
+| Entrenar un modelo propio | [Ovadia y otros, 2024](https://arxiv.org/abs/2312.05934): para hechos, consultar los datos le gana a entrenar | No |
+| Dejarlo solo | [Andon Labs, 2026](https://andonlabs.com/blog/opus-5-vending-bench): en un negocio simulado, Claude inventó cotizaciones para presionar a sus proveedores | Nunca: a un proveedor no le escribe sin una persona |
+
+«Segundo cerebro» es un método para tomar apuntes, no una técnica de agentes.
+Aquí se traduce en **una sola memoria para todos los agentes** (chats,
+asistente, comprador), en la base, que el dueño lee y corrige: lugar, cliente,
+qué es barato, normal y caro en cada cosa según lo que se paga en el taller, y
+su criterio con fecha. Lo que viene de las ventas se recalcula solo.
+
+## Reglas para no chocar
+
+1. Se dice una sola vez: lo que una persona ya dijo, el ERP no lo repite.
+2. La persona tiene la última palabra: lo que cambió, Claude no lo vuelve a tocar.
+3. Cierra lo que abre.
+4. Mira antes de mandar.
+5. Un turno a la vez: con el taller abierto deja el borrador.
+6. Firma y prueba: «Claude», la hora, la evidencia y «Deshacer».
+7. Donde ya se trabaja: en el trabajo y en el chat, no en otra lista.
+
+La autonomía se gana por tipo de acción: **mira → avisa → prepara → hace**. Sube
+con 30 casos seguidos sin corrección; baja con un error que llegue a un cliente
+o a una cuenta. Siempre una persona: transferir, cobrar, rebajar un precio,
+resolver un reclamo o una garantía, borrar.
+
+## Estado
+
+- 2026-12-16 · Reglas 1, 3 y 4 prendidas en los chats (`20261216080000`,
+  Master Schema «Claude en los chats»). Falta que un reclamo quede primero y
+  que una promesa («lo reviso y te aviso») se siga aunque el cliente no vuelva a
+  escribir: hoy una revisión sólo parte con un mensaje nuevo del cliente.
+- 2026-12-16 · Comprador: probado con datos reales fuera del ERP. Falta
+  construirlo.
