@@ -1868,16 +1868,43 @@ single-owner/extraction guards in
 
 ## Asistente IA — operación y acciones gobernadas
 
-**Dos pestañas (dueño, 2026-12-10).** `AIAssistantPanel`
-(`lib/modules/ai_assistant/widgets/ai_assistant_panel.dart`): «Asistente», la
-conversación, y «Claude en los chats» con lo que espera revisión. La segunda
+**Tres pestañas (dueño, 2026-12-10 y 2026-12-16).** `AIAssistantPanel`
+(`lib/modules/ai_assistant/widgets/ai_assistant_panel.dart`): «Hoy», lo que
+toca hacer sin que nadie pregunte (sección siguiente); «Asistente», la
+conversación; y «Claude en los chats» con lo que espera revisión. La última
 dibuja la misma `ChatReviewView` de `/taller/claude`, con el mismo
 `ChatReviewController` (proveedor raíz): una lectura para las dos, y lo que se
-aplica en una se ve en la otra. La pestaña se recuerda
-(`RightToolbarService.assistantTab`); quien pide el asistente para preguntarle
-algo (⌘K, los botones) abre la conversación con `openAssistant()`. El selector
-de modelo sólo se ve en la conversación, y cambiar de pestaña no borra lo que
-se estaba escribiendo. Guarda: `test/widget/ai_assistant_panel_test.dart`.
+aplica en una se ve en la otra. El panel parte en «Hoy» y después se queda en la
+pestaña que dejaron (`RightToolbarService.assistantTab`); quien pide el
+asistente para preguntarle algo (⌘K, los botones) abre la conversación con
+`openAssistant()`. El selector de modelo sólo se ve en la conversación, y
+cambiar de pestaña no borra lo que se estaba escribiendo. Guarda:
+`test/widget/ai_assistant_panel_test.dart`.
+
+### «Hoy» (2026-12-16, 20261216150000)
+
+El dueño: «una sección activa, que no que se le tenga que estar preguntando…
+con las acciones listas para simplemente aprobarlas». La base es la dueña de
+qué sale, en qué orden y para quién (`agent_today_v1`, reglas en
+`BIKE_WORKSHOP_MASTER_SCHEMA.md` «Hoy»); la app sólo pone las palabras y corre
+cada acción por su comando de siempre. Leer la lista no gasta un token.
+
+| Workflow / host | User entry point | Canonical implementation | Required shared behavior |
+|---|---|---|---|
+| Lista de «Hoy» | Primera pestaña del Asistente IA, en la barra derecha; en el teléfono, el botón «Hoy» de la barra de arriba (`main-layout-mobile-today`) | `AgentTodayView` (`lib/modules/ai_assistant/widgets/agent_today_view.dart`) con `AgentTodayController` (proveedor raíz, una lectura para la lista y el número) sobre `AgentTodayService` (`agent_today_v1`, `agent_today_mark_v1`) | Saludo según la hora del taller y el nombre de quien entró; arriba, en la tarjeta oscura, la cosa que toca ahora con su cita, su monto y un botón; debajo, lo demás por parte del día: lo que no espera («Antes de las N» mientras casi no llega nadie, después «Ahora»), «Vienen hoy» o «Para retirar», «En el taller», «Con calma» y «En camino». Las horas salen de la historia del taller. Tocar una fila la abre ahí mismo con lo que escribió el cliente y sus botones. «Después» la deja para el próximo día, «No corresponde» la saca, y las dos se deshacen. Al pie queda lo hecho en el día y lo que salió solo («Automático»). Un tipo de fila que la app no conoce no se muestra y no rompe lo demás. Los textos salen de `agent_today_copy.dart`: etiquetas, cifras y estados |
+| Las acciones de una fila | El botón de la fila o de la tarjeta de arriba | `AgentTodayRunner` (`agent_today_runner.dart`) | Ningún camino propio: el paso del trabajo es `runJobNextStep`, lo acordado en un chat abre el trabajo en «Productos y Servicios» con las líneas puestas (`?tab=products&claude=<id>`), «Responder» abre el chat en la barra y vuelve a «Hoy», «Recibir» es el trabajo nuevo con el cliente puesto, «Ingresar» la factura de compra y las tareas van por `TaskService`. Una fila ocupada no corre dos veces |
+| El número de «Hoy» | El ícono del Asistente IA en la barra derecha; en el teléfono, el botón «Hoy» y la celda del asistente en herramientas | `RightToolbar` y `_CompactTodayAction` (`main_layout.dart`) con `AgentTodayController.urgentCount` | Cuenta sólo lo que no espera. Se lee cada minuto con la lista a la vista, cada cinco con sólo el número, y nunca con la app en segundo plano |
+| Al marcar la entrada | «Modo Kiosko» › la persona › «Entrar» › «OK», en la barra o en `/hr/kiosk` | `KioskModePage._handleEmployeeTap` | Después de «Entrada registrada» la barra pasa a «Hoy» con su nombre. La salida no abre nada, y una entrada que no se guardó tampoco |
+| Las preguntas del manual | La fila «N preguntas» de «Hoy» | `AgentTodayQuestions` (`agent_today_questions.dart`) sobre `shop_manual_questions` | Se contestan ahí mismo, una por una, o se pasan. Una respuesta que no se guardó se queda escrita |
+
+Lo que se ve es lo que hay que hacer; lo que ya pasó sigue en «Resumen diario»
+de la campana. Guardas: `test/unit/agent_today_copy_test.dart`,
+`test/unit/agent_today_controller_test.dart`,
+`test/widget/agent_today_view_test.dart`,
+`test/widget/kiosk_opens_today_test.dart`; base
+`supabase/tests/agent_today.sql`.
+
+### La conversación
 
 Superficie: el panel del Asistente IA en el rail derecho (`ToolbarTool.aiAssistant`),
 en escritorio como panel acoplado y bajo ~900 px como **reemplazo a ancho
@@ -2298,7 +2325,7 @@ horario» en el mismo documento.
 | Respuesta de Claude en el chat | Todo anfitrión de `ChatWindow` | `isClaudeAfterHoursReply` y `claudeAfterHoursAuthorLabel` (`lib/modules/messaging/utils/message_side.dart`) en `ChatWindow._buildMessageBubble` | Lo que mandó Claude con el taller cerrado (`source = claude_after_hours` en WhatsApp, `client_message_id` «after-hours:…» en Instagram) va del lado de Viñabike firmado «Claude · fuera de horario» con su chispa, en cada respuesta, aunque salga con la cuenta de quien prendió «Responde». Guardas: `test/widget/compact_messages_host_test.dart`, `test/unit/messaging_sync_and_identity_test.dart` |
 | Nota de Claude bajo un mensaje | Todo anfitrión de `ChatWindow` con un chat de WhatsApp de un cliente: `/chat`, el panel de mensajes rápidos, el chat de un trabajo (`EntityChatSidebar`), la bitácora del cliente y la ruta compacta del teléfono | `ChatWindow._syncChatReviewNotes` (`lib/modules/messaging/widgets/chat_window.dart`) con `ChatReviewNotesController(conversationId:)` (`chat_review_notes_v1`) | Sólo en WhatsApp con clientes: en un chat de proveedor, interno o de otro canal no se busca nada. La nota va pegada bajo el mensaje que la prueba, con las mismas acciones que la lista. Una lectura de notas que falla no molesta al chat. Alojado en el formulario de un trabajo (`EntityChatSidebar.onAddChatReviewLines`, `onChatReviewChanged`), «Agregar al trabajo» deja las líneas ahí mismo en vez de abrir el trabajo otra vez, y el formulario se pone al día cuando una nota cambia |
 | Notas de Claude en el trabajo | Formulario del trabajo (`/taller/pegas/:id`): bajo «Entrega comprometida» y en el bloque del presupuesto | `_buildChatReviewFormNotes` en `mechanic_job_form_page.dart` con `ChatReviewNotesController(jobId:)` | Bajo la entrega, la nota de la entrega que Claude puso o propone; en el presupuesto, la del sí. Cada una con «Deshacer», o «Aplicar» y «Descartar» si quedó por revisar. Con el trabajo en sólo lectura (presupuesto final) las dos suben arriba de la pestaña General y siguen vivas: su «Deshacer» no puede quedar bajo el candado. Cuando una acción cambia el trabajo en la base, un formulario sin cambios propios se vuelve a leer; uno con cambios sin guardar no se recarga: la entrega nueva pasa a ser lo guardado, y sólo se muestra si la persona no había editado la suya. La entrega se muestra en hora local (`jobDeadlineLabel`, `lib/modules/bikeshop/services/job_deadline_label.dart`): sólo el día si se eligió en el calendario, «dd/MM/yyyy · HH:mm» si trae hora |
-| Adicional acordado por chat | Pestaña «Productos y Servicios» del formulario del trabajo; también llega lista desde «Agregar al trabajo» de la lista o del chat (`?tab=products&claude=<id>`) | `_buildChatReviewLineTasks` y `_stageChatReviewLines` en `mechanic_job_form_page.dart` | Arriba de las líneas, un bloque por adicional pendiente con la cita, cada línea con cantidad, precio y su código cuando Claude la encontró en el catálogo, y «Agregar al trabajo». La línea con código queda como ese producto o servicio (`InventoryService.getProductBySku`, con el perfil y la ubicación del agregado normal) y la cantidad y el precio del chat; la que no, como línea libre, y el aviso dice cuántas faltan por cambiar. **Nada se guarda solo:** el mecánico revisa y guarda como siempre, y recién ahí la tarea queda hecha (`lines_added`). Con el presupuesto aprobado el botón es «Reabrir y agregar» y, al guardar, vuelve a quedar aprobado; si la factura del trabajo ya tiene pagos no hay botón y el bloque dice que el adicional se agrega desde la factura. Un segundo toque mientras busca en el catálogo no deja las líneas dos veces |
+| Adicional acordado por chat | Pestaña «Productos y Servicios» del formulario del trabajo; también llega lista desde «Agregar al trabajo» de la lista o del chat (`?tab=products&claude=<id>`) | `_buildChatReviewLineTasks` y `_stageChatReviewLines` en `mechanic_job_form_page.dart` | Arriba de las líneas, un bloque por adicional pendiente con la cita, cada línea con cantidad, precio y su código cuando Claude la encontró en el catálogo, y «Agregar al trabajo». La línea con código queda como ese producto o servicio (`InventoryService.getProductBySku`, con el perfil y la ubicación del agregado normal) y la cantidad y el precio del chat; la que no, como línea libre, y el aviso dice cuántas faltan por cambiar. **Nada se guarda solo:** el mecánico revisa y guarda como siempre, y recién ahí la tarea queda hecha (`lines_added`). Una propuesta que nadie aceptó (modo «Sólo propone») también trae sus líneas (20261216170000): guardarlas es aceptarla, sin pasar antes por otra pantalla, y en vez de «Deshacer» el bloque ofrece «Descartar». Con el presupuesto aprobado el botón es «Reabrir y agregar» y, al guardar, vuelve a quedar aprobado; si la factura del trabajo ya tiene pagos no hay botón y el bloque dice que el adicional se agrega desde la factura. Un segundo toque mientras busca en el catálogo no deja las líneas dos veces |
 
 
 ## Problem Report Surfaces

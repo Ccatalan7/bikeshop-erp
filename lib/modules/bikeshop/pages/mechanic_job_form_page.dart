@@ -6687,7 +6687,68 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           );
         }
 
+        final heading = Text(
+          title,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        );
+        final status = isEditing && _offersHeaderStatusMenu
+            ? _buildHeaderStatusChip(theme)
+            : null;
+        final phases = status == null ? null : _buildFormPhases(compact: false);
+        final actions = <Widget>[
+          if (isEditing && _selectedCustomer != null && _selectedBike != null)
+            if (_selectedStatus == JobStatus.finalizado ||
+                _selectedStatus == JobStatus.entregado)
+              OutlinedButton.icon(
+                onPressed: () => _openReadyForPickupConversation(),
+                icon: const Icon(Icons.check_circle, color: Colors.green),
+                label: const Text('Avisar Cliente'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.green,
+                ),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: () => _openJobStatusConversation(),
+                icon: const Icon(Icons.message, color: Colors.green),
+                label: const Text('WhatsApp'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.green,
+                ),
+              ),
+          if (_buildCustomerDocumentAction() case final action?) action,
+          OutlinedButton.icon(
+            onPressed: _isSaving ? null : _handleCancel,
+            icon: const Icon(Icons.close),
+            label: const Text('Cancelar'),
+          ),
+          FilledButton.icon(
+            onPressed: _canSaveJob ? _saveJob : null,
+            icon: _isSaving
+                ? const SizedBox(
+                    height: 16,
+                    width: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(
+                    _isFinalQuotationReadOnly ? Icons.lock_outline : Icons.save,
+                  ),
+            label: Text(
+              _isFinalQuotationReadOnly ? 'Solo lectura' : 'Guardar',
+            ),
+          ),
+        ];
+        // Con un panel de la barra abierto al lado, la ficha queda más angosta
+        // que la ventana: el estado se montaba sobre los botones (2026-12-16).
+        final narrow = constraints.maxWidth < 900;
+
         return Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
@@ -6698,88 +6759,28 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
               ),
             ),
           ),
-          child: isCompact
+          child: narrow
               ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
                     Wrap(
-                      spacing: 8,
+                      spacing: 16,
                       runSpacing: 8,
-                      alignment: WrapAlignment.end,
-                      children: [
-                        if (isEditing &&
-                            _selectedCustomer != null &&
-                            _selectedBike != null) ...[
-                          if (_selectedStatus == JobStatus.finalizado ||
-                              _selectedStatus == JobStatus.entregado)
-                            OutlinedButton.icon(
-                              onPressed: () =>
-                                  _openReadyForPickupConversation(),
-                              icon: const Icon(Icons.check_circle,
-                                  color: Colors.green),
-                              label: const Text('Avisar Cliente'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.green,
-                              ),
-                            )
-                          else
-                            OutlinedButton.icon(
-                              onPressed: () => _openJobStatusConversation(),
-                              icon: const Icon(Icons.message,
-                                  color: Colors.green),
-                              label: const Text('WhatsApp'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.green,
-                              ),
-                            ),
-                        ],
-                        OutlinedButton.icon(
-                          onPressed: _isSaving ? null : _handleCancel,
-                          icon: const Icon(Icons.close),
-                          label: const Text('Cancelar'),
-                        ),
-                        FilledButton.icon(
-                          onPressed: _canSaveJob ? _saveJob : null,
-                          icon: _isSaving
-                              ? const SizedBox(
-                                  height: 16,
-                                  width: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Icon(
-                                  _isFinalQuotationReadOnly
-                                      ? Icons.lock_outline
-                                      : Icons.save,
-                                ),
-                          label: Text(
-                            _isFinalQuotationReadOnly
-                                ? 'Solo lectura'
-                                : 'Guardar',
-                          ),
-                        ),
-                      ],
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [heading, if (status != null) status],
                     ),
+                    if (phases != null) ...[
+                      const SizedBox(height: 12),
+                      phases,
+                    ],
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 12, runSpacing: 8, children: actions),
                   ],
                 )
               : Row(
                   children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    if (isEditing && _offersHeaderStatusMenu) ...[
+                    heading,
+                    if (status != null) ...[
                       const SizedBox(width: 16),
                       Expanded(
                         child: Align(
@@ -6787,9 +6788,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _buildHeaderStatusChip(theme),
-                              if (_buildFormPhases(compact: false)
-                                  case final Widget phases) ...[
+                              status,
+                              if (phases != null) ...[
                                 const SizedBox(width: 18),
                                 Flexible(child: phases),
                               ],
@@ -6800,61 +6800,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                       const SizedBox(width: 16),
                     ] else
                       const Spacer(),
-                    if (isEditing &&
-                        _selectedCustomer != null &&
-                        _selectedBike != null) ...[
-                      if (_selectedStatus == JobStatus.finalizado ||
-                          _selectedStatus == JobStatus.entregado)
-                        OutlinedButton.icon(
-                          onPressed: () => _openReadyForPickupConversation(),
-                          icon: const Icon(Icons.check_circle,
-                              color: Colors.green),
-                          label: const Text('Avisar Cliente'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.green,
-                          ),
-                        )
-                      else
-                        OutlinedButton.icon(
-                          onPressed: () => _openJobStatusConversation(),
-                          icon: const Icon(Icons.message, color: Colors.green),
-                          label: const Text('WhatsApp'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.green,
-                          ),
-                        ),
-                      const SizedBox(width: 12),
-                    ],
-                    if (_buildCustomerDocumentAction() case final action?) ...[
+                    for (final (index, action) in actions.indexed) ...[
+                      if (index > 0) const SizedBox(width: 12),
                       action,
-                      const SizedBox(width: 12),
                     ],
-                    OutlinedButton.icon(
-                      onPressed: _isSaving ? null : _handleCancel,
-                      icon: const Icon(Icons.close),
-                      label: const Text('Cancelar'),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton.icon(
-                      onPressed: _canSaveJob ? _saveJob : null,
-                      icon: _isSaving
-                          ? const SizedBox(
-                              height: 16,
-                              width: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              _isFinalQuotationReadOnly
-                                  ? Icons.lock_outline
-                                  : Icons.save,
-                            ),
-                      label: Text(
-                        _isFinalQuotationReadOnly ? 'Solo lectura' : 'Guardar',
-                      ),
-                    ),
                   ],
                 ),
         );
@@ -8706,6 +8655,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   final Set<String> _stagingChatReviewLines = {};
   bool _reopeningForChatReviewLines = false;
 
+  /// El bloque «Adicional acordado por chat», con sus líneas debajo.
+  final GlobalKey _chatReviewLinesKey = GlobalKey();
+
   void _onChatReviewNotesChanged() {
     if (!mounted) return;
     setState(() {});
@@ -8730,11 +8682,29 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
     if (item == null) return;
     _requestedChatReviewLinesActionId = null;
-    if (_isCommercialSnapshotLocked) {
-      _selectWorkbenchTab(_JobWorkbenchTab.products);
-      return;
-    }
-    unawaited(_stageChatReviewLines(item));
+    unawaited(_stageAndShowChatReviewLines(item));
+  }
+
+  /// Quien llega desde otra parte por un adicional —«Hoy», la lista de Claude
+  /// o el chat— lo encuentra a la vista: la ficha abre arriba, en el cliente,
+  /// y las líneas quedan más abajo.
+  Future<void> _stageAndShowChatReviewLines(ChatReviewItem item) async {
+    await _stageChatReviewLines(item);
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final block = _chatReviewLinesKey.currentContext;
+      if (!mounted || block == null) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          block,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: 0.04,
+        ),
+      );
+    });
   }
 
   /// «Agregar al trabajo»: deja las líneas del adicional en la pestaña. La
@@ -8977,11 +8947,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   /// «Agregar al trabajo» desde el chat del trabajo o desde su nota.
   void _requestChatReviewLines(ChatReviewItem item) {
     if (item.jobId != widget.jobId) return;
-    if (_isFinalQuotationReadOnly && item.needsReopenForLines) {
-      _selectWorkbenchTab(_JobWorkbenchTab.products);
-      return;
-    }
-    unawaited(_stageChatReviewLines(item));
+    unawaited(_stageAndShowChatReviewLines(item));
   }
 
   List<Widget> _buildChatReviewFormNotes(ChatReviewKind kind) {
@@ -9019,6 +8985,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (pending.isEmpty) return null;
     final paymentLocked = _isPaymentProtectedCommercialSnapshotLocked;
     return Column(
+      key: _chatReviewLinesKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final item in pending)
@@ -9052,7 +9019,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '«${item.quote}» · lo dejó Claude como tarea'
+                      '«${item.quote}» · '
+                      '${item.isApplied ? 'lo dejó Claude como tarea' : 'lo leyó Claude en el chat'}'
                       '${paymentLocked ? '. La factura de este trabajo ya tiene pagos: el adicional se agrega desde la factura.' : _stagedChatReviewLines.containsKey(item.id) ? '. Ya está en las líneas: guarda para confirmarlo.' : _isFinalQuotationReadOnly && item.needsReopenForLines ? '. El presupuesto está aprobado: para agregarlo se reabre y, al guardar, queda aprobado otra vez con lo que el cliente aceptó por chat.' : '.'}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
@@ -9080,11 +9048,14 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                               onPressed: () => _stageChatReviewLines(item),
                             ),
                           VbButton(
-                            label: 'Deshacer',
+                            label: item.isApplied ? 'Deshacer' : 'Descartar',
                             variant: VbButtonVariant.text,
                             busy: notes.isBusy(item.id),
                             onPressed: () => _runChatReviewCommand(
-                                item, ChatReviewCommand.undo),
+                                item,
+                                item.isApplied
+                                    ? ChatReviewCommand.undo
+                                    : ChatReviewCommand.dismiss),
                           ),
                         ],
                       ),

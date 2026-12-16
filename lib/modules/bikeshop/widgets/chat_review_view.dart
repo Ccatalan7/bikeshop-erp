@@ -779,11 +779,14 @@ class _ItemRow extends StatelessWidget {
     );
     final dismiss = _action(context, 'Descartar', onDismiss,
         command: ChatReviewCommand.dismiss, variant: VbButtonVariant.text);
-    final apply =
-        _action(context, 'Aplicar', onApply, command: ChatReviewCommand.apply);
     final undo = _action(context, 'Deshacer', onUndo,
         command: ChatReviewCommand.undo, variant: VbButtonVariant.text);
     final addLines = _action(context, 'Agregar al trabajo', onAddLines);
+    // Un adicional se acepta guardando sus líneas, no con un paso aparte.
+    final apply = item.canAddLines
+        ? addLines
+        : _action(context, 'Aplicar', onApply,
+            command: ChatReviewCommand.apply);
     final canUndo = item.isApplied && item.canUndo;
     final canAddLines = item.isApplied && item.canAddLines;
 

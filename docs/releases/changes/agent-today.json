@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "id": "agent-today",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "«Hoy»: lo que toca hacer, en orden",
+  "summary": "El Asistente IA parte con la lista del día: qué va primero y por qué, con lo que escribió el cliente y un botón por cosa. Lo que no es para ahora se deja para el próximo día, y lo que no corresponde se saca.",
+  "items": [
+    "«Hoy» junta a quién responder, quién retira y a qué hora dijo que viene, qué terminar en el taller y qué viene en camino, cada cosa con su botón.",
+    "Al marcar la entrada en el kiosko, la lista se abre sola con el nombre de quien llegó. En el teléfono está en la barra de arriba.",
+    "Lo que un cliente aceptó por chat se agrega al trabajo en un toque: la línea queda puesta con su precio y sólo falta guardar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "28ce6701d101e51883572f29b892051dc971587808be8354a8940f2055af733e"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "ba4f6d7963b50dc96d66c0b30be5d9646eeb1073f660c1c8a8f445c0e491a83a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "efd81bd56ff37b09b35b90d7f337d763958ab2e0e13b865dc196b4d7fd75c88a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "4dec9996bfd71424cb0ecf8074ea65dabdc2d349f9a2dc3b2868fb48f558cbed"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_service.dart",
+      "sha256": "1ab15ac0b8d603ce8be29c99a7790f8ab0a66593d0f61587718e0edfe1b3a0b4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_questions.dart",
+      "sha256": "3f5db10e737ab0d42d40d2553b83c3fb01d9a726be87c70efbefba9dbed9c03c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "df44182ef7711889be463369d4cd691141d68ba04c72bfefc450e8e0d9d50276"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "21047e5d1931ee4971c6297dc771a1aa3d1f6558f5067570d4d68578b40c85be"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_panel.dart",
+      "sha256": "a5b2c36e2518df5b271ee17e321aac81e76ca4b0b039a3ba5b9041a2926625dc"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "4360c3b937653106d2072e5321f70c3415225db63e396d6b420bf8c2635f46b3"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "28a0b01786c037f725af57b9c68c2dcc8b475b065887758251d6ead8d328479a"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_note.dart",
+      "sha256": "ad346eb618fb064baa9daa49f76f436bf7de134e19c9fda688c3b6b2947e7cdf"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_view.dart",
+      "sha256": "7f06b7c3f43317a7dd109b98da5c6c44e4184b82c0e57170711d260c19594755"
+    },
+    {
+      "path": "lib/modules/hr/pages/kiosk_mode_page.dart",
+      "sha256": "9066222c76a129850cb31b3bd2486ff6fcf687d1f672cca145e1c240cf7dc0cd"
+    },
+    {
+      "path": "lib/shared/services/right_toolbar_service.dart",
+      "sha256": "094eaf4d7547b587a2180329e8b31a9ee8352c4a9b50c2001f9d3356987cf63d"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "5c337e9a970ee1873d77a6f38272ffc197b8f728798b70bcf853fed4ec31477f"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "e96e889ecedd66054d0187bc54406bc0cc0f4dfab89346589c8fd8053bf79f17"
+    }
+  ]
+}

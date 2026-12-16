@@ -7,8 +7,10 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_context_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_model_picker.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/chat_review_controller.dart';
@@ -34,6 +36,7 @@ import 'package:vinabike_erp/shared/widgets/compact_messages_host.dart';
 import 'package:vinabike_erp/shared/widgets/right_toolbar.dart';
 
 import '../support/ai_assistant_session_harness.dart';
+import '../support/fake_agent_today_service.dart';
 import '../support/fake_chat_review_service.dart';
 import '../support/real_fonts.dart';
 
@@ -198,6 +201,10 @@ void main() {
           ChangeNotifierProvider<RightToolbarService>.value(value: toolbar),
           ChangeNotifierProvider<WorkspaceManager>.value(value: workspaces),
           ChangeNotifierProvider<ChatReviewController>.value(value: reviews),
+          ChangeNotifierProvider(
+            create: (_) =>
+                AgentTodayController(service: FakeAgentTodayService()),
+          ),
           ChangeNotifierProvider<AIAssistantSessionService>.value(
             value: session,
           ),
@@ -258,6 +265,12 @@ void main() {
     await unfold(tester);
   }
 
+  Future<void> openConversation(WidgetTester tester) async {
+    await openAssistant(tester);
+    await tester.tap(tab(AssistantTab.conversation));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openChats(WidgetTester tester) async {
     await openAssistant(tester);
     await tester.tap(tab(AssistantTab.chats));
@@ -284,7 +297,19 @@ void main() {
     await pump(tester);
     expect(service.loads, 0, reason: 'con la barra cerrada no se lee nada');
 
+    // Abre en lo que hay que hacer hoy; la conversación queda al lado.
     await openAssistant(tester);
+    expect(find.byType(AgentTodayView), findsOneWidget);
+    expect(find.byType(AIChatPanel), findsNothing);
+    expect(find.byType(AIAssistantModelPicker), findsNothing);
+    expect(
+      find.descendant(of: tab(AssistantTab.today), matching: find.text('Hoy')),
+      findsOneWidget,
+    );
+
+    await tester.tap(tab(AssistantTab.conversation));
+    await tester.pumpAndSettle();
+    expect(find.byType(AgentTodayView), findsNothing);
     expect(find.byType(AIChatPanel), findsOneWidget);
     expect(find.byType(AIAssistantModelPicker), findsOneWidget);
     expect(find.byType(ChatReviewView), findsNothing);
@@ -334,7 +359,7 @@ void main() {
   testWidgets('cambiar de pestaña no borra lo que se estaba escribiendo',
       (tester) async {
     await pump(tester);
-    await openAssistant(tester);
+    await openConversation(tester);
     await tester.enterText(message, 'cuánto vendimos');
 
     await tester.tap(tab(AssistantTab.chats));

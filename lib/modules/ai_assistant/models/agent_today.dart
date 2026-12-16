@@ -1,0 +1,718 @@
+import 'package:flutter/foundation.dart';
+
+import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
+
+// «Hoy» (`agent_today_v1`, 20261216150000): lo que toca hacer en el taller,
+// en orden. La base lo calcula con reglas al leerlo, sin llamar a un modelo;
+// Claude aporta lo que leyó en los chats. Qué dice cada fila lo arma
+// `agent_today_copy.dart`; qué hace cada botón, `agent_today_runner.dart`.
+
+/// En qué parte del día va una cosa.
+enum AgentTodayGroup {
+  /// Lo que no espera.
+  first('first'),
+
+  /// Quién viene, o puede venir, a buscar lo suyo.
+  pickup('pickup'),
+
+  /// Lo que está en el taller, en el orden en que conviene tomarlo.
+  workshop('workshop'),
+
+  /// Sin apuro.
+  calm('calm'),
+
+  /// Cajas que vienen de los proveedores.
+  coming('coming');
+
+  const AgentTodayGroup(this.code);
+
+  final String code;
+
+  static AgentTodayGroup? fromCode(Object? code) {
+    for (final group in values) {
+      if (group.code == code) return group;
+    }
+    return null;
+  }
+}
+
+enum AgentTodayKind {
+  /// Un proveedor pidió el total de un pedido y nadie le mandó el comprobante.
+  orderPay('order_pay'),
+
+  /// El cliente acordó en el chat algo que el trabajo no tiene.
+  jobLines('job_lines'),
+  jobReply('job_reply'),
+  chatReply('chat_reply'),
+  jobQuote('job_quote'),
+  jobPickup('job_pickup'),
+
+  /// Quien quedó de venir y no es por un trabajo que ya está en la lista.
+  visit('visit'),
+  jobWorkshop('job_workshop'),
+  jobDiagnose('job_diagnose'),
+  jobUnclaimed('job_unclaimed'),
+  jobPaused('job_paused'),
+  jobNoAnswer('job_no_answer'),
+  jobOpenQuote('job_open_quote'),
+
+  /// Lo que Claude leyó y no cuelga de un trabajo activo.
+  ask('ask'),
+  orderEnter('order_enter'),
+  orderComing('order_coming'),
+  webPrepare('web_prepare'),
+  webPickup('web_pickup'),
+  webQuote('web_quote'),
+  task('task'),
+  tasksOld('tasks_old'),
+  questions('questions'),
+
+  /// Una parte de la lista que no se pudo leer.
+  sourceDown('source_down');
+
+  const AgentTodayKind(this.code);
+
+  final String code;
+
+  static AgentTodayKind? fromCode(Object? code) {
+    for (final kind in values) {
+      if (kind.code == code) return kind;
+    }
+    return null;
+  }
+}
+
+/// Lo que una persona hace con una fila (`agent_today_mark_v1`).
+enum AgentTodayDecision {
+  /// Usó su botón. No la saca: sale sola cuando la cosa cambia.
+  acted('acted'),
+  done('done'),
+
+  /// Hasta que abra el próximo día.
+  later('later'),
+  dismissed('dismissed'),
+
+  /// Deshace «Después», «Ya está» o «No corresponde».
+  back('back');
+
+  const AgentTodayDecision(this.code);
+
+  final String code;
+
+  bool get hidesItem => this == done || this == later || this == dismissed;
+}
+
+@immutable
+class AgentTodayJob {
+  const AgentTodayJob({
+    required this.id,
+    this.number,
+    this.bike,
+    this.stage,
+    this.status,
+    this.step,
+    this.total = 0,
+    this.balance = 0,
+    this.deadline,
+    this.since,
+  });
+
+  final String id;
+  final String? number;
+  final String? bike;
+  final String? stage;
+  final String? status;
+  final JobStepCode? step;
+  final double total;
+  final double balance;
+  final DateTime? deadline;
+
+  /// Desde cuándo está como está.
+  final DateTime? since;
+
+  static AgentTodayJob? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    if (id == null) return null;
+    return AgentTodayJob(
+      id: id,
+      number: _text(raw['number']),
+      bike: _text(raw['bike']),
+      stage: _text(raw['stage']),
+      status: _text(raw['status'])?.toUpperCase(),
+      step: JobStepCode.fromCode(raw['step']),
+      total: _number(raw['total']) ?? 0,
+      balance: _number(raw['balance']) ?? 0,
+      deadline: _instant(raw['deadline']),
+      since: _instant(raw['since']),
+    );
+  }
+}
+
+enum AgentTodayVisitPurpose {
+  pickup('pickup'),
+  dropoff('dropoff'),
+  other('other');
+
+  const AgentTodayVisitPurpose(this.code);
+
+  final String code;
+
+  static AgentTodayVisitPurpose fromCode(Object? code) => values.firstWhere(
+        (purpose) => purpose.code == code,
+        orElse: () => AgentTodayVisitPurpose.other,
+      );
+}
+
+/// Cuándo dijo el cliente que viene.
+@immutable
+class AgentTodayVisit {
+  const AgentTodayVisit({
+    required this.from,
+    required this.to,
+    required this.purpose,
+    this.said,
+  });
+
+  final DateTime from;
+  final DateTime to;
+  final AgentTodayVisitPurpose purpose;
+
+  /// Con qué palabras.
+  final String? said;
+
+  /// Dijo una hora, o una franja corta: se puede esperar.
+  bool get isPrecise => to.difference(from) <= const Duration(minutes: 90);
+
+  static AgentTodayVisit? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final from = _instant(raw['from']);
+    final to = _instant(raw['to']);
+    if (from == null || to == null) return null;
+    return AgentTodayVisit(
+      from: from,
+      to: to,
+      purpose: AgentTodayVisitPurpose.fromCode(raw['purpose']),
+      said: _text(raw['said']),
+    );
+  }
+}
+
+/// El mensaje que explica la fila: el último de la conversación, o el que
+/// espera respuesta.
+@immutable
+class AgentTodayChat {
+  const AgentTodayChat({
+    required this.at,
+    this.text,
+    this.fromCustomer = false,
+    this.channel,
+    this.promised = false,
+  });
+
+  final DateTime at;
+  final String? text;
+  final bool fromCustomer;
+  final String? channel;
+
+  /// Claude le dijo, con el taller cerrado, que el equipo le respondería.
+  final bool promised;
+
+  static AgentTodayChat? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final at = _instant(raw['at']);
+    if (at == null) return null;
+    return AgentTodayChat(
+      at: at,
+      text: _text(raw['text']),
+      fromCustomer: raw['from_customer'] == true,
+      channel: _text(raw['channel']),
+      promised: raw['promised'] == true,
+    );
+  }
+}
+
+/// Lo que Claude leyó en el chat y dejó listo.
+@immutable
+class AgentTodayAsk {
+  const AgentTodayAsk({
+    required this.id,
+    this.title,
+    this.detail,
+    this.type,
+    this.due,
+    this.lines = const [],
+    this.quote,
+  });
+
+  final String id;
+  final String? title;
+  final String? detail;
+
+  /// «adicional», «pago» u «otra».
+  final String? type;
+
+  /// El día que se prometió, sin hora.
+  final DateTime? due;
+  final List<ChatReviewLine> lines;
+  final String? quote;
+
+  double get linesTotal => lines.fold(
+        0,
+        (sum, line) => sum + line.quantity * line.unitPrice,
+      );
+
+  static AgentTodayAsk? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    if (id == null) return null;
+    final lines = raw['lines'];
+    return AgentTodayAsk(
+      id: id,
+      title: _text(raw['title']),
+      detail: _text(raw['detail']),
+      type: _text(raw['type']),
+      due: DateTime.tryParse(_text(raw['due']) ?? ''),
+      lines: [
+        if (lines is List)
+          for (final line in lines)
+            if (ChatReviewLine.fromMap(line) case final ChatReviewLine parsed)
+              parsed,
+      ],
+      quote: _text(raw['quote']),
+    );
+  }
+}
+
+/// Un pedido a un proveedor.
+@immutable
+class AgentTodayOrder {
+  const AgentTodayOrder({
+    required this.id,
+    this.supplier,
+    this.ref,
+    this.state,
+    this.orderedAt,
+    this.shippedAt,
+    this.arrivedAt,
+    this.total,
+    this.carrier,
+    this.due,
+    this.lines = 0,
+    this.purchaseId,
+  });
+
+  final String id;
+  final String? supplier;
+  final String? ref;
+  final String? state;
+  final DateTime? orderedAt;
+  final DateTime? shippedAt;
+  final DateTime? arrivedAt;
+  final double? total;
+  final String? carrier;
+
+  /// El flete que se paga al recibir.
+  final double? due;
+  final int lines;
+
+  /// La compra, si ya está en el ERP.
+  final String? purchaseId;
+
+  static AgentTodayOrder? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    if (id == null) return null;
+    return AgentTodayOrder(
+      id: id,
+      supplier: _text(raw['supplier']),
+      ref: _text(raw['ref']),
+      state: _text(raw['state']),
+      orderedAt: _instant(raw['ordered_at']),
+      shippedAt: _instant(raw['shipped_at']),
+      arrivedAt: _instant(raw['arrived_at']),
+      total: _number(raw['total']),
+      carrier: _text(raw['carrier']),
+      due: _number(raw['due']),
+      lines: _number(raw['lines'])?.toInt() ?? 0,
+      purchaseId: _text(raw['purchase_id']),
+    );
+  }
+}
+
+/// Un pedido de la tienda, o un precio que alguien pidió ahí.
+@immutable
+class AgentTodayWeb {
+  const AgentTodayWeb({
+    required this.id,
+    this.number,
+    this.delivery,
+    this.city,
+    this.total,
+    this.at,
+    this.lines = 0,
+  });
+
+  final String id;
+  final String? number;
+
+  /// `pickup` o `shipping`.
+  final String? delivery;
+  final String? city;
+  final double? total;
+  final DateTime? at;
+  final int lines;
+
+  static AgentTodayWeb? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    if (id == null) return null;
+    return AgentTodayWeb(
+      id: id,
+      number: _text(raw['number']),
+      delivery: _text(raw['delivery']),
+      city: _text(raw['city']),
+      total: _number(raw['total']),
+      at: _instant(raw['ready_at']) ?? _instant(raw['paid_at']),
+      lines: _number(raw['lines'])?.toInt() ?? 0,
+    );
+  }
+}
+
+@immutable
+class AgentTodayTask {
+  const AgentTodayTask({
+    required this.id,
+    required this.title,
+    this.detail,
+    this.due,
+    this.version,
+    this.mine = false,
+  });
+
+  final String id;
+  final String title;
+  final String? detail;
+  final DateTime? due;
+  final int? version;
+  final bool mine;
+
+  static AgentTodayTask? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    final title = _text(raw['title']);
+    if (id == null || title == null) return null;
+    return AgentTodayTask(
+      id: id,
+      title: title,
+      detail: _text(raw['detail']),
+      due: _instant(raw['due']),
+      version: _number(raw['version'])?.toInt(),
+      mine: raw['mine'] == true,
+    );
+  }
+}
+
+/// Una cosa por hacer.
+@immutable
+class AgentTodayItem {
+  const AgentTodayItem({
+    required this.key,
+    required this.kind,
+    required this.group,
+    this.forOwner = false,
+    this.job,
+    this.customerId,
+    this.customerName,
+    this.conversationId,
+    this.visit,
+    this.chat,
+    this.ask,
+    this.order,
+    this.web,
+    this.task,
+    this.count = 0,
+    this.since,
+    this.source,
+  });
+
+  /// La identidad de la cosa en la base. Un mensaje más del mismo cliente es
+  /// la misma; otro estado del trabajo, otra.
+  final String key;
+  final AgentTodayKind kind;
+  final AgentTodayGroup group;
+
+  /// Sólo del dueño (transferirle a un proveedor).
+  final bool forOwner;
+  final AgentTodayJob? job;
+  final String? customerId;
+  final String? customerName;
+  final String? conversationId;
+  final AgentTodayVisit? visit;
+  final AgentTodayChat? chat;
+  final AgentTodayAsk? ask;
+  final AgentTodayOrder? order;
+  final AgentTodayWeb? web;
+  final AgentTodayTask? task;
+
+  /// Cuántas junta la fila (tareas viejas, preguntas).
+  final int count;
+  final DateTime? since;
+
+  /// Qué parte de la lista no se pudo leer.
+  final String? source;
+
+  String? get customerFirstName {
+    final name = customerName?.trim() ?? '';
+    return name.isEmpty ? null : name.split(RegExp(r'\s+')).first;
+  }
+
+  static AgentTodayItem? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final key = _text(raw['key']);
+    final kind = AgentTodayKind.fromCode(raw['kind']);
+    final group = AgentTodayGroup.fromCode(raw['group']);
+    // Una base más nueva puede traer cosas que esta versión no conoce.
+    if (key == null || kind == null || group == null) return null;
+    final customer = raw['customer'];
+    return AgentTodayItem(
+      key: key,
+      kind: kind,
+      group: group,
+      forOwner: raw['audience'] == 'owner',
+      job: AgentTodayJob.fromMap(raw['job']),
+      customerId: customer is Map ? _text(customer['id']) : null,
+      customerName: customer is Map ? _text(customer['name']) : null,
+      conversationId: _text(raw['conversation_id']),
+      visit: AgentTodayVisit.fromMap(raw['visit']),
+      chat: AgentTodayChat.fromMap(raw['chat']),
+      ask: AgentTodayAsk.fromMap(raw['ask']),
+      order: AgentTodayOrder.fromMap(raw['order']),
+      web: AgentTodayWeb.fromMap(raw['web']),
+      task: AgentTodayTask.fromMap(raw['task']),
+      count: _number(raw['count'])?.toInt() ?? 0,
+      since: _instant(raw['since']),
+      source: _text(raw['source']),
+    );
+  }
+}
+
+/// Algo que estaba hoy en la lista y ya se hizo.
+@immutable
+class AgentTodayDone {
+  const AgentTodayDone({
+    required this.key,
+    required this.title,
+    required this.at,
+    this.kind,
+    this.group,
+    this.jobId,
+  });
+
+  final String key;
+  final String title;
+  final DateTime at;
+  final AgentTodayKind? kind;
+  final AgentTodayGroup? group;
+  final String? jobId;
+
+  static AgentTodayDone? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final key = _text(raw['key']);
+    final title = _text(raw['title']);
+    final at = _instant(raw['at']);
+    if (key == null || title == null || at == null) return null;
+    return AgentTodayDone(
+      key: key,
+      title: title,
+      at: at,
+      kind: AgentTodayKind.fromCode(raw['kind']),
+      group: AgentTodayGroup.fromCode(raw['group']),
+      jobId: _text(raw['job_id']),
+    );
+  }
+}
+
+/// Lo que se hizo solo en las últimas 24 horas: un aviso al cliente, una
+/// respuesta de Claude con el taller cerrado, algo que registró en un chat.
+@immutable
+class AgentTodayEvent {
+  const AgentTodayEvent({
+    required this.what,
+    required this.at,
+    this.kind,
+    this.customerName,
+    this.title,
+    this.text,
+    this.jobId,
+    this.conversationId,
+  });
+
+  /// `notice`, `reply` o `chat`.
+  final String what;
+  final DateTime at;
+  final String? kind;
+  final String? customerName;
+  final String? title;
+  final String? text;
+  final String? jobId;
+  final String? conversationId;
+
+  static AgentTodayEvent? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final what = _text(raw['what']);
+    final at = _instant(raw['at']);
+    if (what == null || at == null) return null;
+    return AgentTodayEvent(
+      what: what,
+      at: at,
+      kind: _text(raw['kind']),
+      customerName: _text(raw['customer']),
+      title: _text(raw['title']),
+      text: _text(raw['text']),
+      jobId: _text(raw['job_id']),
+      conversationId: _text(raw['conversation_id']),
+    );
+  }
+}
+
+/// El día, como lo leyó la base.
+@immutable
+class AgentToday {
+  const AgentToday({
+    required this.day,
+    required this.readAt,
+    this.isOwner = false,
+    this.opensAt,
+    this.closesAt,
+    this.quietUntil,
+    this.busiest,
+    this.items = const [],
+    this.later = 0,
+    this.done = const [],
+    this.events = const [],
+  });
+
+  /// El día del taller, sin hora.
+  final DateTime day;
+  final DateTime readAt;
+  final bool isOwner;
+
+  /// Nulos si hoy no abre.
+  final DateTime? opensAt;
+  final DateTime? closesAt;
+
+  /// Hasta qué hora casi no llega nadie, medido en las entregas del taller.
+  final int? quietUntil;
+
+  /// A qué hora se retira más.
+  final int? busiest;
+  final List<AgentTodayItem> items;
+
+  /// Cuántas dejó el equipo para después.
+  final int later;
+  final List<AgentTodayDone> done;
+  final List<AgentTodayEvent> events;
+
+  List<AgentTodayItem> of(AgentTodayGroup group) => [
+        for (final item in items)
+          if (item.group == group) item
+      ];
+
+  static bool _counts(AgentTodayGroup? group) =>
+      group == AgentTodayGroup.first ||
+      group == AgentTodayGroup.pickup ||
+      group == AgentTodayGroup.workshop;
+
+  /// Lo que queda del día. Lo «Con calma» y lo que viene en camino no cuentan:
+  /// no terminarlos no deja el día a medias.
+  int get remaining => items.where((item) => _counts(item.group)).length;
+
+  int get doneCount => done.where((item) => _counts(item.group)).length;
+
+  /// El número del ícono: lo que no espera.
+  int get urgent => of(AgentTodayGroup.first).length;
+
+  AgentToday without(String key) => AgentToday(
+        day: day,
+        readAt: readAt,
+        isOwner: isOwner,
+        opensAt: opensAt,
+        closesAt: closesAt,
+        quietUntil: quietUntil,
+        busiest: busiest,
+        items: [
+          for (final item in items)
+            if (item.key != key) item
+        ],
+        later: later,
+        done: done,
+        events: events,
+      );
+
+  static AgentToday? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final day = DateTime.tryParse(_text(raw['day']) ?? '');
+    final readAt = _instant(raw['now']);
+    if (day == null || readAt == null) return null;
+    final hours = raw['hours'];
+    final rhythm = raw['rhythm'];
+    List<T> list<T>(Object? value, T? Function(Object?) parse) => [
+          if (value is List)
+            for (final entry in value)
+              if (parse(entry) case final T parsed) parsed,
+        ];
+    return AgentToday(
+      day: day,
+      readAt: readAt,
+      isOwner: raw['is_owner'] == true,
+      opensAt: hours is Map ? _instant(hours['opens_at']) : null,
+      closesAt: hours is Map ? _instant(hours['closes_at']) : null,
+      quietUntil:
+          rhythm is Map ? _number(rhythm['quiet_until'])?.toInt() : null,
+      busiest: rhythm is Map ? _number(rhythm['busiest'])?.toInt() : null,
+      items: list(raw['items'], AgentTodayItem.fromMap),
+      later: _number(raw['later'])?.toInt() ?? 0,
+      done: list(raw['done'], AgentTodayDone.fromMap),
+      events: list(raw['claude'], AgentTodayEvent.fromMap),
+    );
+  }
+}
+
+/// Una pregunta del manual para hoy (`shop_manual_questions_today_v1`).
+@immutable
+class AgentTodayQuestion {
+  const AgentTodayQuestion({
+    required this.id,
+    required this.question,
+    this.context,
+  });
+
+  final String id;
+  final String question;
+  final String? context;
+
+  static AgentTodayQuestion? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    final question = _text(raw['question']);
+    if (id == null || question == null) return null;
+    return AgentTodayQuestion(
+      id: id,
+      question: question,
+      context: _text(raw['context']),
+    );
+  }
+}
+
+String? _text(Object? value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
+double? _number(Object? value) =>
+    value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');
+
+DateTime? _instant(Object? value) =>
+    DateTime.tryParse(value?.toString() ?? '')?.toUtc();

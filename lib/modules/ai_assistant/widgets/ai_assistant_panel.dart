@@ -6,12 +6,15 @@ import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/widgets/vb_view_tabs.dart';
 import '../../bikeshop/services/chat_review_controller.dart';
 import '../../bikeshop/widgets/chat_review_view.dart';
+import '../services/agent_today_controller.dart';
+import 'agent_today_view.dart';
 
-/// El Asistente IA de la barra derecha y sus dos pestañas: la conversación
-/// con el asistente y «Claude en los chats» (dueño, 2026-12-10: «claude en
-/// los chats debería estar disponible como un tab del asistente de IA»).
+/// El Asistente IA de la barra derecha y sus tres pestañas: «Hoy», lo que toca
+/// hacer sin que nadie pregunte (dueño, 2026-12-16); la conversación con el
+/// asistente; y «Claude en los chats» (dueño, 2026-12-10: «claude en los chats
+/// debería estar disponible como un tab del asistente de IA»).
 ///
-/// La segunda dibuja la misma [ChatReviewView] de la página `/taller/claude`.
+/// La última dibuja la misma [ChatReviewView] de la página `/taller/claude`.
 /// Un trabajo se abre en el espacio de trabajo, un chat en los chats de la
 /// barra, y de los dos se vuelve a la misma fila.
 class AIAssistantPanel extends StatefulWidget {
@@ -59,8 +62,12 @@ class _AIAssistantPanelState extends State<AIAssistantPanel> {
     final pending = context.select<ChatReviewController, int>(
       (reviews) => reviews.pendingCount,
     );
-    final chats = toolbar.assistantTab == AssistantTab.chats;
-    _conversationOpened |= !chats;
+    final urgent = context.select<AgentTodayController, int>(
+      (today) => today.urgentCount,
+    );
+    final tab = toolbar.assistantTab;
+    final talking = tab == AssistantTab.conversation;
+    _conversationOpened |= talking;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,9 +84,14 @@ class _AIAssistantPanelState extends State<AIAssistantPanel> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: VbViewTabs<AssistantTab>(
-              value: toolbar.assistantTab,
+              value: tab,
               onChanged: toolbar.selectAssistantTab,
               tabs: [
+                VbViewTab(
+                  value: AssistantTab.today,
+                  label: 'Hoy',
+                  count: urgent,
+                ),
                 const VbViewTab(
                   value: AssistantTab.conversation,
                   label: 'Asistente',
@@ -99,16 +111,17 @@ class _AIAssistantPanelState extends State<AIAssistantPanel> {
             children: [
               if (_conversationOpened)
                 Offstage(
-                  offstage: chats,
+                  offstage: !talking,
                   child: TickerMode(
-                    enabled: !chats,
+                    enabled: talking,
                     child: ExcludeFocus(
-                      excluding: chats,
+                      excluding: !talking,
                       child: widget.conversation,
                     ),
                   ),
                 ),
-              if (chats)
+              if (tab == AssistantTab.today) const AgentTodayView(),
+              if (tab == AssistantTab.chats)
                 ChatReviewView(
                   place: _place,
                   openRoute: context

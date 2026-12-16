@@ -1,0 +1,307 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/agent_today_copy.dart';
+
+/// Miércoles 16 de diciembre de 2026, 10:32 en Chile.
+final _now = DateTime.utc(2026, 12, 16, 13, 32);
+
+AgentTodayItem _item(Map<String, Object?> map) => AgentTodayItem.fromMap({
+      'key': 'k:1',
+      'group': 'first',
+      ...map,
+    })!;
+
+AgentTodayLine _line(Map<String, Object?> map) =>
+    agentTodayLine(_item(map), now: _now);
+
+String _facts(AgentTodayLine line) => line.facts
+    .map((fact) => fact.urgent ? '!${fact.text}' : fact.text)
+    .join(' · ');
+
+Map<String, Object?> _visit(String from, String to,
+        {String purpose = 'pickup'}) =>
+    {'from': from, 'to': to, 'purpose': purpose, 'said': 'paso a buscarla'};
+
+void main() {
+  group('cuándo viene', () {
+    String label(String from, String to, {DateTime? now}) =>
+        agentTodayVisitLabel(
+          AgentTodayVisit.fromMap(_visit(from, to))!,
+          now: now ?? _now,
+        );
+
+    test('una hora, una franja, un día', () {
+      expect(label('2026-12-16T20:00:00Z', '2026-12-16T20:00:00Z'),
+          'Viene a las 17:00');
+      expect(label('2026-12-16T16:00:00Z', '2026-12-16T17:00:00Z'),
+          'Viene entre 13:00 y 14:00');
+      expect(label('2026-12-16T13:00:00Z', '2026-12-16T16:00:00Z'),
+          'Viene en la mañana');
+      expect(label('2026-12-16T18:00:00Z', '2026-12-16T22:00:00Z'),
+          'Viene en la tarde');
+      expect(
+          label('2026-12-16T13:00:00Z', '2026-12-16T22:00:00Z'), 'Viene hoy');
+    });
+
+    test('otro día dice cuál', () {
+      expect(label('2026-12-17T20:00:00Z', '2026-12-17T20:00:00Z'),
+          'Viene mañana a las 17:00');
+      expect(label('2026-12-18T13:00:00Z', '2026-12-18T22:00:00Z'),
+          'Viene el viernes');
+      expect(label('2026-12-28T13:00:00Z', '2026-12-28T16:00:00Z'),
+          'Viene el 28 dic en la mañana');
+    });
+
+    test('pasada la hora, quedó de venir', () {
+      final late = DateTime.utc(2026, 12, 16, 20, 20);
+      expect(label('2026-12-16T20:00:00Z', '2026-12-16T20:00:00Z', now: late),
+          'Quedó de venir a las 17:00');
+      expect(label('2026-12-16T13:00:00Z', '2026-12-16T16:00:00Z', now: late),
+          'Quedó de venir en la mañana');
+    });
+
+    test('sólo una hora exacta pasa adelante, y cuando está por llegar', () {
+      AgentTodayItem at(String from, String to) => _item({
+            'kind': 'job_pickup',
+            'group': 'pickup',
+            'job': {'id': 'j1', 'balance': 52000},
+            'visit': _visit(from, to),
+          });
+      final exact = at('2026-12-16T20:00:00Z', '2026-12-16T20:00:00Z');
+      expect(agentTodayIsDueNow(exact, now: _now), isFalse);
+      expect(
+        agentTodayIsDueNow(exact, now: DateTime.utc(2026, 12, 16, 19, 30)),
+        isTrue,
+      );
+      final morning = at('2026-12-16T13:00:00Z', '2026-12-16T16:00:00Z');
+      expect(agentTodayIsDueNow(morning, now: _now), isFalse,
+          reason: 'taparía la lista toda la mañana');
+    });
+  });
+
+  test('las horas son las del taller, no las del equipo', () {
+    expect(agentTodayClock(DateTime.utc(2026, 12, 16, 13, 5)), '10:05');
+    expect(agentTodayWhen(DateTime.utc(2026, 12, 16, 1, 30), now: _now),
+        'ayer 22:30');
+    expect(
+        agentTodayWhen(DateTime.utc(2026, 12, 14, 15), now: _now), 'el lunes');
+    expect(
+        agentTodayWhen(DateTime.utc(2026, 11, 26, 15), now: _now), 'el 26 nov');
+    expect(agentTodaySince(DateTime.utc(2026, 12, 15, 12), now: _now),
+        'desde ayer');
+    expect(agentTodaySince(DateTime.utc(2026, 12, 7, 12), now: _now),
+        'hace 9 días');
+    expect(agentTodaySince(DateTime.utc(2026, 9, 8, 12), now: _now),
+        'hace 3 meses');
+    expect(agentTodayDate(DateTime(2026, 12, 16)), 'miércoles 16 de diciembre');
+    expect(agentTodayGreeting(_now), 'Buenos días');
+  });
+
+  test('quien espera: desde cuándo y cuánto queda para escribirle', () {
+    final line = _line({
+      'kind': 'job_reply',
+      'customer': {'id': 'c1', 'name': 'Camila Rojas'},
+      'conversation_id': 'conv',
+      'job': {'id': 'j1', 'number': 'PG-00101', 'bike': 'Marca Modelo'},
+      'chat': {
+        'text': '¿Cómo va?',
+        'at': '2026-12-15T16:55:00Z',
+        'from_customer': true,
+        'channel': 'whatsapp',
+      },
+    });
+    expect(line.title, 'Responder a Camila');
+    expect(_facts(line), '!ayer 13:55 · quedan 3 h · Marca Modelo');
+    expect(line.label, 'Sin respuesta desde ayer 13:55');
+    expect(line.quote, '¿Cómo va?');
+    expect(line.primary!.action, AgentTodayAction.reply);
+    expect(line.secondary!.action, AgentTodayAction.openJob);
+  });
+
+  test('Instagram no tiene esa ventana y dice por dónde llegó', () {
+    final line = _line({
+      'kind': 'chat_reply',
+      'customer': {'name': 'Persona'},
+      'conversation_id': 'conv',
+      'chat': {
+        'text': 'Hola',
+        'at': '2026-12-15T20:36:00Z',
+        'channel': 'instagram',
+      },
+    });
+    expect(_facts(line), '!ayer 17:36 · Instagram');
+  });
+
+  test('lo que Claude leyó, sin repetir el número del trabajo', () {
+    final line = _line({
+      'kind': 'job_lines',
+      'customer': {'name': 'Camila Rojas'},
+      'conversation_id': 'conv',
+      'job': {'id': 'j1', 'number': 'PG-00101', 'bike': 'Marca Modelo'},
+      'ask': {
+        'id': 'a1',
+        'title': 'Agregar caliper trasero a PG-00101',
+        'lines': [
+          {'nombre': 'Caliper', 'cantidad': 2, 'precio': 9000},
+        ],
+        'quote': 'todo queda en 30',
+      },
+    });
+    expect(line.title, 'Agregar caliper trasero');
+    expect(_facts(line), 'Camila · Marca Modelo · +\$18.000');
+    expect(line.money, 18000);
+    expect(line.primary!.action, AgentTodayAction.addLines);
+  });
+
+  test('retirar: cuánto debe, o entregar si ya pagó', () {
+    Map<String, Object?> pickup(num balance) => {
+          'kind': 'job_pickup',
+          'group': 'pickup',
+          'customer': {'name': 'Camila Rojas'},
+          'job': {
+            'id': 'j1',
+            'bike': 'Marca Modelo',
+            'balance': balance,
+            'since': '2026-12-15T21:00:00Z',
+          },
+        };
+    final owes = _line(pickup(52000));
+    expect(owes.title, 'Camila · Marca Modelo');
+    expect(owes.heading, 'Camila retira su Marca Modelo');
+    expect(_facts(owes), '\$52.000 · lista desde ayer');
+    expect(owes.primary!.label, 'Cobrar');
+    expect(_line(pickup(0)).primary!.label, 'Entregar');
+  });
+
+  test('el taller ofrece el paso que mueve el trabajo', () {
+    AgentTodayLine job(String kind, String status, String step) => _line({
+          'kind': kind,
+          'group': 'workshop',
+          'customer': {'name': 'Camila Rojas'},
+          'job': {
+            'id': 'j1',
+            'bike': 'Marca Modelo',
+            'status': status,
+            'step': step,
+            'total': 22000,
+            'since': '2026-12-07T15:00:00Z',
+          },
+        });
+    final queued = job('job_workshop', 'COMENZAR', 'approve');
+    expect(queued.primary!.label, 'Empezar',
+        reason: 'la aprobación que falta la pregunta el mismo paso');
+    expect(_facts(queued), 'En la cola hace 9 días · \$22.000');
+    expect(
+        job('job_workshop', 'EN_CURSO', 'finish').primary!.label, 'Terminar');
+    final quote = job('job_diagnose', 'DIAGNOSTICO', 'prepare_quote');
+    expect(quote.primary!.label, 'Presupuestar');
+    expect(
+        _facts(quote), 'Falta el presupuesto · llegó hace 9 días · \$22.000');
+    expect(job('job_paused', 'EN_PAUSA', 'approve').primary!.label, 'Reanudar');
+  });
+
+  test('un pedido por pagar dice a quién, cuánto y desde cuándo', () {
+    final line = _line({
+      'kind': 'order_pay',
+      'audience': 'owner',
+      'conversation_id': 'prov',
+      'chat': {'text': 'puede transferir', 'at': '2026-12-15T13:20:00Z'},
+      'order': {
+        'id': 'o1',
+        'supplier': 'Proveedor',
+        'ref': '12',
+        'total': 75552
+      },
+    });
+    expect(line.title, 'Transferir a Proveedor');
+    expect(_facts(line), 'Pedido 12 · !lo pidió ayer 10:20');
+    expect(line.money, 75552);
+    expect(line.primary!.action, AgentTodayAction.markPaid);
+    expect(line.secondary!.action, AgentTodayAction.openSupplierChat);
+  });
+
+  test('una tarea vencida apura y una por vencer no', () {
+    AgentTodayLine task(String due) => _line({
+          'kind': 'task',
+          'task': {'id': 't1', 'title': 'Llamar', 'due': due, 'version': 3},
+        });
+    expect(_facts(task('2026-12-15T21:00:00Z')), '!Venció ayer 18:00');
+    expect(_facts(task('2026-12-16T21:00:00Z')), 'Vence hoy 18:00');
+  });
+
+  group('el título de cada parte del día', () {
+    AgentToday day(
+            {int? quiet = 11,
+            int? busiest = 18,
+            List<Object?> items = const []}) =>
+        AgentToday.fromMap({
+          'day': '2026-12-16',
+          'now': _now.toIso8601String(),
+          'hours': {
+            'opens_at': '2026-12-16T13:30:00Z',
+            'closes_at': '2026-12-16T22:00:00Z',
+          },
+          'rhythm': {'quiet_until': quiet, 'busiest': busiest},
+          'items': items,
+        })!;
+
+    String title(AgentTodayGroup group, AgentToday today, [DateTime? now]) =>
+        agentTodayGroupTitle(group, today, now: now ?? _now);
+
+    test('las horas salen de la historia del taller', () {
+      expect(title(AgentTodayGroup.first, day()), 'Antes de las 11');
+      expect(title(AgentTodayGroup.workshop, day()),
+          'En el taller, antes de las 18');
+    });
+
+    test('pasada la hora cambia', () {
+      final noon = DateTime.utc(2026, 12, 16, 15, 10);
+      expect(title(AgentTodayGroup.first, day(), noon), 'Ahora');
+      final evening = DateTime.utc(2026, 12, 16, 21, 20);
+      expect(title(AgentTodayGroup.workshop, day(), evening),
+          'En el taller, antes de cerrar');
+      final closed = DateTime.utc(2026, 12, 16, 22, 30);
+      expect(title(AgentTodayGroup.workshop, day(), closed), 'En el taller');
+    });
+
+    test('sin historia no inventa una hora', () {
+      final today = day(quiet: null, busiest: null);
+      expect(title(AgentTodayGroup.first, today), 'Ahora');
+    });
+
+    test('«Vienen hoy» sólo si alguien avisó', () {
+      expect(title(AgentTodayGroup.pickup, day()), 'Para retirar');
+      final today = day(items: [
+        {
+          'key': 'job:1:job_pickup',
+          'kind': 'job_pickup',
+          'group': 'pickup',
+          'job': {'id': 'j1'},
+          'visit': _visit('2026-12-16T13:00:00Z', '2026-12-16T16:00:00Z'),
+        },
+      ]);
+      expect(title(AgentTodayGroup.pickup, today), 'Vienen hoy');
+    });
+  });
+
+  test('una base más nueva no rompe la lista', () {
+    final today = AgentToday.fromMap({
+      'day': '2026-12-16',
+      'now': _now.toIso8601String(),
+      'items': [
+        {'key': 'x:1', 'kind': 'algo_nuevo', 'group': 'first'},
+        {'key': 'x:2', 'kind': 'task', 'group': 'otra_parte'},
+        {
+          'key': 'x:3',
+          'kind': 'task',
+          'group': 'first',
+          'task': {'id': 't', 'title': 'Llamar'},
+        },
+        'basura',
+      ],
+    })!;
+    expect(today.items.single.key, 'x:3');
+    expect(today.urgent, 1);
+    expect(today.remaining, 1);
+  });
+}

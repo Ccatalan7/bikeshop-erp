@@ -383,9 +383,11 @@ class ChatReviewItem {
   bool get needsReopenForLines => jobQuotationStatus == 'approved';
 
   /// Un adicional con precio que el mecánico todavía no agrega al trabajo.
+  /// Propuesto o ya aceptado: guardar sus líneas es aceptarlo
+  /// (20261216170000).
   bool get canAddLines =>
       kind == ChatReviewKind.task &&
-      isApplied &&
+      (isApplied || state == ChatReviewState.proposed) &&
       lines.isNotEmpty &&
       !linesAdded &&
       jobId != null &&

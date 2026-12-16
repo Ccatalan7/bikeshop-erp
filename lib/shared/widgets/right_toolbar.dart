@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../modules/hr/pages/kiosk_mode_page.dart';
+import '../../modules/ai_assistant/services/agent_today_controller.dart';
 import '../../modules/ai_assistant/services/ai_assistant_context_service.dart';
 import '../../modules/ai_assistant/widgets/ai_assistant_model_picker.dart';
 import '../../modules/ai_assistant/widgets/ai_assistant_panel.dart';
@@ -173,6 +174,27 @@ class _RightToolbarState extends State<RightToolbar> {
     NotificationService()
         .unreadNotificationsCount
         .addListener(_onUnreadNotificationsChanged);
+    _watchToday();
+  }
+
+  @override
+  void didUpdateWidget(covariant RightToolbar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Una ventana que se agranda pasa del teléfono al escritorio con la misma
+    // barra.
+    if (oldWidget.presentation != widget.presentation) _watchToday();
+  }
+
+  /// En el teléfono el número va en la barra de arriba, que lo mantiene ella.
+  void _watchToday() {
+    final rail = widget.presentation == RightToolbarPresentation.desktopRail;
+    if (rail == (_agentToday != null)) return;
+    if (rail) {
+      _agentToday = context.read<AgentTodayController?>()?..watch();
+    } else {
+      _agentToday!.unwatch();
+      _agentToday = null;
+    }
   }
 
   @override
@@ -180,6 +202,7 @@ class _RightToolbarState extends State<RightToolbar> {
     NotificationService()
         .unreadNotificationsCount
         .removeListener(_onUnreadNotificationsChanged);
+    _agentToday?.unwatch();
     super.dispose();
   }
 
@@ -288,7 +311,7 @@ class _RightToolbarState extends State<RightToolbar> {
   }
 
   /// El modelo del asistente se elige en su encabezado, mientras se conversa
-  /// con él: en «Claude en los chats» no cambia nada.
+  /// con él: en «Hoy» y en «Claude en los chats» no cambia nada.
   bool _showsModelPicker(ToolbarTool tool) =>
       tool == ToolbarTool.aiAssistant &&
       context.read<RightToolbarService>().assistantTab ==
@@ -304,9 +327,17 @@ class _RightToolbarState extends State<RightToolbar> {
 
   TaskService? _taskServiceForBadges;
 
+  /// «Hoy» se mantiene leído mientras la barra está a la vista: su número va
+  /// en el ícono del Asistente IA.
+  AgentTodayController? _agentToday;
+
   int _toolBadgeCount(ToolbarTool tool, ChatProvider chatProvider) {
     if (tool == ToolbarTool.notifications) {
       return NotificationService().unreadNotificationsCount.value;
+    }
+    if (tool == ToolbarTool.aiAssistant) {
+      // Lo que no espera.
+      return _agentToday?.urgentCount ?? 0;
     }
     if (tool == ToolbarTool.tasks) {
       // Mi bandeja: por aceptar + sin ver, del usuario autenticado.
@@ -441,6 +472,9 @@ class _RightToolbarState extends State<RightToolbar> {
     final desktopUpdateService = context.watch<DesktopUpdateService>();
     final chatProvider = context.watch<ChatProvider>();
     _taskServiceForBadges = context.watch<TaskService?>();
+    context.select<AgentTodayController?, int>(
+      (today) => today?.urgentCount ?? 0,
+    );
     final appearanceService = context.watch<AppearanceService>();
     final visibleTools = resolveVisibleToolbarTools(
       canManageHr: canManageHr,

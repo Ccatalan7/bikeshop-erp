@@ -1,0 +1,209 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../shared/services/right_toolbar_service.dart';
+import '../../../shared/services/workspace_manager.dart';
+import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/services/job_next_step_service.dart';
+import '../../bikeshop/widgets/job_next_step_runner.dart';
+import '../../tasks/services/task_service.dart';
+import '../models/agent_today.dart';
+import '../models/agent_today_copy.dart';
+import '../services/agent_today_controller.dart';
+
+/// Lo que hace cada botón de «Hoy». No hay ningún camino nuevo: un paso del
+/// trabajo corre igual que en la tabla, un chat se abre en la barra, una tarea
+/// se termina con su comando. Aquí sólo se sabe a cuál ir.
+///
+/// Lo que abre algo queda anotado como «tomado»; la fila se va sola cuando el
+/// trabajo, el chat o el pedido cambian.
+Future<void> runAgentTodayAction(
+  BuildContext context, {
+  required AgentTodayItem item,
+  required AgentTodayButton button,
+  BuildContext? anchorContext,
+}) async {
+  final today = context.read<AgentTodayController>();
+  if (button.action == AgentTodayAction.markPaid) {
+    return markAgentTodayItem(context, item, AgentTodayDecision.done);
+  }
+  if (button.action == AgentTodayAction.retry) return today.refresh();
+
+  unawaited(today.mark(item, AgentTodayDecision.acted));
+  await today.run<void>(item, () async {
+    final toolbar = context.read<RightToolbarService>();
+    final workspaces = context.read<WorkspaceManager>();
+    // Abrir no ocupa la fila: en el escritorio la lista sigue al lado, y una
+    // página puede quedar abierta toda la tarde.
+    void open(String route) => unawaited(workspaces
+        .pushActiveWorkspace<void>(route)
+        .whenComplete(today.refreshSoon));
+    void openJob([Map<String, String>? query]) {
+      final id = item.job?.id;
+      if (id == null) return;
+      open(Uri(path: '/taller/pegas/$id', queryParameters: query).toString());
+    }
+
+    switch (button.action) {
+      case AgentTodayAction.jobStep:
+        await _runJobStep(
+          context,
+          item: item,
+          step: button.step,
+          anchorContext: anchorContext,
+          openJob: openJob,
+        );
+      case AgentTodayAction.openJob:
+        openJob();
+      case AgentTodayAction.addLines:
+        openJob({
+          'tab': 'products',
+          if (item.ask != null) 'claude': item.ask!.id,
+        });
+      case AgentTodayAction.reply:
+        if (item.conversationId case final String chat) toolbar.openChat(chat);
+      case AgentTodayAction.openSupplierChat:
+        if (item.conversationId case final String chat) {
+          toolbar.openChat(chat, supplier: true);
+        }
+      case AgentTodayAction.enterOrder:
+        final purchase = item.order?.purchaseId;
+        open(purchase == null ? '/purchases/new' : '/purchases/$purchase');
+      case AgentTodayAction.openWebOrder:
+        if (item.web case final web?) {
+          open(Uri(
+            path: '/website/orders',
+            queryParameters: {'order': web.id},
+          ).toString());
+        }
+      case AgentTodayAction.openWebQuote:
+        if (item.web case final web?) open('/sales/quotes/${web.id}');
+      case AgentTodayAction.completeTask:
+        await _completeTask(context, item);
+      case AgentTodayAction.openTask:
+        if (item.task case final task?) {
+          toolbar.openConversation(
+            tool: ToolbarTool.tasks,
+            conversationId: task.id,
+          );
+        }
+      case AgentTodayAction.openTasks:
+        toolbar.openTool(ToolbarTool.tasks);
+      case AgentTodayAction.receiveBike:
+        open(Uri(
+          path: '/taller/pegas/nueva',
+          queryParameters: item.customerId == null
+              ? null
+              : {'customer_id': item.customerId!},
+        ).toString());
+      case AgentTodayAction.answerQuestions:
+      case AgentTodayAction.markPaid:
+      case AgentTodayAction.retry:
+        break;
+    }
+  });
+}
+
+Future<void> _runJobStep(
+  BuildContext context, {
+  required AgentTodayItem item,
+  required JobStepCode? step,
+  required BuildContext? anchorContext,
+  required void Function([Map<String, String>? query]) openJob,
+}) async {
+  final job = item.job;
+  if (job == null || step == null) return;
+  // El plan de recién, no el de la lista: otro equipo pudo mover el trabajo.
+  final steps = JobNextStepService.shared;
+  await steps.loadJobs([job.id]);
+  if (!context.mounted) return;
+  final plan = steps.planFor(job.id);
+  if (plan == null) return openJob();
+  final option = plan.optionFor(step) ??
+      (step == JobStepCode.sendQuote
+          ? plan.optionFor(JobStepCode.resendQuote)
+          : null);
+  if (option == null) {
+    _toast(context, '${job.number ?? 'El trabajo'} ya cambió');
+    return;
+  }
+  final today = context.read<AgentTodayController>();
+  final workspaces = context.read<WorkspaceManager>();
+  await runJobNextStep(
+    context,
+    jobId: job.id,
+    jobNumber: job.number,
+    plan: plan,
+    option: option,
+    navigate: (route) {
+      // Cobrar o presupuestar abren su página: la fila queda libre.
+      today.release(item);
+      return workspaces.pushActiveWorkspace<Object?>(route);
+    },
+    anchorContext: anchorContext,
+    conversationId: item.conversationId,
+    onChanged: today.refreshSoon,
+  );
+}
+
+Future<void> _completeTask(BuildContext context, AgentTodayItem item) async {
+  final task = item.task;
+  if (task == null) return;
+  final tasks = context.read<TaskService>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final today = context.read<AgentTodayController>();
+  try {
+    final done =
+        await tasks.completeTask(task.id, expectedVersion: task.version);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: const Text('Tarea terminada'),
+        action: SnackBarAction(
+          label: 'Deshacer',
+          onPressed: () => unawaited(() async {
+            await tasks.reopenTask(task.id, expectedVersion: done.version);
+            today.refreshSoon();
+          }()),
+        ),
+      ));
+  } catch (error) {
+    debugPrint('[AgentToday] task failed: $error');
+    if (context.mounted) _toast(context, 'No se pudo terminar la tarea');
+  }
+}
+
+/// «Después», «No corresponde» o «Ya está»: sale de la lista y el aviso la
+/// devuelve.
+Future<void> markAgentTodayItem(
+  BuildContext context,
+  AgentTodayItem item,
+  AgentTodayDecision decision,
+) async {
+  final today = context.read<AgentTodayController>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final error = await today.mark(item, decision);
+  messenger?.hideCurrentSnackBar();
+  messenger?.showSnackBar(
+    error != null
+        ? const SnackBar(content: Text('No se pudo guardar'))
+        : SnackBar(
+            content: Text(switch (decision) {
+              AgentTodayDecision.later => 'Para el próximo día',
+              AgentTodayDecision.dismissed => 'Fuera de la lista',
+              _ => 'Listo',
+            }),
+            action: SnackBarAction(
+              label: 'Deshacer',
+              onPressed: () =>
+                  unawaited(today.mark(item, AgentTodayDecision.back)),
+            ),
+          ),
+  );
+}
+
+void _toast(BuildContext context, String message) =>
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));

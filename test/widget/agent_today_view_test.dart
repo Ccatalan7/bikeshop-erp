@@ -1,0 +1,250 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
+import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
+import 'package:vinabike_erp/shared/services/workspace_manager.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/fake_agent_today_service.dart';
+import '../support/real_fonts.dart';
+
+/// «Hoy»: «una sección activa… con las acciones listas para simplemente
+/// aprobarlas» (dueño, 2026-12-16).
+void main() {
+  setUpAll(() async {
+    await loadRealFonts();
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(url: 'http://127.0.0.1:54321', anonKey: 'k');
+  });
+
+  late FakeAgentTodayService service;
+  late AgentTodayController today;
+  late RightToolbarService toolbar;
+  late WorkspaceManager workspaces;
+  late DateTime now;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    service = FakeAgentTodayService();
+    now = FakeAgentTodayService.now;
+  });
+
+  Future<void> pump(
+    WidgetTester tester, {
+    double width = 1440,
+    double panel = 380,
+    Brightness brightness = Brightness.light,
+    double textScale = 1,
+  }) async {
+    tester.view.physicalSize = Size(width, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    today = AgentTodayController(service: service);
+    toolbar = RightToolbarService();
+    workspaces = WorkspaceManager(sessionIdentity: 'hoy-test');
+    addTearDown(workspaces.dispose);
+    addTearDown(toolbar.dispose);
+    addTearDown(today.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: today),
+          ChangeNotifierProvider.value(value: toolbar),
+          ChangeNotifierProvider.value(value: workspaces),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.resolve(
+            preset: AppearancePresets.vinabike,
+            brightness: brightness,
+          ),
+          home: MediaQuery.withClampedTextScaling(
+            minScaleFactor: textScale,
+            maxScaleFactor: textScale,
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  width: panel,
+                  child: AgentTodayView(clock: () => now),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  Finder run(String key) => find.byKey(ValueKey('agent-today-run-$key'));
+
+  testWidgets('arriba lo que toca ahora; debajo, el día por partes',
+      (tester) async {
+    await pump(tester);
+    expect(find.text('Buenos días'), findsOneWidget);
+    expect(
+        find.text('miércoles 16 de diciembre · cierra 19:00'), findsOneWidget);
+    expect(find.text('0 de 4'), findsOneWidget,
+        reason: 'lo con calma y lo que viene no cuentan');
+    final lead = find.byKey(const ValueKey('agent-today-lead-ask:a1'));
+    expect(find.descendant(of: lead, matching: find.text('Agregar caliper')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: lead, matching: find.text('con el caliper queda en 30')),
+        findsOneWidget);
+    expect(find.text('Antes de las 11'), findsOneWidget);
+    expect(find.text('Vienen hoy'), findsOneWidget);
+    expect(find.text('En el taller, antes de las 18'), findsOneWidget);
+    expect(find.text('Flete \$13.150'), findsOneWidget);
+    expect(find.text('Elena · Marca Tres'), findsOneWidget);
+  });
+
+  testWidgets('quien dijo una hora pasa arriba cuando está por llegar',
+      (tester) async {
+    now = DateTime.utc(2026, 12, 16, 19, 40);
+    await pump(tester);
+    final lead =
+        find.byKey(const ValueKey('agent-today-lead-job:job-3:job_pickup'));
+    expect(find.descendant(of: lead, matching: find.text('Viene a las 17:00')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: lead, matching: find.text('Elena retira su Marca Tres')),
+        findsOneWidget);
+    expect(find.descendant(of: lead, matching: find.text('\$52.000')),
+        findsOneWidget);
+  });
+
+  testWidgets('tocar una fila la abre con lo que dijo el cliente',
+      (tester) async {
+    await pump(tester);
+    expect(find.text('¿Cómo va mi bici?'), findsNothing);
+    await tester.tap(find.text('Responder a Pedro'));
+    await tester.pump();
+    expect(find.text('¿Cómo va mi bici?'), findsOneWidget);
+    expect(find.text('No corresponde'), findsOneWidget);
+    await tester.tap(find.text('Elena · Marca Tres'));
+    await tester.pump();
+    expect(find.text('¿Cómo va mi bici?'), findsNothing,
+        reason: 'una a la vez');
+    expect(find.text('paso como a las 5'), findsOneWidget);
+  });
+
+  testWidgets('«Después» la saca y «Deshacer» la devuelve', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Marta · Marca Cuatro'));
+    await tester.pump();
+    await tester.tap(find.text('Después'));
+    await tester.pump();
+    expect(find.text('Marta · Marca Cuatro'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1 para el próximo día'), findsOneWidget);
+    await tester.tap(find.text('Deshacer'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Marta · Marca Cuatro'), findsOneWidget);
+    expect(service.marks, [
+      'later job:job-4:job_workshop',
+      'back job:job-4:job_workshop',
+    ]);
+  });
+
+  testWidgets('si no se guardó, la fila vuelve y se dice', (tester) async {
+    await pump(tester);
+    service.markError = StateError('sin red');
+    await tester.tap(find.byKey(const ValueKey('agent-today-menu-ask:a1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No corresponde'));
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo guardar'), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('agent-today-lead-ask:a1')), findsOneWidget);
+  });
+
+  testWidgets('«Responder» abre el chat en la barra y vuelve a la lista',
+      (tester) async {
+    await pump(tester);
+    toolbar.openAssistant(tab: AssistantTab.today);
+    await tester.tap(run('job:job-2:reply:0'));
+    await tester.pump();
+    expect(toolbar.activeTool, ToolbarTool.messages);
+    final opened = toolbar.takePendingConversation(ToolbarTool.messages);
+    expect(opened?.conversationId, 'conv-2');
+    expect(opened?.returnTo, ToolbarTool.aiAssistant);
+    expect(service.marks, ['acted job:job-2:reply:0']);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('la primera lectura que falla se puede repetir', (tester) async {
+    service.loadError = StateError('sin red');
+    await pump(tester);
+    expect(find.text('No cargó'), findsOneWidget);
+    service.loadError = null;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Buenos días'), findsOneWidget);
+  });
+
+  testWidgets('saluda a quien marcó la entrada', (tester) async {
+    await pump(tester);
+    today.welcome('Elena Vidal');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Buenos días, Elena'), findsOneWidget);
+  });
+
+  testWidgets('contestar una pregunta del manual ahí mismo', (tester) async {
+    await pump(tester);
+    await tester.scrollUntilVisible(run('questions:2026-12-16'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(run('questions:2026-12-16'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cuándo se pide abono?'), findsOneWidget);
+    service.answerError = StateError('sin red');
+    await tester.enterText(
+        find.byKey(const ValueKey('agent-today-answer')), 'Desde 50 mil');
+    await tester.pump();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('agent-today-answer-save')));
+    await tester.tap(find.byKey(const ValueKey('agent-today-answer-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('No se guardó'), findsOneWidget);
+    expect(find.text('Desde 50 mil'), findsOneWidget,
+        reason: 'lo escrito queda');
+    service.answerError = null;
+    await tester.tap(find.byKey(const ValueKey('agent-today-answer-save')));
+    await tester.pumpAndSettle();
+    expect(service.answers, {'q1': 'Desde 50 mil'});
+    expect(find.text('¿Quién abre el sábado?'), findsOneWidget);
+    await tester.tap(find.text('No sé'));
+    await tester.pumpAndSettle();
+    expect(service.answers['q2'], isNull);
+    expect(service.answers.containsKey('q2'), isTrue);
+  });
+
+  testWidgets('en el teléfono los botones son de dedo y nada se corta',
+      (tester) async {
+    for (final brightness in Brightness.values) {
+      await pump(
+        tester,
+        width: 360,
+        panel: 360,
+        brightness: brightness,
+        textScale: 1.3,
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(run('ask:a1')).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(run('job:job-2:reply:0')).height,
+          greaterThanOrEqualTo(48));
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+}

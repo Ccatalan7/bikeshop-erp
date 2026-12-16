@@ -58,8 +58,31 @@ poco más crítico, no me hagas caso en absolutamente todo»).
 | Fórmula, IA y persona juntas | [Baek y otros, 2026](https://arxiv.org/abs/2602.12631): cada combinación le gana a sus partes. [AIM-Bench](https://arxiv.org/abs/2508.11416): los modelos solos repiten los sesgos de la gente al decidir cuánto pedir | Sí: **la cantidad sale de una fórmula**; Claude agrupa, compara y explica; una persona aprueba |
 | Memoria que se revisa contra lo que pasó | [Anthropic, noviembre 2026](https://www.anthropic.com/research/components-of-agent-memory): de 13 % a 48 % con repasos; una nota equivocada se cree después | Sí, chica, con fuente y fecha |
 | Instrucciones que se corrigen con los resultados | [ACE](https://arxiv.org/abs/2510.04618), [GEPA](https://arxiv.org/abs/2507.19457) | Después, cuando haya examen |
-| Entrenar un modelo propio | [Ovadia y otros, 2024](https://arxiv.org/abs/2312.05934): para hechos, consultar los datos le gana a entrenar | No |
+| Un examen antes de prenderlo | [Anthropic, enero 2026](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents): con 20 a 50 casos sacados de fallas reales se puede partir | Sí, uno por módulo |
+| Entrenar un modelo propio | La API de Claude [no ofrece entrenamiento propio](https://platform.claude.com/docs/en/about-claude/glossary) y OpenAI [fijó el cierre del suyo](https://developers.openai.com/api/docs/deprecations) para el 2026-12-15. [Ovadia y otros, 2024](https://arxiv.org/abs/2312.05934): para hechos, consultar los datos le gana a entrenar | No |
+| Un programa de inventario hecho | [Netstock](https://help.netstock.com/en/articles/12441710-supersessions-in-netstock) une un código con el que lo reemplaza y aclara que no sirve para dos que se venden uno por otro; en una [comparación de 11](https://www.guideflow.com/blog/inventory-replenishment-software) ninguno nombra equivalentes ni gamas; [Oracle](https://docs.oracle.com/en/cloud/saas/supply-chain-and-manufacturing/26b/faurp/item-relationship-options-for-replenishment-plans.html) sí, para empresas grandes | No |
 | Dejarlo solo | [Andon Labs, 2026](https://andonlabs.com/blog/opus-5-vending-bench): en un negocio simulado, Claude inventó cotizaciones para presionar a sus proveedores | Nunca: a un proveedor no le escribe sin una persona |
+
+### Que no parta de cero cada día
+
+El dueño, al ver que la memoria era un manual: «es como que sea virgen y nuevo
+cada día, y lo único que tenga es un manual cada vez más grande». Tiene razón:
+un manual que crece se lee entero en cada decisión, cuesta más y acierta menos.
+Lo aprendido se guarda donde menos cueste usarlo, en este orden:
+
+1. **Un cálculo del ERP**, si se puede escribir como regla. No se vuelve a
+   pensar ni gasta tokens: el orden de «Hoy», el paso de un trabajo, cuántas
+   cadenas faltan.
+2. **Una ficha al día** de cada cliente, proveedor y necesidad, con lo que ya se
+   concluyó y su fecha. Se actualiza cuando pasa algo, no al preguntar.
+3. **Casos parecidos** con su resultado: qué se propuso, qué se corrigió, en qué
+   terminó. Se traen los dos o tres que se parecen, no todos.
+4. **El manual** (`20261216130000`), sólo para el criterio que no cabe en lo
+   anterior. Se busca por tema y se trae la parte que sirve.
+
+Cada repaso semanal intenta bajar algo de la capa 4 a la 1 y borrar lo que ya no
+se usa. La medida son tres cifras por semana: propuestas aceptadas sin cambios,
+demora y costo de cada una. Si en un mes no mejoran, se cambia el método.
 
 «Segundo cerebro» es un método para tomar apuntes, no una técnica de agentes.
 Aquí se traduce en **una sola memoria para todos los agentes** (chats,
@@ -75,7 +98,9 @@ su criterio con fecha. Lo que viene de las ventas se recalcula solo.
 4. Mira antes de mandar.
 5. Un turno a la vez: con el taller abierto deja el borrador.
 6. Firma y prueba: «Claude», la hora, la evidencia y «Deshacer».
-7. Donde ya se trabaja: en el trabajo y en el chat, no en otra lista.
+7. Donde ya se trabaja: cada cosa se hace en el trabajo o en el chat, con su
+   botón de siempre. «Hoy» (dueño, 2026-12-16: «una sección activa») ordena el
+   día y lleva ahí; no es otro lugar donde registrar lo mismo.
 
 La autonomía se gana por tipo de acción: **mira → avisa → prepara → hace**. Sube
 con 30 casos seguidos sin corrección; baja con un error que llegue a un cliente
@@ -88,5 +113,17 @@ resolver un reclamo o una garantía, borrar.
   Master Schema «Claude en los chats»). Falta que un reclamo quede primero y
   que una promesa («lo reviso y te aviso») se siga aunque el cliente no vuelva a
   escribir: hoy una revisión sólo parte con un mensaje nuevo del cliente.
+- 2026-12-16 · «Hoy» (`20261216150000`, Master Schema «Hoy»): la lista del día
+  con su botón, en la primera pestaña del Asistente IA; se abre sola cuando
+  alguien marca su entrada. Claude anota quién quedó de venir y a qué hora.
+  Falta mostrar las tres cifras de la semana, el cierre del día, los productos
+  que no pueden faltar y que «Ingresar» traiga la caja ya llena.
+- 2026-12-16 · Los pedidos a proveedores existen en la base desde que se hacen,
+  leídos del correo y del portal (`20261216104123`), y el asistente sabe qué
+  viene en camino (`20261216110000`). Falta leer los que nacen en una cotización
+  del portal y la compra sin factura.
+- 2026-12-16 · El manual del taller (`20261216130000`): cómo se hace cada cosa,
+  con su porqué y su fecha, y las preguntas para quien sabe, que se contestan en
+  «Hoy». Falta que el asistente lo busque.
 - 2026-12-16 · Comprador: probado con datos reales fuera del ERP. Falta
   construirlo.

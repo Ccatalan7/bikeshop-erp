@@ -18,6 +18,7 @@ import '../services/window_zoom_service.dart';
 import '../services/notification_service.dart';
 import '../themes/workspace_chrome_theme.dart';
 import '../utils/responsive_viewport.dart';
+import '../../modules/ai_assistant/services/agent_today_controller.dart';
 import '../../modules/settings/services/appearance_service.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
 import '../../modules/mail/providers/mail_account_manager.dart';
@@ -2146,9 +2147,11 @@ class _CompactShellActions extends StatelessWidget {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Tres entradas separadas y cada una dice lo que abre: la campana
-            // es sólo avisos, el globo es sólo mensajes, y la cuadrícula junta
-            // lo que no es bandeja —tareas abiertas y herramientas—.
+            // Cuatro entradas separadas y cada una dice lo que abre: lo que
+            // toca hacer hoy, la campana sólo avisos, el globo sólo mensajes,
+            // y la cuadrícula lo que no es bandeja —tareas abiertas y
+            // herramientas—.
+            _CompactTodayAction(chrome: chrome),
             _CompactHeaderAction(
               key: const ValueKey('main-layout-mobile-notifications'),
               chrome: chrome,
@@ -2183,6 +2186,50 @@ class _CompactShellActions extends StatelessWidget {
   }
 }
 
+/// «Hoy» en el teléfono: un toque desde cualquier pantalla, con el número de
+/// lo que no espera. Mientras está a la vista, la lista se mantiene leída.
+class _CompactTodayAction extends StatefulWidget {
+  const _CompactTodayAction({required this.chrome});
+
+  final WorkspaceChromeStyleData chrome;
+
+  @override
+  State<_CompactTodayAction> createState() => _CompactTodayActionState();
+}
+
+class _CompactTodayActionState extends State<_CompactTodayAction> {
+  AgentTodayController? _today;
+
+  @override
+  void initState() {
+    super.initState();
+    _today = context.read<AgentTodayController?>()?..watch();
+  }
+
+  @override
+  void dispose() {
+    _today?.unwatch();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = context.select<AgentTodayController?, int>(
+      (today) => today?.urgentCount ?? 0,
+    );
+    return _CompactHeaderAction(
+      key: const ValueKey('main-layout-mobile-today'),
+      chrome: widget.chrome,
+      icon: Icons.auto_awesome_outlined,
+      count: count,
+      tooltip: 'Hoy',
+      onPressed: () => context
+          .read<RightToolbarService>()
+          .openAssistant(tab: AssistantTab.today),
+    );
+  }
+}
+
 /// Lo que no es bandeja: herramientas y tareas abiertas.
 enum _WorkspaceToolsTab { tools, workspaces }
 
@@ -2213,6 +2260,8 @@ class _CompactWorkspaceToolsSheetState
     switch (tool) {
       case ToolbarTool.notifications:
         return notificationCount;
+      case ToolbarTool.aiAssistant:
+        return context.read<AgentTodayController?>()?.urgentCount ?? 0;
       case ToolbarTool.messages:
         return chat.conversations.fold(0, (sum, c) {
           if (c.isSupplierConversation) return sum;

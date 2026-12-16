@@ -5486,7 +5486,10 @@ del trabajo con «Agregar al trabajo», por el guardado de siempre:
   cantidad y el precio acordados en el chat; la que no, como línea libre, y
   el aviso dice cuántas faltan por cambiar;
 - al guardar, `chat_review_action_command_v1(…, 'lines_added')` deja la tarea
-  hecha;
+  hecha. Si era una propuesta que nadie había aceptado (modo `shadow`), guardar
+  las líneas la acepta (`proposed` → `applied`) sin crear tarea: hasta el
+  20261216170000 había que aceptarla antes en otra pestaña, y el botón
+  «Agregar» de «Hoy» abría el trabajo sin la línea;
 - si el cliente ya aprobó el presupuesto con el botón, las líneas están
   cerradas: el botón es «Reabrir y agregar» (`reopen_for_lines`, por
   `transition_mechanic_job_quotation` con la cita como motivo) y, al guardar,
@@ -5606,6 +5609,51 @@ El aviso de la campana abre el trabajo cuando todo lo que trae es de uno solo
 - **Lo que no hace:** no le escribe al cliente, no registra pagos, no agrega
   líneas ni cierra presupuestos. Un adicional acordado sobre un trabajo ya
   entregado queda para una persona.
+
+## «Hoy»: lo que toca hacer, en orden y con su botón (2026-12-16)
+
+El dueño: «una sección activa, que no que se le tenga que estar preguntando…
+que pueda ir al ritmo diario del día a día con lo que hay que hacer… con las
+acciones listas para simplemente aprobarlas… gastando la menor cantidad de
+tokens posible». Migración `20261216150000`; pgTAP
+`supabase/tests/agent_today.sql`.
+
+**La lista se calcula al leerla, con reglas.** `agent_today_v1()` tarda unos
+0,3 s y no llama a ningún modelo: no hay un resumen guardado que quede viejo.
+Lo que aporta Claude es lo que ya leyó en los chats.
+
+- **Las fuentes van separadas** (`agent_today_work_internal`,
+  `agent_today_orders_internal`, `agent_today_tasks_internal`, unidas en
+  `agent_today_list_internal`). Si una falla, las demás salen y la lista trae
+  una fila `source_down` que la nombra; ese día nada suyo se da por hecho.
+- **Un trabajo sale una sola vez**, con lo que le toca ahora. Su paso es el de
+  `mechanic_job_next_steps_v1`: la misma regla de la tabla y del formulario.
+- **El orden** es por partes del día: `first` (no espera), `pickup` (retiros,
+  por la hora en que dijeron que vienen), `workshop`, `calm` y `coming`.
+  `agent_today_rhythm_internal` mide en 120 días hasta qué hora casi no llega
+  nadie y a qué hora se retira más, separando el sábado.
+- **Una pregunta sin respuesta** (`agent_today_chats_internal`) se mira en
+  todos los canales. Un aviso automático no contesta; un «gracias» no es
+  pregunta; lo que Claude contestó fuera de horario sí cuenta, salvo que haya
+  prometido que el equipo respondería.
+- **«Transferir» exige prueba en el chat:** el proveedor pidió ese total exacto
+  y después no salió ningún comprobante. La primera versión, que sólo miraba si
+  el pedido figuraba sin pagar, habría pedido transferir uno ya pagado. Lo ve
+  quien dice `company_settings.agent_today_owner`; sin elegir, todo el equipo.
+
+**Tres tablas**, sin acceso directo desde la app y fuera del respaldo:
+
+| Tabla | Guarda |
+|---|---|
+| `customer_visits` | Cuándo dijo un cliente que viene, a qué (`pickup`, `dropoff`, `other`) y con qué palabras. Lo anota Claude en la misma lectura del chat (`visitas` en `_shared/chat_review.ts`, `save_chat_review_visits`); la lectura más nueva reemplaza a la anterior |
+| `agent_today_items` | Lo que se mostró cada día y en qué terminó: `done`, `moved` (dejó de tocar sin que se hiciera) o `dismissed` |
+| `agent_today_marks` | Lo que una persona hizo con cada cosa (`agent_today_mark_v1`): la tomó, la dejó para después, dijo que no corresponde o se arrepintió |
+
+Nada de esto cambia un trabajo, una factura ni el stock: cada botón corre el
+comando de siempre. Con las dos últimas se mide si la lista sirve: cuántas
+propuestas se aceptan sin cambios, cuánto se demora cada cosa y cuánto cuesta.
+
+Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Hoy»).
 
 ## Claude responde fuera de horario (2026-12-11, en sombra)
 

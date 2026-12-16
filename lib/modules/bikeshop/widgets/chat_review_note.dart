@@ -225,7 +225,15 @@ class ChatReviewNote extends StatelessWidget {
 
   List<Widget> _actions(VbDensity density) => [
         if (item.needsReview) ...[
-          if (onApply != null)
+          // Un adicional se acepta guardando sus líneas, no con un paso
+          // aparte.
+          if (item.canAddLines && onAddLines != null)
+            VbButton(
+              label: 'Agregar al trabajo',
+              density: density,
+              onPressed: busy ? null : onAddLines,
+            )
+          else if (onApply != null)
             VbButton(
               label: 'Aplicar',
               density: density,

@@ -28,6 +28,9 @@ enum ToolbarTool {
 
 /// Las pestañas del Asistente IA de la barra.
 enum AssistantTab {
+  /// Lo que toca hacer hoy, en orden y con su botón.
+  today,
+
   /// La conversación con el asistente.
   conversation,
 
@@ -168,10 +171,10 @@ class RightToolbarService extends ChangeNotifier {
     notifyListeners();
   }
 
-  AssistantTab _assistantTab = AssistantTab.conversation;
+  AssistantTab _assistantTab = AssistantTab.today;
 
-  /// La pestaña del Asistente IA. Se queda donde la dejaron: quien revisa
-  /// los chats cierra la barra, la abre y sigue ahí.
+  /// La pestaña del Asistente IA: parte en «Hoy» y se queda donde la dejaron:
+  /// quien revisa los chats cierra la barra, la abre y sigue ahí.
   AssistantTab get assistantTab => _assistantTab;
 
   void selectAssistantTab(AssistantTab tab) {
