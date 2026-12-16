@@ -307,11 +307,9 @@ la app: `test/widget/customer_quote_detail_dialog_test.dart` (`QUOTE_SHOTS`) y
 - Sin cargar `MaterialIcons-Regular.otf` (está en
   `.fvm/flutter_sdk/bin/cache/artifacts/material_fonts/`), cada ícono sale como
   un cuadrado.
-- Se genera **un archivo por corrida**. Dos archivos juntos con
-  `--update-goldens` fallan con `MissingPluginException` de `app_links` (por
-  `Supabase.initialize`), y en HEAD pasa lo mismo. Un widget que no inicia
-  Supabase sí saca varios en una corrida: la revisión de factura salió en
-  cuatro (escritorio y teléfono, claro y oscuro) el 2026-12-12.
+- Hasta el 2026-12-16, dos archivos juntos con `--update-goldens` fallaban con
+  `MissingPluginException` de `app_links` (por `Supabase.initialize`). Ese día
+  se arregló para todas las pruebas en `test/flutter_test_config.dart`.
 - Las cifras de `VbMoneyText` salen como **barras negras**: usan IBM Plex
   Mono por `google_fonts`, que en la prueba no baja nada de internet y marca
   «google_fonts was unable to load font IBMPlexMono-…» aunque escribe el PNG.

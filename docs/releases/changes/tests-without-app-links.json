@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "tests-without-app-links",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "pubspec.yaml",
+      "sha256": "204bdbabd3993169f174a40977e295b18abb3d128b42d9d06b9092b5380f26db"
+    }
+  ]
+}
