@@ -15,6 +15,7 @@ import {
 } from "./contracts.ts";
 
 const MAX_CARDS = 6;
+const PERIOD_CARD_EYEBROW = "Factura principal del período";
 const kindsByDestination: Readonly<Record<AgentActionCard["destination"], readonly string[]>> = {
   customers: ["customer"],
   suppliers: ["supplier"],
@@ -56,8 +57,6 @@ export function cardsForToolResult(
     return inventorySearchCards(result, argumentsValue);
   }
   if (result.status !== "success" && result.status !== "partial") return [];
-  if (toolName === "list_attention_items") return attentionCards(result.items);
-  if (toolName === "find_inventory_risks") return inventoryRiskCards(result);
   if (toolName === "analyze_cash_and_receivables") {
     return receivableCards(result.items.filter((item) => item.kind === "receivable").slice(0, 3));
   }
@@ -71,11 +70,9 @@ export function cardsForToolResult(
         kind: "customer_contact",
         eyebrow: "Contactar cliente",
         title: text(item, "customerName", "Cliente"),
-        subtitle: open ? "Ventana de 24 horas abierta" : "Fuera de la ventana de 24 horas",
-        description: open
-          ? "Puedes escribirle directamente. Revisa el texto antes de enviar."
-          : "Elige un mensaje utilitario de Direct Send, revisa el texto " +
-            "exacto que le llegará y confirma.",
+        // Sin la jerga de la ventana de 24 horas: lo que hace falta saber es si
+        // se le puede escribir libre o sólo con una plantilla.
+        subtitle: open ? "Chat abierto" : "Sólo con plantilla",
         destination: "conversations",
         chips: [
           ...(item.hasContactPhone === true ? [] : ["Sin teléfono"]),
@@ -646,73 +643,6 @@ function inventoryAvailabilityLabel(value: AgentInventoryAvailabilityFilter): st
   }
 }
 
-function inventoryRiskCards(
-  result: AgentToolResultEnvelope,
-): readonly AgentActionCard[] {
-  const items = result.items;
-  if (items.length === 0) return [];
-  const outOfStock = items.filter((item) => item.risk === "out_of_stock").length;
-  const lowStock = items.filter((item) => item.risk === "low_stock").length;
-  // El total, no la página. La tarjeta decía «10 productos detectados» cuando
-  // el conjunto real eran 1.016: exacto sobre lo mostrado y falso como
-  // resumen, que es justo para lo que sirve un subtítulo.
-  const total = Math.max(result.totalMatches, items.length);
-  const subtitle = total > items.length
-    ? `${items.length} de ${total.toLocaleString("es-CL")} productos en riesgo`
-    : `${total} ${total === 1 ? "producto en riesgo" : "productos en riesgo"}`;
-  // La demanda es lo que convierte la lista en una decisión: sin ella el
-  // operador no sabe cuáles de los 1.016 le duelen.
-  const withDemand =
-    items.filter((item) => typeof item.soldRecently === "number" && item.soldRecently > 0).length;
-  const supplierNames = [
-    ...new Set(
-      items
-        .map((item) => typeof item.supplierName === "string" ? item.supplierName : "")
-        .filter((name) => name.length > 0),
-    ),
-  ];
-  return [card({
-    kind: "inventory",
-    eyebrow: "Inventario",
-    title: "Reponer lo que se está acabando",
-    subtitle,
-    description: total > items.length
-      ? "Se muestran primero los que más se movieron en los últimos 90 días."
-      : "Abre el inventario para revisar existencias y mínimos configurados.",
-    destination: "inventory_products",
-    chips: compact([
-      outOfStock ? `${outOfStock} agotado${outOfStock === 1 ? "" : "s"}` : undefined,
-      lowStock ? `${lowStock} con stock bajo` : undefined,
-      withDemand ? `${withDemand} con venta reciente` : undefined,
-    ]),
-    // El paso siguiente vive donde termina la respuesta. El `id` viene de un
-    // catálogo cerrado que el cliente conoce: el servidor elige CUÁL
-    // continuación ofrecer, nunca redacta el texto que se enviará como
-    // mensaje del operador.
-    optionKind: "follow_up",
-    options: ([
-      supplierNames.length > 0
-        ? {
-          id: "restock_by_supplier",
-          label: "Agrupar el pedido por proveedor",
-          description: supplierNames.length === 1
-            ? `Ordena qué pedirle a ${supplierNames[0]}.`
-            : `Ordena qué pedirle a ${supplierNames.length} proveedores.`,
-        }
-        : undefined,
-      withDemand > 0
-        ? {
-          id: "restock_only_moving",
-          label: "Sólo lo que se vendió",
-          description: "Deja fuera el catálogo que no rotó en 90 días.",
-        }
-        : undefined,
-    ] as readonly (AgentCardOption | undefined)[]).filter(
-      (option): option is AgentCardOption => option !== undefined,
-    ),
-  })];
-}
-
 function expenseCards(items: readonly JsonObject[]): readonly AgentActionCard[] {
   return items.map((item) =>
     card({
@@ -864,6 +794,30 @@ export function jobCardsNamedIn(
   return changed ? Object.freeze(result) : cards;
 }
 
+/// Las opciones fijas de una tarjeta sobran cuando la respuesta trae las suyas,
+/// pensadas para esa pregunta; y al lado del gráfico del período, la tarjeta de
+/// su factura más alta no contesta nada.
+export function cardsBesidePieces(
+  cards: readonly AgentActionCard[],
+  pieces: ReadonlySet<string>,
+  answer = "",
+): readonly AgentActionCard[] {
+  if (pieces.size === 0) return cards;
+  // El mensaje listo ya dice a quién va.
+  const messageReady = answer.includes("```mensaje\n");
+  return Object.freeze(
+    cards.filter((item) =>
+      !(pieces.has("grafico") && item.eyebrow === PERIOD_CARD_EYEBROW) &&
+      !(messageReady && item.optionKind === "whatsapp_freeform")
+    )
+      .map((item) => {
+        if (!pieces.has("opciones") || item.optionKind !== "follow_up") return item;
+        const { options: _fixed, optionKind: _kind, ...rest } = item;
+        return card(rest as AgentActionCard);
+      }),
+  );
+}
+
 export function mergeCards(
   existing: readonly AgentActionCard[],
   additions: readonly AgentActionCard[],
@@ -956,30 +910,6 @@ export function validateStoredCards(value: unknown): readonly AgentActionCard[] 
       optionKind: optionalBounded(item.optionKind, 40),
     });
   }));
-}
-
-function attentionCards(items: readonly JsonObject[]): readonly AgentActionCard[] {
-  const sources = new Set(items.map((item) => optionalText(item, "source")));
-  return [
-    ...(sources.has("workshop")
-      ? [card({
-        kind: "job",
-        eyebrow: "Taller",
-        title: "Revisar trabajos que requieren atención",
-        destination: "workshop_jobs",
-        chips: [],
-      })]
-      : []),
-    ...(sources.has("task")
-      ? [card({
-        kind: "task",
-        eyebrow: "Tareas",
-        title: "Revisar tareas que requieren atención",
-        destination: "tasks",
-        chips: [],
-      })]
-      : []),
-  ];
 }
 
 /// «A quién le compramos esto». La tarjeta responde con la participación del
@@ -1638,7 +1568,7 @@ function salesPeriodCards(items: readonly JsonObject[]): readonly AgentActionCar
   if (!summary || typeof summary.highestInvoiceId !== "string") return [];
   return [card({
     kind: "sales_invoice",
-    eyebrow: "Factura principal del período",
+    eyebrow: PERIOD_CARD_EYEBROW,
     title: text(summary, "highestInvoiceNumber", "Factura"),
     subtitle: optionalText(summary, "highestInvoiceCustomerName"),
     description: join([

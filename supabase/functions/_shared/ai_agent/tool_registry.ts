@@ -916,16 +916,12 @@ const incomingOrdersSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
-const attentionItemsSchema: StrictJsonSchema = {
+const todaySchema: StrictJsonSchema = {
   type: "object",
   properties: {
-    horizon: {
-      type: "string",
-      enum: ["today", "tomorrow"],
-      description: "Día operacional chileno que se debe revisar.",
-    },
+    limit: integerProperty(1, 20, "Cuántas cosas, en orden. Usa 12, o 20 si piden todo."),
   },
-  required: ["horizon"],
+  required: ["limit"],
   additionalProperties: false,
 };
 
@@ -942,23 +938,39 @@ const businessSnapshotSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
-const inventoryRisksSchema: StrictJsonSchema = {
+const stockNeedsSchema: StrictJsonSchema = {
   type: "object",
   properties: {
-    query: optionalQueryProperty(),
-    risk: enumProperty(
-      ["any", "low_stock", "out_of_stock"],
-      "Qué se considera en riesgo. `any` = todo lo que está POR DEBAJO de su " +
-        "mínimo, incluido lo que está en cero: ésta es la respuesta a «qué me " +
-        "falta», «bajo stock mínimo» o «qué tengo que reponer», porque un " +
-        "producto en cero está más bajo su mínimo que uno que aún tiene " +
-        "unidades. `low_stock` = todavía queda stock pero está en o bajo el " +
-        "mínimo; sirve sólo cuando el operador excluye explícitamente lo " +
-        "agotado. `out_of_stock` = exactamente cero.",
+    query: {
+      type: ["string", "null"],
+      minLength: 1,
+      maxLength: 240,
+      description:
+        "Para qué sirve lo que se busca, con las palabras del taller («cámaras 29», «piolas de freno», «lo de RBX»). null para verlo todo.",
+    },
+    scope: enumProperty(
+      ["to_order", "running_out", "shelf", "surplus", "all"],
+      "to_order: lo que falta pedir, con cuántas y cuánto cuesta. running_out: lo que siempre se usa y se acaba, aunque ya venga. shelf: insumos que se miran en el estante y no se cuentan. surplus: lo que sobra. all: todo, para preguntar por algo puntual.",
     ),
-    limit: integerProperty(1, 10, "Máximo seguro de resultados."),
+    limit: integerProperty(1, 20, "Cuántas necesidades. Usa 20."),
   },
-  required: ["query", "risk", "limit"],
+  required: ["query", "scope", "limit"],
+  additionalProperties: false,
+};
+
+const shopManualSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    query: {
+      type: "string",
+      minLength: 1,
+      maxLength: 240,
+      description:
+        "El tema, en pocas palabras: «precio regulación de cambios», «reclamos», «neumáticos 26».",
+    },
+    limit: integerProperty(1, 10, "Cuántas entradas. Usa 4."),
+  },
+  required: ["query", "limit"],
   additionalProperties: false,
 };
 
@@ -1427,15 +1439,21 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
       requiredPermissions: [operationalRead, purchasesRead],
     },
     readTool(
-      "find_inventory_risks",
-      "Detecta productos en riesgo de quiebre. Para «qué me falta», «bajo stock mínimo» o «qué hay que reponer» usa risk=any: lo agotado también está bajo el mínimo y es lo más urgente, así que dejarlo fuera responde de menos. suggestedOrder ya descuenta incomingQuantity, lo que viene en camino de un proveedor; arrivedNotEntered es la parte que ya está en el local en una caja sin ingresar: si hay, primero se ingresa y después se pide. Di que algo ya viene en vez de mandar a pedirlo de nuevo. Al contar «bajo su mínimo» considera sólo los items cuyo minimumStock sea mayor que cero —un producto en cero SIN mínimo configurado está agotado, pero no está bajo un mínimo que nadie definió— y dilo por separado si el operador pregunta por agotados. Reserva low_stock para cuando pide explícitamente lo que todavía tiene unidades, y out_of_stock para lo que está en cero.",
-      inventoryRisksSchema,
+      "list_stock_needs",
+      "Lo que no puede faltar en el taller, por para qué sirve y no por código: cuatro cámaras de marcas distintas que sirven para lo mismo son una sola cosa. Úsala para «qué me falta», «qué hay que pedir o reponer», «qué se está acabando», «qué sobra» y «quedan cámaras 29». Ya descuenta lo que viene en camino y lo que está en una caja sin ingresar, así que no hace falta list_incoming_orders. `group`: falta pedir; justo, para sumar de paso (sólo si igual se le pide a ese proveedor); por mirar en el estante; se acaba; sobra; bien. `orderUnits` es lo que conviene pedir, `orderNet` su costo neto, y `mustOrderCount` con `mustOrderNet` (en la primera fila) el total de lo que de verdad falta. No cubre cascos, accesorios ni bicicletas: para eso, search_inventory.",
+      stockNeedsSchema,
       operationalRead,
     ),
     readTool(
-      "list_attention_items",
-      "Lista entregas y tareas que requieren atención hoy o mañana.",
-      attentionItemsSchema,
+      "list_today",
+      "La lista de «Hoy» del taller, la misma que la app muestra y en el mismo orden: a quién hay que contestarle, qué presupuesto mandar, qué viene a retirarse, qué sigue en el taller, qué pagar, qué pedir y qué viene en camino. Úsala para «qué hago hoy», «qué hay pendiente», «por dónde empiezo» y «qué es lo más urgente». `part` es la sección: no espera, vienen hoy, en el taller, con calma, en camino.",
+      todaySchema,
+      operationalRead,
+    ),
+    readTool(
+      "search_shop_manual",
+      "El manual del taller: cómo se hacen las cosas aquí, qué decidió el dueño y por qué (precios acordados, qué se ofrece y qué no, cómo se compra, garantías, cómo se le habla al cliente). Búscalo antes de contestar cómo se hace algo, cuánto se cobra por costumbre o qué conviene, y antes de recomendar algo distinto. Lo que dijo el dueño manda. Con `confirmed: false` nadie lo ha confirmado: dilo así.",
+      shopManualSchema,
       operationalRead,
     ),
     readTool(
@@ -1494,7 +1512,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "list_incoming_orders",
-      "Lo que ya se le pidió a los proveedores y todavía no entra al stock: cada pedido desde que se hace, aunque se haya hecho en el portal del proveedor y no exista como factura de compra. Llámala SIEMPRE antes de recomendar comprar algo, antes de decir qué falta reponer, y cuando pregunten qué viene, si ya se pidió algo, cuándo llega o cuánto hay que pagarle al transporte: lo que viene en camino no se vuelve a pedir. Trae todos los pedidos con sus líneas; busca tú en `lines` lo que preguntan, porque cada proveedor escribe los nombres a su manera. state: ordered (pedido, sin más señales), ready (el proveedor lo tiene listo), invoiced (facturado), shipping (va en el transporte), arrived (el transporte ya lo entregó en el local y nadie lo ha ingresado: está en una caja, no en el stock; dilo primero, porque es lo que hay que hacer). freightDue es lo que el transporte cobra al entregar, aparte del total. linesComplete=false: el proveedor no mandó el detalle o no cuadra con su total; di que no se sabe todo lo que trae. orderNumber nulo: el transporte avisó un bulto de ese proveedor y todavía no se conoce el pedido. noNewsForAMonth=true: lleva un mes sin ninguna señal; puede que no se haya pagado o que no venga, no lo cuentes como seguro.",
+      "Lo que ya se le pidió a los proveedores y todavía no entra al stock: cada pedido desde que se hace, aunque se haya hecho en el portal del proveedor y no exista como factura de compra. Llámala antes de recomendar comprar algo (menos con list_stock_needs, que ya lo descuenta) y cuando pregunten qué viene, si ya se pidió algo, cuándo llega o cuánto hay que pagarle al transporte: lo que viene en camino no se vuelve a pedir. Trae todos los pedidos con sus líneas; busca tú en `lines` lo que preguntan, porque cada proveedor escribe los nombres a su manera. state: ordered (pedido, sin más señales), ready (el proveedor lo tiene listo), invoiced (facturado), shipping (va en el transporte), arrived (el transporte ya lo entregó en el local y nadie lo ha ingresado: está en una caja, no en el stock; dilo primero, porque es lo que hay que hacer). freightDue es lo que el transporte cobra al entregar, aparte del total. linesComplete=false: el proveedor no mandó el detalle o no cuadra con su total; di que no se sabe todo lo que trae. orderNumber nulo: el transporte avisó un bulto de ese proveedor y todavía no se conoce el pedido. noNewsForAMonth=true: lleva un mes sin ninguna señal; puede que no se haya pagado o que no venga, no lo cuentes como seguro.",
       incomingOrdersSchema,
       purchasesRead,
     ),
@@ -1512,7 +1530,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "analyze_sales_period",
-      "Calcula sobre un intervalo inclusivo de fechas del negocio cuántas facturas se emitieron o recibieron cobros, el monto total, la factura de mayor monto Y el desglose por cliente del período: cuántos clientes distintos, quién encabeza con su monto y número de facturas, y el top 5 en topCustomers. Con eso responde también «quién me compró más», «mi mejor cliente del mes» o cualquier ranking por cliente: no hace falta ninguna otra herramienta ni declarar que falta una. collected usa eventos reales de sales_payments y cuenta facturas distintas; no infiere cobro desde el estado de la factura. Trae además la otra base del mismo período (otherBasis, otherBasisInvoiceCount, otherBasisEventCount, otherBasisTotalAmount): lo cobrado si pediste lo emitido, y al revés.",
+      "Calcula sobre un intervalo inclusivo de fechas del negocio cuántas facturas se emitieron o recibieron cobros, el monto total, la factura de mayor monto Y el desglose por cliente del período: cuántos clientes distintos, quién encabeza con su monto y número de facturas, y el top 5 en topCustomers. Con eso responde también «quién me compró más», «mi mejor cliente del mes» o cualquier ranking por cliente: no hace falta ninguna otra herramienta ni declarar que falta una. collected usa eventos reales de sales_payments y cuenta facturas distintas; no infiere cobro desde el estado de la factura. Trae además la otra base del mismo período (otherBasis, otherBasisInvoiceCount, otherBasisEventCount, otherBasisTotalAmount): lo cobrado si pediste lo emitido, y al revés; cuánto llevaba el período anterior a la misma altura (previousTotalAmount, entre previousStartDate y previousEndDate; null si el ERP todavía no anotaba todo en ese tiempo: entonces no compares); y cómo se repartió, en `chartPoints` (fecha|monto por día, semana o mes), con `chart`, el nombre con que se dibuja.",
       salesPeriodSchema,
       salesRead,
     ),

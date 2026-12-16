@@ -1,7 +1,7 @@
 begin;
 select no_plan();
 
--- Lo que no puede faltar (20261216190000, 20261216193000 y 20261216201500): qué sirve para lo mismo, cuánto se
+-- Lo que no puede faltar (20261216190000, 20261216193000, 20261216201500 y 20261216220000): qué sirve para lo mismo, cuánto se
 -- va, cuánto falta y quién puede decidirlo. Necesita la forma de producción:
 -- scripts/db/test_production_shape.sh. Todo inventado.
 
@@ -21,10 +21,11 @@ select is((select string_agg(f || ': ' || r, ', ' order by f, r)
        'stock_need_asks_open_internal(uuid)', 'stock_need_ask_sent_internal(uuid, uuid, timestamptz)', 'stock_need_ask_v1(uuid, jsonb, uuid)', 'stock_need_ask_cancel_v1(uuid[])',
        'stock_needs_now_internal(uuid)', 'agent_today_stock_internal(uuid, uuid, timestamptz)',
        'agent_today_list_internal(uuid, uuid, timestamptz)', 'stock_needs_v1()',
-       'stock_need_decide_v1(text, text, integer, text)', 'stock_need_check_v1(text, text)']) f
+       'stock_need_decide_v1(text, text, integer, text)', 'stock_need_check_v1(text, text)',
+       'assistant_list_stock_needs_v1(text, text, integer)']) f
     cross join unnest(array['anon', 'authenticated', 'service_role']) r
     where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')),
-  'stock_need_ask_cancel_v1(uuid[]): authenticated, stock_need_ask_v1(uuid, jsonb, uuid): authenticated, stock_need_check_v1(text, text): authenticated, stock_need_decide_v1(text, text, integer, text): authenticated, stock_needs_v1(): authenticated, supplier_incoming_products_internal(uuid): service_role',
+  'assistant_list_stock_needs_v1(text, text, integer): authenticated, stock_need_ask_cancel_v1(uuid[]): authenticated, stock_need_ask_v1(uuid, jsonb, uuid): authenticated, stock_need_check_v1(text, text): authenticated, stock_need_decide_v1(text, text, integer, text): authenticated, stock_needs_v1(): authenticated, supplier_incoming_products_internal(uuid): service_role',
   'el equipo mira, decide y anota lo que vio; lo demás es interno');
 
 -- 2. Qué sirve para lo mismo. Manda la ficha; el nombre responde si falta.
@@ -329,8 +330,29 @@ select is((select string_agg(k, ',' order by k) from unnest(array['questions', '
 select is((select count(*)::integer from jsonb_array_elements(public.stock_needs_v1()->'needs')), 5, 'la pantalla trae las cinco');
 select is((select jsonb_array_length(n.value->'products') from jsonb_array_elements(public.stock_needs_v1()->'needs') n
             where n.value->>'key' = 'camara:29:auto'), 2, 'con los productos que sirven para lo mismo');
+
+-- El asistente contesta con esta misma lista (20261216220000), en renglones.
+create function pg_temp.dice(p_query text, p_scope text) returns text language sql as $$
+  select string_agg(concat_ws(' | ', i->>'need', i->>'group', i->>'detail', i->>'orderUnits', i->>'orderNet', i->>'product', i->>'supplierName',
+                              i->>'mustOrderCount', i->>'mustOrderNet'), E'\n' order by n)
+    from jsonb_array_elements(public.assistant_list_stock_needs_v1(p_query, p_scope, 20)->'items') with ordinality t(i, n) $$;
+select is(pg_temp.dice(null, 'to_order'),
+$pedir$Cámara 20, válvula auto | falta pedir | no queda, sólo a pedido | 3 | 0 | 2 | 18900
+Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte
+Cámara 26, válvula auto | justo, para sumar de paso | quedan 5, se van 3 al mes, alcanza para 7 semanas | 1 | 1900 | Cámara 26 X 1.50/2.20 V/AUTO | Distribuidora Sur$pedir$,
+  'lo que falta pedir, con el total en la primera');
+select is(pg_temp.dice('cámaras 29', 'all'),
+  'Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte | 1 | 18900',
+  'se busca como se pregunta');
+select is(pg_temp.dice('piolas de freno', 'all'), 'Piola de freno | bien | visto: harto, se van 0,5 al mes | 0 | 0 | 0 | 0',
+  'una piola se mira, no se cuenta');
+select is(pg_temp.dice(null, 'surplus'),
+  'Eje trasero perforado | sobra | quedan 40, se van 0,3 al mes, alcanza para 11 años, se usa a veces | 0 | 0 | 0 | 0', 'lo que sobra');
+select is(pg_temp.dice('casco', 'all'), null, 'lo que no es una necesidad no se inventa');
+select throws_ok($$select public.assistant_list_stock_needs_v1(null, 'todo', 20)$$, '22023', null, 'sólo lo conocido');
 select pg_temp.soy('5e7e0000-0000-4000-8000-000000000093');
 select is(public.stock_needs_v1()->'needs', '[]'::jsonb, 'el taller de al lado no ve nada de esto');
+select is(public.assistant_list_stock_needs_v1(null, 'all', 20)->>'status', 'verifiedEmpty', 'ni su asistente');
 select throws_ok($$select public.stock_need_decide_v1('camara:29:auto', 'order')$$, '22023', 'stock_need_unknown', 'ni puede decidirlo');
 select set_config('request.jwt.claims', '{}', true), set_config('request.jwt.claim.sub', '', true);
 select throws_ok($$select public.stock_needs_v1()$$, '42501', 'stock_needs_forbidden', 'sin sesión no hay pantalla');

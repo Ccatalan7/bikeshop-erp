@@ -1,7 +1,8 @@
 begin;
 select no_plan();
 
--- 20261215080000: cinco cifras del asistente contra lo que muestra el ERP.
+-- 20261215080000: cinco cifras del asistente contra lo que muestra el ERP; y la
+-- forma de las ventas de 20261216220000.
 -- Todo sintético.
 insert into public.tenants (id, shop_name, owner_email, timezone, is_active) values
   ('a1980000-0000-4000-8000-000000000001', 'Cifras A', 'cifras-a@example.invalid', 'America/Santiago', true),
@@ -37,6 +38,12 @@ insert into public.sales_invoices (id, tenant_id, invoice_number, customer_name,
   ('a1980000-0000-4000-8000-000000000203', 'a1980000-0000-4000-8000-000000000002', 'CIF-3', 'Ajena',
    now(), 'paid', 10000, 10000, 0,
    '[{"product_id":"a1980000-0000-4000-8000-000000000101","quantity":1}]');
+-- Ventas de antes, para la forma del período y su comparación (20261216220000).
+insert into public.sales_invoices (tenant_id, invoice_number, customer_name, date, status, subtotal, total, balance, items)
+select 'a1980000-0000-4000-8000-000000000001', 'CIF-V' || v.days, 'Persona Cifras',
+       (public.tenant_business_date('a1980000-0000-4000-8000-000000000001') - v.days + time '12:00') at time zone 'America/Santiago',
+       'paid', v.amount, v.amount, 0, '[]'::jsonb
+  from (values (1, 5000), (2, 7000), (8, 11000), (9, 13000), (200, 1000)) v(days, amount);
 -- La línea del trabajo facturado y un presupuesto que nadie aprobó.
 insert into public.mechanic_jobs (id, tenant_id, customer_id, job_number, status, invoice_id) values
   ('a1980000-0000-4000-8000-000000000301', 'a1980000-0000-4000-8000-000000000001',
@@ -102,6 +109,20 @@ select is(public.assistant_analyze_sales_period_v2('collected', 'relative', 'tod
     #>>'{items,0,otherBasisInvoiceCount}', '1', 'la otra base del período tampoco la cuenta');
 select is(public.assistant_analyze_sales_period_v2('issued', 'relative', 'today', null, null, 'cancelled')
     #>>'{items,0,totalAmount}', '20000.00', 'la anulada sigue saliendo cuando se pide');
+
+create function pg_temp.ventas(p_days integer, p_status text default 'any') returns jsonb language sql as $$
+  select public.assistant_analyze_sales_period_v3('issued', 'absolute', null,
+    (public.tenant_business_date('a1980000-0000-4000-8000-000000000001') - p_days)::text,
+    public.tenant_business_date('a1980000-0000-4000-8000-000000000001')::text, p_status)#>'{items,0}' $$;
+select is((select string_agg(split_part(p, '|', 2), ' ') from jsonb_array_elements_text(pg_temp.ventas(2)->'chartPoints') p), '7000 5000 30000',
+  'la forma del período: cada día con lo suyo, sin la anulada');
+select is((select sum(split_part(p, '|', 2)::numeric) from jsonb_array_elements_text(pg_temp.ventas(2)->'chartPoints') p),
+  (pg_temp.ventas(2)->>'totalAmount')::numeric, 'y suma lo mismo que el total');
+select is((pg_temp.ventas(2)->>'previousTotalAmount')::numeric, 24000::numeric, 'contra los mismos días de la semana anterior');
+select is(pg_temp.ventas(2, 'cancelled')->>'previousTotalAmount', '0', 'con el mismo filtro');
+select is(public.assistant_analyze_sales_period_v3('issued', 'relative', 'today', null, null, 'any')#>>'{items,0,totalAmount}',
+  public.assistant_analyze_sales_period_v2('issued', 'relative', 'today', null, null, 'any')#>>'{items,0,totalAmount}', 'las cifras de siempre no cambian');
+select is(pg_temp.ventas(200)->>'previousTotalAmount', null, 'antes de la primera venta anotada no hay con qué comparar');
 
 select is((public.assistant_search_purchase_invoices_v1('', 5, 'today')#>>'{items,0,matchedTotal}')::numeric, 1000::numeric,
   'el total de compras no suma el borrador ni la anulada');

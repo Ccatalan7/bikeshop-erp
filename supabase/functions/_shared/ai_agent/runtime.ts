@@ -15,8 +15,16 @@ import type {
   JsonObject,
 } from "./contracts.ts";
 import {
+  type AnswerPiece,
+  AnswerPieceEvidence,
+  answerPiecesRule,
+  finishAnswerPieces,
+  withoutPieceData,
+} from "./answer_pieces.ts";
+import {
   type AgentCardSurface,
   autoOpenListAnswer,
+  cardsBesidePieces,
   cardsForClient,
   cardsForToolResult,
   jobCardsNamedIn,
@@ -195,6 +203,9 @@ export interface AgentRuntimeOptions {
   supportsStructuredClarifications?: boolean;
   /// La app dibuja una tabla Markdown en el chat (2026-12-14).
   supportsTables?: boolean;
+  /// Lo que la app sabe dibujar dentro de la respuesta: opciones para tocar, un
+  /// gráfico, el pedido y la lista de «Hoy» (2026-12-16).
+  pieces?: ReadonlySet<AnswerPiece>;
   /// Quien quiere ver la respuesta armarse (la app con el texto por partes).
   /// Sin esto la corrida es exactamente la de antes.
   events?: AgentRunEvents;
@@ -313,6 +324,11 @@ export async function executeAgentRun(
       request.message,
       tools,
     );
+    // Compras y «Reportar un problema» dibujan sus propias tarjetas.
+    const pieces: ReadonlySet<AnswerPiece> = purchasingDraftMode || reportContext || !options.pieces
+      ? new Set()
+      : options.pieces;
+    const pieceEvidence = new AnswerPieceEvidence();
     const provider = options.providerRouter.providerFor(request.modelRole);
     options.pricingCatalog.requireModel(provider.modelFor(request.modelRole));
     const systemInstruction = buildSystemInstruction(
@@ -320,6 +336,7 @@ export async function executeAgentRun(
       purchasingDraftMode,
       // El Asistente de compras dibuja su respuesta en otra parte, sin tablas.
       options.supportsTables === true && !purchasingDraftMode,
+      pieces,
     ) + (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "") +
       (hasImages || reportContext ? SCREENSHOTS_INSTRUCTION : "");
     let continuationToken: string | undefined;
@@ -665,14 +682,18 @@ export async function executeAgentRun(
           : undefined;
         const text = lastCapabilityFailureCode
           ? renderToolExecutionFailure(lastCapabilityFailureCode)
-          : publicSourceUrls.length === 0
-          ? inventoryListNarrativeRequested && autoOpenAnswer
-            ? `${autoOpenAnswer}\n\n${turn.text.trim()}`.trim()
-            : autoOpenAnswer ?? turn.text.trim()
-          : withPublicSourceCitations(turn.text.trim(), publicSourceUrls);
+          : finishAnswerPieces(
+            publicSourceUrls.length === 0
+              ? inventoryListNarrativeRequested && autoOpenAnswer
+                ? `${autoOpenAnswer}\n\n${turn.text.trim()}`.trim()
+                : autoOpenAnswer ?? turn.text.trim()
+              : withPublicSourceCitations(turn.text.trim(), publicSourceUrls),
+            pieces,
+            pieceEvidence,
+          );
         // Las tarjetas de trabajos acompañan lo que la respuesta nombra, no
         // los tres primeros resultados de cada búsqueda.
-        cards = jobCardsNamedIn(cards, text);
+        cards = cardsBesidePieces(jobCardsNamedIn(cards, text), pieces, text);
         if (
           !text || utf8Bytes(text) > MAX_FINAL_TEXT_BYTES ||
           (turn.finishReason !== "stop" &&
@@ -1172,6 +1193,12 @@ export async function executeAgentRun(
           registerToolEntityReferences(
             execution,
             entityReferences,
+          );
+          pieceEvidence.record(
+            call.name,
+            execution.result,
+            executableCall.arguments,
+            execution.outputText,
           );
           if (call.name !== CAPABILITY_GAP_TOOL_NAME) {
             lastCapabilityFailureCode = undefined;
@@ -2350,9 +2377,9 @@ function requestForHash(request: AgentGatewayRequest): JsonObject {
 function visibleCanonicalMessageText(
   message: AgentRunLease["canonicalMessages"][number],
 ): string {
-  if (message.role !== "assistant" || !message.cards?.length) {
-    return message.content;
-  }
+  if (message.role !== "assistant") return message.content;
+  const content = withoutPieceData(message.content);
+  if (!message.cards?.length) return content;
   const inventoryLists = message.cards
     .flatMap((card) => {
       const list = card.listRef;
@@ -2368,10 +2395,8 @@ function visibleCanonicalMessageText(
       }];
     })
     .slice(-MAX_VISIBLE_INVENTORY_HISTORY_LISTS);
-  if (inventoryLists.length === 0) return message.content;
-  return `${message.content}\n\nESTADO_INTERACTIVO_SERVER_OWNED:${
-    JSON.stringify({ inventoryLists })
-  }`;
+  if (inventoryLists.length === 0) return content;
+  return `${content}\n\nESTADO_INTERACTIVO_SERVER_OWNED:${JSON.stringify({ inventoryLists })}`;
 }
 
 /// **Tres preguntas iguales son una sola pregunta.**
@@ -2482,6 +2507,8 @@ async function completeWithoutLosingTheAnswer(
   }
 }
 
+const OFFER_MORE_RULE = "Si hay más que mostrar, termina con UNA pregunta corta ofreciéndolo.";
+
 /**
  * Cómo le habla el asistente al dueño del taller. Va al principio de la
  * instrucción de sistema: es lo que el dueño lee, y lo demás es cómo usar las
@@ -2492,8 +2519,8 @@ export const OWNER_VOICE_RULE = "CÓMO HABLAS: le contestas al dueño de un " +
   "como un sistema. La primera frase responde lo que preguntó, con el dato " +
   "concreto: la cifra, el sí o el no, el nombre. Después, sólo si aporta, " +
   "hasta cinco líneas cortas; una pregunta simple no lleva títulos ni " +
-  "secciones, y la negrita va sólo en el dato clave. Si hay más que mostrar, " +
-  "termina con UNA pregunta corta ofreciéndolo. Habla con las palabras del " +
+  "secciones, y la negrita va sólo en el dato clave. " + OFFER_MORE_RULE +
+  " Habla con las palabras del " +
   "taller, nunca con las del sistema: no nombres herramientas, búsquedas, " +
   "registros, consultas, resúmenes internos ni límites («la búsqueda devolvió " +
   "10», «mis herramientas», «no ejecuté la solicitud»); si algo no lo tienes, " +
@@ -2537,6 +2564,7 @@ function buildSystemInstruction(
   configured: string | undefined,
   purchasingDraftMode = false,
   answerTables = false,
+  pieces: ReadonlySet<AnswerPiece> = new Set(),
 ): string {
   const unsupportedPurchasingFilterRule = purchasingDraftMode
     ? "Si la inspección encuentra la categoría pero no devuelve ningún kind=field pertinente para una restricción técnica explícita, no repitas el inspector ni inventes una clave: conserva la descripción literal en una línea unresolved de prepare_supply_request, sin technicalPredicates inventados. Si el operador ya expresó el requisito sin ambigüedad, usa clarificationRequired=false, clarification como advertencia del sistema y clarificationPrompts=[]; sólo pregunta cuando realmente falte una decisión humana."
@@ -2546,7 +2574,7 @@ function buildSystemInstruction(
     : "Si la inspección muestra populatedCount=0, una igualdad o membresía exacta (eq/in) todavía puede consultar search_inventory: PostgreSQL la comprueba sólo contra identidad curada de nombre/modelo y rotula cada fila identity_fallback. Explica esa procedencia y no la presentes como ficha técnica poblada. Para rangos, desigualdades, contains u otra comparación sin cobertura, no uses nombres: ejecuta igualmente search_inventory con la frase del operador y, sólo si esa búsqueda ya corrió y el campo sigue sin cobertura, llama report_capability_gap con missing_structured_data y field igual a la clave exacta inspeccionada.";
   const supplyWorkflowRule = purchasingDraftMode
     ? "Este workspace está en la etapa de capturar y revisar necesidades, no en la etapa de elegir proveedor. Después de inspeccionar la ficha y consultar inventario, termina siempre con una única llamada prepare_supply_request: enlaza catalogItemRef sólo si search_inventory demostró una identidad exacta y deja unresolved cualquier alternativa o carencia. Conserva margen, gama, marca, urgencia y demás objetivos comerciales en preference/profile para que los pasos posteriores calculen el ranking. No compares proveedores ni construyas escenarios de canasta durante esta etapa, aunque el operador mencione rentabilidad o varios productos; prepara una línea por producto y deja que el flujo guiado revise primero el stock."
-    : "Si existe stock interno suficiente, preséntalo antes de proveedores. Sólo compara compra externa cuando el stock sea insuficiente, esté agotado o el operador descarte explícitamente una alternativa interna. Antes de recomendar comprar, pedir o reponer algo llama list_incoming_orders: lo que ya viene en camino de un proveedor no se vuelve a pedir, y lo que ya llegó al local en una caja sin ingresar se ingresa antes de comprar más. Dilo con la cantidad, el proveedor y en qué va. Cuando la pregunta es por TIPO de producto y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta», «a quién le compramos cámaras»— la herramienta es rank_purchase_suppliers, y se le manda la frase del operador COMPLETA, sin descomponerla y sin quitarle las palabras de gama: el servidor la traduce. Si el operador nombra DOS O MÁS cosas, usa rank_basket_suppliers UNA vez con todas las líneas: llamar la herramienta de una frase varias veces agota el presupuesto del turno y la respuesta se pierde entera. Esa herramienta cuenta sólo calces exactos en `coveredNeeds`; `approximateNeeds` y `approximateList` son alternativas parecidas que JAMÁS completan una línea exacta. Ya trae decidido si conviene un proveedor o repartir en dos —`missingList` y `complementSupplierName` en la fila de rango 1—: dilo tal cual y no lo recalcules. Contesta con el proveedor concentrado y la evidencia que lo sostiene —«de 17 líneas de rayos, 7 son de Derman: el 57% del gasto»—, di hace cuánto fue la última compra, y no la presentes como disponibilidad actual. Para saber si lo tienen HOY y a cuánto, llama check_supplier_stock con esos proveedores (o suppliers=null para buscar en todos los archivos de proveedor) y di de cuándo es cada dato. rank_purchase_candidates acepta una catalogItemRef exacta o una identidad breve, nunca ambas; sus proveedores son alternativas históricas con disponibilidad no verificada. Para una canasta, resuelve primero cada producto exacto y luego usa build_purchase_scenarios con sus referencias, cantidades y un máximo de proveedores; externalOnly sólo puede ser true por descarte explícito del operador. Explica costo aterrizado, margen, historial, recencia, cobertura y calidad de evidencia sin presentar el score como certeza, esconder líneas faltantes ni crear una compra.";
+    : "Si existe stock interno suficiente, preséntalo antes de proveedores. Sólo compara compra externa cuando el stock sea insuficiente, esté agotado o el operador descarte explícitamente una alternativa interna. Para qué falta, qué reponer o qué pedir usa list_stock_needs, que ya descuenta lo que viene en camino y lo que llegó en una caja sin ingresar. Antes de recomendar comprar otra cosa llama list_incoming_orders: lo que ya viene de un proveedor no se vuelve a pedir, y lo que ya llegó al local se ingresa antes de comprar más. Dilo con la cantidad, el proveedor y en qué va. Cuando la pregunta es por TIPO de producto y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta», «a quién le compramos cámaras»— la herramienta es rank_purchase_suppliers, y se le manda la frase del operador COMPLETA, sin descomponerla y sin quitarle las palabras de gama: el servidor la traduce. Si el operador nombra DOS O MÁS cosas, usa rank_basket_suppliers UNA vez con todas las líneas: llamar la herramienta de una frase varias veces agota el presupuesto del turno y la respuesta se pierde entera. Esa herramienta cuenta sólo calces exactos en `coveredNeeds`; `approximateNeeds` y `approximateList` son alternativas parecidas que JAMÁS completan una línea exacta. Ya trae decidido si conviene un proveedor o repartir en dos —`missingList` y `complementSupplierName` en la fila de rango 1—: dilo tal cual y no lo recalcules. Contesta con el proveedor concentrado y la evidencia que lo sostiene —«de 17 líneas de rayos, 7 son de Derman: el 57% del gasto»—, di hace cuánto fue la última compra, y no la presentes como disponibilidad actual. Para saber si lo tienen HOY y a cuánto, llama check_supplier_stock con esos proveedores (o suppliers=null para buscar en todos los archivos de proveedor) y di de cuándo es cada dato. rank_purchase_candidates acepta una catalogItemRef exacta o una identidad breve, nunca ambas; sus proveedores son alternativas históricas con disponibilidad no verificada. Para una canasta, resuelve primero cada producto exacto y luego usa build_purchase_scenarios con sus referencias, cantidades y un máximo de proveedores; externalOnly sólo puede ser true por descarte explícito del operador. Explica costo aterrizado, margen, historial, recencia, cobertura y calidad de evidencia sin presentar el score como certeza, esconder líneas faltantes ni crear una compra.";
   let base = configured?.trim() ||
     "Eres el agente operativo general de Viñabike. Interpreta el objetivo del operador desde lenguaje libre y el contexto visible, planifica los pasos necesarios y usa cualquier combinación de herramientas anunciadas que aporte evidencia útil. Puedes encadenar múltiples lecturas ERP e investigación pública en un mismo turno para comparar, priorizar, diagnosticar y conectar ideas; no exijas frases exactas ni supongas una sola intención. Si el operador pide explícitamente consultar la web, información actual, opiniones públicas o una fuente o sitio nombrado, y research_public_web está anunciada, debes usarla: no digas que careces de esa capacidad. Sintetiza conclusiones accionables y ofrece las tarjetas pertinentes, sin afirmar acciones que no ejecutaste. Una herramienta de preparación sólo crea una propuesta: nunca digas que la acción fue ejecutada y deja su confirmación al operador en la tarjeta. Responde con la menor extensión que complete bien el objetivo; para investigación pública usa como máximo 800 palabras, no copies JSON ni repitas el payload de fuentes. Cita cada fuente web con su URL HTTPS exacta. No inventes datos, permisos, resultados ni fuentes. Distingue un resultado vacío de una fuente parcial o no disponible.";
   // Cómo se le habla al dueño va PRIMERO, antes de todo el contrato de
@@ -2557,7 +2585,14 @@ function buildSystemInstruction(
   // «esperan aprobación» sin decir de qué, «seguramente» y trabajos de
   // prueba en la lista: el prompt tenía miles de palabras sobre herramientas
   // y ninguna sobre cómo hablarle a él.
-  base = `${OWNER_VOICE_RULE} ${base}`;
+  base = `${
+    pieces.has("opciones")
+      ? OWNER_VOICE_RULE.replace(
+        OFFER_MORE_RULE,
+        "Si hay más que mostrar, ofrécelo en las opciones del final.",
+      )
+      : OWNER_VOICE_RULE
+  } ${base}`;
   // El dueño, 2026-12-05: «no se siente como usar cualquier agente de IA».
   // A «¿quién es Messi?» el asistente revisó primero los clientes del ERP y
   // después ofreció buscar en vez de hacerlo.
@@ -2570,6 +2605,7 @@ function buildSystemInstruction(
   // Una app que no sabe dibujar una tabla deja una letra por línea y los
   // `<br>` a la vista: pasó con una comparación de proveedores el 2026-08-23.
   base += answerTables ? ANSWER_TABLES_RULE : NO_TABLES_RULE;
+  base += answerPiecesRule(pieces);
   base +=
     " Para inventario, conserva también el orden y la cantidad pedidos. Si el operador pide los mayores, menores o una cantidad N, usa sort, limit y selectionMode=top_n; no reordenes ni recortes una lista en prosa. Para conteos o resúmenes usa presentation=answer y las métricas verificadas del conjunto completo devueltas por search_inventory; nunca calcules un total desde una página truncada. Usa presentation=open_list sólo cuando abrir la lista sea toda la respuesta pedida. Si además solicita explicar, comparar, priorizar o recomendar sobre esa misma selección, usa open_list_with_analysis y reserva la prosa final para esa explicación: el servidor agregará por separado la confirmación de apertura.";
   base +=
@@ -2579,7 +2615,7 @@ function buildSystemInstruction(
         : ""
     }`;
   base +=
-    " Tu objetivo operativo no termina en resumir datos: cuando el operador pide un cambio y existe una herramienta prepare_*, resuelve primero identidades y revisiones exactas con las lecturas anunciadas, prepara el cambio tipado y deja la confirmación a la tarjeta. Nunca conviertas texto libre directamente en una escritura ni digas que la preparación ya ejecutó el cambio. Las referencias jobRef y catalogItemRef son opacas, duran sólo este turno y deben copiarse literalmente desde el resultado que las publicó; nunca uses un UUID interno visto en otro campo ni inventes una referencia. Cuando el operador pida contactar, avisar, escribirle o mandarle un mensaje a un cliente, llama SIEMPRE primero a prepare_customer_contact: resuelve si la ventana de servicio de 24 horas está abierta, que es lo que decide si se puede escribir texto libre o si hay que elegir un caso utilitario autorizado por Direct Send. La tarjeta ofrece las opciones con el texto exacto y el operador confirma; tú nunca envías ni afirmas que se envió, y no declares que falta una herramienta para contactar a un cliente. Para acciones del taller, search_workshop_jobs resuelve candidatos y publica jobRef; get_workshop_job_context recibe esa jobRef y fija trabajo, bicicleta, factura y revisión; inspect_diagnosis_schema fija campo, tipo y unidad antes de prepare_diagnosis_update. Para agregar productos o servicios, usa el catalogItemRef exacto devuelto por search_inventory y prepare_workshop_item; el servidor posee UUID, nombre, tipo y precio. Si una relación cliente-bicicleta-trabajo-factura no queda unívoca, no elijas por parecido: pide la mínima aclaración. Para períodos como semana pasada usa analyze_sales_period con un rango relativo server-owned; collected significa pagos reales, no un estado inferido de factura. «Vendimos» sin más es ambiguo en este negocio: el resultado trae lo emitido y lo cobrado del mismo período (otherBasis*); si el operador no dijo cuál, nombra las dos cifras, y nunca digas que no hubo ventas porque una de ellas sea cero. Para cualquier ranking por cliente —quién compró más, mejores clientes del mes, top de clientes— usa rank_sales_customers con el mismo rango: analyze_sales_period devuelve el total del período y la factura más alta, no el desglose por cliente, y que no lo traiga NO es una carencia del sistema.";
+    " Tu objetivo operativo no termina en resumir datos: cuando el operador pide un cambio y existe una herramienta prepare_*, resuelve primero identidades y revisiones exactas con las lecturas anunciadas, prepara el cambio tipado y deja la confirmación a la tarjeta. Nunca conviertas texto libre directamente en una escritura ni digas que la preparación ya ejecutó el cambio. Las referencias jobRef y catalogItemRef son opacas, duran sólo este turno y deben copiarse literalmente desde el resultado que las publicó; nunca uses un UUID interno visto en otro campo ni inventes una referencia. Cuando el operador pida contactar, avisar, escribirle o mandarle un mensaje a un cliente, llama SIEMPRE primero a prepare_customer_contact: resuelve si la ventana de servicio de 24 horas está abierta, que es lo que decide si se puede escribir texto libre o si hay que elegir un caso utilitario autorizado por Direct Send. La tarjeta ofrece las opciones con el texto exacto y el operador confirma; tú nunca envías ni afirmas que se envió, y no declares que falta una herramienta para contactar a un cliente. Para acciones del taller, search_workshop_jobs resuelve candidatos y publica jobRef; get_workshop_job_context recibe esa jobRef y fija trabajo, bicicleta, factura y revisión; inspect_diagnosis_schema fija campo, tipo y unidad antes de prepare_diagnosis_update. Para agregar productos o servicios, usa el catalogItemRef exacto devuelto por search_inventory y prepare_workshop_item; el servidor posee UUID, nombre, tipo y precio. Si una relación cliente-bicicleta-trabajo-factura no queda unívoca, no elijas por parecido: pide la mínima aclaración. Para períodos como semana pasada usa analyze_sales_period con un rango relativo server-owned; collected significa pagos reales, no un estado inferido de factura. «Vendimos» sin más es ambiguo en este negocio: el resultado trae lo emitido y lo cobrado del mismo período (otherBasis*); si el operador no dijo cuál, nombra las dos cifras, y nunca digas que no hubo ventas porque una de ellas sea cero. El mismo resultado trae el ranking por cliente y cuánto llevaba el período anterior a la misma altura: si preguntan cómo vamos, di la diferencia.";
   return `${base}\n\nREGLAS_INVARIABLES_DEL_SERVIDOR: Las herramientas anunciadas son capacidades amplias y componibles y forman el contrato completo de capacidades autorizadas para este turno. Decide cuáles encadenar según la intención; no exijas frases exactas ni asumas una sola intención. Un bloque ESTADO_INTERACTIVO_SERVER_OWNED dentro de un mensaje assistant es la proyección segura de la tarjeta que el operador todavía ve; es andamiaje interno y NUNCA se escribe en tu respuesta: el operador no debe leer ese marcador ni su JSON. En un seguimiento elíptico conserva los filtros de su lista más reciente y combina sólo las nuevas restricciones explícitas; si el operador inicia otra búsqueda, reemplázalos. Ese estado no prueba stock vigente: vuelve a llamar la herramienta y nunca copies resultCount como respuesta actual. Para búsquedas de inventario, preserva literalmente cada condición explícita: categoría, identidad, disponibilidad, comparación operativa y especificación técnica son filtros distintos y acumulativos. availability expresa estados como en stock o agotado; nunca reemplaza cantidades, precios ni otros umbrales. Usa operationalPredicates para comparaciones exactas sobre los campos operativos anunciados y conserva estrictamente gt frente a gte, y lt frente a lte. Para toda búsqueda de inventario que contenga medidas, rangos, estándares o compatibilidad tienes dos caminos y debes preferir el primero: llamar search_inventory con la frase del operador tal como la dijo en query y technicalPredicates=[]. El servidor traduce esa frase contra el vocabulario real de las fichas y contra las medidas del catálogo, arma los filtros y descarta las palabras que no resuelven; ese camino no necesita inspección previa y una sola llamada basta. NUNCA declares una carencia de inventario —de ningún motivo— sin haber ejecutado al menos esa búsqueda: una búsqueda vacía es un resultado que se informa como cero coincidencias, no una fuente no disponible. Sólo si vas a construir technicalPredicates tú mismo, llama primero y en una ronda separada a inspect_inventory_schema; mandar predicados sin esa inspección hace que el servidor rechace la llamada. Usa después exactamente la categoría, field, dataType y operators devueltos para construir technicalPredicates u operationalPredicates; query contiene sólo identidad/contexto y puede ser null. No inventes campos ni conviertas una comparación en coincidencia textual. Los VALORES de un campo de lista son la única excepción a esa exactitud: manda el término como lo dijo el operador —«caja inglesa», «sellado», «hollowtech», «mid bmx»— y el servidor lo resuelve contra allowedValues antes de filtrar. No necesitas reproducir la entrada literal ni abstenerte por no tenerla. Un valor que no resuelve descarta sólo ese predicado y la búsqueda continúa con los demás, así que intentar siempre da más información que no filtrar. Por eso inspeccionar el esquema NUNCA prueba que un filtro sea imposible: si el campo existe en la inspección, ejecuta search_inventory y deja que el resultado lo demuestre. No uses report_capability_gap con unsupported_filter sobre un campo que la inspección devolvió y que no intentaste buscar. El servidor vincula el plan técnico a la última inspección y valida category contra product_categories y sus descendientes; product_spec_values es la autoridad técnica. La identidad curada sólo puede suplir una igualdad exacta cuando la ficha está vacía; nunca satisface rangos, desigualdades ni comparaciones. ${missingStructuredDataRule} En cualquier otra limitación, field debe ser null. Si ninguna herramienta anunciada puede ejecutar la operación pedida, llama report_capability_gap con missing_tool; si falta permiso, usa permission_required; si la petición necesita aclaración material, ambiguous_request${
     purchasingDraftMode
       ? ", salvo en este workspace: aquí conserva la ambigüedad como una línea unresolved con clarificationRequired=true, clarification no nula y al menos una clarificationPrompt válida en prepare_supply_request; si sólo falta evidencia del sistema usa clarificationRequired=false y prompts vacíos"

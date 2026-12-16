@@ -1,5 +1,6 @@
 import {
   autoOpenListAnswer,
+  cardsBesidePieces,
   cardsForClient,
   cardsForToolResult,
   jobCardsNamedIn,
@@ -545,29 +546,14 @@ Deno.test("inventory empty and truncated result sets remain truthful", () => {
   validateStoredCards([emptyCard, truncated]);
 });
 
-Deno.test("inventory risks use one aggregate card and cash summary creates no route", () => {
-  const riskResult: AgentToolResultEnvelope = {
-    authorityTenantId: tenantId,
-    asOf: "2026-08-11T12:00:00Z",
-    status: "success",
-    items: [
-      { entityId, name: "Cadena", risk: "out_of_stock" },
-      {
-        entityId: "22222222-2222-4222-8222-222222222222",
-        name: "Pastillas",
-        risk: "low_stock",
-      },
-    ],
-    resultCount: 2,
-    hasMore: false,
-    totalMatches: 2,
-  };
-  const cards = cardsForToolResult("find_inventory_risks", riskResult);
-  assertEquals(cards.length, 1, "risk rows collapse into one quiet card");
-  assertEquals(cards[0].destination, "inventory_products", "aggregate opens inventory");
-  assertEquals(cards[0].entityRef ?? null, null, "aggregate never routes to one product");
-  validateStoredCards(cards);
-
+Deno.test("the day, the order and the manual are drawn in the answer, not in cards", () => {
+  for (const tool of ["list_today", "list_stock_needs", "search_shop_manual"]) {
+    assertEquals(
+      cardsForToolResult(tool, result({ what: "Transferir" })).length,
+      0,
+      `${tool} has no card`,
+    );
+  }
   assertEquals(
     cardsForToolResult("analyze_cash_and_receivables", result({ kind: "summary" })).length,
     0,
@@ -576,22 +562,51 @@ Deno.test("inventory risks use one aggregate card and cash summary creates no ro
 });
 
 Deno.test("server cards omit absent optional fields before runtime attestation", () => {
-  const cards = cardsForToolResult("list_attention_items", {
+  const cards = cardsForToolResult("search_tasks", {
     authorityTenantId: tenantId,
     asOf: "2026-08-11T12:00:00Z",
     status: "success",
-    items: [{ source: "workshop" }, { source: "task" }],
+    items: [{ title: "Llamar" }, { title: "Pedir" }],
     resultCount: 2,
     hasMore: false,
     totalMatches: 2,
   });
 
-  assertEquals(cards.length, 2, "attention sources create two aggregate cards");
+  assertEquals(cards.length, 2, "one card per task");
   assertNoUndefined(cards, "attested card payload cannot contain undefined");
   assertEquals(
     JSON.parse(JSON.stringify(cards)),
     cards,
     "card JSON shape is stable without implicit key dropping",
+  );
+});
+
+Deno.test("with pieces in the answer, the fixed card options and the period card leave", () => {
+  const period = cardsForToolResult(
+    "analyze_sales_period",
+    result({ highestInvoiceId: entityId, highestInvoiceNumber: "FV-1", basis: "issued" }),
+  );
+  const tasks = cardsForToolResult("search_tasks", result({ title: "Llamar" }));
+  assertEquals(period.length, 1, "the period still has its card");
+  assertEquals(tasks[0].optionKind, "follow_up", "the first task still offers its fixed step");
+  const cards = [...period, ...tasks];
+  assertEquals(cardsBesidePieces(cards, new Set()), cards, "an older app sees what it always saw");
+  const beside = cardsBesidePieces(cards, new Set(["opciones", "grafico"]));
+  assertEquals(beside.map((item) => item.kind), ["task"], "the chart replaces the period card");
+  assertEquals(beside[0].options ?? null, null, "the answer carries its own options");
+  assertEquals(beside[0].title, "Llamar", "and the record stays");
+  assertNoUndefined(beside, "without undefined keys");
+  validateStoredCards(beside);
+  const contact = cardsForToolResult(
+    "prepare_customer_contact",
+    result({ customerName: "Ana Prueba", windowOpen: true }),
+  );
+  const drawn = new Set(["mensaje"]);
+  assertEquals(cardsBesidePieces(contact, drawn, "Puedes escribirle.").length, 1, "to open it");
+  assertEquals(
+    cardsBesidePieces(contact, drawn, "Listo.\n\n```mensaje\n{}\n```").length,
+    0,
+    "the ready message says it already",
   );
 });
 

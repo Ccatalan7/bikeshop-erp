@@ -34,6 +34,7 @@ import {
 } from "../_shared/ai_agent/providers/provider.ts";
 import { AgentRuntimeError, executeAgentRun } from "../_shared/ai_agent/runtime.ts";
 import type { AgentRunEvents } from "../_shared/ai_agent/run_events.ts";
+import { parsePiecesHeader } from "../_shared/ai_agent/answer_pieces.ts";
 import { parseClientToolsHeader } from "../_shared/ai_agent/client_tools.ts";
 import { type AgentRunStore, createSupabaseAgentRunStore } from "../_shared/ai_agent/run_store.ts";
 import {
@@ -74,6 +75,10 @@ const CLIENT_TOOLS_CAPABILITY_HEADER = "x-vinabike-ai-client-tools";
 /// (2026-12-14). Sin él, el modelo no las usa: las versiones anteriores
 /// reparten el ancho en partes iguales y dejan una letra por línea.
 const TABLES_CAPABILITY_HEADER = "x-vinabike-ai-tables";
+/// Lo que la app sabe dibujar dentro de una respuesta (2026-12-16): opciones
+/// para tocar, un gráfico, el pedido por proveedor y la lista de «Hoy». Viene
+/// como una lista de nombres; a la que no lo manda le llega sólo el texto.
+const PIECES_CAPABILITY_HEADER = "x-vinabike-ai-pieces";
 /// Cuatro imágenes de hasta 1 MiB en base64, más el resto del turno.
 const SCREENSHOTS_MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 const MAX_TURN_IMAGES = 4;
@@ -404,6 +409,7 @@ function runAgent(
     supportsStructuredClarifications:
       request.headers.get(STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER) === "1",
     supportsTables: request.headers.get(TABLES_CAPABILITY_HEADER) === "1",
+    pieces: parsePiecesHeader(request.headers.get(PIECES_CAPABILITY_HEADER)),
     events,
     clientTools: parseClientToolsHeader(request.headers.get(CLIENT_TOOLS_CAPABILITY_HEADER)),
     deadlineAt,
@@ -1020,7 +1026,7 @@ function corsHeaders(
 ): HeadersInit {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers":
-      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}, ${SCREENSHOTS_CAPABILITY_HEADER}, ${CLIENT_TOOLS_CAPABILITY_HEADER}, ${TABLES_CAPABILITY_HEADER}`,
+      `authorization, x-client-info, apikey, content-type, ${RESULT_LISTS_CAPABILITY_HEADER}, ${STRUCTURED_CLARIFICATIONS_CAPABILITY_HEADER}, ${STREAM_CAPABILITY_HEADER}, ${SCREENSHOTS_CAPABILITY_HEADER}, ${CLIENT_TOOLS_CAPABILITY_HEADER}, ${TABLES_CAPABILITY_HEADER}, ${PIECES_CAPABILITY_HEADER}`,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",

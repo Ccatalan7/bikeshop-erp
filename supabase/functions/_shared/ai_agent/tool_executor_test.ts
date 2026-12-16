@@ -141,7 +141,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
         technicalPredicates: [],
       },
     },
-    { id: "2", name: "list_attention_items", arguments: { horizon: "today" } },
+    { id: "2", name: "list_today", arguments: { limit: 12 } },
     { id: "3", name: "get_business_snapshot", arguments: { horizon: "next_7_days" } },
     {
       id: "4",
@@ -172,8 +172,8 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     { id: "9", name: "search_purchase_invoices", arguments: { query: "FC", limit: 6 } },
     {
       id: "10",
-      name: "find_inventory_risks",
-      arguments: { query: null, risk: "out_of_stock", limit: 7 },
+      name: "list_stock_needs",
+      arguments: { query: "  ", scope: "running_out", limit: 17 },
     },
     {
       id: "11",
@@ -206,6 +206,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
         limit: 5,
       },
     },
+    { id: "14", name: "search_shop_manual", arguments: { query: "neumáticos 26", limit: 4 } },
   ];
   for (const tool of tools) {
     const execution = await executor.execute(tool, authority, new AbortController().signal);
@@ -213,7 +214,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
   }
   assertEquals(calls.map((call) => call.name), [
     "assistant_search_inventory_v7",
-    "assistant_list_attention_items_v1",
+    "assistant_list_today_v1",
     "assistant_get_business_snapshot_v2",
     "assistant_query_workshop_jobs_v3",
     "assistant_query_tasks_v2",
@@ -221,10 +222,11 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     "assistant_search_suppliers_v1",
     "assistant_search_sales_invoices_v1",
     "assistant_search_purchase_invoices_v1",
-    "assistant_find_inventory_risks_v2",
+    "assistant_list_stock_needs_v1",
     "assistant_list_recent_expenses_v1",
     "assistant_analyze_cash_and_receivables_v3",
     "assistant_search_conversations_v1",
+    "assistant_search_shop_manual_v1",
   ], "only fixed RPC names are reachable");
   assertEquals(
     calls[0].parameters,
@@ -241,7 +243,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     },
     "inventory body is fixed",
   );
-  assertEquals(calls[1].parameters, { p_horizon: "today" }, "attention body is fixed");
+  assertEquals(calls[1].parameters, { p_limit: 12 }, "the day's body is fixed");
   assertEquals(calls[2].parameters, { p_horizon: "next_7_days" }, "snapshot body is fixed");
   assertEquals(calls[3].parameters, {
     p_query: null,
@@ -264,9 +266,9 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
   );
   assertEquals(calls[9].parameters, {
     p_query: null,
-    p_risk: "out_of_stock",
-    p_limit: 7,
-  }, "inventory risk body is closed");
+    p_scope: "running_out",
+    p_limit: 17,
+  }, "stock needs body is closed");
   assertEquals(calls[10].parameters, {
     p_query: null,
     p_days: 30,
@@ -289,6 +291,11 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     p_days: 14,
     p_limit: 5,
   }, "conversation filters are mapped exactly");
+  assertEquals(
+    calls[13].parameters,
+    { p_query: "neumáticos 26", p_limit: 4 },
+    "manual body is fixed",
+  );
 });
 
 Deno.test("tool executor contains tenant mismatch as unavailable", async () => {
@@ -401,9 +408,9 @@ Deno.test("los neutros se deducen del esquema, y `null` es uno de ellos", () => 
   // «falta query»; el neutro de un campo nullable es `null`, y una versión de
   // esta derivación lo perdía por usar `??`, que trata `null` como ausencia.
   registry.validateProviderCalls([{
-    id: "riesgo-sin-nada",
-    name: "find_inventory_risks",
-    arguments: {} as JsonObject,
+    id: "falta-pedir",
+    name: "list_stock_needs",
+    arguments: { scope: "to_order" } as JsonObject,
   }], authority);
 
   // Pero `analyze_sales_period.basis` NO tiene neutro: elegir entre lo emitido
@@ -2180,9 +2187,19 @@ Deno.test("new read schemas are closed and reject unsafe filters before RPC", as
   for (
     const call of [
       {
-        id: "bad-risk",
-        name: "find_inventory_risks",
-        arguments: { query: null, risk: "negative", limit: 10 },
+        id: "bad-scope",
+        name: "list_stock_needs",
+        arguments: { query: null, scope: "negative", limit: 10 },
+      },
+      {
+        id: "too-much-day",
+        name: "list_today",
+        arguments: { limit: 21 },
+      },
+      {
+        id: "manual-without-topic",
+        name: "search_shop_manual",
+        arguments: { query: null, limit: 4 },
       },
       {
         id: "bad-expense",
@@ -2231,8 +2248,8 @@ Deno.test("new read schemas are closed and reject unsafe filters before RPC", as
   }).execute(
     {
       id: "utf8",
-      name: "find_inventory_risks",
-      arguments: { query: "😀".repeat(61), risk: "any", limit: 10 },
+      name: "list_stock_needs",
+      arguments: { query: "😀".repeat(61), scope: "all", limit: 10 },
     },
     authority,
     new AbortController().signal,
@@ -2352,47 +2369,33 @@ Deno.test("cash analysis enforces source availability and overdue timing semanti
 });
 
 Deno.test("tool result rows cannot exceed or contradict requested filters", async () => {
-  const inventoryRow = {
-    entityId: "77777777-7777-4777-8777-777777777777",
-    name: "Cadena",
-    sku: null,
-    category: null,
-    stock: 5,
-    minimumStock: 1,
-    risk: "out_of_stock",
-    isSet: false,
-    updatedAt: null,
+  const need = {
+    need: "Cámara 29, válvula auto",
+    group: "falta pedir",
+    detail: "queda 1, se van 4 al mes",
+    orderUnits: 7,
+    orderNet: 18900,
+    product: "Cámara Uno 29",
+    supplierName: "Distribuidora Norte",
+    mustOrderCount: 2,
+    mustOrderNet: 23400,
   };
-  const invalidRisk = await createSupabaseAgentToolExecutor({
-    rpc: () => Promise.resolve(envelope([inventoryRow])),
-  }).execute(
-    {
-      id: "risk",
-      name: "find_inventory_risks",
-      arguments: { query: null, risk: "out_of_stock", limit: 1 },
-    },
-    authority,
-    new AbortController().signal,
+  const needs = (items: JsonObject[], limit: number) =>
+    createSupabaseAgentToolExecutor({ rpc: () => Promise.resolve(envelope(items)) }).execute(
+      { id: "needs", name: "list_stock_needs", arguments: { query: null, scope: "all", limit } },
+      authority,
+      new AbortController().signal,
+    );
+  const next = { ...need, mustOrderCount: null, mustOrderNet: null };
+  assertEquals((await needs([need, next], 2)).succeeded, true, "the total comes once, first");
+  assertEquals((await needs([next], 1)).succeeded, false, "without its total it is not the list");
+  assertEquals((await needs([need, need], 2)).succeeded, false, "nor with the total twice");
+  assertEquals(
+    (await needs([{ ...need, orderUnits: -1 }], 1)).succeeded,
+    false,
+    "nobody orders minus one",
   );
-  assertEquals(invalidRisk.succeeded, false, "healthy stock cannot be declared out of stock");
-
-  const tooMany = await createSupabaseAgentToolExecutor({
-    rpc: () =>
-      Promise.resolve(envelope(Array.from({ length: 2 }, (_, index) => ({
-        ...inventoryRow,
-        entityId: `${index + 1}`.repeat(8) + "-1111-4111-8111-111111111111",
-        stock: 0,
-      })))),
-  }).execute(
-    {
-      id: "limit",
-      name: "find_inventory_risks",
-      arguments: { query: null, risk: "any", limit: 1 },
-    },
-    authority,
-    new AbortController().signal,
-  );
-  assertEquals(tooMany.succeeded, false, "RPC cannot exceed requested row limit");
+  assertEquals((await needs([need, next], 1)).succeeded, false, "RPC cannot exceed the limit");
 
   const conversation = {
     entityId: "77777777-7777-4777-8777-777777777777",
@@ -2665,7 +2668,7 @@ Deno.test("workshop reads and preparations are typed, run-bound and never free-f
           maximumValue: 100,
         }]));
       }
-      if (name === "assistant_analyze_sales_period_v2") {
+      if (name === "assistant_analyze_sales_period_v3") {
         return Promise.resolve(envelope([{
           basis: "collected",
           startDate: "2026-08-03",
@@ -2693,6 +2696,13 @@ Deno.test("workshop reads and preparations are typed, run-bound and never free-f
           otherBasisInvoiceCount: 2,
           otherBasisEventCount: 2,
           otherBasisTotalAmount: 210000,
+          // Desde el 2026-12-16: el período anterior y la forma del período.
+          previousStartDate: "2026-07-27",
+          previousEndDate: "2026-08-02",
+          previousTotalAmount: 90000,
+          chart: "cobros-2026-08-03",
+          chartUnit: "day",
+          chartPoints: ["2026-08-03|75000", "2026-08-04|100000"],
         }]));
       }
       if (name === "assistant_prepare_diagnosis_update_v1") {
@@ -2823,7 +2833,7 @@ Deno.test("workshop reads and preparations are typed, run-bound and never free-f
   assertEquals(calls.map((call) => call.name), [
     "assistant_get_workshop_job_context_v1",
     "assistant_inspect_diagnosis_schema_v1",
-    "assistant_analyze_sales_period_v2",
+    "assistant_analyze_sales_period_v3",
     "assistant_prepare_diagnosis_update_v1",
     "assistant_prepare_workshop_item_v1",
   ], "only fixed workshop RPCs are reachable");

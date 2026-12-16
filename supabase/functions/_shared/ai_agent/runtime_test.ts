@@ -3599,7 +3599,7 @@ Deno.test("server cash semantics survive a configured system instruction", async
   );
 });
 
-Deno.test("model-first runtime chains risk, accounting and conversation reads without intents", async () => {
+Deno.test("model-first runtime chains stock, accounting and conversation reads without intents", async () => {
   const store = new TestRunStore();
   const executed: string[] = [];
   const executor: AgentToolExecutor = {
@@ -3633,9 +3633,9 @@ Deno.test("model-first runtime chains risk, accounting and conversation reads wi
           text: "Cruzaré riesgos operacionales, caja, gastos y conversaciones.",
           toolCalls: [
             {
-              id: "risk",
-              name: "find_inventory_risks",
-              arguments: { query: null, risk: "any", limit: 10 },
+              id: "needs",
+              name: "list_stock_needs",
+              arguments: { query: null, scope: "to_order", limit: 20 },
             },
             {
               id: "expenses",
@@ -3682,7 +3682,7 @@ Deno.test("model-first runtime chains risk, accounting and conversation reads wi
     pricingCatalog,
   }, new AbortController().signal);
   assertEquals(executed, [
-    "find_inventory_risks",
+    "list_stock_needs",
     "list_recent_expenses",
     "analyze_cash_and_receivables",
     "search_conversations",
@@ -3692,6 +3692,105 @@ Deno.test("model-first runtime chains risk, accounting and conversation reads wi
     ["read", "read", "read", "read"],
     "all new reads remain audited as non-egress reads",
   );
+});
+
+Deno.test("an answer carries its chart, its order and its options to the app that draws them", async () => {
+  const answered = async (
+    pieces: ReadonlySet<"opciones" | "grafico" | "pedido" | "hoy"> | undefined,
+  ) => {
+    const store = new TestRunStore();
+    store.leaseValue = {
+      ...store.leaseValue,
+      canonicalMessages: [
+        { role: "user", content: "¿Cómo vamos?" },
+        {
+          role: "assistant",
+          content: 'Bien.\n\n```grafico\n{"titulo":"Vendido por día","fuente":["ventas-2026-12-01"]}' +
+            "\n```\n\n```opciones\n¿Y qué falta pedir?\n```",
+        },
+        { role: "user", content: "¿Y qué falta pedir?" },
+      ],
+    };
+    const seen: AgentProviderRequest[] = [];
+    const response = await executeAgentRun(request(), authority, {
+      providerRouter: providerRouter((providerRequest) => {
+        seen.push({ ...providerRequest, messages: [...providerRequest.messages] });
+        return Promise.resolve<AgentProviderTurn>(
+          seen.length > 1
+            ? finalTurn("Falta pedir $18.900.\n```opciones\nPedir todo\nSólo lo urgente\n```")
+            : {
+              text: "",
+              toolCalls: [{
+                id: "needs",
+                name: "list_stock_needs",
+                arguments: { scope: "to_order" },
+              }, {
+                id: "tasks",
+                name: "search_tasks",
+                arguments: {
+                  query: null,
+                  horizon: "any",
+                  status: "any",
+                  priority: "any",
+                  assignee: "any",
+                  limit: 5,
+                },
+              }],
+              usage: { inputTokens: 4, outputTokens: 4, totalTokens: 8 },
+              finishReason: "tool_calls",
+              continuationToken: "opaque",
+            },
+        );
+      }),
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: {
+        execute(call) {
+          const item: JsonObject = call.name === "search_tasks"
+            ? { title: "Llamar" }
+            : { need: "Cámara 29" };
+          const result = {
+            authorityTenantId: tenantId,
+            asOf: "2026-12-16T12:00:00Z",
+            status: "success" as const,
+            items: [item],
+            resultCount: 1,
+            hasMore: false,
+            totalMatches: 1,
+          };
+          const outputText = JSON.stringify(result);
+          return Promise.resolve({
+            result,
+            outputText,
+            outputBytes: new TextEncoder().encode(outputText).byteLength,
+            succeeded: true,
+          });
+        },
+        workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+      },
+      runStore: store,
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+      pieces,
+    }, new AbortController().signal);
+    return { response, seen, stored: store.completionInputs.at(-1)! };
+  };
+
+  const now = await answered(new Set(["opciones", "grafico", "pedido", "hoy"] as const));
+  assertEquals(
+    now.response.text,
+    "Falta pedir $18.900.\n\n```pedido\n```\n\n```opciones\nPedir todo\nSólo lo urgente\n```",
+    "the server adds the order and keeps the options last",
+  );
+  assertEquals(now.stored.content, now.response.text, "and what is stored is what was shown");
+  assertEquals(now.response.cards[0].options ?? null, null, "fixed card options leave");
+  assertEquals(
+    now.seen[0].messages[1].text,
+    "Bien.\n\n```grafico\nventas-2026-12-01\n```\n\n```opciones\n¿Y qué falta pedir?\n```",
+    "the model rereads what it wrote, without the numbers",
+  );
+  const before = await answered(undefined);
+  assertEquals(before.response.text, "Falta pedir $18.900.", "an older app gets the words");
+  assertEquals(before.response.cards[0].optionKind, "follow_up", "and its cards as they were");
 });
 
 Deno.test("tool wrapper stays within the exact 48 KiB receipt boundary", async () => {

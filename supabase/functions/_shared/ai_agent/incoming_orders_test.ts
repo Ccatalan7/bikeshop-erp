@@ -124,7 +124,8 @@ Deno.test("only who reads purchases gets the tool, and it is the one to call bef
   );
   assertEquals(names(["ai.read.operational"]).includes("list_incoming_orders"), false);
   const tool = registry.advertisedFor(authority).find((t) => t.name === "list_incoming_orders")!;
-  assertStringIncludes(tool.description, "SIEMPRE antes de recomendar comprar");
+  assertStringIncludes(tool.description, "antes de recomendar comprar algo");
+  assertStringIncludes(tool.description, "menos con list_stock_needs, que ya lo descuenta");
   assertStringIncludes(tool.description, "no se vuelve a pedir");
   assertEquals(agentToolStatusLabel("list_incoming_orders"), "Revisando lo que viene en camino…");
 });

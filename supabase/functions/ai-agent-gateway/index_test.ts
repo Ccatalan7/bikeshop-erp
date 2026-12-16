@@ -1695,8 +1695,28 @@ Deno.test("sólo la app que dibuja tablas recibe una comparación en tabla", asy
     new Request(endpoint, { method: "OPTIONS", headers: { origin } }),
     options().value,
   );
+  for (const header of ["x-vinabike-ai-tables", "x-vinabike-ai-pieces"]) {
+    assert(
+      preflight.headers.get("access-control-allow-headers")?.includes(header),
+      `the web app may send ${header}`,
+    );
+  }
+
+  // Las piezas: sólo las que esa app dice que dibuja, y nunca en Compras.
+  const pieces = { "x-vinabike-ai-pieces": "opciones, grafico, desconocida" };
+  const drawn = await instructionFor(pieces);
+  assert(drawn.includes("```opciones") && drawn.includes("```grafico"), "it offers what it draws");
+  assert(!drawn.includes("scope=to_order la app muestra"), "and nothing it did not name");
+  assert(!before.includes("```opciones"), "an older app is never told about them");
   assert(
-    preflight.headers.get("access-control-allow-headers")?.includes("x-vinabike-ai-tables"),
-    "the web app may say so",
+    !drawn.includes("termina con UNA pregunta corta") &&
+      before.includes("termina con UNA pregunta corta"),
+    "options replace the closing question",
+  );
+  assert(
+    !(await instructionFor(pieces, {
+      viewContext: { kind: "intelligent_purchasing", jobIds: [], truncated: false },
+    })).includes("```opciones"),
+    "the purchasing workspace draws its own cards",
   );
 });

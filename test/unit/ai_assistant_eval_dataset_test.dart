@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const runtimeTools = <String>{
     'get_business_snapshot',
-    'list_attention_items',
+    'list_today',
     'search_workshop_jobs',
     'get_workshop_job_context',
     'inspect_diagnosis_schema',
@@ -17,7 +17,7 @@ void main() {
     'build_purchase_scenarios',
     'prepare_supply_request',
     'report_capability_gap',
-    'find_inventory_risks',
+    'list_stock_needs',
     'search_customers',
     'search_suppliers',
     'search_sales_invoices',

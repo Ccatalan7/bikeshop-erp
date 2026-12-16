@@ -277,38 +277,36 @@ const toolContracts = {
     ],
     maxItems: 8,
   },
-  find_inventory_risks: {
-    // v2 (2026-12-16): descuenta lo que ya viene en camino de un proveedor.
-    rpc: "assistant_find_inventory_risks_v2",
+  list_stock_needs: {
+    rpc: "assistant_list_stock_needs_v1",
     parameters: (args: JsonObject) => ({
       p_query: normalizedOptionalQuery(args.query),
-      p_risk: args.risk,
+      p_scope: args.scope,
       p_limit: args.limit,
     }),
     fields: [
-      "entityId",
-      "name",
-      "sku",
-      "category",
-      "stock",
-      "minimumStock",
-      "risk",
-      "isSet",
-      "updatedAt",
-      // Lo que decide si reponer: cuánto se movió de verdad, cuánto pedir y a
-      // quién. Sin demanda, la lista la encabezaban productos de catálogo que
-      // nunca se vendieron y el dueño no podía actuar sobre ninguno.
-      "soldRecently",
-      "suggestedOrder",
-      "incomingQuantity",
-      "arrivedNotEntered",
+      "need",
+      "group",
+      "detail",
+      "orderUnits",
+      "orderNet",
+      "product",
       "supplierName",
+      "mustOrderCount",
+      "mustOrderNet",
     ],
+    maxItems: 20,
   },
-  list_attention_items: {
-    rpc: "assistant_list_attention_items_v1",
-    parameters: (args: JsonObject) => ({ p_horizon: args.horizon }),
-    fields: ["source", "reason", "title", "detail", "priorityRank", "dueAt"],
+  list_today: {
+    rpc: "assistant_list_today_v1",
+    parameters: (args: JsonObject) => ({ p_limit: args.limit }),
+    fields: ["part", "what"],
+    maxItems: 20,
+  },
+  search_shop_manual: {
+    rpc: "assistant_search_shop_manual_v1",
+    parameters: (args: JsonObject) => ({ p_query: args.query, p_limit: args.limit }),
+    fields: ["entityId", "area", "title", "body", "why", "saidBy", "saidOn", "confirmed"],
   },
   get_business_snapshot: {
     rpc: "assistant_get_business_snapshot_v2",
@@ -492,7 +490,9 @@ const toolContracts = {
   },
   analyze_sales_period: {
     // v2 (2026-12-05): trae también la otra base del período, `otherBasis*`.
-    rpc: "assistant_analyze_sales_period_v2",
+    // v3 (2026-12-16): la forma del período para dibujarlo y el anterior a la
+    // misma altura.
+    rpc: "assistant_analyze_sales_period_v3",
     parameters: (args: JsonObject) => ({
       p_basis: args.basis,
       p_range_mode: args.rangeMode,
@@ -524,6 +524,12 @@ const toolContracts = {
       "otherBasisInvoiceCount",
       "otherBasisEventCount",
       "otherBasisTotalAmount",
+      "previousStartDate",
+      "previousEndDate",
+      "previousTotalAmount",
+      "chart",
+      "chartUnit",
+      "chartPoints",
     ],
     maxItems: 1,
   },
@@ -2714,10 +2720,18 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
     ) throw new InvalidToolArguments();
     return;
   }
-  if (toolName === "list_attention_items") {
-    if (parameters.p_horizon !== "today" && parameters.p_horizon !== "tomorrow") {
-      throw new InvalidToolArguments();
-    }
+  if (toolName === "list_today") {
+    if (!boundedInteger(parameters.p_limit, 1, 20)) throw new InvalidToolArguments();
+    return;
+  }
+  if (toolName === "list_stock_needs") {
+    if (
+      !optionalBoundedText(parameters.p_query, 240) ||
+      !["to_order", "running_out", "shelf", "surplus", "all"].includes(
+        String(parameters.p_scope),
+      ) ||
+      !boundedInteger(parameters.p_limit, 1, 20)
+    ) throw new InvalidToolArguments();
     return;
   }
   if (toolName === "list_incoming_orders") {
@@ -2898,10 +2912,6 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
       !boundedInteger(parameters.p_limit, 1, 10) ||
       !["all_matches", "top_n"].includes(String(parameters.p_selection_mode)))
   ) throw new InvalidToolArguments("p_sort/p_limit/p_selection_mode");
-  if (
-    toolName === "find_inventory_risks" &&
-    !["any", "low_stock", "out_of_stock"].includes(String(parameters.p_risk))
-  ) throw new InvalidToolArguments();
   if (toolName === "list_recent_expenses") {
     if (
       !boundedInteger(parameters.p_days, 1, 365) ||
@@ -2987,10 +2997,13 @@ function boundedInteger(value: JsonValue, minimum: number, maximum: number): boo
 }
 
 /// Los campos que son una lista de textos, por herramienta: la evidencia de un
-/// reporte y lo que trae cada pedido en camino.
+/// reporte, lo que trae cada pedido en camino, el texto del manual y los puntos
+/// de un gráfico.
 const stringListFields: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   prepare_problem_report: { evidence: 8 },
   list_incoming_orders: { lines: 40 },
+  search_shop_manual: { body: 8 },
+  analyze_sales_period: { chartPoints: 60 },
 };
 
 function validateEnvelope(
@@ -3526,7 +3539,7 @@ function validateSpecializedResult(
   if (toolName === "inspect_inventory_schema") {
     validateInventorySchemaInspection(result);
   }
-  if (toolName === "find_inventory_risks") validateInventoryRisks(result, args);
+  if (toolName === "list_stock_needs") validateStockNeeds(result);
   if (toolName === "list_incoming_orders") validateIncomingOrders(result);
   if (toolName === "list_recent_expenses") validateRecentExpenses(result, args);
   if (toolName === "search_conversations") validateConversations(result, args);
@@ -3857,7 +3870,14 @@ function validateSalesPeriod(result: AgentToolResultEnvelope, args: JsonObject):
     !Number.isSafeInteger(item.otherBasisEventCount) ||
     (item.otherBasisEventCount as number) < 0 ||
     !finiteNumber(item.otherBasisTotalAmount) ||
-    (item.otherBasisTotalAmount as number) < 0
+    (item.otherBasisTotalAmount as number) < 0 ||
+    !nullableDate(item.previousStartDate) || !nullableDate(item.previousEndDate) ||
+    !(item.previousTotalAmount === null || finiteNumber(item.previousTotalAmount)) ||
+    !["day", "week", "month"].includes(String(item.chartUnit)) ||
+    !/^(?:ventas|cobros)-\d{4}-\d{2}-\d{2}$/.test(String(item.chart)) ||
+    !(item.chartPoints as readonly JsonValue[]).every((point) =>
+      /^\d{4}-\d{2}-\d{2}\|-?\d+$/.test(String(point))
+    )
   ) throw new Error("invalid sales period");
 }
 
@@ -3913,23 +3933,17 @@ function validatePreparedWorkshopItem(
   ) throw new Error("invalid prepared workshop item");
 }
 
-function validateInventoryRisks(result: AgentToolResultEnvelope, args: JsonObject): void {
-  for (const item of result.items) {
+function validateStockNeeds(result: AgentToolResultEnvelope): void {
+  for (const [index, item] of result.items.entries()) {
     if (
-      typeof item.name !== "string" || !item.name.trim() ||
-      !nullableString(item.sku) || !nullableString(item.category) ||
-      !Number.isSafeInteger(item.stock) || !Number.isSafeInteger(item.minimumStock) ||
-      (item.minimumStock as number) < 0 ||
-      !["low_stock", "out_of_stock"].includes(String(item.risk)) ||
-      (item.risk === "out_of_stock" && (item.stock as number) > 0) ||
-      (item.risk === "low_stock" &&
-        ((item.stock as number) <= 0 || (item.stock as number) > (item.minimumStock as number))) ||
-      (args.risk !== "any" && item.risk !== args.risk) ||
-      typeof item.isSet !== "boolean" || !nullableTimestamp(item.updatedAt) ||
-      !Number.isSafeInteger(item.incomingQuantity) || (item.incomingQuantity as number) < 0 ||
-      !Number.isSafeInteger(item.arrivedNotEntered) || (item.arrivedNotEntered as number) < 0 ||
-      (item.arrivedNotEntered as number) > (item.incomingQuantity as number)
-    ) throw new Error("invalid inventory risk");
+      typeof item.need !== "string" || !item.need.trim() ||
+      typeof item.group !== "string" || typeof item.detail !== "string" ||
+      !boundedInteger(item.orderUnits, 0, 100_000) || !finiteNumber(item.orderNet) ||
+      (item.orderNet as number) < 0 ||
+      !nullableString(item.product) || !nullableString(item.supplierName) ||
+      (item.mustOrderCount === null) !== (index > 0) ||
+      (item.mustOrderNet === null) !== (index > 0)
+    ) throw new Error("invalid stock need");
   }
 }
 
