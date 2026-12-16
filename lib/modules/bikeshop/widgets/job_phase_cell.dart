@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -71,6 +72,7 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
   bool _pinned = false;
   bool _byKeyboard = false;
   bool _focused = false;
+  bool _hovered = false;
   final List<ScrollPosition> _scrolls = [];
   final FocusNode _focusNode = FocusNode(debugLabel: 'job-phase-cell');
 
@@ -226,17 +228,55 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
   void _followScrolls() {
     var scrollable = Scrollable.maybeOf(context);
     while (scrollable != null) {
-      scrollable.position.addListener(_close);
+      scrollable.position.addListener(_closeFromScroll);
       _scrolls.add(scrollable.position);
       scrollable = Scrollable.maybeOf(scrollable.context);
     }
+  }
+
+  void _closeFromScroll() {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      _detachEntryPostFrame();
+      return;
+    }
+    _close();
+  }
+
+  void _removeEntrySafely(OverlayEntry entry) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (entry.mounted) entry.remove();
+      });
+    } else if (entry.mounted) {
+      entry.remove();
+    }
+  }
+
+  void _detachEntryPostFrame() {
+    _show?.cancel();
+    _hide?.cancel();
+    for (final position in _scrolls) {
+      position.removeListener(_closeFromScroll);
+    }
+    _scrolls.clear();
+    final entry = _entry;
+    _entry = null;
+    _pinned = false;
+    _byKeyboard = false;
+    if (entry == null) return;
+    _removeEntrySafely(entry);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _close() {
     _show?.cancel();
     _hide?.cancel();
     for (final position in _scrolls) {
-      position.removeListener(_close);
+      position.removeListener(_closeFromScroll);
     }
     _scrolls.clear();
     final entry = _entry;
@@ -245,10 +285,17 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
     _pinned = false;
     _byKeyboard = false;
     if (entry == null) return;
-    entry.remove();
+    _removeEntrySafely(entry);
     if (!mounted) return;
     if (wasKeyboard) _focusNode.requestFocus();
-    setState(() {});
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
   }
 
   @override
@@ -271,10 +318,11 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
     _show?.cancel();
     _hide?.cancel();
     for (final position in _scrolls) {
-      position.removeListener(_close);
+      position.removeListener(_closeFromScroll);
     }
-    _entry?.remove();
+    final entry = _entry;
     _entry = null;
+    if (entry != null) _removeEntrySafely(entry);
     _focusNode.dispose();
     super.dispose();
   }
@@ -283,20 +331,24 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
   Widget build(BuildContext context) {
     final roles = VinabikeThemeRoles.of(context);
     final open = _entry != null;
+    final compact = ResponsiveViewport.usesCompactShell(context);
     Widget summary(double width) => JobPhaseSummary(
           board: widget.board,
           tramo: widget.tramo,
           width: width,
-          hot: open || _focused,
+          hot: open || _focused || _hovered,
           busy: widget.busy,
         );
     final content = Padding(
       padding: widget.padding,
-      child: LayoutBuilder(
-        builder: (context, constraints) => summary(
-          constraints.maxWidth.isFinite
-              ? math.min(constraints.maxWidth, widget.maxWidth)
-              : JobPhaseTrack.fullWidth,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: compact ? 48 : 0),
+        child: LayoutBuilder(
+          builder: (context, constraints) => summary(
+            constraints.maxWidth.isFinite
+                ? math.min(constraints.maxWidth, widget.maxWidth)
+                : JobPhaseTrack.fullWidth,
+          ),
         ),
       ),
     );
@@ -305,8 +357,14 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
       groupId: this,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => _enter(),
-        onExit: (_) => _leave(),
+        onEnter: (_) {
+          if (!_hovered) setState(() => _hovered = true);
+          _enter();
+        },
+        onExit: (_) {
+          if (_hovered) setState(() => _hovered = false);
+          _leave();
+        },
         child: FocusableActionDetector(
           focusNode: _focusNode,
           mouseCursor: SystemMouseCursors.click,

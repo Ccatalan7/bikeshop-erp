@@ -99,13 +99,48 @@ void main() {
       ),
     ));
     expect(tester.takeException(), isNull);
-    expect(find.textContaining('En cola'), findsOneWidget);
+    expect(find.textContaining('Taller'), findsOneWidget);
+    expect(find.textContaining('! Sin sí'), findsOneWidget);
+    expect(find.text('Comenzar'), findsOneWidget);
+    expect(find.text('En curso'), findsOneWidget);
+    expect(find.text('Terminado'), findsOneWidget);
     expect(
       find.bySemanticsLabel(RegExp(
           r'^Fase Taller, 2 de 3, En cola, .*h de taller abierto, falta la aprobación$')),
       findsOneWidget,
     );
     handle.dispose();
+  });
+
+  testWidgets(
+      'muestra en el riel segmentado sólo los tres pasos de la fase actual',
+      (tester) async {
+    await _pump(tester, _board(inProgressJson()), taps: []);
+    expect(find.textContaining('Taller'), findsOneWidget);
+    expect(find.textContaining('2/3'), findsOneWidget);
+    expect(find.text('Comenzar'), findsOneWidget);
+    expect(find.text('En curso'), findsOneWidget);
+    expect(find.text('Terminado'), findsOneWidget);
+    expect(find.text('Factura'), findsNothing);
+
+    await _pump(tester, _board(waitingJson()), taps: []);
+    expect(find.textContaining('Recepción'), findsOneWidget);
+    expect(find.textContaining('Esperando cliente'), findsOneWidget);
+    expect(find.text('Diagnóstico'), findsOneWidget);
+    expect(find.text('Presupuesto'), findsOneWidget);
+    expect(find.text('Aprobación'), findsOneWidget);
+
+    await _pump(tester, _board(readyJson()), taps: []);
+    expect(find.text('Entrega  3/3'), findsOneWidget);
+    expect(find.text('Factura'), findsOneWidget);
+    expect(find.text('Pago'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(JobPhaseTrack),
+        matching: find.text('Entrega'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('cabe en un espacio angosto sin desbordarse', (tester) async {
@@ -293,5 +328,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Esperando al cliente'), findsOneWidget);
+  });
+
+  testWidgets(
+      'redimensionar a teléfono con el panel abierto no muta LayoutBuilder en layout',
+      (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1280, 860);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.resolve(
+        preset: AppearancePresets.pacific,
+        brightness: Brightness.dark,
+      ),
+      home: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 600) {
+              return ListView(
+                children: [
+                  LayoutBuilder(
+                    builder: (_, __) => JobPhaseCell(
+                      key: const ValueKey('mobile-cell'),
+                      board: _board(inProgressJson()),
+                      jobLabel: 'PG-00001',
+                      onAction: (_, __, ___) {},
+                    ),
+                  ),
+                ],
+              );
+            }
+            return ListView(
+              children: [
+                JobPhaseCell(
+                  key: const ValueKey('desktop-cell'),
+                  board: _board(inProgressJson()),
+                  jobLabel: 'PG-00001',
+                  onAction: (_, __, ___) {},
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    ));
+
+    await tester.tap(find.byType(JobPhaseTrack));
+    await tester.pumpAndSettle();
+    expect(_action('finish'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(430, 860);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_action('finish'), findsNothing);
   });
 }

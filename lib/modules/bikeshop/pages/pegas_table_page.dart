@@ -1039,8 +1039,8 @@ class _PegasTablePageState extends State<PegasTablePage>
       ColumnConfig(
         id: 'kpi',
         label: 'Etapa',
-        width: 306,
-        minWidth: 304,
+        width: 336,
+        minWidth: 332,
         visible: true,
         sortable: false,
       ),

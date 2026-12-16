@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "job-phase-segmented-rail",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Etapa: riel segmentado de tres pasos",
+  "summary": "La columna Etapa reemplaza las barras de progreso sueltas por un único riel segmentado uniforme con los tres pasos de la fase actual del trabajo, elevando como ficha solo el paso activo y manteniendo alineadas todas las filas.",
+  "items": [
+    "Los pasos hechos quedan planos con visto, el actual se eleva en su ficha y las esperas o pausas se leen sin saturar de color.",
+    "Redimensionar la ventana entre escritorio y teléfono con el panel de etapas abierto ya no interrumpe la vista de trabajos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_phase_track.dart",
+      "sha256": "be498d44c845277fc0d964c5d52a024b962df83952e22458a633d4b270fec371"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_phase_cell.dart",
+      "sha256": "7e465d03ac8790d13ef423e3117237b2aaadce59dfdc24eb35de742af88c6aa6"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "472ba91109ee95e02006dd89ae34350ca5c6b1a1d3ca954fa8b66247f66feafd"
+    }
+  ]
+}

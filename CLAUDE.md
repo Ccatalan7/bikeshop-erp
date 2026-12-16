@@ -64,7 +64,12 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   2026-12-06: «que al final algo que pretenda ayudar termine siendo lo
   suficientemente complejo para que no lo ocupen»). Va una franja o una
   acción en el lugar justo, no un tablero; lo que no se va a usar no se
-  agrega.
+  agrega. En tablas densas donde una columna vecina ya usa tarjetas con color
+  (como `Estado` junto a `Etapa`, 2026-12-15), evitar líneas de progreso
+  sueltas que rompan la alineación vertical («no es muy armónico y genera
+  desorden»): usar un único riel segmentado uniforme por fila con sólo los tres
+  pasos de la fase actual, elevando únicamente el paso activo como ficha y
+  reservando el color para acentos sutiles, pausas y horas estancadas.
 - **Lo visible se propone primero en un lienzo de Claude Design**, con datos
   reales, abierto por Claude sin que lo pida. El código puede avanzar en
   paralelo, pero no va delante del lienzo.

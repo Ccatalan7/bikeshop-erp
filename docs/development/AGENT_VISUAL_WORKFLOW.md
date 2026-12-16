@@ -648,6 +648,17 @@ Anchos útiles: **430** (compacto/teléfono) · **880** (tablet) · **1180**
 al terminar. Para gestos táctiles reales y safe areas de verdad, el Simulador
 de iOS; para verificar sólo la composición del breakpoint, redimensionar basta.
 
+**2026-12-15 — `OverlayEntry.remove()` síncrono al cruzar un breakpoint con `LayoutBuilder`.**
+Si una celda de tabla (como `JobPhaseCell`) tiene un `OverlayEntry` abierto o
+escucha `ScrollPosition` y al redimensionar de escritorio a teléfono un
+`LayoutBuilder` desmonta la tabla dentro de `performLayout`, llamar a
+`entry.remove()` o `setState()` de forma síncrona en `dispose()` o en el
+listener de scroll lanza `_RenderLayoutBuilder was mutated in
+_RenderLayoutBuilder.performLayout` y deja el árbol corrupto hasta un
+`restart`. Cuando `SchedulerBinding.instance.schedulerPhase ==
+SchedulerPhase.persistentCallbacks`, diferir `entry.remove()` y `setState` a
+`WidgetsBinding.instance.addPostFrameCallback`.
+
 ---
 
 ## 3.b Recetas: las operaciones de todas las rondas, para copiar y pegar
