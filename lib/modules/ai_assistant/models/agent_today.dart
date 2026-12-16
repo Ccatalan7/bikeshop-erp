@@ -198,14 +198,16 @@ class AgentTodayVisit {
     required this.to,
     required this.purpose,
     this.said,
+    this.saidAt,
   });
 
   final DateTime from;
   final DateTime to;
   final AgentTodayVisitPurpose purpose;
 
-  /// Con qué palabras.
+  /// Con qué palabras, y cuándo.
   final String? said;
+  final DateTime? saidAt;
 
   /// Dijo una hora, o una franja corta: se puede esperar.
   bool get isPrecise => to.difference(from) <= const Duration(minutes: 90);
@@ -220,6 +222,7 @@ class AgentTodayVisit {
       to: to,
       purpose: AgentTodayVisitPurpose.fromCode(raw['purpose']),
       said: _text(raw['said']),
+      saidAt: _instant(raw['said_at']),
     );
   }
 }
@@ -258,6 +261,36 @@ class AgentTodayChat {
   }
 }
 
+/// Un mensaje del chat con sus palabras, su hora y quién lo escribió.
+@immutable
+class AgentTodayMessage {
+  const AgentTodayMessage({
+    required this.text,
+    this.at,
+    this.by,
+    this.fromCustomer = false,
+  });
+
+  final String text;
+  final DateTime? at;
+
+  /// Quién del taller lo escribió. Nulo si fue el cliente o salió solo.
+  final String? by;
+  final bool fromCustomer;
+
+  static AgentTodayMessage? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final text = _text(raw['text']);
+    if (text == null) return null;
+    return AgentTodayMessage(
+      text: text,
+      at: _instant(raw['at']),
+      by: _text(raw['by']),
+      fromCustomer: raw['from_customer'] == true,
+    );
+  }
+}
+
 /// Lo que Claude leyó en el chat y dejó listo.
 @immutable
 class AgentTodayAsk {
@@ -269,7 +302,9 @@ class AgentTodayAsk {
     this.due,
     this.lines = const [],
     this.changes = const [],
+    this.totalAfter,
     this.quote,
+    this.messages = const [],
   });
 
   final String id;
@@ -285,12 +320,34 @@ class AgentTodayAsk {
 
   /// Líneas que el trabajo ya tiene y cambian de precio (20261217040000).
   final List<ChatReviewLine> changes;
+
+  /// En cuánto queda el trabajo. Nulo si su total no es la suma de sus líneas:
+  /// con un descuento, sumar daría una cifra que nadie cobra.
+  final double? totalAfter;
   final String? quote;
+
+  /// Los mensajes que sostienen la lectura, en orden: lo que ofreció el taller y
+  /// lo que contestó el cliente (20261217060000).
+  final List<AgentTodayMessage> messages;
 
   double get linesTotal => lines.fold(
         0,
         (sum, line) => sum + line.quantity * line.unitPrice,
       );
+
+  /// Cuánto sube el trabajo: lo que se agrega, o la diferencia de lo que cambia
+  /// de precio. Nulo si no hay líneas o no se sabe cuánto costaba una.
+  double? get delta {
+    if (lines.isNotEmpty) return linesTotal;
+    if (changes.isEmpty) return null;
+    var sum = 0.0;
+    for (final change in changes) {
+      final before = change.previousPrice;
+      if (before == null) return null;
+      sum += change.quantity * (change.unitPrice - before);
+    }
+    return sum;
+  }
 
   static AgentTodayAsk? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -309,7 +366,13 @@ class AgentTodayAsk {
       due: DateTime.tryParse(_text(raw['due']) ?? ''),
       lines: parsed(raw['lines']),
       changes: parsed(raw['changes']),
+      totalAfter: _number(raw['total_after']),
       quote: _text(raw['quote']),
+      messages: [
+        if (raw['messages'] case final List list)
+          for (final entry in list)
+            if (AgentTodayMessage.fromMap(entry) case final message?) message,
+      ],
     );
   }
 }
@@ -593,7 +656,8 @@ class AgentTodayItem {
     this.order,
     this.web,
     this.task,
-    this.steps = const [],
+    this.beforeKeys = const [],
+    this.afterKeys = const [],
     this.needs = const [],
     this.net,
     this.gain,
@@ -624,9 +688,11 @@ class AgentTodayItem {
   final AgentTodayWeb? web;
   final AgentTodayTask? task;
 
-  /// Las tareas de este mismo trabajo, que van justo antes en la lista: son
-  /// pasos de lo mismo (20261217040000).
-  final List<AgentTodayTask> steps;
+  /// Las filas de este mismo trabajo: sus tareas, que se hacen antes que su
+  /// paso (20261217040000), y lo demás que Claude leyó de él (20261217060000).
+  /// Cada una está también en la lista; [AgentToday.cards] las junta.
+  final List<String> beforeKeys;
+  final List<String> afterKeys;
 
   /// Lo que falta, lo que se acaba o lo que hay que mirar.
   final List<AgentTodayNeed> needs;
@@ -661,6 +727,12 @@ class AgentTodayItem {
     // Una base más nueva puede traer cosas que esta versión no conoce.
     if (key == null || kind == null || group == null) return null;
     final customer = raw['customer'];
+    List<String> keys(Object? value) => [
+          if (value is List)
+            for (final entry in value)
+              if (entry is Map)
+                if (_text(entry['key']) case final key?) key,
+        ];
     return AgentTodayItem(
       key: key,
       kind: kind,
@@ -677,11 +749,8 @@ class AgentTodayItem {
       order: AgentTodayOrder.fromMap(raw['order']),
       web: AgentTodayWeb.fromMap(raw['web']),
       task: AgentTodayTask.fromMap(raw['task']),
-      steps: [
-        if (raw['tasks'] case final List list)
-          for (final entry in list)
-            if (AgentTodayTask.fromMap(entry) case final step?) step,
-      ],
+      beforeKeys: keys(raw['tasks']),
+      afterKeys: keys(raw['asks']),
       needs: [
         if (raw['needs'] case final List list)
           for (final entry in list)
@@ -696,6 +765,32 @@ class AgentTodayItem {
       source: _text(raw['source']),
     );
   }
+}
+
+/// Una cosa por hacer como se dibuja: un trabajo es una sola tarjeta, con lo
+/// demás que hay que hacer de él adentro (dueño, 2026-12-16).
+@immutable
+class AgentTodayCard {
+  const AgentTodayCard(
+    this.item, {
+    this.before = const [],
+    this.after = const [],
+  });
+
+  /// La fila del trabajo, o la cosa suelta.
+  final AgentTodayItem item;
+
+  /// Sus tareas: se hacen antes que el paso del trabajo, sin detenerlo.
+  final List<AgentTodayItem> before;
+
+  /// Lo demás que Claude leyó de él en el chat.
+  final List<AgentTodayItem> after;
+
+  String get key => item.key;
+  AgentTodayGroup get group => item.group;
+
+  /// Todo lo de la tarjeta, en el orden en que se hace.
+  List<AgentTodayItem> get items => [...before, item, ...after];
 }
 
 /// Algo que estaba hoy en la lista y ya se hizo.
@@ -833,6 +928,34 @@ class AgentToday {
           if (item.group == group) item
       ];
 
+  /// La lista como se dibuja. Una fila va dentro de la de su trabajo sólo si
+  /// las dos están: al sacar una, lo que queda sigue a la vista.
+  List<AgentTodayCard> get cards {
+    final byKey = {for (final item in items) item.key: item};
+    final inside = {
+      for (final item in items) ...item.beforeKeys,
+      for (final item in items) ...item.afterKeys,
+    };
+    List<AgentTodayItem> rows(List<String> keys) => [
+          for (final key in keys)
+            if (byKey[key] case final row?) row,
+        ];
+    return [
+      for (final item in items)
+        if (!inside.contains(item.key))
+          AgentTodayCard(
+            item,
+            before: rows(item.beforeKeys),
+            after: rows(item.afterKeys),
+          ),
+    ];
+  }
+
+  List<AgentTodayCard> cardsOf(AgentTodayGroup group) => [
+        for (final card in cards)
+          if (card.group == group) card
+      ];
+
   static bool _counts(AgentTodayGroup? group) =>
       group == AgentTodayGroup.first ||
       group == AgentTodayGroup.pickup ||
@@ -844,8 +967,8 @@ class AgentToday {
 
   int get doneCount => done.where((item) => _counts(item.group)).length;
 
-  /// El número del ícono: lo que no espera.
-  int get urgent => of(AgentTodayGroup.first).length;
+  /// El número del ícono: lo que no espera, con cada trabajo una sola vez.
+  int get urgent => cardsOf(AgentTodayGroup.first).length;
 
   AgentToday without(String key) => AgentToday(
         day: day,

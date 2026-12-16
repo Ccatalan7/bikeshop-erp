@@ -215,10 +215,31 @@ Future<void> markAgentTodayItem(
   BuildContext context,
   AgentTodayItem item,
   AgentTodayDecision decision,
+) =>
+    _mark(context, [item], decision);
+
+/// Lo mismo con la tarjeta de un trabajo. «Después» deja para después todo lo
+/// de ese trabajo; «No corresponde» saca sólo su fila, y cada paso de adentro
+/// tiene el suyo.
+Future<void> markAgentTodayCard(
+  BuildContext context,
+  AgentTodayCard card,
+  AgentTodayDecision decision,
+) =>
+    _mark(
+      context,
+      decision == AgentTodayDecision.later ? card.items : [card.item],
+      decision,
+    );
+
+Future<void> _mark(
+  BuildContext context,
+  List<AgentTodayItem> items,
+  AgentTodayDecision decision,
 ) async {
   final today = context.read<AgentTodayController>();
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final error = await today.mark(item, decision);
+  final error = await today.markAll(items, decision);
   messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(
     error != null
@@ -232,7 +253,7 @@ Future<void> markAgentTodayItem(
             action: SnackBarAction(
               label: 'Deshacer',
               onPressed: () =>
-                  unawaited(today.mark(item, AgentTodayDecision.back)),
+                  unawaited(today.markAll(items, AgentTodayDecision.back)),
             ),
           ),
   );

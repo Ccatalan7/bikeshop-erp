@@ -147,7 +147,7 @@ select l.item->>'item_key' as k, l.item->>'kind' as kind, l.item->>'grp' as grp,
  where l.item->>'kind' not in ('questions', 'stock_check', 'stock_short', 'stock_buy');
 
 select results_eq($$ select grp, kind, job, said from lista order by grp, job nulls last, kind $$,
-  $$ values ('calm', 'ask', null::text, null::text),
+  $$ values ('calm', 'ask', 'PG-T-3', null::text),
             ('first', 'job_lines', 'PG-T-1', 'finish'),
             ('first', 'job_workshop', 'PG-T-4', 'finish'),
             ('first', 'job_lines', 'PG-T-5', null),
@@ -160,9 +160,47 @@ select results_eq($$ select grp, kind, job, said from lista order by grp, job nu
 select is((select data#>>'{ask,title}' from lista where kind = 'ask' and grp = 'calm'), 'Avisar cuando llegue la llave', 'lo pendiente con ese cliente no se pierde');
 select is((select count(*)::integer from lista where kind = 'job_reply' and job = 'PG-T-3'), 0, '«dale, espero sus novedades» no es un mensaje sin responder');
 select is((select data#>>'{said,text}' from lista where job = 'PG-T-2'), 'no lo voy a hacer, hoy paso a buscarla', 'con las palabras que lo prueban');
-select is((select count(*)::integer - count(distinct job)::integer from lista where job is not null), 0, 'y ningún trabajo sale dos veces');
+select is((select count(*)::integer - count(distinct job)::integer from lista where data->'job' ? 'stage'), 0, 'y ningún trabajo sale dos veces');
 select is((select jsonb_array_length(data#>'{ask,changes}') || ':' || (data#>'{ask}' ? 'lines') from lista where job = 'PG-T-1'), '1:false',
   'un cambio de precio no llega como línea por agregar: una versión vieja la sumaría');
+
+-- Un trabajo, una tarjeta (20261217060000).
+select is((select data->'asks' from lista where job = 'PG-T-3' and kind = 'job_workshop'),
+  (select jsonb_build_array(jsonb_build_object('key', k, 'title', 'Avisar cuando llegue la llave')) from lista where job = 'PG-T-3' and kind = 'ask'),
+  'la fila del trabajo trae lo demás que se leyó de él, con la llave de su propia fila');
+select is((select count(*)::integer from lista where data ? 'asks'), 1, 'y ninguna otra trae lo que no es suyo');
+insert into public.chat_review_actions (id, tenant_id, review_id, conversation_id, job_id, kind, confidence, quote, reason, evidence_message_ids, payload, state, created_at)
+select pg_temp.id(10, 1), pg_temp.a(), (select id from public.chat_reviews where conversation_id = pg_temp.id(3, 3) limit 1), pg_temp.id(3, 3), pg_temp.id(2, 3), 'task', 'media',
+       'es la segunda vez que reclamo', 'm', array[pg_temp.id(5, 32)], '{"tarea_titulo": "Revisar el ruido", "tarea_tipo": "otra"}', 'proposed', now() - interval '40 minutes';
+select results_eq($$ select kind, grp, data#>>'{ask,title}', data#>>'{asks,0,title}' from lista where job = 'PG-T-3' and data->'job' ? 'stage' $$,
+  $$ values ('job_reply', 'first', 'Revisar el ruido', 'Avisar cuando llegue la llave') $$, 'un reclamo sube el trabajo entero, con lo demás adentro');
+set local session_replication_role = replica;
+update public.conversations set status = 'resolved' where id = pg_temp.id(3, 3);
+set local session_replication_role = origin;
+select results_eq($$ select kind, grp, jsonb_array_length(data->'asks'), data->'asks' @> jsonb_build_array(jsonb_build_object('key', 'ask:' || pg_temp.id(10, 1))) from lista where job = 'PG-T-3' order by grp, kind $$,
+  $$ values ('ask', 'calm', null::integer, null::boolean), ('ask', 'first', null, null), ('job_workshop', 'workshop', 1, false) $$,
+  'con el chat cerrado va en su fila, arriba: no se esconde en un trabajo que apura menos');
+set local session_replication_role = replica;
+update public.conversations set status = 'active' where id = pg_temp.id(3, 3);
+set local session_replication_role = origin;
+delete from public.chat_review_actions where id = pg_temp.id(10, 1);
+
+select results_eq($$ select m->>'text', m->>'from_customer' from lista, jsonb_array_elements(data#>'{ask,messages}') m where job = 'PG-T-5' $$,
+  $$ values ('¿cuánto sale el caliper?', 'true') $$, 'lo leído trae el mensaje que lo prueba, con sus palabras');
+select is((select string_agg(m->>'text', ' | ') from jsonb_array_elements(public.chat_review_evidence_internal(pg_temp.a(),
+            array[pg_temp.id(5, 11), pg_temp.id(5, 12), pg_temp.id(5, 21), pg_temp.id(5, 22)], 'el centrado sube')) m),
+  'terminé, el centrado sube a $8.000 | no lo voy a hacer, hoy paso a buscarla | lo esperamos', 'si son más de tres: el citado y los últimos, en el orden en que se escribieron');
+select is(public.chat_review_evidence_internal(pg_temp.id(0, 99), array[pg_temp.id(5, 11)], 'el centrado sube'), null, 'nunca los de otro taller');
+
+select results_eq($$ select public.chat_review_lines_delta_internal(p::jsonb)
+    from unnest(array['{"lineas": [{"precio": 9000, "cantidad": 2}, {"precio": 500}]}', '{"cambios": [{"precio": 8000, "antes": 3000, "cantidad": 2}]}', '{"cambios": [{"precio": 8000}]}', '{"lineas": []}']) p $$,
+  $$ values (18500::numeric), (10000), (null), (null) $$, 'cuánto sube: lo que se agrega, o la diferencia; sin el precio de antes no se inventa');
+select is((select data#>'{ask,total_after}' from lista where job = 'PG-T-5'), null, 'si el total no es la suma de sus líneas, no dice en cuánto queda');
+set local session_replication_role = replica;
+insert into public.mechanic_job_items (id, tenant_id, job_id, product_name, item_type, quantity, unit_price, total_price, location_key)
+values (pg_temp.id(7, 5), pg_temp.a(), pg_temp.id(2, 5), 'FRENOS', 'service', 2, 6000, 12000, 'none');
+set local session_replication_role = origin;
+select is((select (data#>>'{ask,total_after}')::numeric from lista where job = 'PG-T-5'), 21000::numeric, 'y cuando lo es, sí');
 
 -- Se resuelve el precio: ahora toca marcarla terminada, y viene hoy.
 update public.mechanic_job_items set unit_price = 8000, total_price = 8000, updated_at = clock_timestamp() where id = pg_temp.id(7, 1);
@@ -208,7 +246,7 @@ insert into public.smart_tasks (id, tenant_id, title, task_kind, visibility, sta
   (pg_temp.id(9, 3), pg_temp.a(), 'Guardar la caja', 'task', 'team', 'pending', 'normal', null, pg_temp.id(2, 4), '5e420000-0000-4000-8000-000000000091');
 create temp view orden as select n, i->>'key' as k, i->>'group' as grp, i#>>'{job,number}' as job, i->'tasks' as tasks from jsonb_array_elements(public.agent_today_v1()->'items') with ordinality t(i, n);
 create temp table puestos on commit drop as select * from orden;
-select is((select string_agg(t.k || ' ' || t.grp || ' ' || coalesce((j.n = t.n + 1)::text, ''), E'\n' order by t.k) from puestos t left join puestos j on j.job = t.job and j.k not like 'task:%' where t.k like 'task:%'),
+select is((select string_agg(t.k || ' ' || t.grp || ' ' || coalesce((j.n = t.n + 1)::text, ''), E'\n' order by t.k) from puestos t left join puestos j on j.job = t.job and j.k not like 'task:%' and (j.grp <> 'calm') where t.k like 'task:%'),
   format(E'task:%s first true\ntask:%s first false\ntask:%s first true', pg_temp.id(9, 1), pg_temp.id(9, 2), pg_temp.id(9, 3)),
   'la que apura más que su trabajo se queda arriba; las otras van con él');
 select is((select string_agg(job || ':' || (tasks#>>'{0,title}') || ':' || jsonb_array_length(tasks), ' ' order by job) from puestos where tasks is not null),

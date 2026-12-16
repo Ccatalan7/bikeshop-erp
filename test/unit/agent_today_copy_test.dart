@@ -533,17 +533,290 @@ void main() {
     });
   });
 
-  test('la fila de un trabajo trae las tareas que van antes', () {
-    final item = _item({
+  group('un trabajo, una tarjeta', () {
+    AgentToday day(List<Map<String, Object?>> items) => AgentToday.fromMap({
+          'day': '2026-12-16',
+          'now': _now.toIso8601String(),
+          'items': items,
+        })!;
+    final quote = {
+      'key': 'job:j1:job_quote',
       'kind': 'job_quote',
-      'job': {'id': 'j1', 'step': 'send_quote'},
+      'group': 'first',
+      'customer': {'id': 'c1', 'name': 'Camila Rojas'},
+      'job': {'id': 'j1', 'step': 'send_quote', 'stage': 'recepcion'},
       'tasks': [
         {'id': 't1', 'key': 'task:t1', 'title': 'Agregar los patines'},
         {'id': 't2'},
       ],
+      'asks': [
+        {'key': 'ask:a1', 'title': 'Preguntar por la dirección'},
+      ],
+    };
+    final task = {
+      'key': 'task:t1',
+      'kind': 'task',
+      'group': 'first',
+      'task': {'id': 't1', 'title': 'Agregar los patines'},
+    };
+    final ask = {
+      'key': 'ask:a1',
+      'kind': 'ask',
+      'group': 'calm',
+      'ask': {'id': 'a1', 'title': 'Preguntar por la dirección'},
+    };
+    final other = {
+      'key': 'chat:c2:1',
+      'kind': 'chat_reply',
+      'group': 'first',
+      // El mismo nombre no es la misma persona.
+      'customer': {'name': 'Camila Soto'},
+      'chat': {'at': '2026-12-16T13:00:00Z', 'text': '¿Abren mañana?'},
+    };
+
+    test('lo de un trabajo va junto y en orden; lo demás, aparte', () {
+      final today = day([task, quote, other, ask]);
+      expect(today.cards.map((card) => card.key),
+          ['job:j1:job_quote', 'chat:c2:1']);
+      expect(today.cards.first.items.map((item) => item.key),
+          ['task:t1', 'job:j1:job_quote', 'ask:a1']);
+      expect(today.cardsOf(AgentTodayGroup.calm), isEmpty,
+          reason: 'ya está dentro de la tarjeta');
+      expect(today.urgent, 2, reason: 'cada trabajo una vez');
+      expect(today.remaining, 3, reason: 'el avance cuenta cosas, no tarjetas');
     });
-    expect(item.steps.map((step) => step.title), ['Agregar los patines']);
-    expect(_item({'kind': 'job_quote'}).steps, isEmpty);
+
+    test('sin la fila del trabajo, lo suyo sigue a la vista', () {
+      final today = day([task, quote, ask]).without('job:j1:job_quote');
+      expect(today.cards.map((card) => card.key), ['task:t1', 'ask:a1']);
+    });
+
+    test('un paso ya hecho sale de la tarjeta', () {
+      final today = day([task, quote, ask]).without('task:t1');
+      expect(today.cards.single.before, isEmpty);
+      expect(today.cards.single.after.single.key, 'ask:a1');
+    });
+
+    test('lo que toca ahora es la tarjeta entera', () {
+      final lead = agentTodayLead(day([task, quote, other]), now: _now)!;
+      expect(lead.key, 'job:j1:job_quote');
+      expect(lead.before.single.key, 'task:t1');
+      expect(agentTodayLead(day([ask]), now: _now), isNull,
+          reason: 'lo que va con calma no es lo primero');
+    });
+  });
+
+  group('lo acordado con plata', () {
+    AgentTodayLine agreed(
+      Map<String, Object?> ask, {
+      num total = 12000,
+    }) =>
+        _line({
+          'kind': 'job_lines',
+          'customer': {'name': 'Camila Rojas'},
+          'job': {'id': 'j1', 'number': 'PG-00101', 'total': total},
+          'ask': {'id': 'a1', ...ask},
+        });
+
+    test('lo que se agrega: cuánto más y en cuánto queda', () {
+      final change = agreed({
+        'lines': [
+          {'nombre': 'Caliper', 'cantidad': 1, 'precio': 9000},
+        ],
+        'total_after': 21000,
+      }).change!;
+      expect(change.name, 'Caliper');
+      expect(change.amount, 9000);
+      expect(change.from, isNull);
+      expect(change.totalBefore, 12000);
+      expect(change.totalAfter, 21000);
+    });
+
+    test('lo que cambia de precio: de cuánto a cuánto', () {
+      final line = agreed({
+        'changes': [
+          {'nombre': 'Centrado', 'cantidad': 2, 'precio': 8000, 'antes': 5000},
+        ],
+        'total_after': 18000,
+      });
+      expect(line.change!.from, 5000);
+      expect(line.change!.to, 8000);
+      expect(line.change!.amount, 6000, reason: 'son dos');
+      expect(line.change!.name, '2 × Centrado');
+      expect(line.facts.where((fact) => fact.money).length, 1,
+          reason: 'la columna ya lo dice');
+    });
+
+    test('sin saber cuánto costaba no se inventa la diferencia', () {
+      final change = agreed({
+        'changes': [
+          {'nombre': 'Centrado', 'cantidad': 1, 'precio': 8000},
+        ],
+      }).change!;
+      expect(change.amount, isNull);
+      expect(change.totalBefore, isNull);
+      expect(change.totalAfter, isNull);
+    });
+
+    test('varias líneas, y un trabajo que no tenía precio', () {
+      final change = agreed({
+        'lines': [
+          {'nombre': 'Cámara 29', 'cantidad': 2, 'precio': 4000},
+          {'nombre': 'Instalación', 'cantidad': 1, 'precio': 3000},
+        ],
+        'total_after': 11000,
+      }, total: 0)
+          .change!;
+      expect(change.name, 'Cámara 29 y 1 más');
+      expect(change.amount, 11000);
+      expect(change.totalBefore, isNull, reason: 'no sube de cero');
+      expect(change.totalAfter, 11000);
+    });
+
+    test('lo que no trae líneas no tiene cambio', () {
+      expect(
+          _line({
+            'kind': 'job_lines',
+            'ask': {'id': 'a1'}
+          }).change,
+          isNull);
+      expect(
+          _line({
+            'kind': 'task',
+            'task': {'id': 't', 'title': 'Llamar'}
+          }).change,
+          isNull);
+    });
+  });
+
+  group('lo que se dijo en el chat', () {
+    List<String> said(Map<String, Object?> map) {
+      final item = _item({
+        'kind': 'job_reply',
+        'customer': {'name': 'Camila Rojas'},
+        ...map,
+      });
+      return [
+        for (final message in agentTodayMessages(item))
+          '${agentTodayMessageLabel(message, item, now: _now)}: '
+              '${message.text}',
+      ];
+    }
+
+    test('la oferta y la respuesta, cada una con su firma y su hora', () {
+      expect(
+        said({
+          'ask': {
+            'id': 'a1',
+            'quote': 'queda en 21',
+            'messages': [
+              {
+                'text': 'con eso queda en 21',
+                'at': '2026-12-14T21:56:08Z',
+                'by': 'Ana',
+                'from_customer': false,
+              },
+              {
+                'text': 'dale',
+                'at': '2026-12-14T21:57:00Z',
+                'from_customer': true,
+              },
+              {'text': '  '},
+            ],
+          },
+        }),
+        [
+          'Ana · el lunes 18:56: con eso queda en 21',
+          'Camila · el lunes 18:57: dale'
+        ],
+      );
+    });
+
+    test('sin lectura, lo que dijo quien viene o quien espera', () {
+      expect(
+        said({
+          'kind': 'job_pickup',
+          'visit': {
+            ..._visit('2026-12-16T13:00:00Z', '2026-12-16T22:00:00Z'),
+            'said_at': '2026-12-15T14:05:00Z',
+          },
+        }),
+        ['Camila · ayer 11:05: paso a buscarla'],
+      );
+      expect(
+        said({
+          'chat': {
+            'at': '2026-12-16T13:20:00Z',
+            'text': '¿está lista?',
+            'from_customer': true,
+          },
+        }),
+        ['Camila · hoy 10:20: ¿está lista?'],
+      );
+    });
+
+    test('un aviso que salió solo lo firma el taller; una fila sin chat, nada',
+        () {
+      expect(
+        said({
+          'kind': 'job_workshop',
+          'job': {'id': 'j1'},
+          'said': {
+            'step': 'finish',
+            'text': 'quedó lista',
+            'at': '2026-12-16T13:10:00Z',
+          },
+        }),
+        ['Taller · hoy 10:10: quedó lista'],
+      );
+      expect(
+        said({
+          'kind': 'job_workshop',
+          'chat': {'at': '2026-12-16T13:20:00Z', 'text': 'Aviso'},
+        }),
+        isEmpty,
+        reason: 'el último mensaje no explica un trabajo en curso',
+      );
+    });
+  });
+
+  test('el encabezado de cada parte: cuántas, cuánto se cobra y el flete', () {
+    final today = AgentToday.fromMap({
+      'day': '2026-12-16',
+      'now': _now.toIso8601String(),
+      'items': [
+        for (final (index, balance) in [52000, 73000, 0].indexed)
+          {
+            'key': 'job:$index',
+            'kind': 'job_pickup',
+            'group': 'pickup',
+            'job': {'id': 'j$index', 'balance': balance},
+          },
+        {
+          'key': 'order:1',
+          'kind': 'order_coming',
+          'group': 'coming',
+          'order': {'id': 'o1', 'due': 8910, 'total': 75552},
+        },
+        {
+          'key': 'task:1',
+          'kind': 'task',
+          'group': 'calm',
+          'task': {'id': 't', 'title': 'Llamar'},
+        },
+      ],
+    })!;
+    String count(AgentTodayGroup group) =>
+        agentTodayGroupCount(group, today.cardsOf(group), now: _now);
+    expect(count(AgentTodayGroup.pickup), '3 · \$125.000');
+    expect(count(AgentTodayGroup.coming), 'Flete \$8.910');
+    expect(count(AgentTodayGroup.calm), '1');
+    expect(
+        _line({
+          'kind': 'order_coming',
+          'order': {'id': 'o1', 'due': 8910},
+        }).moneyNote,
+        'flete');
   });
 
   test('una base más nueva no rompe la lista', () {

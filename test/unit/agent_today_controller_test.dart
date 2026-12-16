@@ -82,6 +82,21 @@ void main() {
     today.dispose();
   });
 
+  test('dejar para después una tarjeta se lleva todo lo de ese trabajo',
+      () async {
+    final today = AgentTodayController(service: service);
+    await today.refresh();
+    final keys = [for (final item in today.today!.items.take(2)) item.key];
+    expect(keys.length, 2);
+    final error = await today.markAll(
+        today.today!.items.take(2).toList(), AgentTodayDecision.later);
+    expect(error, isNull);
+    expect(service.marks, [for (final key in keys) 'later $key']);
+    expect(today.today!.items.map((item) => item.key),
+        isNot(anyOf(contains(keys.first), contains(keys.last))));
+    today.dispose();
+  });
+
   test('una lectura que falla no borra la lista', () async {
     final today = AgentTodayController(service: service);
     service.loadError = StateError('sin red');

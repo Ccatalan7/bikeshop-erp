@@ -206,15 +206,26 @@ class AgentTodayController extends ChangeNotifier {
 
   /// Anota la decisión y saca la fila al tiro. Si no se pudo guardar, la fila
   /// vuelve y se devuelve el error.
-  Future<Object?> mark(AgentTodayItem item, AgentTodayDecision decision) async {
+  Future<Object?> mark(AgentTodayItem item, AgentTodayDecision decision) =>
+      markAll([item], decision);
+
+  /// La misma decisión para todo lo de una tarjeta.
+  Future<Object?> markAll(
+    List<AgentTodayItem> items,
+    AgentTodayDecision decision,
+  ) async {
     final before = _today;
     if (decision.hidesItem) {
       _revision++;
-      _today = _today?.without(item.key);
+      for (final item in items) {
+        _today = _today?.without(item.key);
+      }
       notifyListeners();
     }
     try {
-      await _service.mark(item, decision);
+      for (final item in items) {
+        await _service.mark(item, decision);
+      }
       _revision++;
       if (decision != AgentTodayDecision.acted) {
         refreshSoon(const Duration(milliseconds: 250));
