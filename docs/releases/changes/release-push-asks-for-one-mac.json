@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "release-push-asks-for-one-mac",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/macos-release.yml",
+      "sha256": "dc6a2e40775791b95c3e7f5b814efcb506da2ad466fea6005e1f04088af2cacb"
+    }
+  ]
+}

@@ -137,7 +137,7 @@ nuestras:
    tienda, la revisión de Mac y la de Windows corrían cada una la suya: 25
    trabajos a la vez. La cuenta corre
    [20](https://docs.github.com/en/actions/reference/limits) y el resto queda en
-   fila. En la 1.0.120 el Mac de la publicación partió tres segundos después de
+   fila. En la 1.0.120 Android, la tienda y el Mac partieron a los segundos de
    que terminaran dos partes de la revisión de la web.
    → La suite de un commit corre una vez, en «ERP Integrity Gate», que ahora
    corre en todo push a `main`. Las demás usan `commit-integrity.yml`:
@@ -150,6 +150,19 @@ nuestras:
    cuarto tardaba casi lo mismo que todo, y al crecer la suite llegó a 16–25
    minutos por parte.
    → `run_flutter_test_gate.sh` reparte archivos, en seis partes.
+
+| Medido el 2026-12-16 | `d58e00cce` (1.0.120) | `1cd6a88c5`, ya arreglado |
+|---|---|---|
+| Cada parte de la suite | 16 a 25 min | 4 a 6 min |
+| «ERP Integrity Gate» entero | 25 min 20 s | **7 min 8 s** |
+| Trabajos a la vez por un push | 25 | 12 |
+
+Las mismas 11.422 pruebas. Lo que manda ahora es el análisis con la compilación
+web (7 min) y, al publicar, la construcción de Mac (12 min) y de Android (15).
+
+Lo que no es nuestro: GitHub tiene pocos Mac. Con sólo 12 trabajos propios, el de
+la revisión igual quedó esperando. Por eso el push de una versión ya no pide ese
+segundo Mac (`macos-release.yml`, `build`): lo pide su publicación.
 
 `test/unit/commit_integrity_contract_test.dart` falla si una corrida de push
 vuelve a llamar la suite directo, si las partes dejan un archivo fuera o lo

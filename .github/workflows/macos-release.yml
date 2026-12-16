@@ -142,7 +142,15 @@ jobs:
     # nombrar aquí a `integrity` volvía a poner el gate en fila delante del
     # build. El gate se exige en `publish`, que es donde el artefacto se hace
     # público; si falla, sólo se gastó CPU compilando (2026-08-07).
-    if: ${{ inputs.release_target != 'android' && needs.source-guard.result == 'success' }}
+    #
+    # El push de una versión no compila aquí: su publicación pide otro Mac para
+    # el mismo commit, y GitHub tiene pocos. En la 1.0.120 esta copia esperó 23
+    # minutos y salió cancelada (2026-12-16).
+    if: >-
+      ${{ inputs.release_target != 'android' &&
+      needs.source-guard.result == 'success' &&
+      !(github.event_name == 'push' &&
+      startsWith(github.event.head_commit.message, 'chore: publish ERP update')) }}
     needs:
       - source-guard
     name: Build, verify, and package macOS app

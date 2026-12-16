@@ -225,10 +225,10 @@ void main() {
       reason: 'A retry must refresh both assets and their release notes.',
     );
     expect(runbook, contains('provider: reviewed-change-records'));
-    expect(runbook, contains('Debug-only records never become Release improvements'));
+    expect(runbook,
+        contains('Debug-only records never become Release improvements'));
     expect(runbook, contains('source hashes'));
     expect(runbook, contains('higher visible version'));
-
   });
 
   test('release-note baseline skips same-SHA retries and stays ancestral', () {
@@ -320,7 +320,17 @@ void main() {
     expect(buildNeeds, isNot(contains('- qualification')));
     expect(
       buildBlock.substring(0, buildBlock.indexOf('needs:')),
-      contains("needs.source-guard.result == 'success'"),
+      allOf(
+        contains("needs.source-guard.result == 'success'"),
+        // El push de una versión no pide un segundo Mac: lo pide su
+        // publicación, con el mensaje que le pone `prepare_erp_update.sh`.
+        contains("!(github.event_name == 'push' &&"),
+        contains("'chore: publish ERP update'"),
+      ),
+    );
+    expect(
+      File('scripts/releases/prepare_erp_update.sh').readAsStringSync(),
+      contains('MESSAGE="chore: publish ERP update '),
     );
 
     // La garantía que importa: el artefacto no se hace público sin un gate
@@ -590,7 +600,8 @@ void main() {
     expect(publishHelper, contains('prepare_reviewed_release_notes'));
     expect(
       publishHelper,
-      contains('Protected CI will assemble the committed reviewed release changes.'),
+      contains(
+          'Protected CI will assemble the committed reviewed release changes.'),
     );
     expect(publishHelper.toLowerCase(), isNot(contains('codex')));
     expect(publishHelper, isNot(contains('OPENAI_API_KEY')));
