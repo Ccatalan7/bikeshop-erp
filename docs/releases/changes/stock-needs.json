@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "id": "stock-needs",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "purchases",
+  "title": "Lo que no puede faltar",
+  "summary": "Compras dice qué falta pedir por lo que sirve para lo mismo y no por código: junta las marcas, descuenta lo que viene en camino y arma el pedido de cada proveedor.",
+  "items": [
+    "«Compras › Lo que no puede faltar» separa lo que se usa siempre de lo que se compra a pedido, y dice cuánto queda, para cuánto alcanza y cuánto pedir.",
+    "El pedido sale listo por proveedor: se abre su chat con el texto puesto y sólo falta enviarlo. También se anota lo que se pidió por otro lado.",
+    "«Hoy» avisa lo que se acaba, lo que falta pedir y los insumos que hay que mirar en el estante. La «Lista Inteligente» ya no está."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "bff11ad115a96e2de8fe51662267ad45cb473e7fc9050d146253406184e3af5f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "6097c695ef757b47adbb7a4ea241802ab1c11db04a32f85080bf500838792395"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "eca560ddd3215732077f0bd8683dd814fc08b5b07599b33364780293b7fe497d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "927411ea86aaeeaaa9ca8df1fc4e2cef99d39470f81683f0bfffdb5d03fb4bb3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_service.dart",
+      "sha256": "70e59aabdbd14605fbece24ed7b3463fbb6da1dab0c150a3072270e0ef5bda68"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "d6523106cdbe207a85b96f71b9c3c96748cea7a54b1bab830c7e317a74365d03"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_stock.dart",
+      "sha256": "2eeecc68541a3034f9a9a20e20776350215ea8c5e561c93efe3bf48787e169ea"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "53eca9affa8802ff08c4b333fb1e1ef6a768169f7ddbeca13020122ce30477c8"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "386f787e936eef67383bf42c79688b913b7c0191f27ae73720084badb2909e8f"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "a7df4a76909a73996ce4bdd9898ecbbde7e2f72d4655c32e30e5c83ebfe191a3"
+    },
+    {
+      "path": "lib/modules/purchases/pages/stock_needs_page.dart",
+      "sha256": "500b1033615ea710b26ba07276035aa96e41121425e9727642d67e06c7a8eb7a"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "af406f9f0f767e4298a1da8c48fd4714de91b4b20a0f25cce2289b2fafc949f4"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_service.dart",
+      "sha256": "adeda609b6afb7cb440e3b219941305ba43004a3d2b5b6d552fc094ec2cef1f4"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_controls.dart",
+      "sha256": "60ed7d365fcb3060ceff09d94d1ef40dddf79268d8b43a8dbe0f0dea2a4907fa"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_count_form.dart",
+      "sha256": "06f5ad4e5d70167289b3c13c70bc911bf04d01b1d3fc51cd3fb429f2fc224324"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "7be88b895c02720a929eb29a2f25e3315cc71a7aa9254278cf952639e8246b6b"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_panel.dart",
+      "sha256": "9c8238041ed2c6e773cec0572efba9cefaf924d3a560ab075a8bebb1f66e3463"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "709ef44855ccee426bcce46555fc922ce042a41585139a1c5cfd1379da9681c0"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "7d7aa76c1249f55e24594643c1a5cea9efd739e17c4d9b6f583b1c101af78dd1"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "32e4c9b4de253e7444c348dae76028eaae87efa41cf76971e9f5676227eb53ad"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "1b1a7a4008b6986f6c0235d768517649184e818ebd7afd32cad2a3d1bb736429"
+    },
+    {
+      "path": "lib/shared/services/database_service.dart",
+      "sha256": "167def9aed3cc7209087c522308ae834eb193dfefd8f660488ad08714ff505fd"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "072ad4eaa3e05eb9496764d32c700ba7f0ad9678df5e43e10975180500462ec7"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "a6799ceee285b0718a62009956b63ec1f611837f65a05f85df601854f7b2a07a"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "4c55379fc402aa4ff03875401d2e802148bdc988754d9f2512c76989782999e1"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "03ea9d8402a789938f76cfb04d6090d9f7c8b4938451bc6ac734cab74a1b2b99"
+    },
+    {
+      "path": "lib/shared/widgets/toolbar_tool_presentation.dart",
+      "sha256": "02d761e8b35444b67d194f2a6c28309bff09cdae1dac0f3b2895c80753f342fc"
+    }
+  ]
+}

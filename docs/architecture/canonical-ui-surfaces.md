@@ -1895,6 +1895,7 @@ cada acción por su comando de siempre. Leer la lista no gasta un token.
 | Las acciones de una fila | El botón de la fila o de la tarjeta de arriba | `AgentTodayRunner` (`agent_today_runner.dart`) | Ningún camino propio: el paso del trabajo es `runJobNextStep`, lo acordado en un chat abre el trabajo en «Productos y Servicios» con las líneas puestas (`?tab=products&claude=<id>`), «Responder» abre el chat en la barra y vuelve a «Hoy», «Recibir» es el trabajo nuevo con el cliente puesto, «Ingresar» la factura de compra y las tareas van por `TaskService`. Una fila ocupada no corre dos veces |
 | El número de «Hoy» | El ícono del Asistente IA en la barra derecha; en el teléfono, el botón «Hoy» y la celda del asistente en herramientas | `RightToolbar` y `_CompactTodayAction` (`main_layout.dart`) con `AgentTodayController.urgentCount` | Cuenta sólo lo que no espera. Se lee cada minuto con la lista a la vista, cada cinco con sólo el número, y nunca con la app en segundo plano |
 | Al marcar la entrada | «Modo Kiosko» › la persona › «Entrar» › «OK», en la barra o en `/hr/kiosk` | `KioskModePage._handleEmployeeTap` | Después de «Entrada registrada» la barra pasa a «Hoy» con su nombre. La salida no abre nada, y una entrada que no se guardó tampoco |
+| Lo que se acaba y los insumos (2026-12-16) | Las filas «Mirar N insumos» y «Se acaban N», para el taller, y «Pedir N cosas», para quien compra | `AgentTodayShelf` y `AgentTodayShortList` (`agent_today_stock.dart`); «Ver el pedido» abre «Lo que no puede faltar» | Los insumos se marcan ahí mismo («Harto», «Poco», «Nada»; `stock_need_check_v1`) y la lista no se mueve mientras se marca. «Se acaban» es para no prometerlo y dice lo que viene; al abrirla no repite su resumen. «Pedir» sube a lo primero cuando ya no queda algo que se usa siempre y no viene nada; su llave es del día, así que «No corresponde» la quita por hoy |
 | Las preguntas del manual | La fila «N preguntas» de «Hoy» | `AgentTodayQuestions` (`agent_today_questions.dart`) sobre `shop_manual_questions` | Se contestan ahí mismo, una por una, o se pasan. Una respuesta que no se guardó se queda escrita |
 
 Lo que se ve es lo que hay que hacer; lo que ya pasó sigue en «Resumen diario»
@@ -2411,6 +2412,28 @@ keeps it mounted. Data it needs is requested from `build` when the service is
 ready and the data is missing or stale (behind an idempotent guard with a
 retry pause), never only from `initState`: the one-shot request returns early
 and nothing asks again (2026-12-05, the model picker and the credit meter).
+
+## «Lo que no puede faltar» (2026-12-16, 20261216190000)
+
+El dueño: «ir teniendo el registro y el seguimiento en vivo de repuestos y
+productos estratégicos para el local… hay productos que simplemente se compran
+para clientes en un momento dado… pero hay cosas que sí o sí no pueden faltar».
+La base junta lo que sirve para lo mismo, calcula cuánto se va y cuánto falta
+(`stock_needs_v1`; reglas en `BIKE_WORKSHOP_MASTER_SCHEMA.md` «Lo que no puede
+faltar»). Ocupa el lugar de la «Lista Inteligente», retirada ese día: se llenaba
+sola por código y nadie la usaba.
+
+| Workflow / host | User entry point | Canonical implementation | Required shared behavior |
+|---|---|---|---|
+| La lista | Compras › «Lo que no puede faltar» (`/purchases/needs`; `/purchases/smart-list` cae ahí) y «Compras» en la barra derecha y en las herramientas del teléfono | `StockNeedsView` (`lib/modules/purchases/widgets/stock_needs_view.dart`), la misma para `StockNeedsPage` y `StockNeedsPanel`, con `StockNeedsController` | Tres pestañas con su cuenta: «Siempre», «A veces», «A pedido». «Siempre» va por grupos: «Falta», «Justo», «Por mirar», «No queda», «Sobra» y «Bien». La cantidad llena es la que se pide; con «+» es para sumar de paso. La búsqueda mira también los productos y la marca. Ancha, la lista y el pedido van lado a lado; angosta, «Ver el pedido» y «Lista» |
+| Una necesidad abierta | Tocar la fila | `StockNeedRow` (`stock_need_row.dart`) | Los productos que sirven para lo mismo, con lo que hay, lo que se fue en un año y a quién, cuándo y a cuánto se compró. «Pedir éste» cambia cuál se pide. Siempre, a veces o a pedido, y un mínimo: lo que decide una persona manda sobre el cálculo (`stock_need_decide_v1`) |
+| «Contar» | Un producto de la fila abierta | `StockCountForm` (`stock_count_form.dart`) | Vuelve a leer el stock antes de guardar. Es el ajuste por conteo de Inventario (`InventoryService.applyStockAdjustment`, motivo `count`), con su asiento; si calza no escribe nada |
+| El pedido | «Ver el pedido» | `StockOrderPanel` (`stock_order_panel.dart`) | Un bloque por proveedor con lo que falta, lo que conviene sumar de paso y su total neto. «Escribirle el pedido» abre su chat en la barra con el texto puesto y **no envía nada**; «Ya lo pedí» es para lo pedido por fuera. Lo pedido se suma a lo que viene (`stock_need_ask_v1`): por chat, cuando sale el mensaje; si no, al tiro. Lo cierra la factura o el pedido leído del correo |
+
+Un insumo (piola, funda, terminal, parche) se gasta sin que nada lo descuente:
+no muestra cuánto hay, se mira en el estante. Guardas:
+`test/unit/stock_needs_test.dart`, `test/widget/stock_needs_page_test.dart`;
+base `supabase/tests/stock_needs.sql`.
 
 ## Ficha del proveedor y armado del pedido (asistente de compras)
 

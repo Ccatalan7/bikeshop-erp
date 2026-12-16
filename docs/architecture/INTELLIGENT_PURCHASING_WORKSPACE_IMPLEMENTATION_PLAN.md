@@ -95,9 +95,10 @@ objetivos comerciales se preservan tipados para `Proveedores` y `Plan`, donde
 recién corresponden esas decisiones. Así se evita que una frase compleja salte
 stock interno o mezcle captura con una compra todavía no revisada.
 
-Siguen fuera del alcance entregado el backfill revisado de gastos antiguos, el
-retiro de `smart_purchase_list`, la evidencia comercial actual desde
-portales/APIs y la conversión atómica del plan completo a documentos de compra.
+Siguen fuera del alcance entregado el backfill revisado de gastos antiguos, la
+evidencia comercial actual desde portales/APIs y la conversión atómica del plan
+completo a documentos de compra. `smart_purchase_list` se retiró el 2026-12-16
+(`20261216200000`): la reposición la lleva «Lo que no puede faltar».
 La captura local ya crea el borrador correcto, pero no cambia implícitamente el
 estado de la necesidad ni inventa disponibilidad del proveedor. Tampoco se
 declara completa la preparación técnica de
@@ -476,6 +477,10 @@ compromisos mediante un comando con motivo y evento auditable, nunca mediante
 hard delete.
 
 ### 4.9 `smart_purchase_list` no es la base
+
+> **2026-12-16:** retirada. Quedan su tabla y su historia; se fueron los
+> disparadores, el servicio, la página y el panel. La reemplaza `stock_needs`
+> («Lo que no puede faltar»), que agrupa por necesidad.
 
 La tabla, trigger, servicio y página actuales de `smart_purchase_list` se
 consideran legado. Contienen señales recuperables —mínimos de stock, rotación,
@@ -2204,6 +2209,10 @@ Puerta:
 
 ### Fase 6A — Reposición y retiro del legado
 
+> **2026-12-16:** hecha por otro camino. La sombra se corrió con ventas pasadas
+> (`docs/architecture/claude-en-la-operacion.md`, «El examen») y la lista por
+> código se retiró en `20261216200000`.
+
 Trabajo:
 
 - convertir mínimos/rotación en señales de entrada a `SupplyNeed`;
@@ -2261,7 +2270,8 @@ Esta fase no se usa para bloquear el valor de las fases anteriores.
   agregan compromisos de taller.
 - La estrategia de reservas preserva IDs, estados y eventos online; cualquier
   generalización requiere compatibilidad y backfill verificable.
-- `smart_purchase_list` permanece operativo durante la comparación en sombra.
+- `smart_purchase_list` permaneció operativo hasta el 2026-12-16, cuando se
+  retiró.
 - No se dual-writea estado de plan a la lista legada.
 - Señales de reposición pueden leerse mediante un adaptador de sólo lectura.
 - Las diferencias de recomendación se registran para evaluación, no se corrigen

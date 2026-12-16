@@ -1,0 +1,422 @@
+import 'package:flutter/material.dart';
+
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../models/stock_need.dart';
+
+// Las piezas chicas de «Lo que no puede faltar»: la barra de cuánto alcanza,
+// la cantidad que va en el pedido, el más y menos, y lo que se vio en el
+// estante. Las usan la página y «Hoy».
+
+/// La cifra de una columna.
+TextStyle stockCell(
+  BuildContext context, {
+  required Color color,
+  FontWeight weight = FontWeight.w500,
+}) =>
+    TextStyle(
+      fontSize: 14,
+      fontWeight: weight,
+      color: color,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+/// La tinta de lo que ya no queda, legible en claro y en oscuro.
+Color stockUrgentInk(BuildContext context) {
+  final warning = VinabikeThemeRoles.of(context).warning;
+  return Theme.of(context).brightness == Brightness.dark
+      ? warning.accent
+      : warning.onContainer;
+}
+
+/// Para cuánto alcanza: lo que hay y, más claro, lo que viene. La raya marca
+/// cuándo hay que pedir.
+class StockGauge extends StatelessWidget {
+  const StockGauge({super.key, required this.need, this.width = 92});
+
+  final StockNeed need;
+  final double width;
+
+  /// La barra llena son cuatro meses.
+  static const double _full = 4;
+
+  /// Cinco semanas: bajo esto se pide (`stock_needs_now_internal`).
+  static const double _reorder = 1.25;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final roles = VinabikeThemeRoles.of(context);
+    final rate = need.perMonth <= 0 ? 0.1 : need.perMonth;
+    final have = (need.have + need.onSite) / rate;
+    final coming = need.coming / rate;
+    final short = need.perMonth > 0 && have + coming < _reorder;
+    final ink = short ? roles.warning.accent : scheme.primary;
+    return SizedBox(
+      width: width,
+      height: 16,
+      child: CustomPaint(
+        painter: _GaugePainter(
+          have: (have / _full).clamp(0, 1),
+          coming: (coming / _full).clamp(0, 1),
+          mark: _reorder / _full,
+          track: scheme.surfaceContainerHighest,
+          ink: ink,
+          comingInk: Color.lerp(scheme.surface, ink, 0.42)!,
+          markInk: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class _GaugePainter extends CustomPainter {
+  const _GaugePainter({
+    required this.have,
+    required this.coming,
+    required this.mark,
+    required this.track,
+    required this.ink,
+    required this.comingInk,
+    required this.markInk,
+  });
+
+  final double have;
+  final double coming;
+  final double mark;
+  final Color track;
+  final Color ink;
+  final Color comingInk;
+  final Color markInk;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const bar = 8.0;
+    final top = (size.height - bar) / 2;
+    final rail = RRect.fromLTRBR(
+        0, top, size.width, top + bar, const Radius.circular(bar / 2));
+    canvas
+      ..drawRRect(rail, Paint()..color = track)
+      ..save()
+      ..clipRRect(rail);
+    final end = size.width * have;
+    canvas
+      ..drawRect(
+        Rect.fromLTWH(end, top, size.width * coming, bar),
+        Paint()..color = comingInk,
+      )
+      ..drawRect(Rect.fromLTWH(0, top, end, bar), Paint()..color = ink)
+      ..restore()
+      ..drawRect(
+        Rect.fromLTWH(size.width * mark - 0.75, top - 3, 1.5, bar + 6),
+        Paint()..color = markInk,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter old) =>
+      old.have != have ||
+      old.coming != coming ||
+      old.track != track ||
+      old.ink != ink ||
+      old.comingInk != comingInk ||
+      old.markInk != markInk;
+}
+
+/// Cuánto va en el pedido. Lleno, va; con «+», se puede sumar.
+class StockOrderPill extends StatelessWidget {
+  const StockOrderPill({
+    super.key,
+    required this.quantity,
+    required this.selected,
+    required this.label,
+    required this.onPressed,
+    this.touch = false,
+  });
+
+  final int quantity;
+  final bool selected;
+
+  /// De qué, para quien no ve la pantalla.
+  final String label;
+  final VoidCallback onPressed;
+  final bool touch;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(touch ? 11 : 8);
+    return Semantics(
+      button: true,
+      toggled: selected,
+      label: selected
+          ? 'Pedir $quantity de $label'
+          : 'Sumar $quantity de $label al pedido',
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: Material(
+        color: selected ? scheme.onSurface : scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+            color: selected ? scheme.onSurface : scheme.outlineVariant,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: touch ? 52 : 40,
+              minHeight: touch ? 44 : 30,
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  selected ? '$quantity' : '+$quantity',
+                  style: TextStyle(
+                    fontSize: touch ? 15 : 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? scheme.surface : scheme.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Menos, la cantidad y más.
+class StockStepper extends StatelessWidget {
+  const StockStepper({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.onChanged,
+    this.empty,
+    this.touch = false,
+  });
+
+  final int value;
+
+  /// De qué, para quien no ve la pantalla.
+  final String label;
+
+  /// Qué se lee cuando es cero.
+  final String? empty;
+  final ValueChanged<int>? onChanged;
+  final bool touch;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final height = touch ? 48.0 : 32.0;
+    Widget step(IconData icon, String name, int next) => Semantics(
+          button: true,
+          enabled: onChanged != null && next >= 0,
+          label: '$name: $label',
+          excludeSemantics: true,
+          onTap: onChanged == null || next < 0 ? null : () => onChanged!(next),
+          child: InkWell(
+            onTap:
+                onChanged == null || next < 0 ? null : () => onChanged!(next),
+            child: SizedBox(
+              width: touch ? 46 : 30,
+              height: height,
+              child: Icon(
+                icon,
+                size: touch ? 19 : 15,
+                color: next < 0
+                    ? VinabikeThemeRoles.of(context).disabledForeground
+                    : scheme.onSurface,
+              ),
+            ),
+          ),
+        );
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(touch ? 12 : 9),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          step(Icons.remove, 'Menos', value - 1),
+          ConstrainedBox(
+            constraints: BoxConstraints(minWidth: touch ? 28 : 22),
+            child: Semantics(
+              label: '$label: $value',
+              excludeSemantics: true,
+              child: Text(
+                value == 0 ? empty ?? '0' : '$value',
+                textAlign: TextAlign.center,
+                style: stockCell(
+                  context,
+                  color: scheme.onSurface,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          step(Icons.add, 'Más', value + 1),
+        ],
+      ),
+    );
+  }
+}
+
+/// Harto, poco o nada: lo que se vio en el estante. Sin elegir, ninguno va
+/// marcado.
+class StockSeenControl extends StatelessWidget {
+  const StockSeenControl({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.onChanged,
+    this.touch = false,
+  });
+
+  final StockSeen? value;
+  final String label;
+  final ValueChanged<StockSeen>? onChanged;
+  final bool touch;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      label: label,
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(touch ? 12 : 9),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (index, seen) in StockSeen.values.indexed) ...[
+              if (index > 0)
+                Container(
+                  width: 1,
+                  height: touch ? 46 : 30,
+                  color: scheme.outlineVariant,
+                ),
+              Semantics(
+                button: true,
+                selected: value == seen,
+                label: '${seen.label}: $label',
+                excludeSemantics: true,
+                onTap: onChanged == null ? null : () => onChanged!(seen),
+                child: InkWell(
+                  onTap: onChanged == null ? null : () => onChanged!(seen),
+                  child: Ink(
+                    color: value == seen ? scheme.onSurface : null,
+                    height: touch ? 46 : 30,
+                    width: touch ? 72 : 56,
+                    child: Center(
+                      child: Text(
+                        seen.label,
+                        style: TextStyle(
+                          fontSize: touch ? 14 : 12.8,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              value == seen ? scheme.surface : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Una acción de texto.
+class StockLink extends StatelessWidget {
+  const StockLink({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.semanticLabel,
+    this.touch = false,
+  });
+
+  final String label;
+  final String? semanticLabel;
+  final VoidCallback? onPressed;
+  final bool touch;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          minimumSize: Size(0, touch ? 48 : 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          textStyle: Theme.of(context)
+              .textTheme
+              .labelLarge
+              ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        child: Text(label, semanticsLabel: semanticLabel),
+      );
+}
+
+/// Un botón que no es el paso siguiente: sólo el contorno.
+class StockQuietButton extends StatelessWidget {
+  const StockQuietButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.semanticLabel,
+    this.touch = false,
+  });
+
+  final String label;
+  final String? semanticLabel;
+  final VoidCallback? onPressed;
+  final bool touch;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: scheme.onSurface,
+        backgroundColor: scheme.surface,
+        side: BorderSide(color: scheme.outlineVariant),
+        minimumSize: Size(0, touch ? 48 : 38),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        // En el escritorio Material encoge los botones ocho píxeles: quedaba
+        // más bajo que el de al lado.
+        visualDensity: VisualDensity.standard,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(touch ? 12 : 9),
+        ),
+        textStyle: Theme.of(context)
+            .textTheme
+            .labelLarge
+            ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      child: Text(label, semanticsLabel: semanticLabel),
+    );
+  }
+}

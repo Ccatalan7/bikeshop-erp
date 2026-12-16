@@ -382,7 +382,8 @@ String getRouteTitle(String path) {
     '/purchases/suppliers/new': 'Nuevo Proveedor',
     '/purchases/payments': 'Pagos a Proveedores',
     '/purchases/assistant': 'Asistente de Compras',
-    '/purchases/smart-list': 'Lista Inteligente',
+    '/purchases/needs': 'Lo que no puede faltar',
+    '/purchases/smart-list': 'Lo que no puede faltar',
 
     // POS
     '/pos': 'Punto de Venta',

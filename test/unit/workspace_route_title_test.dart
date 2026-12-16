@@ -74,6 +74,8 @@ void main() {
       expect(getRouteTitle('/purchases/suppliers'), 'Proveedores');
       expect(getRouteTitle('/purchases/suppliers/$id'), 'Proveedor');
       expect(getRouteTitle('/purchases/assistant'), 'Asistente de Compras');
+      expect(getRouteTitle('/purchases/needs'), 'Lo que no puede faltar');
+      expect(getRouteTitle('/purchases/smart-list'), 'Lo que no puede faltar');
     });
   });
 

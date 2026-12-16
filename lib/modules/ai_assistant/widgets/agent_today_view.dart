@@ -15,6 +15,7 @@ import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
 import 'agent_today_questions.dart';
 import 'agent_today_runner.dart';
+import 'agent_today_stock.dart';
 
 /// «Hoy»: lo que toca hacer en el taller, en orden y con su botón listo
 /// (dueño, 2026-12-16: «una sección activa, que no que se le tenga que estar
@@ -69,7 +70,8 @@ class _AgentTodayViewState extends State<AgentTodayView>
       setState(() => _openKey = _openKey == key ? null : key);
 
   void _run(AgentTodayItem item, AgentTodayButton button, BuildContext anchor) {
-    if (button.action == AgentTodayAction.answerQuestions) {
+    if (button.action == AgentTodayAction.answerQuestions ||
+        button.action == AgentTodayAction.openHere) {
       _toggle(item.key);
       return;
     }
@@ -382,19 +384,18 @@ class _LeadCard extends StatelessWidget {
     final dark = roles.brightness == Brightness.dark;
     final surface = dark ? shell.raised : shell.canvas;
     final muted = shell.mutedForeground;
-    final money = line.money == null ? null : jobStepMoney(line.money!);
+    final money = line.money == null
+        ? null
+        : [jobStepMoney(line.money!), line.moneyNote].nonNulls.join(' ');
     final facts = [
       for (final fact in line.facts)
         // El motivo y el monto ya van arriba.
         if (fact.text.toLowerCase() != line.label.toLowerCase() &&
-            (money == null || !fact.text.endsWith(money)))
+            (money == null || !fact.text.contains(money)))
           fact.text,
     ].join(' · ');
     final height = touch ? 48.0 : 40.0;
-    final buttonText = TextStyle(
-      fontSize: touch ? 15 : 14,
-      fontWeight: FontWeight.w700,
-    );
+    final buttonText = _buttonText(context, touch ? 15 : 14, FontWeight.w700);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: DecoratedBox(
@@ -525,7 +526,7 @@ class _LeadCard extends StatelessWidget {
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(11),
                                 ),
-                                textStyle: buttonText.copyWith(
+                                textStyle: buttonText?.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -553,6 +554,13 @@ class _LeadCard extends StatelessWidget {
     );
   }
 }
+
+/// La letra del tema: un `TextStyle` suelto en un botón la pierde.
+TextStyle? _buttonText(BuildContext context, double size, FontWeight weight) =>
+    Theme.of(context)
+        .textTheme
+        .labelLarge
+        ?.copyWith(fontSize: size, fontWeight: weight, letterSpacing: 0);
 
 /// «Después» y «No corresponde», siempre a la vista en los tres puntos.
 class _MarkMenu extends StatelessWidget {
@@ -619,6 +627,10 @@ class _TodayRow extends StatelessWidget {
     final primary = line.primary;
     final due =
         item.kind == AgentTodayKind.orderComing ? item.order?.due : null;
+    // Abierta, la lista ya dice lo que queda de cada cosa.
+    final facts = open && item.kind == AgentTodayKind.stockShort
+        ? const <AgentTodayFact>[]
+        : line.facts;
     final content = Padding(
       padding: EdgeInsets.symmetric(horizontal: 20, vertical: touch ? 11 : 9),
       child: Row(
@@ -642,10 +654,10 @@ class _TodayRow extends StatelessWidget {
                     color: scheme.onSurface,
                   ),
                 ),
-                if (line.facts.isNotEmpty) ...[
+                if (facts.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   _Facts(
-                    facts: line.facts,
+                    facts: facts,
                     maxLines: open
                         ? 3
                         : touch
@@ -707,6 +719,11 @@ class _TodayRow extends StatelessWidget {
         child: AgentTodayQuestions(),
       );
     }
+    final stock = switch (item.kind) {
+      AgentTodayKind.stockCheck => AgentTodayShelf(needs: item.needs),
+      AgentTodayKind.stockShort => AgentTodayShortList(needs: item.needs),
+      _ => null,
+    };
     final secondary = line.secondary;
     final detail = item.ask?.detail ?? item.task?.detail;
     return Padding(
@@ -716,6 +733,11 @@ class _TodayRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (stock != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 8, right: 8, bottom: 6),
+              child: stock,
+            ),
           if (line.quote != null)
             Padding(
               padding: const EdgeInsets.only(left: 8, right: 8, bottom: 6),
@@ -878,10 +900,7 @@ class _RowButton extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(touch ? 12 : 10),
           ),
-          textStyle: TextStyle(
-            fontSize: touch ? 14 : 13,
-            fontWeight: FontWeight.w700,
-          ),
+          textStyle: _buttonText(context, touch ? 14 : 13, FontWeight.w700),
         ),
         child: _ButtonBody(label: label, busy: busy, color: scheme.onSurface),
       ),
@@ -936,7 +955,7 @@ class _LinkButton extends StatelessWidget {
         minimumSize: Size(0, touch ? 48 : 32),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        textStyle: _buttonText(context, 13, FontWeight.w600),
       ),
       child: Text(label),
     );

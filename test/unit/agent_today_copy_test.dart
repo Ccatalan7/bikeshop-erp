@@ -148,7 +148,8 @@ void main() {
       },
     });
     expect(line.title, 'Agregar caliper trasero');
-    expect(_facts(line), 'Camila · Marca Modelo · +\$18.000');
+    // Sin espacio que se corte: «+ / $9.000» quedaba en dos líneas.
+    expect(_facts(line), 'Camila · Marca Modelo · \$18.000\u00A0más');
     expect(line.money, 18000);
     expect(line.primary!.action, AgentTodayAction.addLines);
   });
@@ -281,6 +282,81 @@ void main() {
         },
       ]);
       expect(title(AgentTodayGroup.pickup, today), 'Vienen hoy');
+    });
+  });
+
+  group('lo que no puede faltar', () {
+    const needs = [
+      {
+        'key': 'camara:27.5:auto',
+        'label': 'Cámara 27.5, válvula auto',
+        'state': 'none',
+        'have': 0,
+        'suggest': 8,
+        'supplier': 'Distribuidora Norte',
+      },
+      {
+        'key': 'camara:29:francesa',
+        'label': 'Cámara 29, válvula francesa',
+        'state': 'low',
+        'have': 2,
+        'suggest': 3,
+        'supplier': 'Distribuidora Norte',
+      },
+      {
+        'key': 'adaptador',
+        'label': 'Adaptador de válvula',
+        'state': 'none',
+        'have': 0,
+        'suggest': 5,
+        'supplier': 'Tienda de afuera',
+      },
+    ];
+
+    test('pedir: cuántas cosas, a quién y cuánto suma', () {
+      final line = _line({
+        'kind': 'stock_buy',
+        'group': 'calm',
+        'audience': 'owner',
+        'count': 3,
+        'net': 32180,
+        'needs': needs,
+      });
+      expect(line.title, 'Pedir 3 cosas');
+      expect(_facts(line),
+          '!2 agotadas · \$32.180 neto · Distribuidora Norte, Tienda de afuera');
+      expect(line.primary!.action, AgentTodayAction.openStockNeeds);
+    });
+
+    test('lo que se acaba nombra primero lo que ya no queda', () {
+      final line = _line({
+        'kind': 'stock_short',
+        'group': 'calm',
+        'count': 3,
+        'needs': needs,
+      });
+      expect(line.title, 'Se acaban 3');
+      expect(_facts(line),
+          '!No queda: cámara 27.5, válvula auto · adaptador de válvula');
+      final low = _line({
+        'kind': 'stock_short',
+        'group': 'calm',
+        'count': 1,
+        'needs': [needs[1]],
+      });
+      expect(low.title, 'Se acaba 1 cosa');
+      expect(_facts(low), 'Queda poco: cámara 29, válvula francesa');
+    });
+
+    test('los insumos se miran ahí mismo', () {
+      final line = _line({
+        'kind': 'stock_check',
+        'group': 'calm',
+        'count': 7,
+        'needs': const <Object>[],
+      });
+      expect(line.title, 'Mirar 7 insumos');
+      expect(line.primary!.action, AgentTodayAction.openHere);
     });
   });
 

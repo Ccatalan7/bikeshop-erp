@@ -135,7 +135,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         SeoSettingsPage,
         SettingsPage,
         ShiftPlanningPage,
-        SmartPurchaseListPage,
+        StockNeedsPage,
         SpokeLengthCalculatorPage,
         SpreadsheetDashboardPage,
         SpreadsheetEditorExitGuard,
@@ -2536,12 +2536,18 @@ class AppRouter {
           ),
         ),
         GoRoute(
-          path: '/purchases/smart-list',
+          path: '/purchases/needs',
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.SmartPurchaseListPage(),
+            () => erp.StockNeedsPage(),
           ),
+        ),
+        // La «Lista Inteligente» se retiró (2026-12-16). Una pestaña guardada
+        // con su ruta cae en lo que la reemplazó, no en una factura «smart-list».
+        GoRoute(
+          path: '/purchases/smart-list',
+          redirect: (context, state) => '/purchases/needs',
         ),
         GoRoute(
           path: '/purchases/receipts/:receiptId',

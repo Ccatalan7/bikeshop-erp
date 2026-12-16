@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../shared/services/authority_scoped_cache.dart';
+import '../../purchases/models/stock_need.dart' show StockSeen;
 import '../models/agent_today.dart';
 import 'agent_today_service.dart';
 
@@ -235,6 +236,11 @@ class AgentTodayController extends ChangeNotifier {
 
   Future<void> answerQuestion(String id, String? answer) async {
     await _service.answerQuestion(id, answer);
+    refreshSoon();
+  }
+
+  Future<void> checkShelf(String needKey, StockSeen seen) async {
+    await _service.checkShelf(needKey, seen);
     refreshSoon();
   }
 

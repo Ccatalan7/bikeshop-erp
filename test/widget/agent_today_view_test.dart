@@ -230,6 +230,100 @@ void main() {
     expect(service.answers.containsKey('q2'), isTrue);
   });
 
+  group('lo que no puede faltar', () {
+    const shelf = {
+      'key': 'stock:check:2026-W51',
+      'kind': 'stock_check',
+      'group': 'calm',
+      'count': 2,
+      'needs': [
+        {'key': 'piola:freno', 'label': 'Piola de freno'},
+        {'key': 'parche', 'label': 'Parche'},
+      ],
+    };
+    const short = {
+      'key': 'stock:short:2026-W51',
+      'kind': 'stock_short',
+      'group': 'calm',
+      'count': 2,
+      'needs': [
+        {
+          'key': 'camara:27.5:auto',
+          'label': 'Cámara 27.5, válvula auto',
+          'state': 'none',
+          'have': 0,
+          'coming': 8,
+        },
+        {
+          'key': 'camara:29:francesa',
+          'label': 'Cámara 29, válvula francesa',
+          'state': 'low',
+          'have': 2,
+        },
+      ],
+    };
+
+    testWidgets('un insumo se marca en la fila, y si falla se dice',
+        (tester) async {
+      service = FakeAgentTodayService(items: [shelf]);
+      await pump(tester);
+      await tester.tap(run('stock:check:2026-W51'));
+      await tester.pumpAndSettle();
+      service.shelfError = StateError('sin red');
+      await tester.tap(find.bySemanticsLabel('Poco: Piola de freno'));
+      await tester.pumpAndSettle();
+      expect(find.text('No se guardó'), findsOneWidget);
+      expect(service.shelf, isEmpty);
+      service.shelfError = null;
+      await tester.tap(find.bySemanticsLabel('Poco: Piola de freno'));
+      await tester.pumpAndSettle();
+      expect(find.text('No se guardó'), findsNothing);
+      expect(service.shelf.keys, ['piola:freno']);
+
+      // Lo marcado sigue en su lugar aunque la lista se vuelva a leer: la de
+      // abajo no sube bajo el dedo.
+      final parche = tester.getTopLeft(find.text('Parche'));
+      service.items = [
+        {
+          ...shelf,
+          'count': 1,
+          'needs': [(shelf['needs']! as List).last],
+        },
+      ];
+      await today.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Mirar 1 insumo'), findsOneWidget);
+      expect(find.text('Piola de freno'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Parche')), parche);
+    });
+
+    testWidgets('lo que se acaba se lee con lo que viene', (tester) async {
+      service = FakeAgentTodayService(items: [short]);
+      await pump(tester);
+      final summary =
+          find.textContaining('No queda: cámara 27.5', findRichText: true);
+      expect(summary, findsOneWidget);
+      await tester.tap(run('stock:short:2026-W51'));
+      await tester.pumpAndSettle();
+      // Abierta no lo dice dos veces.
+      expect(summary, findsNothing);
+      expect(
+          find.text('No queda · vienen 8', findRichText: true), findsOneWidget);
+      expect(find.text('Quedan 2', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('en el teléfono tampoco se corta', (tester) async {
+      service = FakeAgentTodayService(items: [shelf, short]);
+      await pump(tester, width: 360, panel: 360, textScale: 1.3);
+      for (final key in ['stock:check:2026-W51', 'stock:short:2026-W51']) {
+        await tester.ensureVisible(run(key));
+        await tester.tap(run(key));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+    });
+  });
+
   testWidgets('en el teléfono los botones son de dedo y nada se corta',
       (tester) async {
     for (final brightness in Brightness.values) {

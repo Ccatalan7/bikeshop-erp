@@ -132,7 +132,7 @@ const Map<ToolbarTool, ToolbarToolPresentation> toolbarToolPresentationCatalog =
   ),
   ToolbarTool.purchases: ToolbarToolPresentation(
     title: 'Compras',
-    description: 'Anotar algo que hay que comprar',
+    description: 'Lo que falta y el pedido a cada proveedor',
     icon: Icons.shopping_cart_outlined,
     group: ToolbarToolGroup.operations,
   ),

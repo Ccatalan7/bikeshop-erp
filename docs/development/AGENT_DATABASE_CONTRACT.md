@@ -879,10 +879,10 @@ intento, cuatro rechazos que la firma no anuncia:
   armar `p_values`, se leen los roles. Los números van como texto canónico
   (`"110.5"`), igual que `productSpecNumberWireValue`.
 
-Un producto nuevo con stock 0 entra solo a `smart_purchase_list` por
-`auto_add_low_stock_to_purchase_list`. Si se vende a pedido, sus condiciones
-(`set_product_on_order_terms_v1`) se fijan en la misma transacción: desde
-`20261120140000` eso saca la sugerencia automática.
+Un producto nuevo con stock 0 ya no entra solo a ninguna lista de compras: la
+que se llenaba por código se retiró el 2026-12-16 (`20261216200000`). Si cubre
+algo que el taller usa siempre, lo muestra «Lo que no puede faltar»
+(`stock_needs`), que se recalcula cada hora y por eso no hay que avisarle.
 
 ## Lo que cambia la conducta de la versión publicada va aparte (2026-11-03)
 

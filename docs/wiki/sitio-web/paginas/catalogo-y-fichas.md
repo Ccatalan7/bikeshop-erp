@@ -389,9 +389,9 @@ subcategoría que el menú no muestra («Mazas / Maza») cuenta como la categor�
 misma. Sólo en el orden de siempre: una búsqueda va por relevancia, y por
 precio o recientes manda lo que el cliente eligió. Ese día eran 9 categorías
 con productos propios y de abajo `[Prod 2026-12-14]`. La misma migración
-saca de la lista de compras lo a pedido que nunca se compró para tener: un
-producto nuevo en cero entraba solo a `smart_purchase_list` con prioridad 75
-`[Prod 2026-11-20]`.
+sacó de la lista de compras lo a pedido que nunca se compró para tener
+`[Prod 2026-11-20]`; esa lista se retiró el 2026-12-16 y «Lo que no puede
+faltar» no propone nada por estar en cero.
 
 **La vitrina del inicio vende lo mismo que el carrito (2026-11-30).** Dos
 tropiezos salieron al dibujarla con los datos reales, y los dos se arreglaron
@@ -483,8 +483,8 @@ Lo que se hizo, con el «perfecto, hazlo» del dueño `[Repo]` `[Prod 2026-12-11
     el ajuste por conteo de Inventario, con su asiento, y el producto sigue
     a la venta (agotado, a pedido o con su stock real) y en Google. Un
     conteo se aplica sólo si el stock sigue siendo el que la persona vio:
-    el mismo envío dos veces no cuenta dos veces. Al quedar en 0, el
-    producto entra solo a la lista de compras, como cualquiera que se agota.
+    el mismo envío dos veces no cuenta dos veces. Al quedar en 0, sale en
+    «Lo que no puede faltar» si es algo que el taller usa siempre.
   - «Ocultar igual» y «No se vende en la web» lo ocultan con su motivo
     (`products.web_hidden_reason`): ficha 410 y fuera de Google. La segunda
     muestra los parecidos que verá el cliente.

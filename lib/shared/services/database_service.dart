@@ -420,7 +420,6 @@ class DatabaseService extends ChangeNotifier {
     'sales_invoices',
     'sales_payments',
     'service_packages',
-    'smart_purchase_list',
     'wheel_builds',
     'wheel_hubs',
     'wheel_rims',

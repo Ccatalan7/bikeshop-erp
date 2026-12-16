@@ -230,6 +230,7 @@ const Set<String> _readsWithoutReadName = {
   'smart_task_attachment_recovery_status_v1',
   'smart_task_thread_v1',
   'stock_movement_detail_v1',
+  'stock_needs_v1',
   'supplier_availability_targets_v1',
   'supplier_for_origin_v1',
   'supplier_last_availability_v1',

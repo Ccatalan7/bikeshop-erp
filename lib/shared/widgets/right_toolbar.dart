@@ -9,6 +9,7 @@ import '../../modules/ai_assistant/widgets/ai_assistant_model_picker.dart';
 import '../../modules/ai_assistant/widgets/ai_assistant_panel.dart';
 import '../../modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
+import '../../modules/purchases/widgets/stock_needs_panel.dart';
 import '../../modules/storage/widgets/app_files_panel.dart';
 import '../../modules/tasks/services/task_service.dart';
 import '../../modules/settings/services/appearance_service.dart';
@@ -28,7 +29,6 @@ import 'query_performance_gauge.dart';
 import 'quick_bike_finder_panel.dart';
 import 'quick_access_expense_rail.dart';
 import 'quick_messages_panel.dart';
-import 'quick_purchase_panel.dart';
 import 'quick_sale_panel.dart';
 import 'quick_supplier_messages_panel.dart';
 import 'quick_task_panel.dart';
@@ -300,7 +300,7 @@ class _RightToolbarState extends State<RightToolbar> {
       case ToolbarTool.expenses:
         return const QuickAccessExpenseRail(embedded: true);
       case ToolbarTool.purchases:
-        return const QuickPurchasePanel();
+        return const StockNeedsPanel();
       case ToolbarTool.tasks:
         return const QuickTaskPanel();
       case ToolbarTool.calculator:

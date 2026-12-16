@@ -2466,8 +2466,8 @@ when interpretation actually changed. A bike-only correction therefore leaves
 the product interpretation history honest. Jobs and Intelligent Purchasing
 read the same `supply_needs` row; `/purchases/assistant?need=<id>&job=<id>` is
 only a context-preserving handoff, not a copy. The legacy
-`smart_purchase_list` remains a separate historical feature and must not become
-a second owner of workshop demand. The migration was applied, read back and
+`smart_purchase_list` was retired on 2026-12-16 (`20261216200000`; only its
+table and history stay) and must not become a second owner of workshop demand. The migration was applied, read back and
 registered in Viñabike production on 2026-08-24; the live function grants
 execute only to `authenticated` and its definition contains the same-job bike,
 optimistic-version, durable-receipt and replay-serialization guards.
@@ -5623,8 +5623,8 @@ tokens posible». Migración `20261216150000`; pgTAP
 Lo que aporta Claude es lo que ya leyó en los chats.
 
 - **Las fuentes van separadas** (`agent_today_work_internal`,
-  `agent_today_orders_internal`, `agent_today_tasks_internal`, unidas en
-  `agent_today_list_internal`). Si una falla, las demás salen y la lista trae
+  `agent_today_orders_internal`, `agent_today_tasks_internal` y
+  `agent_today_stock_internal`, unidas en `agent_today_list_internal`). Si una falla, las demás salen y la lista trae
   una fila `source_down` que la nombra; ese día nada suyo se da por hecho.
 - **Un trabajo sale una sola vez**, con lo que le toca ahora. Su paso es el de
   `mechanic_job_next_steps_v1`: la misma regla de la tabla y del formulario.
@@ -5654,6 +5654,55 @@ comando de siempre. Con las dos últimas se mide si la lista sirve: cuántas
 propuestas se aceptan sin cambios, cuánto se demora cada cosa y cuánto cuesta.
 
 Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Hoy»).
+
+## Lo que no puede faltar: stock por necesidad (2026-12-16)
+
+El concepto es del dueño: «el concepto detrás es si tenemos ejes traseros o
+delanteros perforados QR… más allá de la marca, más allá de qué proveedor se
+compra»; «hay productos que simplemente se compran para clientes en un momento
+dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
+`20261216190000`, `20261216193000` y `20261216201500`; pgTAP
+`supabase/tests/stock_needs.sql`. Nada de esto llama a un modelo.
+
+- **Qué sirve para lo mismo** lo decide `stock_need_internal(familia, nombre,
+  ficha)`: la familia y las medidas de `spec_facts` que hacen que calce; el
+  nombre sólo si la ficha no lo dice. Sin necesidad clara, el producto no entra.
+  El neumático 26 de cerro va en dos gamas, por precio (decisión del dueño).
+- **Cuánto se va** sale de las ventas de un año, que incluyen lo que se puso en
+  los trabajos al facturarlos. Lo vendido de una ficha unida cuenta para la que
+  quedó. Al mes se toma lo mayor entre el año y los últimos tres meses.
+- **El ritmo:** `always` si se usó en seis meses distintos o doce veces en el
+  año; `sometimes` si en tres; si no, `order`: se compra cuando alguien lo pide
+  y nunca se propone.
+- **Cuánto falta:** si lo que hay, lo que está por ingresar y lo que viene no
+  alcanza para 1,25 meses, se propone completar dos (`suggest`). `topup` es lo
+  que conviene sumar de paso al mismo proveedor. Lo apartado para un trabajo o
+  un pedido web no cuenta como disponible.
+- **Los insumos** (`by_eye`: piolas, fundas, terminales, parches) se gastan sin
+  que nada los descuente. Su stock no se usa para nada: manda lo que alguien vio
+  en el estante (`stock_need_checks`), que vale 30 días.
+- **Qué pedir** es el producto que más se vendió entre los comprados en el
+  último año y medio, a su último proveedor y a ese costo.
+- **Lo que viene** tiene un solo dueño, `supplier_incoming_lines_internal`: los
+  pedidos leídos del correo y del portal, y lo que se pidió desde esta lista
+  (`stock_need_asks`). Lo pedido por chat cuenta cuando sale el mensaje con su
+  texto, no con el saludo que WhatsApp manda primero; a los 21 días se olvida
+  (60 si no se pidió por chat) y lo cierra la factura o un pedido leído después.
+
+| Tabla | Guarda |
+|---|---|
+| `stock_needs`, `stock_need_products` | El cálculo: cada necesidad con su uso, y qué productos la cubren. Se rehacen cada hora si algo cambió (`vinabike_stock_needs`) |
+| `stock_need_choices` | Lo que una persona decidió: siempre, a veces o a pedido, y un mínimo. Manda sobre el cálculo |
+| `stock_need_checks` | Lo que alguien vio en el estante |
+| `stock_need_asks` | Lo que se pidió desde la lista |
+
+Ninguna mueve stock ni plata: contar es el ajuste de Inventario y comprar sigue
+siendo la factura. `smart_purchase_list`, la lista que se llenaba por código con
+cinco disparadores, se retiró en `20261216200000`: en cada venta de algo bajo su
+mínimo recorría las compras y las ventas del mes enteras.
+
+Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Lo que no
+puede faltar»).
 
 ## Claude responde fuera de horario (2026-12-11, en sombra)
 

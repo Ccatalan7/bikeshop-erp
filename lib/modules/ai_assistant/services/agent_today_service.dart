@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../purchases/models/stock_need.dart' show StockSeen;
 import '../models/agent_today.dart';
 
 /// Lee «Hoy» y anota lo que una persona hizo con cada cosa (20261216150000).
@@ -46,5 +47,12 @@ class AgentTodayService {
       _supabase.rpc('answer_shop_manual_question_v1', params: {
         'p_id': id,
         'p_answer': answer,
+      });
+
+  /// Lo que se vio en el estante de un insumo.
+  Future<void> checkShelf(String needKey, StockSeen seen) =>
+      _supabase.rpc('stock_need_check_v1', params: {
+        'p_key': needKey,
+        'p_seen': seen.code,
       });
 }

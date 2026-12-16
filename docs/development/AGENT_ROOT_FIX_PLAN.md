@@ -1093,27 +1093,6 @@ Pendiente, cada uno en su bloque:
   serán afectados» y, cuando la base lo rechaza, se cierra sin decir nada.
   Debería decir cuántos trabajos lo usan y ofrecer moverlos.
 
-**R-36 · Un servicio entra solo a la lista de compras (2026-12-07).**
-`auto_add_low_stock_to_purchase_list()` agrega a la lista de compras todo
-producto cuyo stock queda en su mínimo o bajo él, con el primer proveedor
-activo del taller. `20260425093000` dejaba fuera los servicios y lo que no
-lleva stock, pero nunca se desplegó; `20261120140000` reescribió la función
-desde el cuerpo vivo, sin esa exclusión. Lo encontró
-`smart_purchase_list_excludes_services`, roja en la copia.
-
-Medido en producción: el sistema agregó así 73 servicios y 170 productos sin
-stock desde 2025-11 (3 y 1 desde el 2026-11-20). Siguen en la lista 66
-servicios y 117 sin stock pendientes o pedidos.
-
-Arreglo (`20261207238000_services_never_replenish.sql`, desplegada el
-2026-12-08): el mismo
-cuerpo, con la exclusión al principio. No borra nada. Probado en la copia:
-la suite, con un caso nuevo de producto sin stock, pasa 3 de 3 y falla 2 sin
-la migración; su reverso deja el cuerpo idéntico al de producción.
-
-Pendiente: archivar (no borrar) las filas que el sistema agregó por error,
-después de mirar que nadie trabaje con ellas.
-
 **R-37 · Arreglos escritos que nunca llegaron a producción (2026-12-07).**
 R-35 y R-36 tienen la misma causa: una migración del repo con su arreglo, y
 producción sin ella. Medido: de 1.005 migraciones con versión, 166 no tienen
@@ -2018,8 +1997,31 @@ mandó ya salió de ahí. Arreglo: cuenta como «sin responder» (la tarea de
 Claude ya lo trata así desde `20261216080000`) y aparece en el trabajo y en el
 chat hasta que otro llegue.
 
+**R-106 · No se sabe quién hizo cada cosa (2026-12-16).** El taller entero entra
+con una sola cuenta: el actor de casi todo lo que guarda la base es el mismo.
+De 195 trabajos desde septiembre, ninguno dice quién lo reparó, aunque el
+formulario lo permite. Raíz: cambiar de persona obliga a cerrar la sesión.
+Arreglo: cada persona con su cuenta y un cambio rápido en el mismo equipo (el
+kiosko ya sabe quién marcó la entrada), y que «Empezar» anote quién toma el
+trabajo. Sin eso no se puede medir ni enseñar a nadie.
+
+**R-107 · Lo que gasta un servicio no se descuenta (2026-12-16).** Un «Cambio de
+piola» usa una piola y dos terminales que nadie saca del stock: el ERP muestra
+existencias que no hay. Hoy se tapa mirando el estante una vez por semana («Lo
+que no puede faltar», insumos). De raíz: que cada servicio diga qué consume y lo
+descuente al facturar, con su costo. Cambia el costo de los servicios: se hace
+con su prueba contable.
+
 ### Cerrado
 
+- 2026-12-16 · R-36 y toda la lista de compras por código: cada producto que
+  llegaba a su mínimo entraba solo, servicios incluidos. Había 505 pendientes
+  que nadie pidió y ninguna anotada por una persona desde febrero; cada venta de
+  algo bajo su mínimo recorría las compras y las ventas del mes enteras. → Se
+  retiró (`20261216200000`: cinco disparadores y ocho funciones; la tabla queda
+  con su historia). La reemplaza «Lo que no puede faltar», que junta lo que
+  sirve para lo mismo: una cámara en cero con otras cuatro iguales en el estante
+  ya no es un quiebre.
 - 2026-12-16 · De 14 tareas de Claude abiertas, 11 ya estaban hechas: sólo se
   cerraban solas las de un pago o un adicional, y una vieja tapaba la pregunta
   nueva del mismo cliente. → Se cierran con lo que muestran el chat y el

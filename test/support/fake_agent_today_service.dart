@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_service.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 
 /// Responde como `agent_today_v1` y `agent_today_mark_v1` (20261216150000) sin
 /// una base. Todo nombre, número y cita es inventado.
@@ -175,5 +176,15 @@ class FakeAgentTodayService implements AgentTodayService {
   Future<void> answerQuestion(String id, String? answer) async {
     if (answerError case final error?) throw error;
     answers[id] = answer;
+  }
+
+  /// Lo que se vio de cada insumo.
+  final shelf = <String, StockSeen>{};
+  Object? shelfError;
+
+  @override
+  Future<void> checkShelf(String needKey, StockSeen seen) async {
+    if (shelfError case final error?) throw error;
+    shelf[needKey] = seen;
   }
 }

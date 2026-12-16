@@ -612,7 +612,7 @@ que `20260726164000` ya usa para la proyección financiera.
 | `purchase_service.dart` `_setupPurchaseRealtime`, `refreshReceiptReadModel` | `purchase_invoices`, `purchase_payments`, `purchase_receipts`, `purchase_receipt_resolution_allocations`, `purchase_credit_notes` | tras la primera carga | 2b |
 | `sales_service.dart` `_ensureRealtimeSubscriptions` | `sales_invoices`, `sales_payments` | tras la primera carga | 2b |
 | `stock_movements_service.dart` `_setupRealtime` | `stock_movements`, `stock_adjustments` | tras la carga | 2b |
-| `smart_purchase_list_service.dart` `_setupRealtimeListeners` | `smart_purchase_list`, `products` (update) | al cargar la lista | 2b |
+| `smart_purchase_list_service.dart` `_setupRealtimeListeners` (retirado el 2026-12-16) | `smart_purchase_list`, `products` (update) | al cargar la lista | 2b |
 | `website_service.dart` `_setupOrdersRealtime` | `online_orders` | lease del workspace | 2b |
 | `mail_account_manager.dart` `_setupPushSubscription` | `email_push_subscriptions` (update) | al conectar la cuenta | 2b |
 | `worker_tasks_section.dart` `_setupRealtime` | `smart_tasks` | pantalla del portal | pantalla: se queda |

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/utils/shop_time.dart';
 import '../../bikeshop/models/job_next_step.dart';
+import '../../purchases/models/stock_need.dart' show StockNeedState;
 import 'agent_today.dart';
 
 // Qué dice cada fila de «Hoy»: un título, sus datos, un monto y el botón. Son
@@ -29,6 +30,12 @@ enum AgentTodayAction {
   openTask,
   openTasks,
   answerQuestions,
+
+  /// Se abre ahí mismo, en la fila.
+  openHere,
+
+  /// Compras › Lo que no puede faltar, con el pedido armado.
+  openStockNeeds,
 
   /// Un trabajo nuevo con el cliente ya puesto.
   receiveBike,
@@ -63,6 +70,7 @@ class AgentTodayLine {
     this.quote,
     this.facts = const [],
     this.money,
+    this.moneyNote,
     this.primary,
     this.secondary,
   });
@@ -80,6 +88,9 @@ class AgentTodayLine {
   final String? quote;
   final List<AgentTodayFact> facts;
   final double? money;
+
+  /// De qué es el monto cuando no es lo que se paga: «neto».
+  final String? moneyNote;
   final AgentTodayButton? primary;
   final AgentTodayButton? secondary;
 }
@@ -128,7 +139,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         quote: ask?.quote,
         facts: [
           AgentTodayFact(person),
-          if (total > 0) AgentTodayFact('+${jobStepMoney(total)}'),
+          if (total > 0) AgentTodayFact('${jobStepMoney(total)}\u00A0más'),
         ],
         money: total > 0 ? total : null,
         primary: const AgentTodayButton('Agregar', AgentTodayAction.addLines),
@@ -471,6 +482,65 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
             'Contestar', AgentTodayAction.answerQuestions),
       );
 
+    case AgentTodayKind.stockCheck:
+      return AgentTodayLine(
+        icon: Icons.checklist,
+        title:
+            item.count == 1 ? 'Mirar 1 insumo' : 'Mirar ${item.count} insumos',
+        label: 'En el estante',
+        facts: const [AgentTodayFact('En el estante, una vez por semana')],
+        primary: const AgentTodayButton('Mirar', AgentTodayAction.openHere),
+      );
+
+    case AgentTodayKind.stockShort:
+      final gone = [
+        for (final need in item.needs)
+          if (need.state == StockNeedState.none) need.label,
+      ];
+      return AgentTodayLine(
+        icon: Icons.production_quantity_limits,
+        title: item.count == 1 ? 'Se acaba 1 cosa' : 'Se acaban ${item.count}',
+        label: 'Se acaba',
+        facts: [
+          if (gone.isNotEmpty)
+            // Los nombres traen coma propia: «cámara 27.5, válvula auto».
+            AgentTodayFact('No queda: ${gone.map(_lower).join(' · ')}',
+                urgent: true)
+          else if (item.needs.isNotEmpty)
+            AgentTodayFact('Queda poco: ${_lower(item.needs.first.label)}'),
+        ],
+        primary: const AgentTodayButton('Ver', AgentTodayAction.openHere),
+      );
+
+    case AgentTodayKind.stockBuy:
+      final suppliers = <String>{
+        for (final need in item.needs)
+          if (need.supplier case final String name) name,
+      };
+      final named = suppliers.take(2).join(', ');
+      final gone =
+          item.needs.where((need) => need.state == StockNeedState.none).length;
+      return AgentTodayLine(
+        icon: Icons.shopping_cart_outlined,
+        title: item.count == 1 ? 'Pedir 1 cosa' : 'Pedir ${item.count} cosas',
+        label: 'Falta pedir',
+        facts: [
+          if (gone > 0)
+            AgentTodayFact(gone == 1 ? '1 agotada' : '$gone agotadas',
+                urgent: true),
+          if ((item.net ?? 0) > 0)
+            AgentTodayFact('${jobStepMoney(item.net!)} neto'),
+          if (suppliers.isNotEmpty)
+            AgentTodayFact(suppliers.length > 2
+                ? '$named y ${suppliers.length - 2} más'
+                : named),
+        ],
+        money: item.net,
+        moneyNote: 'neto',
+        primary: const AgentTodayButton(
+            'Ver el pedido', AgentTodayAction.openStockNeeds),
+      );
+
     case AgentTodayKind.sourceDown:
       return AgentTodayLine(
         icon: Icons.cloud_off_outlined,
@@ -478,6 +548,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
           'work' => 'Trabajos y chats no cargaron',
           'orders' => 'Pedidos y compras no cargaron',
           'tasks' => 'Las tareas no cargaron',
+          'stock' => 'El stock no cargó',
           _ => 'Una parte no cargó',
         },
         label: 'Sin datos',
@@ -743,6 +814,9 @@ String _join(List<String?> parts, {String gap = ' · ', String fallback = ''}) {
 
 String _capital(String text) =>
     text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+
+String _lower(String text) =>
+    text.isEmpty ? text : text[0].toLowerCase() + text.substring(1);
 
 /// Días de calendario desde [from] hasta [to]: positivo si [from] ya pasó.
 int _daysBetween(DateTime from, DateTime to) =>

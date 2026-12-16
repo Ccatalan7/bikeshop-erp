@@ -1,0 +1,423 @@
+import 'package:flutter/foundation.dart';
+
+/// Lo que no puede faltar, como lo leyó la base (`stock_needs_v1`).
+@immutable
+class StockNeeds {
+  const StockNeeds({required this.needs, this.suppliers = const []});
+
+  final List<StockNeed> needs;
+  final List<StockSupplier> suppliers;
+
+  StockSupplier? supplier(String? id) {
+    for (final supplier in suppliers) {
+      if (supplier.id == id) return supplier;
+    }
+    return null;
+  }
+
+  StockNeeds withNeed(StockNeed updated) => StockNeeds(
+        suppliers: suppliers,
+        needs: [
+          for (final need in needs) need.key == updated.key ? updated : need,
+        ],
+      );
+
+  static StockNeeds? fromMap(Object? raw) {
+    if (raw is! Map || raw['needs'] is! List) return null;
+    return StockNeeds(
+      needs: [
+        for (final entry in raw['needs'] as List)
+          if (StockNeed.fromMap(entry) case final need?) need,
+      ],
+      suppliers: [
+        if (raw['suppliers'] case final List list)
+          for (final entry in list)
+            if (StockSupplier.fromMap(entry) case final supplier?) supplier,
+      ],
+    );
+  }
+}
+
+/// A quién se le compra, y el chat donde se le pide.
+@immutable
+class StockSupplier {
+  const StockSupplier({required this.id, required this.name, this.chatId});
+
+  final String id;
+  final String name;
+  final String? chatId;
+
+  static StockSupplier? fromMap(Object? raw) {
+    if (raw is! Map || raw['id'] == null) return null;
+    return StockSupplier(
+      id: raw['id'].toString(),
+      name: _oneLine(raw['name']),
+      chatId: raw['chat']?.toString(),
+    );
+  }
+}
+
+/// Algo que se le pidió a un proveedor por mensaje, o en un portal que no
+/// manda correo. Cuenta como «viene» hasta que aparece el pedido de verdad.
+@immutable
+class StockAsk {
+  const StockAsk({
+    required this.id,
+    required this.quantity,
+    required this.askedAt,
+    this.supplier,
+  });
+
+  final String id;
+  final int quantity;
+  final DateTime askedAt;
+  final String? supplier;
+
+  static StockAsk? fromMap(Object? raw) {
+    if (raw is! Map || raw['id'] == null) return null;
+    final askedAt = DateTime.tryParse(raw['asked_at']?.toString() ?? '');
+    if (askedAt == null) return null;
+    return StockAsk(
+      id: raw['id'].toString(),
+      quantity: _int(raw['quantity']) ?? 0,
+      askedAt: askedAt,
+      supplier: raw['supplier']?.toString(),
+    );
+  }
+}
+
+/// Una necesidad de stock: las fichas que sirven para lo mismo, sin mirar marca
+/// ni proveedor (dueño, 2026-12-16: «el concepto detrás es si tenemos ejes
+/// perforados… más allá de qué proveedor se compra»). Todo lo calcula la base
+/// (`stock_needs_v1`, 20261216190000); aquí sólo se lee.
+@immutable
+class StockNeed {
+  const StockNeed({
+    required this.key,
+    required this.label,
+    required this.family,
+    required this.byEye,
+    required this.rhythm,
+    required this.chosen,
+    required this.perMonth,
+    required this.usedYear,
+    required this.have,
+    required this.onSite,
+    required this.coming,
+    required this.state,
+    required this.suggest,
+    required this.topup,
+    this.negatives = 0,
+    this.minUnits,
+    this.note,
+    this.months,
+    this.lastUsedOn,
+    this.seen,
+    this.seenAt,
+    this.buy,
+    this.products = const [],
+    this.asks = const [],
+  });
+
+  final String key;
+  final String label;
+  final String family;
+
+  /// Un insumo que el ERP no descuenta: manda lo que alguien vio.
+  final bool byEye;
+  final StockRhythm rhythm;
+
+  /// El ritmo o el mínimo los eligió una persona.
+  final bool chosen;
+  final int? minUnits;
+  final String? note;
+  final double perMonth;
+  final double usedYear;
+  final DateTime? lastUsedOn;
+
+  /// Lo que hay sin lo apartado en trabajos.
+  final int have;
+
+  /// Cuántas de sus fichas están en stock negativo: el número no es de fiar.
+  final int negatives;
+
+  /// En una caja que ya llegó y falta ingresar.
+  final double onSite;
+  final double coming;
+  final StockSeen? seen;
+  final DateTime? seenAt;
+
+  /// Para cuántos meses alcanza con lo que viene.
+  final double? months;
+  final StockNeedState state;
+
+  /// Lo que falta pedir.
+  final int suggest;
+
+  /// Lo que conviene sumar si a ese proveedor ya se le pide algo.
+  final int topup;
+  final StockNeedBuy? buy;
+  final List<StockNeedProduct> products;
+
+  /// Lo pedido por mensaje que todavía no aparece en otra parte.
+  final List<StockAsk> asks;
+
+  double get incoming => onSite + coming;
+
+  bool matches(String folded) =>
+      folded.isEmpty ||
+      stockFold(label).contains(folded) ||
+      products.any((product) =>
+          stockFold(product.name).contains(folded) ||
+          stockFold(product.sku ?? '').contains(folded));
+
+  StockNeed copyWith(
+          {StockSeen? seen, DateTime? seenAt, StockNeedState? state}) =>
+      StockNeed(
+        key: key,
+        label: label,
+        family: family,
+        byEye: byEye,
+        rhythm: rhythm,
+        chosen: chosen,
+        minUnits: minUnits,
+        note: note,
+        perMonth: perMonth,
+        usedYear: usedYear,
+        lastUsedOn: lastUsedOn,
+        have: have,
+        negatives: negatives,
+        onSite: onSite,
+        coming: coming,
+        seen: seen ?? this.seen,
+        seenAt: seenAt ?? this.seenAt,
+        months: months,
+        state: state ?? this.state,
+        suggest: suggest,
+        topup: topup,
+        buy: buy,
+        products: products,
+        asks: asks,
+      );
+
+  static StockNeed? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final key = raw['key']?.toString();
+    final label = raw['label']?.toString();
+    if (key == null || label == null) return null;
+    return StockNeed(
+      key: key,
+      label: label,
+      family: raw['family']?.toString() ?? '',
+      byEye: raw['by_eye'] == true,
+      rhythm: StockRhythm.fromCode(raw['rhythm']),
+      chosen: raw['chosen'] == true,
+      minUnits: _int(raw['min_units']),
+      note: raw['note']?.toString(),
+      perMonth: _double(raw['per_month']) ?? 0,
+      usedYear: _double(raw['used_year']) ?? 0,
+      lastUsedOn: DateTime.tryParse(raw['last_used_on']?.toString() ?? ''),
+      have: _int(raw['have']) ?? 0,
+      negatives: _int(raw['negatives']) ?? 0,
+      onSite: _double(raw['on_site']) ?? 0,
+      coming: _double(raw['coming']) ?? 0,
+      seen: StockSeen.fromCode(raw['seen']),
+      seenAt: DateTime.tryParse(raw['seen_at']?.toString() ?? ''),
+      months: _double(raw['months']),
+      state: StockNeedState.fromCode(raw['state']),
+      suggest: _int(raw['suggest']) ?? 0,
+      topup: _int(raw['topup']) ?? 0,
+      buy: StockNeedBuy.fromMap(raw['buy']),
+      products: [
+        if (raw['products'] case final List list)
+          for (final entry in list)
+            if (StockNeedProduct.fromMap(entry) case final product?) product,
+      ],
+      asks: [
+        if (raw['asks'] case final List list)
+          for (final entry in list)
+            if (StockAsk.fromMap(entry) case final ask?) ask,
+      ],
+    );
+  }
+}
+
+/// Cada cuánto se vende: lo que se repone solo y lo que se compra cuando un
+/// cliente lo pide.
+enum StockRhythm {
+  always('always', 'Siempre'),
+  sometimes('sometimes', 'A veces'),
+  order('order', 'A pedido');
+
+  const StockRhythm(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static StockRhythm fromCode(Object? code) => values.firstWhere(
+        (value) => value.code == code,
+        orElse: () => StockRhythm.order,
+      );
+}
+
+/// Lo que alguien vio en el estante.
+enum StockSeen {
+  plenty('plenty', 'Harto'),
+  low('low', 'Poco'),
+  none('none', 'Nada');
+
+  const StockSeen(this.code, this.label);
+
+  final String code;
+  final String label;
+
+  static StockSeen? fromCode(Object? code) {
+    for (final value in values) {
+      if (value.code == code) return value;
+    }
+    return null;
+  }
+}
+
+enum StockNeedState {
+  none('none'),
+  low('low'),
+  ok('ok'),
+  over('over'),
+
+  /// Un insumo que nadie ha mirado en un mes.
+  unseen('unseen');
+
+  const StockNeedState(this.code);
+
+  final String code;
+
+  static StockNeedState fromCode(Object? code) => values.firstWhere(
+        (value) => value.code == code,
+        orElse: () => StockNeedState.ok,
+      );
+}
+
+/// Lo que se propone comprar para esa necesidad y a quién.
+@immutable
+class StockNeedBuy {
+  const StockNeedBuy({
+    required this.productId,
+    required this.name,
+    this.sku,
+    this.cost = 0,
+    this.price = 0,
+    this.boughtOn,
+    this.supplierId,
+    this.supplier,
+  });
+
+  final String productId;
+  final String name;
+  final String? sku;
+
+  /// Neto, de la última factura.
+  final double cost;
+  final double price;
+  final DateTime? boughtOn;
+  final String? supplierId;
+  final String? supplier;
+
+  static StockNeedBuy? fromMap(Object? raw) {
+    if (raw is! Map || raw['product_id'] == null) return null;
+    return StockNeedBuy(
+      productId: raw['product_id'].toString(),
+      name: _oneLine(raw['name']),
+      sku: raw['sku']?.toString(),
+      cost: _double(raw['cost']) ?? 0,
+      price: _double(raw['price']) ?? 0,
+      boughtOn: DateTime.tryParse(raw['bought_on']?.toString() ?? ''),
+      supplierId: raw['supplier_id']?.toString(),
+      supplier: raw['supplier']?.toString(),
+    );
+  }
+}
+
+/// Una ficha que sirve para esa necesidad.
+@immutable
+class StockNeedProduct {
+  const StockNeedProduct({
+    required this.id,
+    required this.name,
+    this.sku,
+    this.stock = 0,
+    this.sold = 0,
+    this.price = 0,
+    this.cost = 0,
+    this.boughtOn,
+    this.supplierId,
+    this.supplier,
+  });
+
+  final String id;
+  final String name;
+  final String? sku;
+  final int stock;
+
+  /// En un año.
+  final double sold;
+  final double price;
+  final double cost;
+  final DateTime? boughtOn;
+  final String? supplierId;
+  final String? supplier;
+
+  /// Para pedir éste en vez del que se propone. Sin proveedor no se puede.
+  StockNeedBuy? get asBuy => supplierId == null
+      ? null
+      : StockNeedBuy(
+          productId: id,
+          name: name,
+          sku: sku,
+          cost: cost,
+          price: price,
+          boughtOn: boughtOn,
+          supplierId: supplierId,
+          supplier: supplier,
+        );
+
+  static StockNeedProduct? fromMap(Object? raw) {
+    if (raw is! Map || raw['id'] == null) return null;
+    return StockNeedProduct(
+      id: raw['id'].toString(),
+      name: _oneLine(raw['name']),
+      sku: raw['sku']?.toString(),
+      stock: _int(raw['stock']) ?? 0,
+      sold: _double(raw['sold']) ?? 0,
+      price: _double(raw['price']) ?? 0,
+      cost: _double(raw['cost']) ?? 0,
+      boughtOn: DateTime.tryParse(raw['bought_on']?.toString() ?? ''),
+      supplierId: raw['supplier_id']?.toString(),
+      supplier: raw['supplier']?.toString(),
+    );
+  }
+}
+
+/// Para buscar: minúsculas y sin tildes, como lo escribe cualquiera.
+String stockFold(String text) {
+  const from = 'áéíóúüñ';
+  const to = 'aeiouun';
+  final buffer = StringBuffer();
+  for (final char in text.toLowerCase().split('')) {
+    final index = from.indexOf(char);
+    buffer.write(index < 0 ? char : to[index]);
+  }
+  return buffer.toString().trim();
+}
+
+/// Varios nombres del catálogo traen un salto de línea adentro.
+String _oneLine(Object? raw) =>
+    (raw?.toString() ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+double? _double(Object? raw) => switch (raw) {
+      num() => raw.toDouble(),
+      String() => double.tryParse(raw),
+      _ => null,
+    };
+
+int? _int(Object? raw) => _double(raw)?.round();

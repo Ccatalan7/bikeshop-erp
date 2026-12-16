@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
+import '../../purchases/models/stock_need.dart' show StockNeedState;
 
 // «Hoy» (`agent_today_v1`, 20261216150000): lo que toca hacer en el taller,
 // en orden. La base lo calcula con reglas al leerlo, sin llamar a un modelo;
@@ -67,6 +68,15 @@ enum AgentTodayKind {
   task('task'),
   tasksOld('tasks_old'),
   questions('questions'),
+
+  /// Insumos que el ERP no descuenta: se miran una vez por semana.
+  stockCheck('stock_check'),
+
+  /// Lo que se está acabando, antes de prometerlo.
+  stockShort('stock_short'),
+
+  /// Lo que falta pedir a los proveedores.
+  stockBuy('stock_buy'),
 
   /// Una parte de la lista que no se pudo leer.
   sourceDown('source_down');
@@ -414,6 +424,44 @@ class AgentTodayTask {
   }
 }
 
+/// Algo que no puede faltar (`stock_needs_now_internal`, 20261216190000).
+@immutable
+class AgentTodayNeed {
+  const AgentTodayNeed({
+    required this.key,
+    required this.label,
+    this.state = StockNeedState.ok,
+    this.have = 0,
+    this.coming = 0,
+    this.suggest = 0,
+    this.supplier,
+  });
+
+  final String key;
+  final String label;
+  final StockNeedState state;
+  final int have;
+  final int coming;
+  final int suggest;
+  final String? supplier;
+
+  static AgentTodayNeed? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final key = _text(raw['key']);
+    final label = _text(raw['label']);
+    if (key == null || label == null) return null;
+    return AgentTodayNeed(
+      key: key,
+      label: label,
+      state: StockNeedState.fromCode(raw['state']),
+      have: _number(raw['have'])?.toInt() ?? 0,
+      coming: _number(raw['coming'])?.toInt() ?? 0,
+      suggest: _number(raw['suggest'])?.toInt() ?? 0,
+      supplier: _text(raw['supplier']),
+    );
+  }
+}
+
 /// Una cosa por hacer.
 @immutable
 class AgentTodayItem {
@@ -432,6 +480,8 @@ class AgentTodayItem {
     this.order,
     this.web,
     this.task,
+    this.needs = const [],
+    this.net,
     this.count = 0,
     this.since,
     this.source,
@@ -455,6 +505,12 @@ class AgentTodayItem {
   final AgentTodayOrder? order;
   final AgentTodayWeb? web;
   final AgentTodayTask? task;
+
+  /// Lo que falta, lo que se acaba o lo que hay que mirar.
+  final List<AgentTodayNeed> needs;
+
+  /// Cuánto suma, neto, lo que falta pedir.
+  final double? net;
 
   /// Cuántas junta la fila (tareas viejas, preguntas).
   final int count;
@@ -491,6 +547,12 @@ class AgentTodayItem {
       order: AgentTodayOrder.fromMap(raw['order']),
       web: AgentTodayWeb.fromMap(raw['web']),
       task: AgentTodayTask.fromMap(raw['task']),
+      needs: [
+        if (raw['needs'] case final List list)
+          for (final entry in list)
+            if (AgentTodayNeed.fromMap(entry) case final need?) need,
+      ],
+      net: _number(raw['net']),
       count: _number(raw['count'])?.toInt() ?? 0,
       since: _instant(raw['since']),
       source: _text(raw['source']),

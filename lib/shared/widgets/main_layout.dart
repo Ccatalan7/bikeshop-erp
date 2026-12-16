@@ -253,6 +253,11 @@ const String _salesSectionKey = 'sales';
 
 const List<MenuSubItem> _purchasesMenuItems = [
   MenuSubItem(
+    icon: Icons.fact_check_outlined,
+    title: 'Lo que no puede faltar',
+    route: '/purchases/needs',
+  ),
+  MenuSubItem(
     icon: Icons.auto_awesome_outlined,
     title: 'Asistente de compras',
     route: '/purchases/assistant',

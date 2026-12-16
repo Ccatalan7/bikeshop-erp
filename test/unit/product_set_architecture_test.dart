@@ -55,8 +55,8 @@ void main() {
   test('secondary stock surfaces never trust a set header quantity', () {
     final posService =
         File('lib/modules/pos/services/pos_service.dart').readAsStringSync();
-    final purchaseList = File(
-      'lib/modules/purchases/services/smart_purchase_list_service.dart',
+    final stockNeeds = File(
+      'supabase/migrations/20261216190000_stock_needs.sql',
     ).readAsStringSync();
     final importer = File(
       'lib/modules/inventory/services/product_import_service.dart',
@@ -69,9 +69,8 @@ void main() {
     ).readAsStringSync();
 
     expect(posService, contains('availableStockQuantity'));
-    expect(purchaseList, contains('_normalizeItems'));
-    expect(purchaseList, contains('product.isSetComponent'));
-    expect(purchaseList, contains('product.availableStockQuantity'));
+    expect(stockNeeds, contains('not coalesce(p.is_set, false)'),
+        reason: 'lo que falta se mira por pieza, nunca por el juego');
     expect(importer, contains('_rejectStockImportForSetHeader'));
     expect(importer, contains('no se puede importar en la cabecera'));
     expect(publicInventory, contains('_attachSetIdentity'));

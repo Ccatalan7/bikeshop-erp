@@ -64,7 +64,6 @@ import 'modules/tax_reports/services/f29_service.dart';
 import 'modules/pos/services/pos_service.dart';
 import 'modules/purchases/services/purchase_service.dart';
 import 'modules/purchases/services/supplier_relationship_service.dart';
-import 'modules/purchases/services/smart_purchase_list_service.dart';
 import 'modules/sales/services/sales_service.dart';
 import 'modules/settings/services/appearance_service.dart';
 import 'modules/bikeshop/services/bikeshop_service.dart';
@@ -707,9 +706,6 @@ class VinabikeApp extends StatelessWidget {
                   supplierRelationshipService:
                       context.read<SupplierRelationshipService>(),
                 )),
-        ChangeNotifierProvider.value(
-            value:
-                SmartPurchaseListService()), // Singleton - persists across app
         ChangeNotifierProvider(
             create: (context) => HRService(
                   Provider.of<TenantService>(context, listen: false),

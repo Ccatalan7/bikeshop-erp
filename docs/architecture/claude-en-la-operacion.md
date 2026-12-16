@@ -45,6 +45,12 @@ proveedor se compra».
 - Por código, el ERP ve quiebres que no existen: una cámara «agotada» con otras
   cuatro equivalentes en el estante. La plata perdida por quiebres, contada así,
   salía cinco veces más grande que la real.
+- **Cómo quedó** (`20261216190000`, Master Schema «Lo que no puede faltar»): la
+  necesidad sale de la familia y la ficha; lo que se va al mes, del año y de los
+  últimos tres meses, lo que sea mayor. Es «siempre» si se usó en seis meses
+  distintos o doce veces en el año; «a veces» o «a pedido» si no. Se pide cuando
+  lo que hay y lo que viene no alcanza para cinco semanas, hasta completar dos
+  meses. Una persona puede corregir las dos cosas y su decisión manda.
 
 ## Cómo se hace experto
 
@@ -116,8 +122,8 @@ resolver un reclamo o una garantía, borrar.
 - 2026-12-16 · «Hoy» (`20261216150000`, Master Schema «Hoy»): la lista del día
   con su botón, en la primera pestaña del Asistente IA; se abre sola cuando
   alguien marca su entrada. Claude anota quién quedó de venir y a qué hora.
-  Falta mostrar las tres cifras de la semana, el cierre del día, los productos
-  que no pueden faltar y que «Ingresar» traiga la caja ya llena.
+  Falta mostrar las tres cifras de la semana, el cierre del día y que
+  «Ingresar» traiga la caja ya llena.
 - 2026-12-16 · Los pedidos a proveedores existen en la base desde que se hacen,
   leídos del correo y del portal (`20261216104123`), y el asistente sabe qué
   viene en camino (`20261216110000`). Falta leer los que nacen en una cotización
@@ -125,5 +131,9 @@ resolver un reclamo o una garantía, borrar.
 - 2026-12-16 · El manual del taller (`20261216130000`): cómo se hace cada cosa,
   con su porqué y su fecha, y las preguntas para quien sabe, que se contestan en
   «Hoy». Falta que el asistente lo busque.
-- 2026-12-16 · Comprador: probado con datos reales fuera del ERP. Falta
-  construirlo.
+- 2026-12-16 · El comprador, primera parte: «Lo que no puede faltar»
+  (`20261216190000`). Dice qué falta y arma el pedido de cada proveedor; lo
+  envía una persona desde el chat. «Hoy» avisa lo que se acaba, lo que falta
+  pedir y los insumos que hay que mirar. Se retiró la lista por código
+  (`20261216200000`). Falta: comparar precios entre proveedores al armarlo, un
+  plan para lo que sobra, y que el asistente conteste «qué falta» con esto.

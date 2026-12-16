@@ -98,7 +98,10 @@ Future<void> runAgentTodayAction(
               ? null
               : {'customer_id': item.customerId!},
         ).toString());
+      case AgentTodayAction.openStockNeeds:
+        open('/purchases/needs');
       case AgentTodayAction.answerQuestions:
+      case AgentTodayAction.openHere:
       case AgentTodayAction.markPaid:
       case AgentTodayAction.retry:
         break;

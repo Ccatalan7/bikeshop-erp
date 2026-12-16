@@ -1,0 +1,271 @@
+import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
+import 'package:vinabike_erp/modules/purchases/services/stock_needs_service.dart';
+
+/// Responde como `stock_needs_v1` y sus comandos (20261216190000 y
+/// 20261216193000) sin una base. Todo producto, proveedor y cifra es inventado.
+class FakeStockNeedsService implements StockNeedsService {
+  FakeStockNeedsService({List<Map<String, Object?>>? needs})
+      : needs = needs ?? defaultNeeds();
+
+  List<Map<String, Object?>> needs;
+  Object? loadError;
+  Object? writeError;
+  int loads = 0;
+
+  /// Cada comando, en orden: `decide clave ritmo mínimo`, `check clave visto`,
+  /// `ask proveedor producto×cantidad chat`, `cancel id`.
+  final commands = <String>[];
+
+  static const suppliers = [
+    {'id': 'norte', 'name': 'Distribuidora Norte', 'chat': 'chat-norte'},
+    {'id': 'afuera', 'name': 'Tienda de afuera'},
+  ];
+
+  static Map<String, Object?> need(
+    String key,
+    String label, {
+    String family = 'Cámaras',
+    String rhythm = 'always',
+    String state = 'ok',
+    double perMonth = 3,
+    int have = 5,
+    double coming = 0,
+    double onSite = 0,
+    int suggest = 0,
+    int topup = 0,
+    bool byEye = false,
+    String? seen,
+    String? seenAt,
+    String supplier = 'norte',
+    double cost = 2500,
+    String? product,
+    List<Map<String, Object?>> others = const [],
+    List<Map<String, Object?>> asks = const [],
+    int? minUnits,
+    String? note,
+  }) {
+    final name = product ?? 'Producto de $label';
+    final supplierName =
+        suppliers.firstWhere((entry) => entry['id'] == supplier)['name'];
+    return {
+      'key': key,
+      'label': label,
+      'family': family,
+      'by_eye': byEye,
+      'rhythm': rhythm,
+      'chosen': minUnits != null,
+      'min_units': minUnits,
+      'note': note,
+      'per_month': perMonth,
+      'used_year': perMonth * 12,
+      'have': have,
+      'coming': coming,
+      'on_site': onSite,
+      'seen': seen,
+      'seen_at': seenAt,
+      'months': byEye ? null : (have + coming + onSite) / perMonth,
+      'state': state,
+      'suggest': suggest,
+      'topup': topup,
+      'buy': {
+        'product_id': 'p-$key',
+        'name': name,
+        'sku': 'SKU-$key',
+        'cost': cost,
+        'price': cost * 2.5,
+        'bought_on': '2026-10-27',
+        'supplier_id': supplier,
+        'supplier': supplierName,
+      },
+      'products': [
+        {
+          'id': 'p-$key',
+          'name': name,
+          'sku': 'SKU-$key',
+          'stock': have,
+          'sold': perMonth * 8,
+          'price': cost * 2.5,
+          'cost': cost,
+          'bought_on': '2026-10-27',
+          'supplier_id': supplier,
+          'supplier': supplierName,
+        },
+        ...others,
+      ],
+      'asks': asks,
+    };
+  }
+
+  static List<Map<String, Object?>> defaultNeeds() => [
+        need('camara:27.5:auto', 'Cámara 27.5, válvula auto',
+            state: 'none',
+            perMonth: 3.7,
+            have: 0,
+            suggest: 8,
+            product: 'CAMARA UNO 27.5X1.75/2.4 AV 48MM',
+            others: [
+              {
+                'id': 'otra',
+                'name': 'Cámara Dos 27.5 × 1.95/2.25',
+                'stock': 0,
+                'sold': 9,
+                'cost': 2100,
+                'bought_on': '2025-06-03',
+                'supplier_id': 'afuera',
+                'supplier': 'Tienda de afuera',
+              },
+              {
+                'id': 'vieja',
+                'name': 'Cámara Tres 27.5 auto',
+                'stock': 0,
+                'sold': 2,
+                'cost': 2400,
+              },
+            ]),
+        need('camara:29:francesa', 'Cámara 29, válvula francesa',
+            state: 'low', perMonth: 2.2, have: 2, suggest: 3),
+        need('adaptador-valvula', 'Adaptador de válvula',
+            family: 'Accesorios',
+            state: 'none',
+            perMonth: 2.4,
+            have: 0,
+            suggest: 5,
+            supplier: 'afuera',
+            cost: 300),
+        need('cadena:6-8', 'Cadena de 6 a 8 v',
+            family: 'Transmisión',
+            perMonth: 8.2,
+            have: 11,
+            topup: 6,
+            cost: 3200),
+        need('camara:29:auto', 'Cámara 29, válvula auto',
+            perMonth: 10, have: 9, coming: 14),
+        need('disco:160', 'Disco de 160 mm',
+            family: 'Frenos', perMonth: 2, have: 4, onSite: 2),
+        need('eje:trasero:perforado', 'Eje trasero perforado',
+            family: 'Ruedas', state: 'over', perMonth: 1.1, have: 46),
+        need('piola:freno', 'Piola de freno',
+            family: 'Insumos',
+            byEye: true,
+            state: 'unseen',
+            perMonth: 6,
+            have: 40),
+        need('parche', 'Parche',
+            family: 'Insumos',
+            byEye: true,
+            state: 'ok',
+            perMonth: 9,
+            have: 60,
+            seen: 'plenty',
+            seenAt: '2026-12-13T15:00:00Z'),
+        need('neumatico:26:mtb:economico', 'Neumático 26 MTB económico',
+            family: 'Neumáticos',
+            perMonth: 0.3,
+            have: 0,
+            coming: 2,
+            minUnits: 2,
+            note: 'Para salir del apuro',
+            cost: 4000,
+            asks: [
+              {
+                'id': 'ask-1',
+                'quantity': 2,
+                'asked_at': '2026-12-15T14:00:00Z',
+                'supplier': 'Distribuidora Norte',
+              },
+            ]),
+        need('cassette:9', 'Cassette de 9 v',
+            family: 'Transmisión', rhythm: 'sometimes', perMonth: 0.4, have: 2),
+        need('cadena:12', 'Cadena de 12 v',
+            family: 'Transmisión',
+            rhythm: 'order',
+            state: 'none',
+            perMonth: 0.1,
+            have: 0),
+      ];
+
+  @override
+  Future<StockNeeds> load() async {
+    loads++;
+    if (loadError case final error?) throw error;
+    return StockNeeds.fromMap({'needs': needs, 'suppliers': suppliers})!;
+  }
+
+  Map<String, Object?> _need(String key) =>
+      needs.firstWhere((need) => need['key'] == key);
+
+  void _write(String command) {
+    if (writeError case final error?) throw error;
+    commands.add(command);
+  }
+
+  @override
+  Future<void> decide(
+    String key, {
+    StockRhythm? rhythm,
+    int? minUnits,
+    String? note,
+  }) async {
+    _write('decide $key ${rhythm?.code} $minUnits');
+    _need(key)
+      ..['rhythm'] = rhythm?.code ?? 'always'
+      ..['min_units'] = minUnits
+      ..['chosen'] = rhythm != null || minUnits != null;
+  }
+
+  @override
+  Future<void> check(String key, StockSeen seen) async {
+    _write('check $key ${seen.code}');
+    _need(key)
+      ..['seen'] = seen.code
+      ..['seen_at'] = '2026-12-16T13:32:00Z'
+      ..['state'] = seen == StockSeen.plenty ? 'ok' : seen.code
+      ..['suggest'] = seen == StockSeen.plenty ? 0 : 18;
+  }
+
+  @override
+  Future<List<String>> ask(
+    String supplierId,
+    Map<String, int> quantities, {
+    String? conversationId,
+  }) async {
+    final lines = [
+      for (final MapEntry(:key, :value) in quantities.entries) '$key×$value',
+    ].join(' ');
+    _write('ask $supplierId $lines ${conversationId ?? 'sin chat'}');
+    if (conversationId == null) arrive(quantities);
+    return [for (final product in quantities.keys) 'nuevo-$product'];
+  }
+
+  /// Lo pedido ya cuenta como «viene».
+  void arrive(Map<String, int> quantities) {
+    for (final need in needs) {
+      final buy = need['buy']! as Map;
+      final quantity = quantities[buy['product_id']];
+      if (quantity == null) continue;
+      need
+        ..['coming'] = quantity
+        ..['suggest'] = 0
+        ..['topup'] = 0
+        ..['asks'] = [
+          {
+            'id': 'nuevo-${buy['product_id']}',
+            'quantity': quantity,
+            'asked_at': '2026-12-16T13:32:00Z',
+            'supplier': buy['supplier'],
+          },
+        ];
+    }
+  }
+
+  @override
+  Future<void> cancelAsks(List<String> ids) async {
+    _write('cancel ${ids.join(' ')}');
+    for (final need in needs) {
+      need['asks'] = [
+        for (final ask in need['asks']! as List)
+          if (!ids.contains((ask as Map)['id'])) ask,
+      ];
+    }
+  }
+}
