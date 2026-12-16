@@ -45,9 +45,18 @@ la tienda. No hay nada que arreglar en el código. Se vuelve a correr
 `bash scripts/publish_macos_update.sh --prepared-state auto` con el checkout
 intacto y publica el mismo commit (`macos-v1.0.67-588`). La causa se lee con
 `gh api repos/<repo>/check-runs/<job-id>/annotations`; el resumen del
-publicador dice sólo «unavailable from GitHub jobs API». Volvió a pasar el
-2026-12-16 con la 1.0.119: el primer intento salió cancelado a los 15 minutos y
-el segundo publicó (`macos-v1.0.119-778`).
+publicador dice sólo «unavailable from GitHub jobs API». Volvió a pasar con la
+1.0.110, la 1.0.119 y la 1.0.122, y cada vez hubo que notarlo y correrlo de
+nuevo a mano. Desde el 2026-12-16 el publicador lee esa anotación y pide la
+misma versión otra vez, hasta cuatro veces; cualquier otra falla sigue
+deteniéndose.
+
+**La compilación de Android bajaba una pieza que a veces llega dañada
+(2026-12-16, 1.0.122).** «Publish Android» falló a los cinco minutos con
+`Error on ZipFile unknown archive` al instalar el NDK. La imagen nueva de GitHub
+(`ubuntu-26.04`) ya no trae el que pide Flutter, así que se baja en cada
+compilación, y Gradle se rinde al primer archivo malo. Ahora un paso anterior lo
+instala, con tres intentos.
 
 **Una revisión que cae por una prueba que el cambio no toca (2026-12-16,
 1.0.119).** «macOS artifact gate» falló en una prueba de los bloques del sitio

@@ -199,6 +199,35 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      # The runner image does not carry the NDK this Flutter pins, so every build
+      # downloads it, and Gradle gives up at the first broken archive
+      # (2026-12-16: «Archive is not a ZIP archive»). Here it has three tries.
+      - name: Install the Android NDK that Flutter pins
+        run: |
+          # Without pipefail: `yes` always ends on a closed pipe.
+          set -u
+
+          ndk="$(
+            sed -nE 's/^[[:space:]]*val ndkVersion: String = "([0-9.]+)".*$/\1/p' \
+              "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt"
+          )"
+          if [[ ! "$ndk" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+            echo '::warning::The pinned NDK version could not be read; Gradle will fetch it.'
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            if [[ -f "$ANDROID_HOME/ndk/$ndk/source.properties" ]]; then
+              echo "NDK $ndk is ready."
+              exit 0
+            fi
+            yes 2>/dev/null |
+              "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" \
+                > /dev/null || echo "Attempt $attempt to install NDK $ndk did not finish." >&2
+          done
+          if [[ ! -f "$ANDROID_HOME/ndk/$ndk/source.properties" ]]; then
+            echo "::warning::NDK $ndk could not be installed here; Gradle will try."
+          fi
+
       - name: Rebuild packaged assets and lock dependencies
         run: |
           set -euo pipefail

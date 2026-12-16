@@ -230,6 +230,10 @@ resolver un reclamo o una garantía, borrar.
   trabajo sale junto, con los mensajes que lo prueban y en cuánto queda. El
   Asistente IA quedó con dos pestañas, «Hoy» y la conversación; el modelo, el
   crédito y cómo trabaja Claude en los chats, en sus ajustes.
+- 2026-12-16 · El asistente sabe si el negocio gana o pierde (`20261217070000`):
+  cada mes con el arriendo y los sueldos, estimados cuando nadie los anotó, y
+  hasta qué día llegan los libros. Es la primera pieza de las cuentas (módulo 3).
+  Falta la cartola al día: sin ella nadie puede decir cuánta plata hay.
 - 2026-12-16 · Lo construido llega solo (`20261217013000`): la versión nueva se
   instala cuando nadie usa la app, y «Hoy» le avisa a quien manda si un equipo
   sigue un día entero en una anterior. Antes un Mac podía llevar una semana sin

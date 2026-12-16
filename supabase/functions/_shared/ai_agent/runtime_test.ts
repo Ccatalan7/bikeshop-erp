@@ -1776,6 +1776,12 @@ Deno.test("model-first runtime can plan ERP and public-web tools in one turn", a
     providerRequests[0].systemInstruction.startsWith(OWNER_VOICE_RULE),
     "the owner's voice leads the system policy",
   );
+  // Un saldo de los libros no dice si la caja está bien (2026-12-16).
+  assert(
+    ["parte por analyze_business_result", "Nunca digas que la caja está sana"]
+      .every((rule) => providerRequests[0].systemInstruction.includes(rule)),
+    "the shop's money is judged by what is left, not by a book balance",
+  );
   const webMessage = providerRequests[1].messages.find((message) =>
     message.role === "tool" && message.toolName === "research_public_web"
   );

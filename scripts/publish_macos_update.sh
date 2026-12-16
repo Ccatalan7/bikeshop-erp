@@ -15,6 +15,7 @@ RELEASE_NOTES_CANDIDATE_SHA256=''
 RELEASE_NOTES_FROM_COMMIT=''
 INTEGRITY_RUN_ID=''
 INTEGRITY_RUN_ATTEMPT=''
+MAX_RUNNER_ATTEMPTS=4
 
 # shellcheck source=scripts/releases/erp_update_state.sh
 source "$SCRIPT_DIR/releases/erp_update_state.sh"
@@ -155,6 +156,30 @@ get_workflow_runs() {
           }
         ]
       }'
+}
+
+# GitHub cancels a job it could not give a Mac to after fifteen minutes, and says
+# so only in the job's annotation. Nothing failed: the same commit is asked again.
+run_never_got_a_runner() {
+  local run_id="$1"
+  local job_id
+
+  while IFS= read -r job_id; do
+    if gh api --method GET \
+      "repos/${REPO}/check-runs/${job_id}/annotations" \
+      -f per_page=100 \
+      --jq '.[].message // empty' 2>/dev/null \
+      | grep -Fq 'was not acquired by Runner'; then
+      return 0
+    fi
+  done < <(
+    gh api --method GET \
+      "repos/${REPO}/actions/runs/${run_id}/jobs" \
+      -f per_page=100 \
+      --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .id' \
+      2>/dev/null
+  )
+  return 1
 }
 
 show_workflow_failure_diagnostics() {
@@ -626,6 +651,13 @@ while true; do
 done
 
 if [[ "$conclusion" != 'success' ]]; then
+  runner_attempt="${ERP_UPDATE_MACOS_RUNNER_ATTEMPT:-1}"
+  if [[ -n "$PREPARED_STATE_REQUEST" && "$runner_attempt" -lt "$MAX_RUNNER_ATTEMPTS" ]] \
+    && run_never_got_a_runner "$run_id"; then
+    step "GitHub had no Mac free for $run_url; asking again ($((runner_attempt + 1)) of $MAX_RUNNER_ATTEMPTS)"
+    ERP_UPDATE_MACOS_RUNNER_ATTEMPT="$((runner_attempt + 1))" \
+      exec bash "$SCRIPT_DIR/publish_macos_update.sh" --prepared-state "$PREPARED_STATE_REQUEST"
+  fi
   echo "macOS publication did not complete: $run_url" >&2
   echo "Source commit $head_sha remains pushed; fix the reported failure and run the task again." >&2
   show_workflow_failure_diagnostics "$run_id"

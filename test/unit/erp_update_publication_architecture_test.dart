@@ -329,6 +329,30 @@ void main() {
     );
   });
 
+  // GitHub se quedó sin Mac cuatro veces entre el 2026-11-30 y el 2026-12-16, y
+  // cada vez hubo que volver a correr a mano una publicación sin nada malo.
+  test('a build GitHub gave no Mac to is asked again, and only that one', () {
+    final asksAgain = macosPublisher.substring(
+      macosPublisher.indexOf('runner_attempt="\${'),
+      macosPublisher.indexOf('macOS publication did not complete'),
+    );
+    expect(asksAgain, contains(r'-n "$PREPARED_STATE_REQUEST"'));
+    expect(asksAgain, contains(r'-lt "$MAX_RUNNER_ATTEMPTS"'));
+    expect(asksAgain, contains(r'run_never_got_a_runner "$run_id"'));
+    expect(asksAgain, contains(r'--prepared-state "$PREPARED_STATE_REQUEST"'));
+    expect(macosPublisher, contains("grep -Fq 'was not acquired by Runner'"));
+  });
+
+  test('Android has the pinned NDK before Gradle runs', () {
+    final ndk = androidWorkflow.indexOf('Install the Android NDK that Flutter');
+    expect(ndk, greaterThan(androidWorkflow.indexOf('Set up Flutter')));
+    expect(
+      ndk,
+      lessThan(androidWorkflow.indexOf('Build, sign, qualify, upload')),
+    );
+    expect(androidWorkflow, contains('for attempt in 1 2 3'));
+  });
+
   test('standalone platform tasks remain selectable', () {
     expect(
       task('🍎 Publish macOS Update (all changes)')['command'],

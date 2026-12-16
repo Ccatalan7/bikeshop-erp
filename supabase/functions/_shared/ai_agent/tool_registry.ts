@@ -1001,6 +1001,15 @@ const recentExpensesSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
+const businessResultSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    months: integerProperty(1, 6, "Cuántos meses, contando el que va corriendo. Usa 4."),
+  },
+  required: ["months"],
+  additionalProperties: false,
+};
+
 const cashAndReceivablesSchema: StrictJsonSchema = {
   type: "object",
   properties: {
@@ -1458,7 +1467,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "get_business_snapshot",
-      "Resume el negocio para hoy, mañana o los próximos siete días: taller, tareas e inventario. El taller cuenta exactamente como la tabla «Trabajos activos» del ERP y trae su misma franja, que se dice con sus mismas palabras: activos, bicicletas, ítems, garantías, presupuestos, cotizaciones y ventas sueltas (saleCount); Total, Pagado y Por cobrar de esos trabajos sin presupuestos ni cotizaciones (totalAmount, paidAmount, outstandingAmount: no son ventas, son lo que cobran los trabajos); Presupuestado y Cotizado (budgetAmount, quotationAmount). La plata viene null si quien pregunta no ve ventas. Trae también atrasados, por vencer y urgentes. Para «cuántos trabajos hay» o «resumen de los trabajos» da esas cifras tal como vienen; nunca cuentes trabajos por tu cuenta.",
+      "Resume el negocio para hoy, mañana o los próximos siete días: taller, tareas e inventario. El taller cuenta exactamente como la tabla «Trabajos activos» del ERP y trae su misma franja, que se dice con sus mismas palabras: activos, bicicletas, ítems, garantías, presupuestos, cotizaciones y ventas sueltas (saleCount); Total, Pagado y Por cobrar de esos trabajos sin presupuestos ni cotizaciones (totalAmount, paidAmount, outstandingAmount: no son ventas, son lo que cobran los trabajos); Presupuestado y Cotizado (budgetAmount, quotationAmount), que cuentan también los ya aprobados, los terminados y los que aún no tienen precio: no los llames «esperando que el cliente apruebe». La plata viene null si quien pregunta no ve ventas. Trae también atrasados, por vencer y urgentes. Para «cuántos trabajos hay» o «resumen de los trabajos» da esas cifras tal como vienen; nunca cuentes trabajos por tu cuenta.",
       businessSnapshotSchema,
       operationalRead,
     ),
@@ -1523,8 +1532,14 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
       accountingRead,
     ),
     readTool(
+      "analyze_business_result",
+      "Si el negocio gana o pierde plata, mes a mes. Es lo PRIMERO para un análisis financiero, «cómo va el negocio», «estoy ganando plata», «cuánto quedó» y cualquier conclusión sobre la plata: ninguna otra herramienta resta el arriendo y los sueldos. Cada fila es un mes, del más nuevo al más viejo: `invoiced` lo vendido con IVA, `collected` lo cobrado, `netSales` lo vendido sin IVA, `goodsCost` lo que costó la mercadería, `rent`, `wages`, `otherExpenses` y `result`, lo que quedó. partial=true es el mes que va corriendo, hasta `through`, con el arriendo de esos días. rentSource y wagesSource dicen de dónde salen: booked, de los libros; estimated, nadie los ha anotado y van calculados con el último arriendo y con las horas marcadas (dilo en pocas palabras: «con arriendo y sueldos estimados»); unknown, no hay cómo saberlo, y entonces no digas cuánto ganó. `stockCorrections` son ajustes de la bodega: no son plata de ese mes y no van en `result`. La primera fila trae además: invoicedSamePointLastMonth y collectedSamePointLastMonth, lo vendido y lo cobrado del mes anterior a la misma altura; bankStatementThrough, hasta qué día llega la última cartola cargada, y unbookedCosts, el arriendo y los sueldos que faltan en los libros: con una cartola de hace más de un mes, nadie puede decir cuánta plata hay; lastCardDepositOn y cardDepositsPending, el último depósito de la máquina de tarjetas que alguien anotó y lo que falta anotar: si es de hace semanas, lo más probable es que ya esté en el banco; owedByBikesInWorkshop, la parte de lo por cobrar que es de bicis que siguen en el taller; quotesAwaiting y quotesAwaitingAmount, los presupuestos que de verdad esperan al cliente; idleStockProducts e idleStockCost, lo que lleva más de un año sin venderse.",
+      businessResultSchema,
+      accountingRead,
+    ),
+    readTool(
       "analyze_cash_and_receivables",
-      "Cobranza: responde «cuánto me deben», «a quién le cobro primero», «qué está vencido» y cualquier pregunta sobre saldos pendientes. Devuelve cada factura por cobrar con su saldo y si está vencida, por vencer o sin fecha, así que NO hace falta combinarla con search_sales_invoices —esa trae las más recientes aunque estén pagadas y ensucia la respuesta con saldos cero—. Analiza además el saldo contable de caja y banco (bookLiquidFundsBalance) y, aparte, lo cobrado con tarjeta que la máquina todavía no figura depositando (fundsToReceiveBalance): no los sumes como plata disponible. Son saldos del libro; no representan saldo bancario ni conciliado.",
+      "Cobranza: responde «cuánto me deben», «a quién le cobro primero», «qué está vencido» y cualquier pregunta sobre saldos pendientes. Devuelve cada factura por cobrar con su saldo y si está vencida, por vencer o sin fecha, así que NO hace falta combinarla con search_sales_invoices —esa trae las más recientes aunque estén pagadas y ensucia la respuesta con saldos cero—. Analiza además el saldo contable de caja y banco (bookLiquidFundsBalance) y, aparte, lo cobrado con tarjeta que la máquina todavía no figura depositando (fundsToReceiveBalance): no los sumes como plata disponible. Son saldos del libro, no del banco: con ellos no se puede decir si la caja está bien ni mal (para eso, analyze_business_result). Lo que cobran los trabajos del taller ya va dentro de receivablesTotal: no lo sumes aparte.",
       cashAndReceivablesSchema,
       accountingRead,
     ),

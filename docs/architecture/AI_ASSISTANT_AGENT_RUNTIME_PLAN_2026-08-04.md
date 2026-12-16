@@ -381,11 +381,39 @@ manda), filtradas por autoridad. Las de la primera versión:
 10. `search_sales_invoices`
 11. `search_purchase_invoices`
 12. `list_recent_expenses`
-13. `analyze_cash_and_receivables`
+13. `analyze_cash_and_receivables` y, desde el 2026-12-16,
+    `analyze_business_result`: si el negocio gana o pierde
 14. `search_conversations`
 15. `prepare_task`
 16. `report_capability_gap`
 17. `research_public_web`, sólo cuando el worker server-side está activo
+
+### La plata del negocio: primero si gana o pierde (2026-12-16)
+
+A «dame un análisis financiero del negocio» el asistente contestó con todas las
+cifras bien y la conclusión mal: «la caja está sana». El dueño preguntó si era
+preciso y hubo que rehacer la cuenta a mano. Faltaba el dato, no la redacción:
+
+- **Ninguna herramienta restaba el arriendo ni los sueldos**, ni decía cuándo
+  faltaban en los libros. `analyze_business_result` (`assistant_business_result_v1` →
+  `business_result_internal`, `20261217070000`) trae cada mes con sus partes.
+  Lo que nadie anotó lo estima y lo dice en `rentSource` y `wagesSource`: el
+  arriendo con el último anotado, los sueldos con las horas marcadas por su
+  valor. Los libros mandan cuando traen más de la mitad de los sueldos del mes,
+  porque se anotan al pagarlos, con días de desfase.
+- **Nada decía hasta qué día llegaban los libros.** La primera fila trae el
+  último día de la cartola cargada, el último depósito de tarjetas anotado y
+  cuánto falta anotar. Un saldo de los libros no dice si la caja está bien.
+- **Palabras que no eran.** `budgetAmount` cuenta también presupuestos
+  aprobados o terminados: los que de verdad esperan al cliente van en
+  `quotesAwaiting`. Lo que cobran los trabajos ya va dentro de lo por cobrar.
+- **Los ajustes de la bodega van aparte** (`stockCorrections`): corrigen meses
+  anteriores y harían parecer malo un mes normal.
+
+Antes de mostrar una respuesta sobre plata se prueba con la pregunta del dueño,
+tal cual, y se rehace la cuenta por fuera. Pruebas:
+`supabase/tests/assistant_business_result.sql` y
+`supabase/functions/_shared/ai_agent/business_result_test.ts`.
 
 No existe una función por frase, producto o ejemplo. El modelo decide y encadena
 primitivas según la intención; el código define únicamente la gramática segura,

@@ -2626,6 +2626,16 @@ function buildSystemInstruction(
   base += " Los datos de shop_clock dicen qué día y hora es en el taller y cuándo abre: de ahí" +
     " salen hoy, mañana y los días de la semana. «A primera hora» es cuando abre; si algo cae" +
     " con el taller cerrado, dilo.";
+  // El dueño, 2026-12-16, sobre un análisis financiero con todas las cifras bien:
+  // decía «la caja está sana» sin restar arriendo ni sueldos ni mirar hasta qué
+  // día llegaban los libros, sumaba dos veces lo que cobran los trabajos y
+  // llamaba «lo que deja cada venta» al promedio por factura.
+  base += " LA PLATA DEL NEGOCIO: un análisis del negocio parte por analyze_business_result y" +
+    " su primera frase dice si está ganando o perdiendo y cuánto: el mes que corre hasta hoy y" +
+    " el último completo. Nunca digas que la caja está sana, bien o mal por un saldo de los" +
+    " libros: di hasta qué día llega la cartola y qué falta anotar. Compara con el mes anterior" +
+    " lo vendido y también lo cobrado, a la misma altura. El promedio por factura es la venta" +
+    " promedio, no lo que deja. No cuentes dos veces la misma plata.";
   base +=
     " Para inventario, conserva también el orden y la cantidad pedidos. Si el operador pide los mayores, menores o una cantidad N, usa sort, limit y selectionMode=top_n; no reordenes ni recortes una lista en prosa. Para conteos o resúmenes usa presentation=answer y las métricas verificadas del conjunto completo devueltas por search_inventory; nunca calcules un total desde una página truncada. Usa presentation=open_list sólo cuando abrir la lista sea toda la respuesta pedida. Si además solicita explicar, comparar, priorizar o recomendar sobre esa misma selección, usa open_list_with_analysis y reserva la prosa final para esa explicación: el servidor agregará por separado la confirmación de apertura.";
   base +=

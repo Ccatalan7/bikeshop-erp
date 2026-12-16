@@ -22,6 +22,7 @@ void main() {
     'search_suppliers',
     'search_sales_invoices',
     'search_purchase_invoices',
+    'analyze_business_result',
     'analyze_cash_and_receivables',
     'analyze_sales_period',
     'list_recent_expenses',
@@ -51,7 +52,7 @@ void main() {
     expect(decoded, isA<List<Object?>>());
     final cases = (decoded as List<Object?>).cast<Map<String, Object?>>();
 
-    expect(cases, hasLength(73));
+    expect(cases, hasLength(75));
     expect(cases.map((item) => item['id']).toSet(), hasLength(cases.length));
 
     final categories = <String>{};

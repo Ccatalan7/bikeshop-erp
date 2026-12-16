@@ -43,6 +43,39 @@ const workshopViewFields = [
   "assignedTechnicianName",
 ] as const;
 
+const businessResultAmountFields = [
+  "invoiced",
+  "collected",
+  "netSales",
+  "goodsCost",
+  "rent",
+  "wages",
+  "otherExpenses",
+  "result",
+  "stockCorrections",
+] as const;
+const businessResultMonthFields = [
+  "month",
+  "through",
+  "partial",
+  "rentSource",
+  "wagesSource",
+  ...businessResultAmountFields,
+] as const;
+/// El estado de los libros: lo trae sólo la primera fila, el mes que corre.
+const businessResultBookFields = [
+  "invoicedSamePointLastMonth",
+  "collectedSamePointLastMonth",
+  "unbookedCosts",
+  "bankStatementThrough",
+  "lastCardDepositOn",
+  "cardDepositsPending",
+  "owedByBikesInWorkshop",
+  "quotesAwaiting",
+  "quotesAwaitingAmount",
+  "idleStockProducts",
+  "idleStockCost",
+] as const;
 const toolContracts = {
   inspect_inventory_schema: {
     // v3 publica `entityId` con la identidad de la categoría que el inspector
@@ -477,6 +510,12 @@ const toolContracts = {
       "amountPaid",
       "balance",
     ],
+  },
+  analyze_business_result: {
+    rpc: "assistant_business_result_v1",
+    parameters: (args: JsonObject) => ({ p_months: args.months }),
+    fields: [...businessResultMonthFields, ...businessResultBookFields],
+    maxItems: 6,
   },
   analyze_cash_and_receivables: {
     // v3 (2026-12-15): lo que la máquina de tarjetas aún no deposita va aparte.
@@ -2766,6 +2805,10 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
     if (!boundedInteger(parameters.p_limit, 1, 10)) throw new InvalidToolArguments();
     return;
   }
+  if (toolName === "analyze_business_result") {
+    if (!boundedInteger(parameters.p_months, 1, 6)) throw new InvalidToolArguments();
+    return;
+  }
   if (toolName === "get_business_snapshot") {
     if (!["today", "tomorrow", "next_7_days"].includes(String(parameters.p_horizon))) {
       throw new InvalidToolArguments();
@@ -3568,6 +3611,7 @@ function validateSpecializedResult(
     validateInventorySchemaInspection(result);
   }
   if (toolName === "list_stock_needs") validateStockNeeds(result);
+  if (toolName === "analyze_business_result") validateBusinessResult(result);
   if (toolName === "list_incoming_orders") validateIncomingOrders(result);
   if (toolName === "list_recent_expenses") validateRecentExpenses(result, args);
   if (toolName === "search_conversations") validateConversations(result, args);
@@ -4011,6 +4055,38 @@ function validateRecentExpenses(result: AgentToolResultEnvelope, args: JsonObjec
       (args.approvalStatus !== "any" && item.approvalStatus !== args.approvalStatus)
     ) throw new Error("invalid recent expense");
   }
+}
+
+/// Cada mes con su cuenta, y sólo el primero con el estado de los libros. El
+/// resultado tiene que cuadrar con sus partes: es la cifra que se va a creer.
+function validateBusinessResult(result: AgentToolResultEnvelope): void {
+  const sources = ["booked", "estimated", "unknown"];
+  result.items.forEach((item, index) => {
+    const amounts = businessResultAmountFields.map((field) => item[field]);
+    if (
+      !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(String(item.month)) || !dateString(item.through) ||
+      typeof item.partial !== "boolean" || (item.partial && index > 0) ||
+      !sources.includes(String(item.rentSource)) || !sources.includes(String(item.wagesSource)) ||
+      !amounts.every(finiteNumber) ||
+      // Cada parte viene redondeada por su lado.
+      Math.abs(
+          (item.netSales as number) - (item.goodsCost as number) - (item.rent as number) -
+            (item.wages as number) - (item.otherExpenses as number) - (item.result as number),
+        ) > 5
+    ) throw new Error("invalid business result month");
+    const books = businessResultBookFields.map((field) => item[field]);
+    if (index > 0) {
+      if (books.some((value) => value !== null)) throw new Error("invalid business result books");
+      return;
+    }
+    if (
+      !(item.bankStatementThrough === null || dateString(item.bankStatementThrough)) ||
+      !(item.lastCardDepositOn === null || dateString(item.lastCardDepositOn)) ||
+      !businessResultBookFields
+        .filter((field) => field !== "bankStatementThrough" && field !== "lastCardDepositOn")
+        .every((field) => finiteNumber(item[field]))
+    ) throw new Error("invalid business result books");
+  });
 }
 
 function validateCashAndReceivablesEnvelope(
