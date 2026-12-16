@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -7,8 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:super_clipboard/super_clipboard.dart' as clip;
 
 import '../../../shared/services/whatsapp_service.dart';
-import '../../../shared/widgets/whatsapp_outgoing_preview.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -19,12 +20,14 @@ import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../crm/services/customer_service.dart';
 import '../../inventory/services/inventory_service.dart';
+import '../../messaging/providers/chat_provider.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../tasks/services/task_service.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/services/right_toolbar_service.dart';
+import '../models/ai_assistant_answer_blocks.dart';
 import '../models/ai_assistant_destination.dart';
 import '../models/ai_assistant_image_attachment.dart';
 import '../models/ai_assistant_session_state.dart';
@@ -32,9 +35,10 @@ import '../models/ai_assistant_turn_contracts.dart';
 import '../services/ai_assistant_context_service.dart';
 import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
+import 'ai_assistant_action_cards.dart';
 import 'ai_assistant_answer_body.dart';
+import 'ai_assistant_answer_pieces.dart';
 import 'ai_assistant_attachments.dart';
-import 'ai_assistant_compact_action_tile.dart';
 import 'ai_assistant_credit_meter.dart';
 
 /// La app Debug se abrió con `open` y pide sus propios permisos de macOS
@@ -87,9 +91,11 @@ class _AIChatPanelState extends State<AIChatPanel> {
   final FocusNode _inputFocus = FocusNode(debugLabel: 'ai-assistant-input');
   final ScrollController _scrollController = ScrollController();
 
-  /// Largo del borrador ya dibujado: si crece y la persona está abajo, la
-  /// lista la sigue mientras se escribe.
-  int _followedDraftLength = 0;
+  /// La última pregunta, y si la lista todavía la acompaña: deja de hacerlo
+  /// apenas la persona se mueve por su cuenta.
+  final GlobalKey _questionKey = GlobalKey();
+  bool _followsQuestion = true;
+
   final SpeechToText _speechToText = SpeechToText();
 
   bool _isListening = false;
@@ -157,6 +163,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
   void initState() {
     super.initState();
     _controller.addListener(_onDraftChanged);
+    _showLastQuestion();
     if (kIsWeb) {
       _webPasteEvents = clip.ClipboardEvents.instance;
       _webPasteEvents?.registerPasteEventListener(_onWebPaste);
@@ -594,7 +601,42 @@ class _AIChatPanelState extends State<AIChatPanel> {
     );
   }
 
+  /// El chat del cliente en la barra derecha, por el mismo camino que el
+  /// botón de la tabla de trabajos. La tarjeta apunta al cliente y no a una
+  /// conversación: todavía puede no existir ninguna.
+  Future<void> _openCustomerChat(String customerId) async {
+    final chat = context.read<ChatProvider>();
+    final toolbar = context.read<RightToolbarService>();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void say(String text) =>
+        messenger?.showSnackBar(SnackBar(content: Text(text)));
+    try {
+      final contact =
+          await WhatsAppService().customerContactForAssistant(customerId);
+      if (contact == null) {
+        return say('Ese cliente no tiene teléfono registrado.');
+      }
+      final conversationId = await chat.openWhatsAppConversationForHandoff(
+        phoneNumber: contact.phone,
+        contactName: contact.name,
+        customerId: customerId,
+      );
+      toolbar.openChat(conversationId);
+    } catch (error) {
+      debugPrint('⚠️ [Asistente] no se abrió el chat del cliente: $error');
+      say(
+        error is StateError
+            ? error.message.toString()
+            : 'No se abrió el chat de WhatsApp. Revisa la conexión.',
+      );
+    }
+  }
+
   void _handleCard(AIAssistantActionCard card) {
+    if (card.opensCustomerChat) {
+      unawaited(_openCustomerChat(card.entityRef!.id));
+      return;
+    }
     final inventoryList = card.inventoryListRef;
     if (inventoryList != null) {
       final inventoryService = widget.turnServicesOverride?.inventoryService ??
@@ -733,7 +775,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
         _attachOptionsOpen = false;
       });
     }
-    _scrollToBottom();
+    _followNextQuestion();
 
     final aiContext = context.read<AIAssistantContextService>();
     final services = widget.turnServicesOverride ??
@@ -759,7 +801,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
     );
 
     if (mounted) {
-      _scrollToBottom();
+      _showLastQuestion();
       final transcript = session.transcript;
       if (transcript.length > transcriptLengthBefore) {
         final newAssistantTurns = transcript
@@ -995,31 +1037,88 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
   }
 
-  /// Mientras la respuesta se escribe, la lista baja con ella, salvo que la
-  /// persona haya subido a leer algo anterior.
-  void _followLiveTurn(AIAssistantSessionService session) {
-    final length = session.isSending ? session.turnDraft.length : 0;
-    if (length == _followedDraftLength) return;
-    _followedDraftLength = length;
-    if (length == 0) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      final position = _scrollController.position;
-      if (position.maxScrollExtent - position.pixels < 160) {
-        _scrollController.jumpTo(position.maxScrollExtent);
-      }
-    });
+  /// La lista baja con la respuesta hasta dejar la pregunta arriba, y ahí se
+  /// queda: una respuesta larga se lee desde el principio. Antes bajaba hasta
+  /// el final y la primera línea quedaba cortada.
+  void _followQuestion({bool animate = false}) {
+    if (!mounted || !_followsQuestion || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    var target = position.maxScrollExtent;
+    final question = _questionKey.currentContext?.findRenderObject();
+    if (question != null && question.attached) {
+      final top = RenderAbstractViewport.of(question)
+          .getOffsetToReveal(question, 0)
+          .offset;
+      target = math.min(target, math.max(position.minScrollExtent, top));
+    }
+    if ((position.pixels - target).abs() < 1) return;
+    if (!animate) return position.jumpTo(target);
+    position.animateTo(
+      target,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
   }
 
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
+  /// Lo que se escribe, un gráfico o una lista que termina de leerse cambian el
+  /// largo: la lista se vuelve a acomodar. Si quien se mueve es la persona, no.
+  /// Una tabla ancha se desplaza adentro de su respuesta y no cuenta.
+  bool _onListNotification(Notification notification) {
+    switch (notification) {
+      case ScrollMetricsNotification(depth: 0):
+        _followQuestion();
+      case UserScrollNotification(depth: 0, :final direction)
+          when direction != ScrollDirection.idle:
+        _followsQuestion = false;
+      default:
+    }
+    return false;
+  }
+
+  void _followNextQuestion() {
+    _followsQuestion = true;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _followQuestion(animate: true));
+  }
+
+  /// Deja arriba la última pregunta aunque no esté dibujada: la lista sólo arma
+  /// lo que se ve, así que se busca hacia arriba desde el final. Pasa al volver
+  /// a abrir una conversación larga.
+  void _showLastQuestion() {
+    void next(void Function() step) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => step());
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+
+    void seek(int steps) {
+      if (!mounted || !_followsQuestion || !_scrollController.hasClients) {
+        return;
       }
+      if (_questionKey.currentContext != null) return _followQuestion();
+      final position = _scrollController.position;
+      if (steps == 0 || position.pixels <= position.minScrollExtent) return;
+      position.jumpTo(
+        math.max(
+          position.minScrollExtent,
+          position.pixels - position.viewportDimension,
+        ),
+      );
+      next(() => seek(steps - 1));
+    }
+
+    next(() {
+      if (!mounted || !_followsQuestion || !_scrollController.hasClients) {
+        return;
+      }
+      final asked = context
+          .read<AIAssistantSessionService>()
+          .transcript
+          .any((one) => one.role == AIAssistantTranscriptRole.user);
+      if (!asked) return;
+      if (_questionKey.currentContext == null) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+      next(() => seek(40));
     });
   }
 
@@ -1029,7 +1128,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
     final scheme = theme.colorScheme;
     final session = context.watch<AIAssistantSessionService>();
     final transcript = session.transcript;
-    _followLiveTurn(session);
+    final lastQuestion = transcript
+        .lastIndexWhere((one) => one.role == AIAssistantTranscriptRole.user);
     final touch = aiAssistantTouchLayout();
     final canAttach = session.canAttachImages;
     final pasteShortcut = aiAssistantPasteShortcutLabel();
@@ -1102,104 +1202,127 @@ class _AIChatPanelState extends State<AIChatPanel> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    // La pregunta en curso es una burbuja más al final: dice
-                    // qué se está revisando y, después, la respuesta mientras
-                    // se escribe.
-                    itemCount: transcript.length + (session.isSending ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index == transcript.length) {
-                        return _LiveAssistantTurn(
-                          status: session.turnStatus,
-                          draft: session.turnDraft,
-                        );
-                      }
-                      final msg = transcript[index];
-                      if (msg.role == AIAssistantTranscriptRole.user) {
-                        return _UserTurn(
-                          key: ValueKey<String>('ai-chat-user-turn-$index'),
-                          index: index,
-                          message: msg,
-                          firstScreenshotNumber:
-                              _firstScreenshotNumber(transcript, index),
-                          onOpenImage: _openImage,
-                        );
-                      }
-                      final byline = session.runMetaFor(msg.runId)?.byline;
-                      final reply =
-                          msg.role == AIAssistantTranscriptRole.assistant
-                              ? AIAssistantCheckedReply.parse(msg.text)
-                              : AIAssistantCheckedReply(
-                                  body: msg.text, rows: const []);
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Container(
-                              key: ValueKey(
-                                  'ai-chat-${msg.role.name}-bubble-$index'),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 2),
-                              child: _AssistantMessageBody(
-                                message: msg,
-                                bodyText: reply.body,
-                                checkedRows: reply.rows,
-                                screenshotAt: (number) =>
-                                    _screenshotAt(transcript, number),
-                                onOpenImage: _openImage,
-                                onCard: _handleCard,
-                                canResolveApproval: session.canResolveApproval,
-                                approvalInFlightId: session.approvalInFlightId,
-                                approvalDecisionInFlight:
-                                    session.approvalDecisionInFlight,
-                                approvalErrorFor: session.approvalErrorFor,
-                                onApproval: session.resolveApproval,
-                                onOption: _handleCardOption,
-                                onOptionPreview: _previewCardOption,
-                              ),
+                  child: NotificationListener<Notification>(
+                    onNotification: _onListNotification,
+                    child: Listener(
+                      onPointerDown: (_) => _followsQuestion = false,
+                      child: ListView.builder(
+                        controller: _scrollController,
+                        // La pregunta en curso es una burbuja más al final: dice
+                        // qué se está revisando y, después, la respuesta mientras
+                        // se escribe.
+                        itemCount:
+                            transcript.length + (session.isSending ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (index == transcript.length) {
+                            return _LiveAssistantTurn(
+                              status: session.turnStatus,
+                              draft: session.turnDraft,
+                            );
+                          }
+                          final msg = transcript[index];
+                          if (msg.role == AIAssistantTranscriptRole.user) {
+                            final turn = _UserTurn(
+                              key: ValueKey<String>('ai-chat-user-turn-$index'),
+                              index: index,
+                              message: msg,
+                              firstScreenshotNumber:
+                                  _firstScreenshotNumber(transcript, index),
+                              onOpenImage: _openImage,
+                            );
+                            return index == lastQuestion
+                                ? KeyedSubtree(key: _questionKey, child: turn)
+                                : turn;
+                          }
+                          final byline = session.runMetaFor(msg.runId)?.byline;
+                          final reply =
+                              msg.role == AIAssistantTranscriptRole.assistant
+                                  ? AIAssistantCheckedReply.parse(msg.text)
+                                  : AIAssistantCheckedReply(
+                                      body: msg.text, rows: const []);
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Container(
+                                  key: ValueKey(
+                                      'ai-chat-${msg.role.name}-bubble-$index'),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 2),
+                                  child: _AssistantMessageBody(
+                                    message: msg,
+                                    bodyText: reply.body,
+                                    checkedRows: reply.rows,
+                                    screenshotAt: (number) =>
+                                        _screenshotAt(transcript, number),
+                                    onOpenImage: _openImage,
+                                    onCard: _handleCard,
+                                    canResolveApproval:
+                                        session.canResolveApproval,
+                                    approvalInFlightId:
+                                        session.approvalInFlightId,
+                                    approvalDecisionInFlight:
+                                        session.approvalDecisionInFlight,
+                                    approvalErrorFor: session.approvalErrorFor,
+                                    onApproval: session.resolveApproval,
+                                    onOption: _handleCardOption,
+                                    onOptionPreview: _previewCardOption,
+                                    latest: index == transcript.length - 1 &&
+                                        !session.isSending,
+                                    onAnswer: (label) => unawaited(_sendMessage(
+                                      overrideText: label,
+                                      fromComposer: false,
+                                    )),
+                                  ),
+                                ),
+                                if (index == reportAnywayIndex)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: TextButton(
+                                      key: const ValueKey<String>(
+                                          'ai-report-anyway'),
+                                      onPressed: session.canSend
+                                          ? () => unawaited(_sendMessage(
+                                                overrideText:
+                                                    'Repórtalo igual.',
+                                                fromComposer: false,
+                                              ))
+                                          : null,
+                                      style: TextButton.styleFrom(
+                                        minimumSize: Size(0, touch ? 48 : 44),
+                                        foregroundColor:
+                                            scheme.onSurfaceVariant,
+                                        textStyle: theme.textTheme.labelLarge
+                                            ?.copyWith(
+                                                fontWeight: FontWeight.w700),
+                                      ),
+                                      child: const Text('Reportar igual'),
+                                    ),
+                                  ),
+                                if (byline != null)
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.only(left: 2, top: 4),
+                                    child: Text(
+                                      byline,
+                                      key: ValueKey<String>(
+                                          'ai-chat-byline-$index'),
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                        fontFeatures: const <FontFeature>[
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                            if (index == reportAnywayIndex)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: TextButton(
-                                  key: const ValueKey<String>(
-                                      'ai-report-anyway'),
-                                  onPressed: session.canSend
-                                      ? () => unawaited(_sendMessage(
-                                            overrideText: 'Repórtalo igual.',
-                                            fromComposer: false,
-                                          ))
-                                      : null,
-                                  style: TextButton.styleFrom(
-                                    minimumSize: Size(0, touch ? 48 : 44),
-                                    foregroundColor: scheme.onSurfaceVariant,
-                                    textStyle: theme.textTheme.labelLarge
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                  child: const Text('Reportar igual'),
-                                ),
-                              ),
-                            if (byline != null)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 2, top: 4),
-                                child: Text(
-                                  byline,
-                                  key:
-                                      ValueKey<String>('ai-chat-byline-$index'),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    fontFeatures: const <FontFeature>[
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
                 if (_dragging && canAttach)
@@ -1348,7 +1471,9 @@ class _UserTurn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    // El color del marco de la app, como lo primero de «Hoy».
+    final shell = VinabikeThemeRoles.of(context).shell;
+    final dark = theme.brightness == Brightness.dark;
     final images = message.images;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1357,15 +1482,16 @@ class _UserTurn extends StatelessWidget {
         child: Container(
           key: ValueKey<String>('ai-chat-user-bubble-$index'),
           constraints: const BoxConstraints(maxWidth: 392),
-          padding: const EdgeInsets.all(10),
+          margin: const EdgeInsets.only(left: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
-            border: Border.all(color: scheme.outlineVariant),
+            color: dark ? shell.raised : shell.canvas,
+            border: dark ? Border.all(color: shell.edge) : null,
             borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(14),
-              topRight: Radius.circular(14),
-              bottomLeft: Radius.circular(14),
-              bottomRight: Radius.circular(4),
+              topLeft: Radius.circular(16),
+              topRight: Radius.circular(16),
+              bottomLeft: Radius.circular(16),
+              bottomRight: Radius.circular(5),
             ),
           ),
           child: Column(
@@ -1400,9 +1526,8 @@ class _UserTurn extends StatelessWidget {
                 Text(
                   message.text,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                    height: 1.45,
+                    color: shell.foreground,
+                    height: 1.4,
                   ),
                 ),
             ],
@@ -1551,9 +1676,17 @@ class _AssistantMessageBody extends StatelessWidget {
     required this.onApproval,
     required this.onOption,
     required this.onOptionPreview,
+    required this.latest,
+    required this.onAnswer,
   });
 
   final AIAssistantTranscriptEntry message;
+
+  /// La última de la conversación, y nadie ha escrito nada después.
+  final bool latest;
+
+  /// Se tocó una de las opciones de la respuesta: es lo que dice la persona.
+  final ValueChanged<String> onAnswer;
 
   /// La respuesta sin su cierre «Revisado», que se dibuja aparte.
   final String bodyText;
@@ -1595,6 +1728,9 @@ class _AssistantMessageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isNotice = message.role == AIAssistantTranscriptRole.notice;
+    final options = latest && !isNotice
+        ? aiAssistantAnswerOptions(bodyText)
+        : const <String>[];
 
     // Se lee en una columna angosta; sólo una tabla usa todo el ancho.
     Widget narrow(Widget child) => ConstrainedBox(
@@ -1629,6 +1765,7 @@ class _AssistantMessageBody extends StatelessWidget {
             AIAssistantAnswerBody(
               text: bodyText,
               textWidth: _readingWidth,
+              latest: latest,
               onOpenLink: (href) => _openSourceInEmbeddedBrowser(context, href),
             ),
         if (checkedRows.isNotEmpty)
@@ -1643,622 +1780,25 @@ class _AssistantMessageBody extends StatelessWidget {
         if (message.cards.isNotEmpty)
           narrow(Padding(
             padding: EdgeInsets.only(
-                top: bodyText.trim().isEmpty && checkedRows.isEmpty ? 0 : 10),
-            child: Column(
-              children: message.cards
-                  .map((card) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _AssistantActionCard(
-                          card: card,
-                          onTap: () => onCard(card),
-                          approvalEnabled: canResolveApproval(card),
-                          approvalBusy:
-                              card.approvalRef?.id == approvalInFlightId,
-                          approvalDecisionInFlight:
-                              card.approvalRef?.id == approvalInFlightId
-                                  ? approvalDecisionInFlight
-                                  : null,
-                          approvalError: card.approvalRef == null
-                              ? null
-                              : approvalErrorFor(card.approvalRef!.id),
-                          onApproval: (decision) => onApproval(card, decision),
-                          onOption: (option) => onOption(card, option),
-                          onOptionPreview: (option) =>
-                              onOptionPreview(card, option),
-                        ),
-                      ))
-                  .toList(),
+                top: bodyText.trim().isEmpty && checkedRows.isEmpty ? 0 : 12),
+            child: AIAssistantActionCards(
+              cards: message.cards,
+              latest: latest,
+              onCard: onCard,
+              canResolveApproval: canResolveApproval,
+              approvalInFlightId: approvalInFlightId,
+              approvalDecisionInFlight: approvalDecisionInFlight,
+              approvalErrorFor: approvalErrorFor,
+              onApproval: onApproval,
+              onOption: onOption,
+              onOptionPreview: onOptionPreview,
             ),
           )),
-      ],
-    );
-  }
-}
-
-class _AssistantActionCard extends StatefulWidget {
-  const _AssistantActionCard({
-    required this.card,
-    required this.onTap,
-    required this.approvalEnabled,
-    required this.approvalBusy,
-    required this.approvalDecisionInFlight,
-    required this.approvalError,
-    required this.onApproval,
-    required this.onOption,
-    required this.onOptionPreview,
-  });
-
-  final AIAssistantActionCard card;
-  final VoidCallback onTap;
-  final void Function(AIAssistantCardOption option) onOption;
-
-  /// Devuelve el texto EXACTO que se enviará, resuelto con los mismos valores
-  /// que usa el envío: cliente, negocio y quien tiene la sesión abierta.
-  final Future<String?> Function(AIAssistantCardOption option) onOptionPreview;
-  final bool approvalEnabled;
-  final bool approvalBusy;
-  final AIAssistantApprovalDecision? approvalDecisionInFlight;
-  final String? approvalError;
-  final Future<void> Function(AIAssistantApprovalDecision decision) onApproval;
-
-  @override
-  State<_AssistantActionCard> createState() => _AssistantActionCardState();
-}
-
-class _AssistantActionCardState extends State<_AssistantActionCard> {
-  /// La opción que el operador está revisando. Elegir no envía: abre esta
-  /// revisión, y sólo «Enviar» ejecuta.
-  AIAssistantCardOption? _reviewing;
-  String? _reviewText;
-
-  /// Elegir abre la revisión; nunca envía. El texto se pide resuelto para que
-  /// sea el mismo que recibirá el cliente, no una aproximación.
-  /// Sólo se revisa antes de ejecutar lo que sale del taller. Una plantilla
-  /// llega a un cliente y no se puede deshacer; una continuación sólo le
-  /// vuelve a preguntar al asistente, así que exigirle confirmación agrega un
-  /// clic y no protege de nada.
-  bool get _optionNeedsReview => widget.card.optionKind == 'whatsapp_template';
-
-  Future<void> _choose(AIAssistantCardOption option) async {
-    if (!_optionNeedsReview) {
-      widget.onOption(option);
-      return;
-    }
-    await _review(option);
-  }
-
-  Future<void> _review(AIAssistantCardOption option) async {
-    if (_reviewing?.id == option.id) {
-      setState(() {
-        _reviewing = null;
-        _reviewText = null;
-      });
-      return;
-    }
-    setState(() {
-      _reviewing = option;
-      _reviewText = null;
-    });
-    final text = await widget.onOptionPreview(option);
-    if (!mounted || _reviewing?.id != option.id) return;
-    setState(() => _reviewText = text ?? option.description ?? option.label);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final card = widget.card;
-    final onTap = widget.onTap;
-    final onOption = widget.onOption;
-    final approvalEnabled = widget.approvalEnabled;
-    final approvalBusy = widget.approvalBusy;
-    final approvalDecisionInFlight = widget.approvalDecisionInFlight;
-    final approvalError = widget.approvalError;
-    final onApproval = widget.onApproval;
-    if (card.inventoryListRef != null) {
-      return AIAssistantCompactActionTile(card: card, onTap: onTap);
-    }
-    final approval = card.approvalRef;
-    if (card.kind == 'problem_report_preview' && approval != null) {
-      return _ProblemReportPreviewCard(
-        card: card,
-        approval: approval,
-        enabled: approvalEnabled,
-        busy: approvalBusy,
-        decisionInFlight: approvalDecisionInFlight,
-        error: approvalError,
-        onDecision: onApproval,
-      );
-    }
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final accent = _accentFor(card.kind, theme);
-    // The card used to be tinted white regardless of theme, so in dark mode a
-    // panel of white islands sat inside the app's dark chrome. The surface now
-    // comes from the scheme and the accent only tints it, which keeps the
-    // per-kind cue in both brightnesses.
-    final surface = scheme.surfaceContainerHigh;
-    final background =
-        Color.alphaBlend(accent.withValues(alpha: 0.08), surface);
-    // The accent is decorative only — tint, border, shadow, icon wash. It used
-    // to paint the eyebrow, the icon, the CTA and its arrow, and those hues
-    // were chosen against a white card: `job` (#6D4C41) on the dark surface
-    // measures roughly 1.8:1, which nobody can read. Every foreground now
-    // comes from a role defined against this surface in both brightnesses.
-    final onCard = scheme.onSurface;
-    final onCardMuted = scheme.onSurfaceVariant;
-
-    // Two cards of the same kind can appear in one answer, so the key carries
-    // the destination too.
-    final approvalKey = card.approvalRef?.id;
-    final cardKey = 'ai-action-card-${card.kind}-${card.destination.name}'
-        '${approvalKey == null ? '' : '-$approvalKey'}';
-    final isApprovalPreview = card.approvalRef != null;
-
-    return Material(
-      key: ValueKey<String>(cardKey),
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        // A preview is a governed command, not a navigation card. Only its
-        // explicit approve/discard controls may produce an effect.
-        onTap: isApprovalPreview ? null : onTap,
-        child: Ink(
-          key: ValueKey<String>('$cardKey-ink'),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(
-              colors: [background, surface],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: accent.withValues(alpha: 0.18)),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.08),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(_iconFor(card.kind), color: onCard, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if ((card.eyebrow ?? '').isNotEmpty)
-                        Text(
-                          card.eyebrow!.toUpperCase(),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: onCardMuted,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      Text(
-                        card.title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      if ((card.subtitle ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          card.subtitle!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                      if ((card.description ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          card.description!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                      if (card.chips.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: card.chips
-                              .map((chip) => Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: scheme.surface,
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                          color:
-                                              accent.withValues(alpha: 0.14)),
-                                    ),
-                                    child: Text(
-                                      chip,
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: scheme.onSurface,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ))
-                              .toList(),
-                        ),
-                      ],
-                      if (card.options.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        // Elegir una opción no envía: abre la revisión aquí
-                        // mismo, con la pinta que tendrá el mensaje en el chat
-                        // del cliente. El diálogo del sistema que había antes
-                        // sacaba al operador de la conversación para mostrarle
-                        // un texto plano que no se parecía a nada.
-                        for (final option in card.options)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton(
-                                // La clave incluye a quién pertenece la
-                                // tarjeta: dos contactos en el mismo hilo
-                                // ofrecen las mismas plantillas, y sin eso
-                                // comparten clave y se confunden.
-                                key: Key(
-                                  'ai-card-option-${card.kind}'
-                                  '-${card.entityRef?.id ?? card.title}'
-                                  '-${option.id}',
-                                ),
-                                onPressed: () => _choose(option),
-                                style: OutlinedButton.styleFrom(
-                                  alignment: Alignment.centerLeft,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                  backgroundColor: _reviewing?.id == option.id
-                                      ? accent.withValues(alpha: 0.10)
-                                      : null,
-                                  side: BorderSide(
-                                    color: accent.withValues(
-                                      alpha: _reviewing?.id == option.id
-                                          ? 0.55
-                                          : 0.35,
-                                    ),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        option.label,
-                                        style: theme.textTheme.labelLarge
-                                            ?.copyWith(
-                                          color: scheme.onSurface,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    // El ícono promete lo que va a pasar. Un
-                                    // chevron dice «esto se despliega», y es
-                                    // cierto para la plantilla, que abre su
-                                    // previsualizado. Una continuación se
-                                    // ejecuta al tocar, así que un chevron ahí
-                                    // sería una promesa falsa.
-                                    Icon(
-                                      !_optionNeedsReview
-                                          ? Icons.arrow_forward_rounded
-                                          : _reviewing?.id == option.id
-                                              ? Icons.expand_less
-                                              : Icons.expand_more,
-                                      size: 18,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (_reviewing != null && _reviewText == null)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 10),
-                            child: Center(
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            ),
-                          ),
-                        if (_reviewing != null && _reviewText != null)
-                          WhatsAppOutgoingPreview(
-                            key: const Key('ai-card-option-preview'),
-                            text: _reviewText!,
-                            onCancel: () => setState(() {
-                              _reviewing = null;
-                              _reviewText = null;
-                            }),
-                            onSend: () {
-                              final chosen = _reviewing!;
-                              setState(() {
-                                _reviewing = null;
-                                _reviewText = null;
-                              });
-                              onOption(chosen);
-                            },
-                          ),
-                      ],
-                      const SizedBox(height: 10),
-                      if (isApprovalPreview)
-                        _ApprovalControls(
-                          approval: card.approvalRef!,
-                          enabled: approvalEnabled,
-                          busy: approvalBusy,
-                          decisionInFlight: approvalDecisionInFlight,
-                          error: approvalError,
-                          onDecision: onApproval,
-                        )
-                      else
-                        Row(
-                          children: [
-                            Text(
-                              card.ctaLabel,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: onCard,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(Icons.arrow_outward_rounded,
-                                color: onCard, size: 18),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  IconData _iconFor(String kind) {
-    switch (kind) {
-      case 'customer':
-        return Icons.person_rounded;
-      case 'job':
-      case 'diagnosis_preview':
-      case 'workshop_item_preview':
-        return Icons.build_circle_rounded;
-      case 'purchase_invoice':
-        return Icons.receipt_long_rounded;
-      case 'inventory':
-        return Icons.inventory_2_rounded;
-      case 'sales_invoice':
-        return Icons.point_of_sale_rounded;
-      case 'task':
-      case 'task_preview':
-        return Icons.checklist_rounded;
-      case 'supplier':
-        return Icons.local_shipping_rounded;
-      case 'expense':
-        return Icons.receipt_rounded;
-      case 'conversation':
-        return Icons.forum_rounded;
-      case 'problem_report':
-      case 'problem_report_preview':
-        return Icons.flag_outlined;
-      default:
-        return Icons.link_rounded;
-    }
-  }
-
-  Color _accentFor(String kind, ThemeData theme) {
-    switch (kind) {
-      case 'customer':
-        return const Color(0xFF7B1FA2);
-      case 'job':
-      case 'diagnosis_preview':
-      case 'workshop_item_preview':
-        return const Color(0xFF6D4C41);
-      case 'purchase_invoice':
-        return const Color(0xFFBF6A02);
-      case 'task':
-      case 'task_preview':
-        return theme.colorScheme.tertiary;
-      case 'inventory':
-        return const Color(0xFF1565C0);
-      case 'sales_invoice':
-        return const Color(0xFF00875A);
-      case 'supplier':
-        return const Color(0xFF6A1B9A);
-      case 'expense':
-        return theme.colorScheme.secondary;
-      case 'conversation':
-      case 'problem_report':
-      case 'problem_report_preview':
-        return theme.colorScheme.primary;
-      default:
-        return theme.colorScheme.primary;
-    }
-  }
-}
-
-class _ApprovalControls extends StatelessWidget {
-  const _ApprovalControls({
-    required this.approval,
-    required this.enabled,
-    required this.busy,
-    required this.decisionInFlight,
-    required this.error,
-    required this.onDecision,
-  });
-
-  final AIAssistantApprovalRef approval;
-  final bool enabled;
-  final bool busy;
-  final AIAssistantApprovalDecision? decisionInFlight;
-  final String? error;
-  final Future<void> Function(AIAssistantApprovalDecision decision) onDecision;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final stateLabel = switch (approval.state) {
-      // «Vence» a secas se leía como el vencimiento de la TAREA, que puede ser
-      // mañana, cuando en realidad expira la propuesta y le quedan minutos.
-      // Y en UTC: al taller le sobran cuatro horas de diferencia mentales para
-      // algo que se decide ahora. Se dice cuánto queda.
-      AIAssistantApprovalState.pending =>
-        _approvalCountdownLabel(approval.expiresAt),
-      AIAssistantApprovalState.approved => switch (approval.action) {
-          AIAssistantApprovalAction.createTask => 'Tarea creada',
-          AIAssistantApprovalAction.updateDiagnosis =>
-            'Diagnóstico actualizado',
-          AIAssistantApprovalAction.addWorkshopItem => 'Línea agregada',
-          AIAssistantApprovalAction.createProblemReport => 'Reporte creado',
-        },
-      AIAssistantApprovalState.discarded =>
-        approval.action == AIAssistantApprovalAction.createProblemReport
-            ? 'Seguimos conversando'
-            : 'Propuesta descartada',
-      AIAssistantApprovalState.expired => 'Propuesta vencida',
-    };
-    final approveLabel = switch (approval.action) {
-      AIAssistantApprovalAction.createTask => 'Crear tarea',
-      AIAssistantApprovalAction.updateDiagnosis => 'Actualizar diagnóstico',
-      AIAssistantApprovalAction.addWorkshopItem => 'Agregar al trabajo',
-      AIAssistantApprovalAction.createProblemReport => 'Sí, ese es el problema',
-    };
-    final approvingLabel = switch (approval.action) {
-      AIAssistantApprovalAction.createTask => 'Creando...',
-      AIAssistantApprovalAction.updateDiagnosis => 'Actualizando...',
-      AIAssistantApprovalAction.addWorkshopItem => 'Agregando...',
-      AIAssistantApprovalAction.createProblemReport => 'Creando el reporte...',
-    };
-    final approveIcon = switch (approval.action) {
-      AIAssistantApprovalAction.createTask => Icons.add_task_rounded,
-      AIAssistantApprovalAction.updateDiagnosis => Icons.save_outlined,
-      AIAssistantApprovalAction.addWorkshopItem => Icons.playlist_add_rounded,
-      AIAssistantApprovalAction.createProblemReport => Icons.check_rounded,
-    };
-    final isReport =
-        approval.action == AIAssistantApprovalAction.createProblemReport;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          key: ValueKey<String>('ai-approval-${approval.id}-status'),
-          children: [
-            Icon(
-              switch (approval.state) {
-                AIAssistantApprovalState.pending => Icons.schedule_rounded,
-                AIAssistantApprovalState.approved => Icons.task_alt_rounded,
-                AIAssistantApprovalState.discarded => Icons.cancel_outlined,
-                AIAssistantApprovalState.expired => Icons.timer_off_outlined,
-              },
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                stateLabel,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        if ((error ?? '').isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            error!,
-            key: ValueKey<String>('ai-approval-${approval.id}-error'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.error,
-            ),
-          ),
-        ],
-        if (approval.state == AIAssistantApprovalState.pending) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                key: ValueKey<String>('ai-approval-${approval.id}-approve'),
-                onPressed: enabled
-                    ? () => unawaited(
-                          onDecision(AIAssistantApprovalDecision.approve),
-                        )
-                    : null,
-                icon: busy &&
-                        decisionInFlight == AIAssistantApprovalDecision.approve
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(approveIcon),
-                label: Text(
-                  busy &&
-                          decisionInFlight ==
-                              AIAssistantApprovalDecision.approve
-                      ? approvingLabel
-                      : approveLabel,
-                ),
-              ),
-              OutlinedButton.icon(
-                key: ValueKey<String>('ai-approval-${approval.id}-discard'),
-                onPressed: enabled
-                    ? () => unawaited(
-                          onDecision(AIAssistantApprovalDecision.discard),
-                        )
-                    : null,
-                icon: busy &&
-                        decisionInFlight == AIAssistantApprovalDecision.discard
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        isReport
-                            ? Icons.edit_note_rounded
-                            : Icons.close_rounded,
-                      ),
-                label: Text(
-                  busy &&
-                          decisionInFlight ==
-                              AIAssistantApprovalDecision.discard
-                      ? (isReport ? 'Un momento...' : 'Descartando...')
-                      : (isReport ? 'No, falta algo' : 'Descartar'),
-                ),
-              ),
-            ],
-          ),
-        ],
+        if (options.isNotEmpty)
+          narrow(Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: AIAssistantOptionChips(labels: options, onPick: onAnswer),
+          )),
       ],
     );
   }
@@ -2432,134 +1972,4 @@ class _ReportIntro extends StatelessWidget {
       ),
     );
   }
-}
-
-/// «El problema, como lo entendimos» (20261205003000): lo acordado con
-/// quien reporta, la evidencia que el asistente vio en los datos y las dos
-/// salidas: crear el reporte o seguir conversando.
-class _ProblemReportPreviewCard extends StatelessWidget {
-  const _ProblemReportPreviewCard({
-    required this.card,
-    required this.approval,
-    required this.enabled,
-    required this.busy,
-    required this.decisionInFlight,
-    required this.error,
-    required this.onDecision,
-  });
-
-  final AIAssistantActionCard card;
-  final AIAssistantApprovalRef approval;
-  final bool enabled;
-  final bool busy;
-  final AIAssistantApprovalDecision? decisionInFlight;
-  final String? error;
-  final Future<void> Function(AIAssistantApprovalDecision decision) onDecision;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final roles = VinabikeThemeRoles.of(context);
-    final statement = (card.description ?? '').trim().isNotEmpty
-        ? card.description!.trim()
-        : card.title;
-    final pending = approval.state == AIAssistantApprovalState.pending;
-    return Container(
-      key: ValueKey<String>('ai-problem-report-preview-${approval.id}'),
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: pending ? scheme.outline : scheme.outlineVariant,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            (card.eyebrow ?? 'El problema, como lo entendimos').toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            statement,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w600,
-              height: 1.4,
-            ),
-          ),
-          if (card.chips.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            for (final line in card.chips)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Icon(
-                        Icons.check_rounded,
-                        size: 16,
-                        color: roles.success.accent,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        line,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          const SizedBox(height: 6),
-          _ApprovalControls(
-            approval: approval,
-            enabled: enabled,
-            busy: busy,
-            decisionInFlight: decisionInFlight,
-            error: error,
-            onDecision: onDecision,
-          ),
-          if (pending) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Al confirmar, Claude lo revisa y te responde aquí.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Cuánto le queda a la PROPUESTA, no a lo que propone.
-///
-/// Una cuenta regresiva no necesita zona horaria ni fecha, y por eso no puede
-/// confundirse con la fecha de vencimiento de la tarea que está al lado.
-String _approvalCountdownLabel(DateTime value) {
-  final restante = value.toUtc().difference(DateTime.now().toUtc());
-  if (restante.isNegative) return 'Propuesta vencida';
-  final minutos = restante.inMinutes;
-  if (minutos < 1) return 'Confirma en menos de 1 min';
-  if (minutos < 60) return 'Confirma en $minutos min';
-  final horas = restante.inHours;
-  return 'Confirma en $horas ${horas == 1 ? 'hora' : 'horas'}';
 }

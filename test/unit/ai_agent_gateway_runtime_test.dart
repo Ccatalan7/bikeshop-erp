@@ -367,6 +367,12 @@ void main() {
       captured.headers['x-vinabike-ai-structured-clarifications'],
       '1',
     );
+    // Lo que esta app sabe poner dentro de una respuesta: sin decirlo, el
+    // servidor contesta como a las de antes.
+    expect(
+      captured.headers['x-vinabike-ai-pieces'],
+      'opciones,grafico,mensaje,pedido,hoy',
+    );
     expect(captured.headers.values, isNot(contains('service-role')));
     expect(jsonDecode(captured.body), <String, Object?>{'version': 1});
   });

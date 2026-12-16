@@ -5653,6 +5653,19 @@ Nada de esto cambia un trabajo, una factura ni el stock: cada botón corre el
 comando de siempre. Con las dos últimas se mide si la lista sirve: cuántas
 propuestas se aceptan sin cambios, cuánto se demora cada cosa y cuánto cuesta.
 
+**El asistente lee la misma lista** (`assistant_list_today_v1`,
+`20261216220000`): `agent_today_rows_internal` es la lectura común y
+`agent_today_line_internal` la escribe en renglones cortos —qué hacer, con quién
+y lo que apura—, unas veinte líneas en vez de toda la pantalla. Cuándo viene un
+cliente sale de la ventana que anotó la lectura del chat, no de sus palabras: un
+«mañana» dicho ayer ya es hoy (`20261216230000`). Con lo mismo se contestan lo
+que falta pedir (`assistant_list_stock_needs_v1`) y las ventas con sus puntos
+para el gráfico (`assistant_analyze_sales_period_v3`). Reemplazaron a
+`list_attention_items` y `find_inventory_risks`, que tenían regla propia.
+
+`assistant_shop_clock_v1` le dice además qué día y hora es en el taller y cuándo
+abre, con su calendario (`workshop_open_periods_internal`).
+
 Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Hoy»).
 
 ## Lo que no puede faltar: stock por necesidad (2026-12-16)
@@ -10378,11 +10391,10 @@ lógica correcta la decide quien conoce el dominio y los datos.
 - **«Bajo stock mínimo» incluye lo agotado.** Respondía 102 —los que aún tienen
   existencias por debajo del mínimo— y dejaba fuera los 114 que están en cero.
   Un producto en cero está *más* bajo su mínimo que uno que todavía tiene dos, y
-  es el más urgente de reponer: esconderlo del conteo responde de menos. El
-  contrato de `find_inventory_risks` ahora define `any` como «por debajo del
-  mínimo, incluido lo agotado» y lo señala como la respuesta a «qué me falta» o
-  «qué hay que reponer»; `low_stock` queda sólo para cuando el operador excluye
-  lo agotado a propósito.
+  es el más urgente de reponer: esconderlo del conteo responde de menos. Desde
+  el 2026-12-16 «qué me falta» y «qué hay que reponer» los contesta
+  `list_stock_needs`, por necesidad y no por mínimos; los mínimos por código
+  quedan como filtro de `search_inventory`.
 - **El ranking por cliente se construyó.** `assistant_rank_sales_customers_v1`
   ordena los clientes de un período por cuánto compraron, reusando el mismo
   cálculo de período y la misma distinción `issued`/`collected` que

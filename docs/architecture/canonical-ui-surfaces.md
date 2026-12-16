@@ -1913,6 +1913,39 @@ completo del área de trabajo** —el mismo panel ocupando toda la pantalla, no 
 ruta nueva—. No tiene entrada propia en el menú lateral y **no es una ruta**: se
 abre desde el rail.
 
+**Lo que va dentro de una respuesta (2026-12-16).** El dueño: «incluso en el
+reactivo… te debería responder con CTAs también… puede presentar gráficos
+interactivos». Una pieza es un bloque cercado en el texto (` ```opciones `,
+` ```grafico `, ` ```mensaje `, ` ```pedido `, ` ```hoy `); la app dice cuáles
+conoce con `x-vinabike-ai-pieces` (`aiAssistantAnswerPieces`) y a la que no las
+conoce se le contesta como siempre.
+
+| Workflow / host | User entry point | Canonical implementation | Required shared behavior |
+|---|---|---|---|
+| Opciones para tocar | Bajo la última respuesta, y al abrir una conversación nueva | `AIAssistantOptionChips` (`ai_assistant_answer_pieces.dart`) | Se mandan como una pregunta más, tal como se leen. Desaparecen cuando llega otra: una opción de hace tres preguntas ya no significa lo mismo. Las del comienzo dependen de lo que la persona puede ver: sin ventas, no sale «Cómo va el mes» |
+| Gráfico | Dentro de la respuesta | `AIAssistantChartView` (`ai_assistant_chart.dart`), dibujo propio sin paquete | Una idea: barras de una cosa, dos cosas lado a lado, o dos períodos en líneas acumuladas. El dato elegido se lee siempre arriba y se recorre con el dedo, el mouse o las flechas; con lector de pantalla se sube y baja. **Las cifras las pone el servidor**: el modelo nombra la serie, y si escribe un número que ninguna herramienta trajo, sale una tabla |
+| Mensaje para un cliente | Dentro de la respuesta | `AIAssistantMessagePiece` | «Revisar y enviar» lo deja escrito en el chat del cliente y lo abre en la barra derecha; **nunca lo manda solo**. Sólo sale cuando se sabe de quién es el chat; si no, queda citado |
+| Pedido por proveedor | Al preguntar qué hay que pedir | `AIAssistantOrderPiece` sobre `StockNeedsController`, con las filas y acciones de «Compras» (`StockSupplierOrder`, `StockOrderActions`) | El mismo pedido de «Lo que no puede faltar», leído al mostrarse: cantidades, «Escribirle el pedido» y «Ya lo pedí» |
+| «Hoy» | Al preguntar qué hay que hacer | `AgentTodayPeek` (`agent_today_view.dart`) | Las primeras cinco filas de la lista, con sus botones; el resto, en su pestaña |
+| Registros nombrados | Bajo la respuesta | `AIAssistantActionCards` (`ai_assistant_action_cards.dart`) | Un renglón cada uno. Un trabajo trae el botón del paso que sigue (`runJobNextStep`), el mismo de la tabla y de «Hoy» |
+| Lo que espera un sí | Bajo la respuesta, antes que los registros | `_DecisionCard`, en el mismo archivo | Qué va a quedar, cuánto vale la propuesta y sus dos botones. Nada corre sin el suyo, y la respuesta no repite lo que la tarjeta ya muestra (al modelo no le llega cuándo vence) |
+
+- **Lo vivo es lo de ahora, no lo de cuando se contestó.** El pedido y «Hoy»
+  se leen al mostrarse; bajo una respuesta anterior quedan en un renglón que se
+  abre, y los pasos de un trabajo y las plantillas de WhatsApp dejan de
+  ofrecerse ahí.
+- **Nunca a otro cliente con el mismo nombre.** Cuando el asistente busca
+  «Ana» y después «Ana Uno», los candidatos de la primera búsqueda se van
+  (`withoutContactCandidates`); con más de una persona posible, cada renglón
+  abre su chat y no ofrece plantillas.
+- **Una respuesta larga se lee desde la pregunta:** la lista baja hasta dejarla
+  arriba y ahí se queda. Al volver a abrir el panel sigue en la última.
+- Guardas: `test/widget/ai_assistant_answer_pieces_test.dart`,
+  `test/widget/ai_action_card_render_test.dart`,
+  `test/unit/ai_assistant_answer_blocks_test.dart`;
+  `supabase/functions/_shared/ai_agent/answer_pieces_test.ts`, `cards_test.ts` y
+  `runtime_test.ts`.
+
 **Qué hace el engine heredado mientras el rollout está OFF.** Reconoce un grupo
 acotado de frases de briefing y devuelve el resumen determinístico histórico de
 entregas y tareas. Es una compatibilidad temporal, no el contrato de producto
@@ -1979,7 +2012,9 @@ Owner del compatibility path heredado, en las cuatro capas que participan:
   y `lib/modules/ai_assistant/models/ai_attention_report.dart`;
 - detección de intención y redacción — `lib/modules/ai_assistant/services/ai_service.dart`;
 - autoridad del turno y secuencia — `lib/modules/ai_assistant/services/ai_assistant_session_service.dart`;
-- presentación y tarjetas — `lib/modules/ai_assistant/widgets/ai_chat_bubble.dart`.
+- presentación — `lib/modules/ai_assistant/widgets/ai_chat_bubble.dart`; las
+  tarjetas y las piezas, en `ai_assistant_action_cards.dart` y
+  `ai_assistant_answer_pieces.dart`.
 
 El gateway nuevo reemplaza detección/redacción/tool execution como un engine
 completo server-owned; no se enchufa como otro provider dentro de ese dispatch
@@ -2344,7 +2379,7 @@ están en `docs/development/PROBLEM_REPORTS.md`.
 
 | Workflow / host | User entry point | Canonical implementation | Required shared behavior |
 |---|---|---|---|
-| Reportar un problema | Panel del Asistente IA: «Reportar un problema» sobre el chat (sólo con el gateway, `supportsProblemReports`) | `_ReportModeBar`, `_ReportIntro` y `_ProblemReportPreviewCard` en `ai_chat_bubble.dart`; `AIAssistantSessionService.startReport`/`stopReport`; contexto `AIAssistantReportContext` | Abre una conversación nueva con la franja «Reporte de problema · Desde <pestaña> · App <versión>» y la salida «Volver a preguntar» (otra conversación nueva). Los atajos («Algo falla», «Un dato no cuadra», «Falta algo», «Una idea») dejan el comienzo escrito y el cursor en el campo; nunca envían solos. El contexto lo arma la app —pestaña, ruta **sin** `?…`, versión y plataforma— y se normaliza a los límites del servidor al crearse. El asistente revisa con datos y pregunta una cosa a la vez; cuando hay acuerdo propone la tarjeta «El problema, como lo entendimos» con «Sí, ese es el problema» y «No, falta algo». La tarjeta no se edita: se corrige conversando. Confirmada, queda la tarjeta «Reporte N», que abre `/reportes/<id>`. Guardas: `test/widget/ai_action_card_render_test.dart` (modo reporte, tarjeta y confirmación), grupo «Reportar un problema» de `test/unit/ai_agent_gateway_runtime_test.dart`; servidor `supabase/functions/_shared/ai_agent/runtime_test.ts`; base `supabase/tests/problem_reports.sql` |
+| Reportar un problema | Panel del Asistente IA: «Reportar un problema» sobre el chat (sólo con el gateway, `supportsProblemReports`) | `_ReportModeBar` y `_ReportIntro` en `ai_chat_bubble.dart`, la tarjeta en `ai_assistant_action_cards.dart`; `AIAssistantSessionService.startReport`/`stopReport`; contexto `AIAssistantReportContext` | Abre una conversación nueva con la franja «Reporte de problema · Desde <pestaña> · App <versión>» y la salida «Volver a preguntar» (otra conversación nueva). Los atajos («Algo falla», «Un dato no cuadra», «Falta algo», «Una idea») dejan el comienzo escrito y el cursor en el campo; nunca envían solos. El contexto lo arma la app —pestaña, ruta **sin** `?…`, versión y plataforma— y se normaliza a los límites del servidor al crearse. El asistente revisa con datos y pregunta una cosa a la vez; cuando hay acuerdo propone la tarjeta «El problema, como lo entendimos» con «Sí, ese es el problema» y «No, falta algo». La tarjeta no se edita: se corrige conversando. Confirmada, queda la tarjeta «Reporte N», que abre `/reportes/<id>`. Guardas: `test/widget/ai_action_card_render_test.dart` (modo reporte, tarjeta y confirmación), grupo «Reportar un problema» de `test/unit/ai_agent_gateway_runtime_test.dart`; servidor `supabase/functions/_shared/ai_agent/runtime_test.ts`; base `supabase/tests/problem_reports.sql` |
 | Reportes | Menú › Reportes (`/reportes`); el enlace «Reportes» del panel del asistente; el aviso del teléfono y la campana (`/reportes/<id>`) | `ProblemReportsPage` (`lib/modules/problem_reports/pages/problem_reports_page.dart`) con `ProblemReportsController`; la ruta lo envuelve en `MainLayout` | Escritorio (≥ 900 px): lista de 380 px y el reporte al lado. Teléfono: la lista abre `/reportes/<id>` con `push` y el reporte vuelve con `ReturnNavigation.close(fallbackRoute: '/reportes')`. El reporte muestra el problema con su evidencia, la respuesta de Claude («Nota» en los traídos del formulario «Debug»), «¿Quedó bien?» sólo a quien reportó y sólo si quedó arreglado o respondido, «Enviar a Claude» sólo a quien administra y sólo en un reporte cerrado, y «Cómo va» con cada paso. `/debug`, la ruta del formulario que reemplaza, redirige aquí. Guardas: `test/unit/problem_report_model_test.dart`, `test/unit/navigation_return_contract_test.dart`; base `supabase/tests/problem_reports_requeue.sql` |
 
 

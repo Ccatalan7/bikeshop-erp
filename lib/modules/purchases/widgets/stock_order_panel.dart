@@ -62,7 +62,7 @@ class StockOrderPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (net > 0) _Net(net, size: 16),
+                if (net > 0) StockNet(net, size: 16),
               ],
             ),
           ),
@@ -75,7 +75,7 @@ class StockOrderPanel extends StatelessWidget {
             ),
           ),
         for (final order in orders)
-          _SupplierOrder(
+          StockSupplierOrder(
             key: ValueKey('stock-order-${order.supplierId}'),
             order: order,
             busy: isBusy(order.supplierId),
@@ -88,8 +88,9 @@ class StockOrderPanel extends StatelessWidget {
   }
 }
 
-class _Net extends StatelessWidget {
-  const _Net(this.amount, {required this.size});
+/// «$30.690 neto».
+class StockNet extends StatelessWidget {
+  const StockNet(this.amount, {super.key, required this.size});
 
   final double amount;
   final double size;
@@ -117,14 +118,17 @@ class _Net extends StatelessWidget {
   }
 }
 
-class _SupplierOrder extends StatelessWidget {
-  const _SupplierOrder({
+/// El pedido a un proveedor.
+class StockSupplierOrder extends StatelessWidget {
+  const StockSupplierOrder({
     super.key,
     required this.order,
     required this.busy,
     required this.onQuantity,
     required this.onWrite,
     required this.onOrdered,
+    this.inset = 22,
+    this.showsExtras = true,
   });
 
   final StockOrder order;
@@ -133,14 +137,21 @@ class _SupplierOrder extends StatelessWidget {
   final VoidCallback onWrite;
   final VoidCallback onOrdered;
 
+  /// El margen de los lados.
+  final double inset;
+
+  /// Lo que conviene sumar de paso.
+  final bool showsExtras;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final roles = VinabikeThemeRoles.of(context);
     final touch = MediaQuery.sizeOf(context).width < 900;
     final hasChat = order.chatId != null;
+    final extras = showsExtras ? order.extras : const <StockOrderLine>[];
     return Container(
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 16),
+      padding: EdgeInsets.fromLTRB(inset, 14, inset, 16),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: roles.hairline)),
       ),
@@ -168,7 +179,7 @@ class _SupplierOrder extends StatelessWidget {
                   ),
                 )
               else
-                _Net(order.net, size: 14),
+                StockNet(order.net, size: 14),
             ],
           ),
           const SizedBox(height: 4),
@@ -182,7 +193,7 @@ class _SupplierOrder extends StatelessWidget {
                 onChanged: (value) => onQuantity(line.need, value),
               ),
             ),
-          if (order.extras.isNotEmpty && order.lines.isNotEmpty)
+          if (extras.isNotEmpty && order.lines.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(
@@ -194,7 +205,7 @@ class _SupplierOrder extends StatelessWidget {
                 ),
               ),
             ),
-          for (final line in order.extras)
+          for (final line in extras)
             _OrderLine(
               line: line,
               lead: StockOrderPill(

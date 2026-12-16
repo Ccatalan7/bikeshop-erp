@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/config/supabase_config.dart';
 import '../../../shared/services/supabase_functions_region.dart';
 import '../models/ai_agent_gateway_contracts.dart';
+import '../models/ai_assistant_answer_blocks.dart';
 import '../models/ai_assistant_client_tool.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../models/ai_assistant_usage.dart';
@@ -166,6 +167,9 @@ class SupabaseAIAgentGatewayTransport
         // Dibuja una tabla Markdown en el chat (2026-12-14): el servidor le
         // permite al modelo comparar en una.
         'x-vinabike-ai-tables': '1',
+        // Y las piezas que sabe poner dentro de la respuesta: opciones para
+        // tocar, un gráfico, un mensaje listo, el pedido y «Hoy» (2026-12-16).
+        'x-vinabike-ai-pieces': aiAssistantAnswerPieces.join(','),
         if (onProgress != null) 'x-vinabike-ai-stream': '1',
         // Lo que esta app sabe hacer por su cuenta (leer el portal de un
         // proveedor en el navegador del ERP). Sólo vale con la respuesta por

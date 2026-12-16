@@ -2012,8 +2012,40 @@ que no puede faltar», insumos). De raíz: que cada servicio diga qué consume y
 descuente al facturar, con su costo. Cambia el costo de los servicios: se hace
 con su prueba contable.
 
+**R-108 · El asistente antiguo sigue en el código y nadie lo corre
+(2026-12-16).** Toda versión publicada contesta por `ai-agent-gateway`; quedan
+cerca de 11.500 líneas del motor anterior (`ai_service.dart`, sus lecturas, sus
+catálogos de herramientas y sus pruebas) que se compilan, se prueban y confunden
+a quien busca dónde cambiar algo: nombra herramientas que ya no existen. Antes
+de borrarlo hay que separar lo que sí se usa de ese archivo —los contratos del
+turno y el modelo elegido— y sacar el interruptor `AI_AGENT_GATEWAY_ENABLED`.
+
+**R-109 · La primera pregunta al asistente cuesta seis veces lo que las demás
+(2026-12-16).** Medido en la app: US$0,17 la primera y US$0,03 las siguientes.
+No es la respuesta: es lo que viaja con cada pregunta, la instrucción general
+(unos 20.000 caracteres, escrita a pedazos durante meses) y las fichas de las 29
+herramientas (53.000, y tres de ellas son 21.000: `search_inventory`,
+`prepare_supply_request` y `check_supplier_stock`). El proveedor lo guarda cinco
+minutos; pasado eso se paga de nuevo. Arreglo: medir con los casos de
+`ai_assistant_agent_eval_cases.json` qué reglas cambian una respuesta y sacar
+las que no, acortar esas tres fichas y mandar sólo las herramientas de lo que se
+pregunta.
+
 ### Cerrado
 
+- 2026-12-16 · Al pedir un mensaje para un cliente, el asistente dejaba debajo
+  a otros clientes con el mismo nombre y sus plantillas listas para mandar. La
+  primera búsqueda («Ana») traía a tres y la segunda a uno, y las tarjetas de
+  las dos se sumaban. → La búsqueda nueva reemplaza a los candidatos de la
+  anterior, con más de un posible no hay plantillas, y las de respuestas viejas
+  ya no se ofrecen. Se vio probando con datos reales; las pruebas usaban un solo
+  cliente.
+- 2026-12-16 · La tarjeta de un cliente al que sí se le podía escribir no hacía
+  nada al tocarla: apuntaba al cliente y su destino era una conversación, y el
+  registro de destinos la rechazaba callado. → Abre su chat en la barra derecha.
+- 2026-12-16 · Una respuesta larga del asistente se abría por el final, con la
+  primera línea cortada, y al volver a abrir el panel el hilo partía desde el
+  saludo. → La lista baja hasta dejar arriba la pregunta y ahí se queda.
 - 2026-12-16 · R-36 y toda la lista de compras por código: cada producto que
   llegaba a su mínimo entraba solo, servicios incluidos. Había 505 pendientes
   que nadie pidió y ninguna anotada por una persona desde febrero; cada venta de

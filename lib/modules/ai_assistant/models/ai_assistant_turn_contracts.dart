@@ -562,7 +562,14 @@ class AIAssistantActionCard {
   /// Qué família de acción representan, para saber qué revisión abrir.
   final String? optionKind;
 
-  String get ctaLabel => supplyNeedDraft != null
+  /// La tarjeta de contacto apunta al cliente, pero lo que abre es su chat.
+  bool get opensCustomerChat =>
+      destination == AIAssistantDestination.conversations &&
+      entityRef?.kind == AIAssistantEntityKind.customer;
+
+  String get ctaLabel => opensCustomerChat
+      ? 'Abrir el chat'
+      : supplyNeedDraft != null
       ? 'Revisar petición'
       : inventoryListRef != null
       ? 'Ver resultados'

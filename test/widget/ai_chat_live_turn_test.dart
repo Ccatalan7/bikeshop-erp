@@ -8,6 +8,8 @@ import 'package:vinabike_erp/modules/ai_assistant/services/ai_agent_gateway_clie
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_chat_bubble.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/ai_assistant_session_harness.dart';
 
@@ -66,7 +68,10 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
-          theme: ThemeData(brightness: brightness, useMaterial3: true),
+          theme: AppTheme.resolve(
+            preset: AppearancePresets.vinabike,
+            brightness: brightness,
+          ),
           home: Scaffold(
             body: SizedBox(
               width: 420,

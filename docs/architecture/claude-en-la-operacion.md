@@ -130,10 +130,15 @@ resolver un reclamo o una garantía, borrar.
   del portal y la compra sin factura.
 - 2026-12-16 · El manual del taller (`20261216130000`): cómo se hace cada cosa,
   con su porqué y su fecha, y las preguntas para quien sabe, que se contestan en
-  «Hoy». Falta que el asistente lo busque.
+  «Hoy». El asistente lo busca desde el 2026-12-16 (`search_shop_manual`).
 - 2026-12-16 · El comprador, primera parte: «Lo que no puede faltar»
   (`20261216190000`). Dice qué falta y arma el pedido de cada proveedor; lo
   envía una persona desde el chat. «Hoy» avisa lo que se acaba, lo que falta
   pedir y los insumos que hay que mirar. Se retiró la lista por código
-  (`20261216200000`). Falta: comparar precios entre proveedores al armarlo, un
-  plan para lo que sobra, y que el asistente conteste «qué falta» con esto.
+  (`20261216200000`), y el asistente contesta «qué falta» con lo mismo. Falta:
+  comparar precios entre proveedores al armarlo y un plan para lo que sobra.
+- 2026-12-16 · El asistente contesta con botones (`20261216220000`): opciones
+  para tocar, gráficos de ventas, la lista del día, el pedido por proveedor y el
+  mensaje para un cliente, que queda escrito en su chat y lo manda una persona.
+  Falta: mandarlo desde ahí mismo, una tarea editable antes de crearla y achicar
+  la instrucción del asistente, que es lo que más cuesta en cada pregunta.

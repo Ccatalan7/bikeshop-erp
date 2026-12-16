@@ -61,8 +61,9 @@ sin compararla con la pantalla que el dueño usa.
   La v1 se borró en `20261206235000`.
 - `search_workshop_jobs` acepta `status: active`, exactamente la tabla; el
   modelo lo usa para «activos», «abiertos» o «en el taller».
-- `list_attention_items` elige lo atrasado o del día entre esos mismos
-  trabajos (`20261206234500`): tenía la misma regla propia del resumen viejo.
+- Lo atrasado o del día sale de `list_today` (2026-12-16): la misma lista de
+  «Hoy», en el mismo orden y para la misma persona. Reemplazó a
+  `list_attention_items`, que tenía su propia regla.
 
 Ensayado en producción con el usuario del dueño: 14 activos, 12 bicicletas,
 8 presupuestos y 2 cotizaciones, y la plata igual a la franja.
@@ -70,6 +71,14 @@ Ensayado en producción con el usuario del dueño: 14 activos, 12 bicicletas,
 **La regla que queda:** una cifra que el dueño también ve en una pantalla se
 calcula con la regla de esa pantalla y se compara, cifra por cifra, con lo
 que ella muestra antes de darla por buena.
+
+**Cada pregunta lleva el reloj del taller (2026-12-16).**
+`assistant_shop_clock_v1` (`20261216230000`) dice qué día es, la hora y cuándo
+abre los próximos ocho días. Nadie se lo decía: una tarea para «mañana a primera
+hora» salió para las 9:00, con el taller cerrado hasta las 10:30. La hora va a
+la media hora a propósito: con el minuto exacto, cada pregunta botaría lo que el
+proveedor tiene guardado de la conversación. Si la lectura falla, se contesta
+igual.
 
 ## Resultado buscado
 
@@ -357,13 +366,14 @@ operador no puede usar no se anuncia y tampoco puede ejecutarse por nombre.
 
 ## Catálogo operacional y reconocimiento de límites
 
-El modelo recibe diecisiete primitivas actuales, filtradas por autoridad:
+El modelo recibe las primitivas del registro (`tool_registry.ts`, la lista que
+manda), filtradas por autoridad. Las de la primera versión:
 
 1. `inspect_inventory_schema`
 2. `search_inventory`
-3. `find_inventory_risks`
+3. `list_stock_needs` (2026-12-16; antes `find_inventory_risks`, por mínimos)
 4. `get_business_snapshot`
-5. `list_attention_items`
+5. `list_today` (2026-12-16; antes `list_attention_items`)
 6. `search_workshop_jobs`
 7. `search_tasks`
 8. `search_customers`

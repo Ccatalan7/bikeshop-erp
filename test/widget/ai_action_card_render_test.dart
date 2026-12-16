@@ -31,12 +31,9 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/ai_assistant_session_harness.dart';
 
-/// Renders the real cards and measures the real colours.
-///
-/// The accent hues were chosen against a white card. `job` is `#6D4C41`, which
-/// on the dark surface is roughly 1.8:1 — so as long as the eyebrow, the CTA,
-/// the icon and the arrow were painted with it, the dark card was unreadable
-/// no matter how correct the background became.
+/// Las tarjetas bajo una respuesta, dibujadas de verdad y medidas con sus
+/// colores de verdad. Un color elegido sobre blanco dejó una vez la tarjeta
+/// oscura ilegible: por eso se mide el contraste y no el nombre del color.
 class _CardsEngine extends AIAssistantService
     implements AIAssistantApprovalTurnEngine {
   _CardsEngine(
@@ -386,72 +383,56 @@ void main() {
     );
   }
 
-  /// Both real stops of the card's gradient, read off the rendered widget.
-  List<Color> gradientStops(WidgetTester tester, String key) {
-    final ink = tester.widget<Ink>(find.byKey(ValueKey('$key-ink')));
-    final decoration = ink.decoration! as BoxDecoration;
-    return (decoration.gradient! as LinearGradient).colors;
-  }
+  /// El fondo real del recuadro donde va un renglón.
+  Color boxOf(WidgetTester tester, String key) => tester
+      .widget<Material>(
+        find
+            .ancestor(
+              of: find.byKey(ValueKey<String>(key)),
+              matching: find.byType(Material),
+            )
+            .first,
+      )
+      .color!;
 
   for (final brightness in Brightness.values) {
-    for (final spec in const [
-      ('job', 'ai-action-card-job-workshopJobs', 'Taller', 'Abrir Taller'),
-      ('task', 'ai-action-card-task-tasks', 'Tareas', 'Abrir Tareas'),
-    ]) {
-      final (kind, key, eyebrow, cta) = spec;
+    testWidgets('the records read on their own background in $brightness',
+        (tester) async {
+      await pump(tester, brightness: brightness);
 
-      testWidgets(
-          '$kind card foregrounds are readable on both gradient stops '
-          'in $brightness', (tester) async {
-        await pump(tester, brightness: brightness);
-
-        expect(find.byKey(ValueKey(key)), findsOneWidget,
-            reason: 'the $kind card did not render');
-        final stops = gradientStops(tester, key);
-        expect(stops, hasLength(2));
-
-        final eyebrowText =
-            tester.widget<Text>(find.text(eyebrow.toUpperCase()));
-        final ctaText = tester.widget<Text>(find.text(cta));
-        final arrow = tester.widget<Icon>(
-          find.descendant(
-            of: find.byKey(ValueKey(key)),
-            matching: find.byIcon(Icons.arrow_outward_rounded),
-          ),
+      for (final (key, title, detail) in const [
+        (
+          'ai-action-card-job-workshopJobs',
+          'Entregas y trabajos abiertos',
+          'Atrasado',
+        ),
+        ('ai-action-card-task-tasks', 'Tareas pendientes', 'Pendiente'),
+      ]) {
+        final box = boxOf(tester, key);
+        expect(
+          box.computeLuminance(),
+          brightness == Brightness.dark ? lessThan(0.5) : greaterThan(0.5),
+          reason: key,
         );
-
-        for (final stop in stops) {
-          expect(
-            _contrast(ctaText.style!.color!, stop),
-            greaterThanOrEqualTo(4.5),
-            reason: '$kind CTA on $stop in $brightness',
+        final row = find.byKey(ValueKey<String>(key));
+        for (final text in [title, detail]) {
+          final shown = tester.widget<Text>(
+            find.descendant(of: row, matching: find.text(text)),
           );
           expect(
-            _contrast(eyebrowText.style!.color!, stop),
+            _contrast(shown.style!.color!, box),
             greaterThanOrEqualTo(4.5),
-            reason: '$kind eyebrow on $stop in $brightness',
-          );
-          expect(
-            _contrast(arrow.color!, stop),
-            greaterThanOrEqualTo(3.0),
-            reason: '$kind arrow on $stop in $brightness',
+            reason: '«$text» in $brightness',
           );
         }
-      });
-    }
-  }
-
-  testWidgets('the dark card is actually dark', (tester) async {
-    await pump(tester, brightness: Brightness.dark);
-    for (final key in const [
-      'ai-action-card-job-workshopJobs',
-      'ai-action-card-task-tasks',
-    ]) {
-      for (final stop in gradientStops(tester, key)) {
-        expect(stop.computeLuminance(), lessThan(0.5), reason: key);
+        for (final icon in tester.widgetList<Icon>(
+          find.descendant(of: row, matching: find.byType(Icon)),
+        )) {
+          expect(_contrast(icon.color!, box), greaterThanOrEqualTo(3.0));
+        }
       }
-    }
-  });
+    });
+  }
 
   testWidgets('the briefing renders as a list and separate paragraphs',
       (tester) async {
@@ -607,11 +588,18 @@ void main() {
       const ValueKey('ai-action-card-inventory-inventoryProducts'),
     );
     expect(action, findsOneWidget);
-    expect(tester.widget(action), isA<ListTile>());
+    // Un renglón: qué es y con qué filtro. Lo que hace el toque lo dice la
+    // semántica, no un segundo texto.
     expect(
-        find.descendant(of: action, matching: find.byType(Wrap)), findsNothing);
-    expect(find.text('Abrir Inventario'), findsNothing);
-    expect(find.textContaining('En stock'), findsOneWidget);
+      find.descendant(
+        of: action,
+        matching: find.text('Coincidencias para “camara 29” · En stock'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ver resultados'), findsNothing);
+    expect(
+        find.bySemanticsLabel('Ver resultados: 4 resultados'), findsOneWidget);
   });
 
   testWidgets(
@@ -755,7 +743,7 @@ void main() {
       response: response,
     );
 
-    expect(find.text('Abrir trabajo'), findsOneWidget);
+    expect(find.bySemanticsLabel('Abrir trabajo: PG-00484'), findsOneWidget);
     final card = find.byKey(
       const ValueKey('ai-action-card-job-workshopJobs'),
     );
@@ -801,7 +789,7 @@ void main() {
       response: response,
     );
 
-    expect(find.text('Abrir gasto'), findsOneWidget);
+    expect(find.bySemanticsLabel('Abrir gasto: GA-00042'), findsOneWidget);
     final expenseCard = find.byKey(
       const ValueKey('ai-action-card-expense-expenses'),
     );
@@ -809,7 +797,10 @@ void main() {
     await tester.tap(expenseCard);
     await tester.pump();
 
-    expect(find.text('Abrir conversación'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Abrir conversación: WhatsApp sin responder'),
+      findsOneWidget,
+    );
     final conversationCard = find.byKey(
       const ValueKey('ai-action-card-conversation-conversations'),
     );
@@ -868,15 +859,15 @@ void main() {
       response: _taskPreviewResponse,
     );
 
-    expect(find.text('TAREA PROPUESTA'), findsOneWidget);
+    expect(find.text('Tarea propuesta'), findsOneWidget);
     expect(find.text('Llamar a Claudia'), findsOneWidget);
+    // Las fichas que el subtítulo ya dice no se repiten.
     expect(find.text('Mañana · Prioridad alta'), findsOneWidget);
+    expect(find.text('Alta'), findsNothing);
     expect(find.textContaining('PG-00484'), findsOneWidget);
-    expect(find.text('Mañana'), findsOneWidget);
-    expect(find.text('Alta'), findsOneWidget);
     // La cuenta regresiva reemplazó al sello UTC: «03:45 UTC» obligaba al
     // operador a convertir la hora para saber si alcanzaba a confirmar.
-    expect(find.text('Confirma en 2 horas'), findsOneWidget);
+    expect(find.text('Vale 2 horas'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('ai-approval-$_approvalId-approve')),
       findsOneWidget,
@@ -1044,14 +1035,23 @@ void main() {
     await tester.tap(approveAction);
     await tester.pump();
 
-    final approve = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('ai-approval-$_approvalId-approve')),
-    );
-    final discard = tester.widget<OutlinedButton>(
-      find.byKey(const ValueKey('ai-approval-$_approvalId-discard')),
-    );
-    expect(approve.onPressed, isNull);
-    expect(discard.onPressed, isNull);
+    expect(find.text('Creando…'), findsOneWidget);
+    for (final (action, matcher) in [
+      ('approve', find.byType(InkWell)),
+      ('discard', find.byType(OutlinedButton)),
+    ]) {
+      final button = find.descendant(
+        of: find.byKey(ValueKey('ai-approval-$_approvalId-$action')),
+        matching: matcher,
+        matchRoot: true,
+      );
+      final widget = tester.widget(button.first);
+      expect(
+        widget is InkWell ? widget.onTap : (widget as OutlinedButton).onPressed,
+        isNull,
+        reason: action,
+      );
+    }
     expect(engine.approvalDecisions, hasLength(1));
 
     await recorded.session.synchronize(
@@ -1079,7 +1079,7 @@ void main() {
       response: _reportPreviewResponse,
     );
 
-    expect(find.text('EL PROBLEMA, COMO LO ENTENDIMOS'), findsOneWidget);
+    expect(find.text('El problema, como lo entendimos'), findsOneWidget);
     expect(
         find.textContaining('Debería mostrar la vista previa'), findsOneWidget);
     expect(find.text('Pasa con el botón de vista previa'), findsOneWidget);

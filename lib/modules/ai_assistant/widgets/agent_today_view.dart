@@ -16,6 +16,7 @@ import '../services/agent_today_controller.dart';
 import 'agent_today_questions.dart';
 import 'agent_today_runner.dart';
 import 'agent_today_stock.dart';
+import 'ai_row_button.dart';
 
 /// «Hoy»: lo que toca hacer en el taller, en orden y con su botón listo
 /// (dueño, 2026-12-16: «una sección activa, que no que se le tenga que estar
@@ -34,20 +35,19 @@ class AgentTodayView extends StatefulWidget {
   State<AgentTodayView> createState() => _AgentTodayViewState();
 }
 
-class _AgentTodayViewState extends State<AgentTodayView>
-    with WidgetsBindingObserver {
+/// Las filas de «Hoy» y lo que hace cada botón: lo mismo en su pestaña y
+/// dentro del chat.
+mixin _TodayRows<T extends StatefulWidget> on State<T> {
   late final AgentTodayController _today = context.read<AgentTodayController>();
+  late final AppLifecycleListener _lifecycle;
 
   /// La fila abierta, una a la vez.
   String? _openKey;
-  bool _showsCalm = false;
-  bool _showsDone = false;
-  bool _showsEvents = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(onResume: _today.refreshSoon);
     _today.attach();
     // Un paso dado en la tabla, en el trabajo o en el chat cambia la lista.
     JobNextStepService.shared.addListener(_today.refreshSoon);
@@ -56,14 +56,9 @@ class _AgentTodayViewState extends State<AgentTodayView>
   @override
   void dispose() {
     JobNextStepService.shared.removeListener(_today.refreshSoon);
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     _today.detach();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _today.refreshSoon();
   }
 
   void _toggle(String key) =>
@@ -83,6 +78,33 @@ class _AgentTodayViewState extends State<AgentTodayView>
     ));
   }
 
+  Widget _row(
+    AgentTodayController controller,
+    AgentTodayItem item, {
+    required DateTime now,
+    double inset = 20,
+  }) =>
+      _TodayRow(
+        key: ValueKey('agent-today-${item.key}'),
+        item: item,
+        line: agentTodayLine(item, now: now),
+        open: _openKey == item.key,
+        busy: controller.isBusy(item.key),
+        touch: MediaQuery.sizeOf(context).width < 900,
+        inset: inset,
+        onToggle: () => _toggle(item.key),
+        onRun: (button, anchor) => _run(item, button, anchor),
+        onMark: (decision) =>
+            unawaited(markAgentTodayItem(context, item, decision)),
+      );
+}
+
+class _AgentTodayViewState extends State<AgentTodayView>
+    with _TodayRows<AgentTodayView> {
+  bool _showsCalm = false;
+  bool _showsDone = false;
+  bool _showsEvents = false;
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AgentTodayController>();
@@ -100,19 +122,6 @@ class _AgentTodayViewState extends State<AgentTodayView>
     final now = widget.clock().toUtc();
     final touch = MediaQuery.sizeOf(context).width < 900;
     final lead = _lead(today, now);
-
-    Widget row(AgentTodayItem item) => _TodayRow(
-          key: ValueKey('agent-today-${item.key}'),
-          item: item,
-          line: agentTodayLine(item, now: now),
-          open: _openKey == item.key,
-          busy: controller.isBusy(item.key),
-          touch: touch,
-          onToggle: () => _toggle(item.key),
-          onRun: (button, anchor) => _run(item, button, anchor),
-          onMark: (decision) =>
-              unawaited(markAgentTodayItem(context, item, decision)),
-        );
 
     final sections = <Widget>[];
     for (final group in AgentTodayGroup.values) {
@@ -137,7 +146,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
         ),
         for (final (index, item) in shown.indexed) ...[
           if (index > 0) const _RowLine(),
-          row(item),
+          _row(controller, item, now: now),
         ],
         if (shown.length < items.length)
           _MoreButton(
@@ -254,6 +263,105 @@ class _AgentTodayViewState extends State<AgentTodayView>
     final person = profile?.employee != null || today.isOwner;
     final name = person ? profile?.displayName.trim() ?? '' : '';
     return name.isEmpty ? null : name.split(RegExp(r'\s+')).first;
+  }
+}
+
+/// Lo primero de «Hoy» dentro del chat del asistente (2026-12-16): las mismas
+/// filas, con sus botones, y el camino a la lista entera.
+class AgentTodayPeek extends StatefulWidget {
+  const AgentTodayPeek({
+    super.key,
+    required this.onSeeAll,
+    this.count = 5,
+    this.clock = DateTime.now,
+  });
+
+  final VoidCallback onSeeAll;
+  final int count;
+  final DateTime Function() clock;
+
+  @override
+  State<AgentTodayPeek> createState() => _AgentTodayPeekState();
+}
+
+class _AgentTodayPeekState extends State<AgentTodayPeek>
+    with _TodayRows<AgentTodayPeek> {
+  static const double _inset = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final controller = context.watch<AgentTodayController>();
+    final today = controller.today;
+    final touch = MediaQuery.sizeOf(context).width < 900;
+    final quiet = TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant);
+    if (today == null) {
+      final failed = controller.loadError != null;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(_inset, 4, 6, 4),
+        child: SizedBox(
+          height: 48,
+          child: Row(
+            children: [
+              if (failed)
+                Expanded(child: Text('«Hoy» no cargó', style: quiet))
+              else
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              if (failed)
+                _LinkButton(
+                  label: 'Reintentar',
+                  touch: touch,
+                  onPressed: () => unawaited(controller.refresh()),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    final now = widget.clock().toUtc();
+    final items = [
+      for (final item in today.items)
+        if (item.kind != AgentTodayKind.sourceDown &&
+            item.group != AgentTodayGroup.coming)
+          item,
+    ];
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(_inset),
+        child: Text('Nada pendiente', style: quiet),
+      );
+    }
+    final total = today.remaining;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        for (final (index, item) in items.take(widget.count).indexed) ...[
+          if (index > 0) const _RowLine(inset: _inset),
+          _row(controller, item, now: now, inset: _inset),
+        ],
+        if (items.length > widget.count) ...[
+          const _RowLine(inset: _inset, indent: 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_inset - 8, 4, _inset - 8, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _LinkButton(
+                // Lo «Con calma» no cuenta en el día, pero también está allá.
+                label:
+                    total > widget.count ? 'Ver las $total de hoy' : 'Ver todo',
+                touch: touch,
+                onPressed: widget.onSeeAll,
+              ),
+            ),
+          ),
+        ] else
+          const SizedBox(height: 4),
+      ],
+    );
   }
 }
 
@@ -395,7 +503,7 @@ class _LeadCard extends StatelessWidget {
           fact.text,
     ].join(' · ');
     final height = touch ? 48.0 : 40.0;
-    final buttonText = _buttonText(context, touch ? 15 : 14, FontWeight.w700);
+    final buttonText = aiButtonText(context, touch ? 15 : 14, FontWeight.w700);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: DecoratedBox(
@@ -501,7 +609,7 @@ class _LeadCard extends StatelessWidget {
                                 ),
                                 textStyle: buttonText,
                               ),
-                              child: _ButtonBody(
+                              child: AIButtonBody(
                                 label: line.primary!.label,
                                 busy: busy,
                                 color: surface,
@@ -556,12 +664,6 @@ class _LeadCard extends StatelessWidget {
 }
 
 /// La letra del tema: un `TextStyle` suelto en un botón la pierde.
-TextStyle? _buttonText(BuildContext context, double size, FontWeight weight) =>
-    Theme.of(context)
-        .textTheme
-        .labelLarge
-        ?.copyWith(fontSize: size, fontWeight: weight, letterSpacing: 0);
-
 /// «Después» y «No corresponde», siempre a la vista en los tres puntos.
 class _MarkMenu extends StatelessWidget {
   const _MarkMenu({
@@ -606,10 +708,14 @@ class _TodayRow extends StatelessWidget {
     required this.onToggle,
     required this.onRun,
     required this.onMark,
+    this.inset = 20,
   });
 
   final AgentTodayItem item;
   final AgentTodayLine line;
+
+  /// El margen de los lados.
+  final double inset;
   final bool open;
   final bool busy;
   final bool touch;
@@ -632,7 +738,10 @@ class _TodayRow extends StatelessWidget {
         ? const <AgentTodayFact>[]
         : line.facts;
     final content = Padding(
-      padding: EdgeInsets.symmetric(horizontal: 20, vertical: touch ? 11 : 9),
+      padding: EdgeInsets.symmetric(
+        horizontal: inset,
+        vertical: touch ? 11 : 9,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -658,11 +767,8 @@ class _TodayRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   _Facts(
                     facts: facts,
-                    maxLines: open
-                        ? 3
-                        : touch
-                            ? 2
-                            : 1,
+                    // En dos líneas: con una, un monto quedaba en «$9.00…».
+                    maxLines: open ? 3 : 2,
                   ),
                 ],
               ],
@@ -683,7 +789,7 @@ class _TodayRow extends StatelessWidget {
           if (primary != null) ...[
             const SizedBox(width: 10),
             Builder(
-              builder: (anchor) => _RowButton(
+              builder: (anchor) => AIRowButton(
                 key: ValueKey('agent-today-run-${item.key}'),
                 label: primary.label,
                 busy: busy,
@@ -714,9 +820,9 @@ class _TodayRow extends StatelessWidget {
   Widget _openBody(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (item.kind == AgentTodayKind.questions) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(52, 2, 20, 14),
-        child: AgentTodayQuestions(),
+      return Padding(
+        padding: EdgeInsets.fromLTRB(inset + 32, 2, inset, 14),
+        child: const AgentTodayQuestions(),
       );
     }
     final stock = switch (item.kind) {
@@ -729,7 +835,7 @@ class _TodayRow extends StatelessWidget {
     return Padding(
       // Los enlaces traen su propio margen: así su texto queda en la línea de
       // lo demás.
-      padding: const EdgeInsets.fromLTRB(44, 0, 12, 8),
+      padding: EdgeInsets.fromLTRB(inset + 24, 0, inset - 8, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -866,76 +972,6 @@ class _Quote extends StatelessWidget {
   }
 }
 
-class _RowButton extends StatelessWidget {
-  const _RowButton({
-    super.key,
-    required this.label,
-    required this.busy,
-    required this.touch,
-    required this.semanticLabel,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool busy;
-  final bool touch;
-  final String semanticLabel;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      label: semanticLabel,
-      button: true,
-      excludeSemantics: true,
-      child: OutlinedButton(
-        onPressed: busy ? null : onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.onSurface,
-          side: BorderSide(color: scheme.outlineVariant),
-          minimumSize: Size(0, touch ? 48 : 34),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: EdgeInsets.symmetric(horizontal: touch ? 16 : 13),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(touch ? 12 : 10),
-          ),
-          textStyle: _buttonText(context, touch ? 14 : 13, FontWeight.w700),
-        ),
-        child: _ButtonBody(label: label, busy: busy, color: scheme.onSurface),
-      ),
-    );
-  }
-}
-
-/// El texto se queda en su sitio mientras corre: la fila no salta.
-class _ButtonBody extends StatelessWidget {
-  const _ButtonBody({
-    required this.label,
-    required this.busy,
-    required this.color,
-  });
-
-  final String label;
-  final bool busy;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Opacity(opacity: busy ? 0 : 1, child: Text(label, maxLines: 1)),
-        if (busy)
-          SizedBox.square(
-            dimension: 15,
-            child: CircularProgressIndicator(strokeWidth: 2, color: color),
-          ),
-      ],
-    );
-  }
-}
-
 class _LinkButton extends StatelessWidget {
   const _LinkButton({
     required this.label,
@@ -955,7 +991,7 @@ class _LinkButton extends StatelessWidget {
         minimumSize: Size(0, touch ? 48 : 32),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        textStyle: _buttonText(context, 13, FontWeight.w600),
+        textStyle: aiButtonText(context, 13, FontWeight.w600),
       ),
       child: Text(label),
     );
@@ -991,12 +1027,17 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _RowLine extends StatelessWidget {
-  const _RowLine();
+  const _RowLine({this.inset = 20, this.indent = 32});
+
+  final double inset;
+
+  /// Hasta donde parte el texto de la fila.
+  final double indent;
 
   @override
   Widget build(BuildContext context) => Container(
         height: 1,
-        margin: const EdgeInsets.only(left: 52, right: 20),
+        margin: EdgeInsets.only(left: inset + indent, right: inset),
         color: VinabikeThemeRoles.of(context).hairline,
       );
 }

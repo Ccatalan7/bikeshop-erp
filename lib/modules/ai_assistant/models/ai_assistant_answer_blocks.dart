@@ -1,5 +1,10 @@
 /// La respuesta del asistente separada en lo que se dibuja distinto: texto en
-/// Markdown y tablas (R-86, 2026-12-14).
+/// Markdown, tablas (R-86, 2026-12-14) y las piezas que trae dentro —opciones
+/// para tocar, un gráfico, un mensaje para el cliente, el pedido y la lista de
+/// «Hoy»— (2026-12-16).
+///
+/// Una pieza es un bloque cercado con su nombre. El servidor sólo las manda a
+/// la app que dice conocerlas ([aiAssistantAnswerPieces]).
 ///
 /// La tabla se separa antes de llegar a `MarkdownBody` por dos razones. Su
 /// dibujo reparte el ancho en partes iguales, y en la columna del chat dejaba
@@ -7,7 +12,18 @@
 /// tabla a medias todavía no es una tabla: se verían las barras y los guiones.
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+
+/// Las piezas que esta app sabe dibujar, con el nombre que les da el servidor.
+const List<String> aiAssistantAnswerPieces = <String>[
+  'opciones',
+  'grafico',
+  'mensaje',
+  'pedido',
+  'hoy',
+];
 
 @immutable
 sealed class AIAssistantAnswerBlock {
@@ -27,6 +43,139 @@ class AIAssistantAnswerTable extends AIAssistantAnswerBlock {
 
   /// Una celda por columna, siempre.
   final List<List<AIAssistantTableCell>> rows;
+}
+
+/// Respuestas cortas para tocar en vez de escribir.
+class AIAssistantAnswerOptions extends AIAssistantAnswerBlock {
+  const AIAssistantAnswerOptions(this.labels);
+
+  final List<String> labels;
+}
+
+/// Un mensaje listo para un cliente: se revisa y se manda en su chat.
+class AIAssistantAnswerMessage extends AIAssistantAnswerBlock {
+  const AIAssistantAnswerMessage({
+    required this.to,
+    required this.conversationId,
+    required this.text,
+  });
+
+  final String to;
+  final String conversationId;
+  final String text;
+
+  static AIAssistantAnswerMessage? tryParse(String body) {
+    final Object? raw;
+    try {
+      raw = jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+    if (raw is! Map) return null;
+    final to = raw['para'];
+    final conversationId = raw['conversacion'];
+    final text = raw['texto'];
+    if (to is! String ||
+        conversationId is! String ||
+        conversationId.isEmpty ||
+        text is! String ||
+        text.trim().isEmpty) {
+      return null;
+    }
+    return AIAssistantAnswerMessage(
+      to: to.trim(),
+      conversationId: conversationId,
+      text: text.trim(),
+    );
+  }
+}
+
+/// Lo que la app dibuja en vivo, con los mismos botones de su pantalla.
+enum AIAssistantLivePiece { order, today }
+
+class AIAssistantAnswerLivePiece extends AIAssistantAnswerBlock {
+  const AIAssistantAnswerLivePiece(this.piece);
+
+  final AIAssistantLivePiece piece;
+}
+
+class AIAssistantAnswerChart extends AIAssistantAnswerBlock {
+  const AIAssistantAnswerChart({
+    required this.title,
+    required this.lines,
+    required this.unit,
+    required this.labels,
+    required this.series,
+    this.step,
+  });
+
+  final String title;
+
+  /// Líneas; si no, barras.
+  final bool lines;
+
+  /// «$» va antes de la cifra; lo demás, después.
+  final String unit;
+  final List<String> labels;
+
+  /// Una o dos, cada una con un valor (o ninguno) por etiqueta.
+  final List<AIAssistantChartSeries> series;
+
+  /// Qué cuenta cada etiqueta cuando es sólo un número: «día» 16.
+  final String? step;
+
+  static AIAssistantAnswerChart? tryParse(String body) {
+    final Object? raw;
+    try {
+      raw = jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+    if (raw is! Map) return null;
+    final title = raw['titulo'];
+    final labels = raw['etiquetas'];
+    final series = raw['series'];
+    final step = raw['por'];
+    if (title is! String ||
+        labels is! List ||
+        labels.length < 2 ||
+        series is! List ||
+        series.isEmpty) {
+      return null;
+    }
+    final parsed = <AIAssistantChartSeries>[];
+    for (final one in series.take(2)) {
+      if (one is! Map) return null;
+      final values = one['valores'];
+      if (values is! List || values.length != labels.length) return null;
+      if (values.any((value) => value != null && value is! num)) return null;
+      parsed.add(AIAssistantChartSeries(
+        name: '${one['nombre'] ?? ''}',
+        values: <double?>[
+          for (final value in values) (value as num?)?.toDouble(),
+        ],
+      ));
+    }
+    if (parsed.every((one) => one.values.every((value) => value == null))) {
+      return null;
+    }
+    return AIAssistantAnswerChart(
+      title: title,
+      lines: raw['tipo'] == 'lineas',
+      unit: '${raw['unidad'] ?? ''}',
+      labels: <String>[for (final label in labels) '$label'],
+      series: parsed,
+      step: step is String ? step : null,
+    );
+  }
+}
+
+@immutable
+class AIAssistantChartSeries {
+  const AIAssistantChartSeries({required this.name, required this.values});
+
+  final String name;
+  final List<double?> values;
 }
 
 @immutable
@@ -75,9 +224,17 @@ class AIAssistantTableSpan {
   final String? href;
 }
 
+/// Las opciones de [text]: se dibujan al final del turno, después de las
+/// tarjetas.
+List<String> aiAssistantAnswerOptions(String text) => <String>[
+      for (final block in parseAIAssistantAnswer(text))
+        if (block is AIAssistantAnswerOptions) ...block.labels,
+    ];
+
 /// Separa [text]. Con [live], la respuesta todavía se está escribiendo: una
 /// tabla muestra sólo sus filas completas, y lo que parece el comienzo de una
-/// espera a tener su línea de guiones.
+/// espera a tener su línea de guiones. Las piezas esperan a la respuesta
+/// entera: un botón no se toca a medio escribir.
 List<AIAssistantAnswerBlock> parseAIAssistantAnswer(
   String text, {
   bool live = false,
@@ -97,6 +254,24 @@ List<AIAssistantAnswerBlock> parseAIAssistantAnswer(
   var index = 0;
   while (index < lines.length) {
     final line = lines[index];
+    final piece = fenced ? null : _pieceFence.firstMatch(line)?.group(1);
+    if (piece != null) {
+      var end = index + 1;
+      while (end < lines.length && !_fenceEnd.hasMatch(lines[end])) {
+        end += 1;
+      }
+      final block = live
+          ? null
+          : _piece(piece.toLowerCase(), lines.sublist(index + 1, end));
+      if (block != null) {
+        closeProse();
+        blocks.add(block);
+      }
+      index = end + 1;
+      continue;
+    }
+    // En vivo, una cerca a medio escribir todavía no se sabe de qué es.
+    if (live && index == pending && line.trimLeft().startsWith('`')) break;
     if (line.trimLeft().startsWith('```')) fenced = !fenced;
     if (!fenced && _looksLikeRow(line)) {
       final next = index + 1;
@@ -128,6 +303,31 @@ List<AIAssistantAnswerBlock> parseAIAssistantAnswer(
   }
   closeProse();
   return blocks;
+}
+
+final RegExp _pieceFence = RegExp(
+  r'^\s*```\s*(opciones|gr[aá]fico|mensaje|pedido|hoy)\s*$',
+  caseSensitive: false,
+);
+final RegExp _fenceEnd = RegExp(r'^\s*```\s*$');
+
+AIAssistantAnswerBlock? _piece(String name, List<String> body) {
+  switch (name) {
+    case 'opciones':
+      final labels = <String>[
+        for (final line in body)
+          if (line.trim().isNotEmpty) line.trim(),
+      ];
+      return labels.isEmpty ? null : AIAssistantAnswerOptions(labels);
+    case 'mensaje':
+      return AIAssistantAnswerMessage.tryParse(body.join('\n'));
+    case 'pedido':
+      return const AIAssistantAnswerLivePiece(AIAssistantLivePiece.order);
+    case 'hoy':
+      return const AIAssistantAnswerLivePiece(AIAssistantLivePiece.today);
+    default:
+      return AIAssistantAnswerChart.tryParse(body.join('\n'));
+  }
 }
 
 final RegExp _delimiter =

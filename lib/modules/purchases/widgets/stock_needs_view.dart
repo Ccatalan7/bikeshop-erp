@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -14,13 +13,12 @@ import '../../../shared/widgets/vb_search_field.dart';
 import '../../../shared/widgets/vb_view_tabs.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../inventory/services/inventory_service.dart';
-import '../../messaging/providers/chat_provider.dart';
-import '../../messaging/services/messaging_service.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
 import '../services/stock_needs_controller.dart';
 import 'stock_count_form.dart';
 import 'stock_need_row.dart';
+import 'stock_order_actions.dart';
 import 'stock_order_panel.dart';
 
 /// Lo que no puede faltar: la lista por necesidad y el pedido que sale de ella.
@@ -53,13 +51,16 @@ class StockNeedsView extends StatefulWidget {
 }
 
 class _StockNeedsViewState extends State<StockNeedsView>
-    with WidgetsBindingObserver
+    with WidgetsBindingObserver, StockOrderActions
     implements StockNeedActions {
   /// Desde este ancho caben la lista y el pedido lado a lado.
   static const double _sideBySide = 1120;
   static const double _panelWidth = 384;
 
   StockNeedsController get _controller => widget.controller;
+
+  @override
+  StockNeedsController get stockNeeds => widget.controller;
 
   StockRhythm _rhythm = StockRhythm.always;
   String _query = '';
@@ -68,10 +69,6 @@ class _StockNeedsViewState extends State<StockNeedsView>
 
   /// En una pantalla angosta, el pedido ocupa la página.
   bool _showsOrder = false;
-
-  /// El chat donde quedó escrito un pedido: cuando sale, la lista cambia.
-  ChatProvider? _chats;
-  String? _writtenIn;
 
   @override
   void initState() {
@@ -85,7 +82,6 @@ class _StockNeedsViewState extends State<StockNeedsView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _chats?.removeListener(_chatChanged);
     _controller.removeListener(_changed);
     widget.search.removeListener(_searchChanged);
     super.dispose();
@@ -211,81 +207,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
   }
 
   void _tellIfFailed(Object? error) {
-    if (error != null) _toast('No se guardó');
-  }
-
-  void _toast(String message, {SnackBarAction? action}) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), action: action));
-  }
-
-  // ── El pedido ────────────────────────────────────────────────────────────
-
-  /// Deja el pedido escrito en el chat del proveedor. Lo manda una persona, y
-  /// desde que sale cuenta como «viene».
-  Future<void> _write(StockOrder order) async {
-    final chatId = order.chatId;
-    if (chatId == null) return;
-    final chats = context.read<ChatProvider>();
-    final toolbar = context.read<RightToolbarService>();
-    final greeting = _greeting(order.supplierId);
-    final ids = await _controller.ask(order, inChat: true);
-    if (ids == null) return _toast('No se pudo preparar');
-    chats.setConversationDraft(
-      chatId,
-      order.message(greeting: await greeting),
-      title: 'Pedido a ${order.supplier}',
-      subtitle: 'Sin enviar',
-    );
-    _waitForChat(chats, chatId);
-    toolbar.openChat(chatId, supplier: true);
-  }
-
-  /// Cómo se saluda a su vendedor, como lo dice su ficha.
-  Future<String?> _greeting(String supplierId) async {
-    try {
-      return await context
-          .read<MessagingService>()
-          .getSupplierPrimaryContactGreeting(supplierId);
-    } catch (error) {
-      debugPrint('[StockNeeds] greeting: $error');
-      return null;
-    }
-  }
-
-  void _waitForChat(ChatProvider chats, String chatId) {
-    _chats?.removeListener(_chatChanged);
-    _writtenIn = chatId;
-    _chats = chats..addListener(_chatChanged);
-  }
-
-  void _chatChanged() {
-    final chats = _chats;
-    final chatId = _writtenIn;
-    if (chats == null || chatId == null) return;
-    if (chats.getConversationDraft(chatId) != null) return;
-    chats.removeListener(_chatChanged);
-    _chats = null;
-    _writtenIn = null;
-    // El mensaje acaba de salir: la base lo ve al guardarse.
-    Future<void>.delayed(const Duration(seconds: 2), () {
-      if (mounted) unawaited(_controller.load());
-    });
-  }
-
-  Future<void> _ordered(StockOrder order) async {
-    final ids = await _controller.ask(order, inChat: false);
-    if (ids == null) return _toast('No se guardó');
-    _toast(
-      'Pedido a ${order.supplier}',
-      action: SnackBarAction(
-        label: 'Deshacer',
-        onPressed: () =>
-            unawaited(_controller.cancelAsks(order.supplierId, ids)),
-      ),
-    );
+    if (error != null) stockToast('No se guardó');
   }
 
   // ── Página ───────────────────────────────────────────────────────────────
@@ -340,8 +262,8 @@ class _StockNeedsViewState extends State<StockNeedsView>
           orders: orders,
           isBusy: _controller.isBusy,
           onQuantity: _controller.setQuantity,
-          onWrite: _write,
-          onOrdered: _ordered,
+          onWrite: writeStockOrder,
+          onOrdered: markStockOrdered,
         );
         if (!beside && _showsOrder) {
           return Column(

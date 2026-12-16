@@ -48,11 +48,16 @@ class AIAssistantTurnServices {
   final TaskService? taskService;
 }
 
-const String _greetingText =
-    'Hola! Soy tu asistente de taller. Puedo decirte qué necesita atención hoy '
-    'o ayudarte a organizar el trabajo para mañana —entregas del taller y '
-    'tareas pendientes—, buscar productos en el inventario y resumir los '
-    'trabajos. ¿Qué necesitas?';
+/// Por dónde partir, para tocar y no para leer (2026-12-16): antes era un
+/// párrafo que contaba lo que el asistente sabe hacer.
+String _greetingFor(Set<String> permissions) => <String>[
+      '```opciones',
+      'Qué hago hoy',
+      if (permissions.contains(AIToolPermission.salesRead)) 'Cómo va el mes',
+      'Qué hay que pedir',
+      'Qué sigue en el taller',
+      '```',
+    ].join('\n');
 
 const String _untrustedJobsNotice =
     'No pude usar los trabajos que tienes en pantalla: no puedo confirmar que '
@@ -482,9 +487,9 @@ class AIAssistantSessionService extends ChangeNotifier {
     _transcript
       ..clear()
       ..add(
-        const AIAssistantTranscriptEntry(
+        AIAssistantTranscriptEntry(
           role: AIAssistantTranscriptRole.assistant,
-          text: _greetingText,
+          text: _greetingFor(_authorityPermissions),
         ),
       );
     _status = AIAssistantSessionStatus.ready;

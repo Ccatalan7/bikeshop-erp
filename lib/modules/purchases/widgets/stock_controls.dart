@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/widgets/vb_button.dart';
 import '../models/stock_need.dart';
 
 // Las piezas chicas de «Lo que no puede faltar»: la barra de cuánto alcanza,
@@ -414,7 +415,12 @@ class StockQuietButton extends StatelessWidget {
         textStyle: Theme.of(context)
             .textTheme
             .labelLarge
-            ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+            // Va al lado de un `VbButton`: su misma letra.
+            ?.copyWith(
+              fontSize: VbButton.fontSize,
+              fontWeight: VbButton.fontWeight,
+              height: 1.2,
+            ),
       ),
       child: Text(label, semanticsLabel: semanticLabel),
     );

@@ -20,6 +20,14 @@ Andes no dice cuántas le quedan.''';
             AIAssistantAnswerText(:final markdown) => 'texto: $markdown',
             AIAssistantAnswerTable(:final columns, :final rows) =>
               'tabla ${columns.length}x${rows.length}',
+            AIAssistantAnswerOptions(:final labels) =>
+              'opciones: ${labels.join(' / ')}',
+            AIAssistantAnswerMessage(:final to, :final text) =>
+              'mensaje para $to: $text',
+            AIAssistantAnswerLivePiece(:final piece) =>
+              'en vivo: ${piece.name}',
+            AIAssistantAnswerChart(:final title, :final labels) =>
+              'gráfico: $title (${labels.length})',
           },
       ];
 
@@ -40,6 +48,58 @@ Andes no dice cuántas le quedan.''';
       <String>['texto: Hay **2** cadenas.\n\n- una\n- otra'],
     );
     expect(parseAIAssistantAnswer(''), isEmpty);
+  });
+
+  test('las piezas salen del texto, cada una en su lugar', () {
+    const chart = '{"titulo":"Vendido por día","tipo":"barras","unidad":"\$",'
+        '"etiquetas":["1 dic","2 dic"],"series":[{"nombre":"1 dic a 2 dic",'
+        '"valores":[100,null]}]}';
+    const text = 'Vas bien.\n\n```grafico\n$chart\n```\n\n```hoy\n```\n\n'
+        '```mensaje\n{"para":"Ana","conversacion":"c-1","texto":"Hola"}\n```\n\n'
+        '```pedido\n```\n\n```opciones\nCon noviembre\n\nPor cliente\n```';
+    expect(shape(parseAIAssistantAnswer(text)), <String>[
+      'texto: Vas bien.',
+      'gráfico: Vendido por día (2)',
+      'en vivo: today',
+      'mensaje para Ana: Hola',
+      'en vivo: order',
+      'opciones: Con noviembre / Por cliente',
+    ]);
+    // Mientras se escribe, sólo el texto.
+    expect(shape(parseAIAssistantAnswer(text, live: true)), <String>[
+      'texto: Vas bien.',
+    ]);
+    for (final half in <String>['Vas bien.\n\n`', 'Vas bien.\n```opc']) {
+      expect(shape(parseAIAssistantAnswer(half, live: true)), <String>[
+        'texto: Vas bien.',
+      ]);
+    }
+    expect(aiAssistantAnswerOptions(text), ['Con noviembre', 'Por cliente']);
+    expect(
+      aiAssistantAnswerPieces,
+      ['opciones', 'grafico', 'mensaje', 'pedido', 'hoy'],
+    );
+  });
+
+  test('un gráfico que no se entiende entero no se dibuja', () {
+    AIAssistantAnswerChart? read(String body) =>
+        AIAssistantAnswerChart.tryParse(body);
+    String body({Object labels = '["a","b"]', Object values = '[1,2]'}) =>
+        '{"titulo":"T","tipo":"lineas","por":"día","unidad":"%",'
+        '"etiquetas":$labels,"series":[{"nombre":"N","valores":$values}]}';
+    final good = read(body())!;
+    expect((good.lines, good.unit, good.step), (true, '%', 'día'));
+    expect(good.series.single.values, <double?>[1, 2]);
+    expect(read('ventas-2026-12-01'), isNull);
+    expect(read(body(labels: '["a"]', values: '[1]')), isNull);
+    expect(read(body(values: '[1]')), isNull);
+    expect(read(body(values: '["1","2"]')), isNull);
+    expect(read(body(values: '[null,null]')), isNull);
+    // Y el código sigue siendo código.
+    expect(
+      shape(parseAIAssistantAnswer('```\nSELECT 1\n```')),
+      <String>['texto: ```\nSELECT 1\n```'],
+    );
   });
 
   test('las columnas de cifras van a la derecha; la primera, nunca', () {
