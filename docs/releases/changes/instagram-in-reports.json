@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "instagram-in-reports",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Instagram, en los reportes del sitio",
+  "summary": "Sitio Web › Reportes muestra lo publicado en Instagram con su foto, y cuántos siguen la cuenta.",
+  "items": [
+    "Historias y publicaciones del período con sus me gusta y comentarios; se abren en Instagram. Los seguidores quedan anotados todos los días."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/presence/instagram_block.dart",
+      "sha256": "aa55faa1193c3f989ec196d774ff6bd06eec2514589577553ec080cbd5d3ce0d"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_controller.dart",
+      "sha256": "8d27bba10bef21d7b5c2bb78d5e918fcbf8ac6f5bba8b218c0d616d9d0d478ae"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_models.dart",
+      "sha256": "0a4725524e279bd7f638e504983c1866829a7e8d794ff62add8d4f579ca2dac0"
+    },
+    {
+      "path": "lib/modules/website/presence/presence_service.dart",
+      "sha256": "b080899f3660226f4b33225d4053be151174369333d2504a561aceb262d14a58"
+    },
+    {
+      "path": "lib/modules/website/presence/website_presence_page.dart",
+      "sha256": "576ff832b122d34d9a99ec249b10ec49f61f2e5a18bfb4892edf1dddd98307ec"
+    }
+  ]
+}

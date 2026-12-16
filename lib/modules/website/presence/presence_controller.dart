@@ -460,6 +460,7 @@ class PresenceController extends ChangeNotifier {
     unawaited(_loadTerms());
     unawaited(_loadTraffic());
     unawaited(_loadReadings());
+    unawaited(_loadInstagram());
   }
 
   /// The console readings and the paid web orders: a failure leaves their
@@ -483,6 +484,30 @@ class PresenceController extends ChangeNotifier {
     _readingsLoaded = true;
     notifyListeners();
   }
+
+  InstagramRecord? _instagram;
+  String? _instagramError;
+
+  /// Null while it loads.
+  InstagramRecord? get instagram => _instagram;
+  String? get instagramError => _instagramError;
+
+  Future<void> _loadInstagram() async {
+    final tenantId = _tenantId;
+    if (tenantId == null) return;
+    try {
+      final record = await _read(() => _service.instagram(tenantId));
+      if (_disposed) return;
+      _instagram = record;
+      _instagramError = null;
+    } catch (error) {
+      if (_disposed) return;
+      _instagramError = '$error';
+    }
+    notifyListeners();
+  }
+
+  void retryInstagram() => unawaited(_loadInstagram());
 
   bool _readingsLoaded = false;
   String? _readingsError;

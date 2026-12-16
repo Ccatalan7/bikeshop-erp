@@ -2,8 +2,8 @@
 titulo: Medición (GA4, píxel de Meta y consolas)
 resumen: qué eventos manda la tienda a Google Analytics, con qué datos, qué falta del embudo recomendado, cómo leer las consolas y el seguimiento diario de la presencia en Google dentro del ERP
 fuentes: [ga4, consolas-google, repositorio, web-dev]
-archivos: [supabase/functions/web-presence-collect/index.ts, supabase/functions/_shared/web_presence.ts, lib/modules/website/presence/presence_controller.dart, lib/modules/website/presence/reports_sections.dart, supabase/migrations/20261205143700_web_presence_reports.sql, scripts/sync_seo_index.sh, services/storefront_html/tool/measure.mjs, services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/cart_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/product_card.dart, lib/public_store/services/ga4_commerce_events.dart, lib/public_store/services/ga4_bridge_web.dart, lib/public_store/services/meta_pixel_service.dart, lib/public_store/widgets/public_store_bootstrap.dart, services/storefront_html/lib/src/order_page_script.dart, scripts/knowledge/informe_google.sql]
-tablas: [website_settings, web_presence_search_daily, web_presence_search_terms, web_presence_urls, web_presence_index_daily, web_presence_traffic_daily, web_presence_events_daily, web_presence_notes, web_presence_runs, web_presence_items_daily]
+archivos: [supabase/functions/web-presence-collect/index.ts, supabase/functions/_shared/web_presence.ts, lib/modules/website/presence/presence_controller.dart, lib/modules/website/presence/reports_sections.dart, supabase/migrations/20261205143700_web_presence_reports.sql, supabase/migrations/20261217003000_instagram_day_by_day.sql, supabase/functions/_shared/meta_instagram_media.ts, lib/modules/website/presence/instagram_block.dart, scripts/sync_seo_index.sh, services/storefront_html/tool/measure.mjs, services/storefront_html/lib/src/storefront_script.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/cart_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/product_card.dart, lib/public_store/services/ga4_commerce_events.dart, lib/public_store/services/ga4_bridge_web.dart, lib/public_store/services/meta_pixel_service.dart, lib/public_store/widgets/public_store_bootstrap.dart, services/storefront_html/lib/src/order_page_script.dart, scripts/knowledge/informe_google.sql]
+tablas: [website_settings, web_presence_search_daily, web_presence_search_terms, web_presence_urls, web_presence_index_daily, web_presence_traffic_daily, web_presence_events_daily, web_presence_notes, web_presence_runs, web_presence_items_daily, web_presence_instagram_daily, web_presence_instagram_media]
 revisado: 2026-11-30
 ---
 
@@ -247,6 +247,15 @@ no hay que entrar a las consolas para saber cómo vamos:
   secreto del job vive en Vault (`web_presence_collect_secret`) y en la
   función (`WEB_PRESENCE_COLLECT_SECRET`), nunca en el texto del job. Todo es
   gratis: las dos APIs de Google no cobran y la función corre en el plan.
+- **Instagram, desde el 2026-12-16** (`20261217003000`): el barrido
+  `meta-channel-sweep`, que ya leía la cuenta cada quince minutos para el
+  collage, anota también cada historia y publicación con sus me gusta y
+  comentarios (`web_presence_instagram_media`) y, cada tres horas, los
+  seguidores (`web_presence_instagram_daily`, una fila por día del taller).
+  Instagram no entrega los seguidores de una fecha pasada: no hay nada antes de
+  ese día `[Prod 2026-12-16]`. Una historia que vence no es borrada;
+  `removed_at` es lo que se borró de verdad. El alcance y los toques al enlace
+  piden otro permiso ([Instagram y Meta](../fuentes/instagram-y-meta.md)).
 - **Dónde se ve:** `Sitio Web › Reportes` (`/website/reportes`; hasta el
   2026-12-05 «Presencia en internet» en `/website/presence`, que ahora lleva
   ahí y que sólo se abría desde el Dashboard del sitio). El dueño, ese día:

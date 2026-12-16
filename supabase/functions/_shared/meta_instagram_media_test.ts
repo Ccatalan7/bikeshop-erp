@@ -3,6 +3,7 @@ import {
   instagramCandidates,
   instagramEdgeUrl,
   instagramPermalink,
+  instagramPublications,
   instagramStoragePath,
   syncInstagramCollageMedia,
 } from "./meta_instagram_media.ts";
@@ -300,4 +301,126 @@ Deno.test("a refused /stories keeps the stories and still reads the posts", asyn
   assertEquals(args?.p_live_story_ids, null);
   assertEquals(args?.p_listed_post_ids, ["501"]);
   assertEquals(args?.p_error, "stories_graph_10");
+  const daily = calls.find((call) => call.name === "record_web_presence_instagram_v1")?.args;
+  assertEquals(daily?.p_live_story_ids, null);
+  assertEquals(daily?.p_listed_post_ids, ["501"]);
+});
+
+Deno.test("the daily record keeps every publication with how it did", () => {
+  const body = {
+    data: [
+      {
+        // Licensed audio: Instagram gives no photo, and it was published all
+        // the same.
+        id: "601",
+        media_type: "VIDEO",
+        media_product_type: "REELS",
+        permalink: "https://www.instagram.com/reel/ABC/?igsh=x",
+        timestamp: "2026-12-14T13:30:00+0000",
+        like_count: 12,
+        comments_count: 0,
+      },
+      // The account hides its likes: none is not zero.
+      { id: "602", media_type: "IMAGE", timestamp: "2026-12-10T13:30:00+0000", comments_count: 3 },
+      { id: "603", media_type: "IMAGE", media_product_type: "AD", timestamp: "2026-12-10T13:30:00+0000" },
+      { id: "604", media_type: "IMAGE", timestamp: "ayer" },
+    ],
+  };
+  assertEquals(instagramPublications("post", body), [
+    {
+      id: "601",
+      kind: "post",
+      permalink: "https://www.instagram.com/reel/ABC/",
+      published_at: "2026-12-14T13:30:00.000Z",
+      likes: 12,
+      comments: 0,
+    },
+    {
+      id: "602",
+      kind: "post",
+      permalink: null,
+      published_at: "2026-12-10T13:30:00.000Z",
+      likes: null,
+      comments: 3,
+    },
+  ]);
+  assertEquals(instagramPublications("story", { error: { code: 10 } }), []);
+});
+
+Deno.test("who follows the account is asked only when it is due", async () => {
+  for (const due of [true, false]) {
+    const { client, calls } = fakeDatabase({
+      website_instagram_media_state_v1: { tenant_id: TENANT, ids: ["701"] },
+      get_meta_channel_access_token: { access_token: "page-token" },
+      record_website_instagram_media_v1: { stored: 1, added: 0, removed: 0, changed: false },
+      record_web_presence_instagram_v1: { written: 0, removed: 0, profile_due: due },
+    });
+    const profiles: (string | null)[] = [];
+    const sweep = await syncInstagramCollageMedia({
+      client,
+      channelId: CHANNEL,
+      accountId: "17841400000000000",
+      graphVersion: "v25.0",
+      publicUrl: PUBLIC,
+      fetchImpl: (url: string, init?: RequestInit) => {
+        if (url.includes("/stories?")) return Promise.resolve(Response.json({ data: [] }));
+        if (url.includes("/media?")) {
+          return Promise.resolve(Response.json({
+            data: [{
+              id: "701",
+              media_type: "IMAGE",
+              media_url: "https://scontent.cdninstagram.com/v/p.jpg",
+              timestamp: "2026-11-30T10:00:00+0000",
+              like_count: 9,
+              comments_count: 1,
+            }],
+          }));
+        }
+        profiles.push(new URL(url).searchParams.get("fields"));
+        assertEquals(new Headers(init?.headers).get("authorization"), "Bearer page-token");
+        return Promise.resolve(Response.json({ followers_count: 1204, media_count: 88 }));
+      },
+    });
+    assertEquals(sweep.errors, []);
+    const records = calls.filter((call) => call.name === "record_web_presence_instagram_v1");
+    assertEquals(profiles, due ? ["followers_count,media_count"] : []);
+    assertEquals(records.length, due ? 2 : 1);
+    assertEquals(records[0].args.p_live_story_ids, []);
+    assertEquals((records[0].args.p_media as { likes: number }[])[0].likes, 9);
+    if (due) {
+      assertEquals(records[1].args, {
+        p_channel_id: CHANNEL,
+        p_followers: 1204,
+        p_posts: 88,
+      });
+    }
+  }
+});
+
+Deno.test("a daily record that fails says so and the collage goes on", async () => {
+  const { client, calls } = fakeDatabase({
+    website_instagram_media_state_v1: { tenant_id: TENANT, ids: ["801"] },
+    get_meta_channel_access_token: { access_token: "page-token" },
+    record_website_instagram_media_v1: { stored: 1, added: 0, removed: 0, changed: false },
+    record_web_presence_instagram_v1: { profile_due: true },
+  });
+  const sweep = await syncInstagramCollageMedia({
+    client,
+    channelId: CHANNEL,
+    accountId: "17841400000000000",
+    graphVersion: "v25.0",
+    publicUrl: PUBLIC,
+    fetchImpl: (url: string) =>
+      Promise.resolve(
+        url.includes("/stories?") || url.includes("/media?")
+          ? Response.json({ data: [] })
+          : Response.json({ error: { code: 4 } }, { status: 403 }),
+      ),
+  });
+  assertEquals(sweep.errors, ["profile_graph_4"]);
+  assertEquals(sweep.stored, 1);
+  assertEquals(
+    calls.filter((call) => call.name === "record_website_instagram_media_v1").length,
+    1,
+  );
 });

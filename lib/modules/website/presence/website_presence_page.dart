@@ -6,6 +6,7 @@ import '../../../shared/widgets/vb_notice.dart';
 import '../../../shared/widgets/vb_segmented.dart';
 import '../../../shared/widgets/vb_sub_tabs.dart';
 import '../widgets/website_admin_ui.dart';
+import 'instagram_block.dart';
 import 'presence_chart.dart';
 import 'presence_controller.dart';
 import 'presence_models.dart';
@@ -267,6 +268,11 @@ class _PresenceBody extends StatelessWidget {
             )
           else
             ReportsSourcesBlock(controller: c, onConnect: onConnect),
+          const ReportsSectionLabel(
+            title: 'Instagram',
+            aside: 'Lo que se publica y quién sigue la cuenta',
+          ),
+          ReportsInstagramBlock(controller: c),
           const ReportsSectionLabel(
             title: 'Merchant Center',
             aside: 'Google Shopping',

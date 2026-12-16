@@ -1,4 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_public_core/modules/website/models/website_collage.dart'
+    show WebsiteInstagramMediaItem, websiteInstagramMediaSettingKey;
 
 import 'presence_models.dart';
 
@@ -110,6 +112,45 @@ class PresenceService {
         .order('sort', ascending: true)
         .limit(200);
     return [for (final row in rows) PresenceReading.fromRow(row)];
+  }
+
+  /// What the Instagram account published and how many follow it, as
+  /// `meta-channel-sweep` recorded it. What was deleted there is left out.
+  Future<InstagramRecord> instagram(String tenantId) async {
+    final rows = await Future.wait([
+      _client
+          .from('web_presence_instagram_daily')
+          .select('day,followers')
+          .eq('tenant_id', tenantId)
+          .order('day', ascending: false)
+          .limit(400),
+      _client
+          .from('web_presence_instagram_media')
+          .select('media_id,kind,published_at,permalink,likes,comments')
+          .eq('tenant_id', tenantId)
+          .isFilter('removed_at', null)
+          .order('published_at', ascending: false)
+          .limit(400),
+      _client
+          .from('website_settings')
+          .select('value')
+          .eq('tenant_id', tenantId)
+          .eq('key', websiteInstagramMediaSettingKey)
+          .limit(1),
+    ]);
+    final images = {
+      for (final row in rows[2])
+        for (final item
+            in WebsiteInstagramMediaItem.fromSetting('${row['value'] ?? ''}'))
+          item.id: item.image,
+    };
+    return InstagramRecord(
+      days: [for (final row in rows[0].reversed) InstagramDay.fromRow(row)],
+      publications: [
+        for (final row in rows[1])
+          InstagramPublication.fromRow(row, images: images),
+      ],
+    );
   }
 
   /// When each paid web order was placed, the newest first.

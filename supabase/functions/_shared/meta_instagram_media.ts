@@ -15,6 +15,9 @@
 // stays after Instagram lets it expire; what the owner deletes on Instagram
 // leaves. The Page token is sent to the Graph API only, never to the CDN;
 // Meta's links are used once and never stored.
+//
+// The same read feeds the daily record of the account (2026-12-16): what was
+// published, its likes and comments, and how many people follow it.
 
 import type { MetaFetch } from "./meta_contact_profile.ts";
 import { interpretMetaGraphFailure } from "./meta_contact_profile.ts";
@@ -72,7 +75,7 @@ function text(value: unknown, max = 300): string | null {
 const STORY_FIELDS = "id,media_type,media_url,thumbnail_url,permalink,timestamp";
 const POST_FIELDS =
   "id,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp," +
-  "children{media_type,media_url,thumbnail_url}";
+  "like_count,comments_count,children{media_type,media_url,thumbnail_url}";
 
 export function instagramEdgeUrl(
   graphVersion: string,
@@ -84,6 +87,15 @@ export function instagramEdgeUrl(
   );
   url.searchParams.set("fields", edge === "stories" ? STORY_FIELDS : POST_FIELDS);
   url.searchParams.set("limit", edge === "stories" ? "50" : String(POSTS_PER_READ));
+  return url.toString();
+}
+
+/** The account itself, for how many people follow it. */
+export function instagramProfileUrl(graphVersion: string, accountId: string): string {
+  const url = new URL(
+    `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(accountId)}`,
+  );
+  url.searchParams.set("fields", "followers_count,media_count");
   return url.toString();
 }
 
@@ -121,6 +133,14 @@ export function instagramImageSource(item: JsonRecord): string | null {
   return null;
 }
 
+/** Instagram writes `2026-12-01T10:00:00+0000`, without the colon. */
+function instagramTime(value: unknown): string | null {
+  const raw = text(value, 40);
+  if (!raw) return null;
+  const at = new Date(raw.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+  return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
+
 /** The photos of one Graph answer, newest first. An item without a photo
  * (a video with licensed audio, an ad) is left out. */
 export function instagramCandidates(
@@ -135,12 +155,11 @@ export function instagramCandidates(
     if (!item) continue;
     const id = text(item.id, 100);
     const type = text(item.media_type);
-    const taken = text(item.timestamp, 40);
+    const takenAt = instagramTime(item.timestamp);
     if (!id || !/^[A-Za-z0-9_]{1,100}$/.test(id)) continue;
     if (!type || !MEDIA_TYPES.has(type)) continue;
     if (kind === "post" && text(item.media_product_type) === "AD") continue;
-    const takenAt = taken ? new Date(taken.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")) : null;
-    if (!takenAt || Number.isNaN(takenAt.getTime())) continue;
+    if (!takenAt) continue;
     const source = instagramImageSource(item);
     if (!source) continue;
     candidates.push({
@@ -148,11 +167,53 @@ export function instagramCandidates(
       kind,
       type: type as InstagramMediaCandidate["type"],
       permalink: instagramPermalink(item.permalink),
-      takenAt: takenAt.toISOString(),
+      takenAt,
       source,
     });
   }
   return candidates.sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+}
+
+/** One story or post as the daily record keeps it: when, and how it did. An
+ * account that hides its likes answers none, which is not zero. */
+export type InstagramPublication = {
+  id: string;
+  kind: "story" | "post";
+  permalink: string | null;
+  published_at: string;
+  likes: number | null;
+  comments: number | null;
+};
+
+function count(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+/** Everything one Graph answer lists, with a photo or not. An ad is not a
+ * publication of the account. */
+export function instagramPublications(
+  kind: "story" | "post",
+  body: unknown,
+): InstagramPublication[] {
+  const data = asRecord(body)?.data;
+  if (!Array.isArray(data)) return [];
+  const publications: InstagramPublication[] = [];
+  for (const raw of data) {
+    const item = asRecord(raw);
+    const id = text(item?.id, 100);
+    const publishedAt = instagramTime(item?.timestamp);
+    if (!item || !id || !/^[A-Za-z0-9_]{1,100}$/.test(id) || !publishedAt) continue;
+    if (text(item.media_product_type) === "AD") continue;
+    publications.push({
+      id,
+      kind,
+      permalink: instagramPermalink(item.permalink),
+      published_at: publishedAt,
+      likes: count(item.like_count),
+      comments: count(item.comments_count),
+    });
+  }
+  return publications;
 }
 
 /** The ids one Graph answer lists, photo or not: what is still on Instagram. */
@@ -180,6 +241,55 @@ async function readGraphEdge(params: {
   } catch (_) {
     return { ok: false, error: "network" };
   }
+}
+
+/** The daily record of the account (`web_presence_instagram_*`, 2026-12-16):
+ * what it published and how it did come with the same read; how many people
+ * follow it is asked only when the database says it is due. The answer is the
+ * codes of what failed: the collage does not wait for this. */
+async function recordInstagramPresence(params: {
+  client: MetaMediaClient;
+  channelId: string;
+  accountId: string;
+  graphVersion: string;
+  accessToken: string;
+  stories: unknown | null;
+  posts: unknown | null;
+  fetchImpl: MetaFetch;
+}): Promise<string[]> {
+  const errors: string[] = [];
+  const record = async (args: JsonRecord): Promise<JsonRecord | null> => {
+    const { data, error } = await params.client.rpc("record_web_presence_instagram_v1", {
+      p_channel_id: params.channelId,
+      ...args,
+    });
+    if (error) errors.push(`presence_${error.code ?? "rpc_error"}`);
+    return error ? null : asRecord(data);
+  };
+  try {
+    const answer = await record({
+      p_media: [
+        ...instagramPublications("story", params.stories),
+        ...instagramPublications("post", params.posts),
+      ],
+      p_live_story_ids: params.stories === null ? null : instagramListedIds(params.stories),
+      p_listed_post_ids: params.posts === null ? null : instagramListedIds(params.posts),
+    });
+    if (answer?.profile_due !== true) return errors;
+    const profile = await readGraphEdge({
+      url: instagramProfileUrl(params.graphVersion, params.accountId),
+      accessToken: params.accessToken,
+      fetchImpl: params.fetchImpl,
+    });
+    if (!profile.ok) return [...errors, `profile_${profile.error}`];
+    const followers = count(asRecord(profile.body)?.followers_count);
+    const posts = count(asRecord(profile.body)?.media_count);
+    if (followers === null || posts === null) return [...errors, "profile_unreadable"];
+    await record({ p_followers: followers, p_posts: posts });
+  } catch (_) {
+    errors.push("presence_failed");
+  }
+  return errors;
 }
 
 async function readBounded(response: Response, maxBytes: number): Promise<Uint8Array> {
@@ -295,7 +405,9 @@ export async function syncInstagramCollageMedia(params: {
     const state = asRecord(stateData);
     const tenantId = text(state?.tenant_id, 36);
     if (stateError || !tenantId || !/^[0-9a-f-]{36}$/.test(tenantId)) {
-      sweep.errors.push(stateError ? `state_${stateError.code ?? "rpc_error"}` : "state_unavailable");
+      sweep.errors.push(
+        stateError ? `state_${stateError.code ?? "rpc_error"}` : "state_unavailable",
+      );
       return sweep;
     }
     const known = new Set(
@@ -334,7 +446,12 @@ export async function syncInstagramCollageMedia(params: {
     const accessToken = typeof rawToken === "string" && rawToken ? rawToken : null;
     if (credentialError || !accessToken) {
       sweep.errors.push("credential_unavailable");
-      await record({ items: [], liveStories: null, listedPosts: null, error: "credential_unavailable" });
+      await record({
+        items: [],
+        liveStories: null,
+        listedPosts: null,
+        error: "credential_unavailable",
+      });
       return sweep;
     }
 
@@ -353,6 +470,18 @@ export async function syncInstagramCollageMedia(params: {
     if (!stories.ok) sweep.errors.push(`stories_${stories.error}`);
     if (!posts.ok) sweep.errors.push(`posts_${posts.error}`);
     sweep.read = stories.ok || posts.ok;
+    sweep.errors.push(
+      ...await recordInstagramPresence({
+        client: params.client,
+        channelId: params.channelId,
+        accountId: params.accountId,
+        graphVersion: params.graphVersion,
+        accessToken,
+        stories: stories.ok ? stories.body : null,
+        posts: posts.ok ? posts.body : null,
+        fetchImpl,
+      }),
+    );
 
     const candidates = [
       ...(stories.ok ? instagramCandidates("story", stories.body) : []),

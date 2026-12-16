@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/website/presence/instagram_block.dart';
 import 'package:vinabike_erp/modules/website/presence/presence_controller.dart';
 import 'package:vinabike_erp/modules/website/presence/presence_models.dart';
 import 'package:vinabike_erp/modules/website/presence/presence_service.dart';
@@ -119,6 +120,7 @@ void main() {
           'Lo que dice la consola',
           'De dónde llegan',
           'El camino hasta la compra',
+          'Publicado',
           'Cuenta suspendida por «Información engañosa»',
           'Bitácora',
         ]) {
@@ -268,6 +270,137 @@ void main() {
     expect(find.text('▲ 52 %'), findsOneWidget);
   });
 
+  group('Instagram', () {
+    // 10:32 of the 16th in Chile; what was published on the 17th of November
+    // at 21:30 in Chile is already the 18th in UTC.
+    final now = DateTime.utc(2026, 12, 16, 13, 32);
+    Map<String, dynamic> item(String kind, String at,
+            {int? likes, int? comments}) =>
+        {
+          'kind': kind,
+          'published_at': at,
+          'permalink': 'https://www.instagram.com/p/$kind$at/',
+          'likes': likes,
+          'comments': comments,
+        };
+
+    Future<void> pumpBlock(WidgetTester tester, InstagramRecord record,
+        {Object? error, double width = 520}) async {
+      build(withTraffic: true);
+      service
+        ..record = record
+        ..recordError = error;
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await controller.load();
+      await tester.pumpWidget(MaterialApp(
+        theme: theme(Brightness.light),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) => ReportsInstagramBlock(
+                  controller: controller, clock: () => now),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    InstagramRecord record(
+            List<(String, int)> days, List<Map<String, dynamic>> items) =>
+        InstagramRecord(
+          days: [
+            for (final (day, followers) in days)
+              InstagramDay.fromRow({'day': day, 'followers': followers}),
+          ],
+          publications: [
+            for (final row in items) InstagramPublication.fromRow(row),
+          ],
+        );
+
+    testWidgets('what was published, how it did and who follows',
+        (tester) async {
+      await pumpBlock(
+        tester,
+        record([
+          ('2026-11-10', 1200),
+          ('2026-12-16', 1204)
+        ], [
+          item('story', '2026-12-16T01:00:00Z'),
+          item('story', '2026-12-10T12:00:00Z'),
+          item('post', '2026-11-29T23:34:37Z', likes: 11, comments: 1),
+          // The 28 days start on the 19th of November.
+          item('post', '2026-11-18T00:30:00Z', likes: 40, comments: 3),
+        ]),
+      );
+      expect(
+          find.text('1.204 seguidores · +4 en 28 días · '
+              '0 visitas a la tienda desde redes'),
+          findsOneWidget);
+      // The shop's day, not the device's or UTC's.
+      expect(find.text('15 dic'), findsOneWidget);
+      expect(find.text('29 nov'), findsOneWidget);
+      expect(find.text('Historia'), findsNWidgets(2));
+      expect(find.text('11 me gusta'), findsOneWidget);
+      expect(find.text('1 comentario'), findsOneWidget);
+      expect(find.text('40 me gusta'), findsNothing);
+      // The story of the 10th already left Instagram: only a photo.
+      expect(find.bySemanticsLabel('Historia, 15 dic, abrir en Instagram'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Historia, 10 dic'), findsOneWidget);
+      expect(
+          find.bySemanticsLabel('Publicación, 29 nov, 11 me gusta, '
+              '1 comentario, abrir en Instagram'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a quiet period shows the last ones', (tester) async {
+      await pumpBlock(
+        tester,
+        record([
+          ('2026-12-16', 571)
+        ], [
+          item('post', '2026-07-08T17:49:01Z', likes: 26, comments: 0),
+          item('post', '2025-01-01T16:00:00Z', likes: 26),
+        ]),
+        width: 360,
+      );
+      expect(find.text('Nada en 28 días. Lo último:'), findsOneWidget);
+      expect(find.text('8 jul'), findsOneWidget);
+      expect(find.text('1 ene 2025'), findsOneWidget);
+      // One day is not a change.
+      expect(find.textContaining(' en 28 días · '), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a long period folds, and a failed read is tried again',
+        (tester) async {
+      final many = record([
+        ('2026-12-16', 571)
+      ], [
+        for (var day = 16; day > 7; day--)
+          item('story', '2026-12-${'$day'.padLeft(2, '0')}T12:00:00Z'),
+      ]);
+      await pumpBlock(tester, many, error: StateError('sin red'));
+      expect(find.text('No cargó'), findsOneWidget);
+      service.recordError = null;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      // One row, as many as fit.
+      expect(find.text('Historia'), findsNWidgets(3));
+      await tester.tap(find.text('Ver 6 más'));
+      await tester.pumpAndSettle();
+      expect(find.text('Historia'), findsNWidgets(9));
+      await tester.tap(find.text('Ver menos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Historia'), findsNWidgets(3));
+    });
+  });
+
   test('a review note splits what it saw from what it would do', () {
     final parts = AnalysisParts.of(
         '• Lo primero.\nUna línea suelta.\n→ Hacer esto.\n-> Y esto.\n');
@@ -319,6 +452,14 @@ class _FakePresenceService extends PresenceService {
   final termCalls = <(DateTime, DateTime)>[];
   final hangOnce = <String>{};
   bool review = false;
+  InstagramRecord record = const InstagramRecord();
+  Object? recordError;
+
+  @override
+  Future<InstagramRecord> instagram(String tenantId) async {
+    if (recordError case final error?) throw error;
+    return record;
+  }
 
   Future<T> _maybeHang<T>(String name, Future<T> Function() answer) =>
       hangOnce.remove(name) ? Completer<T>().future : answer();

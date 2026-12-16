@@ -538,3 +538,77 @@ class AnalysisParts {
   final List<String> seen;
   final List<String> todo;
 }
+
+/// How many people followed the Instagram account at the end of a day
+/// (`web_presence_instagram_daily`, 20261217003000).
+class InstagramDay {
+  const InstagramDay({required this.day, required this.followers});
+
+  factory InstagramDay.fromRow(Map<String, dynamic> row) => InstagramDay(
+        day: _day(row['day']),
+        followers: _int(row['followers']),
+      );
+
+  final DateTime day;
+  final int followers;
+}
+
+/// One story or post of the account (`web_presence_instagram_media`).
+class InstagramPublication {
+  const InstagramPublication({
+    required this.isStory,
+    required this.publishedAt,
+    this.image,
+    this.permalink,
+    this.likes,
+    this.comments,
+  });
+
+  factory InstagramPublication.fromRow(Map<String, dynamic> row,
+          {Map<String, String> images = const {}}) =>
+      InstagramPublication(
+        isStory: row['kind'] == 'story',
+        image: images[row['media_id']],
+        publishedAt: DateTime.parse('${row['published_at']}').toUtc(),
+        permalink: row['permalink'] as String?,
+        likes: (row['likes'] as num?)?.toInt(),
+        comments: (row['comments'] as num?)?.toInt(),
+      );
+
+  final bool isStory;
+  final DateTime publishedAt;
+
+  /// The copy the site collage keeps (the 60 newest): Instagram's own link
+  /// expires.
+  final String? image;
+  final String? permalink;
+
+  /// Null on a story, and on an account that hides them: not zero.
+  final int? likes;
+  final int? comments;
+}
+
+class InstagramRecord {
+  const InstagramRecord({this.days = const [], this.publications = const []});
+
+  /// Oldest first.
+  final List<InstagramDay> days;
+
+  /// Newest first.
+  final List<InstagramPublication> publications;
+
+  bool get isEmpty => days.isEmpty && publications.isEmpty;
+
+  int? get followers => days.isEmpty ? null : days.last.followers;
+
+  /// Against the last day known before [from]; null while the record is
+  /// younger than that.
+  int? followersSince(DateTime from) {
+    if (days.length < 2) return null;
+    final before = days.lastWhere((day) => !day.day.isAfter(from),
+        orElse: () => days.first);
+    return identical(before, days.last)
+        ? null
+        : days.last.followers - before.followers;
+  }
+}
