@@ -2,7 +2,7 @@ begin;
 
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(40);
+select plan(39);
 
 insert into public.tenants (id, shop_name) values
   ('99a10000-0000-4000-8000-000000000001', 'Product Set Tenant A'),
@@ -237,17 +237,11 @@ select is(
 );
 select is(
   (select count(*)::integer from public.smart_purchase_list
-   where product_id = '99a10000-0000-4000-8000-000000000010' and status = 'pending'),
-  1,
-  'smart purchasing tracks the set procurement unit using derived availability'
-);
-select is(
-  (select count(*)::integer from public.smart_purchase_list list
-   join public.products product on product.id = list.product_id
-   where product.parent_set_id = '99a10000-0000-4000-8000-000000000010'
-     and list.status = 'pending'),
+   where product_id in (select product.id from public.products product
+                         where product.id = '99a10000-0000-4000-8000-000000000010'
+                            or product.parent_set_id = '99a10000-0000-4000-8000-000000000010')),
   0,
-  'smart purchasing does not duplicate private component recommendations'
+  'nothing writes the retired purchase list any more (20261216200000)'
 );
 
 select throws_ok(

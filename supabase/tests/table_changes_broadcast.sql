@@ -81,7 +81,7 @@ insert into expected values
   ('email_push_subscriptions', '{user:user_id}'), ('purchase_invoices', '{}'),
   ('purchase_payments', '{invoice_id}'), ('purchase_receipts', '{}'),
   ('purchase_receipt_resolution_allocations', '{}'), ('purchase_credit_notes', '{}'),
-  ('products', '{parent_set_id}'), ('smart_purchase_list', '{product_id}'),
+  ('products', '{parent_set_id}'),
   ('smart_tasks', '{user:assigned_to}'), ('online_orders', '{}'),
   ('message_reactions', '{conversation_id,message_id}');
 
@@ -101,7 +101,7 @@ select is(
       and t.tgtype & (4 + 8 + 16) = ev.bit      -- un solo evento
       and coalesce(t.tgnewtable, t.tgoldtable) = 'changed_rows'
       and t.tgnargs = cardinality(e.routing)),
-  60, 'the 20 tables the app listens to say their changes on insert, update and delete');
+  57, 'the 19 tables the app listens to say their changes on insert, update and delete');
 
 select is(
   (select coalesce(array_agg(e.table_name order by e.table_name), '{}')
