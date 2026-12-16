@@ -17,8 +17,8 @@ Cómo funciona y qué cambia para la sesión: «En la nube», abajo.
 
 ## El recorrido
 
-1. **El asistente, en modo reporte** («Reportar un problema» en el panel del
-   asistente), conversa con quien lo vio y lee datos (sólo lectura). Pone en
+1. **El asistente, en modo reporte** («Reportar un problema», la bandera del
+   encabezado del asistente), conversa con quien lo vio y lee datos (sólo lectura). Pone en
    duda lo que le dicen, pregunta lo que falta y, cuando los dos están de
    acuerdo, llama `prepare_problem_report`: queda una aprobación
    `create_problem_report` de 10 minutos con la tarjeta «El problema, como

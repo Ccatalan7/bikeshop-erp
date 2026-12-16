@@ -303,7 +303,6 @@ class AgentTodayAsk {
     this.lines = const [],
     this.changes = const [],
     this.totalAfter,
-    this.quote,
     this.messages = const [],
   });
 
@@ -324,7 +323,6 @@ class AgentTodayAsk {
   /// En cuánto queda el trabajo. Nulo si su total no es la suma de sus líneas:
   /// con un descuento, sumar daría una cifra que nadie cobra.
   final double? totalAfter;
-  final String? quote;
 
   /// Los mensajes que sostienen la lectura, en orden: lo que ofreció el taller y
   /// lo que contestó el cliente (20261217060000).
@@ -367,7 +365,6 @@ class AgentTodayAsk {
       lines: parsed(raw['lines']),
       changes: parsed(raw['changes']),
       totalAfter: _number(raw['total_after']),
-      quote: _text(raw['quote']),
       messages: [
         if (raw['messages'] case final List list)
           for (final entry in list)

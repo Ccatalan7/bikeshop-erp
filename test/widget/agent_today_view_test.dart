@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
 import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
 import 'package:vinabike_erp/modules/tasks/services/task_service.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
@@ -45,7 +46,8 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1,
   }) async {
-    tester.view.physicalSize = Size(width, 900);
+    // Alta: la lista sólo arma lo que se ve.
+    tester.view.physicalSize = Size(width, 1300);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     today = AgentTodayController(service: service);
@@ -100,15 +102,125 @@ void main() {
     final lead = find.byKey(const ValueKey('agent-today-lead-ask:a1'));
     expect(find.descendant(of: lead, matching: find.text('Agregar caliper')),
         findsOneWidget);
+    // Con qué se acordó, en sus palabras y en orden, y en cuánto queda.
+    for (final text in [
+      'Ana · ayer 18:56',
+      'con el caliper queda en 30',
+      'Camila · ayer 18:58',
+      'dale',
+      r'+$9.000',
+    ]) {
+      expect(
+          find.descendant(of: lead, matching: find.text(text)), findsOneWidget,
+          reason: text);
+    }
     expect(
         find.descendant(
-            of: lead, matching: find.text('con el caliper queda en 30')),
+            of: lead,
+            matching:
+                find.text(r'Total $21.000 → $30.000', findRichText: true)),
         findsOneWidget);
     expect(find.text('Antes de las 11'), findsOneWidget);
     expect(find.text('Vienen hoy'), findsOneWidget);
     expect(find.text('En el taller, antes de las 18'), findsOneWidget);
     expect(find.text('Flete \$13.150'), findsOneWidget);
     expect(find.text('Elena · Marca Tres'), findsOneWidget);
+  });
+
+  // «el tema de los botones está super desordenado» (dueño, 2026-12-16): cada
+  // uno medía lo que decía y una flecha empujaba a algunos.
+  testWidgets('los botones de la lista miden lo mismo y van en una línea',
+      (tester) async {
+    service.items = [
+      for (final (index, (kind, group, extra)) in <(
+        String,
+        String,
+        Map<String, Object?>,
+      )>[
+        ('job_reply', 'first', {'conversation_id': 'conv-2'}),
+        (
+          'order_enter',
+          'first',
+          {
+            'order': {'id': 'o1', 'supplier': 'Distribuidora', 'lines': 4},
+          },
+        ),
+        ('job_pickup', 'pickup', {}),
+        ('job_workshop', 'workshop', {}),
+        (
+          'job_diagnose',
+          'workshop',
+          {
+            'job': {
+              'id': 'j-dx',
+              'number': 'PG-00110',
+              'step': 'prepare_quote',
+            },
+          },
+        ),
+        ('price_review', 'calm', {'count': 10, 'gain': 81000}),
+        ('stock_buy', 'calm', {'count': 3, 'net': 70000}),
+        ('tasks_old', 'calm', {'count': 2}),
+      ].indexed)
+        {
+          'key': 'fila-$index',
+          'kind': kind,
+          'group': group,
+          'customer': {'id': 'c$index', 'name': 'Persona Número$index'},
+          'job': {
+            'id': 'j$index',
+            'number': 'PG-0012$index',
+            'bike': 'Marca Con Un Modelo Bastante Largo',
+            'balance': 52000,
+            'total': 52000,
+            'step': 'finish',
+            'status': 'EN_CURSO',
+          },
+          ...extra,
+        },
+    ];
+    for (final (width, panel, scale) in [
+      (1440.0, 380.0, 1.0),
+      (412.0, 412.0, 1.0),
+      (360.0, 360.0, 1.3),
+    ]) {
+      await pump(tester, width: width, panel: panel, textScale: scale);
+      final seen = <String, Rect>{};
+      final buttons = find.byWidgetPredicate((widget) =>
+          widget is AIRowButton &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>)
+              .value
+              .startsWith('agent-today-run-'));
+      final list = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      while (true) {
+        for (final element in buttons.evaluate()) {
+          final finder = find.byElementPredicate((one) => one == element);
+          final painted = find.descendant(
+            of: finder,
+            matching: find.byType(Material),
+          );
+          seen[(element.widget.key! as ValueKey<String>).value] =
+              tester.getRect(painted.first);
+        }
+        final position = list.position;
+        if (position.pixels >= position.maxScrollExtent) break;
+        position.jumpTo(
+          (position.pixels + 300).clamp(0, position.maxScrollExtent),
+        );
+        await tester.pump();
+      }
+      expect(seen.length, greaterThanOrEqualTo(7), reason: '$panel');
+      expect({for (final rect in seen.values) rect.width.round()}, hasLength(1),
+          reason: 'el mismo ancho en $panel: $seen');
+      expect({for (final rect in seen.values) rect.right.round()}, hasLength(1),
+          reason: 'el mismo borde derecho en $panel: $seen');
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('quien dijo una hora pasa arriba cuando está por llegar',
@@ -303,6 +415,7 @@ void main() {
     await tester.pump();
     await tester
         .ensureVisible(find.byKey(const ValueKey('agent-today-answer-save')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('agent-today-answer-save')));
     await tester.pumpAndSettle();
     expect(find.text('No se guardó'), findsOneWidget);

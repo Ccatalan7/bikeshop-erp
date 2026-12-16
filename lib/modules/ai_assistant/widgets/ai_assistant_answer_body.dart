@@ -7,11 +7,12 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/ai_assistant_answer_blocks.dart';
 import 'ai_assistant_answer_pieces.dart';
 import 'ai_assistant_chart.dart';
+import 'ai_assistant_surfaces.dart';
 
-/// La respuesta del asistente en el chat: texto en Markdown, tablas con su
-/// propio dibujo cuando compara (R-86, 2026-12-14) y las piezas que trae
-/// dentro: un gráfico, un mensaje para el cliente, el pedido y la lista de
-/// «Hoy» (2026-12-16). Las opciones para tocar cierran el turno, después de las
+/// La respuesta del asistente en el chat, en tarjetas sobre el fondo del panel:
+/// una con el texto y sus tablas (R-86, 2026-12-14), y una por cada pieza que
+/// trae: un gráfico, un mensaje para el cliente, el pedido y la lista de «Hoy»
+/// (2026-12-16). Las opciones para tocar cierran el turno, después de las
 /// tarjetas: las dibuja quien lo arma.
 ///
 /// El texto y las piezas se quedan en [textWidth], que es lo que se lee
@@ -46,44 +47,81 @@ class AIAssistantAnswerBody extends StatelessWidget {
       ),
     );
     final open = onOpenLink;
-    Widget narrow(Widget child) => ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: textWidth),
-          child: child,
+    const inset = EdgeInsets.fromLTRB(AISurface.inset, 13, AISurface.inset, 14);
+    // Todas las tarjetas parten y terminan en la misma línea.
+    Widget card(Widget child, {bool wide = false}) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: wide ? double.infinity : textWidth + inset.horizontal,
+          ),
+          child: SizedBox(width: double.infinity, child: child),
         );
-    final children = <Widget>[
-      for (final block in parseAIAssistantAnswer(text, live: live))
-        if (block is! AIAssistantAnswerOptions)
-          switch (block) {
-            AIAssistantAnswerText(:final markdown) => narrow(MarkdownBody(
-                data: markdown,
-                styleSheet: styleSheet,
-                onTapLink: open == null ? null : (_, href, __) => open(href),
-              )),
-            AIAssistantAnswerTable() =>
-              AIAssistantComparisonTable(table: block, onOpenLink: open),
-            AIAssistantAnswerChart() => narrow(AIAssistantPieceBox(
-                padding: const EdgeInsets.fromLTRB(14, 13, 14, 8),
-                child: AIAssistantChartView(chart: block),
-              )),
-            AIAssistantAnswerLivePiece(:final piece) => narrow(
-                AIAssistantLivePieceView(piece: piece, latest: latest),
-              ),
-            AIAssistantAnswerMessage() =>
-              narrow(AIAssistantMessagePiece(message: block)),
-            AIAssistantAnswerOptions() => const SizedBox.shrink(),
-          },
-    ];
-    if (children.length == 1) return children.single;
+
+    final pieces = <Widget>[];
+    // El texto y sus tablas, seguidos, son una sola tarjeta.
+    var prose = <Widget>[];
+    var hasTable = false;
+    void closeProse() {
+      if (prose.isEmpty) return;
+      pieces.add(card(
+        AISurface(
+          padding: inset,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: _spaced(prose),
+          ),
+        ),
+        wide: hasTable,
+      ));
+      prose = <Widget>[];
+      hasTable = false;
+    }
+
+    void add(Widget piece) {
+      closeProse();
+      pieces.add(card(piece));
+    }
+
+    for (final block in parseAIAssistantAnswer(text, live: live)) {
+      switch (block) {
+        case AIAssistantAnswerText(:final markdown):
+          prose.add(ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: textWidth),
+            child: MarkdownBody(
+              data: markdown,
+              styleSheet: styleSheet,
+              onTapLink: open == null ? null : (_, href, __) => open(href),
+            ),
+          ));
+        case AIAssistantAnswerTable():
+          prose.add(AIAssistantComparisonTable(table: block, onOpenLink: open));
+          hasTable = true;
+        case AIAssistantAnswerChart():
+          add(AISurface(
+            padding: const EdgeInsets.fromLTRB(
+                AISurface.inset, 14, AISurface.inset, 8),
+            child: AIAssistantChartView(chart: block),
+          ));
+        case AIAssistantAnswerLivePiece(:final piece):
+          add(AIAssistantLivePieceView(piece: piece, latest: latest));
+        case AIAssistantAnswerMessage():
+          add(AIAssistantMessagePiece(message: block));
+        case AIAssistantAnswerOptions():
+          break;
+      }
+    }
+    closeProse();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
+      children: _spaced(pieces),
+    );
+  }
+
+  static List<Widget> _spaced(List<Widget> children) => <Widget>[
         for (final (index, child) in children.indexed) ...<Widget>[
           if (index > 0) const SizedBox(height: 12),
           child,
         ],
-      ],
-    );
-  }
+      ];
 }
 
 /// Una comparación en el chat: la primera columna nombra la opción, las cifras
@@ -206,8 +244,6 @@ class _TableLook {
       )),
       cell: cell,
       name: cell.copyWith(fontWeight: FontWeight.w700),
-      // La tabla va directo sobre el fondo del panel, sin tarjeta: el
-      // separador tenue de las tarjetas no se ve ahí en modo claro.
       line: scheme.outlineVariant,
       quiet: scheme.onSurfaceVariant,
       winner: roles?.success.accent ?? scheme.primary,

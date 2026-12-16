@@ -261,27 +261,39 @@ class AIAssistantSessionService extends ChangeNotifier {
   bool get canReportProblems =>
       (_engine ??= _engineFactory()).supportsProblemReports;
 
-  /// Empieza una conversación nueva en modo reporte. La anterior se cierra:
-  /// el reporte se conversa solo, desde cero.
+  /// La conversación que se dejó para reportar, con su motor: al salir del
+  /// reporte sigue donde iba. La bandera está al lado de la «x» del panel y un
+  /// toque de más no puede borrar lo conversado.
+  ({AIAssistantTurnEngine? engine, List<AIAssistantTranscriptEntry> entries})?
+      _beforeReport;
+
+  /// Empieza una conversación nueva en modo reporte. La de antes queda
+  /// guardada: el reporte se conversa solo, desde cero.
   void startReport(AIAssistantReportContext context) {
-    if (!canSend || !canReportProblems) return;
-    _freshConversation();
+    if (!canSend || !canReportProblems || isReporting) return;
+    _beforeReport = (
+      engine: _engine,
+      entries: List<AIAssistantTranscriptEntry>.of(_transcript),
+    );
+    _engine = null;
+    _transcript.clear();
+    _approvalErrors.clear();
     _reportContext = context;
     notifyListeners();
   }
 
-  /// Vuelve a preguntar, en una conversación nueva.
+  /// Sale del reporte y vuelve a lo que se estaba conversando.
   void stopReport() {
     if (_reportContext == null || _isSending) return;
-    _freshConversation();
-    _reportContext = null;
-    notifyListeners();
-  }
-
-  void _freshConversation() {
     _engine?.resetChat();
     _transcript.clear();
     _approvalErrors.clear();
+    final before = _beforeReport;
+    _beforeReport = null;
+    _engine = before?.engine;
+    _transcript.addAll(before?.entries ?? const []);
+    _reportContext = null;
+    notifyListeners();
   }
 
   String? get approvalInFlightId => _approvalInFlightId;
@@ -1136,6 +1148,7 @@ class AIAssistantSessionService extends ChangeNotifier {
     _authorityPermissions = const <String>{};
     _resetUsage();
     _transcript.clear();
+    _forgetBeforeReport();
     _reportContext = null;
     _isSending = false;
     _approvalInFlightId = null;
@@ -1160,10 +1173,16 @@ class AIAssistantSessionService extends ChangeNotifier {
     _engine?.resetChat();
     _engine = null;
     _transcript.clear();
+    _forgetBeforeReport();
     _isSending = false;
     _approvalInFlightId = null;
     _approvalDecisionInFlight = null;
     _approvalErrors.clear();
     super.dispose();
+  }
+
+  void _forgetBeforeReport() {
+    _beforeReport?.engine?.resetChat();
+    _beforeReport = null;
   }
 }

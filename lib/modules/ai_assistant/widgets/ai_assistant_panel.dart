@@ -4,19 +4,19 @@ import 'package:provider/provider.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/widgets/vb_view_tabs.dart';
-import '../../bikeshop/services/chat_review_controller.dart';
 import '../../bikeshop/widgets/chat_review_view.dart';
 import '../services/agent_today_controller.dart';
 import 'agent_today_view.dart';
+import 'ai_assistant_settings_view.dart';
 
-/// El Asistente IA de la barra derecha y sus tres pestañas: «Hoy», lo que toca
-/// hacer sin que nadie pregunte (dueño, 2026-12-16); la conversación con el
-/// asistente; y «Claude en los chats» (dueño, 2026-12-10: «claude en los chats
-/// debería estar disponible como un tab del asistente de IA»).
+/// El Asistente IA de la barra derecha: «Hoy», lo que toca hacer sin que nadie
+/// pregunte, y la conversación con el asistente (dueño, 2026-12-16).
 ///
-/// La última dibuja la misma [ChatReviewView] de la página `/taller/claude`.
-/// Un trabajo se abre en el espacio de trabajo, un chat en los chats de la
-/// barra, y de los dos se vuelve a la misma fila.
+/// Encima se abren dos páginas, con su nombre y su «volver» en el encabezado
+/// de la barra: los ajustes y lo que Claude registró en los chats. Esta última
+/// es la misma [ChatReviewView] de `/taller/claude`: un trabajo se abre en el
+/// espacio de trabajo, un chat en los chats de la barra, y de los dos se vuelve
+/// a la misma fila.
 class AIAssistantPanel extends StatefulWidget {
   const AIAssistantPanel({super.key, required this.conversation});
 
@@ -28,8 +28,6 @@ class AIAssistantPanel extends StatefulWidget {
 }
 
 class _AIAssistantPanelState extends State<AIAssistantPanel> {
-  late final ChatReviewController _reviews =
-      context.read<ChatReviewController>();
   late final ChatReviewPlace _place;
 
   /// La conversación se monta la primera vez que se mira y desde ahí sigue
@@ -46,22 +44,16 @@ class _AIAssistantPanelState extends State<AIAssistantPanel> {
     if (saved == null) {
       toolbar.savePanelSession(ToolbarTool.aiAssistant, _place);
     }
-    // El número de la pestaña se lee también desde la conversación.
-    _reviews.attach();
   }
 
-  @override
-  void dispose() {
-    _reviews.detach();
-    super.dispose();
+  void _openChats(ChatReviewSection section) {
+    _place.section = section;
+    context.read<RightToolbarService>().selectAssistantTab(AssistantTab.chats);
   }
 
   @override
   Widget build(BuildContext context) {
     final toolbar = context.watch<RightToolbarService>();
-    final pending = context.select<ChatReviewController, int>(
-      (reviews) => reviews.pendingCount,
-    );
     final urgent = context.select<AgentTodayController, int>(
       (today) => today.urgentCount,
     );
@@ -72,39 +64,35 @@ class _AIAssistantPanelState extends State<AIAssistantPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
+        if (!tab.isPage)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: VbViewTabs<AssistantTab>(
+                value: tab,
+                onChanged: toolbar.selectAssistantTab,
+                tabs: [
+                  VbViewTab(
+                    value: AssistantTab.today,
+                    label: 'Hoy',
+                    count: urgent,
+                  ),
+                  const VbViewTab(
+                    value: AssistantTab.conversation,
+                    label: 'Asistente',
+                  ),
+                ],
               ),
             ),
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: VbViewTabs<AssistantTab>(
-              value: tab,
-              onChanged: toolbar.selectAssistantTab,
-              tabs: [
-                VbViewTab(
-                  value: AssistantTab.today,
-                  label: 'Hoy',
-                  count: urgent,
-                ),
-                const VbViewTab(
-                  value: AssistantTab.conversation,
-                  label: 'Asistente',
-                ),
-                VbViewTab(
-                  value: AssistantTab.chats,
-                  label: 'Claude en los chats',
-                  count: pending,
-                ),
-              ],
-            ),
-          ),
-        ),
         Expanded(
           child: Stack(
             fit: StackFit.expand,
@@ -121,9 +109,12 @@ class _AIAssistantPanelState extends State<AIAssistantPanel> {
                   ),
                 ),
               if (tab == AssistantTab.today) const AgentTodayView(),
+              if (tab == AssistantTab.settings)
+                AIAssistantSettingsView(onOpenChats: _openChats),
               if (tab == AssistantTab.chats)
                 ChatReviewView(
                   place: _place,
+                  showsMode: false,
                   openRoute: context
                       .read<WorkspaceManager>()
                       .pushActiveWorkspace<void>,

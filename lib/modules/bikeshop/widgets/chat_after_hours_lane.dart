@@ -69,12 +69,16 @@ class ChatAfterHoursLane extends StatefulWidget {
     required this.place,
     required this.wide,
     required this.gutter,
+    this.showsMode = true,
     this.now,
   });
 
   final ChatAfterHoursPlace place;
   final bool wide;
   final double gutter;
+
+  /// Si se cambia aquí cómo responde, o ya se hace en los ajustes.
+  final bool showsMode;
 
   /// Costura de pruebas: el reloj con que se arman «hoy» y «mañana».
   final DateTime Function()? now;
@@ -171,6 +175,7 @@ class _ChatAfterHoursLaneState extends State<ChatAfterHoursLane> {
             now: _now,
             wide: wide,
             gutter: gutter,
+            showsMode: widget.showsMode,
             onMode: overview.canEdit && !replies.savingMode ? _setMode : null,
             onFilter: (filter) => setState(() => place.filter = filter),
           ),
@@ -227,6 +232,7 @@ class _Header extends StatelessWidget {
     required this.now,
     required this.wide,
     required this.gutter,
+    required this.showsMode,
     required this.onMode,
     required this.onFilter,
   });
@@ -237,6 +243,7 @@ class _Header extends StatelessWidget {
   final DateTime now;
   final bool wide;
   final double gutter;
+  final bool showsMode;
 
   /// Nulo si la cuenta no puede cambiar el modo, o mientras se guarda.
   final ValueChanged<ChatAfterHoursMode>? onMode;
@@ -262,18 +269,20 @@ class _Header extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: wide
-                ? Row(
-                    children: [
-                      Expanded(child: status),
-                      const SizedBox(width: 24),
-                      SizedBox(width: 380, child: modes),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [modes, const SizedBox(height: 12), status],
-                  ),
+            child: !showsMode
+                ? status
+                : wide
+                    ? Row(
+                        children: [
+                          Expanded(child: status),
+                          const SizedBox(width: 24),
+                          SizedBox(width: 380, child: modes),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [modes, const SizedBox(height: 12), status],
+                      ),
           ),
           const SizedBox(height: 8),
           SingleChildScrollView(

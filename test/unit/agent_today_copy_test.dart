@@ -114,7 +114,6 @@ void main() {
     expect(line.title, 'Responder a Camila');
     expect(_facts(line), '!ayer 13:55 · quedan 3 h · Marca Modelo');
     expect(line.label, 'Sin respuesta desde ayer 13:55');
-    expect(line.quote, '¿Cómo va?');
     expect(line.primary!.action, AgentTodayAction.reply);
     expect(line.secondary!.action, AgentTodayAction.openJob);
   });
@@ -197,8 +196,7 @@ void main() {
       ));
       expect(line.title, 'Camila · Marca Modelo');
       expect(_facts(line),
-          '!Viene hoy · Chat: terminada 10:10 · Tabla: Pendiente · \$16.000');
-      expect(line.quote, 'terminé el servicio');
+          '!viene hoy · Chat: terminada 10:10 · Tabla: Pendiente · \$16.000');
       expect(line.primary!.label, 'Terminar');
       expect(line.primary!.step, JobStepCode.finish);
       expect(line.secondary!.label, 'Ver el chat');
@@ -260,7 +258,7 @@ void main() {
       expect(line.title, 'Subir a \$8.000 el centrado');
       expect(
           _facts(line),
-          '!Viene hoy · Camila · Marca Modelo · \$5.000 → \$8.000 · '
+          '!viene hoy · Camila · Marca Modelo · \$5.000 → \$8.000 · '
           'Chat: terminada 10:10');
       expect(line.money, isNull, reason: 'no es lo que se suma');
       expect(line.primary!.label, 'Cambiar');
@@ -327,13 +325,13 @@ void main() {
     final queued = job('job_workshop', 'COMENZAR', 'approve');
     expect(queued.primary!.label, 'Empezar',
         reason: 'la aprobación que falta la pregunta el mismo paso');
-    expect(_facts(queued), 'En la cola hace 9 días · \$22.000');
+    expect(_facts(queued), 'en la cola hace 9 días · \$22.000');
     expect(
         job('job_workshop', 'EN_CURSO', 'finish').primary!.label, 'Terminar');
     final quote = job('job_diagnose', 'DIAGNOSTICO', 'prepare_quote');
     expect(quote.primary!.label, 'Presupuestar');
     expect(
-        _facts(quote), 'Falta el presupuesto · llegó hace 9 días · \$22.000');
+        _facts(quote), 'falta el presupuesto · llegó hace 9 días · \$22.000');
     expect(job('job_paused', 'EN_PAUSA', 'approve').primary!.label, 'Reanudar');
   });
 
@@ -351,7 +349,7 @@ void main() {
       },
     });
     expect(line.title, 'Transferir a Proveedor');
-    expect(_facts(line), 'Pedido 12 · !lo pidió ayer 10:20');
+    expect(_facts(line), 'pedido 12 · !lo pidió ayer 10:20');
     expect(line.money, 75552);
     expect(line.primary!.action, AgentTodayAction.markPaid);
     expect(line.secondary!.action, AgentTodayAction.openSupplierChat);
@@ -362,8 +360,8 @@ void main() {
           'kind': 'task',
           'task': {'id': 't1', 'title': 'Llamar', 'due': due, 'version': 3},
         });
-    expect(_facts(task('2026-12-15T21:00:00Z')), '!Venció ayer 18:00');
-    expect(_facts(task('2026-12-16T21:00:00Z')), 'Vence hoy 18:00');
+    expect(_facts(task('2026-12-15T21:00:00Z')), '!venció ayer 18:00');
+    expect(_facts(task('2026-12-16T21:00:00Z')), 'vence hoy 18:00');
   });
 
   test('la tarea de una persona que ya se ve hecha trae el dato', () {
@@ -382,9 +380,9 @@ void main() {
           },
         });
     expect(
-        _facts(task('done')), 'Parece hecha · Se compraron tres · el 12 sep');
+        _facts(task('done')), 'parece hecha · Se compraron tres · el 12 sep');
     expect(task('done').primary!.label, 'Listo');
-    expect(_facts(task('gone')), startsWith('Parece que ya no va'));
+    expect(_facts(task('gone')), startsWith('parece que ya no va'));
   });
 
   group('el título de cada parte del día', () {
@@ -440,6 +438,32 @@ void main() {
       ]);
       expect(title(AgentTodayGroup.pickup, today), 'Vienen hoy');
     });
+
+    test('con uno que viene otro día no dice «Vienen hoy»', () {
+      Map<String, Object?> pickup(String id, String from, String to) => {
+            'key': 'job:$id:job_pickup',
+            'kind': 'job_pickup',
+            'group': 'pickup',
+            'job': {'id': id},
+            'visit': _visit(from, to),
+          };
+      final today = day(items: [
+        pickup('j1', '2026-12-16T13:00:00Z', '2026-12-16T16:00:00Z'),
+        pickup('j2', '2026-12-18T13:00:00Z', '2026-12-18T22:00:00Z'),
+      ]);
+      expect(title(AgentTodayGroup.pickup, today), 'Para retirar');
+    });
+  });
+
+  test('si la frase ya nombra a la persona, no se repite debajo', () {
+    AgentTodayLine ask(String title) => _line({
+          'kind': 'ask',
+          'customer': {'name': 'Camila Rojas'},
+          'conversation_id': 'conv',
+          'ask': {'id': 'a1', 'title': title},
+        });
+    expect(_facts(ask('Preguntar a Camila por la dirección')), isEmpty);
+    expect(_facts(ask('Avisar cuando llegue la cadena')), 'Camila');
   });
 
   group('lo que no puede faltar', () {
@@ -494,11 +518,11 @@ void main() {
         'gain': 18000,
       });
       expect(line.title, '4 precios de servicios');
-      expect(_facts(line), 'Por aprobar · +\$18.000 al mes');
+      expect(_facts(line), 'por aprobar · +\$18.000 al mes');
       expect(line.primary!.action, AgentTodayAction.openServicePrices);
       // Poner la lista al día puede no sumar nada.
       expect(_facts(_line({'kind': 'price_review', 'count': 1, 'gain': 0})),
-          'Por aprobar');
+          'por aprobar');
     });
 
     test('lo que se acaba nombra primero lo que ya no queda', () {
@@ -510,7 +534,7 @@ void main() {
       });
       expect(line.title, 'Se acaban 3');
       expect(_facts(line),
-          '!No queda: cámara 27.5, válvula auto · adaptador de válvula');
+          '!no queda: cámara 27.5, válvula auto · adaptador de válvula');
       final low = _line({
         'kind': 'stock_short',
         'group': 'calm',
@@ -518,7 +542,7 @@ void main() {
         'needs': [needs[1]],
       });
       expect(low.title, 'Se acaba 1 cosa');
-      expect(_facts(low), 'Queda poco: cámara 29, válvula francesa');
+      expect(_facts(low), 'queda poco: cámara 29, válvula francesa');
     });
 
     test('los insumos se miran ahí mismo', () {
@@ -643,8 +667,14 @@ void main() {
       expect(line.change!.to, 8000);
       expect(line.change!.amount, 6000, reason: 'son dos');
       expect(line.change!.name, '2 × Centrado');
-      expect(line.facts.where((fact) => fact.money).length, 1,
-          reason: 'la columna ya lo dice');
+      expect(
+        [
+          for (final fact in line.facts)
+            if (fact.money) fact.text,
+        ],
+        ['\$5.000 → \$8.000', 'queda en \$18.000'],
+        reason: 'lo que cambia y en cuánto queda, en el segundo renglón',
+      );
     });
 
     test('sin saber cuánto costaba no se inventa la diferencia', () {

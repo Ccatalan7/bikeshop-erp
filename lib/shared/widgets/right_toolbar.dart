@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../modules/hr/pages/kiosk_mode_page.dart';
 import '../../modules/ai_assistant/services/agent_today_controller.dart';
 import '../../modules/ai_assistant/services/ai_assistant_context_service.dart';
-import '../../modules/ai_assistant/widgets/ai_assistant_model_picker.dart';
+import '../../modules/ai_assistant/widgets/ai_assistant_header_actions.dart';
 import '../../modules/ai_assistant/widgets/ai_assistant_panel.dart';
 import '../../modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import '../../modules/messaging/providers/chat_provider.dart';
@@ -279,7 +279,6 @@ class _RightToolbarState extends State<RightToolbar>
         return AIAssistantPanel(
           conversation: AIChatPanel(
             jobs: useJobsContext ? aiContext.visibleJobs : const [],
-            embedded: true,
             jobsAreCurrentView: useJobsContext,
             jobsScopeLabel:
                 useJobsContext ? aiContext.visibleJobsScopeLabel : null,
@@ -317,12 +316,18 @@ class _RightToolbarState extends State<RightToolbar>
     }
   }
 
-  /// El modelo del asistente se elige en su encabezado, mientras se conversa
-  /// con él: en «Hoy» y en «Claude en los chats» no cambia nada.
-  bool _showsModelPicker(ToolbarTool tool) =>
-      tool == ToolbarTool.aiAssistant &&
-      context.read<RightToolbarService>().assistantTab ==
-          AssistantTab.conversation;
+  /// La página abierta encima del panel de [tool], con su nombre: el
+  /// encabezado la nombra y su flecha vuelve a lo que había debajo.
+  String? _pageTitle(ToolbarTool tool) {
+    if (tool != ToolbarTool.aiAssistant) return null;
+    return switch (context.read<RightToolbarService>().assistantTab) {
+      AssistantTab.settings => 'Ajustes',
+      AssistantTab.chats => 'Claude en los chats',
+      AssistantTab.today || AssistantTab.conversation => null,
+    };
+  }
+
+  void _closePage() => context.read<RightToolbarService>().closeAssistantPage();
 
   Widget _stableToolPanel(ToolbarTool tool) {
     return KeyedSubtree(
@@ -518,6 +523,7 @@ class _RightToolbarState extends State<RightToolbar>
                   appearanceService,
                   railSurface: railSurface,
                   railEdge: railEdge,
+                  panelWidth: currentWidth - _collapsedWidth,
                 )
               : RightToolbarGlassSurface(
                   key: const ValueKey('right-toolbar-collapsed-surface'),
@@ -573,6 +579,8 @@ class _RightToolbarState extends State<RightToolbar>
   Widget _buildCompactWorkspace(ToolbarTool tool) {
     final theme = Theme.of(context);
     final presentation = tool.toolbarPresentation;
+    final pageTitle = _pageTitle(tool);
+    final back = pageTitle == null ? _close : _closePage;
 
     // Esta herramienta ocupa toda la pantalla compacta: tapa el `AppBar` de
     // `MainLayout`, que era el único que declaraba el estilo de la barra de
@@ -589,7 +597,7 @@ class _RightToolbarState extends State<RightToolbar>
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close();
+        if (!didPop) back();
       },
       child: Semantics(
         container: true,
@@ -607,7 +615,7 @@ class _RightToolbarState extends State<RightToolbar>
                   Container(
                     key: const ValueKey('right-toolbar-compact-header'),
                     height: 56,
-                    padding: const EdgeInsets.only(left: 4, right: 12),
+                    padding: const EdgeInsets.only(left: 4, right: 8),
                     decoration: BoxDecoration(
                       border: Border(
                         bottom: BorderSide(
@@ -620,7 +628,7 @@ class _RightToolbarState extends State<RightToolbar>
                         IconButton(
                           key: const ValueKey('right-toolbar-compact-back'),
                           tooltip: 'Volver',
-                          onPressed: _close,
+                          onPressed: back,
                           icon: const Icon(Icons.arrow_back),
                         ),
                         const SizedBox(width: 4),
@@ -628,7 +636,7 @@ class _RightToolbarState extends State<RightToolbar>
                           child: Semantics(
                             header: true,
                             child: Text(
-                              presentation.title,
+                              pageTitle ?? presentation.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
@@ -637,8 +645,11 @@ class _RightToolbarState extends State<RightToolbar>
                             ),
                           ),
                         ),
-                        if (_showsModelPicker(tool))
-                          const AIAssistantModelPicker(),
+                        if (tool == ToolbarTool.aiAssistant &&
+                            pageTitle == null)
+                          AIAssistantHeaderActions(
+                            room: MediaQuery.sizeOf(context).width,
+                          ),
                       ],
                     ),
                   ),
@@ -704,7 +715,9 @@ class _RightToolbarState extends State<RightToolbar>
     AppearanceService appearanceService, {
     required Color railSurface,
     required Color railEdge,
+    required double panelWidth,
   }) {
+    final pageTitle = _pageTitle(tool);
     final panelBorderColor = theme.colorScheme.outlineVariant;
     final panelSurface = theme.brightness == Brightness.dark
         ? theme.colorScheme.surfaceContainerHigh
@@ -723,18 +736,26 @@ class _RightToolbarState extends State<RightToolbar>
           ),
           child: Row(
             children: [
-              _buildToolIcon(
-                theme,
-                tool,
-                chatProvider,
-                iconSize: 18,
-                iconColor: theme.colorScheme.primary,
-                badgeBorderColor: panelSurface,
-              ),
+              if (pageTitle == null)
+                _buildToolIcon(
+                  theme,
+                  tool,
+                  chatProvider,
+                  iconSize: 18,
+                  iconColor: theme.colorScheme.primary,
+                  badgeBorderColor: panelSurface,
+                )
+              else
+                _PanelHeaderIconButton(
+                  key: const ValueKey('right-toolbar-page-back'),
+                  icon: Icons.arrow_back,
+                  tooltip: 'Volver',
+                  onPressed: _closePage,
+                ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  tool.toolbarPresentation.title,
+                  pageTitle ?? tool.toolbarPresentation.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -742,10 +763,8 @@ class _RightToolbarState extends State<RightToolbar>
                   ),
                 ),
               ),
-              if (_showsModelPicker(tool)) ...<Widget>[
-                const AIAssistantModelPicker(),
-                const SizedBox(width: 4),
-              ],
+              if (tool == ToolbarTool.aiAssistant && pageTitle == null)
+                AIAssistantHeaderActions(room: panelWidth),
               if (tool == ToolbarTool.performance)
                 _PanelHeaderIconButton(
                   icon: Icons.push_pin_outlined,
@@ -909,6 +928,7 @@ class _RightToolbarState extends State<RightToolbar>
 /// el resto de los botones de icono (uno solo en el árbol accesible).
 class _PanelHeaderIconButton extends StatelessWidget {
   const _PanelHeaderIconButton({
+    super.key,
     required this.icon,
     required this.tooltip,
     required this.onPressed,

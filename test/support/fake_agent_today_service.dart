@@ -43,13 +43,30 @@ class FakeAgentTodayService implements AgentTodayService {
           'group': 'first',
           'customer': {'id': 'c1', 'name': 'Camila Rojas'},
           'conversation_id': 'conv-1',
-          'job': {'id': 'job-1', 'number': 'PG-00101', 'bike': 'Marca Uno'},
+          'job': {
+            'id': 'job-1',
+            'number': 'PG-00101',
+            'bike': 'Marca Uno',
+            'total': 21000,
+          },
           'ask': {
             'id': 'a1',
             'title': 'Agregar caliper a PG-00101',
-            'quote': 'con el caliper queda en 30',
             'lines': [
               {'nombre': 'Caliper', 'cantidad': 1, 'precio': 9000},
+            ],
+            'total_after': 30000,
+            'messages': [
+              {
+                'text': 'con el caliper queda en 30',
+                'at': '2026-12-15T21:56:00Z',
+                'by': 'Ana',
+              },
+              {
+                'text': 'dale',
+                'at': '2026-12-15T21:58:00Z',
+                'from_customer': true,
+              },
             ],
           },
         },

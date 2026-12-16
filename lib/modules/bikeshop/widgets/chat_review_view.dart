@@ -72,9 +72,19 @@ class ChatReviewPlace {
 /// Es una sola vista para la pestaña del Asistente IA de la barra derecha y
 /// para la página `/taller/claude`: se acomoda al ancho que le den.
 class ChatReviewView extends StatefulWidget {
-  const ChatReviewView({super.key, this.place, this.openRoute, this.now});
+  const ChatReviewView({
+    super.key,
+    this.place,
+    this.openRoute,
+    this.showsMode = true,
+    this.now,
+  });
 
   final ChatReviewPlace? place;
+
+  /// En la barra el modo se cambia en los ajustes del asistente, de donde se
+  /// llega aquí: no va dos veces.
+  final bool showsMode;
 
   /// Cómo se abre un trabajo, y cuándo se volvió de él. La página lo empuja
   /// en su navegador; la barra, que vive fuera de él, lo da.
@@ -214,6 +224,7 @@ class _ChatReviewViewState extends State<ChatReviewView> {
                     place: _place.afterHours,
                     wide: wide,
                     gutter: gutter,
+                    showsMode: widget.showsMode,
                     now: widget.now,
                   ),
               },
@@ -289,6 +300,7 @@ class _ChatReviewViewState extends State<ChatReviewView> {
                 now: _now,
                 wide: wide,
                 gutter: gutter,
+                showsMode: widget.showsMode,
                 onMode: overview.canEdit ? _setMode : null,
                 onFilter: (filter) => setState(() => _place.filter = filter),
               ),
@@ -416,6 +428,7 @@ class _Header extends StatelessWidget {
     required this.now,
     required this.wide,
     required this.gutter,
+    required this.showsMode,
     required this.onMode,
     required this.onFilter,
   });
@@ -426,6 +439,7 @@ class _Header extends StatelessWidget {
   final DateTime now;
   final bool wide;
   final double gutter;
+  final bool showsMode;
 
   /// Nulo si la cuenta no puede cambiar el modo.
   final ValueChanged<ChatReviewMode>? onMode;
@@ -456,7 +470,9 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (wide)
+                if (!showsMode)
+                  status
+                else if (wide)
                   Row(
                     children: [
                       Expanded(child: status),

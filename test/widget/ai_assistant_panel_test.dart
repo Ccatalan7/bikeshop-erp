@@ -4,16 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_context_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/ai_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
-import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_model_picker.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_settings_view.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/chat_review_controller.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/chat_review_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/chat_review_view.dart';
 import 'package:vinabike_erp/modules/crm/models/crm_models.dart';
 import 'package:vinabike_erp/modules/crm/services/customer_service.dart';
@@ -40,9 +43,9 @@ import '../support/fake_agent_today_service.dart';
 import '../support/fake_chat_review_service.dart';
 import '../support/real_fonts.dart';
 
-/// «claude en los chats debería estar disponible como un tab del asistente de
-/// IA de right toolbar» (dueño, 2026-12-10). Se prueba con la barra derecha
-/// real, en el escritorio y en el teléfono.
+/// El Asistente IA en la barra derecha real, en el escritorio y en el teléfono:
+/// sus dos pestañas, y las dos páginas que se abren encima y vuelven: los
+/// ajustes y lo que Claude hizo en los chats (dueño, 2026-12-16).
 class _Chats extends ChatProvider {
   static Conversation _chat(String number) => Conversation(
         id: 'conv-$number',
@@ -98,6 +101,12 @@ class _Chats extends ChatProvider {
   }) {}
 }
 
+/// Sabe conversar un reporte, como el motor de la app publicada.
+class _Engine extends AIAssistantService {
+  @override
+  bool get supportsProblemReports => true;
+}
+
 class _Customers extends CustomerService {
   _Customers() : super(DatabaseService(), TenantService());
 
@@ -146,7 +155,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final session = await boundAiSession();
+    final session = await boundAiSession(engineFactory: _Engine.new);
     final appearance = AppearanceService();
     toolbar = RightToolbarService();
     workspaces = WorkspaceManager(sessionIdentity: 'panel-test');
@@ -271,9 +280,25 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openChats(WidgetTester tester) async {
+  final settings = find.byKey(const ValueKey('ai-assistant-settings-chip'));
+  final agreements = find.byKey(const ValueKey('ai-settings-agreements'));
+  final section = find.byKey(
+    Key('vb-view-tab-${ChatReviewSection.agreements}'),
+  );
+
+  Future<void> openSettings(WidgetTester tester) async {
     await openAssistant(tester);
-    await tester.tap(tab(AssistantTab.chats));
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openChats(WidgetTester tester) async {
+    await openSettings(tester);
+    final open =
+        find.descendant(of: agreements, matching: find.text('Acuerdos'));
+    await tester.ensureVisible(open);
+    await tester.pumpAndSettle();
+    await tester.tap(open);
     await tester.pumpAndSettle();
   }
 
@@ -292,7 +317,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('es una pestaña del Asistente IA, con lo que falta por revisar',
+  testWidgets('dos pestañas, y los ajustes y los chats se abren encima',
       (tester) async {
     await pump(tester);
     expect(service.loads, 0, reason: 'con la barra cerrada no se lee nada');
@@ -301,44 +326,43 @@ void main() {
     await openAssistant(tester);
     expect(find.byType(AgentTodayView), findsOneWidget);
     expect(find.byType(AIChatPanel), findsNothing);
-    expect(find.byType(AIAssistantModelPicker), findsNothing);
     expect(
       find.descendant(of: tab(AssistantTab.today), matching: find.text('Hoy')),
       findsOneWidget,
     );
-
-    await tester.tap(tab(AssistantTab.conversation));
-    await tester.pumpAndSettle();
-    expect(find.byType(AgentTodayView), findsNothing);
-    expect(find.byType(AIChatPanel), findsOneWidget);
-    expect(find.byType(AIAssistantModelPicker), findsOneWidget);
-    expect(find.byType(ChatReviewView), findsNothing);
     expect(
       find.descendant(
           of: tab(AssistantTab.conversation), matching: find.text('Asistente')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-          of: tab(AssistantTab.chats),
-          matching: find.text('Claude en los chats')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: tab(AssistantTab.chats), matching: find.text('1')),
-      findsOneWidget,
-      reason: 'una acción por revisar',
-    );
+    expect(find.text('Claude en los chats'), findsNothing);
+    expect(service.loads, 0, reason: 'los chats se leen al mirarlos');
+    expect(settings, findsOneWidget, reason: 'también en «Hoy»');
 
-    await tester.tap(tab(AssistantTab.chats));
+    await tester.tap(tab(AssistantTab.conversation));
     await tester.pumpAndSettle();
-    expect(find.byType(ChatReviewView), findsOneWidget);
-    expect(find.byType(AIChatPanel), findsNothing);
-    expect(find.byType(AIAssistantModelPicker), findsNothing,
-        reason: 'el modelo del asistente no cambia nada aquí');
+    expect(find.byType(AgentTodayView), findsNothing);
+    expect(find.byType(AIChatPanel), findsOneWidget);
+    expect(settings, findsOneWidget);
+
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    expect(find.byType(AIAssistantSettingsView), findsOneWidget);
+    expect(tab(AssistantTab.today), findsNothing, reason: 'es una página');
+    expect(settings, findsNothing);
     for (final label in ['Actúa solo', 'Sólo propone', 'Apagado']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    expect(find.text('1 por revisar'), findsOneWidget);
+
+    await tester
+        .tap(find.descendant(of: agreements, matching: find.text('Acuerdos')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatReviewView), findsOneWidget);
+    expect(find.text('Claude en los chats'), findsOneWidget,
+        reason: 'el encabezado la nombra');
+    expect(find.text('Sólo propone'), findsNothing,
+        reason: 'el modo está en los ajustes');
     expect(find.text('Revisando'), findsOneWidget);
     for (final value in ChatReviewFilter.values) {
       expect(filter(value), findsOneWidget, reason: value.label);
@@ -348,12 +372,95 @@ void main() {
     expect(location(), '/', reason: 'nada se mueve detrás');
     expect(tester.takeException(), isNull);
 
-    // La barra se cierra y se abre: sigue en la pestaña.
+    // La barra se cierra y se abre: sigue en la página.
     toolbar.close();
     await tester.pumpAndSettle();
     toolbar.toggleTool(ToolbarTool.aiAssistant);
     await unfold(tester);
     expect(find.byType(ChatReviewView), findsOneWidget);
+
+    // «Volver» deshace el camino: los ajustes, y la pestaña de antes.
+    final back = find.byTooltip('Volver');
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.byType(AIAssistantSettingsView), findsOneWidget);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.byType(AIChatPanel), findsOneWidget);
+    expect(back, findsNothing);
+  });
+
+  testWidgets('cerrada en los ajustes, vuelve a abrir donde se estaba',
+      (tester) async {
+    await pump(tester);
+    await openSettings(tester);
+    toolbar.close();
+    await tester.pumpAndSettle();
+    await openAssistant(tester);
+    expect(find.byType(AgentTodayView), findsOneWidget);
+    expect(find.byType(AIAssistantSettingsView), findsNothing);
+  });
+
+  testWidgets('el modo se cambia en los ajustes, y si falla se dice',
+      (tester) async {
+    await pump(tester);
+    await openSettings(tester);
+    await tester.tap(find.text('Sólo propone'));
+    await tester.pumpAndSettle();
+    expect(service.modes, [ChatReviewMode.shadow]);
+
+    service.modeError = StateError('sin red');
+    await tester.tap(find.text('Apagado'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(reviews.mode, ChatReviewMode.shadow, reason: 'queda como estaba');
+  });
+
+  testWidgets('quien no administra ve cómo trabaja, sin poder cambiarlo',
+      (tester) async {
+    service = FakeChatReviewService(mode: 'shadow', canEdit: false);
+    await pump(tester);
+    await openSettings(tester);
+    expect(
+      find.descendant(of: agreements, matching: find.text('Sólo propone')),
+      findsOneWidget,
+    );
+    expect(find.text('Actúa solo'), findsNothing);
+  });
+
+  testWidgets('la bandera reporta desde cualquier parte y devuelve lo de antes',
+      (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'ERP',
+      packageName: 'com.example.erp',
+      version: '1.0.73',
+      buildNumber: '61',
+      buildSignature: '',
+    );
+    await pump(tester);
+    await openConversation(tester);
+    await tester.enterText(message, 'cuánto vendimos');
+    final session = tester
+        .element(find.byType(AIChatPanel))
+        .read<AIAssistantSessionService>();
+    final before = session.transcript.length;
+
+    await tester.tap(tab(AssistantTab.today));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Reportar un problema'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AIChatPanel), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-report-mode-strip')), findsOneWidget);
+    expect(session.reportContext!.appVersion, '1.0.73+61');
+    expect(session.transcript, isEmpty, reason: 'el reporte parte de cero');
+
+    await tester.tap(find.byTooltip('Salir del reporte'));
+    await tester.pumpAndSettle();
+    expect(session.isReporting, isFalse);
+    expect(session.transcript, hasLength(before),
+        reason: 'un toque de más no borra la conversación');
+    expect(
+        tester.widget<TextField>(message).controller!.text, 'cuánto vendimos');
   });
 
   testWidgets('cambiar de pestaña no borra lo que se estaba escribiendo',
@@ -362,9 +469,9 @@ void main() {
     await openConversation(tester);
     await tester.enterText(message, 'cuánto vendimos');
 
-    await tester.tap(tab(AssistantTab.chats));
+    await tester.tap(settings);
     await tester.pumpAndSettle();
-    await tester.tap(tab(AssistantTab.conversation));
+    await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     expect(
         tester.widget<TextField>(message).controller!.text, 'cuánto vendimos');
@@ -394,7 +501,7 @@ void main() {
     expect(service.commands, ['apply:doubt']);
     expect(inRow('doubt', 'Registrada'), findsOneWidget);
     expect(
-      find.descendant(of: tab(AssistantTab.chats), matching: find.text('1')),
+      find.descendant(of: section, matching: find.text('1')),
       findsNothing,
       reason: 'ya no queda nada por revisar',
     );
@@ -491,8 +598,32 @@ void main() {
   group('en el teléfono', () {
     const phone = Size(390, 844);
 
-    testWidgets('el chat se abre y «atrás» vuelve a la pestaña',
+    testWidgets('«atrás» sale de la página antes que de la herramienta',
         (tester) async {
+      await pump(tester, size: phone);
+      await openChats(tester);
+      expect(find.text('Claude en los chats'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AIAssistantSettingsView), findsOneWidget);
+      expect(find.text('Ajustes'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AgentTodayView), findsOneWidget);
+      for (final target in [
+        settings,
+        find.byTooltip('Reportar un problema'),
+        tab(AssistantTab.today),
+        tab(AssistantTab.conversation),
+      ]) {
+        expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(toolbar.activeTool, isNull);
+    });
+
+    testWidgets('el chat se abre y «atrás» vuelve a la lista', (tester) async {
       await pump(tester, size: phone);
       await openChats(tester);
       await tester.tap(inRow('yes', 'Ver en el chat'));
@@ -584,8 +715,8 @@ void main() {
       await pump(tester, size: phone);
       await openChats(tester);
       for (final target in [
-        tab(AssistantTab.conversation),
-        tab(AssistantTab.chats),
+        section,
+        find.byTooltip('Volver'),
         for (final value in ChatReviewFilter.values) filter(value),
       ]) {
         expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
@@ -630,6 +761,17 @@ void main() {
         await pump(tester, brightness: brightness);
         await openChats(tester);
         expect(tester.takeException(), isNull, reason: '$width $brightness');
+        // Y el encabezado con sus ajustes y su bandera.
+        for (final value in [
+          AssistantTab.settings,
+          AssistantTab.conversation,
+          AssistantTab.today,
+        ]) {
+          toolbar.selectAssistantTab(value);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$width $value');
+        }
+        expect(settings, findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       }
     }

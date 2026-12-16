@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:vinabike_erp/dev/agent_input.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_chat_bubble.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/ai_assistant_session_harness.dart';
 
@@ -28,9 +30,9 @@ void main() {
       addTearDown(session.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          theme: ThemeData(
+          theme: AppTheme.resolve(
+            preset: AppearancePresets.vinabike,
             brightness: brightness,
-            useMaterial3: true,
           ),
           home: Scaffold(
             body: SizedBox(
@@ -40,7 +42,6 @@ void main() {
                 session,
                 const AIChatPanel(
                   jobs: [],
-                  embedded: true,
                 ),
               ),
             ),
@@ -53,17 +54,18 @@ void main() {
       final bubbleFinder = find.byKey(bubbleKey);
       expect(bubbleFinder, findsOneWidget);
 
-      // Desde el lienzo de pantallazos (2026-12-12) la respuesta va sin
-      // burbuja, sobre el fondo del panel: su texto se lee contra ese fondo.
-      final bubble = tester.widget<Container>(bubbleFinder);
-      expect(bubble.decoration, isNull);
-      final scheme = Theme.of(tester.element(bubbleFinder)).colorScheme;
-      final ground =
-          Theme.of(tester.element(bubbleFinder)).scaffoldBackgroundColor;
-      expect(
-        _contrastRatio(scheme.onSurface, ground),
-        greaterThanOrEqualTo(4.5),
-      );
+      // La respuesta va en su tarjeta sobre el fondo del panel (2026-12-16);
+      // con qué modelo se contestó, directo sobre ese fondo.
+      final theme = Theme.of(tester.element(bubbleFinder));
+      final scheme = theme.colorScheme;
+      final ground = theme.scaffoldBackgroundColor;
+      expect(scheme.surface, isNot(ground), reason: 'se distingue del fondo');
+      for (final (ink, paper) in [
+        (scheme.onSurface, scheme.surface),
+        (scheme.onSurfaceVariant, ground),
+      ]) {
+        expect(_contrastRatio(ink, paper), greaterThanOrEqualTo(4.5));
+      }
       expect(tester.takeException(), isNull);
     }
   });
@@ -83,7 +85,6 @@ void main() {
               session,
               const AIChatPanel(
                 jobs: [],
-                embedded: true,
               ),
             ),
           ),

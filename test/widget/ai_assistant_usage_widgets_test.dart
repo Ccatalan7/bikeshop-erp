@@ -6,15 +6,18 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_context_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_turn_engine.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_usage_repository.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_service.dart';
-import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_model_picker.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_header_actions.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_panel.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/chat_review_controller.dart';
 import 'package:vinabike_erp/modules/crm/services/customer_service.dart';
 import 'package:vinabike_erp/modules/inventory/services/inventory_service.dart';
 import 'package:vinabike_erp/modules/purchases/services/purchase_service.dart';
@@ -26,6 +29,8 @@ import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/ai_assistant_session_harness.dart';
+import '../support/fake_agent_today_service.dart';
+import '../support/fake_chat_review_service.dart';
 
 const _runId = '22222222-2222-4222-8222-222222222222';
 
@@ -178,21 +183,15 @@ void main() {
     );
   });
 
-  Future<AIAssistantSessionService> pumpPanel(
-    WidgetTester tester, {
-    required _FakeUsage usage,
-    required _GatewayLikeEngine engine,
-    String role = 'owner',
-    Map<String, bool> permissions = const {'manage_users': true},
+  /// El encabezado de la barra en chico y el panel de verdad debajo.
+  Future<void> pumpAround(
+    WidgetTester tester,
+    AIAssistantSessionService session, {
     Brightness brightness = Brightness.light,
   }) async {
-    final session = await boundAiSession(
-      role: role,
-      permissions: permissions,
-      engineFactory: () => engine,
-      usageRepositoryFactory: () => usage,
-    );
-    addTearDown(session.dispose);
+    tester.view.physicalSize = const Size(1000, 1500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -208,6 +207,14 @@ void main() {
           ChangeNotifierProvider<RightToolbarService>(
             create: (_) => RightToolbarService(),
           ),
+          ChangeNotifierProvider<AgentTodayController>(
+            create: (_) =>
+                AgentTodayController(service: FakeAgentTodayService()),
+          ),
+          ChangeNotifierProvider<ChatReviewController>(
+            create: (_) =>
+                ChatReviewController(service: FakeChatReviewService()),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.resolve(
@@ -215,11 +222,21 @@ void main() {
             brightness: brightness,
           ),
           home: const Scaffold(
-            appBar: _PickerBar(),
             body: SizedBox(
               width: 420,
-              height: 820,
-              child: AIChatPanel(jobs: [], embedded: true),
+              child: Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: AIAssistantHeaderActions(room: 420),
+                  ),
+                  Expanded(
+                    child: AIAssistantPanel(
+                      conversation: AIChatPanel(jobs: []),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -227,7 +244,36 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+  }
+
+  Future<AIAssistantSessionService> pumpPanel(
+    WidgetTester tester, {
+    required _FakeUsage usage,
+    required _GatewayLikeEngine engine,
+    String role = 'owner',
+    Map<String, bool> permissions = const {'manage_users': true},
+    Brightness brightness = Brightness.light,
+  }) async {
+    final session = await boundAiSession(
+      role: role,
+      permissions: permissions,
+      engineFactory: () => engine,
+      usageRepositoryFactory: () => usage,
+    );
+    addTearDown(session.dispose);
+    await pumpAround(tester, session, brightness: brightness);
     return session;
+  }
+
+  final chip = find.byKey(const ValueKey('ai-assistant-settings-chip'));
+  Finder onChip(String text) => find.descendant(
+        of: chip,
+        matching: find.text(text, findRichText: true),
+      );
+
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
   }
 
   for (final brightness in Brightness.values) {
@@ -242,21 +288,27 @@ void main() {
         brightness: brightness,
       );
 
+      expect(onChip(r'Opus 5.5 · US$150,00'), findsOneWidget);
+      await openSettings(tester);
       expect(find.byKey(const ValueKey('ai-credit-meter')), findsOneWidget);
-      expect(find.text(r'quedan US$150,00'), findsOneWidget);
+      expect(find.text(r'Quedan US$150,00'), findsOneWidget);
       expect(find.text(r'de US$200,00'), findsOneWidget);
-      expect(
-        find.text(
-            r'Ciclo 25 dic – 24 ene · nuevo crédito de US$200,00 el 25 ene'),
-        findsOneWidget,
-      );
+      expect(find.text(r'US$200,00 más el 25 ene'), findsOneWidget);
       expect(find.byKey(const ValueKey('ai-credit-details')), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('ai-credit-meter')));
+      await tester.tap(find.byKey(const ValueKey('ai-credit-toggle')));
       await tester.pumpAndSettle();
-      expect(find.text('Claude en los chats'), findsOneWidget);
-      expect(find.text('Correos, documentos y fichas'), findsOneWidget);
-      expect(find.text(r'US$50,00'), findsOneWidget, reason: 'the total');
+      final details = find.byKey(const ValueKey('ai-credit-details'));
+      for (final text in [
+        'Asistente',
+        'Claude en los chats',
+        'Correos, documentos y fichas',
+        r'US$50,00',
+      ]) {
+        expect(find.descendant(of: details, matching: find.text(text)),
+            findsOneWidget,
+            reason: text);
+      }
 
       await tester.ensureVisible(
         find.byKey(const ValueKey('ai-credit-anchor-edit')),
@@ -273,9 +325,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('ai-credit-anchor-save')));
       await tester.pumpAndSettle();
       expect(usage.anchors, [98.6]);
-      expect(find.text(r'quedan US$98,60'), findsOneWidget);
-      expect(find.textContaining('Desde el saldo de la Consola del 5 dic'),
-          findsOneWidget);
+      expect(find.text(r'Quedan US$98,60'), findsOneWidget);
+      expect(find.textContaining('Con el saldo del 5 dic'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ai-credit-anchor-input')), findsNothing,
+          reason: 'guardado, se cierra');
     });
   }
 
@@ -292,40 +345,9 @@ void main() {
       usageRepositoryFactory: () => usage,
     );
     addTearDown(session.dispose);
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<AIAssistantSessionService>.value(
-            value: session,
-          ),
-          ChangeNotifierProvider<AIAssistantContextService>(
-            create: (_) => AIAssistantContextService(),
-          ),
-          ChangeNotifierProvider<WorkspaceManager>(
-            create: (_) => WorkspaceManager(),
-          ),
-          ChangeNotifierProvider<RightToolbarService>(
-            create: (_) => RightToolbarService(),
-          ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.resolve(
-            preset: AppearancePresets.all.first,
-            brightness: Brightness.light,
-          ),
-          home: const Scaffold(
-            appBar: _PickerBar(),
-            body: SizedBox(
-              width: 420,
-              height: 820,
-              child: AIChatPanel(jobs: [], embedded: true),
-            ),
-          ),
-        ),
-      ),
-    );
+    await pumpAround(tester, session);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('ai-credit-meter')), findsNothing);
+    expect(chip, findsNothing);
 
     await session.synchronize(
       authUserId: 'user-test',
@@ -336,14 +358,7 @@ void main() {
       resolveTenantId: () async => 'tenant-test',
     );
     await tester.pumpAndSettle();
-    expect(find.text(r'quedan US$150,00'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('ai-model-picker')),
-        matching: find.text('Opus 5.5'),
-      ),
-      findsOneWidget,
-    );
+    expect(onChip(r'Opus 5.5 · US$150,00'), findsOneWidget);
   });
 
   testWidgets('a mechanic never sees the credit', (tester) async {
@@ -354,7 +369,12 @@ void main() {
       role: 'mechanic',
       permissions: const {},
     );
+    await tester.pumpAndSettle();
+    expect(onChip('Opus 5.5'), findsOneWidget, reason: 'sólo el modelo');
+    await openSettings(tester);
+    expect(find.byKey(const ValueKey('ai-model-option-deep')), findsOneWidget);
     expect(find.byKey(const ValueKey('ai-credit-meter')), findsNothing);
+    expect(find.textContaining('Crédito'), findsNothing);
   });
 
   testWidgets(
@@ -373,13 +393,13 @@ void main() {
       )),
       engine: _GatewayLikeEngine(),
     );
+    await tester.pumpAndSettle();
+    expect(onChip('Opus 5.5'), findsOneWidget, reason: 'sin saldo, no inventa');
+    await openSettings(tester);
     expect(find.text(r'US$0,02 gastados'), findsOneWidget);
-    expect(find.textContaining('quedan'), findsNothing);
+    expect(find.textContaining('Quedan'), findsNothing);
     expect(
-      find.text('Desde el 4 dic, 23:57 · el saldo exacto desde el 25 dic o al '
-          'anotar el de la Consola'),
-      findsOneWidget,
-    );
+        find.text('Desde el 4 dic, 23:57 · saldo sin anotar'), findsOneWidget);
   });
 
   testWidgets(
@@ -403,26 +423,28 @@ void main() {
     });
     final usage = _FakeUsage(status);
     await pumpPanel(tester, usage: usage, engine: _GatewayLikeEngine());
-    expect(find.text(r'quedan US$45,00'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(onChip(r'Opus 5.5 · US$45,00'), findsOneWidget);
+    await openSettings(tester);
+    expect(find.text(r'Quedan US$45,00'), findsOneWidget);
     expect(find.text(r'de US$60,00 este mes'), findsOneWidget);
     expect(
-      find.textContaining('Tope del espacio, se reinicia el '
+      find.text('Se reinicia el '
           '${formatComeback(DateTime.utc(2027).toLocal())}'),
       findsOneWidget,
     );
-    expect(
-        find.textContaining('el crédito del plan, exacto desde el '
-            '${formatShortDate(DateTime.parse('2026-12-25T03:00:00Z').toLocal())}'),
-        findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('ai-credit-meter')));
+    await tester.tap(find.byKey(const ValueKey('ai-credit-toggle')));
     await tester.pumpAndSettle();
     final cap = find.byKey(const ValueKey('ai-credit-cap'));
     await tester.ensureVisible(cap);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: cap, matching: find.text(r'US$60,00')),
+        findsOneWidget);
     expect(
         find.descendant(
-            of: cap,
-            matching: find.textContaining(r'Diciembre: US$15,00 de US$60,00')),
+            of: find.byKey(const ValueKey('ai-credit-anchor')),
+            matching: find.text('Sin anotar')),
         findsOneWidget);
     await tester
         .ensureVisible(find.byKey(const ValueKey('ai-credit-cap-edit')));
@@ -456,10 +478,12 @@ void main() {
     });
     await pumpPanel(tester,
         usage: _FakeUsage(status), engine: _GatewayLikeEngine());
-    expect(find.text('tope del mes alcanzado'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(onChip('Opus 5.5 · Sin crédito'), findsOneWidget);
+    await openSettings(tester);
+    expect(find.text('Tope del mes alcanzado'), findsOneWidget);
     expect(
-      find.textContaining('Claude no contesta hasta el '
-          '${formatComeback(DateTime.utc(2027).toLocal())}'),
+      find.text('Vuelve el ${formatComeback(DateTime.utc(2027).toLocal())}'),
       findsOneWidget,
     );
   });
@@ -472,15 +496,7 @@ void main() {
     final session = await pumpPanel(tester, usage: usage, engine: engine);
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('ai-model-picker')),
-        matching: find.text('Opus 5.5'),
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('ai-model-picker')));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     expect(
         find.text(r'US$2 entrada · US$10 salida por millón'), findsOneWidget);
     for (final choice in AIAssistantModelChoice.values) {
@@ -488,21 +504,23 @@ void main() {
           findsOneWidget,
           reason: 'the server offers ${choice.name}');
     }
-    expect(find.text('Fable 5.2'), findsOneWidget);
-    expect(find.text('Haiku 5.5'), findsOneWidget);
+    expect(find.text('Fable 5.2  El más capaz', findRichText: true),
+        findsOneWidget);
+    expect(find.text('Haiku 5.5  El más barato', findRichText: true),
+        findsOneWidget);
     expect(find.text(r'US$0,10 entrada · US$0,50 salida por millón'),
         findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ai-model-option-fast')));
     await tester.pumpAndSettle();
     expect(session.modelChoice, AIAssistantModelChoice.fast);
     expect(usage.saved, [AIAssistantModelChoice.fast]);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('ai-model-picker')),
-        matching: find.text('Sonnet 5.5'),
-      ),
-      findsOneWidget,
-    );
+    final toolbar = tester
+        .element(find.byType(AIAssistantPanel))
+        .read<RightToolbarService>();
+    expect(toolbar.closeAssistantPage(), isTrue);
+    toolbar.selectAssistantTab(AssistantTab.conversation);
+    await tester.pumpAndSettle();
+    expect(onChip(r'Sonnet 5.5 · US$150,00'), findsOneWidget);
 
     unawaited(session.send(
       '¿Cuánto vendimos ayer?',
@@ -514,20 +532,4 @@ void main() {
     expect(engine.choices, [AIAssistantModelChoice.fast]);
     expect(find.text(r'Sonnet 5.5 · US$0,02'), findsOneWidget);
   });
-}
-
-/// The toolbar header in miniature: the picker lives in the panel's header.
-class _PickerBar extends StatelessWidget implements PreferredSizeWidget {
-  const _PickerBar();
-
-  @override
-  Size get preferredSize => const Size.fromHeight(44);
-
-  @override
-  Widget build(BuildContext context) {
-    return AppBar(
-      title: const Text('Asistente IA'),
-      actions: const <Widget>[AIAssistantModelPicker(), SizedBox(width: 8)],
-    );
-  }
 }

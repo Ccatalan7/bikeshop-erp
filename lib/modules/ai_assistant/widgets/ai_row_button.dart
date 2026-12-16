@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/themes/vinabike_theme_roles.dart';
+
 /// La letra de los botones del asistente. Un `TextStyle` suelto en
 /// `styleFrom` pierde la fuente del tema: se parte de la de los botones.
 TextStyle? aiButtonText(BuildContext context, double size, FontWeight weight) =>
@@ -10,6 +12,9 @@ TextStyle? aiButtonText(BuildContext context, double size, FontWeight weight) =>
 
 /// El botón al final de un renglón: el paso que sigue, en «Hoy» y en las
 /// tarjetas del chat.
+///
+/// En una lista lleva [width]: todos miden lo mismo y terminan en la misma
+/// línea, diga lo que diga cada uno (dueño, 2026-12-16).
 class AIRowButton extends StatelessWidget {
   const AIRowButton({
     super.key,
@@ -18,18 +23,43 @@ class AIRowButton extends StatelessWidget {
     required this.touch,
     required this.semanticLabel,
     required this.onPressed,
+    this.width,
+    this.background,
+    this.foreground,
   });
+
+  /// El ancho de la columna de botones de una lista.
+  static const double columnWidth = 106;
+
+  /// El relleno: se ve también sobre la fila con el mouse encima.
+  static Color fillOf(ColorScheme scheme) => Color.lerp(
+        scheme.surfaceContainerHigh,
+        scheme.surfaceContainerHighest,
+        0.6,
+      )!;
 
   final String label;
   final bool busy;
   final bool touch;
   final String semanticLabel;
   final VoidCallback onPressed;
+  final double? width;
+
+  /// Sobre una superficie que no es la de la página.
+  final Color? background;
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final ink = foreground ?? scheme.onSurface;
+    final fill = background ?? fillOf(scheme);
     final action = busy ? null : onPressed;
+    // Con letra grande crece la columna entera, no un botón.
+    final column = width == null
+        ? null
+        : MediaQuery.textScalerOf(context).scale(width!).clamp(width!, 168.0);
+    final body = AIButtonBody(label: label, busy: busy, color: ink);
     return Semantics(
       container: true,
       button: true,
@@ -37,20 +67,47 @@ class AIRowButton extends StatelessWidget {
       label: semanticLabel,
       onTap: action,
       excludeSemantics: true,
-      child: OutlinedButton(
+      child: FilledButton(
         onPressed: action,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.onSurface,
-          side: BorderSide(color: scheme.outlineVariant),
-          minimumSize: Size(0, touch ? 48 : 34),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: EdgeInsets.symmetric(horizontal: touch ? 16 : 13),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(touch ? 12 : 10),
+        style: FilledButton.styleFrom(
+          backgroundColor: fill,
+          foregroundColor: ink,
+          disabledBackgroundColor: fill,
+          disabledForegroundColor: ink,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          // Las medidas son las de aquí: la densidad del escritorio les quita 8.
+          visualDensity: VisualDensity.standard,
+          minimumSize: Size(column ?? 0, touch ? 40 : 30),
+          maximumSize: column == null ? null : Size(column, double.infinity),
+          // Con el dedo, 48 de alto aunque se vea más bajo.
+          tapTargetSize: touch
+              ? MaterialTapTargetSize.padded
+              : MaterialTapTargetSize.shrinkWrap,
+          padding: EdgeInsets.symmetric(
+            horizontal: column != null
+                ? 6
+                : touch
+                    ? 16
+                    : 13,
           ),
-          textStyle: aiButtonText(context, touch ? 14 : 13, FontWeight.w700),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(touch ? 11 : 10),
+          ),
+          textStyle: aiButtonText(context, touch ? 13.5 : 13, FontWeight.w600),
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? BorderSide(
+                    color: VinabikeThemeRoles.of(context).focusRing,
+                    width: 2,
+                  )
+                : null,
+          ),
         ),
-        child: AIButtonBody(label: label, busy: busy, color: scheme.onSurface),
+        child: column == null
+            ? body
+            : FittedBox(fit: BoxFit.scaleDown, child: body),
       ),
     );
   }
@@ -81,6 +138,37 @@ class AIButtonBody extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2, color: color),
           ),
       ],
+    );
+  }
+}
+
+/// Una acción menor, como texto.
+class AILink extends StatelessWidget {
+  const AILink({
+    super.key,
+    required this.label,
+    required this.touch,
+    required this.onPressed,
+  });
+
+  /// Cuánto aire trae a los lados: quien lo alinea con un texto lo descuenta.
+  static const double padding = 8;
+
+  final String label;
+  final bool touch;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        minimumSize: Size(0, touch ? 48 : 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: padding),
+        textStyle: aiButtonText(context, 13, FontWeight.w600),
+      ),
+      child: Text(label),
     );
   }
 }

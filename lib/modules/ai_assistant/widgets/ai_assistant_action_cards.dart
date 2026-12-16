@@ -11,9 +11,11 @@ import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
 import '../../purchases/widgets/stock_controls.dart' show StockQuietButton;
+import '../models/agent_today_copy.dart' show agentTodayStepLabel;
 import '../models/ai_assistant_destination.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import 'ai_assistant_answer_pieces.dart';
+import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
 
 /// Lo que acompaña a una respuesta del asistente (2026-12-16): los registros
@@ -172,7 +174,7 @@ class _RecordsCardState extends State<_RecordsCard> {
   @override
   Widget build(BuildContext context) {
     final line = BorderSide(color: VinabikeThemeRoles.of(context).hairline);
-    return AIAssistantPieceBox(
+    return AISurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -202,18 +204,39 @@ class _RecordRow extends StatelessWidget {
   /// El trabajo, cuando se puede dar su siguiente paso desde aquí.
   final String? jobId;
 
+  /// De qué es el paso, cuando su botón no alcanza a decirlo.
+  static String? _about(JobStepCode? step) => switch (step) {
+        JobStepCode.sendQuote => 'presupuesto por enviar',
+        JobStepCode.resendQuote => 'presupuesto por reenviar',
+        JobStepCode.partArrived => 'espera un repuesto',
+        _ => null,
+      };
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => jobId == null
+      ? _row(context)
+      : ListenableBuilder(
+          listenable: JobNextStepService.shared,
+          builder: (context, _) => _row(
+            context,
+            about: _about(
+              JobNextStepService.shared.planFor(jobId!)?.primary?.step,
+            ),
+          ),
+        );
+
+  Widget _row(BuildContext context, {String? about}) {
     final scheme = Theme.of(context).colorScheme;
     final touch = MediaQuery.sizeOf(context).width < 900;
     final details = <String>[
       if ((card.subtitle ?? '').isNotEmpty) card.subtitle!,
       ...card.chips,
+      if (about != null) about,
     ].join(' · ');
     final description = (card.description ?? '').trim();
     final quiet = TextStyle(
-      fontSize: 12.6,
-      height: 1.35,
+      fontSize: 12.8,
+      height: 1.4,
       color: scheme.onSurfaceVariant,
     );
     final step = jobId == null
@@ -234,7 +257,7 @@ class _RecordRow extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: 14,
+            horizontal: AISurface.inset,
             vertical: touch ? 12 : 10,
           ),
           child: Row(
@@ -251,9 +274,10 @@ class _RecordRow extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: touch ? 14.6 : 13.8,
+                          fontSize: touch ? 15 : 14.5,
                           height: 1.25,
                           fontWeight: FontWeight.w600,
+                          letterSpacing: -0.1,
                           color: scheme.onSurface,
                         ),
                       ),
@@ -368,14 +392,15 @@ class _JobStepButtonState extends State<_JobStepButton> {
             color: scheme.onSurfaceVariant,
           );
         }
-        final label = _labelOf(step);
+        final label = agentTodayStepLabel(step);
         return Builder(
           builder: (anchor) => AIRowButton(
             key: ValueKey<String>('ai-job-step-${widget.jobId}'),
             label: label,
-            semanticLabel: '$label: ${widget.jobNumber}',
+            semanticLabel: '${_spoken(step)}: ${widget.jobNumber}',
             busy: _busy,
             touch: touch,
+            width: AIRowButton.columnWidth,
             onPressed: () => unawaited(_run(anchor, plan)),
           ),
         );
@@ -383,13 +408,12 @@ class _JobStepButtonState extends State<_JobStepButton> {
     );
   }
 
-  /// En la tabla, el nombre de la fase dice de qué se habla; aquí, no.
-  static String _labelOf(JobStepCode step) => switch (step) {
-        JobStepCode.prepareQuote => 'Presupuestar',
+  /// El paso entero, para quien lo escucha sin ver la fila.
+  static String _spoken(JobStepCode step) => switch (step) {
         JobStepCode.sendQuote => 'Enviar presupuesto',
         JobStepCode.resendQuote => 'Reenviar presupuesto',
         JobStepCode.partArrived => 'Llegó el repuesto',
-        _ => step.label,
+        _ => agentTodayStepLabel(step),
       };
 }
 
@@ -445,8 +469,9 @@ class _DecisionCard extends StatelessWidget {
             : 'ai-action-card-${card.kind}-${card.destination.name}'
                 '-${approval.id}',
       ),
-      child: AIAssistantPieceBox(
-        padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
+      child: AISurface(
+        padding:
+            const EdgeInsets.fromLTRB(AISurface.inset, 13, AISurface.inset, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -678,7 +703,7 @@ class _TemplatesCardState extends State<_TemplatesCard> {
     final scheme = Theme.of(context).colorScheme;
     final touch = MediaQuery.sizeOf(context).width < 900;
     final line = VinabikeThemeRoles.of(context).hairline;
-    return AIAssistantPieceBox(
+    return AISurface(
       key: ValueKey<String>(
         'ai-action-card-${card.kind}-${card.destination.name}',
       ),
@@ -686,7 +711,8 @@ class _TemplatesCardState extends State<_TemplatesCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
+            padding: const EdgeInsets.fromLTRB(
+                AISurface.inset, 13, AISurface.inset, 12),
             child: Row(
               children: <Widget>[
                 Expanded(
@@ -725,7 +751,7 @@ class _TemplatesCardState extends State<_TemplatesCard> {
                 onTap: () => unawaited(_toggle(option)),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: AISurface.inset,
                     vertical: touch ? 14 : 10,
                   ),
                   child: Row(
@@ -755,7 +781,8 @@ class _TemplatesCardState extends State<_TemplatesCard> {
             ),
             if (_open?.id == option.id)
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                padding: const EdgeInsets.fromLTRB(
+                    AISurface.inset, 0, AISurface.inset, 12),
                 child: _text == null
                     ? const Center(
                         child: SizedBox.square(

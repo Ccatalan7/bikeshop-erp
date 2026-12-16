@@ -5695,7 +5695,16 @@ Lo que aporta Claude es lo que ya leyó en los chats.
   2026-12-16 quien avisaba que no seguía y pasaba ese día no salía en ninguna
   parte.
 - **Una tarea de un trabajo va justo antes que él**, y la fila del trabajo la trae
-  en `tasks`: son pasos de lo mismo. Nunca baja una que apura más.
+  en `tasks`: son pasos de lo mismo. Nunca baja una que apura más. Lo demás que
+  Claude leyó de ese trabajo va igual, en `asks`; un reclamo no se esconde dentro
+  de una fila de más abajo (`20261217060000`).
+- **Cada lectura trae los mensajes que la sostienen** (`chat_review_evidence_internal`):
+  el citado y los últimos, hasta tres, en orden, con quién los escribió y cuándo.
+  La cita sola la escribe un modelo, y ese día otra herramienta le había puesto
+  a un cliente palabras que no dijo.
+- **En cuánto queda un trabajo** (`total_after`) sale sólo si su total es la suma
+  de sus líneas; con un descuento o un precio a mano no se dice una cifra que
+  después no calza.
 - **«No corresponde» sobre algo leído en un chat** lo descarta también en «Claude
   en los chats»; «Deshacer» lo devuelve en las dos.
 - **El orden** es por partes del día: `first` (no espera), `pickup` (retiros,

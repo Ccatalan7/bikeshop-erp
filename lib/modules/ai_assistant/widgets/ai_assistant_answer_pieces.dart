@@ -12,32 +12,7 @@ import '../../purchases/widgets/stock_order_actions.dart';
 import '../../purchases/widgets/stock_order_panel.dart';
 import '../models/ai_assistant_answer_blocks.dart';
 import 'agent_today_view.dart';
-
-/// El recuadro de una pieza dentro de la respuesta: un borde y nada más.
-class AIAssistantPieceBox extends StatelessWidget {
-  const AIAssistantPieceBox({
-    super.key,
-    required this.child,
-    this.padding = EdgeInsets.zero,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: Padding(padding: padding, child: child),
-    );
-  }
-}
+import 'ai_assistant_surfaces.dart';
 
 /// Lo que se puede contestar con un toque. Sólo bajo la última respuesta: una
 /// opción de hace tres preguntas ya no significa lo mismo.
@@ -71,7 +46,8 @@ class AIAssistantOptionChips extends StatelessWidget {
               minimumSize: Size(0, touch ? 48 : 38),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.standard,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AISurface.inset, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(11),
               ),
@@ -110,8 +86,9 @@ class AIAssistantMessagePiece extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AIAssistantPieceBox(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
+    return AISurface(
+      padding:
+          const EdgeInsets.fromLTRB(AISurface.inset, 13, AISurface.inset, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -193,7 +170,7 @@ class _AIAssistantLivePieceViewState extends State<AIAssistantLivePieceView> {
   @override
   Widget build(BuildContext context) {
     if (widget.latest || _opened) {
-      return AIAssistantPieceBox(
+      return AISurface(
         child: switch (widget.piece) {
           AIAssistantLivePiece.today => AgentTodayPeek(
               onSeeAll: () => context
@@ -206,12 +183,12 @@ class _AIAssistantLivePieceViewState extends State<AIAssistantLivePieceView> {
     }
     final scheme = Theme.of(context).colorScheme;
     final touch = MediaQuery.sizeOf(context).width < 900;
-    return AIAssistantPieceBox(
+    return AISurface(
       child: InkWell(
         onTap: () => setState(() => _opened = true),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: 14,
+            horizontal: AISurface.inset,
             vertical: touch ? 14 : 10,
           ),
           child: Row(
@@ -252,7 +229,7 @@ class AIAssistantOrderPiece extends StatefulWidget {
 
 class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
     with StockOrderActions {
-  static const double _inset = 14;
+  static const double _inset = AISurface.inset;
 
   late final StockNeedsController _controller =
       widget.controller ?? StockNeedsController();

@@ -22,7 +22,9 @@ void main() {
           height: 700,
           child: ChangeNotifierProvider<AIAssistantSessionService>.value(
             value: session,
-            child: const AIChatPanel(jobs: [], embedded: true),
+            child: const AIChatPanel(
+              jobs: [],
+            ),
           ),
         ),
       ),

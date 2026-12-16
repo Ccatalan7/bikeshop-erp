@@ -14,6 +14,7 @@ import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_context_
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_session_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_assistant_turn_engine.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/ai_service.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_header_actions.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
@@ -352,7 +353,6 @@ void main() {
               height: 900,
               child: AIChatPanel(
                 jobs: const [],
-                embedded: true,
                 turnServicesOverride: turnServicesOverride,
               ),
             ),
@@ -1154,9 +1154,8 @@ void main() {
       turnServicesOverride: const AIAssistantTurnServices(),
     );
 
-    final start = find.byKey(const ValueKey('ai-report-mode-start'));
-    expect(start, findsOneWidget);
-    await tester.tap(start);
+    // Lo que hace la bandera del encabezado de la barra.
+    await startAIAssistantReport(tester.element(find.byType(AIChatPanel)));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('ai-report-mode-strip')), findsOneWidget);
@@ -1190,6 +1189,5 @@ void main() {
     expect(recorded.session.isReporting, isFalse);
     expect(find.byKey(const ValueKey('ai-report-mode-strip')), findsNothing);
     expect(find.text('Sí, ese es el problema'), findsNothing);
-    expect(start, findsOneWidget);
   });
 }

@@ -26,7 +26,8 @@ enum ToolbarTool {
       this == ToolbarTool.messages || this == ToolbarTool.supplierMessages;
 }
 
-/// Las pestañas del Asistente IA de la barra.
+/// Lo que muestra el Asistente IA de la barra: sus dos pestañas, y las dos
+/// páginas que se abren encima y vuelven a donde se estaba.
 enum AssistantTab {
   /// Lo que toca hacer hoy, en orden y con su botón.
   today,
@@ -34,8 +35,13 @@ enum AssistantTab {
   /// La conversación con el asistente.
   conversation,
 
+  /// El crédito, el modelo y cómo trabaja Claude en los chats.
+  settings,
+
   /// Claude en los chats: lo que registró o propone, con sus acciones.
-  chats,
+  chats;
+
+  bool get isPage => this == settings || this == chats;
 }
 
 class RightToolbarService extends ChangeNotifier {
@@ -62,6 +68,7 @@ class RightToolbarService extends ChangeNotifier {
   }
 
   void toggleTool(ToolbarTool tool) {
+    _leaveSettings();
     if (_activeTool == tool) {
       _activeTool = null;
     } else {
@@ -167,31 +174,61 @@ class RightToolbarService extends ChangeNotifier {
 
   void openTool(ToolbarTool tool) {
     if (_activeTool == tool) return;
+    _leaveSettings();
     _activeTool = tool;
     notifyListeners();
   }
 
   AssistantTab _assistantTab = AssistantTab.today;
 
-  /// La pestaña del Asistente IA: parte en «Hoy» y se queda donde la dejaron:
-  /// quien revisa los chats cierra la barra, la abre y sigue ahí.
-  AssistantTab get assistantTab => _assistantTab;
+  /// Las páginas abiertas encima de la pestaña, en el orden en que se abrieron.
+  final List<AssistantTab> _assistantPages = <AssistantTab>[];
+
+  /// Lo que muestra el Asistente IA: parte en «Hoy» y se queda donde lo
+  /// dejaron. Quien revisa los chats cierra la barra, la abre y sigue ahí.
+  AssistantTab get assistantTab => _assistantPages.lastOrNull ?? _assistantTab;
 
   void selectAssistantTab(AssistantTab tab) {
-    if (_assistantTab == tab) return;
-    _assistantTab = tab;
+    if (assistantTab == tab) return;
+    _showAssistantTab(tab);
     notifyListeners();
+  }
+
+  void _showAssistantTab(AssistantTab tab) {
+    if (tab.isPage) {
+      _assistantPages
+        ..remove(tab)
+        ..add(tab);
+    } else {
+      _assistantPages.clear();
+      _assistantTab = tab;
+    }
+  }
+
+  /// Cierra la página de encima. `false` si lo que se ve es una pestaña.
+  bool closeAssistantPage() {
+    if (_assistantPages.isEmpty) return false;
+    _assistantPages.removeLast();
+    notifyListeners();
+    return true;
+  }
+
+  /// A los ajustes se entra a cambiar algo y se sale: al volver a abrir la
+  /// barra se parte donde se estaba antes.
+  void _leaveSettings() {
+    if (assistantTab == AssistantTab.settings) _assistantPages.removeLast();
   }
 
   /// Abre el Asistente IA en [tab].
   void openAssistant({AssistantTab tab = AssistantTab.conversation}) {
-    if (_activeTool == ToolbarTool.aiAssistant && _assistantTab == tab) return;
-    _assistantTab = tab;
+    if (_activeTool == ToolbarTool.aiAssistant && assistantTab == tab) return;
+    if (assistantTab != tab) _showAssistantTab(tab);
     _activeTool = ToolbarTool.aiAssistant;
     notifyListeners();
   }
 
   void close() {
+    _leaveSettings();
     _activeTool = null;
     notifyListeners();
   }

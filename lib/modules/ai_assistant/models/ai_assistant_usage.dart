@@ -248,6 +248,18 @@ class ClaudeCreditStatus {
 
   bool get exhausted => remainingMicrousd != null && remainingMicrousd! <= 0;
 
+  /// Claude no contesta: se acabó el crédito o se llegó al tope del mes.
+  bool get stopped => exhausted || (workspaceCap?.reached ?? false);
+
+  /// Lo que de verdad le queda al ERP: lo primero que se acaba entre el
+  /// crédito y el tope del mes. Null mientras no se sepa ninguno.
+  int? get availableMicrousd =>
+      capBinds ? workspaceCap!.remainingMicrousd : remainingMicrousd;
+
+  /// La parte usada de [availableMicrousd], entre 0 y 1.
+  double? get availableUsedFraction =>
+      capBinds ? workspaceCap!.usedFraction : usedFraction;
+
   static DateTime? _time(Object? value) =>
       value is String ? DateTime.tryParse(value)?.toLocal() : null;
 

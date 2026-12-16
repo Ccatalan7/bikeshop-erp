@@ -71,6 +71,12 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   desorden»): usar un único riel segmentado uniforme por fila con sólo los tres
   pasos de la fase actual, elevando únicamente el paso activo como ficha y
   reservando el color para acentos sutiles, pausas y horas estancadas.
+- **En una lista, una sola cosa a la derecha y todos los botones iguales**
+  (dueño, 2026-12-16: «el tema de los botones está super desordenado bro», por
+  botones de ancho distinto, flechas que empujaban a algunos y montos en
+  cualquier parte): mismo ancho, misma línea, el monto abajo. Se mira la columna
+  de arriba abajo antes de mostrar o aprobar un boceto, también uno ajeno: ese
+  lo había aprobado Claude.
 - **Lo visible se propone primero en un lienzo de Claude Design**, con datos
   reales, abierto por Claude sin que lo pida. El código puede avanzar en
   paralelo, pero no va delante del lienzo.

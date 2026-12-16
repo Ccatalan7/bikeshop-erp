@@ -110,7 +110,6 @@ Widget _host(AIAssistantSessionService session, Brightness brightness) {
           height: 960,
           child: AIChatPanel(
             jobs: [],
-            embedded: true,
             turnServicesOverride: AIAssistantTurnServices(),
           ),
         ),
@@ -159,7 +158,7 @@ void main() {
 
       final checked = find.byKey(const ValueKey('ai-assistant-checked'));
       expect(checked, findsOneWidget);
-      expect(find.descendant(of: checked, matching: find.text('REVISADO')),
+      expect(find.descendant(of: checked, matching: find.text('Revisado')),
           findsOneWidget);
       // El pantallazo citado se ve con su miniatura; la base, con su ícono.
       expect(

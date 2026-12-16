@@ -58,7 +58,8 @@ class AgentTodayButton {
   final JobStepCode? step;
 }
 
-/// Un dato del segundo renglón. El que apura va con otro color y más peso.
+/// Un dato del segundo renglón, en minúscula: quien lo dibuja pone la mayúscula
+/// del primero. El que apura va con otro color y más peso.
 @immutable
 class AgentTodayFact {
   const AgentTodayFact(this.text, {this.urgent = false, this.money = false});
@@ -66,8 +67,8 @@ class AgentTodayFact {
   final String text;
   final bool urgent;
 
-  /// Repite el monto de la fila ([AgentTodayLine.money] o
-  /// [AgentTodayLine.change]): sobra donde la plata va en su columna.
+  /// Es la plata de la fila ([AgentTodayLine.money] o [AgentTodayLine.change]):
+  /// va primero y con más peso, y sobra donde el monto ya tiene su lugar.
   final bool money;
 }
 
@@ -105,7 +106,6 @@ class AgentTodayLine {
     required this.title,
     required this.label,
     this.heading,
-    this.quote,
     this.facts = const [],
     this.money,
     this.moneyNote,
@@ -123,8 +123,6 @@ class AgentTodayLine {
   /// Por qué es la que toca ahora.
   final String label;
 
-  /// Lo que escribió el cliente.
-  final String? quote;
   final List<AgentTodayFact> facts;
   final double? money;
 
@@ -141,7 +139,13 @@ const _openJob = AgentTodayButton('Abrir', AgentTodayAction.openJob);
 const _reply = AgentTodayButton('Responder', AgentTodayAction.reply);
 const _write = AgentTodayButton('Escribirle', AgentTodayAction.reply);
 
-AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
+/// [inCard]: la fila va debajo de otra del mismo trabajo, que ya dice de quién
+/// es.
+AgentTodayLine agentTodayLine(
+  AgentTodayItem item, {
+  required DateTime now,
+  bool inCard = false,
+}) {
   final job = item.job;
   final who = item.customerFirstName;
   final bike = job?.bike;
@@ -168,7 +172,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         title: 'Transferir a ${order?.supplier ?? 'el proveedor'}',
         label: 'Por transferir',
         facts: [
-          if (order?.ref != null) AgentTodayFact('Pedido ${order!.ref}'),
+          if (order?.ref != null) AgentTodayFact('pedido ${order!.ref}'),
           if (asked != null)
             AgentTodayFact('lo pidió ${agentTodayWhen(asked, now: now)}',
                 urgent: true),
@@ -195,10 +199,10 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         label: visit == null
             ? 'Acordado en el chat'
             : agentTodayVisitLabel(visit, now: now),
-        quote: ask?.quote,
         facts: [
           if (visit != null && _isToday(visit, now))
-            AgentTodayFact(agentTodayVisitLabel(visit, now: now), urgent: true),
+            AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
+                urgent: true),
           AgentTodayFact(person),
           if (total > 0)
             AgentTodayFact('${jobStepMoney(total)}\u00A0más', money: true),
@@ -209,6 +213,8 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
                     : '${jobStepMoney(change.previousPrice!)} → '
                         '${jobStepMoney(change.unitPrice)}',
                 money: true),
+          if (ask?.totalAfter case final after?)
+            AgentTodayFact('queda en ${jobStepMoney(after)}', money: true),
           if (said != null) AgentTodayFact(_saidFact(said, now)),
         ],
         money: total > 0 ? total : null,
@@ -229,8 +235,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
       return AgentTodayLine(
         icon: Icons.chat_bubble_outline,
         title: _askTitle(item) ?? 'Responder a ${who ?? 'un cliente'}',
-        label: since == null ? 'Espera respuesta' : _capital(since),
-        quote: chat?.text,
+        label: since == null ? 'Espera respuesta' : agentTodaySentence(since),
         facts: [
           if (chat != null)
             AgentTodayFact(agentTodayWhen(chat.at, now: now), urgent: true),
@@ -263,16 +268,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
           if (due != null) AgentTodayFact(_dueDay(due, now), urgent: true),
         ],
         money: (job?.total ?? 0) > 0 ? job!.total : null,
-        primary: switch (step) {
-          JobStepCode.sendQuote => const AgentTodayButton(
-              'Enviar', AgentTodayAction.jobStep,
-              step: JobStepCode.sendQuote),
-          JobStepCode.resendQuote => const AgentTodayButton(
-              'Reenviar', AgentTodayAction.jobStep,
-              step: JobStepCode.resendQuote),
-          _ => const AgentTodayButton('Presupuestar', AgentTodayAction.jobStep,
-              step: JobStepCode.prepareQuote),
-        },
+        primary: _jobStep(sends ? step! : JobStepCode.prepareQuote),
         secondary: _openJob,
       );
 
@@ -287,16 +283,15 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         label: visit == null
             ? 'Para retirar'
             : agentTodayVisitLabel(visit, now: now),
-        quote: visit?.said,
         facts: [
           if (visit != null)
-            AgentTodayFact(agentTodayVisitLabel(visit, now: now),
+            AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
                 urgent: _visitIsNow(visit, now)),
           if (owes) AgentTodayFact(jobStepMoney(job!.balance), money: true),
           if (job?.since != null)
             AgentTodayFact('lista ${agentTodaySince(job!.since!, now: now)}'),
           if (job?.since == null && visit == null)
-            const AgentTodayFact('Para retirar'),
+            const AgentTodayFact('para retirar'),
         ],
         money: owes ? job!.balance : null,
         primary: owes
@@ -317,10 +312,9 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
             : 'Viene ${who ?? 'un cliente'}',
         label:
             visit == null ? 'Viene hoy' : agentTodayVisitLabel(visit, now: now),
-        quote: visit?.said,
         facts: [
           if (visit != null)
-            AgentTodayFact(agentTodayVisitLabel(visit, now: now),
+            AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
                 urgent: _visitIsNow(visit, now)),
         ],
         primary: drops
@@ -356,14 +350,16 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
                 : status,
         facts: [
           if (visit != null)
-            AgentTodayFact(agentTodayVisitLabel(visit, now: now), urgent: true),
+            AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
+                urgent: true),
           if (deadline != null)
-            AgentTodayFact(_deadline(deadline, now),
+            AgentTodayFact(_lower(_deadline(deadline, now)),
                 urgent: deadline.isBefore(now.add(const Duration(hours: 12)))),
           if (diagnose || since == null)
-            AgentTodayFact(status)
+            AgentTodayFact(_lower(status))
           else
-            AgentTodayFact('$status ${agentTodaySince(since, now: now)}',
+            AgentTodayFact(
+                '${_lower(status)} ${agentTodaySince(since, now: now)}',
                 urgent: paused),
           if (diagnose && since != null)
             AgentTodayFact('llegó ${agentTodaySince(since, now: now)}'),
@@ -382,7 +378,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         label: 'Sin retirar',
         facts: [
           if (job?.since != null)
-            AgentTodayFact('Lista ${agentTodaySince(job!.since!, now: now)}'),
+            AgentTodayFact('lista ${agentTodaySince(job!.since!, now: now)}'),
           if ((job?.balance ?? 0) > 0)
             AgentTodayFact('debe ${jobStepMoney(job!.balance)}', money: true),
         ],
@@ -399,8 +395,8 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         label: 'Presupuesto sin respuesta',
         facts: [
           AgentTodayFact(job?.since == null
-              ? 'Presupuesto sin respuesta'
-              : 'Sin respuesta ${agentTodaySince(job!.since!, now: now)}'),
+              ? 'presupuesto sin respuesta'
+              : 'sin respuesta ${agentTodaySince(job!.since!, now: now)}'),
           if ((job?.total ?? 0) > 0)
             AgentTodayFact(jobStepMoney(job!.total), money: true),
         ],
@@ -416,20 +412,21 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         label: 'Cotización sin cerrar',
         facts: [
           AgentTodayFact(job?.since == null
-              ? 'Cotización sin cerrar'
-              : 'Cotización abierta ${agentTodaySince(job!.since!, now: now)}'),
+              ? 'cotización sin cerrar'
+              : 'cotización abierta ${agentTodaySince(job!.since!, now: now)}'),
         ],
         primary: _openJob,
       );
 
     case AgentTodayKind.ask:
+      final title = _askTitle(item) ?? 'Revisar un chat';
       return AgentTodayLine(
         icon: Icons.auto_awesome_outlined,
-        title: _askTitle(item) ?? 'Revisar un chat',
+        title: title,
         label: 'Leído en el chat',
-        quote: item.ask?.quote,
         facts: [
-          if (who != null) AgentTodayFact(who),
+          if (who != null && !inCard && !_names(title, who))
+            AgentTodayFact(who),
           if (item.ask?.due != null)
             AgentTodayFact(_dueDay(item.ask!.due!, now), urgent: true),
         ],
@@ -449,7 +446,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         facts: [
           if (order?.arrivedAt != null)
             AgentTodayFact(
-                'Llegó ${agentTodaySince(order!.arrivedAt!, now: now)}'),
+                'llegó ${agentTodaySince(order!.arrivedAt!, now: now)}'),
           if ((order?.lines ?? 0) > 0) AgentTodayFact(_products(order!.lines)),
           if (order?.total != null)
             AgentTodayFact(jobStepMoney(order!.total!), money: true),
@@ -471,8 +468,10 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
                   order?.carrier,
                   'salió ${agentTodayWhen(order!.shippedAt!, now: now, clock: false)}'
                 ], gap: ', ')
-              : 'Pedido ${agentTodayWhen(order?.orderedAt ?? now, now: now, clock: false)}'),
+              : 'pedido ${agentTodayWhen(order?.orderedAt ?? now, now: now, clock: false)}'),
           if ((order?.lines ?? 0) > 0) AgentTodayFact(_products(order!.lines)),
+          if ((order?.due ?? 0) > 0)
+            AgentTodayFact('flete ${jobStepMoney(order!.due!)}', money: true),
         ],
         money: (order?.due ?? 0) > 0 ? order!.due : null,
         moneyNote: 'flete',
@@ -490,8 +489,8 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         label: prepare ? 'Pagado en la web' : 'Para retirar',
         facts: [
           AgentTodayFact(web?.delivery == 'shipping'
-              ? _join(['Envío', web?.city], gap: ' a ')
-              : 'Retira en el local'),
+              ? _join(['envío', web?.city], gap: ' a ')
+              : 'retira en el local'),
           if ((web?.lines ?? 0) > 0) AgentTodayFact(_products(web!.lines)),
           if (prepare && web?.at != null)
             AgentTodayFact('pagado ${agentTodayWhen(web!.at!, now: now)}',
@@ -530,7 +529,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
           title: task.title,
           label: seems,
           facts: [
-            AgentTodayFact(seems),
+            AgentTodayFact(_lower(seems)),
             AgentTodayFact(proof),
             if (task.seenAt case final at?)
               AgentTodayFact(agentTodayWhen(at, now: now, clock: false)),
@@ -543,12 +542,11 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
       return AgentTodayLine(
         icon: Icons.check_circle_outline,
         title: task?.title ?? 'Tarea',
-        label: due == null ? 'Tarea' : _capital(_dueMoment(due, now)),
+        label: due == null ? 'Tarea' : agentTodaySentence(_dueMoment(due, now)),
         facts: [
-          if (due != null)
-            AgentTodayFact(_capital(_dueMoment(due, now)), urgent: late),
-          if (job?.number != null) AgentTodayFact(job!.number!),
-          if (due == null) const AgentTodayFact('Sin fecha'),
+          if (due != null) AgentTodayFact(_dueMoment(due, now), urgent: late),
+          if (job?.number != null && !inCard) AgentTodayFact(job!.number!),
+          if (due == null) const AgentTodayFact('sin fecha'),
         ],
         primary: const AgentTodayButton('Listo', AgentTodayAction.completeTask),
         secondary: const AgentTodayButton('Abrir', AgentTodayAction.openTask),
@@ -564,7 +562,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         label: 'Tareas antiguas',
         facts: [
           if (since != null)
-            AgentTodayFact('La primera, ${agentTodaySince(since, now: now)}'),
+            AgentTodayFact('la primera, ${agentTodaySince(since, now: now)}'),
         ],
         primary: const AgentTodayButton('Revisar', AgentTodayAction.openTasks),
       );
@@ -576,7 +574,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
             ? '1 pregunta del manual'
             : '${item.count} preguntas del manual',
         label: 'Manual del taller',
-        facts: const [AgentTodayFact('Cómo se hace en el taller')],
+        facts: const [AgentTodayFact('cómo se hace en el taller')],
         primary: const AgentTodayButton(
             'Contestar', AgentTodayAction.answerQuestions),
       );
@@ -587,7 +585,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         title:
             item.count == 1 ? 'Mirar 1 insumo' : 'Mirar ${item.count} insumos',
         label: 'En el estante',
-        facts: const [AgentTodayFact('En el estante, una vez por semana')],
+        facts: const [AgentTodayFact('en el estante, una vez por semana')],
         primary: const AgentTodayButton('Mirar', AgentTodayAction.openHere),
       );
 
@@ -603,10 +601,10 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         facts: [
           if (gone.isNotEmpty)
             // Los nombres traen coma propia: «cámara 27.5, válvula auto».
-            AgentTodayFact('No queda: ${gone.map(_lower).join(' · ')}',
+            AgentTodayFact('no queda: ${gone.map(_lower).join(' · ')}',
                 urgent: true)
           else if (item.needs.isNotEmpty)
-            AgentTodayFact('Queda poco: ${_lower(item.needs.first.label)}'),
+            AgentTodayFact('queda poco: ${_lower(item.needs.first.label)}'),
         ],
         primary: const AgentTodayButton('Ver', AgentTodayAction.openHere),
       );
@@ -637,7 +635,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
         money: item.net,
         moneyNote: 'neto',
         primary: const AgentTodayButton(
-            'Ver el pedido', AgentTodayAction.openStockNeeds),
+            'Ver pedido', AgentTodayAction.openStockNeeds),
       );
 
     case AgentTodayKind.priceReview:
@@ -649,11 +647,11 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
             : '${item.count} precios de servicios',
         label: 'Precios por aprobar',
         facts: [
-          const AgentTodayFact('Por aprobar'),
+          const AgentTodayFact('por aprobar'),
           if (gain > 0) AgentTodayFact('+${jobStepMoney(gain)} al mes'),
         ],
         primary: const AgentTodayButton(
-            'Ver los precios', AgentTodayAction.openServicePrices),
+            'Ver precios', AgentTodayAction.openServicePrices),
       );
 
     case AgentTodayKind.weekReview:
@@ -715,6 +713,12 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
   }
 }
 
+/// Si [title] ya nombra a esa persona: no se repite debajo.
+bool _names(String title, String who) => title
+    .toLowerCase()
+    .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
+    .contains(who.toLowerCase().split(' ').first);
+
 /// El chat ya lo dijo y la tabla no lo muestra: los dos datos juntos, y el
 /// botón que la pone al día. Nadie la mueve solo.
 AgentTodayLine _saidLine(
@@ -748,22 +752,16 @@ AgentTodayLine _saidLine(
     label: visit == null
         ? 'Falta en la tabla'
         : agentTodayVisitLabel(visit, now: now),
-    quote: said.text,
     facts: [
       if (visit != null)
-        AgentTodayFact(agentTodayVisitLabel(visit, now: now),
+        AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
             urgent: _isToday(visit, now)),
       AgentTodayFact(_saidFact(said, now)),
       if (job.statusName case final name?) AgentTodayFact('Tabla: $name'),
       if (money > 0) AgentTodayFact(jobStepMoney(money), money: true),
     ],
     money: money > 0 ? money : null,
-    primary: AgentTodayButton(
-      // «Registrar aprobación» no cabe en una fila.
-      step == JobStepCode.approve ? 'Aprobó' : step.label,
-      AgentTodayAction.jobStep,
-      step: step,
-    ),
+    primary: _jobStep(step),
     secondary: item.conversationId == null
         ? _openJob
         : const AgentTodayButton('Ver el chat', AgentTodayAction.reply),
@@ -931,8 +929,13 @@ String agentTodayGroupTitle(
           ? 'Antes de las ${today.quietUntil}'
           : 'Ahora';
     case AgentTodayGroup.pickup:
-      final dated = today.of(group).any((item) =>
-          item.visit != null && _sameDay(shopTime(item.visit!.from), clock));
+      // Con uno que viene otro día, o que no ha dicho cuándo, el título y su
+      // monto dirían algo que no es.
+      final items = today.of(group);
+      final dated = items.isNotEmpty &&
+          items.every((item) =>
+              item.visit != null &&
+              _sameDay(shopTime(item.visit!.from), clock));
       return dated ? 'Vienen hoy' : 'Para retirar';
     case AgentTodayGroup.workshop:
       if (ahead(today.busiest)) {
@@ -1100,6 +1103,10 @@ String _workshopStatus(String? code) => switch (code) {
       _ => 'En el taller',
     };
 
+AgentTodayButton _jobStep(JobStepCode step) =>
+    AgentTodayButton(agentTodayStepLabel(step), AgentTodayAction.jobStep,
+        step: step);
+
 AgentTodayButton? _workshopButton(AgentTodayJob? job, {required bool paused}) {
   if (job == null) return null;
   // Empezar y terminar preguntan por la aprobación que falte: no hace falta
@@ -1116,19 +1123,24 @@ AgentTodayButton? _workshopButton(AgentTodayJob? job, {required bool paused}) {
     JobStepCode.finish ||
     JobStepCode.resume ||
     JobStepCode.contacted ||
-    JobStepCode.diagnose =>
-      AgentTodayButton(step!.label, AgentTodayAction.jobStep, step: step),
-    JobStepCode.partArrived => AgentTodayButton(
-        'Llegó el repuesto', AgentTodayAction.jobStep,
-        step: step),
-    JobStepCode.prepareQuote =>
-      AgentTodayButton('Presupuestar', AgentTodayAction.jobStep, step: step),
+    JobStepCode.diagnose ||
+    JobStepCode.partArrived ||
+    JobStepCode.prepareQuote ||
     JobStepCode.sendQuote ||
     JobStepCode.resendQuote =>
-      AgentTodayButton(step!.label, AgentTodayAction.jobStep, step: step),
+      _jobStep(step!),
     _ => null,
   };
 }
+
+/// Un paso del taller con un nombre que cabe en la columna de botones y se
+/// entiende sin la fase al lado.
+String agentTodayStepLabel(JobStepCode step) => switch (step) {
+      JobStepCode.prepareQuote => 'Presupuestar',
+      JobStepCode.approve => 'Aprobó',
+      JobStepCode.undoApproval => 'Deshacer',
+      _ => step.label,
+    };
 
 String _deadline(DateTime deadline, DateTime now) {
   final local = shopTime(deadline);
@@ -1182,7 +1194,8 @@ String _join(List<String?> parts, {String gap = ' · ', String fallback = ''}) {
   return present.isEmpty ? fallback : present.join(gap);
 }
 
-String _capital(String text) =>
+/// Con mayúscula al comienzo, como parte un renglón.
+String agentTodaySentence(String text) =>
     text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
 
 String _lower(String text) =>

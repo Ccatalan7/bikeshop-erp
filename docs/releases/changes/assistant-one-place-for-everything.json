@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "id": "assistant-one-place-for-everything",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "«Hoy» más ordenado y el asistente más simple",
+  "summary": "En «Hoy» los botones van en una sola columna y lo de un mismo trabajo sale junto, con los mensajes que lo prueban y en cuánto queda. El asistente queda con dos pestañas: el modelo, el crédito y cómo trabaja Claude en los chats están en sus ajustes.",
+  "items": [
+    "Al tocar una fila de «Hoy» se lee quién escribió qué y cuándo. Lo acordado con plata dice cuánto más es y en cuánto queda el trabajo.",
+    "El modelo, el crédito y «Claude en los chats» se abren desde el encabezado del asistente, también cuando se está en «Hoy».",
+    "Un problema se reporta con la bandera del encabezado. Al salir vuelve la conversación que había; antes se borraba."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "d3c5880e0034d1cb783258b1b7eb21d2c28ad3b8692642e746624fb0a966086a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "f74337bc3042dfdce8bee6540f4073ba870d7ebd71693274fac40abda4b817c7"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_usage.dart",
+      "sha256": "8c2b524c692e01662d0024d945d8070be8f99c7ffeec779a975949cbddf93131"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "ced4d2522f05f86ad9cc7be78e8bed5158828b34e20ea5d9714cdc468d01c3f3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "15c20922b6ade51ce671112875562ba3d1b5dce2f02c4779f2c106787840ca94"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "5f00c0289c51d27138f34131fe0e479f7a2448ea9df9b588257c6cda88f95e44"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "69c46d11d2369967961f413e767513d02917a8d1ca63289b000b02c2938558bc"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "5a95d46dbe8e169e28a50b6c608983f9470c73165ffe08157b3769a39cbb761c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_action_cards.dart",
+      "sha256": "046ab4178dc8b4f205f53d2d6037b01aae0463b7da75ee75f4669e8ac244b751"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_body.dart",
+      "sha256": "135de8f43b6dab7bddd7320a8472042345f4c9b502cf9659bc9ddd3ffc60276e"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "74533c25f3d4db3fd88a68c21f3b74ea9d1957bcf00cf779a3904765bfc45a3c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_attachments.dart",
+      "sha256": "666934c96989b44f57b662d79d166def31fc414fdce54ec0797e77f32dc84888"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_credit_meter.dart",
+      "sha256": "2b7753fed857fcca39e937ab2946894d239d2d3600cc12899975cdf4dd2a7509"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_header_actions.dart",
+      "sha256": "620457b6a0c2258d6e66360391cb8fa5eb235033e1c5e3ab39f23e752ce0becf"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_model_picker.dart",
+      "sha256": "b3e152262c2de75bd8132f3b04a6b1f753020af595a7447f558f00259f9157a2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_panel.dart",
+      "sha256": "f860d9d2b04a6244b651a48e1f892aa5be83ce3aa36fe8d416d6cbec2178ef9f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_settings_view.dart",
+      "sha256": "fbc6d6144ca6f02cf2d1b14f8e3f26349f7eb5c7b4934c0e332b9fb8c7f7e1d7"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_surfaces.dart",
+      "sha256": "cde934d9069988c79d9385908941af0ed4eec1175f16502b54e699ead7580aa2"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "95dece4c367046c46a3fd21c20a8b9151f856f4042e4fa83ccafd0168cddaff6"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_row_button.dart",
+      "sha256": "19b0925f7161f2a90976d5f0dea81ae6fc5da66ae395aa94f3cb675775438e23"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_after_hours_lane.dart",
+      "sha256": "e4e12432f2ee9cd8c08615b0a73670a0337d8212373557f6c86fe21a079141cf"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_view.dart",
+      "sha256": "39e15302ca556eeac654a889a75929074c55e1c2f8eaf3aa99f3f50a1965f9da"
+    },
+    {
+      "path": "lib/modules/problem_reports/pages/problem_reports_page.dart",
+      "sha256": "7c0330d65e52bd0b388856464368be82c3bad9edb5f58f7f58d5093fa880de0b"
+    },
+    {
+      "path": "lib/shared/services/right_toolbar_service.dart",
+      "sha256": "34fb7199b00319b0a358a464fcd5cbe377f60cc878ae535009b2dccbc8dd8fa0"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "75d01e9b422cefb16c2bd0e8e1561bcb171cd44f0e9e5ffdccb086ed57d864a0"
+    },
+    {
+      "path": "supabase/migrations/20261217060000_one_job_one_card.sql",
+      "sha256": "569ede6bc47b8336ee15a83a721f970d0cd26cb80efdc81db72fc47cb7203921"
+    }
+  ]
+}

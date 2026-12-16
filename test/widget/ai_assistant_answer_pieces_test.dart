@@ -18,6 +18,7 @@ import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_answer_bo
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_chart.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_chat_bubble.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
@@ -357,13 +358,19 @@ void main() {
       find.bySemanticsLabel('Enviar presupuesto: PG-00901'),
       findsOneWidget,
     );
+    // El botón cabe en la columna de «Hoy»; de qué es, lo dice la fila.
+    expect(find.text('Enviar'), findsOneWidget);
+    expect(find.text('presupuesto por enviar'), findsOneWidget);
+    expect(tester.getSize(find.byType(AIRowButton)).width,
+        AIRowButton.columnWidth);
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
     await tester.tap(find.text('PG-00902'));
     expect(tapped, ['PG-00902']);
 
     // Un paso de hace tres preguntas ya no es el que sigue.
     await pump(tester, cards(latest: false));
-    expect(find.text('Enviar presupuesto'), findsNothing);
+    expect(find.text('Enviar'), findsNothing);
+    expect(find.text('presupuesto por enviar'), findsNothing);
     expect(find.byIcon(Icons.chevron_right), findsNWidgets(2));
   });
 
@@ -499,7 +506,6 @@ void main() {
                 width: 430,
                 child: AIChatPanel(
                   jobs: [],
-                  embedded: true,
                   turnServicesOverride: AIAssistantTurnServices(),
                 ),
               ),

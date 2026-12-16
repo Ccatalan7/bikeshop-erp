@@ -651,6 +651,39 @@ void main() {
       expect(session.transcript.map((entry) => entry.text), before);
     });
 
+    test('leaving a report brings back what was being talked about', () async {
+      engine.reportsSupported = true;
+      await bind();
+      Future<void> ask(String text) => session.send(
+            text,
+            services: const AIAssistantTurnServices(),
+            visibleJobs: const [],
+            hasVisibleJobsContext: false,
+          );
+      await ask('¿Cómo va el mes?');
+      final before = session.transcript.map((entry) => entry.text).toList();
+      final talking = session.engine;
+
+      session.startReport(
+        AIAssistantReportContext(
+          screen: 'Inventario',
+          route: '/inventory',
+          appVersion: '1.0.73+61',
+          platform: 'macos',
+        ),
+      );
+      expect(session.transcript, isEmpty);
+      await ask('Algo falla');
+      expect(session.transcript.map((entry) => entry.text),
+          isNot(contains('¿Cómo va el mes?')));
+
+      session.stopReport();
+      expect(session.isReporting, isFalse);
+      expect(session.transcript.map((entry) => entry.text), before);
+      expect(session.engine, same(talking),
+          reason: 'sigue con el hilo que tenía');
+    });
+
     test('closes when anything differs or the profile is gone', () async {
       for (final (label, profile, cached) in <(
         String,

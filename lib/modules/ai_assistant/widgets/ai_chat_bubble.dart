@@ -11,7 +11,6 @@ import '../../../shared/services/whatsapp_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -39,7 +38,6 @@ import 'ai_assistant_action_cards.dart';
 import 'ai_assistant_answer_body.dart';
 import 'ai_assistant_answer_pieces.dart';
 import 'ai_assistant_attachments.dart';
-import 'ai_assistant_credit_meter.dart';
 
 /// La app Debug se abrió con `open` y pide sus propios permisos de macOS
 /// (`--dart-define=VINABIKE_OWN_PERMISSIONS=true`, 2026-12-04).
@@ -66,7 +64,6 @@ class AIAssistantButton extends StatelessWidget {
 
 class AIChatPanel extends StatefulWidget {
   final List<MechanicJob> jobs;
-  final bool embedded;
   final bool jobsAreCurrentView;
   final String? jobsScopeLabel;
   final bool allowJobCacheFallback;
@@ -75,7 +72,6 @@ class AIChatPanel extends StatefulWidget {
   const AIChatPanel({
     super.key,
     required this.jobs,
-    this.embedded = false,
     this.jobsAreCurrentView = false,
     this.jobsScopeLabel,
     this.allowJobCacheFallback = true,
@@ -683,44 +679,6 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
   }
 
-  /// «Reportar un problema»: una conversación nueva que lleva dónde estaba
-  /// quien reporta. La pantalla es la que se ve en su pestaña.
-  Future<void> _startReport() async {
-    final session = context.read<AIAssistantSessionService>();
-    final workspace = context.read<WorkspaceManager>().activeWorkspace;
-    final info = await PackageInfo.fromPlatform();
-    if (!mounted) return;
-    final build = info.buildNumber.trim();
-    final version = build.isEmpty || !RegExp(r'^[0-9]{1,6}$').hasMatch(build)
-        ? info.version
-        : '${info.version}+$build';
-    final route = (workspace?.currentRoute ?? '').trim();
-    final title = (workspace?.title ?? '').trim();
-    await _stopListening(sendTranscript: false);
-    if (!mounted) return;
-    _controller.clear();
-    session.startReport(
-      AIAssistantReportContext(
-        screen: title.isEmpty ? 'ERP' : title,
-        route: route.startsWith('/') ? route : '/',
-        appVersion: version,
-        platform: _reportPlatform(),
-      ),
-    );
-  }
-
-  static String _reportPlatform() {
-    if (kIsWeb) return 'web';
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.macOS => 'macos',
-      TargetPlatform.windows => 'windows',
-      TargetPlatform.linux => 'linux',
-      TargetPlatform.android => 'android',
-      TargetPlatform.iOS => 'ios',
-      TargetPlatform.fuchsia => 'linux',
-    };
-  }
-
   /// Un atajo del reporte deja el comienzo escrito; lo demás lo dice la
   /// persona. Nunca se envía solo: un «Algo falla» sin más no le sirve a
   /// nadie.
@@ -732,13 +690,6 @@ class _AIChatPanelState extends State<AIChatPanel> {
     );
     // Quien toca un atajo sigue escribiendo: el cursor queda en el campo.
     _inputFocus.requestFocus();
-  }
-
-  void _openReports() {
-    final workspaceManager = context.read<WorkspaceManager>();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      workspaceManager.openRouteInWorkspace('/reportes');
-    });
   }
 
   /// Hands the turn to the session service, which is the only sequencer.
@@ -1142,62 +1093,17 @@ class _AIChatPanelState extends State<AIChatPanel> {
     // tiene que escribirlo.
     final reportAnywayIndex = _reportAnywayIndex(session, transcript);
 
-    final panel = Container(
-      width: widget.embedded ? double.infinity : 400,
-      decoration: widget.embedded
-          ? null
-          : BoxDecoration(
-              color: theme.scaffoldBackgroundColor,
-              border: Border(
-                left: BorderSide(color: theme.dividerColor),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  offset: const Offset(-2, 0),
-                  blurRadius: 10,
-                )
-              ],
-            ),
-      padding: EdgeInsets.all(widget.embedded ? 12 : 16),
+    final panel = ColoredBox(
+      color: theme.scaffoldBackgroundColor,
       child: Column(
         children: [
-          if (!widget.embedded) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.smart_toy, color: theme.primaryColor),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Asistente Taller',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    context.read<RightToolbarService>().close();
-                  },
-                ),
-              ],
+          if (session.reportContext case final report?) ...[
+            _ReportStrip(
+              report: report,
+              onExit: session.isSending ? null : session.stopReport,
             ),
-            const Divider(),
+            if (transcript.isEmpty) _ReportIntro(onPick: _prefillReport),
           ],
-          const AIAssistantCreditMeter(),
-          _ReportModeBar(
-            session: session,
-            onStart: _startReport,
-            onStop: session.stopReport,
-            onOpenReports: _openReports,
-          ),
-          if (session.isReporting && transcript.isEmpty)
-            _ReportIntro(onPick: _prefillReport),
           Expanded(
             child: Stack(
               children: [
@@ -1208,6 +1114,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
                       onPointerDown: (_) => _followsQuestion = false,
                       child: ListView.builder(
                         controller: _scrollController,
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
                         // La pregunta en curso es una burbuja más al final: dice
                         // qué se está revisando y, después, la respuesta mientras
                         // se escribe.
@@ -1245,11 +1152,9 @@ class _AIChatPanelState extends State<AIChatPanel> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                Container(
+                                KeyedSubtree(
                                   key: ValueKey(
                                       'ai-chat-${msg.role.name}-bubble-$index'),
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 2),
                                   child: _AssistantMessageBody(
                                     message: msg,
                                     bodyText: reply.body,
@@ -1303,7 +1208,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
                                 if (byline != null)
                                   Padding(
                                     padding:
-                                        const EdgeInsets.only(left: 2, top: 4),
+                                        const EdgeInsets.only(left: 4, top: 6),
                                     child: Text(
                                       byline,
                                       key: ValueKey<String>(
@@ -1335,86 +1240,102 @@ class _AIChatPanelState extends State<AIChatPanel> {
               ],
             ),
           ),
-          if (_isListening)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: scheme.primary.withValues(alpha: 0.18),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.mic_rounded, size: 18, color: scheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Escuchando...',
-                        style: theme.textTheme.bodySmall,
+          // La caja de escribir va en su franja: la lista se corta ahí.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              border: Border(top: BorderSide(color: scheme.outlineVariant)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  if (_isListening)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: scheme.primary.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.mic_rounded,
+                                size: 18, color: scheme.primary),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Escuchando...',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: 8),
-          AIAssistantComposer(
-            controller: _controller,
-            focusNode: _inputFocus,
-            enabled: session.canSend,
-            canSend: canSendDraft,
-            hintText: !session.canSend
-                ? _composerBlockedHint(session.status)
-                : pasteShortcut != null && canAttach
-                    ? 'Mensaje o $pasteShortcut para pegar'
-                    : 'Mensaje',
-            images:
-                List<AIAssistantImageAttachment>.unmodifiable(_pendingImages),
-            canAttach: canAttach,
-            attachOptionsOpen: _attachOptionsOpen,
-            preparingImages: _preparingImages > 0,
-            isListening: _isListening,
-            voiceLabel: _isListening
-                ? 'Detener el dictado y enviar el audio'
-                : 'Dictar un mensaje al asistente',
-            voiceTooltip: _isListening
-                ? 'Detener y enviar audio'
-                : (_voiceInputBlockedReason ?? 'Hablar con el asistente'),
-            voiceBlocked: _voiceInputBlockedReason != null,
-            onSend: () => unawaited(_sendMessage()),
-            onToggleVoice: () => unawaited(_toggleVoiceInput()),
-            onAttach: () => unawaited(_onAttachPressed()),
-            onPickGallery: () => unawaited(_pickFromGallery()),
-            onPickCamera: () => unawaited(_pickFromCamera()),
-            onRemoveImage: _removePendingImage,
-            onOpenImage: (image) => _openImage(
-              image,
-              'Pantallazo ${_pendingImages.indexOf(image) + 1}',
-            ),
-            onPasteImages: _pasteImagesFromClipboard,
-            onInsertedContent: _onInsertedContent,
-          ),
-          if (!touch && canAttach && _pendingImages.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '${pasteShortcut ?? '⌘V'} pega · arrastrar al panel · PNG o JPG',
-                  key: const ValueKey<String>('ai-assistant-attach-hint'),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                  AIAssistantComposer(
+                    controller: _controller,
+                    focusNode: _inputFocus,
+                    enabled: session.canSend,
+                    canSend: canSendDraft,
+                    hintText: !session.canSend
+                        ? _composerBlockedHint(session.status)
+                        : pasteShortcut != null && canAttach
+                            ? 'Mensaje o $pasteShortcut para pegar'
+                            : 'Mensaje',
+                    images: List<AIAssistantImageAttachment>.unmodifiable(
+                        _pendingImages),
+                    canAttach: canAttach,
+                    attachOptionsOpen: _attachOptionsOpen,
+                    preparingImages: _preparingImages > 0,
+                    isListening: _isListening,
+                    voiceLabel: _isListening
+                        ? 'Detener el dictado y enviar el audio'
+                        : 'Dictar un mensaje al asistente',
+                    voiceTooltip: _isListening
+                        ? 'Detener y enviar audio'
+                        : (_voiceInputBlockedReason ??
+                            'Hablar con el asistente'),
+                    voiceBlocked: _voiceInputBlockedReason != null,
+                    onSend: () => unawaited(_sendMessage()),
+                    onToggleVoice: () => unawaited(_toggleVoiceInput()),
+                    onAttach: () => unawaited(_onAttachPressed()),
+                    onPickGallery: () => unawaited(_pickFromGallery()),
+                    onPickCamera: () => unawaited(_pickFromCamera()),
+                    onRemoveImage: _removePendingImage,
+                    onOpenImage: (image) => _openImage(
+                      image,
+                      'Pantallazo ${_pendingImages.indexOf(image) + 1}',
+                    ),
+                    onPasteImages: _pasteImagesFromClipboard,
+                    onInsertedContent: _onInsertedContent,
                   ),
-                ),
+                  if (!touch && canAttach && _pendingImages.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${pasteShortcut ?? '⌘V'} pega · arrastrar al panel · PNG o JPG',
+                          key: const ValueKey<String>(
+                              'ai-assistant-attach-hint'),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
+          ),
         ],
       ),
     );
@@ -1559,7 +1480,7 @@ class _LiveAssistantTurn extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Container(
         key: const ValueKey<String>('ai-chat-live-turn'),
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+        padding: EdgeInsets.symmetric(horizontal: writing ? 0 : 4, vertical: 2),
         child: writing
             ? AIAssistantAnswerBody(
                 text: AIAssistantCheckedReply.parse(draft).body,
@@ -1804,57 +1725,53 @@ class _AssistantMessageBody extends StatelessWidget {
   }
 }
 
-/// La franja de arriba del asistente. Preguntando: «Reportar un problema» y
-/// «Reportes». Reportando: desde dónde se reporta y la salida.
-class _ReportModeBar extends StatelessWidget {
-  const _ReportModeBar({
-    required this.session,
-    required this.onStart,
-    required this.onStop,
-    required this.onOpenReports,
-  });
+/// Mientras se reporta un problema: desde dónde, y la salida. Se empieza con la
+/// bandera del encabezado.
+class _ReportStrip extends StatelessWidget {
+  const _ReportStrip({required this.report, required this.onExit});
 
-  final AIAssistantSessionService session;
-  final Future<void> Function() onStart;
-  final VoidCallback onStop;
-  final VoidCallback onOpenReports;
+  final AIAssistantReportContext report;
+
+  /// Null mientras se espera una respuesta.
+  final VoidCallback? onExit;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final report = session.reportContext;
-    if (report != null) {
-      return Container(
-        key: const ValueKey<String>('ai-report-mode-strip'),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      key: const ValueKey<String>('ai-report-mode-strip'),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
         child: Row(
           children: [
-            Icon(Icons.flag_outlined, size: 17, color: scheme.onSurface),
-            const SizedBox(width: 12),
+            Icon(Icons.flag, size: 18, color: scheme.onSurface),
+            const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Reporte de problema',
-                    style: theme.textTheme.labelLarge?.copyWith(
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.1,
                       color: scheme.onSurface,
-                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   Text(
                     'Desde ${report.screen} · App ${report.appVersion}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
+                    style: TextStyle(
+                      fontSize: 12.8,
+                      height: 1.4,
                       color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -1866,41 +1783,11 @@ class _ReportModeBar extends StatelessWidget {
               constraints: BoxConstraints.tight(
                 Size.square(aiAssistantTouchLayout() ? 48 : 44),
               ),
-              onPressed: session.isSending ? null : onStop,
-              icon: Icon(Icons.close_rounded,
-                  size: 18, color: scheme.onSurfaceVariant),
+              onPressed: onExit,
+              icon: Icon(Icons.close, size: 18, color: scheme.onSurfaceVariant),
             ),
           ],
         ),
-      );
-    }
-    if (!session.canSend || !session.canReportProblems) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              key: const ValueKey<String>('ai-report-mode-start'),
-              onPressed: () => unawaited(onStart()),
-              icon: const Icon(Icons.flag_outlined, size: 18),
-              label: const Text('Reportar un problema'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 44),
-                alignment: Alignment.centerLeft,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          TextButton(
-            key: const ValueKey<String>('ai-report-open-list'),
-            onPressed: onOpenReports,
-            style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
-            child: const Text('Reportes'),
-          ),
-        ],
       ),
     );
   }
@@ -1929,7 +1816,7 @@ class _ReportIntro extends StatelessWidget {
     return Container(
       key: const ValueKey<String>('ai-report-intro'),
       width: double.infinity,
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1957,11 +1844,12 @@ class _ReportIntro extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     side: BorderSide(color: scheme.outlineVariant),
                     foregroundColor: scheme.onSurface,
+                    backgroundColor: scheme.surface,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(11),
                     ),
                     textStyle: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   child: Text(opener),

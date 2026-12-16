@@ -210,8 +210,7 @@ class _ReportList extends StatelessWidget {
                 ? Padding(
                     padding: const EdgeInsets.all(20),
                     child: Text(
-                      'Todavía no hay reportes. Se crean desde el asistente, '
-                      'con «Reportar un problema».',
+                      'Sin reportes. Se crean con la bandera del Asistente IA.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                         height: 1.45,

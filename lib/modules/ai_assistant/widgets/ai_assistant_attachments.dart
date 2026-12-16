@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/ai_assistant_image_attachment.dart';
+import 'ai_assistant_surfaces.dart';
 
 /// Pantallazos en el asistente (lienzo aprobado por el dueño el 2026-12-12).
 ///
@@ -883,23 +884,19 @@ class AIAssistantCheckedBlock extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Revisado',
-      child: Container(
+      child: AISurface(
         key: const ValueKey<String>('ai-assistant-checked'),
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
+        padding:
+            const EdgeInsets.fromLTRB(AISurface.inset, 13, AISurface.inset, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'REVISADO',
-              style: theme.textTheme.labelSmall?.copyWith(
+              'Revisado',
+              style: TextStyle(
+                fontSize: 12.8,
+                fontWeight: FontWeight.w600,
                 color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.9,
               ),
             ),
             for (final row in rows) ...[

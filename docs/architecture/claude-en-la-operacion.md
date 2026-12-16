@@ -226,6 +226,10 @@ resolver un reclamo o una garantía, borrar.
   mirar lo pendiente cuando algo se mueve, dice con qué dato lo cerró y se puede
   reabrir; si el chat va adelante de la tabla, deja el paso listo; y ningún
   trabajo con alguien que viene hoy queda fuera de «Hoy».
+- 2026-12-16 · Un trabajo, una tarjeta (`20261217060000`): lo de un mismo
+  trabajo sale junto, con los mensajes que lo prueban y en cuánto queda. El
+  Asistente IA quedó con dos pestañas, «Hoy» y la conversación; el modelo, el
+  crédito y cómo trabaja Claude en los chats, en sus ajustes.
 - 2026-12-16 · Lo construido llega solo (`20261217013000`): la versión nueva se
   instala cuando nadie usa la app, y «Hoy» le avisa a quien manda si un equipo
   sigue un día entero en una anterior. Antes un Mac podía llevar una semana sin
