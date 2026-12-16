@@ -34,6 +34,10 @@ function fakeRpc(redeemed: unknown, lookups: Record<string, unknown> = {}) {
       if (!(tool in lookups)) return Promise.resolve({ data: null, error: { message: "boom" } });
       return Promise.resolve({ data: lookups[tool], error: null });
     }
+    if (fn === "save_chat_review_visits") {
+      if (lookups.visitas === "se cae") return Promise.reject(new Error("boom"));
+      return Promise.resolve({ data: (args.p_visits as unknown[]).length, error: null });
+    }
     return Promise.resolve({
       data: { ok: true, saved: 1, dropped: 0, applied: 1, already_done: 0 },
       error: null,
@@ -69,7 +73,7 @@ function asks(...tools: [string, Record<string, unknown>][]): ChatReviewMessage 
   return { stop_reason: "tool_use", content, usage: USAGE };
 }
 
-const DONE = '{"resumen":"Al día.","acciones":[]}';
+const DONE = '{"resumen":"Al día.","visitas":[],"acciones":[]}';
 
 Deno.test("a ticket is a review uuid and 64 hex characters", () => {
   assertEquals(parseChatReviewTicket({ review_id: REVIEW_ID, token: TOKEN }), TICKET);
@@ -139,11 +143,12 @@ Deno.test("only an object with a summary and a list of actions is a result", () 
   assertEquals(parseChatReviewResult('{"resumen":"ok","acciones":[]}'), {
     resumen: "ok",
     acciones: [],
+    visitas: [],
   });
-  assertEquals(parseChatReviewResult('{"resumen":"ok","acciones":[1,{"tipo":"tarea"}]}'), {
-    resumen: "ok",
-    acciones: [{ tipo: "tarea" }],
-  });
+  assertEquals(
+    parseChatReviewResult('{"resumen":"ok","acciones":[1,{"tipo":"tarea"}],"visitas":["x",{"motivo":"dejar"}]}'),
+    { resumen: "ok", acciones: [{ tipo: "tarea" }], visitas: [{ motivo: "dejar" }] },
+  );
   assertEquals(parseChatReviewResult('{"acciones":[]}'), null);
   assertEquals(parseChatReviewResult("no es json"), null);
 });
@@ -159,6 +164,14 @@ Deno.test("every action field is required, so the schema stays strict", () => {
   assertEquals(line.additionalProperties, false);
   // Cada acción dice qué muestra el ERP: sin ese dato no se propone.
   assertEquals(item.required.includes("en_el_erp"), true);
+  // Y cada visita, quién la dijo y entre qué horas.
+  const visit = chatReviewOutputSchema.properties.visitas.items;
+  assertEquals([...visit.required].sort(), Object.keys(visit.properties).sort());
+  assertEquals(visit.additionalProperties, false);
+  assertEquals(
+    [...chatReviewOutputSchema.required].sort(),
+    Object.keys(chatReviewOutputSchema.properties).sort(),
+  );
 });
 
 Deno.test("every lookup is a closed, strict, read-only question the prompt explains", () => {
@@ -200,6 +213,7 @@ Deno.test("an unredeemable ticket asks nothing of Claude and finishes nothing", 
 Deno.test("a review asks for the structured answer and hands it to the database", async () => {
   const { calls, rpc } = fakeRpc(CONTEXT);
   let params: Record<string, unknown> = {};
+  const visitas = [{ trabajo: "TR-0101", motivo: "retirar", desde: "2026-12-04 17:00" }];
   const result = {
     resumen: "Aprobó el presupuesto.",
     acciones: [{ tipo: "aprobacion_presupuesto" }],
@@ -208,7 +222,7 @@ Deno.test("a review asks for the structured answer and hands it to the database"
     rpc,
     createMessage: (sent) => {
       params = sent;
-      return Promise.resolve(answer(JSON.stringify(result)));
+      return Promise.resolve(answer(JSON.stringify({ ...result, visitas })));
     },
     model: "claude-opus-5-5",
     effort: "high",
@@ -220,6 +234,7 @@ Deno.test("a review asks for the structured answer and hands it to the database"
     dropped: 0,
     applied: 1,
     alreadyDone: 0,
+    visits: 1,
     calls: 1,
     lookups: 0,
   });
@@ -246,6 +261,38 @@ Deno.test("a review asks for the structured answer and hands it to the database"
   assertEquals(finish?.args.p_error_code, null);
   assertEquals(finish?.args.p_cost_usd, 0.0404);
   assertEquals(finish?.args.p_usage, { ...USAGE, llamadas: 1, consultas: {} });
+  // Quién viene se guarda después de cerrar la revisión.
+  assertEquals(calls.map((call) => call.fn), [
+    "redeem_chat_review",
+    "finish_chat_review",
+    "save_chat_review_visits",
+  ]);
+  assertEquals(calls[2].args, { p_review_id: REVIEW_ID, p_visits: visitas });
+});
+
+Deno.test("a visit that cannot be saved never undoes the review", async () => {
+  const { rpc } = fakeRpc(CONTEXT, { visitas: "se cae" });
+  const outcome = await runChatReview({
+    rpc,
+    createMessage: () => Promise.resolve(answer(DONE)),
+    model: "claude-opus-5-5",
+    effort: "high",
+  }, TICKET);
+  assertEquals(outcome.state, "done");
+  assertEquals(outcome.applied, 1);
+  assertEquals(outcome.visits, undefined);
+});
+
+Deno.test("a failed review leaves the visits as they were", async () => {
+  const { calls, rpc } = fakeRpc(CONTEXT);
+  const outcome = await runChatReview({
+    rpc,
+    createMessage: () => Promise.reject({ status: 500, message: "" }),
+    model: "claude-opus-5-5",
+    effort: "high",
+  }, TICKET);
+  assertEquals(outcome.state, "failed");
+  assertEquals(calls.some((call) => call.fn === "save_chat_review_visits"), false);
 });
 
 Deno.test("Claude looks things up in the ERP and answers with what it found", async () => {

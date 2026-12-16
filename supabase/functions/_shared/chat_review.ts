@@ -132,6 +132,16 @@ Tienes herramientas para mirar el ERP cuando el contexto no alcanza. Úsalas cua
    Cada tarea pide una sola cosa: si hay que contestar y además corregir algo en el ERP, son dos. El ERP cierra solo la de contestar cuando alguien del taller escribe en el chat, y la de mandar el presupuesto cuando sale.
    No propongas una tarea que ya esté pendiente en "tareas", ni repitas algo de "propuestas_previas". Una tarea cerrada cubre lo que ya se contestó o se hizo, nada más. Mira las horas de los mensajes: si después de la última respuesta de una persona del taller el cliente volvió a preguntar, o el taller quedó de hacer algo que todavía no hace («lo reviso y te aviso»), es una tarea nueva, aunque se parezca a la anterior.
 
+## Quién viene
+
+"visitas" dice cuándo quedó de venir el cliente: a retirar su bicicleta («la paso a buscar a las 5»), a dejarla («se la llevo el lunes temprano») o a otra cosa («paso a ver unos cascos»). El taller la ve en la lista de ese día, con la hora. No es una acción: no va en "acciones" ni pide una tarea.
+
+- Pon todas las que siguen en pie, también las de mensajes que ya habías leído: esta lista reemplaza a la anterior. Si el cliente la cambió, va sólo la nueva; si avisó que no viene, ninguna; si ya vino, ninguna.
+- Sólo cuando hay un día o una hora. «Uno de estos días» o «cuando pueda» no es una visita. «¿Puedo pasar mañana en la mañana?» sí lo es, salvo que el taller haya dicho que no.
+- "desde" y "hasta" van como AAAA-MM-DD HH:MM, en hora de Chile. Una hora exacta se repite en los dos («a las 5» es 17:00 y 17:00); «entre la 1 y las 2» es 13:00 y 14:00; en la mañana, 10:00 y 13:00; a mediodía, 12:30 y 14:30; en la tarde, 15:00 y 19:00; un día sin hora, 10:00 y 19:00. «En veinte minutos» se cuenta desde la hora de ese mensaje.
+- "motivo": "retirar", "dejar" u "otro". "trabajo": el número (PG-…) si viene por uno; si no, vacío.
+- "mensaje" es el "id" del mensaje donde lo dijo y "cita" copia su texto.
+
 ## Qué pasa con cada acción
 
 Con seguridad "alta" el ERP registra solo el sí del cliente; con "alta" o "media" registra solo el plazo y crea la tarea; lo demás queda para que una persona lo revise. Usa "alta" sólo si no hay otra lectura razonable; "media" si es probable pero conviene que alguien lo mire; "baja" si es una sospecha o un seguimiento comercial sin compromiso.
@@ -147,14 +157,30 @@ Con seguridad "alta" el ERP registra solo el sí del cliente; con "alta" o "medi
 - "tarea_titulo" empieza con un verbo en infinitivo y dice qué hay que hacer («Mandar a Camila las fotos de la rueda»). "tarea_vence" va como AAAA-MM-DD sólo si la tarea tiene día («te cotizo mañana»); si no, vacío.
 - Títulos, detalles y motivos van en español de Chile, cortos y concretos, con palabras de taller. Los lee el equipo, no el cliente.
 - "resumen": una o dos frases sobre en qué está la conversación y qué muestra el ERP.
-- Si no hay nada que registrar, "acciones" va vacío: un chat que el ERP ya refleja no necesita nada.`;
+- Si no hay nada que registrar, "acciones" va vacío: un chat que el ERP ya refleja no necesita nada. Si nadie quedó de venir, "visitas" va vacío.`;
 
 export const chatReviewOutputSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["resumen", "acciones"],
+  required: ["resumen", "visitas", "acciones"],
   properties: {
     resumen: { type: "string" },
+    visitas: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["trabajo", "motivo", "desde", "hasta", "cita", "mensaje"],
+        properties: {
+          trabajo: { type: "string" },
+          motivo: { type: "string", enum: ["retirar", "dejar", "otro"] },
+          desde: { type: "string" },
+          hasta: { type: "string" },
+          cita: { type: "string" },
+          mensaje: { type: "string" },
+        },
+      },
+    },
     acciones: {
       type: "array",
       items: {
@@ -401,6 +427,14 @@ export function chatReviewErrorCode(error: unknown): ChatReviewErrorCode {
 export interface ChatReviewResult {
   resumen: string;
   acciones: Record<string, unknown>[];
+  /// Cuándo quedó de venir el cliente: va a «Hoy», no es una acción.
+  visitas: Record<string, unknown>[];
+}
+
+function recordsOf(value: unknown): Record<string, unknown>[] {
+  return (Array.isArray(value) ? value : []).filter((item): item is Record<string, unknown> =>
+    !!item && typeof item === "object" && !Array.isArray(item)
+  );
 }
 
 export function parseChatReviewResult(text: string): ChatReviewResult | null {
@@ -413,10 +447,11 @@ export function parseChatReviewResult(text: string): ChatReviewResult | null {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
   const record = parsed as Record<string, unknown>;
   if (typeof record.resumen !== "string" || !Array.isArray(record.acciones)) return null;
-  const acciones = record.acciones.filter((action): action is Record<string, unknown> =>
-    !!action && typeof action === "object" && !Array.isArray(action)
-  );
-  return { resumen: record.resumen, acciones };
+  return {
+    resumen: record.resumen,
+    acciones: recordsOf(record.acciones),
+    visitas: recordsOf(record.visitas),
+  };
 }
 
 /// Un bloque de la respuesta de Claude. Los que no son texto ni consulta
@@ -463,6 +498,8 @@ export interface ChatReviewOutcome {
   applied?: number;
   /// Cuántas descartó la base porque el ERP ya las muestra hechas.
   alreadyDone?: number;
+  /// Cuántas visitas quedaron anotadas para «Hoy».
+  visits?: number;
   /// Cuántas veces se llamó al modelo y cuántas consultas hizo.
   calls?: number;
   lookups?: number;
@@ -591,13 +628,27 @@ export async function runChatReview(
   ): Promise<ChatReviewOutcome> => {
     const finished = await deps.rpc("finish_chat_review", {
       p_review_id: ticket.reviewId,
-      p_result: result ?? {},
+      p_result: result ? { resumen: result.resumen, acciones: result.acciones } : {},
       p_usage: { ...usage, llamadas: calls, consultas: lookups },
       p_model: deps.model,
       p_cost_usd: chatReviewCostUsd(deps.model, usage),
       p_error_code: code,
     });
     if (code) return { state: "failed", code, calls, lookups: lookupCount() };
+    // Después de cerrar la revisión y sin poder botarla: una visita mal
+    // guardada no deja sin registrar lo que se acordó.
+    let visits: number | undefined;
+    if (result && !finished.error) {
+      try {
+        const saved = await deps.rpc("save_chat_review_visits", {
+          p_review_id: ticket.reviewId,
+          p_visits: result.visitas,
+        });
+        visits = typeof saved.data === "number" ? saved.data : undefined;
+      } catch (_) {
+        visits = undefined;
+      }
+    }
     const body = finished.data && typeof finished.data === "object"
       ? finished.data as Record<string, unknown>
       : {};
@@ -608,6 +659,7 @@ export async function runChatReview(
       dropped: count(body.dropped),
       applied: count(body.applied),
       alreadyDone: count(body.already_done),
+      visits,
       calls,
       lookups: lookupCount(),
     };
