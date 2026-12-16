@@ -75,7 +75,7 @@ void main() {
         // Seis del día y una con calma: más de las que caben.
         items: [
           ...FakeAgentTodayService.defaultItems(),
-          for (final name in ['Rita Vera', 'Saúl Mora'])
+          for (final name in ['Rita Prueba', 'Saúl Prueba'])
             {
               ...FakeAgentTodayService.defaultItems()[1],
               'key': 'job:$name:reply:0',
