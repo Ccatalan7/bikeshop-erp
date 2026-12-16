@@ -384,4 +384,113 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(_action('finish'), findsNothing);
   });
+
+  testWidgets(
+      'nunca quedan dos paneles flotando a la vez y Escape cierra aunque se abra con mouse',
+      (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1280, 860);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.resolve(
+        preset: AppearancePresets.pacific,
+        brightness: Brightness.light,
+      ),
+      home: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              JobPhaseCell(
+                key: const ValueKey('row-1'),
+                board: _board(queuedWithoutApprovalJson()),
+                jobLabel: 'PG-00001',
+                onAction: (_, __, ___) {},
+              ),
+              const SizedBox(height: 340),
+              JobPhaseCell(
+                key: const ValueKey('row-2'),
+                board: _board(inProgressJson()),
+                jobLabel: 'PG-00002',
+                onAction: (_, __, ___) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+
+    // Fila 1 queda fijada con un clic.
+    await tester.tap(find.byKey(const ValueKey('row-1')));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('job-phase-panel-PG-00001')), findsOneWidget);
+
+    // Pasar el mouse a la fila 2 cierra el de la fila 1 antes de abrir el suyo.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(900, 700));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('row-2'))));
+    await tester.pump(const Duration(milliseconds: 220));
+    await tester.pumpAndSettle();
+
+    expect(
+        find.byKey(const ValueKey('job-phase-panel-PG-00001')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('job-phase-panel-PG-00002')), findsOneWidget);
+
+    // Escape lo cierra incluso habiendo sido abierto con el mouse.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('job-phase-panel-PG-00002')), findsNothing);
+  });
+
+  testWidgets(
+      'cerrar o desplazar antes del primer frame tras insertar el OverlayEntry no deja un popup zombi',
+      (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1280, 860);
+    addTearDown(tester.view.reset);
+
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.resolve(
+        preset: AppearancePresets.pacific,
+        brightness: Brightness.light,
+      ),
+      home: Scaffold(
+        body: ListView(
+          controller: controller,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(40),
+              child: JobPhaseCell(
+                key: const ValueKey('race-cell'),
+                board: _board(queuedWithoutApprovalJson()),
+                jobLabel: 'PG-00999',
+                onAction: (_, __, ___) {},
+              ),
+            ),
+            const SizedBox(height: 1400),
+          ],
+        ),
+      ),
+    ));
+
+    // Tap inserta el OverlayEntry pero AÚN no se dibuja el frame (entry.mounted == false),
+    // e inmediatamente la lista se mueve en el mismo turno antes de pump().
+    await tester.tap(find.byKey(const ValueKey('race-cell')));
+    controller.jumpTo(120);
+    await tester.pumpAndSettle();
+
+    expect(
+        find.byKey(const ValueKey('job-phase-panel-PG-00999')), findsNothing);
+  });
 }

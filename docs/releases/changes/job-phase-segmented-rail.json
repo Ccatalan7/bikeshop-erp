@@ -23,7 +23,7 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/job_phase_cell.dart",
-      "sha256": "7e465d03ac8790d13ef423e3117237b2aaadce59dfdc24eb35de742af88c6aa6"
+      "sha256": "02b4eb31298fde754baff394e5c106c3be14bd6a8d6653402de2502cb525f166"
     },
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",

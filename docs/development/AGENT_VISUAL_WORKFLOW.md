@@ -648,7 +648,7 @@ Anchos útiles: **430** (compacto/teléfono) · **880** (tablet) · **1180**
 al terminar. Para gestos táctiles reales y safe areas de verdad, el Simulador
 de iOS; para verificar sólo la composición del breakpoint, redimensionar basta.
 
-**2026-12-15 — `OverlayEntry.remove()` síncrono al cruzar un breakpoint con `LayoutBuilder`.**
+**2026-12-15 — `OverlayEntry.remove()` síncrono al cruzar un breakpoint con `LayoutBuilder`, y la trampa de `entry.mounted`.**
 Si una celda de tabla (como `JobPhaseCell`) tiene un `OverlayEntry` abierto o
 escucha `ScrollPosition` y al redimensionar de escritorio a teléfono un
 `LayoutBuilder` desmonta la tabla dentro de `performLayout`, llamar a
@@ -657,7 +657,13 @@ listener de scroll lanza `_RenderLayoutBuilder was mutated in
 _RenderLayoutBuilder.performLayout` y deja el árbol corrupto hasta un
 `restart`. Cuando `SchedulerBinding.instance.schedulerPhase ==
 SchedulerPhase.persistentCallbacks`, diferir `entry.remove()` y `setState` a
-`WidgetsBinding.instance.addPostFrameCallback`.
+`WidgetsBinding.instance.addPostFrameCallback`. **No condicionar `entry.remove()`
+a `if (entry.mounted)`**: entre `overlay.insert(entry)` y el primer frame
+construido, `entry.mounted` es `false` aunque ya esté insertado en el
+`Overlay`; si se cierra en ese intervalo (por scroll, hover a otra fila o
+desmontaje), `if (entry.mounted)` omite el `remove()`, limpia la referencia y
+en el frame siguiente el popup aparece como zombi imposible de cerrar. Llevar
+un booleano propio `_removed` idempotente desde `overlay.insert`.
 
 ---
 

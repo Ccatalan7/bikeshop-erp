@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -20,11 +21,11 @@ typedef JobPhaseTap = void Function(
   BuildContext anchorContext,
 );
 
-/// «Etapa» (lienzo «Fases del trabajo», 2026-12-15): la línea de las fases y
-/// lo que dice debajo. En escritorio, al pasar el mouse se abren los pasos de
-/// la fase con lo que se puede hacer; apretarla la deja abierta. En el
-/// teléfono, tocarla los abre desde abajo. La misma pieza en la tabla, el
-/// formulario, el chat y la tarjeta del teléfono.
+/// «Etapa» (lienzo «Fases del trabajo», 2026-12-15): encabezado de fase y riel
+/// segmentado con sus tres pasos. En escritorio, al pasar el mouse se abren los
+/// pasos de la fase con lo que se puede hacer; apretarla la deja abierta. Nunca
+/// conviven dos paneles abiertos a la vez. En el teléfono, tocarla los abre
+/// desde abajo.
 class JobPhaseCell extends StatefulWidget {
   const JobPhaseCell({
     super.key,
@@ -35,7 +36,7 @@ class JobPhaseCell extends StatefulWidget {
     this.busy = false,
     this.maxWidth = JobPhaseTrack.fullWidth,
     this.padding = EdgeInsets.zero,
-    this.showDelay = const Duration(milliseconds: 140),
+    this.showDelay = const Duration(milliseconds: 160),
   });
 
   final JobPhaseBoard board;
@@ -63,24 +64,62 @@ class JobPhaseCell extends StatefulWidget {
   State<JobPhaseCell> createState() => _JobPhaseCellState();
 }
 
-class _JobPhaseCellState extends State<JobPhaseCell> {
-  static const Duration _hideDelay = Duration(milliseconds: 220);
+class _ManagedOverlayEntry {
+  _ManagedOverlayEntry(WidgetBuilder builder)
+      : entry = OverlayEntry(builder: builder);
 
-  OverlayEntry? _entry;
+  final OverlayEntry entry;
+  bool _removed = false;
+
+  bool get isRemoved => _removed;
+
+  void markNeedsBuild() {
+    if (!_removed) entry.markNeedsBuild();
+  }
+
+  void removeSafely() {
+    if (_removed) return;
+    _removed = true;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        entry.remove();
+      });
+    } else {
+      entry.remove();
+    }
+  }
+}
+
+class _JobPhaseCellState extends State<JobPhaseCell>
+    with WidgetsBindingObserver {
+  static const Duration _hideDelay = Duration(milliseconds: 200);
+
+  /// Dueño único del panel flotante en toda la pantalla: abrir otra fila cierra
+  /// de inmediato la anterior, fijada o no, para que nunca se apilen dos.
+  static _JobPhaseCellState? _activeOwner;
+  static _JobPhaseCellState? _pendingOwner;
+
+  _ManagedOverlayEntry? _entry;
   Timer? _show;
   Timer? _hide;
   bool _pinned = false;
   bool _byKeyboard = false;
   bool _focused = false;
   bool _hovered = false;
+  bool _listeningGlobal = false;
   final List<ScrollPosition> _scrolls = [];
   final FocusNode _focusNode = FocusNode(debugLabel: 'job-phase-cell');
+  final GlobalKey _panelSurfaceKey = GlobalKey();
 
   bool get _interactive =>
       widget.onAction != null && widget.board.hasActions && !widget.busy;
 
   void _enter() {
     _hide?.cancel();
+    if (_pendingOwner != null && _pendingOwner != this) {
+      _pendingOwner!._cancelPendingShow();
+    }
     // En una ventana angosta se abre desde abajo, al apretarla.
     if (_entry != null ||
         !_interactive ||
@@ -88,11 +127,27 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
       return;
     }
     _show?.cancel();
-    _show = Timer(widget.showDelay, () => _open());
+    _pendingOwner = this;
+    _show = Timer(widget.showDelay, () {
+      if (_pendingOwner == this) _pendingOwner = null;
+      _open();
+    });
+  }
+
+  void _cancelPendingShow() {
+    _show?.cancel();
+    _show = null;
+    if (_pendingOwner == this) _pendingOwner = null;
+  }
+
+  void _scheduleHide() {
+    if (_pinned || _entry == null) return;
+    if (_hide?.isActive ?? false) return;
+    _hide = Timer(_hideDelay, _close);
   }
 
   void _leave() {
-    _show?.cancel();
+    _cancelPendingShow();
     if (_pinned || _entry == null) return;
     _hide?.cancel();
     _hide = Timer(_hideDelay, _close);
@@ -118,10 +173,14 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
   }
 
   void _open({bool pinned = false}) {
-    _show?.cancel();
+    _cancelPendingShow();
     if (!mounted || !_interactive) return;
+    if (_activeOwner != null && _activeOwner != this) {
+      _activeOwner!._close();
+    }
     _pinned = _pinned || pinned;
     if (_entry != null) {
+      _activeOwner = this;
       _entry!.markNeedsBuild();
       return;
     }
@@ -135,35 +194,135 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
     // otra escala (`WindowZoomScope`).
     final target = Rect.fromPoints(
       box.localToGlobal(Offset.zero, ancestor: overlayBox),
-      box.localToGlobal(box.size.bottomRight(Offset.zero),
-          ancestor: overlayBox),
+      box.localToGlobal(
+        box.size.bottomRight(Offset.zero),
+        ancestor: overlayBox,
+      ),
     );
     final themes = InheritedTheme.capture(from: context, to: overlay.context);
-    _entry = OverlayEntry(
-      builder: (_) => themes.wrap(_panel(target)),
+    late final _ManagedOverlayEntry handle;
+    handle = _ManagedOverlayEntry(
+      (_) => themes.wrap(_panel(target, handle)),
     );
-    overlay.insert(_entry!);
+    _entry = handle;
+    _activeOwner = this;
+    overlay.insert(handle.entry);
     _followScrolls();
+    _attachGlobalGuards();
     setState(() {});
   }
 
-  Widget _panel(Rect target) {
+  void _attachGlobalGuards() {
+    if (_listeningGlobal) return;
+    _listeningGlobal = true;
+    WidgetsBinding.instance.addObserver(this);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onGlobalPointer);
+    HardwareKeyboard.instance.addHandler(_onGlobalKey);
+  }
+
+  void _detachGlobalGuards() {
+    if (!_listeningGlobal) return;
+    _listeningGlobal = false;
+    WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onGlobalPointer);
+    HardwareKeyboard.instance.removeHandler(_onGlobalKey);
+  }
+
+  bool _onGlobalKey(KeyEvent event) {
+    if (_entry == null) return false;
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      _close();
+      return true;
+    }
+    return false;
+  }
+
+  Rect? _rectInOverlay(RenderBox? targetBox, RenderBox overlayBox) {
+    if (targetBox == null || !targetBox.attached || !targetBox.hasSize) {
+      return null;
+    }
+    return Rect.fromPoints(
+      targetBox.localToGlobal(Offset.zero, ancestor: overlayBox),
+      targetBox.localToGlobal(
+        targetBox.size.bottomRight(Offset.zero),
+        ancestor: overlayBox,
+      ),
+    );
+  }
+
+  void _onGlobalPointer(PointerEvent event) {
+    if (_entry == null || !mounted) return;
+    if (event is PointerExitEvent && !_pinned) {
+      // Si el cursor sale de la ventana, no dejar un panel flotando sin dueño.
+      _scheduleHide();
+      return;
+    }
+    if (event is! PointerHoverEvent && event is! PointerDownEvent) return;
+
+    final overlay = Overlay.maybeOf(context);
+    final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
+    if (overlayBox == null || !overlayBox.attached) return;
+
+    final localPos = overlayBox.globalToLocal(event.position);
+    final cellBox = context.findRenderObject() as RenderBox?;
+    final panelBox =
+        _panelSurfaceKey.currentContext?.findRenderObject() as RenderBox?;
+    final cellRect = _rectInOverlay(cellBox, overlayBox);
+    final panelRect = _rectInOverlay(panelBox, overlayBox);
+
+    final inCell = cellRect?.inflate(6).contains(localPos) ?? false;
+    final inPanel = panelRect?.inflate(8).contains(localPos) ?? false;
+
+    if (event is PointerDownEvent) {
+      if (!inCell && !inPanel) {
+        _close();
+      }
+      return;
+    }
+
+    if (event is PointerHoverEvent && !_pinned) {
+      if (inCell || inPanel) {
+        _hide?.cancel();
+      } else {
+        _scheduleHide();
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _entry != null) {
+      _close();
+    }
+  }
+
+  Widget _panel(Rect target, _ManagedOverlayEntry handle) {
+    void closeHandle() {
+      if (_entry == handle) {
+        _close();
+      } else {
+        handle.removeSafely();
+      }
+    }
+
     return Positioned.fill(
       child: CustomSingleChildLayout(
         delegate: _PhasePanelLayout(target: target),
         child: TapRegion(
           groupId: this,
-          onTapOutside: (_) => _close(),
+          onTapOutside: (_) => closeHandle(),
           child: MouseRegion(
             onEnter: (_) => _hide?.cancel(),
             onExit: (_) => _leave(),
             child: CallbackShortcuts(
               bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): _close,
+                const SingleActivator(LogicalKeyboardKey.escape): closeHandle,
               },
               child: FocusScope(
                 autofocus: _byKeyboard,
                 child: _PanelSurface(
+                  key: _panelSurfaceKey,
                   child: JobPhasePanel(
                     key: ValueKey('job-phase-panel-${widget.jobLabel}'),
                     board: widget.board,
@@ -243,49 +402,43 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
     _close();
   }
 
-  void _removeEntrySafely(OverlayEntry entry) {
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (entry.mounted) entry.remove();
-      });
-    } else if (entry.mounted) {
-      entry.remove();
-    }
-  }
-
   void _detachEntryPostFrame() {
-    _show?.cancel();
+    _cancelPendingShow();
     _hide?.cancel();
+    _detachGlobalGuards();
     for (final position in _scrolls) {
       position.removeListener(_closeFromScroll);
     }
     _scrolls.clear();
+    if (_activeOwner == this) _activeOwner = null;
     final entry = _entry;
     _entry = null;
     _pinned = false;
     _byKeyboard = false;
+    _hovered = false;
     if (entry == null) return;
-    _removeEntrySafely(entry);
+    entry.removeSafely();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
   }
 
   void _close() {
-    _show?.cancel();
+    _cancelPendingShow();
     _hide?.cancel();
+    _detachGlobalGuards();
     for (final position in _scrolls) {
       position.removeListener(_closeFromScroll);
     }
     _scrolls.clear();
+    if (_activeOwner == this) _activeOwner = null;
     final entry = _entry;
     final wasKeyboard = _byKeyboard;
     _entry = null;
     _pinned = false;
     _byKeyboard = false;
     if (entry == null) return;
-    _removeEntrySafely(entry);
+    entry.removeSafely();
     if (!mounted) return;
     if (wasKeyboard) _focusNode.requestFocus();
     if (SchedulerBinding.instance.schedulerPhase ==
@@ -296,6 +449,24 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
     } else {
       setState(() {});
     }
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    if (_entry != null) {
+      _detachEntryPostFrame();
+    }
+  }
+
+  @override
+  void deactivate() {
+    if (_entry != null) {
+      _detachEntryPostFrame();
+    } else {
+      _cancelPendingShow();
+    }
+    super.deactivate();
   }
 
   @override
@@ -315,14 +486,16 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
 
   @override
   void dispose() {
-    _show?.cancel();
+    _cancelPendingShow();
     _hide?.cancel();
+    _detachGlobalGuards();
     for (final position in _scrolls) {
       position.removeListener(_closeFromScroll);
     }
+    if (_activeOwner == this) _activeOwner = null;
     final entry = _entry;
     _entry = null;
-    if (entry != null) _removeEntrySafely(entry);
+    entry?.removeSafely();
     _focusNode.dispose();
     super.dispose();
   }
@@ -409,7 +582,7 @@ class _JobPhaseCellState extends State<JobPhaseCell> {
 }
 
 class _PanelSurface extends StatelessWidget {
-  const _PanelSurface({required this.child});
+  const _PanelSurface({super.key, required this.child});
 
   final Widget child;
 
