@@ -1629,6 +1629,37 @@ Deno.test("workshop context uses one fixed reread RPC and strips unapproved fiel
   assertEquals(result.items[0].jobNumber, "PG-1", "approved projection returned");
 });
 
+Deno.test("the shop clock is read whole, or not at all", async () => {
+  const clock = {
+    today: "miércoles 16-12-2026",
+    time: "10:30",
+    zone: "America/Santiago",
+    open: ["jueves 17-12 de 10:30 a 19:00"],
+  };
+  const read = (answer: () => Promise<unknown>) =>
+    createSupabaseAgentToolExecutor({
+      rpc: (name) =>
+        name === "assistant_shop_clock_v1"
+          ? answer() as Promise<JsonObject>
+          : Promise.reject(new Error(name)),
+    }).shopClock!(new AbortController().signal);
+  assertEquals(
+    await read(() => Promise.resolve({ ...clock, extra: "no" })),
+    clock,
+    "only its fields",
+  );
+  assertEquals(
+    await read(() => Promise.resolve({ ...clock, open: [1] })),
+    undefined,
+    "not by halves",
+  );
+  assertEquals(
+    await read(() => Promise.reject(new Error("down"))),
+    undefined,
+    "a failure is silence",
+  );
+});
+
 Deno.test("aborted tool signal propagates and does not degrade to verified empty", async () => {
   const controller = new AbortController();
   let rpcCalls = 0;
@@ -2587,6 +2618,8 @@ Deno.test("prepare_task is model-visible but create_task is never a provider too
     false,
     "action name is never announced",
   );
+  assertEquals(execution.result.items[0].expiresAt, expiresAt, "the card counts how long it lasts");
+  assertEquals(execution.outputText.includes("expiresAt"), false, "so the answer does not tell it");
 
   let badAssignmentRejected = false;
   try {
@@ -3003,16 +3036,20 @@ Deno.test("supplier history answers by phrase and never by an empty scope", asyn
   // La frase del operador viaja COMPLETA. Descomponerla es lo que rompía el
   // módulo: «gama media» no es el nombre de ningún producto, pero sí es una
   // banda que el servidor sabe leer.
-  const execution = await executor.execute({
-    id: "provs",
-    name: "rank_purchase_suppliers",
-    arguments: {
-      query: "neumáticos 29 de gama media y alta",
-      category: null,
-      brand: null,
-      limit: 5,
+  const execution = await executor.execute(
+    {
+      id: "provs",
+      name: "rank_purchase_suppliers",
+      arguments: {
+        query: "neumáticos 29 de gama media y alta",
+        category: null,
+        brand: null,
+        limit: 5,
+      },
     },
-  }, authority, new AbortController().signal);
+    authority,
+    new AbortController().signal,
+  );
   assertEquals(execution.succeeded, true, "the supplier analysis runs");
   assertEquals(
     seen[0].p_query,
@@ -3043,11 +3080,15 @@ Deno.test("supplier history answers by phrase and never by an empty scope", asyn
   // Sin nada que acotar, la pregunta sería «a quién le compramos todo»: eso
   // devuelve el ranking completo de proveedores disfrazado de análisis.
   let rejectedEmptyScope = false;
-  await executor.execute({
-    id: "vacio",
-    name: "rank_purchase_suppliers",
-    arguments: { query: null, category: null, brand: null, limit: 5 },
-  }, authority, new AbortController().signal).then(
+  await executor.execute(
+    {
+      id: "vacio",
+      name: "rank_purchase_suppliers",
+      arguments: { query: null, category: null, brand: null, limit: 5 },
+    },
+    authority,
+    new AbortController().signal,
+  ).then(
     (result) => {
       rejectedEmptyScope = !result.succeeded;
     },
@@ -3102,14 +3143,18 @@ Deno.test("una lista se resuelve en UNA llamada, y trae la decisión de repartir
     },
   };
   const executor = createSupabaseAgentToolExecutor(client);
-  const execution = await executor.execute({
-    id: "canasta",
-    name: "rank_basket_suppliers",
-    arguments: {
-      queries: ["rayos 27.5", "camaras 29", "cadenas de 11 velocidades"],
-      limit: 3,
+  const execution = await executor.execute(
+    {
+      id: "canasta",
+      name: "rank_basket_suppliers",
+      arguments: {
+        queries: ["rayos 27.5", "camaras 29", "cadenas de 11 velocidades"],
+        limit: 3,
+      },
     },
-  }, authority, new AbortController().signal);
+    authority,
+    new AbortController().signal,
+  );
   assertEquals(execution.succeeded, true, "the basket resolves in one call");
   assertEquals(
     (seen[0].p_queries as string[]).length,
@@ -3126,11 +3171,15 @@ Deno.test("una lista se resuelve en UNA llamada, y trae la decisión de repartir
 
   // Una sola línea no es una canasta: para eso está la herramienta barata.
   let rejectedSingleLine = false;
-  await executor.execute({
-    id: "una-sola",
-    name: "rank_basket_suppliers",
-    arguments: { queries: ["rayos 27.5"], limit: 3 },
-  }, authority, new AbortController().signal).then(
+  await executor.execute(
+    {
+      id: "una-sola",
+      name: "rank_basket_suppliers",
+      arguments: { queries: ["rayos 27.5"], limit: 3 },
+    },
+    authority,
+    new AbortController().signal,
+  ).then(
     (result) => {
       rejectedSingleLine = !result.succeeded;
     },
@@ -3279,7 +3328,9 @@ Deno.test("an evaluated row still answers, and a half-evaluated page is still re
   const evaluado = createSupabaseAgentToolExecutor({
     rpc: () =>
       Promise.resolve(
-        envelope([rayo({ technicalMatch: "product_spec", matchedCount: 1 })]) as unknown as JsonObject,
+        envelope([
+          rayo({ technicalMatch: "product_spec", matchedCount: 1 }),
+        ]) as unknown as JsonObject,
       ),
   });
   const ok = await evaluado.execute(
@@ -3362,8 +3413,17 @@ Deno.test("prepare_problem_report carries the server's report context and measur
     argumentsHash: "c".repeat(64),
     currentUserMessage: "Sí, eso es",
   };
-  const outsideReportMode = await executor.execute(call, authority, new AbortController().signal, context);
-  assertEquals(outsideReportMode.succeeded, false, "without the report context nothing is prepared");
+  const outsideReportMode = await executor.execute(
+    call,
+    authority,
+    new AbortController().signal,
+    context,
+  );
+  assertEquals(
+    outsideReportMode.succeeded,
+    false,
+    "without the report context nothing is prepared",
+  );
   assertEquals(captured, null, "and the database is never asked");
 
   const execution = await executor.execute(call, authority, new AbortController().signal, {
@@ -3385,14 +3445,23 @@ Deno.test("prepare_problem_report carries the server's report context and measur
       p_arguments_hash: "c".repeat(64),
     },
   }, "the RPC receives the draft, the app's context and the run binding");
-  assertEquals(execution.outputText.includes(approvalId), false, "the approval id is never model data");
+  assertEquals(
+    execution.outputText.includes(approvalId),
+    false,
+    "the approval id is never model data",
+  );
 
   captured = null;
   const accented = "ñandú ".repeat(10).trim();
-  const tooLong = await executor.execute({
-    ...call,
-    arguments: { ...call.arguments, evidence: [accented] },
-  }, authority, new AbortController().signal, { ...context, reportContext });
+  const tooLong = await executor.execute(
+    {
+      ...call,
+      arguments: { ...call.arguments, evidence: [accented] },
+    },
+    authority,
+    new AbortController().signal,
+    { ...context, reportContext },
+  );
   assertEquals(tooLong.succeeded, false, "60 characters with accents can pass 64 bytes: refused");
   assertEquals(captured, null, "the oversized draft never reaches the database");
 });
@@ -3445,7 +3514,7 @@ Deno.test("business snapshot hands the model the jobs table strip as is", async 
     false,
     "nothing the shop does not track",
   );
-  assertEquals(execution.outputText.includes("openCount\":14"), false, "no second job count");
+  assertEquals(execution.outputText.includes('openCount":14'), false, "no second job count");
 });
 
 Deno.test("business snapshot rejects the old shape padded with nulls", async () => {

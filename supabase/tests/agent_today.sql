@@ -1,7 +1,7 @@
 begin;
 select no_plan();
 
--- «Hoy» (20261216150000 y 20261216220000): qué sale, en qué orden, qué se da por hecho y qué
+-- «Hoy» (20261216150000, 20261216220000 y 20261216230000): qué sale, en qué orden, qué se da por hecho y qué
 -- no. Necesita la forma de producción: scripts/db/test_production_shape.sh.
 -- Todo inventado.
 
@@ -22,10 +22,11 @@ select is((select string_agg(f || ': ' || r, ', ' order by f, r)
        'agent_today_tasks_internal(uuid, uuid, timestamptz)', 'agent_today_list_internal(uuid, uuid, timestamptz)',
        'agent_today_v1()', 'agent_today_mark_v1(text, text, text, timestamptz, text)',
        'agent_today_rows_internal(uuid, uuid, timestamptz)', 'agent_today_line_internal(text, jsonb, timestamptz, text)',
-       'agent_today_ago_internal(timestamptz, timestamptz, text)', 'agent_money_internal(numeric)', 'assistant_list_today_v1(integer)']) f
+       'agent_today_ago_internal(timestamptz, timestamptz, text)', 'agent_today_visit_internal(jsonb, timestamptz, text)',
+       'agent_money_internal(numeric)', 'assistant_list_today_v1(integer)', 'assistant_shop_clock_v1()']) f
     cross join unnest(array['anon', 'authenticated', 'service_role']) r
     where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')),
-  'agent_today_mark_v1(text, text, text, timestamptz, text): authenticated, agent_today_v1(): authenticated, assistant_list_today_v1(integer): authenticated, save_chat_review_visits(uuid, jsonb): service_role',
+  'agent_today_mark_v1(text, text, text, timestamptz, text): authenticated, agent_today_v1(): authenticated, assistant_list_today_v1(integer): authenticated, assistant_shop_clock_v1(): authenticated, save_chat_review_visits(uuid, jsonb): service_role',
   'el equipo lee y marca; las visitas las guarda sólo el lector de chats');
 
 -- 2. Qué mensaje espera respuesta.
@@ -285,7 +286,8 @@ select is((select string_agg(part, ', ' order by n) from leido),
   'el asistente lee las mismas cosas y en el mismo orden que la pantalla');
 select is((select (r->>'resultCount') || ' de ' || (r->>'totalMatches') || ' ' || (r->>'hasMore') from public.assistant_list_today_v1(20) r),
   '20 de 24 true', 'y sabe que hay más');
-select is((select string_agg(regexp_replace(what, '(hoy|ayer) [0-9:]{5}', 'RECIÉN', 'g'), E'\n' order by n) from leido where n <= 17),
+select is((select string_agg(regexp_replace(regexp_replace(what, '(viene|quedó de venir) hoy[^·]*[^· ]|(viene|quedó de venir) hoy', 'VISITA'),
+                                            '(hoy|ayer) [0-9:]{5}', 'RECIÉN', 'g'), E'\n' order by n) from leido where n <= 17),
 $renglones$Transferir a Proveedor Norte · $84.500
 Responderle a Persona · escribió RECIÉN
 Agregar el caliper · Marca Modelo 4 · PG-H-4 · suma $10.000
@@ -298,12 +300,30 @@ Responderle a Persona · escribió RECIÉN
 Enviar el presupuesto a Persona · Marca Modelo 3 · PG-H-3 · $55.000
 Ingresar la caja de Proveedor Sur · $31.000
 Tarea: Vence hoy
-Persona retira su bicicleta · Marca Modelo 1 · PG-H-1 · dijo «paso más tarde» · debe $73.000
-Persona trae su bicicleta
+Persona retira su bicicleta · Marca Modelo 1 · PG-H-1 · VISITA · debe $73.000
+Persona trae su bicicleta · VISITA
 Empezar la de Persona · Marca Modelo 9 · PG-H-9 · RECIÉN · $15.000
 Terminar la de Persona · Marca Modelo 2 · PG-H-2 · RECIÉN · $12.000
 Diagnosticar la de Persona · Marca Modelo 8 · PG-H-8 · RECIÉN$renglones$, 'cada cosa en un renglón: qué hacer, con quién y lo que apura');
 select throws_ok($$select public.assistant_list_today_v1(21)$$, '22023', null, 'con un tope');
+-- El reloj del taller: qué día es, la hora a la media hora y cuándo abre.
+select matches(public.assistant_shop_clock_v1()->>'today', '^(domingo|lunes|martes|miércoles|jueves|viernes|sábado) [0-9]{2}-[0-9]{2}-[0-9]{4}$', 'sabe qué día es');
+select matches(public.assistant_shop_clock_v1()->>'time', '^[0-2][0-9]:(00|30)$', 'y la hora, sin cambiar a cada minuto');
+select is((select count(*)::integer from jsonb_array_elements_text(public.assistant_shop_clock_v1()->'open') d
+            where d !~ '^(domingo|lunes|martes|miércoles|jueves|viernes|sábado) [0-9]{2}-[0-9]{2} de [0-9]{2}:[0-9]{2} a [0-9]{2}:[0-9]{2}$'), 0, 'y cuándo abre, en palabras');
+-- Cuándo viene alguien, con la hora leída: «mañana» dicho ayer ya es hoy.
+reset role;
+select is((select string_agg(public.agent_today_visit_internal(jsonb_build_object('from', f, 'to', t), n, 'America/Santiago'), ' | ' order by o)
+    from (values
+      (1, '2026-12-16T20:00:00Z'::timestamptz, '2026-12-16T20:00:00Z'::timestamptz, '2026-12-16T13:00:00Z'::timestamptz),
+      (2, '2026-12-16T13:30:00Z', '2026-12-16T16:00:00Z', '2026-12-16T13:00:00Z'),
+      (3, '2026-12-16T18:00:00Z', '2026-12-16T21:00:00Z', '2026-12-16T13:00:00Z'),
+      (4, '2026-12-16T13:30:00Z', '2026-12-16T22:00:00Z', '2026-12-16T13:00:00Z'),
+      (5, '2026-12-16T14:00:00Z', '2026-12-16T15:00:00Z', '2026-12-16T16:00:00Z'),
+      (6, '2026-12-17T13:30:00Z', '2026-12-17T16:00:00Z', '2026-12-16T13:00:00Z')) v(o, f, t, n)),
+  'viene hoy a las 17:00 | viene hoy en la mañana | viene hoy en la tarde | viene hoy | quedó de venir hoy entre 11:00 y 12:00 | viene mañana en la mañana',
+  'dice cuándo, no las palabras de ese día');
+set local role authenticated;
 
 -- El comprobante en el chat del proveedor cierra el pago.
 reset role;

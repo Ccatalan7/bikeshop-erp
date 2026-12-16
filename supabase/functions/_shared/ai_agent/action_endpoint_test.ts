@@ -120,7 +120,7 @@ Deno.test("approved workshop actions use exact read-back and open the affected j
           newValue: "0.60",
           updatedAt: "2026-08-14T01:00:00.000000Z",
         },
-        "Desgaste de cadena • 0.60",
+        "Desgaste de cadena · 0.60",
       ],
       [
         "add_workshop_item",
@@ -137,7 +137,7 @@ Deno.test("approved workshop actions use exact read-back and open the affected j
           lineTotal: 15000,
           invoiceNumber: "FV-00420",
         },
-        "Cambio de cadena • Total línea $15.000",
+        "Cambio de cadena · Total línea $15.000",
       ],
     ] as const
   ) {

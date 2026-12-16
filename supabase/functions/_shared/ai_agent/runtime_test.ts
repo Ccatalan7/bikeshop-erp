@@ -3705,7 +3705,8 @@ Deno.test("an answer carries its chart, its order and its options to the app tha
         { role: "user", content: "¿Cómo vamos?" },
         {
           role: "assistant",
-          content: 'Bien.\n\n```grafico\n{"titulo":"Vendido por día","fuente":["ventas-2026-12-01"]}' +
+          content:
+            'Bien.\n\n```grafico\n{"titulo":"Vendido por día","fuente":["ventas-2026-12-01"]}' +
             "\n```\n\n```opciones\n¿Y qué falta pedir?\n```",
         },
         { role: "user", content: "¿Y qué falta pedir?" },
@@ -3791,6 +3792,103 @@ Deno.test("an answer carries its chart, its order and its options to the app tha
   const before = await answered(undefined);
   assertEquals(before.response.text, "Falta pedir $18.900.", "an older app gets the words");
   assertEquals(before.response.cards[0].optionKind, "follow_up", "and its cards as they were");
+});
+
+Deno.test("the model knows the shop's day and hours, and answers without them if they fail", async () => {
+  const clock = {
+    today: "miércoles 16-12-2026",
+    time: "10:30",
+    zone: "America/Santiago",
+    open: ["miércoles 16-12 de 10:30 a 19:00", "jueves 17-12 de 10:30 a 19:00"],
+  };
+  const firstMessage = async (shopClock: AgentToolExecutor["shopClock"]) => {
+    let seen: AgentProviderRequest | undefined;
+    await executeAgentRun(request(), authority, {
+      providerRouter: providerRouter((providerRequest) => {
+        seen = providerRequest;
+        return Promise.resolve(finalTurn("Mañana a las 10:30."));
+      }),
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: {
+        execute: () => Promise.reject(new Error("unexpected tool")),
+        workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+        shopClock,
+      },
+      runStore: new TestRunStore(),
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+    }, new AbortController().signal);
+    return seen!.messages[0].text;
+  };
+  const told = await firstMessage(() => Promise.resolve(clock));
+  assert(told.startsWith("CONTEXTO_DATOS_NO_CONFIABLE\n"), "as data, not as instructions");
+  assertEquals(JSON.parse(told.split("\n")[1]).data, clock, "the day, the hour and when it opens");
+  const without = await firstMessage(() => Promise.resolve(undefined));
+  assert(!without.includes("shop_clock"), "a clock that failed is not invented");
+});
+
+Deno.test("a message for one customer never offers to write to another with the same name", async () => {
+  // Pasó con datos reales el 2026-12-16: «Ana» trajo a tres y «Ana Uno»,
+  // a uno. Bajo el mensaje ya escrito quedaban los otros, cada uno con sus
+  // plantillas listas para mandar.
+  const people = ["Uno", "Dos", "Tres"].map((surname, index): JsonObject => ({
+    entityId: `2222222${index}-2222-4222-8222-222222222222`,
+    entityType: "customer",
+    customerName: `Ana ${surname}`,
+    hasContactPhone: true,
+    windowOpen: index === 0,
+    conversationId: `3333333${index}-3333-4333-8333-333333333333`,
+    businessName: "Taller",
+  }));
+  let turns = 0;
+  const response = await executeAgentRun(request(), authority, {
+    providerRouter: providerRouter(() => {
+      turns++;
+      const query = turns === 1 ? "Ana" : "Ana Uno";
+      return Promise.resolve<AgentProviderTurn>(
+        turns > 2 ? finalTurn("Listo.\n```mensaje\nBuenas tardes, Ana.\n```") : {
+          text: "",
+          toolCalls: [{
+            id: `contact-${turns}`,
+            name: "prepare_customer_contact",
+            arguments: { query, limit: 5 },
+          }],
+          usage: { inputTokens: 4, outputTokens: 4, totalTokens: 8 },
+          finishReason: "tool_calls",
+          continuationToken: "opaque",
+        },
+      );
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: {
+      execute(call) {
+        const items = call.arguments.query === "Ana" ? people : people.slice(0, 1);
+        const result = {
+          authorityTenantId: tenantId,
+          asOf: "2026-12-16T12:00:00Z",
+          status: "success" as const,
+          items,
+          resultCount: items.length,
+          hasMore: false,
+          totalMatches: items.length,
+        };
+        const outputText = JSON.stringify(result);
+        return Promise.resolve({
+          result,
+          outputText,
+          outputBytes: new TextEncoder().encode(outputText).byteLength,
+          succeeded: true,
+        });
+      },
+      workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+    },
+    runStore: new TestRunStore(),
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+    pieces: new Set(["opciones", "mensaje"] as const),
+  }, new AbortController().signal);
+  assert(response.text.includes('"para":"Ana Uno"'), "the message says who it is for");
+  assertEquals(response.cards.map((item) => item.title), [], "and nobody else is offered");
 });
 
 Deno.test("tool wrapper stays within the exact 48 KiB receipt boundary", async () => {
@@ -6737,8 +6835,7 @@ Deno.test("repetir una pregunta ya respondida se rechaza y se pide avanzar", asy
           executed.push(call);
           throw new Error("la llamada repetida no debe ejecutarse");
         },
-        workshopViewContext: () =>
-          Promise.reject(new Error("unexpected view context")),
+        workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
       },
       runStore: store,
       auditHmacKey: hmacKey,
@@ -7371,12 +7468,14 @@ Deno.test("a basket that fans out in one turn resolves every line", async () => 
 });
 
 Deno.test("a glued tyre size names a measurement even when the answer is prose", async () => {
-  for (const query of [
-    "camara para 700x28",
-    "que camara me sirve para un neumatico 26x2.1",
-    "camara 26×1.95",
-    "eje 12x142",
-  ]) {
+  for (
+    const query of [
+      "camara para 700x28",
+      "que camara me sirve para un neumatico 26x2.1",
+      "camara 26×1.95",
+      "eje 12x142",
+    ]
+  ) {
     for (const presentation of ["answer", "open_list", "open_list_with_analysis"]) {
       const { executorCalls, failureCode } = await gatedInventorySearch(
         query,
@@ -7775,7 +7874,11 @@ Deno.test("report mode reads and prepares only the report, with the context the 
     JSON.stringify(reportContext),
     "the server, not the model, carries where the reporter was",
   );
-  assertEquals(store.toolReceiptInputs[0].risk, "draft", "the report draft is receipted as a draft");
+  assertEquals(
+    store.toolReceiptInputs[0].risk,
+    "draft",
+    "the report draft is receipted as a draft",
+  );
   assertEquals(
     store.toolReceiptInputs[0].policyDecision,
     "approval_required",
@@ -7784,7 +7887,11 @@ Deno.test("report mode reads and prepares only the report, with the context the 
   const preview = response.cards[0];
   assertEquals(preview.kind, "problem_report_preview", "the card asks to confirm the problem");
   assertEquals(preview.destination, "problem_reports", "the card belongs to the reports");
-  assertEquals(preview.approvalRef?.action, "create_problem_report", "confirming creates the report");
+  assertEquals(
+    preview.approvalRef?.action,
+    "create_problem_report",
+    "confirming creates the report",
+  );
   assertEquals(preview.approvalRef?.id, approvalId, "the server approval reaches the card");
   assertEquals(
     preview.description,
@@ -7943,7 +8050,11 @@ Deno.test("la corrida cuenta qué hace y manda el texto mientras se escribe", as
     { kind: "text", delta: "Hay 2 " },
     { kind: "text", delta: "cadenas disponibles." },
   ], "the app sees what the run is doing, in order");
-  assertEquals(response.text, "Hay 2 cadenas disponibles.", "the final answer is the same as always");
+  assertEquals(
+    response.text,
+    "Hay 2 cadenas disponibles.",
+    "the final answer is the same as always",
+  );
 });
 
 Deno.test("sin nadie mirando, la corrida es la de siempre", async () => {
@@ -8032,7 +8143,10 @@ Deno.test("un turno obligado a una herramienta no muestra texto", async () => {
     recorded.some((event) => event.kind === "status" && event.label === "Buscando en internet…"),
     "the app says it is searching the internet",
   );
-  assert(response.text.startsWith("Entre 20 y 30 psi."), "the final answer keeps its citations after the text");
+  assert(
+    response.text.startsWith("Entre 20 y 30 psi."),
+    "the final answer keeps its citations after the text",
+  );
 });
 
 Deno.test("si quien escucha falla, la respuesta sigue", async () => {

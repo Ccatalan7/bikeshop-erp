@@ -29,6 +29,7 @@ import {
   cardsForToolResult,
   jobCardsNamedIn,
   mergeCards,
+  withoutContactCandidates,
 } from "./cards.ts";
 import {
   type AgentRunLease,
@@ -41,6 +42,7 @@ import type {
   AgentToolEntityReference,
   AgentToolExecution,
   AgentToolExecutor,
+  ShopClock,
 } from "./tool_executor.ts";
 import { AgentToolRegistry, ToolRegistryError } from "./tool_registry.ts";
 import { ERP_USAGE_GUIDE } from "./erp_usage_guide.ts";
@@ -96,6 +98,7 @@ const PUBLIC_RESEARCH_TOOL_NAME = "research_public_web";
 const INVENTORY_SCHEMA_TOOL_NAME = "inspect_inventory_schema";
 const INVENTORY_SEARCH_TOOL_NAME = "search_inventory";
 const CAPABILITY_GAP_TOOL_NAME = "report_capability_gap";
+const CUSTOMER_CONTACT_TOOL_NAME = "prepare_customer_contact";
 const PREPARE_SUPPLY_REQUEST_TOOL_NAME = "prepare_supply_request";
 // PENDIENTE (2026-08-23): en la etapa de capturar necesidades, `report_capability_gap`
 // no debería ser un final disponible —el propio preámbulo le pide al modelo
@@ -275,18 +278,18 @@ export async function executeAgentRun(
       await options.runStore.attachImages({ lease, images: turnImages }, signal);
     }
     const threadImages: readonly StoredThreadImage[] =
-      (turnImages.length > 0 || lease.canonicalMessages.some((message) => (message.imageCount ?? 0) > 0)) &&
+      (turnImages.length > 0 || lease.canonicalMessages.some((message) =>
+          (message.imageCount ?? 0) > 0
+        )) &&
         options.runStore.threadImages
         ? await options.runStore.threadImages(lease, signal)
         : [];
     const hasImages = turnImages.length > 0 || threadImages.length > 0;
 
-    const viewContext = await resolveViewContext(
-      request,
-      authority,
-      options.toolExecutor,
-      signal,
-    );
+    const [viewContext, shopClock] = await Promise.all([
+      resolveViewContext(request, authority, options.toolExecutor, signal),
+      options.toolExecutor.shopClock?.(signal),
+    ]);
     const advertisedTools = options.toolRegistry.advertisedFor(authority);
     const purchasingDraftMode = request.viewContext.kind === "intelligent_purchasing";
     const reportContext = request.viewContext.kind === "problem_report"
@@ -305,7 +308,7 @@ export async function executeAgentRun(
       : undefined;
     const messages = [
       ...(reportContext ? [reportContextMessage(reportContext)] : []),
-      ...contextDataMessages(lease.canonicalSummary, viewContext),
+      ...contextDataMessages(lease.canonicalSummary, viewContext, shopClock),
       ...renderedClarificationRounds(
         boundedVisibleHistory(lease, threadImages, turnImages.length),
         purchasingDraftMode,
@@ -329,6 +332,11 @@ export async function executeAgentRun(
       ? new Set()
       : options.pieces;
     const pieceEvidence = new AnswerPieceEvidence();
+    if (pieces.has("grafico")) {
+      for (const message of lease.canonicalMessages) {
+        if (message.role === "assistant") pieceEvidence.remember(message.content);
+      }
+    }
     const provider = options.providerRouter.providerFor(request.modelRole);
     options.pricingCatalog.requireModel(provider.modelFor(request.modelRole));
     const systemInstruction = buildSystemInstruction(
@@ -341,6 +349,7 @@ export async function executeAgentRun(
       (hasImages || reportContext ? SCREENSHOTS_INSTRUCTION : "");
     let continuationToken: string | undefined;
     let cards: readonly AgentActionCard[] = [];
+    let contactCandidates: ReadonlySet<string> = new Set();
     let toolRounds = 0;
     // El JSON inválido de una llamada a herramienta no es determinista: se
     // vuelve a preguntar UNA vez. La segunda ya no es mala suerte.
@@ -1230,14 +1239,18 @@ export async function executeAgentRun(
           // El mensaje que se propaga es el literal fijo de la comprobación,
           // nunca el contenido de la tarjeta: no lleva datos del taller.
           try {
-            cards = mergeCards(
-              cards,
-              cardsForToolResult(
-                call.name,
-                execution.result,
-                executableCall.arguments,
-              ),
+            const additions = cardsForToolResult(
+              call.name,
+              execution.result,
+              executableCall.arguments,
             );
+            if (call.name === CUSTOMER_CONTACT_TOOL_NAME) {
+              cards = withoutContactCandidates(cards, contactCandidates);
+              contactCandidates = new Set(
+                additions.length > 1 ? additions.flatMap((item) => item.entityRef?.id ?? []) : [],
+              );
+            }
+            cards = mergeCards(cards, additions);
           } catch (error) {
             if (error instanceof AgentRuntimeError) throw error;
             throw new AgentRuntimeError(
@@ -2286,7 +2299,9 @@ function boundedVisibleHistory(
         !numbered.images.some((image) => image.label === label)
       );
       const text = missing.length > 0
-        ? `${visibleText}\n\n(${missing.join(", ")}: ya no se adjunta${missing.length > 1 ? "n" : ""})`
+        ? `${visibleText}\n\n(${missing.join(", ")}: ya no se adjunta${
+          missing.length > 1 ? "n" : ""
+        })`
         : visibleText;
       output.unshift({
         role: "user",
@@ -2606,6 +2621,11 @@ function buildSystemInstruction(
   // `<br>` a la vista: pasó con una comparación de proveedores el 2026-08-23.
   base += answerTables ? ANSWER_TABLES_RULE : NO_TABLES_RULE;
   base += answerPiecesRule(pieces);
+  // Una tarea para «mañana a primera hora» salió para las 9:00, con el taller
+  // cerrado hasta las 10:30: nadie le decía el día, la hora ni el horario.
+  base += " Los datos de shop_clock dicen qué día y hora es en el taller y cuándo abre: de ahí" +
+    " salen hoy, mañana y los días de la semana. «A primera hora» es cuando abre; si algo cae" +
+    " con el taller cerrado, dilo.";
   base +=
     " Para inventario, conserva también el orden y la cantidad pedidos. Si el operador pide los mayores, menores o una cantidad N, usa sort, limit y selectionMode=top_n; no reordenes ni recortes una lista en prosa. Para conteos o resúmenes usa presentation=answer y las métricas verificadas del conjunto completo devueltas por search_inventory; nunca calcules un total desde una página truncada. Usa presentation=open_list sólo cuando abrir la lista sea toda la respuesta pedida. Si además solicita explicar, comparar, priorizar o recomendar sobre esa misma selección, usa open_list_with_analysis y reserva la prosa final para esa explicación: el servidor agregará por separado la confirmación de apertura.";
   base +=
@@ -3402,8 +3422,17 @@ function contextDataMessages(
     selectionTruncated: boolean;
     omittedJobIds: boolean;
   },
+  clock: ShopClock | undefined,
 ): AgentMessage[] {
   const messages: AgentMessage[] = [];
+  if (clock) {
+    messages.push({
+      role: "user",
+      text: `CONTEXTO_DATOS_NO_CONFIABLE\n${
+        JSON.stringify({ source: "shop_clock", completeness: "complete", data: clock })
+      }`,
+    });
+  }
   if (summary?.trim()) {
     messages.push({
       role: "user",

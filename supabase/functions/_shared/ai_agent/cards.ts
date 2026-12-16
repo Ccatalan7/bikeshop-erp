@@ -74,10 +74,7 @@ export function cardsForToolResult(
         // se le puede escribir libre o sólo con una plantilla.
         subtitle: open ? "Chat abierto" : "Sólo con plantilla",
         destination: "conversations",
-        chips: [
-          ...(item.hasContactPhone === true ? [] : ["Sin teléfono"]),
-          ...(typeof item.channel === "string" ? [item.channel] : []),
-        ],
+        chips: item.hasContactPhone === true ? [] : ["Sin teléfono"],
         entityRef: entityRef(item, "customer"),
         optionKind: open ? "whatsapp_freeform" : "whatsapp_template",
         // Fuera de la ventana, la tarjeta ofrece casos utilitarios cerrados
@@ -794,6 +791,21 @@ export function jobCardsNamedIn(
   return changed ? Object.freeze(result) : cards;
 }
 
+/// «Ana» trae a tres personas; «Ana Prueba», a una. Cuando el modelo
+/// vuelve a buscar, los candidatos de antes se van: dejarlos bajo el mensaje ya
+/// escrito es ofrecer mandárselo a otro cliente.
+export function withoutContactCandidates(
+  cards: readonly AgentActionCard[],
+  candidates: ReadonlySet<string>,
+): readonly AgentActionCard[] {
+  if (candidates.size === 0) return cards;
+  return Object.freeze(
+    cards.filter((item) =>
+      item.kind !== "customer_contact" || !candidates.has(item.entityRef?.id ?? "")
+    ),
+  );
+}
+
 /// Las opciones fijas de una tarjeta sobran cuando la respuesta trae las suyas,
 /// pensadas para esa pregunta; y al lado del gráfico del período, la tarjeta de
 /// su factura más alta no contesta nada.
@@ -804,18 +816,30 @@ export function cardsBesidePieces(
 ): readonly AgentActionCard[] {
   if (pieces.size === 0) return cards;
   // El mensaje listo ya dice a quién va.
-  const messageReady = answer.includes("```mensaje\n");
+  const addressee = messageAddressee(answer);
+  const contacts = cards.filter((item) => item.kind === "customer_contact").length;
   return Object.freeze(
     cards.filter((item) =>
       !(pieces.has("grafico") && item.eyebrow === PERIOD_CARD_EYEBROW) &&
-      !(messageReady && item.optionKind === "whatsapp_freeform")
+      !(addressee !== undefined && item.kind === "customer_contact" && item.title === addressee)
     )
       .map((item) => {
-        if (!pieces.has("opciones") || item.optionKind !== "follow_up") return item;
+        const fixedSteps = pieces.has("opciones") && item.optionKind === "follow_up";
+        // Con más de una persona posible no hay plantilla que elegir: cada
+        // renglón abre su chat y ahí se ve quién es.
+        const whichOne = pieces.has("mensaje") && contacts > 1 && item.kind === "customer_contact";
+        if (!fixedSteps && !whichOne) return item;
         const { options: _fixed, optionKind: _kind, ...rest } = item;
         return card(rest as AgentActionCard);
       }),
   );
+}
+
+function messageAddressee(answer: string): string | undefined {
+  const body = /```mensaje\n(\{.*\})\n```/.exec(answer)?.[1];
+  if (!body) return undefined;
+  const name = (JSON.parse(body) as JsonObject).para;
+  return typeof name === "string" && name.trim() ? projectedText(name, 160, true) : undefined;
 }
 
 export function mergeCards(
@@ -1077,19 +1101,18 @@ function invoiceCards(items: readonly JsonObject[], purchase: boolean): readonly
   );
 }
 
-/// «Vence mañana a las 18:00» en vez de una marca de tiempo ISO. La fecha se
-/// interpreta en la zona que trae la propia marca —la del taller—, nunca en
-/// UTC: un desfase de cuatro horas cambia el día que lee el operador.
+/// «Vence el jueves 17-12 a las 10:30» en vez de una marca de tiempo ISO. La
+/// fecha se interpreta en la zona que trae la propia marca —la del taller—,
+/// nunca en UTC: un desfase de cuatro horas cambia el día que lee el operador.
 function dueDateLabel(value: string | undefined): string | undefined {
-  if (!value) return undefined;
-  const match = value.match(
-    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/u,
-  );
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/u.exec(value ?? "");
   if (!match) return undefined;
-  const [, year, month, day, hour, minute] = match;
-  const fecha = `${Number(day)}-${Number(month)}-${year}`;
-  return `Vence ${fecha} a las ${hour}:${minute}`;
+  const [, year, month, day, time] = match;
+  const weekday = WEEKDAYS[new Date(Date.UTC(+year, +month - 1, +day)).getUTCDay()];
+  return `Vence el ${weekday} ${+day}-${+month} a las ${time}`;
 }
+
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 function taskPriorityLabel(value: string | undefined): string | undefined {
   switch (value) {
@@ -2061,7 +2084,7 @@ function currencyAmount(value: unknown, currency: unknown, prefix: string): stri
 
 function join(values: readonly (string | undefined)[]): string | undefined {
   const parts = compact(values);
-  return parts.length ? parts.join(" • ") : undefined;
+  return parts.length ? parts.join(" · ") : undefined;
 }
 
 function compact(values: readonly (string | undefined)[]): string[] {

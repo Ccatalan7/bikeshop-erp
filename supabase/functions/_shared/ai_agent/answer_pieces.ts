@@ -37,12 +37,16 @@ export function answerPiecesRule(pieces: ReadonlySet<AnswerPiece>): string {
       " respuestas cerradas (cada línea es una respuesta) y cuando haya un paso siguiente que" +
       " tú puedas dar ahora mismo; escríbelas como las diría quien te habla («Comparar con" +
       " noviembre», «Avisarle al cliente»). Reemplazan a la pregunta con que ofrecías seguir:" +
-      " no la escribas además en prosa. Si no hay nada útil que ofrecer, no lo pongas.";
+      " no la escribas además en prosa. Si no hay nada útil que ofrecer, no lo pongas." +
+      " PROPUESTAS: cuando dejas algo por confirmar (una tarea, una línea, un diagnóstico), la" +
+      " app muestra qué va a quedar, cuánto vale y sus botones: no lo describas ni expliques" +
+      " cómo confirmarlo. Una frase con lo que falte decidir, si falta algo.";
   }
   if (pieces.has("grafico")) {
     rule += " GRÁFICO: cuando pregunten cómo va o cómo cambió algo y una herramienta haya" +
       " traído `chart`, pon un bloque ```grafico que lleve sólo ese nombre y la app lo dibuja;" +
-      " para comparar dos períodos, los dos nombres, uno por línea. Para comparar otra cosa" +
+      " para comparar dos períodos, los dos nombres, uno por línea (sirve también el de un" +
+      " gráfico que ya dibujaste en esta conversación). Para comparar otra cosa" +
       " escribe adentro un JSON en una sola línea:" +
       ' {"titulo":"…","tipo":"barras","unidad":"$","etiquetas":["…"],"series":[{"nombre":"…",' +
       '"valores":[1,2]}]}, con las cifras exactas que leíste y de 2 a 12 etiquetas cortas. A lo' +
@@ -72,6 +76,8 @@ interface ChartSeries {
   readonly name: string;
   readonly what: string;
   readonly unit: string;
+  /// El del primer punto: distingue un diciembre del anterior.
+  readonly year: number;
   readonly labels: readonly string[];
   readonly values: readonly number[];
 }
@@ -107,6 +113,18 @@ export class AnswerPieceEvidence {
           ? [{ name: item.customerName, conversationId: String(item.conversationId) }]
           : []
       );
+    }
+  }
+
+  /// Las series que ya se dibujaron en la conversación. «Compáralo con el año
+  /// pasado» lee sólo la otra: ésta viene con las cifras que puso el servidor.
+  remember(answer: string): void {
+    if (!answer.includes("```")) return;
+    for (const block of splitPieces(answer).blocks) {
+      if (block.piece !== "grafico") continue;
+      for (const series of drawnSeries(parsedObject(block.body))) {
+        this.#series.set(series.name, series);
+      }
     }
   }
 
@@ -274,20 +292,50 @@ function salesSeries(item: JsonObject | undefined): ChartSeries | undefined {
   ) return undefined;
   const labels: string[] = [];
   const values: number[] = [];
+  let year: number | undefined;
   for (const point of item.chartPoints) {
-    const match = /^\d{4}-(\d{2})-(\d{2})\|(-?\d+(?:\.\d+)?)$/.exec(String(point));
-    const month = match && MONTHS[Number(match[1]) - 1];
+    const match = /^(\d{4})-(\d{2})-(\d{2})\|(-?\d+(?:\.\d+)?)$/.exec(String(point));
+    const month = match && MONTHS[Number(match[2]) - 1];
     if (!month) return undefined;
-    labels.push(item.chartUnit === "month" ? month : `${Number(match[2])} ${month}`);
-    values.push(Number(match[3]));
+    year ??= Number(match[1]);
+    labels.push(item.chartUnit === "month" ? month : `${Number(match[3])} ${month}`);
+    values.push(Number(match[4]));
   }
   return {
     name: item.chart,
     what: item.basis === "collected" ? "Cobrado" : "Vendido",
     unit: item.chartUnit === "month" ? "mes" : item.chartUnit === "week" ? "semana" : "día",
+    year: year!,
     labels,
     values,
   };
+}
+
+/// Las series de un gráfico de barras que el servidor ya había puesto. Las
+/// líneas van acumuladas y sin fechas: de ésas no se vuelve.
+function drawnSeries(chart: JsonObject | undefined): ChartSeries[] {
+  if (
+    chart?.tipo !== "barras" || typeof chart.por !== "string" || !Array.isArray(chart.fuente) ||
+    !Array.isArray(chart.etiquetas) || !Array.isArray(chart.series)
+  ) return [];
+  const labels = chart.etiquetas.map(String);
+  const drawn = chart.series as readonly JsonObject[];
+  return chart.fuente.flatMap((name, index) => {
+    const match = /^(ventas|cobros)-(\d{4})-\d{2}-\d{2}$/.exec(String(name));
+    const values = drawn[index]?.valores;
+    if (
+      !match || !Array.isArray(values) || values.length !== labels.length ||
+      !values.every((value) => typeof value === "number")
+    ) return [];
+    return [{
+      name: String(name),
+      what: match[1] === "cobros" ? "Cobrado" : "Vendido",
+      unit: chart.por as string,
+      year: Number(match[2]),
+      labels,
+      values: values as number[],
+    }];
+  });
 }
 
 function chartPart(body: string, evidence: AnswerPieceEvidence): string {
@@ -319,7 +367,9 @@ function chartPart(body: string, evidence: AnswerPieceEvidence): string {
 /// Lo vendido contra lo cobrado del mismo período, barra contra barra.
 function comparedChart(one: ChartSeries, other: ChartSeries): JsonObject | undefined {
   if (one.unit !== other.unit) return undefined;
-  if (one.labels.join() === other.labels.join()) {
+  const years = one.year !== other.year;
+  if (one.what !== other.what) {
+    if (years || one.labels.join() !== other.labels.join()) return undefined;
     return {
       titulo: `${one.what} y ${other.what.toLowerCase()} por ${one.unit}`,
       tipo: "barras",
@@ -328,7 +378,6 @@ function comparedChart(one: ChartSeries, other: ChartSeries): JsonObject | undef
       series: [one, other].map((series) => ({ nombre: series.what, valores: [...series.values] })),
     };
   }
-  if (one.what !== other.what) return undefined;
   const longest = Math.max(one.values.length, other.values.length);
   return {
     titulo: `${one.what} acumulado por ${one.unit}`,
@@ -339,7 +388,7 @@ function comparedChart(one: ChartSeries, other: ChartSeries): JsonObject | undef
       let sum = 0;
       const running = series.values.map((value) => sum += value);
       return {
-        nombre: spanOf(series),
+        nombre: years ? `${spanOf(series)} ${series.year}` : spanOf(series),
         valores: Array.from({ length: longest }, (_, index) => running[index] ?? null),
       };
     }),

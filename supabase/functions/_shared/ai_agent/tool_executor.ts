@@ -740,6 +740,15 @@ export interface AgentToolExecutor {
     authority: AgentAuthority,
     signal: AbortSignal,
   ): Promise<AgentToolResultEnvelope>;
+  /// Qué día y hora es en el taller y cuándo abre. Sin él se contesta igual.
+  shopClock?(signal: AbortSignal): Promise<ShopClock | undefined>;
+}
+
+export interface ShopClock {
+  readonly today: string;
+  readonly time: string;
+  readonly zone: string;
+  readonly open: readonly string[];
 }
 
 export interface AgentToolExecutionContext {
@@ -917,6 +926,25 @@ export function createSupabaseAgentToolExecutor(
             ? "tool_arguments_invalid"
             : "tool_source_unavailable",
         );
+      }
+    },
+
+    async shopClock(signal) {
+      try {
+        const value = await client.rpc(
+          "assistant_shop_clock_v1",
+          {},
+          AbortSignal.any([signal, AbortSignal.timeout(2_000)]),
+        ) as JsonObject | null;
+        const { today, time, zone, open } = value ?? {};
+        if (
+          typeof today !== "string" || typeof time !== "string" || typeof zone !== "string" ||
+          !Array.isArray(open) || !open.every((day) => typeof day === "string")
+        ) return undefined;
+        return { today, time, zone, open: open.slice(0, 10) as string[] };
+      } catch (_) {
+        throwIfAborted(signal);
+        return undefined;
       }
     },
 
@@ -4288,6 +4316,9 @@ function modelVisibleResult(
         categoryId: _serverOwnedCategoryId,
         approvalId: _serverOwnedApprovalId,
         action: _serverOwnedApprovalAction,
+        // Cuánto vale una propuesta lo cuenta su tarjeta. Con el dato a la
+        // vista, el modelo lo narraba: «confírmala antes de las 10:54».
+        expiresAt: _shownByTheCard,
         contextEntityId: _serverOwnedContextEntityId,
         contextLabel: _potentiallyIdentifyingContextLabel,
         counterpartyType: _potentiallyIdentifyingCounterpartyType,

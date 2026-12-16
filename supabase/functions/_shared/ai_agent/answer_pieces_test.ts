@@ -128,6 +128,27 @@ Deno.test("two periods are compared as running totals, at the same point", () =>
   ]);
 });
 
+Deno.test("the same days of another year are told apart, even from an earlier answer", () => {
+  const before = evidence(
+    ["analyze_sales_period", [sales("issued", "2026-12-01", [10, 20])]],
+  );
+  const answered = finishAnswerPieces("```grafico\nventas-2026-12-01\n```", all, before);
+  // La pregunta siguiente sólo lee el otro diciembre.
+  const found = evidence(
+    ["analyze_sales_period", [sales("issued", "2025-12-01", [7, 1])]],
+  );
+  const both = "```grafico\nventas-2026-12-01\nventas-2025-12-01\n```";
+  assertEquals(finishAnswerPieces(both, all, found), "", "nobody remembered the first one");
+  found.remember("Sin nada que dibujar.");
+  found.remember(answered);
+  const chart = chartIn(finishAnswerPieces(both, all, found));
+  assertEquals([chart?.titulo, chart?.tipo], ["Vendido acumulado por día", "lineas"]);
+  assertEquals(chart?.series, [
+    { nombre: "1 dic a 2 dic 2026", valores: [10, 30] },
+    { nombre: "1 dic a 2 dic 2025", valores: [7, 8] },
+  ]);
+});
+
 Deno.test("sold and collected in the same days stand side by side", () => {
   const found = evidence(
     ["analyze_sales_period", [sales("issued", "2026-12-01", [10, 20])]],

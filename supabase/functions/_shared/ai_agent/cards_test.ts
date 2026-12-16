@@ -351,7 +351,10 @@ Deno.test("el campo interno de la lista no viaja al cliente", () => {
 
   // Afuera no existe: el decodificador de las apps ya instaladas exige claves
   // exactas en `listRef`, así que una clave nueva las rompería enteras.
-  const wire = cardsForClient(cards, "general", true)[0].listRef as unknown as Record<string, unknown>;
+  const wire = cardsForClient(cards, "general", true)[0].listRef as unknown as Record<
+    string,
+    unknown
+  >;
   assertEquals(
     Object.hasOwn(wire, "spokenSubject"),
     false,
@@ -603,11 +606,23 @@ Deno.test("with pieces in the answer, the fixed card options and the period card
   );
   const drawn = new Set(["mensaje"]);
   assertEquals(cardsBesidePieces(contact, drawn, "Puedes escribirle.").length, 1, "to open it");
-  assertEquals(
-    cardsBesidePieces(contact, drawn, "Listo.\n\n```mensaje\n{}\n```").length,
-    0,
-    "the ready message says it already",
-  );
+  const ready = 'Listo.\n\n```mensaje\n{"para":"Ana Prueba","texto":"Hola"}\n```';
+  assertEquals(cardsBesidePieces(contact, drawn, ready).length, 0, "the message says it already");
+  // Dos posibles: sin plantillas que elegir a ciegas, cada una abre su chat.
+  const several = [
+    ...contact,
+    ...cardsForToolResult(
+      "prepare_customer_contact",
+      result({ customerName: "Ana Segunda", windowOpen: false, businessName: "Taller" }),
+    ),
+  ];
+  assertEquals(several[1].optionKind, "whatsapp_template", "alone, she gets the templates");
+  const which = cardsBesidePieces(several, drawn, "¿Cuál de las dos?");
+  assertEquals(which.map((item) => [item.title, item.options ?? null]), [
+    ["Ana Prueba", null],
+    ["Ana Segunda", null],
+  ], "two people with the same name open their chats, nothing else");
+  validateStoredCards(which);
 });
 
 Deno.test("cards deduplicate and remain bounded to six", () => {
@@ -679,7 +694,11 @@ Deno.test("las tarjetas de trabajos son las que la respuesta nombra", () => {
     ["PG-00744", "PG-00735", "Revisar trabajos que requieren atención"],
     "sólo quedan los trabajos nombrados y el agregado",
   );
-  assertEquals(kept.filter((item) => item.options).length, 0, "las opciones se fueron con su tarjeta");
+  assertEquals(
+    kept.filter((item) => item.options).length,
+    0,
+    "las opciones se fueron con su tarjeta",
+  );
 
   const both = jobCardsNamedIn(cards, "PG-00360 y PG-00006 siguen abiertos.");
   assertEquals(
@@ -691,13 +710,16 @@ Deno.test("las tarjetas de trabajos son las que la respuesta nombra", () => {
 });
 
 Deno.test("el estado de una tarjeta de trabajo va en palabras del taller", () => {
-  const [first] = cardsForToolResult("search_workshop_jobs", result({
-    jobRef: "job-ref-1",
-    jobNumber: "PG-00744",
-    status: "COMENZAR",
-    customerName: "Cliente",
-    id: entityId,
-  }));
+  const [first] = cardsForToolResult(
+    "search_workshop_jobs",
+    result({
+      jobRef: "job-ref-1",
+      jobNumber: "PG-00744",
+      status: "COMENZAR",
+      customerName: "Cliente",
+      id: entityId,
+    }),
+  );
   assertEquals(first?.chips?.[0], "Por empezar", "COMENZAR no se muestra como una orden");
 });
 
