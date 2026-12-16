@@ -78,6 +78,61 @@ Future<bool> runJobNextStep(
   return runner.run();
 }
 
+/// Un paso del trabajo por su código, desde una lista que puede estar vieja
+/// («Hoy», «Claude en los chats», la nota bajo un mensaje): se lee el plan de
+/// recién, porque otro equipo pudo mover el trabajo.
+///
+/// Un paso que la base no propone —el chat dice que está terminada y la tabla
+/// sigue en «Pendiente»— corre igual mientras el trabajo siga en
+/// [seenStatusCode], el estado que mostraba la lista. Si ya cambió, no se
+/// mueve: se dice.
+Future<bool> runJobStepByCode(
+  BuildContext context, {
+  required String jobId,
+  required String? jobNumber,
+  required JobStepCode step,
+  required JobStepNavigate navigate,
+  String? seenStatusCode,
+  BuildContext? anchorContext,
+  String? conversationId,
+  VoidCallback? onChanged,
+  VoidCallback? onWithoutPlan,
+}) async {
+  final steps = JobNextStepService.shared;
+  await steps.loadJobs([jobId]);
+  if (!context.mounted) return false;
+  final plan = steps.planFor(jobId);
+  if (plan == null) {
+    onWithoutPlan?.call();
+    return false;
+  }
+  final still = seenStatusCode != null &&
+      plan.statusCode?.toUpperCase() == seenStatusCode.toUpperCase();
+  final option = plan.optionFor(step) ??
+      (step == JobStepCode.sendQuote
+          ? plan.optionFor(JobStepCode.resendQuote)
+          : null) ??
+      (still ? steps.optionFor(jobId, step) : null);
+  if (option == null) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text('${jobNumber ?? 'El trabajo'} ya cambió')),
+    );
+    onChanged?.call();
+    return false;
+  }
+  return runJobNextStep(
+    context,
+    jobId: jobId,
+    jobNumber: jobNumber,
+    plan: plan,
+    option: option,
+    navigate: navigate,
+    anchorContext: anchorContext,
+    conversationId: conversationId,
+    onChanged: onChanged,
+  );
+}
+
 class _JobStepRun {
   _JobStepRun({
     required this.context,

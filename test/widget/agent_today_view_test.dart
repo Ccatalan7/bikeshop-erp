@@ -187,6 +187,90 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('lo hecho dice con qué dato, y se puede volver a abrir',
+      (tester) async {
+    service.done = [
+      {
+        'key': 'task:t1',
+        'kind': 'task',
+        'group': 'calm',
+        'title': 'Corregir el modelo de una bicicleta',
+        'at': '2026-12-16T13:30:00Z',
+        'proof': 'La ficha dice Marca Uno',
+        'proof_at': '2026-12-16T13:20:00Z',
+        'reopen_id': 'v1',
+      },
+      {
+        'key': 'job:job-9:job_pickup',
+        'kind': 'job_pickup',
+        'group': 'pickup',
+        'title': 'Rosa · Marca Nueve',
+        'at': '2026-12-16T13:31:00Z',
+      },
+    ];
+    service.items = service.items.take(2).toList();
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('agent-today-done')));
+    await tester.pump();
+    expect(find.text('La ficha dice Marca Uno · hoy 10:20'), findsOneWidget);
+    // Lo que hizo una persona no lleva enlace: se corrige donde se hizo.
+    expect(find.text('Volver a abrir'), findsOneWidget);
+
+    service.reopenError = StateError('sin red');
+    await tester.tap(find.text('Volver a abrir'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('No se pudo abrir'), findsOneWidget);
+    expect(find.text('Corregir el modelo de una bicicleta'), findsOneWidget);
+
+    service.reopenError = null;
+    await tester.tap(find.text('Volver a abrir'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(service.reopened, ['v1']);
+    expect(find.text('Corregir el modelo de una bicicleta'), findsNothing);
+    expect(find.text('Rosa · Marca Nueve'), findsOneWidget);
+  });
+
+  testWidgets('el chat dice un paso y la tabla otro: cabe en el teléfono',
+      (tester) async {
+    service.items = [
+      {
+        'key': 'ask:a9',
+        'kind': 'visit',
+        'group': 'pickup',
+        'customer': {'id': 'c9', 'name': 'Victoria Apellido Largo'},
+        'conversation_id': 'conv-9',
+        'job': {
+          'id': 'job-9',
+          'number': 'PG-00109',
+          'bike': 'Marca Con Un Modelo Largo 100',
+          'status': 'ESPERANDO_APROBACION',
+          'status_name': 'Esperando Aprobación',
+        },
+        'visit': {
+          'from': '2026-12-16T13:00:00Z',
+          'to': '2026-12-16T22:00:00Z',
+          'purpose': 'pickup',
+        },
+        'said': {
+          'step': 'decline',
+          'text': 'voy a seguir cotizando',
+          'at': '2026-12-16T13:10:00Z',
+          'from_customer': true,
+        },
+      },
+    ];
+    await pump(tester, width: 360, panel: 360, textScale: 1.3);
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Tabla: Esperando Aprobación'), findsOneWidget);
+    final button = run('ask:a9');
+    expect(find.descendant(of: button, matching: find.text('No aceptó')),
+        findsOneWidget);
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+  });
+
   testWidgets('la primera lectura que falla se puede repetir', (tester) async {
     service.loadError = StateError('sin red');
     await pump(tester);

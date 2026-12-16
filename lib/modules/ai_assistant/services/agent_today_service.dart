@@ -32,6 +32,11 @@ class AgentTodayService {
         'p_until': until?.toUtc().toIso8601String(),
       });
 
+  /// Vuelve a abrir algo que se dio por hecho solo y no lo estaba. Claude no
+  /// lo cierra otra vez.
+  Future<void> reopen(String reopenId) =>
+      _supabase.rpc('agent_open_reopen_v1', params: {'p_verdict_id': reopenId});
+
   /// Las de hoy: la base pone hasta tres por día.
   Future<List<AgentTodayQuestion>> loadQuestions() async {
     final raw = await _supabase.rpc('shop_manual_questions_today_v1');

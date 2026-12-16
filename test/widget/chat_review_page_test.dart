@@ -398,6 +398,44 @@ void main() {
     }
   });
 
+  testWidgets('a step the table does not show is one button, not a task',
+      (tester) async {
+    final item = ChatReviewItem.fromMap({
+      ...FakeChatReviewService.defaultItems()[3],
+      'kind': 'task',
+      'payload': {
+        'tarea_titulo': 'Marcar terminada la rueda de Camila',
+        'tarea_tipo': 'estado',
+        'paso': 'finish',
+      },
+    })!;
+    var runs = 0;
+    Future<void> pump({bool busy = false}) => tester.pumpWidget(MaterialApp(
+          theme: AppTheme.resolve(
+            preset: AppearancePresets.vinabike,
+            brightness: Brightness.light,
+          ),
+          home: Scaffold(
+            body: ChatReviewNote(
+              item: item,
+              busy: busy,
+              onApply: () => fail('applying it would leave a task instead'),
+              onDismiss: () {},
+              onRunStep: (_) => runs++,
+            ),
+          ),
+        ));
+    await pump();
+    expect(find.text('Aplicar'), findsNothing);
+    expect(
+      find.textContaining('Claude propone marcar terminada la rueda de Camila',
+          findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Terminar'));
+    expect(runs, 1);
+  });
+
   testWidgets('a note under a message says what Claude did, with its undo',
       (tester) async {
     final item =

@@ -4,9 +4,19 @@
 // (otro trabajo, el cliente, el catálogo, un adjunto del chat), y qué se
 // aplica solo lo decide la base al recibir el resultado: ver `runChatReview`
 // en ../_shared/chat_review.ts.
+//
+// Con un `check_id` en vez de un `review_id` hace la otra mitad del trabajo:
+// volver a mirar lo que quedó pendiente cuando algo se movió
+// (../_shared/agent_open_check.ts).
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
+import {
+  AGENT_OPEN_CHECK_DEFAULT_EFFORT,
+  AGENT_OPEN_CHECK_DEFAULT_MODEL,
+  parseAgentOpenCheckTicket,
+  runAgentOpenCheck,
+} from "../_shared/agent_open_check.ts";
 import {
   CHAT_REVIEW_DEFAULT_EFFORT,
   CHAT_REVIEW_DEFAULT_MODEL,
@@ -20,6 +30,8 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 const MODEL = Deno.env.get("CHAT_REVIEW_MODEL") || CHAT_REVIEW_DEFAULT_MODEL;
 const EFFORT = Deno.env.get("CHAT_REVIEW_EFFORT") || CHAT_REVIEW_DEFAULT_EFFORT;
+const CHECK_MODEL = Deno.env.get("AGENT_OPEN_CHECK_MODEL") || AGENT_OPEN_CHECK_DEFAULT_MODEL;
+const CHECK_EFFORT = Deno.env.get("AGENT_OPEN_CHECK_EFFORT") || AGENT_OPEN_CHECK_DEFAULT_EFFORT;
 
 // Un boleto es un uuid y 64 caracteres hexadecimales.
 const MAX_REQUEST_BYTES = 512;
@@ -49,7 +61,8 @@ serve(async (request) => {
     }
   }
   const ticket = parseChatReviewTicket(payload);
-  if (!ticket) return jsonResponse({ ok: false, error: "invalid_ticket" }, 400);
+  const check = ticket ? null : parseAgentOpenCheckTicket(payload);
+  if (!ticket && !check) return jsonResponse({ ok: false, error: "invalid_ticket" }, 400);
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     console.error("[CHAT-REVIEW] Required server configuration is absent");
     return jsonResponse({ ok: false, error: "server_not_configured" }, 503);
@@ -58,26 +71,33 @@ serve(async (request) => {
   const client = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const work = runChatReview({
-    rpc: (fn, args) => client.rpc(fn, args),
-    createMessage: anthropic
-      ? (params) =>
-        anthropic.messages.create(
-          params as unknown as Parameters<typeof anthropic.messages.create>[0],
-        ) as unknown as Promise<ChatReviewMessage>
-      : null,
-    downloadAttachment: async (bucket, path) => {
-      const { data, error } = await client.storage.from(bucket).download(path);
-      if (error || !data) return null;
-      return new Uint8Array(await data.arrayBuffer());
-    },
-    model: MODEL,
-    effort: EFFORT,
-  }, ticket).then((outcome) => {
+  const rpc = (fn: string, args: Record<string, unknown>) => client.rpc(fn, args);
+  const createMessage = anthropic
+    ? (params: Record<string, unknown>) =>
+      anthropic.messages.create(
+        params as unknown as Parameters<typeof anthropic.messages.create>[0],
+      ) as unknown as Promise<ChatReviewMessage>
+    : null;
+  const review = () =>
+    runChatReview({
+      rpc,
+      createMessage,
+      downloadAttachment: async (bucket, path) => {
+        const { data, error } = await client.storage.from(bucket).download(path);
+        if (error || !data) return null;
+        return new Uint8Array(await data.arrayBuffer());
+      },
+      model: MODEL,
+      effort: EFFORT,
+    }, ticket!);
+  const openCheck = () =>
+    runAgentOpenCheck({ rpc, createMessage, model: CHECK_MODEL, effort: CHECK_EFFORT }, check!);
+  const label = ticket ? "Review" : "Open check";
+  const work = (ticket ? review() : openCheck()).then((outcome) => {
     // Estados y conteos solamente: nunca un nombre, un mensaje ni un id.
-    console.log("[CHAT-REVIEW] Review", JSON.stringify(outcome));
+    console.log(`[CHAT-REVIEW] ${label}`, JSON.stringify(outcome));
   }).catch((_) => {
-    console.error("[CHAT-REVIEW] Review crashed");
+    console.error(`[CHAT-REVIEW] ${label} crashed`);
   });
 
   // La revisión puede tardar más que la espera de la agenda: se responde al

@@ -206,8 +206,15 @@ class _AgentTodayViewState extends State<AgentTodayView>
               children: [
                 for (final done in today.done)
                   _PastLine(
+                    key: ValueKey('agent-today-done-${done.key}'),
                     clock: agentTodayClock(done.at),
                     text: done.title,
+                    detail: agentTodayProof(done, now: now),
+                    actionLabel:
+                        done.reopenId == null ? null : 'Volver a abrir',
+                    onAction: controller.isBusy(done.key)
+                        ? null
+                        : () => unawaited(reopenAgentTodayItem(context, done)),
                   ),
               ],
             ),
@@ -1153,16 +1160,23 @@ class _Disclosure extends StatelessWidget {
 
 class _PastLine extends StatelessWidget {
   const _PastLine({
+    super.key,
     required this.clock,
     required this.text,
     this.detail,
     this.onTap,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String clock;
   final String text;
   final String? detail;
   final VoidCallback? onTap;
+
+  /// «Volver a abrir», en lo que Claude dio por hecho.
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1207,6 +1221,16 @@ class _PastLine extends StatelessWidget {
                     height: 1.35,
                     color: scheme.onSurfaceVariant,
                   ),
+                ),
+              ),
+            if (actionLabel case final label?)
+              // El enlace trae su margen: su texto queda en la línea del resto.
+              Transform.translate(
+                offset: const Offset(-8, 0),
+                child: _LinkButton(
+                  label: label,
+                  touch: MediaQuery.sizeOf(context).width < 900,
+                  onPressed: onAction,
                 ),
               ),
           ],

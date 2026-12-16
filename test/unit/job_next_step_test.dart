@@ -135,6 +135,36 @@ void main() {
       expect(service.boardFor('job-1'), isNull);
     });
 
+    test('un paso de otra fase, para lo que ya dijo el chat', () {
+      final service = JobNextStepService.shared;
+      addTearDown(service.clear);
+      service.debugApply(jobPhaseRead([
+        jobPhasePlanJson(
+          code: 'PENDIENTE',
+          stage: 'recepcion',
+          steps: ['diagnose', 'prepare_quote'],
+        ),
+      ]));
+      // La base no lo propone desde «Pendiente», pero el taller tiene adónde.
+      expect(service.planFor('job-1')!.optionFor(JobStepCode.finish), isNull);
+      expect(service.optionFor('job-1', JobStepCode.finish)!.targetStatusId,
+          's-ter');
+      // El que propuso la base manda.
+      expect(service.optionFor('job-1', JobStepCode.diagnose)!.targetStatusId,
+          's-diag');
+      // Cobrar sólo abre algo: no necesita un estado.
+      expect(service.optionFor('job-1', JobStepCode.collect)!.movesStatus,
+          isFalse);
+      expect(service.optionFor('job-1', JobStepCode.approve), isNull);
+      expect(service.optionFor('otro', JobStepCode.finish), isNull);
+
+      final done = jobPhasePlanJson(code: 'FINALIZADO', stage: 'para_retirar')
+        ..['status_id'] = 's-ter';
+      service.debugApply(jobPhaseRead([done]));
+      expect(service.optionFor('job-1', JobStepCode.finish), isNull,
+          reason: 'ya está ahí');
+    });
+
     test('en sombra no hay plan', () {
       final service = JobNextStepService.shared
         ..debugApply(JobNextStepsRead.fromMap({

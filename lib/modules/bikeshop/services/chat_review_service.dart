@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/tenant_service.dart';
+import '../models/job_next_step.dart' show JobStepCode;
 import 'job_approval_service.dart' show JobApprovalChannel;
 
 /// Cómo trabaja Claude en los chats de WhatsApp de un taller
@@ -79,13 +80,17 @@ enum ChatReviewCommand {
   final String code;
 }
 
-/// Una línea de un adicional acordado por chat («caliper $10.000»).
+/// Una línea acordada por chat: un adicional («caliper $10.000»), o el precio
+/// nuevo de una que el trabajo ya tiene («el centrado pasaría de $5.000 a
+/// $8.000»).
 class ChatReviewLine {
   const ChatReviewLine({
     required this.name,
     required this.quantity,
     required this.unitPrice,
     this.sku,
+    this.lineId,
+    this.previousPrice,
   });
 
   final String name;
@@ -95,6 +100,10 @@ class ChatReviewLine {
   /// El código del producto o servicio del catálogo, si Claude lo encontró
   /// al buscar: «Agregar al trabajo» deja ese producto y no una línea libre.
   final String? sku;
+
+  /// La línea del trabajo que cambia de precio, y cuánto costaba.
+  final String? lineId;
+  final double? previousPrice;
 
   static ChatReviewLine? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -110,6 +119,8 @@ class ChatReviewLine {
       quantity: quantity,
       unitPrice: price,
       sku: sku.isEmpty ? null : sku,
+      lineId: _text(raw['linea']),
+      previousPrice: _number(raw['antes']),
     );
   }
 }
@@ -137,7 +148,9 @@ class ChatReviewItem {
     this.taskType,
     this.erpCheck,
     this.closedReason,
+    this.step,
     this.lines = const [],
+    this.changes = const [],
     this.linesAdded = false,
     this.approvedTotal,
     this.movedToName,
@@ -189,7 +202,8 @@ class ChatReviewItem {
   final String? taskTitle;
   final String? taskDetail;
 
-  /// De qué clase es la tarea: «adicional», «pago» u «otra».
+  /// De qué clase es la tarea: «adicional», «cambio», «pago», «estado» u
+  /// «otra».
   final String? taskType;
 
   /// Lo que Claude comprobó en el ERP antes de proponerla: el dato que
@@ -200,7 +214,14 @@ class ChatReviewItem {
   /// quedó registrado («already_paid») o las líneas ya están en el trabajo
   /// («already_added»).
   final String? closedReason;
+
+  /// En qué paso va el trabajo según el chat, cuando la tabla todavía no lo
+  /// muestra (20261217040000).
+  final JobStepCode? step;
   final List<ChatReviewLine> lines;
+
+  /// Líneas que el trabajo ya tiene y cambian de precio.
+  final List<ChatReviewLine> changes;
 
   /// El mecánico ya guardó las líneas del adicional en el trabajo.
   final bool linesAdded;
@@ -280,10 +301,9 @@ class ChatReviewItem {
       taskType: _text(payload['tarea_tipo']),
       erpCheck: _text(payload['erp']),
       closedReason: _text(result['closed_reason']),
-      lines: [
-        for (final line in (payload['lineas'] as List? ?? const []))
-          if (ChatReviewLine.fromMap(line) case final parsed?) parsed,
-      ],
+      step: JobStepCode.fromCode(payload['paso']),
+      lines: _lines(payload['lineas']),
+      changes: _lines(payload['cambios']),
       linesAdded: _text(result['lines_added_at']) != null,
       approvedTotal: _number(result['total']),
       movedToName: _text(result['moved_to_name']) ?? _text(result['moved_to']),
@@ -336,6 +356,9 @@ class ChatReviewItem {
         'job_closed' => 'El trabajo ya está cerrado.',
         'expired' => 'Esa fecha ya pasó.',
         'job_gone' => 'El trabajo ya no existe.',
+        'already_moved' => 'La tabla ya muestra ese estado.',
+        'changed_since' => 'Esa línea ya tiene otro precio.',
+        'seen_gone' => 'Ya no hace falta.',
         _ => 'Ya estaba hecho.',
       };
 
@@ -388,10 +411,20 @@ class ChatReviewItem {
   bool get canAddLines =>
       kind == ChatReviewKind.task &&
       (isApplied || state == ChatReviewState.proposed) &&
-      lines.isNotEmpty &&
+      (lines.isNotEmpty || changes.isNotEmpty) &&
       !linesAdded &&
       jobId != null &&
       taskIsOpen;
+
+  /// No suma una línea: cambia el precio de una que ya está.
+  bool get changesPrice => lines.isEmpty && changes.isNotEmpty;
+
+  /// Lo que dice el botón que deja las líneas listas.
+  String get linesActionLabel =>
+      changesPrice ? 'Cambiar el precio' : 'Agregar al trabajo';
+
+  /// El paso que falta marcar en la tabla: su botón corre el de siempre.
+  bool get canRunStep => needsReview && step != null && jobId != null;
 
   /// Una tarea ya completada no se deshace: no hay nada que devolver.
   bool get canUndo =>
@@ -412,6 +445,14 @@ class ChatReviewItem {
         ChatReviewKind.task => 'la tarea: ${taskTitle ?? 'sin título'}',
       };
 
+  /// Lo que propone, después de «Claude propone». Un paso o un precio ya
+  /// vienen dichos como lo que hay que hacer («Marcar terminada la rueda»).
+  String get proposal {
+    final title = taskTitle;
+    if (title == null || (step == null && !changesPrice)) return subject;
+    return title[0].toLowerCase() + title.substring(1);
+  }
+
   /// El título en la lista de «Claude en los chats»: qué es. En qué quedó lo
   /// dice [stateLabel].
   String get headline => switch (kind) {
@@ -425,7 +466,7 @@ class ChatReviewItem {
 
   /// La nota corta bajo el mensaje del chat, después de «Claude».
   String get noteText {
-    if (needsReview) return 'propone $subject';
+    if (needsReview) return 'propone $proposal';
     return switch (kind) {
       ChatReviewKind.quoteApproval => alreadyApproved && movedToName != null
           ? 'pasó el trabajo a $movedToName: $_alreadyApprovedBy'
@@ -441,14 +482,16 @@ class ChatReviewItem {
   String get stateLabel => switch (state) {
         ChatReviewState.applied => switch (kind) {
             ChatReviewKind.task => linesAdded
-                ? 'Agregado al trabajo'
+                ? (changesPrice ? 'Precio cambiado' : 'Agregado al trabajo')
                 : closedReason == 'already_paid'
                     ? 'Pago registrado'
-                    : taskStatus == 'completed'
-                        ? 'Tarea hecha'
-                        : taskIsOpen
-                            ? 'Tarea abierta'
-                            : 'Tarea cerrada',
+                    : closedReason == 'already_moved'
+                        ? 'Al día en la tabla'
+                        : taskStatus == 'completed'
+                            ? 'Tarea hecha'
+                            : taskIsOpen
+                                ? 'Tarea abierta'
+                                : 'Tarea cerrada',
             ChatReviewKind.quoteApproval when movedToName != null =>
               '${alreadyApproved ? _alreadyApprovedState : 'Registrada'}'
                   ' · pasó a $movedToName',
@@ -783,6 +826,12 @@ String chatReviewUsd(double amount) {
 
 Map<String, dynamic> _map(Object? raw) =>
     raw is Map ? Map<String, dynamic>.from(raw) : const {};
+
+List<ChatReviewLine> _lines(Object? raw) => [
+      if (raw is List)
+        for (final line in raw)
+          if (ChatReviewLine.fromMap(line) case final parsed?) parsed,
+    ];
 
 String? _text(Object? raw) {
   final text = raw?.toString().trim() ?? '';

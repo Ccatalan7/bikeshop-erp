@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "id": "agent-today-follows-the-chat",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "«Hoy» se entera de lo que ya se hizo",
+  "summary": "Si el chat dice que una bicicleta está lista, o que el cliente no sigue, y la tabla no lo muestra, «Hoy» dice las dos cosas y trae el botón del paso. Lo que Claude deja pendiente se cierra solo cuando alguien lo hace, con el dato que lo prueba, y se puede volver a abrir.",
+  "items": [
+    "La fila dice «Chat: terminada 14:30 · Tabla: Pendiente» y su botón marca el paso. Quien viene hoy sale siempre, esté como esté su trabajo.",
+    "Un precio acordado por chat cambia la línea que ya está en el trabajo con «Cambiar»; antes había que buscarla y corregirla a mano.",
+    "«Hecho hoy» dice por qué se cerró cada cosa, con «Volver a abrir». Una tarea que ya se ve hecha lo dice y se termina con «Listo»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "6ecabc6f9489597b756c7ab27d6783179b3b60c6e230547c9476e54f8b2fcd52"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "e92d2cb84f591421ca8c1a233fd027146e48326f8f02eb807c7aa20aec81f11a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "6b7f6e7d0009281cc6304041254e2d1666a653281cc3a1cc41664c78a86765f3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_service.dart",
+      "sha256": "2800dcd7401f6e151463a7d4919b281685becf7b799e2409568869a7e51fddfb"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "361082459f014239ccd04b7502794448728b645c520e0ee98ba625a1394080bb"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "fccee927c3087ef113bead028223d02e0115b77256d26dcea0cac01373413411"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "c14f140a0132850e1e2b7218fa9164648eeb455390fc16127ec35470fdff646f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "2574d7ae132bc800edad2fcbb7e6ae7c125885b854518c9c3a5a6610e7269bbf"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_next_step_service.dart",
+      "sha256": "b3ff5a073ebdc3cdd664f257fc80ddc2c64123aa279242c81393a64bb28fdc30"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_note.dart",
+      "sha256": "ae3ef860ea9ee1a814fcee3464e8ed4539a6e184eaea236f71128bcfa65b25f7"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_view.dart",
+      "sha256": "3c2af5e03a8f69a1d0d888ad7440f85703d190f8d0eeaf26bfb56232bae78301"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "c2bb82fd2ff75ef5d9dcb157c3b93652404c02ce7e2ed7afc8c468b5851ce397"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "0bf0ae1574b0242c5da8a7b3828a5d82c77bc4f43b7dd3f3dbaa3b7ca75b0a57"
+    },
+    {
+      "path": "supabase/functions/_shared/agent_open_check.ts",
+      "sha256": "8759cc04a207070b08848e2db2468c9e4296552db5db71fddbfa8941f52805ad"
+    },
+    {
+      "path": "supabase/functions/_shared/chat_review.ts",
+      "sha256": "90ec09429f6cda45d8e4d0d184ee69b2bd888c2347410586a600d5287bba6387"
+    },
+    {
+      "path": "supabase/functions/chat-review/index.ts",
+      "sha256": "62c2b2b654d8811c064c9d5faff1590d332c4ebb84c67c7ea2162fa95f33ecfa"
+    },
+    {
+      "path": "supabase/migrations/20261217020000_claude_checks_what_is_still_open.sql",
+      "sha256": "9913241eb7f069d7a410567124973b0ebc782c46184d107804836375f8982270"
+    },
+    {
+      "path": "supabase/migrations/20261217030000_claude_open_checks_exam.sql",
+      "sha256": "c6c0356777a28b36fc5d7cc75b9f6369a26dd95cc3316eb75f1095ef7a113df3"
+    },
+    {
+      "path": "supabase/migrations/20261217040000_the_table_follows_the_chat.sql",
+      "sha256": "91b0055bcd628ef7b38fc179d0a9d30d3215c1bd1473afbb9700526e19ed945e"
+    },
+    {
+      "path": "supabase/migrations/20261217050000_a_price_somebody_already_decided.sql",
+      "sha256": "cd6206c8cbc3ceb27a269b9d380e588b72e6c25aa809c41d7f37606e2400ff88"
+    }
+  ]
+}

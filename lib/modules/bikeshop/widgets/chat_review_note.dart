@@ -152,6 +152,7 @@ class ChatReviewNote extends StatelessWidget {
     this.onDismiss,
     this.onUndo,
     this.onAddLines,
+    this.onRunStep,
   });
 
   final ChatReviewItem item;
@@ -161,6 +162,9 @@ class ChatReviewNote extends StatelessWidget {
   final VoidCallback? onDismiss;
   final VoidCallback? onUndo;
   final VoidCallback? onAddLines;
+
+  /// Deja la tabla donde el chat ya dice que va el trabajo.
+  final ValueChanged<BuildContext>? onRunStep;
 
   List<InlineSpan> _chatSpans(TextStyle strong) => [
         TextSpan(text: 'Claude', style: strong),
@@ -183,7 +187,7 @@ class ChatReviewNote extends StatelessWidget {
               'Claude cree que el cliente aprobó: ',
             ChatReviewKind.deadline =>
               'Claude propone ${item.subject}. En el chat: ',
-            ChatReviewKind.task => 'Claude propone ${item.subject}. ',
+            ChatReviewKind.task => 'Claude propone ${item.proposal}. ',
           },
         ),
         quote,
@@ -229,9 +233,18 @@ class ChatReviewNote extends StatelessWidget {
           // aparte.
           if (item.canAddLines && onAddLines != null)
             VbButton(
-              label: 'Agregar al trabajo',
+              label: item.linesActionLabel,
               density: density,
               onPressed: busy ? null : onAddLines,
+            )
+          else if (item.canRunStep && onRunStep != null)
+            Builder(
+              builder: (anchor) => VbButton(
+                label: item.step!.label,
+                density: density,
+                busy: busy,
+                onPressed: busy ? null : () => onRunStep!(anchor),
+              ),
             )
           else if (onApply != null)
             VbButton(
@@ -250,7 +263,7 @@ class ChatReviewNote extends StatelessWidget {
         ] else ...[
           if (item.canAddLines && onAddLines != null)
             VbButton(
-              label: 'Agregar al trabajo',
+              label: item.linesActionLabel,
               density: density,
               onPressed: busy ? null : onAddLines,
             ),

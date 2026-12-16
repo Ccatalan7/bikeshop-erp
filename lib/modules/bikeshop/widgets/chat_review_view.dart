@@ -16,6 +16,7 @@ import '../services/chat_review_controller.dart';
 import '../services/chat_review_service.dart';
 import 'chat_after_hours_lane.dart';
 import 'chat_review_note.dart' show chatReviewIcon, chatReviewIconColor;
+import 'job_next_step_runner.dart' show runJobStepByCode;
 
 /// Las dos partes de «Claude en los chats»: lo que registró o propone desde
 /// los chats, y lo que responde con el taller cerrado.
@@ -136,18 +137,45 @@ class _ChatReviewViewState extends State<ChatReviewView> {
   Future<void> _openJob(ChatReviewItem item, {bool addLines = false}) async {
     final jobId = item.jobId;
     if (jobId == null) return;
-    final route = Uri(
+    await _open(Uri(
       path: '/taller/pegas/$jobId',
       queryParameters: addLines ? {'tab': 'products', 'claude': item.id} : null,
-    ).toString();
-    final open = widget.openRoute;
-    if (open == null) {
-      await context.push(route);
-    } else {
-      await open(route);
-    }
+    ).toString());
     // Al volver, lo que se guardó en el trabajo ya cambió la acción.
     unawaited(_reviews.refresh(quiet: true));
+  }
+
+  Future<Object?> _open(String route) async {
+    final open = widget.openRoute;
+    if (open == null) return context.push<Object?>(route);
+    await open(route);
+    return null;
+  }
+
+  /// El paso que falta en la tabla: el cuyo botón corre en este momento.
+  String? _stepping;
+
+  Future<void> _runStep(ChatReviewItem item, BuildContext anchor) async {
+    final jobId = item.jobId;
+    final step = item.step;
+    if (jobId == null || step == null || _stepping != null) return;
+    setState(() => _stepping = item.id);
+    try {
+      await runJobStepByCode(
+        context,
+        jobId: jobId,
+        jobNumber: item.jobNumber,
+        step: step,
+        seenStatusCode: item.jobStatus,
+        navigate: _open,
+        anchorContext: anchor,
+        conversationId: item.conversationId,
+        onWithoutPlan: () => unawaited(_openJob(item)),
+        onChanged: () => unawaited(_reviews.refresh(quiet: true)),
+      );
+    } finally {
+      if (mounted) setState(() => _stepping = null);
+    }
   }
 
   void _openChat(ChatReviewItem item) {
@@ -241,6 +269,8 @@ class _ChatReviewViewState extends State<ChatReviewView> {
               onDismiss: () => _run(item, ChatReviewCommand.dismiss),
               onUndo: () => _run(item, ChatReviewCommand.undo),
               onAddLines: () => _openJob(item, addLines: true),
+              stepping: _stepping == item.id,
+              onRunStep: (anchor) => unawaited(_runStep(item, anchor)),
             ))
             ..add(Divider(height: 1, thickness: 1, color: hairline));
         }
@@ -683,6 +713,8 @@ class _ItemRow extends StatelessWidget {
     required this.onDismiss,
     required this.onUndo,
     required this.onAddLines,
+    required this.onRunStep,
+    this.stepping = false,
   });
 
   final ChatReviewItem item;
@@ -697,6 +729,10 @@ class _ItemRow extends StatelessWidget {
   final VoidCallback onDismiss;
   final VoidCallback onUndo;
   final VoidCallback onAddLines;
+  final ValueChanged<BuildContext> onRunStep;
+
+  /// Su paso se está marcando en la tabla.
+  final bool stepping;
 
   Widget _action(
     BuildContext context,
@@ -781,12 +817,24 @@ class _ItemRow extends StatelessWidget {
         command: ChatReviewCommand.dismiss, variant: VbButtonVariant.text);
     final undo = _action(context, 'Deshacer', onUndo,
         command: ChatReviewCommand.undo, variant: VbButtonVariant.text);
-    final addLines = _action(context, 'Agregar al trabajo', onAddLines);
-    // Un adicional se acepta guardando sus líneas, no con un paso aparte.
+    final addLines = _action(context, item.linesActionLabel, onAddLines);
+    // Un adicional se acepta guardando sus líneas, y un paso, marcándolo en la
+    // tabla: no hay un «Aplicar» aparte.
     final apply = item.canAddLines
         ? addLines
-        : _action(context, 'Aplicar', onApply,
-            command: ChatReviewCommand.apply);
+        : item.canRunStep
+            ? Builder(
+                builder: (anchor) => VbButton(
+                  label: item.step!.label,
+                  density: VbDensity.resolve(context),
+                  busy: stepping,
+                  onPressed: running == null && !stepping
+                      ? () => onRunStep(anchor)
+                      : null,
+                ),
+              )
+            : _action(context, 'Aplicar', onApply,
+                command: ChatReviewCommand.apply);
     final canUndo = item.isApplied && item.canUndo;
     final canAddLines = item.isApplied && item.canAddLines;
 

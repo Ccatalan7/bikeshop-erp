@@ -1522,6 +1522,37 @@ class _ChatWindowState extends State<ChatWindow> {
     }
   }
 
+  /// El chat ya dice en qué va el trabajo y la tabla no: su paso de siempre,
+  /// desde la nota del mensaje que lo dijo.
+  Future<void> _runChatReviewStep(
+    ChatReviewItem item,
+    BuildContext anchor,
+  ) async {
+    final jobId = item.jobId;
+    final step = item.step;
+    if (jobId == null || step == null || _conversationRunningStep) return;
+    setState(() => _conversationRunningStep = true);
+    final workspace = context.read<WorkspaceManager>();
+    try {
+      await runJobStepByCode(
+        context,
+        jobId: jobId,
+        jobNumber: item.jobNumber,
+        step: step,
+        seenStatusCode: item.jobStatus,
+        anchorContext: anchor,
+        conversationId: _isWhatsAppConversation ? widget.conversation.id : null,
+        navigate: (route) => workspace.pushActiveWorkspace<Object?>(route),
+        onChanged: () {
+          _reloadConversationJobs();
+          unawaited(_chatReviewNotes?.refresh());
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _conversationRunningStep = false);
+    }
+  }
+
   /// Las líneas de un adicional se confirman en el formulario del trabajo,
   /// por su guardado de siempre.
   void _addChatReviewLines(ChatReviewItem item) {
@@ -1581,6 +1612,7 @@ class _ChatWindowState extends State<ChatWindow> {
                 _runChatReviewCommand(item, ChatReviewCommand.dismiss),
             onUndo: () => _runChatReviewCommand(item, ChatReviewCommand.undo),
             onAddLines: () => _addChatReviewLines(item),
+            onRunStep: (anchor) => unawaited(_runChatReviewStep(item, anchor)),
           ),
         ),
     ];

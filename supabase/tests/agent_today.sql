@@ -1,8 +1,8 @@
 begin;
 select no_plan();
 
--- «Hoy» (20261216150000, 20261216220000 y 20261216230000): qué sale, en qué orden, qué se da por hecho y qué
--- no. Necesita la forma de producción: scripts/db/test_production_shape.sh.
+-- «Hoy» (20261216150000, 20261216220000, 20261216230000 y 20261217040000): qué sale, en qué orden, qué se
+-- da por hecho y qué no. El paso que dice el chat va en the_table_follows_the_chat.sql. Necesita la forma de producción: scripts/db/test_production_shape.sh.
 -- Todo inventado.
 
 select set_config('request.jwt.claims', '{}', true);
@@ -257,15 +257,15 @@ create temp table dia on commit drop as select row_number() over () as n, vista.
 
 select is((select string_agg(kind || ' ' || what, ' | ' order by n) from dia where grp = 'first'),
   'order_pay N-1 | chat_reply Persona 14 | job_lines PG-H-4 | web_prepare WEB-1 | web_quote COT-H-1 | job_reply PG-H-5 | '
-  || 'chat_reply Persona 10 | chat_reply Persona 12 | chat_reply Persona de Instagram | job_quote PG-H-3 | order_enter S-1 | task Vence hoy',
+  || 'chat_reply Persona 10 | chat_reply Persona 12 | chat_reply Persona de Instagram | chat_reply Persona 19 | job_quote PG-H-3 | order_enter S-1 | task Vence hoy',
   'primero: pagar lo que pidieron, lo que Claude prometió, lo acordado, la web, quien espera, el presupuesto, la caja, la tarea');
 select is((select string_agg(kind || ' ' || what, ' | ' order by kind, what) from dia where grp = 'pickup'),
   'job_pickup PG-H-1 | visit Persona 22', 'quién viene hoy: por su trabajo, y quien trae una bici');
 select is((select string_agg(kind || ' ' || what, ' | ' order by n) from dia where grp = 'workshop'),
   'job_workshop PG-H-9 | job_workshop PG-H-2 | job_diagnose PG-H-8', 'en el taller: la prometida, la que está en curso y la por diagnosticar');
 select is((select string_agg(kind || ' ' || what, ' | ' order by n) from dia where grp = 'calm'),
-  'ask Persona 19 | job_unclaimed PG-H-6 | job_paused PG-H-7 | task Venció hace dos semanas | questions 3 | tasks_old 1',
-  'con calma: lo que leyó Claude, lo abandonado, lo viejo, y tres preguntas');
+  'job_unclaimed PG-H-6 | job_paused PG-H-7 | task Venció hace dos semanas | questions 3 | tasks_old 1',
+  'con calma: lo abandonado, lo viejo, y tres preguntas');
 select is((select string_agg(kind || ' ' || what, ' | ' order by n) from dia where grp = 'coming'), 'order_coming N-1', 'y lo que viene');
 select is((select count(*)::integer - count(distinct i#>>'{job,id}')::integer from dia where i ? 'job'), 0, 'un trabajo sale una sola vez');
 select is((select (i#>>'{chat,text}') || ' · ' || (i->>'key') from dia where kind = 'job_reply'),
@@ -287,7 +287,7 @@ select is((select string_agg(part, ', ' order by n) from leido),
 select is((select (r->>'resultCount') || ' de ' || (r->>'totalMatches') || ' ' || (r->>'hasMore') from public.assistant_list_today_v1(20) r),
   '20 de 24 true', 'y sabe que hay más');
 select is((select string_agg(regexp_replace(regexp_replace(what, '(viene|quedó de venir) hoy[^·]*[^· ]|(viene|quedó de venir) hoy', 'VISITA'),
-                                            '(hoy|ayer) [0-9:]{5}', 'RECIÉN', 'g'), E'\n' order by n) from leido where n <= 17),
+                                            '(hoy|ayer) [0-9:]{5}', 'RECIÉN', 'g'), E'\n' order by n) from leido where n <= 18),
 $renglones$Transferir a Proveedor Norte · $84.500
 Responderle a Persona · escribió RECIÉN
 Agregar el caliper · Marca Modelo 4 · PG-H-4 · suma $10.000
@@ -297,6 +297,7 @@ Responderle a Persona · Marca Modelo 5 · PG-H-5 · escribió RECIÉN · $18.00
 Responderle a Persona · escribió RECIÉN
 Responderle a Persona · escribió RECIÉN
 Responderle a Persona · escribió RECIÉN
+Responder si se arreglan sillas · escribió RECIÉN
 Enviar el presupuesto a Persona · Marca Modelo 3 · PG-H-3 · $55.000
 Ingresar la caja de Proveedor Sur · $31.000
 Tarea: Vence hoy

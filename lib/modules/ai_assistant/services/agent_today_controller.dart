@@ -232,6 +232,25 @@ class AgentTodayController extends ChangeNotifier {
     }
   }
 
+  /// «Volver a abrir»: sale de lo hecho y vuelve a la lista. Devuelve el error.
+  Future<Object?> reopen(AgentTodayDone done) async {
+    final id = done.reopenId;
+    if (id == null || !_busy.add(done.key)) return null;
+    notifyListeners();
+    try {
+      await _service.reopen(id);
+      _revision++;
+      await refresh(quiet: true);
+      return null;
+    } catch (error) {
+      debugPrint('[AgentToday] reopen failed: $error');
+      return error;
+    } finally {
+      _busy.remove(done.key);
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   Future<List<AgentTodayQuestion>> loadQuestions() => _service.loadQuestions();
 
   Future<void> answerQuestion(String id, String? answer) async {

@@ -8728,6 +8728,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       _selectWorkbenchTab(_JobWorkbenchTab.products);
       return;
     }
+    if (item.changesPrice) return _stageChatReviewPrices(item);
     _stagingChatReviewLines.add(item.id);
     final parts = <JobPartItem>[];
     try {
@@ -8809,6 +8810,43 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                   : '$free no están en el catálogo: elige su producto.',
             parts.length == 1 ? 'Revísala y guarda.' : 'Revísalas y guarda.',
           ].join(' '),
+        ),
+      ),
+    );
+  }
+
+  /// «Cambiar el precio»: deja el precio acordado en la línea que el trabajo
+  /// ya tiene. Nunca suma otra: se cobraría dos veces. Guardar lo confirma.
+  void _stageChatReviewPrices(ChatReviewItem item) {
+    final lists = [_partItems, for (final tab in _bikeTabs) tab.partItems];
+    final changed = <String>[];
+    final absent = <String>[];
+    setState(() {
+      for (final change in item.changes) {
+        var found = false;
+        for (final lines in lists) {
+          final index = lines.indexWhere((line) =>
+              line.id == change.lineId ||
+              (change.lineId == null &&
+                  line.displayName.trim().toLowerCase() ==
+                      change.name.toLowerCase()));
+          if (index < 0) continue;
+          lines[index] = lines[index].copyWith(unitPrice: change.unitPrice);
+          changed.add(lines[index].id);
+          found = true;
+          break;
+        }
+        if (!found) absent.add(change.name);
+      }
+      if (changed.isNotEmpty) _stagedChatReviewLines[item.id] = changed;
+    });
+    _selectWorkbenchTab(_JobWorkbenchTab.products);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          absent.isEmpty
+              ? 'Precio cambiado. Guarda para confirmarlo.'
+              : 'Ya no está en el trabajo: ${absent.join(', ')}',
         ),
       ),
     );
@@ -9008,7 +9046,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Adicional acordado por chat',
+                      item.changesPrice
+                          ? 'Precio acordado por chat'
+                          : 'Adicional acordado por chat',
                       style: theme.textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
@@ -9019,6 +9059,16 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                           '${line.quantity == line.quantity.roundToDouble() ? line.quantity.round() : line.quantity} × '
                               '${line.name}${line.sku == null ? '' : ' (${line.sku})'}'
                               ' · ${chatReviewMoney(line.unitPrice)}',
+                        if (item.changesPrice)
+                          for (final line in item.changes)
+                            [
+                              line.name,
+                              [
+                                if (line.previousPrice case final before?)
+                                  chatReviewMoney(before),
+                                chatReviewMoney(line.unitPrice),
+                              ].join(' → '),
+                            ].join(' · '),
                       ].join('   '),
                       style: theme.textTheme.bodyMedium,
                     ),
@@ -9026,7 +9076,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                     Text(
                       '«${item.quote}» · '
                       '${item.isApplied ? 'lo dejó Claude como tarea' : 'lo leyó Claude en el chat'}'
-                      '${paymentLocked ? '. La factura de este trabajo ya tiene pagos: el adicional se agrega desde la factura.' : _stagedChatReviewLines.containsKey(item.id) ? '. Ya está en las líneas: guarda para confirmarlo.' : _isFinalQuotationReadOnly && item.needsReopenForLines ? '. El presupuesto está aprobado: para agregarlo se reabre y, al guardar, queda aprobado otra vez con lo que el cliente aceptó por chat.' : '.'}',
+                      '${paymentLocked ? '. La factura de este trabajo ya tiene pagos: ${item.changesPrice ? 'el precio se cambia' : 'el adicional se agrega'} desde la factura.' : _stagedChatReviewLines.containsKey(item.id) ? '. Ya está en las líneas: guarda para confirmarlo.' : _isFinalQuotationReadOnly && item.needsReopenForLines ? '. El presupuesto está aprobado: para ${item.changesPrice ? 'cambiarlo' : 'agregarlo'} se reabre y, al guardar, queda aprobado otra vez con lo que el cliente aceptó por chat.' : '.'}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         height: 1.4,
@@ -9042,14 +9092,16 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                           if (_isFinalQuotationReadOnly &&
                               item.needsReopenForLines)
                             VbButton(
-                              label: 'Reabrir y agregar',
+                              label: item.changesPrice
+                                  ? 'Reabrir y cambiar'
+                                  : 'Reabrir y agregar',
                               busy: _reopeningForChatReviewLines,
                               onPressed: () =>
                                   unawaited(_reopenForChatReviewLines(item)),
                             )
                           else if (!_isCommercialSnapshotLocked)
                             VbButton(
-                              label: 'Agregar al trabajo',
+                              label: item.linesActionLabel,
                               onPressed: () => _stageChatReviewLines(item),
                             ),
                           VbButton(

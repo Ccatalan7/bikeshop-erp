@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today_copy.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
 
 /// Miércoles 16 de diciembre de 2026, 10:32 en Chile.
 final _now = DateTime.utc(2026, 12, 16, 13, 32);
@@ -154,6 +155,141 @@ void main() {
     expect(line.primary!.action, AgentTodayAction.addLines);
   });
 
+  group('el chat va más adelante que la tabla', () {
+    Map<String, Object?> said(
+      String step, {
+      String kind = 'job_diagnose',
+      num balance = 16000,
+      Map<String, Object?>? visit,
+      Map<String, Object?> more = const {},
+    }) =>
+        {
+          'key': 'ask:a1',
+          'kind': kind,
+          'group': 'pickup',
+          'customer': {'name': 'Camila Rojas'},
+          'conversation_id': 'conv',
+          'job': {
+            'id': 'j1',
+            'number': 'PG-00101',
+            'bike': 'Marca Modelo',
+            'status': 'PENDIENTE',
+            'status_name': 'Pendiente',
+            'total': 16000,
+            'balance': balance,
+          },
+          'said': {
+            'step': step,
+            'text': 'terminé el servicio',
+            'by': 'Pedro',
+            'at': '2026-12-16T13:10:00Z',
+            'from_customer': false,
+            'ask_id': 'a1',
+          },
+          if (visit != null) 'visit': visit,
+          ...more,
+        };
+
+    test('los dos datos juntos, y el botón que la pone al día', () {
+      final line = _line(said(
+        'finish',
+        visit: _visit('2026-12-16T13:00:00Z', '2026-12-16T22:00:00Z'),
+      ));
+      expect(line.title, 'Camila · Marca Modelo');
+      expect(_facts(line),
+          '!Viene hoy · Chat: terminada 10:10 · Tabla: Pendiente · \$16.000');
+      expect(line.quote, 'terminé el servicio');
+      expect(line.primary!.label, 'Terminar');
+      expect(line.primary!.step, JobStepCode.finish);
+      expect(line.secondary!.label, 'Ver el chat');
+    });
+
+    test('sin visita dice que falta en la tabla, y de qué día es', () {
+      final map = said('approve', kind: 'ask');
+      (map['said']! as Map)['at'] = '2026-12-15T16:55:00Z';
+      final line = _line(map);
+      expect(line.label, 'Falta en la tabla');
+      expect(_facts(line),
+          'Chat: aprobado ayer 13:55 · Tabla: Pendiente · \$16.000');
+      expect(line.primary!.label, 'Aprobó');
+    });
+
+    test('quien no acepta no debe el presupuesto', () {
+      final line = _line(said('decline', kind: 'visit'));
+      expect(line.money, isNull);
+      expect(_facts(line), 'Chat: no acepta 10:10 · Tabla: Pendiente');
+      expect(line.primary!.label, 'No aceptó');
+    });
+
+    test('se la llevó: primero el pago que falta', () {
+      expect(_line(said('deliver', kind: 'job_pickup')).primary!.step,
+          JobStepCode.collect);
+      expect(
+          _line(said('deliver', kind: 'job_pickup', balance: 0)).primary!.step,
+          JobStepCode.deliver);
+    });
+
+    test('un paso que esta versión no conoce deja la fila de siempre', () {
+      final line = _line(said('teleport'));
+      expect(line.primary!.label, isNot('teleport'));
+      expect(_facts(line), isNot(contains('Chat:')));
+    });
+
+    test('el precio nuevo de una línea no es otra línea', () {
+      final line = _line(said(
+        'finish',
+        kind: 'job_lines',
+        visit: _visit('2026-12-16T13:00:00Z', '2026-12-16T22:00:00Z'),
+        more: {
+          'ask': {
+            'id': 'a2',
+            'title': 'Subir a \$8.000 el centrado de PG-00101',
+            'changes': [
+              {
+                'nombre': 'CENTRADO',
+                'cantidad': 1,
+                'precio': 8000,
+                'antes': 5000,
+                'linea': 'l1',
+              },
+            ],
+            'quote': 'pasaría de 5 a 8',
+          },
+        },
+      ));
+      expect(line.title, 'Subir a \$8.000 el centrado');
+      expect(
+          _facts(line),
+          '!Viene hoy · Camila · Marca Modelo · \$5.000 → \$8.000 · '
+          'Chat: terminada 10:10');
+      expect(line.money, isNull, reason: 'no es lo que se suma');
+      expect(line.primary!.label, 'Cambiar');
+      expect(line.primary!.action, AgentTodayAction.addLines);
+    });
+  });
+
+  test('lo que se cerró solo dice con qué dato, y de cuándo', () {
+    AgentTodayDone done(Map<String, Object?> map) => AgentTodayDone.fromMap({
+          'key': 'task:t1',
+          'title': 'Corregir el modelo',
+          'at': _now.toIso8601String(),
+          ...map,
+        })!;
+    expect(
+      agentTodayProof(
+        done({
+          'proof': 'La ficha dice Marca Modelo',
+          'proof_at': '2026-12-16T13:20:00Z',
+          'reopen_id': 'v1',
+        }),
+        now: _now,
+      ),
+      'La ficha dice Marca Modelo · hoy 10:20',
+    );
+    expect(agentTodayProof(done({}), now: _now), isNull);
+    expect(done({'reopen_id': 'v1'}).reopenId, 'v1');
+  });
+
   test('retirar: cuánto debe, o entregar si ya pagó', () {
     Map<String, Object?> pickup(num balance) => {
           'kind': 'job_pickup',
@@ -228,6 +364,27 @@ void main() {
         });
     expect(_facts(task('2026-12-15T21:00:00Z')), '!Venció ayer 18:00');
     expect(_facts(task('2026-12-16T21:00:00Z')), 'Vence hoy 18:00');
+  });
+
+  test('la tarea de una persona que ya se ve hecha trae el dato', () {
+    AgentTodayLine task(String verdict) => _line({
+          'kind': 'task',
+          'group': 'calm',
+          'task': {
+            'id': 't1',
+            'title': 'Comprar cámaras',
+            'due': '2026-09-01T21:00:00Z',
+            'seen': {
+              'verdict': verdict,
+              'proof': 'Se compraron tres',
+              'at': '2026-09-12T15:20:00Z',
+            },
+          },
+        });
+    expect(
+        _facts(task('done')), 'Parece hecha · Se compraron tres · el 12 sep');
+    expect(task('done').primary!.label, 'Listo');
+    expect(_facts(task('gone')), startsWith('Parece que ya no va'));
   });
 
   group('el título de cada parte del día', () {
@@ -374,6 +531,19 @@ void main() {
       expect(line.title, 'Mirar 7 insumos');
       expect(line.primary!.action, AgentTodayAction.openHere);
     });
+  });
+
+  test('la fila de un trabajo trae las tareas que van antes', () {
+    final item = _item({
+      'kind': 'job_quote',
+      'job': {'id': 'j1', 'step': 'send_quote'},
+      'tasks': [
+        {'id': 't1', 'key': 'task:t1', 'title': 'Agregar los patines'},
+        {'id': 't2'},
+      ],
+    });
+    expect(item.steps.map((step) => step.title), ['Agregar los patines']);
+    expect(_item({'kind': 'job_quote'}).steps, isEmpty);
   });
 
   test('una base más nueva no rompe la lista', () {

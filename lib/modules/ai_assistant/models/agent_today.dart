@@ -131,6 +131,7 @@ class AgentTodayJob {
     this.bike,
     this.stage,
     this.status,
+    this.statusName,
     this.step,
     this.total = 0,
     this.balance = 0,
@@ -143,6 +144,9 @@ class AgentTodayJob {
   final String? bike;
   final String? stage;
   final String? status;
+
+  /// Como se llama el estado en la tabla de este taller.
+  final String? statusName;
   final JobStepCode? step;
   final double total;
   final double balance;
@@ -161,6 +165,7 @@ class AgentTodayJob {
       bike: _text(raw['bike']),
       stage: _text(raw['stage']),
       status: _text(raw['status'])?.toUpperCase(),
+      statusName: _text(raw['status_name']),
       step: JobStepCode.fromCode(raw['step']),
       total: _number(raw['total']) ?? 0,
       balance: _number(raw['balance']) ?? 0,
@@ -263,6 +268,7 @@ class AgentTodayAsk {
     this.type,
     this.due,
     this.lines = const [],
+    this.changes = const [],
     this.quote,
   });
 
@@ -270,12 +276,15 @@ class AgentTodayAsk {
   final String? title;
   final String? detail;
 
-  /// «adicional», «pago» u «otra».
+  /// «adicional», «cambio», «pago», «estado» u «otra».
   final String? type;
 
   /// El día que se prometió, sin hora.
   final DateTime? due;
   final List<ChatReviewLine> lines;
+
+  /// Líneas que el trabajo ya tiene y cambian de precio (20261217040000).
+  final List<ChatReviewLine> changes;
   final String? quote;
 
   double get linesTotal => lines.fold(
@@ -287,20 +296,55 @@ class AgentTodayAsk {
     if (raw is! Map) return null;
     final id = _text(raw['id']);
     if (id == null) return null;
-    final lines = raw['lines'];
+    List<ChatReviewLine> parsed(Object? value) => [
+          if (value is List)
+            for (final entry in value)
+              if (ChatReviewLine.fromMap(entry) case final line?) line,
+        ];
     return AgentTodayAsk(
       id: id,
       title: _text(raw['title']),
       detail: _text(raw['detail']),
       type: _text(raw['type']),
       due: DateTime.tryParse(_text(raw['due']) ?? ''),
-      lines: [
-        if (lines is List)
-          for (final line in lines)
-            if (ChatReviewLine.fromMap(line) case final ChatReviewLine parsed)
-              parsed,
-      ],
+      lines: parsed(raw['lines']),
+      changes: parsed(raw['changes']),
       quote: _text(raw['quote']),
+    );
+  }
+}
+
+/// El chat va más adelante que la tabla: el taller escribió que terminó, o el
+/// cliente que no lo hace, y el trabajo sigue donde estaba (20261217040000).
+@immutable
+class AgentTodaySaid {
+  const AgentTodaySaid({
+    required this.step,
+    this.text,
+    this.by,
+    this.at,
+    this.fromCustomer = false,
+  });
+
+  /// El paso que falta marcar en la tabla.
+  final JobStepCode step;
+  final String? text;
+
+  /// Quién lo escribió, si fue del taller.
+  final String? by;
+  final DateTime? at;
+  final bool fromCustomer;
+
+  static AgentTodaySaid? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final step = JobStepCode.fromCode(raw['step']);
+    if (step == null) return null;
+    return AgentTodaySaid(
+      step: step,
+      text: _text(raw['text']),
+      by: _text(raw['by']),
+      at: _instant(raw['at']),
+      fromCustomer: raw['from_customer'] == true,
     );
   }
 }
@@ -452,6 +496,9 @@ class AgentTodayTask {
     this.due,
     this.version,
     this.mine = false,
+    this.seenProof,
+    this.seenAt,
+    this.seenGone = false,
   });
 
   final String id;
@@ -461,11 +508,20 @@ class AgentTodayTask {
   final int? version;
   final bool mine;
 
+  /// El dato del ERP que muestra que ya está, y de cuándo es. La escribió una
+  /// persona, así que Claude no la cierra (20261217050000).
+  final String? seenProof;
+  final DateTime? seenAt;
+
+  /// No se hizo: ya no corresponde.
+  final bool seenGone;
+
   static AgentTodayTask? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final id = _text(raw['id']);
     final title = _text(raw['title']);
     if (id == null || title == null) return null;
+    final seen = raw['seen'];
     return AgentTodayTask(
       id: id,
       title: title,
@@ -473,6 +529,9 @@ class AgentTodayTask {
       due: _instant(raw['due']),
       version: _number(raw['version'])?.toInt(),
       mine: raw['mine'] == true,
+      seenProof: seen is Map ? _text(seen['proof']) : null,
+      seenAt: seen is Map ? _instant(seen['at']) : null,
+      seenGone: seen is Map && seen['verdict'] == 'gone',
     );
   }
 }
@@ -529,10 +588,12 @@ class AgentTodayItem {
     this.conversationId,
     this.visit,
     this.chat,
+    this.said,
     this.ask,
     this.order,
     this.web,
     this.task,
+    this.steps = const [],
     this.needs = const [],
     this.net,
     this.gain,
@@ -557,10 +618,15 @@ class AgentTodayItem {
   final String? conversationId;
   final AgentTodayVisit? visit;
   final AgentTodayChat? chat;
+  final AgentTodaySaid? said;
   final AgentTodayAsk? ask;
   final AgentTodayOrder? order;
   final AgentTodayWeb? web;
   final AgentTodayTask? task;
+
+  /// Las tareas de este mismo trabajo, que van justo antes en la lista: son
+  /// pasos de lo mismo (20261217040000).
+  final List<AgentTodayTask> steps;
 
   /// Lo que falta, lo que se acaba o lo que hay que mirar.
   final List<AgentTodayNeed> needs;
@@ -606,10 +672,16 @@ class AgentTodayItem {
       conversationId: _text(raw['conversation_id']),
       visit: AgentTodayVisit.fromMap(raw['visit']),
       chat: AgentTodayChat.fromMap(raw['chat']),
+      said: AgentTodaySaid.fromMap(raw['said']),
       ask: AgentTodayAsk.fromMap(raw['ask']),
       order: AgentTodayOrder.fromMap(raw['order']),
       web: AgentTodayWeb.fromMap(raw['web']),
       task: AgentTodayTask.fromMap(raw['task']),
+      steps: [
+        if (raw['tasks'] case final List list)
+          for (final entry in list)
+            if (AgentTodayTask.fromMap(entry) case final step?) step,
+      ],
       needs: [
         if (raw['needs'] case final List list)
           for (final entry in list)
@@ -636,6 +708,9 @@ class AgentTodayDone {
     this.kind,
     this.group,
     this.jobId,
+    this.proof,
+    this.proofAt,
+    this.reopenId,
   });
 
   final String key;
@@ -644,6 +719,13 @@ class AgentTodayDone {
   final AgentTodayKind? kind;
   final AgentTodayGroup? group;
   final String? jobId;
+
+  /// Con qué dato se dio por hecho solo, y de cuándo es (20261217020000).
+  final String? proof;
+  final DateTime? proofAt;
+
+  /// Para volver a abrirlo si no estaba hecho (`agent_open_reopen_v1`).
+  final String? reopenId;
 
   static AgentTodayDone? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -658,6 +740,9 @@ class AgentTodayDone {
       kind: AgentTodayKind.fromCode(raw['kind']),
       group: AgentTodayGroup.fromCode(raw['group']),
       jobId: _text(raw['job_id']),
+      proof: _text(raw['proof']),
+      proofAt: _instant(raw['proof_at']),
+      reopenId: _text(raw['reopen_id']),
     );
   }
 }

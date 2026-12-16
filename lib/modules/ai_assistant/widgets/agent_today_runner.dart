@@ -7,7 +7,6 @@ import 'package:uuid/uuid.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../bikeshop/models/job_next_step.dart';
-import '../../bikeshop/services/job_next_step_service.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
 import '../../tasks/services/task_service.dart';
 import '../models/agent_today.dart';
@@ -32,7 +31,10 @@ Future<void> runAgentTodayAction(
   }
   if (button.action == AgentTodayAction.retry) return today.refresh();
 
-  unawaited(today.mark(item, AgentTodayDecision.acted));
+  // Un paso que se canceló en su pregunta, o que falló, no se tomó.
+  if (button.action != AgentTodayAction.jobStep) {
+    unawaited(today.mark(item, AgentTodayDecision.acted));
+  }
   await today.run<void>(item, () async {
     final toolbar = context.read<RightToolbarService>();
     final workspaces = context.read<WorkspaceManager>();
@@ -49,13 +51,14 @@ Future<void> runAgentTodayAction(
 
     switch (button.action) {
       case AgentTodayAction.jobStep:
-        await _runJobStep(
+        final moved = await _runJobStep(
           context,
           item: item,
           step: button.step,
           anchorContext: anchorContext,
           openJob: openJob,
         );
+        if (moved) unawaited(today.mark(item, AgentTodayDecision.acted));
       case AgentTodayAction.openJob:
         openJob();
       case AgentTodayAction.addLines:
@@ -114,7 +117,7 @@ Future<void> runAgentTodayAction(
   });
 }
 
-Future<void> _runJobStep(
+Future<bool> _runJobStep(
   BuildContext context, {
   required AgentTodayItem item,
   required JobStepCode? step,
@@ -122,29 +125,17 @@ Future<void> _runJobStep(
   required void Function([Map<String, String>? query]) openJob,
 }) async {
   final job = item.job;
-  if (job == null || step == null) return;
-  // El plan de recién, no el de la lista: otro equipo pudo mover el trabajo.
-  final steps = JobNextStepService.shared;
-  await steps.loadJobs([job.id]);
-  if (!context.mounted) return;
-  final plan = steps.planFor(job.id);
-  if (plan == null) return openJob();
-  final option = plan.optionFor(step) ??
-      (step == JobStepCode.sendQuote
-          ? plan.optionFor(JobStepCode.resendQuote)
-          : null);
-  if (option == null) {
-    _toast(context, '${job.number ?? 'El trabajo'} ya cambió');
-    return;
-  }
+  if (job == null || step == null) return false;
   final today = context.read<AgentTodayController>();
   final workspaces = context.read<WorkspaceManager>();
-  await runJobNextStep(
+  return runJobStepByCode(
     context,
     jobId: job.id,
     jobNumber: job.number,
-    plan: plan,
-    option: option,
+    step: step,
+    // Sólo lo que dijo el chat puede saltarse pasos de la tabla.
+    seenStatusCode: item.said == null ? null : job.status,
+    onWithoutPlan: openJob,
     navigate: (route) {
       // Cobrar o presupuestar abren su página: la fila queda libre.
       today.release(item);
@@ -245,6 +236,16 @@ Future<void> markAgentTodayItem(
             ),
           ),
   );
+}
+
+/// «Volver a abrir»: no estaba hecho.
+Future<void> reopenAgentTodayItem(
+  BuildContext context,
+  AgentTodayDone done,
+) async {
+  final error = await context.read<AgentTodayController>().reopen(done);
+  if (!context.mounted) return;
+  _toast(context, error == null ? 'De vuelta en la lista' : 'No se pudo abrir');
 }
 
 void _toast(BuildContext context, String message) =>

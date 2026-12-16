@@ -38,6 +38,22 @@ class JobNextStepService extends ChangeNotifier {
     return _plans[jobId];
   }
 
+  /// Un paso del trabajo: el que propuso la base o, si es de otra fase, el
+  /// estado del taller al que lleva. Uno que sólo abre algo (cobrar) no
+  /// necesita estado. Nulo si el taller no tiene ese estado, o si el trabajo
+  /// ya está ahí.
+  JobStepOption? optionFor(String jobId, JobStepCode step) {
+    final plan = planFor(jobId);
+    if (plan == null) return null;
+    final offered = plan.optionFor(step);
+    if (offered != null) return offered;
+    if (step.effect == JobStepEffect.opens) return JobStepOption(step: step);
+    final target = _targets[step];
+    return target == null || target.statusId == plan.statusId
+        ? null
+        : target.option(step);
+  }
+
   /// Las fases de un trabajo con lo que se puede hacer en cada una. Nulo sin
   /// la lectura, o si no trae los hechos de cada paso: la pantalla dibuja la
   /// fase desde el estado, sin acciones.

@@ -112,8 +112,19 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
   final bike = job?.bike;
   final person = _join([who, bike], fallback: job?.number ?? 'Trabajo');
   final canReply = item.conversationId != null;
+  final said = item.said;
 
   switch (item.kind) {
+    // El chat va más adelante que la tabla: manda lo que falta marcar.
+    case AgentTodayKind.jobWorkshop ||
+            AgentTodayKind.jobDiagnose ||
+            AgentTodayKind.jobPickup ||
+            AgentTodayKind.jobPaused ||
+            AgentTodayKind.visit ||
+            AgentTodayKind.ask
+        when said != null && job != null:
+      return _saidLine(item, said: said, job: job, person: person, now: now);
+
     case AgentTodayKind.orderPay:
       final order = item.order;
       final asked = item.chat?.at;
@@ -138,18 +149,33 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
 
     case AgentTodayKind.jobLines:
       final ask = item.ask;
+      final visit = item.visit;
+      final change =
+          ask == null || ask.lines.isNotEmpty ? null : ask.changes.firstOrNull;
       final total = ask?.linesTotal ?? 0;
       return AgentTodayLine(
-        icon: Icons.playlist_add,
-        title: _askTitle(item) ?? 'Agregar a $person',
-        label: 'Acordado en el chat',
+        icon: change == null ? Icons.playlist_add : Icons.sell_outlined,
+        title: _askTitle(item) ??
+            (change == null ? 'Agregar a $person' : 'Cambiar ${change.name}'),
+        label: visit == null
+            ? 'Acordado en el chat'
+            : agentTodayVisitLabel(visit, now: now),
         quote: ask?.quote,
         facts: [
+          if (visit != null && _isToday(visit, now))
+            AgentTodayFact(agentTodayVisitLabel(visit, now: now), urgent: true),
           AgentTodayFact(person),
           if (total > 0) AgentTodayFact('${jobStepMoney(total)}\u00A0más'),
+          if (change != null)
+            AgentTodayFact(change.previousPrice == null
+                ? jobStepMoney(change.unitPrice)
+                : '${jobStepMoney(change.previousPrice!)} → '
+                    '${jobStepMoney(change.unitPrice)}'),
+          if (said != null) AgentTodayFact(_saidFact(said, now)),
         ],
         money: total > 0 ? total : null,
-        primary: const AgentTodayButton('Agregar', AgentTodayAction.addLines),
+        primary: AgentTodayButton(
+            change == null ? 'Agregar' : 'Cambiar', AgentTodayAction.addLines),
         secondary: canReply
             ? const AgentTodayButton('Ver el chat', AgentTodayAction.reply)
             : null,
@@ -175,6 +201,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
             const AgentTodayFact('Messenger'),
           if (chat?.channel == 'website_portal') const AgentTodayFact('Web'),
           if (bike != null) AgentTodayFact(bike),
+          if (said != null) AgentTodayFact(_saidFact(said, now)),
         ],
         primary: _reply,
         secondary: job == null ? null : _openJob,
@@ -448,6 +475,23 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
       final task = item.task;
       final due = task?.due;
       final late = due != null && due.isBefore(now);
+      if (task?.seenProof case final proof?) {
+        final seems = task!.seenGone ? 'Parece que ya no va' : 'Parece hecha';
+        return AgentTodayLine(
+          icon: Icons.check_circle_outline,
+          title: task.title,
+          label: seems,
+          facts: [
+            AgentTodayFact(seems),
+            AgentTodayFact(proof),
+            if (task.seenAt case final at?)
+              AgentTodayFact(agentTodayWhen(at, now: now, clock: false)),
+          ],
+          primary:
+              const AgentTodayButton('Listo', AgentTodayAction.completeTask),
+          secondary: const AgentTodayButton('Abrir', AgentTodayAction.openTask),
+        );
+      }
       return AgentTodayLine(
         icon: Icons.check_circle_outline,
         title: task?.title ?? 'Tarea',
@@ -623,6 +667,85 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
   }
 }
 
+/// El chat ya lo dijo y la tabla no lo muestra: los dos datos juntos, y el
+/// botón que la pone al día. Nadie la mueve solo.
+AgentTodayLine _saidLine(
+  AgentTodayItem item, {
+  required AgentTodaySaid said,
+  required AgentTodayJob job,
+  required String person,
+  required DateTime now,
+}) {
+  final visit = item.visit;
+  final owes = job.balance > 0;
+  // Se la llevó y debe: primero el pago, que ofrece la entrega.
+  final step = said.step == JobStepCode.deliver && owes
+      ? JobStepCode.collect
+      : said.step;
+  final money = switch (said.step) {
+    // Quien no acepta no paga el presupuesto.
+    JobStepCode.decline => 0.0,
+    _ => owes ? job.balance : job.total,
+  };
+  return AgentTodayLine(
+    icon: switch (said.step) {
+      JobStepCode.finish => Icons.check_circle_outline,
+      JobStepCode.decline => Icons.do_not_disturb_on_outlined,
+      JobStepCode.approve => Icons.thumb_up_outlined,
+      JobStepCode.deliver => Icons.pedal_bike_outlined,
+      JobStepCode.start => Icons.play_circle_outline,
+      _ => Icons.pause_circle_outline,
+    },
+    title: person,
+    label: visit == null
+        ? 'Falta en la tabla'
+        : agentTodayVisitLabel(visit, now: now),
+    quote: said.text,
+    facts: [
+      if (visit != null)
+        AgentTodayFact(agentTodayVisitLabel(visit, now: now),
+            urgent: _isToday(visit, now)),
+      AgentTodayFact(_saidFact(said, now)),
+      if (job.statusName case final name?) AgentTodayFact('Tabla: $name'),
+      if (money > 0) AgentTodayFact(jobStepMoney(money)),
+    ],
+    money: money > 0 ? money : null,
+    primary: AgentTodayButton(
+      // «Registrar aprobación» no cabe en una fila.
+      step == JobStepCode.approve ? 'Aprobó' : step.label,
+      AgentTodayAction.jobStep,
+      step: step,
+    ),
+    secondary: item.conversationId == null
+        ? _openJob
+        : const AgentTodayButton('Ver el chat', AgentTodayAction.reply),
+  );
+}
+
+/// `Chat: terminada 14:30`.
+String _saidFact(AgentTodaySaid said, DateTime now) {
+  final at = said.at;
+  final when = at == null
+      ? null
+      : _sameDay(shopTime(at), shopTime(now))
+          ? agentTodayClock(at)
+          : agentTodayWhen(at, now: now);
+  return _join([
+    'Chat:',
+    switch (said.step) {
+      JobStepCode.finish => 'terminada',
+      JobStepCode.decline => 'no acepta',
+      JobStepCode.approve => 'aprobado',
+      JobStepCode.deliver => 'entregada',
+      JobStepCode.start => 'empezada',
+      JobStepCode.missingPart => 'falta un repuesto',
+      JobStepCode.pause => 'en pausa',
+      _ => said.step.label.toLowerCase(),
+    },
+    when,
+  ], gap: ' ');
+}
+
 /// El encabezado de cada parte del día. Las horas salen de la historia del
 /// taller: hasta cuándo casi no llega nadie y a qué hora se retira más.
 String agentTodayGroupTitle(
@@ -673,6 +796,15 @@ String agentTodayEventText(AgentTodayEvent event) {
         _ => 'Aviso$to',
       },
   };
+}
+
+/// Con qué dato se dio por hecho, y de cuándo: «La ficha dice Trek Marlin 5
+/// · hoy 11:20».
+String? agentTodayProof(AgentTodayDone done, {required DateTime now}) {
+  final proof = done.proof;
+  if (proof == null) return null;
+  final at = done.proofAt;
+  return _join([proof, if (at != null) agentTodayWhen(at, now: now)]);
 }
 
 /// `hoy 13:55`, `ayer 13:55`, `el lunes`, `el 26 nov`.
@@ -755,8 +887,11 @@ bool agentTodayIsDueNow(AgentTodayItem item, {required DateTime now}) {
   return visit != null && visit.isPrecise && _visitIsNow(visit, now);
 }
 
+bool _isToday(AgentTodayVisit visit, DateTime now) =>
+    _sameDay(shopTime(visit.from), shopTime(now));
+
 bool _visitIsNow(AgentTodayVisit visit, DateTime now) =>
-    _sameDay(shopTime(visit.from), shopTime(now)) &&
+    _isToday(visit, now) &&
     (visit.isPrecise
         ? now.isAfter(visit.from.subtract(const Duration(minutes: 45)))
         : now.isAfter(visit.to));

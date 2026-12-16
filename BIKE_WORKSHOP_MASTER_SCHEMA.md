@@ -5549,7 +5549,9 @@ las notas. Lo que ya está hecho queda `skipped` con su motivo en
 | `job_closed` / `job_gone` | Trabajo cancelado, cerrado o borrado |
 | `same_deadline` / `expired` | La entrega ya es ésa, o la fecha ya pasó |
 | `already_paid` | La factura quedó sin saldo, o hay un pago de ese monto desde 12 h antes del mensaje |
-| `already_added` | Cada línea propuesta ya está en el trabajo con el mismo precio, agregada desde una hora antes del mensaje |
+| `already_added` | Cada línea propuesta ya está en el trabajo con el mismo precio, agregada desde una hora antes del mensaje; o la línea que cambiaba de precio ya lo tiene, lo haya puesto quien sea |
+| `changed_since` | La línea que cambiaba de precio ya no cuesta lo que costaba al leer el chat, o ya no está: lo decidió una persona (`20261217050000`) |
+| `already_moved` | El paso que decía el chat ya se ve en la tabla, o alguien movió el trabajo después de lo que Claude leyó |
 | `answered` | Tarea de contestar: una persona del taller escribió en ese chat después de lo que Claude leyó |
 | `quote_sent` | Tarea de mandar el presupuesto: salió una versión, o alguien adjuntó el PDF, después |
 | `job_delivered` | Cualquiera de esas dos, y la bici se entregó después |
@@ -5579,6 +5581,64 @@ preguntar y Claude no avisó porque «ya la cubre la tarea pendiente»). Ahora:
 - La instrucción de Claude (`_shared/chat_review.ts`) dice lo mismo: una
   tarea cerrada cubre lo que ya se contestó, no lo que el cliente escribió
   después, y cada tarea pide una sola cosa.
+
+### El chat va adelante de la tabla (2026-12-16, `20261217040000`)
+
+Quien trabaja le escribe primero al cliente y después, si se acuerda, mueve el
+trabajo. Ese día un mecánico escribió «terminé el servicio» y que una línea
+subía de precio; la tabla decía «Pendiente» y «Hoy» pedía diagnosticarla. pgTAP
+`supabase/tests/the_table_follows_the_chat.sql`.
+
+- **Dos tipos nuevos de tarea.** `estado` trae en `payload.paso` el paso que el
+  chat ya dice (`finish`, `decline`, `start`, `missing_part`, `pause`,
+  `deliver`), con los códigos de `mechanic_job_next_steps_v1`. `cambio` trae en
+  `payload.cambios` la línea que cambia de precio: qué línea es (`linea`), cuánto
+  costaba (`antes`) y cuánto cuesta. Nunca va en `lineas`: agregarla la cobraría
+  dos veces.
+- **Claude no mueve la tabla ni un precio**, tampoco en `act`: queda el botón del
+  paso de siempre, y lo aprieta una persona.
+- **El paso cuenta sólo si falta** (`chat_review_step_pending_internal`) y nadie
+  movió el trabajo desde que Claude leyó.
+- **También se lee lo que escribe el taller** cuando ese cliente tiene un trabajo
+  abierto (`dispatch_chat_reviews`); antes sólo lo que escribía el cliente. Un
+  aviso automático no cuenta. Son unas dos lecturas más al día.
+- **La cita la firma quien la escribió** (`chat_review_quoted_message_internal`).
+  Una propuesta se apoya en varios mensajes y se firmaba con el último: 11 de 28
+  tareas mostraban las palabras del mecánico con el nombre del cliente.
+
+### Lo pendiente se vuelve a mirar (2026-12-16, `20261217020000`)
+
+Las reglas de arriba cierran lo que se puede probar con un dato exacto. Lo demás
+—«corregir la ficha», «avisar cuando llegue la llave», una tarea escrita por una
+persona— quedaba abierto aunque ya se hubiera hecho por otro lado. Medido ese
+día: una tarea llevaba doce días abierta y la ficha se había corregido a los
+diez minutos.
+
+- **Cuándo.** Cada 5 minutos, de 9 a 21, y sólo si algo se movió en lo que toca
+  a ese pendiente: el trabajo, sus líneas, la ficha, el chat, la factura o una
+  compra (`agent_open_moved_internal`). Sin movimiento no se gasta nada.
+- **Con qué.** Claude Haiku recibe los pendientes de un cliente o de un trabajo y
+  los hechos del ERP desde que quedaron (`agent_open_facts_internal`), y por cada
+  uno contesta `done`, `gone` u `open`, con el hecho que lo prueba.
+- **Qué hace** (`agent_open_apply_internal`): cierra sólo lo que dejó Claude, sólo
+  con una prueba posterior, y nunca un reclamo, una garantía ni algo que alguien
+  reabrió. Una tarea escrita por una persona no se toca: «Hoy» la trae como
+  «Parece hecha», con el dato, y se termina con un toque (`20261217050000`).
+- **Se puede deshacer:** sale en «Hecho hoy» con su prueba y «Volver a abrir»
+  (`agent_open_reopen_v1`). Lo reabierto no se vuelve a cerrar solo.
+- **Interruptor:** `company_settings.agent_open_checks_mode` (`off`, `shadow`,
+  `on`; sin fila, sombra).
+- **El examen** (`20261217030000`, `agent_open_cases`): casos sacados de lo que
+  pasó de verdad, con su respuesta correcta. `replay_agent_open_cases` los corre
+  sin tocar nada y `agent_open_exam_internal` da las notas. **Antes de cambiar la
+  instrucción o el modelo se corre tres veces; un solo cierre falso la devuelve a
+  sombra.** Lo que una persona reabre entra solo. Los casos traen conversaciones
+  de clientes: no salen de la base.
+
+Trampas que costaron una vuelta cada una: mandarle el detalle de la tarea hacía
+que pidiera cada palabra de ese detalle y no diera nada por hecho (va sólo el
+título y la cita); «la bicicleta ya se entregó» no prueba que se le haya
+preguntado algo al cliente; y un vencimiento que pasó no prueba nada.
 
 ### Dónde se ve
 
@@ -5627,7 +5687,17 @@ Lo que aporta Claude es lo que ya leyó en los chats.
   `agent_today_stock_internal`, unidas en `agent_today_list_internal`). Si una falla, las demás salen y la lista trae
   una fila `source_down` que la nombra; ese día nada suyo se da por hecho.
 - **Un trabajo sale una sola vez**, con lo que le toca ahora. Su paso es el de
-  `mechanic_job_next_steps_v1`: la misma regla de la tabla y del formulario.
+  `mechanic_job_next_steps_v1`: la misma regla de la tabla y del formulario. Si
+  el chat va más adelante, la fila trae `said` (qué paso, quién lo dijo, cuándo y
+  con qué palabras) y manda ese paso (`20261217040000`).
+- **Ningún trabajo con alguien que viene hoy queda afuera**, esté en la etapa que
+  esté, y lo que Claude leyó aparte de su trabajo va en su propia fila. Hasta el
+  2026-12-16 quien avisaba que no seguía y pasaba ese día no salía en ninguna
+  parte.
+- **Una tarea de un trabajo va justo antes que él**, y la fila del trabajo la trae
+  en `tasks`: son pasos de lo mismo. Nunca baja una que apura más.
+- **«No corresponde» sobre algo leído en un chat** lo descarta también en «Claude
+  en los chats»; «Deshacer» lo devuelve en las dos.
 - **El orden** es por partes del día: `first` (no espera), `pickup` (retiros,
   por la hora en que dijeron que vienen), `workshop`, `calm` y `coming`.
   `agent_today_rhythm_internal` mide en 120 días hasta qué hora casi no llega

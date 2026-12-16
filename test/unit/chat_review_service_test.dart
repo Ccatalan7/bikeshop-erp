@@ -211,6 +211,72 @@ void main() {
     expect(added.canUndo, isFalse, reason: 'a done task has nothing to undo');
   });
 
+  test('what the chat says and the table does not has its own button', () {
+    ChatReviewItem read(
+      Map<String, dynamic> payload, {
+      String state = 'proposed',
+      Map<String, dynamic> result = const {},
+    }) =>
+        ChatReviewItem.fromMap(_action(
+          kind: 'task',
+          state: state,
+          payload: payload,
+          result: result,
+          job: {'id': 'job-1', 'number': 'TR-0101', 'status': 'PENDIENTE'},
+        ))!;
+
+    final finish = read({
+      'tarea_titulo': 'Marcar terminada la rueda de TR-0101',
+      'tarea_tipo': 'estado',
+      'paso': 'finish',
+    });
+    expect(finish.canRunStep, isTrue);
+    expect(finish.step!.label, 'Terminar');
+    expect(finish.canAddLines, isFalse);
+    expect(finish.noteText, 'propone marcar terminada la rueda de TR-0101');
+    expect(
+        read({'tarea_tipo': 'estado', 'paso': 'teleport'}).canRunStep, isFalse);
+
+    final price = read({
+      'tarea_titulo': r'Subir a $8.000 el centrado',
+      'tarea_tipo': 'cambio',
+      'cambios': [
+        {
+          'nombre': 'CENTRADO',
+          'cantidad': 1,
+          'precio': 8000,
+          'linea': 'l1',
+          'antes': 5000,
+        },
+      ],
+    });
+    expect(price.lines, isEmpty, reason: 'adding it would charge twice');
+    expect(price.canAddLines, isTrue);
+    expect(price.changesPrice, isTrue);
+    expect(price.linesActionLabel, 'Cambiar el precio');
+    expect(price.changes.single.lineId, 'l1');
+    expect(price.changes.single.previousPrice, 5000);
+    expect(price.noteText, r'propone subir a $8.000 el centrado');
+
+    final done = read(
+      {
+        'tarea_tipo': 'cambio',
+        'cambios': [
+          {'nombre': 'CENTRADO', 'cantidad': 1, 'precio': 8000},
+        ],
+      },
+      state: 'applied',
+      result: {'lines_added_at': '2026-12-02T20:00:00Z'},
+    );
+    expect(done.stateLabel, 'Precio cambiado');
+    expect(
+      read({'tarea_tipo': 'estado', 'paso': 'finish'},
+          state: 'skipped',
+          result: {'skip_reason': 'already_moved'}).noOpMessage,
+      'La tabla ya muestra ese estado.',
+    );
+  });
+
   test('what the ERP already shows done is said in plain words', () {
     // La base cerró sola una tarea de Claude: el pago quedó registrado.
     final paid = ChatReviewItem.fromMap(_action(

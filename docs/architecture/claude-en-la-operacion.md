@@ -145,11 +145,33 @@ asistente, comprador), en la base, que el dueño lee y corrige: lugar, cliente,
 qué es barato, normal y caro en cada cosa según lo que se paga en el taller, y
 su criterio con fecha. Lo que viene de las ventas se recalcula solo.
 
+### Cómo se mantiene al día
+
+El dueño: «qué tan bueno es para tener conciencia de cuando las cosas se hacen
+por otro lado, de forma natural». Una lista que no se entera de eso deja de
+usarse. Son cuatro capas, de la más barata a la más cara:
+
+1. **La lista se calcula al abrirla**, con lo que hay en el ERP en ese momento.
+   Cobrar, entregar, contestar o mandar un comprobante la mueve al minuto.
+2. **Reglas** que prueban lo hecho con un dato exacto: el pago, la línea, el
+   presupuesto enviado, la respuesta.
+3. **Volver a mirar** lo que no cabe en una regla, sólo cuando algo se movió
+   (`agent_open_checks`). Cada cierre dice con qué dato y se puede reabrir.
+4. **Leer el chat también cuando escribe el taller**: lo que ya se dijo ahí y la
+   tabla no muestra queda con su botón (Master Schema, «El chat va adelante de la
+   tabla»).
+
+Lo que se dice de palabra o por teléfono, y lo que pasa en el piso sin que nadie
+lo anote, no lo ve nadie más que quien estuvo. Ahí la lista pregunta, no supone.
+
+Tiene su examen, con casos reales y su respuesta correcta: no se cambia la
+instrucción ni el modelo sin correrlo.
+
 ## Reglas para no chocar
 
 1. Se dice una sola vez: lo que una persona ya dijo, el ERP no lo repite.
 2. La persona tiene la última palabra: lo que cambió, Claude no lo vuelve a tocar.
-3. Cierra lo que abre.
+3. Cierra lo que abre, con el dato que lo prueba a la vista.
 4. Mira antes de mandar.
 5. Un turno a la vez: con el taller abierto deja el borrador.
 6. Firma y prueba: «Claude», la hora, la evidencia y «Deshacer».
@@ -200,6 +222,10 @@ resolver un reclamo o una garantía, borrar.
   lunes «Hoy» le muestra a quien manda la semana que terminó contra lo normal, y
   el Instagram se anota día a día desde hoy. Falta lo que se hace con eso:
   cuando entran pocos trabajos, qué presupuesto viejo retomar (módulo 2).
+- 2026-12-16 · Se mantiene al día (`20261217020000` a `20261217040000`): vuelve a
+  mirar lo pendiente cuando algo se mueve, dice con qué dato lo cerró y se puede
+  reabrir; si el chat va adelante de la tabla, deja el paso listo; y ningún
+  trabajo con alguien que viene hoy queda fuera de «Hoy».
 - 2026-12-16 · Lo construido llega solo (`20261217013000`): la versión nueva se
   instala cuando nadie usa la app, y «Hoy» le avisa a quien manda si un equipo
   sigue un día entero en una anterior. Antes un Mac podía llevar una semana sin

@@ -165,6 +165,20 @@ class FakeAgentTodayService implements AgentTodayService {
     if (decision == AgentTodayDecision.back) _hidden.remove(item.key);
   }
 
+  /// Lo que alguien volvió a abrir.
+  final reopened = <String>[];
+  Object? reopenError;
+
+  @override
+  Future<void> reopen(String reopenId) async {
+    if (reopenError case final error?) throw error;
+    reopened.add(reopenId);
+    done = [
+      for (final item in done)
+        if (item['reopen_id'] != reopenId) item,
+    ];
+  }
+
   @override
   Future<List<AgentTodayQuestion>> loadQuestions() async => [
         for (final question in questions)
