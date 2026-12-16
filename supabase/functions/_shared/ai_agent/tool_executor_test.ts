@@ -221,7 +221,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     "assistant_search_suppliers_v1",
     "assistant_search_sales_invoices_v1",
     "assistant_search_purchase_invoices_v1",
-    "assistant_find_inventory_risks_v1",
+    "assistant_find_inventory_risks_v2",
     "assistant_list_recent_expenses_v1",
     "assistant_analyze_cash_and_receivables_v3",
     "assistant_search_conversations_v1",

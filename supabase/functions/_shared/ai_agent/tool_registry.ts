@@ -902,6 +902,20 @@ const purchaseInvoiceSearchSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
+const incomingOrdersSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    limit: {
+      type: "integer",
+      minimum: 1,
+      maximum: 10,
+      description: "Máximo de pedidos. Usa 10: casi siempre son menos y se necesitan todos.",
+    },
+  },
+  required: ["limit"],
+  additionalProperties: false,
+};
+
 const attentionItemsSchema: StrictJsonSchema = {
   type: "object",
   properties: {
@@ -1414,7 +1428,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     },
     readTool(
       "find_inventory_risks",
-      "Detecta productos en riesgo de quiebre. Para «qué me falta», «bajo stock mínimo» o «qué hay que reponer» usa risk=any: lo agotado también está bajo el mínimo y es lo más urgente, así que dejarlo fuera responde de menos. Al contar «bajo su mínimo» considera sólo los items cuyo minimumStock sea mayor que cero —un producto en cero SIN mínimo configurado está agotado, pero no está bajo un mínimo que nadie definió— y dilo por separado si el operador pregunta por agotados. Reserva low_stock para cuando pide explícitamente lo que todavía tiene unidades, y out_of_stock para lo que está en cero.",
+      "Detecta productos en riesgo de quiebre. Para «qué me falta», «bajo stock mínimo» o «qué hay que reponer» usa risk=any: lo agotado también está bajo el mínimo y es lo más urgente, así que dejarlo fuera responde de menos. suggestedOrder ya descuenta incomingQuantity, lo que viene en camino de un proveedor; arrivedNotEntered es la parte que ya está en el local en una caja sin ingresar: si hay, primero se ingresa y después se pide. Di que algo ya viene en vez de mandar a pedirlo de nuevo. Al contar «bajo su mínimo» considera sólo los items cuyo minimumStock sea mayor que cero —un producto en cero SIN mínimo configurado está agotado, pero no está bajo un mínimo que nadie definió— y dilo por separado si el operador pregunta por agotados. Reserva low_stock para cuando pide explícitamente lo que todavía tiene unidades, y out_of_stock para lo que está en cero.",
       inventoryRisksSchema,
       operationalRead,
     ),
@@ -1476,6 +1490,12 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
       "search_purchase_invoices",
       "Busca facturas de compra autorizadas por folio, proveedor o estado, y responde totales por período. Con relativePeriod cada fila trae matchedCount, matchedTotal y matchedBalance del conjunto completo del período —no de la página, y sin borradores ni anuladas—, así que «qué le compré a mis proveedores este mes» o «cuánto gasté en compras la semana pasada» se contestan con esta misma herramienta, sin sumar a mano y sin declarar que falta una capacidad.",
       purchaseInvoiceSearchSchema,
+      purchasesRead,
+    ),
+    readTool(
+      "list_incoming_orders",
+      "Lo que ya se le pidió a los proveedores y todavía no entra al stock: cada pedido desde que se hace, aunque se haya hecho en el portal del proveedor y no exista como factura de compra. Llámala SIEMPRE antes de recomendar comprar algo, antes de decir qué falta reponer, y cuando pregunten qué viene, si ya se pidió algo, cuándo llega o cuánto hay que pagarle al transporte: lo que viene en camino no se vuelve a pedir. Trae todos los pedidos con sus líneas; busca tú en `lines` lo que preguntan, porque cada proveedor escribe los nombres a su manera. state: ordered (pedido, sin más señales), ready (el proveedor lo tiene listo), invoiced (facturado), shipping (va en el transporte), arrived (el transporte ya lo entregó en el local y nadie lo ha ingresado: está en una caja, no en el stock; dilo primero, porque es lo que hay que hacer). freightDue es lo que el transporte cobra al entregar, aparte del total. linesComplete=false: el proveedor no mandó el detalle o no cuadra con su total; di que no se sabe todo lo que trae. orderNumber nulo: el transporte avisó un bulto de ese proveedor y todavía no se conoce el pedido. noNewsForAMonth=true: lleva un mes sin ninguna señal; puede que no se haya pagado o que no venga, no lo cuentes como seguro.",
+      incomingOrdersSchema,
       purchasesRead,
     ),
     readTool(

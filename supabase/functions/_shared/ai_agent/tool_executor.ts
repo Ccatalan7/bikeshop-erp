@@ -278,7 +278,8 @@ const toolContracts = {
     maxItems: 8,
   },
   find_inventory_risks: {
-    rpc: "assistant_find_inventory_risks_v1",
+    // v2 (2026-12-16): descuenta lo que ya viene en camino de un proveedor.
+    rpc: "assistant_find_inventory_risks_v2",
     parameters: (args: JsonObject) => ({
       p_query: normalizedOptionalQuery(args.query),
       p_risk: args.risk,
@@ -299,6 +300,8 @@ const toolContracts = {
       // nunca se vendieron y el dueño no podía actuar sobre ninguno.
       "soldRecently",
       "suggestedOrder",
+      "incomingQuantity",
+      "arrivedNotEntered",
       "supplierName",
     ],
   },
@@ -428,6 +431,28 @@ const toolContracts = {
       "matchedBalance",
       "periodStart",
       "periodEnd",
+    ],
+  },
+  list_incoming_orders: {
+    rpc: "assistant_list_incoming_orders_v1",
+    parameters: (args: JsonObject) => ({ p_limit: args.limit }),
+    fields: [
+      "entityId",
+      "supplierName",
+      "orderNumber",
+      "state",
+      "orderedOn",
+      "shippedOn",
+      "arrivedOn",
+      "carrier",
+      "freightNumber",
+      "freightDue",
+      "total",
+      "purchaseRegistered",
+      "noNewsForAMonth",
+      "linesComplete",
+      "lineCount",
+      "lines",
     ],
   },
   list_recent_expenses: {
@@ -828,7 +853,7 @@ export function createSupabaseAgentToolExecutor(
             contract.fields,
             maxItems,
             call.name === "inspect_inventory_schema",
-            call.name === "prepare_problem_report" ? ["evidence"] : [],
+            stringListFields[call.name] ?? {},
           );
         const normalized = call.name === "search_inventory"
           ? inventorySearchWithoutDroppedFilter(result, call.arguments)
@@ -1190,12 +1215,14 @@ async function executeSupplierStock(
       const wentToBrowser = plan.kind === "browser" || escalated.has(index);
       if (wentToBrowser && browser?.asked(supplierId)) {
         const reading = browserReadings.get(supplierId);
-        return reading ? visibleBrowserReading(plan.target, reading, now, hasOtherNames) : visibleStoreReading(
-          plan.target.supplierName,
-          { method: "erp_browser", status: "reading", offers: [] },
-          null,
-          false,
-        );
+        return reading
+          ? visibleBrowserReading(plan.target, reading, now, hasOtherNames)
+          : visibleStoreReading(
+            plan.target.supplierName,
+            { method: "erp_browser", status: "reading", offers: [] },
+            null,
+            false,
+          );
       }
       const read = serverItems[index];
       if (read) return read.item;
@@ -2075,9 +2102,7 @@ function inventorySearchParameters(rawArgs: JsonObject): JsonObject {
   // rechazaba, así que el modelo perdía una ronda del turno por una
   // combinación que el propio esquema le ofrecía y que además no significa
   // nada. Se normaliza en vez de rechazarse.
-  const sortDirection = args.sort.field === "relevance"
-    ? "desc"
-    : args.sort.direction;
+  const sortDirection = args.sort.field === "relevance" ? "desc" : args.sort.direction;
   const technicalPredicates = normalizedInventoryTechnicalPredicates(
     args.technicalPredicates,
   );
@@ -2695,6 +2720,10 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
     }
     return;
   }
+  if (toolName === "list_incoming_orders") {
+    if (!boundedInteger(parameters.p_limit, 1, 10)) throw new InvalidToolArguments();
+    return;
+  }
   if (toolName === "get_business_snapshot") {
     if (!["today", "tomorrow", "next_7_days"].includes(String(parameters.p_horizon))) {
       throw new InvalidToolArguments();
@@ -2957,6 +2986,13 @@ function boundedInteger(value: JsonValue, minimum: number, maximum: number): boo
     (value as number) <= maximum;
 }
 
+/// Los campos que son una lista de textos, por herramienta: la evidencia de un
+/// reporte y lo que trae cada pedido en camino.
+const stringListFields: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  prepare_problem_report: { evidence: 8 },
+  list_incoming_orders: { lines: 40 },
+};
+
 function validateEnvelope(
   value: unknown,
   authority: AgentAuthority,
@@ -2967,9 +3003,9 @@ function validateEnvelope(
   // permiso se pide explícitamente y el invariante de cuándo puede faltar lo
   // hace cumplir el validador del propio resultado, no éste.
   optionalEntityId = false,
-  /// Campos que son una lista corta de textos (la evidencia de un reporte).
+  /// Campos que son una lista corta de textos, con su tope de textos.
   /// Cualquier otro campo sigue siendo un valor simple.
-  stringListFields: readonly string[] = [],
+  textListFields: Readonly<Record<string, number>> = {},
 ): AgentToolResultEnvelope {
   // `totalMatches` es opcional a propósito: la base y la función se despliegan
   // por separado, así que el sobre tiene que ser válido con y sin la clave. Sin
@@ -3018,9 +3054,9 @@ function validateEnvelope(
       throw new Error("invalid tool item");
     }
     for (const [key, field] of Object.entries(item)) {
-      if (stringListFields.includes(key)) {
+      if (Object.hasOwn(textListFields, key)) {
         if (
-          !Array.isArray(field) || field.length > 8 ||
+          !Array.isArray(field) || field.length > textListFields[key] ||
           !field.every((line) =>
             typeof line === "string" && new TextEncoder().encode(line).byteLength <= 512
           )
@@ -3423,9 +3459,7 @@ function validateBusinessSnapshotEnvelope(
     for (const field of money) {
       const amount = item[field];
       if (
-        seesMoney
-          ? !Number.isSafeInteger(amount) || (amount as number) < 0
-          : amount !== null
+        seesMoney ? !Number.isSafeInteger(amount) || (amount as number) < 0 : amount !== null
       ) throw new Error("invalid snapshot money");
     }
     if (
@@ -3493,6 +3527,7 @@ function validateSpecializedResult(
     validateInventorySchemaInspection(result);
   }
   if (toolName === "find_inventory_risks") validateInventoryRisks(result, args);
+  if (toolName === "list_incoming_orders") validateIncomingOrders(result);
   if (toolName === "list_recent_expenses") validateRecentExpenses(result, args);
   if (toolName === "search_conversations") validateConversations(result, args);
   if (toolName === "prepare_task") validatePreparedTask(result, args);
@@ -3890,8 +3925,28 @@ function validateInventoryRisks(result: AgentToolResultEnvelope, args: JsonObjec
       (item.risk === "low_stock" &&
         ((item.stock as number) <= 0 || (item.stock as number) > (item.minimumStock as number))) ||
       (args.risk !== "any" && item.risk !== args.risk) ||
-      typeof item.isSet !== "boolean" || !nullableTimestamp(item.updatedAt)
+      typeof item.isSet !== "boolean" || !nullableTimestamp(item.updatedAt) ||
+      !Number.isSafeInteger(item.incomingQuantity) || (item.incomingQuantity as number) < 0 ||
+      !Number.isSafeInteger(item.arrivedNotEntered) || (item.arrivedNotEntered as number) < 0 ||
+      (item.arrivedNotEntered as number) > (item.incomingQuantity as number)
     ) throw new Error("invalid inventory risk");
+  }
+}
+
+function validateIncomingOrders(result: AgentToolResultEnvelope): void {
+  for (const item of result.items) {
+    if (
+      !nullableString(item.supplierName) || !nullableString(item.orderNumber) ||
+      !["ordered", "ready", "invoiced", "shipping", "arrived"].includes(String(item.state)) ||
+      !nullableDate(item.orderedOn) || !nullableDate(item.shippedOn) ||
+      !nullableDate(item.arrivedOn) || (item.state === "arrived" && item.arrivedOn === null) ||
+      !nullableString(item.carrier) || !nullableString(item.freightNumber) ||
+      !(item.freightDue === null || finiteNumber(item.freightDue)) ||
+      !(item.total === null || finiteNumber(item.total)) ||
+      typeof item.purchaseRegistered !== "boolean" || typeof item.noNewsForAMonth !== "boolean" ||
+      typeof item.linesComplete !== "boolean" || !Number.isSafeInteger(item.lineCount) ||
+      (item.lineCount as number) < (item.lines as readonly JsonValue[]).length
+    ) throw new Error("invalid incoming order");
   }
 }
 
@@ -4155,6 +4210,10 @@ function temporalString(value: JsonValue): boolean {
   return typeof value === "string" && utf8Bytes(value) <= 64 && Boolean(Date.parse(value));
 }
 
+function nullableDate(value: JsonValue): boolean {
+  return value === null || dateString(value);
+}
+
 function nullableTemporal(value: JsonValue): boolean {
   return value === null || temporalString(value);
 }
@@ -4261,8 +4320,7 @@ function unavailableBecause(
   const outputText = JSON.stringify({
     status: "refused",
     retryable: false,
-    message:
-      `La fuente rechazó la solicitud: ${detail}. Dilo con palabras del taller ` +
+    message: `La fuente rechazó la solicitud: ${detail}. Dilo con palabras del taller ` +
       `y ofrece seguir sin esa parte, en vez de declarar que falta una herramienta.`,
   });
   return {
