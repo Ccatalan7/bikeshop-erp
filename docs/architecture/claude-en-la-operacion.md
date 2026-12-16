@@ -142,3 +142,9 @@ resolver un reclamo o una garantía, borrar.
   mensaje para un cliente, que queda escrito en su chat y lo manda una persona.
   Falta: mandarlo desde ahí mismo, una tarea editable antes de crearla y achicar
   la instrucción del asistente, que es lo que más cuesta en cada pregunta.
+- 2026-12-16 · Precios de servicios (`20261216234000`): Claude compara la lista
+  con lo que se cobra y con lo que publican otros talleres, propone con su
+  motivo y una sola persona, la que decide los precios, aprueba la tanda en un
+  toque, con «Deshacer». Cada cambio de precio queda anotado con su antes. Falta: los talleres que no publican su
+  lista (cualquiera del equipo los anota al preguntar) y mirar al mes si lo
+  aprobado se vendió igual.

@@ -328,6 +328,22 @@ void main() {
       expect(line.primary!.action, AgentTodayAction.openStockNeeds);
     });
 
+    test('precios por aprobar: cuántos y cuánto suman al mes', () {
+      final line = _line({
+        'kind': 'price_review',
+        'group': 'calm',
+        'audience': 'owner',
+        'count': 4,
+        'gain': 18000,
+      });
+      expect(line.title, '4 precios de servicios');
+      expect(_facts(line), 'Por aprobar · +\$18.000 al mes');
+      expect(line.primary!.action, AgentTodayAction.openServicePrices);
+      // Poner la lista al día puede no sumar nada.
+      expect(_facts(_line({'kind': 'price_review', 'count': 1, 'gain': 0})),
+          'Por aprobar');
+    });
+
     test('lo que se acaba nombra primero lo que ya no queda', () {
       final line = _line({
         'kind': 'stock_short',

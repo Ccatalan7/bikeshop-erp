@@ -10,6 +10,7 @@ import '../models/product_spec_member_profile.dart';
 import '../models/stock_adjustment.dart';
 import 'product_merge_service.dart';
 import 'product_set_conversion_service.dart';
+import 'service_prices_service.dart';
 
 enum InventoryExternalStockFilter {
   any(0),
@@ -108,6 +109,7 @@ class InventoryService extends ChangeNotifier {
   void dispose() {
     ProductMergeService.changes.removeListener(invalidateProductsCache);
     ProductSetConversionService.changes.removeListener(invalidateProductsCache);
+    ServicePricesService.changes.removeListener(invalidateProductsCache);
     _externalSearchController.close();
     super.dispose();
   }
@@ -236,6 +238,8 @@ class InventoryService extends ChangeNotifier {
     // seguía con 4 unidades y su juego en 0 después de unirlos).
     ProductMergeService.changes.addListener(invalidateProductsCache);
     ProductSetConversionService.changes.addListener(invalidateProductsCache);
+    // Lo mismo los precios que se aprueban juntos.
+    ServicePricesService.changes.addListener(invalidateProductsCache);
   }
 
   // Product operations

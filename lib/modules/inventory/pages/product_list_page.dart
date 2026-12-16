@@ -42,6 +42,7 @@ import '../widgets/product_detail_sheet.dart';
 import '../widgets/product_list_compact_surface.dart';
 import '../widgets/product_cost_tab.dart';
 import 'product_duplicates_page.dart';
+import 'service_prices_page.dart';
 import '../widgets/product_movements_tab.dart';
 
 enum ProductViewMode { table, cards }
@@ -1281,6 +1282,8 @@ class _ProductListPageState extends State<ProductListPage> {
         // Fichas repetidas por unir o revisar (R-72).
         if (!_isMultiSelectMode && !_isServicesScope)
           const ProductDuplicatesStrip(),
+        if (!_isMultiSelectMode && _isServicesScope && !widget.embedded)
+          const ServicePricesStrip(),
 
         // 4. Bulk Actions (if active)
         if (_isMultiSelectMode) _buildBulkActionsBar(theme),

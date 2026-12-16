@@ -1896,6 +1896,7 @@ cada acción por su comando de siempre. Leer la lista no gasta un token.
 | El número de «Hoy» | El ícono del Asistente IA en la barra derecha; en el teléfono, el botón «Hoy» y la celda del asistente en herramientas | `RightToolbar` y `_CompactTodayAction` (`main_layout.dart`) con `AgentTodayController.urgentCount` | Cuenta sólo lo que no espera. Se lee cada minuto con la lista a la vista, cada cinco con sólo el número, y nunca con la app en segundo plano |
 | Al marcar la entrada | «Modo Kiosko» › la persona › «Entrar» › «OK», en la barra o en `/hr/kiosk` | `KioskModePage._handleEmployeeTap` | Después de «Entrada registrada» la barra pasa a «Hoy» con su nombre. La salida no abre nada, y una entrada que no se guardó tampoco |
 | Lo que se acaba y los insumos (2026-12-16) | Las filas «Mirar N insumos» y «Se acaban N», para el taller, y «Pedir N cosas», para quien compra | `AgentTodayShelf` y `AgentTodayShortList` (`agent_today_stock.dart`); «Ver el pedido» abre «Lo que no puede faltar» | Los insumos se marcan ahí mismo («Harto», «Poco», «Nada»; `stock_need_check_v1`) y la lista no se mueve mientras se marca. «Se acaban» es para no prometerlo y dice lo que viene; al abrirla no repite su resumen. «Pedir» sube a lo primero cuando ya no queda algo que se usa siempre y no viene nada; su llave es del día, así que «No corresponde» la quita por hoy |
+| Precios por aprobar (2026-12-16) | La fila «N precios de servicios», sólo para quien los decide | «Ver los precios» abre «Precios de servicios» | Dice cuántos y cuánto suman al mes. Si llega una propuesta nueva vuelve, aunque se haya dicho «No corresponde» |
 | Las preguntas del manual | La fila «N preguntas» de «Hoy» | `AgentTodayQuestions` (`agent_today_questions.dart`) sobre `shop_manual_questions` | Se contestan ahí mismo, una por una, o se pasan. Una respuesta que no se guardó se queda escrita |
 
 Lo que se ve es lo que hay que hacer; lo que ya pasó sigue en «Resumen diario»
@@ -2469,6 +2470,28 @@ Un insumo (piola, funda, terminal, parche) se gasta sin que nada lo descuente:
 no muestra cuánto hay, se mira en el estante. Guardas:
 `test/unit/stock_needs_test.dart`, `test/widget/stock_needs_page_test.dart`;
 base `supabase/tests/stock_needs.sql`.
+
+## «Precios de servicios» (2026-12-16, 20261216234000 a 20261216235500)
+
+El dueño: «hace mucho no hacemos reestructuración de precios, muchos precios
+deben estar obsoletos». La base junta lo que dice la lista, lo que de verdad se
+cobra y lo que cobran otros talleres; el precio propuesto llega con su motivo y
+lo aprueba una persona (`service_prices_v1`; reglas en
+`BIKE_WORKSHOP_MASTER_SCHEMA.md` «Precios de servicios»).
+
+| Workflow / host | User entry point | Canonical implementation | Required shared behavior |
+|---|---|---|---|
+| La lista | La franja «Precios» de Inventario › Servicios y la fila de «Hoy» (`/inventory/services/prices`) | `ServicePricesView` (`lib/modules/inventory/widgets/service_prices_view.dart`) con `ServicePricesController`, en `ServicePricesPage` | «Por aprobar» arriba; «Sin propuesta» cerrado mientras haya algo que decidir, y abierto si alguien escribió un precio ahí. Cada fila: la lista, lo que se cobra (destacado si la mayoría de las ventas va sobre la lista), dónde queda frente a otros y el precio nuevo, que se puede cambiar ahí mismo. Lo escrito vive en la pantalla hasta que se aprueba |
+| Aprobar | «Cambiar N precios · +$X al mes», en la cabecera o al pie en el teléfono | `ServicePricesController.apply` (`service_prices_apply_v1`) | Todos o ninguno, con «Deshacer», que también devuelve las propuestas. Si un precio cambió entre medio no se pisa: se relee, se dice y lo escrito queda. Lo que suma se cuenta contra lo que ya se cobra, con la misma cuenta que la base |
+| Una fila abierta | Tocar la fila | `ServicePriceDetail` (`service_price_row.dart`) | El motivo, en cuántas ventas se cobró sobre o bajo la lista, de cuánto venía, si está en la tienda web, y los otros talleres con los dos precios nuestros en su lugar. «Queda igual» no la vuelve a ofrecer |
+| Los precios de otro taller | «Precios de otro taller» en la cabecera, o «Anotar otro» en una fila | `ServiceMarketForm` (`service_market_form.dart`) | Un taller y varios servicios de una vez (`service_market_prices_add_v1`). Elegir uno ya anotado muestra lo que cobraba; guardarlo de nuevo lo pone al día. Lo puede hacer cualquiera del equipo, y volver a la lista no borra lo escrito |
+
+Los precios los decide una sola persona, la que recibe en «Hoy» lo que es de
+quien manda (`company_settings.agent_today_owner`). Al resto del equipo no le
+llegan ni el precio propuesto ni lo que suma, para que nadie lo cobre antes: ve
+la lista, lo que se cobra y los otros talleres, y puede anotarlos. Guardas: `test/unit/service_prices_test.dart`,
+`test/widget/service_prices_page_test.dart`; base
+`supabase/tests/service_prices.sql`.
 
 ## Ficha del proveedor y armado del pedido (asistente de compras)
 

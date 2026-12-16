@@ -118,6 +118,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         ProductMergePage,
         ProductSetConversionPage,
         ServiceListPage,
+        ServicePricesPage,
         PurchaseInvoiceExitGuard,
         PurchaseInvoiceFormPage,
         PurchaseInvoiceListPage,
@@ -2060,6 +2061,15 @@ class AppRouter {
                   initialProductType: erp.ProductType.service,
                   lockProductType: true,
                 ),
+              ),
+            ),
+            GoRoute(
+              path: 'prices',
+              pageBuilder: (context, state) =>
+                  _buildDeferredPageWithNoTransition(
+                context,
+                state,
+                () => erp.ServicePricesPage(),
               ),
             ),
             GoRoute(

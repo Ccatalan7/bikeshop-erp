@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "id": "service-prices",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "Los precios de los servicios, al día",
+  "summary": "Inventario › Servicios compara lo que dice la lista, lo que de verdad se cobra y lo que cobran otros talleres. El precio nuevo llega propuesto con su motivo y se aprueba en un toque.",
+  "items": [
+    "«Precios» abre los servicios que más se cobran. «Cambiar precios» aplica todos los aprobados de una vez, también en la tienda web, y se puede deshacer.",
+    "Las propuestas y lo que suman al mes las ve sólo quien decide los precios, ahí y en «Hoy». El resto del equipo ve la lista y lo que se cobra.",
+    "Cualquiera puede anotar lo que cobra otro taller, varios servicios de una vez, con la fecha y la fuente."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "27973127086472d593e5b2e216fbe658322a22812be40c4a679c6515b0cdf546"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "1f03ce93a29fb322e2fa91811dfe2dc42f3cca8296d6991447bff1fc1c30c501"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "f8d3e65b392271c089b7040b64fcdfae583e413e84f9d417ed929ba35a9788c3"
+    },
+    {
+      "path": "lib/modules/inventory/models/service_price.dart",
+      "sha256": "f5054de7073f7f7a44edfd584dcae26ad036f3c378c511a3dc62c066921dc926"
+    },
+    {
+      "path": "lib/modules/inventory/models/service_price_copy.dart",
+      "sha256": "d16f0b9a325c6faf5aaf1f6122688bc3185fcc48bae8d91945a17b711ed6f5e5"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "94f87a83970453cf4eaa1bc948a723fbbefa9c8127902ce61329dcfd321ec0df"
+    },
+    {
+      "path": "lib/modules/inventory/pages/service_prices_page.dart",
+      "sha256": "02cad58945079940352327124699a5a3fac6a1e927209c44c78c1abeebb35a89"
+    },
+    {
+      "path": "lib/modules/inventory/services/inventory_service.dart",
+      "sha256": "31176c4c7ad8a802179e0959a3857b0a036a5c87543a5155c31ad3ac70205959"
+    },
+    {
+      "path": "lib/modules/inventory/services/service_prices_controller.dart",
+      "sha256": "a608f0a8dffbdbb8aa732eb0182eb28af89e185fffe5dc87d7f4c391ae657f09"
+    },
+    {
+      "path": "lib/modules/inventory/services/service_prices_service.dart",
+      "sha256": "3cf78f3eac48ab92d8f0e43a4c6243ac2d60fee0bd4cb49e46977ad27fb695d4"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/service_market_form.dart",
+      "sha256": "3619bb7e426d76d65ddea2994ee604c8fab0e56bd12aab83806be6abcbf68f25"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/service_price_controls.dart",
+      "sha256": "df862c8bb1f1fae8a06c5d62a675dfef38883eeebe7185a7023c535abb6d27c0"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/service_price_row.dart",
+      "sha256": "2eb6825f65afa41a4a870755efff830697641bf0e144d2af70c61247f515b172"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/service_prices_view.dart",
+      "sha256": "395867317f8ce6026feaa44c4ef15677ef4b74cf36fcd537d5524983b3f99e3b"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "a3a44d853c67d270584c15497ac38669945925ec70f79207ccd67e8586140559"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "fc35ea5846073d4319cffa77d1d25139e1594090da1e0a578161295bb8d19c76"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "c7c86edfca10faac242dfedf46a4a6f43ff6d2176f9ccc29e51fedb76fd54637"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "99efae4e9a2667eee55e03936ba1558d90b0ebc4924417b1dc3136888cc6a900"
+    }
+  ]
+}

@@ -78,6 +78,9 @@ enum AgentTodayKind {
   /// Lo que falta pedir a los proveedores.
   stockBuy('stock_buy'),
 
+  /// Precios de servicios propuestos, para quien los decide.
+  priceReview('price_review'),
+
   /// Una parte de la lista que no se pudo leer.
   sourceDown('source_down');
 
@@ -482,6 +485,7 @@ class AgentTodayItem {
     this.task,
     this.needs = const [],
     this.net,
+    this.gain,
     this.count = 0,
     this.since,
     this.source,
@@ -511,6 +515,9 @@ class AgentTodayItem {
 
   /// Cuánto suma, neto, lo que falta pedir.
   final double? net;
+
+  /// Cuánto más entraría al mes con los precios propuestos.
+  final double? gain;
 
   /// Cuántas junta la fila (tareas viejas, preguntas).
   final int count;
@@ -553,6 +560,7 @@ class AgentTodayItem {
             if (AgentTodayNeed.fromMap(entry) case final need?) need,
       ],
       net: _number(raw['net']),
+      gain: _number(raw['gain']),
       count: _number(raw['count'])?.toInt() ?? 0,
       since: _instant(raw['since']),
       source: _text(raw['source']),

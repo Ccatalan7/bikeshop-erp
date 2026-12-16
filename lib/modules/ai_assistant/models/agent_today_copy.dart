@@ -37,6 +37,9 @@ enum AgentTodayAction {
   /// Compras › Lo que no puede faltar, con el pedido armado.
   openStockNeeds,
 
+  /// Servicios › Precios, con los propuestos listos para aprobar.
+  openServicePrices,
+
   /// Un trabajo nuevo con el cliente ya puesto.
   receiveBike,
   retry,
@@ -541,6 +544,22 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
             'Ver el pedido', AgentTodayAction.openStockNeeds),
       );
 
+    case AgentTodayKind.priceReview:
+      final gain = item.gain ?? 0;
+      return AgentTodayLine(
+        icon: Icons.sell_outlined,
+        title: item.count == 1
+            ? '1 precio de servicio'
+            : '${item.count} precios de servicios',
+        label: 'Precios por aprobar',
+        facts: [
+          const AgentTodayFact('Por aprobar'),
+          if (gain > 0) AgentTodayFact('+${jobStepMoney(gain)} al mes'),
+        ],
+        primary: const AgentTodayButton(
+            'Ver los precios', AgentTodayAction.openServicePrices),
+      );
+
     case AgentTodayKind.sourceDown:
       return AgentTodayLine(
         icon: Icons.cloud_off_outlined,
@@ -549,6 +568,7 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
           'orders' => 'Pedidos y compras no cargaron',
           'tasks' => 'Las tareas no cargaron',
           'stock' => 'El stock no cargó',
+          'prices' => 'Los precios no cargaron',
           _ => 'Una parte no cargó',
         },
         label: 'Sin datos',

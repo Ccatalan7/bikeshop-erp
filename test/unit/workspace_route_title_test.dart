@@ -79,6 +79,15 @@ void main() {
     });
   });
 
+  group('getRouteTitle inventory services', () {
+    test('services read in Spanish, prices included', () {
+      expect(getRouteTitle('/inventory/services'), 'Servicios');
+      expect(getRouteTitle('/inventory/services/new'), 'Nuevo Servicio');
+      expect(
+          getRouteTitle('/inventory/services/prices'), 'Precios de servicios');
+    });
+  });
+
   group('getRouteTitle payroll routes', () {
     test('keeps the canonical payroll workspace title localized', () {
       expect(getRouteTitle('/hr/payroll'), 'Nóminas');

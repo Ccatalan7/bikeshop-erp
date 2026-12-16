@@ -5717,6 +5717,44 @@ mínimo recorría las compras y las ventas del mes enteras.
 Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Lo que no
 puede faltar»).
 
+## Precios de servicios (2026-12-16)
+
+El dueño: «hace mucho no hacemos reestructuración de precios, muchos precios
+deben estar obsoletos». Migraciones `20261216234000` a `20261216235500`; pgTAP
+`supabase/tests/service_prices.sql`. Nada de esto llama a un modelo, y ningún
+precio cambia solo.
+
+- **Lo que se cobra** sale de las facturas de 183 días, sin borradores ni
+  anuladas. Si la mayoría de las ventas va sobre la lista, la lista quedó atrás.
+- **Lo que cobran otros** se anota con su fuente, su enlace y el día en que se
+  leyó, uno por taller y servicio. Se compara lo mismo con lo mismo: si otro
+  cobra los dos frenos juntos va la mitad, y `note` dice de dónde sale
+  («$8.000 los dos frenos»). `market_price` es el del medio.
+- **El precio propuesto** es un criterio y no una fórmula. Lo escribe quien hace
+  el análisis, con su motivo; uno abierto por servicio.
+- **Cuánto suma** cuenta contra lo mayor entre la lista y lo que ya se cobra:
+  subir la lista hasta lo que ya se cobra no suma nada, y un descuento de
+  costumbre no la infla. Supone que se hacen los mismos trabajos. La app hace la
+  misma cuenta (`ServicePrice.gainAt`) para lo que se escribe en la pantalla.
+- **Aprobar** (`service_prices_apply_v1`) cambia `products.price` de todos o de
+  ninguno, sólo si la lista sigue como la persona la vio (`PT409` si no). La
+  tienda web toma ese mismo precio. Las facturas y los presupuestos ya hechos no
+  cambian: cada línea guarda el suyo.
+- **Quién decide** (`service_prices_decides_internal`): la persona de
+  `company_settings.agent_today_owner`. Todas las cuentas del taller son de
+  administrador, así que «puede editar la configuración» dejaba aprobar a
+  cualquiera. A los demás `service_prices_v1` no les manda la propuesta ni lo
+  que suma.
+
+| Tabla | Guarda |
+|---|---|
+| `service_market_prices` | Lo que cobra otro taller por lo mismo |
+| `service_price_proposals` | El precio propuesto, su motivo y cómo terminó: aprobado (y a cuánto), descartado |
+| `product_price_changes` | Cada cambio de precio de cualquier producto, con su antes y quién lo hizo (`zzz_product_price_change_note`). Sin el antes no se puede saber si subirlo salió bien |
+
+Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Precios de
+servicios»).
+
 ## Claude responde fuera de horario (2026-12-11, en sombra)
 
 El dueño: «cuando se reciban mensajes fuera del horario del taller, que claude

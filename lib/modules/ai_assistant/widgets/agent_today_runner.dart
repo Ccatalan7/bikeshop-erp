@@ -100,6 +100,8 @@ Future<void> runAgentTodayAction(
         ).toString());
       case AgentTodayAction.openStockNeeds:
         open('/purchases/needs');
+      case AgentTodayAction.openServicePrices:
+        open('/inventory/services/prices');
       case AgentTodayAction.answerQuestions:
       case AgentTodayAction.openHere:
       case AgentTodayAction.markPaid:

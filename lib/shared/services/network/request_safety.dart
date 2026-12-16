@@ -226,6 +226,7 @@ const Set<String> _readsWithoutReadName = {
   'resolve_product_by_supplier_code',
   'resolve_public_product_url_alias',
   'resolve_supplier_product_alias',
+  'service_prices_v1',
   'smart_task_attachment_pending_cleanup_v2',
   'smart_task_attachment_recovery_status_v1',
   'smart_task_thread_v1',
