@@ -51,6 +51,10 @@
       "sha256": "53eca9affa8802ff08c4b333fb1e1ef6a768169f7ddbeca13020122ce30477c8"
     },
     {
+      "path": "lib/modules/purchases/models/smart_purchase_list_item.dart",
+      "sha256": "aa75e7a996757983704119baadadd166f675195a21e1f033876896f284fa5352"
+    },
+    {
       "path": "lib/modules/purchases/models/stock_need.dart",
       "sha256": "386f787e936eef67383bf42c79688b913b7c0191f27ae73720084badb2909e8f"
     },
@@ -59,8 +63,16 @@
       "sha256": "a7df4a76909a73996ce4bdd9898ecbbde7e2f72d4655c32e30e5c83ebfe191a3"
     },
     {
+      "path": "lib/modules/purchases/pages/smart_purchase_list_page.dart",
+      "sha256": "8e801a99759d25e64ed3fb97c850cbbf80c20c0e48288970a989fcf4a80803ae"
+    },
+    {
       "path": "lib/modules/purchases/pages/stock_needs_page.dart",
       "sha256": "500b1033615ea710b26ba07276035aa96e41121425e9727642d67e06c7a8eb7a"
+    },
+    {
+      "path": "lib/modules/purchases/services/smart_purchase_list_service.dart",
+      "sha256": "8e705aa8aa9de75bd07e8af5cc07e7f1542c9a6a825f3e68b4a5ade8935bc5d0"
     },
     {
       "path": "lib/modules/purchases/services/stock_needs_controller.dart",
@@ -117,6 +129,10 @@
     {
       "path": "lib/shared/widgets/main_layout.dart",
       "sha256": "4c55379fc402aa4ff03875401d2e802148bdc988754d9f2512c76989782999e1"
+    },
+    {
+      "path": "lib/shared/widgets/quick_purchase_panel.dart",
+      "sha256": "d6d9b9b4a7085455c31e7df51956dadd9473bab83c781e55572ad14196baadd9"
     },
     {
       "path": "lib/shared/widgets/right_toolbar.dart",
