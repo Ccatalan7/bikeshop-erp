@@ -270,6 +270,8 @@ const Set<String> _notChangeRpcs = {
   // cambió, y repetirlos después de un corte no sirve de nada (2026-11-04).
   'ensure_job_delivery_document_v1',
   'issue_customer_portal_claim_code_v1',
+  // Qué versión corre en este equipo: se dice de nuevo en la próxima revisión.
+  'app_installation_checkin_v1',
 };
 
 /// Comandos que ya tienen su propia cola durable en el equipo.

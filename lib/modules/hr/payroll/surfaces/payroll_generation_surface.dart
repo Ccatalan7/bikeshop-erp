@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../shared/services/unsaved_work.dart';
 import '../theme/payroll_tokens.dart';
 import 'payroll_accent_action.dart';
 import 'payroll_person_avatar.dart';
@@ -295,7 +296,11 @@ class PayrollGenerationSurface extends StatefulWidget {
       _PayrollGenerationSurfaceState();
 }
 
-class _PayrollGenerationSurfaceState extends State<PayrollGenerationSurface> {
+class _PayrollGenerationSurfaceState extends State<PayrollGenerationSurface>
+    with HoldsUnsavedWork<PayrollGenerationSurface> {
+  @override
+  bool get holdsUnsavedWork => _dirty;
+
   late PayrollGenerationWeek _week;
   PayrollGenerationLoadState _loadState = PayrollGenerationLoadState.idle;
   PayrollGenerationPreview? _preview;

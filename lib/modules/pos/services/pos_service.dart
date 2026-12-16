@@ -11,6 +11,7 @@ import '../../../shared/services/network/operation_identity.dart';
 import '../../../shared/services/number_generation_service.dart';
 import '../../../shared/services/payment_method_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/unsaved_work.dart';
 import '../../sales/models/sales_models.dart' as sales_models;
 import '../../sales/services/sales_service.dart';
 import '../models/payment_method.dart';
@@ -44,7 +45,15 @@ class POSService extends ChangeNotifier {
   })  : _inventoryService = inventoryService,
         _salesService = salesService,
         _paymentMethodService = paymentMethodService,
-        _tenantService = tenantService;
+        _tenantService = tenantService {
+    UnsavedWork.watch(this, () => hasItemsInCart || _isProcessingSale);
+  }
+
+  @override
+  void dispose() {
+    UnsavedWork.release(this);
+    super.dispose();
+  }
 
   @override
   void notifyListeners() {

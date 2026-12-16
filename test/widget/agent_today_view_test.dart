@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
+import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
+import 'package:vinabike_erp/modules/tasks/services/task_service.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -26,11 +28,13 @@ void main() {
   late AgentTodayController today;
   late RightToolbarService toolbar;
   late WorkspaceManager workspaces;
+  late _Tasks tasks;
   late DateTime now;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     service = FakeAgentTodayService();
+    tasks = _Tasks();
     now = FakeAgentTodayService.now;
   });
 
@@ -56,6 +60,7 @@ void main() {
           ChangeNotifierProvider.value(value: today),
           ChangeNotifierProvider.value(value: toolbar),
           ChangeNotifierProvider.value(value: workspaces),
+          ChangeNotifierProvider<TaskService>.value(value: tasks),
         ],
         child: MaterialApp(
           theme: AppTheme.resolve(
@@ -341,4 +346,143 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  for (final (name, width, panel, brightness, scale) in [
+    ('escritorio', 1440.0, 520.0, Brightness.light, 1.0),
+    ('teléfono, oscuro y letra grande', 390.0, 390.0, Brightness.dark, 1.3),
+  ]) {
+    testWidgets('la semana se abre ahí mismo y se marca lista: $name',
+        (tester) async {
+      service
+        ..isOwner = true
+        ..items = [
+          {
+            'key': 'week:2026-12-07',
+            'kind': 'week_review',
+            'group': 'calm',
+            'audience': 'owner',
+            'week': {
+              'from': '2026-12-07',
+              'to': '2026-12-13',
+              'holidays': 1,
+              'lines': [
+                {
+                  'key': 'collected',
+                  'now': 300000,
+                  'usual': 400000,
+                  'weeks': [400000, 380000, 420000, 300000],
+                },
+                {
+                  'key': 'instagram_published',
+                  'now': 0,
+                  'weeks': [0, 0, 0, 0],
+                },
+                {
+                  'key': 'instagram_followers',
+                  'now': 1208,
+                  'change': 4,
+                  'weeks': [null, null, 1204, 1208],
+                },
+              ],
+            },
+          },
+        ];
+      await pump(tester,
+          width: width, panel: panel, brightness: brightness, textScale: scale);
+      expect(find.text('Cobrado'), findsNothing);
+      await tester.tap(run('week:2026-12-07'));
+      await tester.pumpAndSettle();
+      expect(find.text('7 al 13 de diciembre · un feriado'), findsOneWidget);
+      expect(find.text('normal \$400.000'), findsOneWidget);
+      expect(find.text('+4 en la semana'), findsOneWidget);
+      expect(tester.getSemantics(find.text('Cobrado')),
+          matchesSemantics(label: 'Cobrado, \$300.000, normal \$400.000'));
+      // Se mira y ya: nada que dejar para después.
+      expect(find.text('Después'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Listo'));
+      await tester.pumpAndSettle();
+      expect(service.marks.last, 'done week:2026-12-07');
+    });
+  }
+
+  testWidgets('un equipo atrasado se le pide a quien lo usa', (tester) async {
+    service
+      ..isOwner = true
+      ..items = [
+        {
+          'key': 'app:u2:9.0.1',
+          'kind': 'app_behind',
+          'group': 'calm',
+          'audience': 'owner',
+          'app': {
+            'user_id': 'u2',
+            'person': 'Bruno',
+            'version': '9.0.1',
+            'latest': '9.0.3',
+            'since': '2026-12-14T15:00:00Z',
+            'waiting': 'unsaved',
+          },
+        },
+      ];
+    await pump(tester, panel: 520);
+    expect(find.text('El programa de Bruno sigue en la 9.0.1'), findsOneWidget);
+    expect(
+      find.textContaining(
+          'Atrasado hace 2 días · ya está la 9.0.3 · algo sin guardar'),
+      findsOneWidget,
+    );
+
+    await tester.tap(run('app:u2:9.0.1'));
+    await tester.pumpAndSettle();
+    expect(tasks.created, [('Actualizar el programa', 'u2')]);
+    expect(service.marks.last, 'done app:u2:9.0.1');
+
+    // Se arrepintió: la tarea se anula y la fila vuelve.
+    await tester.tap(find.text('Deshacer'));
+    await tester.pumpAndSettle();
+    expect(tasks.canceled, ['t1']);
+    expect(service.marks.last, 'back app:u2:9.0.1');
+  });
+}
+
+class _Tasks extends ChangeNotifier implements TaskService {
+  final List<(String, String?)> created = [];
+  final List<String> canceled = [];
+
+  TaskModel _task(String title) =>
+      TaskModel(id: 't1', tenantId: 'x', title: title, createdBy: 'u1');
+
+  @override
+  Future<TaskModel> createTrayTask({
+    required String title,
+    String? description,
+    TaskKind kind = TaskKind.task,
+    TaskVisibility visibility = TaskVisibility.team,
+    TaskPriority priority = TaskPriority.normal,
+    DateTime? dueDate,
+    String? assignedTo,
+    String? assignedEmployeeId,
+    String? linkedJobId,
+    List<String>? jobItemIds,
+    Map<String, String>? jobItemNotes,
+    String? overlapDecision,
+    String? linkedCustomerId,
+    String? linkedSupplierId,
+    String? linkedPurchaseInvoiceId,
+    String? linkedSalesInvoiceId,
+    String? idempotencyKey,
+  }) async {
+    created.add((title, assignedTo));
+    return _task(title);
+  }
+
+  @override
+  Future<TaskModel> cancelTask(String taskId, {int? expectedVersion}) async {
+    canceled.add(taskId);
+    return _task('Actualizar el programa');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

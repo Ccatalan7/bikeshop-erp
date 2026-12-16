@@ -5666,6 +5666,32 @@ para el gráfico (`assistant_analyze_sales_period_v3`). Reemplazaron a
 `assistant_shop_clock_v1` le dice además qué día y hora es en el taller y cuándo
 abre, con su calendario (`workshop_open_periods_internal`).
 
+**La semana que terminó** (`20261217010000`, pgTAP
+`supabase/tests/week_review.sql`): una fila por semana en `week_reviews` —lo
+cobrado, los trabajos que entraron y se entregaron, la web y el Instagram— y,
+desde cada lunes, una en «Hoy» para quien manda.
+
+- **Lo normal** es la semana del medio de las ocho anteriores, con cuatro como
+  mínimo. Lo que depende de tener abierto se compara por hora abierta
+  (`workshop_open_hours_internal`): si no, una semana con feriado parece peor
+  de lo que fue.
+- **Lo que no se medía va nulo, no cero.** La web cuenta desde que Analytics
+  tiene datos, y Instagram desde la primera historia que anotó el barrido.
+- Se recalculan diez semanas cada mañana (`vinabike_week_review`, 10:03 UTC,
+  después de las cifras de Google): un pago anulado después cambia la suya. Los
+  trabajos salen de `mechanic_job_milestones_internal_v1`, sin los de prueba.
+- `week_reviews` trae plata: nadie la lee directo.
+
+**Un equipo que se quedó atrás** (`20261217013000`, pgTAP
+`supabase/tests/app_installations.sql`): cada Mac dice qué versión corre, cuál
+tiene bajada y qué la detiene (`app_installation_checkin_v1` →
+`app_installations`), y `app_versions_seen` guarda cuándo se vio cada una por
+primera vez. Con cinco versiones en un día la última siempre es de hace un rato,
+así que el atraso se cuenta desde la primera que no instaló. A quien manda le
+aparece si esa persona la siguió usando un día entero después; un equipo apagado
+no está atrasado. Los anteriores a la 1.0.120 no se anotan: su versión sale de
+`workshop_command_attempts`.
+
 Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Hoy»).
 
 ## Lo que no puede faltar: stock por necesidad (2026-12-16)

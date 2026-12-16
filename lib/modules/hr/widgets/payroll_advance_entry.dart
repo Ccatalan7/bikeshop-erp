@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/vb_notice.dart';
 import '../../../shared/widgets/vb_short_select.dart';
@@ -177,7 +178,11 @@ class PayrollAdvanceEntry extends StatefulWidget {
   State<PayrollAdvanceEntry> createState() => _PayrollAdvanceEntryState();
 }
 
-class _PayrollAdvanceEntryState extends State<PayrollAdvanceEntry> {
+class _PayrollAdvanceEntryState extends State<PayrollAdvanceEntry>
+    with HoldsUnsavedWork<PayrollAdvanceEntry> {
+  @override
+  bool get holdsUnsavedWork => _isDirty;
+
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _referenceController = TextEditingController();
   final TextEditingController _reasonController = TextEditingController();

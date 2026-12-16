@@ -277,4 +277,92 @@ void main() {
     expect(notes?.toCommit, toCommit);
     expect(notes?.modules.single.items.single, contains('disponibilidad'));
   });
+
+  group('un Mac que se quedó a medio actualizar', () {
+    late Directory home;
+    late Directory support;
+    late Directory coordination;
+    late DesktopUpdateService service;
+
+    setUp(() async {
+      home = await Directory.systemTemp.createTemp('vinabike-update-pegado-');
+      support = Directory(
+        path.join(home.path, 'Library', 'Application Support', 'VinabikeERP'),
+      );
+      coordination = Directory(path.join(support.path, 'coordination'));
+      await coordination.create(recursive: true);
+      service = DesktopUpdateService(
+        httpClient: MockClient((_) async => http.Response('', 500)),
+        macosUserHomeOverride: home.path,
+      );
+    });
+
+    tearDown(() async {
+      service.dispose();
+      await home.delete(recursive: true);
+    });
+
+    File file(String name) => File(path.join(coordination.path, name));
+
+    String ago(Duration duration) =>
+        DateTime.now().subtract(duration).toUtc().toIso8601String();
+
+    test('suelta un candado viejo y vuelve a pedir la versión', () async {
+      final lock = Directory(path.join(support.path, 'update.lock'));
+      await lock.create();
+      await file('prepare-request.json').writeAsString('{}');
+
+      // Recién tomado: hay alguien trabajando.
+      await service.releaseStaleMacosLockForTesting();
+      expect(await lock.exists(), isTrue);
+      expect(await file('prepare-request.json').exists(), isTrue);
+
+      final aged = await Process.run(
+        'touch',
+        ['-t', '202601010000', lock.path],
+      );
+      expect(aged.exitCode, 0);
+      await service.releaseStaleMacosLockForTesting();
+
+      expect(await lock.exists(), isFalse);
+      expect(await file('prepare-request.json').exists(), isFalse);
+    }, testOn: 'mac-os || linux');
+
+    test('un error de hace rato no la detiene para siempre', () async {
+      await file('update-error.json').writeAsString(jsonEncode({
+        'tag_name': 'unknown',
+        'message': 'Sin internet',
+        'updated_at': ago(const Duration(minutes: 5)),
+      }));
+      await service.forgetOldMacosErrorForTesting();
+      expect(await file('update-error.json').exists(), isTrue);
+
+      await file('update-error.json').writeAsString(jsonEncode({
+        'tag_name': 'unknown',
+        'message': 'Sin internet',
+        'updated_at': ago(const Duration(hours: 2)),
+      }));
+      await service.forgetOldMacosErrorForTesting();
+      expect(await file('update-error.json').exists(), isFalse);
+    });
+
+    test('sabe cuándo se instaló y cuándo lo intentó solo', () async {
+      if (!Platform.isMacOS) return;
+      expect(await service.installedAt(), isNull);
+      await file('current-release.json').writeAsString(
+        '{"tag_name":"$macosTag","updated_at":"2030-05-06T12:00:00Z"}',
+      );
+      expect(await service.installedAt(), DateTime.utc(2030, 5, 6, 12));
+
+      await file('automatic-attempt.json').writeAsString(
+        '{"tag_name":"$macosTag","at":"2030-05-06T13:00:00Z"}',
+      );
+      expect(
+        await service.automaticAttemptAt(macosTag),
+        DateTime.utc(2030, 5, 6, 13),
+      );
+      // Otra versión es otro intento.
+      expect(await service.automaticAttemptAt('macos-v9.9.9-9'), isNull);
+    });
+  });
 }

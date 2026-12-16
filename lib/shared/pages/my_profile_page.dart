@@ -13,6 +13,7 @@ import '../services/current_user_profile_service.dart';
 import '../services/employee_self_service_service.dart';
 import '../services/self_password_service.dart';
 import '../services/tenant_service.dart';
+import '../services/unsaved_work.dart';
 import '../services/user_management_navigation.dart';
 import '../services/workspace_manager.dart';
 import '../utils/auth_input_validation.dart';
@@ -194,7 +195,11 @@ class MyProfileContent extends StatefulWidget {
 }
 
 @visibleForTesting
-class MyProfileContentState extends State<MyProfileContent> {
+class MyProfileContentState extends State<MyProfileContent>
+    with HoldsUnsavedWork<MyProfileContent> {
+  @override
+  bool get holdsUnsavedWork => _dirty;
+
   final _scrollController = ScrollController();
   final _displayNameFormKey = GlobalKey<FormState>();
   final _contactFormKey = GlobalKey<FormState>();

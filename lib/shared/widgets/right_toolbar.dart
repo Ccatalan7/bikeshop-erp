@@ -18,6 +18,7 @@ import '../services/query_performance_service.dart';
 import '../services/desktop_update_service.dart';
 import '../services/current_user_profile_service.dart';
 import '../services/right_toolbar_service.dart';
+import '../services/unsaved_work.dart';
 import '../services/workspace_manager.dart';
 import '../themes/vinabike_theme_roles.dart';
 import '../utils/responsive_viewport.dart';
@@ -152,7 +153,13 @@ class RightToolbar extends StatefulWidget {
   State<RightToolbar> createState() => _RightToolbarState();
 }
 
-class _RightToolbarState extends State<RightToolbar> {
+class _RightToolbarState extends State<RightToolbar>
+    with HoldsUnsavedWork<RightToolbar> {
+  /// Junta un chat, una tarea, un gasto rápido: lo que alguien dejó escrito en
+  /// cualquiera de ellos.
+  @override
+  bool get holdsUnsavedWork => hasTypedTextWithin(context);
+
   double _expandedWidth = 380.0;
   bool _isResizing = false;
   late final Map<ToolbarTool, GlobalKey> _panelKeys = {
@@ -845,7 +852,7 @@ class _RightToolbarState extends State<RightToolbar> {
     final accent = theme.colorScheme.primary;
     final boundary = theme.colorScheme.surfaceContainerLow;
     return Tooltip(
-      message: 'Actualizacion lista',
+      message: 'Versión nueva lista',
       preferBelow: false,
       waitDuration: const Duration(milliseconds: 300),
       child: Material(

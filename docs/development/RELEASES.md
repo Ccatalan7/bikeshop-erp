@@ -45,7 +45,19 @@ la tienda. No hay nada que arreglar en el código. Se vuelve a correr
 `bash scripts/publish_macos_update.sh --prepared-state auto` con el checkout
 intacto y publica el mismo commit (`macos-v1.0.67-588`). La causa se lee con
 `gh api repos/<repo>/check-runs/<job-id>/annotations`; el resumen del
-publicador dice sólo «unavailable from GitHub jobs API».
+publicador dice sólo «unavailable from GitHub jobs API». Volvió a pasar el
+2026-12-16 con la 1.0.119: el primer intento salió cancelado a los 15 minutos y
+el segundo publicó (`macos-v1.0.119-778`).
+
+**Una revisión que cae por una prueba que el cambio no toca (2026-12-16,
+1.0.119).** «macOS artifact gate» falló en una prueba de los bloques del sitio
+con `MissingPluginException … com.llfbandit.app_links/events`, y la misma suite
+con el mismo commit pasó al lado. `Supabase.initialize` escucha los enlaces que
+abren la app; en una prueba ese plugin no existe y su error llega tarde, a la
+prueba que esté corriendo: 116 archivos lo inician. Ahora
+`test/flutter_test_config.dart` lo reemplaza antes de cada archivo. Una prueba
+que falla sólo en la corrida junta se arregla así, en su causa; volver a correr
+hasta que salga verde esconde la próxima.
 
 **La revisión de Windows sólo pasaba con el SDK en caché (2026-12-13,
 1.0.102).** «Windows artifact gate» falló dos veces seguidas en «Set up
@@ -261,9 +273,25 @@ node scripts/releases/publish_android_workflow.mjs --prepared-state auto &
 - `just db-logs --since 5h --file scripts/db/log_queries/erp_failed_requests.sql`
   muestra lo que el ERP pidió y la base rechazó. Con la 1.0.94 no dio ninguna
   fila en 4.086 pedidos.
-- La versión que usa el Mac del taller se lee en
-  `workshop_command_attempts.app_version`. Le llega al día siguiente, no al
-  publicar.
+- La versión que usa cada Mac se lee en `app_installations` (desde la 1.0.120:
+  la que corre, la que tiene bajada y qué la detiene) y, para las anteriores, en
+  `workshop_command_attempts.app_version`.
+
+**En los Mac se instala sola desde la 1.0.120 (2026-12-16).** Publicar no
+reinicia a nadie en medio de algo: se instala al abrir la app, tras 45 minutos
+quieta o con el primer toque después de tres horas, como mucho una vez cada 12,
+y vuelven las mismas pestañas
+(`docs/architecture/write-durability-contract.md`). Un Mac con la 1.0.119 o
+anterior todavía necesita que alguien apriete «Reiniciar» una vez.
+
+- **Para apagarla:** `company_settings.desktop_auto_update = 'off'`, sin
+  publicar la app.
+- **Tres cosas dejaban a un Mac pegado sin avisar**, corregidas ese día en
+  `install_vinabike_erp_macos.sh` y en `DesktopUpdateService`: el candado de un
+  instalador que murió a medias (un Mac que se apaga bajando una versión), un
+  error de internet que quedaba escrito hasta que alguien apretara
+  «Reintentar», y apretar «Reiniciar» cuando ya había salido otra más nueva.
+  El instalador se renueva solo cuando ese Mac baja una versión.
 
 **`prepare_erp_update.sh` publica todo lo que hay en la carpeta (2026-11-06).**
 Hace `git add -A`, que también suma los archivos sin seguimiento, y empuja

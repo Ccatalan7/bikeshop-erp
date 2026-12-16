@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:uuid/uuid.dart';
 
+import '../../../../shared/services/unsaved_work.dart';
 import '../../../../shared/utils/responsive_viewport.dart';
 import '../../../../shared/widgets/vb_money_text.dart';
 import '../../../../shared/widgets/vb_notice.dart';
@@ -48,7 +49,11 @@ class PayrollPaymentWorkspace extends StatefulWidget {
       _PayrollPaymentWorkspaceState();
 }
 
-class _PayrollPaymentWorkspaceState extends State<PayrollPaymentWorkspace> {
+class _PayrollPaymentWorkspaceState extends State<PayrollPaymentWorkspace>
+    with HoldsUnsavedWork<PayrollPaymentWorkspace> {
+  @override
+  bool get holdsUnsavedWork => _controller.hasDirtyTargets || _hasInlineEditor;
+
   String? _error;
   bool _committedUnverified = false;
   bool _hasInlineEditor = false;

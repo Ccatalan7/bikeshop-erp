@@ -301,6 +301,39 @@ deja rastro.
   trabajo se crea al apretar Guardar». Antes decía sólo «creada y agregada»,
   y eso se leía como si la pega ya estuviera.
 
+## La app se instala sola, y no bota nada
+
+**Desde el 2026-12-16 (macOS).** Una versión bajada se instala sola cuando nadie
+está usando la app (`lib/shared/services/desktop_auto_update.dart`): recién
+abierta y sin tocar, tras 45 minutos quieta, o con el primer toque después de
+tres horas. Como mucho una vez cada 12 horas.
+
+**Por qué.** Se bajaba sola en un minuto y esperaba a que alguien apretara
+«Reiniciar» en un aviso que se cierra con una X. Medido ese día: un Mac llevaba
+12 versiones de atraso y otro 24. Reiniciar toma de 9 a 14 segundos, pero
+costaba las pestañas abiertas.
+
+- **Cada editor dice si tiene algo sin guardar** (`UnsavedWork`,
+  `lib/shared/services/unsaved_work.dart`): con `HoldsUnsavedWork` en su `State`,
+  o `watch`/`release` si vive en un servicio (la caja, el editor del sitio).
+  Es una pregunta silenciosa; la de `RouteExitGuard` abre un diálogo. Un editor
+  nuevo que lleva su propia cuenta y no la dice hace fallar
+  `test/unit/unsaved_work_contract_test.dart`.
+- **Lo que no lleva cuenta también frena:** un campo de formulario que alguien
+  cambió (`hasTouchedForm`), un diálogo o un menú abierto, algo escrito en la
+  barra derecha y un guardado en camino. Si la pregunta falla, se espera.
+- **Vuelven las mismas pestañas** (`WorkspaceManager.rememberForUpdate`), con la
+  que se miraba al frente y las demás sin cargar hasta abrirlas. La nota se borra
+  antes de usarla: si una página no abre, la próxima vez la app parte limpia.
+- **Sin internet no se cierra:** el interruptor se lee recién al decidir, y sin
+  respuesta tampoco podría el instalador comprobar la versión.
+- **El interruptor** es `company_settings.desktop_auto_update = 'off'`.
+- Windows sigue con el botón: falta probarlo en un computador de verdad.
+
+Lo que detiene a una versión lista (`in_use`, `unsaved`, `failed`…) lo dice cada
+equipo en `app_installations` (`20261217013000`); si alguien sigue un día entero
+en una anterior, a quien manda le aparece en «Hoy».
+
 ## Altas con identidad
 
 Un alta lleva su `id` desde el equipo: si el primer envío llegó y la respuesta

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/services/global_search/global_search_entry.dart';
 import '../../../shared/services/global_search/global_search_index.dart';
 import '../../../shared/services/return_navigation.dart';
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/bike_finder_search.dart';
@@ -83,7 +84,11 @@ class BrandPage extends StatefulWidget {
   State<BrandPage> createState() => _BrandPageState();
 }
 
-class _BrandPageState extends State<BrandPage> {
+class _BrandPageState extends State<BrandPage>
+    with HoldsUnsavedWork<BrandPage> {
+  @override
+  bool get holdsUnsavedWork => _hasUnsavedChanges || _saving;
+
   static const int _productPage = 50;
   static const int _compactProducts = 8;
   static const int _railRecent = 5;
@@ -92,8 +97,8 @@ class _BrandPageState extends State<BrandPage> {
   late final BrandDirectorySource _source =
       widget.source ?? BrandDirectoryService();
   BrandService? _brandServiceCache;
-  BrandService get _brandService =>
-      _brandServiceCache ??= widget.brandService ?? context.read<BrandService>();
+  BrandService get _brandService => _brandServiceCache ??=
+      widget.brandService ?? context.read<BrandService>();
 
   BrandPageData? _data;
   bool _loading = true;
@@ -452,9 +457,9 @@ class _BrandPageState extends State<BrandPage> {
     if (words.isEmpty) return rows;
     return [
       for (final product in rows)
-        if (words.every(normalizeBikeFinderSearch(
-                '${product.name} ${product.sku ?? ''}')
-            .contains))
+        if (words.every(
+            normalizeBikeFinderSearch('${product.name} ${product.sku ?? ''}')
+                .contains))
           product,
     ];
   }
@@ -1082,7 +1087,8 @@ class _BrandPageState extends State<BrandPage> {
                     ? 'Vuelve a ofrecerse al crear productos.'
                     : 'Deja de ofrecerse al crear productos; conserva su '
                         'historia.',
-                style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                style:
+                    TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
               ),
             ),
         ],
@@ -1136,7 +1142,8 @@ class _BrandPageState extends State<BrandPage> {
               ),
               if (editable) ...[
                 VbButton(
-                  label: brand.logoUrl == null ? 'Agregar logo' : 'Cambiar logo',
+                  label:
+                      brand.logoUrl == null ? 'Agregar logo' : 'Cambiar logo',
                   variant: VbButtonVariant.text,
                   busy: _logoBusy,
                   onPressed: _logoBusy ? null : () => _changeLogo(),
@@ -1145,7 +1152,8 @@ class _BrandPageState extends State<BrandPage> {
                   VbButton(
                     label: 'Quitar',
                     variant: VbButtonVariant.text,
-                    onPressed: _logoBusy ? null : () => _changeLogo(remove: true),
+                    onPressed:
+                        _logoBusy ? null : () => _changeLogo(remove: true),
                   ),
               ] else if (brand.logoUrl == null)
                 Text(
@@ -1210,7 +1218,8 @@ class _ProductHeader extends StatelessWidget {
           Expanded(child: Text('PRODUCTO', style: style(false))),
           SizedBox(
             width: _ProductRow.stockWidth,
-            child: Text('STOCK', textAlign: TextAlign.right, style: style(false)),
+            child:
+                Text('STOCK', textAlign: TextAlign.right, style: style(false)),
           ),
           const SizedBox(width: 16),
           SizedBox(
@@ -1328,8 +1337,8 @@ class _ProductRow extends StatelessWidget {
         onTap: onOpen,
         child: Container(
           constraints: const BoxConstraints(minHeight: 60),
-          padding: EdgeInsets.symmetric(
-              horizontal: compact ? 16 : 20, vertical: 8),
+          padding:
+              EdgeInsets.symmetric(horizontal: compact ? 16 : 20, vertical: 8),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(color: divider ?? roles.hairline),
@@ -1591,8 +1600,7 @@ class _SupplierRow extends StatelessWidget {
             if (supplier.units > 0)
               '${brandCount(supplier.units)} '
                   '${supplier.units == 1 ? 'unidad' : 'unidades'}',
-            if (lastPurchase != null)
-              'última ${brandDayLabel(lastPurchase)}',
+            if (lastPurchase != null) 'última ${brandDayLabel(lastPurchase)}',
           ].join(' · ')
         : 'La trae · sin compras todavía';
     final subtitle = [
@@ -1695,8 +1703,8 @@ class _JobRow extends StatelessWidget {
           color: roles.avatarC,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(Icons.pedal_bike_outlined,
-            size: 18, color: roles.onAvatarC),
+        child:
+            Icon(Icons.pedal_bike_outlined, size: 18, color: roles.onAvatarC),
       ),
       title: job.bike == null ? job.number : '${job.number} · ${job.bike}',
       subtitle: subtitle,
@@ -1744,7 +1752,8 @@ class _DataRow extends StatelessWidget {
                   )
                 : Text(
                     'Sin dato',
-                    style: TextStyle(fontSize: 14, color: roles.faintForeground),
+                    style:
+                        TextStyle(fontSize: 14, color: roles.faintForeground),
                   ));
     return Container(
       constraints: const BoxConstraints(minHeight: 44),

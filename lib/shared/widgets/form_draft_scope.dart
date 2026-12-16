@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/form_drafts/form_draft_store.dart';
 import '../services/network/operation_identity.dart';
+import '../services/unsaved_work.dart';
 import 'draft_restored_pill.dart';
 
 /// El salvado automático de un formulario: lo que la persona escribe se guarda
@@ -171,7 +172,7 @@ class _Restored {
 }
 
 class FormDraftScopeState extends State<FormDraftScope>
-    with WidgetsBindingObserver {
+    with HoldsUnsavedWork<FormDraftScope>, WidgetsBindingObserver {
   FormDraftStore get _store => widget.store ?? FormDrafts.store;
 
   Map<String, String>? _baseline;
@@ -198,6 +199,9 @@ class FormDraftScopeState extends State<FormDraftScope>
 
   /// Si hay algo escrito que todavía no se guarda.
   bool get hasUnsavedChanges => _currentChanges().isNotEmpty;
+
+  @override
+  bool get holdsUnsavedWork => hasUnsavedChanges;
 
   /// Cuándo se guardó el borrador que se recuperó al abrir.
   DateTime? get restoredSavedAt => _draftSavedAt;

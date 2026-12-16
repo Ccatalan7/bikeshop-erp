@@ -122,8 +122,7 @@ resolver un reclamo o una garantía, borrar.
 - 2026-12-16 · «Hoy» (`20261216150000`, Master Schema «Hoy»): la lista del día
   con su botón, en la primera pestaña del Asistente IA; se abre sola cuando
   alguien marca su entrada. Claude anota quién quedó de venir y a qué hora.
-  Falta mostrar las tres cifras de la semana, el cierre del día y que
-  «Ingresar» traiga la caja ya llena.
+  Falta el cierre del día y que «Ingresar» traiga la caja ya llena.
 - 2026-12-16 · Los pedidos a proveedores existen en la base desde que se hacen,
   leídos del correo y del portal (`20261216104123`), y el asistente sabe qué
   viene en camino (`20261216110000`). Falta leer los que nacen en una cotización
@@ -148,3 +147,11 @@ resolver un reclamo o una garantía, borrar.
   toque, con «Deshacer». Cada cambio de precio queda anotado con su antes. Falta: los talleres que no publican su
   lista (cualquiera del equipo los anota al preguntar) y mirar al mes si lo
   aprobado se vendió igual.
+- 2026-12-16 · La semana y las redes (`20261217003000`, `20261217010000`): cada
+  lunes «Hoy» le muestra a quien manda la semana que terminó contra lo normal, y
+  el Instagram se anota día a día desde hoy. Falta lo que se hace con eso:
+  cuando entran pocos trabajos, a quién invitar a volver (módulo 4).
+- 2026-12-16 · Lo construido llega solo (`20261217013000`): la versión nueva se
+  instala cuando nadie usa la app, y «Hoy» le avisa a quien manda si un equipo
+  sigue un día entero en una anterior. Antes un Mac podía llevar una semana sin
+  nada de esto y no se sabía.

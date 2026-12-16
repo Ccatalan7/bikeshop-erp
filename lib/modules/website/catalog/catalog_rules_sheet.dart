@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import 'catalog_ui_parts.dart';
@@ -53,7 +54,11 @@ class CatalogRulesForm extends StatefulWidget {
   State<CatalogRulesForm> createState() => _CatalogRulesFormState();
 }
 
-class _CatalogRulesFormState extends State<CatalogRulesForm> {
+class _CatalogRulesFormState extends State<CatalogRulesForm>
+    with HoldsUnsavedWork<CatalogRulesForm> {
+  @override
+  bool get holdsUnsavedWork => _dirty;
+
   late CatalogRules _rules = widget.controller.rules;
   bool _saving = false;
 

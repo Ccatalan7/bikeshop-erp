@@ -1,0 +1,63 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+
+import 'desktop_auto_update.dart' show longAbsence;
+
+/// Hace cuánto que nadie toca la app.
+///
+/// Cuenta con el reloj, no con un temporizador: un computador que durmió toda
+/// la noche despierta sabiendo que pasaron las horas.
+class AppActivity {
+  AppActivity({DateTime Function()? now}) : _now = now ?? DateTime.now {
+    _lastInputAt = _now();
+  }
+
+  static final AppActivity instance = AppActivity();
+
+  final DateTime Function() _now;
+  late DateTime _lastInputAt;
+  bool _touched = false;
+  bool _attached = false;
+  final StreamController<Duration> _returns =
+      StreamController<Duration>.broadcast();
+
+  Duration get idleFor => _now().difference(_lastInputAt);
+
+  /// Si alguien apretó o escribió algo desde que se abrió.
+  bool get touched => _touched;
+
+  /// El primer toque después de [longAbsence], con cuánto duró la ausencia.
+  Stream<Duration> get returns => _returns.stream;
+
+  /// Empieza a escuchar el mouse, el dedo y el teclado. Llamarlo otra vez no
+  /// hace nada.
+  void attach() {
+    if (_attached) return;
+    _attached = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  void _onPointer(PointerEvent event) {
+    // Aparecer y desaparecer no son de una persona: los manda el sistema.
+    if (event is PointerAddedEvent || event is PointerRemovedEvent) return;
+    noteInput(
+      pressed: event is PointerDownEvent || event is PointerSignalEvent,
+    );
+  }
+
+  bool _onKey(KeyEvent event) {
+    noteInput(pressed: true);
+    return false;
+  }
+
+  /// Alguien movió el mouse o, con [pressed], apretó o escribió.
+  void noteInput({required bool pressed}) {
+    final absence = idleFor;
+    _lastInputAt = _now();
+    if (pressed) _touched = true;
+    if (absence >= longAbsence) _returns.add(absence);
+  }
+}

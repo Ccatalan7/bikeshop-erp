@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/utils/clp_amount_input_formatter.dart';
 import '../models/payroll_voucher.dart';
 import 'payroll_format.dart';
@@ -108,7 +109,11 @@ class PayrollPaymentSheet extends StatefulWidget {
   State<PayrollPaymentSheet> createState() => _PayrollPaymentSheetState();
 }
 
-class _PayrollPaymentSheetState extends State<PayrollPaymentSheet> {
+class _PayrollPaymentSheetState extends State<PayrollPaymentSheet>
+    with HoldsUnsavedWork<PayrollPaymentSheet> {
+  @override
+  bool get holdsUnsavedWork => _isDirty;
+
   late final TextEditingController _amountController;
   final TextEditingController _referenceController = TextEditingController();
 

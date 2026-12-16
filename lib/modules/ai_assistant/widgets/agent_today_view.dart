@@ -16,6 +16,7 @@ import '../services/agent_today_controller.dart';
 import 'agent_today_questions.dart';
 import 'agent_today_runner.dart';
 import 'agent_today_stock.dart';
+import 'agent_today_week.dart';
 import 'ai_row_button.dart';
 
 /// «Hoy»: lo que toca hacer en el taller, en orden y con su botón listo
@@ -825,9 +826,11 @@ class _TodayRow extends StatelessWidget {
         child: const AgentTodayQuestions(),
       );
     }
-    final stock = switch (item.kind) {
+    final content = switch (item.kind) {
       AgentTodayKind.stockCheck => AgentTodayShelf(needs: item.needs),
       AgentTodayKind.stockShort => AgentTodayShortList(needs: item.needs),
+      AgentTodayKind.weekReview when item.week != null =>
+        AgentTodayWeek(week: item.week!),
       _ => null,
     };
     final secondary = line.secondary;
@@ -839,10 +842,10 @@ class _TodayRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (stock != null)
+          if (content != null)
             Padding(
               padding: const EdgeInsets.only(left: 8, right: 8, bottom: 6),
-              child: stock,
+              child: content,
             ),
           if (line.quote != null)
             Padding(
@@ -876,16 +879,25 @@ class _TodayRow extends StatelessWidget {
                     onPressed: busy ? null : () => onRun(secondary, anchor),
                   ),
                 ),
-              _LinkButton(
-                label: 'Después',
-                touch: touch,
-                onPressed: () => onMark(AgentTodayDecision.later),
-              ),
-              _LinkButton(
-                label: 'No corresponde',
-                touch: touch,
-                onPressed: () => onMark(AgentTodayDecision.dismissed),
-              ),
+              // La semana se mira y ya: no hay nada que dejar para después.
+              if (item.kind == AgentTodayKind.weekReview)
+                _LinkButton(
+                  label: 'Listo',
+                  touch: touch,
+                  onPressed: () => onMark(AgentTodayDecision.done),
+                )
+              else ...[
+                _LinkButton(
+                  label: 'Después',
+                  touch: touch,
+                  onPressed: () => onMark(AgentTodayDecision.later),
+                ),
+                _LinkButton(
+                  label: 'No corresponde',
+                  touch: touch,
+                  onPressed: () => onMark(AgentTodayDecision.dismissed),
+                ),
+              ],
             ],
           ),
         ],

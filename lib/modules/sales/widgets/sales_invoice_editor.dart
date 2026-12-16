@@ -14,6 +14,7 @@ import '../../../shared/services/number_generation_service.dart';
 import '../../../shared/services/remote_scanner_service.dart';
 import '../../../shared/services/barcode_scanner_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -73,7 +74,10 @@ class SalesInvoiceEditor extends StatefulWidget {
 }
 
 class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
-    with AutomaticKeepAliveClientMixin {
+    with HoldsUnsavedWork<SalesInvoiceEditor>, AutomaticKeepAliveClientMixin {
+  @override
+  bool get holdsUnsavedWork => _isDirty;
+
   /// La identidad de la venta nueva mientras este formulario está abierto:
   /// un segundo «Guardar» tras un corte no crea otra venta.
   final HeldRecordIdentity _newSaleIdentity = HeldRecordIdentity();

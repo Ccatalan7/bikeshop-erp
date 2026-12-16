@@ -4,6 +4,7 @@ import '../../../shared/utils/shop_time.dart';
 import '../../bikeshop/models/job_next_step.dart';
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import 'agent_today.dart';
+import 'week_review.dart';
 
 // Qué dice cada fila de «Hoy»: un título, sus datos, un monto y el botón. Son
 // etiquetas, cifras y estados, nunca frases que narran. Una sola pieza para el
@@ -42,6 +43,9 @@ enum AgentTodayAction {
 
   /// Un trabajo nuevo con el cliente ya puesto.
   receiveBike,
+
+  /// Una tarea para quien está en ese equipo: sólo ahí se puede apretar.
+  askUpdate,
   retry,
 }
 
@@ -560,6 +564,46 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
             'Ver los precios', AgentTodayAction.openServicePrices),
       );
 
+    case AgentTodayKind.weekReview:
+      final collected = item.week?.of(WeekMeasure.collected);
+      final gap = collected == null ? null : weekGap(collected);
+      return AgentTodayLine(
+        icon: Icons.insights_outlined,
+        title: 'La semana pasada',
+        label: 'La semana pasada',
+        facts: [
+          if (collected != null) AgentTodayFact('${collected.figure} cobrado'),
+          if (gap != null) AgentTodayFact(gap),
+        ],
+        primary: const AgentTodayButton('Ver', AgentTodayAction.openHere),
+      );
+
+    case AgentTodayKind.appBehind:
+      final app = item.app;
+      final waiting = switch (app?.waiting) {
+        'unsaved' || 'saving' => 'algo sin guardar',
+        'in_use' => 'siempre en uso',
+        'failed' || 'tried' => 'falló al instalarse',
+        'off' => 'se instala a mano',
+        _ => null,
+      };
+      return AgentTodayLine(
+        icon: Icons.system_update_alt_rounded,
+        title: app == null
+            ? 'Programa atrasado'
+            : 'El programa de ${app.person} sigue en la ${app.version}',
+        label: 'Programa atrasado',
+        facts: [
+          if (app?.since case final since?)
+            AgentTodayFact('atrasado ${agentTodaySince(since, now: now)}'),
+          if (app != null) AgentTodayFact('ya está la ${app.latest}'),
+          if (waiting != null) AgentTodayFact(waiting),
+        ],
+        primary: app == null
+            ? null
+            : const AgentTodayButton('Pedírselo', AgentTodayAction.askUpdate),
+      );
+
     case AgentTodayKind.sourceDown:
       return AgentTodayLine(
         icon: Icons.cloud_off_outlined,
@@ -569,6 +613,8 @@ AgentTodayLine agentTodayLine(AgentTodayItem item, {required DateTime now}) {
           'tasks' => 'Las tareas no cargaron',
           'stock' => 'El stock no cargó',
           'prices' => 'Los precios no cargaron',
+          'week' => 'La semana no cargó',
+          'apps' => 'Las versiones no cargaron',
           _ => 'Una parte no cargó',
         },
         label: 'Sin datos',

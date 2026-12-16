@@ -367,6 +367,9 @@ class UnsavedChangesJournal extends ChangeNotifier {
 
   bool isSending(String id) => _sending.contains(id);
 
+  /// Si hay un guardado en camino que todavía no tiene respuesta.
+  bool get hasWritesInFlight => _live.isNotEmpty || _sending.isNotEmpty;
+
   /// Cuántos se guardaron en el último reenvío automático (para decirlo).
   int takeRecentlySaved() {
     final value = _recentlySaved;

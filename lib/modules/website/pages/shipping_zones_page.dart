@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/clp_amount_input_formatter.dart';
@@ -88,7 +89,11 @@ int? _whole(String text) {
   return digits.isEmpty ? null : int.parse(digits);
 }
 
-class _ShippingZonesPageState extends State<ShippingZonesPage> {
+class _ShippingZonesPageState extends State<ShippingZonesPage>
+    with HoldsUnsavedWork<ShippingZonesPage> {
+  @override
+  bool get holdsUnsavedWork => _dirty;
+
   late final ShippingZonesStore _store = widget.store ?? ShippingZonesService();
   final List<_ZoneDraft> _zones = [];
 

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/return_navigation.dart';
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/services/user_management_navigation.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
@@ -88,7 +89,11 @@ class ClientLogbookPage extends StatefulWidget {
   State<ClientLogbookPage> createState() => _ClientLogbookPageState();
 }
 
-class _ClientLogbookPageState extends State<ClientLogbookPage> {
+class _ClientLogbookPageState extends State<ClientLogbookPage>
+    with HoldsUnsavedWork<ClientLogbookPage> {
+  @override
+  bool get holdsUnsavedWork => _hasUnsavedChanges || _saving;
+
   static const _fallbackRoute = '/clientes';
 
   final MessagingService _messaging = MessagingService();

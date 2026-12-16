@@ -55,6 +55,7 @@ readonly PREPARED_ROOT="${SUPPORT_ROOT}/prepared"
 readonly ROLLBACK_ROOT="${SUPPORT_ROOT}/rollback"
 readonly LOG_PATH="${SUPPORT_ROOT}/updater.log"
 readonly LAUNCH_AGENT_LOG_PATH="${SUPPORT_ROOT}/launch-agent.log"
+readonly LOCK_PATH="${SUPPORT_ROOT}/update.lock"
 readonly COORDINATION_ROOT="${VINABIKE_COORDINATION_ROOT:-${SUPPORT_ROOT}/coordination}"
 readonly PREPARE_REQUEST="${COORDINATION_ROOT}/prepare-request.json"
 readonly APPLY_REQUEST="${COORDINATION_ROOT}/apply-request.json"
@@ -71,6 +72,9 @@ readonly SIGNATURE_URL="${VINABIKE_SIGNATURE_URL:-${DEFAULT_SIGNATURE_URL}}"
 WORK_ROOT=''
 LOCK_HELD='NO'
 APPLY_ATTEMPTED='NO'
+# An update the app applied on its own comes back behind whatever the person has
+# in front, so it never takes the keyboard from another program.
+OPEN_IN_BACKGROUND='NO'
 TAG_NAME='unknown'
 ARCHIVE_NAME=''
 ARCHIVE_URL=''
@@ -168,7 +172,8 @@ cleanup() {
   local exit_code=$?
 
   if [[ "$LOCK_HELD" == 'YES' ]]; then
-    rmdir "${SUPPORT_ROOT}/update.lock" 2>/dev/null || true
+    rm -f "${LOCK_PATH}/owner"
+    rmdir "$LOCK_PATH" 2>/dev/null || true
   fi
 
   if [[ -n "$WORK_ROOT" && -d "$WORK_ROOT" ]]; then
@@ -183,18 +188,45 @@ cleanup() {
     rm -f "$PREPARE_REQUEST" "$APPLY_REQUEST"
     if [[ "$APPLY_ATTEMPTED" == 'YES' && -d "$APP_PATH" ]] && \
        [[ "${VINABIKE_SKIP_LAUNCH:-NO}" != 'YES' ]]; then
-      /usr/bin/open "$APP_PATH" >/dev/null 2>&1 || true
+      open_installed_app >/dev/null 2>&1 || true
     fi
   fi
 }
 trap cleanup EXIT
 
+# A Mac that shuts down halfway through a download never runs this script's exit
+# trap, and the lock it left behind used to make every later run exit quietly:
+# that Mac stopped updating for good. The lock names its owner, so a lock whose
+# owner is gone is taken over.
+lock_owner_is_alive() {
+  local owner=''
+  owner="$(/bin/cat "${LOCK_PATH}/owner" 2>/dev/null || true)"
+  if [[ "$owner" =~ ^[0-9]+$ ]]; then
+    /bin/ps -p "$owner" -o command= 2>/dev/null | /usr/bin/grep -q 'install_vinabike_erp_macos'
+    return
+  fi
+  # Locks from installers that did not write their owner: only age tells.
+  local taken_at
+  taken_at="$(/usr/bin/stat -f '%m' "$LOCK_PATH" 2>/dev/null || printf '0')"
+  [[ $(( $(date '+%s') - taken_at )) -lt 3600 ]]
+}
+
 acquire_lock() {
   mkdir -p "$SUPPORT_ROOT"
-  if ! mkdir "${SUPPORT_ROOT}/update.lock" 2>/dev/null; then
-    log 'Another Vinabike ERP update process is already active.'
-    exit 0
+  if ! mkdir "$LOCK_PATH" 2>/dev/null; then
+    if lock_owner_is_alive; then
+      log 'Another Vinabike ERP update process is already active.'
+      exit 0
+    fi
+    log 'Took over the lock of an update process that no longer exists.'
+    rm -f "${LOCK_PATH}/owner"
+    rmdir "$LOCK_PATH" 2>/dev/null || true
+    if ! mkdir "$LOCK_PATH" 2>/dev/null; then
+      log 'Another Vinabike ERP update process is already active.'
+      exit 0
+    fi
   fi
+  printf '%s' "$$" > "${LOCK_PATH}/owner"
   LOCK_HELD='YES'
 }
 
@@ -404,8 +436,16 @@ app_is_running() {
   /usr/bin/pgrep -f "${APP_PATH}/Contents/MacOS/vinabike_erp" >/dev/null 2>&1
 }
 
+open_installed_app() {
+  if [[ "$OPEN_IN_BACKGROUND" == 'YES' ]]; then
+    /usr/bin/open -g "$APP_PATH"
+  else
+    /usr/bin/open "$APP_PATH"
+  fi
+}
+
 launch_installed_app() {
-  /usr/bin/open "$APP_PATH"
+  open_installed_app
   local attempt=0
   while [[ $attempt -lt 20 ]]; do
     /bin/sleep 1
@@ -424,6 +464,9 @@ apply_prepared_release() {
   if [[ -f "$APPLY_REQUEST" ]]; then
     requested_tag="$(json_value "$APPLY_REQUEST" tag_name 2>/dev/null || true)"
     process_id="$(json_value "$APPLY_REQUEST" process_id 2>/dev/null || printf '0')"
+    if [[ "$(json_value "$APPLY_REQUEST" in_background 2>/dev/null || true)" == 'true' ]]; then
+      OPEN_IN_BACKGROUND='YES'
+    fi
   elif [[ -f "$PREPARED_STATE" ]]; then
     requested_tag="$(json_value "$PREPARED_STATE" tag_name)"
   fi
@@ -444,8 +487,16 @@ apply_prepared_release() {
   fetch_and_verify_manifest
   reject_downgrade
   if [[ "$requested_tag" != "$TAG_NAME" ]]; then
-    log "Prepared request $requested_tag no longer matches signed release $TAG_NAME."
-    return 1
+    # A newer release came out after this one was downloaded. It is not a
+    # failure: the installed app opens again and prepares the newer one. Writing
+    # an error here left that Mac waiting for someone to press "Reintentar".
+    log "Prepared request $requested_tag was replaced by $TAG_NAME; reopening the installed app."
+    rm -f "$APPLY_REQUEST"
+    wait_for_process_exit "$process_id"
+    if [[ "${VINABIKE_SKIP_LAUNCH:-NO}" != 'YES' ]]; then
+      open_installed_app
+    fi
+    return
   fi
 
   local previous_current_manifest="${WORK_ROOT}/previous-current-manifest.json"
@@ -515,7 +566,7 @@ apply_prepared_release() {
         rm -f "$CURRENT_MANIFEST"
       fi
       if [[ -d "$APP_PATH" ]]; then
-        /usr/bin/open "$APP_PATH" || true
+        open_installed_app || true
       fi
       write_error_state 'La versión nueva no abrió y se restauró la anterior.'
       log 'The new app did not remain running; restored the previous version.'

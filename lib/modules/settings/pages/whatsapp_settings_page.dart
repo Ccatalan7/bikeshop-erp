@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../services/whatsapp_settings_service.dart';
 import '../widgets/google_review_request_card.dart';
@@ -15,7 +16,11 @@ class WhatsAppSettingsPage extends StatefulWidget {
   State<WhatsAppSettingsPage> createState() => _WhatsAppSettingsPageState();
 }
 
-class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage> {
+class _WhatsAppSettingsPageState extends State<WhatsAppSettingsPage>
+    with HoldsUnsavedWork<WhatsAppSettingsPage> {
+  @override
+  bool get holdsUnsavedWork => _hasUnsavedChanges;
+
   final WhatsAppSettingsService _service = WhatsAppSettingsService();
   final TextEditingController _templateNameController = TextEditingController();
   final TextEditingController _templateLanguageController =

@@ -20,6 +20,12 @@ const _browserWorkspaceSessionPrefsKey =
 const _browserWorkspaceSessionVersion = 1;
 const _browserWorkspacePersistDelay = Duration(milliseconds: 250);
 
+/// Las pestañas que había al instalar una versión nueva, para la app que se
+/// abre enseguida. Se usa una vez.
+const _reopenAfterUpdatePrefsKey = 'vinabike_reopen_after_update_v1';
+const _reopenAfterUpdateVersion = 1;
+const _reopenAfterUpdateWindow = Duration(minutes: 30);
+
 const _browserBrandLabels = <String, String>{
   'aliexpress': 'AliExpress',
   'amazon': 'Amazon',
@@ -947,9 +953,126 @@ class WorkspaceManager extends ChangeNotifier {
       }
     } finally {
       if (generation == _sessionGeneration) {
+        await _reopenAfterUpdate(generation);
+      }
+      if (generation == _sessionGeneration) {
         _isRestoringBrowserSession = false;
         super.notifyListeners();
       }
+    }
+  }
+
+  String get _reopenAfterUpdateStorageKey =>
+      '$_reopenAfterUpdatePrefsKey::$_sessionIdentity';
+
+  /// Anota las pestañas abiertas antes de cerrarse para instalar una versión.
+  ///
+  /// Sin esto, actualizar costaba perder lo que se tenía abierto, y un aviso
+  /// que cuesta eso se deja para después.
+  Future<void> rememberForUpdate({DateTime? now}) async {
+    if (_workspaces.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _reopenAfterUpdateStorageKey,
+        jsonEncode({
+          'version': _reopenAfterUpdateVersion,
+          'saved_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
+          'active': _activeIndex,
+          'tabs': [
+            for (final workspace in _workspaces)
+              {
+                'title': workspace.title,
+                'route': workspace.shareRoute,
+                'isPinned': workspace.isPinned,
+                if (workspace.browserSiteName case final name?)
+                  'siteName': name,
+                if (workspace.browserFaviconUrl case final icon?)
+                  'faviconUrl': icon,
+              },
+          ],
+        }),
+      );
+    } catch (error) {
+      debugPrint(
+          '🗂️ No se anotaron las pestañas para volver a abrirlas: $error');
+    }
+  }
+
+  /// Vuelve a abrir lo de [rememberForUpdate]. La nota se borra antes de
+  /// usarla: si una de esas páginas no abre, la próxima vez la app parte limpia.
+  Future<void> _reopenAfterUpdate(int generation) async {
+    if (kIsWeb) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = prefs.getString(_reopenAfterUpdateStorageKey);
+      if (encoded == null) return;
+      await prefs.remove(_reopenAfterUpdateStorageKey);
+      if (generation != _sessionGeneration) return;
+
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map || decoded['version'] != _reopenAfterUpdateVersion) {
+        return;
+      }
+      final savedAt = DateTime.tryParse(decoded['saved_at']?.toString() ?? '');
+      if (savedAt == null ||
+          DateTime.now().difference(savedAt).abs() > _reopenAfterUpdateWindow) {
+        return;
+      }
+      final tabs = decoded['tabs'];
+      if (tabs is! List || tabs.isEmpty) return;
+
+      // Alguien alcanzó a moverse antes: manda lo que está haciendo.
+      final start = _workspaces
+          .where((workspace) => !workspace.isBrowserWorkspace)
+          .toList(growable: false);
+      if (start.length != 1 || start.single.currentRoute != '/dashboard') {
+        return;
+      }
+
+      final active = decoded['active'];
+      Workspace? reopened;
+      for (final (index, tab) in tabs.indexed) {
+        if (tab is! Map) continue;
+        final route = tab['route']?.toString() ?? '';
+        if (!route.startsWith('/')) continue;
+        // Las del navegador que estaban fijadas ya volvieron por su cuenta.
+        final url = workspaceRoutePath(route) == '/tools/web'
+            ? Uri.tryParse(route)?.queryParameters['url']
+            : null;
+        final already = url == null
+            ? null
+            : _workspaces
+                .where((workspace) => _browserUrlForWorkspace(workspace) == url)
+                .firstOrNull;
+        if (already == null && _workspaces.length > maxWorkspaces) break;
+        final workspace = already ??
+            _addWorkspaceInternal(
+              title: tab['title']?.toString() ?? getRouteTitle(route),
+              initialRoute: route,
+              activate: false,
+              isPinned: tab['isPinned'] == true,
+              isHydrated: false,
+              browserSiteName: tab['siteName']?.toString(),
+              browserFaviconUrl: tab['faviconUrl']?.toString(),
+            );
+        if (index == active || reopened == null) reopened = workspace;
+      }
+      if (reopened == null) return;
+
+      _workspaceStackOrderIds.remove(start.single.id);
+      _workspaces.remove(start.single);
+      final ordered = [
+        ..._workspaces.where((workspace) => workspace.isPinned),
+        ..._workspaces.where((workspace) => !workspace.isPinned),
+      ];
+      _workspaces
+        ..clear()
+        ..addAll(ordered);
+      reopened.isHydrated = true;
+      _activeIndex = _workspaces.indexOf(reopened);
+    } catch (error) {
+      debugPrint('🗂️ No se volvieron a abrir las pestañas: $error');
     }
   }
 

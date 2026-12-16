@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../models/spreadsheet_model.dart';
 import '../services/spreadsheet_service.dart';
@@ -70,7 +71,10 @@ class SpreadsheetEditorPage extends StatefulWidget {
 }
 
 class _SpreadsheetEditorPageState extends State<SpreadsheetEditorPage>
-    with WidgetsBindingObserver {
+    with HoldsUnsavedWork<SpreadsheetEditorPage>, WidgetsBindingObserver {
+  @override
+  bool get holdsUnsavedWork => _hasUnsavedChanges || _isSaving;
+
   static const Duration _saveDebounce = Duration(milliseconds: 450);
 
   final UniverSpreadsheetController _univerController =

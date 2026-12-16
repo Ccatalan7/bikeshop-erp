@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "week-review",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "La semana pasada, en «Hoy»",
+  "summary": "Cada lunes, quien manda ve en «Hoy» la semana que terminó contra lo normal: lo cobrado, los trabajos que entraron y se entregaron, la web y el Instagram.",
+  "items": [
+    "Cada cifra va con su normal, que es la semana del medio de las ocho anteriores, y cómo venía. Una semana con feriado se compara por hora abierta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "2a9634b8a1c1b8eea42353cf47d691172311284ef44a34a2933711afe0311f62"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "050b72ff6cb1c4e0beeee99cf93f2afe9dd0dbcac7eadac409b617c5e14cb2de"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/week_review.dart",
+      "sha256": "0aaa854558cb14d0ba6727e51eebd522df098bdf87b12f3300c9bdc16e8cb5b0"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "ea6b83ea8df00b54e85633ef9cc71fe694f63ed267c259fab4d95b79c2ae22b9"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "21815ba5bf9c3542df5def11f9f63b499935171f01d8f6e874ce76528d0e9521"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_week.dart",
+      "sha256": "f3600df3008cb68a0a434338f5745681733f07a7adfdd04ad28b7de76ea9370f"
+    }
+  ]
+}

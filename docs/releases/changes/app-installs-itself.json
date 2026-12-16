@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "id": "app-installs-itself",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "El programa se actualiza solo",
+  "summary": "La versión nueva se instala cuando nadie está usando el programa, sin botar nada de lo escrito, y vuelven las mismas pestañas. Antes esperaba a que alguien apretara «Reiniciar».",
+  "items": [
+    "Se instala al abrirlo, tras 45 minutos quieto o al volver después de tres horas, a lo más una vez cada 12. «Reiniciar» sigue ahí para quien la quiera al tiro.",
+    "Con algo sin guardar o una ventana abierta, espera. Y «Hoy» le avisa a quien manda si un equipo sigue un día entero en una versión anterior."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "ec0d2cc34c8cfbbd8902c327e574d557a1764313bbaffcd3b10c461ca0de388b"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "0156a5244944fad539658488780f7da697a8fae16b873769be5c989fa0da4787"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "0af71ca5e5c301a8b27dd711285b76d7b42eb0f15b4947c0d62096b5fe4e4a31"
+    },
+    {
+      "path": "lib/modules/hr/pages/payroll_reconciliation_page.dart",
+      "sha256": "a3ecd1965458425fa13cfe187c206dc5e7faa7e44baa4abb3034d1983fcfaa67"
+    },
+    {
+      "path": "lib/modules/hr/payroll/payment_workspace/payroll_payment_workspace.dart",
+      "sha256": "17644d715be1a17b1df7379f7b27f9d7d70d7bc50d4c70b64ccdfd659f6670a5"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_generation_surface.dart",
+      "sha256": "096f578d412f9b059c6d9aca59f97987e5885420a55b214ed53d67d21856b310"
+    },
+    {
+      "path": "lib/modules/hr/widgets/payroll_advance_entry.dart",
+      "sha256": "5ac0cd43cc0469598da1fbccf868ba0b143db005fdb42c89f2de301c686585b3"
+    },
+    {
+      "path": "lib/modules/hr/widgets/payroll_payment_sheet.dart",
+      "sha256": "85ab4166bd4c85f48b836830be6795988f2152da5cb3e44dbca4205a8fb52c4a"
+    },
+    {
+      "path": "lib/modules/inventory/pages/brand_page.dart",
+      "sha256": "cafe092f6dc9d56db3a19aef58dbbe444541c59cf2049c47d0f8591ad59743ac"
+    },
+    {
+      "path": "lib/modules/mail/widgets/compose_email_dialog.dart",
+      "sha256": "6b3a8a7c8097f0cd5c89eb576ba4d185a5e223862e67d3a48eda5a7d405ce577"
+    },
+    {
+      "path": "lib/modules/pos/services/pos_service.dart",
+      "sha256": "e4d7be348643386cd7e03f9bff36a52cc5a4b9c26846a281bbb96a070776a5d8"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_form_page.dart",
+      "sha256": "b831facd4e42e82f2c513afe99df33a5520b4b7000850ec1b7c3a66d4eb518a0"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_editor.dart",
+      "sha256": "7b59934404acea38a8ad5283bebce3279c1d2141bc292d08b4cdda6ee3e0d8f9"
+    },
+    {
+      "path": "lib/modules/settings/pages/whatsapp_settings_page.dart",
+      "sha256": "e68daf8fe5c2946232331193e38baeb2e49e7f133f6beb37008dd1584ceaceac"
+    },
+    {
+      "path": "lib/modules/spreadsheets/pages/spreadsheet_editor_page.dart",
+      "sha256": "e979498ab8f237b86854b5d58fb2f3139fb59edb8542a9f99f4ff47e0661a7ff"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_rules_sheet.dart",
+      "sha256": "b1b3e1e34fd7e381c5de7994ac07884d395dcc091b203008d49a4712bbbcb27b"
+    },
+    {
+      "path": "lib/modules/website/pages/shipping_zones_page.dart",
+      "sha256": "685fd97b8e3fb58e8963fe93dd4109717b0c0997fdefe4ae77e769ece784c7ea"
+    },
+    {
+      "path": "lib/modules/website/providers/website_edit_mode_provider.dart",
+      "sha256": "02e222c81c88424d4f8b37b781ae412695fcdfde8f7c2c75f4a6e5068a932d7c"
+    },
+    {
+      "path": "lib/shared/pages/my_profile_page.dart",
+      "sha256": "a6a6a849e04174d38fea3f0ba2131180306869af56f1eb349946ec6e75ddaf56"
+    },
+    {
+      "path": "lib/shared/services/app_activity.dart",
+      "sha256": "be4595db5e7c2aecbf360d1e643644f091a83742bab4a7e1c6d57ec2ef2efa07"
+    },
+    {
+      "path": "lib/shared/services/app_installation_service.dart",
+      "sha256": "e19d1e355420a54ef26863ee3a914b779b18f619084b62289844475b510ff887"
+    },
+    {
+      "path": "lib/shared/services/desktop_auto_update.dart",
+      "sha256": "e9fda36128843d9b649ca5398b5230d606190c9e5c937892e64a414aeee6fcd4"
+    },
+    {
+      "path": "lib/shared/services/desktop_update_service_io.dart",
+      "sha256": "e8452dee20d8766a02af0f829b9a46dd7a673ab5313bc756599e9205aba5dfe3"
+    },
+    {
+      "path": "lib/shared/services/desktop_update_service_stub.dart",
+      "sha256": "a18da24cfa7935fa50750fdfbe0439957c9b903eb526db7ae4eab938aaead60a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "fab071aa6df4575f264cf5bcf693373f97fe78d1ef3a19047502f08e7b2df231"
+    },
+    {
+      "path": "lib/shared/services/network/unsaved_changes_journal.dart",
+      "sha256": "da7e25b48c44b4043c9da2a733405d8ffabce352710b0e3224d709af87359f7b"
+    },
+    {
+      "path": "lib/shared/services/unsaved_work.dart",
+      "sha256": "8968f8365550bd6a5043851d058cdd682c2ec9975c65acd15d245071a1d08182"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "4fb240630de936d9734f079c75fb7187b24e1c5c2c529df524e338b93897a039"
+    },
+    {
+      "path": "lib/shared/widgets/desktop_update_prompt.dart",
+      "sha256": "660b022791dadd78b7120254ff83f7c17c52263ba622b5bf4e2be50305ab5262"
+    },
+    {
+      "path": "lib/shared/widgets/form_draft_scope.dart",
+      "sha256": "d5ba3359c0d717d7fbc32436d9ad1c86c2458af2802d269d27f8953a226a3f91"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "c0b00b9478e896fbf2335a2baee97e596469824c724a6184918d7284bf2f1ddf"
+    },
+    {
+      "path": "scripts/install_vinabike_erp_macos.sh",
+      "sha256": "ff65eff66c9956c78361f0c6671db8a006d17edf9332f2cd1a407bedd06b4ed6"
+    }
+  ]
+}

@@ -169,7 +169,11 @@ class _FakeDesktopUpdateService extends DesktopUpdateService {
   }) async {}
 
   @override
-  Future<void> startUpdate() async {}
+  Future<void> startUpdate({
+    bool automatic = false,
+    bool inBackground = false,
+    Duration notice = Duration.zero,
+  }) async {}
 
   @override
   void dismissAvailableUpdate() {}

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/return_navigation.dart';
+import '../../../shared/services/unsaved_work.dart';
 import '../models/payroll_statement_reconciliation.dart';
 import '../models/payroll_voucher.dart';
 import '../payroll/surfaces/payroll_accent_action.dart';
@@ -415,7 +416,11 @@ class PayrollReconciliationPage extends StatefulWidget {
       _PayrollReconciliationPageState();
 }
 
-class _PayrollReconciliationPageState extends State<PayrollReconciliationPage> {
+class _PayrollReconciliationPageState extends State<PayrollReconciliationPage>
+    with HoldsUnsavedWork<PayrollReconciliationPage> {
+  @override
+  bool get holdsUnsavedWork => _hasUnappliedDraft || _isBusy;
+
   PayrollReconciliationActions? _resolvedActions;
 
   PayrollReconciliationStage _stage = PayrollReconciliationStage.file;

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
@@ -82,6 +83,8 @@ Future<void> runAgentTodayAction(
         if (item.web case final web?) open('/sales/quotes/${web.id}');
       case AgentTodayAction.completeTask:
         await _completeTask(context, item);
+      case AgentTodayAction.askUpdate:
+        await _askUpdate(context, item);
       case AgentTodayAction.openTask:
         if (item.task case final task?) {
           toolbar.openConversation(
@@ -177,6 +180,41 @@ Future<void> _completeTask(BuildContext context, AgentTodayItem item) async {
   } catch (error) {
     debugPrint('[AgentToday] task failed: $error');
     if (context.mounted) _toast(context, 'No se pudo terminar la tarea');
+  }
+}
+
+/// La tarea le llega a esa persona en su equipo, y la fila sale de la lista.
+Future<void> _askUpdate(BuildContext context, AgentTodayItem item) async {
+  final app = item.app;
+  if (app == null) return;
+  final tasks = context.read<TaskService>();
+  final today = context.read<AgentTodayController>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final task = await tasks.createTrayTask(
+      title: 'Actualizar el programa',
+      description: 'Arriba a la derecha, en el aviso de la versión nueva: '
+          '«Reiniciar». Toma 15 segundos.',
+      assignedTo: app.userId,
+      // Dos toques son la misma tarea.
+      idempotencyKey: const Uuid().v5(Namespace.url.value, item.key),
+    );
+    await today.mark(item, AgentTodayDecision.done);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Tarea para ${app.person}'),
+        action: SnackBarAction(
+          label: 'Deshacer',
+          onPressed: () => unawaited(() async {
+            if (task.id case final String id) await tasks.cancelTask(id);
+            await today.mark(item, AgentTodayDecision.back);
+          }()),
+        ),
+      ));
+  } catch (error) {
+    debugPrint('[AgentToday] ask for update failed: $error');
+    if (context.mounted) _toast(context, 'No se pudo crear la tarea');
   }
 }
 

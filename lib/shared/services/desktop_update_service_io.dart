@@ -74,10 +74,22 @@ class DesktopUpdateService extends ChangeNotifier {
   bool get isPreparing => _isPreparing;
   bool get isUpdating => _isUpdating;
   bool get isUpdateReady => _isUpdateReady;
+
+  /// La versión que está corriendo, como la publicó su paquete. Vacía en una
+  /// compilación de prueba.
+  String get runningTag => _currentBuildTag;
   bool get hasDismissedReadyUpdate =>
       _dismissed && _availableUpdate != null && _isUpdateReady && !_isUpdating;
   DesktopUpdateInfo? get availableUpdate =>
       !_dismissed ? _availableUpdate : null;
+
+  /// La versión bajada y verificada, aunque alguien haya cerrado su aviso.
+  DesktopUpdateInfo? get readyUpdate =>
+      _isUpdateReady ? _availableUpdate : null;
+
+  /// Si este equipo se puede actualizar sin que nadie apriete nada. En Windows
+  /// falta probarlo en un computador de verdad.
+  bool get installsAlone => isSupported && Platform.isMacOS;
   String? get errorMessage => _errorMessage;
 
   @override
@@ -129,11 +141,13 @@ class DesktopUpdateService extends ChangeNotifier {
         }
         _availableUpdate = latest;
         if (Platform.isMacOS) {
+          await _forgetOldMacosError();
           _errorMessage = await _readMacosUpdateError(latest.tag);
         }
         final hasMacosPreparationError =
             Platform.isMacOS && _errorMessage != null;
         if (!_isUpdateReady && !hasMacosPreparationError) {
+          if (Platform.isMacOS) await _releaseStaleMacosLock();
           _prepareUpdateInBackground(latest);
         }
       } else {
@@ -150,11 +164,25 @@ class DesktopUpdateService extends ChangeNotifier {
     }
   }
 
-  Future<void> startUpdate() async {
+  /// Cierra la app, instala la versión lista y la vuelve a abrir.
+  ///
+  /// [automatic]: la instaló el programa y no una persona; se anota, para no
+  /// insistir solo con una que no quedó. [inBackground]: se vuelve a abrir
+  /// detrás de lo que la persona tiene adelante. [notice] es lo que dura el
+  /// «Actualizando» antes de cerrarse: sin él, parece que la app se cayó.
+  Future<void> startUpdate({
+    bool automatic = false,
+    bool inBackground = false,
+    Duration notice = Duration.zero,
+  }) async {
     if (!isSupported) return;
 
     if (Platform.isMacOS) {
-      await _startMacosUpdate();
+      await _startMacosUpdate(
+        automatic: automatic,
+        inBackground: inBackground,
+        notice: notice,
+      );
       return;
     }
 
@@ -619,6 +647,20 @@ class DesktopUpdateService extends ChangeNotifier {
     }
   }
 
+  /// Un corte de internet a medio bajar dejaba el error escrito, y con él la
+  /// versión no se volvía a pedir hasta que alguien apretaba «Reintentar».
+  Future<void> _forgetOldMacosError() async {
+    final failedAt = await _readMacosTime('update-error.json', 'updated_at');
+    if (failedAt == null ||
+        DateTime.now().difference(failedAt) < staleLockAge) {
+      return;
+    }
+    await _clearMacosPreparationFailureForRetry();
+  }
+
+  @visibleForTesting
+  Future<void> forgetOldMacosErrorForTesting() => _forgetOldMacosError();
+
   Future<void> _clearMacosPreparationFailureForRetry() async {
     final directory = await _macosUpdateCoordinationDirectory();
     for (final name in const [
@@ -636,7 +678,18 @@ class DesktopUpdateService extends ChangeNotifier {
     final directory = await _macosUpdateCoordinationDirectory();
     final requestFile = File(path.join(directory.path, 'prepare-request.json'));
     final existingTag = await _readTagFromJsonFile(requestFile);
-    if (existingTag == update.tag) return;
+    if (existingTag == update.tag) {
+      // El instalador parte cuando este archivo cambia. Un pedido que encontró
+      // a otro trabajando quedó sin atender: se vuelve a escribir.
+      final askedAt = await _readMacosTime(
+        'prepare-request.json',
+        'requested_at',
+      );
+      if (askedAt != null &&
+          DateTime.now().difference(askedAt) < staleLockAge) {
+        return;
+      }
+    }
 
     await requestFile.writeAsString(
       jsonEncode({
@@ -647,8 +700,82 @@ class DesktopUpdateService extends ChangeNotifier {
     );
   }
 
-  Future<void> _startMacosUpdate() async {
+  /// Cuándo se instaló la versión que está corriendo.
+  Future<DateTime?> installedAt() async {
+    if (!Platform.isMacOS) return null;
+    return _readMacosTime('current-release.json', 'updated_at');
+  }
+
+  /// Cuándo el programa intentó instalar solo [tag]. `null` si nunca.
+  Future<DateTime?> automaticAttemptAt(String tag) async {
+    if (!Platform.isMacOS) return null;
+    return _readMacosTime('automatic-attempt.json', 'at', tag: tag);
+  }
+
+  Future<DateTime?> _readMacosTime(
+    String name,
+    String key, {
+    String? tag,
+  }) async {
+    final directory = await _macosUpdateCoordinationDirectory();
+    final file = File(path.join(directory.path, name));
+    try {
+      if (!await file.exists()) return null;
+      final state = jsonDecode(await file.readAsString());
+      if (state is! Map<String, dynamic>) return null;
+      if (tag != null && state['tag_name'] != tag) return null;
+      return DateTime.tryParse(state[key]?.toString() ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeAutomaticAttempt(Directory directory, String tag) =>
+      File(path.join(directory.path, 'automatic-attempt.json')).writeAsString(
+        jsonEncode({
+          'tag_name': tag,
+          'at': DateTime.now().toUtc().toIso8601String(),
+        }),
+        flush: true,
+      );
+
+  /// El instalador toma un candado mientras trabaja. Si el Mac se apaga a
+  /// medio bajar una versión, el candado queda puesto y cada intento siguiente
+  /// sale sin hacer nada y sin decirlo: ese Mac no se actualiza nunca más. Un
+  /// candado más viejo que [staleLockAge] es de un instalador que ya no existe:
+  /// se suelta y se pide otra vez.
+  ///
+  /// El instalador nuevo se da cuenta solo; esto salva a los que quedaron con
+  /// el anterior, que sólo se renueva cuando logra bajar una versión.
+  Future<void> _releaseStaleMacosLock() async {
+    final directory = await _macosUpdateCoordinationDirectory();
+    final lock = Directory(path.join(directory.parent.path, 'update.lock'));
+    try {
+      if (!await lock.exists()) return;
+      final takenAt = (await lock.stat()).modified;
+      if (DateTime.now().difference(takenAt) < staleLockAge) return;
+      await lock.delete(recursive: true);
+      final request = File(path.join(directory.path, 'prepare-request.json'));
+      if (await request.exists()) await request.delete();
+    } catch (error) {
+      debugPrint('macOS stale update lock was left in place: $error');
+    }
+  }
+
+  /// Bajar una versión por la conexión más lenta que se ha visto toma minutos.
+  static const Duration staleLockAge = Duration(hours: 1);
+
+  @visibleForTesting
+  Future<void> releaseStaleMacosLockForTesting() => _releaseStaleMacosLock();
+
+  Future<void> _startMacosUpdate({
+    required bool automatic,
+    required bool inBackground,
+    required Duration notice,
+  }) async {
     _isUpdating = true;
+    // Quien cerró el aviso también tiene que ver por qué se cierra la app.
+    _dismissed = false;
     _errorMessage = null;
     notifyListeners();
 
@@ -659,12 +786,18 @@ class DesktopUpdateService extends ChangeNotifier {
         throw StateError('The macOS update is not prepared yet.');
       }
 
+      // Con un candado viejo puesto, el instalador sale sin hacer nada y nadie
+      // vuelve a abrir la app.
+      await _releaseStaleMacosLock();
       final directory = await _macosUpdateCoordinationDirectory();
+      if (automatic) await _writeAutomaticAttempt(directory, update.tag);
+      if (notice > Duration.zero) await Future<void>.delayed(notice);
       final requestFile = File(path.join(directory.path, 'apply-request.json'));
       await requestFile.writeAsString(
         jsonEncode({
           'tag_name': update.tag,
           'process_id': pid,
+          'in_background': inBackground,
           'requested_at': DateTime.now().toUtc().toIso8601String(),
         }),
         flush: true,

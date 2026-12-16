@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
 import '../../purchases/models/stock_need.dart' show StockNeedState;
+import 'week_review.dart';
 
 // «Hoy» (`agent_today_v1`, 20261216150000): lo que toca hacer en el taller,
 // en orden. La base lo calcula con reglas al leerlo, sin llamar a un modelo;
@@ -80,6 +81,12 @@ enum AgentTodayKind {
 
   /// Precios de servicios propuestos, para quien los decide.
   priceReview('price_review'),
+
+  /// La semana que terminó contra lo normal, para quien manda.
+  weekReview('week_review'),
+
+  /// Alguien del equipo sigue un día entero en una versión anterior.
+  appBehind('app_behind'),
 
   /// Una parte de la lista que no se pudo leer.
   sourceDown('source_down');
@@ -354,6 +361,49 @@ class AgentTodayOrder {
   }
 }
 
+/// Un equipo que se quedó en una versión anterior del programa.
+@immutable
+class AgentTodayApp {
+  const AgentTodayApp({
+    required this.userId,
+    required this.person,
+    required this.version,
+    required this.latest,
+    this.since,
+    this.waiting,
+  });
+
+  final String userId;
+  final String person;
+  final String version;
+  final String latest;
+
+  /// Desde cuándo hay una más nueva que la suya.
+  final DateTime? since;
+
+  /// Qué la detiene, si el equipo lo dijo (`AutoUpdateWait.code`).
+  final String? waiting;
+
+  static AgentTodayApp? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final userId = _text(raw['user_id']);
+    final person = _text(raw['person']);
+    final version = _text(raw['version']);
+    final latest = _text(raw['latest']);
+    if (userId == null || person == null || version == null || latest == null) {
+      return null;
+    }
+    return AgentTodayApp(
+      userId: userId,
+      person: person,
+      version: version,
+      latest: latest,
+      since: _instant(raw['since']),
+      waiting: _text(raw['waiting']),
+    );
+  }
+}
+
 /// Un pedido de la tienda, o un precio que alguien pidió ahí.
 @immutable
 class AgentTodayWeb {
@@ -486,6 +536,8 @@ class AgentTodayItem {
     this.needs = const [],
     this.net,
     this.gain,
+    this.week,
+    this.app,
     this.count = 0,
     this.since,
     this.source,
@@ -518,6 +570,10 @@ class AgentTodayItem {
 
   /// Cuánto más entraría al mes con los precios propuestos.
   final double? gain;
+
+  /// La semana que terminó.
+  final WeekReview? week;
+  final AgentTodayApp? app;
 
   /// Cuántas junta la fila (tareas viejas, preguntas).
   final int count;
@@ -561,6 +617,8 @@ class AgentTodayItem {
       ],
       net: _number(raw['net']),
       gain: _number(raw['gain']),
+      week: WeekReview.fromMap(raw['week']),
+      app: AgentTodayApp.fromMap(raw['app']),
       count: _number(raw['count'])?.toInt() ?? 0,
       since: _instant(raw['since']),
       source: _text(raw['source']),

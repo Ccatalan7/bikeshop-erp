@@ -16,6 +16,7 @@ import '../../../shared/models/product.dart';
 import '../../../shared/models/product_compatibility.dart';
 import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -1725,7 +1726,11 @@ class MechanicJobFormPage extends StatefulWidget {
   State<MechanicJobFormPage> createState() => _MechanicJobFormPageState();
 }
 
-class _MechanicJobFormPageState extends State<MechanicJobFormPage> {
+class _MechanicJobFormPageState extends State<MechanicJobFormPage>
+    with HoldsUnsavedWork<MechanicJobFormPage> {
+  @override
+  bool get holdsUnsavedWork => _isSaving || _inlineDraftHasUnsavedChanges;
+
   final _formKey = GlobalKey<FormState>();
 
   /// Lo escrito en la ficha queda en el equipo hasta guardarlo (2026-11-04):

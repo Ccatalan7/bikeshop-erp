@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../../shared/services/unsaved_work.dart';
 import '../providers/email_provider.dart';
 import '../providers/mail_account_manager.dart';
 import '../services/mail_recipient_directory.dart';
@@ -79,7 +80,11 @@ class _ComposeSenderOption {
   String get key => '${provider.providerId}:${identity.normalizedAddress}';
 }
 
-class _ComposeEmailDialogState extends State<ComposeEmailDialog> {
+class _ComposeEmailDialogState extends State<ComposeEmailDialog>
+    with HoldsUnsavedWork<ComposeEmailDialog> {
+  @override
+  bool get holdsUnsavedWork => _hasDraftContent;
+
   final _formKey = GlobalKey<FormState>();
   final _toController = TextEditingController();
   final _ccController = TextEditingController();

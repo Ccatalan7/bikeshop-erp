@@ -2038,6 +2038,18 @@ pregunta.
 
 ### Cerrado
 
+- 2026-12-16 · Lo que se publicaba no le llegaba a nadie. Cada versión se bajaba
+  sola y esperaba a que alguien apretara «Reiniciar», que además costaba las
+  pestañas abiertas. El taller casi siempre lo hacía el mismo día, pero dos
+  veces en dos semanas pasó dos días en una anterior (12 versiones), y otro Mac
+  llevaba 24 de atraso. → Se instala sola
+  cuando nadie usa la app, sin botar nada escrito, y vuelven las pestañas
+  (`write-durability-contract.md`). De paso, tres formas en que un Mac quedaba
+  pegado para siempre sin decirlo (`RELEASES.md`), y «Hoy» avisa si uno se queda
+  atrás (`20261217013000`).
+- 2026-12-16 · Una prueba que fallaba al azar según con quién le tocara correr
+  tumbaba una publicación (`app_links` en 116 archivos). → Se reemplaza el plugin
+  antes de cada archivo, en `test/flutter_test_config.dart`.
 - 2026-12-16 · Al pedir un mensaje para un cliente, el asistente dejaba debajo
   a otros clientes con el mismo nombre y sus plantillas listas para mandar. La
   primera búsqueda («Ana») traía a tres y la segunda a uno, y las tarjetas de

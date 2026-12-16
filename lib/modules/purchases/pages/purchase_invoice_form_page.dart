@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -317,7 +318,19 @@ class PurchaseInvoiceFormPage extends StatefulWidget {
       _PurchaseInvoiceFormPageState();
 }
 
-class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage> {
+class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
+    with HoldsUnsavedWork<PurchaseInvoiceFormPage> {
+  /// Una factura leída de una foto vive sólo aquí hasta «Guardar»; una nueva
+  /// que nadie ha tocado no tiene nada que perder.
+  @override
+  bool get holdsUnsavedWork =>
+      _isApplyingOcrResult ||
+      (_ocrWorkspaceKey.currentState?.blocksOwnerExit ?? false) ||
+      _isEditing &&
+          (widget.invoiceId != null ||
+              _selectedSupplier != null ||
+              _lineEntries.isNotEmpty);
+
   static const double _ivaRate = 0.19;
   static const int _productPreviewPageSize = 80;
 

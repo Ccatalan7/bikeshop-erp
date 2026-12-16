@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/clp_amount_input_formatter.dart';
 import '../../../shared/utils/responsive_breakpoints.dart';
@@ -187,7 +188,11 @@ class _SpecGroup {
 }
 
 class _BikeRecordPanelState extends State<BikeRecordPanel>
+    with HoldsUnsavedWork<BikeRecordPanel>
     implements BikeRecordPanelLeaveGuard, BikeRecordPanelEditor {
+  @override
+  bool get holdsUnsavedWork => _dirty;
+
   _RecordTab _tab = _RecordTab.history;
   late Future<_RecordHistory> _historyFuture;
   JobLineSystem? _systemFilter;

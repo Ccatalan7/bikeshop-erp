@@ -8,6 +8,7 @@ import 'package:vinabike_public_core/modules/website/models/website_catalog_pres
 import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
 
+import '../../../shared/services/unsaved_work.dart';
 import '../models/website_drawn_letters.dart';
 import '../models/website_page_models.dart';
 import '../models/website_catalog_canvas.dart';
@@ -577,6 +578,10 @@ class _PreparedInlineManipulationArm {
 /// - Preview mode: Shows the top bar (isPreviewMode = true)
 /// - Edit mode: Shows the side panel (isEditMode = true)
 class WebsiteEditModeProvider extends ChangeNotifier {
+  WebsiteEditModeProvider() {
+    UnsavedWork.watch(this, () => hasUnsavedChanges);
+  }
+
   int _navigationStateRevision = 0;
   int _pageDocumentEpoch = 0;
   int _inlineManipulationGeneration = 0;
@@ -4006,6 +4011,7 @@ class WebsiteEditModeProvider extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    UnsavedWork.release(this);
     super.dispose();
   }
 
