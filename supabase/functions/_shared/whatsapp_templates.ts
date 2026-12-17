@@ -225,6 +225,14 @@ export const workshopReleasedTemplateName = "taller_puede_retirar_v1";
 export const workshopQuoteReminderTemplateName = "taller_presupuesto_recordatorio_v1";
 export const workshopPickupReminderTemplateName = "taller_retiro_recordatorio_v1";
 
+/// El aviso de mantención que pide el propio cliente (20261218015000). El
+/// comprobante pregunta al final si quiere que le avisen en `{{4}}`, y «Sí,
+/// avísame» queda anotado con su fecha y su texto: sin ese sí no se le
+/// escribe. Meses después sale el segundo, que dice qué le pidió y qué quedó
+/// pendiente en esa bicicleta, con «No avisarme más» a la vista.
+export const workshopDeliveredPdfV3TemplateName = "taller_entregada_pdf_v3";
+export const workshopMaintenanceTemplateName = "taller_mantencion_v1";
+
 /// El pie de todos los avisos con botón.
 export const workshopNoticeFooter = "Viñabike · Taller de bicicletas";
 
@@ -743,6 +751,61 @@ export const defaultWhatsAppTemplates: TemplateDefinition[] = [
       ],
       serverDocument: "workshop_notice",
     },
+  },
+  {
+    // El mismo comprobante, con la pregunta al final. `{{4}}` es el mes.
+    name: workshopDeliveredPdfV3TemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    body:
+      "Hola {{1}}, gracias por dejar tu {{2}} en nuestras manos. Te dejamos el comprobante del trabajo: el servicio tiene garantía hasta el {{3}}, así que si antes de esa fecha algo no funciona como debería, escríbenos por aquí y lo revisamos.\n\n¿Quieres que te avisemos en {{4}}, cuando le toque la próxima mantención?",
+    examples: ["Camila", "Trek Marlin 7", "21 de noviembre", "mayo"],
+    footer: workshopNoticeFooter,
+    buttons: [
+      { type: "QUICK_REPLY", text: "Sí, avísame" },
+      {
+        type: "URL",
+        text: "Guardar en mi cuenta",
+        url: workshopNoticeClaimUrl,
+        example: workshopNoticeClaimExample,
+      },
+    ],
+    allowCategoryChange: false,
+    header: {
+      format: "DOCUMENT",
+      acceptedContentTypes: ["application/pdf"],
+      sampleFilename: "comprobante_PG-00671.pdf",
+      sampleLines: [
+        "Vinabike - Taller de bicicletas",
+        "Comprobante de entrega PG-00671",
+        "Garantia del servicio hasta el 21 de noviembre",
+      ],
+      serverDocument: "workshop_notice",
+    },
+  },
+  {
+    // El aviso que el cliente pidió. `{{3}}` es lo que se sabe de esa
+    // bicicleta («La última fue en diciembre», y qué quedó pendiente);
+    // `{{4}}`, el horario de atención.
+    name: workshopMaintenanceTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    headerText: "El aviso que nos pediste",
+    body:
+      "Hola {{1}}, nos pediste que te avisáramos cuando a tu {{2}} le tocara mantención, y ya llegó la fecha. {{3}}. Puedes traerla {{4}}. Si prefieres otro momento, respóndenos por aquí.",
+    examples: [
+      "Camila",
+      "Trek Marlin 7",
+      "La última fue en diciembre y quedó pendiente: cadena",
+      "de lunes a viernes de 10:30 a 19:00 y los sábados de 10:30 a 15:30",
+    ],
+    footer: workshopNoticeFooter,
+    buttons: [
+      { type: "QUICK_REPLY", text: "La llevo esta semana" },
+      { type: "QUICK_REPLY", text: "Más adelante" },
+      { type: "QUICK_REPLY", text: "No avisarme más" },
+    ],
+    allowCategoryChange: false,
   },
   {
     // B3.3: un cambio que necesita el sí antes de hacerse. `{{3}}` es lo que

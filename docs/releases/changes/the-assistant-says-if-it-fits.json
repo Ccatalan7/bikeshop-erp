@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "id": "the-assistant-says-if-it-fits",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "El asistente contesta «¿puedo comprar esto?»",
+  "summary": "Mira lo que hay en caja, banco y tarjetas y los pagos que vienen, dice si alcanza y dibuja la cuenta debajo. Antes contestaba con el saldo de los libros, que no sabe del IVA, el arriendo ni los sueldos.",
+  "items": [
+    "También contesta qué hay que pagar y cuánto queda para comprar por semana."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_answer_blocks.dart",
+      "sha256": "15b26af318551ffaecff0a3e6c475ef58c80625f96c17968653f87140d888d7c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_body.dart",
+      "sha256": "2d6dba963c7a3deb850797629605368d8349c8f349c14c2a112e4a676211ca94"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "95e15677acd913071c59b3d8189691e360bdd70d3f36d5b44d41127b8ed2cad9"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "264e652609c1cbf3dea6a0a216af49564220222a05c381558f19452313749fbb"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "ba368d121d23b5629d9f296a71b98c9f29b9b07d4439953051b995182c2a0701"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/answer_pieces.ts",
+      "sha256": "426e33e4e884ec7eee3d4ad8b5d059108117c8381dcbd76d58c3c632e166260b"
+    },
+    {
+      "path": "supabase/migrations/20261218011000_the_assistant_knows_what_is_left.sql",
+      "sha256": "a29498f2a8a783fbe2c6682a728f6c9b3ccd048832cd36c4de284daa893388b1"
+    },
+    {
+      "path": "supabase/migrations/20261218012000_what_will_be_left_is_said_in_thousands.sql",
+      "sha256": "ebf80c4a3e5361fef4139204158065d3cca53c022a52b2262bad8b8dd0a2b1cb"
+    }
+  ]
+}

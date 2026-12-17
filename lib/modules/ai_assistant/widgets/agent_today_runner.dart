@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
+import '../../accounting/models/month_review.dart' show monthCode;
 import '../../accounting/widgets/cash_freight_recorder.dart';
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
@@ -34,7 +35,13 @@ Future<void> runAgentTodayAction(
 
   // Un paso que se canceló en su pregunta, o que falló, no se tomó.
   if (button.action != AgentTodayAction.jobStep) {
-    unawaited(today.mark(item, AgentTodayDecision.acted));
+    unawaited(today.mark(
+      item,
+      // Mirar el mes es todo lo que pide: abierto, sale de la lista.
+      button.action == AgentTodayAction.openMonth
+          ? AgentTodayDecision.done
+          : AgentTodayDecision.acted,
+    ));
   }
   await today.run<void>(item, () async {
     final toolbar = context.read<RightToolbarService>();
@@ -117,6 +124,21 @@ Future<void> runAgentTodayAction(
         if (item.freight case final freight?) {
           await recordCashFreight(context, freight.order);
         }
+      case AgentTodayAction.openBill:
+        if (item.bill case final bill?) {
+          open(Uri(
+            path: '/accounting/available',
+            queryParameters: {'bill': bill.key},
+          ).toString());
+        }
+      case AgentTodayAction.openMonth:
+        open(Uri(
+          path: '/accounting/months',
+          queryParameters: switch (item.month) {
+            final month? => {'month': monthCode(month.mark.month)},
+            null => null,
+          },
+        ).toString());
       case AgentTodayAction.openHere:
       case AgentTodayAction.markPaid:
       case AgentTodayAction.retry:
@@ -167,6 +189,7 @@ Future<void> _completeTask(BuildContext context, AgentTodayItem item) async {
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
+        persist: false,
         content: const Text('Tarea terminada'),
         action: SnackBarAction(
           label: 'Deshacer',
@@ -202,6 +225,7 @@ Future<void> _askUpdate(BuildContext context, AgentTodayItem item) async {
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
+        persist: false,
         content: Text('Tarea para ${app.person}'),
         action: SnackBarAction(
           label: 'Deshacer',
@@ -253,6 +277,7 @@ Future<void> _mark(
     error != null
         ? const SnackBar(content: Text('No se pudo guardar'))
         : SnackBar(
+            persist: false,
             content: Text(switch (decision) {
               AgentTodayDecision.later => 'Para el próximo día',
               AgentTodayDecision.dismissed => 'Fuera de la lista',

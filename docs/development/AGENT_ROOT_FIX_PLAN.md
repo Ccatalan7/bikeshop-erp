@@ -2050,8 +2050,45 @@ corte del día no es a medianoche. Por eso una de cada tres liquidaciones no cal
 grupos de ventas y la comisión se anotó por mes. Arreglo: guardar la tasa por tramo de
 fechas e instrumento, aprendida de los abonos de una sola venta, y la hora de corte.
 
+**R-114 · Once avisos con «Deshacer» de la tabla de trabajos se quedan pegados
+(2026-12-17).** Flutter no cierra solo un aviso que trae una acción: `persist` vale
+`true` cuando `action` no es nula. Tapa la parte de abajo de la pantalla hasta que
+alguien lo toca. Arreglo: `persist: false` en los once de
+`lib/modules/bikeshop/pages/pegas_table_page.dart`, que ese día eran de otro trabajo en
+curso. El resto de la app ya lo tiene y
+`test/unit/snackbar_with_action_closes_alone_test.dart` no deja agregar otro.
+
 ### Cerrado
 
+- 2026-12-17 · **El F29 tenía su propia cuenta del IVA, y estaba mala.** Restaba del
+  débito del mes lo que se había pagado a Tesorería, no arrastraba el crédito que
+  sobraba y decía que vencía el 12. Nadie más la miraba, así que un mes sin pagar no se
+  veía en ninguna parte. → `20261218010000`: `vat_months_internal` es la única cuenta, y
+  la leen el F29, «Disponible» y «Hoy» (`docs/architecture/cash-ahead-contract.md`).
+- 2026-12-17 · Se compraba mirando el saldo del banco de ese día, y lo que venía por
+  pagar no estaba en ninguna parte. → «Disponible» y «Si alcanza» en el pedido
+  (`20261218010000`).
+- 2026-12-17 · **Un mes mostraba un costo de mercadería varias veces mayor que lo
+  vendido.** El stock inicial se había cargado con una cantidad de relleno en algunas
+  fichas y con el precio del paquete en cada pieza de otras; al pasarlas a consumible, ese
+  inventario que nunca existió quedó como gasto de ese mes. Se vio al cuadrar el resultado
+  contra la plata: el informe por cuentas nunca lo mostró, porque cuadra igual. → El dato,
+  con un asiento de regularización contra los resultados de antes, y `20261218013000`:
+  pasar stock a consumible y corregir la bodega van aparte, no como costo de lo vendido.
+- 2026-12-17 · **El IVA de lo cobrado con tarjeta sin factura contaba como vendido.** El
+  banco se lo informa al SII y se paga igual. → `20261218013000`, con la misma cuenta del
+  F29 (`vat_months_internal`).
+- 2026-12-17 · Un mes revisado podía cambiar sin que nadie lo notara. → `month_closings`:
+  guarda las cifras del cierre y muestra qué se anotó después
+  (`docs/architecture/month-review-contract.md`).
+- 2026-12-17 · Había dos cuentas con el mismo nombre para el transporte, y los informes
+  las mostraban como dos gastos distintos. → Unidas en la que usan la categoría y la
+  lectura de boletas. Guardar una línea de gasto rehace su asiento
+  (`trg_expense_lines_change`), con número y fecha de creación nuevos: para cambiar sólo la
+  cuenta se mueven juntas las líneas del gasto y las del asiento con
+  `session_replication_role = replica`, dentro de la misma transacción.
+- 2026-12-17 · Un aviso con «Deshacer» se quedaba pegado sobre la pantalla: 29 lugares
+  de la app. → `persist: false` y una prueba que lo cuida; quedan los de R-114.
 - 2026-12-17 · **La caja se contaba por chat y nada quedaba en el ERP.** El taller decía
   la cifra en un mensaje, nadie la comparaba con el libro y los dos se alejaban; el
   contador que pidieron en agosto no existía. Más de la mitad de los fletes pagados al

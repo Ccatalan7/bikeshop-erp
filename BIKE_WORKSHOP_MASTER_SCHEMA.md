@@ -4634,6 +4634,34 @@ de nombres compuestos.
   `reminders_mode`). Desde entonces la fila es una por trabajo, tipo, canal y
   vez (`occurrence`, en `workshop_customer_notices_once`); todo lo de antes
   es la vez 1.
+- **El aviso de mantención que pide el cliente (20261218015000).** El
+  comprobante de entrega pregunta al final si quiere que le avisen cuando a esa
+  bicicleta le toque la próxima mantención (`taller_entregada_pdf_v3`, con el mes
+  en el texto). Es el mismo mensaje de antes, no uno más, y sólo por una bicicleta:
+  una rueda suelta sale con la `_v2`. «Sí, avísame» queda en
+  `maintenance_reminders`: para cuándo, qué se le preguntó tal cual, cuándo y con
+  qué mensaje lo aceptó. Ése es el permiso; sin él no se le escribe. A la mitad se
+  le ofrece a los cinco meses y a la otra a los siete, siempre igual para el mismo
+  trabajo (`maintenance_on_internal`): comparando los dos grupos se sabe si el
+  aviso sirve, sin dejar a nadie afuera.
+  - Ese día a las 11, en horario del taller, sale `taller_mantencion_v1`
+    (`maintenance_remind_internal`, tipo `maintenance_reminder`): qué pidió, cuándo
+    fue la última y qué quedó pendiente (`bike_pending_work_internal`). «Más
+    adelante» lo corre dos meses; «No avisarme más», o decirlo en el chat con sus
+    palabras, lo termina y no se vuelve a preguntar en un año.
+  - Con la bicicleta en el taller no sale, y al entregarla de nuevo la fecha se
+    cuenta desde ahí. Sin celular o con los avisos apagados en su cuenta, se cierra
+    con su motivo.
+  - Las respuestas las lee un disparador de `messages` (`maintenance_answer_v1`),
+    que sólo mira textos cortos de WhatsApp y nunca impide guardar el mensaje.
+  - Quien lo pide en el mesón se anota en la ficha de la bicicleta
+    (`set_bike_maintenance_reminder_v1`), a los seis meses de la última entrega.
+  - Entre que se pide y se manda pasan meses: la cuenta de quien creó el trabajo
+    puede ya no estar activa. `workshop_notice_actor_internal` usa entonces la de
+    administración más antigua del taller; antes el aviso, de cualquier tipo, se
+    perdía con `no_actor`.
+  - Nace apagado: `company_settings.maintenance_reminder` dice `on`, o una lista de
+    números para probarlo.
 - **El calendario del taller (R-48, 20261209214700).** `workshop_calendar_days`
   guarda, por taller, sus días cerrados y los feriados que trabaja
   (`closed = false`). Cada feriado de `chile_public_holidays` entra solo a
@@ -5924,6 +5952,13 @@ Lo que aporta Claude es lo que ya leyó en los chats.
   y después no salió ningún comprobante. La primera versión, que sólo miraba si
   el pedido figuraba sin pagar, habría pedido transferir uno ya pagado. Lo ve
   quien dice `company_settings.agent_today_owner`; sin elegir, todo el equipo.
+- **Los pagos** (`agent_today_bills_internal`, `20261218010000`) son para quien
+  manda: lo que vence en cinco días y lo que venció sin que aparezca pagado. Una
+  fila abierta no se da por hecha: sale cuando el pago aparece en el libro o
+  alguien dice de dónde salió (`docs/architecture/cash-ahead-contract.md`).
+- **El mes que cerró** (`agent_today_month_internal`, `20261218013000`) también es
+  para quien manda: cuánto quedó y cuánto el anterior, hasta veinte días. Abrirlo lo
+  saca de la lista (`docs/architecture/month-review-contract.md`).
 
 **Tres tablas**, sin acceso directo desde la app y fuera del respaldo:
 

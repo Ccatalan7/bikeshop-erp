@@ -45,6 +45,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         BrandFormPage,
         BrandListPage,
         BrandPage,
+        CashAheadPage,
         CashCountPage,
         CashPage,
         CategoryFormPage,
@@ -86,6 +87,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         LoginScreen,
         MechanicJobFormPage,
         MedicalLeavesPage,
+        MonthReviewPage,
         MyProfilePage,
         NavigationManagementPage,
         NiimbotSettingsPage,
@@ -1605,6 +1607,26 @@ class AppRouter {
             context,
             state,
             () => erp.BankReconciliationPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/accounting/available',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.CashAheadPage(
+              openBill: state.uri.queryParameters['bill'],
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/accounting/months',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.MonthReviewPage(
+              month: state.uri.queryParameters['month'],
+            ),
           ),
         ),
         GoRoute(

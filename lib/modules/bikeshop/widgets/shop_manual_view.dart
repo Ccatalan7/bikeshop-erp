@@ -112,6 +112,7 @@ class _ShopManualViewState extends State<ShopManualView>
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
+        persist: false,
         content: Text(message),
         duration: const Duration(seconds: 8),
         action: undo == null

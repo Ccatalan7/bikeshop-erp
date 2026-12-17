@@ -324,6 +324,53 @@ void main() {
         reason: 'abrirla no es haberla contado');
   });
 
+  testWidgets('un pago abre la cuenta con ese pago listo', (tester) async {
+    service.items = [
+      {
+        'key': 'bill:vat:2026-10',
+        'kind': 'bill_unclear',
+        'group': 'calm',
+        'audience': 'owner',
+        'bill': {
+          'key': 'vat:2026-10',
+          'kind': 'vat',
+          'title': 'IVA de octubre',
+          'amount': 20000,
+          'on': '2026-11-20',
+          'estimated': true,
+        },
+      },
+    ];
+    await pump(tester);
+    expect(find.text('IVA de octubre'), findsOneWidget);
+    await tester.tap(find.text('Ya se pagó'));
+    await tester.pumpAndSettle();
+    expect(workspaces.opened, ['/accounting/available?bill=vat%3A2026-10']);
+    expect(find.text('IVA de octubre'), findsOneWidget,
+        reason: 'abrirlo no es haberlo pagado');
+  });
+
+  testWidgets('«Ver» abre el mes que cerró y lo saca de la lista',
+      (tester) async {
+    service.items = [
+      {
+        'key': 'month:2026-11',
+        'kind': 'month_review',
+        'group': 'calm',
+        'audience': 'owner',
+        'month': {'month': '2026-11', 'result': 170000, 'before': 236000},
+      },
+    ];
+    await pump(tester);
+    expect(find.text('Noviembre cerró'), findsOneWidget);
+    await tester.tap(find.text('Ver'));
+    await tester.pumpAndSettle();
+    expect(workspaces.opened, ['/accounting/months?month=2026-11']);
+    expect(service.marks, ['done month:2026-11']);
+    expect(find.text('Noviembre cerró'), findsNothing,
+        reason: 'mirarlo es todo lo que pide');
+  });
+
   testWidgets('lo hecho dice con qué dato, y se puede volver a abrir',
       (tester) async {
     service.done = [

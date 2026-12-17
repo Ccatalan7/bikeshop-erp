@@ -4,8 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/services/right_toolbar_service.dart';
+import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
+import '../../accounting/models/cash_ahead.dart';
+import '../../accounting/services/cash_ahead_service.dart';
+import '../../accounting/services/cash_count_service.dart';
+import '../../accounting/widgets/cash_ahead_bars.dart';
+import '../../accounting/widgets/purchase_budget.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../purchases/services/stock_needs_controller.dart';
 import '../../purchases/widgets/stock_order_actions.dart';
@@ -146,9 +152,9 @@ class AIAssistantMessagePiece extends StatelessWidget {
   }
 }
 
-/// Lo que se lee en vivo: el pedido por proveedor y la lista de «Hoy». Muestra
-/// lo de ahora, no lo de cuando se contestó; por eso, bajo una respuesta
-/// anterior queda en un renglón que se abre.
+/// Lo que se lee en vivo: el pedido por proveedor, la lista de «Hoy» y cuánto
+/// queda para comprar. Muestra lo de ahora, no lo de cuando se contestó; por eso,
+/// bajo una respuesta anterior queda en un renglón que se abre.
 class AIAssistantLivePieceView extends StatefulWidget {
   const AIAssistantLivePieceView({
     super.key,
@@ -156,7 +162,7 @@ class AIAssistantLivePieceView extends StatefulWidget {
     required this.latest,
   });
 
-  final AIAssistantLivePiece piece;
+  final AIAssistantAnswerLivePiece piece;
   final bool latest;
 
   @override
@@ -171,13 +177,15 @@ class _AIAssistantLivePieceViewState extends State<AIAssistantLivePieceView> {
   Widget build(BuildContext context) {
     if (widget.latest || _opened) {
       return AISurface(
-        child: switch (widget.piece) {
+        child: switch (widget.piece.piece) {
           AIAssistantLivePiece.today => AgentTodayPeek(
               onSeeAll: () => context
                   .read<RightToolbarService>()
                   .selectAssistantTab(AssistantTab.today),
             ),
           AIAssistantLivePiece.order => const AIAssistantOrderPiece(),
+          AIAssistantLivePiece.funds =>
+            AIAssistantFundsPiece(amount: widget.piece.amount),
         },
       );
     }
@@ -195,9 +203,10 @@ class _AIAssistantLivePieceViewState extends State<AIAssistantLivePieceView> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  switch (widget.piece) {
+                  switch (widget.piece.piece) {
                     AIAssistantLivePiece.today => 'Hoy',
                     AIAssistantLivePiece.order => 'Pedido por proveedor',
+                    AIAssistantLivePiece.funds => 'Disponible',
                   },
                   style: TextStyle(
                     fontSize: 13.6,
@@ -257,30 +266,10 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
 
   Widget _build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final quiet = TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant);
     if (_controller.needs == null) {
-      final failed = _controller.error != null;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: _inset),
-        child: SizedBox(
-          height: 52,
-          child: Row(
-            children: <Widget>[
-              if (failed)
-                Expanded(child: Text('El pedido no cargó', style: quiet))
-              else
-                const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              if (failed)
-                TextButton(
-                  onPressed: () => unawaited(_controller.load()),
-                  child: const Text('Reintentar'),
-                ),
-            ],
-          ),
-        ),
+      return _PieceWaiting(
+        failed: _controller.error == null ? null : 'El pedido no cargó',
+        onRetry: () => unawaited(_controller.load()),
       );
     }
     final orders = <StockOrder>[
@@ -321,35 +310,189 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
             onWrite: () => unawaited(writeStockOrder(order)),
             onOrdered: () => unawaited(markStockOrdered(order)),
           ),
-        Container(
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(color: VinabikeThemeRoles.of(context).hairline),
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: _inset - 8,
-            vertical: 4,
-          ),
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () => context
-                .read<RightToolbarService>()
-                .openTool(ToolbarTool.purchases),
-            style: TextButton.styleFrom(
-              minimumSize:
-                  Size(0, MediaQuery.sizeOf(context).width < 900 ? 48 : 34),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              textStyle: Theme.of(context)
-                  .textTheme
-                  .labelLarge
-                  ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-            child: const Text('Ver todo en Compras'),
-          ),
+        _PieceFooter(
+          label: 'Ver todo en Compras',
+          onPressed: () => context
+              .read<RightToolbarService>()
+              .openTool(ToolbarTool.purchases),
         ),
       ],
     );
   }
+}
+
+/// Cuánto queda para comprar y, si preguntaron por una compra, si alcanza: la
+/// misma cuenta y las mismas barras de Contabilidad › Disponible.
+class AIAssistantFundsPiece extends StatefulWidget {
+  const AIAssistantFundsPiece({super.key, this.amount, this.service});
+
+  final int? amount;
+
+  /// Costura de prueba.
+  final CashAheadService? service;
+
+  @override
+  State<AIAssistantFundsPiece> createState() => _AIAssistantFundsPieceState();
+}
+
+class _AIAssistantFundsPieceState extends State<AIAssistantFundsPiece> {
+  late final CashAheadService _service = widget.service ?? CashAheadService();
+  CashAhead? _ahead;
+  bool _failed = false;
+  int? _week;
+
+  @override
+  void initState() {
+    super.initState();
+    CashCountService.changes.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    CashCountService.changes.removeListener(_load);
+    super.dispose();
+  }
+
+  void _load() => unawaited(_read());
+
+  Future<void> _read() async {
+    if (_failed) setState(() => _failed = false);
+    try {
+      final ahead = await _service.load();
+      if (mounted) setState(() => _ahead = ahead);
+    } catch (error) {
+      debugPrint('[Ahead] piece not loaded: $error');
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ahead = _ahead;
+    if (ahead == null) {
+      return _PieceWaiting(
+        failed: _failed ? 'Disponible no cargó' : null,
+        onRetry: _load,
+      );
+    }
+    final amount = widget.amount ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (ahead.weeks.isEmpty)
+          const SizedBox(height: 4)
+        else ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AISurface.inset, 13, AISurface.inset, 16),
+            child: AheadBudgetSummary(
+              ahead: ahead,
+              amount: amount,
+              label: 'Una compra de',
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AISurface.inset, 0, AISurface.inset, 14),
+            child: AheadBars(
+              ahead: ahead,
+              spend: amount,
+              selected: _week,
+              touch: true,
+              onPick: (index) =>
+                  setState(() => _week = _week == index ? null : index),
+            ),
+          ),
+          if (_week case final index? when index < ahead.weeks.length)
+            AheadWeekDetail(ahead: ahead, index: index, spend: amount),
+        ],
+        _PieceFooter(
+          label: 'Ver todo en Disponible',
+          onPressed: () => unawaited(context
+              .read<WorkspaceManager>()
+              .pushActiveWorkspace<void>('/accounting/available')),
+        ),
+      ],
+    );
+  }
+}
+
+/// Mientras una pieza carga, o si no cargó.
+class _PieceWaiting extends StatelessWidget {
+  const _PieceWaiting({required this.failed, required this.onRetry});
+
+  final String? failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = failed;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AISurface.inset),
+      child: SizedBox(
+        height: 52,
+        child: Row(
+          children: <Widget>[
+            if (text == null)
+              const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else ...<Widget>[
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text('Reintentar'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Al pie de una pieza: su pantalla completa.
+class _PieceFooter extends StatelessWidget {
+  const _PieceFooter({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: VinabikeThemeRoles.of(context).hairline),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AISurface.inset - 8,
+          vertical: 4,
+        ),
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            minimumSize:
+                Size(0, MediaQuery.sizeOf(context).width < 900 ? 48 : 34),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            textStyle: Theme.of(context)
+                .textTheme
+                .labelLarge
+                ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          child: Text(label),
+        ),
+      );
 }

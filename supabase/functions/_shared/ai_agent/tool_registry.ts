@@ -1011,6 +1011,21 @@ const businessResultSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
+const availableFundsSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    spend: {
+      type: ["integer", "null"],
+      minimum: 1,
+      maximum: 99_999_999,
+      description:
+        "El monto de la compra o el gasto que preguntan, en pesos y con IVA. null si no preguntan por uno.",
+    },
+  },
+  required: ["spend"],
+  additionalProperties: false,
+};
+
 const cutBusinessSchema: StrictJsonSchema = {
   type: "object",
   properties: {
@@ -1606,7 +1621,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "analyze_business_result",
-      "Si el negocio gana o pierde plata, mes a mes. Es lo PRIMERO para un análisis financiero, «cómo va el negocio», «estoy ganando plata», «cuánto quedó» y cualquier conclusión sobre la plata: ninguna otra herramienta resta el arriendo y los sueldos. Cada fila es un mes, del más nuevo al más viejo: `invoiced` lo vendido con IVA, `collected` lo cobrado, `netSales` lo vendido sin IVA, `goodsCost` lo que costó la mercadería, `rent`, `wages`, `otherExpenses` y `result`, lo que quedó. partial=true es el mes que va corriendo, hasta `through`, con el arriendo de esos días. rentSource y wagesSource dicen de dónde salen: booked, de los libros; estimated, nadie los ha anotado y van calculados con el último arriendo y con las horas marcadas (dilo en pocas palabras: «con arriendo y sueldos estimados»); unknown, no hay cómo saberlo, y entonces no digas cuánto ganó. `stockCorrections` son ajustes de la bodega: no son plata de ese mes y no van en `result`. La primera fila trae además: invoicedSamePointLastMonth y collectedSamePointLastMonth, lo vendido y lo cobrado del mes anterior a la misma altura; bankStatementThrough, hasta qué día llega la última cartola cargada, y unbookedCosts, el arriendo y los sueldos que faltan en los libros: con una cartola de hace más de un mes, nadie puede decir cuánta plata hay; lastCardDepositOn y cardDepositsPending, el último depósito de la máquina de tarjetas que alguien anotó y lo que falta anotar: si es de hace semanas, lo más probable es que ya esté en el banco; owedByBikesInWorkshop, la parte de lo por cobrar que es de bicis que siguen en el taller; quotesAwaiting y quotesAwaitingAmount, los presupuestos que de verdad esperan al cliente; idleStockProducts e idleStockCost, lo que lleva más de un año sin venderse.",
+      "Si el negocio gana o pierde plata, mes a mes. Es lo PRIMERO para un análisis financiero, «cómo va el negocio», «estoy ganando plata», «cuánto quedó» y cualquier conclusión sobre la plata: ninguna otra herramienta resta el arriendo y los sueldos. Cada fila es un mes, del más nuevo al más viejo: `invoiced` lo vendido con IVA, `collected` lo cobrado, `netSales` lo vendido sin IVA (tampoco el de lo cobrado con tarjeta sin factura, que se paga igual), `goodsCost` lo que costó la mercadería, `rent`, `wages`, `otherExpenses` y `result`, lo que quedó. partial=true es el mes que va corriendo, hasta `through`, con el arriendo de esos días. rentSource y wagesSource dicen de dónde salen: booked, de los libros; estimated, nadie los ha anotado y van calculados con el último arriendo y con las horas marcadas (dilo en pocas palabras: «con arriendo y sueldos estimados»); unknown, no hay cómo saberlo, y entonces no digas cuánto ganó. `stockCorrections` son ajustes de la bodega (conteos, stock que pasó a consumible, correcciones de costo): no son de lo vendido ese mes y no van en `result`. Cada mes se abre por dentro, con lo que falta para creerle, en Contabilidad › Resultado del mes. La primera fila trae además: invoicedSamePointLastMonth y collectedSamePointLastMonth, lo vendido y lo cobrado del mes anterior a la misma altura; bankStatementThrough, hasta qué día llega la última cartola cargada, y unbookedCosts, el arriendo y los sueldos que faltan en los libros: con una cartola de hace más de un mes, nadie puede decir cuánta plata hay; lastCardDepositOn y cardDepositsPending, el último depósito de la máquina de tarjetas que alguien anotó y lo que falta anotar: si es de hace semanas, lo más probable es que ya esté en el banco; owedByBikesInWorkshop, la parte de lo por cobrar que es de bicis que siguen en el taller; quotesAwaiting y quotesAwaitingAmount, los presupuestos que de verdad esperan al cliente; idleStockProducts e idleStockCost, lo que lleva más de un año sin venderse.",
       businessResultSchema,
       accountingRead,
     ),
@@ -1617,8 +1632,14 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
       operationalRead,
     ),
     readTool(
+      "check_available_funds",
+      "Cuánta plata hay de verdad, qué pagos vienen y cuánto se puede comprar. Es lo PRIMERO para «cuánta plata tengo», «puedo comprar esto», «alcanza para…», «cuánto puedo gastar», «qué hay que pagar» y «cuándo vence el IVA». `total` es caja, banco y tarjetas que el banco todavía no abona: cash, la caja, contada el cashCountedOn; bank, la cartola hasta bankStatementThrough más lo que el ERP anotó después. takenToBankNotArrived salió de la caja para el banco y no ha llegado: no va en total. `weeklyPurchases` es lo que se puede comprar cada semana hasta `through` sin quedar bajo una semana de sueldos (weeklyWages): ya descuenta los sueldos, lo que viene y los demás gastos, y cuenta lo que suele entrar; usualWeeklyPurchases es lo que se compra en promedio. shortBy: lo que falta aunque no se compre nada. `season`: mes|por ciento que vende distinto de ahora. `coming`: fecha|pago|monto|estimado. `notSeenPaid`: venció y no aparece pagado; puede haberlo pagado otra persona, así que pregúntalo y no lo des por deuda. Con `spend` dice cómo queda: spendState enough, alcanza, y weeklyPurchasesAfterSpend queda para las semanas que siguen; tight, baja de una semana de sueldos; short, no alcanza. spendLeaves es lo que quedaría el spendLeavesOn, el día más justo.",
+      availableFundsSchema,
+      accountingRead,
+    ),
+    readTool(
       "analyze_cash_and_receivables",
-      "Cobranza: responde «cuánto me deben», «a quién le cobro primero», «qué está vencido» y cualquier pregunta sobre saldos pendientes. Devuelve cada factura por cobrar con su saldo y si está vencida, por vencer o sin fecha, así que NO hace falta combinarla con search_sales_invoices —esa trae las más recientes aunque estén pagadas y ensucia la respuesta con saldos cero—. Analiza además el saldo contable de caja y banco (bookLiquidFundsBalance) y, aparte, lo cobrado con tarjeta que la máquina todavía no figura depositando (fundsToReceiveBalance): no los sumes como plata disponible. Son saldos del libro, no del banco: con ellos no se puede decir si la caja está bien ni mal (para eso, analyze_business_result). Lo que cobran los trabajos del taller ya va dentro de receivablesTotal: no lo sumes aparte.",
+      "Cobranza: responde «cuánto me deben», «a quién le cobro primero», «qué está vencido» y cualquier pregunta sobre saldos pendientes. Devuelve cada factura por cobrar con su saldo y si está vencida, por vencer o sin fecha, así que NO hace falta combinarla con search_sales_invoices —esa trae las más recientes aunque estén pagadas y ensucia la respuesta con saldos cero—. Analiza además el saldo contable de caja y banco (bookLiquidFundsBalance) y, aparte, lo cobrado con tarjeta que la máquina todavía no figura depositando (fundsToReceiveBalance): no los sumes como plata disponible. Son saldos del libro, no del banco: con ellos no se puede decir si la caja está bien ni mal (para eso, analyze_business_result) ni cuánta plata hay (para eso, check_available_funds). Lo que cobran los trabajos del taller ya va dentro de receivablesTotal: no lo sumes aparte.",
       cashAndReceivablesSchema,
       accountingRead,
     ),

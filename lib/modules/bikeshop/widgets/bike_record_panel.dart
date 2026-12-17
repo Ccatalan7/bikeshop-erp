@@ -40,6 +40,7 @@ import '../services/workshop_command_notices.dart';
 import '../services/workshop_command_outbox.dart';
 import 'bike_measurement_timeline.dart';
 import 'bike_module_style.dart';
+import 'bike_maintenance_reminder_row.dart';
 import 'bike_pending_work_block.dart';
 import 'bike_silhouette.dart';
 import 'bike_system_controller.dart';
@@ -395,6 +396,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         if (!mounted) return null;
         setState(() => _editBusy = false);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          persist: false,
           content: const Text(
             'Esta bici tiene un guardado sin respuesta del servidor en este '
             'equipo. Reenvíalo antes de editarla, para no guardar encima de '
@@ -2304,8 +2306,16 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       children: [
         if (filter != null)
           _buildSystemMemory(context, history, filter)
-        else
+        else ...[
+          if (widget.snapshot.bike.id case final bikeId?)
+            BikeMaintenanceReminderRow(
+              key: ValueKey('bike-maintenance-$bikeId'),
+              bikeId: bikeId,
+              compact: narrow,
+              now: widget.today,
+            ),
           _buildPendingWork(context, narrow: narrow),
+        ],
         for (final visit in visits)
           Padding(
             padding: const EdgeInsets.only(bottom: 18),

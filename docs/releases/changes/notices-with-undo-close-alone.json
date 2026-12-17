@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "notices-with-undo-close-alone",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Los avisos con «Deshacer» se cierran solos",
+  "summary": "Quedaban pegados sobre la parte de abajo de la pantalla hasta que alguien los tocara. Ahora se van a los pocos segundos.",
+  "items": [
+    "Cambia en trabajos, facturas, compras, pedidos web, etiquetas y mensajes. Falta la tabla de trabajos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "b0cb6b309302512f92d43304707f4ec73ae518b709c83b2a36d5d68d95f055ec"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "a9628f9b96e50c481b99eb8f2ba12fb448722dc66f8543c293cf9a3c986c3eab"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_form_page.dart",
+      "sha256": "83c18dab1edf0a0654e04bb5eb913351aa63dd06b6268331a3bc9dc106e392e7"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "ab827d55e50c97d0588bbafc68761f9ad2514510d4633eb33359c85c7c88ccd9"
+    },
+    {
+      "path": "lib/modules/label_printer/label_printer_page.dart",
+      "sha256": "822150c619f173f762d93c65c188e0934dd1be938b17eda84570d97897841d60"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_detail_page.dart",
+      "sha256": "7b43425d1ce9c00fa0137b594478e3fa46f57dd27907db4017398fe74f9969e8"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_attachment_viewer.dart",
+      "sha256": "0698001523e918d5172324ecb9e9d6a449af93191d88ef1ef94745d93b2431ce"
+    }
+  ]
+}

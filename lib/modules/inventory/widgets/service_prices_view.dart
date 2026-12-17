@@ -194,6 +194,7 @@ class _ServicePricesViewState extends State<ServicePricesView>
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
+        persist: false,
         content: Text(message),
         duration: Duration(seconds: seconds),
         action: undo == null

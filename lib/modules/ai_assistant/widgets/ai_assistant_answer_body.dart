@@ -151,8 +151,8 @@ class _AIAssistantAnswerBodyState extends State<AIAssistantAnswerBody> {
               onAsk: widget.onAsk,
             ),
           ));
-        case AIAssistantAnswerLivePiece(:final piece):
-          add(AIAssistantLivePieceView(piece: piece, latest: widget.latest));
+        case AIAssistantAnswerLivePiece():
+          add(AIAssistantLivePieceView(piece: block, latest: widget.latest));
         case AIAssistantAnswerMessage():
           add(AIAssistantMessagePiece(message: block));
         case AIAssistantAnswerOptions():

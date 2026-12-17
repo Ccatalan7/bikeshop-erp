@@ -716,6 +716,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     final label = sale.number.isEmpty ? 'La venta' : 'La venta ${sale.number}';
     messenger.showSnackBar(
       SnackBar(
+        persist: false,
         content: Text('$label que estabas armando ya quedó guardada.'),
         duration: const Duration(seconds: 10),
         action: SnackBarAction(

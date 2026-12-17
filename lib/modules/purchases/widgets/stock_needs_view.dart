@@ -11,6 +11,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_overlay_surfaces.dart';
 import '../../../shared/widgets/vb_search_field.dart';
 import '../../../shared/widgets/vb_view_tabs.dart';
+import '../../accounting/widgets/purchase_budget.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../inventory/services/inventory_service.dart';
 import '../models/stock_need.dart';
@@ -264,6 +265,12 @@ class _StockNeedsViewState extends State<StockNeedsView>
           onQuantity: _controller.setQuantity,
           onWrite: writeStockOrder,
           onOrdered: markStockOrdered,
+          budget: PurchaseBudget(
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
+            // El pedido se arma en neto; lo que sale de la cuenta lleva IVA.
+            amount: (StockOrderPanel.netOf(orders) * 1.19).round(),
+            onOpen: () => unawaited(_push('/accounting/available')),
+          ),
         );
         if (!beside && _showsOrder) {
           return Column(

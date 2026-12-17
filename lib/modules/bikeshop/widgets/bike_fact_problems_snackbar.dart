@@ -12,6 +12,7 @@ void showBikeFactProblems(BuildContext context, List<String> problems) {
   if (messenger == null) return;
   messenger.showSnackBar(
     SnackBar(
+      persist: false,
       content: Text(problems.join(' ')),
       action: SnackBarAction(label: 'Entendido', onPressed: () {}),
     ),

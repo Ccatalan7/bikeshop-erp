@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../accounting/models/cash_ahead.dart' show CashBill;
+import '../../accounting/models/month_review.dart' show MonthMark;
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
@@ -97,6 +99,15 @@ enum AgentTodayKind {
 
   /// Un flete que se pagó al recibir y nadie anotó.
   freightPay('freight_pay'),
+
+  /// Un pago que vence en estos días: el IVA, el arriendo, uno agregado.
+  billDue('bill_due'),
+
+  /// Uno que venció y no aparece pagado en ninguna parte.
+  billUnclear('bill_unclear'),
+
+  /// El mes que cerró: cuánto quedó.
+  monthReview('month_review'),
 
   /// Una parte de la lista que no se pudo leer.
   sourceDown('source_down');
@@ -669,6 +680,24 @@ class AgentTodayFreight {
   }
 }
 
+/// El mes que cerró, con lo que había quedado el anterior.
+@immutable
+class AgentTodayMonth {
+  const AgentTodayMonth({required this.mark, this.before});
+
+  final MonthMark mark;
+  final int? before;
+
+  static AgentTodayMonth? fromMap(Object? raw) {
+    final mark = MonthMark.fromMap(raw);
+    if (mark == null || raw is! Map) return null;
+    return AgentTodayMonth(
+      mark: mark,
+      before: _number(raw['before'])?.round(),
+    );
+  }
+}
+
 /// Un pedido de la tienda, o un precio que alguien pidió ahí.
 @immutable
 class AgentTodayWeb {
@@ -826,6 +855,8 @@ class AgentTodayItem {
     this.app,
     this.cash,
     this.freight,
+    this.bill,
+    this.month,
     this.count = 0,
     this.since,
     this.source,
@@ -880,6 +911,10 @@ class AgentTodayItem {
   final AgentTodayApp? app;
   final AgentTodayCash? cash;
   final AgentTodayFreight? freight;
+
+  /// Un pago que viene, o uno que no aparece pagado.
+  final CashBill? bill;
+  final AgentTodayMonth? month;
 
   /// Cuántas junta la fila (tareas viejas).
   final int count;
@@ -941,6 +976,8 @@ class AgentTodayItem {
       app: AgentTodayApp.fromMap(raw['app']),
       cash: AgentTodayCash.fromMap(raw['cash']),
       freight: AgentTodayFreight.fromMap(raw['freight']),
+      bill: CashBill.fromMap(raw['bill']),
+      month: AgentTodayMonth.fromMap(raw['month']),
       count: count,
       since: _instant(raw['since']),
       source: _text(raw['source']),

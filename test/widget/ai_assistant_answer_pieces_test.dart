@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/accounting/services/cash_count_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_destination.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
@@ -36,6 +37,7 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/ai_assistant_session_harness.dart';
 import '../support/fake_agent_today_service.dart';
+import '../support/fake_cash_ahead_service.dart';
 import '../support/fake_stock_needs_service.dart';
 import '../support/real_fonts.dart';
 
@@ -268,6 +270,81 @@ void main() {
     expect(service.commands.single, startsWith('ask norte'));
     expect(service.commands.single, contains('×9'));
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('si alcanza, con las barras de Disponible', (tester) async {
+    final service = FakeCashAheadService();
+    final piece = AIAssistantFundsPiece(amount: 50000, service: service);
+    await pump(tester, piece);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Para comprar a la semana'), findsOneWidget);
+    expect(find.text(r'$41.000'), findsOneWidget);
+    expect(find.text('Una compra de'), findsOneWidget);
+    expect(find.text(r'$50.000'), findsOneWidget);
+    expect(find.textContaining(r'quedan $32.000 a la semana'), findsOneWidget);
+    expect(find.text(r'Con la compra de $50.000 y $32.000 por semana'),
+        findsOneWidget);
+
+    // Una barra dice de qué sale, y se cierra al tocarla de nuevo.
+    final week = find.byKey(const ValueKey('ahead-week-20 dic'));
+    await tester.tap(week);
+    await tester.pumpAndSettle();
+    expect(find.text('Al empezar'), findsOneWidget);
+    expect(find.text('Compras'), findsOneWidget);
+    await tester.tap(week);
+    await tester.pumpAndSettle();
+    expect(find.text('Al empezar'), findsNothing);
+    expect(find.text('Ver todo en Disponible'), findsOneWidget);
+
+    // Lo que se anota en otra parte se ve aquí.
+    service.raw = cashAheadRaw()..['budget'] = 38000;
+    CashCountService.changes.value++;
+    await tester.pumpAndSettle();
+    expect(find.text(r'$38.000'), findsOneWidget);
+  });
+
+  testWidgets('sin una compra dice cuánto queda, y si no carga se reintenta',
+      (tester) async {
+    final service = FakeCashAheadService()..loadFailure = Exception('sin red');
+    await pump(tester, AIAssistantFundsPiece(service: service));
+    await tester.pumpAndSettle();
+    expect(find.text('Disponible no cargó'), findsOneWidget);
+
+    service.loadFailure = null;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Para comprar a la semana'), findsOneWidget);
+    expect(find.text('Una compra de'), findsNothing);
+    expect(find.text(r'Comprando $41.000 por semana'), findsOneWidget);
+
+    service.raw = cashAheadRaw()
+      ..['budget'] = 0
+      ..['short'] = 60000;
+    CashCountService.changes.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('Falta, sin comprar nada'), findsOneWidget);
+    expect(find.text(r'$60.000'), findsOneWidget);
+  });
+
+  testWidgets('lo disponible cabe en el teléfono, con letra grande y en oscuro',
+      (tester) async {
+    for (final (width, scale) in [(360.0, 1.0), (360.0, 1.6), (430.0, 1.0)]) {
+      await pump(
+        tester,
+        AIAssistantFundsPiece(
+          key: ValueKey('$width-$scale'),
+          amount: 300000,
+          service: FakeCashAheadService(),
+        ),
+        width: width,
+        textScale: scale,
+        brightness: Brightness.dark,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$width × $scale');
+      expect(find.textContaining('No alcanza'), findsOneWidget);
+    }
   });
 
   testWidgets('bajo una respuesta anterior, lo vivo queda en un renglón',

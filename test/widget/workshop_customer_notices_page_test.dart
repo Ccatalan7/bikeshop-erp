@@ -228,6 +228,10 @@ void main() {
     expect(service.created, [
       'taller_presupuesto_pdf_v4',
       'taller_lista_v4',
+      // El comprobante que pregunta por la próxima mantención, y ese aviso
+      // (20261218015000).
+      'taller_entregada_pdf_v3',
+      'taller_mantencion_v1',
       'taller_entregada_v2',
     ]);
   });

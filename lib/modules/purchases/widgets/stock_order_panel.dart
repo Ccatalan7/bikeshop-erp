@@ -19,6 +19,7 @@ class StockOrderPanel extends StatelessWidget {
     required this.onWrite,
     required this.onOrdered,
     this.showTitle = true,
+    this.budget,
   });
 
   final List<StockOrder> orders;
@@ -31,6 +32,9 @@ class StockOrderPanel extends StatelessWidget {
   /// Ya se pidió, en su portal o por otro lado.
   final ValueChanged<StockOrder> onOrdered;
   final bool showTitle;
+
+  /// Si alcanza para este pedido, debajo del título.
+  final Widget? budget;
 
   static double netOf(List<StockOrder> orders) =>
       orders.fold(0, (sum, order) => sum + order.net);
@@ -66,6 +70,7 @@ class StockOrderPanel extends StatelessWidget {
               ],
             ),
           ),
+        if (budget case final budget?) budget,
         if (orders.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 24, 22, 0),

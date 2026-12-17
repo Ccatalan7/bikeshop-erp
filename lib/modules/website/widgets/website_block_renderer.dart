@@ -4098,6 +4098,7 @@ class _ProductsBlockWidgetState extends State<_ProductsBlockWidget> {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          persist: false,
           content: Text('${product.name} agregado al carrito'),
           action: widget.onNavigate == null
               ? null

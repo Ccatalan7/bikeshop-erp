@@ -1,7 +1,7 @@
 /// La respuesta del asistente separada en lo que se dibuja distinto: texto en
 /// Markdown, tablas (R-86, 2026-12-14) y las piezas que trae dentro —opciones
 /// para tocar, dibujos, una cuenta con supuestos, un mensaje para el cliente,
-/// el pedido y la lista de «Hoy»— (2026-12-16).
+/// el pedido, la lista de «Hoy» y cuánto queda para comprar— (2026-12-16).
 ///
 /// Una pieza es un bloque cercado con su nombre. El servidor sólo las manda a
 /// la app que dice conocerlas ([aiAssistantAnswerPieces]).
@@ -29,6 +29,7 @@ const List<String> aiAssistantAnswerPieces = <String>[
   'mensaje',
   'pedido',
   'hoy',
+  'disponible',
 ];
 
 @immutable
@@ -97,12 +98,15 @@ class AIAssistantAnswerMessage extends AIAssistantAnswerBlock {
 }
 
 /// Lo que la app dibuja en vivo, con los mismos botones de su pantalla.
-enum AIAssistantLivePiece { order, today }
+enum AIAssistantLivePiece { order, today, funds }
 
 class AIAssistantAnswerLivePiece extends AIAssistantAnswerBlock {
-  const AIAssistantAnswerLivePiece(this.piece);
+  const AIAssistantAnswerLivePiece(this.piece, {this.amount});
 
   final AIAssistantLivePiece piece;
+
+  /// La compra por la que se preguntó, en lo disponible.
+  final int? amount;
 }
 
 /// Un corte del negocio, dibujado en la forma que eligió el asistente.
@@ -254,7 +258,7 @@ List<AIAssistantAnswerBlock> parseAIAssistantAnswer(
 }
 
 final RegExp _pieceFence = RegExp(
-  r'^\s*```\s*(opciones|gr[aá]fico|dibujo|simulador|mensaje|pedido|hoy)\s*$',
+  r'^\s*```\s*(opciones|gr[aá]fico|dibujo|simulador|mensaje|pedido|hoy|disponible)\s*$',
   caseSensitive: false,
 );
 final RegExp _fenceEnd = RegExp(r'^\s*```\s*$');
@@ -273,6 +277,12 @@ AIAssistantAnswerBlock? _piece(String name, List<String> body) {
       return const AIAssistantAnswerLivePiece(AIAssistantLivePiece.order);
     case 'hoy':
       return const AIAssistantAnswerLivePiece(AIAssistantLivePiece.today);
+    case 'disponible':
+      final amount = int.tryParse(body.join().trim());
+      return AIAssistantAnswerLivePiece(
+        AIAssistantLivePiece.funds,
+        amount: amount != null && amount > 0 ? amount : null,
+      );
     case 'dibujo':
       return switch (parseAssistantDrawing(body.join('\n'))) {
         final AssistantDrawing drawing => AIAssistantAnswerDrawing(drawing),

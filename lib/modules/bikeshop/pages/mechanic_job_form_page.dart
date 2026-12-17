@@ -10027,6 +10027,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        persist: false,
         content: Text(problem ?? success!),
         backgroundColor:
             problem == null ? Colors.green : Colors.orange.shade800,
@@ -20161,6 +20162,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             action.step == JobStepCode.adjustQuote)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: const Text('Cambios sin guardar'),
           action: _canSaveJob
               ? SnackBarAction(label: 'Guardar', onPressed: _saveJob)
@@ -20268,6 +20270,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (_inlineDraftHasUnsavedChanges) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: const Text('Cambios sin guardar'),
           action: _canSaveJob
               ? SnackBarAction(label: 'Guardar', onPressed: _saveJob)
@@ -20533,6 +20536,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (_inlineDraftHasUnsavedChanges) {
       messenger.showSnackBar(
         SnackBar(
+          persist: false,
           content: const Text('Cambios sin guardar'),
           action: _canSaveJob
               ? SnackBarAction(label: 'Guardar', onPressed: _saveJob)

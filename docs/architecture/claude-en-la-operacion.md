@@ -18,7 +18,7 @@ vez; el siguiente no parte hasta que el anterior pase su examen.
 | 1 | El comprador | Un pedido por semana calculado por necesidad, y un plan para lo que no se vende | Meses pasados: lo que habría pedido contra lo que se vendió |
 | 2 | Presupuestos | Se revisa antes de enviarlo y lo indispensable queda listo para cuando el cliente duda; lo que se saca queda anotado en la bicicleta | Lo que una persona sacó de cada presupuesto contra lo que Claude habría sacado |
 | 3 | Cuentas | El mes cerrado y explicado | Los meses ya conciliados |
-| 4 | Que vuelvan | Aviso por lo que quedó pendiente, a quien dijo que sí al retirar; listo antes del invierno | Los avisados contra los que no, con sorteo |
+| 4 | Que vuelvan | Aviso de la próxima mantención, a quien dijo que sí al retirar; listo antes del invierno | Los avisados a los cinco meses contra los de siete |
 | 5 | Vitrina | Todo lo que hay, publicado | Lo que hoy tiene stock y no está en la web |
 
 Los mensajes ya están prendidos y se siguen puliendo; no son un módulo.
@@ -92,14 +92,20 @@ resto.
   (leída el 2026-12-16, versión del 23 de septiembre) exige que la persona haya
   aceptado recibir mensajes, y puede limitar un número por quejas. El taller vive
   de ese número: una lista larga de clientes antiguos no se escribe de una vez.
-- **El permiso se pide al entregar**, en el mismo chat y con dos botones. Si el
-  cliente escribió en las últimas 24 horas va como mensaje normal, sin plantilla
-  ni costo. Una plantilla que invita a suscribirse Meta la cobra como publicidad.
-- **El aviso dice qué quedó pendiente** y nada más. En un
-  [ensayo con sorteo](https://docs.iza.org/dp6699.pdf) (Altmann y Traxler, una
-  consulta dental alemana) un aviso simple dobló las horas pedidas en un mes, y
-  agregarle argumentos no sirvió. Es otro rubro: acá se deja un grupo sin avisar
-  para saber si funciona.
+- **El permiso se pide al entregar, en el mismo comprobante** (`20261218015000`,
+  Master Schema «El aviso de mantención que pide el cliente»). Corregido el
+  2026-12-17: aquí decía que iba en un mensaje aparte y que Meta lo cobraría como
+  publicidad. Como pregunta al final del comprobante y sobre esa bicicleta, Meta la
+  recibió como aviso de servicio. Pocos leen el comprobante, así que juntar
+  permisos toma meses: cada entrega sin preguntar no se recupera.
+- **El aviso dice qué pidió, cuándo fue la última y qué quedó pendiente**, y nada
+  más. Lo pendiente solo no alcanza: casi ninguna bicicleta entregada tiene algo
+  anotado. En un [ensayo con sorteo](https://docs.iza.org/dp6699.pdf) (Altmann y
+  Traxler, una consulta dental alemana) un aviso simple dobló las horas pedidas en
+  un mes, y agregarle argumentos no sirvió. Es otro rubro: acá a la mitad se le
+  ofrece a los cinco meses y a la otra a los siete, y se comparan.
+- **Está apagado** hasta que se aprueben los dos textos
+  (`company_settings.maintenance_reminder`).
 - **La ley.** Hoy manda la 19.496, art. 28 B: cada mensaje dice cómo dejar de
   recibirlos y se respeta. La de datos personales (21.719) rige desde el 15 de
   octubre de 2027, por la [21.855](https://www.bcn.cl/leychile/navegar?idNorma=1230520):
@@ -192,12 +198,15 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
-- 2026-12-17 · Cuentas (módulo 3), dos de cuatro partes. La cartola llega sola por
+- 2026-12-17 · Cuentas (módulo 3), las cuatro partes. La cartola llega sola por
   correo y un año quedó conciliado: el libro calza con el banco al peso
   (`bank-reconciliation-contract.md`). La caja se cuenta en el ERP, propone qué
-  parece faltar y lo anota de un toque (`cash-count-contract.md`). Falta: decirle a
-  quien manda cuánto hay, qué viene y cuánto queda para comprar; y el mes cerrado y
-  explicado.
+  parece faltar y lo anota de un toque (`cash-count-contract.md`). «Disponible» dice
+  cuánto hay, qué viene y cuánto queda para comprar por semana; «Hoy» avisa lo que
+  vence y lo que no aparece pagado, y el pedido a proveedores dice si alcanza
+  (`cash-ahead-contract.md`). El asistente contesta «¿puedo comprar esto?» con esa
+  misma cuenta. «Resultado del mes» cierra cada mes solo, dice cuánto quedó y por qué,
+  qué falta para creerle y qué cambió después de cerrarlo (`month-review-contract.md`).
 - 2026-12-16 · Reglas 1, 3 y 4 prendidas en los chats (`20261216080000`,
   Master Schema «Claude en los chats»). Falta que un reclamo quede primero y
   que una promesa («lo reviso y te aviso») se siga aunque el cliente no vuelva a

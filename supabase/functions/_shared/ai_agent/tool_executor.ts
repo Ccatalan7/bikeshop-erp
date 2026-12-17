@@ -70,6 +70,18 @@ const businessResultMonthFields = [
   "wagesSource",
   ...businessResultAmountFields,
 ] as const;
+/// Lo que siempre trae la cuenta de lo disponible, aunque sea cero.
+const availableFundsAmountFields = [
+  "total",
+  "cash",
+  "bank",
+  "cardsToArrive",
+  "takenToBankNotArrived",
+  "weeklyPurchases",
+  "usualWeeklyPurchases",
+  "usualWeeklySales",
+  "weeklyWages",
+] as const;
 /// El estado de los libros: lo trae sólo la primera fila, el mes que corre.
 const businessResultBookFields = [
   "invoicedSamePointLastMonth",
@@ -538,6 +550,26 @@ const toolContracts = {
       p_limit: args.limit,
     }),
     fields: [],
+    maxItems: 1,
+  },
+  check_available_funds: {
+    rpc: "assistant_available_funds_v1",
+    parameters: (args: JsonObject) => ({ p_spend: args.spend }),
+    fields: [
+      ...availableFundsAmountFields,
+      "cashCountedOn",
+      "bankStatementThrough",
+      "through",
+      "shortBy",
+      "season",
+      "coming",
+      "notSeenPaid",
+      "spend",
+      "spendState",
+      "spendLeaves",
+      "spendLeavesOn",
+      "weeklyPurchasesAfterSpend",
+    ],
     maxItems: 1,
   },
   analyze_cash_and_receivables: {
@@ -2849,6 +2881,12 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
     if (!boundedInteger(parameters.p_months, 1, 6)) throw new InvalidToolArguments();
     return;
   }
+  if (toolName === "check_available_funds") {
+    if (parameters.p_spend !== null && !boundedInteger(parameters.p_spend, 1, 99_999_999)) {
+      throw new InvalidToolArguments();
+    }
+    return;
+  }
   if (toolName === CUT_BUSINESS_TOOL_NAME) {
     const filters = parameters.p_filters;
     if (
@@ -3135,6 +3173,7 @@ const stringListFields: Readonly<Record<string, Readonly<Record<string, number>>
   list_incoming_orders: { lines: 40 },
   search_shop_manual: { body: 8 },
   analyze_sales_period: { chartPoints: 60 },
+  check_available_funds: { season: 4, coming: 40, notSeenPaid: 40 },
 };
 
 function validateEnvelope(
@@ -3672,6 +3711,7 @@ function validateSpecializedResult(
   }
   if (toolName === "list_stock_needs") validateStockNeeds(result);
   if (toolName === "analyze_business_result") validateBusinessResult(result);
+  if (toolName === "check_available_funds") validateAvailableFunds(result, args);
   if (toolName === "list_incoming_orders") validateIncomingOrders(result);
   if (toolName === "list_recent_expenses") validateRecentExpenses(result, args);
   if (toolName === "search_conversations") validateConversations(result, args);
@@ -4147,6 +4187,27 @@ function validateBusinessResult(result: AgentToolResultEnvelope): void {
         .every((field) => finiteNumber(item[field]))
     ) throw new Error("invalid business result books");
   });
+}
+
+/// Lo que hay es la suma de sus partes, y una compra se juzga con su monto y no
+/// con otro: una cifra cruzada aquí la lee quien decide si comprar.
+function validateAvailableFunds(result: AgentToolResultEnvelope, args: JsonObject): void {
+  const item = result.items[0];
+  const day = (field: string) => item[field] === null || dateString(item[field]);
+  const asked = args.spend !== null;
+  if (
+    result.resultCount !== 1 || result.hasMore ||
+    !availableFundsAmountFields.every((field) => finiteNumber(item[field])) ||
+    (item.cash as number) + (item.bank as number) + (item.cardsToArrive as number) !== item.total ||
+    !day("cashCountedOn") || !day("bankStatementThrough") || !dateString(item.through) ||
+    !(item.shortBy === null || finiteNumber(item.shortBy)) || item.spend !== args.spend ||
+    (asked
+      ? !["enough", "tight", "short"].includes(String(item.spendState)) ||
+        !finiteNumber(item.spendLeaves) || !dateString(item.spendLeavesOn) ||
+        (item.weeklyPurchasesAfterSpend !== null) !== (item.spendState === "enough")
+      : ["spendState", "spendLeaves", "spendLeavesOn", "weeklyPurchasesAfterSpend"]
+        .some((field) => item[field] !== null))
+  ) throw new Error("invalid available funds");
 }
 
 function validateCashAndReceivablesEnvelope(

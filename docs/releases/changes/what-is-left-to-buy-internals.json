@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "id": "what-is-left-to-buy-internals",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/widgets/cash_count_parts.dart",
+      "sha256": "945804c65ae1717d3ed42a5ed644364eb706f77889d107133a99a95907d5c695"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_freight_recorder.dart",
+      "sha256": "79b7d92c8aba430dc9690453353a7262c2bf0676000caba66f16bd288ea52c8d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "2785e9d52dc5bd4ced79a2772517296c8697f6302483036860a9c2f4e15250bf"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_fact_problems_snackbar.dart",
+      "sha256": "3cc236fb75b5057ac489274c0dda779c6e419eb96ff8090bf5776b745e5b6f3b"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/shop_manual_view.dart",
+      "sha256": "da77b35789dd4d53a878992f6e497e599aa1bd16e5deead3d5a5ceece2173992"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/smart_job_details_editor.dart",
+      "sha256": "d54b5016eb19d84be388dd3d2235b35d2f4c07de61695abb86562f1cc8212c63"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/service_prices_view.dart",
+      "sha256": "561d83a9e922bdc3514760ada01fd7f02e81320b15cf1854d0154771d30a8e89"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/incoming_share_page.dart",
+      "sha256": "c5428669a891582017f39bdb67166ed686679d9cdb36902c8870f63409708412"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_block_renderer.dart",
+      "sha256": "c031015bc800d862e471467f1025560dcf1a54c0bd0ec21268a29aada207bc8e"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "5e75d77ff3714d2f36df7049ba277a238df9d008753f57ecec879dc043a3419f"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "452883f9175ff9b6120dcb9ca72068dfc88222e4633029007e54a27676c2cbe1"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "0efbe4607a637593cac2fd37c98b4d873a67614a8829a355635aed786e3dcce5"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "231908e4adfc25a616581da2ac9263453fb9ec8fbe282ac5b452f82bcf3891be"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "4f799a0a94e372f8ce38230bc2a3bc8e7164acbc7211cf4a7c64014dea1dbc7f"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_upload_widget.dart",
+      "sha256": "16dc6666930e32351eb32f99673e7b6d28113de8177480b4b53e49e26d1d69d3"
+    },
+    {
+      "path": "lib/shared/widgets/smart_screenshot_button.dart",
+      "sha256": "ace34ed06b1a02131de8090aff594edec6ee1e29e3aeeb96cb1a147d640dac94"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/available_funds_test.ts",
+      "sha256": "53f28bdddda7cf9c6941e9d4908684e35a7f7b847ef5b96b88447184f7cd1c6a"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/run_events.ts",
+      "sha256": "24eaca9826cb10a8fb729cf425222b2bf7e037792ccc4d824b2d80524dc8910f"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "371cd084d37b1eeeb4e46c230467d5cf2c35a09ea044c43e7ab247f90390c295"
+    }
+  ]
+}

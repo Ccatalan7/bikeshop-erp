@@ -771,6 +771,67 @@ void main() {
     });
   });
 
+  group('los pagos', () {
+    AgentTodayLine bill(String on, {bool unclear = false}) => _line({
+          'kind': unclear ? 'bill_unclear' : 'bill_due',
+          'group': 'calm',
+          'audience': 'owner',
+          'bill': {
+            'key': 'vat:2026-11',
+            'kind': 'vat',
+            'title': 'IVA de noviembre',
+            'amount': 139155,
+            'on': on,
+            'estimated': true,
+          },
+        });
+
+    test('uno que viene: cuánto y cuándo, y apura desde el día antes', () {
+      final line = bill('2026-12-20');
+      expect(line.title, 'IVA de noviembre');
+      expect(line.label, 'Por pagar');
+      expect(_facts(line), '\$139.155 · estimado · vence el domingo 20');
+      expect(line.money, 139155);
+      expect(line.primary!.label, 'Ver');
+      expect(line.primary!.action, AgentTodayAction.openBill);
+      expect(
+          _facts(bill('2026-12-17')), '\$139.155 · estimado · !vence mañana');
+      expect(_facts(bill('2026-12-16')), '\$139.155 · estimado · !vence hoy');
+      expect(_facts(bill('2026-12-14')),
+          '\$139.155 · estimado · venció el 14 de diciembre');
+    });
+
+    test('uno que no aparece pagado se anota desde la fila', () {
+      final line = bill('2026-11-20', unclear: true);
+      expect(line.label, 'No aparece pagado');
+      expect(_facts(line), '\$139.155 · estimado · venció el 20 de noviembre');
+      expect(line.primary!.label, 'Ya se pagó');
+    });
+  });
+
+  test('el mes que cerró dice cuánto quedó, y cuánto el anterior', () {
+    AgentTodayLine month(int result, int? before) => _line({
+          'kind': 'month_review',
+          'group': 'calm',
+          'audience': 'owner',
+          'month': {
+            'month': '2026-11',
+            'title': 'Noviembre',
+            'result': result,
+            if (before != null) 'before': before,
+          },
+        });
+    final line = month(170000, 236000);
+    expect(line.title, 'Noviembre cerró');
+    expect(_facts(line), 'quedaron \$170.000 · en octubre \$236.000');
+    expect(line.primary!.action, AgentTodayAction.openMonth);
+    expect(_facts(month(-45000, 236000)),
+        'faltaron \$45.000 · en octubre quedaron \$236.000');
+    expect(_facts(month(-45000, -245000)),
+        'faltaron \$45.000 · en octubre \$245.000');
+    expect(_facts(month(5000, null)), 'quedaron \$5.000');
+  });
+
   test('una tarea vencida apura y una por vencer no', () {
     AgentTodayLine task(String due) => _line({
           'kind': 'task',

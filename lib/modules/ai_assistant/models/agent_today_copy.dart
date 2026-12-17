@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/utils/shop_time.dart';
-import '../../accounting/models/cash_count_copy.dart' show cashFirstName;
+import '../../accounting/models/cash_ahead_copy.dart'
+    show aheadDay, aheadMonth, aheadWhen;
+import '../../accounting/models/cash_count_copy.dart'
+    show cashFirstName, cashMoney;
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/models/job_quote_adjust.dart' show jobQuoteWithout;
 import '../../purchases/models/stock_need.dart' show StockNeedState;
@@ -56,6 +59,12 @@ enum AgentTodayAction {
 
   /// El flete a su gasto, con su factura y enlazado a su compra.
   recordFreight,
+
+  /// Contabilidad › Disponible, con ese pago abierto.
+  openBill,
+
+  /// Contabilidad › Resultado del mes, en ese mes.
+  openMonth,
   retry,
 }
 
@@ -783,6 +792,69 @@ AgentTodayLine agentTodayLine(
             const AgentTodayButton('Anotar', AgentTodayAction.recordFreight),
       );
 
+    case AgentTodayKind.billDue:
+    case AgentTodayKind.billUnclear:
+      final bill = item.bill;
+      final unclear = item.kind == AgentTodayKind.billUnclear;
+      final clock = shopTime(now);
+      final today = DateTime.utc(clock.year, clock.month, clock.day);
+      final when = bill == null ? null : aheadWhen(bill.on, today: today);
+      return AgentTodayLine(
+        icon: Icons.receipt_long_outlined,
+        title: bill?.title ?? 'Un pago',
+        label: unclear ? 'No aparece pagado' : 'Por pagar',
+        facts: [
+          if (bill != null) ...[
+            AgentTodayFact(cashMoney(bill.amount), money: true),
+            if (bill.estimated) const AgentTodayFact('estimado'),
+            if (bill.on.isBefore(today))
+              AgentTodayFact('venció el ${aheadDay(bill.on, today: today)}')
+            else
+              AgentTodayFact(
+                when == 'hoy' || when == 'mañana'
+                    ? 'vence $when'
+                    : 'vence el $when',
+                urgent: bill.on.difference(today).inDays <= 1,
+              ),
+          ],
+        ],
+        money: bill?.amount.toDouble(),
+        primary: AgentTodayButton(
+            unclear ? 'Ya se pagó' : 'Ver', AgentTodayAction.openBill),
+      );
+
+    case AgentTodayKind.monthReview:
+      final month = item.month;
+      if (month == null) {
+        return const AgentTodayLine(
+          icon: Icons.event_available_outlined,
+          title: 'El mes cerró',
+          label: 'Resultado del mes',
+          primary: AgentTodayButton('Ver', AgentTodayAction.openMonth),
+        );
+      }
+      final on = month.mark.month;
+      final name = aheadMonth(on, today: on);
+      final last = DateTime.utc(on.year, on.month - 1);
+      final result = month.mark.result;
+      String left(int amount) => amount < 0 ? 'faltaron' : 'quedaron';
+      return AgentTodayLine(
+        icon: Icons.event_available_outlined,
+        title: '${name[0].toUpperCase()}${name.substring(1)} cerró',
+        label: 'Resultado del mes',
+        facts: [
+          AgentTodayFact('${left(result)} ${cashMoney(result.abs())}'),
+          if (month.before case final before?)
+            AgentTodayFact([
+              'en ${aheadMonth(last, today: last)}',
+              // Con el mismo signo, el verbo ya está dicho.
+              if ((before < 0) != (result < 0)) left(before),
+              cashMoney(before.abs()),
+            ].join(' ')),
+        ],
+        primary: const AgentTodayButton('Ver', AgentTodayAction.openMonth),
+      );
+
     case AgentTodayKind.sourceDown:
       return AgentTodayLine(
         icon: Icons.cloud_off_outlined,
@@ -795,6 +867,8 @@ AgentTodayLine agentTodayLine(
           'week' => 'La semana no cargó',
           'apps' => 'Las versiones no cargaron',
           'cash' => 'La caja no cargó',
+          'bills' => 'Los pagos no cargaron',
+          'month' => 'El mes no cargó',
           _ => 'Una parte no cargó',
         },
         label: 'Sin datos',

@@ -2,6 +2,7 @@
   "version": "5",
   "specifiers": {
     "jsr:@std/assert@*": "1.0.19",
+    "jsr:@std/assert@1": "1.0.19",
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "npm:@anthropic-ai/sdk@1.16.0": "1.16.0"
   },
@@ -185,10 +186,11 @@
     "https://esm.sh/iceberg-js@0.8.1/denonext/iceberg-js.mjs": "d839d81a2e3966500ca2cdd0c1cb458e9608bacfc91f7bb67a69b2e878dcdb4f",
     "https://esm.sh/iceberg-js@0.8.1?target=denonext": "58c849d7fe2bf4eca4a84eb501e83c161a7d8c34ca1bec15a962b3bec3062633",
     "https://esm.sh/ogg-opus-decoder@1.6.1": "2bcf895d9e79c01a3ab6cd11e4561df13cf36df0b89629a1b4f491d5f47429e0",
+    "https://esm.sh/ogg-opus-decoder@1.6.1/denonext/ogg-opus-decoder.bundle.mjs": "202358948c3e7169044a79d2b0a00e433ade85c651639c38e1c9dc3dfc78b62a",
     "https://esm.sh/ogg-opus-decoder@1.6.1?bundle": "4d0c13d0756b838028f99cbc1244798348875f580df1db0dcbe869ec3f160ae9",
     "https://esm.sh/tr46@0.0.3/denonext/tr46.mjs": "5753ec0a99414f4055f0c1f97691100f13d88e48a8443b00aebb90a512785fa2",
     "https://esm.sh/tr46@0.0.3?target=denonext": "19cb9be0f0d418a0c3abb81f2df31f080e9540a04e43b0f699bce1149cba0cbb",
-    "https://esm.sh/tslib@2.8.1/denonext/tslib.mjs": "c38da5dd6da6281964435002ce204cd586634fe3bdfb24a0ee116f48cf3292e9",
+    "https://esm.sh/tslib@2.8.1/denonext/tslib.mjs": "ebce3cd5facb654623020337f867b426ba95f71596ba87acc9e6c6f4e55905ca",
     "https://esm.sh/tz-lookup@6.1.25": "9612397e6e324aba42e3b29ed40fda475ed85cf5e609ae24bce3ac6bde64d99b",
     "https://esm.sh/tz-lookup@6.1.25/denonext/tz-lookup.mjs": "dbf4ac83a8615cb1f2c5baca9a8e9639c1d4e7d78769e2ff67e9f2c631550fa3",
     "https://esm.sh/webidl-conversions@3.0.1/denonext/webidl-conversions.mjs": "238cd0743827707cbc1c2d7c2cf1027dbc536fb53ec9a3fde0ff8026a3ac5385",

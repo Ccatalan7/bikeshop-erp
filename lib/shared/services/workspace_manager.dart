@@ -327,6 +327,8 @@ String getRouteTitle(String path) {
     '/accounting/reports/balance-sheet': 'Balance General',
     '/accounting/expenses': 'Gastos',
     '/accounting/expenses/new': 'Nuevo Gasto',
+    '/accounting/available': 'Disponible',
+    '/accounting/months': 'Resultado del mes',
     '/accounting/cash': 'Caja',
     '/accounting/cash/count': 'Contar la caja',
 

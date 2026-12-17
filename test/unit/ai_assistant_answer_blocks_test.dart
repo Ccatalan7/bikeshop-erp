@@ -25,8 +25,8 @@ Andes no dice cuántas le quedan.''';
               'opciones: ${labels.join(' / ')}',
             AIAssistantAnswerMessage(:final to, :final text) =>
               'mensaje para $to: $text',
-            AIAssistantAnswerLivePiece(:final piece) =>
-              'en vivo: ${piece.name}',
+            AIAssistantAnswerLivePiece(:final piece, :final amount) =>
+              'en vivo: ${[piece.name, if (amount != null) amount].join(' ')}',
             AIAssistantAnswerDrawing(:final drawing) =>
               '${drawing.kind.name}: ${drawing.title} '
                   '(${drawing.cut.rows.length})',
@@ -90,8 +90,18 @@ Andes no dice cuántas le quedan.''';
         'mensaje',
         'pedido',
         'hoy',
+        'disponible',
       ],
     );
+  });
+
+  test('lo disponible trae la compra por la que preguntaron, o nada', () {
+    List<String> read(String body) =>
+        shape(parseAIAssistantAnswer('Alcanza.\n\n```disponible\n$body```'));
+    expect(read('300000\n'), ['texto: Alcanza.', 'en vivo: funds 300000']);
+    for (final body in ['', '0\n', '-5\n', 'trescientas lucas\n']) {
+      expect(read(body), ['texto: Alcanza.', 'en vivo: funds'], reason: body);
+    }
   });
 
   test('un gráfico que no se entiende entero no se dibuja', () {

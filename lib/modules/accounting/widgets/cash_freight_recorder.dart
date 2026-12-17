@@ -32,6 +32,7 @@ Future<void> recordCashFreight(
   messenger
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
+      persist: false,
       content: Text(saved.already
           ? 'Ese flete ya estaba anotado'
           : 'Flete anotado · ${cashMoney(saved.amount)}'),

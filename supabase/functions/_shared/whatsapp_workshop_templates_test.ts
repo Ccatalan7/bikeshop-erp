@@ -3,16 +3,18 @@ import {
   reviewRequestV2TemplateName,
   workshopChangeApprovalTemplateName,
   workshopChangeNoticeTemplateName,
-  workshopPickupReminderTemplateName,
-  workshopQuoteReminderTemplateName,
-  workshopReleasedTemplateName,
   workshopDeliveredPdfTemplateName,
-  workshopQuotePdfTemplateName,
+  workshopDeliveredPdfV3TemplateName,
+  workshopMaintenanceTemplateName,
   workshopNoticeClaimUrl,
   workshopNoticeFooter,
   workshopNoticeTemplateNames,
   workshopNoticeV2TemplateNames,
+  workshopPickupReminderTemplateName,
+  workshopQuotePdfTemplateName,
+  workshopQuoteReminderTemplateName,
   workshopReadyV3TemplateName,
+  workshopReleasedTemplateName,
 } from "./whatsapp_templates.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -368,5 +370,55 @@ Deno.test("the change templates keep the text submitted to Meta", () => {
     JSON.stringify(notice.buttons?.map((button) => button.text)) ===
       JSON.stringify(["Tengo una consulta"]),
     "the notice only offers a question",
+  );
+});
+
+const maintenance = await Deno.readTextFile(
+  new URL("../../migrations/20261218015000_the_customer_asks_to_be_reminded.sql", import.meta.url),
+);
+
+// El aviso de mantención que pide el cliente: el comprobante pregunta y, meses
+// después, sale el aviso. La base escribe en la bandeja los mismos cuerpos, y
+// reconoce cada botón por su texto.
+Deno.test("the receipt asks and the reminder answers with the text submitted to Meta", () => {
+  const receipt = defaultWhatsAppTemplates.find((item) =>
+    item.name === workshopDeliveredPdfV3TemplateName
+  );
+  const reminder = defaultWhatsAppTemplates.find((item) =>
+    item.name === workshopMaintenanceTemplateName
+  );
+  assert(receipt && reminder, "both are in the catalog");
+  for (const template of [receipt, reminder]) {
+    assert(
+      template.category === "UTILITY" && template.language === "es_CL" &&
+        template.allowCategoryChange === false,
+      `${template.name}: utility in es_CL, or not at all`,
+    );
+    assert(template.footer === workshopNoticeFooter, `${template.name}: the workshop footer`);
+    const asFormat = template.body.replace(/\{\{\d+\}\}/g, "%s").replaceAll("\n", "\\n");
+    assert(maintenance.includes(`'${asFormat}'`), `${template.name}: the migration writes «${asFormat}»`);
+    assert(maintenance.includes(`'${template.name}'`), `${template.name} is picked by the database`);
+  }
+  const before = defaultWhatsAppTemplates.find((item) => item.name === "taller_entregada_pdf_v2")!;
+  assert(receipt.body.startsWith(before.body), "the receipt says the same, and then asks");
+  assert(
+    JSON.stringify(receipt.header) === JSON.stringify(before.header),
+    "it keeps its PDF",
+  );
+  const [yes, account] = receipt.buttons ?? [];
+  assert(
+    receipt.buttons?.length === 2 && yes.type === "QUICK_REPLY" && yes.action === undefined &&
+      JSON.stringify(account) === JSON.stringify(before.buttons?.[0]),
+    "the yes goes first and only answers; the account button stays",
+  );
+  const plain = (text: string) =>
+    text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  for (const button of [yes, ...(reminder.buttons ?? [])]) {
+    assert(button.type === "QUICK_REPLY" && button.text.length <= 20, `«${button.text}» fits a button`);
+    assert(maintenance.includes(`'${plain(button.text)}'`), `the database knows «${button.text}»`);
+  }
+  assert(
+    reminder.buttons?.some((button) => button.text === "No avisarme más"),
+    "every reminder says how to stop them",
   );
 });

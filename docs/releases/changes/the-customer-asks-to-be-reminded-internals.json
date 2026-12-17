@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "the-customer-asks-to-be-reminded-internals",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bike_maintenance_reminder.dart",
+      "sha256": "0f070834951165aaa0bb5fac8884d5f7a3f139db650357cc4b38eb0808c8795b"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_maintenance_reminder_row.dart",
+      "sha256": "1b6a04d9f62136887cba122e2289752b96a48889c64ff829badbef763b8c72a0"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/workshop_customer_notice_service.dart",
+      "sha256": "3ad4c4f6764fef7e39ddb6b5491d512986976031e0913e3dcb786155ec07e740"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "829a657d5a977b9ddf60a5efe8278bcb520d658f2c475b3aab382852250195cf"
+    },
+    {
+      "path": "supabase/functions/_shared/whatsapp_templates.ts",
+      "sha256": "c363d43226ed7c2954cecef45a62fb25c8cb6ab911d98f1f65cb143403f2f44b"
+    },
+    {
+      "path": "supabase/functions/_shared/whatsapp_workshop_templates_test.ts",
+      "sha256": "c6554e385ef3e6ffafc63f8ba12801f828c7394fb31392d19619461c29289431"
+    },
+    {
+      "path": "supabase/migrations/20261218015000_the_customer_asks_to_be_reminded.sql",
+      "sha256": "de2e3282dec29d3edab88222d7d3eb4a8f14d8a5bf526191a19dfed10b348c73"
+    }
+  ]
+}

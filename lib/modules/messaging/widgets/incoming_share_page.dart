@@ -348,6 +348,7 @@ class _IncomingSharePageState extends State<IncomingSharePage> {
     final count = _savedToFiles.length;
     messenger.showSnackBar(
       SnackBar(
+        persist: false,
         content: Text(
           count == 1
               ? 'Guardado en Archivos.'

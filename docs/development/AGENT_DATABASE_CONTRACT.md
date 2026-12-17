@@ -1341,6 +1341,14 @@ cambios de índices), y cada una costó una pasada:
   de aplicar; el deploy quedó aplicado sin stamp y se cerró en una segunda
   pasada idempotente. Leer `contype` antes de escribir el número.
 
+## `greatest` y `least` ignoran los nulos (2026-12-17)
+
+`greatest(null, 0.6)` da `0.6`, no nulo. En «Disponible» la temporada de un mes se
+acotaba con `least(greatest(x, 0.6), 1.15)`: sin un año de datos, `x` era nulo y el mes
+quedaba con 40 % menos de ventas en vez de «no sé». Ninguna prueba lo notó, porque el
+resultado era una cifra razonable; lo mostró calcularlo para 24 semanas pasadas. Un nulo
+se resuelve antes de acotar: `case when x is null then 1 else least(greatest(x, 0.6), 1.15) end`.
+
 ## Una función nueva nace con `service_role`, y un pgTAP ordenado compara con ICU (2026-09-16)
 
 Supabase declara `alter default privileges in schema public grant all on functions to

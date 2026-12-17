@@ -260,6 +260,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
           order.isWaitingOnOrder;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(
             waitsOnOrder
                 ? 'Pago registrado. La venta se emite cuando llegue lo que '
@@ -379,6 +380,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
         order.hasRecordedPayment) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: const Text(
             'Este pedido viene de una cotización: se anula y se registra la '
             'devolución desde la cotización.',
@@ -1775,6 +1777,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       final definition = OnlineOrderWorkflowPolicy.definitionFor(newStatus);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(
             '${order.orderNumber} ahora está ${definition.label.toLowerCase()}.',
           ),
@@ -1989,6 +1992,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(
             isTest
                 ? '${order.orderNumber} quedó como pedido de prueba.'
@@ -2030,6 +2034,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(
             invoiceId == null
                 ? 'El pedido fue procesado, pero no devolvió una venta ERP para abrir.'
@@ -2156,6 +2161,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       final invoiceId = result['invoice_id']?.toString();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(
             state == 'processed'
                 ? 'Pago conciliado: venta, stock y contabilidad quedaron procesados.'

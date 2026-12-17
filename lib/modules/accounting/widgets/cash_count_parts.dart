@@ -8,7 +8,8 @@ import '../../ai_assistant/widgets/ai_row_button.dart';
 import '../models/cash_count.dart';
 import '../models/cash_count_copy.dart';
 
-// Las piezas de la caja: las usan «Contar la caja» y la página de la caja.
+// Las piezas de la caja: las usan «Contar la caja», la página de la caja,
+// «Disponible» y «Resultado del mes».
 
 const List<FontFeature> _figures = [FontFeature.tabularFigures()];
 
@@ -98,6 +99,157 @@ class CashRow extends StatelessWidget {
     );
     if (onTap == null) return content;
     return InkWell(onTap: onTap, child: content);
+  }
+}
+
+/// Un renglón: qué es, sus datos, y el monto en la misma línea que los demás.
+class CashAmountRow extends StatelessWidget {
+  const CashAmountRow({
+    super.key,
+    this.icon,
+    required this.title,
+    this.facts = const [],
+    this.amount,
+    this.trailing,
+    this.arrow,
+    this.reservesArrow = true,
+    this.expanded,
+    this.onTap,
+    required this.touch,
+    this.strong = false,
+    this.signed = false,
+    this.quietFacts = false,
+    this.indent = 0,
+  });
+
+  final IconData? icon;
+  final String title;
+  final List<String> facts;
+  final int? amount;
+  final Widget? trailing;
+
+  /// Con su + o su −: lo que le hizo a otra cifra.
+  final bool signed;
+
+  /// Los montos de los datos no compiten con el de la fila.
+  final bool quietFacts;
+
+  /// De otra fila que se abrió: parte donde parte su texto.
+  final double indent;
+
+  /// Lleva a otra parte, o abre algo aquí mismo. Sin ella se guarda su lugar:
+  /// los montos quedan en una línea.
+  final IconData? arrow;
+  final bool reservesArrow;
+  final bool? expanded;
+  final VoidCallback? onTap;
+  final bool touch;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(
+        AISurface.inset + indent,
+        touch ? 11 : 10,
+        reservesArrow ? 10 : AISurface.inset,
+        touch ? 11 : 10,
+      ),
+      child: Row(
+        children: [
+          if (icon case final icon?) ...[
+            Icon(icon, size: 19, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 13),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: touch ? 15 : 14.5,
+                    height: 1.25,
+                    fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+                    letterSpacing: -0.1,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                if (facts.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(children: [
+                      for (final (index, fact) in facts.indexed) ...[
+                        if (index > 0) const TextSpan(text: ' · '),
+                        TextSpan(
+                          // El signo no se separa de su monto al bajar de línea.
+                          text: fact.replaceAll('−', '−\u2060'),
+                          style: fact.contains(r'$') && !quietFacts
+                              ? TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.onSurface,
+                                )
+                              : null,
+                        ),
+                      ],
+                    ]),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                      fontFeatures: _figures,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (amount case final amount?) ...[
+            const SizedBox(width: 12),
+            Text(
+              signed
+                  ? cashSigned(amount)
+                  : amount < 0
+                      ? '−${cashMoney(-amount)}'
+                      : cashMoney(amount),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: strong ? FontWeight.w800 : FontWeight.w700,
+                letterSpacing: -0.2,
+                color: scheme.onSurface,
+                fontFeatures: _figures,
+              ),
+            ),
+          ],
+          if (trailing case final trailing?) ...[
+            const SizedBox(width: 12),
+            trailing,
+          ],
+          if (reservesArrow)
+            SizedBox(
+              width: 24,
+              child: arrow == null
+                  ? null
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child:
+                          Icon(arrow, size: 18, color: scheme.onSurfaceVariant),
+                    ),
+            ),
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return Semantics(
+      expanded: expanded,
+      button: expanded == null ? true : null,
+      child: InkWell(onTap: onTap, child: content),
+    );
   }
 }
 
@@ -541,7 +693,8 @@ class CashPick extends StatelessWidget {
               const Icon(Icons.check, size: 16),
               const SizedBox(width: 6),
             ],
-            Text(label),
+            // Con letra grande no cabe en una línea.
+            Flexible(child: Text(label)),
           ],
         ),
       ),

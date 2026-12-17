@@ -2361,6 +2361,7 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
     } catch (error) {
       if (mounted && epoch == _parsedInvoiceEpoch) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          persist: false,
           content: Text(error is TimeoutException
               ? 'La carga de proveedores tardó demasiado. Reintenta.'
               : 'No se pudo seleccionar el proveedor. Reintenta.'),

@@ -18,8 +18,9 @@ import { drawing, drawingAsWritten, type Drawn, drawnCut, simulator } from "./dr
 ///   cifra inventada en un gráfico se cree más que en una lista.
 /// - `mensaje`: lo que el cliente va a leer. El servidor le pone de quién es el
 ///   chat; la app lo deja escrito ahí y lo manda una persona.
-/// - `pedido` y `hoy`: las pone el servidor. No llevan datos: la app los lee en
-///   vivo y los dibuja con los mismos botones de su pantalla.
+/// - `pedido`, `hoy` y `disponible`: las pone el servidor. No llevan cifras: la
+///   app las lee en vivo y las dibuja como en su pantalla. `disponible` lleva el
+///   monto por el que preguntaron, si preguntaron por uno.
 export const answerPieces = [
   "opciones",
   "grafico",
@@ -28,6 +29,7 @@ export const answerPieces = [
   "mensaje",
   "pedido",
   "hoy",
+  "disponible",
 ] as const;
 export type AnswerPiece = (typeof answerPieces)[number];
 
@@ -124,6 +126,13 @@ export function answerPiecesRule(pieces: ReadonlySet<AnswerPiece>): string {
       " proveedor, con sus cantidades y botones: no lo copies, di cuánto es y qué es lo más" +
       " urgente.";
   }
+  if (pieces.has("disponible")) {
+    rule += " Con check_available_funds la app muestra debajo cuánto queda para comprar, lo que" +
+      " queda cada semana y si alcanza: no lo copies ni pongas un dibujo o un simulador de lo" +
+      " mismo. Contesta corto: primero lo que preguntaron, en una frase; después, qué pago o qué" +
+      " semana lo aprieta y, si lo hay, qué no aparece pagado. Varios pagos van en una lista, uno" +
+      " por línea, con su fecha y su monto.";
+  }
   return rule;
 }
 
@@ -145,6 +154,7 @@ export class AnswerPieceEvidence {
   #contacts: readonly { readonly name: string; readonly conversationId: string }[] = [];
   #order = false;
   #today = false;
+  #funds: { readonly spend: number | null } | undefined;
 
   record(
     toolName: string,
@@ -167,6 +177,9 @@ export class AnswerPieceEvidence {
       this.#order = true;
     }
     if (toolName === "list_today") this.#today = true;
+    if (toolName === "check_available_funds") {
+      this.#funds = { spend: typeof args.spend === "number" ? args.spend : null };
+    }
     if (toolName === "prepare_customer_contact") {
       this.#contacts = result.items.flatMap((item) =>
         item.windowOpen === true && typeof item.customerName === "string" &&
@@ -205,8 +218,12 @@ export class AnswerPieceEvidence {
     return this.#contacts.length === 1 ? this.#contacts[0] : undefined;
   }
 
-  get shows(): { readonly order: boolean; readonly today: boolean } {
-    return { order: this.#order, today: this.#today };
+  get shows(): {
+    readonly order: boolean;
+    readonly today: boolean;
+    readonly funds: { readonly spend: number | null } | undefined;
+  } {
+    return { order: this.#order, today: this.#today, funds: this.#funds };
   }
 
   series(name: string): ChartSeries | undefined {
@@ -252,6 +269,10 @@ export function finishAnswerPieces(
   if (message) parts.push(messagePart(message.body, pieces, evidence));
   if (pieces.has("hoy") && evidence.shows.today) parts.push(fenced("hoy"));
   if (pieces.has("pedido") && evidence.shows.order) parts.push(fenced("pedido"));
+  const funds = evidence.shows.funds;
+  if (pieces.has("disponible") && funds) {
+    parts.push(fenced("disponible", funds.spend === null ? "" : String(funds.spend)));
+  }
   const options = blocks.filter((block) => block.piece === "opciones").at(-1);
   if (options && pieces.has("opciones")) {
     const labels = optionLabels(options.body);
@@ -332,7 +353,7 @@ function asWritten({ piece, body }: Segment): string {
 }
 
 const FENCE =
-  /^[ \t]*```[ \t]*(opciones|grafico|gráfico|dibujo|simulador|mensaje|pedido|hoy)[ \t]*$/i;
+  /^[ \t]*```[ \t]*(opciones|grafico|gráfico|dibujo|simulador|mensaje|pedido|hoy|disponible)[ \t]*$/i;
 
 interface Segment {
   /// Falta cuando es prosa.

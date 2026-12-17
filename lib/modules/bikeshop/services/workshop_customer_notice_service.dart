@@ -62,8 +62,12 @@ enum WorkshopNoticeKind {
       WhatsAppService.workshopDeliveredTemplateName,
       WhatsAppService.workshopDeliveredV1TemplateName,
     ],
+    // El que pregunta por la próxima mantención, y ese aviso, también se crean
+    // desde aquí; salen sólo donde `maintenance_reminder` los enciende.
     ownTemplateNames: [
       WhatsAppService.workshopDeliveredPdfV2TemplateName,
+      WhatsAppService.workshopDeliveredPdfV3TemplateName,
+      WhatsAppService.workshopMaintenanceTemplateName,
       WhatsAppService.workshopDeliveredTemplateName,
     ],
   );

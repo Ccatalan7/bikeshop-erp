@@ -237,6 +237,7 @@ class _ChatAttachmentViewerState extends State<ChatAttachmentViewer> {
                 : 'Descargado en $folder.';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        persist: false,
         content: Text(message),
         action: savedPath == null
             ? null

@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "what-is-left-to-buy",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Cuánto queda para comprar",
+  "summary": "Contabilidad › Disponible dice cuánto hay entre caja, banco y tarjetas, qué pagos vienen y cuánto se puede comprar por semana. Antes se miraba sólo el saldo del banco, sin el IVA, el arriendo ni los sueldos.",
+  "items": [
+    "Con el monto de una compra dice si alcanza y hasta cuándo. El pedido a proveedores lo muestra solo.",
+    "Avisa en «Hoy» lo que vence en cinco días y lo que no aparece pagado. «Ya se pagó» lo anota en la contabilidad."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/cash_ahead.dart",
+      "sha256": "fe22de158fe381f1ee693f2c396dd9f4e8417bae333e85a106ff68893fd53292"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
+      "sha256": "e2914eb32979e7708e7da739ef6bf2ce0c611f07772a9b1fc1eee88f9f9caa0b"
+    },
+    {
+      "path": "lib/modules/accounting/services/cash_ahead_service.dart",
+      "sha256": "215527d871841046f0a1cf6ab0b169375311310e84a40aa658f3a7811cd38aa2"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_view.dart",
+      "sha256": "d6a856d3789754a0b7d4625cbecace1102546bf4cebe7005a055acaf9be32b0f"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_bars.dart",
+      "sha256": "c38594d9e602414bb54c73b301ad95f89fb2fa59cbaacf4a7b9c2d5b349df26f"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_forms.dart",
+      "sha256": "eda33481afc8b895f5f685af9168607e256fbbce20667033f239dd1621141b67"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/purchase_budget.dart",
+      "sha256": "e223ea7b9637d4428d1d711a6a70ca0910dbd1bc63837ede6a091155ae8ffa49"
+    },
+    {
+      "path": "lib/modules/accounting/pages/cash_ahead_page.dart",
+      "sha256": "24dcbb57520337e31719f21a152dee3e368fee4d4b7350f8b6507af0950063a9"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "97db2860e3881adfcf7f7319cb3d9cd9df3bfefb0aa4d979211623602b234ef5"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "062ed5ba8f6117737491346630c5bba5a3597196a721288f43056fba1f952ff5"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "ab85d767ac05563684f52b439a7e6013cd0c37cd9ae9e42fac9a33b8e4ac5736"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "6ba364736c9c2c4741fed01e647b2ed453e67fd9e31a917285fd82399e7ddec6"
+    },
+    {
+      "path": "supabase/migrations/20261218010000_what_is_left_to_buy.sql",
+      "sha256": "80cad35998d31edd481d70581b4792311241c0ddbeccb7afdb52596416b983b4"
+    }
+  ]
+}

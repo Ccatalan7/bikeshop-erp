@@ -383,7 +383,8 @@ manda), filtradas por autoridad. Las de la primera versión:
 12. `list_recent_expenses`
 13. `analyze_cash_and_receivables` y, desde el 2026-12-16,
     `analyze_business_result` (si el negocio gana o pierde) y `cut_business`
-    (cualquier medida, por lo que haga falta)
+    (cualquier medida, por lo que haga falta). Desde el 2026-12-17,
+    `check_available_funds` (cuánto hay, qué viene y si una compra alcanza)
 14. `search_conversations`
 15. `prepare_task`
 16. `report_capability_gap`
@@ -412,6 +413,20 @@ preciso y hubo que rehacer la cuenta a mano. Faltaba el dato, no la redacción:
   anteriores y harían parecer malo un mes normal.
 - **De lo vencido, primero la deuda más grande** (`20261217081000`): iban por
   fecha, las más antiguas suelen ser las más chicas y la que importaba no salía.
+
+**«¿Puedo comprar esto?» (2026-12-17).** Con el saldo de los libros no se podía
+contestar: no sabe del IVA, del arriendo ni de los sueldos del lunes.
+`check_available_funds` (`assistant_available_funds_v1`, `20261218011000`) lee la
+misma cuenta de Contabilidad › Disponible (`cash-ahead-contract.md`) y, con un monto,
+dice si alcanza. La app que conoce la pieza `disponible` la dibuja debajo, leída en
+vivo. Si la respuesta y la tarjeta nombran la misma cifra, las dos redondean igual:
+leídas con segundos de diferencia, una proyección al peso daba dos cifras distintas.
+
+**El resultado del mes (2026-12-17).** `analyze_business_result` y la medida `result` de
+`cut_business` cambiaron con `20261218013000`: lo vendido va sin el IVA de las tarjetas, y
+pasar stock a consumible o corregir la bodega dejó de ser costo del mes
+(`month-review-contract.md`). Las filas del mes conservan sus claves: el ejecutor valida
+que sean exactas, así que lo nuevo viaja al lado y no dentro.
 
 Antes de mostrar una respuesta sobre plata se prueba con la pregunta del dueño,
 tal cual, y se rehace la cuenta por fuera. Pruebas:

@@ -94,6 +94,7 @@ class SmartScreenshotButton extends StatelessWidget {
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(
+          persist: false,
           content: Text('Captura guardada: $fileName'),
           action: SnackBarAction(
             label: 'Ver',

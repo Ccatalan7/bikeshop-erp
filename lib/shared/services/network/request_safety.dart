@@ -181,6 +181,7 @@ const Set<String> _readsWithoutReadName = {
   // que toda función así que la app llama esté aquí.
   'assistant_preferences_v1',
   'assistant_run_meta_v1',
+  'bike_maintenance_reminder_v1',
   'bike_pending_work_v1',
   'job_diagnosis_gaps_v1',
   'job_diagnosis_gap_options_v1',
@@ -189,6 +190,7 @@ const Set<String> _readsWithoutReadName = {
   'brand_page_v1',
   'build_purchase_scenarios_v1',
   'business_cut_v1',
+  'cash_ahead_v1',
   'cash_count_context_v1',
   'catalog_category_counts_v1',
   'catalog_featured_suggestions_v1',
@@ -213,6 +215,7 @@ const Set<String> _readsWithoutReadName = {
   'mail_record_messages_v1',
   'mechanic_job_line_approvals_v1',
   'mechanic_job_line_stock_v1',
+  'month_review_v1',
   'online_order_on_order_detail_v1',
   'online_order_shipment_expense_options',
   'online_shipping_bike_categories_for_editor',
@@ -345,6 +348,11 @@ const Map<String, String> _rpcLabels = {
   'answer_shop_manual_question_v1': 'Respuesta del manual',
   'record_cash_count_v1': 'Conteo de caja',
   'record_freight_expense_v1': 'Flete',
+  'accept_month_v1': 'Cierre del mes',
+  'set_bike_maintenance_reminder_v1': 'Aviso de mantención',
+  'save_planned_bill_v1': 'Pago que viene',
+  'settle_bill_v1': 'Pago hecho',
+  'undo_bill_settlement_v1': 'Pago deshecho',
 };
 
 /// Clasifica [method] + [url] con su cuerpo. Nunca lanza: lo que no reconoce es

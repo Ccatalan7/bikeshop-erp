@@ -372,12 +372,21 @@ class WhatsAppService {
   /// apretar»). La base la prefiere a la v3 apenas Meta la aprueba.
   static const String workshopQuotePdfV4TemplateName =
       'taller_presupuesto_pdf_v4';
+
+  /// El comprobante que pregunta si quiere el aviso de la próxima mantención, y
+  /// ese aviso (20261218015000). Salen donde
+  /// `company_settings.maintenance_reminder` los enciende.
+  static const String workshopDeliveredPdfV3TemplateName =
+      'taller_entregada_pdf_v3';
+  static const String workshopMaintenanceTemplateName = 'taller_mantencion_v1';
   static const List<String> workshopNoticeTemplateNames = [
     workshopReceivedV3TemplateName,
     workshopQuotePdfV4TemplateName,
     workshopQuotePdfV3TemplateName,
     workshopQuotePdfV2TemplateName,
     workshopReadyV4TemplateName,
+    workshopDeliveredPdfV3TemplateName,
+    workshopMaintenanceTemplateName,
     workshopDeliveredPdfV2TemplateName,
     workshopQuotePdfTemplateName,
     workshopDeliveredPdfTemplateName,

@@ -652,6 +652,7 @@ class _SupplierDetailPageState extends State<SupplierDetailPage> {
         messenger?.hideCurrentSnackBar();
         messenger?.showSnackBar(
           SnackBar(
+            persist: false,
             content: Text(done),
             action: undo == null
                 ? null

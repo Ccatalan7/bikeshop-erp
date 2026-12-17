@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "what-was-left-each-month",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Cuánto quedó cada mes, y por qué",
+  "summary": "Contabilidad › Resultado del mes muestra cuánto quedó después de pagar todo, sin IVA, un mes contra el otro, y se abre por dentro. Antes sólo estaba en un informe por cuentas, que contaba como costo del mes el stock pasado a consumible.",
+  "items": [
+    "Dice qué falta para creerle a un mes: movimientos del banco sin explicar, la caja, el IVA y cada venta que deben.",
+    "Cada mes se cierra solo y «Hoy» lo avisa. Si después se anota algo en ese mes, muestra qué fue y cuánto lo cambió.",
+    "El F29 usa la misma cuenta del IVA: arrastra el crédito que sobra y vence el 20, no el 12."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/month_review.dart",
+      "sha256": "5ba24fbe8242164738f0fb9b9df873a3790c1a4968908126b550348449fae8cc"
+    },
+    {
+      "path": "lib/modules/accounting/models/month_review_copy.dart",
+      "sha256": "cd6ed3f1b873115e2440cce984d0ec99b2a9b5241ac5b3de77c9fdc8a59df29b"
+    },
+    {
+      "path": "lib/modules/accounting/services/month_review_service.dart",
+      "sha256": "329ba8e83444d9a78b96ad0cefddc97b22547fe2e504723c4a54286f3e5660c9"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/month_bars.dart",
+      "sha256": "c5fcc385b3cc3018c3ca1409162d1a52483e9b3890d49c4aaa1382fb294dc27d"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/month_review_view.dart",
+      "sha256": "1fdb2e36aee9cd3145b8c8b3332d2fe16e0cf59a3cdab0f769cb5ac75486f209"
+    },
+    {
+      "path": "lib/modules/accounting/pages/month_review_page.dart",
+      "sha256": "9f4e951cf583cc4c6c1b2df529d4b0a6288d56002c7feb8646fbc8a8cab7dcfe"
+    },
+    {
+      "path": "supabase/migrations/20261218013000_the_month_closed_and_explained.sql",
+      "sha256": "834ad7f7125c0130950311278ac22c61afccc3f133699cf9b241971f66f4f219"
+    },
+    {
+      "path": "supabase/migrations/20261218014000_the_month_names_what_it_keeps_apart.sql",
+      "sha256": "ffa93ea6b2b4d0f5635cd2ac6a076a726a589656ffbeb3871b2428c8df04dff0"
+    },
+    {
+      "path": "supabase/migrations/20261218010000_what_is_left_to_buy.sql",
+      "sha256": "80cad35998d31edd481d70581b4792311241c0ddbeccb7afdb52596416b983b4"
+    }
+  ]
+}

@@ -223,6 +223,7 @@ class _LabelPrinterPageState extends State<LabelPrinterPage> {
     if (!_printerService.isConnected) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: const Text(
               'Impresora no conectada. Configura la impresora primero.'),
           action: SnackBarAction(

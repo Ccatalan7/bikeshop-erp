@@ -1744,6 +1744,7 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            persist: false,
             content: const Row(
               children: [
                 Icon(Icons.check_circle, color: Colors.white, size: 18),
