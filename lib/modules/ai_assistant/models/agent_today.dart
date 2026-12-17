@@ -607,7 +607,7 @@ class AgentTodayOrder {
               if (_text(entry['who']) ?? _text(entry['number']) case final who?)
                 who,
       ],
-      on: _instant(raw['on']),
+      on: _day(raw['on']),
       lateDays: _number(raw['late_days'])?.round() ?? 0,
     );
   }
@@ -1293,3 +1293,7 @@ double? _number(Object? value) =>
 
 DateTime? _instant(Object? value) =>
     DateTime.tryParse(value?.toString() ?? '')?.toUtc();
+
+/// Una fecha sin hora es un día del taller: pasarla a UTC la corre al día
+/// anterior en un equipo al este de Chile («llega el dom 20» por «lun 21»).
+DateTime? _day(Object? value) => DateTime.tryParse(value?.toString() ?? '');
