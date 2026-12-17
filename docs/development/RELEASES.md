@@ -628,6 +628,14 @@ cualquier lado. A mano el script no repite una fuente ya publicada
 (`--force` para hacerlo igual), y no se lanza mientras corre una publicación
 de la tienda de otro commit: la dejaría en rojo, como se explica abajo.
 
+**Desde el 2026-12-17 lo hace `prepare_erp_update.sh` antes del push.** Los dos
+permisos siguen faltando, y el paso de GitHub falla sin detener la corrida: la
+1.0.127 se empujó sin acordarse de esto, la tienda salió en rojo a los 13
+minutos y los clientes siguieron recibiendo los documentos con el dibujo de
+antes hasta publicarlo a mano. El guion compara la fuente del commit con la que
+responde Cloud Run y sólo publica si cambió; `VINABIKE_SKIP_HTML_SERVER=YES` lo
+salta. Un push que no pasa por ese guion lo sigue necesitando a mano.
+
 **Una migración que hace cumplir lo que la tienda nueva anuncia va después
 de Cloud Run (2026-11-03).** `20261103080000` rechaza en la base cotizar un
 agotado que no se ofrece. Aplicada antes que el servidor nuevo, la tienda

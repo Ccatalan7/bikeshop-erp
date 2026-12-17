@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "release-publishes-html-store-server",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/prepare_erp_update.sh",
+      "sha256": "7f09a8fd629c0ee6d62dda9bcc2c30d68863c411ee05cdb33386ccd3ceb8e308"
+    },
+    {
+      "path": "supabase/migrations/20261217231000_my_account_reads_through_its_functions.sql",
+      "sha256": "9eba433053adfebf3816a593ff20b55f304dcc2eed754e93eeec9c0882e1b467"
+    }
+  ]
+}

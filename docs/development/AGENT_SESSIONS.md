@@ -84,6 +84,11 @@ El árbol, el índice y `main` local son compartidos:
 - **No se edita un archivo que otra sesión tiene modificado sin commitear.**
   Si otra sesión está trabajando en el checkout, el trabajo propio va en un
   worktree (`git worktree add`) y se integra al final.
+- **Del worktree al checkout se copia sin conservar la fecha** (`cp`, no
+  `cp -p`). El hot restart de la app de prueba decide qué recompilar por la hora
+  del archivo: con una anterior a su última compilación sigue dibujando el código
+  viejo y no avisa. El 2026-12-17 un comprobante salió con los datos nuevos y el
+  dibujo de antes, y parecía un error del PDF.
 - **Se commitea siempre con `git commit --only -F msg -- <mis archivos>`.**
   - Un `git add` seguido de `git commit` se lleva también lo que otra sesión
     ya preparó. El 2026-10-01 salieron así 29 archivos de la 1.0.4 con el

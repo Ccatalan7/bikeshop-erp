@@ -163,6 +163,8 @@ create temporary table misbicis on commit drop as select public.list_my_bikes_v1
 select is((select string_agg(one->>'model', ',') from misbicis, jsonb_array_elements(j) one), 'Rutera', 'sus bicicletas, y sólo las suyas');
 select ok((select j::text !~ 'pedales flojos|purchase_price|"notes"|99000' from misbicis), 'sin las notas ni lo que costó');
 select is(public.list_my_bikes_v1('7a9e0000-0000-4000-8000-000000000002'), '[]'::jsonb, 'ni las de otro taller');
+-- 20261217231000: la fila de un trabajo o de una bicicleta es del taller
+select is((select count(*)::integer from public.mechanic_jobs) + (select count(*)::integer from public.bikes), 0, 'la fila entera la lee sólo quien trabaja en la tienda');
 reset role;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);

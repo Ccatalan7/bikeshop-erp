@@ -150,7 +150,7 @@ prepare_shared_release_notes() {
   echo 'Protected CI will assemble the committed reviewed release changes.'
 }
 
-for required in awk bash chmod date git gh jq mktemp mv node; do
+for required in awk bash chmod curl date git gh jq mktemp mv node; do
   require_command "$required"
 done
 
@@ -282,6 +282,24 @@ if command -v gitleaks >/dev/null 2>&1; then
   gitleaks git --no-banner --redact --log-opts="$remote_before..$head_sha"
 else
   echo 'gitleaks is not installed: Secret Scan will judge this push only after it lands.' >&2
+fi
+
+# GitHub's account cannot publish the store's HTML server (it lacks actAs on
+# the project's compute account): that step fails quietly, the store's check
+# turns red and the customer keeps getting the old documents. 1.0.127 was pushed
+# that way (2026-12-17). From this Mac it can, and before main moves.
+step 'Publishing the HTML store server if its source changed'
+html_server_source="$(bash services/storefront_html/tool/source_id.sh)"
+html_server_live="$(
+  curl -fsSI --max-time 20 https://vinabike.cl/cuenta 2>/dev/null |
+    awk 'tolower($1) == "x-storefront-source:" { gsub("\r", "", $2); print $2 }' || true
+)"
+if [[ "$html_server_source" == "$html_server_live" ]]; then
+  echo "Cloud Run already serves $html_server_source."
+elif [[ "${VINABIKE_SKIP_HTML_SERVER:-}" == 'YES' ]]; then
+  echo "Skipped: Cloud Run serves ${html_server_live:-an unknown source}, not $html_server_source." >&2
+else
+  bash services/storefront_html/deploy_cloud_run.sh
 fi
 
 step "Pushing the shared source commit $head_sha"

@@ -1258,7 +1258,6 @@ select ok(
   not exists (
     select 1
     from unnest(array[
-      'public.backfill_stock_at_receipt_for_received_items()'::regprocedure,
       'public.migrate_job_statuses()'::regprocedure,
       'public.notify_new_email(uuid,text,text,jsonb)'::regprocedure,
       'public.is_conversation_participant(uuid)'::regprocedure,
@@ -1452,14 +1451,6 @@ select is(
         (
           'online_order_items',
           'public_online_order_items_select_authenticated'
-        ),
-        (
-          'mechanic_jobs',
-          'public_mechanic_jobs_select_own'
-        ),
-        (
-          'bikes',
-          'public_bikes_select_own'
         )
       )
       and (
@@ -1469,7 +1460,7 @@ select is(
         coalesce(qual, '') || coalesce(with_check, '')
       ) like '%tenant_id%'
   ),
-  8,
+  6,
   'all customer-owned child policies require active tenant-consistent membership'
 );
 select ok(
@@ -1512,12 +1503,10 @@ select ok(
         ('mechanic_jobs', 'mechanic_jobs_insert'),
         ('mechanic_jobs', 'mechanic_jobs_update'),
         ('mechanic_jobs', 'mechanic_jobs_delete'),
-        ('mechanic_jobs', 'public_mechanic_jobs_select_own'),
         ('bikes', 'bikes_select'),
         ('bikes', 'bikes_insert'),
         ('bikes', 'bikes_update'),
-        ('bikes', 'bikes_delete'),
-        ('bikes', 'public_bikes_select_own')
+        ('bikes', 'bikes_delete')
     ),
     actual as (
       select policy.tablename, policy.policyname
@@ -3017,20 +3006,22 @@ select ok(
     where tenant_id = '9f260000-0000-4000-8000-000000000002') = 1,
   'suspension hides addresses while preserving another active membership'
 );
+-- Sus bicicletas y sus trabajos los lee por función (20261217231000): la fila
+-- entera no, ni la de un taller donde sigue activo.
 select ok(
-  (select count(*) from public.bikes
-    where tenant_id = '9f260000-0000-4000-8000-000000000001') = 0
-  and
-  (select count(*) from public.bikes
-    where tenant_id = '9f260000-0000-4000-8000-000000000002') = 1,
+  jsonb_array_length(public.list_my_bikes_v1(
+    '9f260000-0000-4000-8000-000000000001')) = 0
+  and jsonb_array_length(public.list_my_bikes_v1(
+    '9f260000-0000-4000-8000-000000000002')) = 1
+  and (select count(*) from public.bikes) = 0,
   'suspension hides bikes while preserving another active membership'
 );
 select ok(
-  (select count(*) from public.mechanic_jobs
-    where tenant_id = '9f260000-0000-4000-8000-000000000001') = 0
-  and
-  (select count(*) from public.mechanic_jobs
-    where tenant_id = '9f260000-0000-4000-8000-000000000002') = 1,
+  jsonb_array_length(public.list_my_workshop_jobs_v1(
+    '9f260000-0000-4000-8000-000000000001')) = 0
+  and jsonb_array_length(public.list_my_workshop_jobs_v1(
+    '9f260000-0000-4000-8000-000000000002')) = 1
+  and (select count(*) from public.mechanic_jobs) = 0,
   'suspension hides workshop jobs while preserving another active membership'
 );
 select ok(

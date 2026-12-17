@@ -4461,7 +4461,9 @@ logical save action and refuses to turn missing connectivity into empty truth.
   `list_my_workshop_jobs_v1`, `list_my_bikes_v1` (20261217230000),
   `list_my_job_delivery_documents_v1` y `list_my_sales_invoices_v1`: sólo lo
   suyo, sin precios internos ni notas. Del trabajo, su estado, sus fechas, el
-  total y qué se le hace (`work`), esto último recién cuando ya se le dijo.
+  total y qué se le hace (`work`), esto último recién cuando ya se le dijo. La
+  fila de un trabajo o de una bicicleta la lee sólo quien trabaja en la tienda
+  (20261217231000): algo nuevo que mostrarle al cliente entra en su función.
 
 ### Los papeles que recibe el cliente (2026-12-17, 20261217230000)
 
