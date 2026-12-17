@@ -876,6 +876,10 @@ Arreglado esa noche (base; la app no cambia):
   `can_manage_tenant_payroll`, como las lecturas de ingresos, y se cerraron
   tres versiones viejas sin uso.
 
+Esa misma madrugada el dueño pidió arreglarlo de raíz: una sola regla de venta,
+entrega y ciclo, con una guardia que impide otra copia (R-111, cerrado). La
+propuesta 1 quedó hecha.
+
 Propuestas:
 1. **Que «Ciclo del trabajo» lea los hitos de Métricas:** horas de taller
    abierto, sin inicios inventados, y la aprobación sólo de presupuestos

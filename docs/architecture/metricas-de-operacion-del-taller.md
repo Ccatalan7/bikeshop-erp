@@ -355,7 +355,8 @@ borra de la base cuando Mac, Windows y Android tengan esa versión.
   La cola y el paso se separan sólo donde hay «En curso».
 - **El inicio inventado no se borra de golpe.** Lo leen 17 funciones de la
   base, entre ellas:
-  - el tablero de Inicio del dueño (`get_strategic_dashboard_metrics`);
+  - el tablero de Inicio del dueño (`get_strategic_dashboard_metrics`): desde
+    el 2026-12-17 ya no, lee el resultado de esta sección (`20261217220000`);
   - los recordatorios, cuando miran si «el trabajo no entró al taller»
     (`workshop_notice_reminders_due_internal`).
 

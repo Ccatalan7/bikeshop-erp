@@ -40,6 +40,45 @@ void main() {
 
   setUp(AccountingDashboardSection.invalidateCache);
 
+  testWidgets('el ciclo va en horas de taller y la estadía en días corridos', (
+    tester,
+  ) async {
+    _setDesktopViewport(tester);
+    final database = _ControlledStrategicDatabaseService();
+    final reports = _ImmediateFinancialReportsService(database);
+    final coordinator = FinancialProjectionRefreshCoordinator();
+    addTearDown(database.dispose);
+    addTearDown(reports.dispose);
+    addTearDown(coordinator.dispose);
+
+    await _pumpDeck(
+      tester,
+      database: database,
+      reports: reports,
+      coordinator: coordinator,
+    );
+    await tester.tap(find.byTooltip('Panel siguiente'));
+    await tester.pump();
+    final metrics = _strategicMetrics(7);
+    metrics['flow'] = {
+      ...metrics['flow'] as Map<String, dynamic>,
+      'approvalMedianHours': 3.45,
+      'startMedianHours': 30,
+      'executionMedianHours': 5.4,
+      'totalMedianHours': 99.12,
+    };
+    database._requests.single.complete(metrics);
+    await tester.pumpAndSettle();
+
+    for (final text in [
+      'Decisión', 'Cola', 'En curso', 'Ciclo total', //
+      '3.5 h', '30 h', '5.4 h', '4.1 d',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   for (final panel in _strategicPanels) {
     testWidgets(
       '${panel.title} refreshes loaded metrics once for coalesced hints',

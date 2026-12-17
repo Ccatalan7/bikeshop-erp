@@ -2036,16 +2036,6 @@ lo que baja el resto: medir con los casos de
 las que no, acortar esas tres fichas y mandar sólo las herramientas de lo que se
 pregunta.
 
-**R-111 · Inicio mide el ciclo del trabajo con el inicio inventado
-(2026-12-17).** `get_strategic_dashboard_metrics` calcula aprobación, espera y
-ejecución con `approved_at` y `started_at`. En 90 días, 88 de 128 terminados
-tienen un inicio puesto al terminar, y 72 de 144 aprobaciones son el sello del
-cierre: Inicio dice 98 % aprobados y Métricas, 83 %. Raíz: dos dueños de la misma
-medida. Arreglo: que el panel lea `mechanic_job_milestones_internal_v1` y las horas
-abiertas, como `workshop_operation_metrics_internal_v1`, y que esa parte de la
-función desaparezca. Espera la palabra del dueño, porque cambia el significado de lo
-que ve en Inicio.
-
 **R-110 · Los montos se escriben de tres maneras (2026-12-17).** «$13,000» (con
 coma, como en Estados Unidos), «$ 13.000» y «$13.000», a veces en la misma página.
 Raíz: cada archivo arma su formateador, y `NumberFormat.currency` sin idioma usa el
@@ -2075,6 +2065,20 @@ texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney
   funcionaba, porque pasa por otra función. `v_fields || 'title'` junta un arreglo con un
   texto sin tipo, y Postgres lee el texto como otro arreglo. → `array_append`
   (`20261217150000`, `supabase/tests/a_task_edited_directly.sql`).
+- 2026-12-17 · **R-111 · Qué es una venta y cuánto tarda un trabajo se decidían en
+  muchas partes.** El dueño, al ver corregidas las cifras de Inicio: «la información es
+  una sola… me parece como un parche». Tenía razón: trece lecturas decidían qué factura
+  es una venta, con listas distintas (unas no conocían «cancelado», otras no miraban
+  `voided_at`), y calzaban sólo porque ninguna factura caía en la diferencia. Inicio
+  medía el ciclo con el inicio inventado al terminar. → `20261217220000`:
+  `sales_invoice_is_sale_internal` es la única regla de venta y la llaman las trece;
+  Inicio toma el ciclo y las entregas de Métricas y de sus hitos. Ensayado con los datos
+  reales: catálogo, stock, precios, resultado del negocio y conciliación idénticos, y
+  sólo cambia el ciclo (98 % → 83 % de aprobados). `deploy_invariants.sql` no deja sellar
+  una migración que traiga otra copia. Quedan fuera: los comandos que confirman, cobran o
+  anulan una factura, que deciden otra cosa; las tres lecturas sin uso de R-97;
+  `get_mechanic_job_time_metrics`, que ya no llama la app y espera que no queden
+  versiones viejas instaladas; y la copia en Dart de «activo» (R-24).
 - 2026-12-17 · Las cifras de Inicio no calzaban con su fuente y seis lecturas
   contables no pedían autoridad. Cada panel había escrito su propia regla de
   «activo», «venta» y «semana», y la compuerta contable se puso función por función.

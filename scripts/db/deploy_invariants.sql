@@ -73,3 +73,63 @@ select 1/(case when not exists (
     and (has_function_privilege('anon', routine.oid, 'EXECUTE')
          or has_function_privilege('authenticated', routine.oid, 'EXECUTE'))
 ) then 1 else 0 end) as ningun_disparador_con_privilegios_para_usuarios;
+
+-- Una sola regla por concepto (dueño, 2026-12-17: «arréglalo de raíz»). Inicio
+-- contaba 18 trabajos con 15 en la tabla porque cada lectura había escrito su
+-- propia cuenta, y trece decidían por su lado qué factura es una venta.
+-- - Si una factura cuenta como venta: `sales_invoice_is_sale_internal`.
+-- - Cuándo partió, se aprobó y se entregó un trabajo, para medir tiempos:
+--   `mechanic_job_milestones_internal_v1`.
+-- Si tu migración cae aquí, llama a esa función en vez de comparar estados.
+
+select routine.oid::regprocedure as decide_por_su_cuenta_que_es_venta
+from pg_proc routine
+where routine.pronamespace = 'public'::regnamespace
+  and (routine.provolatile in ('s', 'i') or routine.proname like 'refresh%')
+  and routine.prosrc ~ 'sales_invoices'
+  and regexp_replace(routine.prosrc, 'purchase\.status[^\n]*', '', 'g')
+    ~* 'status[^\n]{0,20}\s(not\s+)?in\s*\([^)]*''draft''[^)]*''(cancel|void|anulad)|status[^\n]{0,20}\s(not\s+)?in\s*\([^)]*''(cancel|void|anulad)[^)]*''draft'''
+  and routine.proname not in (
+    -- Sin nadie que las llame; se borran con R-97.
+    'assistant_analyze_cash_and_receivables_v1',
+    'assistant_analyze_cash_and_receivables_v2',
+    'assistant_rank_sales_customers_v1')
+order by 1;
+
+select 1/(case when not exists (
+  select routine.oid::regprocedure as decide_por_su_cuenta_que_es_venta
+  from pg_proc routine
+  where routine.pronamespace = 'public'::regnamespace
+    and (routine.provolatile in ('s', 'i') or routine.proname like 'refresh%')
+    and routine.prosrc ~ 'sales_invoices'
+    and regexp_replace(routine.prosrc, 'purchase\.status[^\n]*', '', 'g')
+      ~* 'status[^\n]{0,20}\s(not\s+)?in\s*\([^)]*''draft''[^)]*''(cancel|void|anulad)|status[^\n]{0,20}\s(not\s+)?in\s*\([^)]*''(cancel|void|anulad)[^)]*''draft'''
+    and routine.proname not in (
+      -- Sin nadie que las llame; se borran con R-97.
+      'assistant_analyze_cash_and_receivables_v1',
+      'assistant_analyze_cash_and_receivables_v2',
+      'assistant_rank_sales_customers_v1')
+) then 1 else 0 end) as una_sola_regla_de_venta;
+
+select routine.oid::regprocedure as mide_el_ciclo_por_su_cuenta
+from pg_proc routine
+where routine.pronamespace = 'public'::regnamespace
+  and routine.provolatile in ('s', 'i')
+  and routine.prosrc ~ 'mechanic_jobs'
+  and routine.prosrc ~ 'percentile_cont'
+  and (routine.prosrc ~ 'started_at|approved_at|completed_at'
+       or routine.prosrc ~ 'mechanic_job_delivery_events')
+  and routine.prosrc !~ 'mechanic_job_milestones_internal_v1'
+order by 1;
+
+select 1/(case when not exists (
+  select routine.oid::regprocedure as mide_el_ciclo_por_su_cuenta
+  from pg_proc routine
+  where routine.pronamespace = 'public'::regnamespace
+    and routine.provolatile in ('s', 'i')
+    and routine.prosrc ~ 'mechanic_jobs'
+    and routine.prosrc ~ 'percentile_cont'
+    and (routine.prosrc ~ 'started_at|approved_at|completed_at'
+         or routine.prosrc ~ 'mechanic_job_delivery_events')
+    and routine.prosrc !~ 'mechanic_job_milestones_internal_v1'
+) then 1 else 0 end) as un_solo_ciclo_del_trabajo;

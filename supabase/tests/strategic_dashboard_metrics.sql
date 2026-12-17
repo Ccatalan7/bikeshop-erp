@@ -2,7 +2,7 @@ begin;
 
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(31);
+select plan(38);
 
 select has_column(
   'public', 'mechanic_jobs', 'actual_labor_hours',
@@ -292,6 +292,28 @@ insert into public.mechanic_job_delivery_events(
   'status_transition', 'strategic-kpi-fixture-delivery'
 );
 
+create temporary table time_result as
+select * from public.get_mechanic_job_time_metrics(array[
+  'a7170000-0000-4000-8000-000000000082'::uuid
+]);
+
+-- Los hitos salen de los cambios de estado y, sin ellos, del trabajo. Aquí son
+-- trabajos de antes del registro: las horas van en el trabajo. El primero
+-- tiene además el inicio y la aprobación que se ponen solos al cerrar.
+set local session_replication_role = replica;
+delete from public.mechanic_job_status_transitions
+ where tenant_id = 'a7170000-0000-4000-8000-000000000001';
+update public.mechanic_jobs
+   set delivered_at = '2026-07-07 14:00:00-04',
+       completed_at = '2026-07-07 12:00:00-04',
+       started_at = '2026-07-07 12:00:00-04',
+       approved_at = '2026-07-07 12:00:00-04'
+ where id = 'a7170000-0000-4000-8000-000000000082';
+update public.mechanic_jobs
+   set delivered_at = '2026-07-08 14:00:00-04'
+ where id = 'a7170000-0000-4000-8000-000000000083';
+set local session_replication_role = origin;
+
 create temporary table strategic_result as
 select public.get_strategic_dashboard_metrics(
   '2026-07-06 00:00:00-04',
@@ -374,6 +396,54 @@ select ok(
   'a finished job still in the shop is part of the current load'
 ) from strategic_result;
 
+select is(
+  jsonb_build_array(value #> '{flow,approvalSamples}', value #> '{flow,startSamples}',
+                    value #> '{flow,executionSamples}', value #> '{flow,approvalRate}'),
+  '[0, 0, 0, null]'::jsonb,
+  'a start or an approval stamped at closing is not a measure'
+) from strategic_result;
+select is(
+  (value #>> '{flow,totalMedianHours}')::numeric, 5.04::numeric,
+  'the whole stay is the calendar days of the workshop metrics'
+) from strategic_result;
+select is(
+  jsonb_build_array(value #> '{flow,deliveredCount}', value #> '{flow,totalSamples}',
+                    value #> '{flow,executionSamples}'),
+  (select jsonb_build_array(cycle #> '{coverage,ready,delivered}', cycle #> '{stay,n}',
+                            coalesce(cycle #> '{path,paso,n}', '0'::jsonb))
+     from public.workshop_operation_metrics_internal_v1(
+       'a7170000-0000-4000-8000-000000000001', '2026-07-06', '2026-07-12') cycle),
+  'Inicio and the workshop metrics say the same'
+) from strategic_result;
+
+-- La única lectura del estado de una factura.
+select results_eq(
+  $$ select public.sales_invoice_state_internal(status, null)
+       from unnest(array['draft', 'borrador', 'sent', 'emitida', 'confirmed',
+         'vencida', 'paid', 'PAGADA', 'cancelled', 'cancelado', 'anulada']) with ordinality s(status, n)
+      order by n $$,
+  $$ values ('draft'), ('draft'), ('open'), ('open'), ('open'), ('open'),
+            ('paid'), ('paid'), ('cancelled'), ('cancelled'), ('cancelled') $$,
+  'every invoice status the table accepts has one meaning, in both languages'
+);
+select is(
+  public.sales_invoice_state_internal('paid', now()), 'cancelled',
+  'a voided invoice is void whatever its status says'
+);
+select ok(
+  public.sales_invoice_is_sale_internal('sent', null)
+    and public.sales_invoice_is_sale_internal('paid', null)
+    and not public.sales_invoice_is_sale_internal('borrador', null)
+    and not public.sales_invoice_is_sale_internal('cancelado', null)
+    and not public.sales_invoice_is_sale_internal('paid', now()),
+  'a sale is an invoice that is neither a draft nor void'
+);
+select ok(
+  not has_function_privilege('authenticated',
+    'public.sales_invoice_state_internal(text, timestamptz)', 'execute'),
+  'the rule is internal to the base'
+);
+
 -- Un período de un día: las semanas de antes siguen mostrando sus entregas.
 create temporary table one_day_result as
 select public.get_strategic_dashboard_metrics(
@@ -397,11 +467,6 @@ select is(
   0::numeric,
   'a national holiday is not counted as open hours'
 );
-
-create temporary table time_result as
-select * from public.get_mechanic_job_time_metrics(array[
-  'a7170000-0000-4000-8000-000000000082'::uuid
-]);
 
 select is(
   start_source,

@@ -814,20 +814,20 @@ class _FlowCycleCard extends StatelessWidget {
     final theme = Theme.of(context);
     final steps = [
       (
-        label: 'Aprobación',
-        value: _duration(flow.approvalMedianHours),
+        label: 'Decisión',
+        value: _openHours(flow.approvalMedianHours),
         sample: flow.approvalSamples,
         icon: Icons.fact_check_outlined,
       ),
       (
-        label: 'Espera a taller',
-        value: _duration(flow.startMedianHours),
+        label: 'Cola',
+        value: _openHours(flow.startMedianHours),
         sample: flow.startSamples,
         icon: Icons.schedule_outlined,
       ),
       (
-        label: 'Ejecución',
-        value: _duration(flow.executionMedianHours),
+        label: 'En curso',
+        value: _openHours(flow.executionMedianHours),
         sample: flow.executionSamples,
         icon: Icons.build_outlined,
       ),
@@ -841,7 +841,8 @@ class _FlowCycleCard extends StatelessWidget {
 
     return _DashboardCard(
       title: 'Ciclo del trabajo',
-      subtitle: 'Mediana del período · los tiempos de espera sí cuentan',
+      subtitle:
+          'Mediana del período · horas de taller abierto; el total, en días corridos',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1902,6 +1903,14 @@ class _QuietNotice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Horas con el taller abierto: un día de taller no tiene 24, así que nunca se
+/// pasan a días.
+String _openHours(double? hours) {
+  if (hours == null || hours.isNaN || hours.isInfinite) return '—';
+  if (hours < 1) return '${math.max(1, (hours * 60).round())} min';
+  return '${hours.toStringAsFixed(hours < 10 ? 1 : 0)} h';
 }
 
 String _duration(double? hours) {

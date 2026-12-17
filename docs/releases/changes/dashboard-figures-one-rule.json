@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "dashboard-figures-one-rule",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El ciclo del trabajo, igual en todas partes",
+  "summary": "«Ciclo del trabajo» de Inicio ahora es el mismo de Métricas. Antes Inicio hacía su propia cuenta, con horas de inicio y aprobaciones anotadas al cerrar.",
+  "items": [
+    "Inicio muestra la decisión del cliente, la cola y el trabajo en curso en horas de taller abierto, y el total en días corridos, igual que Métricas."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/widgets/strategic_dashboard_deck.dart",
+      "sha256": "47ff9c23a73e04ccb850dc8e40ca554785764c9029e03e37546a96cd7a169b1a"
+    },
+    {
+      "path": "scripts/db/deploy_invariants.sql",
+      "sha256": "220872267529cafee0bf2a87abac3a0871d693f16496041a108ecf9839c9b564"
+    },
+    {
+      "path": "supabase/migrations/20261217220000_one_rule_for_sale_delivery_and_cycle.sql",
+      "sha256": "4868a41a57cd7ff87a9feb3ac7a3b701e5ccf08491be64e7bdebb07c4accc951"
+    }
+  ]
+}

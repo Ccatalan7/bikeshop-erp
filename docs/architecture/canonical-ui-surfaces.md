@@ -768,7 +768,10 @@ reabre cuando el panel recibe autoridad. Guarda:
 activos» (`workshop_active_jobs_internal_v1`) a esta hora, sin importar el
 período. «Entregas por semana» son ocho semanas enteras del taller hasta el fin
 del período. Una factura en borrador o anulada no es venta, un trabajo de prueba
-no es una entrega y un feriado no es hora abierta. La barra devengada y su
+no es una entrega y un feriado no es hora abierta. «Ciclo del trabajo» es el de
+«Métricas» (`workshop_operation_metrics_internal_v1`): decisión del cliente, cola y en
+curso, en horas de taller abierto; el total, en días corridos; y los presupuestos
+aprobados, de los enviados que ya tienen respuesta. La barra devengada y su
 detalle leen las mismas cuentas de ingreso del libro. Guardas:
 `supabase/tests/strategic_dashboard_metrics.sql` y
 `supabase/tests/income_period_details_contract.sql`.
