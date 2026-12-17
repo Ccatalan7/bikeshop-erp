@@ -2036,15 +2036,6 @@ lo que baja el resto: medir con los casos de
 las que no, acortar esas tres fichas y mandar sólo las herramientas de lo que se
 pregunta.
 
-**R-110 · Los montos se escriben de tres maneras (2026-12-17).** «$13,000» (con
-coma, como en Estados Unidos), «$ 13.000» y «$13.000», a veces en la misma página.
-Raíz: cada archivo arma su formateador, y `NumberFormat.currency` sin idioma usa el
-de Estados Unidos; con `es_CL` la librería escribe «13.000 $». Quedan 20 sin idioma
-en 10 archivos (POS, pagos de sueldo, libro mayor, calendario y tabla de trabajos,
-revisión de presupuesto de la tienda). Arreglo: un solo dueño del monto para la app
-y la tienda, y que los demás lo llamen; ojo con los campos que vuelven a leer el
-texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney`).
-
 **R-111 · Inicio mide el ciclo del trabajo con el inicio inventado
 (2026-12-17).** `get_strategic_dashboard_metrics` calcula aprobación, espera y
 ejecución con `approved_at` y `started_at`. En 90 días, 88 de 128 terminados
@@ -2055,14 +2046,17 @@ abiertas, como `workshop_operation_metrics_internal_v1`, y que esa parte de la
 función desaparezca. Espera la palabra del dueño, porque cambia el significado de lo
 que ve en Inicio.
 
+**R-110 · Los montos se escriben de tres maneras (2026-12-17).** «$13,000» (con
+coma, como en Estados Unidos), «$ 13.000» y «$13.000», a veces en la misma página.
+Raíz: cada archivo arma su formateador, y `NumberFormat.currency` sin idioma usa el
+de Estados Unidos; con `es_CL` la librería escribe «13.000 $». Quedan 20 sin idioma
+en 10 archivos (POS, pagos de sueldo, libro mayor, calendario y tabla de trabajos,
+revisión de presupuesto de la tienda). Arreglo: un solo dueño del monto para la app
+y la tienda, y que los demás lo llamen; ojo con los campos que vuelven a leer el
+texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney`).
+
 ### Cerrado
 
-- 2026-12-17 · Las cifras de Inicio no calzaban con su fuente y seis lecturas
-  contables no pedían autoridad. Cada panel había escrito su propia regla de
-  «activo», «venta» y «semana», y la compuerta contable se puso función por función.
-  → Leen al dueño de cada regla (`20261217210000`) y la prueba
-  `expense_period_details_contract.sql` falla si una lectura contable abierta a la app
-  no pide la autoridad (`20261217211000`).
 - 2026-12-17 · Se mostraba una medida que nadie tomó. «Gastada al 60 %» parecía un
   calibre y era el número que el formulario guarda cuando alguien marca «Desgastada».
   → El motivo va en palabras (`20261217140000`, Master Schema «El desgaste se dice en
@@ -2072,6 +2066,12 @@ que ve en Inicio.
   funcionaba, porque pasa por otra función. `v_fields || 'title'` junta un arreglo con un
   texto sin tipo, y Postgres lee el texto como otro arreglo. → `array_append`
   (`20261217150000`, `supabase/tests/a_task_edited_directly.sql`).
+- 2026-12-17 · Las cifras de Inicio no calzaban con su fuente y seis lecturas
+  contables no pedían autoridad. Cada panel había escrito su propia regla de
+  «activo», «venta» y «semana», y la compuerta contable se puso función por función.
+  → Leen al dueño de cada regla (`20261217210000`) y la prueba
+  `expense_period_details_contract.sql` falla si una lectura contable abierta a la app
+  no pide la autoridad (`20261217211000`).
 - 2026-12-17 · Una prueba de la base fallaba sólo pasada la medianoche de Chile: pedía
   «ayer» y a esa hora el texto correcto es «hace 2 días» (`agent_today.sql`). Una prueba
   con «hace 26 horas» acepta los dos días en que puede caer.
