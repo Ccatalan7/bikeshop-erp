@@ -480,6 +480,8 @@ class _JournalEntryCard extends StatelessWidget {
     'payroll_payment_workspaces': 'Nómina',
     'employee_advances': 'Anticipo de sueldo',
     'employee_advance_allocations': 'Descuento de anticipo',
+    'cash_counts': 'Conteo de caja',
+    'cash_handovers': 'Efectivo para depositar',
     'bank_reconciliation': 'Conciliación bancaria',
     'payment_terminal_settlements': 'Abono de tarjetas',
     'stock_adjustment': 'Ajuste de inventario',

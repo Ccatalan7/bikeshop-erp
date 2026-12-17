@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "cash-is-counted-in-the-erp-internals",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/pages/journal_entry_list_page.dart",
+      "sha256": "4af27ede13d852032ecc9a39946652c5872160a87906ca861623818153ee0ff3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "2cfe35c1bdb6fa520bb69b89d41f37037bdeeff77cdc233daf5056acb45e6901"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "8709b58f4cc013f155fa76b841bfc34564ea60f87706b8e70f6740b608322f0a"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "9bbe934dd8e2f81d45fc7875b8a08729ee3cd601c7e29f36984eac1edd06e246"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "3cc7132bcbb94d1579a5cd213ef75c535bc265d47d998c8ce60337e42d81af32"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "8ced2aaec515fac1c15d35906f45169eac91fcc32c77bcf3d22c2a98c8412b67"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "38c90ea08bca751aeff6613e988bbce150088732397063f20663134105a61a2f"
+    },
+    {
+      "path": "lib/shared/widgets/notifications_panel.dart",
+      "sha256": "e9a1d6a5ca2ffabd84d6f52c8b3275bb91c56d195e736548e25567d12648192f"
+    },
+    {
+      "path": "supabase/functions/push-notification/cash_counted_push_test.ts",
+      "sha256": "ea0cdccd89ac5a3abd618478f213de1e327288cf311b0b06e9e185ef263a634b"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "4520f3f14f1d4f46886e6b7994374d7a0d4d8da70ffdee2af58ae398b91b4227"
+    }
+  ]
+}

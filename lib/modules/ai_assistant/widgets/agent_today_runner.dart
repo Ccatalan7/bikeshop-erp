@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
+import '../../accounting/widgets/cash_freight_recorder.dart';
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
 import '../../tasks/services/task_service.dart';
@@ -110,6 +111,12 @@ Future<void> runAgentTodayAction(
         open('/purchases/needs');
       case AgentTodayAction.openServicePrices:
         open('/inventory/services/prices');
+      case AgentTodayAction.countCash:
+        open('/accounting/cash/count');
+      case AgentTodayAction.recordFreight:
+        if (item.freight case final freight?) {
+          await recordCashFreight(context, freight.order);
+        }
       case AgentTodayAction.openHere:
       case AgentTodayAction.markPaid:
       case AgentTodayAction.retry:

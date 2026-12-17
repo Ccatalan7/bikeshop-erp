@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "id": "cash-is-counted-in-the-erp",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "La caja se cuenta en el programa",
+  "summary": "En Contabilidad › Caja se ve cuánto efectivo hay y se cuenta por billete. Si no calza, muestra qué parece faltar y lo anota de un toque. Antes se contaba por mensaje y nada quedaba.",
+  "items": [
+    "Se cuentan billetes y monedas, o se escribe sólo el total. Al terminar dice cuánto falta o sobra.",
+    "Propone lo que suele faltar: un flete pagado al recibir, un cobro que llegó por transferencia, una compra chica, un adelanto o lo que se llevó al banco.",
+    "«Hoy» recuerda contar la caja al cerrar y trae los fletes sin anotar. El dueño recibe el aviso con la cifra."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/cash_count.dart",
+      "sha256": "8b8d429470d5e8c5b4d13e742d15f345637c038f3723a4eb28ec9c8d9b7e1008"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_count_copy.dart",
+      "sha256": "5fa6d055047bf43627a0229b01107f2a23ab7e975215c13db79055b6013df9e8"
+    },
+    {
+      "path": "lib/modules/accounting/services/cash_count_service.dart",
+      "sha256": "1a1cb5f0a65b52cd5710a4dbcef0db4dd1f0e80f6e3780edf866bde0a4f9ca22"
+    },
+    {
+      "path": "lib/modules/accounting/services/cash_count_controller.dart",
+      "sha256": "95b6ad204afa01c29f50ef15f4aa6dcadb872e84e28ecb076ea15f4c7fd9380c"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_count_view.dart",
+      "sha256": "b876763078ca1881db5865c6eac8c8eb117cd10469d5269458cb79e79beb281f"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_count_parts.dart",
+      "sha256": "99ed3d2920f6420fd55da884dff0c25988ea191244fc9bd1de0f43c2cb6c4e20"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_other_form.dart",
+      "sha256": "f6ff9b38008c2297822cc33da55e425aca001a31ef3f67e527e2e9e79914d011"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_history_view.dart",
+      "sha256": "4d041bb5ee7ef5e626626e12091afa4096002ad73d2d84a0a3ed9dc3e6f4d835"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_freight_recorder.dart",
+      "sha256": "b89433a1d57e84102e0ccc20a478ac25214c6528f139c18a43f1fa85888dddf1"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_page_header.dart",
+      "sha256": "a248c1c92874edd4865c516bbf628ff468a5fc9a26f08ce82ac51708e5b7f851"
+    },
+    {
+      "path": "lib/modules/accounting/pages/cash_count_page.dart",
+      "sha256": "96bfc9cbae461a86737420352cf8f8e8d05fe59e42cc81bf52a75991da6fadcd"
+    },
+    {
+      "path": "lib/modules/accounting/pages/cash_page.dart",
+      "sha256": "fbb3cce617c8422ec96c9d4a36b712c2a7deb0c9e35089e9adc92054e53ac9b3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "263bda34f5adb3f93a4dcc4781d647207ecf8f961c7d02cb640dacf1053b14df"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "a1519bae09fe327917eb3941e0a373f327001f00ed491ad26377eb1e20663292"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "e3c17594d9f7521496588d799817da88c557e75437c880129f1e3366a7c2c80e"
+    },
+    {
+      "path": "supabase/migrations/20261218008000_the_cash_is_counted.sql",
+      "sha256": "176b0fe6c9b05163ae71fa0f75521946427b2e1ddcbda8892e63023f1852e73f"
+    },
+    {
+      "path": "supabase/migrations/20261218009000_the_cash_page_shows_what_is_missing.sql",
+      "sha256": "80dd92faf21ee6cef4f79d6a0287296ae913003db6b1dde3f7f9b4b86bbea01d"
+    },
+    {
+      "path": "supabase/functions/push-notification/cash_counted_push.ts",
+      "sha256": "2cbffb9edf66ee637eb930564b74b9608e89264f490ba3fdcd946f082f5f76d3"
+    }
+  ]
+}

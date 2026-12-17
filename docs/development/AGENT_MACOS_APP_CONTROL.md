@@ -2170,6 +2170,16 @@ Medido en su Galaxy (pantalla en 1080 × 2316, Android 17, Instagram 457):
 - **Al cerrar:** se borran del teléfono las imágenes copiadas y
   `scripts/dev/phone_touch.sh clean` saca la herramienta.
 
+## «Method not found» en una página nueva: falta en la lista `show` (2026-12-17)
+
+Las páginas del ERP se cargan diferidas, así que una página nueva se nombra en
+**tres** partes: su `export` en `erp_routes_barrel.dart`, la lista `show` del
+`import … deferred as erp` de `app_router.dart` y su `GoRoute`. Si falta en la
+lista, la recarga dice `Method not found: '…Page'` aunque el archivo exista, y
+parece el compilador incremental dañado. No lo es: el analizador lo dice al tiro.
+Costó media hora porque la salida del analizador se leyó con `tail` y el error
+quedó más arriba: se filtra con `grep -E "error|warning"`, no se mira la cola.
+
 ## `app_control.sh type` pega el texto; no lo teclea (2026-12-04)
 
 `keystroke` de System Events perdía los espacios y las tildes en la app de

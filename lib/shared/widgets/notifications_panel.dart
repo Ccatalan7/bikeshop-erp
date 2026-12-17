@@ -4983,6 +4983,8 @@ IconData _iconForNotificationType(String type) {
       return Icons.remove_shopping_cart_outlined;
     case 'whatsapp_catalog_approved':
       return Icons.verified_outlined;
+    case 'cash_counted':
+      return Icons.payments_outlined;
     default:
       return Icons.notifications_outlined;
   }
@@ -5040,6 +5042,7 @@ Color _accentForNotificationType(String type) {
     case 'online_order_cancelled':
       return _warningAccent;
     case 'whatsapp_catalog_approved':
+    case 'cash_counted':
       return _paymentsAccent;
     default:
       return _warningAccent;

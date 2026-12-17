@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/utils/shop_time.dart';
+import '../../accounting/models/cash_count_copy.dart' show cashFirstName;
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/models/job_quote_adjust.dart' show jobQuoteWithout;
 import '../../purchases/models/stock_need.dart' show StockNeedState;
@@ -49,6 +50,12 @@ enum AgentTodayAction {
 
   /// Una tarea para quien está en ese equipo: sólo ahí se puede apretar.
   askUpdate,
+
+  /// Contabilidad › Caja › Contar.
+  countCash,
+
+  /// El flete a su gasto, con su factura y enlazado a su compra.
+  recordFreight,
   retry,
 }
 
@@ -740,6 +747,42 @@ AgentTodayLine agentTodayLine(
             : const AgentTodayButton('Pedírselo', AgentTodayAction.askUpdate),
       );
 
+    case AgentTodayKind.cashCount:
+      final cash = item.cash;
+      return AgentTodayLine(
+        icon: Icons.payments_outlined,
+        title: 'Contar la caja',
+        label: item.group == AgentTodayGroup.first ? 'Al cerrar' : 'Sin contar',
+        facts: [
+          if (cash != null) ...[
+            AgentTodayFact(
+                'la última, ${agentTodayWhen(cash.lastAt, now: now, clock: false)}'),
+            AgentTodayFact(jobStepMoney(cash.last)),
+          ],
+        ],
+        primary: const AgentTodayButton('Contar', AgentTodayAction.countCash),
+      );
+
+    case AgentTodayKind.freightPay:
+      final freight = item.freight;
+      final receivedBy = cashFirstName(freight?.receivedBy);
+      return AgentTodayLine(
+        icon: Icons.inventory_2_outlined,
+        title: 'Flete de ${freight?.supplier ?? 'un pedido'}',
+        label: 'Sin anotar',
+        facts: [
+          if (freight != null)
+            AgentTodayFact(jobStepMoney(freight.amount), money: true),
+          if (freight?.carrier case final carrier?) AgentTodayFact(carrier),
+          if (receivedBy != null) AgentTodayFact('lo recibió $receivedBy'),
+          if (freight?.at case final at?)
+            AgentTodayFact(agentTodayWhen(at, now: now)),
+        ],
+        money: freight?.amount,
+        primary:
+            const AgentTodayButton('Anotar', AgentTodayAction.recordFreight),
+      );
+
     case AgentTodayKind.sourceDown:
       return AgentTodayLine(
         icon: Icons.cloud_off_outlined,
@@ -751,6 +794,7 @@ AgentTodayLine agentTodayLine(
           'prices' => 'Los precios no cargaron',
           'week' => 'La semana no cargó',
           'apps' => 'Las versiones no cargaron',
+          'cash' => 'La caja no cargó',
           _ => 'Una parte no cargó',
         },
         label: 'Sin datos',
@@ -1044,6 +1088,13 @@ AgentTodayCard? agentTodayLead(AgentToday today, {required DateTime now}) {
   final cards = today.cards;
   for (final card in cards) {
     if (agentTodayIsDueNow(card.item, now: now)) return card;
+  }
+  // Cerca del cierre manda la caja: lo que sigue esperando puede ser mañana.
+  for (final card in cards) {
+    if (card.item.kind == AgentTodayKind.cashCount &&
+        card.group == AgentTodayGroup.first) {
+      return card;
+    }
   }
   for (final card in cards) {
     if (card.item.kind == AgentTodayKind.sourceDown) continue;

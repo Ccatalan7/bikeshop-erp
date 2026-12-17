@@ -5976,6 +5976,13 @@ aparece si esa persona la siguió usando un día entero después; un equipo apag
 no está atrasado. Los anteriores a la 1.0.120 no se anotan: su versión sale de
 `workshop_command_attempts`.
 
+**La caja y los fletes** (`20261218008000`, pgTAP
+`supabase/tests/the_cash_is_counted.sql`): `agent_today_cash_internal` trae una
+fila por día para contar la caja —con calma si el último cierre quedó sin contar,
+primero desde 45 minutos antes de cerrar— y una por cada flete que el taller pagó
+al recibir y nadie anotó. Las reglas están en
+`docs/architecture/cash-count-contract.md`.
+
 Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Hoy»).
 
 ## El manual del taller (2026-12-16, contestado con los registros el 2026-12-17)

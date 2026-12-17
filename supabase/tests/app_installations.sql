@@ -91,7 +91,9 @@ select is((select a->>'waiting' from pg_temp.atrasados('2026-12-18 12:00-03') a)
 update public.app_installations set version = 'macos-v9.0.3-903', ready_version = null, waiting_for = null where installation_id = '5e3b0000-0000-4000-8000-0000000000a2';
 select is((select count(*)::integer from pg_temp.atrasados('2026-12-18 12:00-03')), 0, 'con la última, nadie va atrasado');
 
--- En «Hoy», y cómo se dice
+-- En «Hoy», y cómo se dice. Lo mira alguien de ese taller: la lista trae también
+-- lo que el manual pregunta, y eso no se le lee a un vecino.
+select pg_temp.como('5e3b0000-0000-4000-8000-000000000091');
 select ok(public.agent_today_list_internal('5e3b0000-0000-4000-8000-000000000001', '5e3b0000-0000-4000-8000-000000000091', '2026-12-18 12:00-03')::text not like '%source_down%', '«Hoy» la lee sin caerse');
 select is(public.agent_today_line_internal('app_behind', '{"app": {"person": "Bruno", "version": "9.0.1", "latest": "9.0.3", "since": "2026-12-15T15:00:00Z"}}', '2026-12-18 12:00-03', 'America/Santiago'),
   'El programa de Bruno sigue en la versión 9.0.1 · atrasado ' || public.agent_today_ago_internal('2026-12-15T15:00:00Z', '2026-12-18 12:00-03', 'America/Santiago') || ' · ya está la 9.0.3', 'el asistente la lee en una línea');

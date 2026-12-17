@@ -614,6 +614,10 @@ What a document says wrong is corrected in the document, with its reason:
 made. Two guards stopped them without need: a payment whose job changed later
 (`20261218003000`) and every counter sale (`20261218007000`).
 
+Cash taken to the bank waits in 1102 «Efectivo entregado por depositar»
+(`cash-count-contract.md`). When its deposit shows up in a statement, the row is
+resolved against that account, not as income.
+
 ## Saved conciliations and their draft
 
 A conciliation is registered when its statements are read, not when it is

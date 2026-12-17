@@ -45,6 +45,8 @@ import 'erp_routes_barrel.dart' deferred as erp
         BrandFormPage,
         BrandListPage,
         BrandPage,
+        CashCountPage,
+        CashPage,
         CategoryFormPage,
         ChatReviewPage,
         ClientLogbookPage,
@@ -1603,6 +1605,22 @@ class AppRouter {
             context,
             state,
             () => erp.BankReconciliationPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/accounting/cash',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.CashPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/accounting/cash/count',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.CashCountPage(),
           ),
         ),
         GoRoute(

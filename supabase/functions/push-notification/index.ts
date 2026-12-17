@@ -63,12 +63,17 @@ import {
   buildProblemReportPush,
   problemReportNoticeIsNews,
 } from "./problem_report_push.ts";
-import type { ProblemReportNoticeRow } from "./problem_report_push.ts";
 import {
   buildClaudeStoppedPush,
   CLAUDE_STOPPED_NOTICE_TYPE,
   claudeStoppedNoticeIsNews,
 } from "./claude_stopped_push.ts";
+import {
+  buildCashCountedPush,
+  CASH_COUNTED_NOTICE_TYPE,
+  cashCountedNoticeIsNews,
+} from "./cash_counted_push.ts";
+import type { CashCountedNoticeRow } from "./cash_counted_push.ts";
 
 interface NotificationPayload {
   type: "INSERT";
@@ -1259,7 +1264,7 @@ async function handleErpNotice(payload: ErpNoticePayload) {
   const { data: rawNotice, error: noticeError } = await supabase
     .from("erp_notifications")
     .select(
-      "id, tenant_id, type, title, body, route, recipient_user_id, data, created_at",
+      "id, tenant_id, type, title, body, route, recipient_user_id, data, created_at, occurred_at",
     )
     .eq("id", noticeId)
     .maybeSingle();
@@ -1267,7 +1272,7 @@ async function handleErpNotice(payload: ErpNoticePayload) {
     console.error("ERP notice lookup failed", noticeError);
     return jsonResponse({ error: "Could not resolve notice" }, 500);
   }
-  const notice = rawNotice as ProblemReportNoticeRow | null;
+  const notice = rawNotice as CashCountedNoticeRow | null;
   if (!notice?.tenant_id) {
     return jsonResponse({ message: "Ignored unknown notice" });
   }
@@ -1297,6 +1302,24 @@ async function handleErpNotice(payload: ErpNoticePayload) {
       subject: "Claude stopped",
       ids: { notice_id: notice.id },
       recipientIds: [notice.recipient_user_id],
+    });
+  }
+  // El taller contó la caja: suena en el teléfono de quien manda.
+  if (notice.type === CASH_COUNTED_NOTICE_TYPE) {
+    const counted = cashCountedNoticeIsNews(notice, new Date())
+      ? buildCashCountedPush(notice)
+      : null;
+    if (counted == null || !notice.recipient_user_id) {
+      return jsonResponse({
+        message: "Ignored count that is not news",
+        notice_id: notice.id,
+      });
+    }
+    return await deliverStaffAlert(supabase, notice.tenant_id, counted, {
+      subject: "Cash count",
+      ids: { notice_id: notice.id },
+      recipientIds: [notice.recipient_user_id],
+      priority: "normal",
     });
   }
   if (!problemReportNoticeIsNews(notice, new Date())) {
@@ -1338,7 +1361,8 @@ async function deliverStaffAlert(
       | "Supplier order"
       | "Database"
       | "Report"
-      | "Claude stopped";
+      | "Claude stopped"
+      | "Cash count";
     ids: Record<string, string>;
     roles?: string[];
     recipientIds?: string[];

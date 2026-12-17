@@ -92,6 +92,12 @@ enum AgentTodayKind {
   /// Alguien del equipo sigue un día entero en una versión anterior.
   appBehind('app_behind'),
 
+  /// Contar la caja: al cerrar, o en la mañana si ayer nadie la contó.
+  cashCount('cash_count'),
+
+  /// Un flete que se pagó al recibir y nadie anotó.
+  freightPay('freight_pay'),
+
   /// Una parte de la lista que no se pudo leer.
   sourceDown('source_down');
 
@@ -609,6 +615,60 @@ class AgentTodayApp {
   }
 }
 
+/// La última vez que se contó la caja.
+@immutable
+class AgentTodayCash {
+  const AgentTodayCash({required this.lastAt, required this.last});
+
+  final DateTime lastAt;
+  final double last;
+
+  static AgentTodayCash? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final at = _instant(raw['last_at']);
+    final last = _number(raw['last']);
+    if (at == null || last == null) return null;
+    return AgentTodayCash(lastAt: at, last: last);
+  }
+}
+
+/// Un flete que el taller pagó en efectivo al recibir la caja: lo prueba la
+/// factura de la empresa (`freight_to_record_internal`, 20261218008000).
+@immutable
+class AgentTodayFreight {
+  const AgentTodayFreight({
+    required this.order,
+    required this.amount,
+    this.carrier,
+    this.supplier,
+    this.receivedBy,
+    this.at,
+  });
+
+  /// El número de la orden de flete.
+  final String order;
+  final double amount;
+  final String? carrier;
+  final String? supplier;
+  final String? receivedBy;
+  final DateTime? at;
+
+  static AgentTodayFreight? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final order = _text(raw['order']);
+    final amount = _number(raw['amount']);
+    if (order == null || amount == null) return null;
+    return AgentTodayFreight(
+      order: order,
+      amount: amount,
+      carrier: _text(raw['carrier']),
+      supplier: _text(raw['supplier']),
+      receivedBy: _text(raw['received_by']),
+      at: _instant(raw['at']),
+    );
+  }
+}
+
 /// Un pedido de la tienda, o un precio que alguien pidió ahí.
 @immutable
 class AgentTodayWeb {
@@ -764,6 +824,8 @@ class AgentTodayItem {
     this.gain,
     this.week,
     this.app,
+    this.cash,
+    this.freight,
     this.count = 0,
     this.since,
     this.source,
@@ -816,6 +878,8 @@ class AgentTodayItem {
   /// La semana que terminó.
   final WeekReview? week;
   final AgentTodayApp? app;
+  final AgentTodayCash? cash;
+  final AgentTodayFreight? freight;
 
   /// Cuántas junta la fila (tareas viejas).
   final int count;
@@ -875,6 +939,8 @@ class AgentTodayItem {
       gain: _number(raw['gain']),
       week: WeekReview.fromMap(raw['week']),
       app: AgentTodayApp.fromMap(raw['app']),
+      cash: AgentTodayCash.fromMap(raw['cash']),
+      freight: AgentTodayFreight.fromMap(raw['freight']),
       count: count,
       since: _instant(raw['since']),
       source: _text(raw['source']),

@@ -26,6 +26,7 @@ before the first command of a task, not to restate it.
 | **Métricas y reportes del taller** (tiempos por etapa, rotación, presupuestos, rendimiento por hora) | `docs/architecture/metricas-de-operacion-del-taller.md`: qué mide cada tramo, de dónde sale cada hora y la auditoría de «Flujo» |
 | **Rendimiento, guardados, avisos, caché, listas, funciones; o cualquier cosa mal hecha de raíz que encuentres** | `docs/development/AGENT_ROOT_FIX_PLAN.md` — el registro vivo, la regla de horario y la revisión periódica |
 | **Contabilidad, plata, ventas, gastos, pagos** (arreglos de lógica o de datos) | la sección «Claude es el único agente» de abajo y `docs/development/AGENT_SESSIONS.md`: cómo se prueba un arreglo de plata |
+| **Banco y caja** (cartolas, conciliación, contar el efectivo) | `docs/architecture/bank-reconciliation-contract.md` y `docs/architecture/cash-count-contract.md` |
 | **Claude en la operación** (comprador por necesidad, presupuestos, cuentas, memoria del negocio, autonomía) | `docs/architecture/claude-en-la-operacion.md` |
 | Otra sesión de Claude trabajando en el mismo checkout (índice, commits, push, procesos) | `docs/development/AGENT_SESSIONS.md` |
 

@@ -192,6 +192,12 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
+- 2026-12-17 · Cuentas (módulo 3), dos de cuatro partes. La cartola llega sola por
+  correo y un año quedó conciliado: el libro calza con el banco al peso
+  (`bank-reconciliation-contract.md`). La caja se cuenta en el ERP, propone qué
+  parece faltar y lo anota de un toque (`cash-count-contract.md`). Falta: decirle a
+  quien manda cuánto hay, qué viene y cuánto queda para comprar; y el mes cerrado y
+  explicado.
 - 2026-12-16 · Reglas 1, 3 y 4 prendidas en los chats (`20261216080000`,
   Master Schema «Claude en los chats»). Falta que un reclamo quede primero y
   que una promesa («lo reviso y te aviso») se siga aunque el cliente no vuelva a

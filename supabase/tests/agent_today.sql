@@ -249,6 +249,11 @@ select is(public.assistant_list_today_v1(20)->>'status', 'verifiedEmpty', 'ni se
 
 select set_config('request.jwt.claims', '{"sub": "5e7d0000-0000-4000-8000-000000000091", "role": "authenticated"}', true);
 select set_config('request.jwt.claim.sub', '5e7d0000-0000-4000-8000-000000000091', true);
+-- La caja ya se contó: cerca del cierre saldría otra fila, y esta prueba se corre
+-- a cualquier hora (lo suyo está en the_cash_is_counted.sql).
+insert into public.cash_counts (tenant_id, cash_account_id, counted, expected, operation_key)
+select '5e7d0000-0000-4000-8000-000000000001', public.tenant_cash_account_internal('5e7d0000-0000-4000-8000-000000000001'), 0, 0, 'hoy:contada';
+
 create temp view vista as
 select i, i->>'key' as k, i->>'kind' as kind, i->>'group' as grp,
        coalesce(i#>>'{job,number}', i#>>'{web,number}', i#>>'{order,ref}', i#>>'{task,title}', i#>>'{customer,name}', i->>'count') as what

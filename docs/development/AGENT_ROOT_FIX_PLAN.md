@@ -2052,6 +2052,12 @@ fechas e instrumento, aprendida de los abonos de una sola venta, y la hora de co
 
 ### Cerrado
 
+- 2026-12-17 · **La caja se contaba por chat y nada quedaba en el ERP.** El taller decía
+  la cifra en un mensaje, nadie la comparaba con el libro y los dos se alejaban; el
+  contador que pidieron en agosto no existía. Más de la mitad de los fletes pagados al
+  recibir no estaba anotada, aunque el correo de la empresa traía el monto y quién lo
+  recibió. → `20261218008000` y `20261218009000`: contar guarda, propone qué falta y lo
+  anota; lo que no se explica va a su cuenta (`docs/architecture/cash-count-contract.md`).
 - 2026-12-17 · **R-98 · Los abonos de la máquina de tarjetas no descargaban su cuenta
   puente.** Excluirlos era lo que se proponía cuando ningún grupo de ventas sumaba el
   abono: la cuenta crecía sin fin y el banco del libro quedaba corto en la misma cifra.

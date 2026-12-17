@@ -43,6 +43,11 @@ const List<MenuSubItem> _accountingMenuItems = [
     route: '/accounting/expenses',
   ),
   MenuSubItem(
+    icon: Icons.payments_outlined,
+    title: 'Caja',
+    route: '/accounting/cash',
+  ),
+  MenuSubItem(
     icon: Icons.account_balance_outlined,
     title: 'Conciliación bancaria',
     route: '/accounting/bank-reconciliation',
@@ -359,6 +364,8 @@ String _getTitleFromRoute(String route) {
     '/dashboard': 'Dashboard',
     '/accounting/accounts': 'Contabilidad',
     '/accounting/expenses': 'Gastos',
+    '/accounting/cash': 'Caja',
+    '/accounting/cash/count': 'Contar la caja',
     '/accounting/bank-reconciliation': 'Conciliación bancaria',
     '/accounting/journal-entries': 'Asientos',
     '/tax-reports/f29': 'Declaraciones F29',

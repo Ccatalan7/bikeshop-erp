@@ -189,6 +189,7 @@ const Set<String> _readsWithoutReadName = {
   'brand_page_v1',
   'build_purchase_scenarios_v1',
   'business_cut_v1',
+  'cash_count_context_v1',
   'catalog_category_counts_v1',
   'catalog_featured_suggestions_v1',
   'catalog_hidden_details_v1',
@@ -342,6 +343,8 @@ const Map<String, String> _rpcLabels = {
   'save_shop_manual_entry_v1': 'Regla del manual',
   'review_shop_manual_entry_v1': 'Regla del manual',
   'answer_shop_manual_question_v1': 'Respuesta del manual',
+  'record_cash_count_v1': 'Conteo de caja',
+  'record_freight_expense_v1': 'Flete',
 };
 
 /// Clasifica [method] + [url] con su cuerpo. Nunca lanza: lo que no reconoce es

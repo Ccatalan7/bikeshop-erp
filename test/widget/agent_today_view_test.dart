@@ -305,6 +305,25 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('«Contar» abre la caja y la fila espera el conteo',
+      (tester) async {
+    service.items = [
+      {
+        'key': 'cash:2026-12-16',
+        'kind': 'cash_count',
+        'group': 'first',
+        'cash': {'last_at': '2026-12-15T22:05:00Z', 'last': 52000},
+      },
+    ];
+    await pump(tester);
+    expect(find.text('Contar la caja'), findsOneWidget);
+    await tester.tap(find.text('Contar'));
+    await tester.pumpAndSettle();
+    expect(workspaces.opened, ['/accounting/cash/count']);
+    expect(find.text('Contar la caja'), findsOneWidget,
+        reason: 'abrirla no es haberla contado');
+  });
+
   testWidgets('lo hecho dice con qué dato, y se puede volver a abrir',
       (tester) async {
     service.done = [

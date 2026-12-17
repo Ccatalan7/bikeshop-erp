@@ -8,6 +8,7 @@ import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
 import '../models/agent_today.dart';
@@ -53,11 +54,13 @@ mixin _TodayRows<T extends StatefulWidget> on State<T> {
     _today.attach();
     // Un paso dado en la tabla, en el trabajo o en el chat cambia la lista.
     JobNextStepService.shared.addListener(_today.refreshSoon);
+    CashCountService.changes.addListener(_today.refreshSoon);
   }
 
   @override
   void dispose() {
     JobNextStepService.shared.removeListener(_today.refreshSoon);
+    CashCountService.changes.removeListener(_today.refreshSoon);
     _lifecycle.dispose();
     _today.detach();
     super.dispose();

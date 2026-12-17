@@ -147,7 +147,7 @@ select pg_temp.id(8, n), pg_temp.a(), pg_temp.id(3, n), pg_temp.id(1, n), pg_tem
 create temp view lista as
 select l.item->>'item_key' as k, l.item->>'kind' as kind, l.item->>'grp' as grp, l.item#>>'{data,job,number}' as job, l.item#>>'{data,said,step}' as said, l.item->'data' as data
   from jsonb_array_elements(public.agent_today_list_internal(pg_temp.a(), '5e420000-0000-4000-8000-000000000091', clock_timestamp())) l(item)
- where l.item->>'kind' not in ('questions', 'stock_check', 'stock_short', 'stock_buy');
+ where l.item->>'kind' not in ('questions', 'stock_check', 'stock_short', 'stock_buy', 'cash_count');
 
 select results_eq($$ select grp, kind, job, said from lista order by grp, job nulls last, kind $$,
   $$ values ('calm', 'ask', 'PG-T-3', null::text),

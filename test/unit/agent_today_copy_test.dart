@@ -705,6 +705,72 @@ void main() {
     expect(line.secondary!.action, AgentTodayAction.openSupplierChat);
   });
 
+  group('la caja', () {
+    Map<String, Object?> count({
+      String group = 'calm',
+      Map<String, Object?>? last = const {
+        'last_at': '2026-12-09T22:05:00Z',
+        'last': 52000,
+      },
+    }) =>
+        {
+          'key': 'cash:2026-12-16',
+          'kind': 'cash_count',
+          'group': group,
+          if (last != null) 'cash': last,
+        };
+
+    test('en la mañana, lo que nadie contó; al cerrar, contarla', () {
+      final morning = _line(count());
+      expect(morning.title, 'Contar la caja');
+      expect(morning.label, 'Sin contar');
+      expect(_facts(morning), 'la última, el 9 dic · \$52.000');
+      expect(morning.primary!.action, AgentTodayAction.countCash);
+      expect(_line(count(group: 'first')).label, 'Al cerrar');
+      expect(_facts(_line(count(last: null))), isEmpty,
+          reason: 'la primera vez no hay una anterior');
+    });
+
+    test('cerca del cierre va antes que lo que sigue esperando', () {
+      AgentToday day(String group) => AgentToday.fromMap({
+            'day': '2026-12-16',
+            'now': _now.toIso8601String(),
+            'items': [
+              {
+                'key': 'job:j1:reply:0',
+                'kind': 'job_reply',
+                'group': 'first',
+                'customer': {'name': 'Camila Rojas'},
+                'conversation_id': 'conv-1',
+                'job': {'id': 'j1', 'number': 'PG-00101'},
+              },
+              count(group: group),
+            ],
+          })!;
+      expect(agentTodayLead(day('first'), now: _now)!.key, 'cash:2026-12-16');
+      expect(agentTodayLead(day('calm'), now: _now)!.key, 'job:j1:reply:0');
+    });
+
+    test('un flete sin anotar: de quién, cuánto y quién lo recibió', () {
+      final line = _line({
+        'kind': 'freight_pay',
+        'freight': {
+          'order': '990001',
+          'carrier': 'Courier Prueba',
+          'supplier': 'Mayorista Prueba',
+          'amount': 11900,
+          'received_by': 'BRUNO SINTETICO',
+          'at': '2026-12-15T21:14:00Z',
+        },
+      });
+      expect(line.title, 'Flete de Mayorista Prueba');
+      expect(line.label, 'Sin anotar');
+      expect(_facts(line),
+          '\$11.900 · Courier Prueba · lo recibió Bruno · ayer 18:14');
+      expect(line.primary!.action, AgentTodayAction.recordFreight);
+    });
+  });
+
   test('una tarea vencida apura y una por vencer no', () {
     AgentTodayLine task(String due) => _line({
           'kind': 'task',
