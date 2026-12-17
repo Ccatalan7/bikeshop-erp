@@ -19,6 +19,7 @@ import '../bank_reconciliation/models/bank_reconciliation_models.dart';
 import '../bank_reconciliation/services/bank_reconciliation_draft_codec.dart';
 import '../bank_reconciliation/services/bank_reconciliation_service.dart';
 import '../bank_reconciliation/services/bank_statement_rule_text.dart';
+import '../bank_reconciliation/services/mailed_bank_statements.dart';
 
 typedef BankStatementPrepareAction = Future<BankReconciliationPreparedDraft>
     Function({
@@ -49,7 +50,15 @@ class BankReconciliationActions {
     this.listSessions,
     this.resumeSession,
     this.saveRule,
+    this.mailedStatements,
+    this.fetchMailedStatement,
   });
+
+  /// The statements the bank mailed that nobody has imported; absent, they
+  /// are only picked from a file.
+  final Future<List<MailedBankStatement>> Function()? mailedStatements;
+  final Future<BankStatementFileInput> Function(MailedBankStatement)?
+      fetchMailedStatement;
 
   /// Absent where no model is available: the review works without it.
   final BankAiAnalyzeAction? analyzeWithAi;
@@ -179,6 +188,15 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
   List<BankReconciliationSessionSummary> _sessions = const [];
   bool _loadingSessions = false;
 
+  List<MailedBankStatement> _mailed = const [];
+
+  /// The files just read that had nothing to review.
+  List<String> _withoutMovements = const [];
+
+  /// Files waiting for the key of one of them.
+  List<BankStatementFileInput> _awaitingKey = const [];
+  String? _protectedFile;
+
   static const _saveDelay = Duration(milliseconds: 1200);
   static const _codec = BankReconciliationDraftCodec();
 
@@ -212,7 +230,10 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
     final service = BankReconciliationService(
       database: context.read<DatabaseService>(),
     );
+    final mailed = MailedBankStatements();
     return BankReconciliationActions(
+      mailedStatements: mailed.pending,
+      fetchMailedStatement: mailed.fetch,
       loadBankAccounts: service.loadBankAccounts,
       loadWorkspaceOptions: service.loadWorkspaceOptions,
       prepare: ({
@@ -256,6 +277,7 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       } else if (_selectedAccountId != null) {
         await _loadSessions();
       }
+      if (_draft == null) unawaited(_loadMailed());
       if (mounted) _takeMailedStatement();
     } catch (_) {
       if (!mounted) return;
@@ -347,10 +369,63 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
         BankStatementFileInput(
           bytes: payload.bytes,
           filename: payload.fileName,
+          mailMessageId: payload.sourceFileId,
         ),
       ],
       accountId,
     ));
+  }
+
+  /// Not having the mailbox is no reason to stop: the file can be picked.
+  Future<void> _loadMailed() async {
+    final load = _actions.mailedStatements;
+    if (load == null) return;
+    try {
+      final mailed = await load();
+      if (mounted) setState(() => _mailed = mailed);
+    } catch (error) {
+      debugPrint('[BankReconciliation] mailed statements failed: $error');
+    }
+  }
+
+  /// Every statement the bank mailed, read together.
+  Future<void> _bringMailed() async {
+    final fetch = _actions.fetchMailedStatement;
+    final accountId = _selectedAccountId;
+    if (fetch == null || accountId == null || _busy || _mailed.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final files = <BankStatementFileInput>[];
+    try {
+      for (final statement in _mailed) {
+        files.add(await fetch(statement));
+      }
+    } catch (error) {
+      debugPrint('[BankReconciliation] mailed statement failed: $error');
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'El correo no entregó la cartola. Prueba de nuevo.';
+      });
+      return;
+    }
+    if (!mounted) return;
+    await _prepareStatement(files, accountId);
+  }
+
+  Future<void> _openWithKey(String key) async {
+    final accountId = _selectedAccountId;
+    final protected = _protectedFile;
+    if (accountId == null || protected == null || _busy) return;
+    await _prepareStatement(
+      <BankStatementFileInput>[
+        for (final file in _awaitingKey)
+          file.filename == protected ? file.withKey(key) : file,
+      ],
+      accountId,
+    );
   }
 
   Future<void> _prepareStatement(
@@ -361,6 +436,9 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       _busy = true;
       _error = null;
       _applyReceipt = null;
+      _awaitingKey = const [];
+      _protectedFile = null;
+      _withoutMovements = const [];
     });
     try {
       final draft = await _actions.prepare(
@@ -368,11 +446,21 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
         erpAccountId: accountId,
       );
       if (!mounted) return;
+      if (draft.rows.isEmpty) {
+        await _keepWithoutMovements(draft, accountId);
+        return;
+      }
       setState(() {
         _draft = draft;
         _clearPersistence();
       });
       await _register(draft, accountId);
+    } on BankStatementKeyRequired catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _awaitingKey = files;
+        _protectedFile = error.filename;
+      });
     } on BankReconciliationServiceException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
@@ -388,6 +476,26 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// A statement of a period in which nothing moved: it counts as read and
+  /// there is nothing to review.
+  Future<void> _keepWithoutMovements(
+    BankReconciliationPreparedDraft draft,
+    String accountId,
+  ) async {
+    for (final source in draft.sources) {
+      await _actions.createImport(
+        draft: draft.forSource(source),
+        erpAccountId: accountId,
+        operationKey: UniqueKey().toString(),
+      );
+    }
+    if (!mounted) return;
+    setState(() => _withoutMovements = <String>[
+          for (final source in draft.sources) source.filename,
+        ]);
+    await _loadMailed();
   }
 
   void _clearPersistence() {
@@ -1184,6 +1292,11 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
         busy: _busy,
         error: _error,
         onPick: _selectedAccountId == null ? null : _pickStatement,
+        mailed: _mailed,
+        onBringMailed: _bringMailed,
+        protectedFile: _protectedFile,
+        withoutMovements: _withoutMovements,
+        onKey: _openWithKey,
         sessions: _sessions,
         loadingSessions: _loadingSessions,
         onResume: _actions.resumeSession == null ? null : _resumeSession,
@@ -1775,6 +1888,11 @@ class _EmptyImportState extends StatelessWidget {
     required this.busy,
     required this.error,
     required this.onPick,
+    required this.onKey,
+    this.mailed = const <MailedBankStatement>[],
+    this.onBringMailed,
+    this.protectedFile,
+    this.withoutMovements = const <String>[],
     this.sessions = const <BankReconciliationSessionSummary>[],
     this.loadingSessions = false,
     this.onResume,
@@ -1784,6 +1902,11 @@ class _EmptyImportState extends StatelessWidget {
   final bool busy;
   final String? error;
   final VoidCallback? onPick;
+  final List<MailedBankStatement> mailed;
+  final VoidCallback? onBringMailed;
+  final String? protectedFile;
+  final List<String> withoutMovements;
+  final ValueChanged<String> onKey;
   final List<BankReconciliationSessionSummary> sessions;
   final bool loadingSessions;
   final ValueChanged<String>? onResume;
@@ -1805,31 +1928,58 @@ class _EmptyImportState extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
               ],
-              Icon(
-                Icons.account_balance_outlined,
-                size: 48,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                accountSelected
-                    ? 'Sube las cartolas de esta cuenta'
-                    : 'Primero elige la cuenta bancaria',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Puedes elegir varios meses a la vez: se revisan juntos, así '
-                'un pago que cruza de un mes al otro también calza. Guardamos '
-                'los movimientos, nunca el archivo.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: busy ? null : onPick,
-                icon: const Icon(Icons.upload_file_outlined),
-                label: Text(busy ? 'Leyendo cartolas…' : 'Elegir archivos'),
-              ),
+              if (withoutMovements.isNotEmpty) ...[
+                VbNotice(
+                  key: const ValueKey('bank-reconciliation-without-movements'),
+                  title: 'Sin movimientos',
+                  body: withoutMovements.join(', '),
+                  tone: VbNoticeTone.info,
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (protectedFile case final name?) ...[
+                _StatementKeyField(
+                  key: ValueKey('bank-reconciliation-key-$name'),
+                  fileName: name,
+                  busy: busy,
+                  onSubmit: onKey,
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (accountSelected && mailed.isNotEmpty)
+                _MailedStatements(
+                  statements: mailed,
+                  busy: busy,
+                  onBring: onBringMailed,
+                  onPick: onPick,
+                )
+              else ...[
+                Icon(
+                  Icons.account_balance_outlined,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  accountSelected
+                      ? 'Sube las cartolas de esta cuenta'
+                      : 'Primero elige la cuenta bancaria',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Puedes elegir varios meses a la vez: se revisan juntos, así '
+                  'un pago que cruza de un mes al otro también calza. Guardamos '
+                  'los movimientos, nunca el archivo.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: busy ? null : onPick,
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: Text(busy ? 'Leyendo cartolas…' : 'Elegir archivos'),
+                ),
+              ],
               if (accountSelected &&
                   onResume != null &&
                   (sessions.isNotEmpty || loadingSessions)) ...[
@@ -1855,6 +2005,159 @@ class _EmptyImportState extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The statements that came by mail and nobody has read: one button brings
+/// them all, because they are reviewed together.
+class _MailedStatements extends StatelessWidget {
+  const _MailedStatements({
+    required this.statements,
+    required this.busy,
+    required this.onBring,
+    required this.onPick,
+  });
+
+  final List<MailedBankStatement> statements;
+  final bool busy;
+  final VoidCallback? onBring;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return _StatementIntakeCard(
+      key: const ValueKey('bank-reconciliation-mailed'),
+      title: statements.length == 1
+          ? 'Llegó una cartola por correo'
+          : 'Llegaron ${statements.length} cartolas por correo',
+      detail: statements.length == 1
+          ? 'El ${statements.single.day}'
+          : 'Del ${statements.first.day} al ${statements.last.day}',
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          FilledButton.icon(
+            key: const ValueKey('bank-reconciliation-bring-mailed'),
+            onPressed: busy ? null : onBring,
+            icon: const Icon(Icons.mark_email_read_outlined),
+            label: Text(busy ? 'Leyendo cartolas…' : 'Conciliar'),
+          ),
+          OutlinedButton.icon(
+            onPressed: busy ? null : onPick,
+            icon: const Icon(Icons.upload_file_outlined),
+            label: const Text('Elegir archivos'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The key of a protected PDF, when the company's RUT does not open it.
+class _StatementKeyField extends StatefulWidget {
+  const _StatementKeyField({
+    super.key,
+    required this.fileName,
+    required this.busy,
+    required this.onSubmit,
+  });
+
+  final String fileName;
+  final bool busy;
+  final ValueChanged<String> onSubmit;
+
+  @override
+  State<_StatementKeyField> createState() => _StatementKeyFieldState();
+}
+
+class _StatementKeyFieldState extends State<_StatementKeyField> {
+  final _key = TextEditingController();
+
+  @override
+  void dispose() {
+    _key.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final key = _key.text.trim();
+    if (key.isEmpty || widget.busy) return;
+    widget.onSubmit(key);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return _StatementIntakeCard(
+      title: '${widget.fileName} pide una clave',
+      detail: 'El correo del banco dice cuál es.',
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _key,
+              obscureText: true,
+              enabled: !widget.busy,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: theme.textTheme.bodyLarge,
+              decoration: const InputDecoration(labelText: 'Clave del PDF'),
+              onSubmitted: (_) => _submit(),
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton(
+            onPressed: widget.busy ? null : _submit,
+            child: const Text('Abrir'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the page asks before there is a review: one thing, its detail and
+/// what to do about it.
+class _StatementIntakeCard extends StatelessWidget {
+  const _StatementIntakeCard({
+    super.key,
+    required this.title,
+    required this.detail,
+    required this.child,
+  });
+
+  final String title;
+  final String detail;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            detail,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
+          child,
+        ],
       ),
     );
   }

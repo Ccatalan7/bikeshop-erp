@@ -1990,6 +1990,7 @@ Future<void> runMailAction(
             final dot = data.filename.lastIndexOf('.');
             context.read<OcrFileHandoffService>().queue(
                   target: OcrFileHandoffTarget.bankStatement,
+                  sourceFileId: item.id,
                   fileName: data.filename,
                   mimeType: data.mimeType,
                   bytes: data.bytes,

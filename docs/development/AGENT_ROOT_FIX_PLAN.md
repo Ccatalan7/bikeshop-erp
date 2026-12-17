@@ -1911,18 +1911,6 @@ con las pruebas que todavía las fijan (varias suites prueban la v1 y no la que
 corre). Antes, confirmar que ninguna versión publicada de la app las llama.
 Dónde: `supabase/tests/ai_assistant_*.sql`. Liviano. Incluye las dos de R-24.
 
-**R-98 · Los depósitos de la máquina de tarjetas no se registran desde
-septiembre (2026-12-15).** Los cobros con tarjeta entran a la cuenta puente
-«Fondos por recibir» y sólo 8 depósitos la han descargado, el último en
-septiembre. Desde entonces la cuenta sólo crece y el banco del libro queda por
-debajo del real en la misma cifra. Raíz: descargarla depende de que alguien
-concilie la cartola, y los abonos de Transbank quedan fuera del análisis
-masivo (`docs/architecture/bank-reconciliation-contract.md`). Arreglo: mirar
-con la cartola de octubre a diciembre qué abonos ya llegaron y qué le falta al
-camino para proponerlos solo. Dónde: `payment_terminal_settlements` y la
-conciliación. Se toma con el área 13 de la inspección. Es contabilidad: se
-prueba como R-21.
-
 **R-99 · El manual que abre el «?» de Trabajos describe la tabla de julio
 (2026-12-15).** Habla de la columna «Flujo», que no existe desde el 7 de
 diciembre, y manda a registrar la aprobación desde el chip de la propuesta y a
@@ -2045,8 +2033,51 @@ revisión de presupuesto de la tienda). Arreglo: un solo dueño del monto para l
 y la tienda, y que los demás lo llamen; ojo con los campos que vuelven a leer el
 texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney`).
 
+**R-112 · Un pago que pasó por el banco en varios movimientos no se puede vincular
+(2026-12-17).** Un cliente paga una venta en dos transferencias, un proveedor del
+extranjero cobra una compra en cinco cargos, un sueldo sale con su adelanto aparte. La
+conciliación vincula un movimiento con varias operaciones, pero no una operación con
+varios movimientos: hubo que excluir esas filas con el motivo escrito (nueve pagos en
+ocho meses). El banco cuadra igual, pero la fila dice «excluida» y el pago no muestra
+con qué se pagó. Arreglo: permitir que una operación se reparta entre varias filas
+mientras la suma no la pase, en `bank_reconciliation_allocations` y su comando. Dónde:
+`docs/architecture/bank-reconciliation-contract.md`.
+
+**R-113 · La comisión de la máquina de tarjetas se calcula con una sola tasa
+(2026-12-17).** El perfil del terminal guarda una tasa y un plazo. Los abonos muestran
+que cambian: la tasa varía entre débito y crédito y se movió varias veces en un año, y el
+corte del día no es a medianoche. Por eso una de cada tres liquidaciones no calza con
+grupos de ventas y la comisión se anotó por mes. Arreglo: guardar la tasa por tramo de
+fechas e instrumento, aprendida de los abonos de una sola venta, y la hora de corte.
+
 ### Cerrado
 
+- 2026-12-17 · **R-98 · Los abonos de la máquina de tarjetas no descargaban su cuenta
+  puente.** Excluirlos era lo que se proponía cuando ningún grupo de ventas sumaba el
+  abono: la cuenta crecía sin fin y el banco del libro quedaba corto en la misma cifra.
+  → El abono sale de la cuenta donde esperan sus ventas, y sólo desde que esa cuenta
+  existe (`BankTerminalMatchPolicy.clearedOn`). Un año de cartolas conciliado: el libro y
+  el banco calzan al peso, salvo lo que está por aclarar.
+- 2026-12-17 · El asiento manual nunca se pudo guardar, y la lista borraba asientos con un
+  toque. El formulario escribía columnas que la base no tiene; nadie lo reportó porque
+  nadie tenía que usarlo. Los escritores de ventas y compras del mismo servicio también
+  apuntaban a esas columnas. → Un solo comando en la base (`20261218006000`), reverso en
+  vez de borrado, y 600 líneas muertas menos. Un formulario que existe se prueba
+  guardando, no mirándolo.
+- 2026-12-17 · El medio de pago de una venta de mostrador no lo podía corregir nadie: la
+  ficha mandaba a un «flujo de origen» que no existe. → `20261218007000`. Un mensaje que
+  manda a otra parte se sigue hasta esa parte antes de escribirlo.
+- 2026-12-17 · Corregir un pago antiguo pedía que el trabajo siguiera igual que el día en
+  que se cobró. → `20261218003000`: la revisión es para cobrar, no para decir con qué se
+  pagó.
+- 2026-12-17 · Un gasto que se paga aparte salía dos veces del banco, una por el gasto y
+  otra por su pago. → `20261218001000`; lo vigila `accounting_integrity.sql`.
+- 2026-12-17 · Anotar un gasto de hace meses dejaba un aviso de «Nuevo gasto» sin leer. →
+  `20261218005000`: lo que pasó hace más de tres días no es novedad.
+- 2026-12-17 · Una cartola sin movimientos frenaba a todas las demás, y cabían 24 por
+  conciliación. → `20261218002000`.
+- 2026-12-17 · Lo que el consejero aprendía de una cartola vieja mandaba sobre lo de este
+  mes, porque miraba cuándo se decidió y no cuándo pasó. → `20261218004000`.
 - 2026-12-17 · Se hacían preguntas que nadie vio. Las del manual iban en una fila al
   final de «Con calma», detrás de «Ver 14 más», y pedían escribir la respuesta desde cero:
   ninguna llegó a mostrarse. Y casi todas las contestaba el propio ERP. → Antes de

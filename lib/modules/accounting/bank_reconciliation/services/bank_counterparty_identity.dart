@@ -113,6 +113,22 @@ class BankCounterpartyIdentity {
     'uno',
   };
 
+  /// Where something is says nothing about who it is: a card charge at
+  /// «Vina Del Mar Plaz» is a shop of that city, not its municipality.
+  static const Set<String> _placeWords = <String>{
+    'vina',
+    'mar',
+    'valparaiso',
+    'concon',
+    'quilpue',
+    'renaca',
+  };
+
+  static bool _isDistinctive(String token) =>
+      token.length >= 3 &&
+      !_genericWords.contains(token) &&
+      !_placeWords.contains(token);
+
   /// ERP placeholders that stand for "no identified party".
   static const Set<String> _placeholderNames = <String>{
     'cliente',
@@ -202,9 +218,8 @@ class BankCounterpartyIdentity {
         .where((token) => !_placeholderNames.contains(token))
         .toList(growable: false);
     if (nameTokens.isEmpty) return BankIdentityMatch.unknown;
-    final distinctive = nameTokens
-        .where((token) => !_genericWords.contains(token) && token.length >= 3)
-        .toList(growable: false);
+    final distinctive =
+        nameTokens.where(_isDistinctive).toList(growable: false);
     if (distinctive.isEmpty) return BankIdentityMatch.unknown;
 
     final used = <int>{};
@@ -232,9 +247,7 @@ class BankCounterpartyIdentity {
       }
     }
 
-    final bankDistinctive = bankTokens
-        .where((token) => !_genericWords.contains(token) && token.length >= 3)
-        .length;
+    final bankDistinctive = bankTokens.where(_isDistinctive).length;
     if (strongHits >= 2) {
       return BankIdentityMatch(BankIdentityStrength.strong, matchedName: name);
     }

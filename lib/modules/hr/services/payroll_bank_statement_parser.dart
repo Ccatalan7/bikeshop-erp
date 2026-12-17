@@ -1,4 +1,5 @@
 import '../models/payroll_statement_reconciliation.dart';
+import 'banco_chile_mailed_statement.dart';
 
 /// Parses text already extracted from a Banco de Chile account statement.
 ///
@@ -26,6 +27,12 @@ class PayrollBankStatementParser {
         statementYear,
         'statementYear',
         'Must be a positive civil year.',
+      );
+    }
+    if (BancoChileMailedStatement.recognizes(pageTexts)) {
+      return BancoChileMailedStatement.parse(
+        pageTexts,
+        statementYear: statementYear,
       );
     }
 
@@ -639,18 +646,16 @@ bool _isStatementNoise(String line) {
 
 String _warningMessage(String code) {
   return switch (code) {
-    'missing_date' =>
-      'The monetary row was preserved but its date was not recognized.',
-    'invalid_date' => 'The row date is not a valid civil date.',
+    'missing_date' => 'Un movimiento quedó sin fecha reconocida.',
+    'invalid_date' => 'Un movimiento trae una fecha que no existe.',
     'ambiguous_direction' =>
-      'The row could not be classified as a debit or credit.',
+      'No se reconoció si un movimiento es cargo o abono.',
     'missing_transaction_amount' =>
-      'The row has no recognized debit or credit amount.',
+      'No se reconoció el monto de un movimiento.',
     'direction_not_inferred' =>
-      'A flattened row did not preserve enough information to infer direction.',
-    'unstructured_row' =>
-      'The dated row did not preserve the expected statement columns.',
-    _ => 'The statement row needs manual review.',
+      'Un movimiento no dice si la plata entró o salió.',
+    'unstructured_row' => 'Un movimiento no calzó con las columnas.',
+    _ => 'Un movimiento necesita revisión.',
   };
 }
 

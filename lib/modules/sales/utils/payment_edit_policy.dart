@@ -7,9 +7,9 @@ import '../models/sales_models.dart';
 class SalesPaymentEditPolicy {
   const SalesPaymentEditPolicy._();
 
+  /// Cobros que confirma alguien de afuera. La venta rápida y el punto de venta
+  /// no guardan el cobro en otra parte: se corrigen aquí, como cualquier venta.
   static const Set<String> sourceManagedInvoiceSources = {
-    'pos',
-    'quick_sale',
     'ecommerce',
     'online_order',
     'online_orders',

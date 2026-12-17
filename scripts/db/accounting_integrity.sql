@@ -166,6 +166,33 @@ finding(check_name, tenant_id, document) as (
       and e.source_module = 'expenses'
       and (e.source_document_id = x.id or e.source_reference in (x.id::text, x.expense_number)))
   union all
+  -- Un gasto que se dejó en otro monto después de contabilizado, con el
+  -- asiento de antes todavía en el libro (GTO-00063, 2026-12-17).
+  select 'asiento del gasto distinto de su total', x.tenant_id, x.expense_number
+  from public.expenses x
+  join (
+    select e.tenant_id, e.source_document_id as expense_id, sum(l.debit_amount) as booked
+    from public.journal_entries e
+    join public.journal_lines l on l.entry_id = e.id and l.tenant_id = e.tenant_id
+    where e.source_module = 'expenses' and lower(e.status) = 'posted'
+      and e.reversal_of_id is null
+      and not exists (select 1 from reversed r where r.tenant_id = e.tenant_id and r.id = e.id)
+    group by 1, 2
+  ) accrual on accrual.tenant_id = x.tenant_id and accrual.expense_id = x.id
+  where abs(accrual.booked - x.total_amount) > 0.5
+  union all
+  -- El pago tiene su propio asiento; si el del gasto también sale de una
+  -- cuenta de dinero, salió dos veces (20261218001000).
+  select 'gasto descontado dos veces de la cuenta', x.tenant_id, x.expense_number
+  from public.expenses x
+  where exists (select 1 from public.expense_payments p
+      where p.tenant_id = x.tenant_id and p.expense_id = x.id)
+    and exists (select 1 from public.journal_entries e
+      join public.journal_lines l on l.entry_id = e.id and l.tenant_id = e.tenant_id and l.credit_amount > 0
+      join public.accounts a on a.id = l.account_id and a.tenant_id = l.tenant_id and a.type = 'asset'
+      where e.tenant_id = x.tenant_id and e.source_module = 'expenses'
+        and lower(e.status) = 'posted' and e.source_reference = x.expense_number)
+  union all
   select 'Inventarios (1105) separada de la bodega', gap.tenant_id,
          coalesce(sale.invoice_number, purchase.invoice_number, adjustment.reference,
                   gap.document_type || ' ' || left(gap.document_id::text, 8))

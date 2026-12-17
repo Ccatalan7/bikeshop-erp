@@ -48,6 +48,13 @@ const zohoMailOrigin = Deno.env.get("ZOHO_MAIL_ORIGIN") ?? "https://mail.zoho.co
 
 /** Cuánto correo hacia atrás entra la primera vez. */
 const BACKFILL_DAYS = 120;
+/**
+ * La cartola del banco se trae completa, sin ese límite: la de hace un año
+ * explica el saldo de hoy igual que la de ayer. El dueño creía que tenía que
+ * bajarlas y subirlas a mano, y estaban en el correo (2026-12-17).
+ */
+const STATEMENTS_QUERY =
+  `subject:cartola has:attachment older_than:${BACKFILL_DAYS - 1}d -in:chats -in:drafts`;
 /** Una corrida del despacho deja margen bajo el límite de 150 s de la función. */
 const RUN_BUDGET_MS = 110_000;
 const USER_SYNC_BUDGET_MS = 40_000;
@@ -415,6 +422,18 @@ async function syncGmail(
       state,
       backfilled ? { backfilled_at: new Date().toISOString() } : {},
     );
+  }
+
+  while (backfilled && !state.statements_backfilled_at && !deadline.passed(15_000)) {
+    const pageToken = typeof state.statements_page_token === "string"
+      ? state.statements_page_token
+      : null;
+    const page = await gmailListIds(token, STATEMENTS_QUERY, pageToken, 100);
+    const complete = await gmailStore(admin, mailbox, token, page.ids, stats, deadline);
+    if (!complete) break;
+    state.statements_page_token = page.nextPageToken;
+    if (!page.nextPageToken) state.statements_backfilled_at = new Date().toISOString();
+    await saveState(admin, mailbox, state);
   }
 
   await updateMailbox(admin, mailbox, {

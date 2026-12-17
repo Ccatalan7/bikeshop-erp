@@ -253,16 +253,22 @@ void main() {
     expect(editPage, contains('enabled: canEditReference'));
     expect(editPage, contains('SalesPaymentEditPolicy.lockedMessage('));
 
+    final managed = policy.substring(
+      policy.indexOf('sourceManagedInvoiceSources = {'),
+      policy.indexOf('};'),
+    );
     for (final source in [
-      'pos',
-      'quick_sale',
       'ecommerce',
       'online_order',
       'online_orders',
       'mercado_pago',
       'webpay',
     ]) {
-      expect(policy, contains("'$source'"));
+      expect(managed, contains("'$source'"));
+    }
+    for (final source in ['pos', 'quick_sale', 'mechanic_job']) {
+      expect(managed, isNot(contains("'$source'")),
+          reason: 'nadie más guarda el cobro de una venta de mostrador');
     }
     expect(policy, contains('if (isSourceManaged(invoice)) return false;'));
     expect(

@@ -283,15 +283,30 @@ class PayrollBankStatementParseResult {
   final List<PayrollStatementRow> rows;
   final List<PayrollStatementParseWarning> warnings;
 
+  /// What the account had before the first movement and after the last one,
+  /// when the statement says it: one statement starts where the previous
+  /// ended, so a missing one shows.
+  final int? openingBalanceClp;
+  final int? closingBalanceClp;
+
   PayrollBankStatementParseResult({
     required List<PayrollStatementRow> rows,
     List<PayrollStatementParseWarning> warnings = const [],
+    this.openingBalanceClp,
+    this.closingBalanceClp,
   })  : rows = List.unmodifiable(rows),
         warnings = List.unmodifiable(warnings);
 
   List<PayrollStatementRow> get outgoingCandidates {
     return List.unmodifiable(rows.where((row) => row.isOutgoingCandidate));
   }
+
+  /// The bank also sends the statement of a period in which nothing moved:
+  /// it ends with the balance it started from. Read, not unreadable.
+  bool get hasNoMovements =>
+      rows.isEmpty &&
+      openingBalanceClp != null &&
+      openingBalanceClp == closingBalanceClp;
 }
 
 class PayrollReconciliationEmployee {

@@ -57,6 +57,50 @@ void main() {
       expect(progress.last.fraction, 1);
     });
 
+    test('opens a statement the bank mailed with one of its keys', () async {
+      final bytes = _syntheticPdfBytes(
+        'Fecha Descripción Cargos Abonos Saldo\n'
+        '27/07/2026 App-traspaso A: Persona Ejemplo 128.000 0 900.000',
+        key: '4321',
+      );
+      final service = PayrollStatementExtractionService();
+
+      await expectLater(
+        service.extract(bytes: bytes, filename: 'cartola.pdf'),
+        throwsA(isA<PayrollStatementKeyRequired>()),
+      );
+      await expectLater(
+        service.extract(
+          bytes: bytes,
+          filename: 'cartola.pdf',
+          keys: const ['1111', ''],
+        ),
+        throwsA(isA<PayrollStatementKeyRequired>()),
+      );
+
+      final result = await service.extract(
+        bytes: bytes,
+        filename: 'cartola.pdf',
+        keys: const ['1111', '4321'],
+      );
+      expect(result.parserInput, matches(RegExp(r'Persona\s+Ejemplo')));
+      expect(
+        result.method,
+        PayrollStatementExtractionMethod.embeddedPdfText,
+      );
+    });
+
+    test('a key is never asked of a file that opens by itself', () async {
+      final result = await PayrollStatementExtractionService().extract(
+        bytes: _syntheticPdfBytes(
+          '27/07/2026 App-traspaso A: Persona Ejemplo 128.000 0 900.000',
+        ),
+        filename: 'cartola.pdf',
+        keys: const ['9999'],
+      );
+      expect(result.parserInput, matches(RegExp(r'Persona\s+Ejemplo')));
+    });
+
     test('preserves PDF columns and repairs a row split across pages',
         () async {
       final result = await PayrollStatementExtractionService().extract(
@@ -414,8 +458,9 @@ void main() {
   });
 }
 
-Uint8List _syntheticPdfBytes(String text) {
+Uint8List _syntheticPdfBytes(String text, {String? key}) {
   final document = PdfDocument();
+  if (key != null) document.security.userPassword = key;
   final page = document.pages.add();
   page.graphics.drawString(
     text,

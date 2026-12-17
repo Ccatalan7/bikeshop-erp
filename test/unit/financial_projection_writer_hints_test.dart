@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -39,26 +40,67 @@ void main() {
     await _installAuthenticatedTestSession();
   });
 
+  AccountingService accountingOver(
+    _WriterHintDatabaseService database,
+    _RecordingRefreshCoordinator coordinator,
+  ) {
+    final accounting = AccountingService(
+      database,
+      financialProjectionRefresh: coordinator,
+    );
+    addTearDown(() {
+      accounting.dispose();
+      accounting.journalEntries.dispose();
+      accounting.chartOfAccounts.dispose();
+      database.dispose();
+      coordinator.dispose();
+    });
+    return accounting;
+  }
+
+  Future<void> postByHand(AccountingService accounting) =>
+      accounting.journalEntries.postManualEntry(
+        operationKey: 'asiento-manual:1',
+        date: DateTime(2026, 7, 26, 23, 40),
+        type: JournalEntryType.adjustment,
+        description: ' Asiento de prueba ',
+        reason: '  ',
+        lines: _balancedLines(),
+      );
+
   test(
-    'journal post, reverse and delete each publish one hint after ACK',
+    'a manual journal and its reversal go whole to the database and publish '
+    'one hint after ACK',
     () async {
       final database = _WriterHintDatabaseService();
       final coordinator = _RecordingRefreshCoordinator();
-      final accounting = AccountingService(
-        database,
-        financialProjectionRefresh: coordinator,
-      );
-      addTearDown(() {
-        accounting.dispose();
-        accounting.journalEntries.dispose();
-        accounting.chartOfAccounts.dispose();
-        database.dispose();
-        coordinator.dispose();
+      final accounting = accountingOver(database, coordinator);
+
+      await postByHand(accounting);
+
+      expect(database.rpcCalls.single.functionName, 'post_manual_journal_v1');
+      expect(database.rpcCalls.single.params, {
+        'p_operation_key': 'asiento-manual:1',
+        // El día que eligió la persona, sin correrlo por la zona horaria.
+        'p_entry_date': '2026-07-26',
+        'p_type': 'adjustment',
+        'p_description': 'Asiento de prueba',
+        'p_reason': null,
+        'p_lines': [
+          {
+            'account_id': 'cash',
+            'description': 'Débito',
+            'debit': 100,
+            'credit': 0,
+          },
+          {
+            'account_id': 'revenue',
+            'description': 'Crédito',
+            'debit': 0,
+            'credit': 100,
+          },
+        ],
       });
-
-      await accounting.chartOfAccounts.initializeChartOfAccounts();
-      await accounting.journalEntries.postJournalEntry(_balancedEntry());
-
       expect(
         coordinator.changes,
         containsOnce(
@@ -68,74 +110,63 @@ void main() {
       );
 
       coordinator.changes.clear();
-      await accounting.journalEntries.reverseEntry('journal-1');
-
-      expect(
-        coordinator.changes,
-        containsOnce(
-          FinancialProjectionChangeKind.journalEntry,
-          entityId: 'journal-2',
-        ),
+      await accounting.journalEntries.reverseManualEntry(
+        operationKey: 'reverso:journal-1',
+        entryId: 'journal-1',
+        reason: 'Estaba repetido ',
       );
 
-      coordinator.changes.clear();
-      await accounting.journalEntries.deleteEntry('journal-2');
-
-      expect(
-        coordinator.changes,
-        containsOnce(
-          FinancialProjectionChangeKind.journalEntry,
-          entityId: 'journal-2',
-        ),
-      );
-    },
-  );
-
-  test(
-    'journal mutations publish no hint when their final write fails',
-    () async {
-      final database = _WriterHintDatabaseService()..failJournalCreate = true;
-      final coordinator = _RecordingRefreshCoordinator();
-      final accounting = AccountingService(
-        database,
-        financialProjectionRefresh: coordinator,
-      );
-      addTearDown(() {
-        accounting.dispose();
-        accounting.journalEntries.dispose();
-        accounting.chartOfAccounts.dispose();
-        database.dispose();
-        coordinator.dispose();
+      expect(database.rpcCalls.last.functionName, 'reverse_manual_journal_v1');
+      expect(database.rpcCalls.last.params, {
+        'p_operation_key': 'reverso:journal-1',
+        'p_entry_id': 'journal-1',
+        'p_reason': 'Estaba repetido',
       });
-
-      await accounting.chartOfAccounts.initializeChartOfAccounts();
-      await expectLater(
-        accounting.journalEntries.postJournalEntry(_balancedEntry()),
-        throwsStateError,
+      expect(
+        coordinator.changes,
+        containsOnce(
+          FinancialProjectionChangeKind.journalEntry,
+          entityId: 'journal-2',
+        ),
       );
-      expect(coordinator.changes, isEmpty);
-
-      database.failJournalCreate = false;
-      await accounting.journalEntries.postJournalEntry(_balancedEntry());
-      coordinator.changes.clear();
-
-      database.failJournalCreate = true;
-      await expectLater(
-        accounting.journalEntries.reverseEntry('journal-1'),
-        throwsStateError,
-      );
-      expect(coordinator.changes, isEmpty);
-
-      database
-        ..failJournalCreate = false
-        ..failJournalHeaderDelete = true;
-      await expectLater(
-        accounting.journalEntries.deleteEntry('journal-1'),
-        throwsStateError,
-      );
-      expect(coordinator.changes, isEmpty);
     },
   );
+
+  test('a rejected manual journal publishes no hint', () async {
+    final database = _WriterHintDatabaseService()..failRpc = true;
+    final coordinator = _RecordingRefreshCoordinator();
+    final accounting = accountingOver(database, coordinator);
+
+    await expectLater(postByHand(accounting), throwsStateError);
+    expect(coordinator.changes, isEmpty);
+  });
+
+  test('a saved journal is not reported as failed when the re-read fails',
+      () async {
+    final database = _WriterHintDatabaseService()..failJournalRead = true;
+    final coordinator = _RecordingRefreshCoordinator();
+    final accounting = accountingOver(database, coordinator);
+
+    await postByHand(accounting);
+    expect(
+      coordinator.changes,
+      containsOnce(
+        FinancialProjectionChangeKind.journalEntry,
+        entityId: 'journal-1',
+      ),
+    );
+  });
+
+  test('no posted journal can be deleted from the app', () {
+    final sources = [
+      'lib/modules/accounting/services/journal_entry_service.dart',
+      'lib/modules/accounting/services/accounting_service.dart',
+      'lib/modules/accounting/pages/journal_entry_list_page.dart',
+    ].map((path) => File(path).readAsStringSync()).join();
+    expect(sources, isNot(contains("delete('journal_")));
+    expect(sources, isNot(contains('deleteEntry')));
+    expect(sources, isNot(contains("'Eliminar'")));
+  });
 
   test(
     'employee advance and payroll draft revert publish only after RPC ACK',
@@ -349,15 +380,7 @@ Matcher containsOnce(
   );
 }
 
-JournalEntry _balancedEntry() {
-  final now = DateTime.utc(2026, 7, 26, 12);
-  return JournalEntry(
-    tenantId: 'tenant-1',
-    entryNumber: 'MAN-001',
-    date: now,
-    description: 'Asiento de prueba',
-    type: JournalEntryType.manual,
-    lines: [
+List<JournalLine> _balancedLines() => const [
       JournalLine(
         accountId: 'cash',
         accountCode: '1101',
@@ -365,7 +388,6 @@ JournalEntry _balancedEntry() {
         description: 'Débito',
         debitAmount: 100,
         creditAmount: 0,
-        createdAt: now,
       ),
       JournalLine(
         accountId: 'revenue',
@@ -374,15 +396,8 @@ JournalEntry _balancedEntry() {
         description: 'Crédito',
         debitAmount: 0,
         creditAmount: 100,
-        createdAt: now,
       ),
-    ],
-    totalDebit: 100,
-    totalCredit: 100,
-    createdAt: now,
-    updatedAt: now,
-  );
-}
+    ];
 
 Future<void> _installAuthenticatedTestSession() async {
   const userId = '00000000-0000-4000-8000-000000000001';
@@ -427,8 +442,7 @@ class _RecordingRefreshCoordinator
 }
 
 class _WriterHintDatabaseService extends DatabaseService {
-  bool failJournalCreate = false;
-  bool failJournalHeaderDelete = false;
+  bool failJournalRead = false;
   bool failRpc = false;
   bool malformedAuditedReceipt = false;
   int _nextJournalId = 1;
@@ -480,18 +494,10 @@ class _WriterHintDatabaseService extends DatabaseService {
         },
       ];
     }
-    return const [];
-  }
-
-  @override
-  Future<String> createJournalEntry(
-    Map<String, dynamic> entry,
-    List<Map<String, dynamic>> lines,
-  ) async {
-    if (failJournalCreate) {
-      throw StateError('journal write rejected');
+    if (table == 'journal_entries' && failJournalRead) {
+      throw StateError('journal read rejected');
     }
-    return 'journal-${_nextJournalId++}';
+    return const [];
   }
 
   @override
@@ -503,13 +509,6 @@ class _WriterHintDatabaseService extends DatabaseService {
     String? selectColumns,
   }) async {
     return {'id': id, ...data};
-  }
-
-  @override
-  Future<void> delete(String table, String id) async {
-    if (table == 'journal_entries' && failJournalHeaderDelete) {
-      throw StateError('journal delete rejected');
-    }
   }
 
   @override
@@ -525,6 +524,10 @@ class _WriterHintDatabaseService extends DatabaseService {
     ));
     if (failRpc) {
       throw StateError('$functionName rejected');
+    }
+    if (functionName == 'post_manual_journal_v1' ||
+        functionName == 'reverse_manual_journal_v1') {
+      return {'entry_id': 'journal-${_nextJournalId++}', 'replayed': false};
     }
     if (functionName == 'register_employee_advance_v2') {
       return {'advance_id': 'advance-1'};

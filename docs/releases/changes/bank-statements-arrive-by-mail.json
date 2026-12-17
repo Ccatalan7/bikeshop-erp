@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "bank-statements-arrive-by-mail",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Las cartolas del banco llegan solas",
+  "summary": "Conciliación ofrece las cartolas que el banco manda por correo, las abre con su clave y las lee todas juntas. Los abonos de la máquina de tarjetas salen de la cuenta donde esperan sus ventas, y el asiento manual por fin se guarda.",
+  "items": [
+    "Conciliación avisa cuántas cartolas llegaron por correo y un botón las lee juntas. Si entre dos faltan días, dice cuáles.",
+    "El asiento manual pide su motivo, dice qué le falta para cuadrar y se guarda completo. Antes el formulario fallaba siempre.",
+    "Un asiento ya no se borra desde la lista: el que se hizo a mano se revierte con otro, y queda escrito por qué."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/mailed_bank_statements.dart",
+      "sha256": "339ac0a6f0d9ad3aa6af05eaa3787a49d8f034b1be364982716f56f02b994b12"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_keys.dart",
+      "sha256": "83b02080368a03aaf23087676fcd0dc51aed6c0f6e9fe48c9538634b419eac52"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_repeats.dart",
+      "sha256": "a2be3c74441040aea936721474923382f8d26d1b7c35ba7edcc7037c99efb7ec"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_advisor.dart",
+      "sha256": "f2bb5a8168711d91b3950bbd233758ab395eacbcdc29accf2d3268689a46e7ed"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_service.dart",
+      "sha256": "0406015f901f087b0fcab4fd651ecdc9b54b5a87984e4b3f90dd90f43f54bf64"
+    },
+    {
+      "path": "lib/modules/accounting/pages/bank_reconciliation_page.dart",
+      "sha256": "93984559cd1ca58254cb2391632292ad682798df5b0bb955370c7c2f722d6f80"
+    },
+    {
+      "path": "lib/modules/hr/services/banco_chile_mailed_statement.dart",
+      "sha256": "a94f155a021b84d3a2ddefcdf8e5fd5896050eab356bf50bb6c8c045aadfc234"
+    },
+    {
+      "path": "lib/modules/accounting/pages/journal_entry_form_page.dart",
+      "sha256": "84100b4ece01aa87433112216f4922e26d98b5de1281047bbb7863fe168ca96b"
+    },
+    {
+      "path": "lib/modules/accounting/pages/journal_entry_list_page.dart",
+      "sha256": "ed3880bad7918780af9c572076ac1f3726b8c45cbbec814300d69af1c7f047b2"
+    },
+    {
+      "path": "lib/modules/accounting/services/journal_entry_service.dart",
+      "sha256": "daf1766c2d0c35ef1e37a351eeab4d522c19e0a2ace8feed38076bfffd406bde"
+    },
+    {
+      "path": "supabase/migrations/20261218000000_mailed_and_downloaded_statements_agree.sql",
+      "sha256": "5aa835aafd6d7d0b5648ea734a4c9f885e346246bfa5c45af92ff29840ef9367"
+    },
+    {
+      "path": "supabase/migrations/20261218006000_a_manual_journal_is_one_write.sql",
+      "sha256": "c585087d459a76c80cf9206e7be459c7dcfb2e770ab2749b3957784c73f18ebe"
+    }
+  ]
+}

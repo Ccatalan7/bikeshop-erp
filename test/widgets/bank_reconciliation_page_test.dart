@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -7,7 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart';
+import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_reconciliation_service.dart';
+import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/mailed_bank_statements.dart';
 import 'package:vinabike_erp/modules/accounting/pages/bank_reconciliation_page.dart';
+import 'package:vinabike_erp/modules/mail/work/mail_work_models.dart';
 import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
 import 'package:vinabike_erp/modules/settings/services/appearance_service.dart';
 import 'package:vinabike_erp/shared/services/navigation_service.dart';
@@ -116,6 +121,132 @@ void main() {
       },
     );
   }
+
+  testWidgets('the statements that came by mail are read together',
+      (tester) async {
+    final harness = _Harness()
+      ..mailed = <MailedBankStatement>[
+        _mailed('oct', DateTime.utc(2026, 11, 6, 0, 17)),
+        _mailed('nov', DateTime.utc(2026, 12, 6, 0, 8)),
+      ];
+    addTearDown(harness.dispose);
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(harness.app(empty: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Llegaron 2 cartolas por correo'), findsOneWidget);
+    expect(
+      find.text('Del 5 de noviembre al 5 de diciembre'),
+      findsOneWidget,
+    );
+    expect(find.text('Elegir archivos'), findsOneWidget);
+
+    await tester
+        .tap(find.byKey(const ValueKey('bank-reconciliation-bring-mailed')));
+    await tester.pumpAndSettle();
+
+    expect(
+      harness.prepared.single
+          .map((file) => (file.filename, file.mailMessageId)),
+      [
+        ('Cartola del 5 de noviembre.pdf', 'oct'),
+        ('Cartola del 5 de diciembre.pdf', 'nov'),
+      ],
+    );
+    expect(
+      find.byKey(const ValueKey('bank-reconciliation-row-direct')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a statement in which nothing moved counts as read',
+      (tester) async {
+    final harness = _Harness()
+      ..mailed = <MailedBankStatement>[
+        _mailed('dec', DateTime.utc(2027, 1, 6, 0, 12)),
+      ]
+      ..reads = BankReconciliationPreparedDraft(
+        fileSha256: 'd' * 64,
+        filename: 'Cartola del 5 de enero.pdf',
+        sourceType: 'pdf_text',
+        parserName: 'test',
+        parserVersion: '1',
+        rows: const <BankReconciliationRowDraft>[],
+        sources: <BankStatementSource>[
+          BankStatementSource(
+            fileSha256: 'd' * 64,
+            filename: 'Cartola del 5 de enero.pdf',
+            sourceType: 'pdf_text',
+            mailMessageId: 'dec',
+            openingBalanceClp: 640000,
+            closingBalanceClp: 640000,
+          ),
+        ],
+      );
+    harness.onCreateImport = (draft) {
+      harness.mailed = const [];
+      expect(draft.sources.single.mailMessageId, 'dec');
+      expect(draft.sources.single.closingBalanceClp, 640000);
+    };
+    addTearDown(harness.dispose);
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(harness.app(empty: true));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const ValueKey('bank-reconciliation-bring-mailed')));
+    await tester.pumpAndSettle();
+
+    expect(harness.createCalls, 1);
+    expect(find.text('Sin movimientos'), findsOneWidget);
+    expect(find.text('Cartola del 5 de enero.pdf'), findsOneWidget);
+    expect(find.text('No pudimos leer la cartola'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('bank-reconciliation-bring-mailed')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a PDF with another key asks for it and keeps the rest',
+      (tester) async {
+    final harness = _Harness()
+      ..statementKey = '2468'
+      ..mailed = <MailedBankStatement>[
+        _mailed('oct', DateTime.utc(2026, 11, 6, 0, 17)),
+        _mailed('nov', DateTime.utc(2026, 12, 6, 0, 8)),
+      ];
+    addTearDown(harness.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(harness.app(empty: true));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.byKey(const ValueKey('bank-reconciliation-bring-mailed')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cartola del 5 de diciembre.pdf pide una clave'),
+        findsOneWidget);
+    expect(find.text('No pudimos leer la cartola'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '2468');
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+
+    expect(harness.prepared.last.map((file) => file.key), [null, '2468']);
+    expect(
+      find.byKey(const ValueKey('bank-reconciliation-row-direct')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('one ERP operation cannot be assigned to two bank movements',
       (tester) async {
@@ -1321,6 +1452,18 @@ BankReconciliationPreparedDraft _teachDraft() {
   );
 }
 
+MailedBankStatement _mailed(String id, DateTime receivedAt) =>
+    MailedBankStatement(
+      messageId: id,
+      receivedAt: receivedAt,
+      file: const MailAttachmentRef(
+        filename: 'CartolaCtaVistaMensual.pdf',
+        mimeType: 'application/pdf',
+        size: 86000,
+        inline: false,
+      ),
+    );
+
 class _Harness {
   _Harness()
       : navigation = NavigationService(),
@@ -1348,6 +1491,15 @@ class _Harness {
   int resumeCalls = 0;
   bool teaches = false;
   final savedRules = <BankReconciliationRule>[];
+  List<MailedBankStatement> mailed = const [];
+  final prepared = <List<BankStatementFileInput>>[];
+
+  /// The key the protected file opens with; null, no file is protected.
+  String? statementKey;
+
+  /// What the files turn out to be; null, the usual two movements.
+  BankReconciliationPreparedDraft? reads;
+  void Function(BankReconciliationPreparedDraft draft)? onCreateImport;
 
   Widget app({
     BankReconciliationPreparedDraft? initialDraft,
@@ -1458,17 +1610,30 @@ class _Harness {
                     savedRules.add(rule);
                     return rule;
                   },
+            mailedStatements: () async => mailed,
+            fetchMailedStatement: (statement) async => BankStatementFileInput(
+              bytes: Uint8List(0),
+              filename: statement.fileName,
+              mailMessageId: statement.messageId,
+            ),
             prepare: ({
               required files,
               required erpAccountId,
-            }) async =>
-                _draft(),
+            }) async {
+              prepared.add(files);
+              final key = statementKey;
+              if (key != null && files.last.key != key) {
+                throw BankStatementKeyRequired(files.last.filename);
+              }
+              return reads ?? _draft();
+            },
             createImport: ({
               required draft,
               required erpAccountId,
               operationKey,
             }) async {
               createCalls++;
+              onCreateImport?.call(draft);
               return BankStatementImportReceipt(
                 importId: 'import-id',
                 revision: 1,

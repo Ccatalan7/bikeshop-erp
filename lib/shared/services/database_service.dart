@@ -592,43 +592,6 @@ class DatabaseService extends ChangeNotifier {
     }
   }
 
-  // Accounting-specific operations
-  Future<String> createJournalEntry(
-    Map<String, dynamic> entry,
-    List<Map<String, dynamic>> lines,
-  ) async {
-    try {
-      _applyTimestamps(entry, isInsert: true);
-      final insertedEntry =
-          await _client.from('journal_entries').insert(entry).select().single();
-
-      final entryId = insertedEntry['id'].toString();
-
-      if (lines.isNotEmpty) {
-        final now = DateTime.now().toUtc().toIso8601String();
-        final mappedLines = lines
-            .map((line) => {
-                  ...line,
-                  'entry_id':
-                      entryId, // Correct column name from core_schema.sql
-                  'created_at': line['created_at'] ?? now,
-                  'updated_at': line['updated_at'] ?? now,
-                })
-            .toList();
-
-        await _client.from('journal_lines').insert(mappedLines);
-      }
-
-      notifyListeners();
-      return entryId;
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('Journal entry creation error: $e');
-      }
-      rethrow;
-    }
-  }
-
   // Inventory operations
   Future<Map<String, dynamic>> adjustStock(
     String productId,

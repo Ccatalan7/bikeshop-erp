@@ -54,6 +54,8 @@ class BankTerminalMatchPolicy {
     required this.amountToleranceClp,
     required this.effectiveFrom,
     this.effectiveTo,
+    this.clearingAccountId,
+    this.clearingSince,
   })  : assert(profileId != ''),
         assert(paymentMethodCode != ''),
         descriptorPatterns = List.unmodifiable(descriptorPatterns);
@@ -72,6 +74,22 @@ class BankTerminalMatchPolicy {
   final int amountToleranceClp;
   final BankCivilDate effectiveFrom;
   final BankCivilDate? effectiveTo;
+
+  /// Where this terminal's sales wait until the bank receives them. Null for
+  /// a company whose card sales go straight to the bank account.
+  final String? clearingAccountId;
+
+  /// The day of the first sale that waited there. Sales from before went
+  /// straight to the bank account, so a deposit from before has nothing to
+  /// take out of [clearingAccountId]. Null while no sale has waited.
+  final BankCivilDate? clearingSince;
+
+  /// Whether a deposit the bank booked on [date] pays sales that waited in
+  /// [clearingAccountId].
+  bool clearedOn(BankCivilDate date) =>
+      clearingAccountId != null &&
+      clearingSince != null &&
+      date.compareTo(clearingSince!) > 0;
 
   int expectedNetClp(int grossClp) {
     final commission = (grossClp * commissionRateBps / 10000).round();
@@ -905,6 +923,10 @@ class BankStatementSource {
     this.firstDate,
     this.lastDate,
     this.movementCount = 0,
+    this.accountEnding,
+    this.mailMessageId,
+    this.openingBalanceClp,
+    this.closingBalanceClp,
   });
 
   final String fileSha256;
@@ -914,6 +936,16 @@ class BankStatementSource {
   final BankCivilDate? firstDate;
   final BankCivilDate? lastDate;
   final int movementCount;
+
+  /// The last four digits of the account, as the statement prints them.
+  final String? accountEnding;
+
+  /// The mail it came in, when it came by mail.
+  final String? mailMessageId;
+
+  /// The balances the statement prints at its ends, when it does.
+  final int? openingBalanceClp;
+  final int? closingBalanceClp;
 }
 
 class BankReconciliationPreparedDraft {
@@ -1563,6 +1595,8 @@ class BankReconciledRow {
     required this.disposition,
     required this.action,
     this.settledElsewhere = false,
+    this.description,
+    this.mailed = false,
     this.note,
     this.decidedOn,
     List<String> labels = const <String>[],
@@ -1580,32 +1614,17 @@ class BankReconciledRow {
 
   /// Dismissed because an overlapping statement had settled it.
   final bool settledElsewhere;
+
+  /// What the bank printed.
+  final String? description;
+
+  /// Its statement came by mail: one of the account's consecutive pages.
+  final bool mailed;
   final String? note;
   final BankCivilDate? decidedOn;
 
   /// The ERP operations the row explains.
   final List<String> labels;
-
-  /// The same movement in two overlapping statements: its date, direction,
-  /// amount and running balance, which the bank prints once per movement.
-  static String? keyOf({
-    required BankCivilDate? bookingDate,
-    required BankMovementDirection direction,
-    required int? amountClp,
-    required int? balanceClp,
-  }) {
-    if (bookingDate == null || amountClp == null || balanceClp == null) {
-      return null;
-    }
-    return '$bookingDate|${direction.name}|$amountClp|$balanceClp';
-  }
-
-  String? get key => keyOf(
-        bookingDate: bookingDate,
-        direction: direction,
-        amountClp: amountClp,
-        balanceClp: balanceClp,
-      );
 }
 
 /// An advance Nómina paid a worker and still has to discount.

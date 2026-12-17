@@ -75,6 +75,8 @@ class BankReconciliationCatalogCodec {
       disposition: disposition,
       action: _text(json['action']) ?? '',
       settledElsewhere: json['settled_elsewhere'] == true,
+      description: _text(json['description']),
+      mailed: json['mailed'] == true,
       note: _text(json['note']),
       decidedOn: _localDay(json['decided_at']),
       labels: <String>[

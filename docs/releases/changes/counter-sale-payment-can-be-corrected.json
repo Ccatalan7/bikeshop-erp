@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "counter-sale-payment-can-be-corrected",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "El pago de una venta rápida se puede corregir",
+  "summary": "Si una venta rápida o del punto de venta quedó con el medio de pago equivocado, se corrige desde su pago, con el motivo. Antes la ficha mandaba a otra parte que no existe.",
+  "items": [
+    "En el pago de una venta de mostrador, «Editar» deja cambiar medio, fecha y monto a quien lleva la contabilidad.",
+    "Corregir un pago antiguo ya no pide que el trabajo siga igual que el día en que se cobró."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/sales/utils/payment_edit_policy.dart",
+      "sha256": "1b0944ec4176019aef0580ef6037d89ffaf3e0af906f23347f4b5f6278761ba8"
+    },
+    {
+      "path": "supabase/migrations/20261218003000_a_payment_correction_is_not_a_new_charge.sql",
+      "sha256": "d18708bf3ead01b9f635760a4a757e6dd8a7bc672b54a9b5e0d30386e835034e"
+    },
+    {
+      "path": "supabase/migrations/20261218007000_a_counter_sale_payment_can_be_corrected.sql",
+      "sha256": "ffab1f23d1fbde9076b8b131e0adca8cebffcd3eeb0eb71afb35b0438b7431cc"
+    }
+  ]
+}

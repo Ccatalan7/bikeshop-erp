@@ -22,7 +22,6 @@ class AccountingService extends ChangeNotifier {
     _chartOfAccountsService = ChartOfAccountsService(_databaseService);
     _journalEntryService = JournalEntryService(
       _databaseService,
-      _chartOfAccountsService,
       financialProjectionRefresh: financialProjectionRefresh,
     );
 
@@ -148,81 +147,6 @@ class AccountingService extends ChangeNotifier {
     }
 
     return entries;
-  }
-
-  Future<void> createJournalEntry({
-    required DateTime date,
-    required String description,
-    required JournalEntryType type,
-    required List<JournalLine> lines,
-    String? sourceModule,
-    String? sourceReference,
-  }) async {
-    await initialize();
-
-    final entry = await _journalEntryService.createJournalEntry(
-      date: date,
-      description: description,
-      type: type,
-      lines: lines,
-      sourceModule: sourceModule,
-      sourceReference: sourceReference,
-    );
-
-    await _journalEntryService.postJournalEntry(entry);
-  }
-
-  Future<void> postSalesEntry({
-    required DateTime date,
-    required String customerName,
-    required String invoiceNumber,
-    required double subtotal,
-    required double ivaAmount,
-    required double total,
-    List<SalesLineEntry>? salesLines,
-  }) async {
-    await initialize();
-
-    await _journalEntryService.postSalesEntry(
-      date: date,
-      customerName: customerName,
-      invoiceNumber: invoiceNumber,
-      subtotal: subtotal,
-      ivaAmount: ivaAmount,
-      total: total,
-      salesLines: salesLines,
-    );
-  }
-
-  Future<void> postPurchaseEntry({
-    required DateTime date,
-    required String supplierName,
-    required String invoiceNumber,
-    required double subtotal,
-    required double ivaAmount,
-    required double total,
-  }) async {
-    await initialize();
-
-    await _journalEntryService.postPurchaseEntry(
-      date: date,
-      supplierName: supplierName,
-      invoiceNumber: invoiceNumber,
-      subtotal: subtotal,
-      ivaAmount: ivaAmount,
-      total: total,
-    );
-  }
-
-  Future<void> reverseJournalEntry(String entryId) async {
-    await initialize();
-    await _journalEntryService.reverseEntry(entryId);
-  }
-
-  /// Delete a journal entry (TEMP: for testing)
-  Future<void> deleteJournalEntry(String entryId) async {
-    await initialize();
-    await _journalEntryService.deleteEntry(entryId);
   }
 
   /// Force reload of journal entries from database

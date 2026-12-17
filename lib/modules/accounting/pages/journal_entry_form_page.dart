@@ -1,68 +1,114 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
-import '../../../shared/widgets/main_layout.dart';
-import '../../../shared/widgets/branded_loading.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../shared/services/return_navigation.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/clp_amount_input_formatter.dart';
+import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/vb_button.dart';
 import '../models/account.dart';
 import '../models/journal_entry.dart';
 import '../services/accounting_service.dart';
 
-class JournalEntryFormPage extends StatefulWidget {
-  final String? entryId;
+/// Un asiento escrito a mano: lo que ningún documento explica. Las ventas, las
+/// compras y los gastos hacen el suyo solos.
+class JournalEntryFormPage extends StatelessWidget {
+  const JournalEntryFormPage({super.key});
 
-  const JournalEntryFormPage({super.key, this.entryId});
+  static void _close(BuildContext context) => ReturnNavigation.close(
+        context,
+        fallbackRoute: '/accounting/journal-entries',
+      );
 
   @override
-  State<JournalEntryFormPage> createState() => _JournalEntryFormPageState();
+  Widget build(BuildContext context) {
+    final accounting = context.read<AccountingService>();
+    return MainLayout(
+      title: 'Nuevo asiento',
+      body: JournalEntryForm(
+        loadAccounts: accounting.getAccounts,
+        post: accounting.journalEntries.postManualEntry,
+        onCancel: () => _close(context),
+        onPosted: (number) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${number ?? 'El asiento'} quedó en el libro'),
+            ),
+          );
+          _close(context);
+        },
+      ),
+    );
+  }
 }
 
-class _JournalEntryFormPageState extends State<JournalEntryFormPage> {
-  final _formKey = GlobalKey<FormState>();
-  late AccountingService _accountingService;
+typedef PostManualEntry = Future<String?> Function({
+  required String operationKey,
+  required DateTime date,
+  required JournalEntryType type,
+  required String description,
+  required List<JournalLine> lines,
+  String? reason,
+});
 
-  // Form controllers
-  final _dateController = TextEditingController();
-  final _descriptionController = TextEditingController();
+class JournalEntryForm extends StatefulWidget {
+  const JournalEntryForm({
+    super.key,
+    required this.loadAccounts,
+    required this.post,
+    required this.onPosted,
+    required this.onCancel,
+  });
 
-  // State
-  DateTime _selectedDate = DateTime.now();
-  JournalEntryType _selectedType = JournalEntryType.manual;
-  final List<JournalLineForm> _lines = [];
-  bool _isLoading = false;
-  bool _isSaving = false;
-  String? _error;
+  final Future<List<Account>> Function() loadAccounts;
+  final PostManualEntry post;
 
-  // Account cache
-  List<Account> _accounts = [];
+  /// El número que le dio la base.
+  final ValueChanged<String?> onPosted;
+  final VoidCallback onCancel;
 
-  // Formatting
-  final DateFormat _dateFormat = ChileanUtils.dateFormat;
-  final NumberFormat _currencyFormat = ChileanUtils.currencyFormat;
+  @override
+  State<JournalEntryForm> createState() => _JournalEntryFormState();
+}
+
+class _JournalEntryFormState extends State<JournalEntryForm> {
+  static const List<JournalEntryType> _writtenTypes = [
+    JournalEntryType.manual,
+    JournalEntryType.adjustment,
+    JournalEntryType.opening,
+    JournalEntryType.closing,
+  ];
+
+  final _description = TextEditingController();
+  final _reason = TextEditingController();
+
+  /// Una por formulario: si la respuesta se pierde y se guarda de nuevo, la
+  /// base devuelve el asiento que ya hizo en vez de repetirlo.
+  final String _operationKey = 'asiento-manual:${const Uuid().v4()}';
+
+  final List<_JournalLineDraft> _lines = [];
+  List<Account> _accounts = const [];
+  DateTime _date = DateTime.now();
+  JournalEntryType _type = JournalEntryType.adjustment;
+  bool _loading = true;
+  bool _saving = false;
+  String? _failure;
 
   @override
   void initState() {
     super.initState();
-    _accountingService = Provider.of<AccountingService>(context, listen: false);
-    _dateController.text = _dateFormat.format(_selectedDate);
-
-    // Add initial empty lines
-    _addEmptyLine();
-    _addEmptyLine();
-
-    // Delay the load to avoid setState during build
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadAccounts();
-    });
+    _addLine();
+    _addLine();
+    _loadAccounts();
   }
 
   @override
   void dispose() {
-    _dateController.dispose();
-    _descriptionController.dispose();
+    _description.dispose();
+    _reason.dispose();
     for (final line in _lines) {
       line.dispose();
     }
@@ -70,797 +116,537 @@ class _JournalEntryFormPageState extends State<JournalEntryFormPage> {
   }
 
   Future<void> _loadAccounts() async {
-    setState(() => _isLoading = true);
-
+    setState(() {
+      _loading = true;
+      _failure = null;
+    });
     try {
-      final accounts = await _accountingService.getAccounts();
+      final accounts = (await widget.loadAccounts())
+          .where((account) => account.isActive && account.id != null)
+          .toList()
+        ..sort((a, b) => a.code.compareTo(b.code));
+      if (!mounted) return;
       setState(() {
         _accounts = accounts;
-        _isLoading = false;
+        _loading = false;
       });
-    } catch (e) {
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
-        _isLoading = false;
-        _error = e.toString();
+        _loading = false;
+        _failure = 'No se pudieron leer las cuentas: $error';
       });
     }
   }
 
-  void _addEmptyLine() {
-    setState(() {
-      _lines.add(JournalLineForm(_accounts));
-    });
+  void _addLine() {
+    final line = _JournalLineDraft();
+    line.debit.addListener(_refresh);
+    line.credit.addListener(_refresh);
+    _lines.add(line);
   }
 
-  void _removeLine(int index) {
-    if (_lines.length > 2) {
-      setState(() {
-        _lines[index].dispose();
-        _lines.removeAt(index);
-      });
+  void _removeLine(_JournalLineDraft line) {
+    setState(() => _lines.remove(line));
+    // Su campo todavía está montado en este cuadro.
+    WidgetsBinding.instance.addPostFrameCallback((_) => line.dispose());
+  }
+
+  /// Al corregir algo, el motivo del rechazo anterior ya no dice nada.
+  void _refresh() {
+    if (mounted) setState(() => _failure = null);
+  }
+
+  int get _debit => _lines.fold(0, (sum, line) => sum + line.debitClp);
+  int get _credit => _lines.fold(0, (sum, line) => sum + line.creditClp);
+  List<_JournalLineDraft> get _written =>
+      _lines.where((line) => !line.isEmpty).toList(growable: false);
+
+  /// Lo que falta para poder contabilizar, o nulo si está listo.
+  String? get _missing {
+    if (_description.text.trim().isEmpty) return 'Falta la descripción';
+    if (_written.length < 2) return 'Faltan líneas';
+    if (_written.any((line) => line.account == null)) {
+      return 'Falta la cuenta de una línea';
     }
+    if (_written.any((line) => line.debitClp + line.creditClp == 0)) {
+      return 'Falta el monto de una línea';
+    }
+    final apart = _debit - _credit;
+    if (apart == 0) return null;
+    return 'Falta ${_clp(apart.abs())} en el ${apart > 0 ? 'haber' : 'debe'}';
   }
 
-  double get _totalDebits {
-    return _lines.fold(0.0, (sum, line) => sum + line.debitAmount);
-  }
+  static final NumberFormat _thousands = NumberFormat('#,##0', 'es_CL');
+  static String _clp(int amount) => '\$${_thousands.format(amount)}';
 
-  double get _totalCredits {
-    return _lines.fold(0.0, (sum, line) => sum + line.creditAmount);
-  }
-
-  bool get _isBalanced {
-    return (_totalDebits - _totalCredits).abs() < 0.01;
-  }
-
-  Future<void> _selectDate() async {
-    final date = await showDatePicker(
+  Future<void> _pickDate() async {
+    final today = DateTime.now();
+    final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
+      initialDate: _date,
       firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      // La base no acepta más allá: una fecha lejana es un error de tipeo.
+      lastDate: today.add(const Duration(days: 30)),
       locale: const Locale('es', 'CL'),
     );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
 
-    if (date != null) {
+  Future<void> _post() async {
+    if (_saving || _missing != null) return;
+    setState(() {
+      _saving = true;
+      _failure = null;
+    });
+    try {
+      final number = await widget.post(
+        operationKey: _operationKey,
+        date: _date,
+        type: _type,
+        description: _description.text,
+        reason: _reason.text,
+        lines: [
+          for (final line in _written)
+            JournalLine(
+              accountId: line.account!.id!,
+              accountCode: line.account!.code,
+              accountName: line.account!.name,
+              description: '',
+              debitAmount: line.debitClp.toDouble(),
+              creditAmount: line.creditClp.toDouble(),
+            ),
+        ],
+      );
+      if (mounted) widget.onPosted(number);
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
-        _selectedDate = date;
-        _dateController.text = _dateFormat.format(date);
+        _saving = false;
+        _failure = _failureText(error);
       });
     }
   }
 
-  Future<void> _saveJournalEntry() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    if (!_isBalanced) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text('El asiento contable debe estar balanceado (Debe = Haber)'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
+  static String _failureText(Object error) {
+    final text = error.toString();
+    if (text.contains('manual_journal_key_reused')) {
+      return 'Este asiento ya se había guardado. Está en la lista.';
     }
-
-    // Validate that all lines have accounts and amounts
-    final validLines = _lines
-        .where((line) => line.selectedAccount != null && line.totalAmount > 0)
-        .toList();
-
-    if (validLines.length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('El asiento debe tener al menos 2 líneas válidas'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
+    if (text.contains('manual_journal_account_unknown')) {
+      return 'Una de las cuentas se apagó o ya no existe.';
     }
-
-    setState(() => _isSaving = true);
-
-    try {
-      final journalLines = validLines
-          .map((lineForm) => JournalLine(
-                accountId: lineForm.selectedAccount!.id!,
-                accountCode: lineForm.selectedAccount!.code,
-                accountName: lineForm.selectedAccount!.name,
-                description: lineForm.descriptionController.text.trim().isEmpty
-                    ? _descriptionController.text
-                    : lineForm.descriptionController.text,
-                debitAmount: lineForm.debitAmount,
-                creditAmount: lineForm.creditAmount,
-                createdAt: DateTime.now(),
-              ))
-          .toList();
-
-      await _accountingService.createJournalEntry(
-        date: _selectedDate,
-        description: _descriptionController.text,
-        type: _selectedType,
-        lines: journalLines,
-        sourceModule: 'Manual',
-        sourceReference: null,
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Asiento contable creado exitosamente'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        context.pop();
-      }
-    } catch (e) {
-      setState(() => _isSaving = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al crear asiento: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    if (text.contains('manual_journal_invalid')) {
+      return 'La fecha o la descripción no sirven.';
     }
+    if (text.contains('accounting_access_required')) {
+      return 'Tu cuenta no puede contabilizar.';
+    }
+    return 'No se pudo guardar: $error';
   }
 
   @override
   Widget build(BuildContext context) {
-    return MainLayout(
-      title: 'Nuevo Asiento Contable',
-      body: _isLoading
-          ? const Center(child: BrandedLoading())
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                final isMobile = constraints.maxWidth < 800;
+    if (_loading) return const Center(child: BrandedLoading());
+    if (_accounts.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_failure ?? 'No hay cuentas activas'),
+            const SizedBox(height: 12),
+            VbButton(label: 'Reintentar', onPressed: _loadAccounts),
+          ],
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _form(context, wide: constraints.maxWidth >= 720),
+    );
+  }
 
-                return Form(
-                  key: _formKey,
+  Widget _form(BuildContext context, {required bool wide}) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.all(wide ? 24 : 16),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 880),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.error_outline,
-                                  color: Colors.red),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  _error!,
-                                  style: const TextStyle(color: Colors.red),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      // Header form
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          border: Border(
-                            bottom: BorderSide(
-                                color: Theme.of(context).dividerColor),
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            if (isMobile)
-                              Column(
-                                children: [
-                                  TextFormField(
-                                    controller: _dateController,
-                                    decoration: InputDecoration(
-                                      labelText: 'Fecha *',
-                                      border: const OutlineInputBorder(),
-                                      suffixIcon: IconButton(
-                                        icon: const Icon(Icons.calendar_today),
-                                        onPressed: _selectDate,
-                                      ),
-                                    ),
-                                    readOnly: true,
-                                    validator: (value) => value?.isEmpty == true
-                                        ? 'La fecha es requerida'
-                                        : null,
-                                  ),
-                                  const SizedBox(height: 16),
-                                  DropdownButtonFormField<JournalEntryType>(
-                                    decoration: const InputDecoration(
-                                      labelText: 'Tipo *',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                    initialValue: _selectedType,
-                                    items: JournalEntryType.values
-                                        .map(
-                                          (type) => DropdownMenuItem<
-                                              JournalEntryType>(
-                                            value: type,
-                                            child: Text(type.displayName),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (value) {
-                                      if (value != null) {
-                                        setState(() => _selectedType = value);
-                                      }
-                                    },
-                                  ),
-                                ],
-                              )
-                            else
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextFormField(
-                                      controller: _dateController,
-                                      decoration: InputDecoration(
-                                        labelText: 'Fecha *',
-                                        border: const OutlineInputBorder(),
-                                        suffixIcon: IconButton(
-                                          icon:
-                                              const Icon(Icons.calendar_today),
-                                          onPressed: _selectDate,
-                                        ),
-                                      ),
-                                      readOnly: true,
-                                      validator: (value) =>
-                                          value?.isEmpty == true
-                                              ? 'La fecha es requerida'
-                                              : null,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: DropdownButtonFormField<
-                                        JournalEntryType>(
-                                      decoration: const InputDecoration(
-                                        labelText: 'Tipo *',
-                                        border: OutlineInputBorder(),
-                                      ),
-                                      initialValue: _selectedType,
-                                      items: JournalEntryType.values
-                                          .map(
-                                            (type) => DropdownMenuItem<
-                                                JournalEntryType>(
-                                              value: type,
-                                              child: Text(type.displayName),
-                                            ),
-                                          )
-                                          .toList(),
-                                      onChanged: (value) {
-                                        if (value != null) {
-                                          setState(() => _selectedType = value);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _descriptionController,
-                              decoration: const InputDecoration(
-                                labelText: 'Descripción *',
-                                border: OutlineInputBorder(),
-                                hintText: 'Descripción del asiento contable',
-                              ),
-                              maxLines: 2,
-                              validator: (value) =>
-                                  value?.trim().isEmpty == true
-                                      ? 'La descripción es requerida'
-                                      : null,
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Lines section
-                      Expanded(
-                        child: Column(
-                          children: [
-                            // Lines header (Hidden on Mobile)
-                            if (!isMobile)
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.surface,
-                                  border: Border(
-                                    bottom: BorderSide(
-                                        color: Theme.of(context).dividerColor),
-                                  ),
-                                ),
-                                child: const Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 3,
-                                      child: Text('Cuenta',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold)),
-                                    ),
-                                    Expanded(
-                                      flex: 3,
-                                      child: Text('Descripción',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold)),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text('Debe',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold),
-                                          textAlign: TextAlign.right),
-                                    ),
-                                    SizedBox(width: 16),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text('Haber',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold),
-                                          textAlign: TextAlign.right),
-                                    ),
-                                    SizedBox(
-                                        width: 48), // Space for delete button
-                                  ],
-                                ),
-                              ),
-
-                            // Lines list
-                            Expanded(
-                              child: ListView.builder(
-                                padding: const EdgeInsets.all(16),
-                                itemCount: _lines.length,
-                                itemBuilder: (context, index) {
-                                  if (isMobile) {
-                                    // Mobile Card View
-                                    return Card(
-                                      margin: const EdgeInsets.only(bottom: 16),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(16),
-                                        child: Column(
-                                          children: [
-                                            Row(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Expanded(
-                                                    child: _lines[index]
-                                                        .buildAccountSelector()),
-                                                IconButton(
-                                                  icon: const Icon(Icons.delete,
-                                                      color: Colors.red),
-                                                  onPressed: _lines.length > 2
-                                                      ? () => _removeLine(index)
-                                                      : null,
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 12),
-                                            _lines[index]
-                                                .buildDescriptionField(),
-                                            const SizedBox(height: 12),
-                                            Row(
-                                              children: [
-                                                Expanded(
-                                                    child: _lines[index]
-                                                        .buildDebitField()),
-                                                const SizedBox(width: 12),
-                                                Expanded(
-                                                    child: _lines[index]
-                                                        .buildCreditField()),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  } else {
-                                    // Desktop Row View
-                                    return Container(
-                                      margin: const EdgeInsets.only(bottom: 16),
-                                      padding: const EdgeInsets.all(16),
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                            color:
-                                                Theme.of(context).dividerColor),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            flex: 3,
-                                            child: _lines[index]
-                                                .buildAccountSelector(),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            flex: 3,
-                                            child: _lines[index]
-                                                .buildDescriptionField(),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            flex: 2,
-                                            child:
-                                                _lines[index].buildDebitField(),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            flex: 2,
-                                            child: _lines[index]
-                                                .buildCreditField(),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          IconButton(
-                                            icon: const Icon(Icons.delete,
-                                                color: Colors.red),
-                                            onPressed: _lines.length > 2
-                                                ? () => _removeLine(index)
-                                                : null,
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Footer with totals and actions
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          border: Border(
-                            top: BorderSide(
-                                color: Theme.of(context).dividerColor),
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            // Totals
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: _isBalanced
-                                    ? Colors.green.withValues(alpha: 0.1)
-                                    : Colors.red.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color:
-                                      _isBalanced ? Colors.green : Colors.red,
-                                  width: 1,
-                                ),
-                              ),
-                              child: isMobile
-                                  ? Column(
-                                      // Mobile Totals
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Icon(
-                                              _isBalanced
-                                                  ? Icons.check_circle
-                                                  : Icons.error,
-                                              color: _isBalanced
-                                                  ? Colors.green
-                                                  : Colors.red,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              _isBalanced
-                                                  ? 'Asiento balanceado'
-                                                  : 'Desbalanceado',
-                                              style: TextStyle(
-                                                color: _isBalanced
-                                                    ? Colors.green
-                                                    : Colors.red,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            const Text('Debe:'),
-                                            Text(
-                                              _currencyFormat
-                                                  .format(_totalDebits),
-                                              style: const TextStyle(
-                                                  fontWeight: FontWeight.bold),
-                                            ),
-                                          ],
-                                        ),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            const Text('Haber:'),
-                                            Text(
-                                              _currencyFormat
-                                                  .format(_totalCredits),
-                                              style: const TextStyle(
-                                                  fontWeight: FontWeight.bold),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    )
-                                  : Row(
-                                      // Desktop Totals
-                                      children: [
-                                        Icon(
-                                          _isBalanced
-                                              ? Icons.check_circle
-                                              : Icons.error,
-                                          color: _isBalanced
-                                              ? Colors.green
-                                              : Colors.red,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          _isBalanced
-                                              ? 'Asiento balanceado'
-                                              : 'Asiento desbalanceado',
-                                          style: TextStyle(
-                                            color: _isBalanced
-                                                ? Colors.green
-                                                : Colors.red,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                        Text(
-                                          'Debe: ${_currencyFormat.format(_totalDebits)}',
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold),
-                                        ),
-                                        const SizedBox(width: 32),
-                                        Text(
-                                          'Haber: ${_currencyFormat.format(_totalCredits)}',
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Actions
-                            if (isMobile)
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  AppButton(
-                                    text: 'Agregar Línea',
-                                    onPressed: _addEmptyLine,
-                                    icon: Icons.add,
-                                    type: ButtonType.secondary,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  AppButton(
-                                    text: _isSaving
-                                        ? 'Guardando...'
-                                        : 'Guardar Asiento',
-                                    onPressed:
-                                        _isSaving ? null : _saveJournalEntry,
-                                    icon: _isSaving ? null : Icons.save,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  AppButton(
-                                    text: 'Cancelar',
-                                    onPressed: () => context.pop(),
-                                    type: ButtonType.outline,
-                                  ),
-                                ],
-                              )
-                            else
-                              Row(
-                                children: [
-                                  AppButton(
-                                    text: 'Agregar Línea',
-                                    onPressed: _addEmptyLine,
-                                    icon: Icons.add,
-                                    type: ButtonType.secondary,
-                                  ),
-                                  const Spacer(),
-                                  AppButton(
-                                    text: 'Cancelar',
-                                    onPressed: () => context.pop(),
-                                    type: ButtonType.outline,
-                                  ),
-                                  const SizedBox(width: 16),
-                                  AppButton(
-                                    text: _isSaving
-                                        ? 'Guardando...'
-                                        : 'Guardar Asiento',
-                                    onPressed:
-                                        _isSaving ? null : _saveJournalEntry,
-                                    icon: _isSaving ? null : Icons.save,
-                                  ),
-                                ],
-                              ),
-                          ],
+                      _head(wide: wide),
+                      const SizedBox(height: 24),
+                      for (final line in _lines) ...[
+                        _line(context, line, wide: wide),
+                        SizedBox(height: wide ? 12 : 20),
+                      ],
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: VbButton(
+                          label: 'Agregar línea',
+                          icon: Icons.add,
+                          variant: VbButtonVariant.text,
+                          onPressed: _saving ? null : () => setState(_addLine),
                         ),
                       ),
                     ],
                   ),
-                );
-              },
-            ),
-    );
-  }
-}
-
-class JournalLineForm {
-  final List<Account> accounts;
-  Account? selectedAccount;
-  final TextEditingController descriptionController = TextEditingController();
-  final TextEditingController debitController = TextEditingController();
-  final TextEditingController creditController = TextEditingController();
-  final TextEditingController accountSearchController = TextEditingController();
-
-  bool _showAccountDropdown = false;
-  List<Account> _filteredAccounts = [];
-
-  JournalLineForm(this.accounts) {
-    _filteredAccounts = accounts;
-  }
-
-  void dispose() {
-    descriptionController.dispose();
-    debitController.dispose();
-    creditController.dispose();
-    accountSearchController.dispose();
-  }
-
-  double get debitAmount {
-    final text = debitController.text.replaceAll(',', '').replaceAll('\$', '');
-    return double.tryParse(text) ?? 0.0;
-  }
-
-  double get creditAmount {
-    final text = creditController.text.replaceAll(',', '').replaceAll('\$', '');
-    return double.tryParse(text) ?? 0.0;
-  }
-
-  double get totalAmount => debitAmount + creditAmount;
-
-  Widget buildAccountSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextFormField(
-          controller: accountSearchController,
-          decoration: InputDecoration(
-            labelText: 'Cuenta *',
-            border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              icon: Icon(_showAccountDropdown
-                  ? Icons.keyboard_arrow_up
-                  : Icons.keyboard_arrow_down),
-              onPressed: () {
-                _showAccountDropdown = !_showAccountDropdown;
-              },
-            ),
-          ),
-          onChanged: (value) {
-            _filteredAccounts = accounts
-                .where((account) =>
-                    account.code.toLowerCase().contains(value.toLowerCase()) ||
-                    account.name.toLowerCase().contains(value.toLowerCase()))
-                .toList();
-          },
-          onTap: () {
-            _showAccountDropdown = true;
-          },
-          readOnly: selectedAccount != null,
-        ),
-        if (_showAccountDropdown && selectedAccount == null)
-          Container(
-            constraints: const BoxConstraints(maxHeight: 200),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(8),
-                bottomRight: Radius.circular(8),
-              ),
-            ),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: _filteredAccounts.length,
-              itemBuilder: (context, index) {
-                final account = _filteredAccounts[index];
-                return ListTile(
-                  title: Text('${account.code} - ${account.name}'),
-                  subtitle: Text(account.type.displayName),
-                  onTap: () {
-                    selectedAccount = account;
-                    accountSearchController.text =
-                        '${account.code} - ${account.name}';
-                    _showAccountDropdown = false;
-                  },
-                );
-              },
-            ),
-          ),
-        if (selectedAccount != null)
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${selectedAccount!.code} - ${selectedAccount!.name}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.clear, size: 16),
-                onPressed: () {
-                  selectedAccount = null;
-                  accountSearchController.clear();
-                },
               ),
             ],
           ),
+        ),
+        Material(
+          color: theme.cardColor,
+          child: SafeArea(
+            top: false,
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: theme.dividerColor)),
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 24 : 16,
+                vertical: 12,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 880),
+                  child: _foot(context, wide: wide),
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 
-  Widget buildDescriptionField() {
-    return TextFormField(
-      controller: descriptionController,
+  Widget _head({required bool wide}) {
+    final date = InkWell(
+      key: const ValueKey('journal-entry-date'),
+      onTap: _saving ? null : _pickDate,
+      child: InputDecorator(
+        decoration: const InputDecoration(
+          labelText: 'Fecha',
+          border: OutlineInputBorder(),
+          suffixIcon: Icon(Icons.calendar_today_outlined),
+        ),
+        child: Text(ChileanUtils.dateFormat.format(_date)),
+      ),
+    );
+    final type = DropdownButtonFormField<JournalEntryType>(
+      initialValue: _type,
+      isExpanded: true,
       decoration: const InputDecoration(
-        labelText: 'Descripción',
+        labelText: 'Tipo',
         border: OutlineInputBorder(),
       ),
+      items: [
+        for (final type in _writtenTypes)
+          DropdownMenuItem(value: type, child: Text(type.displayName)),
+      ],
+      onChanged:
+          _saving ? null : (type) => setState(() => _type = type ?? _type),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: date),
+            const SizedBox(width: 12),
+            Expanded(child: type),
+          ],
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          key: const ValueKey('journal-entry-description'),
+          controller: _description,
+          enabled: !_saving,
+          maxLength: 500,
+          decoration: const InputDecoration(
+            labelText: 'Descripción',
+            border: OutlineInputBorder(),
+            counterText: '',
+          ),
+          onChanged: (_) => _refresh(),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          key: const ValueKey('journal-entry-reason'),
+          controller: _reason,
+          enabled: !_saving,
+          maxLength: 2000,
+          minLines: 1,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Motivo',
+            border: OutlineInputBorder(),
+            counterText: '',
+          ),
+        ),
+      ],
     );
   }
 
-  Widget buildDebitField() {
-    return TextFormField(
-      controller: debitController,
-      decoration: const InputDecoration(
-        labelText: 'Debe',
-        border: OutlineInputBorder(),
-        prefixText: '\$ ',
-      ),
-      keyboardType: TextInputType.number,
-      textAlign: TextAlign.right,
-      onChanged: (value) {
-        if (value.isNotEmpty) {
-          creditController.clear();
-        }
+  Widget _line(
+    BuildContext context,
+    _JournalLineDraft line, {
+    required bool wide,
+  }) {
+    final account = _AccountField(
+      key: ObjectKey(line),
+      accounts: _accounts,
+      enabled: !_saving,
+      onChanged: (account) {
+        line.account = account;
+        _refresh();
       },
+    );
+    final debit = _AmountField(
+      label: 'Debe',
+      controller: line.debit,
+      enabled: !_saving,
+      onTyped: line.credit.clear,
+    );
+    final credit = _AmountField(
+      label: 'Haber',
+      controller: line.credit,
+      enabled: !_saving,
+      onTyped: line.debit.clear,
+    );
+    final remove = IconButton(
+      tooltip: 'Quitar línea',
+      icon: const Icon(Icons.close),
+      onPressed: _saving || _lines.length <= 2 ? null : () => _removeLine(line),
+    );
+    if (wide) {
+      return Row(
+        children: [
+          Expanded(flex: 5, child: account),
+          const SizedBox(width: 12),
+          Expanded(flex: 2, child: debit),
+          const SizedBox(width: 12),
+          Expanded(flex: 2, child: credit),
+          remove,
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Row(children: [Expanded(child: account), remove]),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: debit),
+            const SizedBox(width: 12),
+            Expanded(child: credit),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget buildCreditField() {
-    return TextFormField(
-      controller: creditController,
-      decoration: const InputDecoration(
-        labelText: 'Haber',
-        border: OutlineInputBorder(),
-        prefixText: '\$ ',
+  Widget _foot(BuildContext context, {required bool wide}) {
+    final theme = Theme.of(context);
+    final missing = _missing;
+    final state = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Debe ${_clp(_debit)} · Haber ${_clp(_credit)}',
+          style: theme.textTheme.titleSmall,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          _failure ?? missing ?? 'Cuadra',
+          key: const ValueKey('journal-entry-state'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: _failure != null
+                ? theme.colorScheme.error
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    final cancel = VbButton(
+      label: 'Cancelar',
+      variant: VbButtonVariant.secondary,
+      onPressed: _saving ? null : widget.onCancel,
+    );
+    final post = VbButton(
+      label: 'Contabilizar',
+      busy: _saving,
+      onPressed: missing == null ? _post : null,
+    );
+    if (wide) {
+      return Row(
+        children: [
+          Expanded(child: state),
+          cancel,
+          const SizedBox(width: 12),
+          post,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        state,
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: cancel),
+            const SizedBox(width: 12),
+            Expanded(child: post),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Lo que se va escribiendo en una línea.
+class _JournalLineDraft {
+  Account? account;
+  final debit = TextEditingController();
+  final credit = TextEditingController();
+
+  int get debitClp => _clp(debit.text);
+  int get creditClp => _clp(credit.text);
+  bool get isEmpty => account == null && debitClp == 0 && creditClp == 0;
+
+  /// El campo escribe los miles con punto: «1.500» son mil quinientos.
+  static int _clp(String text) =>
+      int.tryParse(text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+  void dispose() {
+    debit.dispose();
+    credit.dispose();
+  }
+}
+
+class _AmountField extends StatelessWidget {
+  const _AmountField({
+    required this.label,
+    required this.controller,
+    required this.enabled,
+    required this.onTyped,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final bool enabled;
+
+  /// Un monto va al debe o al haber: escribir en uno borra el otro.
+  final VoidCallback onTyped;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: controller,
+        enabled: enabled,
+        textAlign: TextAlign.right,
+        keyboardType: TextInputType.number,
+        inputFormatters: const [ClpAmountInputFormatter()],
+        decoration: InputDecoration(
+          labelText: label,
+          prefixText: '\$ ',
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: (text) {
+          if (text.isNotEmpty) onTyped();
+        },
+      );
+}
+
+/// La cuenta, buscada por su código o por cualquier palabra de su nombre.
+class _AccountField extends StatelessWidget {
+  const _AccountField({
+    super.key,
+    required this.accounts,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final List<Account> accounts;
+  final bool enabled;
+  final ValueChanged<Account?> onChanged;
+
+  static String _label(Account account) => '${account.code} · ${account.name}';
+
+  static String _plain(String text) {
+    const from = 'áéíóúüñ';
+    const to = 'aeiouun';
+    var plain = text.toLowerCase();
+    for (var i = 0; i < from.length; i++) {
+      plain = plain.replaceAll(from[i], to[i]);
+    }
+    return plain;
+  }
+
+  Iterable<Account> _matches(String typed) {
+    final words =
+        _plain(typed).split(RegExp(r'[\s·]+')).where((word) => word.isNotEmpty);
+    return accounts.where((account) {
+      final text = _plain(_label(account));
+      return words.every(text.contains);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => Autocomplete<Account>(
+        displayStringForOption: _label,
+        optionsBuilder: (value) => _matches(value.text),
+        onSelected: onChanged,
+        fieldViewBuilder: (context, controller, focusNode, onSubmitted) =>
+            TextField(
+          controller: controller,
+          focusNode: focusNode,
+          enabled: enabled,
+          decoration: const InputDecoration(
+            labelText: 'Cuenta',
+            border: OutlineInputBorder(),
+          ),
+          // Cambiar el texto después de elegir deja de ser esa cuenta.
+          onChanged: (_) => onChanged(null),
+          onSubmitted: (_) => onSubmitted(),
+        ),
+        optionsViewBuilder: (context, onSelected, options) => Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: 280,
+                maxWidth: constraints.maxWidth,
+              ),
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                shrinkWrap: true,
+                children: [
+                  for (final account in options)
+                    ListTile(
+                      dense: true,
+                      title: Text(_label(account)),
+                      onTap: () => onSelected(account),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      keyboardType: TextInputType.number,
-      textAlign: TextAlign.right,
-      onChanged: (value) {
-        if (value.isNotEmpty) {
-          debitController.clear();
-        }
-      },
     );
   }
 }

@@ -387,10 +387,11 @@ update public.suppliers set rut = '76.000.002-K' where id = '5f760000-0000-4000-
 select is(pg_temp.noted(), 'freight_invoice,service_invoice,supplier_invoice', 'a supplier''s RUT notes them');
 select is((pg_temp.settle()->>'drift')::integer, 0, 'one round keeps it');
 
--- Una cartola importada.
-insert into public.bank_statement_imports (id, tenant_id, erp_account_id, file_sha256, created_by, created_at) values
+-- Una cartola importada, desde su correo.
+insert into public.bank_statement_imports (id, tenant_id, erp_account_id, file_sha256, source_metadata, created_by, created_at) values
   ('5f760000-0000-4000-8000-000000000031', '5f760000-0000-4000-8000-000000000001',
-   '5f760000-0000-4000-8000-000000000069', md5('cartola') || md5('prueba'), '5f760000-0000-4000-8000-000000000091', now());
+   '5f760000-0000-4000-8000-000000000069', md5('cartola') || md5('prueba'),
+   '{"mail_message_id":"5f760000-0000-4000-8000-0000000001c1"}', '5f760000-0000-4000-8000-000000000091', now());
 select is(pg_temp.noted(), 'statement', 'an imported statement notes the statements');
 select is(pg_temp.listed('5f760000-0000-4000-8000-0000000001c1')->>'done', 'true', 'and the statement mail is done');
 select is((pg_temp.settle()->>'drift')::integer, 0, 'one round keeps it');

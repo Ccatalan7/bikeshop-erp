@@ -2,7 +2,7 @@ begin;
 
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(14);
+select plan(16);
 
 select has_function(
   'public',
@@ -226,6 +226,35 @@ select is(
   ),
   now(),
   'live expense notifications receive their own durable event timestamp'
+);
+
+-- Un gasto de hace meses que se anota hoy no es una novedad.
+select ok(
+  (
+    select read_at is not null and occurred_at = '2026-07-24 15:00:00+00'
+    from public.erp_notifications
+    where entity_id = '98600000-0000-4000-8000-000000000010'
+  ),
+  'an old expense counts on its day and is born read'
+);
+
+insert into public.expenses (
+  id, tenant_id, expense_number, supplier_name, issue_date,
+  posting_status, payment_status, subtotal, tax_amount, total_amount,
+  amount_paid, balance
+) values (
+  '98600000-0000-4000-8000-000000000011',
+  '98600000-0000-4000-8000-000000000001',
+  'GTO-NOTIFY-002', 'Proveedor de hoy', now() - interval '1 day',
+  'draft', 'pending', 5000, 0, 5000, 0, 5000
+);
+select ok(
+  (
+    select read_at is null
+    from public.erp_notifications
+    where entity_id = '98600000-0000-4000-8000-000000000011'
+  ),
+  'one from yesterday is still news'
 );
 
 update public.expenses

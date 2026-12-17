@@ -7,9 +7,15 @@ class JournalEntry {
   final String entryNumber;
   final DateTime date;
   final String description;
+
+  /// Por qué se hizo, cuando alguien lo escribió.
+  final String? reason;
   final JournalEntryType type;
   final String? sourceModule;
   final String? sourceReference;
+
+  /// El asiento que éste da vuelta, si es un reverso.
+  final String? reversalOfId;
   final String? stockAdjustmentOrigin;
   final List<JournalLine> lines;
   final JournalEntryStatus status;
@@ -24,9 +30,11 @@ class JournalEntry {
     required this.entryNumber,
     required this.date,
     required this.description,
+    this.reason,
     required this.type,
     this.sourceModule,
     this.sourceReference,
+    this.reversalOfId,
     this.stockAdjustmentOrigin,
     required this.lines,
     this.status = JournalEntryStatus.draft,
@@ -43,15 +51,15 @@ class JournalEntry {
       entryNumber: json['entry_number'] as String,
       date: _parseDate(
           json['entry_date'] ?? json['date']), // Support both column names
-      description: json['notes'] ??
-          json['description'] ??
-          '', // Support both column names
+      description: (json['description'] ?? json['notes'] ?? '').toString(),
+      reason: json['description'] == null ? null : json['notes']?.toString(),
       type: JournalEntryType.values.firstWhere(
         (e) => e.name == (json['entry_type'] ?? json['type']),
         orElse: () => JournalEntryType.manual,
       ),
       sourceModule: json['source_module'] as String?,
       sourceReference: json['source_reference'] as String?,
+      reversalOfId: json['reversal_of_id']?.toString(),
       stockAdjustmentOrigin: json['stock_adjustment_origin'] as String?,
       lines: (json['lines'] as List?)
               ?.map((line) => JournalLine.fromJson(line))
@@ -74,10 +82,12 @@ class JournalEntry {
       'tenant_id': tenantId,
       'entry_number': entryNumber,
       'entry_date': date.toIso8601String(), // Use new column name
-      'notes': description, // Use new column name
+      'description': description,
+      'notes': reason,
       'entry_type': type.name, // Use new column name
       'source_module': sourceModule,
       'source_reference': sourceReference,
+      'reversal_of_id': reversalOfId,
       'stock_adjustment_origin': stockAdjustmentOrigin,
       'lines': lines.map((line) => line.toJson()).toList(),
       'status': status.name,
@@ -111,9 +121,11 @@ class JournalEntry {
       entryNumber: entryNumber ?? this.entryNumber,
       date: date ?? this.date,
       description: description ?? this.description,
+      reason: reason,
       type: type ?? this.type,
       sourceModule: sourceModule ?? this.sourceModule,
       sourceReference: sourceReference ?? this.sourceReference,
+      reversalOfId: reversalOfId,
       stockAdjustmentOrigin:
           stockAdjustmentOrigin ?? this.stockAdjustmentOrigin,
       lines: lines ?? this.lines,
@@ -126,6 +138,10 @@ class JournalEntry {
   }
 
   bool get isBalanced => (totalDebit - totalCredit).abs() < 0.01;
+
+  /// Lo escribió una persona, no un documento. Sólo éstos se dan vuelta aquí:
+  /// los demás se corrigen en la venta, la compra o el gasto que los hizo.
+  bool get isManual => sourceModule == 'Manual';
   String? get stockAdjustmentOriginDisplay =>
       stock_adjustment_origin.stockAdjustmentOriginDisplay(
         stockAdjustmentOrigin,

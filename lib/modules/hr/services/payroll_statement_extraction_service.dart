@@ -115,6 +115,12 @@ class PayrollStatementExtractionException implements Exception {
   String toString() => message;
 }
 
+/// The PDF opens only with a key, and none of the ones offered was it.
+class PayrollStatementKeyRequired extends PayrollStatementExtractionException {
+  const PayrollStatementKeyRequired()
+      : super('El PDF está protegido con una clave.');
+}
+
 /// Extracts bank-statement text in memory.
 ///
 /// Raw statements are deliberately not uploaded, persisted, or printed here.
@@ -144,6 +150,7 @@ class PayrollStatementExtractionService {
     required String filename,
     String? sourcePath,
     bool forceImageOcrForPdf = false,
+    List<String> keys = const <String>[],
     PayrollStatementPreparationProgressCallback? onProgress,
   }) async {
     onProgress?.call(
@@ -158,6 +165,7 @@ class PayrollStatementExtractionService {
         bytes,
         filename: filename,
         forceImageOcr: forceImageOcrForPdf,
+        keys: keys,
         onProgress: onProgress,
       );
     }
@@ -179,11 +187,12 @@ class PayrollStatementExtractionService {
     Uint8List bytes, {
     required String filename,
     required bool forceImageOcr,
+    required List<String> keys,
     PayrollStatementPreparationProgressCallback? onProgress,
   }) async {
     PdfDocument? document;
     try {
-      document = PdfDocument(inputBytes: bytes);
+      document = _openPdf(bytes, keys);
       final pageCount = document.pages.count;
       if (pageCount < 1) {
         throw const PayrollStatementExtractionException(
@@ -268,6 +277,26 @@ class PayrollStatementExtractionService {
     } finally {
       document?.dispose();
     }
+  }
+
+  /// A statement the bank mails comes with a key; the one its own site
+  /// downloads does not. Each key is tried on this device and the file is
+  /// opened with the first that works.
+  static PdfDocument _openPdf(Uint8List bytes, List<String> keys) {
+    try {
+      return PdfDocument(inputBytes: bytes);
+    } on ArgumentError catch (error) {
+      if (error.name != 'password') rethrow;
+    }
+    for (final key in keys) {
+      if (key.isEmpty) continue;
+      try {
+        return PdfDocument(inputBytes: bytes, password: key);
+      } on ArgumentError catch (error) {
+        if (error.name != 'password') rethrow;
+      }
+    }
+    throw const PayrollStatementKeyRequired();
   }
 
   Future<PayrollStatementExtractionResult> _extractScannedPdf({

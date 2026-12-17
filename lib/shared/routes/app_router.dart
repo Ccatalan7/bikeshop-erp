@@ -1678,18 +1678,6 @@ class AppRouter {
             () => erp.JournalEntryFormPage(),
           ),
         ),
-        GoRoute(
-          path: '/accounting/journal-entries/:id/edit',
-          pageBuilder: (context, state) {
-            final entryId = state.pathParameters['id']!;
-            return _buildDeferredPageWithNoTransition(
-              context,
-              state,
-              () => erp.JournalEntryFormPage(entryId: entryId),
-            );
-          },
-        ),
-
         // Financial Reports
         GoRoute(
           path: '/accounting/reports',

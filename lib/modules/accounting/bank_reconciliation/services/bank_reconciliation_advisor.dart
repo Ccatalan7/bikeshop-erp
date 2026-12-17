@@ -1,5 +1,6 @@
 import '../models/bank_reconciliation_models.dart';
 import 'bank_counterparty_identity.dart';
+import 'bank_reconciliation_matcher.dart';
 import 'bank_statement_rule_text.dart';
 
 /// Proposes what to do with a movement no existing ERP operation explains.
@@ -20,6 +21,7 @@ class BankReconciliationAdvisor {
     required Map<String, List<BankReconciliationProposal>> proposals,
     required BankReconciliationContext context,
     BankReconciliationWorkspaceOptions? options,
+    List<BankTerminalMatchPolicy> terminals = const <BankTerminalMatchPolicy>[],
   }) {
     final open = movements.where((movement) {
       final rowProposals = proposals[movement.sourceRowId] ??
@@ -48,6 +50,7 @@ class BankReconciliationAdvisor {
         hasProposal: (proposals[movement.sourceRowId] ?? const []).isNotEmpty,
         context: context,
         options: options,
+        terminals: terminals,
         claimedPayrollLines: claimedPayrollLines,
         advancesByLine: advancesByLine,
         explained: explained,
@@ -158,6 +161,7 @@ class BankReconciliationAdvisor {
     required bool hasProposal,
     required BankReconciliationContext context,
     required BankReconciliationWorkspaceOptions? options,
+    required List<BankTerminalMatchPolicy> terminals,
     required Set<String> claimedPayrollLines,
     required Map<String, List<BankPayrollAdvanceUse>> advancesByLine,
     Set<String> explained = const <String>{},
@@ -248,7 +252,17 @@ class BankReconciliationAdvisor {
       }
     }
 
-    // 2. What this company decided for lines with these words.
+    // 2. A deposit of the card terminal no group of sales adds up to. Those
+    // sales still wait in the terminal's own account, so the money leaves
+    // it. Excluding the line, as was done until 2026-12-17, left that
+    // account growing for ever and the bank short by every deposit. A
+    // deposit from before the account existed is another thing: its sales
+    // were booked straight to the bank.
+    final deposit =
+        isDebit ? null : _terminalDeposit(movement, terminals, options);
+    if (deposit != null) return deposit;
+
+    // 3. What this company decided for lines with these words.
     final rule = BankStatementRuleText.ruleFor(movement, context.rules);
     if (rule != null) {
       final ruled = _ruleSuggestion(movement, rule, options);
@@ -257,10 +271,14 @@ class BankReconciliationAdvisor {
 
     final profile = _profile(party, context.parties);
 
-    // 3. What the operator decided for this counterparty before. For a
+    // 4. What the operator decided for this counterparty before. For a
     // worker it is a question, never a safe suggestion: what he was paid
     // last time (a reimbursement, a bonus) says little about this transfer.
-    final prior = _priorDecision(movement, context.decisions);
+    final prior = _priorDecision(
+      movement,
+      context.decisions,
+      (decision) => _repeats(decision, movement, profile, options, terminals),
+    );
     final employee = profile?.kind == BankCounterpartyKind.employee;
     if (prior != null) {
       final resolution = _resolutionFromPrior(movement, prior, options);
@@ -299,7 +317,7 @@ class BankReconciliationAdvisor {
       }
     }
 
-    // 4. People on the payroll who are not being paid a pending salary.
+    // 5. People on the payroll who are not being paid a pending salary.
     if (profile?.kind == BankCounterpartyKind.employee && !isCardCharge) {
       if (isDebit) {
         return BankReconciliationSuggestion(
@@ -337,7 +355,7 @@ class BankReconciliationAdvisor {
       }
     }
 
-    // 5. An open invoice waiting for exactly this payment.
+    // 6. An open invoice waiting for exactly this payment.
     final invoice = _openInvoice(movement, party, context.openInvoices);
     if (invoice != null) {
       final sale = invoice.kind == BankOpenInvoiceKind.sale;
@@ -360,7 +378,7 @@ class BankReconciliationAdvisor {
       );
     }
 
-    // 6. A known supplier or payee: book it the way it was booked before.
+    // 7. A known supplier or payee: book it the way it was booked before.
     if (isDebit && profile != null) {
       final usual = profile.usual
           .where((item) => _expenseAccount(options, item.accountId) != null)
@@ -410,7 +428,7 @@ class BankReconciliationAdvisor {
       }
     }
 
-    // 7. What the merchant on a card charge or a bank fee says.
+    // 8. What the merchant on a card charge or a bank fee says.
     if (isDebit) {
       final merchant = _merchant(movement);
       if (merchant != null) {
@@ -418,7 +436,7 @@ class BankReconciliationAdvisor {
       }
     }
 
-    // 8. A card deposit that no registered sale explains.
+    // 9. A card deposit that no registered sale explains.
     if (!isDebit && !hasProposal && _isAcquirerDeposit(movement)) {
       return BankReconciliationSuggestion(
         kind: BankSuggestionKind.sale,
@@ -433,7 +451,7 @@ class BankReconciliationAdvisor {
       );
     }
 
-    // 9. Money from someone with no sale: most likely a sale nobody
+    // 10. Money from someone with no sale: most likely a sale nobody
     // registered, booked as the sales kernel books a transfer sale (4100, no
     // VAT). When the same person has a transfer sale for less that no
     // movement explains, the transfer paid it and more: the sale is linked
@@ -559,6 +577,33 @@ class BankReconciliationAdvisor {
     );
   }
 
+  BankReconciliationSuggestion? _terminalDeposit(
+    BankStatementMovement movement,
+    List<BankTerminalMatchPolicy> terminals,
+    BankReconciliationWorkspaceOptions? options,
+  ) {
+    final terminal = BankReconciliationMatcher.policiesFor(movement, terminals)
+        .where((item) => item.clearedOn(movement.bookingDate!))
+        .firstOrNull;
+    final account = options?.account(terminal?.clearingAccountId);
+    if (terminal == null || account == null) return null;
+    return BankReconciliationSuggestion(
+      kind: BankSuggestionKind.postJournal,
+      confidence: BankReconciliationConfidence.high,
+      title: 'Abono de ${terminal.providerName}',
+      reasons: <String>[
+        'Ventas con tarjeta que esperaban en ${account.name}',
+      ],
+      resolution: BankReconciliationResolutionDraft(
+        action: BankReconciliationActionKind.classifyAccount,
+        accountId: account.accountId,
+        description:
+            'Abono de ${terminal.providerName} · ${terminal.terminalName}',
+        reference: movement.documentNumber,
+      ),
+    );
+  }
+
   /// The same person has an operation by transfer, near the date and for
   /// another amount, that no movement explains: Carlos Sánchez sent $18.000
   /// on 7 July, the day his $7.000 sale was recorded as a transfer that
@@ -599,14 +644,49 @@ class BankReconciliationAdvisor {
       'cartola: ¿pagó esa venta y algo más, o quedó registrada con otro '
       'monto?';
 
+  /// Whether what was decided once says anything about this movement. Rent,
+  /// a subscription or a bank fee repeat; these do not:
+  ///
+  /// - a transfer left out because it came back: that was about that one;
+  /// - money from a customer booked as a sale nobody registered: the next
+  ///   time the sale may well be there;
+  /// - a transfer to a goods supplier without its invoice: the next one has
+  ///   to be registered in Compras;
+  /// - a card deposit against the account its sales wait in, from before
+  ///   any sale waited there.
+  bool _repeats(
+    BankPriorDecision decision,
+    BankStatementMovement movement,
+    BankCounterpartyProfile? profile,
+    BankReconciliationWorkspaceOptions? options,
+    List<BankTerminalMatchPolicy> terminals,
+  ) {
+    if (_merchant(movement) != null) return true;
+    if (_isAcquirerDeposit(movement)) {
+      final waiting = terminals
+          .where((item) => item.clearingAccountId != null)
+          .where((item) => item.clearingAccountId == decision.accountId);
+      return waiting.isEmpty ||
+          waiting.any((item) => item.clearedOn(movement.bookingDate!));
+    }
+    if (decision.action == BankReconciliationActionKind.dismiss) return false;
+    if (movement.direction == BankMovementDirection.credit) {
+      return options?.account(decision.accountId)?.type != 'income';
+    }
+    return profile?.kind != BankCounterpartyKind.supplier ||
+        profile!.purchaseCount == 0;
+  }
+
   BankPriorDecision? _priorDecision(
     BankStatementMovement movement,
     List<BankPriorDecision> decisions,
+    bool Function(BankPriorDecision decision) repeats,
   ) {
     final party = _party(movement);
     final merchant = _merchant(movement)?.key;
     for (final decision in decisions) {
       if (decision.direction != movement.direction) continue;
+      if (!repeats(decision)) continue;
       if (merchant != null) {
         final decided = _merchantKey(decision.description);
         if (decided == merchant) return decision;

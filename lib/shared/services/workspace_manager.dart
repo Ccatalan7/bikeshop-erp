@@ -485,9 +485,6 @@ String getRouteTitle(String path) {
       return 'Editar Proveedor';
     }
     if (cleanPath.startsWith('/accounting/accounts/')) return 'Editar Cuenta';
-    if (cleanPath.startsWith('/accounting/journal-entries/')) {
-      return 'Editar Asiento';
-    }
     if (cleanPath.startsWith('/accounting/expenses/')) return 'Editar Gasto';
     if (cleanPath.startsWith('/hr/employees/')) return 'Editar Trabajador';
     if (cleanPath.startsWith('/taller/pegas/') ||

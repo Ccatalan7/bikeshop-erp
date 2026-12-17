@@ -71,6 +71,23 @@ void main() {
         BankIdentityStrength.conflict,
       );
     });
+
+    test('where a shop is says nothing about who it is', () {
+      // A card charge prints the branch; the city hall is not behind it.
+      expect(
+        strength('Vina Del Mar Plaz', ['Municipalidad de Viña del Mar']),
+        isNot(BankIdentityStrength.strong),
+      );
+      expect(
+        strength('Ferreteria Concon', ['Panadería Concón']),
+        isNot(BankIdentityStrength.strong),
+      );
+      expect(
+        strength(
+            'Municipalidad De Vina Del Mar', ['Municipalidad de Viña del Mar']),
+        isNot(BankIdentityStrength.conflict),
+      );
+    });
   });
 
   group('direct movements', () {
@@ -367,6 +384,12 @@ void main() {
           type: 'income',
           category: 'operatingIncome',
         ),
+        BankReconciliationLedgerAccountOption(
+          accountId: 'clearing',
+          code: '1140-POS',
+          name: 'Fondos por recibir · Máquina',
+          type: 'asset',
+        ),
       ],
       paymentMethods: const [
         BankReconciliationPaymentMethodOption(
@@ -386,13 +409,15 @@ void main() {
 
     Map<String, BankReconciliationSuggestion> suggest(
       List<BankStatementMovement> movements,
-      BankReconciliationContext context,
-    ) =>
+      BankReconciliationContext context, {
+      List<BankTerminalMatchPolicy> terminals = const [],
+    }) =>
         advisor.suggest(
           movements: movements,
           proposals: const {},
           context: context,
           options: options,
+          terminals: terminals,
         );
 
     test('a transfer returned the same day cancels its pair', () {
@@ -764,6 +789,50 @@ void main() {
       });
     });
 
+    test('a card deposit leaves the account where its sales wait', () {
+      // Excluded the last time: the sales kept waiting for a deposit that
+      // had already arrived.
+      final context = BankReconciliationContext(decisions: const [
+        BankPriorDecision(
+          action: BankReconciliationActionKind.dismiss,
+          direction: BankMovementDirection.credit,
+          description: 'Pago: Abonos Debito Y Credito Transbank',
+          text: 'Abono de tarjetas',
+        ),
+      ]);
+      final movements = [_deposit('deposit', _d(9, 9), 41234)];
+
+      List<BankTerminalMatchPolicy> cleared(BankCivilDate? since) =>
+          _policies(clearingAccountId: 'clearing', clearingSince: since);
+
+      final waiting = suggest(movements, context,
+          terminals: cleared(_d(8, 17)))['deposit']!;
+      expect(waiting.kind, BankSuggestionKind.postJournal);
+      expect(waiting.confidence, BankReconciliationConfidence.high);
+      expect(waiting.resolution!.action,
+          BankReconciliationActionKind.classifyAccount);
+      expect(waiting.resolution!.accountId, 'clearing');
+
+      // Card sales that go straight to the bank account are already there,
+      // and so are the sales from before the account existed.
+      for (final terminals in [
+        _policies(),
+        cleared(null),
+        cleared(_d(9, 9)),
+        cleared(_d(10, 1)),
+      ]) {
+        final direct =
+            suggest(movements, context, terminals: terminals)['deposit']!;
+        expect(direct.kind, BankSuggestionKind.dismiss);
+      }
+      // Money that leaves is never a deposit of the terminal.
+      final out = suggest([
+        _movement('out', _d(9, 9), BankMovementDirection.debit, 41234,
+            description: 'Pago: Transbank'),
+      ], BankReconciliationContext(), terminals: cleared(_d(8, 17)));
+      expect(out['out']?.resolution?.accountId, isNot('clearing'));
+    });
+
     test('an earlier decision for the same person is proposed again', () {
       final suggestion = suggest(
           [
@@ -786,6 +855,113 @@ void main() {
       expect(suggestion.confidence, BankReconciliationConfidence.high);
       expect(suggestion.resolution!.accountId, 'misc');
       expect(suggestion.resolution!.description, 'Devolución de préstamo');
+    });
+
+    group('what is not repeated', () {
+      BankReconciliationSuggestion? next({
+        required BankMovementDirection direction,
+        required BankPriorDecision decision,
+        List<BankCounterpartyProfile> parties = const [],
+        String? description,
+        String? counterparty = 'Hernan Ibanez Internet',
+      }) =>
+          suggest(
+            [
+              _movement('next', _d(9, 20), direction, 47000,
+                  counterparty: counterparty, description: description),
+            ],
+            BankReconciliationContext(
+              parties: parties,
+              decisions: [decision],
+            ),
+          )['next'];
+
+      test('a transfer left out because it came back', () {
+        final suggestion = next(
+          direction: BankMovementDirection.debit,
+          decision: const BankPriorDecision(
+            action: BankReconciliationActionKind.dismiss,
+            direction: BankMovementDirection.debit,
+            description: 'App-traspaso A: Hernan Ibanez Internet',
+            counterparty: 'Hernan Ibanez Internet',
+            text: 'Se le devolvió lo que mandó de más',
+          ),
+        );
+        expect(suggestion?.kind, isNot(BankSuggestionKind.dismiss));
+      });
+
+      test('a sale nobody registered, for the same customer', () {
+        final suggestion = next(
+          direction: BankMovementDirection.credit,
+          decision: const BankPriorDecision(
+            action: BankReconciliationActionKind.classifyAccount,
+            direction: BankMovementDirection.credit,
+            description: 'Traspaso De: Hernan Ibanez Internet',
+            counterparty: 'Hernan Ibanez Internet',
+            accountId: 'sales',
+            text: 'Venta no registrada',
+          ),
+        );
+        expect(suggestion?.confidence, isNot(BankReconciliationConfidence.high),
+            reason: 'esta vez la venta puede estar');
+      });
+
+      test('but money a customer returns to another account is', () {
+        final suggestion = next(
+          direction: BankMovementDirection.credit,
+          decision: const BankPriorDecision(
+            action: BankReconciliationActionKind.classifyAccount,
+            direction: BankMovementDirection.credit,
+            description: 'Traspaso De: Hernan Ibanez Internet',
+            counterparty: 'Hernan Ibanez Internet',
+            accountId: 'withdrawals',
+            text: 'Devuelve un retiro',
+          ),
+        );
+        expect(suggestion?.resolution?.accountId, 'withdrawals');
+      });
+
+      test('a purchase without its invoice, for a goods supplier', () {
+        const booked = BankPriorDecision(
+          action: BankReconciliationActionKind.classifyAccount,
+          direction: BankMovementDirection.debit,
+          description: 'App-traspaso A: Importadora Ruedas Spa Internet',
+          counterparty: 'Importadora Ruedas Spa Internet',
+          accountId: 'misc',
+          text: 'Compra sin factura',
+        );
+        BankReconciliationSuggestion? paid(int purchases) => next(
+              direction: BankMovementDirection.debit,
+              counterparty: 'Importadora Ruedas Spa Internet',
+              decision: booked,
+              parties: [
+                BankCounterpartyProfile(
+                  kind: BankCounterpartyKind.supplier,
+                  displayName: 'Importadora Ruedas',
+                  names: const ['Importadora Ruedas'],
+                  purchaseCount: purchases,
+                ),
+              ],
+            );
+        expect(paid(4)?.resolution?.accountId, isNot('misc'),
+            reason: 'la próxima va por Compras');
+        expect(paid(0)?.resolution?.accountId, 'misc');
+      });
+
+      test('a subscription charged to the card is, every month', () {
+        final suggestion = next(
+          direction: BankMovementDirection.debit,
+          counterparty: null,
+          description: 'Pago: Google Cloud Jl5r Renca',
+          decision: const BankPriorDecision(
+            action: BankReconciliationActionKind.dismiss,
+            direction: BankMovementDirection.debit,
+            description: 'Pago: Google Cloud X81k Renca',
+            text: 'No es del taller',
+          ),
+        );
+        expect(suggestion?.kind, BankSuggestionKind.dismiss);
+      });
     });
 
     test('a transfer without a sale points at the same person\'s other sale',
@@ -1046,6 +1222,8 @@ BankStatementMovement _deposit(String id, BankCivilDate date, int amount) =>
 List<BankTerminalMatchPolicy> _policies({
   int rateBps = 175,
   int settlementDays = 1,
+  String? clearingAccountId,
+  BankCivilDate? clearingSince,
 }) =>
     [
       BankTerminalMatchPolicy(
@@ -1062,5 +1240,7 @@ List<BankTerminalMatchPolicy> _policies({
         bookingGraceBusinessDays: 2,
         amountToleranceClp: 1000,
         effectiveFrom: const BankCivilDate(2026, 5, 20),
+        clearingAccountId: clearingAccountId,
+        clearingSince: clearingSince,
       ),
     ];

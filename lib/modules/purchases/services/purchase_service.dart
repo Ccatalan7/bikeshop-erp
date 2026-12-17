@@ -839,9 +839,7 @@ class PurchaseService extends ChangeNotifier {
       if (_listInvoicesCacheTime != null || _listInvoiceCache.isNotEmpty) {
         unawaited(_refreshListInvoicesQuietly());
       }
-      // NOTE: Accounting entries are now created automatically by database triggers
-      // when invoice status changes to 'received'. No need to call _postAccountingEntry here.
-      // await _postAccountingEntry(saved);
+      // El asiento lo escribe la base cuando la factura pasa a «received».
       notifyListeners();
       return saved;
     } catch (e) {
@@ -1185,25 +1183,6 @@ class PurchaseService extends ChangeNotifier {
     } catch (e) {
       debugPrint('PurchaseService.revertToReceived error: $e');
       rethrow;
-    }
-  }
-
-  // ignore: unused_element
-  Future<void> _postAccountingEntry(PurchaseInvoice invoice) async {
-    try {
-      if (_accountingService == null) return;
-      if (invoice.status == PurchaseInvoiceStatus.draft) return;
-
-      await _accountingService!.postPurchaseEntry(
-        date: invoice.date,
-        supplierName: invoice.supplierName ?? 'Proveedor',
-        invoiceNumber: invoice.invoiceNumber,
-        subtotal: invoice.subtotal,
-        ivaAmount: invoice.ivaAmount,
-        total: invoice.total,
-      );
-    } catch (e) {
-      debugPrint('PurchaseService: error creando asiento contable -> $e');
     }
   }
 

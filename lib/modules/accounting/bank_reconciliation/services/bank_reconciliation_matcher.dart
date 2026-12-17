@@ -94,7 +94,7 @@ class BankReconciliationMatcher {
     final direct = <BankStatementMovement>[];
     for (final movement in movements) {
       final isDeposit = movement.direction == BankMovementDirection.credit &&
-          (_matchingPolicies(movement, terminalPolicies).isNotEmpty ||
+          (policiesFor(movement, terminalPolicies).isNotEmpty ||
               _isTransbankMovement(movement));
       (isDeposit ? deposits : direct).add(movement);
     }
@@ -925,7 +925,7 @@ class BankReconciliationMatcher {
             .toList(growable: false),
         nearTolerance: math.max<int>(100, amount ~/ 250),
       );
-      final matching = _matchingPolicies(deposit, policies);
+      final matching = policiesFor(deposit, policies);
       var estimates = near.isNotEmpty
           ? <BankReconciliationProposal>[
               for (final pick in near.take(2))
@@ -1451,7 +1451,8 @@ class BankReconciliationMatcher {
   // Fallback estimates for deposits no exact combination explains.
   // ---------------------------------------------------------------------
 
-  List<BankTerminalMatchPolicy> _matchingPolicies(
+  /// The configured terminals whose words the bank printed on [movement].
+  static List<BankTerminalMatchPolicy> policiesFor(
     BankStatementMovement movement,
     List<BankTerminalMatchPolicy> policies,
   ) {
@@ -1911,7 +1912,7 @@ class BankReconciliationMatcher {
         BankPaymentInstrument.unknown => 'tarjeta',
       };
 
-  String _normalize(String value) {
+  static String _normalize(String value) {
     const replacements = <String, String>{
       'á': 'a',
       'é': 'e',

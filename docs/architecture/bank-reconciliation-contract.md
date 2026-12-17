@@ -523,6 +523,97 @@ catalog stops offering operations a row already explains and returns
 `reconciled_rows` for the statement's dates, and settled-elsewhere dismissals
 never teach the advisor to dismiss.
 
+## Statements that come by mail (2026-12-17)
+
+The bank mails the statements of the account to the company's mailbox. From
+September to December nobody imported one and the owner was asked for the file,
+while every statement since the year before sat in the mailbox the ERP already
+reads. What was missing, all of it here:
+
+- **The PDF has a key.** Banco de Chile says which in the same message: the last
+  four digits of the holder's RUT. The reader opened the file without one and
+  said «dañado o protegido». Now a file that asks for a key is tried with the
+  ones the company's RUT gives (`bankStatementKeysFor`); only if none opens it
+  does the page ask, keeping the other files. The key is never saved. A file
+  that opens by itself never reads the company's record.
+- **Nothing offered them.** With statements waiting, Conciliación opens with
+  «Llegaron N cartolas por correo» and one button reads them all together
+  (`MailedBankStatements`), however old. «Mensual» and «Diaria» are pages of the
+  same account, one every thirty movements or so and one when the month ends:
+  each starts with the balance the previous one ended with, so all of them are
+  needed. The file stays in memory; the import keeps
+  `source_metadata.mail_message_id` and the printed opening and closing
+  balances.
+- **It is another drawing.** `BancoChileMailedStatement` reads it: the balance
+  is printed only on the last movement of each day, so the others are worked out
+  from the opening one and the printed ones prove the reading to the peso.
+
+**Pages that do not meet.** When a statement does not start with the balance the
+previous one ended with, the page says which dates nobody read.
+
+**The same movement, mailed and downloaded.** Both files print a day in a
+different order, so the balance beside a movement differs. What tells them apart
+is how many there are of each amount that day and whose they are
+(`bank_statement_repeats.dart`, `20261218000000`). Two mailed pages never repeat
+a movement; only a page sent twice does.
+
+**A statement in which nothing moved is read too** (`20261218002000`). The bank
+sends the month's page even if it closes as it opened. It is accepted only when
+the printed opening and closing balances are equal, and registered as
+reconciled, with no rows. One session takes up to 200 statements. A file that
+cannot be read is named and left out; it no longer stops the others.
+
+**A mailed statement is done when its days are** (`20261218000000`): it was read
+from that mail, or another import has movements in its last seven days. Before,
+any import saved after the mail arrived marked it «Ya importada», so bringing
+December hid October and November.
+
+## Card deposits and the account their sales wait in (2026-12-17)
+
+A sale paid on the terminal waits in the terminal's clearing account until the
+deposit arrives. A deposit no group of sales adds up to used to be excluded:
+that account grew for ever and the bank of the ledger stayed short by every one.
+Now it is proposed against the clearing account
+(`BankReconciliationAdvisor._terminalDeposit`).
+
+Only from the day the account exists (`BankTerminalMatchPolicy.clearedOn`): the
+deposit has to be later than the first sale that waited there. Sales from before
+were booked straight to the bank, and their deposits are already in it.
+
+The commission is the difference between what the terminal charged and what it
+deposited. It is booked per month with `post_manual_journal_v1` while the
+configured rate of the terminal does not match the one the deposits show.
+
+## What was decided once and what repeats (2026-12-17)
+
+Rent, a subscription or a bank fee repeat, and the advisor proposes them again.
+Reading eight months together showed four that do not
+(`BankReconciliationAdvisor._repeats`): a transfer left out because it came
+back, money from a customer booked as a sale nobody registered, a transfer to a
+goods supplier without its invoice, and a card deposit against an account that
+did not exist yet. The latest decision is the one about the latest movement, not
+the one taken last (`20261218004000`): bringing old statements must not teach
+the advisor what was true a year ago.
+
+A place is nobody: `Vina Del Mar` in a card charge is the branch, not the city
+hall (`BankCounterpartyIdentity._placeWords`).
+
+## Adjustments between the bank and the books (2026-12-17)
+
+What no movement explains —the balance the first statement opens with, the
+commission, a discount nobody wrote down, rounding— is a manual journal:
+`post_manual_journal_v1` (`20261218006000`). It is one write, balanced, numbered
+by the database, with its reason and who made it, and repeating it with the same
+key returns the same entry. It is undone with `reverse_manual_journal_v1`; a
+posted entry is never deleted. The form in Asientos uses the same command: until
+then it wrote columns the database does not have and had never saved anything,
+and the list deleted any entry with one touch.
+
+What a document says wrong is corrected in the document, with its reason:
+`correct_sales_payment` and `correct_purchase_payment` change how a payment was
+made. Two guards stopped them without need: a payment whose job changed later
+(`20261218003000`) and every counter sale (`20261218007000`).
+
 ## Saved conciliations and their draft
 
 A conciliation is registered when its statements are read, not when it is

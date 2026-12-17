@@ -108,7 +108,6 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
     _filterEntries();
   }
 
-  // 🗑️ TEMP: Quick delete for testing (no confirmation)
   /// Trae la siguiente página del libro y la agrega a lo mostrado.
   Future<void> _loadMoreEntries() async {
     final service = _accountingService.journalEntries;
@@ -122,42 +121,35 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
     });
   }
 
-  Future<void> _quickDeleteEntry(JournalEntry entry) async {
-    // Check if entry has ID
-    if (entry.id == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Error: Entrada sin ID'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
+  /// Un asiento manual se corrige con otro que lo da vuelta. Los que hizo un
+  /// documento se corrigen en ese documento.
+  Future<void> _reverseEntry(JournalEntry entry) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => _ReverseEntryDialog(entry: entry),
+    );
+    if (reason == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
-      // Delete journal entry using accounting service
-      await _accountingService.deleteJournalEntry(entry.id!);
-
-      if (!mounted) return;
-
-      // Show success message
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('✅ Asiento ${entry.entryNumber} eliminado'),
-          backgroundColor: Colors.green,
-          duration: const Duration(seconds: 1),
-        ),
+      await _accountingService.journalEntries.reverseManualEntry(
+        operationKey: 'reverso:${entry.id}',
+        entryId: entry.id!,
+        reason: reason,
       );
-
-      // Reload entries
       await _loadJournalEntries();
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
+        SnackBar(content: Text('${entry.entryNumber} quedó revertido')),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
         SnackBar(
-          content: Text('Error: $e'),
-          backgroundColor: Colors.red,
+          content: Text(
+            error.toString().contains('manual_journal_already_reversed')
+                ? '${entry.entryNumber} ya estaba revertido.'
+                : 'No se pudo revertir: $error',
+          ),
+          backgroundColor: errorColor,
         ),
       );
     }
@@ -390,7 +382,9 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
                               entry: entry,
                               dateFormat: _dateFormat,
                               currencyFormat: _currencyFormat,
-                              onDelete: () => _quickDeleteEntry(entry),
+                              isReversed: _journalEntries.any(
+                                  (other) => other.reversalOfId == entry.id),
+                              onReverse: () => _reverseEntry(entry),
                             );
                           },
                         ),
@@ -454,25 +448,53 @@ class _JournalEntryCard extends StatelessWidget {
   final JournalEntry entry;
   final DateFormat dateFormat;
   final NumberFormat currencyFormat;
-  final VoidCallback onDelete;
+
+  /// Otro asiento ya lo dio vuelta.
+  final bool isReversed;
+  final VoidCallback onReverse;
 
   const _JournalEntryCard({
     required this.entry,
     required this.dateFormat,
     required this.currencyFormat,
-    required this.onDelete,
+    required this.isReversed,
+    required this.onReverse,
   });
 
+  bool get _canReverse =>
+      entry.isManual &&
+      entry.id != null &&
+      entry.reversalOfId == null &&
+      !isReversed;
+
+  static const Map<String, String> _sourceNames = {
+    'sales_invoices': 'Venta',
+    'sales_payments': 'Cobro de venta',
+    'sales_credit_notes': 'Nota de crédito',
+    'purchase_invoices': 'Compra',
+    'purchase_payments': 'Pago de compra',
+    'purchase_credit_notes': 'Nota de crédito de compra',
+    'expenses': 'Gasto',
+    'expense_payments': 'Pago de gasto',
+    'payroll': 'Nómina',
+    'payroll_payment_workspaces': 'Nómina',
+    'employee_advances': 'Anticipo de sueldo',
+    'employee_advance_allocations': 'Descuento de anticipo',
+    'bank_reconciliation': 'Conciliación bancaria',
+    'payment_terminal_settlements': 'Abono de tarjetas',
+    'stock_adjustment': 'Ajuste de inventario',
+    'product_conversion': 'Conversión de producto',
+    'inventory_regularization': 'Regularización de inventario',
+    'inventory_cost_settlement': 'Cierre de costo',
+  };
+  static final RegExp _documentNumber = RegExp(r'^[A-Za-z]{0,4}-?\d{1,12}$');
+
+  /// De qué documento salió. La referencia va sólo cuando es un número que se
+  /// puede buscar; un identificador interno no le dice nada a nadie.
   String _formatSource(String? module, String? ref) {
-    if (module == null && ref == null) return '';
-    String modName = module ?? '';
-    if (module == 'sales_invoices') modName = 'Factura Venta';
-    if (module == 'purchase_invoices') modName = 'Factura Compra';
-    if (module == 'sales_payments') modName = 'Cobro Venta';
-    if (module == 'purchase_payments') modName = 'Pago Compra';
-    if (module == 'expenses') modName = 'Gasto';
-    if (module == 'payroll') modName = 'Nómina';
-    return '$modName ${ref ?? ''}'.trim();
+    if (module == null || module == 'Manual') return '';
+    final name = _sourceNames[module] ?? module;
+    return ref != null && _documentNumber.hasMatch(ref) ? '$name $ref' : name;
   }
 
   Color _getTypeColor(JournalEntryType type) {
@@ -532,14 +554,15 @@ class _JournalEntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final sourceText = _formatSource(entry.sourceModule, entry.sourceReference);
     final isDesktop = MediaQuery.of(context).size.width >= 800;
+    final scheme = Theme.of(context).colorScheme;
 
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
@@ -562,13 +585,13 @@ class _JournalEntryCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
+                            color: scheme.secondaryContainer,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             entry.entryNumber,
                             style: TextStyle(
-                              color: Colors.blue.shade900,
+                              color: scheme.onSecondaryContainer,
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
                             ),
@@ -576,12 +599,12 @@ class _JournalEntryCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         Icon(Icons.calendar_today_outlined,
-                            size: 14, color: Colors.grey.shade500),
+                            size: 14, color: scheme.onSurfaceVariant),
                         const SizedBox(width: 4),
                         Text(
                           dateFormat.format(entry.date),
                           style: TextStyle(
-                              color: Colors.grey.shade600, fontSize: 13),
+                              color: scheme.onSurfaceVariant, fontSize: 13),
                         ),
                       ],
                     ),
@@ -592,10 +615,10 @@ class _JournalEntryCard extends StatelessWidget {
                       entry.description.isEmpty
                           ? 'Sin descripción'
                           : entry.description,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
-                        color: Color(0xFF1F2937),
+                        color: scheme.onSurface,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -625,7 +648,7 @@ class _JournalEntryCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.link,
-                                  size: 14, color: Colors.grey.shade400),
+                                  size: 14, color: scheme.onSurfaceVariant),
                               const SizedBox(width: 4),
                               Container(
                                 constraints:
@@ -633,13 +656,19 @@ class _JournalEntryCard extends StatelessWidget {
                                 child: Text(
                                   sourceText,
                                   style: TextStyle(
-                                    color: Colors.grey.shade500,
+                                    color: scheme.onSurfaceVariant,
                                     fontSize: 12,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
+                          ),
+                        if (isReversed || entry.reversalOfId != null)
+                          _buildBadge(
+                            color: scheme.error,
+                            icon: Icons.undo,
+                            text: isReversed ? 'Revertido' : 'Reverso',
                           ),
                         if (entry.hasStockAdjustmentOrigin)
                           _buildBadge(
@@ -665,8 +694,7 @@ class _JournalEntryCard extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
-                      color:
-                          entry.isBalanced ? Colors.grey.shade900 : Colors.red,
+                      color: entry.isBalanced ? scheme.onSurface : scheme.error,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -674,33 +702,22 @@ class _JournalEntryCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      PopupMenuButton<String>(
-                        icon: Icon(Icons.more_horiz,
-                            size: 20, color: Colors.grey.shade400),
-                        tooltip: 'Opciones',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onSelected: (value) {
-                          if (value == 'delete') onDelete();
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                Icon(Icons.delete_outline,
-                                    color: Colors.red, size: 20),
-                                SizedBox(width: 8),
-                                Text('Eliminar',
-                                    style: TextStyle(color: Colors.red)),
-                              ],
+                      if (_canReverse)
+                        PopupMenuButton<String>(
+                          icon: Icon(Icons.more_horiz,
+                              size: 20, color: scheme.onSurfaceVariant),
+                          tooltip: 'Opciones',
+                          onSelected: (_) => onReverse(),
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: 'reverse',
+                              child: Text('Revertir'),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
                       const SizedBox(width: 8),
                       Icon(Icons.keyboard_arrow_down,
-                          size: 24, color: Colors.grey.shade400),
+                          size: 24, color: scheme.onSurfaceVariant),
                     ],
                   ),
                 ],
@@ -708,11 +725,23 @@ class _JournalEntryCard extends StatelessWidget {
             ],
           ),
           children: [
+            if (entry.reason?.trim().isNotEmpty ?? false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Motivo · ${entry.reason!.trim()}',
+                    style:
+                        TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                  ),
+                ),
+              ),
             Container(
               decoration: BoxDecoration(
-                color: Colors.grey.shade50,
+                color: scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: scheme.outlineVariant),
               ),
               child: Column(
                 children: [
@@ -728,7 +757,7 @@ class _JournalEntryCard extends StatelessWidget {
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.grey.shade700))),
+                                    color: scheme.onSurfaceVariant))),
                         if (isDesktop)
                           Expanded(
                               flex: 3,
@@ -736,7 +765,7 @@ class _JournalEntryCard extends StatelessWidget {
                                   style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.grey.shade700))),
+                                      color: scheme.onSurfaceVariant))),
                         SizedBox(
                             width: 100,
                             child: Text('Debe',
@@ -744,7 +773,7 @@ class _JournalEntryCard extends StatelessWidget {
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.grey.shade700))),
+                                    color: scheme.onSurfaceVariant))),
                         SizedBox(
                             width: 100,
                             child: Text('Haber',
@@ -752,7 +781,7 @@ class _JournalEntryCard extends StatelessWidget {
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.grey.shade700))),
+                                    color: scheme.onSurfaceVariant))),
                       ],
                     ),
                   ),
@@ -777,7 +806,7 @@ class _JournalEntryCard extends StatelessWidget {
                                   Text(line.description,
                                       style: TextStyle(
                                           fontSize: 11,
-                                          color: Colors.grey.shade500)),
+                                          color: scheme.onSurfaceVariant)),
                               ],
                             ),
                           ),
@@ -787,7 +816,7 @@ class _JournalEntryCard extends StatelessWidget {
                               child: Text(line.description,
                                   style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey.shade600)),
+                                      color: scheme.onSurfaceVariant)),
                             ),
                           SizedBox(
                               width: 100,
@@ -798,7 +827,7 @@ class _JournalEntryCard extends StatelessWidget {
                                   textAlign: TextAlign.right,
                                   style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey.shade700))),
+                                      color: scheme.onSurfaceVariant))),
                           SizedBox(
                               width: 100,
                               child: Text(
@@ -808,7 +837,7 @@ class _JournalEntryCard extends StatelessWidget {
                                   textAlign: TextAlign.right,
                                   style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey.shade700))),
+                                      color: scheme.onSurfaceVariant))),
                         ],
                       ),
                     );
@@ -848,6 +877,66 @@ class _JournalEntryCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ReverseEntryDialog extends StatefulWidget {
+  const _ReverseEntryDialog({required this.entry});
+
+  final JournalEntry entry;
+
+  @override
+  State<_ReverseEntryDialog> createState() => _ReverseEntryDialogState();
+}
+
+class _ReverseEntryDialogState extends State<_ReverseEntryDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Revertir ${widget.entry.entryNumber}'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.entry.description),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _reason,
+              autofocus: true,
+              minLines: 1,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Motivo *',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _reason.text.trim().isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_reason.text.trim()),
+          child: const Text('Revertir'),
+        ),
+      ],
     );
   }
 }

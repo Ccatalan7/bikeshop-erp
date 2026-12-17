@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "bank-statements-arrive-by-mail-internals",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
+      "sha256": "3db09fbba1a5c897434ac88977a0d8e14ef335f24a0c0923495a1cecb703645b"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_counterparty_identity.dart",
+      "sha256": "b4a75085e27bf6e811134df5d3e89d95b82a0d951860ccd561e18dbb395a0904"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_catalog_codec.dart",
+      "sha256": "4c81853ddc98c57a9417d74aa3d4b72c673191acb61fa8deb601c4d35c7d1424"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_matcher.dart",
+      "sha256": "9f60a7ea54adf80649ebdbd18840c9619c92d9c888341c182f3981c9b8b71cc2"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_account.dart",
+      "sha256": "6532a9547f0d70850fcecbde3e49614898efa7e66e918bd5ac040fbf91cebd0c"
+    },
+    {
+      "path": "lib/modules/accounting/models/journal_entry.dart",
+      "sha256": "490cbc6eef69811fc31d7d71f71becaf56a8c16e51debda967dce040fdd506e0"
+    },
+    {
+      "path": "lib/modules/accounting/services/accounting_service.dart",
+      "sha256": "961d9a669bc1499ce20b28be4c6ac654251e19ec18738d3ba45ccb6f319cb47a"
+    },
+    {
+      "path": "lib/modules/hr/models/payroll_statement_reconciliation.dart",
+      "sha256": "7f36cbfa41ff50d246d9b16f71225ffc312535bd6a039112fe5ac51060742955"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_bank_statement_parser.dart",
+      "sha256": "3d35aee20fb0d5024c630ad7921f1a9d9a61aaa8e7ac1350feed792e7750250b"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_statement_extraction_service.dart",
+      "sha256": "11e5e307ac4456acc5cd3104b0f0df3967e76dbc5fe1eab3640d27c743043abc"
+    },
+    {
+      "path": "lib/modules/mail/work/mail_work_detail.dart",
+      "sha256": "73afde47f49c7b9a968a22664ebb516e910f40467cb0fe2d5b2c2c1e9e60795d"
+    },
+    {
+      "path": "lib/modules/purchases/services/purchase_service.dart",
+      "sha256": "2e0278642838fddff4ec731236098fce57c7100b1223384c05cc361dc2488055"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "b6b4a2c54eaab9b0f61dc3f7a3e683076a91ee3b7b8b3f43d6cc1803d050d419"
+    },
+    {
+      "path": "lib/shared/services/database_service.dart",
+      "sha256": "f3e5d339a2619343926adae7c0e55add6b2f7cad6d015f1f2e6a3bbd14ddd45a"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "68c12bbc880f4c8e0ec4d8fa474298cb04e130a3f66f67f7ca992c04d040abe2"
+    },
+    {
+      "path": "scripts/db/accounting_integrity.sql",
+      "sha256": "340c797f343ea2b71d49d4d6fd033d6f213b2c44e803b807a040c804b4dea6f3"
+    },
+    {
+      "path": "supabase/functions/mail-sync/index.ts",
+      "sha256": "d5a8cb54c85a2e56140f2974f20d372191e692e546556831e91a06da422cd713"
+    },
+    {
+      "path": "supabase/migrations/20261218001000_an_expense_paid_apart_is_booked_once.sql",
+      "sha256": "7ba4544ad31ed791ef45fdfc63a8cbf4980e1bdfe2dcb6213b86a9f13a881985"
+    },
+    {
+      "path": "supabase/migrations/20261218002000_a_statement_without_movements_is_read.sql",
+      "sha256": "7c341e7586aab40437feefe7fa360446f0d7158bc46139b119b6feb0c9f3296d"
+    },
+    {
+      "path": "supabase/migrations/20261218004000_the_latest_decision_is_the_latest_movement.sql",
+      "sha256": "68b28f4bf7ce71e5c1cceac284f7b757d4bdfcb68f4d6cc51f89da1eeaa8452c"
+    },
+    {
+      "path": "supabase/migrations/20261218005000_an_old_expense_is_not_news.sql",
+      "sha256": "b5fc16dbea96f3133df8bdb51eb169f460da26f230d8611412ed70e4d4077d05"
+    }
+  ]
+}

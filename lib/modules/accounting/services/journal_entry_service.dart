@@ -1,18 +1,13 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../shared/services/database_service.dart';
-import '../../../shared/services/tenant_service.dart';
-import '../models/account.dart';
 import '../models/journal_entry.dart';
-import 'chart_of_accounts_service.dart';
 import 'financial_projection_refresh_coordinator.dart';
 
 class JournalEntryService extends ChangeNotifier {
   final DatabaseService _databaseService;
-  final ChartOfAccountsService _chartOfAccountsService;
   final FinancialProjectionRefreshCoordinator _financialProjectionRefresh;
   final List<JournalEntry> _journalEntries = [];
-  int _nextEntryNumber = 1;
   bool _isLoaded = false;
 
   /// Paginación real del libro. Antes la lista traía un tope fijo de 100 y no
@@ -24,8 +19,7 @@ class JournalEntryService extends ChangeNotifier {
   bool _isLoadingMore = false;
 
   JournalEntryService(
-    this._databaseService,
-    this._chartOfAccountsService, {
+    this._databaseService, {
     FinancialProjectionRefreshCoordinator? financialProjectionRefresh,
   }) : _financialProjectionRefresh = financialProjectionRefresh ??
             FinancialProjectionRefreshCoordinator.fallback;
@@ -180,7 +174,6 @@ class JournalEntryService extends ChangeNotifier {
       _hasMore = entryDocs.length >= limit;
 
       _isLoaded = true;
-      _syncNextEntryNumber();
 
       final totalTime = DateTime.now().difference(startTime).inMilliseconds;
       debugPrint('✅ TOTAL: Loaded ${entries.length} entries in ${totalTime}ms');
@@ -192,285 +185,77 @@ class JournalEntryService extends ChangeNotifier {
     }
   }
 
-  Future<JournalEntry> createJournalEntry({
+  /// Un asiento escrito a mano entra entero por la base: cuadrado, con el
+  /// número que le toca y quién lo hizo. Reintentar con la misma
+  /// [operationKey] devuelve el mismo asiento, no otro. Devuelve su número.
+  Future<String?> postManualEntry({
+    required String operationKey,
     required DateTime date,
-    required String description,
     required JournalEntryType type,
-    required List<JournalLine> lines,
-    String? sourceModule,
-    String? sourceReference,
-  }) async {
-    await ensureLoaded();
-
-    _validateJournalEntry(lines);
-
-    final tenantId = await TenantService().getTenantId();
-    if (tenantId == null) {
-      throw Exception('User does not have a tenant_id. Cannot proceed.');
-    }
-
-    final totalDebit =
-        lines.fold<double>(0.0, (sum, line) => sum + line.debitAmount);
-    final totalCredit =
-        lines.fold<double>(0.0, (sum, line) => sum + line.creditAmount);
-
-    return JournalEntry(
-      tenantId: tenantId,
-      entryNumber: _generateEntryNumber(),
-      date: date,
-      description: description,
-      type: type,
-      sourceModule: sourceModule,
-      sourceReference: sourceReference,
-      lines: lines,
-      totalDebit: totalDebit,
-      totalCredit: totalCredit,
-      status: JournalEntryStatus.draft,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    );
-  }
-
-  Future<void> postJournalEntry(JournalEntry entry) async {
-    await ensureLoaded();
-
-    _validateJournalEntry(entry.lines);
-
-    if (!entry.isBalanced) {
-      throw Exception(
-          'Journal entry is not balanced. Debits: \$${entry.totalDebit.toStringAsFixed(2)}, Credits: \$${entry.totalCredit.toStringAsFixed(2)}');
-    }
-
-    final persistedEntry = await _persistEntry(entry.copyWith(
-      status: JournalEntryStatus.posted,
-      createdAt: entry.createdAt ?? DateTime.now(),
-      updatedAt: DateTime.now(),
-    ));
-
-    _journalEntries.add(persistedEntry);
-    _journalEntries.sort((a, b) => b.date.compareTo(a.date));
-    _syncNextEntryNumber();
-    _recordCommittedJournalEntry(persistedEntry.id);
-    notifyListeners();
-  }
-
-  Future<void> postAutomaticEntry({
-    required DateTime date,
     required String description,
-    required JournalEntryType type,
     required List<JournalLine> lines,
-    String? sourceModule,
-    String? sourceReference,
+    String? reason,
   }) async {
-    final entry = await createJournalEntry(
-      date: date,
-      description: description,
-      type: type,
-      lines: lines,
-      sourceModule: sourceModule,
-      sourceReference: sourceReference,
+    final receipt = await _databaseService.rpc(
+      'post_manual_journal_v1',
+      params: {
+        'p_operation_key': operationKey,
+        'p_entry_date': _civilDate(date),
+        'p_type': type.name,
+        'p_description': description.trim(),
+        'p_reason': _blankToNull(reason),
+        'p_lines': [
+          for (final line in lines)
+            {
+              'account_id': line.accountId,
+              'description': _blankToNull(line.description),
+              'debit': line.debitAmount.round(),
+              'credit': line.creditAmount.round(),
+            },
+        ],
+      },
     );
-
-    await postJournalEntry(entry);
+    await _readBack(receipt);
+    return receipt is Map ? receipt['entry_number']?.toString() : null;
   }
 
-  Future<void> postSalesEntry({
-    required DateTime date,
-    required String customerName,
-    required String invoiceNumber,
-    required double subtotal,
-    required double ivaAmount,
-    required double total,
-    List<SalesLineEntry>? salesLines,
+  /// Da vuelta un asiento manual con otro asiento. El primero se queda en el
+  /// libro: borrar no deja rastro de lo que se corrigió.
+  Future<void> reverseManualEntry({
+    required String operationKey,
+    required String entryId,
+    required String reason,
   }) async {
-    await ensureLoaded();
-
-    final receiptAccount = _resolveSalesReceiptAccount();
-    final revenueAccount = _requireAccount(
-      _chartOfAccountsService.salesRevenue,
-      '4100 - Ingresos por Ventas',
+    final receipt = await _databaseService.rpc(
+      'reverse_manual_journal_v1',
+      params: {
+        'p_operation_key': operationKey,
+        'p_entry_id': entryId,
+        'p_reason': reason.trim(),
+      },
     );
-    final ivaDebitAccount = _requireAccount(
-      _chartOfAccountsService.ivaDebit,
-      '2150 - IVA Débito Fiscal',
-    );
-
-    final entryDescription = 'Venta POS $invoiceNumber - $customerName';
-    final now = DateTime.now();
-
-    final lines = <JournalLine>[
-      _buildDebitLine(
-        account: receiptAccount,
-        description: entryDescription,
-        amount: total,
-        createdAt: now,
-      ),
-      _buildCreditLine(
-        account: revenueAccount,
-        description: 'Ingreso por venta $invoiceNumber',
-        amount: subtotal,
-        createdAt: now,
-      ),
-    ];
-
-    if (ivaAmount.abs() >= 0.01) {
-      lines.add(
-        _buildCreditLine(
-          account: ivaDebitAccount,
-          description: 'IVA débito venta $invoiceNumber',
-          amount: ivaAmount,
-          createdAt: now,
-        ),
-      );
-    }
-
-    final totalCost = salesLines?.fold<double>(
-          0.0,
-          (sum, line) => sum + line.cost,
-        ) ??
-        0.0;
-
-    if (totalCost.abs() >= 0.01) {
-      final cogsAccount = _requireAccount(
-        _chartOfAccountsService.costOfGoodsSold,
-        '5100 - Costo de Ventas',
-      );
-      final inventoryAccount = _requireAccount(
-        _chartOfAccountsService.inventory,
-        '1150 - Inventarios de Mercaderías',
-      );
-
-      final costDescription = salesLines == null || salesLines.isEmpty
-          ? 'Costo de ventas $invoiceNumber'
-          : 'Costo de ventas ${_summarizeSalesLines(salesLines)}';
-
-      lines.add(
-        _buildDebitLine(
-          account: cogsAccount,
-          description: costDescription,
-          amount: totalCost,
-          createdAt: now,
-        ),
-      );
-      lines.add(
-        _buildCreditLine(
-          account: inventoryAccount,
-          description: 'Salida inventario venta $invoiceNumber',
-          amount: totalCost,
-          createdAt: now,
-        ),
-      );
-    }
-
-    await postAutomaticEntry(
-      date: date,
-      description: entryDescription,
-      type: JournalEntryType.sales,
-      lines: lines,
-      sourceModule: 'Sales',
-      sourceReference: invoiceNumber,
-    );
+    await _readBack(receipt);
   }
 
-  Future<void> postPurchaseEntry({
-    required DateTime date,
-    required String supplierName,
-    required String invoiceNumber,
-    required double subtotal,
-    required double ivaAmount,
-    required double total,
-  }) async {
-    await ensureLoaded();
-
-    final inventoryAccount = _requireAccount(
-      _chartOfAccountsService.inventory,
-      '1150 - Inventarios de Mercaderías',
-    );
-    final ivaCreditAccount = _requireAccount(
-      _chartOfAccountsService.ivaCredit,
-      '1180 - IVA Crédito Fiscal',
-    );
-    final payableAccount = _resolvePurchaseLiabilityAccount();
-
-    final entryDescription = 'Compra $invoiceNumber - $supplierName';
-    final now = DateTime.now();
-
-    final lines = <JournalLine>[
-      _buildDebitLine(
-        account: inventoryAccount,
-        description: 'Ingreso inventario $invoiceNumber',
-        amount: subtotal,
-        createdAt: now,
-      ),
-    ];
-
-    if (ivaAmount.abs() >= 0.01) {
-      lines.add(
-        _buildDebitLine(
-          account: ivaCreditAccount,
-          description: 'IVA crédito compra $invoiceNumber',
-          amount: ivaAmount,
-          createdAt: now,
-        ),
-      );
+  Future<void> _readBack(dynamic receipt) async {
+    final entryId = receipt is Map ? receipt['entry_id']?.toString() : null;
+    _recordCommittedJournalEntry(entryId);
+    try {
+      await reload();
+    } catch (error) {
+      // El asiento ya está guardado: que falle la relectura no es que falle él.
+      debugPrint('No se pudo releer el libro: $error');
     }
-
-    lines.add(
-      _buildCreditLine(
-        account: payableAccount,
-        description: 'Factura $invoiceNumber - $supplierName',
-        amount: total,
-        createdAt: now,
-      ),
-    );
-
-    await postAutomaticEntry(
-      date: date,
-      description: entryDescription,
-      type: JournalEntryType.purchase,
-      lines: lines,
-      sourceModule: 'Purchases',
-      sourceReference: invoiceNumber,
-    );
   }
 
-  void _validateJournalEntry(List<JournalLine> lines) {
-    if (lines.isEmpty) {
-      throw Exception('Journal entry must have at least one line');
-    }
+  static String _civilDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
-    if (lines.length < 2) {
-      throw Exception(
-          'Journal entry must have at least two lines (double-entry)');
-    }
-
-    final totalDebit =
-        lines.fold<double>(0.0, (sum, line) => sum + line.debitAmount);
-    final totalCredit =
-        lines.fold<double>(0.0, (sum, line) => sum + line.creditAmount);
-
-    if ((totalDebit - totalCredit).abs() > 0.01) {
-      throw Exception(
-          'Journal entry is not balanced. Debits: \$${totalDebit.toStringAsFixed(2)}, Credits: \$${totalCredit.toStringAsFixed(2)}');
-    }
-
-    for (final line in lines) {
-      if (line.debitAmount > 0 && line.creditAmount > 0) {
-        throw Exception(
-            'Journal line cannot have both debit and credit amounts');
-      }
-      if (line.debitAmount == 0 && line.creditAmount == 0) {
-        throw Exception('Journal line must have either debit or credit amount');
-      }
-      if (line.debitAmount < 0 || line.creditAmount < 0) {
-        throw Exception('Journal line amounts cannot be negative');
-      }
-
-      final account = _chartOfAccountsService.getAccountById(line.accountId);
-      if (account == null) {
-        throw Exception('Account with ID ${line.accountId} not found');
-      }
-    }
+  static String? _blankToNull(String? text) {
+    final trimmed = text?.trim() ?? '';
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   List<JournalEntry> getEntriesByType(JournalEntryType type) {
@@ -509,108 +294,6 @@ class JournalEntryService extends ChangeNotifier {
         .toList();
   }
 
-  Future<void> reverseEntry(String entryId) async {
-    await ensureLoaded();
-
-    final entryIndex =
-        _journalEntries.indexWhere((entry) => entry.id == entryId);
-    if (entryIndex == -1) {
-      throw Exception('Journal entry not found');
-    }
-
-    final originalEntry = _journalEntries[entryIndex];
-    if (originalEntry.status == JournalEntryStatus.reversed) {
-      throw Exception('Journal entry is already reversed');
-    }
-
-    final reverseLines = originalEntry.lines
-        .map((line) => line.copyWith(
-              debitAmount: line.creditAmount,
-              creditAmount: line.debitAmount,
-              createdAt: DateTime.now(),
-            ))
-        .toList();
-
-    if (originalEntry.id == null) {
-      throw Exception(
-          'Journal entry cannot be reversed because it is missing an identifier');
-    }
-
-    await _databaseService.update('journal_entries', originalEntry.id!, {
-      'status': JournalEntryStatus.reversed.name,
-    });
-
-    _journalEntries[entryIndex] = originalEntry.copyWith(
-      status: JournalEntryStatus.reversed,
-      updatedAt: DateTime.now(),
-    );
-
-    final reverseEntry = await createJournalEntry(
-      date: DateTime.now(),
-      description: 'REVERSO: ${originalEntry.description}',
-      type: originalEntry.type,
-      lines: reverseLines,
-      sourceModule: originalEntry.sourceModule,
-      sourceReference: '${originalEntry.sourceReference}-REV',
-    );
-
-    final persistedReverse = await _persistEntry(reverseEntry.copyWith(
-      status: JournalEntryStatus.posted,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    ));
-
-    _journalEntries.add(persistedReverse);
-    _journalEntries.sort((a, b) => b.date.compareTo(a.date));
-    _syncNextEntryNumber();
-    _recordCommittedJournalEntry(persistedReverse.id);
-    notifyListeners();
-  }
-
-  /// Delete a journal entry and its lines (TEMP: for testing)
-  Future<void> deleteEntry(String entryId) async {
-    await ensureLoaded();
-
-    final entryIndex =
-        _journalEntries.indexWhere((entry) => entry.id == entryId);
-    if (entryIndex == -1) {
-      throw Exception('Journal entry not found');
-    }
-
-    final entry = _journalEntries[entryIndex];
-    if (entry.id == null) {
-      throw Exception('Cannot delete journal entry without ID');
-    }
-
-    try {
-      // Delete all lines first
-      final lineDocs = await _databaseService.select(
-        'journal_lines',
-        where: 'entry_id',
-        whereIn: [entry.id!],
-      );
-
-      for (final line in lineDocs) {
-        final lineId = line['id'] as String?;
-        if (lineId != null) {
-          await _databaseService.delete('journal_lines', lineId);
-        }
-      }
-
-      // Delete the entry
-      await _databaseService.delete('journal_entries', entry.id!);
-
-      // Remove from local cache
-      _journalEntries.removeAt(entryIndex);
-      _syncNextEntryNumber();
-      _recordCommittedJournalEntry(entry.id);
-      notifyListeners();
-    } catch (e) {
-      debugPrint('❌ Error deleting journal entry: $e');
-      rethrow;
-    }
-  }
-
   void _recordCommittedJournalEntry(String? entityId) {
     _financialProjectionRefresh.recordCommitted(
       FinancialProjectionChange(
@@ -618,49 +301,6 @@ class JournalEntryService extends ChangeNotifier {
         origin: FinancialProjectionChangeOrigin.localCommit,
         entityId: entityId,
       ),
-    );
-  }
-
-  Future<JournalEntry> _persistEntry(JournalEntry entry) async {
-    final entryPayload = {
-      'entry_number': entry.entryNumber,
-      'date': entry.date.toUtc().toIso8601String(),
-      'description': entry.description,
-      'type': entry.type.name,
-      'source_module': entry.sourceModule,
-      'source_reference': entry.sourceReference,
-      'status': entry.status.name,
-      'total_debit': entry.totalDebit,
-      'total_credit': entry.totalCredit,
-    };
-
-    final linesPayload = entry.lines
-        .map((line) => {
-              'account_id': line.accountId,
-              'account_code': line.accountCode,
-              'account_name': line.accountName,
-              'description': line.description,
-              'debit': line.debitAmount, // Use new column name
-              'credit': line.creditAmount, // Use new column name
-            })
-        .toList();
-
-    final entryId =
-        await _databaseService.createJournalEntry(entryPayload, linesPayload);
-
-    final now = DateTime.now();
-    final persistedLines = entry.lines
-        .map((line) => line.copyWith(
-              journalEntryId: entryId,
-              createdAt: line.createdAt ?? now,
-            ))
-        .toList();
-
-    return entry.copyWith(
-      id: entryId,
-      lines: persistedLines,
-      createdAt: entry.createdAt ?? now,
-      updatedAt: now,
     );
   }
 
@@ -711,152 +351,4 @@ class JournalEntryService extends ChangeNotifier {
     }
     return null;
   }
-
-  void _syncNextEntryNumber() {
-    final regex = RegExp(r'JE\d{6}-(\d{4})');
-    int maxNumber = 0;
-    for (final entry in _journalEntries) {
-      final match = regex.firstMatch(entry.entryNumber);
-      if (match != null) {
-        final value = int.tryParse(match.group(1) ?? '0') ?? 0;
-        if (value > maxNumber) {
-          maxNumber = value;
-        }
-      }
-    }
-    _nextEntryNumber = maxNumber + 1;
-  }
-
-  String _generateEntryNumber() {
-    final now = DateTime.now();
-    final yearMonth = '${now.year}${now.month.toString().padLeft(2, '0')}';
-    final number = _nextEntryNumber.toString().padLeft(4, '0');
-    _nextEntryNumber++;
-    return 'JE$yearMonth-$number';
-  }
-
-  Account _resolveSalesReceiptAccount() {
-    final candidates = [
-      _chartOfAccountsService.cashAccount,
-      _chartOfAccountsService.bankAccount,
-      _chartOfAccountsService.accountsReceivable,
-    ];
-
-    for (final account in candidates) {
-      if (account != null && account.id != null && account.id!.isNotEmpty) {
-        return account;
-      }
-    }
-
-    throw Exception(
-        'No se encontró una cuenta de caja/banco/cuentas por cobrar para registrar la venta.');
-  }
-
-  Account _resolvePurchaseLiabilityAccount() {
-    final candidates = [
-      _chartOfAccountsService.accountsPayable,
-      _chartOfAccountsService.bankAccount,
-      _chartOfAccountsService.cashAccount,
-    ];
-
-    for (final account in candidates) {
-      if (account != null && account.id != null && account.id!.isNotEmpty) {
-        return account;
-      }
-    }
-
-    throw Exception(
-        'No se encontró una cuenta de proveedor/pago para registrar la compra.');
-  }
-
-  Account _requireAccount(Account? account, String codeDescription) {
-    if (account == null || account.id == null || account.id!.isEmpty) {
-      throw Exception(
-          'La cuenta requerida "$codeDescription" no está disponible.');
-    }
-    return account;
-  }
-
-  JournalLine _buildDebitLine({
-    required Account account,
-    required String description,
-    required double amount,
-    DateTime? createdAt,
-  }) {
-    final value = _normalizeAmount(amount);
-    if (value <= 0) {
-      throw Exception('Los débitos deben tener un monto positivo.');
-    }
-
-    return JournalLine(
-      accountId: account.id!,
-      accountCode: account.code,
-      accountName: account.name,
-      description: description,
-      debitAmount: value,
-      creditAmount: 0,
-      createdAt: createdAt,
-    );
-  }
-
-  JournalLine _buildCreditLine({
-    required Account account,
-    required String description,
-    required double amount,
-    DateTime? createdAt,
-  }) {
-    final value = _normalizeAmount(amount);
-    if (value <= 0) {
-      throw Exception('Los créditos deben tener un monto positivo.');
-    }
-
-    return JournalLine(
-      accountId: account.id!,
-      accountCode: account.code,
-      accountName: account.name,
-      description: description,
-      debitAmount: 0,
-      creditAmount: value,
-      createdAt: createdAt,
-    );
-  }
-
-  double _normalizeAmount(double value) {
-    return (value * 100).roundToDouble() / 100;
-  }
-
-  String _summarizeSalesLines(List<SalesLineEntry> salesLines) {
-    final names = salesLines
-        .where((line) => line.productName.isNotEmpty)
-        .map((line) => line.productName)
-        .toSet()
-        .toList();
-
-    if (names.isEmpty) {
-      return 'POS';
-    }
-
-    if (names.length <= 3) {
-      return names.join(', ');
-    }
-
-    final displayed = names.take(3).join(', ');
-    return '$displayed y ${names.length - 3} más';
-  }
-}
-
-class SalesLineEntry {
-  final String productId;
-  final String productName;
-  final int quantity;
-  final double unitPrice;
-  final double cost;
-
-  SalesLineEntry({
-    required this.productId,
-    required this.productName,
-    required this.quantity,
-    required this.unitPrice,
-    required this.cost,
-  });
 }

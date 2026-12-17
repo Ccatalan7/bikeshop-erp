@@ -17,6 +17,9 @@ import 'bank_reconciliation_ai_analyst.dart';
 import 'bank_reconciliation_catalog_codec.dart';
 import 'bank_reconciliation_matcher.dart';
 import 'bank_reconciliation_third_party.dart';
+import 'bank_statement_account.dart';
+import 'bank_statement_keys.dart';
+import 'bank_statement_repeats.dart';
 
 typedef BankReconciliationRpc = Future<dynamic> Function(
   String functionName,
@@ -43,11 +46,35 @@ class BankStatementFileInput {
     required this.bytes,
     required this.filename,
     this.sourcePath,
+    this.mailMessageId,
+    this.key,
   });
 
   final Uint8List bytes;
   final String filename;
   final String? sourcePath;
+
+  /// The mail that brought it: what marks that mail as imported.
+  final String? mailMessageId;
+
+  /// The key a person typed for a protected PDF.
+  final String? key;
+
+  BankStatementFileInput withKey(String key) => BankStatementFileInput(
+        bytes: bytes,
+        filename: filename,
+        sourcePath: sourcePath,
+        mailMessageId: mailMessageId,
+        key: key,
+      );
+}
+
+/// A statement that opens only with a key the company's RUT does not give.
+class BankStatementKeyRequired extends BankReconciliationServiceException {
+  const BankStatementKeyRequired(this.filename)
+      : super('$filename: el PDF pide una clave.');
+
+  final String filename;
 }
 
 class _ReadStatement {
@@ -56,20 +83,24 @@ class _ReadStatement {
     required this.extraction,
     required this.movements,
     required this.sourceType,
-    required this.accountFingerprint,
+    required this.account,
     required this.firstDate,
     required this.lastDate,
     required this.warnings,
+    this.openingBalanceClp,
+    this.closingBalanceClp,
   });
 
   final BankStatementFileInput file;
   final PayrollStatementExtractionResult extraction;
   final List<BankStatementMovement> movements;
   final String sourceType;
-  final String? accountFingerprint;
+  final BankStatementAccount account;
   final BankCivilDate? firstDate;
   final BankCivilDate? lastDate;
   final List<String> warnings;
+  final int? openingBalanceClp;
+  final int? closingBalanceClp;
 }
 
 /// What the review needs of one statement, read from its file or rebuilt
@@ -79,21 +110,27 @@ class _StatementEvidence {
     required this.fileSha256,
     required this.filename,
     required this.sourceType,
-    required this.accountFingerprint,
+    required this.account,
     required this.movements,
     required this.firstDate,
     required this.lastDate,
+    this.mailMessageId,
     this.warnings = const <String>[],
+    this.openingBalanceClp,
+    this.closingBalanceClp,
   });
 
   final String fileSha256;
   final String filename;
   final String sourceType;
-  final String? accountFingerprint;
+  final BankStatementAccount account;
   final List<BankStatementMovement> movements;
   final BankCivilDate? firstDate;
   final BankCivilDate? lastDate;
+  final String? mailMessageId;
   final List<String> warnings;
+  final int? openingBalanceClp;
+  final int? closingBalanceClp;
 }
 
 class BankReconciliationService {
@@ -105,8 +142,10 @@ class BankReconciliationService {
     BankReconciliationAdvisor advisor = const BankReconciliationAdvisor(),
     BankReconciliationRpc? rpc,
     BankAiGenerate? aiGenerate,
+    Future<String?> Function()? loadCompanyRut,
   })  : _database = database,
         _aiGenerate = aiGenerate,
+        _loadCompanyRut = loadCompanyRut,
         _parser = parser,
         _veryfiOcr = veryfiOcr,
         _matcher = matcher,
@@ -125,6 +164,7 @@ class BankReconciliationService {
   final BankReconciliationAdvisor _advisor;
   final BankReconciliationRpc _rpc;
   final BankAiGenerate? _aiGenerate;
+  final Future<String?> Function()? _loadCompanyRut;
 
   /// The model the AI analysis asks: the same one the rest of the ERP uses
   /// for reading with judgement, through the tenant's Gemini proxy.
@@ -366,29 +406,42 @@ class BankReconciliationService {
     );
     final statements = <_ReadStatement>[];
     final seenFiles = <String>{};
+    final unread = <BankReconciliationServiceException>[];
     for (final file in files) {
-      final statement = await _readStatement(
-        extractionService,
-        file,
-        statementYear: statementYear,
-        onProgress: onProgress,
-      );
+      final _ReadStatement statement;
+      try {
+        statement = await _readStatement(
+          extractionService,
+          file,
+          statementYear: statementYear,
+          onProgress: onProgress,
+        );
+      } on BankReconciliationServiceException catch (error) {
+        // One file nobody can read does not hold back the others.
+        unread.add(error);
+        continue;
+      }
       if (seenFiles.add(statement.extraction.fileSha256)) {
         statements.add(statement);
       }
     }
+    if (statements.isEmpty) throw unread.first;
     return _review(
+      unread: <String>[for (final error in unread) error.message],
       statements: <_StatementEvidence>[
         for (final statement in statements)
           _StatementEvidence(
             fileSha256: statement.extraction.fileSha256,
             filename: statement.file.filename,
             sourceType: statement.sourceType,
-            accountFingerprint: statement.accountFingerprint,
+            account: statement.account,
             movements: statement.movements,
             firstDate: statement.firstDate,
             lastDate: statement.lastDate,
+            mailMessageId: statement.file.mailMessageId,
             warnings: statement.warnings,
+            openingBalanceClp: statement.openingBalanceClp,
+            closingBalanceClp: statement.closingBalanceClp,
           ),
       ],
       erpAccountId: erpAccountId,
@@ -400,42 +453,40 @@ class BankReconciliationService {
   Future<BankReconciliationPreparedDraft> _review({
     required List<_StatementEvidence> statements,
     required String erpAccountId,
+    List<String> unread = const <String>[],
   }) async {
-    final fingerprints = statements
-        .map((statement) => statement.accountFingerprint)
-        .whereType<String>()
-        .toSet();
-    if (fingerprints.length > 1) {
+    if (BankStatementAccount.differ(
+        statements.map((statement) => statement.account))) {
       throw const BankReconciliationServiceException(
         'Las cartolas son de cuentas bancarias distintas. Concilia cada '
         'cuenta por separado.',
       );
     }
 
-    // Unique ids across files; a movement repeated by two overlapping
-    // statements (same date, amount, balance and text) is reviewed once.
+    // Unique ids across files; a movement two overlapping statements print
+    // is reviewed once.
     final multiple = statements.length > 1;
     final entries = <(BankStatementMovement, String, int)>[];
-    final seenInEarlierFiles = <String>{};
+    final printed = <BankStatementPrint>[];
     var repeated = 0;
     for (var index = 0; index < statements.length; index++) {
       final statement = statements[index];
-      final keys = <String>{};
-      for (final movement in statement.movements) {
-        final key = movement.balanceClp == null
-            ? null
-            : <Object?>[
-                movement.bookingDate,
-                movement.direction.name,
-                movement.amountClp,
-                movement.balanceClp,
-                movement.normalizedDescription,
-              ].join('|');
-        if (multiple && key != null && seenInEarlierFiles.contains(key)) {
+      final here = <BankStatementPrint>[
+        for (final movement in statement.movements)
+          BankStatementPrint.of(
+            movement,
+            statement: statement.fileSha256,
+            mailed: statement.mailMessageId != null,
+          ),
+      ];
+      final repeats = BankStatementRepeats.pair(here: here, earlier: printed);
+      for (var row = 0; row < here.length; row++) {
+        if (repeats.containsKey(row)) {
           repeated++;
           continue;
         }
-        if (key != null) keys.add(key);
+        final movement = statement.movements[row];
+        printed.add(here[row]);
         entries.add((
           multiple
               ? movement.withSourceRowId(
@@ -447,7 +498,6 @@ class BankReconciliationService {
           index,
         ));
       }
-      seenInEarlierFiles.addAll(keys);
     }
     entries.sort((left, right) {
       final leftDate = left.$1.bookingDate;
@@ -465,6 +515,38 @@ class BankReconciliationService {
         .whereType<BankCivilDate>()
         .toList(growable: false)
       ..sort();
+    final sources = <BankStatementSource>[
+      for (final statement in statements)
+        BankStatementSource(
+          fileSha256: statement.fileSha256,
+          filename: statement.filename,
+          sourceType: statement.sourceType,
+          accountFingerprint: statement.account.fingerprint,
+          accountEnding: statement.account.ending,
+          firstDate: statement.firstDate,
+          lastDate: statement.lastDate,
+          movementCount:
+              entries.where((entry) => entry.$2 == statement.fileSha256).length,
+          mailMessageId: statement.mailMessageId,
+          openingBalanceClp: statement.openingBalanceClp,
+          closingBalanceClp: statement.closingBalanceClp,
+        ),
+    ];
+    final first = statements.first;
+    if (movements.isEmpty) {
+      // Nothing moved in any of them: there is nothing to review.
+      return BankReconciliationPreparedDraft(
+        fileSha256: first.fileSha256,
+        filename: first.filename,
+        sourceType: first.sourceType,
+        accountFingerprint: first.account.fingerprint,
+        parserName: parserName,
+        parserVersion: parserVersion,
+        rows: const <BankReconciliationRowDraft>[],
+        extractionWarnings: unread,
+        sources: sources,
+      );
+    }
     if (dated.isEmpty) {
       throw const BankReconciliationServiceException(
         'La cartola no contiene fechas contables legibles.',
@@ -489,10 +571,27 @@ class BankReconciliationService {
       // Suggestions degrade to prefilled text; matching still works.
       debugPrint('BankReconciliationService workspace options: $error');
     }
+    final gaps = BankStatementGap.between(<List<BankStatementMovement>>[
+      await _previousStatement(
+        erpAccountId: erpAccountId,
+        first: dated.first,
+        except: <String>{
+          for (final statement in statements) statement.fileSha256,
+        },
+      ),
+      for (final statement in statements) statement.movements,
+    ]);
     // What an earlier review settled is shown as done and never decided
     // again: rows of this statement applied in an earlier sitting, and
     // movements an overlapping statement of the account already settled.
-    final settled = settledMovements(entries, context.reconciledRows);
+    final settled = settledMovements(
+      entries,
+      context.reconciledRows,
+      mailed: <String>{
+        for (final statement in statements)
+          if (statement.mailMessageId != null) statement.fileSha256,
+      },
+    );
     final open = <BankStatementMovement>[
       for (final movement in movements)
         if (!settled.containsKey(movement.sourceRowId)) movement,
@@ -507,6 +606,7 @@ class BankReconciliationService {
       proposals: match.proposals,
       context: context,
       options: options,
+      terminals: terminalPolicies,
     );
     // Several operations one transfer to somebody else settled; not where a
     // salary or a known booking already explains the movement.
@@ -546,12 +646,12 @@ class BankReconciliationService {
         proposalId: BankReconciliationRowDraft.proposalIdentity(proposal),
       );
     }
-    final first = statements.first;
+    final still = statements.where((item) => item.movements.isEmpty).length;
     return BankReconciliationPreparedDraft(
       fileSha256: first.fileSha256,
       filename: multiple ? '${statements.length} cartolas' : first.filename,
       sourceType: first.sourceType,
-      accountFingerprint: first.accountFingerprint,
+      accountFingerprint: first.account.fingerprint,
       parserName: parserName,
       parserVersion: parserVersion,
       rows: <BankReconciliationRowDraft>[
@@ -581,32 +681,95 @@ class BankReconciliationService {
       ],
       candidateCatalog: context.candidates,
       extractionWarnings: <String>[
+        ...unread,
         for (final statement in statements) ...statement.warnings,
         if (repeated > 0)
           '$repeated movimiento(s) aparecen en dos cartolas que se traslapan; '
               'se revisan una sola vez.',
+        if (still > 0)
+          still == 1
+              ? 'Una cartola no trae movimientos: el saldo no cambió.'
+              : '$still cartolas no traen movimientos: el saldo no cambió.',
       ],
-      sources: <BankStatementSource>[
-        for (final statement in statements)
-          BankStatementSource(
-            fileSha256: statement.fileSha256,
-            filename: statement.filename,
-            sourceType: statement.sourceType,
-            accountFingerprint: statement.accountFingerprint,
-            firstDate: statement.firstDate,
-            lastDate: statement.lastDate,
-            movementCount: entries
-                .where((entry) => entry.$2 == statement.fileSha256)
-                .length,
-          ),
-      ],
+      sources: sources,
       context: context,
       insights: <BankReconciliationInsight>[
+        for (final gap in gaps) _gapInsight(gap),
         ..._settledInsights(settled.values),
         ...match.insights,
         ..._advisor.insights(allSuggestions),
       ],
     );
+  }
+
+  /// The account's last statement before [first], from the rows its import
+  /// kept. Empty when there is none, or one reaches that day: those overlap.
+  Future<List<BankStatementMovement>> _previousStatement({
+    required String erpAccountId,
+    required BankCivilDate first,
+    required Set<String> except,
+  }) async {
+    try {
+      final tenantId = await _requireTenantId();
+      final imports = await _database.supabase
+          .from('bank_statement_imports')
+          .select('id,file_sha256')
+          .eq('tenant_id', tenantId)
+          .eq('erp_account_id', erpAccountId);
+      final others = <String>[
+        for (final item in imports)
+          if (!except.contains(item['file_sha256']?.toString()))
+            item['id'].toString(),
+      ];
+      if (others.isEmpty) return const <BankStatementMovement>[];
+      final rows = await _database.supabase
+          .from('bank_statement_rows')
+          .select(
+            'import_id,source_row_id,ordinal,booking_date,operation_date,'
+            'direction,amount,description,normalized_description,'
+            'counterparty_observed,document_number,balance,warning_codes,'
+            'source_page,source_page_end,source_line_start,source_line_end',
+          )
+          .eq('tenant_id', tenantId)
+          .inFilter('import_id', others)
+          .gte('booking_date', first.addDays(-45).toString())
+          .lte('booking_date', first.toString())
+          .order('booking_date', ascending: false)
+          .limit(600);
+      final byImport = <String, List<BankStatementMovement>>{};
+      for (final raw in rows) {
+        final row = Map<String, dynamic>.from(raw);
+        byImport
+            .putIfAbsent(row['import_id'].toString(), () => [])
+            .add(_movementFromRow(row));
+      }
+      // Newest day first: the first import seen is the last statement.
+      final last = byImport.values.firstOrNull;
+      if (last == null || last.first.bookingDate == first) {
+        return const <BankStatementMovement>[];
+      }
+      return last;
+    } catch (error) {
+      // Only the notice of a missing statement is lost.
+      debugPrint('BankReconciliationService previous statement: $error');
+      return const <BankStatementMovement>[];
+    }
+  }
+
+  static BankReconciliationInsight _gapInsight(BankStatementGap gap) =>
+      BankReconciliationInsight(
+        title: 'Falta una cartola entre el ${_dayMonthYear(gap.after)} y el '
+            '${_dayMonthYear(gap.before)}',
+        body: 'Saldo al terminar una: ${_pesos(gap.closingClp)}. Saldo al '
+            'empezar la siguiente: ${_pesos(gap.openingClp)}.',
+      );
+
+  static String _pesos(int value) {
+    final digits = value.abs().toString().replaceAllMapped(
+          RegExp(r'(?<=\d)(?=(\d{3})+$)'),
+          (_) => '.',
+        );
+    return '${value < 0 ? '-' : ''}\$$digits';
   }
 
   static bool _sameOperations(
@@ -619,44 +782,50 @@ class BankReconciliationService {
     return mine.toSet().containsAll(theirs) && theirs.toSet().containsAll(mine);
   }
 
-  /// Which movements an earlier review settled, by statement row or, across
-  /// overlapping statements, by date, direction, amount and balance.
+  /// Which movements an earlier review settled: the rows of this statement
+  /// it decided, and those an overlapping statement of the account did.
   @visibleForTesting
   static Map<String, BankSettledMovement> settledMovements(
     List<(BankStatementMovement, String, int)> entries,
-    List<BankReconciledRow> reconciled,
-  ) {
+    List<BankReconciledRow> reconciled, {
+    Set<String> mailed = const <String>{},
+  }) {
     final byStatementRow = <String, BankReconciledRow>{
       for (final row in reconciled) '${row.fileSha256}|${row.sourceRowId}': row,
     };
-    final byKey = <String, BankReconciledRow>{};
-    for (final row in reconciled) {
-      final key = row.key;
-      if (key == null) continue;
-      final current = byKey[key];
-      // The statement that settled it, not a later one that recorded it.
-      if (current == null ||
-          (current.settledElsewhere && !row.settledElsewhere)) {
-        byKey[key] = row;
-      }
-    }
     final settled = <String, BankSettledMovement>{};
+    // Each statement repeats an earlier movement once, on its own.
+    final here = <String, List<(BankStatementPrint, String)>>{};
     for (final (movement, sha, _) in entries) {
       final own = byStatementRow['$sha|${movement.persistedRowId}'];
       if (own != null) {
         settled[movement.sourceRowId] = _settledFrom(own, sameStatement: true);
-        continue;
+        // Decided here for its own sake: it repeats nobody. One noted as
+        // settled elsewhere still takes the movement it repeats.
+        if (!own.settledElsewhere) continue;
       }
-      final key = BankReconciledRow.keyOf(
-        bookingDate: movement.bookingDate,
-        direction: movement.direction,
-        amountClp: movement.amountClp,
-        balanceClp: movement.balanceClp,
+      here.putIfAbsent(sha, () => []).add((
+        BankStatementPrint.of(
+          movement,
+          statement: sha,
+          mailed: mailed.contains(sha),
+        ),
+        movement.sourceRowId,
+      ));
+    }
+    final earlier = <BankStatementPrint>[
+      for (final row in reconciled) BankStatementPrint.settled(row),
+    ];
+    for (final rows in here.values) {
+      final repeats = BankStatementRepeats.pair(
+        here: <BankStatementPrint>[for (final (print, _) in rows) print],
+        earlier: earlier,
       );
-      final other = key == null ? null : byKey[key];
-      if (other != null && other.fileSha256 != sha) {
-        settled[movement.sourceRowId] =
-            _settledFrom(other, sameStatement: false);
+      for (final MapEntry(key: index, value: other) in repeats.entries) {
+        settled.putIfAbsent(
+          rows[index].$2,
+          () => _settledFrom(reconciled[other], sameStatement: false),
+        );
       }
     }
     return settled;
@@ -720,13 +889,26 @@ class BankReconciliationService {
     required PayrollStatementPreparationProgressCallback? onProgress,
   }) async {
     PayrollStatementExtractionResult extraction;
+    var keys = <String>[if (file.key case final key?) key.trim()];
+    Future<PayrollStatementExtractionResult> read({bool ocr = false}) =>
+        extractionService.extract(
+          bytes: file.bytes,
+          filename: file.filename,
+          sourcePath: file.sourcePath,
+          forceImageOcrForPdf: ocr,
+          keys: keys,
+          onProgress: onProgress,
+        );
     try {
-      extraction = await extractionService.extract(
-        bytes: file.bytes,
-        filename: file.filename,
-        sourcePath: file.sourcePath,
-        onProgress: onProgress,
-      );
+      try {
+        extraction = await read();
+      } on PayrollStatementKeyRequired {
+        // Only a protected file asks for the company's record.
+        keys = <String>[...keys, ...bankStatementKeysFor(await _companyRut())];
+        extraction = await read();
+      }
+    } on PayrollStatementKeyRequired {
+      throw BankStatementKeyRequired(file.filename);
     } on PayrollStatementExtractionException catch (error) {
       throw BankReconciliationServiceException(
         '${file.filename}: ${error.message}',
@@ -741,20 +923,22 @@ class BankReconciliationService {
     );
     if (extraction.inputKind == PayrollStatementInputKind.pdf &&
         extraction.method == PayrollStatementExtractionMethod.embeddedPdfText &&
-        parsed.rows.isEmpty) {
-      extraction = await extractionService.extract(
-        bytes: file.bytes,
-        filename: file.filename,
-        sourcePath: file.sourcePath,
-        forceImageOcrForPdf: true,
-        onProgress: onProgress,
-      );
+        parsed.rows.isEmpty &&
+        !parsed.hasNoMovements) {
+      try {
+        extraction = await read(ocr: true);
+      } on PayrollStatementExtractionException catch (error) {
+        throw BankReconciliationServiceException(
+          '${file.filename}: ${error.message}',
+        );
+      }
       parsed = _parser.parsePages(
         extraction.pages.map((page) => page.text).toList(growable: false),
         statementYear: year,
       );
     }
-    if (extraction.needsImageOcr || parsed.rows.isEmpty) {
+    if (extraction.needsImageOcr ||
+        (parsed.rows.isEmpty && !parsed.hasNoMovements)) {
       throw BankReconciliationServiceException(
         '${file.filename}: no se reconocieron movimientos bancarios '
         'revisables.',
@@ -771,14 +955,34 @@ class BankReconciliationService {
       extraction: extraction,
       movements: movements,
       sourceType: _sourceType(extraction),
-      accountFingerprint: _extractAccountFingerprint(extraction),
+      account: BankStatementAccount.read(
+        extraction.pages.take(2).map((page) => page.text).join('\n'),
+      ),
       firstDate: dated.isEmpty ? null : dated.first,
       lastDate: dated.isEmpty ? null : dated.last,
       warnings: <String>[
         ...extraction.warnings,
         ...parsed.warnings.map((warning) => warning.message),
       ],
+      openingBalanceClp: parsed.openingBalanceClp,
+      closingBalanceClp: parsed.closingBalanceClp,
     );
+  }
+
+  /// The account holder's RUT, as the company's record has it.
+  Future<String?> _companyRut() async {
+    final load = _loadCompanyRut;
+    if (load != null) return load();
+    final tenantId = await _requireTenantId();
+    final company = await _database.supabase
+        .from('companies')
+        .select('tax_id, rut')
+        .eq('tenant_id', tenantId)
+        .eq('is_default', true)
+        .limit(1)
+        .maybeSingle();
+    final rut = '${company?['tax_id'] ?? ''}'.trim();
+    return rut.isNotEmpty ? rut : company?['rut'] as String?;
   }
 
   Future<List<BankTerminalMatchPolicy>> loadTerminalMatchPolicies({
@@ -790,7 +994,8 @@ class BankReconciliationService {
       final profileRows = await _database.supabase
           .from('payment_terminal_profiles')
           .select(
-            'id,provider_code,provider_name,terminal_name,descriptor_patterns',
+            'id,provider_code,provider_name,terminal_name,descriptor_patterns,'
+            'clearing_account_id',
           )
           .eq('tenant_id', tenantId)
           .eq('is_active', true);
@@ -810,6 +1015,11 @@ class BankReconciliationService {
         for (final raw in profileRows)
           raw['id'].toString(): Map<String, dynamic>.from(raw),
       };
+      final clearingSince = await _firstSaleWaitingIn(tenantId, <String>{
+        for (final profile in profileById.values)
+          if (profile['clearing_account_id'] != null)
+            profile['clearing_account_id'].toString(),
+      });
       final policies = <BankTerminalMatchPolicy>[];
       for (final raw in termRows) {
         final term = Map<String, dynamic>.from(raw);
@@ -845,6 +1055,9 @@ class BankReconciliationService {
                 (term['amount_tolerance_clp'] as num?)?.toInt() ?? 0,
             effectiveFrom: effectiveFrom,
             effectiveTo: _civilDate(term['effective_to']),
+            clearingAccountId: profile['clearing_account_id']?.toString(),
+            clearingSince:
+                clearingSince[profile['clearing_account_id']?.toString()],
           ),
         );
       }
@@ -855,6 +1068,38 @@ class BankReconciliationService {
       debugPrint('BankReconciliationService terminal policies: $error');
       return const [];
     }
+  }
+
+  /// The day each account received the first sale that waited in it. Not
+  /// knowing it only means a deposit is not booked against that account.
+  Future<Map<String, BankCivilDate>> _firstSaleWaitingIn(
+    String tenantId,
+    Set<String> accountIds,
+  ) async {
+    final since = <String, BankCivilDate>{};
+    try {
+      for (final accountId in accountIds) {
+        final row = await _database.supabase
+            .from('journal_entries')
+            .select(
+              'entry_date,'
+              'journal_lines!journal_lines_entry_id_fkey!inner('
+              'account_id,debit_amount)',
+            )
+            .eq('tenant_id', tenantId)
+            .eq('status', 'posted')
+            .eq('journal_lines.account_id', accountId)
+            .gt('journal_lines.debit_amount', 0)
+            .order('entry_date', ascending: true)
+            .limit(1)
+            .maybeSingle();
+        final date = _civilDate(row?['entry_date']);
+        if (date != null) since[accountId] = date;
+      }
+    } catch (error) {
+      debugPrint('BankReconciliationService clearing accounts: $error');
+    }
+    return since;
   }
 
   Future<List<BankReconciliationCandidate>> loadCandidates({
@@ -964,6 +1209,17 @@ class BankReconciliationService {
           'parser_name': draft.parserName,
           'parser_version': draft.parserVersion,
           'filename_extension': _safeExtension(draft.filename),
+          if (draft.sources.length == 1)
+            if (draft.sources.single case final source) ...{
+              if (source.mailMessageId case final mail?)
+                'mail_message_id': mail,
+              if (source.accountEnding case final ending?)
+                'account_ending': ending,
+              if (source.openingBalanceClp case final opening?)
+                'opening_balance': opening,
+              if (source.closingBalanceClp case final closing?)
+                'closing_balance': closing,
+            },
         },
         'p_rows': <Map<String, dynamic>>[
           for (final row in draft.rows) _rowPayload(row.movement),
@@ -1146,10 +1402,20 @@ class BankReconciliationService {
         sourceType: metadata is Map
             ? metadata['source_type']?.toString() ?? 'pdf_text'
             : 'pdf_text',
-        accountFingerprint: item['account_fingerprint']?.toString(),
+        account: BankStatementAccount(
+          fingerprint: item['account_fingerprint']?.toString(),
+          ending:
+              metadata is Map ? metadata['account_ending']?.toString() : null,
+        ),
         movements: movements,
         firstDate: dated.isEmpty ? null : dated.first,
         lastDate: dated.isEmpty ? null : dated.last,
+        mailMessageId:
+            metadata is Map ? metadata['mail_message_id']?.toString() : null,
+        openingBalanceClp:
+            metadata is Map ? _intOf(metadata['opening_balance']) : null,
+        closingBalanceClp:
+            metadata is Map ? _intOf(metadata['closing_balance']) : null,
       ));
       receipts[sha] = BankStatementImportReceipt(
         importId: importId,
@@ -1605,31 +1871,6 @@ class BankReconciliationService {
     final ranked = counts.entries.toList()
       ..sort((left, right) => right.value.compareTo(left.value));
     return ranked.first.key;
-  }
-
-  String? _extractAccountFingerprint(
-    PayrollStatementExtractionResult extraction,
-  ) {
-    final header = extraction.pages.take(2).map((page) => page.text).join('\n');
-    final patterns = <RegExp>[
-      RegExp(
-        r'cuenta\s*(?:corriente\s*)?(?:n(?:ro\.?|[°ºo])\s*)?:?\s*'
-        r'([0-9][0-9.\-\s]{5,30})',
-        caseSensitive: false,
-      ),
-      RegExp(
-        r'n[uú]mero\s+de\s+cuenta\s*:?\s*([0-9][0-9.\-\s]{5,30})',
-        caseSensitive: false,
-      ),
-    ];
-    for (final pattern in patterns) {
-      final observed = pattern.firstMatch(header)?.group(1);
-      final canonical = observed?.replaceAll(RegExp(r'[^0-9]'), '') ?? '';
-      if (canonical.length >= 6 && canonical.length <= 24) {
-        return sha256.convert(utf8.encode('banco_chile|$canonical')).toString();
-      }
-    }
-    return null;
   }
 
   String _sourceType(PayrollStatementExtractionResult extraction) {
