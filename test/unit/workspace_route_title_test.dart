@@ -58,6 +58,7 @@ void main() {
       expect(getRouteTitle('/purchases'), 'Facturas de compra');
       expect(getRouteTitle('/purchases?status=paid'), 'Facturas de compra');
       expect(getRouteTitle('/purchases/new'), 'Nuevo documento');
+      expect(getRouteTitle('/purchases/box/o1'), 'Llegó la caja');
       expect(getRouteTitle('/purchases/$id'), 'Factura de compra');
       expect(getRouteTitle('/purchases/$id/detail'), 'Factura de compra');
       expect(getRouteTitle('/purchases/$id/edit'), 'Editar factura de compra');

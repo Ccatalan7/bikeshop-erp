@@ -256,7 +256,7 @@ void main() {
   testWidgets('Enter y las flechas pasan al que sigue', (tester) async {
     await pump(tester);
     bool focused(String id) =>
-        tester.widget<TextField>(field(id)).focusNode!.hasFocus;
+        tester.widget<StockCountField>(field(id)).focusNode.hasFocus;
     expect(focused('a'), isTrue, reason: 'con teclado, el primero parte listo');
     await tester.enterText(field('a'), '5');
     await tester.testTextInput.receiveAction(TextInputAction.next);

@@ -32,6 +32,8 @@ enum AgentTodayAction {
   /// El chat con el proveedor: ahí están sus datos para transferir.
   openSupplierChat,
   markPaid,
+
+  /// Compras › Llegó la caja, con ese pedido.
   enterOrder,
   openWebOrder,
   openWebQuote,
@@ -543,6 +545,8 @@ AgentTodayLine agentTodayLine(
         ],
         money: (order?.due ?? 0) > 0 ? order!.due : null,
         moneyNote: 'flete',
+        // No todo transporte avisa que entregó.
+        primary: const AgentTodayButton('Llegó', AgentTodayAction.enterOrder),
       );
 
     case AgentTodayKind.webPrepare:

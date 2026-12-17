@@ -1346,6 +1346,20 @@ void main() {
         'flete');
   });
 
+  test('una caja se ingresa aunque el transporte no haya avisado', () {
+    for (final (kind, label) in [
+      ('order_enter', 'Ingresar'),
+      ('order_coming', 'Llegó'),
+    ]) {
+      final button = _line({
+        'kind': kind,
+        'order': {'id': 'o1', 'supplier': 'Distribuidora Valle'},
+      }).primary!;
+      expect(button.label, label);
+      expect(button.action, AgentTodayAction.enterOrder);
+    }
+  });
+
   test('una base más nueva no rompe la lista', () {
     final today = AgentToday.fromMap({
       'day': '2026-12-16',

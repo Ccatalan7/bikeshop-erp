@@ -28,6 +28,7 @@ before the first command of a task, not to restate it.
 | **Contabilidad, plata, ventas, gastos, pagos** (arreglos de lógica o de datos) | la sección «Claude es el único agente» de abajo y `docs/development/AGENT_SESSIONS.md`: cómo se prueba un arreglo de plata |
 | **Banco, caja y resultado** (cartolas, conciliación, contar el efectivo, qué viene por pagar, el IVA del mes, cuánto queda para comprar y cuánto quedó cada mes) | `docs/architecture/bank-reconciliation-contract.md`, `docs/architecture/cash-count-contract.md`, `docs/architecture/cash-ahead-contract.md` y `docs/architecture/month-review-contract.md` |
 | **Contar la bodega** (el stock de la ficha contra el del estante, ajustes por conteo, por qué el ERP creía tener lo que no hay) | `docs/architecture/stock-count-contract.md` |
+| **Llegó la caja** (ingresar lo que manda un proveedor: lo pedido contra lo que viene, la compra, su pago y el stock de una vez) | `docs/architecture/supplier-box-contract.md` |
 | **Claude en la operación** (comprador por necesidad, presupuestos, cuentas, memoria del negocio, autonomía) | `docs/architecture/claude-en-la-operacion.md` |
 | Otra sesión de Claude trabajando en el mismo checkout (índice, commits, push, procesos) | `docs/development/AGENT_SESSIONS.md` |
 

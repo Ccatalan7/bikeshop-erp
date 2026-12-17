@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "the-supplier-box-enters-at-once",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Llegó la caja: se marca y entra todo",
+  "summary": "«Ingresar» trae la caja con lo que se pidió. Se marca lo que viene, se copia el número de la factura y quedan la compra, el pago, el stock y los costos. Antes abría un formulario en blanco y había que guardar, confirmar, pagar y recibir.",
+  "items": [
+    "Si falta algo pregunta si lo cobraron y deja escrito el reclamo. Lo que no tiene producto se elige una vez y queda.",
+    "Está en «Hoy» y en Compras, arriba de las facturas. Al ingresarla dice qué trabajos esperaban algo de esa caja."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/supplier_box.dart",
+      "sha256": "22e9fa2736289b58151e7308738e311edd87e76e2e7ea5267a66686ad1b0e84d"
+    },
+    {
+      "path": "lib/modules/purchases/models/supplier_box_copy.dart",
+      "sha256": "c56a9676812996c338d736e4e31fc78456ed954f71750b13b437cf8994b82688"
+    },
+    {
+      "path": "lib/modules/purchases/services/supplier_box_service.dart",
+      "sha256": "8fdc08eb87c7450039b6703d194b0164f7c093f374a290ccd0ea2bd3bdf148e3"
+    },
+    {
+      "path": "lib/modules/purchases/services/supplier_box_controller.dart",
+      "sha256": "aaff212889af8cbd922c51db15fc74df5e36a2ab7b47bc7e878d4d5bb73b6561"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_view.dart",
+      "sha256": "d600e4c0c4c6758db7c14c76735805a90168c4689da76c7342cad23ce6407cd3"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_parts.dart",
+      "sha256": "7d0840e94e297040642f592a3c9eb57062669254f2cfada340f3a89346a081d8"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_product_sheet.dart",
+      "sha256": "4a7438bf98d835df98839ae1e2e1e75ad82fb4bf42ecf044d1bb678731003f7f"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_boxes_strip.dart",
+      "sha256": "59bdac688f798a397e2b4378ee39809b062f92de07d63e56bf0f517ffb2b0f89"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_box_page.dart",
+      "sha256": "8f910d4ad84020eac2b3032942d1044ed5dd338bb6f3afde7ab227b15a2ca32b"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "0b4d17eb8a1656018d77d3cc9b871d65dcf3f1e67d3a5f8a7fb36ae2b6e695ca"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "d2236eaee0687157c6b2d95170125529365312bec470a172f2deae90375ed964"
+    },
+    {
+      "path": "supabase/migrations/20261218020000_the_box_arrives.sql",
+      "sha256": "89b8acfd93eeb31ab4974a3393b234bd0c42ea2a92738c4ca2f6504bd70f25ee"
+    },
+    {
+      "path": "supabase/migrations/20261218021000_the_box_finds_products_and_who_waits.sql",
+      "sha256": "6cc196ded06e8e94c432df17935c573cd1db9af4ea91073f6c77cd241878b748"
+    }
+  ]
+}

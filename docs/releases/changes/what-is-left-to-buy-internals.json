@@ -24,12 +24,8 @@
       "sha256": "79b7d92c8aba430dc9690453353a7262c2bf0676000caba66f16bd288ea52c8d"
     },
     {
-      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
-      "sha256": "300e2a5afe11337ab4bacda9aca3c21340e301f5caf1d641de1658b4e8e71215"
-    },
-    {
       "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
-      "sha256": "94ee356327899346f4ea6a9d8030ecdccbb81973482644b12317828a179c294e"
+      "sha256": "07c8c8dfe0439b85d9594b4ef338b88f50751720bc3da93d582c18b03c794743"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_fact_problems_snackbar.dart",
@@ -57,19 +53,19 @@
     },
     {
       "path": "lib/shared/routes/app_router.dart",
-      "sha256": "cf86ecb85a76b4371bbafc31123868f6e34be2305459903d9d94aa1e239cfbf6"
+      "sha256": "3a085f85e9fd8ca833c901d5c1dfbd215bee607881b4f37170f30df2a18c18f6"
     },
     {
       "path": "lib/shared/routes/erp_routes_barrel.dart",
-      "sha256": "6b14d12ac0c8f3d4d839690b87c38652fa5431f97b0b784689db9b9b9e44355b"
+      "sha256": "5e6b216432df8c52b0861f22873598e504b6dc934a2f443bd1107b07154c842b"
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
-      "sha256": "850b00aa2b20fe5bea9581fa219f58b503789e530be3d6f4b270bbd39d1b1f58"
+      "sha256": "be59807e3734389568e9a5f80b0a07555254063a184f7c217b069acbd03c34ee"
     },
     {
       "path": "lib/shared/services/workspace_manager.dart",
-      "sha256": "c495a449f4f135af69ae25f14e70340556243e365c9f5e8aa9c9f060b35cbd93"
+      "sha256": "e65d835e77287fe0c82423a2a4f5a7d873d784136cc9c400ce25eff3c784b7e9"
     },
     {
       "path": "lib/shared/widgets/main_layout.dart",

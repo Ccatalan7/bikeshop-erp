@@ -147,8 +147,9 @@ class StockCountRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            _CountField(
-              item: item,
+            StockCountField(
+              key: ValueKey('stock-count-field-${item.id}'),
+              label: 'Cuántos hay de ${item.name}',
               count: count,
               asking: asking && (far || ofJob),
               touch: touch,
@@ -227,23 +228,35 @@ class StockCountApart extends StatelessWidget {
   }
 }
 
-class _CountField extends StatefulWidget {
-  const _CountField({
-    required this.item,
+/// Cuántos hay de algo: un número que se escribe de corrido, con el que sigue a
+/// un Enter. Lo usan el conteo de la bodega y la caja de un proveedor.
+class StockCountField extends StatefulWidget {
+  const StockCountField({
+    super.key,
+    required this.label,
     required this.count,
-    required this.asking,
     required this.touch,
     required this.enabled,
     required this.focusNode,
-    required this.autofocus,
-    required this.last,
     required this.onChanged,
     required this.onNext,
     required this.onPrevious,
+    this.asking = false,
+    this.autofocus = false,
+    this.last = false,
+    this.hint,
   });
 
-  final StockCountItem item;
+  static const double width = 72;
+
+  /// Para quien lo escucha.
+  final String label;
   final int? count;
+
+  /// Lo que se espera, en claro mientras nadie escribe.
+  final String? hint;
+
+  /// Espera un segundo toque.
   final bool asking;
   final bool touch;
   final bool enabled;
@@ -255,10 +268,10 @@ class _CountField extends StatefulWidget {
   final VoidCallback onPrevious;
 
   @override
-  State<_CountField> createState() => _CountFieldState();
+  State<StockCountField> createState() => _StockCountFieldState();
 }
 
-class _CountFieldState extends State<_CountField> {
+class _StockCountFieldState extends State<StockCountField> {
   late final TextEditingController _text =
       TextEditingController(text: _shown(widget.count));
 
@@ -271,7 +284,7 @@ class _CountFieldState extends State<_CountField> {
   }
 
   @override
-  void didUpdateWidget(_CountField old) {
+  void didUpdateWidget(StockCountField old) {
     super.didUpdateWidget(old);
     if (old.focusNode != widget.focusNode) {
       old.focusNode.removeListener(_selectAll);
@@ -310,7 +323,7 @@ class _CountFieldState extends State<_CountField> {
       widget.asking ? 2 : 1.4,
     );
     return SizedBox(
-      width: 72,
+      width: StockCountField.width,
       height: widget.touch ? 50 : 44,
       child: CallbackShortcuts(
         bindings: {
@@ -318,9 +331,8 @@ class _CountFieldState extends State<_CountField> {
           const SingleActivator(LogicalKeyboardKey.arrowUp): widget.onPrevious,
         },
         child: Semantics(
-          label: 'Cuántos hay de ${widget.item.name}',
+          label: widget.label,
           child: TextField(
-            key: ValueKey('stock-count-field-${widget.item.id}'),
             controller: _text,
             focusNode: widget.focusNode,
             autofocus: widget.autofocus,
@@ -352,6 +364,14 @@ class _CountFieldState extends State<_CountField> {
               isDense: true,
               filled: false,
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              hintText: widget.hint,
+              hintStyle: TextStyle(
+                fontSize: 19,
+                height: 1.2,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+                fontFeatures: _figures,
+              ),
               border: rest,
               enabledBorder: rest,
               focusedBorder: line(scheme.primary, 2.2),

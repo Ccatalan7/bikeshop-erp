@@ -281,6 +281,7 @@ class AheadDateField extends StatelessWidget {
     required this.last,
     required this.today,
     required this.onChanged,
+    this.short = false,
   });
 
   final String label;
@@ -289,6 +290,9 @@ class AheadDateField extends StatelessWidget {
   final DateTime last;
   final DateTime today;
   final ValueChanged<DateTime> onChanged;
+
+  /// `16 dic` en vez de `16 de diciembre`: al lado de otro campo no cabe más.
+  final bool short;
 
   Future<void> _pick(BuildContext context) async {
     var start = value ?? today;
@@ -329,7 +333,7 @@ class AheadDateField extends StatelessWidget {
           child: day == null
               ? null
               : Text(
-                  aheadDay(day, today: today),
+                  short ? aheadShortDay(day) : aheadDay(day, today: today),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

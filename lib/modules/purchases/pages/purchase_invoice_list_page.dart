@@ -24,9 +24,11 @@ import '../services/purchase_supplier_return_service.dart';
 import '../services/purchase_service.dart';
 import '../widgets/purchase_invoice_evidence_dropdown.dart';
 import '../widgets/purchase_receipt_resolution_register.dart';
+import '../widgets/supplier_boxes_strip.dart';
 import 'purchase_credit_note_page.dart';
 import 'purchase_receiving_page.dart';
 import 'purchase_supplier_return_page.dart';
+import 'supplier_box_page.dart';
 import '../../../shared/models/tax_treatment.dart';
 import 'package:printing/printing.dart';
 import '../../settings/services/appearance_service.dart';
@@ -418,6 +420,11 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
               ],
             ),
           ),
+
+          if (_selectedInvoice == null)
+            SupplierBoxesStrip(
+              onEnter: (box) => context.push(SupplierBoxPage.routeOf(box.id)),
+            ),
 
           // Main content
           Expanded(

@@ -83,8 +83,12 @@ Future<void> runAgentTodayAction(
           toolbar.openChat(chat, supplier: true);
         }
       case AgentTodayAction.enterOrder:
-        final purchase = item.order?.purchaseId;
-        open(purchase == null ? '/purchases/new' : '/purchases/$purchase');
+        if (item.order case final order?) {
+          final purchase = order.purchaseId;
+          open(purchase == null
+              ? '/purchases/box/${order.id}'
+              : '/purchases/$purchase');
+        }
       case AgentTodayAction.openWebOrder:
         if (item.web case final web?) {
           open(Uri(

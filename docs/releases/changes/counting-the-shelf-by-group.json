@@ -37,7 +37,7 @@
     },
     {
       "path": "lib/modules/inventory/widgets/stock_count_parts.dart",
-      "sha256": "4146f2bcfc184f1f8ea1c150912dc93ccf55cec6ebcae8182627ed651c14edb4"
+      "sha256": "c3c1f967c94bbde4df0175564400b9fec2498d2a205094742d2a7565032a9835"
     },
     {
       "path": "lib/modules/inventory/pages/stock_count_page.dart",

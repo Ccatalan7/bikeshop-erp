@@ -14,8 +14,7 @@
   "title": "Cuánto queda para comprar",
   "summary": "Contabilidad › Disponible dice cuánto hay entre caja, banco y tarjetas, qué pagos vienen y cuánto se puede comprar por semana. Antes se miraba sólo el saldo del banco, sin el IVA, el arriendo ni los sueldos.",
   "items": [
-    "Con el monto de una compra dice si alcanza y hasta cuándo. El pedido a proveedores lo muestra solo.",
-    "Avisa en «Hoy» lo que vence en cinco días y lo que no aparece pagado. «Ya se pagó» lo anota en la contabilidad."
+    "Con el monto de una compra dice si alcanza y hasta cuándo, y «Hoy» avisa lo que vence o no aparece pagado."
   ],
   "evidence": [
     {
@@ -40,7 +39,7 @@
     },
     {
       "path": "lib/modules/accounting/widgets/cash_ahead_forms.dart",
-      "sha256": "eda33481afc8b895f5f685af9168607e256fbbce20667033f239dd1621141b67"
+      "sha256": "a93064ec28697295c0fc609e88c784a9f27052483e913b0f986eb0bdef4a4695"
     },
     {
       "path": "lib/modules/accounting/widgets/purchase_budget.dart",
@@ -64,7 +63,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
-      "sha256": "33e59072f656e552a4c72fd40a854e54bb683f8da2c0d7fd849820c4d5e5c273"
+      "sha256": "06b634c1552c460aeffae2e706691dae28f90c06294f84781da3811d7da671ea"
     },
     {
       "path": "supabase/migrations/20261218010000_what_is_left_to_buy.sql",

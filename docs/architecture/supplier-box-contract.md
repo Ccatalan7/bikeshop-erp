@@ -1,0 +1,114 @@
+# Llegó la caja
+
+Cómo entra al ERP lo que manda un proveedor, desde el 2026-12-17. La base es
+`20261218020000_the_box_arrives.sql` y `20261218021000` (buscar un producto y quién
+esperaba); la pantalla está en `canonical-ui-surfaces.md` («Llegó la caja»).
+
+## Por qué
+
+El ERP ya sabía qué se pidió, a qué precio y cuándo se pagó
+(`20261216104123`, `claude-en-la-operacion.md` §7). Pero «Ingresar» abría el
+formulario de compra en blanco: proveedor, modelo de pago, fecha, cada producto, y
+después guardar, confirmar, pagar y recibir. Por eso una caja pasaba **días** en el
+taller antes de existir en el ERP, y alguna no entró nunca. Mientras tanto se
+vendían cosas que quedaban bajo cero y el comprador volvía a pedir lo que ya
+estaba.
+
+## Revisarla
+
+`supplier_order_box_v1(p_order_id)` la trae lista:
+
+- **Cada línea con su producto**, por el código del proveedor. La que todavía no lo
+  tiene trae hasta cuatro que se le parecen (`supplier_line_candidates_internal`:
+  «cable» y «piola» son lo mismo). **Ninguno se pone solo**: el nombre no prueba
+  que sea ése (`product-identity-matching-contract.md`).
+- **El pago que está en el banco** (`supplier_order_payment_internal`): un
+  movimiento sin usar, entre dos días antes y sesenta después del pedido, por el
+  monto justo y a nombre de ese proveedor. El nombre se aprende de los pagos que ya
+  se conciliaron; si nunca se concilió ninguno basta el monto. El que paga justo
+  otro pedido abierto es de ese otro.
+- **Cualquier otro se busca** con `supplier_box_products_v1`: por palabras, sin
+  tildes, en la ficha, la tienda y los códigos. La búsqueda general compara letra por
+  letra y no mira el nombre de la tienda. Un número corto no se busca dentro de un
+  código de barras: «26» es un aro.
+- El número de factura, si llegó por correo y es uno solo.
+- Las otras cajas que esperan, y el chat del proveedor.
+
+Un pedido que llegó sin su detalle (`ready = false`) no se puede revisar así: entra
+por el formulario, con su proveedor puesto.
+
+## En la pantalla
+
+Se marca lo que sale de la caja. **Lo que falta se dice recién al tocar
+«Ingresar», con su salida al lado**: lo que no se marcó vino o no vino, de un
+toque; lo que no tiene producto se elige de corrido; sin número de factura, o con
+un total muy lejos de lo que suman las líneas, pide un segundo toque. Nada queda
+trabado: lo que no tiene ficha también entra, como insumo.
+
+Si vinieron menos, hay que saber **si las cobraron**. Se propone que sí cuando el
+total del papel es el del pedido entero, o cuando eso fue lo que se pagó y nadie
+escribió otro total. Lo revisado queda en el equipo por persona y por pedido: una
+caja se puede seguir al otro día.
+
+## Ingresarla
+
+`supplier_order_receive_v1(p_order_id, p_lines, p_document)` la ingresa **entera o
+nada**, por los mismos caminos que una compra a mano:
+
+- **La compra** con su asiento. El total del papel manda. Sin él vale el del pedido
+  y, si cambió lo que cobraron, la misma proporción con que el proveedor descontó
+  sus líneas: un descuento global va en la factura, no en el precio de cada línea, y
+  de ahí sale el costo.
+- **El pago**, con la fecha del banco y por el total de la compra, no más. Si el
+  monto calza, el movimiento queda conciliado
+  (`supplier_order_bank_link_internal`, sobre
+  `apply_bank_reconciliation_actions_v3`); si no, queda para Conciliación. Quien no
+  puede anotar pagos ingresa la caja igual, y la compra queda por pagar.
+- **La recepción** (`create_purchase_goods_receipt`), que sube el stock. Lo que
+  cobraron y no venía queda como faltante, con el mismo registro de siempre, y la
+  pantalla deja escrito el reclamo en el chat del proveedor; lo manda una persona.
+- **El producto que se eligió** queda en la línea: la próxima caja con ese código ya
+  lo trae.
+
+Una caja entra una vez. El segundo envío, o quien la ingresó por otro lado, recibe
+la compra que ya existe (`supplier_order_purchase_internal`): la enlazada o, mientras
+`supplier_orders_settle_all_v1` no la enlaza (corre cada diez minutos), la del mismo
+proveedor por el mismo total.
+
+**Quién esperaba.** Casi toda caja trae algo que un trabajo aprobado no podía seguir
+sin eso, y sólo lo sabía quien lo había pedido. Al entrar, la pantalla muestra los
+trabajos en curso que llevan algo que no había (`supplier_box_jobs_v1`): con el sí del
+cliente y sin terminar.
+
+**Deshacerla** es lo mismo que con cualquier compra: se anulan la recepción y la
+compra. Las llaves del pago y de la recepción son de la compra y no del pedido, así que
+después la caja se puede ingresar de nuevo con su mismo número.
+
+## Por dónde se llega
+
+- «Hoy»: «Ingresar» en la que llegó, y **«Llegó»** en la que viene en camino: no
+  todo transporte avisa que entregó.
+- Compras › Facturas de compra: «En el taller, sin ingresar», arriba de la lista.
+
+## Trampas
+
+- **El asiento de una compra se busca por su número** (`source_reference`), no por
+  su id. Dos proveedores con el mismo folio dejarían a la segunda sin asiento
+  (R-115). Aquí la segunda lleva las letras de su proveedor en el número interno
+  (`56-REPU`) y el del papel queda en `supplier_invoice_number`; si aun así no queda
+  el asiento, no entra nada.
+- Un comando nunca responde `40001`: PostgREST lo toma por un choque de
+  transacciones y lo repite sin fin. «El pedido cambió» es `55000`.
+- El banco corta el nombre del proveedor y le agrega «Internet»: se compara con
+  `bank_counterparty_internal`.
+- La contabilidad y la bodega pueden diferir por lo que se vendió bajo cero a otro
+  costo; lo cuadra `settle_inventory_cost_v1` de madrugada.
+
+## Lo que sigue
+
+Hay proveedores que mandan la factura en XML por correo, con su número, sus productos
+y sus precios. Leerla dejaría sólo marcar lo que viene.
+
+Pruebas: `supabase/tests/the_box_arrives.sql`, `test/unit/supplier_box_test.dart`,
+`test/widget/supplier_box_page_test.dart`,
+`test/widget/supplier_boxes_strip_test.dart`.

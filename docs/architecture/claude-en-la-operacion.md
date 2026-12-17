@@ -125,6 +125,29 @@ otra marca (`stock-count-contract.md`).
   ofrecer primero lo que ya está en el estante.
 - Publicar más no trae más gente: las visitas se trabajan y se miden aparte.
 
+## Que alguien nuevo pueda
+
+El taller tiene que andar igual el día que lo atiende otra persona: un reemplazo, unas
+vacaciones o alguien que recién parte. Lo que esa persona necesite está en el ERP, no en
+la memoria de nadie.
+
+- **Primero se arregla la pantalla que confunde; la guía es para lo que no se puede
+  hacer obvio.** En un [ensayo con 70 personas y cuatro
+  aplicaciones](https://www.nngroup.com/articles/mobile-tutorials/) leer el tutorial
+  antes no ayudó (91 % de tareas bien hechas contra 94 % sin leerlo) y la tarea se
+  sintió más difícil.
+- **La ayuda sale en el momento y al lado del paso**
+  ([NN/g, 2023](https://www.nngroup.com/articles/onboarding-tutorials/)): la primera
+  vez que esa persona está en esa situación, con el dibujo y el paso de verdad.
+  Después desaparece. No es un curso ni un control.
+- **Al que sabe, una lista obligatoria le sobra; al que parte, lo sostiene.** En [145
+  panaderías](https://econtribute.de/RePEc/ajk/ajkdps/ECONtribute_304_2024.pdf) sacar
+  dos listas de control subió las ventas 2,7 % y retuvo a los jefes, pero se fueron
+  más los que no tenían experiencia.
+- **Qué se arregla primero** se busca recorriendo la app como quien parte mañana, y se
+  ordena con los datos: cuánto tarda cada paso y cuántas veces queda a medias. El
+  primero fue la caja de un proveedor (`supplier-box-contract.md`).
+
 ## Cómo se hace experto
 
 Revisado en las fuentes originales el 2026-12-16, por pedido del dueño («sé un
@@ -212,6 +235,12 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
+- 2026-12-17 · Que alguien nuevo pueda, primera parte: «Llegó la caja»
+  (`20261218020000`, `supplier-box-contract.md`). Se marca lo que sale de la caja y
+  entra de una vez la compra, su pago, la recepción y el stock. Falta: leer la factura
+  que algunos proveedores mandan en XML; en «Hoy», lo que entra por la puerta
+  («Recibir», «Vender»); «Venta Rápida» partiendo por lo que más se vende; el cliente
+  por su celular y una fecha propuesta al recibir; y las guías de la primera vez.
 - 2026-12-17 · Vitrina (módulo 5), primera parte: «Contar» en Inventario y en «Hoy»
   (`20261218014700`, `stock-count-contract.md`), y cerrada la falla que inventaba
   stock al corregir una factura de compra (`20261218014500`). Falta lo que viene
@@ -232,7 +261,7 @@ resolver un reclamo o una garantía, borrar.
 - 2026-12-16 · «Hoy» (`20261216150000`, Master Schema «Hoy»): la lista del día
   con su botón, en la primera pestaña del Asistente IA; se abre sola cuando
   alguien marca su entrada. Claude anota quién quedó de venir y a qué hora.
-  Falta el cierre del día y que «Ingresar» traiga la caja ya llena.
+  Falta el cierre del día.
 - 2026-12-16 · Los pedidos a proveedores existen en la base desde que se hacen,
   leídos del correo y del portal (`20261216104123`), y el asistente sabe qué
   viene en camino (`20261216110000`). Falta leer los que nacen en una cotización

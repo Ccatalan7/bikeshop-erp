@@ -6132,6 +6132,22 @@ Deshacer o borrar una factura de compra resta completo desde `20261218014500`
 (`restore_purchase_invoice_inventory`, `handle_purchase_invoice_deletion`): toparlo
 en cero revivía lo vendido al volver a ingresarla.
 
+## Llegó la caja (2026-12-17)
+
+`20261218020000` y `20261218021000`; el porqué, las reglas y las trampas, en
+`docs/architecture/supplier-box-contract.md`. Un pedido a proveedor
+(`supplier_orders`, `20261216104123`) se revisa contra lo que viene y entra de una vez.
+
+| Dueño | Qué hace |
+|---|---|
+| `supplier_order_box_v1(p_order_id)` | La caja lista para revisar: cada línea con su producto o con los que se le parecen, el pago que está en el banco, el número que llegó por correo y las otras cajas que esperan |
+| `supplier_order_receive_v1(p_order_id, p_lines, p_document)` | La ingresa entera o nada: compra con su asiento, pago con la fecha del banco, recepción (`create_purchase_goods_receipt`) y stock. Un pedido entra una vez: repetirlo devuelve la compra que ya existe |
+| `supplier_box_products_v1(p_text)` | Busca un producto para una línea: por palabras, sin tildes, en la ficha, la tienda y los códigos |
+| `supplier_box_jobs_v1(p_purchase_id)` | Los trabajos en curso, con el sí del cliente, que llevan algo que no había y llegó en esa compra |
+| `supplier_order_payment_internal` | El movimiento del banco que pagó un pedido, por el monto y el nombre con que ese proveedor sale en los pagos ya conciliados |
+| `supplier_order_purchase_internal` | En qué compra quedó, también la que alguien acaba de guardar a mano |
+| `supplier_order_lines.product_id` | Lo que se eligió para un código queda para la próxima caja de ese proveedor |
+
 ## Precios de servicios (2026-12-16)
 
 El dueño: «hace mucho no hacemos reestructuración de precios, muchos precios

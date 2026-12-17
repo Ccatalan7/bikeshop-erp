@@ -2065,6 +2065,15 @@ alguien lo toca. Arreglo: `persist: false` en los once de
 curso. El resto de la app ya lo tiene y
 `test/unit/snackbar_with_action_closes_alone_test.dart` no deja agregar otro.
 
+**R-115 · El asiento de una compra se busca por su número, no por la compra
+(2026-12-17).** `create_purchase_invoice_journal_entry` y quienes lo deshacen comparan
+`source_reference` con `invoice_number` dentro del taller. Dos proveedores con el mismo
+folio dejarían a la segunda compra sin asiento, y anular una se llevaría el de la otra.
+No ha pasado: hasta hoy cada compra tiene un número distinto. «Llegó la caja» lo esquiva
+poniéndole las letras del proveedor al número interno, pero la compra a mano no. El
+asiento ya guarda de qué compra es (`source_document_id`): falta que todos lo busquen
+por ahí, y botar la versión por `uuid` que quedó sin uso.
+
 ### Cerrado
 
 - 2026-12-17 · **Corregir una factura de compra revivía lo que ya se había vendido.**

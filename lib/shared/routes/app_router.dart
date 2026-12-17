@@ -148,6 +148,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         SpreadsheetEditorPage,
         StockCountPage,
         StockMovementsPage,
+        SupplierBoxPage,
         SupplierFormPage,
         SupplierDetailPage,
         SupplierListPage,
@@ -2606,6 +2607,17 @@ class AppRouter {
         GoRoute(
           path: '/purchases/smart-list',
           redirect: (context, state) => '/purchases/needs',
+        ),
+        // La caja de un pedido, revisada contra lo que viene.
+        GoRoute(
+          path: '/purchases/box/:orderId',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.SupplierBoxPage(
+              orderId: state.pathParameters['orderId']!,
+            ),
+          ),
         ),
         GoRoute(
           path: '/purchases/receipts/:receiptId',

@@ -12,6 +12,7 @@ import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
 import '../../inventory/services/stock_count_service.dart';
+import '../../purchases/services/supplier_box_service.dart';
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
@@ -57,6 +58,7 @@ mixin _TodayRows<T extends StatefulWidget> on State<T> {
     JobNextStepService.shared.addListener(_today.refreshSoon);
     CashCountService.changes.addListener(_today.refreshSoon);
     StockCountService.changes.addListener(_today.refreshSoon);
+    SupplierBoxService.changes.addListener(_today.refreshSoon);
   }
 
   @override
@@ -64,6 +66,7 @@ mixin _TodayRows<T extends StatefulWidget> on State<T> {
     JobNextStepService.shared.removeListener(_today.refreshSoon);
     CashCountService.changes.removeListener(_today.refreshSoon);
     StockCountService.changes.removeListener(_today.refreshSoon);
+    SupplierBoxService.changes.removeListener(_today.refreshSoon);
     _lifecycle.dispose();
     _today.detach();
     super.dispose();
