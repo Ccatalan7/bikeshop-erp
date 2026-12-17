@@ -569,6 +569,13 @@ seis archivos pueden leer `tenants`, y el inicio de Sitio web había empezado a
 leerlo); macOS, Android, la web del ERP y la tienda se negaron a publicar y la
 ronda perdida costó ~35 min.
 
+**La suite local corre en UTC, como el gate (2026-12-17).** El Mac está en la
+hora del Pacífico y GitHub en UTC: la 1.0.132 pasó las 1.177 pruebas aquí y
+cayó en el gate por una que leía una fecha sin hora como instante («llega el
+dom 20» por «lun 21»). Costó una preparación entera (~20 min) y el número de
+versión. Desde ese día `run_flutter_test_gate.sh` exporta `TZ=UTC`
+(`FLUTTER_TEST_TZ` elige otra zona para buscar pruebas así).
+
 **Esa suite no va delante de la tienda, y la carga la hace fallar sin
 defectos (2026-11-20).** Sólo la exige esta preparación de Mac y Android. Una
 tienda que el dueño mandó publicar sale apenas existe el commit: migración,

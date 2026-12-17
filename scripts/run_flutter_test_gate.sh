@@ -2,6 +2,12 @@
 
 set -euo pipefail
 
+# El gate de GitHub corre en UTC y un Mac, en la hora de quien lo usa: una
+# prueba que dependía de la zona pasó aquí y cayó allá («llega el dom 20» por
+# «lun 21»; la 1.0.132 no salió a la primera, 2026-12-17). La suite corre en
+# UTC en todas partes; FLUTTER_TEST_TZ elige otra para buscar esas pruebas.
+export TZ="${FLUTTER_TEST_TZ:-UTC}"
+
 flutter_bin="${1:-flutter}"
 # Reparto opcional de la suite entre varios corredores. Sin estas variables el
 # script corre todo, que es lo que hace un desarrollador en su máquina; el gate
