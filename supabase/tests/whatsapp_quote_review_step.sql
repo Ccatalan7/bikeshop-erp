@@ -224,7 +224,7 @@ select is((select o.request->>'text'
   E'Este es el resumen antes de aprobar, Camila:\n\n'
   || E'• Enrayado + centrado, rueda delantera (26", 32H): $22.000\n'
   || E'• Enrayado + centrado, rueda trasera (26", 32H): $22.000\n'
-  || E'• 2 × Pastillas Freno Disco: $24.000\n\n'
+  || E'• Pastillas Freno Disco, adelante y atrás: $24.000\n\n'
   || E'Total: $68.000\n\n'
   || '¿Confirmas que apruebas el presupuesto?',
   'the summary names each wheel, its size and price, and keeps the mechanic''s notes out');

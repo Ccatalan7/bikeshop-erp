@@ -1,0 +1,328 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_quote_adjust.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/job_quote_adjust_sheet.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/job_quote_adjust_fakes.dart';
+
+// La hoja para ajustar el presupuesto, como en el lienzo «Cuando duda por el
+// precio»: en escritorio a dos columnas, en el teléfono con el mensaje al
+// final. Todo inventado.
+
+typedef _Opened = ({
+  FakeJobQuoteAdjustService service,
+  List<JobQuoteAdjustResult?> closed,
+});
+
+Future<_Opened> _open(
+  WidgetTester tester, {
+  Map<String, dynamic>? json,
+  Brightness brightness = Brightness.light,
+  Size size = const Size(1200, 860),
+  double textScale = 1,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final service = FakeJobQuoteAdjustService(json ?? jobQuoteAdjustJson());
+  final closed = <JobQuoteAdjustResult?>[];
+  await tester.pumpWidget(MaterialApp(
+    theme: AppTheme.resolve(
+      preset: AppearancePresets.all.first,
+      brightness: brightness,
+    ),
+    builder: (context, child) => MediaQuery.withClampedTextScaling(
+      minScaleFactor: textScale,
+      maxScaleFactor: textScale,
+      child: child!,
+    ),
+    home: Scaffold(
+      body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => closed.add(await showJobQuoteAdjustSheet(
+            context,
+            jobId: 'trabajo',
+            jobNumber: 'PG-00901',
+            service: service,
+          )),
+          child: const Text('abrir'),
+        ),
+      ),
+    ),
+  ));
+  await tester.tap(find.text('abrir'));
+  await tester.pumpAndSettle();
+  return (service: service, closed: closed);
+}
+
+Finder _toggle(String id) => find.byKey(ValueKey('job-quote-keep-$id'));
+
+String _total(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const ValueKey('job-quote-total'))).data!;
+
+void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets('se apaga lo de después y se envía (${brightness.name})',
+        (tester) async {
+      final opened = await _open(tester, brightness: brightness);
+      expect(find.text('Ajustar presupuesto'), findsOneWidget);
+      expect(find.text('Camila · Trek Marlin 7 · PG-00901'), findsOneWidget);
+      expect(find.text('¿Qué le podríamos bajar?'), findsOneWidget);
+      expect(_total(tester), r'$37.000');
+      expect(find.textContaining('Enviado v1'), findsOneWidget);
+      expect(find.text('Sí, apruebo'), findsOneWidget);
+      // Una limpieza más larga no son tres.
+      expect(find.textContaining('×'), findsNothing);
+
+      await tester.tap(_toggle('cadena'));
+      await tester.pump();
+      expect(_total(tester), r'$21.000');
+      expect(
+          find.text(r'antes $37.000 · $16.000 para después'), findsOneWidget);
+      expect(find.text('Para después'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('job-quote-message')))
+            .data,
+        contains(r'Total: $21.000'),
+      );
+
+      await tester.tap(find.text(r'Enviar por $21.000'));
+      await tester.pumpAndSettle();
+      expect(opened.service.applied.single.then, 'send');
+      expect(opened.service.applied.single.out, [
+        {'id': 'cadena'},
+      ]);
+      expect(opened.closed.single!.total, 21000);
+      expect(find.text('Ajustar presupuesto'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('de lo que viene de a dos se deja un lado', (tester) async {
+    final opened = await _open(tester);
+    await tester.tap(find.byKey(const ValueKey('job-quote-side-patines')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sólo atrás'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(_total(tester), r'$34.000');
+    expect(find.text('Sólo atrás'), findsOneWidget);
+    // El motivo es el del lado que queda.
+    expect(find.text('Frena poco'), findsOneWidget);
+    expect(find.text('Gastados'), findsNothing);
+    await tester.tap(find.text(r'Enviar por $34.000'));
+    await tester.pumpAndSettle();
+    expect(opened.service.applied.single.out, [
+      {'id': 'patines', 'side': 'front'},
+    ]);
+  });
+
+  testWidgets('sacar los frenos no se frena: se ve', (tester) async {
+    await _open(tester);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    await tester.tap(_toggle('cadena'));
+    await tester.pump();
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    await tester.tap(_toggle('patines'));
+    await tester.pump();
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.text(r'Enviar por $15.000'), findsOneWidget);
+    // Con todo apagado no queda nada que enviar.
+    await tester.tap(_toggle('limpieza'));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('job-quote-send')));
+    await tester.tap(find.byKey(const ValueKey('job-quote-approved')));
+    await tester.pumpAndSettle();
+    expect(find.text('En persona'), findsNothing);
+    expect(find.text('Ajustar presupuesto'), findsOneWidget);
+  });
+
+  testWidgets('ya aprobó: cómo, en el mismo paso', (tester) async {
+    final opened = await _open(tester);
+    await tester.tap(_toggle('cadena'));
+    await tester.pump();
+    await tester.tap(find.text('Ya aprobó'));
+    await tester.pumpAndSettle();
+    for (final way in const [
+      'En persona',
+      'Por teléfono',
+      'Por WhatsApp',
+      'Autoriza el taller',
+      'Guardar sin enviar',
+    ]) {
+      expect(find.text(way), findsOneWidget);
+    }
+    await tester.tap(find.text('En persona'));
+    await tester.pumpAndSettle();
+    expect(opened.service.applied.single.then, 'approve');
+    expect(opened.service.applied.single.channel, 'in_person');
+    expect(opened.closed.single!.then, JobQuoteThen.approve);
+  });
+
+  testWidgets('guardar sin enviar, sólo si hay algo que guardar',
+      (tester) async {
+    final opened = await _open(tester);
+    Future<void> save() async {
+      await tester.tap(find.text('Ya aprobó'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar sin enviar'));
+      await tester.pumpAndSettle();
+    }
+
+    await save();
+    expect(opened.service.applied, isEmpty);
+    await tester.tap(find.text('Ya aprobó'));
+    await tester.pumpAndSettle();
+    await tester.tap(_toggle('cadena'));
+    await tester.pump();
+    await save();
+    expect(opened.service.applied.single.then, 'save');
+  });
+
+  testWidgets('sin mensajes hace más de un día va el PDF', (tester) async {
+    await _open(tester, json: jobQuoteAdjustJson(via: 'pdf')..['said'] = []);
+    expect(find.text('Más de 24 horas sin mensajes'), findsOneWidget);
+    expect(find.text('Presupuesto PG-00901'), findsOneWidget);
+    expect(find.text('Revisar y aprobar'), findsOneWidget);
+    expect(find.text('Sí, apruebo'), findsNothing);
+    await tester.tap(_toggle('cadena'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text(r'PDF · $21.000'), findsOneWidget);
+  });
+
+  testWidgets('sin celular se anota el sí, y dice por qué no se envía',
+      (tester) async {
+    await _open(
+      tester,
+      json: jobQuoteAdjustJson(via: null)
+        ..['refusal'] = {
+          'message': 'El cliente no tiene un celular válido para WhatsApp.',
+        },
+    );
+    expect(find.byKey(const ValueKey('job-quote-send')), findsNothing);
+    expect(find.textContaining('celular válido'), findsOneWidget);
+    await tester.tap(find.text('Ya aprobó'));
+    await tester.pumpAndSettle();
+    expect(find.text('Por teléfono'), findsOneWidget);
+  });
+
+  testWidgets('lo que no salió se dice y la hoja sigue abierta',
+      (tester) async {
+    final opened = await _open(tester);
+    opened.service.answers = [
+      const JobQuoteAdjustResult(
+        ok: false,
+        reason: 'send_failed',
+        message: 'WhatsApp no aceptó el envío. Inténtalo de nuevo.',
+      ),
+    ];
+    await tester.tap(_toggle('cadena'));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('job-quote-send')));
+    await tester.pumpAndSettle();
+    expect(find.text('WhatsApp no aceptó el envío. Inténtalo de nuevo.'),
+        findsOneWidget);
+    expect(_total(tester), r'$21.000');
+    expect(opened.closed, isEmpty);
+  });
+
+  testWidgets('el descuento se ve y se resta', (tester) async {
+    await _open(tester, json: jobQuoteAdjustJson()..['discount'] = 2000);
+    expect(find.text('Descuento'), findsOneWidget);
+    expect(find.text(r'−$2.000'), findsOneWidget);
+    expect(_total(tester), r'$35.000');
+  });
+
+  testWidgets('uno ya aprobado sólo dice eso', (tester) async {
+    await _open(tester, json: {
+      'ok': false,
+      'reason': 'quote_approved',
+      'message': 'El presupuesto ya está aprobado.',
+    });
+    expect(find.text('El presupuesto ya está aprobado.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('job-quote-send')), findsNothing);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ajustar presupuesto'), findsNothing);
+  });
+
+  testWidgets('Escape la cierra sin cambiar nada', (tester) async {
+    final opened = await _open(tester);
+    await tester.tap(_toggle('cadena'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Ajustar presupuesto'), findsNothing);
+    expect(opened.closed, [null]);
+    expect(opened.service.applied, isEmpty);
+  });
+
+  for (final scale in const [1.0, 1.4]) {
+    testWidgets('en el teléfono, con el pie fijo (letra × $scale)',
+        (tester) async {
+      final opened =
+          await _open(tester, size: const Size(390, 844), textScale: scale);
+      expect(tester.takeException(), isNull);
+      final send = tester.getRect(find.byKey(const ValueKey('job-quote-send')));
+      final approved =
+          tester.getRect(find.byKey(const ValueKey('job-quote-approved')));
+      expect(send.width, approved.width);
+      expect(send.height, greaterThanOrEqualTo(48));
+      expect(approved.top, greaterThan(send.bottom - 1));
+      // Con el dedo, el texto de una línea de a dos abre sus lados en vez de
+      // apagarla.
+      await tester.tap(find.text('Patines de freno'));
+      await tester.pumpAndSettle();
+      expect(_total(tester), r'$37.000');
+      await tester.tap(find.text('Sólo adelante'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(_total(tester), r'$34.000');
+      // Y el de una sola cosa la apaga.
+      await tester.tap(find.text('Cadena'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(_total(tester), r'$18.000');
+      await tester.scrollUntilVisible(find.text('Tengo una consulta'), 200);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('job-quote-send')));
+      await tester.pumpAndSettle();
+      expect(opened.service.applied.single.out, [
+        {'id': 'cadena'},
+        {'id': 'patines', 'side': 'rear'},
+      ]);
+    });
+  }
+
+  testWidgets('lo que se dice al cerrar', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showJobQuoteAdjustedSnackBar(
+              ScaffoldMessenger.maybeOf(context),
+              const JobQuoteAdjustResult(
+                ok: true,
+                then: JobQuoteThen.send,
+                total: 21000,
+                laterTotal: 16000,
+              ),
+              jobNumber: 'PG-00901',
+            ),
+            child: const Text('decir'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('decir'));
+    await tester.pump();
+    expect(
+      find.text(r'PG-00901 · Presupuesto enviado · $21.000 · '
+          r'$16.000 para después'),
+      findsOneWidget,
+    );
+  });
+}

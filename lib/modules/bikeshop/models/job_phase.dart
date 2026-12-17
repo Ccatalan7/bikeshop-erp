@@ -470,6 +470,9 @@ class _JobPhaseBuilder {
         ],
         if (open && sent && plan.canMessage && !quoteChanged)
           _plain(JobStepCode.resendQuote),
+        // El cliente ya lo vio, o se lo dijeron en persona: dejar algo para
+        // después.
+        if (open && (sent || !plan.canMessage)) _plain(JobStepCode.adjustQuote),
         if ((open || (expired && hasAmount)) &&
             (here || phase == JobPhase.workshop))
           if (_action(JobStepCode.decline) case final JobPhaseAction decline)

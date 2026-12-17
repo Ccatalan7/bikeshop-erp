@@ -2047,6 +2047,15 @@ texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney
 
 ### Cerrado
 
+- 2026-12-17 · El cliente leía lo que dice la caja. El resumen que se aprueba por
+  WhatsApp ponía el nombre del catálogo («PIÑON FW-71 … 1PCON WHITE BOX») y los avisos
+  decían «tu Generica Genérico», porque cada texto armaba el nombre a su manera con lo
+  guardado para el taller. → Una sola función nombra cada línea para el cliente
+  (`job_quote_lines_internal`) y otra la bici (`bike_name_for_customer_internal`,
+  `20261217180000`). El PDF sigue con el nombre del catálogo: la huella de las versiones
+  enviadas se calcula con él.
+- 2026-12-17 · La tarjeta del presupuesto en el chat tenía negros fijos y en oscuro no se
+  leía. → Usa la tinta de la burbuja (`_buildActionRequestCard`).
 - 2026-12-17 · Se mostraba una medida que nadie tomó. «Gastada al 60 %» parecía un
   calibre y era el número que el formulario guarda cuando alguien marca «Desgastada».
   → El motivo va en palabras (`20261217140000`, Master Schema «El desgaste se dice en

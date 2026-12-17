@@ -88,6 +88,7 @@ import '../widgets/job_status_undo_snackbar.dart';
 import '../widgets/job_next_step_runner.dart';
 import '../widgets/job_phase_cell.dart';
 import '../widgets/job_phase_track.dart' show JobPhaseTrack;
+import '../widgets/job_quote_adjust_sheet.dart';
 import '../services/job_next_step_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../models/job_intake.dart';
@@ -19636,6 +19637,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             onRegister: _registerJobApproval,
             onUndo: _undoJobApproval,
             onSendQuote: _sendJobQuoteFromForm,
+            onAdjust: () => unawaited(_adjustJobQuoteFromForm()),
           ),
           const SizedBox(height: 10),
         ],
@@ -20155,7 +20157,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     // El estado se cambia sobre lo guardado: con cambios sin guardar, primero
     // se guarda (igual que el menú de estado).
     if (_inlineDraftHasUnsavedChanges &&
-        action.step.effect != JobStepEffect.opens) {
+        (action.step.effect != JobStepEffect.opens ||
+            action.step == JobStepCode.adjustQuote)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('Cambios sin guardar'),
@@ -20518,6 +20521,37 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             result.sent ? VinabikeThemeRoles.of(context).success.accent : null,
       ),
     );
+  }
+
+  /// «Ajustar»: la hoja trabaja sobre lo guardado y cambia las líneas, así que
+  /// con cambios sin guardar primero se guarda.
+  Future<void> _adjustJobQuoteFromForm() async {
+    final job = _existingJob;
+    final jobId = job?.id;
+    if (job == null || jobId == null || _jobApprovalBusy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (_inlineDraftHasUnsavedChanges) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text('Cambios sin guardar'),
+          action: _canSaveJob
+              ? SnackBarAction(label: 'Guardar', onPressed: _saveJob)
+              : null,
+        ),
+      );
+      return;
+    }
+    final bikeshopService = context.read<BikeshopService>();
+    final result = await showJobQuoteAdjustSheet(
+      context,
+      jobId: jobId,
+      jobNumber: job.jobNumber,
+    );
+    if (result == null) return;
+    showJobQuoteAdjustedSnackBar(messenger, result, jobNumber: job.jobNumber);
+    unawaited(JobNextStepService.shared.loadJobs([jobId]));
+    unawaited(JobQuoteVersionsService.shared.loadJobs([jobId]));
+    await _rereadAfterJobApproval(bikeshopService, jobId);
   }
 
   /// Quién tiene cada servicio en el taller y su nota vigente (paso G4,

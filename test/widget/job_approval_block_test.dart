@@ -200,6 +200,30 @@ void main() {
     expect(find.text('Registrar aprobación'), findsOneWidget);
   });
 
+  testWidgets('sent and waiting: «Ajustar», only until the customer says yes',
+      (tester) async {
+    var adjusted = 0;
+    Future<void> pump(String status, {JobQuoteHistory? sent}) => _pump(
+          tester,
+          JobApprovalBlock(
+            job: _proposal(status: status, total: 67000),
+            approval: null,
+            quoteHistory: sent,
+            onRegister: (_) {},
+            onAdjust: () => adjusted++,
+          ),
+        );
+    await pump('pending', sent: history());
+    await tester.tap(find.text('Ajustar'));
+    expect(adjusted, 1);
+    await pump('pending');
+    expect(find.text('Ajustar'), findsNothing);
+    for (final status in const ['approved', 'rejected', 'expired']) {
+      await pump(status, sent: history());
+      expect(find.text('Ajustar'), findsNothing, reason: status);
+    }
+  });
+
   testWidgets('changed after sending: what changed and «Reenviar»',
       (tester) async {
     var resent = false;

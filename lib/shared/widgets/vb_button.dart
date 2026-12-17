@@ -29,6 +29,7 @@ class VbButton extends StatelessWidget {
     this.variant = VbButtonVariant.primary,
     this.density,
     this.icon,
+    this.trailingIcon,
     this.busy = false,
     this.disabledReason,
     this.expand = false,
@@ -43,6 +44,9 @@ class VbButton extends StatelessWidget {
   /// Rows of a table pass compact.
   final VbDensity? density;
   final IconData? icon;
+
+  /// After the label: the arrow of a button that opens a menu.
+  final IconData? trailingIcon;
 
   /// The action is running: inert, label kept, spinner beside it.
   final bool busy;
@@ -140,11 +144,17 @@ class VbButton extends StatelessWidget {
         const SizedBox(width: iconGap),
         Flexible(child: labelText),
       ]);
-    } else if (icon != null) {
+    } else if (icon != null || trailingIcon != null) {
       content = Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: iconSize, color: foreground),
-        const SizedBox(width: iconGap),
+        if (icon != null) ...[
+          Icon(icon, size: iconSize, color: foreground),
+          const SizedBox(width: iconGap),
+        ],
         Flexible(child: labelText),
+        if (trailingIcon != null) ...[
+          const SizedBox(width: 4),
+          Icon(trailingIcon, size: iconSize + 2, color: foreground),
+        ],
       ]);
     } else {
       content = labelText;

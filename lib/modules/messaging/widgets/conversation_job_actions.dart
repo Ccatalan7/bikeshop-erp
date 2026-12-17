@@ -14,6 +14,8 @@ import '../../bikeshop/models/job_stage.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/services/job_approval_service.dart';
 import '../../bikeshop/services/job_completion_blocked.dart';
+import '../../bikeshop/services/job_next_step_service.dart';
+import '../../bikeshop/services/job_quote_versions_service.dart';
 import '../../bikeshop/services/job_status_service.dart';
 import '../../bikeshop/services/mechanic_job_status_transition_coordinator.dart';
 import '../../bikeshop/widgets/bike_fact_problems_snackbar.dart';
@@ -21,6 +23,7 @@ import '../../bikeshop/widgets/customer_account_qr_dialog.dart';
 import '../../bikeshop/widgets/job_approval_block.dart'
     show showJobApprovalUndoDialog;
 import '../../bikeshop/widgets/job_completion_blocked_dialog.dart';
+import '../../bikeshop/widgets/job_quote_adjust_sheet.dart';
 import '../../bikeshop/widgets/job_status_manager.dart';
 import '../../bikeshop/widgets/job_status_undo_snackbar.dart';
 import '../services/conversation_jobs_service.dart';
@@ -74,6 +77,28 @@ Future<void> sendConversationJobQuote(
     ),
   );
   if (result.sent) onChanged();
+}
+
+/// «Ajustar»: la hoja para dejar algo del presupuesto para después, por el
+/// número de este chat si es de WhatsApp ([conversationId]).
+Future<void> adjustConversationJobQuote(
+  BuildContext context,
+  ConversationJob job, {
+  required String? conversationId,
+  required VoidCallback onChanged,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final result = await showJobQuoteAdjustSheet(
+    context,
+    jobId: job.jobId,
+    jobNumber: job.jobNumber,
+    conversationId: conversationId,
+  );
+  if (result == null) return;
+  showJobQuoteAdjustedSnackBar(messenger, result, jobNumber: job.jobNumber);
+  unawaited(JobNextStepService.shared.loadJobs([job.jobId]));
+  unawaited(JobQuoteVersionsService.shared.loadJobs([job.jobId]));
+  onChanged();
 }
 
 /// «QR de la cuenta»: el mismo de la recepción.

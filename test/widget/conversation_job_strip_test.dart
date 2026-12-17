@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_quote_version.dart';
 import 'package:vinabike_erp/modules/messaging/services/conversation_jobs_service.dart';
 import 'package:vinabike_erp/modules/messaging/widgets/conversation_job_strip.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -159,6 +160,63 @@ void main() {
       ),
     );
     expect(find.text('Enviar presupuesto'), findsNothing);
+  });
+
+  testWidgets('enviado y sin respuesta, se ajusta al lado del monto',
+      (tester) async {
+    final sent = JobQuoteHistory.fromMap({
+      'job_id': 'job-1',
+      'versions': [
+        {
+          'id': 'v1',
+          'version': 1,
+          'total': 43000,
+          'first_sent_at': '2026-12-09T20:15:00Z',
+          'last_sent_at': '2026-12-09T20:15:00Z',
+          'sends': 1,
+          'source': 'envio',
+          'has_lines': true,
+          'approved': false,
+        },
+      ],
+    });
+    final adjust = find.byKey(const ValueKey('conversation-job-adjust-quote'));
+    var opened = 0;
+    Future<void> pump(
+      ConversationJob job, {
+      JobQuoteHistory? quote,
+      double width = 1100,
+      bool compact = false,
+    }) =>
+        _pump(
+          tester,
+          ConversationJobStrip(
+            job: job,
+            jobs: [job],
+            compact: compact,
+            quote: quote,
+            phases: const SizedBox(width: 288, height: 42),
+            onAdjustQuote: () => opened++,
+          ),
+          width: width,
+        );
+
+    final waiting = _job(stage: 'con_cliente', withApproval: false);
+    await pump(waiting, quote: sent);
+    await tester.tap(adjust);
+    expect(opened, 1);
+    // En el teléfono el toque alcanza 48 de alto.
+    await pump(waiting, quote: sent, width: 390, compact: true);
+    final button = tester.getRect(adjust);
+    await tester.tapAt(button.topCenter - const Offset(0, 6));
+    expect(opened, 2);
+    expect(tester.takeException(), isNull);
+
+    // Sin enviar se cambia en sus líneas, y aprobado ya no se ajusta.
+    await pump(waiting);
+    expect(adjust, findsNothing);
+    await pump(_job(stage: 'con_cliente'), quote: sent);
+    expect(adjust, findsNothing);
   });
 
   testWidgets('las fases van en su fila si la franja es angosta',

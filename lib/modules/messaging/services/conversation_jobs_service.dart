@@ -229,6 +229,17 @@ String? conversationJobApprovalLine(
       : 'Sin aprobación · ${chatReviewMoney(job.jobTotal)}';
 }
 
+/// El cliente ya tiene el presupuesto y no ha dicho que sí: se le puede dejar
+/// algo para después.
+bool conversationJobQuoteCanBeAdjusted(
+  ConversationJob job, {
+  JobQuoteHistory? quote,
+}) =>
+    job.quoteCanBeSent &&
+    job.quotationStatus == 'pending' &&
+    job.approval == null &&
+    quote?.latest != null;
+
 /// Lo que se debe: `Saldo $43.000` o `Pagado`. Antes de la factura sólo se
 /// dice al estar para retirar o cerrado: en recepción el monto es el del
 /// presupuesto, no una deuda.

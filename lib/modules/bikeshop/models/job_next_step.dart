@@ -51,6 +51,9 @@ enum JobStepCode {
   sendQuote('send_quote', 'Enviar', JobStepEffect.messages),
   resendQuote('resend_quote', 'Reenviar', JobStepEffect.messages),
 
+  /// Sólo de la pantalla: abre la hoja para dejar algo para después.
+  adjustQuote('adjust_quote', 'Ajustar', JobStepEffect.opens),
+
   /// Un solo paso: cómo aprobó se elige al registrarlo.
   approve('approve', 'Registrar aprobación', JobStepEffect.approves),
 

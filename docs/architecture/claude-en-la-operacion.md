@@ -255,7 +255,9 @@ resolver un reclamo o una garantía, borrar.
   Master Schema «Lo que el diagnóstico pide y nadie puso»): el trabajo dice, mientras
   se arma, qué marcó el diagnóstico que nadie puso, y con qué se resuelve: lo que
   calza con esa bicicleta y hay en stock. Un presupuesto que salió sin eso vuelve a
-  «Hoy» para completarlo. Avisa y no frena nada. Falta, en este orden: una hoja para
-  ajustar el presupuesto cuando el cliente duda, con el detalle escrito en el mensaje;
-  reconocer esa duda en el chat; y lo que quedó sin hacer en el comprobante de entrega
-  del cliente.
+  «Hoy» para completarlo. Avisa y no frena nada.
+- 2026-12-17 · Presupuestos, tercera parte (`20261217180000`, Master Schema «Ajustar un
+  presupuesto cuando el cliente duda»): una hoja para dejar algo para después, desde el
+  chat o desde el trabajo. Se ve el total nuevo, se envía con el detalle escrito y sus
+  botones, o se anota que ya aprobó. Falta, en este orden: reconocer esa duda en el chat y
+  proponer qué dejar; y lo que quedó sin hacer en el comprobante de entrega del cliente.

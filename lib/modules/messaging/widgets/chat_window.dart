@@ -1409,6 +1409,7 @@ class _ChatWindowState extends State<ChatWindow> {
       onAction: JobNextStepService.shared.planFor(job.jobId) != null
           ? null
           : (action) => unawaited(_runConversationJobAction(job, action)),
+      onAdjustQuote: () => unawaited(_adjustConversationJobQuote(job)),
       phases: job.workflowKind == 'sale' ? null : _conversationPhases(job),
       quote: JobQuoteVersionsService.shared.historyFor(job.jobId),
     );
@@ -1465,8 +1466,16 @@ class _ChatWindowState extends State<ChatWindow> {
     }
   }
 
-  /// Las acciones del trabajo en el menú del chat: ver, cambiar, enviar el
-  /// presupuesto y el QR de la cuenta.
+  Future<void> _adjustConversationJobQuote(ConversationJob job) =>
+      adjustConversationJobQuote(
+        context,
+        job,
+        conversationId: _isWhatsAppConversation ? widget.conversation.id : null,
+        onChanged: _reloadConversationJobs,
+      );
+
+  /// Las acciones del trabajo en el menú del chat: ver, cambiar, enviar o
+  /// ajustar el presupuesto y el QR de la cuenta.
   List<({String value, String label, IconData icon})> _conversationJobMenuItems(
     ConversationJob job,
   ) {
@@ -1478,6 +1487,15 @@ class _ChatWindowState extends State<ChatWindow> {
           value: 'job_quote',
           label: 'Enviar presupuesto',
           icon: Icons.request_quote_outlined,
+        ),
+      if (conversationJobQuoteCanBeAdjusted(
+        job,
+        quote: JobQuoteVersionsService.shared.historyFor(job.jobId),
+      ))
+        (
+          value: 'job_adjust',
+          label: 'Ajustar presupuesto',
+          icon: Icons.tune_rounded,
         ),
       if (job.customerName != null)
         (value: 'job_qr', label: 'QR de la cuenta', icon: Icons.qr_code_2),
@@ -1499,6 +1517,8 @@ class _ChatWindowState extends State<ChatWindow> {
             onChanged: _reloadConversationJobs,
           ),
         );
+      case 'job_adjust':
+        unawaited(_adjustConversationJobQuote(job));
       case 'job_qr':
         unawaited(showConversationJobAccountQr(context, job));
     }
@@ -14201,11 +14221,16 @@ class _ChatWindowState extends State<ChatWindow> {
     // Text should ALWAYS be dark (Black/Dark Grey).
     // Feature colors (icons/titles) should be dark versions of their accent.
 
+    // La burbuja propia tiene su tinta: en oscuro, un negro fijo no se leía.
+    final onBubble = isMe
+        ? VinabikeThemeRoles.of(context).onSelectionContainer
+        : Theme.of(context).colorScheme.onSurface;
+    final quietInk = onBubble.withValues(alpha: 0.74);
     Color iconColor;
-    Color titleColor = Theme.of(context).colorScheme.onSurface;
+    Color titleColor = onBubble;
     Color headerBgColor = isMe
-        ? Colors.black.withValues(alpha: 0.05)
-        : Theme.of(context).colorScheme.surfaceContainerLow!;
+        ? onBubble.withValues(alpha: 0.07)
+        : Theme.of(context).colorScheme.surfaceContainerLow;
 
     switch (actionType) {
       // El presupuesto en dos toques (2026-12-02): la plantilla v3
@@ -14228,8 +14253,7 @@ class _ChatWindowState extends State<ChatWindow> {
               : 'Presupuesto Enviado';
           accentColor = VinabikeThemeRoles.of(context).warning.accent;
         }
-        // Use darker shade for icon to ensure visibility on light green
-        iconColor = isMe ? Colors.black54 : accentColor;
+        iconColor = isMe ? quietInk : accentColor;
         break;
       case 'pay_now':
         icon = Icons.payment;
@@ -14348,10 +14372,7 @@ class _ChatWindowState extends State<ChatWindow> {
           padding: const EdgeInsets.all(12),
           child: Text(
             msg.content,
-            style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontSize: 13,
-                height: 1.4),
+            style: TextStyle(color: onBubble, fontSize: 13, height: 1.4),
           ),
         ),
         if (responseNote != null && responseNote.isNotEmpty)
@@ -14387,8 +14408,8 @@ class _ChatWindowState extends State<ChatWindow> {
                     isMe
                         ? 'Esperando respuesta del cliente.'
                         : 'Solicitud recibida. El equipo no puede responder en nombre del cliente.',
-                    style: const TextStyle(
-                      color: Colors.black54,
+                    style: TextStyle(
+                      color: quietInk,
                       fontSize: 12,
                       height: 1.3,
                     ),

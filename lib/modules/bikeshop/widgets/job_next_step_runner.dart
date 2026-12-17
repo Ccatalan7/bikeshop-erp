@@ -23,6 +23,7 @@ import '../services/mechanic_job_status_transition_coordinator.dart';
 import 'bike_fact_problems_snackbar.dart';
 import 'job_approval_block.dart' show showJobReasonDialog;
 import 'job_completion_blocked_dialog.dart';
+import 'job_quote_adjust_sheet.dart';
 import 'job_status_undo_snackbar.dart';
 
 /// Abre una ruta desde la pantalla que tocó el paso (la tabla con
@@ -175,6 +176,8 @@ class _JobStepRun {
       case JobStepCode.sendQuote:
       case JobStepCode.resendQuote:
         return _sendQuote();
+      case JobStepCode.adjustQuote:
+        return _adjustQuote();
       case JobStepCode.approve:
       case JobStepCode.approveChange:
         final channel = chosenChannel ??
@@ -366,6 +369,22 @@ class _JobStepRun {
     );
     await _refresh();
     return result.sent;
+  }
+
+  /// La hoja para ajustar el presupuesto. Lo que se hizo ahí —enviar, anotar
+  /// el sí o guardar— ya quedó: acá sólo se vuelve a leer.
+  Future<bool> _adjustQuote() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final result = await showJobQuoteAdjustSheet(
+      context,
+      jobId: jobId,
+      jobNumber: jobNumber,
+      conversationId: conversationId,
+    );
+    if (result == null) return false;
+    showJobQuoteAdjustedSnackBar(messenger, result, jobNumber: jobNumber);
+    await _refresh();
+    return true;
   }
 
   Future<bool> _registerApproval(JobApprovalChannel channel) async {

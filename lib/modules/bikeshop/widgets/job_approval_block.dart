@@ -25,6 +25,7 @@ class JobApprovalBlock extends StatelessWidget {
     this.onRegister,
     this.onUndo,
     this.onSendQuote,
+    this.onAdjust,
     this.onReject,
     this.onReopen,
     this.busy = false,
@@ -44,6 +45,10 @@ class JobApprovalBlock extends StatelessWidget {
   final ValueChanged<JobApprovalChannel>? onRegister;
   final ValueChanged<JobApproval>? onUndo;
   final VoidCallback? onSendQuote;
+
+  /// «Ajustar»: lo encontró caro y algo queda para después. Sólo con el
+  /// presupuesto enviado y sin respuesta.
+  final VoidCallback? onAdjust;
 
   /// «No aceptó», con su motivo.
   final VoidCallback? onReject;
@@ -162,6 +167,20 @@ class JobApprovalBlock extends StatelessWidget {
               : VbButtonVariant.primary,
           density: density,
           onPressed: busy ? null : onSendQuote,
+        ),
+      if (current == null &&
+          !rejected &&
+          !expired &&
+          !legacyApproved &&
+          sent != null &&
+          onAdjust != null)
+        VbButton(
+          key: const ValueKey('job-approval-adjust'),
+          label: 'Ajustar',
+          semanticLabel: 'Ajustar presupuesto',
+          variant: VbButtonVariant.secondary,
+          density: density,
+          onPressed: busy ? null : onAdjust,
         ),
       if ((current == null || increase) && !rejected && onRegister != null)
         JobApprovalRegisterMenu(

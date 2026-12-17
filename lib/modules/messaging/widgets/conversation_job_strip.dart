@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/operational_status_badge.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
@@ -24,6 +25,7 @@ class ConversationJobStrip extends StatelessWidget {
     this.onOpenJob,
     this.onStatusTap,
     this.onAction,
+    this.onAdjustQuote,
     this.phases,
     this.quote,
   });
@@ -48,6 +50,10 @@ class ConversationJobStrip extends StatelessWidget {
   /// La acción de la franja según la etapa. Nula con las fases leídas de la
   /// base: ahí está todo lo que se puede hacer.
   final ValueChanged<ConversationJobAction>? onAction;
+
+  /// «Ajustar», al lado de lo que se le envió: cuando el cliente encuentra
+  /// caro el presupuesto, lo dice por aquí.
+  final VoidCallback? onAdjustQuote;
 
   /// Las fases del trabajo, las mismas de la tabla.
   final Widget? phases;
@@ -90,6 +96,10 @@ class ConversationJobStrip extends StatelessWidget {
             density: compact ? VbDensity.touch : VbDensity.comfortable,
             onPressed: () => onAction!(action),
           );
+    final adjustButton = onAdjustQuote == null ||
+            !conversationJobQuoteCanBeAdjusted(job, quote: quote)
+        ? null
+        : _AdjustQuoteButton(onPressed: onAdjustQuote!);
 
     Widget twoRows() => Column(
           mainAxisSize: MainAxisSize.min,
@@ -102,12 +112,18 @@ class ConversationJobStrip extends StatelessWidget {
                 status,
               ],
             ),
-            if (moneyText != null || actionButton != null)
+            if (moneyText != null ||
+                adjustButton != null ||
+                actionButton != null)
               Padding(
                 padding: EdgeInsets.only(top: compact ? 0 : 4),
                 child: Row(
                   children: [
                     Expanded(child: moneyText ?? const SizedBox.shrink()),
+                    if (adjustButton != null) ...[
+                      const SizedBox(width: 8),
+                      adjustButton,
+                    ],
                     if (actionButton != null) ...[
                       const SizedBox(width: 8),
                       actionButton,
@@ -128,6 +144,10 @@ class ConversationJobStrip extends StatelessWidget {
             if (moneyText != null) ...[
               const SizedBox(width: 14),
               Flexible(child: moneyText),
+            ],
+            if (adjustButton != null) ...[
+              const SizedBox(width: 10),
+              adjustButton,
             ],
             const Spacer(),
             if (phases != null) ...[const SizedBox(width: 12), phases!],
@@ -159,6 +179,36 @@ class ConversationJobStrip extends StatelessWidget {
                   ? twoRows()
                   : oneRow(),
         ),
+      ),
+    );
+  }
+}
+
+/// «Ajustar», chico al lado del monto. En el teléfono el toque alcanza 48 de
+/// alto, no sólo el botón.
+class _AdjustQuoteButton extends StatelessWidget {
+  const _AdjustQuoteButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = VbButton(
+      key: const ValueKey('conversation-job-adjust-quote'),
+      label: 'Ajustar',
+      semanticLabel: 'Ajustar presupuesto',
+      variant: VbButtonVariant.secondary,
+      density: VbDensity.compact,
+      onPressed: onPressed,
+    );
+    if (!ResponsiveViewport.usesCompactShell(context)) return button;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: button,
       ),
     );
   }

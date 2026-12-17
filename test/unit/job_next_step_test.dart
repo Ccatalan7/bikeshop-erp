@@ -81,8 +81,8 @@ void main() {
       for (final code in codes) {
         expect(JobStepCode.fromCode(code), isNotNull, reason: code);
       }
-      // Deshacer la aprobación es sólo de la pantalla.
-      expect(JobStepCode.values.length, codes.length + 1);
+      // Deshacer la aprobación y ajustar el presupuesto son de la pantalla.
+      expect(JobStepCode.values.length, codes.length + 2);
     });
 
     test('cobrar y entregar son dos pasos', () {

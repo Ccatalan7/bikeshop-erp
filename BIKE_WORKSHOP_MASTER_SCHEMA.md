@@ -4688,7 +4688,11 @@ de nombres compuestos.
   cinco minutos de espera.
 
   Desde ese día hay **una orden**, `send_job_quote_v1(p_job_id,
-  p_conversation_id)`, para todo envío que pide una persona:
+  p_conversation_id)`, para todo envío que pide una persona. Desde
+  20261217180000 la orden es `job_quote_send_internal`, la misma para
+  `send_job_quote_v1` y para la hoja de ajuste: un presupuesto ajustado sale
+  escrito en el chat, con cada línea, el total y «Sí, apruebo», si el cliente
+  escribió hace menos de 23 h 45 min; si no, el PDF de siempre.
   - Deja el aviso `quote_ready` de WhatsApp del trabajo y lo despacha en la
     misma transacción con `workshop_notice_dispatch_whatsapp_internal`: la
     misma plantilla, el mismo PDF y los mismos botones que el cambio de
@@ -5428,6 +5432,35 @@ devuelve a `pending`.
     esa bici mientras el diagnóstico diga lo mismo; queda en `mechanic_job_declined_items`
     con `origin = 'sheet'`, que no es una línea y nadie más lee.
   - Prueba: `supabase/tests/what_the_diagnosis_asks.sql`.
+- **Ajustar un presupuesto cuando el cliente duda (20261217180000).** Con «¿se puede dejar
+  algo para después?» se contestaba escribiendo el detalle a mano, se borraban las líneas
+  en el formulario y se enviaba otro PDF, o nada. Ahora hay una hoja: se apaga lo que
+  espera y, en un solo paso, se envía, se anota que ya aprobó o se guarda.
+  - **Se baja el alcance, no el precio.** Una línea sale entera, o de a un lado cuando
+    viene de a dos (`job_line_sides_internal`: los dos frenos, las dos ruedas). Una
+    limpieza «× 3» es una más larga, no tres. Lo que sale queda en lo que le falta a la
+    bici, con su lado, como todo lo que sale de un trabajo.
+  - `job_quote_lines_internal` es la única que dice cómo se conversa cada línea: el nombre
+    corto, el lado, el motivo del diagnóstico y si dejarla es andar con algo peligroso
+    (`job_reason_is_safety_internal`). La usan la hoja, el mensaje y el resumen para
+    aprobar, que antes nombraba los repuestos como vienen en la caja.
+  - `job_quote_adjust_v1` lee: las líneas, lo último que escribió el cliente, el mensaje y
+    por dónde sale. Con `p_out` devuelve sólo el mensaje y el total de lo que quedaría; el
+    texto lo escribe siempre la base (`job_quote_text_internal`, hasta 1.024 letras).
+  - `adjust_job_quote_v1` aplica, con `p_then` en `send`, `approve` (y su canal) o `save`.
+    **Es todo o nada:** si no sale o no se puede aprobar, el presupuesto queda como estaba.
+    `p_seen` es la huella de lo que se vio: si otra persona lo cambió, no se aplica nada. La
+    misma `p_operation_key` es una sola vez. El total que lee el cliente y el que aprueba
+    tienen que ser el mismo, o la orden falla.
+  - Deja `quote_adjusted` en el historial del trabajo: cuánto era, cuánto quedó y qué espera.
+  - **Nada se apaga solo ni se frena.** Sacar los frenos se ve con su aviso, en la hoja y en
+    el mensaje del cliente («patines de freno (gastados)»), y sale igual.
+  - Prueba: `supabase/tests/the_quote_can_be_adjusted.sql`. Vuelta atrás:
+    `rollback_20261217180000_the_quote_can_be_adjusted.sql`.
+- **La bici se le nombra al cliente con lo que se sabe (20261217180000).**
+  `bike_name_for_customer_internal` quita lo que se anotó para llenar el casillero
+  («Genérica», «xxxx», «sin modelo») y lo repetido; si no queda nada, «bicicleta». Un
+  servicio de un solo lado dice cuál en el PDF y en el comprobante de entrega.
 - **El sí a un cambio, desde el ERP (B3.2, 20261207140000).**
   `register_mechanic_job_approval_v1` anota un cambio (`scope = change`) si
   ya hay una aprobación vigente, y el presupuesto si no. El monto es el

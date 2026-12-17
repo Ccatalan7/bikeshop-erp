@@ -64,8 +64,11 @@ void main() {
       expect(steps[1].note, '\$110.000 · v2 · 12-12');
       expect(steps[2].state, JobPhaseStepState.waiting);
       expect(steps[2].approval!.step, JobStepCode.approve);
-      expect(_extras(board, JobPhase.reception),
-          [JobStepCode.resendQuote, JobStepCode.decline]);
+      expect(_extras(board, JobPhase.reception), [
+        JobStepCode.resendQuote,
+        JobStepCode.adjustQuote,
+        JobStepCode.decline,
+      ]);
       expect(board.alert, isFalse);
     });
 
@@ -82,6 +85,9 @@ void main() {
       expect(quote.action!.step, JobStepCode.sendQuote);
       // Con su botón al lado sólo cabe el monto.
       expect(quote.note, '\$55.000');
+      // Sin enviar, el presupuesto se cambia en sus líneas.
+      expect(_extras(board, JobPhase.reception),
+          isNot(contains(JobStepCode.adjustQuote)));
     });
 
     test('cambió después de enviarlo: se reenvía', () {
@@ -97,7 +103,8 @@ void main() {
       expect(board.situation, 'Por enviar');
       expect(board.view(JobPhase.reception).steps[1].action!.step,
           JobStepCode.resendQuote);
-      expect(_extras(board, JobPhase.reception), [JobStepCode.decline]);
+      expect(_extras(board, JobPhase.reception),
+          [JobStepCode.adjustQuote, JobStepCode.decline]);
     });
 
     test('sin celular no se ofrece escribirle', () {
@@ -111,6 +118,9 @@ void main() {
       ));
       expect(board.situation, 'Por aprobar');
       expect(board.view(JobPhase.reception).steps[1].action, isNull);
+      // Se lo dijeron en persona: igual puede dejar algo para después.
+      expect(_extras(board, JobPhase.reception),
+          contains(JobStepCode.adjustQuote));
     });
 
     test('no aceptó: queda para retirar', () {
