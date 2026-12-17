@@ -21,7 +21,7 @@
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/models/agent_today.dart",
-      "sha256": "813b4feb0e7272b8ac8a32f11dd126cdb3d1646011f7f0b3dc524954d69f332d"
+      "sha256": "4895ee71c763cd318c3676a8c8955ffb287ba34ec0b98689ac48dc3fc189ceff"
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
