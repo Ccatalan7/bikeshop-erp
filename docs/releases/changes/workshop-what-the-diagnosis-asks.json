@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "id": "workshop-what-the-diagnosis-asks",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El trabajo avisa qué pide el diagnóstico",
+  "summary": "Si el diagnóstico marca algo para cambiar y nadie lo puso, el trabajo lo dice arriba de las líneas. Antes el presupuesto salía sin eso y nadie se enteraba. Avisa y no frena nada.",
+  "items": [
+    "«Elegir» muestra lo que calza con esa bicicleta y hay en stock, con su precio. «Agregar» lo deja puesto.",
+    "En «Hoy», un presupuesto que salió incompleto vuelve a la lista, con lo que le falta y «Completar».",
+    "En la ficha de la bicicleta, lo más urgente que quedó sin hacer va primero. En «Hoy», un trabajo y su tarea van en una sola tarjeta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "41679eee74e6813f983cf9286095f2238b4bd0d231cfe454a3830e525353fe84"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "888f6a13f2c8488c7bb86f069d5858ff7361d15574d58551065f44c7dae00953"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "65aace0af1bcc86655821cce2cee2f549e9aeb171c55077d862634321a3f998c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_pending.dart",
+      "sha256": "0d94f173b8eb58e60256f15e8b59dbb790add236d04f5723d6e615e80eae7c0e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "16fe67d8f02c45712086acbca5363e32645d6e4626f7cf416a27f5ca262270a3"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_pending_work.dart",
+      "sha256": "e05efd2f912179ae9fdfd7ba928153579c0d11f6477462041952ebfead54e1e4"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_diagnosis_gaps.dart",
+      "sha256": "ac57d34823162849025af8662cbe08cf231a69d50fc4f4ee0c99f7dc79680673"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/service_wizard_service.dart",
+      "sha256": "980a6dc196817b9dc214707fa89cd839307dcae4025c6c1999e0f3f6ce81f5ed"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/smart_job_recommendation_service.dart",
+      "sha256": "2cba4fa28a9ef5483bd3efff0591cb9a11f06d81463d7ed43aff50c39ca0c2fe"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_pending_work_block.dart",
+      "sha256": "266cff7b05df17893a6e288dafbc52d6b25b6a8c2b55674d5f3b330c89d4d47d"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/service_wizard_dialog.dart",
+      "sha256": "33961053f67014b73a9644b027efb595ea926f0ef541689937d2c03197a0fccc"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "b1dbbb7133c56f079d33cbe17fddaa9b06ea1f0144e12e641819c0b9324f3c04"
+    },
+    {
+      "path": "supabase/migrations/20261217140000_the_reason_is_what_was_marked.sql",
+      "sha256": "00eb8c5017021ebc492aaccd6271c5864f63809931f116616aba887e88ebf41d"
+    },
+    {
+      "path": "supabase/migrations/20261217150000_a_task_edited_directly.sql",
+      "sha256": "97e2b232a17ae3327d624fc6de92eda19a936815a7873549dd62f6f00ba706aa"
+    },
+    {
+      "path": "supabase/migrations/20261217160000_what_the_diagnosis_asks.sql",
+      "sha256": "3c0065750298296cc56e95727efa617ebaa263c1035646cc80bc168cdb330764"
+    },
+    {
+      "path": "supabase/migrations/20261217170000_the_brake_it_really_has.sql",
+      "sha256": "f320175980626c6656b7b2689c509f5c9d58f07c6b84ca43a3d132b927d0b639"
+    }
+  ]
+}

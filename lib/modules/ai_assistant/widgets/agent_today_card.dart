@@ -215,7 +215,7 @@ class _Row extends StatelessWidget {
       _ => null,
     };
     final messages = agentTodayMessages(item);
-    final pending = agentTodayPendingToTell(item);
+    final lack = agentTodayLack(item);
     final detail = item.ask?.detail ?? item.task?.detail;
     final secondary = line.secondary;
     final busy = handlers.isBusy(item.key);
@@ -246,18 +246,18 @@ class _Row extends StatelessWidget {
                 rule: VinabikeThemeRoles.of(context).hairline,
               ),
             ),
-          if (pending != null)
+          if (lack != null)
             Padding(
               padding: gap,
               child: AgentTodayPendingBox(
-                pending: pending,
+                lack: lack,
                 background: scheme.surfaceContainerLow,
                 foreground: scheme.onSurface,
                 muted: scheme.onSurfaceVariant,
                 touch: touch,
                 onAdd: busy
                     ? null
-                    : () => handlers.onRun(item, agentTodayAddPending, context),
+                    : (button) => handlers.onRun(item, button, context),
               ),
             ),
           if (detail != null)
@@ -470,7 +470,7 @@ class AgentTodayLeadCard extends StatelessWidget {
           fact.text,
     ].join(' · ');
     final messages = agentTodayMessages(item);
-    final pending = agentTodayPendingToTell(item);
+    final lack = agentTodayLack(item);
     final asking = item.kind == AgentTodayKind.questions;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -550,10 +550,10 @@ class AgentTodayLeadCard extends StatelessWidget {
                 rule: Color.lerp(box, muted, 0.22)!,
               ),
             ],
-            if (pending != null) ...[
+            if (lack != null) ...[
               const SizedBox(height: 10),
               AgentTodayPendingBox(
-                pending: pending,
+                lack: lack,
                 limit: 4,
                 background: box,
                 foreground: shell.foreground,
@@ -562,7 +562,7 @@ class AgentTodayLeadCard extends StatelessWidget {
                 touch: handlers.touch,
                 onAdd: handlers.isBusy(item.key)
                     ? null
-                    : () => handlers.onRun(item, agentTodayAddPending, context),
+                    : (button) => handlers.onRun(item, button, context),
               ),
             ],
             for (final step in card.before) _step(context, step, surface),

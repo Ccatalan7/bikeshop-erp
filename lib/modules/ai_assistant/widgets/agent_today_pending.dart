@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
-import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import 'ai_row_button.dart';
 
-/// Lo que quedó sin hacer en la bicicleta que se retira, para contárselo a su
-/// dueño en el mesón: qué, por qué y cuánto cuesta hoy. Si quiere hacerlo
-/// altiro, «Agregar al trabajo».
+/// Lo que le falta a la bicicleta: al retirarla, lo que quedó sin hacer, para
+/// contárselo a su dueño en el mesón; antes, lo que pide el diagnóstico y el
+/// presupuesto no trae. Qué, por qué y cuánto cuesta hoy, y el enlace que lo
+/// agrega.
 class AgentTodayPendingBox extends StatelessWidget {
   const AgentTodayPendingBox({
     super.key,
-    required this.pending,
+    required this.lack,
     required this.background,
     required this.foreground,
     required this.muted,
@@ -21,7 +21,7 @@ class AgentTodayPendingBox extends StatelessWidget {
     this.limit,
   });
 
-  final AgentTodayPending pending;
+  final AgentTodayLack lack;
   final Color background;
   final Color foreground;
   final Color muted;
@@ -29,7 +29,7 @@ class AgentTodayPendingBox extends StatelessWidget {
   /// El color del enlace sobre una superficie que no es la de la página.
   final Color? linkColor;
   final bool touch;
-  final VoidCallback? onAdd;
+  final ValueChanged<AgentTodayButton>? onAdd;
 
   /// Cuántas se ven; nulo, todas. Lo que tiene un motivo anotado viene primero.
   final int? limit;
@@ -37,6 +37,7 @@ class AgentTodayPendingBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const figures = [FontFeature.tabularFigures()];
+    final pending = lack.lines;
     final lines = pending.lines;
     final rest = lines.length - (limit ?? lines.length);
     // Una sola de más se muestra: «y 1 más» ocupa lo mismo.
@@ -45,7 +46,7 @@ class AgentTodayPendingBox extends StatelessWidget {
     return Container(
       key: const ValueKey('agent-today-pending'),
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(13, 10, 13, 4),
+      padding: EdgeInsets.fromLTRB(13, 10, 13, lack.add == null ? 10 : 4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(12),
@@ -55,7 +56,7 @@ class AgentTodayPendingBox extends StatelessWidget {
         children: [
           _Line(
             left: Text(
-              agentTodayPendingTitle(pending),
+              lack.title,
               style: TextStyle(
                 fontSize: 12,
                 height: 1.35,
@@ -63,13 +64,15 @@ class AgentTodayPendingBox extends StatelessWidget {
                 color: muted,
               ),
             ),
-            right: Text(
-              jobStepMoney(pending.total),
-              style: text.copyWith(
-                fontWeight: FontWeight.w700,
-                fontFeatures: figures,
-              ),
-            ),
+            right: pending.total == 0
+                ? null
+                : Text(
+                    jobStepMoney(pending.total),
+                    style: text.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: figures,
+                    ),
+                  ),
           ),
           for (final line in shown) ...[
             const SizedBox(height: 5),
@@ -88,27 +91,31 @@ class AgentTodayPendingBox extends StatelessWidget {
                 ),
                 style: text,
               ),
-              right: Text(
-                jobStepMoney(line.total),
-                style: text.copyWith(color: muted, fontFeatures: figures),
-              ),
+              right: switch (line.total) {
+                final total? => Text(
+                    jobStepMoney(total),
+                    style: text.copyWith(color: muted, fontFeatures: figures),
+                  ),
+                null => null,
+              },
             ),
           ],
           if (rest > 1) ...[
             const SizedBox(height: 5),
             Text('y $rest más', style: text.copyWith(color: muted)),
           ],
-          Transform.translate(
-            // El enlace trae su margen: así su texto parte donde lo demás.
-            offset: const Offset(-AILink.padding, 0),
-            child: AILink(
-              key: const ValueKey('agent-today-add-pending'),
-              label: 'Agregar al trabajo',
-              touch: touch,
-              color: linkColor,
-              onPressed: onAdd,
+          if (lack.add case final add?)
+            Transform.translate(
+              // El enlace trae su margen: así su texto parte donde lo demás.
+              offset: const Offset(-AILink.padding, 0),
+              child: AILink(
+                key: const ValueKey('agent-today-add-pending'),
+                label: add.label,
+                touch: touch,
+                color: linkColor,
+                onPressed: onAdd == null ? null : () => onAdd!(add),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -117,10 +124,10 @@ class AgentTodayPendingBox extends StatelessWidget {
 
 /// Un renglón con su monto a la derecha, todos en la misma línea.
 class _Line extends StatelessWidget {
-  const _Line({required this.left, required this.right});
+  const _Line({required this.left, this.right});
 
   final Widget left;
-  final Widget right;
+  final Widget? right;
 
   @override
   Widget build(BuildContext context) {
@@ -128,8 +135,7 @@ class _Line extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: left),
-        const SizedBox(width: 12),
-        right,
+        if (right case final right?) ...[const SizedBox(width: 12), right],
       ],
     );
   }

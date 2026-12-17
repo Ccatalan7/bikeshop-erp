@@ -19,7 +19,10 @@ enum BikePendingBasis {
   approved('approved'),
 
   /// La encontró el diagnóstico y salió antes de ofrecerla.
-  job('job');
+  job('job'),
+
+  /// Lo pide el diagnóstico y nadie lo puso (20261217160000).
+  sheet('sheet');
 
   const BikePendingBasis(this.code);
 
@@ -33,8 +36,48 @@ enum BikePendingBasis {
   }
 }
 
-/// Un trabajo que le falta a una bicicleta: se sacó de un presupuesto, o el
-/// trabajo se canceló, y nadie lo hizo después.
+/// Lo que el diagnóstico pide y no tiene línea: qué pieza, de qué bici del
+/// trabajo, y cómo se busca lo que la resuelve.
+class BikePendingGap {
+  const BikePendingGap({
+    required this.key,
+    this.jobBikeId,
+    this.search,
+    this.service = false,
+    this.side = 'none',
+  });
+
+  /// `pads:brakes`, `chain:chain`.
+  final String key;
+
+  /// Nulo en un trabajo que todavía no se guarda.
+  final String? jobBikeId;
+
+  /// `patin freno`.
+  final String? search;
+
+  /// Se resuelve con un servicio; en falso, con un repuesto.
+  final bool service;
+
+  /// `front`, `rear`, o `none` si son los dos o no tiene lado.
+  final String side;
+
+  static BikePendingGap? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final key = _text(raw['key']);
+    if (key == null) return null;
+    return BikePendingGap(
+      key: key,
+      jobBikeId: _text(raw['job_bike_id']),
+      search: _text(raw['search']),
+      service: raw['service'] == true,
+      side: _text(raw['side']) ?? 'none',
+    );
+  }
+}
+
+/// Un trabajo que le falta a una bicicleta: se sacó de un presupuesto, el
+/// trabajo se canceló, o lo pidió el diagnóstico, y nadie lo hizo después.
 class BikePendingWork {
   const BikePendingWork({
     required this.itemId,
@@ -54,6 +97,7 @@ class BikePendingWork {
     this.reason,
     this.note,
     this.leftAt,
+    this.gap,
   });
 
   /// La fila que guardó la salida. Nula cuando la línea sigue en un trabajo
@@ -80,17 +124,29 @@ class BikePendingWork {
   final double? offeredUnitPrice;
   final double? total;
 
-  /// Lo que anotó el diagnóstico: `Gastada al 85 %`.
+  /// Lo que marcó el taller en el diagnóstico: `Muy gastada`. Nunca un
+  /// porcentaje: el de la hoja lo pone el formulario, no una medición.
   final String? reason;
 
   /// El motivo que alguien escribió al marcar «No aceptó».
   final String? note;
   final DateTime? leftAt;
 
+  /// Lo pide el diagnóstico y nunca fue una línea: no tiene precio hasta que
+  /// alguien elige con qué se resuelve.
+  final BikePendingGap? gap;
+
   /// La línea como estaba, para volver a ponerla igual.
   final MechanicJobItem line;
 
-  String get key => declinedId ?? itemId;
+  String get key => switch (gap) {
+        final gap? => 'gap:${gap.jobBikeId ?? jobId}:${gap.key}',
+        null => declinedId ?? itemId,
+      };
+
+  /// Nadie se lo ofreció.
+  bool get untold =>
+      basis == BikePendingBasis.job || basis == BikePendingBasis.sheet;
 
   double get amount => total ?? (quantity * unitPrice);
 
@@ -101,9 +157,9 @@ class BikePendingWork {
     final jobId = map['job_id']?.toString() ?? '';
     final name = map['name']?.toString().trim() ?? '';
     final item = map['item'];
-    if (itemId.isEmpty || jobId.isEmpty || name.isEmpty || item is! Map) {
-      return null;
-    }
+    if (jobId.isEmpty || name.isEmpty || item is! Map) return null;
+    final gap = BikePendingGap.fromMap(item['gap']);
+    if (itemId.isEmpty && gap == null) return null;
     final quantity = _amount(map['quantity']) ?? 1;
     final unitPrice = _amount(map['unit_price']) ?? 0;
     return BikePendingWork(
@@ -123,9 +179,15 @@ class BikePendingWork {
       reason: _text(map['reason']),
       note: _text(map['note']),
       leftAt: DateTime.tryParse(map['left_at']?.toString() ?? '')?.toUtc(),
+      gap: gap,
       line: MechanicJobItem.fromJson({
-        ...Map<String, dynamic>.from(item)
-          ..removeWhere((key, _) => _identity.contains(key)),
+        if (gap != null) ...{
+          'product_name': name,
+          'item_type': gap.service ? 'service' : 'product',
+          'location_key': gap.side,
+        } else
+          ...Map<String, dynamic>.from(item)
+            ..removeWhere((key, _) => _identity.contains(key)),
         'quantity': quantity,
         'unit_price': unitPrice,
         'total_price': quantity * unitPrice,
@@ -155,7 +217,7 @@ class BikePendingGroup {
   bool get sameJob => first.sameJob;
 
   /// Nada de esto se le ofreció al cliente: se dice una vez, en el encabezado.
-  bool get untold => items.every((item) => item.basis == BikePendingBasis.job);
+  bool get untold => items.every((item) => item.untold);
 
   /// Lo que falta: sin las que ya se pusieron en el trabajo.
   List<BikePendingWork> without(Set<String> added) => [
@@ -203,7 +265,7 @@ String bikePendingQuantity(double quantity) =>
         ? quantity.toInt().toString()
         : quantity.toString().replaceAll('.', ',');
 
-/// Lo que se sabe de por qué faltaba: `Trasero · Gastada al 85 % · No se
+/// Lo que se sabe de por qué faltaba: `Trasero · Cambio urgente · No se
 /// ofreció`. Lo que iba en el presupuesto no se repite en cada fila, ni con
 /// [untold] lo que ya dice el encabezado.
 String bikePendingFacts(BikePendingWork item, {bool untold = false}) {
@@ -213,7 +275,9 @@ String bikePendingFacts(BikePendingWork item, {bool untold = false}) {
     if (item.reason != null) item.reason!,
     switch (item.basis) {
       BikePendingBasis.declined => item.note ?? 'No aceptó',
-      BikePendingBasis.job => untold ? null : 'No se ofreció',
+      BikePendingBasis.job ||
+      BikePendingBasis.sheet =>
+        untold ? null : 'No se ofreció',
       BikePendingBasis.approved => 'Estaba aprobada',
       BikePendingBasis.sent => null,
     },

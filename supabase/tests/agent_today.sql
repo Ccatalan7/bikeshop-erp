@@ -287,7 +287,7 @@ select is((select string_agg(part, ', ' order by n) from leido),
 select is((select (r->>'resultCount') || ' de ' || (r->>'totalMatches') || ' ' || (r->>'hasMore') from public.assistant_list_today_v1(20) r),
   '20 de 24 true', 'y sabe que hay más');
 select is((select string_agg(regexp_replace(regexp_replace(what, '(viene|quedó de venir) hoy[^·]*[^· ]|(viene|quedó de venir) hoy', 'VISITA'),
-                                            '(hoy|ayer) [0-9:]{5}', 'RECIÉN', 'g'), E'\n' order by n) from leido where n <= 18),
+                                            '(hoy|ayer) [0-9:]{5}|hace 2 días', 'RECIÉN', 'g'), E'\n' order by n) from leido where n <= 18),
 $renglones$Transferir a Proveedor Norte · $84.500
 Responderle a Persona · escribió RECIÉN
 Agregar el caliper · Marca Modelo 4 · PG-H-4 · suma $10.000

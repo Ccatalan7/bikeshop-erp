@@ -357,7 +357,7 @@ void main() {
       'name': 'Cadena',
       'quantity': 1,
       'total': 16000,
-      'reason': 'Gastada al 60 %',
+      'reason': 'Gastada',
       'told': true,
     };
     const wheels = {
@@ -398,7 +398,7 @@ void main() {
             ),
         ],
         [
-          ('Cadena', 'gastada al 60 %'),
+          ('Cadena', 'gastada'),
           ('2 × Centrado de rueda', ''),
           ('Mantención de dirección', 'no se le ofreció'),
         ],
@@ -429,13 +429,147 @@ void main() {
         'from_customer': true,
       }));
       expect(gone.pending, isNotNull);
-      expect(agentTodayPendingToTell(gone), isNull);
-      expect(agentTodayPendingToTell(_item(pickup([chain]))), isNotNull);
+      expect(agentTodayLack(gone), isNull);
+      expect(agentTodayLack(_item(pickup([chain])))?.add?.label,
+          'Agregar al trabajo');
+    });
+
+    test('lo que pidió el diagnóstico y nadie puso va primero y sin precio',
+        () {
+      final item = _item({
+        ...pickup([chain]),
+        'pending': {
+          'count': 1,
+          'total': 16000,
+          'lines': [chain],
+          'asks': [
+            {
+              'name': 'Patines de freno',
+              'detail': 'Adelante',
+              'reason': 'Cambio urgente',
+              'quantity': 1,
+            },
+          ],
+        },
+      });
+      final pending = item.pending!;
+      expect(
+        [
+          for (final line in pending.lines)
+            (line.name, line.total, agentTodayPendingDetail(pending, line)),
+        ],
+        [
+          (
+            'Patines de freno',
+            null,
+            'cambio urgente adelante · no se le ofreció',
+          ),
+          ('Cadena', 16000, 'gastada'),
+        ],
+      );
+      expect(pending.total, 16000);
+      expect(
+        _facts(agentTodayLine(item, now: _now)),
+        r'$52.000 · sin hacer: patines de freno y 1 más · lista desde ayer',
+      );
     });
 
     test('sin nada pendiente, la tarjeta es la de siempre', () {
       expect(_item(pickup(const [])).pending, isNull);
       expect(_facts(_line(pickup(const []))), r'$52.000 · lista desde ayer');
+    });
+  });
+
+  // El presupuesto salió sin los patines que el diagnóstico pedía, con una
+  // tarea aparte que lo decía (2026-12-16).
+  group('lo que pide el diagnóstico y nadie puso', () {
+    Map<String, Object?> row(
+      String kind, {
+      String stage = 'con_cliente',
+      String step = 'wait_answer',
+      String? sent,
+      int count = 1,
+    }) =>
+        {
+          'key': 'job:j1:$kind',
+          'kind': kind,
+          'group': kind == 'job_quote' ? 'first' : 'workshop',
+          'conversation_id': 'c1',
+          'customer': {'name': 'Camila Rojas'},
+          'job': {
+            'id': 'j1',
+            'bike': 'Marca Modelo',
+            'stage': stage,
+            'step': step,
+            'status': 'EN_CURSO',
+            'total': 119000,
+            'since': '2026-12-15T21:00:00Z',
+          },
+          'missing': {
+            if (sent != null) 'sent': sent,
+            'asks': [
+              for (var i = 0; i < count; i++)
+                {
+                  'name': i == 0 ? 'Patines de freno' : 'Cadena',
+                  'detail': i == 0 ? 'Adelante y atrás' : null,
+                  'reason': 'Gastados',
+                  'quantity': 2,
+                },
+            ],
+          },
+        };
+
+    test('el que ya salió vuelve a la lista, para completarlo', () {
+      final item = _item(row('job_quote', sent: '2026-12-15T20:41:00Z'));
+      final line = agentTodayLine(item, now: _now);
+      expect(line.title, 'Presupuesto para Camila');
+      expect(line.label, 'Salió incompleto');
+      expect(
+        _facts(line),
+        r'!falta: patines de freno · Marca Modelo · $119.000 · enviado ayer 17:41',
+      );
+      expect(line.primary?.label, 'Completar');
+      expect(line.primary?.action, AgentTodayAction.addPending);
+      expect(line.secondary?.action, AgentTodayAction.reply);
+    });
+
+    test('el que falta enviar se envía igual: avisa y no frena', () {
+      final line = _line(row('job_quote', step: 'send_quote', count: 2));
+      expect(line.label, 'Falta enviarlo');
+      expect(_facts(line), startsWith('!falta: patines de freno y 1 más'));
+      expect(line.primary?.step, JobStepCode.sendQuote);
+    });
+
+    test('con el trabajo en el taller también lo dice', () {
+      expect(
+        _facts(_line(row('job_workshop', stage: 'taller', step: 'finish'))),
+        contains('!falta: patines de freno'),
+      );
+    });
+
+    test('abierta: de qué lado, sin precio, y dónde se agrega', () {
+      final lack = agentTodayLack(_item(row('job_quote', step: 'send_quote')))!;
+      expect(lack.title, 'El diagnóstico pide, y no está');
+      expect(lack.add?.label, 'Agregar al presupuesto');
+      expect(lack.lines.total, 0);
+      final line = lack.lines.lines.single;
+      expect(agentTodayPendingName(line), 'Patines de freno');
+      expect(agentTodayPendingDetail(lack.lines, line),
+          'gastados adelante y atrás');
+      expect(
+        agentTodayLack(_item(row('job_workshop', stage: 'taller')))!.add?.label,
+        'Agregar al trabajo',
+      );
+      // «Completar», el botón de la fila, ya lleva al mismo lugar.
+      final sent = _item(row('job_quote', sent: '2026-12-15T20:41:00Z'));
+      expect(agentTodayLack(sent)!.add, isNull);
+    });
+
+    test('sin nada que falte, la fila es la de siempre', () {
+      final plain = row('job_quote', step: 'send_quote', count: 0);
+      expect(_item(plain).missing, isNull);
+      expect(agentTodayLack(_item(plain)), isNull);
+      expect(_facts(_line(plain)), r'Marca Modelo · $119.000');
     });
   });
 

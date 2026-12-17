@@ -63,12 +63,12 @@ select r.item->>'kind' as kind, r.item->'data' as data
 
 select is((select data#>'{pending}' from hoy where data#>>'{job,id}' = pg_temp.id(301)::text),
   '{"count": 2, "total": 36000, "lines": [
-     {"name": "Cadena", "quantity": 1, "total": 16000, "reason": "Gastada al 60 %", "told": true},
+     {"name": "Cadena", "quantity": 1, "total": 16000, "reason": "Gastada", "told": true},
      {"name": "Centrado de rueda", "quantity": 2, "total": 20000, "told": true}]}'::jsonb,
   'la tarjeta de retiro trae lo que se sacó, hablado y junto por cosa; primero lo que tiene un motivo');
 select ok((select not data ? 'pending' from hoy where data#>>'{job,id}' = pg_temp.id(302)::text), 'a quien no se le sacó nada, nada');
 select ok((select public.agent_today_line_internal(kind, data, now(), 'America/Santiago') from hoy where data#>>'{job,id}' = pg_temp.id(301)::text)
-    like '%quedó sin hacer: Cadena (Gastada al 60 \%), Centrado de rueda, costaría $36.000', 'el asistente lo lee en la misma fila, y no como deuda');
+    like '%quedó sin hacer: Cadena (Gastada), Centrado de rueda, costaría $36.000', 'el asistente lo lee en la misma fila, y no como deuda');
 select ok((select public.agent_today_line_internal(kind, data, now(), 'America/Santiago') from hoy where data#>>'{job,id}' = pg_temp.id(302)::text)
     not like '%sin hacer%', 'y donde no hay, no lo nombra');
 select is(public.agent_today_line_internal('job_pickup', jsonb_build_object('customer', '{"name": "Persona"}'::jsonb,

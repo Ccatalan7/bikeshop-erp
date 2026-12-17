@@ -7,6 +7,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../services/bike_pending_work.dart';
 import '../services/chat_review_service.dart' show chatReviewMoney;
+import '../services/job_diagnosis_gaps.dart';
 import 'job_line_row.dart';
 
 /// «Ya no corre»: deja de estar pendiente en la bici, con su «Deshacer».
@@ -44,17 +45,56 @@ Future<void> dismissBikePendingWork(
     ));
 }
 
+/// «No hace falta»: el diagnóstico deja de pedirlo, con su «Deshacer».
+Future<void> dismissJobDiagnosisGap(
+  BuildContext context,
+  JobDiagnosisGapController gaps,
+  BikePendingWork item,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final danger = VinabikeThemeRoles.of(context).danger.accent;
+  Future<bool> mark({required bool dismissed}) async {
+    try {
+      await gaps.dismiss(item, dismissed: dismissed);
+      return true;
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(JobDiagnosisGapService.describeError(error)),
+        backgroundColor: danger,
+      ));
+      return false;
+    }
+  }
+
+  if (!await mark(dismissed: true)) return;
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(
+      content: Text('No hace falta · ${item.name}'),
+      action: SnackBarAction(
+        label: 'Deshacer',
+        onPressed: () => unawaited(mark(dismissed: false)),
+      ),
+      persist: false,
+    ));
+}
+
 /// Lo que le falta a la bicicleta: lo que se sacó de un presupuesto, o de un
-/// trabajo que se canceló, y nadie hizo después. Va con las mismas columnas
-/// que las líneas del trabajo, para que el botón, el monto y el menú queden
-/// uno debajo del otro.
+/// trabajo que se canceló, y nadie hizo después; y lo que pide el diagnóstico
+/// y nadie puso. Va con las mismas columnas que las líneas del trabajo, para
+/// que el botón, el monto y el menú queden uno debajo del otro.
 ///
 /// Lo que salió del trabajo que se mira parte cerrado en una sola franja; lo
-/// de antes parte abierto, porque es lo que hay que ofrecer.
+/// demás parte abierto, porque es lo que hay que ofrecer.
 class BikePendingWorkBlock extends StatefulWidget {
   const BikePendingWorkBlock({
     super.key,
     required this.group,
+    this.heading,
+    this.dismissLabel = 'Ya no corre',
+    this.loadOptions,
+    this.onPick,
+    this.onSearch,
     this.onAdd,
     this.onDismiss,
     this.onOpenJob,
@@ -68,10 +108,27 @@ class BikePendingWorkBlock extends StatefulWidget {
 
   final BikePendingGroup group;
 
+  /// `El diagnóstico pide`. Sin él, el encabezado sale del grupo.
+  final String? heading;
+
+  /// Cómo se llama dejar de pedirlo: «Ya no corre», «No hace falta».
+  final String dismissLabel;
+
+  /// Con qué se resuelve lo que pide el diagnóstico. Sin él, esas filas sólo
+  /// se miran.
+  final Future<List<JobDiagnosisOption>> Function(BikePendingWork item)?
+      loadOptions;
+
+  /// Pone en el trabajo lo que se eligió.
+  final void Function(BikePendingWork item, JobDiagnosisOption option)? onPick;
+
+  /// «Buscar otro», en el catálogo.
+  final ValueChanged<BikePendingWork>? onSearch;
+
   /// Pone la línea en el trabajo. Nulo: sólo se mira.
   final ValueChanged<BikePendingWork>? onAdd;
 
-  /// «Ya no corre».
+  /// Deja de pedirlo.
   final ValueChanged<BikePendingWork>? onDismiss;
 
   /// Abre el trabajo de donde salió.
@@ -101,8 +158,14 @@ class BikePendingWorkBlock extends StatefulWidget {
 }
 
 class _BikePendingWorkBlockState extends State<BikePendingWorkBlock> {
-  late bool _open = widget.initiallyOpen ?? !widget.group.sameJob;
+  late bool _open = widget.initiallyOpen ??
+      (!widget.group.sameJob || widget.group.first.gap != null);
   bool _all = false;
+
+  /// De cuál se está eligiendo con qué resolverla.
+  String? _choosing;
+
+  bool get _chooses => widget.loadOptions != null && widget.onPick != null;
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +185,12 @@ class _BikePendingWorkBlockState extends State<BikePendingWorkBlock> {
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(12),
+      ),
+      // Encima: una fila con fondo propio taparía el borde en las esquinas. El
+      // punto que ocupa se deja aparte, para seguir en las columnas de la tabla.
+      padding: const EdgeInsets.all(1),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -130,33 +199,60 @@ class _BikePendingWorkBlockState extends State<BikePendingWorkBlock> {
         children: [
           _Header(
             group: widget.group,
+            heading: widget.heading,
             addedKeys: widget.addedKeys,
             open: _open,
             compact: widget.compact,
             now: widget.now,
             onToggle: () => setState(() => _open = !_open),
           ),
-          for (final item in shown)
+          for (final item in shown) ...[
             _Row(
               key: ValueKey('bike-pending-line-${item.key}'),
               item: item,
+              // El encabezado «El diagnóstico pide» ya dice que no se ofreció.
               untold: widget.group.untold,
               compact: widget.compact,
               added: widget.addedKeys.contains(item.key),
               busy: widget.busyKeys.contains(item.key),
-              onAdd: widget.onAdd == null ||
-                      !widget.enabled ||
-                      widget.busyKeys.contains(item.key)
+              choosing: _choosing == item.key,
+              onAdd: !widget.enabled || widget.busyKeys.contains(item.key)
                   ? null
-                  : () => widget.onAdd!(item),
-              showAdd: widget.onAdd != null,
+                  : item.gap != null
+                      ? () => setState(() =>
+                          _choosing = _choosing == item.key ? null : item.key)
+                      : widget.onAdd == null
+                          ? null
+                          : () => widget.onAdd!(item),
+              showAdd: item.gap != null ? _chooses : widget.onAdd != null,
               onOpenJob: widget.onOpenJob == null || item.sameJob
                   ? null
                   : () => widget.onOpenJob!(item),
-              onDismiss: widget.onDismiss == null
+              dismissLabel: widget.dismissLabel,
+              // Lo de un trabajo sin guardar todavía no se puede descartar.
+              onDismiss: widget.onDismiss == null ||
+                      (item.gap != null && item.gap!.jobBikeId == null)
                   ? null
                   : () => widget.onDismiss!(item),
             ),
+            if (_chooses &&
+                _choosing == item.key &&
+                !widget.addedKeys.contains(item.key))
+              _Options(
+                key: ValueKey('bike-pending-options-${item.key}'),
+                item: item,
+                compact: widget.compact,
+                busy: widget.busyKeys.contains(item.key),
+                load: () => widget.loadOptions!(item),
+                onPick: (option) => widget.onPick!(item, option),
+                onSearch: widget.onSearch == null
+                    ? null
+                    : () {
+                        setState(() => _choosing = null);
+                        widget.onSearch!(item);
+                      },
+              ),
+          ],
           if (_open && !_all && rest > 1)
             _MoreRow(
               count: rest,
@@ -176,10 +272,12 @@ class _Header extends StatelessWidget {
     required this.open,
     required this.compact,
     required this.onToggle,
+    this.heading,
     this.now,
   });
 
   final BikePendingGroup group;
+  final String? heading;
   final Set<String> addedKeys;
   final bool open;
   final bool compact;
@@ -190,13 +288,19 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final heading = bikePendingHeading(group, now: now);
+    final heading = this.heading ?? bikePendingHeading(group, now: now);
+    // «El diagnóstico pide» ya dice que nadie lo ofreció.
+    final untold = this.heading == null && group.untold;
     // Cuenta lo que falta: la que ya se puso se suma arriba, en el trabajo.
     final left = group.without(addedKeys);
     final count = left.length;
+    final known = BikePendingGroup.amountOf(left);
+    // Lo que pide el diagnóstico no tiene precio hasta que se elige.
     final amount = count == 0
         ? 'Agregado'
-        : chatReviewMoney(BikePendingGroup.amountOf(left));
+        : known == 0
+            ? ''
+            : chatReviewMoney(known);
     final jobNumber = group.sameJob ? null : group.first.jobNumber;
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
@@ -215,7 +319,7 @@ class _Header extends StatelessWidget {
           TextSpan(
             text: [
               if (count > 0) '$count',
-              if (group.untold) 'no se ofreció',
+              if (untold) 'no se ofreció',
               if (jobNumber != null) jobNumber,
             ].map((fact) => '  ·  $fact').join(),
             style: muted,
@@ -232,8 +336,8 @@ class _Header extends StatelessWidget {
       label: [
         heading,
         if (count > 0) '$count ${count == 1 ? 'línea' : 'líneas'}',
-        if (group.untold) 'no se ofreció',
-        amount,
+        if (untold) 'no se ofreció',
+        if (amount.isNotEmpty) amount,
       ].join(', '),
       child: Material(
         color: scheme.surfaceContainerLow,
@@ -286,12 +390,18 @@ class _Row extends StatelessWidget {
     required this.added,
     required this.busy,
     required this.showAdd,
+    this.choosing = false,
+    this.dismissLabel = 'Ya no corre',
     this.onAdd,
     this.onOpenJob,
     this.onDismiss,
   });
 
   final BikePendingWork item;
+
+  /// Se está eligiendo con qué resolverla.
+  final bool choosing;
+  final String dismissLabel;
 
   /// El encabezado ya dice que nada de esto se ofreció.
   final bool untold;
@@ -309,8 +419,9 @@ class _Row extends StatelessWidget {
     final scheme = theme.colorScheme;
     final service = item.line.itemType == 'service';
     final facts = bikePendingFacts(item, untold: untold);
+    final priced = item.gap == null;
     final price = bikePendingPrice(item);
-    final total = chatReviewMoney(item.amount);
+    final total = priced ? chatReviewMoney(item.amount) : '';
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -318,8 +429,8 @@ class _Row extends StatelessWidget {
     // En el teléfono el monto va debajo del nombre; en la tabla, en su
     // columna, y abajo sólo «2 × $22.000».
     final below = [
-      if (compact) item.quantity == 1 ? total : '$price · $total',
-      if (!compact && item.quantity != 1) price,
+      if (compact && priced) item.quantity == 1 ? total : '$price · $total',
+      if (!compact && priced && item.quantity != 1) price,
       if (facts.isNotEmpty) facts,
     ].join(' · ');
     final body = Column(
@@ -341,18 +452,25 @@ class _Row extends StatelessWidget {
         ],
       ],
     );
+    final label = added
+        ? 'Agregado'
+        : priced
+            ? 'Agregar'
+            : choosing
+                ? 'Cerrar'
+                : 'Elegir';
     final button = !showAdd
         ? null
         : SizedBox(
             width: BikePendingWorkBlock.buttonWidth,
             child: VbButton(
               key: ValueKey('bike-pending-add-${item.key}'),
-              label: added ? 'Agregado' : 'Agregar',
+              label: label,
               variant: VbButtonVariant.secondary,
               density: compact ? VbDensity.touch : VbDensity.compact,
               expand: true,
               busy: busy,
-              semanticLabel: '${added ? 'Agregado' : 'Agregar'}: ${item.name}',
+              semanticLabel: '$label: ${item.name}',
               onPressed: added ? null : onAdd,
             ),
           );
@@ -366,16 +484,18 @@ class _Row extends StatelessWidget {
       if (onDismiss != null)
         (
           key: 'bike-pending-dismiss-${item.key}',
-          label: 'Ya no corre',
+          label: dismissLabel,
           run: onDismiss!,
         ),
     ];
     final menu = SizedBox(
-      width: actions.isEmpty && compact
-          ? 10
-          : compact
-              ? 48
-              : JobLineRow.menuWidth,
+      // Con un botón, su lugar se guarda aunque no haya menú: los botones van
+      // en una sola columna.
+      width: !compact
+          ? JobLineRow.menuWidth
+          : actions.isEmpty && button == null
+              ? 10
+              : 48,
       child: actions.isEmpty
           ? null
           : Align(
@@ -385,8 +505,11 @@ class _Row extends StatelessWidget {
     );
     return Semantics(
       container: true,
-      label: [item.name, if (below.isNotEmpty) below, if (!compact) total]
-          .join(', '),
+      label: [
+        item.name,
+        if (below.isNotEmpty) below,
+        if (!compact && priced) total,
+      ].join(', '),
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: scheme.outlineVariant)),
@@ -435,6 +558,198 @@ class _Row extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Lo que hay para resolver lo que pide el diagnóstico, en las mismas
+/// columnas: «Agregar» y el monto por las piezas que faltan.
+class _Options extends StatefulWidget {
+  const _Options({
+    super.key,
+    required this.item,
+    required this.compact,
+    required this.busy,
+    required this.load,
+    required this.onPick,
+    this.onSearch,
+  });
+
+  final BikePendingWork item;
+  final bool compact;
+  final bool busy;
+  final Future<List<JobDiagnosisOption>> Function() load;
+  final ValueChanged<JobDiagnosisOption> onPick;
+  final VoidCallback? onSearch;
+
+  @override
+  State<_Options> createState() => _OptionsState();
+}
+
+class _OptionsState extends State<_Options> {
+  List<JobDiagnosisOption>? _options;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    List<JobDiagnosisOption>? options;
+    try {
+      options = await widget.load();
+    } catch (error) {
+      debugPrint('Could not read the options of a diagnosis gap: $error');
+    }
+    if (!mounted) return;
+    setState(() {
+      _options = options;
+      _failed = options == null;
+    });
+  }
+
+  void _retry() {
+    setState(() => _failed = false);
+    unawaited(_load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final compact = widget.compact;
+    final quantity = widget.item.quantity;
+    final options = _options;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final left = compact ? 14.0 : 16 + JobLineRow.thumbSize + 14;
+
+    Widget option(JobDiagnosisOption option) {
+      final total = chatReviewMoney(option.price * quantity);
+      final facts = [
+        if (quantity != 1)
+          '${bikePendingQuantity(quantity)} × ${chatReviewMoney(option.price)}',
+        if (compact) total,
+        if (option.stock case final stock?)
+          switch (stock) {
+            <= 0 => 'sin stock',
+            1 => 'queda 1',
+            _ => 'quedan $stock',
+          },
+      ].join(' · ');
+      return Semantics(
+        key: ValueKey('bike-pending-option-${option.productId}'),
+        container: true,
+        label: [option.name, if (facts.isNotEmpty) facts, if (!compact) total]
+            .join(', '),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(left, 6, compact ? 4 : 8, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      option.name,
+                      maxLines: compact ? 3 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: scheme.onSurface),
+                    ),
+                    if (facts.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(facts, style: muted),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: BikePendingWorkBlock.buttonWidth,
+                child: VbButton(
+                  key: ValueKey('bike-pending-pick-${option.productId}'),
+                  label: 'Agregar',
+                  variant: VbButtonVariant.secondary,
+                  density: compact ? VbDensity.touch : VbDensity.compact,
+                  expand: true,
+                  semanticLabel: 'Agregar: ${option.name}',
+                  onPressed: widget.busy ? null : () => widget.onPick(option),
+                ),
+              ),
+              if (!compact)
+                SizedBox(
+                  width: JobLineRow.totalWidth,
+                  child: Text(
+                    total,
+                    textAlign: TextAlign.right,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              // El lugar de los tres puntos de arriba: los botones, en una
+              // sola columna.
+              SizedBox(width: compact ? 48 : JobLineRow.menuWidth),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget link(String key, String label, VoidCallback onTap) => InkWell(
+          key: ValueKey(key),
+          onTap: onTap,
+          child: SizedBox(
+            height: compact ? 48 : 40,
+            child: Padding(
+              padding: EdgeInsets.only(left: left),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    return ColoredBox(
+      color: scheme.surfaceContainerLowest,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (options == null && !_failed)
+            const LinearProgressIndicator(minHeight: 2),
+          for (final item in options ?? const <JobDiagnosisOption>[])
+            option(item),
+          if (_failed || (options?.isEmpty ?? false))
+            Padding(
+              padding: EdgeInsets.fromLTRB(left, 10, 14, 4),
+              child: Text(
+                _failed
+                    ? 'No se pudo leer el catálogo'
+                    : 'Sin opciones en el catálogo',
+                style: muted,
+              ),
+            ),
+          if (_failed) link('bike-pending-retry', 'Reintentar', _retry),
+          if ((_failed || options != null) && widget.onSearch != null)
+            link('bike-pending-search', 'Buscar otro', widget.onSearch!),
+        ],
       ),
     );
   }

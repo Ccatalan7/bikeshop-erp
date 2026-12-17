@@ -160,8 +160,8 @@ void main() {
       expect(bikePendingFacts(_work(_row())), '');
       expect(
         bikePendingFacts(
-            _work(_row(detail: 'Trasero', reason: 'Gastada al 85 %'))),
-        'Trasero · Gastada al 85 %',
+            _work(_row(detail: 'Trasero', reason: 'Cambio urgente'))),
+        'Trasero · Cambio urgente',
       );
       expect(
         bikePendingFacts(_work(_row(basis: 'job', reason: 'Con juego'))),

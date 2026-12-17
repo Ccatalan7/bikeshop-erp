@@ -2047,6 +2047,22 @@ texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney
 
 ### Cerrado
 
+- 2026-12-17 · Se mostraba una medida que nadie tomó. «Gastada al 60 %» parecía un
+  calibre y era el número que el formulario guarda cuando alguien marca «Desgastada».
+  → El motivo va en palabras (`20261217140000`, Master Schema «El desgaste se dice en
+  palabras»). Antes de mostrar una cifra de la hoja hay que mirar quién la escribe.
+- 2026-12-17 · Corregir el título, el detalle, la fecha o la prioridad de una tarea
+  por la base fallaba siempre con «malformed array literal», y sólo el camino de la app
+  funcionaba, porque pasa por otra función. `v_fields || 'title'` junta un arreglo con un
+  texto sin tipo, y Postgres lee el texto como otro arreglo. → `array_append`
+  (`20261217150000`, `supabase/tests/a_task_edited_directly.sql`).
+- 2026-12-17 · Una prueba de la base fallaba sólo pasada la medianoche de Chile: pedía
+  «ayer» y a esa hora el texto correcto es «hace 2 días» (`agent_today.sql`). Una prueba
+  con «hace 26 horas» acepta los dos días en que puede caer.
+- 2026-12-17 · La línea de un servicio guiado decía «Interfaz del eje: unknown». La
+  respuesta llega de la ficha de la bici, que guarda `unknown` donde nadie ha mirado, y
+  valores que la pregunta ya no ofrece. → Lo que no se sabe no se escribe, y lo demás va
+  con su nombre (`ServiceWizardService.isUnanswered` y `resolveLabel`).
 - 2026-12-17 · Con un trabajo o una compra a medio escribir, achicar la ventana o
   girar una tableta abría «¿Salir sin guardar?» sin que nadie se fuera, y en la app
   de prueba la página dejaba de responder. Al cambiar de escritorio a teléfono el

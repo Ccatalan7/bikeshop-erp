@@ -409,64 +409,84 @@ class AgentTodaySaid {
   }
 }
 
-/// Algo que le falta a la bicicleta que se retira.
+/// Algo que le falta a la bicicleta.
 @immutable
 class AgentTodayPendingLine {
   const AgentTodayPendingLine({
     required this.name,
     this.quantity = 1,
-    this.total = 0,
+    this.total,
     this.reason,
+    this.detail,
     this.told = true,
   });
 
   final String name;
   final double quantity;
-  final double total;
 
-  /// Lo que anotó el diagnóstico: `Gastada al 60 %`.
+  /// Nulo en lo que pide el diagnóstico: no tiene precio hasta que alguien
+  /// elige con qué se resuelve.
+  final double? total;
+
+  /// Lo que marcó el taller en el diagnóstico: `Gastada`.
   final String? reason;
+
+  /// De qué lado: `Adelante y atrás`.
+  final String? detail;
 
   /// Iba en el presupuesto. En falso, nadie se lo ofreció.
   final bool told;
 
-  static AgentTodayPendingLine? fromMap(Object? raw) {
+  /// [asked]: lo pide el diagnóstico y nadie lo puso ni lo ofreció.
+  static AgentTodayPendingLine? fromMap(Object? raw, {bool asked = false}) {
     if (raw is! Map) return null;
     final name = _text(raw['name']);
     if (name == null) return null;
     return AgentTodayPendingLine(
       name: name,
-      quantity: _number(raw['quantity']) ?? 1,
-      total: _number(raw['total']) ?? 0,
+      // Los dos frenos ya los dice el detalle.
+      quantity: asked ? 1 : _number(raw['quantity']) ?? 1,
+      total: asked ? null : _number(raw['total']),
       reason: _text(raw['reason']),
-      told: raw['told'] != false,
+      detail: _text(raw['detail']),
+      told: !asked && raw['told'] != false,
     );
   }
 }
 
-/// Lo que quedó sin hacer en la bicicleta que se retira, con lo que tiene un
-/// motivo anotado primero (20261217120000). El momento de contarlo es ése: la
-/// mayoría no vuelve pronto.
+/// Lo que le falta a la bicicleta: al retirarla, lo que quedó sin hacer
+/// (20261217120000); antes, lo que pide el diagnóstico y el presupuesto no
+/// trae (20261217160000). Lo que pide el diagnóstico va primero, y después lo
+/// que tiene un motivo anotado.
 @immutable
 class AgentTodayPending {
-  const AgentTodayPending(this.lines);
+  const AgentTodayPending(this.lines, {this.sentAt});
 
   final List<AgentTodayPendingLine> lines;
 
-  double get total => lines.fold(0, (sum, line) => sum + line.total);
+  /// El presupuesto salió así, sin eso.
+  final DateTime? sentAt;
+
+  double get total => lines.fold(0, (sum, line) => sum + (line.total ?? 0));
 
   /// Nada de esto se le ofreció.
   bool get untold => lines.every((line) => !line.told);
 
   static AgentTodayPending? fromMap(Object? raw) {
     if (raw is! Map) return null;
-    final list = raw['lines'];
     final lines = [
-      if (list is List)
+      if (raw['asks'] case final List list)
+        for (final entry in list)
+          if (AgentTodayPendingLine.fromMap(entry, asked: true)
+              case final line?)
+            line,
+      if (raw['lines'] case final List list)
         for (final entry in list)
           if (AgentTodayPendingLine.fromMap(entry) case final line?) line,
     ];
-    return lines.isEmpty ? null : AgentTodayPending(lines);
+    return lines.isEmpty
+        ? null
+        : AgentTodayPending(lines, sentAt: _instant(raw['sent']));
   }
 }
 
@@ -712,6 +732,7 @@ class AgentTodayItem {
     this.said,
     this.ask,
     this.pending,
+    this.missing,
     this.order,
     this.web,
     this.task,
@@ -746,6 +767,9 @@ class AgentTodayItem {
 
   /// Lo que le falta a la bicicleta que se retira.
   final AgentTodayPending? pending;
+
+  /// Lo que pide el diagnóstico de un trabajo en curso y nadie puso.
+  final AgentTodayPending? missing;
   final AgentTodayOrder? order;
   final AgentTodayWeb? web;
   final AgentTodayTask? task;
@@ -809,6 +833,7 @@ class AgentTodayItem {
       said: AgentTodaySaid.fromMap(raw['said']),
       ask: AgentTodayAsk.fromMap(raw['ask']),
       pending: AgentTodayPending.fromMap(raw['pending']),
+      missing: AgentTodayPending.fromMap(raw['missing']),
       order: AgentTodayOrder.fromMap(raw['order']),
       web: AgentTodayWeb.fromMap(raw['web']),
       task: AgentTodayTask.fromMap(raw['task']),

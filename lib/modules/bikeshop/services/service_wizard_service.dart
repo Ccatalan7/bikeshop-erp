@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/bottom_bracket_canonical_data.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/diagnosis_field_definitions.dart';
 import '../config/drivetrain_canonical_data.dart';
@@ -358,6 +359,11 @@ class ServiceWizardService {
     return Map<String, dynamic>.from(answers);
   }
 
+  /// Sin nada que escribir en la línea. `unknown` llega de la ficha de la bici:
+  /// nadie lo ha mirado.
+  static bool isUnanswered(Object? value) =>
+      value == null || value == 'unknown' || value.toString().isEmpty;
+
   /// Generate a human-readable summary from wizard answers + questions.
   /// Resolves raw option values to their human-readable labels.
   static String buildSummary(
@@ -367,7 +373,7 @@ class ServiceWizardService {
     final parts = <String>[];
     for (final q in questions) {
       final val = answers[q.key];
-      if (val == null || val.toString().isEmpty) continue;
+      if (isUnanswered(val)) continue;
 
       if (val is bool) {
         parts.add('${q.label}: ${val ? "Sí" : "No"}');
@@ -430,6 +436,11 @@ class ServiceWizardService {
       case 'chain_wear':
       case 'cable_condition':
         return resolveDrivetrainAnswerLabel(q.key, rawValue) ?? rawValue;
+      // La ficha puede traer un valor que la pregunta ya no ofrece.
+      case 'bottom_bracket_family':
+        return bottomBracketFamilyLabel(rawValue) ?? rawValue;
+      case 'spindle_interface':
+        return bottomBracketSpindleInterfaceLabel(rawValue) ?? rawValue;
       default:
         final definition = diagnosisFieldDefinitionForKey(q.key);
         if (definition != null) {

@@ -271,7 +271,7 @@ insert into public.mechanic_job_bikes (id, tenant_id, job_id, bike_id, diagnosis
      "front_brake": {"pad_wear_percent": 20}, "rear_brake": {"pad_wear_percent": 90, "pad_contamination_status": "ok"}}')
 on conflict (job_id, bike_id) do update set diagnosis_sheet_data = excluded.diagnosis_sheet_data;
 select is((select string_agg(name || ': ' || reason, ', ' order by name) from public.bike_pending_work_v1(array[pg_temp.id(43)])),
-  'Cadena plateada: Gastada al 85 %, Limpieza general: Transmisión sucia, Pastillas descontinuadas: Gastadas al 90 % atrás', 'cada línea con lo suyo');
+  'Cadena plateada: Muy gastada, Limpieza general: Transmisión sucia, Pastillas descontinuadas: Cambio urgente atrás', 'cada línea con lo suyo');
 select is(public.job_line_sheet_reason_internal('brakes', 'Componentes / Frenos / Rotores', false, 'none',
     '{"front_brake": {"pad_wear_percent": 90, "rotor_thickness_mm": "1.49"}, "rear_brake": {"pad_wear_percent": 90}}'),
   'Delgado, 1,49 mm adelante', 'un disco no está gastado porque lo estén sus pastillas');
@@ -281,8 +281,21 @@ select is(public.job_line_sheet_reason_internal('hubs', 'Servicio / Ruedas', tru
 select is(public.job_line_sheet_reason_internal('hubs', 'Servicio / Ruedas', true, 'rear',
     '{"front_wheel": {"hub_bearing_condition": "play"}, "rear_wheel": {"hub_bearing_condition": "ok"}}'),
   null, 'y la trasera no hereda lo de la delantera');
-select is(public.job_line_sheet_reason_internal('chain', 'Componentes / Transmisión / Cadenas', false, 'none', '{"drivetrain": {"chain_wear_percent": 0.55}}'),
-  null, 'una medida de elongación no es un desgaste de medio por ciento');
+-- El formulario guarda 60 cuando alguien elige «Desgastada»: nadie midió un 60 %.
+select is((select string_agg(v.piece || ' ' || v.worn || ': ' || coalesce(public.job_sheet_piece_reason_internal(v.piece, jsonb_build_object(v.key, v.worn)), '—'), ', ' order by v.n)
+    from (values (1, 'pads', 'pad_wear_percent', 25.0), (2, 'pads', 'pad_wear_percent', 60), (3, 'pads', 'pad_wear_percent', 90),
+                 (4, 'chain', 'chain_wear_percent', 10), (5, 'chain', 'chain_wear_percent', 0.55), (6, 'chain', 'chain_wear_percent', 60),
+                 (7, 'chain', 'chain_wear_percent', 85)) v(n, piece, key, worn)),
+  'pads 25.0: —, pads 60: Gastadas, pads 90: Cambio urgente, chain 10: —, chain 0.55: Gastada, chain 60: Gastada, chain 85: Muy gastada',
+  'el desgaste se dice en palabras, con los cortes del formulario');
+select is((select string_agg(coalesce(public.job_sheet_piece_reason_internal(v.piece, v.seen::jsonb), '—'), ', ' order by v.n)
+    from (values (1, 'pads', '{"pad_wear_percent": 60, "pad_contamination_status": "replace"}'), (2, 'wheel', '{"spoke_condition": "broken", "rim_condition": "attention"}'),
+                 (3, 'cables', '{"cable_condition": "replace"}'), (4, 'derailleur', '{"rear_derailleur_condition": "replace"}'),
+                 (5, 'fork', '{"fork_condition": "leaking"}'), (6, 'bearing', '{"headset_noise_status": "clicking"}'),
+                 (7, 'bearing', '{"headset_bearing_condition": "play", "headset_noise_status": "clicking"}'),
+                 (8, 'sprockets', '{"cassette_condition": "attention"}'), (9, 'rotor', '{"rotor_thickness_mm": "1.49"}')) v(n, piece, seen)),
+  'Para cambiar, Rayo cortado, Piolas para cambiar, Para cambiar, Con fuga, Suena, Con juego, —, Delgado, 1,49 mm',
+  'cada estado malo de la hoja dice algo, y lo que se mide, su medida');
 
 select is((select string_agg(public.job_line_short_name_internal(v.service, v.path, v.name), ' | ' order by v.n)
     from (values (1, false, 'Componentes / Transmisión / Cadenas', 'CADENA 1/2 X 3/32 116 E 6 VEL'),

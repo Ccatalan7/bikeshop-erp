@@ -154,6 +154,10 @@ const _write = AgentTodayButton('Escribirle', AgentTodayAction.reply);
 const agentTodayAddPending =
     AgentTodayButton('Agregar al trabajo', AgentTodayAction.addPending);
 
+/// Lo mismo mientras todavía es un presupuesto.
+const agentTodayAddToQuote =
+    AgentTodayButton('Agregar al presupuesto', AgentTodayAction.addPending);
+
 /// [inCard]: la fila va debajo de otra del mismo trabajo, que ya dice de quién
 /// es.
 AgentTodayLine agentTodayLine(
@@ -271,20 +275,31 @@ AgentTodayLine agentTodayLine(
       final sends =
           step == JobStepCode.sendQuote || step == JobStepCode.resendQuote;
       final due = item.ask?.due;
+      // Ya salió, sin algo que pide el diagnóstico.
+      final sentAt = item.missing?.sentAt;
       return AgentTodayLine(
         icon: Icons.description_outlined,
         title: 'Presupuesto para ${who ?? person}',
         heading: 'Presupuesto para ${who ?? person}',
-        label: sends ? 'Falta enviarlo' : 'Falta armarlo',
+        label: sentAt != null
+            ? 'Salió incompleto'
+            : sends
+                ? 'Falta enviarlo'
+                : 'Falta armarlo',
         facts: [
+          if (item.missing case final missing?) _missingFact(missing),
           if (bike != null) AgentTodayFact(bike),
           if ((job?.total ?? 0) > 0)
             AgentTodayFact(jobStepMoney(job!.total), money: true),
+          if (sentAt != null)
+            AgentTodayFact('enviado ${agentTodayWhen(sentAt, now: now)}'),
           if (due != null) AgentTodayFact(_dueDay(due, now), urgent: true),
         ],
         money: (job?.total ?? 0) > 0 ? job!.total : null,
-        primary: _jobStep(sends ? step! : JobStepCode.prepareQuote),
-        secondary: _openJob,
+        primary: sentAt != null
+            ? const AgentTodayButton('Completar', AgentTodayAction.addPending)
+            : _jobStep(sends ? step! : JobStepCode.prepareQuote),
+        secondary: sentAt != null && canReply ? _write : _openJob,
       );
 
     case AgentTodayKind.jobPickup:
@@ -379,6 +394,7 @@ AgentTodayLine agentTodayLine(
             AgentTodayFact(
                 '${_lower(status)} ${agentTodaySince(since, now: now)}',
                 urgent: paused),
+          if (item.missing case final missing?) _missingFact(missing),
           if (diagnose && since != null)
             AgentTodayFact('llegó ${agentTodaySince(since, now: now)}'),
           if ((job?.total ?? 0) > 0)
@@ -417,6 +433,7 @@ AgentTodayLine agentTodayLine(
           AgentTodayFact(job?.since == null
               ? 'presupuesto sin respuesta'
               : 'sin respuesta ${agentTodaySince(job!.since!, now: now)}'),
+          if (item.missing case final missing?) _missingFact(missing),
           if ((job?.total ?? 0) > 0)
             AgentTodayFact(jobStepMoney(job!.total), money: true),
         ],
@@ -434,6 +451,7 @@ AgentTodayLine agentTodayLine(
           AgentTodayFact(job?.since == null
               ? 'cotización sin cerrar'
               : 'cotización abierta ${agentTodaySince(job!.since!, now: now)}'),
+          if (item.missing case final missing?) _missingFact(missing),
         ],
         primary: _openJob,
       );
@@ -820,10 +838,18 @@ AgentTodayChange? _change(AgentTodayItem item) {
 
 /// `sin hacer: cadena y 2 más`. Nunca «pendiente» con su monto: al lado de lo
 /// que se cobra se lee como deuda.
-String agentTodayPendingFact(AgentTodayPending pending) {
+String agentTodayPendingFact(AgentTodayPending pending) =>
+    _named(pending.untold ? 'sin ofrecer:' : 'sin hacer:', pending);
+
+/// `falta: patines de freno`: lo pide el diagnóstico y nadie lo puso. Abierta,
+/// la fila lo muestra entero.
+AgentTodayFact _missingFact(AgentTodayPending missing) =>
+    AgentTodayFact(_named('falta:', missing), urgent: true, inBody: true);
+
+String _named(String lead, AgentTodayPending pending) {
   final rest = pending.lines.length - 1;
   return _join([
-    pending.untold ? 'sin ofrecer:' : 'sin hacer:',
+    lead,
     _lower(pending.lines.first.name),
     if (rest > 0) 'y $rest más',
   ], gap: ' ');
@@ -844,19 +870,56 @@ String agentTodayPendingName(AgentTodayPendingLine line) {
   return '$count × ${line.name}';
 }
 
-/// Por qué, y si nadie se lo ofreció: `gastada al 60 % · no se le ofreció`.
+/// Por qué, y si nadie se lo ofreció: `gastada · no se le ofreció`,
+/// `gastados adelante y atrás`.
 String agentTodayPendingDetail(
   AgentTodayPending pending,
   AgentTodayPendingLine line,
 ) =>
     _join([
-      if (line.reason case final reason?) _lower(reason),
+      if (line.reason case final reason?)
+        _join([
+          _lower(reason),
+          if (line.detail case final detail?) _lower(detail),
+        ], gap: ' '),
       if (!line.told && !pending.untold) 'no se le ofreció',
     ]);
 
-/// Lo que se le cuenta a quien retira. Quien ya se la llevó no está en el mesón.
-AgentTodayPending? agentTodayPendingToTell(AgentTodayItem item) =>
-    item.said?.step == JobStepCode.deliver ? null : item.pending;
+/// Lo que le falta a la bici de una fila, con su encabezado y su enlace.
+@immutable
+class AgentTodayLack {
+  const AgentTodayLack(this.lines, {required this.title, this.add});
+
+  final AgentTodayPending lines;
+  final String title;
+
+  /// Nulo si el botón de la fila ya lleva a agregarlo.
+  final AgentTodayButton? add;
+}
+
+/// Al retirar, lo que quedó sin hacer: quien ya se la llevó no está en el
+/// mesón. Antes, lo que pide el diagnóstico y nadie puso.
+AgentTodayLack? agentTodayLack(AgentTodayItem item) {
+  if (item.missing case final missing?) {
+    final stage = item.job?.stage;
+    return AgentTodayLack(
+      missing,
+      title: 'El diagnóstico pide, y no está',
+      add: item.kind == AgentTodayKind.jobQuote && missing.sentAt != null
+          ? null
+          : stage == 'recepcion' || stage == 'con_cliente'
+              ? agentTodayAddToQuote
+              : agentTodayAddPending,
+    );
+  }
+  final pending = item.pending;
+  if (pending == null || item.said?.step == JobStepCode.deliver) return null;
+  return AgentTodayLack(
+    pending,
+    title: agentTodayPendingTitle(pending),
+    add: agentTodayAddPending,
+  );
+}
 
 /// Lo que se dijo en el chat, para leerlo antes de apretar: los mensajes que
 /// sostienen lo que leyó Claude; si no leyó nada, lo que escribió quien viene o

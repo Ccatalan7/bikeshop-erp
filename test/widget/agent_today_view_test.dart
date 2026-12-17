@@ -541,7 +541,7 @@ void main() {
                   'quantity': i == 2 ? 2 : 1,
                   'total': 1000 * i,
                   'told': told,
-                  if (i == 1) 'reason': 'Gastada al 60 %',
+                  if (i == 1) 'reason': 'Gastada',
                 },
             ],
           },
@@ -572,7 +572,7 @@ void main() {
       expect(inBox(find.text('Quedó sin hacer')), findsOneWidget);
       expect(inBox(find.text(r'$6.000')), findsOneWidget);
       expect(
-        inBox(find.text('Cadena · gastada al 60 %', findRichText: true)),
+        inBox(find.text('Cadena · gastada', findRichText: true)),
         findsOneWidget,
       );
       expect(
@@ -621,6 +621,47 @@ void main() {
         find.descendant(of: lead, matching: find.text('Cobrar')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('lo que pide el diagnóstico no inventa un precio',
+        (tester) async {
+      now = DateTime.utc(2026, 12, 16, 19, 40);
+      service.items = [
+        {
+          ...FakeAgentTodayService.defaultItems()
+              .firstWhere((item) => item['kind'] == 'job_pickup'),
+          'kind': 'job_quote',
+          'group': 'first',
+          'missing': {
+            'sent': '2026-12-15T20:41:00Z',
+            'asks': [
+              {
+                'name': 'Patines de freno',
+                'detail': 'Adelante y atrás',
+                'reason': 'Gastados',
+                'quantity': 2,
+              },
+            ],
+          },
+        },
+      ];
+      await pump(tester);
+      expect(
+          inBox(find.text('El diagnóstico pide, y no está')), findsOneWidget);
+      expect(
+        inBox(find.text('Patines de freno · gastados adelante y atrás',
+            findRichText: true)),
+        findsOneWidget,
+      );
+      expect(inBox(find.textContaining(r'$')), findsNothing);
+      expect(find.text('Salió incompleto'), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('agent-today-add-pending')), findsNothing,
+          reason: '«Completar» ya lleva al mismo lugar');
+      await tester.tap(find.text('Completar'));
+      await tester.pump();
+      expect(workspaces.opened, ['/taller/pegas/job-3?tab=pending']);
+      await tester.pump(const Duration(seconds: 1));
     });
 
     for (final brightness in Brightness.values) {

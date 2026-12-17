@@ -80,6 +80,12 @@ instala `unzip` antes si falta. Esa revisión no publica nada: Windows se
 publica sólo a mano (`publish_release`), así que la versión llegó igual a
 Mac, Android y la web.
 
+**Una descarga cortada de Flutter deja la web sin publicar (2026-12-16, 1.0.124).**
+El despliegue del ERP a Firebase falló en «Set up Flutter» con `curl: (56)`: la red del
+corredor cortó la descarga del SDK, sin nada malo en el commit. Mac, Android y la tienda
+siguen su camino, así que hay que mirar los cuatro. `gh run rerun <run> --failed` la deja
+bien; no se prepara otra versión.
+
 **Una prueba de tiempo que mide la primera llamada frena una versión
 (2026-12-13, 1.0.104).** La parte 0 del «ERP Integrity Gate» falló en
 `ocr_product_identity_matcher_test.dart`: su «p95 por línea bajo 150 ms» con

@@ -250,7 +250,12 @@ resolver un reclamo o una garantía, borrar.
   Master Schema «Lo que se saca de un trabajo queda en la bici»): toda línea que
   sale de un trabajo se guarda sola, con su motivo. Aparece en el trabajo, al
   retirar la bicicleta en «Hoy», en su ficha y arriba del próximo presupuesto, con
-  «Agregar». Falta, en este orden: avisar antes de enviar si el diagnóstico pide
-  algo que no está cobrado; una hoja para ajustar el presupuesto cuando el cliente
-  duda, con el detalle escrito en el mensaje; reconocer esa duda en el chat; y lo
-  que quedó sin hacer en el comprobante de entrega del cliente.
+  «Agregar».
+- 2026-12-17 · Presupuestos, segunda parte (`20261217140000` a `20261217170000`,
+  Master Schema «Lo que el diagnóstico pide y nadie puso»): el trabajo dice, mientras
+  se arma, qué marcó el diagnóstico que nadie puso, y con qué se resuelve: lo que
+  calza con esa bicicleta y hay en stock. Un presupuesto que salió sin eso vuelve a
+  «Hoy» para completarlo. Avisa y no frena nada. Falta, en este orden: una hoja para
+  ajustar el presupuesto cuando el cliente duda, con el detalle escrito en el mensaje;
+  reconocer esa duda en el chat; y lo que quedó sin hacer en el comprobante de entrega
+  del cliente.

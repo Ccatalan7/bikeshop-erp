@@ -361,7 +361,7 @@ class _ServiceWizardDialogState extends State<ServiceConfigurationEditor>
     final parts = <String>[];
     for (final q in questions) {
       final value = _answers[q.key];
-      if (value == null || value.toString().isEmpty) {
+      if (ServiceWizardService.isUnanswered(value)) {
         continue;
       }
 

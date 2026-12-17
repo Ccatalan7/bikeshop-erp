@@ -5388,14 +5388,46 @@ devuelve a `pending`.
     (`job_line_same_work_internal`), si se hizo en otro trabajo de esa bici o si
     alguien lo descartó. Bajar la cantidad de una limpieza no deja nada.
   - Cada una trae por qué se proponía, sacado de la hoja de diagnóstico
-    (`job_line_sheet_reason_internal`: «Gastada al 60 %», «Piola deshilachada»), y
+    (`job_line_sheet_reason_internal`: «Muy gastada», «Piola deshilachada»), y
     el motivo es de esa línea, no de su grupo. El repuesto va al precio de hoy; el
     servicio, a lo que se ofreció si fue más.
+  - **El desgaste se dice en palabras, nunca con un porcentaje (20261217140000).**
+    `pad_wear_percent` y `chain_wear_percent` casi siempre no son una medición: el
+    servicio guiado pregunta «Buen estado / Desgastadas / Crítico» y el formulario
+    guarda 25, 60 o 90 (10, 60 u 85 en la cadena) para moverlo en la barra. Desde 60
+    en pastillas y 50 en cadena es «Gastada»; desde 75, «Cambio urgente» o «Muy
+    gastada». El espesor del disco sí se mide, y va en milímetros.
   - La app lee `bike_pending_work_v1(bicis, trabajo)` y descarta con
     `dismiss_bike_pending_work_v1`, que se deshace. Las aprobaciones por línea y la
     memoria de la bici leen sólo `origin = 'declined'`.
   - Vuelta atrás: `rollback_20261217110000_what_a_job_left_for_later.sql`. Prueba:
     `supabase/tests/what_a_job_left_for_later.sql` (54).
+- **Lo que el diagnóstico pide y nadie puso (20261217160000 y 20261217170000).** El
+  servicio guiado pregunta cómo están las pastillas, lo guarda en la hoja y no agrega
+  ninguna línea, así que salían presupuestos y bicicletas con algo marcado para cambiar
+  y sin cobrar. Una sola regla compara la hoja con las líneas:
+  - `job_sheet_asks_internal` dice qué pide cada pieza y con qué se resuelve. Un repuesto
+    por cambiar pide su repuesto: la mantención no lo trae, ni siquiera la completa. Lo
+    demás lo resuelve cualquier línea de esa parte o una mantención completa. Lo sucio, lo
+    desviado y lo contaminado no piden repuesto.
+  - `job_sheet_gaps_internal` junta los dos lados en una fila y respeta el lado: un par
+    atrás no resuelve el de adelante. Una línea escrita a mano cuenta por su nombre. Lo que
+    se sacó del trabajo también resuelve, porque ya se ve en «Quedó fuera», salvo que en su
+    lugar haya otra que hace lo mismo.
+  - **Patines o pastillas** lo dice `job_bike_has_rim_brakes_internal`: lo que el taller le
+    puso y, si no, lo anotado en el diagnóstico o la ficha. Si se contradicen, o si lleva de
+    los dos, no elige: «Pastillas o patines».
+  - El formulario pregunta con lo que se está escribiendo (`job_diagnosis_gaps_v1`) y ofrece
+    hasta cinco opciones (`job_diagnosis_gap_options_v1`): lo que calza con la ficha por
+    velocidades, aro, disco o tipo de freno, primero lo que alcanza y más se usa. «Hoy» y el
+    asistente leen lo guardado (`data.missing`, con `sent` si el presupuesto ya salió).
+  - Lo que nadie puso y la bici se llevó queda en lo que le falta, sin precio: base `sheet`
+    de `bike_pending_work_internal`, en los trabajos terminados del último año. Vale la
+    hoja más nueva que diga algo de esa pieza.
+  - **Avisa y no frena nada.** «No hace falta» (`dismiss_job_diagnosis_gap_v1`) lo apaga para
+    esa bici mientras el diagnóstico diga lo mismo; queda en `mechanic_job_declined_items`
+    con `origin = 'sheet'`, que no es una línea y nadie más lee.
+  - Prueba: `supabase/tests/what_the_diagnosis_asks.sql`.
 - **El sí a un cambio, desde el ERP (B3.2, 20261207140000).**
   `register_mechanic_job_approval_v1` anota un cambio (`scope = change`) si
   ya hay una aprobación vigente, y el presupuesto si no. El monto es el
@@ -5725,9 +5757,13 @@ Lo que aporta Claude es lo que ya leyó en los chats.
   llevó la bici sin arreglar. «Voy en camino» se lee «antes de las 19:00»: la hora
   en que lo escribió no la dijo la persona.
 - **Una tarea de un trabajo va justo antes que él**, y la fila del trabajo la trae
-  en `tasks`: son pasos de lo mismo. Nunca baja una que apura más. Lo demás que
-  Claude leyó de ese trabajo va igual, en `asks`; un reclamo no se esconde dentro
-  de una fila de más abajo (`20261217060000`).
+  en `tasks`: son pasos de lo mismo. Nunca baja una que apura más: en su grupo, el
+  que sube es el trabajo (`20261217170000`). Lo demás que Claude leyó de ese trabajo
+  va igual, en `asks`; un reclamo no se esconde dentro de una fila de más abajo
+  (`20261217060000`).
+- **Un presupuesto que salió sin algo que pide el diagnóstico vuelve a la lista**
+  (`job_quote` con `data.missing.sent`) por cuatro días, para completarlo. Un
+  trabajo en curso o por enviar lo dice en su misma fila.
 - **Cada lectura trae los mensajes que la sostienen** (`chat_review_evidence_internal`):
   el citado y los últimos, hasta tres, en orden, con quién los escribió y cuándo.
   La cita sola la escribe un modelo, y ese día otra herramienta le había puesto

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_pending_work.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_diagnosis_gaps.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_pending_work_block.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_line_row.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -37,6 +38,42 @@ BikePendingWork _work(
       'item': {'item_type': service ? 'service' : 'product'},
     })!;
 
+BikePendingWork _gap({String? jobBikeId = 'union', bool sameJob = true}) =>
+    BikePendingWork.fromMap({
+      'job_id': 'trabajo',
+      'job_number': 'PG-00901',
+      'same_job': sameJob,
+      'basis': 'sheet',
+      'name': 'Patines de freno',
+      'detail': 'Adelante y atrás',
+      'quantity': 2,
+      'reason': 'Gastados',
+      'left_at': '2026-11-18T14:24:35Z',
+      'item': {
+        'gap': {
+          'key': 'pads:brakes',
+          'job_bike_id': jobBikeId,
+          'search': 'patin freno',
+          'side': 'none',
+        },
+      },
+    })!;
+
+const _options = [
+  JobDiagnosisOption(
+    productId: 'corto',
+    name: 'Patín de 50 mm',
+    price: 3500,
+    stock: 5,
+  ),
+  JobDiagnosisOption(
+    productId: 'largo',
+    name: 'Patín de 70 mm con tuerca y golilla, par',
+    price: 8000,
+    stock: 0,
+  ),
+];
+
 Future<void> _pump(
   WidgetTester tester,
   Widget child, {
@@ -72,7 +109,7 @@ void main() {
   final now = DateTime.utc(2026, 12, 17, 12);
   final before = BikePendingGroup([
     _work('a', 'Purgado de frenos', quantity: 2, price: 18000, service: true),
-    _work('b', 'Cadena 8 velocidades', reason: 'Gastada al 85 %'),
+    _work('b', 'Cadena 8 velocidades', reason: 'Muy gastada'),
     _work('c', 'Disco de 160 mm', price: 22000, basis: 'job'),
   ]);
 
@@ -99,7 +136,7 @@ void main() {
       expect(find.text(r'$74.000'), findsOneWidget);
       expect(find.text(r'2 × $18.000'), findsOneWidget);
       expect(find.text(r'$36.000'), findsOneWidget);
-      expect(find.text('Gastada al 85 %'), findsOneWidget);
+      expect(find.text('Muy gastada'), findsOneWidget);
       expect(find.text('No se ofreció'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('bike-pending-add-b')));
       expect(added, ['b']);
@@ -399,4 +436,227 @@ void main() {
       }
     });
   }
+
+  // Lo que pide el diagnóstico (20261217160000): se elige con qué se resuelve.
+  group('lo que pide el diagnóstico', () {
+    final picked = <String>[];
+    final searched = <String>[];
+    setUp(() {
+      picked.clear();
+      searched.clear();
+    });
+    BikePendingWorkBlock block({
+      bool compact = false,
+      BikePendingWork? gap,
+      List<JobDiagnosisOption> options = _options,
+      Set<String> busy = const {},
+    }) =>
+        BikePendingWorkBlock(
+          group: BikePendingGroup([gap ?? _gap()]),
+          heading: 'El diagnóstico pide',
+          dismissLabel: 'No hace falta',
+          compact: compact,
+          busyKeys: busy,
+          loadOptions: (_) async => options,
+          onPick: (item, option) => picked.add(option.productId),
+          onSearch: (item) => searched.add(item.gap!.search!),
+          onDismiss: (_) {},
+        );
+    final choose =
+        find.byKey(const ValueKey('bike-pending-add-gap:union:pads:brakes'));
+
+    testWidgets('abierto, sin un monto que nadie ha elegido', (tester) async {
+      await _pump(tester, block());
+      expect(
+        find.text('El diagnóstico pide  ·  1', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Patines de freno'), findsOneWidget);
+      expect(find.text('Adelante y atrás · Gastados'), findsOneWidget);
+      expect(find.textContaining(r'$'), findsNothing);
+      expect(find.text('Elegir'), findsOneWidget);
+    });
+
+    testWidgets('«Elegir» muestra lo que hay, con el monto por las dos ruedas',
+        (tester) async {
+      await _pump(tester, block());
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+      expect(find.text('Cerrar'), findsOneWidget);
+      expect(find.text(r'2 × $3.500 · quedan 5'), findsOneWidget);
+      expect(find.text(r'$7.000'), findsOneWidget);
+      expect(find.text(r'2 × $8.000 · sin stock'), findsOneWidget);
+      // «Elegir» y cada «Agregar», en la misma columna.
+      final buttons = [
+        choose,
+        for (final option in _options)
+          find.byKey(ValueKey('bike-pending-pick-${option.productId}')),
+      ];
+      expect({for (final button in buttons) tester.getRect(button).left},
+          hasLength(1));
+      expect({for (final button in buttons) tester.getRect(button).width},
+          {BikePendingWorkBlock.buttonWidth});
+      await tester.tap(find.byKey(const ValueKey('bike-pending-pick-corto')));
+      expect(picked, ['corto']);
+
+      await tester.tap(choose);
+      await tester.pump();
+      expect(find.text('Buscar otro'), findsNothing);
+    });
+
+    testWidgets('«Buscar otro» lleva al buscador con lo que falta',
+        (tester) async {
+      await _pump(tester, block(options: const []));
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+      expect(find.text('Sin opciones en el catálogo'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('bike-pending-search')));
+      await tester.pump();
+      expect(searched, ['patin freno']);
+      expect(find.text('Buscar otro'), findsNothing);
+    });
+
+    testWidgets('si no se pudo leer, no dice que no hay', (tester) async {
+      var fails = true;
+      await _pump(
+        tester,
+        BikePendingWorkBlock(
+          group: BikePendingGroup([_gap()]),
+          heading: 'El diagnóstico pide',
+          loadOptions: (_) async => fails
+              ? throw StateError('sin red')
+              : const [
+                  JobDiagnosisOption(
+                    productId: 'uno',
+                    name: 'Patín corto',
+                    price: 3500,
+                    stock: 1,
+                  ),
+                ],
+          onPick: (_, __) {},
+          onSearch: (_) {},
+        ),
+      );
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+      expect(find.text('No se pudo leer el catálogo'), findsOneWidget);
+      expect(find.text('Sin opciones en el catálogo'), findsNothing);
+      expect(find.text('Buscar otro'), findsOneWidget);
+      fails = false;
+      await tester.tap(find.byKey(const ValueKey('bike-pending-retry')));
+      await tester.pumpAndSettle();
+      expect(find.text('No se pudo leer el catálogo'), findsNothing);
+      expect(find.text(r'2 × $3.500 · queda 1'), findsOneWidget);
+    });
+
+    testWidgets('«No hace falta», sólo si el trabajo está guardado',
+        (tester) async {
+      await _pump(tester, block());
+      await tester.tap(find
+          .byKey(const ValueKey('bike-pending-menu-gap:union:pads:brakes')));
+      await tester.pumpAndSettle();
+      expect(find.text('No hace falta'), findsOneWidget);
+
+      await _pump(tester, block(gap: _gap(jobBikeId: null)));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate((widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>)
+                .value
+                .startsWith('bike-pending-menu-')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('mientras se pone, no se toca otra vez', (tester) async {
+      await _pump(tester, block());
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+      await _pump(tester, block(busy: {'gap:union:pads:brakes'}));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('bike-pending-pick-corto')));
+      expect(picked, isEmpty);
+    });
+
+    testWidgets('de otro trabajo, va con lo que quedó sin hacer',
+        (tester) async {
+      await _pump(
+        tester,
+        BikePendingWorkBlock(
+          group: BikePendingGroup([
+            _work('a', 'Cadena 8 velocidades'),
+            _gap(sameJob: false),
+          ]),
+          now: now,
+        ),
+      );
+      expect(
+        find.text('Sin hacer del 18 nov  ·  2  ·  PG-00901',
+            findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text(r'$16.000'), findsNWidgets(2));
+      expect(
+        find.text('Adelante y atrás · Gastados · No se ofreció'),
+        findsOneWidget,
+      );
+      expect(find.text('Elegir'), findsNothing, reason: 'ahí sólo se mira');
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('cabe en un teléfono con letra grande (${brightness.name})',
+          (tester) async {
+        await _pump(
+          tester,
+          block(compact: true),
+          width: 360,
+          textScale: 1.6,
+          brightness: brightness,
+        );
+        await tester.tap(choose);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final key in [
+          'bike-pending-add-gap:union:pads:brakes',
+          'bike-pending-pick-largo',
+          'bike-pending-search',
+        ]) {
+          expect(
+            tester.getSize(find.byKey(ValueKey(key))).height,
+            greaterThanOrEqualTo(48),
+            reason: key,
+          );
+        }
+        expect(find.text(r'2 × $3.500 · $7.000 · quedan 5'), findsOneWidget);
+      });
+    }
+
+    for (final saved in [true, false]) {
+      testWidgets(
+          'en el teléfono, «Elegir» y «Agregar» en una sola columna '
+          '(${saved ? 'guardado' : 'sin guardar'})', (tester) async {
+        await _pump(
+          tester,
+          block(compact: true, gap: _gap(jobBikeId: saved ? 'union' : null)),
+          width: 360,
+        );
+        final button = find.byWidgetPredicate((widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>)
+                .value
+                .startsWith('bike-pending-add-'));
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        final rects = [
+          tester.getRect(button),
+          for (final option in _options)
+            tester.getRect(
+                find.byKey(ValueKey('bike-pending-pick-${option.productId}'))),
+        ];
+        expect({for (final rect in rects) rect.left}, hasLength(1));
+        expect({for (final rect in rects) rect.width}, hasLength(1));
+      });
+    }
+  });
 }

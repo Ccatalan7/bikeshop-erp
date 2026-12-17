@@ -59,6 +59,7 @@ import '../services/job_line_stock.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_approval_difference_bar.dart';
 import '../services/bike_pending_work.dart';
+import '../services/job_diagnosis_gaps.dart';
 import '../widgets/bike_pending_work_block.dart';
 import '../widgets/job_line_decline_dialog.dart';
 import '../services/job_completion_blocked.dart';
@@ -1947,6 +1948,13 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
   final GlobalKey _pendingAnchor = GlobalKey();
   bool _pendingRevealed = false;
 
+  /// Lo que pide el diagnóstico y ninguna línea resuelve, con lo que se está
+  /// escribiendo.
+  final JobDiagnosisGapController _diagnosisGaps = JobDiagnosisGapController();
+
+  /// Lo que «Buscar otro» deja escrito en el buscador de líneas.
+  String? _partAutocompleteSeed;
+
   /// El stock de cada repuesto y lo que piden los demás (B3.4). Sólo lee.
   final JobLineStockService _jobLineStockService = JobLineStockService();
   Map<String, JobLineStock> _jobLineStock = const {};
@@ -2400,6 +2408,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     }
     _initialLoadGeneration++;
     _bikePending.dispose();
+    _diagnosisGaps.dispose();
     _clientRequestController.dispose();
     _diagnosisController.dispose();
     _workSummaryController.dispose();
@@ -4138,6 +4147,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
         wizardProfile: wizardProfile,
       ));
       _partAutocompleteKey++; // Reset autocomplete field
+      _partAutocompleteSeed = null;
     });
     unawaited(_loadPartChangeContext(products: [product]));
   }
@@ -4470,6 +4480,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
         notes: null,
       ));
       _partAutocompleteKey++; // Reset autocomplete field
+      _partAutocompleteSeed = null;
     });
   }
 
@@ -20622,17 +20633,24 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   }
 
   Widget _buildPartsSection() => ListenableBuilder(
-        listenable: _bikePending,
+        listenable: Listenable.merge([_bikePending, _diagnosisGaps]),
         builder: (context, _) {
+          _watchDiagnosisGaps();
           final bar = _buildApprovalDifferenceBar();
+          final gaps = _buildDiagnosisGaps();
           final before = _buildBikePending(sameJob: false);
           final after = _buildBikePending(sameJob: true);
           final section = _buildPartsLines();
-          if (bar == null && before.isEmpty && after.isEmpty) return section;
-          // La que se pidió ver desde «Hoy»: primero la de este trabajo.
-          final asked = widget.initialTab == 'pending'
-              ? after.firstOrNull ?? before.firstOrNull
-              : null;
+          if (bar == null && gaps == null && before.isEmpty && after.isEmpty) {
+            return section;
+          }
+          // La que se pidió ver desde «Hoy»: lo que pide el diagnóstico, lo que
+          // salió de este trabajo y lo de antes. Se espera a saber lo primero,
+          // que va arriba y correría lo demás.
+          final asked =
+              widget.initialTab == 'pending' && _diagnosisGaps.answered
+                  ? gaps ?? after.firstOrNull ?? before.firstOrNull
+                  : null;
           if (asked != null) _revealPendingOnce();
           Widget placed(Widget block) => identical(block, asked)
               ? KeyedSubtree(key: _pendingAnchor, child: block)
@@ -20642,6 +20660,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             mainAxisSize: MainAxisSize.min,
             children: [
               if (bar != null) ...[bar, const SizedBox(height: 12)],
+              if (gaps != null) ...[placed(gaps), const SizedBox(height: 12)],
               for (final block in before) ...[
                 placed(block),
                 const SizedBox(height: 12),
@@ -20655,6 +20674,118 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           );
         },
       );
+
+  /// Le cuenta a [_diagnosisGaps] la hoja y las líneas como van en la pantalla,
+  /// con las que no son de ninguna bici. Pregunta sólo cuando algo cambió.
+  void _watchDiagnosisGaps() {
+    final tab = _currentBikeTab;
+    final sheet = tab?.diagnosisSheet;
+    final general = [
+      for (final other in _bikeTabs)
+        if (other.isGeneralTab && !identical(other, tab)) ...other.partItems,
+    ];
+    _diagnosisGaps.watch(
+      enabled: !_isCommercialSnapshotLocked &&
+          tab != null &&
+          !tab.isGeneralTab &&
+          sheet!.hasMeaningfulData,
+      jobId: _existingJob?.id ?? widget.jobId,
+      bikeId: tab?.bike?.id,
+      sheet: sheet?.toJson() ?? const {},
+      lines: [
+        for (final item in [..._currentPartItems, ...general])
+          JobDiagnosisLine(
+            productId: item.product?.id,
+            itemType: item.itemType,
+            name: item.displayName,
+            side: item.location.dbValue,
+          ),
+        for (final item in _serviceItems)
+          JobDiagnosisLine(
+            productId: item.serviceProduct?.id,
+            itemType: 'service',
+            name: item.displayName,
+          ),
+      ],
+    );
+  }
+
+  /// «El diagnóstico pide», arriba de las líneas.
+  Widget? _buildDiagnosisGaps() {
+    final items = _diagnosisGaps.items;
+    if (items.isEmpty || _isCommercialSnapshotLocked) return null;
+    return BikePendingWorkBlock(
+      key: ValueKey('job-diagnosis-gaps-${_currentBikeTab?.tabId}'),
+      group: BikePendingGroup(items),
+      heading: 'El diagnóstico pide',
+      dismissLabel: 'No hace falta',
+      compact: MechanicJobResponsivePolicy.usesCompactComposition(
+        ResponsiveViewport.widthOf(context),
+      ),
+      busyKeys: _diagnosisGaps.busyKeys,
+      loadOptions: JobDiagnosisGapService.shared.options,
+      onPick: _addDiagnosisOption,
+      onSearch: _searchDiagnosisGap,
+      onDismiss: (item) =>
+          unawaited(dismissJobDiagnosisGap(context, _diagnosisGaps, item)),
+    );
+  }
+
+  /// «Agregar» en una opción: queda la línea, en el lado que pide el
+  /// diagnóstico y una por rueda. Como todo en el formulario, se guarda al
+  /// guardar.
+  void _addDiagnosisOption(BikePendingWork item, JobDiagnosisOption option) {
+    if (_isCommercialSnapshotLocked) return;
+    final inventory = Provider.of<InventoryService>(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final lines = _currentPartItems;
+    Future<String?> build() async {
+      Product? product;
+      try {
+        product = await inventory.getProductById(option.productId);
+      } catch (error) {
+        debugPrint('Could not read the chosen product: $error');
+      }
+      if (!mounted) return null;
+      if (product == null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('No se pudo agregar · ${option.name}')),
+        );
+        return null;
+      }
+      final wizardProfile = await _loadServiceWizardProfileForProduct(
+        product,
+        isServiceItem: product.isService,
+      );
+      if (!mounted) return null;
+      final line = JobPartItem(
+        product: product,
+        name: product.name,
+        isServiceItem: product.isService,
+        quantity: item.quantity,
+        unitPrice: product.price,
+        location: BikeMemoryLocation.fromDbValue(item.gap?.side),
+        wizardProfile: wizardProfile,
+      );
+      setState(() => lines.add(line));
+      unawaited(_loadPartChangeContext(products: [product]));
+      return line.id;
+    }
+
+    unawaited(
+      item.sameJob
+          ? _diagnosisGaps.add(item, () async => await build())
+          : _bikePending.add(item, (_) => build()),
+    );
+  }
+
+  /// «Buscar otro»: el buscador de líneas, con lo que falta ya escrito.
+  void _searchDiagnosisGap(BikePendingWork item) {
+    setState(() {
+      _partAutocompleteSeed = item.gap?.search;
+      _partAutocompleteKey++;
+    });
+  }
 
   /// Lee lo que les falta a las bicis del trabajo y lo que salió de él.
   Future<void> _loadBikePending() {
@@ -20720,6 +20851,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             if (_jobLineApprovalBusyId case final id?) id,
           },
           enabled: _jobLineApprovalBusyId == null,
+          loadOptions: locked ? null : JobDiagnosisGapService.shared.options,
+          onPick: locked ? null : _addDiagnosisOption,
+          onSearch: locked ? null : _searchDiagnosisGap,
           onAdd: locked
               ? null
               : (item) => item.sameJob &&
@@ -21002,6 +21136,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     return ProductAutocompleteField(
       key: ValueKey(_partAutocompleteKey),
       focusNode: _partAutocompleteFocus,
+      initialValue: _partAutocompleteSeed,
+      autoFocus: _partAutocompleteSeed != null,
       compatibilityContextKey: _partCompatibilityContextKey,
       compatibilityResolver: _partCompatibilityContextKey == null
           ? null
