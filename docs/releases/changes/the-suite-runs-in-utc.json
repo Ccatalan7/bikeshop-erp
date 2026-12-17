@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "the-suite-runs-in-utc",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/run_flutter_test_gate.sh",
+      "sha256": "acbd36a228fda7a6a85079943806197808c14907919fc7bced29bcf66199d0da"
+    }
+  ]
+}
