@@ -9,7 +9,7 @@
     "android",
     "web"
   ],
-  "module": "workshop",
+  "module": "general",
   "title": "El ciclo del trabajo, igual en todas partes",
   "summary": "«Ciclo del trabajo» de Inicio ahora es el mismo de Métricas. Antes Inicio hacía su propia cuenta, con horas de inicio y aprobaciones anotadas al cerrar.",
   "items": [
