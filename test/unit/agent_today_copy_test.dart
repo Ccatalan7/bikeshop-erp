@@ -61,6 +61,32 @@ void main() {
           'Quedó de venir en la mañana');
     });
 
+    test('«voy en camino» no es una hora que haya dicho', () {
+      String onTheWay(String saidAt, String from, String to, {DateTime? now}) =>
+          agentTodayVisitLabel(
+            AgentTodayVisit.fromMap({..._visit(from, to), 'said_at': saidAt})!,
+            now: now ?? _now,
+          );
+      expect(
+          onTheWay('2026-12-16T16:01:16Z', '2026-12-16T16:01:00Z',
+              '2026-12-16T22:00:00Z'),
+          'Viene antes de las 19:00');
+      expect(
+          onTheWay('2026-12-16T21:01:16Z', '2026-12-16T21:01:00Z',
+              '2026-12-16T22:00:00Z',
+              now: DateTime.utc(2026, 12, 16, 22, 30)),
+          'Quedó de venir antes de las 19:00');
+      // La dijo antes: vale la hora que dijo. Y todo el día es todo el día.
+      expect(
+          onTheWay('2026-12-16T13:00:00Z', '2026-12-16T16:00:00Z',
+              '2026-12-16T17:00:00Z'),
+          'Viene entre 13:00 y 14:00');
+      expect(
+          onTheWay('2026-12-16T13:05:00Z', '2026-12-16T13:05:00Z',
+              '2026-12-16T22:00:00Z'),
+          'Viene hoy');
+    });
+
     test('sólo una hora exacta pasa adelante, y cuando está por llegar', () {
       AgentTodayItem at(String from, String to) => _item({
             'kind': 'job_pickup',

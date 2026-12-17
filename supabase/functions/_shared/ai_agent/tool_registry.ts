@@ -6,6 +6,7 @@ import type {
   JsonValue,
   StrictJsonSchema,
 } from "./contracts.ts";
+import { CUT_BUSINESS_TOOL_NAME, cutDimensions, cutMeasures } from "./business_cut.ts";
 import { validatePublicResearchArguments } from "./public_research.ts";
 
 const operationalRead = "ai.read.operational";
@@ -1010,6 +1011,78 @@ const businessResultSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
+const cutBusinessSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    measure: enumProperty(
+      cutMeasures,
+      "Qué se mide. sold: lo vendido con IVA. net: sin IVA. margin: lo que deja la venta, sin IVA y descontado lo que costó. goods: lo que costó. units: unidades. tickets: cuántas ventas. collected: lo cobrado. spent: los gastos anotados. bought: las compras a proveedores. jobs: los trabajos que entraron. delivered: los entregados. hours: horas marcadas. wages: esas horas por lo que gana cada persona. result: lo que quedó en el mes, sólo por month, part o detail y hasta seis meses atrás.",
+    ),
+    by: enumProperty(
+      cutDimensions,
+      "Por qué se corta. Fechas: day, week, month, weekday, hour (hay hora desde el 22 de julio de 2026). Ventas: group (repuestos, servicios, accesorios…), category, subcategory, product, customer, channel (taller, mostrador, web). Cobros: method, customer, channel. Gastos: expense_type, supplier. Compras: supplier. Trabajos: brand, status. Horas y sueldos: person. Resultado: part, las partes de un mes; detail, de qué está hecha una parte (con el filtro part: sales, goods, wages, rent u other). record: los documentos uno por uno.",
+    ),
+    split: {
+      type: ["string", "null"],
+      enum: [
+        "weekday",
+        "group",
+        "category",
+        "product",
+        "customer",
+        "channel",
+        "method",
+        "expense_type",
+        "supplier",
+        "brand",
+        "status",
+        "person",
+        null,
+      ],
+      description:
+        "Segunda división, o null: cada fila viene repartida entre los grupos más grandes. month con group dice si crecen los servicios o los repuestos; hour con weekday, qué día y a qué hora hay más movimiento.",
+    },
+    start: {
+      type: "string",
+      minLength: 10,
+      maxLength: 10,
+      description: "Primer día, YYYY-MM-DD. Los meses, desde el 1.",
+    },
+    end: {
+      type: "string",
+      minLength: 10,
+      maxLength: 10,
+      description: "Último día, YYYY-MM-DD; hoy, si el período sigue corriendo.",
+    },
+    filters: {
+      type: "array",
+      maxItems: 3,
+      items: {
+        type: "object",
+        properties: {
+          by: enumProperty(cutDimensions, "La dimensión que se filtra."),
+          key: {
+            type: "string",
+            minLength: 1,
+            maxLength: 160,
+            description: "El nombre, o una parte: «cadenas», «Shimano», «Trek».",
+          },
+        },
+        required: ["by", "key"],
+        additionalProperties: false,
+      },
+      description: "Para quedarse con una parte del negocio; [] si es todo.",
+    },
+    compare: enumProperty(
+      ["none", "previous", "year"],
+      "Contra qué: previous, el período anterior a la misma altura; year, el mismo del año pasado.",
+    ),
+    limit: integerProperty(1, 24, "Cuántos grupos o documentos; el resto viene sumado."),
+  },
+  required: ["measure", "by", "split", "start", "end", "filters", "compare", "limit"],
+  additionalProperties: false,
+};
+
 const cashAndReceivablesSchema: StrictJsonSchema = {
   type: "object",
   properties: {
@@ -1536,6 +1609,12 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
       "Si el negocio gana o pierde plata, mes a mes. Es lo PRIMERO para un análisis financiero, «cómo va el negocio», «estoy ganando plata», «cuánto quedó» y cualquier conclusión sobre la plata: ninguna otra herramienta resta el arriendo y los sueldos. Cada fila es un mes, del más nuevo al más viejo: `invoiced` lo vendido con IVA, `collected` lo cobrado, `netSales` lo vendido sin IVA, `goodsCost` lo que costó la mercadería, `rent`, `wages`, `otherExpenses` y `result`, lo que quedó. partial=true es el mes que va corriendo, hasta `through`, con el arriendo de esos días. rentSource y wagesSource dicen de dónde salen: booked, de los libros; estimated, nadie los ha anotado y van calculados con el último arriendo y con las horas marcadas (dilo en pocas palabras: «con arriendo y sueldos estimados»); unknown, no hay cómo saberlo, y entonces no digas cuánto ganó. `stockCorrections` son ajustes de la bodega: no son plata de ese mes y no van en `result`. La primera fila trae además: invoicedSamePointLastMonth y collectedSamePointLastMonth, lo vendido y lo cobrado del mes anterior a la misma altura; bankStatementThrough, hasta qué día llega la última cartola cargada, y unbookedCosts, el arriendo y los sueldos que faltan en los libros: con una cartola de hace más de un mes, nadie puede decir cuánta plata hay; lastCardDepositOn y cardDepositsPending, el último depósito de la máquina de tarjetas que alguien anotó y lo que falta anotar: si es de hace semanas, lo más probable es que ya esté en el banco; owedByBikesInWorkshop, la parte de lo por cobrar que es de bicis que siguen en el taller; quotesAwaiting y quotesAwaitingAmount, los presupuestos que de verdad esperan al cliente; idleStockProducts e idleStockCost, lo que lleva más de un año sin venderse.",
       businessResultSchema,
       accountingRead,
+    ),
+    readTool(
+      CUT_BUSINESS_TOOL_NAME,
+      "El negocio cortado por donde haga falta: una medida por una dimensión, en unas fechas, con filtros y contra lo anterior. Sirve para cualquier «cuánto», «qué», «quién», «cuándo» o «cómo ha cambiado» de ventas, cobros, margen, compras, gastos, trabajos, horas y resultado, y es lo que se dibuja: pide el corte que contesta esta pregunta, no el de siempre, y más de uno si hacen falta (van juntos en la misma ronda). La primera fila trae `cut`, su nombre para dibujarlo, y `total`; las demás, cada grupo. partial: el último tramo va a medias, no digas que cayó. estimated: arriendo o sueldos que nadie anotó. previous: cuánto iba en lo anterior. parts: cómo se reparte la fila. restGroups y restValue: lo que no cupo. «(no aparece)» en filters: ese nombre no está en esas fechas.",
+      cutBusinessSchema,
+      operationalRead,
     ),
     readTool(
       "analyze_cash_and_receivables",
@@ -2215,6 +2294,7 @@ const mechanicalDefaults: Readonly<Record<string, Readonly<JsonObject>>> = {
     days: 30,
     limit: 10,
   },
+  cut_business: { compare: "none", limit: 8 },
   search_customers: boundedSearchDefaults,
   search_suppliers: boundedSearchDefaults,
   search_sales_invoices: boundedSearchDefaults,

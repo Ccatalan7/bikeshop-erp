@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "publishers-retry-a-cancelled-build",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/android-release.yml",
+      "sha256": "d3e5d8a5495f958771a4defeb3c8df66a5876343e9f1089e67ec42e2205b60f9"
+    },
+    {
+      "path": "scripts/publish_macos_update.sh",
+      "sha256": "ebf48ab423b3a67e20625e7911cd2c51c19d202407770ef6ac81e908eecc29ef"
+    }
+  ]
+}

@@ -484,6 +484,14 @@ Sólo lectura, `scripts/db/query.sh production`, filtrando `tenant_id`:
 - el inicio inventado: `started_at` a menos de 2 minutos del primer
   «Finalizado» en trabajos sin «Comenzar» ni «En curso».
 
+**La hora de antes del 22 de julio de 2026 está corrida** (medido el 2026-12-16).
+Los trabajos de marzo a julio figuran creados entre las 07:00 y las 15:00 de
+Chile; desde agosto, entre las 10:30 y las 19:30, que es el horario del taller.
+La app guardaba la hora local como si fuera UTC, tres o cuatro horas antes de lo
+que fue. El día está bien y las duraciones también, porque los dos extremos se
+corren igual; lo que no sirve es preguntar **a qué hora** pasó algo. Un corte por
+hora parte el 22 de julio, y lo anterior va a «Sin hora» (`business_cut_internal`).
+
 ## 7. Registro
 
 - 2026-12-09 · Auditoría de «Flujo» (este archivo, secciones 1 a 4), pedida

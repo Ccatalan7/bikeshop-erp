@@ -5,19 +5,22 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/ai_assistant_answer_blocks.dart';
+import '../models/ai_assistant_destination.dart';
 import 'ai_assistant_answer_pieces.dart';
-import 'ai_assistant_chart.dart';
 import 'ai_assistant_surfaces.dart';
+import 'assistant_drawing_view.dart';
+import 'assistant_goal_view.dart';
+import 'assistant_simulator_view.dart';
 
 /// La respuesta del asistente en el chat, en tarjetas sobre el fondo del panel:
 /// una con el texto y sus tablas (R-86, 2026-12-14), y una por cada pieza que
-/// trae: un gráfico, un mensaje para el cliente, el pedido y la lista de «Hoy»
-/// (2026-12-16). Las opciones para tocar cierran el turno, después de las
-/// tarjetas: las dibuja quien lo arma.
+/// trae: un dibujo, una cuenta con supuestos, un mensaje para el cliente, el
+/// pedido y la lista de «Hoy» (2026-12-16). Las opciones para tocar cierran el
+/// turno, después de las tarjetas: las dibuja quien lo arma.
 ///
 /// El texto y las piezas se quedan en [textWidth], que es lo que se lee
 /// cómodo; una tabla puede usar todo el ancho que haya.
-class AIAssistantAnswerBody extends StatelessWidget {
+class AIAssistantAnswerBody extends StatefulWidget {
   const AIAssistantAnswerBody({
     super.key,
     required this.text,
@@ -25,6 +28,8 @@ class AIAssistantAnswerBody extends StatelessWidget {
     this.textWidth = 460,
     this.latest = true,
     this.onOpenLink,
+    this.onAsk,
+    this.onOpenRecord,
   });
 
   final String text;
@@ -37,6 +42,32 @@ class AIAssistantAnswerBody extends StatelessWidget {
   final double textWidth;
   final void Function(String? href)? onOpenLink;
 
+  /// Deja el comienzo de una pregunta donde se escribe.
+  final ValueChanged<String>? onAsk;
+
+  /// Abre en su pantalla un documento al que se llegó tocando un dibujo.
+  final ValueChanged<AIAssistantEntityRef>? onOpenRecord;
+
+  @override
+  State<AIAssistantAnswerBody> createState() => _AIAssistantAnswerBodyState();
+}
+
+class _AIAssistantAnswerBodyState extends State<AIAssistantAnswerBody> {
+  /// La respuesta se separa una vez, no en cada cuadro de la conversación: lo
+  /// que alguien abrió en un dibujo es de ese dibujo.
+  late List<AIAssistantAnswerBlock> _blocks = _parsed();
+
+  List<AIAssistantAnswerBlock> _parsed() =>
+      parseAIAssistantAnswer(widget.text, live: widget.live);
+
+  @override
+  void didUpdateWidget(AIAssistantAnswerBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text || oldWidget.live != widget.live) {
+      _blocks = _parsed();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -46,8 +77,11 @@ class AIAssistantAnswerBody extends StatelessWidget {
         height: 1.5,
       ),
     );
-    final open = onOpenLink;
+    final open = widget.onOpenLink;
+    final textWidth = widget.textWidth;
     const inset = EdgeInsets.fromLTRB(AISurface.inset, 13, AISurface.inset, 14);
+    const drawingInset =
+        EdgeInsets.fromLTRB(AISurface.inset, 14, AISurface.inset, 12);
     // Todas las tarjetas parten y terminan en la misma línea.
     Widget card(Widget child, {bool wide = false}) => ConstrainedBox(
           constraints: BoxConstraints(
@@ -81,7 +115,7 @@ class AIAssistantAnswerBody extends StatelessWidget {
       pieces.add(card(piece));
     }
 
-    for (final block in parseAIAssistantAnswer(text, live: live)) {
+    for (final block in _blocks) {
       switch (block) {
         case AIAssistantAnswerText(:final markdown):
           prose.add(ConstrainedBox(
@@ -95,14 +129,30 @@ class AIAssistantAnswerBody extends StatelessWidget {
         case AIAssistantAnswerTable():
           prose.add(AIAssistantComparisonTable(table: block, onOpenLink: open));
           hasTable = true;
-        case AIAssistantAnswerChart():
+        case AIAssistantAnswerDrawing(:final drawing):
           add(AISurface(
-            padding: const EdgeInsets.fromLTRB(
-                AISurface.inset, 14, AISurface.inset, 8),
-            child: AIAssistantChartView(chart: block),
+            padding: drawingInset,
+            child: AssistantDrawingView(
+              drawing: drawing,
+              onAsk: widget.onAsk,
+              onOpen: widget.onOpenRecord,
+            ),
+          ));
+        case AIAssistantAnswerGoal(:final goal):
+          add(AISurface(
+            padding: drawingInset,
+            child: AssistantGoalView(goal: goal),
+          ));
+        case AIAssistantAnswerSimulator(:final simulator):
+          add(AISurface(
+            padding: drawingInset,
+            child: AssistantSimulatorView(
+              simulator: simulator,
+              onAsk: widget.onAsk,
+            ),
           ));
         case AIAssistantAnswerLivePiece(:final piece):
-          add(AIAssistantLivePieceView(piece: piece, latest: latest));
+          add(AIAssistantLivePieceView(piece: piece, latest: widget.latest));
         case AIAssistantAnswerMessage():
           add(AIAssistantMessagePiece(message: block));
         case AIAssistantAnswerOptions():
@@ -127,9 +177,11 @@ class AIAssistantAnswerBody extends StatelessWidget {
 /// Una comparación en el chat: la primera columna nombra la opción, las cifras
 /// van a la derecha y la celda en negrita es la que gana.
 ///
-/// Cada columna toma el ancho de lo que dice. Si no caben, las de texto se
-/// parten en líneas; si ni así, la tabla se desliza hacia el lado y la primera
-/// columna se queda, para saber de quién es cada dato.
+/// Cada columna toma el ancho de lo que dice. Si no caben, primero se juntan,
+/// después las de cifras parten su título y las de texto lo que dicen; si ni
+/// así, la tabla se desliza hacia el lado y la primera columna se queda, para
+/// saber de quién es cada dato. Deslizar es lo último: lo que queda a la
+/// derecha suele ser el resultado (2026-12-16).
 class AIAssistantComparisonTable extends StatelessWidget {
   const AIAssistantComparisonTable({
     super.key,
@@ -208,8 +260,9 @@ class AIAssistantComparisonTable extends StatelessWidget {
   }
 }
 
-/// Entre columna y columna.
+/// Entre columna y columna, y lo menos que pueden juntarse.
 const double _gap = 20;
+const double _tightGap = 12;
 const double _rowPadding = 11;
 const double _minRowHeight = 42;
 
@@ -294,6 +347,7 @@ class _TableLook {
 class _TableLayout {
   const _TableLayout({
     required this.widths,
+    required this.gap,
     required this.headerHeight,
     required this.rowHeights,
     required this.slides,
@@ -328,45 +382,75 @@ class _TableLayout {
       for (final column in columns)
         TextSpan(text: column.label, style: look.header),
     ];
-    final widths = <double>[
+    // Un punto de más: el dibujo redondea distinto que la medida y una palabra
+    // justa se iba a la línea siguiente.
+    double widest(Iterable<InlineSpan> spans) =>
+        spans
+            .map((span) => size(span).width)
+            .fold<double>(0, math.max)
+            .ceilToDouble() +
+        1;
+    final bodies = <double>[
       for (var column = 0; column < columns.length; column += 1)
-        // Un punto de más: el dibujo redondea distinto que la medida y una
-        // palabra justa se iba a la línea siguiente.
+        widest(<InlineSpan>[
+          for (final row in table.rows)
+            look.span(row[column], names: column == 0),
+        ]),
+    ];
+    var widths = <double>[
+      for (var column = 0; column < columns.length; column += 1)
         math.min(
           _widest,
-          <double>[
-                size(headers[column]).width,
-                for (final row in table.rows)
-                  size(look.span(row[column], names: column == 0)).width,
-              ].reduce(math.max).ceilToDouble() +
-              1,
+          math.max(widest(<InlineSpan>[headers[column]]), bodies[column]),
         ),
     ];
-    final gaps = _gap * (columns.length - 1);
+    var gap = _gap;
     double total() => widths.fold<double>(0, (sum, width) => sum + width);
 
     var slides = false;
     if (available.isFinite) {
-      final excess = total() + gaps - available;
-      if (excess > 0) {
-        // Las cifras no se parten; las columnas de texto ceden en proporción
-        // a lo que les sobra.
-        double spare(int column) => columns[column].alignEnd
-            ? 0
-            : math.max(0, widths[column] - _narrowest);
-        final spares = <double>[
-          for (var column = 0; column < columns.length; column += 1)
-            spare(column),
-        ];
-        final slack = spares.fold<double>(0, (sum, value) => sum + value);
-        if (slack >= excess) {
-          for (var column = 0; column < columns.length; column += 1) {
-            widths[column] -= excess * spares[column] / slack;
-          }
-        } else {
-          slides = columns.length > 1;
+      var excess = total() + gap * (columns.length - 1) - available;
+      if (excess > 0 && columns.length > 1) {
+        final roomy = widths;
+        final closer =
+            math.min(excess / (columns.length - 1), _gap - _tightGap);
+        gap -= closer;
+        excess -= closer * (columns.length - 1);
+
+        // Las columnas ceden en proporción a lo que les sobra.
+        void yieldDownTo(double? Function(int column) floor) {
+          final spares = <double>[
+            for (var column = 0; column < columns.length; column += 1)
+              math.max(0, widths[column] - (floor(column) ?? widths[column])),
+          ];
+          final slack = spares.fold<double>(0, (sum, value) => sum + value);
+          if (excess <= 0 || slack <= 0) return;
+          final given = math.min(excess, slack);
+          widths = <double>[
+            for (var column = 0; column < columns.length; column += 1)
+              widths[column] - given * spares[column] / slack,
+          ];
+          excess -= given;
         }
-      } else {
+
+        // Una cifra no se parte: su título sí, entre palabras.
+        yieldDownTo((column) => columns[column].alignEnd
+            ? math.max(
+                bodies[column],
+                widest(<InlineSpan>[
+                  for (final word in columns[column].label.split(' '))
+                    TextSpan(text: word, style: look.header),
+                ]),
+              )
+            : null);
+        yieldDownTo((column) => columns[column].alignEnd ? null : _narrowest);
+        if (excess > 0) {
+          slides = true;
+          widths = roomy;
+          gap = _gap;
+        }
+      } else if (excess <= 0) {
+        final gaps = gap * (columns.length - 1);
         // Respira hasta un tercio más, sin llegar a separar las cifras de su
         // fila en una pantalla ancha.
         final room = math.min(available, (total() + gaps) * 1.35);
@@ -381,6 +465,7 @@ class _TableLayout {
         heights.fold<double>(0, math.max).ceilToDouble();
     return _TableLayout(
       widths: widths,
+      gap: gap,
       headerHeight: tallest(<double>[
         for (var column = 0; column < columns.length; column += 1)
           size(headers[column], width: widths[column]).height,
@@ -404,6 +489,7 @@ class _TableLayout {
   }
 
   final List<double> widths;
+  final double gap;
   final double headerHeight;
   final List<double> rowHeights;
 
@@ -443,13 +529,16 @@ class _TableSlice extends StatelessWidget {
           child: _row(
             height: layout.headerHeight + 8,
             lined: true,
-            alignment: CrossAxisAlignment.start,
-            cell: (column) => Text(
-              table.columns[column].label,
-              style: look.header,
-              textAlign: table.columns[column].alignEnd
-                  ? TextAlign.end
-                  : TextAlign.start,
+            alignment: CrossAxisAlignment.end,
+            cell: (column) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                table.columns[column].label,
+                style: look.header,
+                textAlign: table.columns[column].alignEnd
+                    ? TextAlign.end
+                    : TextAlign.start,
+              ),
             ),
           ),
         ),
@@ -489,7 +578,7 @@ class _TableSlice extends StatelessWidget {
           crossAxisAlignment: alignment,
           children: <Widget>[
             for (var column = from; column < to; column += 1) ...<Widget>[
-              if (column > from) const SizedBox(width: _gap),
+              if (column > from) SizedBox(width: layout.gap),
               SizedBox(width: layout.widths[column], child: cell(column)),
             ],
           ],

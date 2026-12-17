@@ -382,7 +382,8 @@ manda), filtradas por autoridad. Las de la primera versión:
 11. `search_purchase_invoices`
 12. `list_recent_expenses`
 13. `analyze_cash_and_receivables` y, desde el 2026-12-16,
-    `analyze_business_result`: si el negocio gana o pierde
+    `analyze_business_result` (si el negocio gana o pierde) y `cut_business`
+    (cualquier medida, por lo que haga falta)
 14. `search_conversations`
 15. `prepare_task`
 16. `report_capability_gap`
@@ -409,11 +410,78 @@ preciso y hubo que rehacer la cuenta a mano. Faltaba el dato, no la redacción:
   `quotesAwaiting`. Lo que cobran los trabajos ya va dentro de lo por cobrar.
 - **Los ajustes de la bodega van aparte** (`stockCorrections`): corrigen meses
   anteriores y harían parecer malo un mes normal.
+- **De lo vencido, primero la deuda más grande** (`20261217081000`): iban por
+  fecha, las más antiguas suelen ser las más chicas y la que importaba no salía.
 
 Antes de mostrar una respuesta sobre plata se prueba con la pregunta del dueño,
 tal cual, y se rehace la cuenta por fuera. Pruebas:
 `supabase/tests/assistant_business_result.sql` y
 `supabase/functions/_shared/ai_agent/business_result_test.ts`.
+
+### Qué dibujar lo decide el modelo, y el dibujo se abre (2026-12-16)
+
+«Cada vez que le pregunté por un análisis financiero me mostraba el mismo
+gráfico… como que no pudiera pensar independientemente y construir de acuerdo a
+sus criterios» y «que las barras son cliqueables y te muestran detalles… tienes
+que pensar más allá» — el dueño. No había un gráfico fijo: había un solo dato
+listo para dibujar, las ventas por día, y con eso siempre salía lo mismo. La
+libertad la da la lectura, no la instrucción.
+
+**Una lectura para todo.** `cut_business` → `assistant_cut_business_v1` →
+`business_cut_internal` (`20261217090000`): una medida (vendido, cobrado, margen,
+compras, gastos, trabajos, horas, resultado) por una dimensión (fecha, hora,
+categoría, producto, cliente, proveedor…), con una segunda si sirve, unas fechas,
+un filtro y contra qué. Con `by=record`, los documentos que hay detrás. Una
+dimensión nueva se agrega en la base: el modelo la puede pedir y la pantalla la
+ofrece sin publicar la app.
+
+**Quién pone cada cosa.**
+
+| | Decide |
+|---|---|
+| Si hay dibujo, cuál, cuántos (hasta tres) y dónde van | El modelo |
+| El título, que es la conclusión | El modelo; tiene que ser cierto para todo lo que se ve |
+| Las cifras | El servidor: el modelo sólo nombra el corte que leyó |
+| Cómo se ve, y lo que pasa al tocarlo | La app |
+
+- Formas (` ```dibujo `): `barras`, `lineas`, `ranking`, `partes`, `cascada`,
+  `mapa` y `meta`. Aparte, ` ```simulador `: «¿y si…?», con los supuestos en
+  controles que se mueven y la cuenta al lado.
+- **Una cifra escrita a mano tiene que haberse leído** en ese turno, o ser una
+  cuenta de cifras leídas. Si no, el servidor se lo devuelve al modelo para que
+  lo corrija (`drawingProblems`) y, si insiste, sale una tabla. Si copió a mano un
+  corte ya leído, se dibuja el corte (`knownCut`): lo escrito no se abre.
+- **La fórmula del simulador es aritmética y nada más** (`parseFormula`, y
+  `assistant_formula.dart` en la app): números, los nombres de sus controles,
+  `+ - * /`, paréntesis, `min` y `max`. No se ejecuta código del modelo.
+- **Tocar una barra no gasta.** La app llama a `business_cut_v1` con la fila que se
+  tocó (`into`) y la base contesta de qué está hecha, hasta el documento. Los
+  permisos son los de quien mira: sin contabilidad no hay margen ni resultado.
+- Servidor y app se prueban con el mismo archivo,
+  `test/fixtures/assistant_drawings.json`.
+
+**Por qué un catálogo propio.** En
+[Generative UI](https://arxiv.org/abs/2604.09577) (Leviathan y otros, 2026) el
+modelo construye la interfaz misma, y la gente la prefirió por mucho al texto con
+formato, sin contar lo que demora. Aquí una cifra mal dibujada es una decisión
+mal tomada, así que lo que elige el modelo es la forma y el dato, no el código.
+[Flint](https://arxiv.org/abs/2607.20775) (2026) reparte igual: se dice qué
+significan los datos, y escalas, ejes y formato los resuelve el compilador.
+[Flutter GenUI](https://docs.flutter.dev/ai/genui/components) trae un catálogo de
+componentes propios para que el modelo escoja, pero sigue en alfa.
+
+Lo que costó y conviene saber:
+
+- La primera respuesta en vivo traía barras que no se abrían: el modelo copió las
+  cifras en vez de nombrar el corte. Lo que una herramienta ya trajo se deja como
+  corte con nombre (`resultCuts`: `result-month`, `result-part-2026-11`).
+- **Después de un simulador no se contestaba nada más** en esa conversación: releer
+  la respuesta anterior (`withoutPieceData`) se llamaba a sí misma sin fin. Ninguna
+  prueba seguía la conversación. Una pieza nueva se prueba también con la
+  pregunta que viene después.
+- El modelo exagera en los títulos («suben parejo» con un mes abajo, «la mayor
+  parte» por menos de la mitad) y mezcla «lo que más se vende» en unidades y en
+  plata. Está en la regla; se revisa leyendo respuestas reales, no la regla.
 
 No existe una función por frase, producto o ejemplo. El modelo decide y encadena
 primitivas según la intención; el código define únicamente la gramática segura,

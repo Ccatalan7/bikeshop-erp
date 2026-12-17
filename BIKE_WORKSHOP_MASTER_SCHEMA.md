@@ -5694,6 +5694,11 @@ Lo que aporta Claude es lo que ya leyó en los chats.
   esté, y lo que Claude leyó aparte de su trabajo va en su propia fila. Hasta el
   2026-12-16 quien avisaba que no seguía y pasaba ese día no salía en ninguna
   parte.
+- **Una visita que ya pasó deja de mandar** (`20261217080000`): una hora después de
+  la que dijo, el trabajo vuelve a su lugar y la fila dice «quedó de venir». Si su
+  trabajo se cerró después de que lo dijo, se da por cumplida, también cuando se
+  llevó la bici sin arreglar. «Voy en camino» se lee «antes de las 19:00»: la hora
+  en que lo escribió no la dijo la persona.
 - **Una tarea de un trabajo va justo antes que él**, y la fila del trabajo la trae
   en `tasks`: son pasos de lo mismo. Nunca baja una que apura más. Lo demás que
   Claude leyó de ese trabajo va igual, en `asks`; un reclamo no se esconde dentro

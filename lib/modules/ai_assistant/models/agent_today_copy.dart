@@ -1005,7 +1005,9 @@ String agentTodaySince(DateTime at, {required DateTime now}) {
 }
 
 /// `Viene a las 17:00`, `Viene en la mañana`, `Viene mañana en la tarde`, o
-/// `Quedó de venir a las 17:00` cuando la hora ya pasó.
+/// `Quedó de venir a las 17:00` cuando la hora ya pasó. Con «voy en camino» la
+/// franja parte cuando lo escribió, que no es una hora que haya dicho: `Viene
+/// antes de las 19:00`.
 String agentTodayVisitLabel(AgentTodayVisit visit, {required DateTime now}) {
   final from = shopTime(visit.from);
   final to = shopTime(visit.to);
@@ -1017,9 +1019,14 @@ String agentTodayVisitLabel(AgentTodayVisit visit, {required DateTime now}) {
     < 7 => 'el ${_weekdays[from.weekday - 1]}',
     _ => 'el ${from.day} ${_months[from.month - 1]}',
   };
+  final saidAt = visit.saidAt;
   final String part;
   if (length == Duration.zero) {
     part = 'a las ${agentTodayClock(visit.from)}';
+  } else if (length < const Duration(hours: 6) &&
+      saidAt != null &&
+      visit.from.difference(saidAt).abs() <= const Duration(minutes: 5)) {
+    part = 'antes de las ${agentTodayClock(visit.to)}';
   } else if (visit.isPrecise) {
     part =
         'entre ${agentTodayClock(visit.from)} y ${agentTodayClock(visit.to)}';

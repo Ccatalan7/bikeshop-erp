@@ -1,4 +1,6 @@
 import type { AgentToolResultEnvelope, JsonObject } from "./contracts.ts";
+import { type BusinessCut, cutName, resultCuts } from "./business_cut.ts";
+import { drawing, drawingAsWritten, type Drawn, drawnCut, simulator } from "./drawings.ts";
 
 /// Las piezas que la app sabe dibujar dentro de una respuesta (2026-12-16).
 ///
@@ -8,15 +10,25 @@ import type { AgentToolResultEnvelope, JsonObject } from "./contracts.ts";
 /// las conoce no se le manda ninguna.
 ///
 /// - `opciones`: de una a cuatro cosas cortas para tocar en vez de escribir.
-/// - `grafico`: el modelo nombra la serie que trajo una herramienta y el
-///   servidor pone las cifras. Si escribe las suyas, cada una tiene que haber
+/// - `dibujo` y `simulador`: lo que el modelo elige dibujar y la cuenta con
+///   supuestos que se mueven. Van donde él los escribe (`drawings.ts`).
+/// - `grafico`: el de las apps anteriores a la 1.0.123. El modelo nombra la
+///   serie que trajo una herramienta y el servidor pone las cifras. Si escribe las suyas, cada una tiene que haber
 ///   salido de una herramienta de este turno; si no, quedan en una tabla: una
 ///   cifra inventada en un gráfico se cree más que en una lista.
 /// - `mensaje`: lo que el cliente va a leer. El servidor le pone de quién es el
 ///   chat; la app lo deja escrito ahí y lo manda una persona.
 /// - `pedido` y `hoy`: las pone el servidor. No llevan datos: la app los lee en
 ///   vivo y los dibuja con los mismos botones de su pantalla.
-export const answerPieces = ["opciones", "grafico", "mensaje", "pedido", "hoy"] as const;
+export const answerPieces = [
+  "opciones",
+  "grafico",
+  "dibujo",
+  "simulador",
+  "mensaje",
+  "pedido",
+  "hoy",
+] as const;
 export type AnswerPiece = (typeof answerPieces)[number];
 
 export function parsePiecesHeader(value: string | null): ReadonlySet<AnswerPiece> {
@@ -27,6 +39,47 @@ export function parsePiecesHeader(value: string | null): ReadonlySet<AnswerPiece
       .filter((piece): piece is AnswerPiece => known.has(piece)),
   );
 }
+
+/// Qué hay para dibujar y cómo se escribe. Qué dibujar, cuándo, cuánto y dónde
+/// lo decide el modelo: una regla de «para tal pregunta, tal gráfico» es lo que
+/// el dueño llamó «hardcodeado» (2026-12-16).
+const DRAWING_RULE =
+  " DIBUJOS: tú decides si un dibujo ayuda a entender, cuál, cuántos (hasta tres) y en qué parte" +
+  " de la respuesta va; ninguna pregunta tiene un gráfico fijo. Elige por lo que hay que ver:" +
+  " `barras`, un valor por fecha u hora, también bajo cero; `lineas`, cómo avanzan dos o tres" +
+  ' cosas a la vez, con split o compare (y "acumulado":true dice si el mes va mejor o peor);' +
+  " `ranking`, quién pesa más; `partes`, de qué se compone un total (result cortado por part:" +
+  " en qué se fue lo vendido y lo que quedó); `cascada`, cómo lo vendido termina en lo que" +
+  " quedó (el mismo corte); `mapa`, qué día y a qué hora (hour con split weekday); `meta`," +
+  " cuánto falta para llegar. Escríbelo en el lugar donde va, en un" +
+  ' bloque ```dibujo con un JSON en una sola línea: {"tipo":"barras","corte":"<el `cut` que' +
+  ' trajo cut_business>","titulo":"<la conclusión, como la dirías tú>"}; las cifras las pone la' +
+  " app. El título tiene que ser cierto para todo lo que se ve: «sube parejo» sólo si ningún punto" +
+  " baja, «la mayor parte» sólo si pasa de la mitad. analyze_business_result ya deja" +
+  " listos los cortes `result-month`, lo que quedó cada mes, y `result-part-2026-11`, ese mes en" +
+  ' partes. Si ayuda: "series":["Servicios","Repuestos"] dibuja sólo ésas, "destaca":"nov" parte' +
+  ' en esa barra, "nota" es algo que haya que saber para leerlo. Un corte se abre al tocarlo; lo' +
+  " escrito a mano, no: escribe las cifras sólo si ningún corte las trae. Entonces, en vez de" +
+  ' corte: {"tipo":"partes","titulo":"…","unidad":"$",' +
+  '"datos":[{"nombre":"…","valor":1234},{"nombre":"…","valor":"5000-1200"}]}; una cuenta va' +
+  ' como texto y la hace el servidor. Para dos o tres series escritas: "series":["…","…"] y en' +
+  ' cada dato "valores":[1,2]. Y {"tipo":"meta","titulo":"…","unidad":"$","valor":1,"meta":2,' +
+  '"nombreValor":"…","nombreMeta":"…"}. Al tocar una barra la app abre lo que hay adentro y deja' +
+  " cambiar la medida, el corte y las fechas: no lo expliques ni lo ofrezcas. Las cifras que el" +
+  " dibujo muestra no las repitas, ni en prosa ni en una lista o una tabla: escribe qué" +
+  " significan. Para una sola cifra no dibujes.";
+
+const SIMULATOR_RULE =
+  " «¿Y SI…?»: cuando pregunten qué pasa si cambia algo, cuánto hay que vender o si alcanza," +
+  " pon además un bloque ```simulador, la cuenta con los supuestos que la persona mueve:" +
+  ' {"titulo":"…","controles":[{"id":"alza","nombre":"Alza de los servicios","unidad":"%",' +
+  '"valor":10,"min":0,"max":30,"paso":1}],"resultados":[{"nombre":"Quedaría al mes","unidad":"$",' +
+  '"antes":150000,"formula":"150000+600000*alza/100"}]}. La fórmula usa los id, + - * /,' +
+  " paréntesis, min() y max(), y las cifras que leíste, sin puntos de miles; `antes` es cómo está" +
+  " hoy, y no va si hoy no existe. Incluye el control de lo que puede salir mal (si suben los precios, cuántos trabajos se" +
+  " pierden, con lo que esos trabajos dejaban) y, si se puede, el resultado que dice hasta dónde" +
+  " aguanta. Va apenas contestas, antes de las razones, y no repitas lo que muestran sus" +
+  " controles. Uno por respuesta.";
 
 /// Lo que se le dice al modelo: sólo de lo que esa app sabe dibujar.
 export function answerPiecesRule(pieces: ReadonlySet<AnswerPiece>): string {
@@ -42,7 +95,9 @@ export function answerPiecesRule(pieces: ReadonlySet<AnswerPiece>): string {
       " app muestra qué va a quedar, cuánto vale y sus botones: no lo describas ni expliques" +
       " cómo confirmarlo. Una frase con lo que falte decidir, si falta algo.";
   }
-  if (pieces.has("grafico")) {
+  if (pieces.has("dibujo")) rule += DRAWING_RULE;
+  if (pieces.has("simulador")) rule += SIMULATOR_RULE;
+  if (pieces.has("grafico") && !pieces.has("dibujo")) {
     rule += " GRÁFICO: cuando pregunten cómo va o cómo cambió algo y una herramienta haya" +
       " traído `chart`, pon un bloque ```grafico que lleve sólo ese nombre y la app lo dibuja;" +
       " para comparar dos períodos, los dos nombres, uno por línea (sirve también el de un" +
@@ -85,6 +140,7 @@ interface ChartSeries {
 /// Lo que se junta durante el turno para poder dibujar al final.
 export class AnswerPieceEvidence {
   readonly #series = new Map<string, ChartSeries>();
+  readonly #cuts = new Map<string, BusinessCut>();
   readonly #numbers = new Set<number>();
   #contacts: readonly { readonly name: string; readonly conversationId: string }[] = [];
   #order = false;
@@ -95,12 +151,17 @@ export class AnswerPieceEvidence {
     result: AgentToolResultEnvelope,
     args: JsonObject,
     outputText: string,
+    cut?: BusinessCut,
   ): void {
-    for (const number of numbersIn(outputText)) this.#numbers.add(number);
+    this.#see(outputText);
+    if (cut) this.#cuts.set(cutName(cut), cut);
     if (result.status !== "success" && result.status !== "partial") return;
     if (toolName === "analyze_sales_period") {
       const series = salesSeries(result.items[0]);
       if (series) this.#series.set(series.name, series);
+    }
+    if (toolName === "analyze_business_result") {
+      for (const one of resultCuts(result.items)) this.#cuts.set(cutName(one), one);
     }
     if (toolName === "list_stock_needs" && args.scope === "to_order" && args.query === null) {
       this.#order = true;
@@ -116,16 +177,27 @@ export class AnswerPieceEvidence {
     }
   }
 
-  /// Las series que ya se dibujaron en la conversación. «Compáralo con el año
-  /// pasado» lee sólo la otra: ésta viene con las cifras que puso el servidor.
-  remember(answer: string): void {
-    if (!answer.includes("```")) return;
-    for (const block of splitPieces(answer).blocks) {
+  /// Lo que ya se dijo y se dibujó en la conversación. «Compáralo con el año
+  /// pasado» lee sólo la otra serie: ésta viene con las cifras que puso el
+  /// servidor. Y «¿y si pago 500.000 de arriendo?» trae la suya.
+  remember(message: string): void {
+    this.#see(message);
+    if (!message.includes("```")) return;
+    for (const block of splitPieces(message).blocks) {
+      if (block.piece === "dibujo") {
+        const drawn = drawnCut(block.body);
+        if (drawn) this.#cuts.set(drawn.name, drawn.cut);
+      }
       if (block.piece !== "grafico") continue;
       for (const series of drawnSeries(parsedObject(block.body))) {
         this.#series.set(series.name, series);
       }
     }
+  }
+
+  #see(text: string): void {
+    // Un gasto se lee restando (−350.000) y se nombra en positivo.
+    for (const number of numbersIn(text)) this.#numbers.add(number).add(Math.abs(number));
   }
 
   /// A quién va el mensaje: sólo cuando no hay dos posibles.
@@ -145,6 +217,18 @@ export class AnswerPieceEvidence {
     return alike.length === 1 ? alike[0] : undefined;
   }
 
+  /// Un corte por su nombre. Si lo escribió a medias y sólo calza uno, es ése.
+  cut(name: string): BusinessCut | undefined {
+    const exact = this.#cuts.get(name);
+    if (exact) return exact;
+    const alike = [...this.#cuts.entries()].filter(([known]) => known.startsWith(name));
+    return name.length >= 8 && alike.length === 1 ? alike[0][1] : undefined;
+  }
+
+  cuts(): Iterable<BusinessCut> {
+    return this.#cuts.values();
+  }
+
   saw(value: number): boolean {
     return this.#numbers.has(value);
   }
@@ -159,9 +243,11 @@ export function finishAnswerPieces(
   evidence: AnswerPieceEvidence,
 ): string {
   const { prose, blocks } = splitPieces(text);
-  const parts = [prose];
+  const parts = pieces.has("dibujo") ? inPlace(text, pieces, evidence) : [prose];
   const chart = blocks.find((block) => block.piece === "grafico");
-  if (chart && pieces.has("grafico")) parts.push(chartPart(chart.body, evidence));
+  if (chart && pieces.has("grafico") && !pieces.has("dibujo")) {
+    parts.push(chartPart(chart.body, evidence));
+  }
   const message = blocks.filter((block) => block.piece === "mensaje").at(-1);
   if (message) parts.push(messagePart(message.body, pieces, evidence));
   if (pieces.has("hoy") && evidence.shows.today) parts.push(fenced("hoy"));
@@ -174,51 +260,127 @@ export function finishAnswerPieces(
   return parts.filter((part) => part.trim()).join("\n\n");
 }
 
+const MAX_DRAWINGS = 3;
+
+/// La prosa y los dibujos, en el orden en que se escribieron.
+function inPlace(
+  text: string,
+  pieces: ReadonlySet<AnswerPiece>,
+  evidence: AnswerPieceEvidence,
+): string[] {
+  let drawings = 0;
+  let simulators = 0;
+  return segmentsOf(text).flatMap((segment) => {
+    if (segment.piece === undefined) return [segment.body];
+    if (segment.piece === "dibujo" && ++drawings <= MAX_DRAWINGS) {
+      return drawnPart("dibujo", drawing(segment.body, evidence));
+    }
+    if (segment.piece === "simulador" && pieces.has("simulador") && ++simulators === 1) {
+      return drawnPart("simulador", simulator(segment.body, evidence));
+    }
+    return [];
+  });
+}
+
+function drawnPart(piece: AnswerPiece, drawn: Drawn): string[] {
+  return "body" in drawn ? [fenced(piece, drawn.body)] : drawn.table ? [drawn.table] : [];
+}
+
+/// Lo que no se puede dibujar y por qué, para que el modelo lo corrija antes de
+/// que la respuesta salga con un hueco.
+export function drawingProblems(
+  text: string,
+  pieces: ReadonlySet<AnswerPiece>,
+  evidence: AnswerPieceEvidence,
+): string[] {
+  if (!pieces.has("dibujo")) return [];
+  return segmentsOf(text).flatMap((segment) => {
+    const drawn = segment.piece === "dibujo"
+      ? drawing(segment.body, evidence)
+      : segment.piece === "simulador" && pieces.has("simulador")
+      ? simulator(segment.body, evidence)
+      : undefined;
+    return drawn && "problem" in drawn ? [drawn.problem] : [];
+  });
+}
+
 /// Lo que el modelo vuelve a leer de sus respuestas: tal como él lo escribió,
 /// sin las cifras que puso el servidor ni las piezas que no son suyas.
 export function withoutPieceData(text: string): string {
   if (!text.includes("```")) return text;
-  const { prose, blocks } = splitPieces(text);
-  const own = blocks.flatMap((block) => {
-    if (block.piece === "opciones") return [fenced("opciones", block.body)];
-    if (block.piece === "mensaje") {
-      return [fenced("mensaje", String(parsedObject(block.body)?.texto ?? block.body))];
-    }
-    if (block.piece !== "grafico") return [];
-    const source = parsedObject(block.body)?.fuente;
-    return [fenced("grafico", Array.isArray(source) ? source.join("\n") : block.body)];
-  });
-  return [prose, ...own].filter((part) => part.trim()).join("\n\n");
+  return segmentsOf(text).map(asWritten).filter((part) => part.trim()).join("\n\n");
 }
 
-const FENCE = /^[ \t]*```[ \t]*(opciones|grafico|gráfico|mensaje|pedido|hoy)[ \t]*$/i;
+function asWritten({ piece, body }: Segment): string {
+  switch (piece) {
+    case undefined:
+      return body;
+    case "opciones":
+    case "simulador":
+      return fenced(piece, body);
+    case "dibujo":
+      return fenced(piece, drawingAsWritten(body));
+    case "mensaje":
+      return fenced(piece, String(parsedObject(body)?.texto ?? body));
+    case "grafico": {
+      const source = parsedObject(body)?.fuente;
+      return fenced(piece, Array.isArray(source) ? source.join("\n") : body);
+    }
+    default:
+      return "";
+  }
+}
+
+const FENCE =
+  /^[ \t]*```[ \t]*(opciones|grafico|gráfico|dibujo|simulador|mensaje|pedido|hoy)[ \t]*$/i;
+
+interface Segment {
+  /// Falta cuando es prosa.
+  readonly piece?: AnswerPiece;
+  readonly body: string;
+}
+
+/// La respuesta partida en prosa y piezas, en orden.
+function segmentsOf(text: string): Segment[] {
+  const segments: Segment[] = [];
+  let lines: string[] = [];
+  let piece: AnswerPiece | undefined;
+  const close = () => {
+    const body = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    if (piece !== undefined || body) {
+      segments.push(piece === undefined ? { body } : { piece, body });
+    }
+    lines = [];
+    piece = undefined;
+  };
+  for (const line of text.replaceAll("\r\n", "\n").split("\n")) {
+    // Una pieza que empieza cierra la anterior, aunque el modelo no lo haya hecho.
+    const fence = FENCE.exec(line);
+    if (fence) {
+      close();
+      piece = fence[1].toLowerCase().replace("á", "a") as AnswerPiece;
+    } else if (piece !== undefined && /^[ \t]*```[ \t]*$/.test(line)) {
+      close();
+    } else {
+      lines.push(line);
+    }
+  }
+  // El modelo se quedó sin cerrar la última cerca: igual es una pieza.
+  close();
+  return segments;
+}
 
 function splitPieces(
   text: string,
 ): { prose: string; blocks: { piece: AnswerPiece; body: string }[] } {
-  const prose: string[] = [];
-  const blocks: { piece: AnswerPiece; body: string }[] = [];
-  let open: { piece: AnswerPiece; lines: string[] } | undefined;
-  for (const line of text.replaceAll("\r\n", "\n").split("\n")) {
-    if (open) {
-      if (/^[ \t]*```[ \t]*$/.test(line)) {
-        blocks.push({ piece: open.piece, body: open.lines.join("\n").trim() });
-        open = undefined;
-      } else {
-        open.lines.push(line);
-      }
-      continue;
-    }
-    const fence = FENCE.exec(line);
-    if (fence) {
-      open = { piece: fence[1].toLowerCase().replace("á", "a") as AnswerPiece, lines: [] };
-    } else {
-      prose.push(line);
-    }
-  }
-  // El modelo se quedó sin cerrar la última cerca: igual es una pieza.
-  if (open) blocks.push({ piece: open.piece, body: open.lines.join("\n").trim() });
-  return { prose: prose.join("\n").replace(/\n{3,}/g, "\n\n").trim(), blocks };
+  const segments = segmentsOf(text);
+  return {
+    prose: segments.filter((one) => one.piece === undefined).map((one) => one.body).join("\n\n"),
+    blocks: segments.filter((one) => one.piece !== undefined) as {
+      piece: AnswerPiece;
+      body: string;
+    }[],
+  };
 }
 
 function fenced(piece: AnswerPiece, body = ""): string {

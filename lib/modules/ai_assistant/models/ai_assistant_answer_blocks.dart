@@ -1,7 +1,7 @@
 /// La respuesta del asistente separada en lo que se dibuja distinto: texto en
 /// Markdown, tablas (R-86, 2026-12-14) y las piezas que trae dentro —opciones
-/// para tocar, un gráfico, un mensaje para el cliente, el pedido y la lista de
-/// «Hoy»— (2026-12-16).
+/// para tocar, dibujos, una cuenta con supuestos, un mensaje para el cliente,
+/// el pedido y la lista de «Hoy»— (2026-12-16).
 ///
 /// Una pieza es un bloque cercado con su nombre. El servidor sólo las manda a
 /// la app que dice conocerlas ([aiAssistantAnswerPieces]).
@@ -16,10 +16,16 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'assistant_drawing.dart';
+
 /// Las piezas que esta app sabe dibujar, con el nombre que les da el servidor.
+/// `grafico` es el de las respuestas anteriores a la 1.0.123, que siguen en las
+/// conversaciones guardadas.
 const List<String> aiAssistantAnswerPieces = <String>[
   'opciones',
   'grafico',
+  'dibujo',
+  'simulador',
   'mensaje',
   'pedido',
   'hoy',
@@ -99,83 +105,25 @@ class AIAssistantAnswerLivePiece extends AIAssistantAnswerBlock {
   final AIAssistantLivePiece piece;
 }
 
-class AIAssistantAnswerChart extends AIAssistantAnswerBlock {
-  const AIAssistantAnswerChart({
-    required this.title,
-    required this.lines,
-    required this.unit,
-    required this.labels,
-    required this.series,
-    this.step,
-  });
+/// Un corte del negocio, dibujado en la forma que eligió el asistente.
+class AIAssistantAnswerDrawing extends AIAssistantAnswerBlock {
+  const AIAssistantAnswerDrawing(this.drawing);
 
-  final String title;
-
-  /// Líneas; si no, barras.
-  final bool lines;
-
-  /// «$» va antes de la cifra; lo demás, después.
-  final String unit;
-  final List<String> labels;
-
-  /// Una o dos, cada una con un valor (o ninguno) por etiqueta.
-  final List<AIAssistantChartSeries> series;
-
-  /// Qué cuenta cada etiqueta cuando es sólo un número: «día» 16.
-  final String? step;
-
-  static AIAssistantAnswerChart? tryParse(String body) {
-    final Object? raw;
-    try {
-      raw = jsonDecode(body);
-    } on FormatException {
-      return null;
-    }
-    if (raw is! Map) return null;
-    final title = raw['titulo'];
-    final labels = raw['etiquetas'];
-    final series = raw['series'];
-    final step = raw['por'];
-    if (title is! String ||
-        labels is! List ||
-        labels.length < 2 ||
-        series is! List ||
-        series.isEmpty) {
-      return null;
-    }
-    final parsed = <AIAssistantChartSeries>[];
-    for (final one in series.take(2)) {
-      if (one is! Map) return null;
-      final values = one['valores'];
-      if (values is! List || values.length != labels.length) return null;
-      if (values.any((value) => value != null && value is! num)) return null;
-      parsed.add(AIAssistantChartSeries(
-        name: '${one['nombre'] ?? ''}',
-        values: <double?>[
-          for (final value in values) (value as num?)?.toDouble(),
-        ],
-      ));
-    }
-    if (parsed.every((one) => one.values.every((value) => value == null))) {
-      return null;
-    }
-    return AIAssistantAnswerChart(
-      title: title,
-      lines: raw['tipo'] == 'lineas',
-      unit: '${raw['unidad'] ?? ''}',
-      labels: <String>[for (final label in labels) '$label'],
-      series: parsed,
-      step: step is String ? step : null,
-    );
-  }
+  final AssistantDrawing drawing;
 }
 
-@immutable
-class AIAssistantChartSeries {
-  const AIAssistantChartSeries({required this.name, required this.values});
+/// Cuánto va y cuánto falta.
+class AIAssistantAnswerGoal extends AIAssistantAnswerBlock {
+  const AIAssistantAnswerGoal(this.goal);
 
-  final String name;
-  final List<double?> values;
+  final AssistantGoal goal;
+}
+
+/// «¿Y si…?», con los supuestos a mano.
+class AIAssistantAnswerSimulator extends AIAssistantAnswerBlock {
+  const AIAssistantAnswerSimulator(this.simulator);
+
+  final AssistantSimulator simulator;
 }
 
 @immutable
@@ -306,7 +254,7 @@ List<AIAssistantAnswerBlock> parseAIAssistantAnswer(
 }
 
 final RegExp _pieceFence = RegExp(
-  r'^\s*```\s*(opciones|gr[aá]fico|mensaje|pedido|hoy)\s*$',
+  r'^\s*```\s*(opciones|gr[aá]fico|dibujo|simulador|mensaje|pedido|hoy)\s*$',
   caseSensitive: false,
 );
 final RegExp _fenceEnd = RegExp(r'^\s*```\s*$');
@@ -325,8 +273,18 @@ AIAssistantAnswerBlock? _piece(String name, List<String> body) {
       return const AIAssistantAnswerLivePiece(AIAssistantLivePiece.order);
     case 'hoy':
       return const AIAssistantAnswerLivePiece(AIAssistantLivePiece.today);
+    case 'dibujo':
+      return switch (parseAssistantDrawing(body.join('\n'))) {
+        final AssistantDrawing drawing => AIAssistantAnswerDrawing(drawing),
+        final AssistantGoal goal => AIAssistantAnswerGoal(goal),
+        _ => null,
+      };
+    case 'simulador':
+      final simulator = AssistantSimulator.tryParse(body.join('\n'));
+      return simulator == null ? null : AIAssistantAnswerSimulator(simulator);
     default:
-      return AIAssistantAnswerChart.tryParse(body.join('\n'));
+      final chart = AssistantDrawing.tryParseChart(body.join('\n'));
+      return chart == null ? null : AIAssistantAnswerDrawing(chart);
   }
 }
 

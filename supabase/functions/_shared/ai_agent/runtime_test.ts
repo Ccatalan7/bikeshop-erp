@@ -8,6 +8,7 @@ import type {
 } from "./contracts.ts";
 import { cardsForToolResult } from "./cards.ts";
 import { createDefaultAgentToolRegistry } from "./tool_registry.ts";
+import { cut } from "./business_cut_fixture.ts";
 import { type AgentProviderObserver, AgentProviderRouter } from "./providers/provider.ts";
 import { ProviderError } from "./providers/provider.ts";
 import { type AgentRunLease, type AgentRunStore, RunBeginError } from "./run_store.ts";
@@ -1763,7 +1764,7 @@ Deno.test("model-first runtime can plan ERP and public-web tools in one turn", a
         "encadenar múltiples lecturas ERP",
       ) &&
       providerRequests[0].systemInstruction.includes(
-        "saldo contable de cuentas configuradas",
+        "el saldo de los libros",
       ) &&
       providerRequests[0].systemInstruction.includes(
         "no repitas el inspector ni inventes una clave",
@@ -3592,7 +3593,7 @@ Deno.test("server cash semantics survive a configured system instruction", async
       "Instrucción de producto configurada.",
     ) &&
       providerRequest.systemInstruction.includes(
-        "saldo contable de cuentas configuradas",
+        "el saldo de los libros",
       ) &&
       providerRequest.systemInstruction.includes(
         "nunca lo presentes como saldo bancario",
@@ -3697,6 +3698,108 @@ Deno.test("model-first runtime chains stock, accounting and conversation reads w
     store.toolReceiptInputs.map((receipt) => receipt.risk),
     ["read", "read", "read", "read"],
     "all new reads remain audited as non-egress reads",
+  );
+});
+
+Deno.test("a drawing that cannot be drawn is corrected once, and then goes without it", async () => {
+  const answered = async (
+    second: string,
+    pieces: ReadonlySet<"dibujo" | "opciones"> | undefined,
+  ) => {
+    const store = new TestRunStore();
+    const seen: AgentProviderRequest[] = [];
+    const events: string[] = [];
+    const response = await executeAgentRun(request(), authority, {
+      providerRouter: providerRouter((providerRequest) => {
+        seen.push({ ...providerRequest, messages: [...providerRequest.messages] });
+        return Promise.resolve<AgentProviderTurn>(
+          seen.length === 1
+            ? {
+              text: "",
+              toolCalls: [{
+                id: "cut",
+                name: "cut_business",
+                arguments: {
+                  measure: "sold",
+                  by: "month",
+                  start: "2026-08-01",
+                  end: "2026-10-16",
+                },
+              }],
+              usage: { inputTokens: 4, outputTokens: 4, totalTokens: 8 },
+              finishReason: "tool_calls",
+              continuationToken: "opaque",
+            }
+            : finalTurn(
+              seen.length === 2
+                ? 'Subió.\n```dibujo\n{"tipo":"barras","corte":"ventas","titulo":"Subió"}\n```'
+                : second,
+            ),
+        );
+      }),
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: {
+        execute(call) {
+          assertEquals(call.arguments.limit, 8, "nobody has to say how many");
+          const result = {
+            authorityTenantId: tenantId,
+            asOf: "2026-12-16T12:00:00Z",
+            status: "success" as const,
+            items: [{ cut: "sold-month-2026-08-01-2026-10-16" }],
+            resultCount: 1,
+            hasMore: false,
+            totalMatches: 1,
+          };
+          const outputText = JSON.stringify(result);
+          return Promise.resolve({
+            result,
+            outputText,
+            outputBytes: new TextEncoder().encode(outputText).byteLength,
+            succeeded: true,
+            cut: cut(),
+          });
+        },
+        workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+      },
+      runStore: store,
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+      pieces,
+      events: {
+        status: () => {},
+        text: (delta) => events.push(delta),
+        reset: () => events.push("—"),
+      },
+    }, new AbortController().signal);
+    return { response, seen, events };
+  };
+  const right =
+    'Subió.\n```dibujo\n{"tipo":"barras","corte":"sold-month-2026-08-01-2026-10-16","titulo":"Subió"}\n```';
+  const both = new Set(["dibujo", "opciones"] as const);
+
+  const fixed = await answered(right, both);
+  assertEquals(fixed.seen.length, 3, "one more try");
+  assertEquals(
+    fixed.seen[2].messages.at(-1)!.text.includes("no hay ningún corte «ventas»"),
+    true,
+    "it is told what was wrong",
+  );
+  assertEquals(fixed.seen[2].messages.at(-2)!.role, "assistant", "it sees what it had written");
+  assertEquals(fixed.events.includes("—"), true, "and what was on screen is taken back");
+  assertEquals(
+    fixed.response.text.includes('"titulo":"Subió","corte":{"measure":"sold"'),
+    true,
+    "and the cut is drawn",
+  );
+
+  const still = await answered('Subió.\n```dibujo\n{"tipo":"torta"}\n```', both);
+  assertEquals([still.seen.length, still.response.text], [3, "Subió."], "once, not for ever");
+
+  const old = await answered(right, undefined);
+  assertEquals(
+    [old.seen.length, old.response.text],
+    [2, "Subió."],
+    "an older app is not asked twice",
   );
 });
 

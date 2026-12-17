@@ -137,8 +137,11 @@ insert into public.chat_review_actions (tenant_id, review_id, conversation_id, j
 select pg_temp.a(), (select id from public.chat_reviews where conversation_id = pg_temp.id(3, 9) limit 1), pg_temp.id(3, v.n), pg_temp.id(2, v.n), v.kind, 'media', v.quote, 'm', array[pg_temp.id(5, v.n * 10 + 1)], v.payload::jsonb, 'proposed', now() - interval '50 minutes'
   from (values (7, 'task', 'es la segunda vez que reclamo', '{"tarea_titulo": "Revisar el ruido de la bicicleta", "tarea_tipo": "otra"}'), (9, 'quote_approval', 'sí, háganlo', '{}')) v(n, kind, quote, payload);
 insert into public.customer_visits (id, tenant_id, conversation_id, customer_id, job_id, purpose, expected_from, expected_to, said, said_at)
-select pg_temp.id(8, n), pg_temp.a(), pg_temp.id(3, n), pg_temp.id(1, n), pg_temp.id(2, n), 'pickup', date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago' + interval '10 hours',
-       date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago' + interval '19 hours', 'paso hoy', now() - interval '3 hours'
+-- De 10 a 19, estirado hasta ahora: pasada su hora una visita deja de mandar
+-- (20261217080000) y esta prueba se corre a cualquier hora.
+select pg_temp.id(8, n), pg_temp.a(), pg_temp.id(3, n), pg_temp.id(1, n), pg_temp.id(2, n), 'pickup',
+       least(now(), date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago' + interval '10 hours'),
+       greatest(now(), date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago' + interval '19 hours'), 'paso hoy', now() - interval '3 hours'
   from unnest(array[1, 2, 6]) n;
 
 create temp view lista as

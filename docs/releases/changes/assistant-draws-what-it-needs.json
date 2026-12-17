@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "id": "assistant-draws-what-it-needs",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "El asistente elige qué dibujar, y cada barra se abre",
+  "summary": "Antes, casi cualquier pregunta del negocio traía el mismo gráfico de ventas por día. Ahora elige cómo mostrarlo según lo que se pregunta, y dice si el mes va ganando o perdiendo. En «Hoy», quien ya pasó deja de salir primero.",
+  "items": [
+    "Al tocar una barra se ve de qué está hecha: del mes a la categoría, al producto y a la venta misma. La medida y las fechas se cambian ahí mismo.",
+    "«¿Y si subimos los servicios un 10 %?» trae los supuestos en controles que se mueven, y la cuenta se rehace al lado.",
+    "«¿Cómo va el negocio?» resta también arriendo y sueldos, los estima si nadie los anotó y dice hasta qué día llegan los libros."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "b728534a44b6698405924a34a0f48e39fa22c915653e8cbbcfaafad78c8a178d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_answer_blocks.dart",
+      "sha256": "2929d73bc3dfa0f25c1d9068be049ade2d70405da876eb0f91d86a61ff7faaf9"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/assistant_drawing.dart",
+      "sha256": "2062470625a5c0d873be324e33b3f3430effc8314b417c5cc1cde8a718161460"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/assistant_figures.dart",
+      "sha256": "3bd52e46d7193a189ab441a45ac4f423cfe78b8215229e686ee600d2347c3422"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/assistant_formula.dart",
+      "sha256": "3ad7d90c55dae12d0295464a27b3da050155dffd82d40ab216ceb72ebc63e85d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/business_cut.dart",
+      "sha256": "90def9c4a7cdf7bdb8b6ef5bd6d5ab06de58d73054af31f4ec26c4a5650c3228"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/assistant_drawing_controller.dart",
+      "sha256": "a213e89045844b54831a2aefba029fe8c9d134d5ebc49e9c0230a2d3685b41e4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/business_cut_service.dart",
+      "sha256": "b9b73bde5ad6be9cd54fd332822001c04d02b8360a58f83f397fe771e2aa4f71"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_body.dart",
+      "sha256": "a87a236c5a422a4def1e45ae507b2c36d7f2a3bb3e9905e48162846645315610"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_chart.dart",
+      "sha256": "c0bcb3d2c335935c71e73563142047da3079f71bea0d4bd4762e67efd304d9e9"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "d2153daddaa0dfdee24b049c4c4086d125bfc9fce606c3708b6e5a3475b0f98c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/assistant_drawing_controls.dart",
+      "sha256": "8628617ebde8f9fed735e1b95124975098d7a7ff06b1b322c2b0947c7e250534"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/assistant_drawing_look.dart",
+      "sha256": "c0485da1109138b1f270b2f04e5a7739079df6e4cca6d33111fe2b29e07375c0"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/assistant_drawing_panel.dart",
+      "sha256": "6409af46a13c77b3f0d817f69e99665b2aafd77bfef538dc6517782ebc7fec15"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/assistant_drawing_plot.dart",
+      "sha256": "0d80901e2e4ee025722f0a071156a886b0e6499a7a698ea5b37b21b5e45651a9"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/assistant_drawing_rows.dart",
+      "sha256": "ba634bee433b883d545a5be09ab8b05fa8d4badeccb0ae016016dd3f350ca72a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/assistant_drawing_view.dart",
+      "sha256": "16479f41290eb295826dd7d5715dbba473f06ee8b18c0fdfddcf1e79b93bf11c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/assistant_goal_view.dart",
+      "sha256": "8a6fd1071f5f3fe8c906e2102e111c12569a0b5c7370870dd6913bccf07652fd"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/assistant_simulator_view.dart",
+      "sha256": "08e27255b1bcd24d18ab2702ce5124dcfe08f5ea6fa228a200e63804af552188"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "a71e94c0d535d7068ae0e919028b9687af555d37f4d47e71587b0f5a98455a4f"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/answer_pieces.ts",
+      "sha256": "43b8595ac0d7e4033ca2b70a99cbe5bbf96bf7f4d6dcb42883d0c7d8ca7c592e"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/business_cut.ts",
+      "sha256": "25b818bddcb0538b5e55bd3d2715dd6125ee165a8d110b5892ec6ea3d0eb4230"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/drawings.ts",
+      "sha256": "1b692c7f66d03a0bbbe021b629a958a4719a28736ec5e422d97c809ecf256181"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/run_events.ts",
+      "sha256": "17910ef94277a8f581907966299b4b423b54e7f2af86caae172c51fc82824cdb"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "70f11e8a0897853a78430f3d584684e7776c01b62672e3e6f2bcfda971aa6286"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "f1d87516c223b79a1e4c47cd318a9c2f4a9607f84d496f82aada81bc994d24d7"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "98b417d1415a064423307dad3bb68bff9cb0199b62c3431cbdb869d0a2bba5c4"
+    },
+    {
+      "path": "supabase/migrations/20261217070000_assistant_knows_if_the_shop_makes_money.sql",
+      "sha256": "b8de481563c3c8e00569d7e630d5ae983d17ed614608781f7c350a5e5f737d3b"
+    },
+    {
+      "path": "supabase/migrations/20261217080000_a_visit_that_passed_leaves_today.sql",
+      "sha256": "de79a43ece9e81fcbfdc29ead20a0753cdac8707694916993bc9385aad55a186"
+    },
+    {
+      "path": "supabase/migrations/20261217081000_the_biggest_debt_first.sql",
+      "sha256": "d783bed28501ecaf5bec214b80506c7608b7f5b2c6d3ae139766437e8f1845bd"
+    },
+    {
+      "path": "supabase/migrations/20261217090000_the_business_cut_any_way.sql",
+      "sha256": "ea0f05b051e868946547d2939a9a7f3ccb549de0f00184dc0b8482429af8a643"
+    },
+    {
+      "path": "supabase/migrations/20261217100000_an_empty_group_is_not_in_the_cut.sql",
+      "sha256": "205efba1b00dc0a3e3e29c04c6ec837f859414cbd95639f46988dedac61855fc"
+    }
+  ]
+}

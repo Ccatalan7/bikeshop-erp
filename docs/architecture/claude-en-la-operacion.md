@@ -57,8 +57,8 @@ proveedor se compra».
 Medido el 2026-12-16 con los presupuestos grandes (las cifras y la propuesta
 están en la página 7 del lienzo). Muchos no se hacen enteros: el cliente pide
 «algo más básico» y quien más sabe lo arma a mano, conversando por chat. Lo que
-saca no quedaba anotado en ninguna parte, ni cuando el cliente dice que vuelve
-por el resto.
+saca no le sale a nadie después, ni cuando el cliente dice que vuelve por el
+resto.
 
 - **El completo sale primero, solo.** Los dos precios a la vista desde el
   principio le ofrecen el menor a quien iba a aceptar todo. El básico queda
@@ -75,9 +75,11 @@ por el resto.
   para reemplazar y no está cobrado se avisa con su botón. Pasa con las pastillas
   de freno gastadas.
 - **Lo que se saca queda pendiente en la bicicleta.** Desde `20261215040000`
-  cada envío guarda sus líneas, así que es una resta entre lo enviado y lo hecho;
-  de antes sólo quedó el total. Sale al abrir el próximo trabajo de esa bicicleta
-  y es el motivo del aviso del módulo 4.
+  cada envío guarda sus líneas, así que es una resta entre lo enviado y lo hecho.
+  De antes queda la historia del trabajo (`mechanic_job_timeline`, `parts_added`),
+  que anota cada línea que entra y no la que sale: la que entró y ya no está, se
+  sacó (corregido el 2026-12-16; aquí decía que sólo quedó el total). Sale al abrir
+  el próximo trabajo de esa bicicleta y es el motivo del aviso del módulo 4.
 - **Cada corrección es un caso.** Lo que la persona mueve de un lado a otro se
   guarda y se trae cuando aparece uno parecido; es la forma de que el criterio de
   quien sabe quede en el taller.
@@ -208,10 +210,14 @@ resolver un reclamo o una garantía, borrar.
   (`20261216200000`), y el asistente contesta «qué falta» con lo mismo. Falta:
   comparar precios entre proveedores al armarlo y un plan para lo que sobra.
 - 2026-12-16 · El asistente contesta con botones (`20261216220000`): opciones
-  para tocar, gráficos de ventas, la lista del día, el pedido por proveedor y el
-  mensaje para un cliente, que queda escrito en su chat y lo manda una persona.
-  Falta: mandarlo desde ahí mismo, una tarea editable antes de crearla y achicar
-  la instrucción del asistente, que es lo que más cuesta en cada pregunta.
+  para tocar, la lista del día, el pedido por proveedor y el mensaje para un
+  cliente, que queda escrito en su chat y lo manda una persona. Y con dibujos
+  (`20261217090000`): elige cuál según la pregunta, se tocan hasta llegar al
+  documento, y «¿y si…?» deja mover los supuestos. Cómo se reparte el trabajo
+  entre el modelo, el servidor y la app está en el plan del asistente, «Qué
+  dibujar lo decide el modelo». Falta: mandar el mensaje desde ahí mismo, una
+  tarea editable antes de crearla y achicar la instrucción del asistente, que es
+  lo que más cuesta en cada pregunta.
 - 2026-12-16 · Precios de servicios (`20261216234000`): Claude compara la lista
   con lo que se cobra y con lo que publican otros talleres, propone con su
   motivo y una sola persona, la que decide los precios, aprueba la tanda en un

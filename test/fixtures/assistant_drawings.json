@@ -1,0 +1,718 @@
+{
+ "cuts": {
+  "result": {
+   "split": null,
+   "today": "2026-10-16",
+   "compare": "none",
+   "previousStart": null,
+   "previousEnd": null,
+   "previousPeriod": null,
+   "filters": [],
+   "previousTotal": null,
+   "series": [],
+   "restGroups": 0,
+   "restValue": 0,
+   "records": [],
+   "next": [
+    {
+     "by": "part",
+     "label": "En partes"
+    }
+   ],
+   "unit": "clp",
+   "recordUnit": "clp",
+   "views": [],
+   "measures": [],
+   "periods": [],
+   "count": 4,
+   "measure": "result",
+   "by": "month",
+   "start": "2026-07-01",
+   "end": "2026-10-16",
+   "total": 90000,
+   "measureLabel": "Resultado",
+   "byLabel": "por mes",
+   "period": "jul – oct",
+   "rows": [
+    {
+     "key": "2026-07",
+     "label": "jul",
+     "value": -120000,
+     "count": 5,
+     "opens": true
+    },
+    {
+     "key": "2026-08",
+     "label": "ago",
+     "value": -40000,
+     "count": 5,
+     "opens": true
+    },
+    {
+     "key": "2026-09",
+     "label": "sept",
+     "value": 300000,
+     "count": 5,
+     "opens": true
+    },
+    {
+     "key": "2026-10",
+     "label": "oct",
+     "value": -50000,
+     "count": 5,
+     "opens": true,
+     "partial": true
+    }
+   ]
+  },
+  "months": {
+   "split": "group",
+   "today": "2026-10-16",
+   "compare": "none",
+   "previousStart": null,
+   "previousEnd": null,
+   "previousPeriod": null,
+   "filters": [],
+   "previousTotal": null,
+   "series": [
+    {
+     "key": "Componentes",
+     "label": "Repuestos",
+     "value": 800000
+    },
+    {
+     "key": "Servicio",
+     "label": "Servicios",
+     "value": 600000
+    },
+    {
+     "key": "Accesorios",
+     "label": "Accesorios",
+     "value": 100000
+    }
+   ],
+   "restGroups": 0,
+   "restValue": 0,
+   "records": [],
+   "next": [],
+   "unit": "clp",
+   "recordUnit": "clp",
+   "views": [
+    {
+     "by": "week",
+     "label": "por semana"
+    },
+    {
+     "by": "month",
+     "label": "por mes"
+    },
+    {
+     "by": "category",
+     "label": "por categoría"
+    }
+   ],
+   "measures": [
+    {
+     "key": "sold",
+     "label": "Vendido"
+    },
+    {
+     "key": "collected",
+     "label": "Cobrado"
+    },
+    {
+     "key": "margin",
+     "label": "Margen"
+    }
+   ],
+   "periods": [
+    {
+     "label": "Este mes",
+     "start": "2026-10-01",
+     "end": "2026-10-16"
+    },
+    {
+     "label": "Mes pasado",
+     "start": "2026-09-01",
+     "end": "2026-09-30"
+    },
+    {
+     "label": "Últimos 3 meses",
+     "start": "2026-08-01",
+     "end": "2026-10-16"
+    }
+   ],
+   "count": 30,
+   "measure": "sold",
+   "by": "month",
+   "start": "2026-08-01",
+   "end": "2026-10-16",
+   "total": 1500000,
+   "measureLabel": "Vendido",
+   "byLabel": "por mes y por tipo",
+   "period": "ago – oct",
+   "rows": [
+    {
+     "key": "2026-08",
+     "label": "ago",
+     "value": 500000,
+     "count": 5,
+     "opens": true,
+     "parts": [
+      300000,
+      170000,
+      30000
+     ]
+    },
+    {
+     "key": "2026-09",
+     "label": "sept",
+     "value": 700000,
+     "count": 5,
+     "opens": true,
+     "parts": [
+      350000,
+      300000,
+      50000
+     ]
+    },
+    {
+     "key": "2026-10",
+     "label": "oct",
+     "value": 300000,
+     "count": 5,
+     "opens": true,
+     "partial": true,
+     "parts": [
+      150000,
+      130000,
+      20000
+     ]
+    }
+   ]
+  },
+  "days": {
+   "split": null,
+   "today": "2026-10-16",
+   "compare": "previous",
+   "previousStart": "2026-09-01",
+   "previousEnd": "2026-09-05",
+   "previousPeriod": "1 sept – 5 sept",
+   "filters": [],
+   "previousTotal": 200000,
+   "series": [],
+   "restGroups": 0,
+   "restValue": 0,
+   "records": [],
+   "next": [],
+   "unit": "clp",
+   "recordUnit": "clp",
+   "views": [
+    {
+     "by": "day",
+     "label": "por día"
+    },
+    {
+     "by": "category",
+     "label": "por categoría"
+    }
+   ],
+   "measures": [
+    {
+     "key": "sold",
+     "label": "Vendido"
+    },
+    {
+     "key": "collected",
+     "label": "Cobrado"
+    },
+    {
+     "key": "margin",
+     "label": "Margen"
+    }
+   ],
+   "periods": [
+    {
+     "label": "Este mes",
+     "start": "2026-10-01",
+     "end": "2026-10-16"
+    },
+    {
+     "label": "Mes pasado",
+     "start": "2026-09-01",
+     "end": "2026-09-30"
+    },
+    {
+     "label": "Últimos 3 meses",
+     "start": "2026-08-01",
+     "end": "2026-10-16"
+    }
+   ],
+   "count": 9,
+   "measure": "sold",
+   "by": "day",
+   "start": "2026-10-01",
+   "end": "2026-10-05",
+   "total": 250000,
+   "measureLabel": "Vendido",
+   "byLabel": "por día",
+   "period": "1 oct – 5 oct",
+   "rows": [
+    {
+     "key": "2026-10-01",
+     "label": "1 oct",
+     "value": 40000,
+     "count": 5,
+     "opens": true,
+     "previous": 50000
+    },
+    {
+     "key": "2026-10-02",
+     "label": "2 oct",
+     "value": 60000,
+     "count": 5,
+     "opens": true,
+     "previous": 30000
+    },
+    {
+     "key": "2026-10-03",
+     "label": "3 oct",
+     "value": 90000,
+     "count": 5,
+     "opens": true,
+     "previous": 40000
+    },
+    {
+     "key": "2026-10-04",
+     "label": "4 oct",
+     "value": 0,
+     "count": 5,
+     "opens": false,
+     "previous": 0
+    },
+    {
+     "key": "2026-10-05",
+     "label": "5 oct",
+     "value": 60000,
+     "count": 5,
+     "opens": true,
+     "previous": 80000
+    }
+   ]
+  },
+  "top": {
+   "split": null,
+   "today": "2026-10-16",
+   "compare": "none",
+   "previousStart": null,
+   "previousEnd": null,
+   "previousPeriod": null,
+   "filters": [],
+   "previousTotal": null,
+   "series": [],
+   "restGroups": 3,
+   "restValue": 200000,
+   "records": [],
+   "next": [],
+   "unit": "clp",
+   "recordUnit": "clp",
+   "views": [
+    {
+     "by": "month",
+     "label": "por mes"
+    },
+    {
+     "by": "category",
+     "label": "por categoría"
+    },
+    {
+     "by": "product",
+     "label": "por producto"
+    }
+   ],
+   "measures": [
+    {
+     "key": "sold",
+     "label": "Vendido"
+    },
+    {
+     "key": "collected",
+     "label": "Cobrado"
+    },
+    {
+     "key": "margin",
+     "label": "Margen"
+    }
+   ],
+   "periods": [
+    {
+     "label": "Este mes",
+     "start": "2026-10-01",
+     "end": "2026-10-16"
+    },
+    {
+     "label": "Mes pasado",
+     "start": "2026-09-01",
+     "end": "2026-09-30"
+    },
+    {
+     "label": "Últimos 3 meses",
+     "start": "2026-08-01",
+     "end": "2026-10-16"
+    }
+   ],
+   "count": 30,
+   "measure": "sold",
+   "by": "category",
+   "start": "2026-08-01",
+   "end": "2026-10-16",
+   "total": 1500000,
+   "measureLabel": "Vendido",
+   "byLabel": "por categoría",
+   "period": "ago – oct",
+   "rows": [
+    {
+     "key": "Componentes / Transmisión",
+     "label": "Repuestos de transmisión",
+     "value": 600000,
+     "count": 5,
+     "opens": true
+    },
+    {
+     "key": "Componentes / Ruedas",
+     "label": "Repuestos de ruedas",
+     "value": 450000,
+     "count": 5,
+     "opens": true
+    },
+    {
+     "key": "Servicio / Mantención",
+     "label": "Servicios de mantención",
+     "value": 250000,
+     "count": 5,
+     "opens": true
+    }
+   ]
+  },
+  "parts": {
+   "split": null,
+   "today": "2026-10-16",
+   "compare": "none",
+   "previousStart": null,
+   "previousEnd": null,
+   "previousPeriod": null,
+   "filters": [],
+   "previousTotal": null,
+   "series": [],
+   "restGroups": 0,
+   "restValue": 0,
+   "records": [],
+   "next": [
+    {
+     "by": "detail",
+     "label": "Detalle"
+    }
+   ],
+   "unit": "clp",
+   "recordUnit": "clp",
+   "views": [],
+   "measures": [],
+   "periods": [],
+   "count": 5,
+   "measure": "result",
+   "by": "part",
+   "start": "2026-09-01",
+   "end": "2026-09-30",
+   "total": 300000,
+   "measureLabel": "Resultado",
+   "byLabel": "en partes",
+   "period": "septiembre",
+   "rows": [
+    {
+     "key": "sales",
+     "label": "Vendido sin IVA",
+     "value": 1000000,
+     "count": 1,
+     "opens": true
+    },
+    {
+     "key": "goods",
+     "label": "Mercadería",
+     "value": -200000,
+     "count": 1,
+     "opens": true
+    },
+    {
+     "key": "wages",
+     "label": "Sueldos",
+     "value": -350000,
+     "count": 1,
+     "opens": true,
+     "estimated": true
+    },
+    {
+     "key": "rent",
+     "label": "Arriendo",
+     "value": -100000,
+     "count": 1,
+     "opens": true
+    },
+    {
+     "key": "other",
+     "label": "Otros gastos",
+     "value": -50000,
+     "count": 1,
+     "opens": true
+    }
+   ]
+  },
+  "map": {
+   "split": "weekday",
+   "today": "2026-10-16",
+   "compare": "none",
+   "previousStart": null,
+   "previousEnd": null,
+   "previousPeriod": null,
+   "filters": [],
+   "previousTotal": null,
+   "series": [
+    {
+     "key": "1",
+     "label": "lunes",
+     "value": 1
+    },
+    {
+     "key": "2",
+     "label": "martes",
+     "value": 1
+    },
+    {
+     "key": "3",
+     "label": "miércoles",
+     "value": 1
+    },
+    {
+     "key": "4",
+     "label": "jueves",
+     "value": 1
+    },
+    {
+     "key": "5",
+     "label": "viernes",
+     "value": 1
+    },
+    {
+     "key": "6",
+     "label": "sábado",
+     "value": 1
+    }
+   ],
+   "restGroups": 0,
+   "restValue": 2,
+   "records": [],
+   "next": [],
+   "unit": "count",
+   "recordUnit": "none",
+   "views": [],
+   "measures": [
+    {
+     "key": "jobs",
+     "label": "Trabajos que entraron"
+    },
+    {
+     "key": "delivered",
+     "label": "Trabajos entregados"
+    }
+   ],
+   "periods": [
+    {
+     "label": "Este mes",
+     "start": "2026-10-01",
+     "end": "2026-10-16"
+    },
+    {
+     "label": "Mes pasado",
+     "start": "2026-09-01",
+     "end": "2026-09-30"
+    },
+    {
+     "label": "Últimos 3 meses",
+     "start": "2026-08-01",
+     "end": "2026-10-16"
+    }
+   ],
+   "count": 30,
+   "measure": "jobs",
+   "by": "hour",
+   "start": "2026-08-01",
+   "end": "2026-10-16",
+   "total": 30,
+   "measureLabel": "Trabajos que entraron",
+   "byLabel": "por hora y por día de la semana",
+   "period": "ago – oct",
+   "rows": [
+    {
+     "key": "11",
+     "label": "11:00",
+     "value": 7,
+     "count": 1,
+     "opens": true,
+     "parts": [
+      1,
+      2,
+      0,
+      1,
+      0,
+      3
+     ]
+    },
+    {
+     "key": "12",
+     "label": "12:00",
+     "value": 15,
+     "count": 1,
+     "opens": true,
+     "parts": [
+      2,
+      1,
+      1,
+      0,
+      2,
+      9
+     ]
+    },
+    {
+     "key": "13",
+     "label": "13:00",
+     "value": 6,
+     "count": 1,
+     "opens": true,
+     "parts": [
+      0,
+      1,
+      2,
+      1,
+      0,
+      2
+     ]
+    }
+   ]
+  }
+ },
+ "answers": [
+  {
+   "written": "Septiembre dejó **$300.000**.\n\n```dibujo\n{\"tipo\":\"barras\",\"corte\":\"result-month-2026-07-01-2026-10-16\",\"titulo\":\"Septiembre salvó el trimestre\",\"destaca\":\"sept\",\"nota\":\"Octubre va hasta el día 16\"}\n```",
+   "drawn": "Septiembre dejó **$300.000**.\n\n```dibujo\n{\"tipo\":\"barras\",\"titulo\":\"Septiembre salvó el trimestre\",\"nota\":\"Octubre va hasta el día 16\",\"destaca\":\"2026-09\",\"corte\":{\"split\":null,\"today\":\"2026-10-16\",\"compare\":\"none\",\"previousStart\":null,\"previousEnd\":null,\"previousPeriod\":null,\"filters\":[],\"previousTotal\":null,\"series\":[],\"restGroups\":0,\"restValue\":0,\"records\":[],\"next\":[{\"by\":\"part\",\"label\":\"En partes\"}],\"unit\":\"clp\",\"recordUnit\":\"clp\",\"views\":[],\"measures\":[],\"periods\":[],\"count\":4,\"measure\":\"result\",\"by\":\"month\",\"start\":\"2026-07-01\",\"end\":\"2026-10-16\",\"total\":90000,\"measureLabel\":\"Resultado\",\"byLabel\":\"por mes\",\"period\":\"jul – oct\",\"rows\":[{\"key\":\"2026-07\",\"label\":\"jul\",\"value\":-120000,\"count\":5,\"opens\":true},{\"key\":\"2026-08\",\"label\":\"ago\",\"value\":-40000,\"count\":5,\"opens\":true},{\"key\":\"2026-09\",\"label\":\"sept\",\"value\":300000,\"count\":5,\"opens\":true},{\"key\":\"2026-10\",\"label\":\"oct\",\"value\":-50000,\"count\":5,\"opens\":true,\"partial\":true}],\"nombre\":\"result-month-2026-07-01-2026-10-16\"}}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"lineas\",\"corte\":\"sold-month-group-2026-08-01-2026-10-16\",\"titulo\":\"Los servicios crecieron más\",\"series\":[\"Servicios\",\"Repuestos\"]}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"lineas\",\"titulo\":\"Los servicios crecieron más\",\"series\":[\"Servicio\",\"Componentes\"],\"corte\":{\"split\":\"group\",\"today\":\"2026-10-16\",\"compare\":\"none\",\"previousStart\":null,\"previousEnd\":null,\"previousPeriod\":null,\"filters\":[],\"previousTotal\":null,\"series\":[{\"key\":\"Componentes\",\"label\":\"Repuestos\",\"value\":800000},{\"key\":\"Servicio\",\"label\":\"Servicios\",\"value\":600000},{\"key\":\"Accesorios\",\"label\":\"Accesorios\",\"value\":100000}],\"restGroups\":0,\"restValue\":0,\"records\":[],\"next\":[],\"unit\":\"clp\",\"recordUnit\":\"clp\",\"views\":[{\"by\":\"week\",\"label\":\"por semana\"},{\"by\":\"month\",\"label\":\"por mes\"},{\"by\":\"category\",\"label\":\"por categoría\"}],\"measures\":[{\"key\":\"sold\",\"label\":\"Vendido\"},{\"key\":\"collected\",\"label\":\"Cobrado\"},{\"key\":\"margin\",\"label\":\"Margen\"}],\"periods\":[{\"label\":\"Este mes\",\"start\":\"2026-10-01\",\"end\":\"2026-10-16\"},{\"label\":\"Mes pasado\",\"start\":\"2026-09-01\",\"end\":\"2026-09-30\"},{\"label\":\"Últimos 3 meses\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\"}],\"count\":30,\"measure\":\"sold\",\"by\":\"month\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\",\"total\":1500000,\"measureLabel\":\"Vendido\",\"byLabel\":\"por mes y por tipo\",\"period\":\"ago – oct\",\"rows\":[{\"key\":\"2026-08\",\"label\":\"ago\",\"value\":500000,\"count\":5,\"opens\":true,\"parts\":[300000,170000,30000]},{\"key\":\"2026-09\",\"label\":\"sept\",\"value\":700000,\"count\":5,\"opens\":true,\"parts\":[350000,300000,50000]},{\"key\":\"2026-10\",\"label\":\"oct\",\"value\":300000,\"count\":5,\"opens\":true,\"partial\":true,\"parts\":[150000,130000,20000]}],\"nombre\":\"sold-month-group-2026-08-01-2026-10-16\"}}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"barras\",\"corte\":\"sold-month-group-2026-08-01-2026-10-16\",\"titulo\":\"De qué viene cada mes\"}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"barras\",\"titulo\":\"De qué viene cada mes\",\"corte\":{\"split\":\"group\",\"today\":\"2026-10-16\",\"compare\":\"none\",\"previousStart\":null,\"previousEnd\":null,\"previousPeriod\":null,\"filters\":[],\"previousTotal\":null,\"series\":[{\"key\":\"Componentes\",\"label\":\"Repuestos\",\"value\":800000},{\"key\":\"Servicio\",\"label\":\"Servicios\",\"value\":600000},{\"key\":\"Accesorios\",\"label\":\"Accesorios\",\"value\":100000}],\"restGroups\":0,\"restValue\":0,\"records\":[],\"next\":[],\"unit\":\"clp\",\"recordUnit\":\"clp\",\"views\":[{\"by\":\"week\",\"label\":\"por semana\"},{\"by\":\"month\",\"label\":\"por mes\"},{\"by\":\"category\",\"label\":\"por categoría\"}],\"measures\":[{\"key\":\"sold\",\"label\":\"Vendido\"},{\"key\":\"collected\",\"label\":\"Cobrado\"},{\"key\":\"margin\",\"label\":\"Margen\"}],\"periods\":[{\"label\":\"Este mes\",\"start\":\"2026-10-01\",\"end\":\"2026-10-16\"},{\"label\":\"Mes pasado\",\"start\":\"2026-09-01\",\"end\":\"2026-09-30\"},{\"label\":\"Últimos 3 meses\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\"}],\"count\":30,\"measure\":\"sold\",\"by\":\"month\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\",\"total\":1500000,\"measureLabel\":\"Vendido\",\"byLabel\":\"por mes y por tipo\",\"period\":\"ago – oct\",\"rows\":[{\"key\":\"2026-08\",\"label\":\"ago\",\"value\":500000,\"count\":5,\"opens\":true,\"parts\":[300000,170000,30000]},{\"key\":\"2026-09\",\"label\":\"sept\",\"value\":700000,\"count\":5,\"opens\":true,\"parts\":[350000,300000,50000]},{\"key\":\"2026-10\",\"label\":\"oct\",\"value\":300000,\"count\":5,\"opens\":true,\"partial\":true,\"parts\":[150000,130000,20000]}],\"nombre\":\"sold-month-group-2026-08-01-2026-10-16\"}}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"lineas\",\"corte\":\"sold-day-2026-10-01-2026-10-05-vs-previous\",\"titulo\":\"Octubre va mejor\",\"acumulado\":true}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"lineas\",\"titulo\":\"Octubre va mejor\",\"acumulado\":true,\"corte\":{\"split\":null,\"today\":\"2026-10-16\",\"compare\":\"previous\",\"previousStart\":\"2026-09-01\",\"previousEnd\":\"2026-09-05\",\"previousPeriod\":\"1 sept – 5 sept\",\"filters\":[],\"previousTotal\":200000,\"series\":[],\"restGroups\":0,\"restValue\":0,\"records\":[],\"next\":[],\"unit\":\"clp\",\"recordUnit\":\"clp\",\"views\":[{\"by\":\"day\",\"label\":\"por día\"},{\"by\":\"category\",\"label\":\"por categoría\"}],\"measures\":[{\"key\":\"sold\",\"label\":\"Vendido\"},{\"key\":\"collected\",\"label\":\"Cobrado\"},{\"key\":\"margin\",\"label\":\"Margen\"}],\"periods\":[{\"label\":\"Este mes\",\"start\":\"2026-10-01\",\"end\":\"2026-10-16\"},{\"label\":\"Mes pasado\",\"start\":\"2026-09-01\",\"end\":\"2026-09-30\"},{\"label\":\"Últimos 3 meses\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\"}],\"count\":9,\"measure\":\"sold\",\"by\":\"day\",\"start\":\"2026-10-01\",\"end\":\"2026-10-05\",\"total\":250000,\"measureLabel\":\"Vendido\",\"byLabel\":\"por día\",\"period\":\"1 oct – 5 oct\",\"rows\":[{\"key\":\"2026-10-01\",\"label\":\"1 oct\",\"value\":40000,\"count\":5,\"opens\":true,\"previous\":50000},{\"key\":\"2026-10-02\",\"label\":\"2 oct\",\"value\":60000,\"count\":5,\"opens\":true,\"previous\":30000},{\"key\":\"2026-10-03\",\"label\":\"3 oct\",\"value\":90000,\"count\":5,\"opens\":true,\"previous\":40000},{\"key\":\"2026-10-04\",\"label\":\"4 oct\",\"value\":0,\"count\":5,\"opens\":false,\"previous\":0},{\"key\":\"2026-10-05\",\"label\":\"5 oct\",\"value\":60000,\"count\":5,\"opens\":true,\"previous\":80000}],\"nombre\":\"sold-day-2026-10-01-2026-10-05-vs-previous\"}}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"ranking\",\"corte\":\"sold-category-2026-08-01-2026-10-16\",\"titulo\":\"Transmisión y ruedas son la mitad\"}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"ranking\",\"titulo\":\"Transmisión y ruedas son la mitad\",\"corte\":{\"split\":null,\"today\":\"2026-10-16\",\"compare\":\"none\",\"previousStart\":null,\"previousEnd\":null,\"previousPeriod\":null,\"filters\":[],\"previousTotal\":null,\"series\":[],\"restGroups\":3,\"restValue\":200000,\"records\":[],\"next\":[],\"unit\":\"clp\",\"recordUnit\":\"clp\",\"views\":[{\"by\":\"month\",\"label\":\"por mes\"},{\"by\":\"category\",\"label\":\"por categoría\"},{\"by\":\"product\",\"label\":\"por producto\"}],\"measures\":[{\"key\":\"sold\",\"label\":\"Vendido\"},{\"key\":\"collected\",\"label\":\"Cobrado\"},{\"key\":\"margin\",\"label\":\"Margen\"}],\"periods\":[{\"label\":\"Este mes\",\"start\":\"2026-10-01\",\"end\":\"2026-10-16\"},{\"label\":\"Mes pasado\",\"start\":\"2026-09-01\",\"end\":\"2026-09-30\"},{\"label\":\"Últimos 3 meses\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\"}],\"count\":30,\"measure\":\"sold\",\"by\":\"category\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\",\"total\":1500000,\"measureLabel\":\"Vendido\",\"byLabel\":\"por categoría\",\"period\":\"ago – oct\",\"rows\":[{\"key\":\"Componentes / Transmisión\",\"label\":\"Repuestos de transmisión\",\"value\":600000,\"count\":5,\"opens\":true},{\"key\":\"Componentes / Ruedas\",\"label\":\"Repuestos de ruedas\",\"value\":450000,\"count\":5,\"opens\":true},{\"key\":\"Servicio / Mantención\",\"label\":\"Servicios de mantención\",\"value\":250000,\"count\":5,\"opens\":true}],\"nombre\":\"sold-category-2026-08-01-2026-10-16\"}}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"cascada\",\"corte\":\"result-part-2026-09-01-2026-09-30\",\"titulo\":\"De un millón quedaron 300 mil\"}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"cascada\",\"titulo\":\"De un millón quedaron 300 mil\",\"corte\":{\"split\":null,\"today\":\"2026-10-16\",\"compare\":\"none\",\"previousStart\":null,\"previousEnd\":null,\"previousPeriod\":null,\"filters\":[],\"previousTotal\":null,\"series\":[],\"restGroups\":0,\"restValue\":0,\"records\":[],\"next\":[{\"by\":\"detail\",\"label\":\"Detalle\"}],\"unit\":\"clp\",\"recordUnit\":\"clp\",\"views\":[],\"measures\":[],\"periods\":[],\"count\":5,\"measure\":\"result\",\"by\":\"part\",\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"total\":300000,\"measureLabel\":\"Resultado\",\"byLabel\":\"en partes\",\"period\":\"septiembre\",\"rows\":[{\"key\":\"sales\",\"label\":\"Vendido sin IVA\",\"value\":1000000,\"count\":1,\"opens\":true},{\"key\":\"goods\",\"label\":\"Mercadería\",\"value\":-200000,\"count\":1,\"opens\":true},{\"key\":\"wages\",\"label\":\"Sueldos\",\"value\":-350000,\"count\":1,\"opens\":true,\"estimated\":true},{\"key\":\"rent\",\"label\":\"Arriendo\",\"value\":-100000,\"count\":1,\"opens\":true},{\"key\":\"other\",\"label\":\"Otros gastos\",\"value\":-50000,\"count\":1,\"opens\":true}],\"nombre\":\"result-part-2026-09-01-2026-09-30\"}}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"partes\",\"corte\":\"result-part-2026-09-01-2026-09-30\",\"titulo\":\"En qué se fue septiembre\"}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"partes\",\"titulo\":\"En qué se fue septiembre\",\"corte\":{\"split\":null,\"today\":\"2026-10-16\",\"compare\":\"none\",\"previousStart\":null,\"previousEnd\":null,\"previousPeriod\":null,\"filters\":[],\"previousTotal\":null,\"series\":[],\"restGroups\":0,\"restValue\":0,\"records\":[],\"next\":[{\"by\":\"detail\",\"label\":\"Detalle\"}],\"unit\":\"clp\",\"recordUnit\":\"clp\",\"views\":[],\"measures\":[],\"periods\":[],\"count\":5,\"measure\":\"result\",\"by\":\"part\",\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"total\":300000,\"measureLabel\":\"Resultado\",\"byLabel\":\"en partes\",\"period\":\"septiembre\",\"rows\":[{\"key\":\"sales\",\"label\":\"Vendido sin IVA\",\"value\":1000000,\"count\":1,\"opens\":true},{\"key\":\"goods\",\"label\":\"Mercadería\",\"value\":-200000,\"count\":1,\"opens\":true},{\"key\":\"wages\",\"label\":\"Sueldos\",\"value\":-350000,\"count\":1,\"opens\":true,\"estimated\":true},{\"key\":\"rent\",\"label\":\"Arriendo\",\"value\":-100000,\"count\":1,\"opens\":true},{\"key\":\"other\",\"label\":\"Otros gastos\",\"value\":-50000,\"count\":1,\"opens\":true}],\"nombre\":\"result-part-2026-09-01-2026-09-30\"}}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"mapa\",\"corte\":\"jobs-hour-weekday-2026-08-01-2026-10-16\",\"titulo\":\"El sábado a las 12 llegan todos\"}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"mapa\",\"titulo\":\"El sábado a las 12 llegan todos\",\"corte\":{\"split\":\"weekday\",\"today\":\"2026-10-16\",\"compare\":\"none\",\"previousStart\":null,\"previousEnd\":null,\"previousPeriod\":null,\"filters\":[],\"previousTotal\":null,\"series\":[{\"key\":\"1\",\"label\":\"lunes\",\"value\":1},{\"key\":\"2\",\"label\":\"martes\",\"value\":1},{\"key\":\"3\",\"label\":\"miércoles\",\"value\":1},{\"key\":\"4\",\"label\":\"jueves\",\"value\":1},{\"key\":\"5\",\"label\":\"viernes\",\"value\":1},{\"key\":\"6\",\"label\":\"sábado\",\"value\":1}],\"restGroups\":0,\"restValue\":2,\"records\":[],\"next\":[],\"unit\":\"count\",\"recordUnit\":\"none\",\"views\":[],\"measures\":[{\"key\":\"jobs\",\"label\":\"Trabajos que entraron\"},{\"key\":\"delivered\",\"label\":\"Trabajos entregados\"}],\"periods\":[{\"label\":\"Este mes\",\"start\":\"2026-10-01\",\"end\":\"2026-10-16\"},{\"label\":\"Mes pasado\",\"start\":\"2026-09-01\",\"end\":\"2026-09-30\"},{\"label\":\"Últimos 3 meses\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\"}],\"count\":30,\"measure\":\"jobs\",\"by\":\"hour\",\"start\":\"2026-08-01\",\"end\":\"2026-10-16\",\"total\":30,\"measureLabel\":\"Trabajos que entraron\",\"byLabel\":\"por hora y por día de la semana\",\"period\":\"ago – oct\",\"rows\":[{\"key\":\"11\",\"label\":\"11:00\",\"value\":7,\"count\":1,\"opens\":true,\"parts\":[1,2,0,1,0,3]},{\"key\":\"12\",\"label\":\"12:00\",\"value\":15,\"count\":1,\"opens\":true,\"parts\":[2,1,1,0,2,9]},{\"key\":\"13\",\"label\":\"13:00\",\"value\":6,\"count\":1,\"opens\":true,\"parts\":[0,1,2,1,0,2]}],\"nombre\":\"jobs-hour-weekday-2026-08-01-2026-10-16\"}}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"meta\",\"titulo\":\"Va en la mitad\",\"unidad\":\"$\",\"valor\":300000,\"meta\":\"300000*2\",\"nombreValor\":\"Vendido\",\"nombreMeta\":\"Para no perder\"}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"meta\",\"titulo\":\"Va en la mitad\",\"unidad\":\"clp\",\"valor\":300000,\"meta\":600000,\"nombreValor\":\"Vendido\",\"nombreMeta\":\"Para no perder\"}\n```"
+  },
+  {
+   "written": "```dibujo\n{\"tipo\":\"partes\",\"titulo\":\"Lo escrito\",\"unidad\":\"$\",\"datos\":[{\"nombre\":\"Sueldos\",\"valor\":350000},{\"nombre\":\"Resto\",\"valor\":\"1000000-350000\"}]}\n```",
+   "drawn": "```dibujo\n{\"tipo\":\"partes\",\"titulo\":\"Lo escrito\",\"corte\":{\"unit\":\"clp\",\"rows\":[{\"key\":\"0\",\"label\":\"Sueldos\",\"value\":350000},{\"key\":\"1\",\"label\":\"Resto\",\"value\":650000}],\"series\":[]}}\n```"
+  },
+  {
+   "written": "```simulador\n{\"titulo\":\"Septiembre con otro precio\",\"controles\":[{\"id\":\"alza\",\"nombre\":\"Alza de los servicios\",\"unidad\":\"%\",\"valor\":10,\"min\":0,\"max\":30,\"paso\":1},{\"id\":\"pierde\",\"nombre\":\"Trabajos que se pierden\",\"unidad\":\"%\",\"valor\":0,\"min\":0,\"max\":30,\"paso\":1}],\"resultados\":[{\"nombre\":\"Quedaría al mes\",\"unidad\":\"$\",\"antes\":300000,\"formula\":\"300.000 + 250.000 × ((1 + alza%) × (1 − pierde/100) − 1)\"},{\"nombre\":\"Aguanta perder\",\"unidad\":\"%\",\"formula\":\"max(0, 100 - 100 / (1 + alza / 100))\"}]}\n```",
+   "drawn": "```simulador\n{\"titulo\":\"Septiembre con otro precio\",\"controles\":[{\"id\":\"alza\",\"nombre\":\"Alza de los servicios\",\"valor\":10,\"min\":0,\"max\":30,\"paso\":1,\"unidad\":\"percent\"},{\"id\":\"pierde\",\"nombre\":\"Trabajos que se pierden\",\"valor\":0,\"min\":0,\"max\":30,\"paso\":1,\"unidad\":\"percent\"}],\"resultados\":[{\"nombre\":\"Quedaría al mes\",\"formula\":\"300000+250000*((1+(alza/100))*(1-pierde/100)-1)\",\"unidad\":\"clp\",\"antes\":300000},{\"nombre\":\"Aguanta perder\",\"formula\":\"max(0,100-100/(1+alza/100))\",\"unidad\":\"percent\"}]}\n```"
+  }
+ ],
+ "formulas": [
+  {
+   "formula": "300000+250000*alza/100",
+   "values": {
+    "alza": 10
+   },
+   "result": 325000
+  },
+  {
+   "formula": "(1+alza/100)*(1-pierde/100)-1",
+   "values": {
+    "alza": 10,
+    "pierde": 5
+   },
+   "result": 0.04499999999999993
+  },
+  {
+   "formula": "-alza+3",
+   "values": {
+    "alza": 2
+   },
+   "result": 1
+  },
+  {
+   "formula": "max(0,100-100/(1+alza/100))",
+   "values": {
+    "alza": 25
+   },
+   "result": 20
+  },
+  {
+   "formula": "min(alza,pierde,7)/2",
+   "values": {
+    "alza": 9,
+    "pierde": 8
+   },
+   "result": 3.5
+  },
+  {
+   "formula": "2*-3",
+   "values": {},
+   "result": -6
+  },
+  {
+   "formula": "1000/4/5",
+   "values": {},
+   "result": 50
+  },
+  {
+   "formula": "8-3-2",
+   "values": {},
+   "result": 3
+  },
+  {
+   "formula": "1.5*(2+0.5)",
+   "values": {},
+   "result": 3.75
+  }
+ ],
+ "refused": [
+  "alza+",
+  "2**3",
+  "fetch(1)",
+  "alza.x",
+  "(1+2",
+  "1 2",
+  "min()",
+  "",
+  "otro*2"
+ ]
+}

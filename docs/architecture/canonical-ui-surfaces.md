@@ -1941,14 +1941,16 @@ abre desde el rail.
 **Lo que va dentro de una respuesta (2026-12-16).** El dueño: «incluso en el
 reactivo… te debería responder con CTAs también… puede presentar gráficos
 interactivos». Una pieza es un bloque cercado en el texto (` ```opciones `,
-` ```grafico `, ` ```mensaje `, ` ```pedido `, ` ```hoy `); la app dice cuáles
+` ```dibujo `, ` ```simulador `, ` ```mensaje `, ` ```pedido `, ` ```hoy ` y, de una
+app anterior, ` ```grafico `); la app dice cuáles
 conoce con `x-vinabike-ai-pieces` (`aiAssistantAnswerPieces`) y a la que no las
 conoce se le contesta como siempre.
 
 | Workflow / host | User entry point | Canonical implementation | Required shared behavior |
 |---|---|---|---|
 | Opciones para tocar | Bajo la última respuesta, y al abrir una conversación nueva | `AIAssistantOptionChips` (`ai_assistant_answer_pieces.dart`) | Se mandan como una pregunta más, tal como se leen. Desaparecen cuando llega otra: una opción de hace tres preguntas ya no significa lo mismo. Las del comienzo dependen de lo que la persona puede ver: sin ventas, no sale «Cómo va el mes» |
-| Gráfico | Dentro de la respuesta | `AIAssistantChartView` (`ai_assistant_chart.dart`), dibujo propio sin paquete | Una idea: barras de una cosa, dos cosas lado a lado, o dos períodos en líneas acumuladas. El dato elegido se lee siempre arriba y se recorre con el dedo, el mouse o las flechas; con lector de pantalla se sube y baja. **Las cifras las pone el servidor**: el modelo nombra la serie, y si escribe un número que ninguna herramienta trajo, sale una tabla |
+| Dibujo | Dentro de la respuesta, en el lugar que eligió el modelo | `AssistantDrawingView` (`assistant_drawing_view.dart`) con `AssistantDrawingController`; meta en `AssistantGoalView` | Barras, líneas, lista, partes, cascada o mapa, con los colores del tema y sin paquete. **Las cifras las pone el servidor.** La cifra elegida se lee siempre arriba y se recorre con el dedo, el mouse o las flechas. Lo que se abre lleva su flecha a la vista: se toca y muestra de qué está hecho, por pestañas, hasta el documento; «Volver» sube un nivel. La medida, el corte y las fechas se cambian en la misma línea; el título pasa a uno neutro, porque la conclusión era de lo otro. «Preguntar por esto» deja la pregunta empezada, no la manda. Un `grafico` de antes se dibuja igual y no se abre |
+| «¿Y si…?» | Dentro de la respuesta | `AssistantSimulatorView` (`assistant_simulator_view.dart`) | Los supuestos se mueven y la cuenta se rehace al lado, contra cómo está hoy. La fórmula es aritmética y nada más |
 | Mensaje para un cliente | Dentro de la respuesta | `AIAssistantMessagePiece` | «Revisar y enviar» lo deja escrito en el chat del cliente y lo abre en la barra derecha; **nunca lo manda solo**. Sólo sale cuando se sabe de quién es el chat; si no, queda citado |
 | Pedido por proveedor | Al preguntar qué hay que pedir | `AIAssistantOrderPiece` sobre `StockNeedsController`, con las filas y acciones de «Compras» (`StockSupplierOrder`, `StockOrderActions`) | El mismo pedido de «Lo que no puede faltar», leído al mostrarse: cantidades, «Escribirle el pedido» y «Ya lo pedí» |
 | «Hoy» | Al preguntar qué hay que hacer | `AgentTodayPeek` (`agent_today_view.dart`) | Las primeras cinco filas de la lista, con sus botones; el resto, en su pestaña |
@@ -1966,9 +1968,12 @@ conoce se le contesta como siempre.
 - **Una respuesta larga se lee desde la pregunta:** la lista baja hasta dejarla
   arriba y ahí se queda. Al volver a abrir el panel sigue en la última.
 - Guardas: `test/widget/ai_assistant_answer_pieces_test.dart`,
+  `test/widget/assistant_drawing_view_test.dart`,
+  `test/unit/assistant_drawing_contract_test.dart`,
   `test/widget/ai_action_card_render_test.dart`,
   `test/unit/ai_assistant_answer_blocks_test.dart`;
-  `supabase/functions/_shared/ai_agent/answer_pieces_test.ts`, `cards_test.ts` y
+  `supabase/functions/_shared/ai_agent/answer_pieces_test.ts`, `drawings_test.ts`,
+  `cards_test.ts` y
   `runtime_test.ts`.
 
 **Qué hace el engine heredado mientras el rollout está OFF.** Reconoce un grupo

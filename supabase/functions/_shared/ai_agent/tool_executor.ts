@@ -8,6 +8,14 @@ import type {
 } from "./contracts.ts";
 import { type AgentRpcClient, SupabaseUserDataError } from "./supabase_user_data.ts";
 import {
+  type BusinessCut,
+  CUT_BUSINESS_TOOL_NAME,
+  cutCapability,
+  cutDimensions,
+  cutMeasures,
+  cutResult,
+} from "./business_cut.ts";
+import {
   type AgentClientToolBridge,
   SUPPLIER_ACCOUNT_SESSION_CAPABILITY,
   SUPPLIER_STORE_BROWSER_TOOL,
@@ -517,6 +525,21 @@ const toolContracts = {
     fields: [...businessResultMonthFields, ...businessResultBookFields],
     maxItems: 6,
   },
+  cut_business: {
+    rpc: "assistant_cut_business_v1",
+    parameters: (args: JsonObject) => ({
+      p_measure: args.measure,
+      p_by: args.by,
+      p_split: args.split,
+      p_start: args.start,
+      p_end: args.end,
+      p_filters: args.filters,
+      p_compare: args.compare,
+      p_limit: args.limit,
+    }),
+    fields: [],
+    maxItems: 1,
+  },
   analyze_cash_and_receivables: {
     // v3 (2026-12-15): lo que la máquina de tarjetas aún no deposita va aparte.
     rpc: "assistant_analyze_cash_and_receivables_v3",
@@ -759,6 +782,8 @@ export interface AgentToolExecution {
   entityReferences?: readonly AgentToolEntityReference[];
   externalAccounting?: PublicResearchAccounting;
   publicResearchCompleteness?: PublicResearchEvidenceCompleteness;
+  /// El corte entero, para dibujarlo: al modelo le llegan sólo sus filas.
+  cut?: BusinessCut;
 }
 
 export interface AgentToolEntityReference {
@@ -879,6 +904,15 @@ export function createSupabaseAgentToolExecutor(
         // este lado —que traduce nombres y valida claves exactas— rechaza.
         const parameters = contract.parameters(call.arguments, context) as JsonObject;
         validateRpcParameters(call.name, parameters);
+        if (
+          call.name === CUT_BUSINESS_TOOL_NAME && authority.capabilities &&
+          !authority.capabilities.includes(cutCapability(call.arguments.measure) as never)
+        ) {
+          return unavailableBecause(
+            authority.tenantId,
+            "quien pregunta no tiene permiso para ver esa cifra",
+          );
+        }
         const value = await client.rpc(
           contract.rpc,
           parameters,
@@ -890,7 +924,12 @@ export function createSupabaseAgentToolExecutor(
         const maxItems = call.name === "get_business_snapshot"
           ? 3
           : requestedLimit ?? ("maxItems" in contract ? contract.maxItems : 10);
-        const result = call.name === "analyze_cash_and_receivables"
+        const drawn = call.name === CUT_BUSINESS_TOOL_NAME
+          ? cutResult(validateEnvelopeBase(value, authority, 1))
+          : undefined;
+        const result = drawn
+          ? drawn.result
+          : call.name === "analyze_cash_and_receivables"
           ? validateCashAndReceivablesEnvelope(value, authority, call.arguments)
           : call.name === "get_business_snapshot"
           ? validateBusinessSnapshotEnvelope(value, authority, call.arguments)
@@ -925,6 +964,7 @@ export function createSupabaseAgentToolExecutor(
           outputBytes,
           succeeded: true,
           entityReferences: projection.entityReferences,
+          ...(drawn ? { cut: drawn.cut } : {}),
         };
       } catch (error) {
         throwIfAborted(signal);
@@ -2807,6 +2847,26 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
   }
   if (toolName === "analyze_business_result") {
     if (!boundedInteger(parameters.p_months, 1, 6)) throw new InvalidToolArguments();
+    return;
+  }
+  if (toolName === CUT_BUSINESS_TOOL_NAME) {
+    const filters = parameters.p_filters;
+    if (
+      !(cutMeasures as readonly string[]).includes(String(parameters.p_measure)) ||
+      !(cutDimensions as readonly string[]).includes(String(parameters.p_by)) ||
+      (parameters.p_split !== null &&
+        !(cutDimensions as readonly string[]).includes(String(parameters.p_split))) ||
+      !isoDate(String(parameters.p_start)) || !isoDate(String(parameters.p_end)) ||
+      String(parameters.p_start) > String(parameters.p_end) ||
+      !["none", "previous", "year"].includes(String(parameters.p_compare)) ||
+      !boundedInteger(parameters.p_limit, 1, 24) || !Array.isArray(filters) ||
+      filters.length > 3 ||
+      !filters.every((one) =>
+        isRecord(one) && hasExactKeys(one, ["by", "key"]) &&
+        (cutDimensions as readonly string[]).includes(String(one.by)) &&
+        typeof one.key === "string" && one.key.trim() !== "" && one.key.length <= 160
+      )
+    ) throw new InvalidToolArguments();
     return;
   }
   if (toolName === "get_business_snapshot") {

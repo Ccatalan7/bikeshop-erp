@@ -134,6 +134,44 @@ La más barata está en Andes.
     expect(name.height, greaterThan(price.height * 1.5));
   });
 
+  // «dame un análisis financiero del negocio», 2026-12-16: en el panel la tabla
+  // se deslizaba por ocho puntos y lo cortado era justo el resultado.
+  testWidgets('en el panel las columnas se juntan antes de deslizarse',
+      (tester) async {
+    const months = '''
+| Mes | Vendido sin IVA | Cobrado | Resultado |
+|---|---|---|---|
+| Ago | \$1.507.380 | \$1.060.400 | \$183.595 |
+| Sep | \$1.592.469 | \$1.864.490 | **\$232.599** |
+| Oct (al 16) | \$1.155.829 | \$1.547.700 | -\$29.059 |''';
+    await pump(tester, months, width: 1200);
+    final line = tester.getSize(cell('Vendido sin IVA')).height;
+    final figure = tester.getSize(cell(r'$1.592.469')).height;
+
+    // De ancha a angosta: entera, con el título en dos líneas, y recién
+    // entonces deslizándose.
+    final seen = <String>[];
+    for (var width = 1200.0; width >= 260; width -= 10) {
+      await pump(tester, months, width: width);
+      expect(tester.takeException(), isNull, reason: 'a $width');
+      expect(tester.getSize(cell(r'$1.592.469')).height, figure);
+      final slides = sliding.evaluate().isNotEmpty;
+      final title = tester.getRect(cell('Vendido sin IVA'));
+      final result = tester.getRect(cell('Resultado'));
+      if (!slides) {
+        expect(result.right, lessThanOrEqualTo(width), reason: 'a $width');
+        expect(title.bottom, moreOrLessEquals(result.bottom, epsilon: 1));
+      }
+      final state = slides
+          ? 'se desliza'
+          : title.height > line
+              ? 'título en dos líneas'
+              : 'entera';
+      if (seen.isEmpty || seen.last != state) seen.add(state);
+    }
+    expect(seen, <String>['entera', 'título en dos líneas', 'se desliza']);
+  });
+
   testWidgets('si no cabe, se desliza y la primera columna se queda',
       (tester) async {
     await pump(tester, six, width: 420);

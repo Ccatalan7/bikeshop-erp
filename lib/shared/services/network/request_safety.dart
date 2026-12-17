@@ -184,6 +184,7 @@ const Set<String> _readsWithoutReadName = {
   'brand_directory_v1',
   'brand_page_v1',
   'build_purchase_scenarios_v1',
+  'business_cut_v1',
   'catalog_category_counts_v1',
   'catalog_featured_suggestions_v1',
   'catalog_hidden_details_v1',

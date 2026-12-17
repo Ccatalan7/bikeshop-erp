@@ -142,6 +142,17 @@ select is((public.assistant_analyze_cash_and_receivables_v3('today', 1)#>>'{item
   'la caja no incluye lo que la máquina no ha depositado');
 select is((public.assistant_analyze_cash_and_receivables_v3('today', 1)#>>'{items,0,fundsToReceiveBalance}')::numeric, 900::numeric,
   'que se dice aparte');
+-- De lo vencido, primero la más grande (20261217081000).
+reset role;
+set local session_replication_role = replica;
+insert into public.sales_invoices (tenant_id, invoice_number, customer_name, date, due_date, status, subtotal, total, paid_amount, balance, items)
+select 'a1980000-0000-4000-8000-000000000001', 'DEUDA-' || v.n, 'X', now() - interval '60 days', now() + v.vence, 'sent', v.monto, v.monto, 0, v.monto, '[]'
+  from (values (1, interval '-40 days', 1000), (2, interval '-10 days', 9000), (3, interval '5 days', 700), (4, interval '3 days', 600)) v(n, vence, monto);
+set local session_replication_role = origin;
+set local role authenticated;
+select is((select string_agg(i->>'invoiceNumber', ' ' order by n) from jsonb_array_elements(
+    public.assistant_analyze_cash_and_receivables_v3('next_7_days', 8)->'items') with ordinality x(i, n) where i->>'invoiceNumber' like 'DEUDA-%'),
+  'DEUDA-2 DEUDA-1 DEUDA-4 DEUDA-3', 'de lo vencido, primero la deuda más grande; lo que viene, por fecha');
 
 select throws_ok(
   $$select * from public.product_units_sold_internal_v1('a1980000-0000-4000-8000-000000000002', 90)$$,

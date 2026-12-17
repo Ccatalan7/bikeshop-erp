@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_answer_blocks.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_destination.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_usage.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
@@ -16,9 +15,9 @@ import 'package:vinabike_erp/modules/ai_assistant/services/ai_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_action_cards.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_answer_body.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart';
-import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_assistant_chart.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_chat_bubble.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/assistant_drawing_plot.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
@@ -124,8 +123,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
   }
 
-  AIAssistantAnswerChart chart(Map<String, Object?> body) =>
-      AIAssistantAnswerChart.tryParse(jsonEncode(body))!;
+  // El de las respuestas anteriores a la 1.0.123, que siguen guardadas.
+  Widget chart(Map<String, Object?> body) =>
+      AIAssistantAnswerBody(text: '```grafico\n${jsonEncode(body)}\n```');
 
   final days = chart({
     'titulo': 'Vendido por día',
@@ -161,14 +161,14 @@ void main() {
   group('el gráfico', () {
     testWidgets('parte en la barra más alta y se recorre', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pump(tester, AIAssistantChartView(chart: days));
+      await pump(tester, days);
 
       expect(find.text(r'$229.000'), findsOneWidget);
       expect(find.text('2 dic'), findsOneWidget);
 
       // Con el dedo o el mouse, la barra que está debajo.
       final plot = find.descendant(
-        of: find.byType(AIAssistantChartView),
+        of: find.byType(AssistantPlotView),
         matching: find.byType(GestureDetector),
       );
       await tester.tapAt(tester.getTopLeft(plot) + const Offset(12, 80));
@@ -195,7 +195,7 @@ void main() {
 
     testWidgets('dos períodos parten donde los dos tienen dato',
         (tester) async {
-      await pump(tester, AIAssistantChartView(chart: months));
+      await pump(tester, months);
       expect(find.text('Día 2'), findsOneWidget);
       expect(find.text(r'$30.000'), findsOneWidget);
       expect(find.text(r'$12.000'), findsOneWidget);
@@ -209,26 +209,13 @@ void main() {
       await pump(
         tester,
         Column(
-          children: [
-            AIAssistantChartView(chart: days),
-            AIAssistantChartView(chart: months),
-          ],
+          children: [days, months],
         ),
         width: 340,
         brightness: Brightness.dark,
         textScale: 1.6,
       );
       expect(tester.takeException(), isNull);
-    });
-
-    test('las cifras se escriben como en Chile', () {
-      expect(chartAmount(1201700, r'$'), r'$1.201.700');
-      expect(chartAmount(-4500, r'$'), r'−$4.500');
-      expect(chartAmount(12, '%'), '12 %');
-      expect(chartAmount(1.5, 'h'), '1,5 h');
-      expect(chartTick(250000, r'$'), r'$250 mil');
-      expect(chartTick(1500000, r'$'), r'$1,5 M');
-      expect(chartTick(8000, r'$'), r'$8.000');
     });
   });
 
@@ -562,6 +549,57 @@ void main() {
       await open(tester, const [], role: 'mechanic');
       expect(option('Cómo va el mes'), findsNothing);
       expect(option('Qué sigue en el taller'), findsOneWidget);
+    });
+
+    testWidgets('lo que se toca en un dibujo queda empezado, sin enviarse',
+        (tester) async {
+      String whatIf(String id, String name) => '```simulador\n${jsonEncode({
+                'titulo': name,
+                'controles': [
+                  {
+                    'id': id,
+                    'nombre': name,
+                    'valor': 10,
+                    'min': 0,
+                    'max': 30,
+                    'paso': 1,
+                    'unidad': 'percent',
+                  },
+                ],
+                'resultados': [
+                  {
+                    'nombre': 'Quedaría',
+                    'formula': '1000*$id',
+                    'unidad': 'clp',
+                  },
+                ],
+              })}\n```';
+      await open(
+        tester,
+        ['${whatIf('alza', 'Alza')}\n\nO bien:\n\n${whatIf('baja', 'Baja')}'],
+      );
+      await ask(tester, '¿y si subo los precios?');
+      TextEditingController input() => tester
+          .widget<TextField>(find.descendant(
+            of: find.byKey(const ValueKey('ai-assistant-message-input')),
+            matching: find.byType(TextField),
+            matchRoot: true,
+          ))
+          .controller!;
+      final about = find.text('Preguntar por esto');
+      await tester.ensureVisible(about.first);
+      await tester.tap(about.first);
+      await tester.pump();
+      expect(input().text, r'Alza 10 % ($10.000): ');
+      expect(engine.asked, hasLength(1));
+
+      // Lo ya escrito se queda; otro dibujo cambia el tema, no lo suma.
+      input().text = '${input().text}¿aguanta?';
+      await tester.ensureVisible(about.last);
+      await tester.tap(about.last);
+      await tester.pump();
+      expect(input().text, r'Baja 10 % ($10.000): ¿aguanta?');
+      expect(input().selection.baseOffset, input().text.length);
     });
 
     testWidgets('una opción se manda como pregunta y sólo vale bajo la última',

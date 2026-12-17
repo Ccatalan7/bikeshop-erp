@@ -655,6 +655,13 @@ class _AIChatPanelState extends State<AIChatPanel> {
         },
       );
     }
+    _openDestination(card.destination, card.entityRef);
+  }
+
+  void _openDestination(
+    AIAssistantDestination destination,
+    AIAssistantEntityRef? entityRef,
+  ) {
     final workspaceManager = context.read<WorkspaceManager>();
     final toolbar = context.read<RightToolbarService>();
     final resolver = AIAssistantDestinationResolver(
@@ -666,17 +673,34 @@ class _AIChatPanelState extends State<AIChatPanel> {
       openToolbarTool: toolbar.openTool,
     );
 
-    final dispatched = resolver.dispatch(
-      card.destination,
-      entityRef: card.entityRef,
-    );
+    final dispatched = resolver.dispatch(destination, entityRef: entityRef);
     if (!dispatched && !kReleaseMode) {
       debugPrint(
-        '🧭 [AIChatPanel] Card destination ${card.destination} has no '
-        'compatible registered effect; '
-        'ignored.',
+        '🧭 [AIChatPanel] Destination $destination has no compatible '
+        'registered effect; ignored.',
       );
     }
+  }
+
+  /// Lo último que se trajo desde un dibujo al comienzo de la pregunta.
+  String? _askedAbout;
+
+  /// Lo que se tocó en un dibujo queda escrito como comienzo de la pregunta:
+  /// «Noviembre ($180.000): ». Lo que la persona ya tenía escrito sigue ahí, y
+  /// tocar otra cosa cambia el tema, no lo suma.
+  void _askAbout(String reference) {
+    final written = _controller.text;
+    final before = _askedAbout;
+    final rest = before != null && written.startsWith(before)
+        ? written.substring(before.length)
+        : written;
+    _askedAbout = reference;
+    final text = '$reference${rest.trimLeft()}';
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _inputFocus.requestFocus();
   }
 
   /// Un atajo del reporte deja el comienzo escrito; lo demás lo dice la
@@ -1179,6 +1203,9 @@ class _AIChatPanelState extends State<AIChatPanel> {
                                       overrideText: label,
                                       fromComposer: false,
                                     )),
+                                    onAsk: _askAbout,
+                                    onOpenRecord: (record) => _openDestination(
+                                        record.destination, record),
                                   ),
                                 ),
                                 if (index == reportAnywayIndex)
@@ -1599,6 +1626,8 @@ class _AssistantMessageBody extends StatelessWidget {
     required this.onOptionPreview,
     required this.latest,
     required this.onAnswer,
+    required this.onAsk,
+    required this.onOpenRecord,
   });
 
   final AIAssistantTranscriptEntry message;
@@ -1608,6 +1637,10 @@ class _AssistantMessageBody extends StatelessWidget {
 
   /// Se tocó una de las opciones de la respuesta: es lo que dice la persona.
   final ValueChanged<String> onAnswer;
+
+  /// Lo que se abrió en un dibujo: preguntar por eso, o abrir su documento.
+  final ValueChanged<String> onAsk;
+  final ValueChanged<AIAssistantEntityRef> onOpenRecord;
 
   /// La respuesta sin su cierre «Revisado», que se dibuja aparte.
   final String bodyText;
@@ -1688,6 +1721,8 @@ class _AssistantMessageBody extends StatelessWidget {
               textWidth: _readingWidth,
               latest: latest,
               onOpenLink: (href) => _openSourceInEmbeddedBrowser(context, href),
+              onAsk: onAsk,
+              onOpenRecord: onOpenRecord,
             ),
         if (checkedRows.isNotEmpty)
           narrow(Padding(

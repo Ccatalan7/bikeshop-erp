@@ -409,5 +409,51 @@ select is(public.agent_today_rhythm_internal('5e7d0000-0000-4000-8000-0000000000
   '{"busiest": 18, "quiet_until": 12}'::jsonb, 'antes de las 12 casi no llega nadie y a las 18 se retira más');
 select is(public.agent_today_rhythm_internal('5e7d0000-0000-4000-8000-000000000001', '2026-11-21 12:00-03'), null, 'el sábado es otro día');
 
+-- 11. Una visita que ya pasó sale sola (20261217080000). Todo mirado a una hora fija.
+set local session_replication_role = replica;
+insert into public.customers (id, tenant_id, name, is_active)
+select ('5e7d0000-0000-4000-8000-0000000001' || n)::uuid, '5e7d0000-0000-4000-8000-000000000001', 'Visita ' || n, true
+  from generate_series(30, 35) n;
+insert into public.mechanic_jobs (id, tenant_id, job_number, customer_id, job_type, status, status_id, priority, total_cost, created_at, status_updated_at, completed_at)
+select ('5e7d0000-0000-4000-8000-0000000002' || v.n)::uuid, '5e7d0000-0000-4000-8000-000000000001', 'PG-V-' || v.n,
+       ('5e7d0000-0000-4000-8000-0000000001' || v.n)::uuid, 'service', v.code,
+       (select id from public.job_statuses s where s.tenant_id = '5e7d0000-0000-4000-8000-000000000001' and upper(s.code) = v.code limit 1),
+       'NORMAL', 1000, '2026-10-10 12:00-03', v.moved::timestamptz, case when v.code = 'FINALIZADO' then v.moved::timestamptz end
+  from (values (31, 'CANCELADO', '2026-10-16 18:20-03'), (32, 'CANCELADO', '2026-10-16 15:00-03'),
+               (35, 'FINALIZADO', '2026-10-15 12:00-03')) v(n, code, moved);
+insert into public.customer_visits (tenant_id, customer_id, job_id, purpose, expected_from, expected_to, said, said_at)
+select '5e7d0000-0000-4000-8000-000000000001', ('5e7d0000-0000-4000-8000-0000000001' || v.n)::uuid,
+       case when v.n in (31, 32, 35) then ('5e7d0000-0000-4000-8000-0000000002' || v.n)::uuid end, 'pickup',
+       v.desde::timestamptz, v.hasta::timestamptz, 'voy en camino', v.dicho::timestamptz
+  from (values (30, '2026-10-16 18:01-03', '2026-10-16 19:00-03', '2026-10-16 18:01-03'),
+               (31, '2026-10-16 18:01-03', '2026-10-16 19:00-03', '2026-10-16 18:01-03'),
+               (32, '2026-10-16 18:01-03', '2026-10-16 19:00-03', '2026-10-16 18:01-03'),
+               (33, '2026-10-16 10:00-03', '2026-10-16 13:00-03', '2026-10-15 18:01-03'),
+               (34, '2026-10-16 10:00-03', '2026-10-16 17:45-03', '2026-10-15 18:01-03'),
+               (35, '2026-10-16 18:01-03', '2026-10-16 19:00-03', '2026-10-16 18:01-03')) v(n, desde, hasta, dicho);
+set local session_replication_role = origin;
+reset role;
+create function pg_temp.visitas(p_now timestamptz) returns text language sql as $$
+  select string_agg(w.kind || ' ' || split_part(w.data#>>'{customer,name}', ' ', 2) || case when w.kind = 'visit' then '' else ' ' || w.rank end,
+                    ', ' order by w.data#>>'{customer,name}')
+    from public.agent_today_work_internal('5e7d0000-0000-4000-8000-000000000001', '5e7d0000-0000-4000-8000-000000000091', p_now) w
+   where w.data#>>'{customer,name}' like 'Visita %' $$;
+select is(pg_temp.visitas('2026-10-16 18:30-03'), 'visit 30, visit 32, visit 34, job_pickup 35 5',
+  'quien se llevó la bici sin arreglar ya vino; un trabajo cerrado antes no lo esconde; y la de la mañana ya pasó');
+select is(pg_temp.visitas('2026-10-16 20:02-03'), 'job_pickup 35 30',
+  'pasada la hora no queda nadie por llegar, y la bici lista vuelve a su lugar');
+select is((select w.data#>>'{visit,said}' from public.agent_today_work_internal('5e7d0000-0000-4000-8000-000000000001',
+    '5e7d0000-0000-4000-8000-000000000091', '2026-10-16 20:02-03') w where w.data#>>'{customer,name}' = 'Visita 35'), 'voy en camino',
+  'con lo que había dicho');
+select is((select string_agg(public.agent_today_visit_internal(jsonb_build_object('from', f, 'to', t, 'said_at', s), n, 'America/Santiago'), ' | ' order by o)
+    from (values
+      (1, '2026-10-16 18:01-03'::timestamptz, '2026-10-16 19:00-03'::timestamptz, '2026-10-16 18:01:16-03'::timestamptz, '2026-10-16 18:05-03'::timestamptz),
+      (2, '2026-10-16 14:32-03', '2026-10-16 19:00-03', '2026-10-16 14:31-03', '2026-10-16 14:40-03'),
+      (3, '2026-10-16 18:01-03', '2026-10-16 19:00-03', '2026-10-16 18:01-03', '2026-10-16 19:30-03'),
+      (4, '2026-10-16 18:00-03', '2026-10-16 19:00-03', '2026-10-16 14:31-03', '2026-10-16 14:40-03'),
+      (5, '2026-10-16 10:35-03', '2026-10-16 19:00-03', '2026-10-16 10:35-03', '2026-10-16 10:40-03')) v(o, f, t, s, n)),
+  'viene hoy antes de las 19:00 | viene hoy antes de las 19:00 | quedó de venir hoy antes de las 19:00 | viene hoy entre 18:00 y 19:00 | viene hoy',
+  'la hora en que escribió no es la hora en que dijo que venía');
+
 select * from finish();
 rollback;

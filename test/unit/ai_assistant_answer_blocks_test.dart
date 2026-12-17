@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/ai_assistant_answer_blocks.dart';
+import 'package:vinabike_erp/modules/ai_assistant/models/assistant_drawing.dart';
 
 /// Las tablas de la respuesta del asistente (R-86, 2026-12-14).
 void main() {
@@ -26,8 +27,12 @@ Andes no dice cuántas le quedan.''';
               'mensaje para $to: $text',
             AIAssistantAnswerLivePiece(:final piece) =>
               'en vivo: ${piece.name}',
-            AIAssistantAnswerChart(:final title, :final labels) =>
-              'gráfico: $title (${labels.length})',
+            AIAssistantAnswerDrawing(:final drawing) =>
+              '${drawing.kind.name}: ${drawing.title} '
+                  '(${drawing.cut.rows.length})',
+            AIAssistantAnswerGoal(:final goal) => 'meta: ${goal.title}',
+            AIAssistantAnswerSimulator(:final simulator) =>
+              'cuenta: ${simulator.title}',
           },
       ];
 
@@ -59,7 +64,7 @@ Andes no dice cuántas le quedan.''';
         '```pedido\n```\n\n```opciones\nCon noviembre\n\nPor cliente\n```';
     expect(shape(parseAIAssistantAnswer(text)), <String>[
       'texto: Vas bien.',
-      'gráfico: Vendido por día (2)',
+      'bars: Vendido por día (2)',
       'en vivo: today',
       'mensaje para Ana: Hola',
       'en vivo: order',
@@ -77,19 +82,26 @@ Andes no dice cuántas le quedan.''';
     expect(aiAssistantAnswerOptions(text), ['Con noviembre', 'Por cliente']);
     expect(
       aiAssistantAnswerPieces,
-      ['opciones', 'grafico', 'mensaje', 'pedido', 'hoy'],
+      [
+        'opciones',
+        'grafico',
+        'dibujo',
+        'simulador',
+        'mensaje',
+        'pedido',
+        'hoy',
+      ],
     );
   });
 
   test('un gráfico que no se entiende entero no se dibuja', () {
-    AIAssistantAnswerChart? read(String body) =>
-        AIAssistantAnswerChart.tryParse(body);
+    AssistantDrawing? read(String body) => AssistantDrawing.tryParseChart(body);
     String body({Object labels = '["a","b"]', Object values = '[1,2]'}) =>
         '{"titulo":"T","tipo":"lineas","por":"día","unidad":"%",'
         '"etiquetas":$labels,"series":[{"nombre":"N","valores":$values}]}';
     final good = read(body())!;
-    expect((good.lines, good.unit, good.step), (true, '%', 'día'));
-    expect(good.series.single.values, <double?>[1, 2]);
+    expect((good.kind, good.cut.unit), (AssistantDrawingKind.lines, 'percent'));
+    expect(good.cut.rows.map((row) => row.parts.single), <double?>[1, 2]);
     expect(read('ventas-2026-12-01'), isNull);
     expect(read(body(labels: '["a"]', values: '[1]')), isNull);
     expect(read(body(values: '[1]')), isNull);
