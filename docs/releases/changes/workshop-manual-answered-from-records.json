@@ -43,6 +43,10 @@
       "sha256": "2857c181156a8cc153005f9caf00e7c94e908d9051a497b7515999bd3e10bb27"
     },
     {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_questions.dart",
+      "sha256": "3f5db10e737ab0d42d40d2553b83c3fb01d9a726be87c70efbefba9dbed9c03c"
+    },
+    {
       "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
       "sha256": "09eeef9e23fa6a671478d457d3d25c0af0faea0f8079c23b28d59fca464836f0"
     },
