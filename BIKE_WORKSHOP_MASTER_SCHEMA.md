@@ -6114,6 +6114,24 @@ mínimo recorría las compras y las ventas del mes enteras.
 Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Lo que no
 puede faltar»).
 
+## Contar la bodega (2026-12-17)
+
+`20261218014700`; el porqué, el orden y las trampas, en
+`docs/architecture/stock-count-contract.md`. Se cuenta de a un grupo: una necesidad
+con todas sus marcas, o la categoría (`stock_count_items_internal`).
+
+| Dueño | Qué hace |
+|---|---|
+| `stock_counts` | Cada conteo, también el que no cambió nada: cuánto decía la ficha, cuánto había, quién, cuándo y el ajuste que dejó. RLS de lectura; sólo la escribe el comando. Una vez por envío y producto (`stock_counts_once`) |
+| `stock_count_v1(p_group)` | La hoja: el grupo pedido o el que toca, sus productos, lo agotado aparte y los grupos que siguen |
+| `stock_count_save_v1(p_group, p_counts, p_operation_key)` | Corrige la ficha con `private.apply_inventory_stock_adjustment_v1` (motivo `count`, con su asiento). No guarda lo que se movió mientras contaban, y devuelve a la tienda lo que estaba y está listo para venderse |
+| `stock_count_jobs_internal` | Las piezas de los trabajos abiertos: las que ya están puestas sin facturar (la ficha las cuenta) y las facturadas que siguen en el estante (ya las restó) |
+| `agent_today_counts_internal` | Un grupo por día en «Hoy»; se apaga con `company_settings.stock_count_daily = off` |
+
+Deshacer o borrar una factura de compra resta completo desde `20261218014500`
+(`restore_purchase_invoice_inventory`, `handle_purchase_invoice_deletion`): toparlo
+en cero revivía lo vendido al volver a ingresarla.
+
 ## Precios de servicios (2026-12-16)
 
 El dueño: «hace mucho no hacemos reestructuración de precios, muchos precios

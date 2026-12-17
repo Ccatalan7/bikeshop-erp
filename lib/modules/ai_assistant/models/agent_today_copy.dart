@@ -57,6 +57,9 @@ enum AgentTodayAction {
   /// Contabilidad › Caja › Contar.
   countCash,
 
+  /// Inventario › Contar, en ese grupo.
+  countStock,
+
   /// El flete a su gasto, con su factura y enlazado a su compra.
   recordFreight,
 
@@ -770,6 +773,22 @@ AgentTodayLine agentTodayLine(
           ],
         ],
         primary: const AgentTodayButton('Contar', AgentTodayAction.countCash),
+      );
+
+    case AgentTodayKind.stockCount:
+      return AgentTodayLine(
+        icon: Icons.inventory_2_outlined,
+        title: switch (item.shelf) {
+          final shelf? => 'Contar ${_lower(shelf.label)}',
+          null => 'Contar la bodega',
+        },
+        label: 'En la bodega',
+        facts: [
+          if (item.count > 0)
+            AgentTodayFact(
+                item.count == 1 ? '1 producto' : '${item.count} productos'),
+        ],
+        primary: const AgentTodayButton('Contar', AgentTodayAction.countStock),
       );
 
     case AgentTodayKind.freightPay:

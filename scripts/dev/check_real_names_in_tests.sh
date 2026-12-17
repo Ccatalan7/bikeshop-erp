@@ -67,7 +67,7 @@ BUSINESS = {
     "market", "express", "center", "centro", "club", "mtb", "motos", "repuestos",
     "ingenieria", "constructora", "automotriz", "agencia", "hotel", "industrial", "imports",
     "mercado", "libre", "transportes", "cargo", "municipalidad", "registro", "jeep", "roja",
-    "forever", "defensor", "ejemplo", "inventado", "inventada", "demo", "sin",
+    "forever", "defensor", "ejemplo", "inventado", "inventada", "demo", "sin", "escala",
 }
 # Nombres de pila frecuentes: un par «nombre + nombre» no hace a una persona.
 GIVEN = {

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "counting-the-shelf-by-group",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "inventory",
+  "title": "Contar la bodega de a un grupo",
+  "summary": "Inventario › Contar junta los productos que están en el mismo estante. Se escribe cuántos hay y el ERP queda corregido, con su movimiento y su asiento. Antes había que abrir cada producto y ajustarlo de a uno.",
+  "items": [
+    "«Hoy» ofrece un grupo por día. Primero, lo que más se usa y no puede estar bien, como una ficha bajo cero.",
+    "Se cuenta sin ver lo que dice el ERP. Al guardar muestra qué cambió, y lo que aparece vuelve a la tienda si tiene foto y precio.",
+    "Corregir una factura de compra ya no revive lo que se había vendido. Por eso el ERP creía tener piezas que no estaban, y no las pedía."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/models/stock_count.dart",
+      "sha256": "7c497144842b72880237566f9aada67490aa07dbc80d85de5c77ae96ae0e582c"
+    },
+    {
+      "path": "lib/modules/inventory/services/stock_count_service.dart",
+      "sha256": "665999156c57b3942f0f4276d6998a46e179d30fa90300c9a579e3f5c652a116"
+    },
+    {
+      "path": "lib/modules/inventory/services/stock_count_controller.dart",
+      "sha256": "178bf10ef5c0ccebfb0df82100fb3a45f2100dfe84082205a50f80a945f52354"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/stock_count_view.dart",
+      "sha256": "09c3974df23f7bc0b02518f8ab69ff193ce1b1a0c4e1f9a1dbc5ca4160a66583"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/stock_count_parts.dart",
+      "sha256": "4146f2bcfc184f1f8ea1c150912dc93ccf55cec6ebcae8182627ed651c14edb4"
+    },
+    {
+      "path": "lib/modules/inventory/pages/stock_count_page.dart",
+      "sha256": "64cc5965ad792e2ca80e7558f1b17876f5efbab4f4ba1876dfe7ecf883a222ab"
+    },
+    {
+      "path": "supabase/migrations/20261218014700_counting_what_is_there.sql",
+      "sha256": "9a0f7d197694049a67b21a4502a854a43032188241170f49e14329f1754161e5"
+    },
+    {
+      "path": "supabase/migrations/20261218014800_the_count_is_seen_in_today.sql",
+      "sha256": "1556f877a0226e3f9fe593aa4b70df79d0f54da6c788b9f51b97aa20c696d64e"
+    },
+    {
+      "path": "supabase/migrations/20261218014500_editing_a_purchase_keeps_the_stock_true.sql",
+      "sha256": "174ec805fb0a346c2fa76f78c95ac8ea931e8d2180e72d45fc2ac7e94c2962ba"
+    }
+  ]
+}

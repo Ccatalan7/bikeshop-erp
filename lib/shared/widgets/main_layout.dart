@@ -237,6 +237,11 @@ const List<MenuSubItem> _inventoryMenuItems = [
     title: 'Movimientos',
     route: '/inventory/movements',
   ),
+  MenuSubItem(
+    icon: Icons.checklist_outlined,
+    title: 'Contar',
+    route: '/inventory/count',
+  ),
 ];
 
 const String _inventorySectionKey = 'inventory';
@@ -398,6 +403,7 @@ String _getTitleFromRoute(String route) {
     '/inventory/products': 'Productos',
     '/inventory/services': 'Servicios',
     '/inventory/categories': 'Categorías',
+    '/inventory/count': 'Contar la bodega',
     '/sales/invoices': 'Ventas',
     '/sales/quotes': 'Cotizaciones',
     '/sales/reports': 'Informes de Ventas',

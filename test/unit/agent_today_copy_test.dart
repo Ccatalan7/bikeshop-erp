@@ -705,6 +705,26 @@ void main() {
     expect(line.secondary!.action, AgentTodayAction.openSupplierChat);
   });
 
+  test('contar la bodega: qué grupo toca, y de una pasada', () {
+    Map<String, Object?> count(int products) => {
+          'key': 'stock:count:2026-12-16',
+          'kind': 'stock_count',
+          'group': 'calm',
+          'count': products,
+          'shelf': {
+            'key': 'need:camara:26',
+            'label': 'Cámara 26, válvula auto'
+          },
+        };
+    final line = _line(count(7));
+    expect(line.title, 'Contar cámara 26, válvula auto');
+    expect(_facts(line), '7 productos');
+    expect(line.primary!.label, 'Contar');
+    expect(line.primary!.action, AgentTodayAction.countStock);
+    expect(_facts(_line(count(1))), '1 producto');
+    expect(AgentTodayItem.fromMap(count(7))!.shelf!.key, 'need:camara:26');
+  });
+
   group('la caja', () {
     Map<String, Object?> count({
       String group = 'calm',

@@ -19,7 +19,7 @@ vez; el siguiente no parte hasta que el anterior pase su examen.
 | 2 | Presupuestos | Se revisa antes de enviarlo y lo indispensable queda listo para cuando el cliente duda; lo que se saca queda anotado en la bicicleta | Lo que una persona sacó de cada presupuesto contra lo que Claude habría sacado |
 | 3 | Cuentas | El mes cerrado y explicado | Los meses ya conciliados |
 | 4 | Que vuelvan | Aviso de la próxima mantención, a quien dijo que sí al retirar; listo antes del invierno | Los avisados a los cinco meses contra los de siete |
-| 5 | Vitrina | Todo lo que hay, publicado | Lo que hoy tiene stock y no está en la web |
+| 5 | Vitrina | Lo que dice el ERP está en el estante; después, todo lo que hay, publicado | Lo contado contra la ficha, y lo que tiene stock y no está en la web |
 
 Los mensajes ya están prendidos y se siguen puliendo; no son un módulo.
 
@@ -111,6 +111,20 @@ resto.
   octubre de 2027, por la [21.855](https://www.bcn.cl/leychile/navegar?idNorma=1230520):
   para entonces, cada permiso tiene que tener su fecha y su texto.
 
+## Vitrina: primero contar, después publicar
+
+El módulo partía de los productos con stock que no se venden en la web. Publicarlos
+habría sido un error: casi todos los había sacado el equipo, uno por uno, porque no
+los encontraba. El ERP creía tenerlos por una falla propia y por ventas anotadas en
+otra marca (`stock-count-contract.md`).
+
+- **Contar de a un grupo**, uno por día en «Hoy», sin ver lo que dice la ficha. Lo
+  que aparece y está listo para venderse vuelve solo a la tienda.
+- **Después**, con lo contado: revisar el precio de lo que quedó bajo su costo, sacar
+  la foto que falta y un plan para lo que lleva meses quieto. Al elegir un repuesto,
+  ofrecer primero lo que ya está en el estante.
+- Publicar más no trae más gente: las visitas se trabajan y se miden aparte.
+
 ## Cómo se hace experto
 
 Revisado en las fuentes originales el 2026-12-16, por pedido del dueño («sé un
@@ -198,6 +212,10 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
+- 2026-12-17 · Vitrina (módulo 5), primera parte: «Contar» en Inventario y en «Hoy»
+  (`20261218014700`, `stock-count-contract.md`), y cerrada la falla que inventaba
+  stock al corregir una factura de compra (`20261218014500`). Falta lo que viene
+  después de contar: precios, fotos y lo que lleva meses quieto.
 - 2026-12-17 · Cuentas (módulo 3), las cuatro partes. La cartola llega sola por
   correo y un año quedó conciliado: el libro calza con el banco al peso
   (`bank-reconciliation-contract.md`). La caja se cuenta en el ERP, propone qué

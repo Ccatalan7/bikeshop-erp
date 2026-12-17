@@ -11,6 +11,7 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
+import '../../inventory/services/stock_count_service.dart';
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
@@ -55,12 +56,14 @@ mixin _TodayRows<T extends StatefulWidget> on State<T> {
     // Un paso dado en la tabla, en el trabajo o en el chat cambia la lista.
     JobNextStepService.shared.addListener(_today.refreshSoon);
     CashCountService.changes.addListener(_today.refreshSoon);
+    StockCountService.changes.addListener(_today.refreshSoon);
   }
 
   @override
   void dispose() {
     JobNextStepService.shared.removeListener(_today.refreshSoon);
     CashCountService.changes.removeListener(_today.refreshSoon);
+    StockCountService.changes.removeListener(_today.refreshSoon);
     _lifecycle.dispose();
     _today.detach();
     super.dispose();

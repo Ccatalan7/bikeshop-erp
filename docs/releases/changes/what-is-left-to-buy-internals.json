@@ -25,7 +25,11 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
-      "sha256": "2785e9d52dc5bd4ced79a2772517296c8697f6302483036860a9c2f4e15250bf"
+      "sha256": "300e2a5afe11337ab4bacda9aca3c21340e301f5caf1d641de1658b4e8e71215"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "94ee356327899346f4ea6a9d8030ecdccbb81973482644b12317828a179c294e"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_fact_problems_snackbar.dart",
@@ -53,23 +57,23 @@
     },
     {
       "path": "lib/shared/routes/app_router.dart",
-      "sha256": "5e75d77ff3714d2f36df7049ba277a238df9d008753f57ecec879dc043a3419f"
+      "sha256": "cf86ecb85a76b4371bbafc31123868f6e34be2305459903d9d94aa1e239cfbf6"
     },
     {
       "path": "lib/shared/routes/erp_routes_barrel.dart",
-      "sha256": "452883f9175ff9b6120dcb9ca72068dfc88222e4633029007e54a27676c2cbe1"
+      "sha256": "6b14d12ac0c8f3d4d839690b87c38652fa5431f97b0b784689db9b9b9e44355b"
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
-      "sha256": "0efbe4607a637593cac2fd37c98b4d873a67614a8829a355635aed786e3dcce5"
+      "sha256": "850b00aa2b20fe5bea9581fa219f58b503789e530be3d6f4b270bbd39d1b1f58"
     },
     {
       "path": "lib/shared/services/workspace_manager.dart",
-      "sha256": "231908e4adfc25a616581da2ac9263453fb9ec8fbe282ac5b452f82bcf3891be"
+      "sha256": "c495a449f4f135af69ae25f14e70340556243e365c9f5e8aa9c9f060b35cbd93"
     },
     {
       "path": "lib/shared/widgets/main_layout.dart",
-      "sha256": "4f799a0a94e372f8ce38230bc2a3bc8e7164acbc7211cf4a7c64014dea1dbc7f"
+      "sha256": "ef4da34ae4beae94aa3ad64376c74b18da68d81193fcce0fd24a7603b8817699"
     },
     {
       "path": "lib/shared/widgets/ocr_upload_widget.dart",
@@ -78,6 +82,10 @@
     {
       "path": "lib/shared/widgets/smart_screenshot_button.dart",
       "sha256": "ace34ed06b1a02131de8090aff594edec6ee1e29e3aeeb96cb1a147d640dac94"
+    },
+    {
+      "path": "scripts/dev/check_real_names_in_tests.sh",
+      "sha256": "90a62c6ea77dcf6bc2e46d34944ab702da1c1a7c018215f84b44d853449ced83"
     },
     {
       "path": "supabase/functions/_shared/ai_agent/available_funds_test.ts",

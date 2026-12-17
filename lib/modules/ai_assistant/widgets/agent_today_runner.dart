@@ -120,6 +120,14 @@ Future<void> runAgentTodayAction(
         open('/inventory/services/prices');
       case AgentTodayAction.countCash:
         open('/accounting/cash/count');
+      case AgentTodayAction.countStock:
+        open(Uri(
+          path: '/inventory/count',
+          queryParameters: switch (item.shelf) {
+            final shelf? => {'group': shelf.key},
+            null => null,
+          },
+        ).toString());
       case AgentTodayAction.recordFreight:
         if (item.freight case final freight?) {
           await recordCashFreight(context, freight.order);

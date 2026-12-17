@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
+import 'package:vinabike_erp/modules/inventory/services/stock_count_service.dart';
 import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
 import 'package:vinabike_erp/modules/tasks/services/task_service.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
@@ -322,6 +323,30 @@ void main() {
     expect(workspaces.opened, ['/accounting/cash/count']);
     expect(find.text('Contar la caja'), findsOneWidget,
         reason: 'abrirla no es haberla contado');
+  });
+
+  testWidgets(
+      '«Contar» de la bodega abre ese grupo, y al guardar se lee de nuevo',
+      (tester) async {
+    service.items = [
+      {
+        'key': 'stock:count:2026-12-16',
+        'kind': 'stock_count',
+        'group': 'calm',
+        'count': 7,
+        'shelf': {'key': 'need:camara:26', 'label': 'Cámara 26'},
+      },
+    ];
+    await pump(tester);
+    expect(find.text('Contar cámara 26'), findsOneWidget);
+    await tester.tap(find.text('Contar'));
+    await tester.pumpAndSettle();
+    expect(workspaces.opened, ['/inventory/count?group=need%3Acamara%3A26']);
+    service.items = [];
+    StockCountService.changes.value++;
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Contar cámara 26'), findsNothing);
   });
 
   testWidgets('un pago abre la cuenta con ese pago listo', (tester) async {

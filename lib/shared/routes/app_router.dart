@@ -146,6 +146,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         SpreadsheetDashboardPage,
         SpreadsheetEditorExitGuard,
         SpreadsheetEditorPage,
+        StockCountPage,
         StockMovementsPage,
         SupplierFormPage,
         SupplierDetailPage,
@@ -2223,6 +2224,16 @@ class AppRouter {
             context,
             state,
             () => erp.StockMovementsPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/inventory/count',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.StockCountPage(
+              group: state.uri.queryParameters['group'],
+            ),
           ),
         ),
 

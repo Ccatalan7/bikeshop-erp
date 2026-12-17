@@ -5,6 +5,7 @@ import '../../accounting/models/month_review.dart' show MonthMark;
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
+import '../../inventory/models/stock_count.dart' show StockCountGroup;
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import 'week_review.dart';
 
@@ -96,6 +97,9 @@ enum AgentTodayKind {
 
   /// Contar la caja: al cerrar, o en la mañana si ayer nadie la contó.
   cashCount('cash_count'),
+
+  /// Contar un grupo de la bodega: uno por día.
+  stockCount('stock_count'),
 
   /// Un flete que se pagó al recibir y nadie anotó.
   freightPay('freight_pay'),
@@ -857,6 +861,7 @@ class AgentTodayItem {
     this.freight,
     this.bill,
     this.month,
+    this.shelf,
     this.count = 0,
     this.since,
     this.source,
@@ -915,6 +920,9 @@ class AgentTodayItem {
   /// Un pago que viene, o uno que no aparece pagado.
   final CashBill? bill;
   final AgentTodayMonth? month;
+
+  /// Lo que toca contar en la bodega.
+  final StockCountGroup? shelf;
 
   /// Cuántas junta la fila (tareas viejas).
   final int count;
@@ -978,6 +986,7 @@ class AgentTodayItem {
       freight: AgentTodayFreight.fromMap(raw['freight']),
       bill: CashBill.fromMap(raw['bill']),
       month: AgentTodayMonth.fromMap(raw['month']),
+      shelf: StockCountGroup.fromMap(raw['shelf']),
       count: count,
       since: _instant(raw['since']),
       source: _text(raw['source']),

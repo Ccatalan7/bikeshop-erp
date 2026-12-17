@@ -1468,6 +1468,10 @@ el descuento de las facturas de compra (ver «Cerrado», costo promedio). La tra
 fichas unidas se arma con la ficha que quedó aunque no tenga movimientos
 propios. Su stock llegó por el traspaso de la unión, que la tarjeta no cuenta,
 y sin ella el ensayo «cuadraba» una ficha que estaba bien (S59425).
+**Corrección del 2026-12-17:** igualar la tarjeta a la ficha dio por buenas
+unidades que nunca existieron. La ficha tenía stock revivido al corregir facturas
+de compra (ver «Cerrado»). Una diferencia entre la tarjeta y la ficha se explica
+antes de igualarla; lo único que prueba la ficha es contar.
 
 **R-74 · Dos sistemas de «tareas del trabajo», uno muerto (2026-12-12).** La
 pestaña de tareas por línea (`TasksTabView`, montada en la tabla de trabajos,
@@ -1823,8 +1827,11 @@ conteo y su asiento, y desde entonces archivar una ficha bajo cero hace lo mismo
 sola (`20261214190000`). Aplicada el 2026-12-14 a las 19:03 de Chile: tres
 asientos por $49.400, la cuenta Inventario de Productos pasó de $5.210.658,89 a
 $5.260.058,89 y quedó igual a «Costo inventario» (separación $0,01, la de
-antes); ninguna archivada sigue bajo cero. Falta que las activas se vean en
-Productos para contarlas: un filtro «Bajo cero», con lienzo.
+antes); ninguna archivada sigue bajo cero. **Las activas se cuentan desde el 2026-12-17**
+en Inventario › «Contar» (`20261218014700`,
+`docs/architecture/stock-count-contract.md`): casi todas son de lo que más se
+usa, porque se vende una marca y se anota otra. Contar el grupo completo arregla
+las dos fichas a la vez; un filtro «Bajo cero» sólo habría mostrado una.
 
 **R-93 · La app trataba como guardados 69 lecturas porque las reconocía por
 el nombre (2026-12-14).** `request_safety.dart` decide si un pedido lee o escribe
@@ -2060,6 +2067,14 @@ curso. El resto de la app ya lo tiene y
 
 ### Cerrado
 
+- 2026-12-17 · **Corregir una factura de compra revivía lo que ya se había vendido.**
+  Guardar los cambios de una factura recibida la deshace y la vuelve a ingresar. La
+  resta topaba en cero (`greatest(stock - cantidad, 0)`) y la suma iba entera: con tres
+  en el estante de diez comprados, quedaban diez. Borrar la factura hacía lo mismo. El
+  ERP creía tener lo que no había, y el comprador no lo pedía. → `20261218014500`: la
+  resta se hace completa y lo que quede bajo cero se ve. Las unidades que había
+  inventado se sacaron con su ajuste y su asiento. **Un tope en cero al deshacer algo
+  no protege: inventa** (`supabase/tests/editing_a_purchase_keeps_the_stock_true.sql`).
 - 2026-12-17 · **El F29 tenía su propia cuenta del IVA, y estaba mala.** Restaba del
   débito del mes lo que se había pagado a Tesorería, no arrastraba el crédito que
   sobraba y decía que vencía el 12. Nadie más la miraba, así que un mes sin pagar no se

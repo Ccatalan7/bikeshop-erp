@@ -60,11 +60,11 @@
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today.dart",
-      "sha256": "ab85d767ac05563684f52b439a7e6013cd0c37cd9ae9e42fac9a33b8e4ac5736"
+      "sha256": "d9e622301a7f0d1d933bdcd11d8d0f8765b83997c2432a16cfc363f8b54062f7"
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
-      "sha256": "6ba364736c9c2c4741fed01e647b2ed453e67fd9e31a917285fd82399e7ddec6"
+      "sha256": "33e59072f656e552a4c72fd40a854e54bb683f8da2c0d7fd849820c4d5e5c273"
     },
     {
       "path": "supabase/migrations/20261218010000_what_is_left_to_buy.sql",
