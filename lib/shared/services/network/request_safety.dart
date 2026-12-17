@@ -181,6 +181,7 @@ const Set<String> _readsWithoutReadName = {
   // que toda función así que la app llama esté aquí.
   'assistant_preferences_v1',
   'assistant_run_meta_v1',
+  'bike_pending_work_v1',
   'brand_directory_v1',
   'brand_page_v1',
   'build_purchase_scenarios_v1',

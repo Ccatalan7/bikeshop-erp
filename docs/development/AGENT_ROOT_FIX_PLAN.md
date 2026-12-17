@@ -2036,8 +2036,24 @@ lo que baja el resto: medir con los casos de
 las que no, acortar esas tres fichas y mandar sólo las herramientas de lo que se
 pregunta.
 
+**R-110 · Los montos se escriben de tres maneras (2026-12-17).** «$13,000» (con
+coma, como en Estados Unidos), «$ 13.000» y «$13.000», a veces en la misma página.
+Raíz: cada archivo arma su formateador, y `NumberFormat.currency` sin idioma usa el
+de Estados Unidos; con `es_CL` la librería escribe «13.000 $». Quedan 20 sin idioma
+en 10 archivos (POS, pagos de sueldo, libro mayor, calendario y tabla de trabajos,
+revisión de presupuesto de la tienda). Arreglo: un solo dueño del monto para la app
+y la tienda, y que los demás lo llamen; ojo con los campos que vuelven a leer el
+texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney`).
+
 ### Cerrado
 
+- 2026-12-17 · Con un trabajo o una compra a medio escribir, achicar la ventana o
+  girar una tableta abría «¿Salir sin guardar?» sin que nadie se fuera, y en la app
+  de prueba la página dejaba de responder. Al cambiar de escritorio a teléfono el
+  Router se monta en otro lugar, go_router relee la misma ruta y, para él, una
+  página abierta con `push` sale y vuelve a entrar (compara un `Completer` nuevo).
+  → `RouteExitGuard` no pregunta a mitad de un cuadro: nadie navega ahí. Prueba:
+  `test/widget/route_exit_guard_layout_change_test.dart`.
 - 2026-12-16 · Lo que se publicaba no le llegaba a nadie. Cada versión se bajaba
   sola y esperaba a que alguien apretara «Reiniciar», que además costaba las
   pestañas abiertas. El taller casi siempre lo hacía el mismo día, pero dos

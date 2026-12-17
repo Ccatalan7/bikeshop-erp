@@ -334,6 +334,111 @@ void main() {
     expect(_line(pickup(0)).primary!.label, 'Entregar');
   });
 
+  group('lo que quedó sin hacer en la bicicleta que se retira', () {
+    Map<String, Object?> pickup(
+      List<Map<String, Object?>> lines, {
+      String kind = 'job_pickup',
+      Map<String, Object?>? said,
+    }) =>
+        {
+          'kind': kind,
+          'group': 'pickup',
+          'customer': {'name': 'Camila Rojas'},
+          'job': {
+            'id': 'j1',
+            'bike': 'Marca Modelo',
+            'balance': 52000,
+            'since': '2026-12-15T21:00:00Z',
+          },
+          'pending': {'count': lines.length, 'total': 41000, 'lines': lines},
+          if (said != null) 'said': said,
+        };
+    const chain = {
+      'name': 'Cadena',
+      'quantity': 1,
+      'total': 16000,
+      'reason': 'Gastada al 60 %',
+      'told': true,
+    };
+    const wheels = {
+      'name': 'Centrado de rueda',
+      'quantity': 2,
+      'total': 20000,
+      'told': true,
+    };
+    const headset = {
+      'name': 'Mantención de dirección',
+      'quantity': 1,
+      'total': 5000,
+      'told': false,
+    };
+
+    test('la fila nombra lo primero y cuántas más, sin un monto', () {
+      // «pendiente $41.000» al lado de lo que se cobra se lee como deuda.
+      expect(
+        _facts(_line(pickup([chain, wheels, headset]))),
+        r'$52.000 · sin hacer: cadena y 2 más · lista desde ayer',
+      );
+      expect(
+        _facts(_line(pickup([chain], kind: 'job_unclaimed'))),
+        r'lista desde ayer · debe $52.000 · sin hacer: cadena',
+      );
+    });
+
+    test('cada cosa con su motivo; lo que nadie ofreció lo dice', () {
+      final pending = _item(pickup([chain, wheels, headset])).pending!;
+      expect(agentTodayPendingTitle(pending), 'Quedó sin hacer');
+      expect(pending.total, 41000);
+      expect(
+        [
+          for (final line in pending.lines)
+            (
+              agentTodayPendingName(line),
+              agentTodayPendingDetail(pending, line),
+            ),
+        ],
+        [
+          ('Cadena', 'gastada al 60 %'),
+          ('2 × Centrado de rueda', ''),
+          ('Mantención de dirección', 'no se le ofreció'),
+        ],
+      );
+    });
+
+    test('si nada se le ofreció, se dice una sola vez', () {
+      final item = _item(pickup([headset]));
+      final pending = item.pending!;
+      expect(
+        agentTodayPendingTitle(pending),
+        'Quedó sin hacer y no se le ofreció',
+      );
+      expect(agentTodayPendingDetail(pending, pending.lines.single), '');
+      expect(
+        _facts(_line(pickup([headset]))),
+        r'$52.000 · sin ofrecer: mantención de dirección · lista desde ayer',
+      );
+    });
+
+    test('quien ya se la llevó no está en el mesón para contarle', () {
+      final gone = _item(pickup([
+        chain
+      ], said: {
+        'step': 'deliver',
+        'text': 'ya la retiré',
+        'at': '2026-12-16T13:00:00Z',
+        'from_customer': true,
+      }));
+      expect(gone.pending, isNotNull);
+      expect(agentTodayPendingToTell(gone), isNull);
+      expect(agentTodayPendingToTell(_item(pickup([chain]))), isNotNull);
+    });
+
+    test('sin nada pendiente, la tarjeta es la de siempre', () {
+      expect(_item(pickup(const [])).pending, isNull);
+      expect(_facts(_line(pickup(const []))), r'$52.000 · lista desde ayer');
+    });
+  });
+
   test('el taller ofrece el paso que mueve el trabajo', () {
     AgentTodayLine job(String kind, String status, String step) => _line({
           'kind': kind,

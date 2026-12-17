@@ -58,7 +58,9 @@ import '../services/job_line_approvals.dart';
 import '../services/job_line_stock.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_approval_difference_bar.dart';
-import '../widgets/job_declined_lines.dart';
+import '../services/bike_pending_work.dart';
+import '../widgets/bike_pending_work_block.dart';
+import '../widgets/job_line_decline_dialog.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/mechanic_job_warranty_command_coordinator.dart';
 import '../services/workshop_command_outbox.dart';
@@ -1683,7 +1685,9 @@ class MechanicJobFormPage extends StatefulWidget {
   final String? initialBikeId; // Pre-select an active bike owned by customer
   final String?
       initialJobType; // Pre-select type: 'service'|'warranty'|'quotation'|'item_service'
-  final String? initialTab; // 'general'|'diagnosis'|'products'
+  /// `general`, `diagnosis`, `products`, o `pending`: productos y servicios
+  /// con lo que quedó sin hacer abierto y a la vista.
+  final String? initialTab;
 
   /// La acción de Claude (una tarea con las líneas de un adicional acordado
   /// por chat) cuyas líneas se dejan listas en «Productos y Servicios» al
@@ -1937,6 +1941,12 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
   /// La línea que se está sacando, o lo no aceptado que se está devolviendo.
   String? _jobLineApprovalBusyId;
 
+  /// Lo que le falta a las bicis del trabajo: lo que salió de él y lo que
+  /// quedó pendiente de antes.
+  final BikePendingWorkController _bikePending = BikePendingWorkController();
+  final GlobalKey _pendingAnchor = GlobalKey();
+  bool _pendingRevealed = false;
+
   /// El stock de cada repuesto y lo que piden los demás (B3.4). Sólo lee.
   final JobLineStockService _jobLineStockService = JobLineStockService();
   Map<String, JobLineStock> _jobLineStock = const {};
@@ -2129,7 +2139,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     }
     _selectedWorkbenchTab = switch (widget.initialTab) {
       'diagnosis' => _JobWorkbenchTab.diagnosis,
-      'products' => _JobWorkbenchTab.products,
+      'products' || 'pending' => _JobWorkbenchTab.products,
       _ => _JobWorkbenchTab.general,
     };
     final jobId = widget.jobId;
@@ -2389,6 +2399,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
       );
     }
     _initialLoadGeneration++;
+    _bikePending.dispose();
     _clientRequestController.dispose();
     _diagnosisController.dispose();
     _workSummaryController.dispose();
@@ -3855,6 +3866,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
 
   Future<void> _loadSelectedBikeProfile(Bike? bike) async {
     if (!mounted) return;
+    unawaited(_loadBikePending());
 
     if (bike?.id == null) {
       setState(() {
@@ -6827,7 +6839,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             ? 'Trabajo'
             : 'Nuevo trabajo';
     final subtitle = switch (widget.initialTab) {
-      'products' => 'Productos y servicios',
+      'products' || 'pending' => 'Productos y servicios',
       'diagnosis' => 'Diagnóstico',
       _ => 'Ficha del trabajo',
     };
@@ -10355,6 +10367,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       }
       // Y su stock se vuelve a leer (B3.4).
       unawaited(_loadJobLineStock(widget.jobId));
+      // Lo que se sacó queda pendiente, y lo que se agregó deja de estarlo.
+      unawaited(_loadBikePending());
     }
 
     _forgetWrittenPromotions(save.promotions, save.bikeIds);
@@ -19859,10 +19873,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
   }
 
-  /// «Deshacer» en lo que no aceptó: la línea vuelve con su mismo id.
-  Future<void> _restoreDeclinedJobLine(JobLineApproval line) async {
+  /// «Agregar» en lo que alguien marcó «No aceptó» en este trabajo: la línea
+  /// vuelve con su mismo id, y la marca se va con ella.
+  Future<void> _restoreDeclinedJobLine(BikePendingWork item) async {
     final job = _existingJob;
-    final declinedId = line.declinedId;
+    final declinedId = item.declinedId;
     if (job == null || declinedId == null || _jobLineApprovalBusyId != null) {
       return;
     }
@@ -19889,7 +19904,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         SnackBar(
           content: Text(
             '${job.jobNumber ?? 'Trabajo'} · Volvió al trabajo · '
-            '${line.productName}',
+            '${item.name}',
           ),
         ),
       );
@@ -19904,16 +19919,6 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     } finally {
       if (mounted) setState(() => _jobLineApprovalBusyId = null);
     }
-  }
-
-  Widget? _buildDeclinedJobLines() {
-    final declined = _jobLineApprovals.declined;
-    if (declined.isEmpty) return null;
-    return JobDeclinedLines(
-      lines: declined,
-      busyId: _jobLineApprovalBusyId,
-      onRestore: _isCommercialSnapshotLocked ? null : _restoreDeclinedJobLine,
-    );
   }
 
   /// El estado arriba del formulario, con el mismo menú de la tabla (B4.2,
@@ -20616,20 +20621,170 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
   }
 
-  Widget _buildPartsSection() {
-    final bar = _buildApprovalDifferenceBar();
-    final declined = _buildDeclinedJobLines();
-    final section = _buildPartsLines();
-    if (bar == null && declined == null) return section;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (bar != null) ...[bar, const SizedBox(height: 12)],
-        section,
-        if (declined != null) ...[const SizedBox(height: 12), declined],
-      ],
+  Widget _buildPartsSection() => ListenableBuilder(
+        listenable: _bikePending,
+        builder: (context, _) {
+          final bar = _buildApprovalDifferenceBar();
+          final before = _buildBikePending(sameJob: false);
+          final after = _buildBikePending(sameJob: true);
+          final section = _buildPartsLines();
+          if (bar == null && before.isEmpty && after.isEmpty) return section;
+          // La que se pidió ver desde «Hoy»: primero la de este trabajo.
+          final asked = widget.initialTab == 'pending'
+              ? after.firstOrNull ?? before.firstOrNull
+              : null;
+          if (asked != null) _revealPendingOnce();
+          Widget placed(Widget block) => identical(block, asked)
+              ? KeyedSubtree(key: _pendingAnchor, child: block)
+              : block;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (bar != null) ...[bar, const SizedBox(height: 12)],
+              for (final block in before) ...[
+                placed(block),
+                const SizedBox(height: 12),
+              ],
+              section,
+              for (final block in after) ...[
+                const SizedBox(height: 12),
+                placed(block),
+              ],
+            ],
+          );
+        },
+      );
+
+  /// Lee lo que les falta a las bicis del trabajo y lo que salió de él.
+  Future<void> _loadBikePending() {
+    final selectedId = _selectedBike?.id;
+    return _bikePending.load(
+      jobId: _existingJob?.id ?? widget.jobId,
+      bikeIds: {
+        if (selectedId != null) selectedId,
+        for (final tab in _bikeTabs)
+          if (tab.bike?.id case final id?) id,
+      },
     );
+  }
+
+  /// Se llegó desde «Agregar al trabajo» de «Hoy»: lo que quedó sin hacer se
+  /// trae a la vista, una vez.
+  void _revealPendingOnce() {
+    if (_pendingRevealed) return;
+    _pendingRevealed = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _pendingAnchor.currentContext;
+      if (target == null) return;
+      unawaited(Scrollable.ensureVisible(
+        target,
+        alignment: 0.15,
+        duration: MediaQuery.disableAnimationsOf(target)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      ));
+    });
+  }
+
+  /// Lo de antes, arriba de las líneas; lo que salió de este trabajo, abajo.
+  /// En un trabajo cerrado sólo se mira lo suyo.
+  List<Widget> _buildBikePending({required bool sameJob}) {
+    final locked = _isCommercialSnapshotLocked;
+    if (locked && !sameJob) return const [];
+    final tab = _currentBikeTab;
+    final compact = MechanicJobResponsivePolicy.usesCompactComposition(
+      ResponsiveViewport.widthOf(context),
+    );
+    final added = _bikePending.addedAmong([
+      for (final item in _partItems) item.id,
+      for (final other in _bikeTabs)
+        for (final item in other.partItems) item.id,
+    ]);
+    return [
+      for (final group in _bikePending.groups(
+        sameJob: sameJob,
+        bikeId: tab == null ? _selectedBike?.id : tab.bike?.id,
+        // Con una sola bici, lo que no dice de cuál es también es de ésa.
+        anyBike: _bikeTabs.length <= 1 || (tab?.isGeneralTab ?? false),
+      ))
+        BikePendingWorkBlock(
+          key: ValueKey('job-pending-${group.first.jobId}-${tab?.bike?.id}'),
+          group: group,
+          compact: compact,
+          initiallyOpen: widget.initialTab == 'pending' ? true : null,
+          addedKeys: added,
+          busyKeys: {
+            ..._bikePending.busyKeys,
+            if (_jobLineApprovalBusyId case final id?) id,
+          },
+          enabled: _jobLineApprovalBusyId == null,
+          onAdd: locked
+              ? null
+              : (item) => item.sameJob &&
+                      item.basis == BikePendingBasis.declined &&
+                      item.declinedId != null
+                  ? _restoreDeclinedJobLine(item)
+                  : _addPendingWork(item),
+          onDismiss: locked
+              ? null
+              : (item) => unawaited(
+                  dismissBikePendingWork(context, _bikePending, item)),
+          onOpenJob: (item) =>
+              context.push('/taller/pegas/${Uri.encodeComponent(item.jobId)}'),
+        ),
+    ];
+  }
+
+  /// «Agregar» en lo pendiente: la línea queda puesta como estaba, con el
+  /// precio de hoy. Como todo en el formulario, se guarda al guardar.
+  Future<void> _addPendingWork(BikePendingWork item) async {
+    if (_isCommercialSnapshotLocked) return;
+    final inventory = Provider.of<InventoryService>(context, listen: false);
+    final lines = _currentPartItems;
+    await _bikePending.add(item, (item) async {
+      final productId = item.line.serviceProductId ?? item.line.productId;
+      Product? product;
+      if (productId != null) {
+        try {
+          product = await inventory.getProductById(productId);
+        } catch (error) {
+          debugPrint('Could not read the pending product: $error');
+        }
+        // Un producto que ya no se vende vuelve como línea libre, con lo que
+        // se ofreció.
+        if (product != null && !product.isActive) product = null;
+      }
+      if (!mounted) return null;
+      final wizardProfile = await _loadServiceWizardProfileForProduct(
+        product,
+        isServiceItem: product?.isService ?? false,
+      );
+      if (!mounted) return null;
+      final line = product == null
+          ? JobPartItem(
+              name: item.name,
+              isCatalogProduct: false,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              notes: item.line.notes,
+            )
+          // Un repuesto vuelve a pedir su cambio de ficha: entonces no se puso.
+          : JobPartItem.fromPersisted(
+              item.line,
+              product: product,
+              wizardProfile: wizardProfile,
+            ).copyWith(clearPartChange: true);
+      setState(() {
+        lines.add(line);
+        _syncPendingWizardAnswerCache(line);
+      });
+      if (product != null) {
+        unawaited(_loadPartChangeContext(products: [product]));
+      }
+      return line.id;
+    });
   }
 
   /// «Aprobado · Actual · +$X» arriba de las líneas (B3.2): lo de hoy, con
@@ -21095,6 +21250,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       _pendingServiceWizardAnswers[persistedId] = pendingAnswers;
     }
     if (_configuringItemId == temporaryId) _configuringItemId = persistedId;
+    _bikePending.adopt(temporaryId, persistedId);
   }
 
   String? _configuringItemId;

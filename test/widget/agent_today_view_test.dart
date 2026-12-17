@@ -28,7 +28,7 @@ void main() {
   late FakeAgentTodayService service;
   late AgentTodayController today;
   late RightToolbarService toolbar;
-  late WorkspaceManager workspaces;
+  late _Workspaces workspaces;
   late _Tasks tasks;
   late DateTime now;
 
@@ -52,7 +52,7 @@ void main() {
     addTearDown(tester.view.reset);
     today = AgentTodayController(service: service);
     toolbar = RightToolbarService();
-    workspaces = WorkspaceManager(sessionIdentity: 'hoy-test');
+    workspaces = _Workspaces();
     addTearDown(workspaces.dispose);
     addTearDown(toolbar.dispose);
     addTearDown(today.dispose);
@@ -61,7 +61,7 @@ void main() {
         providers: [
           ChangeNotifierProvider.value(value: today),
           ChangeNotifierProvider.value(value: toolbar),
-          ChangeNotifierProvider.value(value: workspaces),
+          ChangeNotifierProvider<WorkspaceManager>.value(value: workspaces),
           ChangeNotifierProvider<TaskService>.value(value: tasks),
         ],
         child: MaterialApp(
@@ -526,6 +526,126 @@ void main() {
     });
   });
 
+  // La mayoría de las bicicletas no vuelve pronto: lo que quedó sin hacer se
+  // cuenta cuando la retiran (2026-12-17).
+  group('lo que quedó sin hacer, al retirar', () {
+    Map<String, Object?> pickup(int lines, {bool told = true}) => {
+          ...FakeAgentTodayService.defaultItems()
+              .firstWhere((item) => item['kind'] == 'job_pickup'),
+          'pending': {
+            'count': lines,
+            'lines': [
+              for (var i = 1; i <= lines; i++)
+                {
+                  'name': i == 1 ? 'Cadena' : 'Cosa número $i',
+                  'quantity': i == 2 ? 2 : 1,
+                  'total': 1000 * i,
+                  'told': told,
+                  if (i == 1) 'reason': 'Gastada al 60 %',
+                },
+            ],
+          },
+        };
+    final box = find.byKey(const ValueKey('agent-today-pending'));
+    Finder inBox(Finder finder) => find.descendant(of: box, matching: finder);
+
+    testWidgets('en su fila, al abrirla: qué, por qué y cuánto',
+        (tester) async {
+      service.items = [
+        ...FakeAgentTodayService.defaultItems()
+            .where((item) => item['kind'] != 'job_pickup'),
+        pickup(3),
+      ];
+      await pump(tester);
+      expect(box, findsNothing);
+      expect(
+        find.textContaining('sin hacer: cadena y 2 más', findRichText: true),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Elena · Marca Tres'));
+      await tester.pump();
+      expect(
+        find.textContaining('sin hacer: cadena y 2 más', findRichText: true),
+        findsNothing,
+        reason: 'abierta, la lista ya lo dice entero',
+      );
+      expect(inBox(find.text('Quedó sin hacer')), findsOneWidget);
+      expect(inBox(find.text(r'$6.000')), findsOneWidget);
+      expect(
+        inBox(find.text('Cadena · gastada al 60 %', findRichText: true)),
+        findsOneWidget,
+      );
+      expect(
+        inBox(find.text('2 × Cosa número 2', findRichText: true)),
+        findsOneWidget,
+      );
+      // Los montos, uno debajo del otro.
+      expect({
+        for (final amount in [r'$6.000', r'$1.000', r'$2.000', r'$3.000'])
+          tester.getRect(inBox(find.text(amount))).right,
+      }, hasLength(1));
+      await tester.tap(find.byKey(const ValueKey('agent-today-add-pending')));
+      await tester.pump();
+      expect(workspaces.opened, ['/taller/pegas/job-3?tab=pending']);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('son muchas: abierta, la fila las muestra todas',
+        (tester) async {
+      service.items = [
+        ...FakeAgentTodayService.defaultItems()
+            .where((item) => item['kind'] != 'job_pickup'),
+        pickup(7),
+      ];
+      await pump(tester);
+      await tester.tap(find.text('Elena · Marca Tres'));
+      await tester.pump();
+      expect(inBox(find.textContaining('Cosa número', findRichText: true)),
+          findsNWidgets(6));
+      expect(inBox(find.textContaining('más')), findsNothing);
+    });
+
+    testWidgets('en la tarjeta de arriba va a la vista', (tester) async {
+      now = DateTime.utc(2026, 12, 16, 19, 40);
+      service.items = [pickup(7, told: false)];
+      await pump(tester);
+      final lead =
+          find.byKey(const ValueKey('agent-today-lead-job:job-3:job_pickup'));
+      expect(find.descendant(of: lead, matching: box), findsOneWidget);
+      expect(
+        inBox(find.text('Quedó sin hacer y no se le ofreció')),
+        findsOneWidget,
+      );
+      expect(inBox(find.text('y 3 más')), findsOneWidget);
+      expect(
+        find.descendant(of: lead, matching: find.text('Cobrar')),
+        findsOneWidget,
+      );
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('cabe en un teléfono con letra grande (${brightness.name})',
+          (tester) async {
+        now = DateTime.utc(2026, 12, 16, 19, 40);
+        service.items = [pickup(7)];
+        await pump(
+          tester,
+          width: 360,
+          panel: 360,
+          brightness: brightness,
+          textScale: 1.6,
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          tester
+              .getSize(find.byKey(const ValueKey('agent-today-add-pending')))
+              .height,
+          greaterThanOrEqualTo(48),
+        );
+      });
+    }
+  });
+
   testWidgets('en el teléfono los botones son de dedo y nada se corta',
       (tester) async {
     for (final brightness in Brightness.values) {
@@ -641,6 +761,19 @@ void main() {
     expect(tasks.canceled, ['t1']);
     expect(service.marks.last, 'back app:u2:9.0.1');
   });
+}
+
+/// Anota qué página se pidió abrir.
+class _Workspaces extends WorkspaceManager {
+  _Workspaces() : super(sessionIdentity: 'hoy-test');
+
+  final List<String> opened = [];
+
+  @override
+  Future<T?> pushActiveWorkspace<T>(String route) async {
+    opened.add(route);
+    return null;
+  }
 }
 
 class _Tasks extends ChangeNotifier implements TaskService {

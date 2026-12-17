@@ -30,6 +30,7 @@ import '../../messaging/widgets/chat_window.dart';
 import '../../sales/models/sales_models.dart';
 import '../../sales/services/sales_service.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
 import '../services/bike_visit_history.dart';
 import '../services/bikeshop_service.dart';
@@ -55,9 +56,6 @@ ClientPageTab clientPageTabFor(String? tab) =>
       'mensajes' || 'chats' => ClientPageTab.messages,
       _ => ClientPageTab.data,
     };
-
-final NumberFormat _money =
-    NumberFormat.currency(symbol: r'$', decimalDigits: 0);
 
 /// La página de un cliente (`/clientes/:id`), rediseñada el 2026-10-03 a
 /// partir del lienzo que aprobó el dueño («sigue con la original con
@@ -1266,12 +1264,12 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
       (label: 'Visitas', value: visits?.length.toString(), warn: false),
       (
         label: 'Pagado',
-        value: invoicesReady ? _money.format(_paidTotal) : null,
+        value: invoicesReady ? jobStepMoney(_paidTotal) : null,
         warn: false
       ),
       (
         label: 'Por cobrar',
-        value: invoicesReady ? _money.format(owed) : null,
+        value: invoicesReady ? jobStepMoney(owed) : null,
         warn: owed > 0.5
       ),
       (
@@ -1448,8 +1446,8 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
       final date = bikeShortDate(single.date, today: today);
       detail = single.paidAmount > 0.5
           ? '${single.invoiceNumber} del $date · abonó '
-              '${_money.format(single.paidAmount)} de '
-              '${_money.format(single.total)}'
+              '${jobStepMoney(single.paidAmount)} de '
+              '${jobStepMoney(single.total)}'
           : '${single.invoiceNumber} del $date · sin abonos';
     } else {
       detail = '${owed.length} facturas con saldo · la más antigua del '
@@ -1457,7 +1455,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     }
     return _band(
       context,
-      title: 'Debe ${_money.format(_owedTotal)}',
+      title: 'Debe ${jobStepMoney(_owedTotal)}',
       titleColor: roles.warning.onContainer,
       background: roles.warning.container,
       border: roles.warning.border,
@@ -1721,10 +1719,10 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
       return ('Borrador', SheetStatusTone.neutral);
     }
     if (invoice.balance <= 0.5) return ('Pagada', SheetStatusTone.success);
-    final owed = _money.format(invoice.balance);
+    final owed = jobStepMoney(invoice.balance);
     return invoice.paidAmount > 0.5
         ? (
-            'Debe $owed de ${_money.format(invoice.total)}',
+            'Debe $owed de ${jobStepMoney(invoice.total)}',
             SheetStatusTone.warning
           )
         : ('Debe $owed', SheetStatusTone.warning);
@@ -1840,7 +1838,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     final (status, tone) = _payState(invoice);
     final date = bikeFullDate(invoice.date);
     final total = Text(
-      _money.format(invoice.total),
+      jobStepMoney(invoice.total),
       textAlign: TextAlign.end,
       style: TextStyle(
         fontSize: 14.5,
@@ -1916,7 +1914,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     return Semantics(
       button: true,
       label: 'Factura ${invoice.invoiceNumber}, $date, $contextLabel, '
-          '$status, ${_money.format(invoice.total)}',
+          '$status, ${jobStepMoney(invoice.total)}',
       excludeSemantics: true,
       onTap: () => _openInvoice(invoice),
       child: Material(

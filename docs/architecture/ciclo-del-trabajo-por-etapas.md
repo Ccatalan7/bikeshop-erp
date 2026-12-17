@@ -382,7 +382,8 @@ etapa 6, que mandó Claude, las aprobó Meta ese día como Utilidad (leído a la
     aprobada y «Por aprobar» en ámbar (con «aprobado $X» si cambió) en la que
     entró o cambió después del sí, comparando lo que se está escribiendo;
     «No aceptó…» en el menú de una línea guardada sin aprobar, y el bloque
-    «No aceptó» con «Deshacer» bajo las líneas. El diálogo de motivo pasó a
+    «No aceptó» con «Deshacer» bajo las líneas (desde el 2026-12-17 ese bloque es
+    «Quedó fuera», con toda línea que sale). El diálogo de motivo pasó a
     `showJobReasonDialog`, que suelta su campo al terminar de cerrarse (el de
     «Deshacer aprobación» lo soltaba antes y fallaba al cerrar);
   - hallado de paso y arreglado: el relleno de B1.1 no abrió la puerta de
@@ -393,7 +394,8 @@ etapa 6, que mandó Claude, las aprobó Meta ese día como Utilidad (leído a la
     releído: las dos aprobadas, un solo sí cada una);
   - pruebas: `mechanic_job_line_approvals.sql` 31/31 en local y en la forma
     de producción, `job_line_approvals_test.dart`,
-    `job_declined_lines_test.dart` (claro, oscuro y teléfono) y
+    `job_declined_lines_test.dart` (claro, oscuro y teléfono; desde el
+    2026-12-17, `bike_pending_work_block_test.dart`) y
     `job_approval_block_test.dart`; en la app de prueba contra producción,
     PG-00731 con sus cuatro líneas aprobadas y una línea agregada sin guardar
     con «Por aprobar» (descartada; la base sigue igual);

@@ -28,8 +28,10 @@ import '../config/cockpit_canonical_data.dart';
 import '../config/wheel_canonical_data.dart';
 import '../models/bike_fact_origin.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
 import '../services/bike_identity_draft.dart';
+import '../services/bike_pending_work.dart';
 import '../services/bike_spec_draft.dart';
 import '../services/bike_visit_history.dart';
 import '../services/bikeshop_service.dart';
@@ -38,6 +40,7 @@ import '../services/workshop_command_notices.dart';
 import '../services/workshop_command_outbox.dart';
 import 'bike_measurement_timeline.dart';
 import 'bike_module_style.dart';
+import 'bike_pending_work_block.dart';
 import 'bike_silhouette.dart';
 import 'bike_system_controller.dart';
 import 'job_visit_card.dart';
@@ -121,9 +124,6 @@ abstract interface class BikeRecordPanelEditor {
 
 enum _RecordTab { history, technical, notes }
 
-final NumberFormat _money =
-    NumberFormat.currency(symbol: r'$', decimalDigits: 0);
-
 /// Lo que lee el historial: la memoria técnica de la bici y sus visitas.
 class _RecordHistory {
   const _RecordHistory({required this.memory, required this.visits});
@@ -195,6 +195,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   _RecordTab _tab = _RecordTab.history;
   late Future<_RecordHistory> _historyFuture;
+
+  /// Lo que quedó sin hacer en esta bici.
+  final BikePendingWorkController _pending = BikePendingWorkController();
   JobLineSystem? _systemFilter;
 
   DateTime get _today => widget.today ?? DateTime.now();
@@ -227,6 +230,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   @override
   void dispose() {
+    _pending.dispose();
     _releasePhotos();
     for (final controller in _bikeText.values) {
       controller.dispose();
@@ -275,6 +279,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     // El historial puede no estar a la vista cuando falla la lectura: se
     // observa ahora y el FutureBuilder igual recibe el error.
     _historyFuture.ignore();
+    final bikeId = widget.snapshot.bike.id;
+    unawaited(_pending.load(bikeIds: [if (bikeId != null) bikeId]));
   }
 
   void _openJob(String? jobId) {
@@ -2165,7 +2171,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         ),
         if (visit.amount > 0)
           Text(
-            _money.format(visit.amount),
+            jobStepMoney(visit.amount),
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -2296,9 +2302,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final timeline = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (filter != null) ...[
-          _buildSystemMemory(context, history, filter),
-        ],
+        if (filter != null)
+          _buildSystemMemory(context, history, filter)
+        else
+          _buildPendingWork(context, narrow: narrow),
         for (final visit in visits)
           Padding(
             padding: const EdgeInsets.only(bottom: 18),
@@ -2350,6 +2357,34 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       ],
     );
   }
+
+  /// Lo que quedó sin hacer, antes que lo hecho: es lo que hay que ofrecer.
+  /// Se agrega en el trabajo; aquí se mira, se abre su trabajo o se descarta.
+  Widget _buildPendingWork(BuildContext context, {required bool narrow}) =>
+      ListenableBuilder(
+        listenable: _pending,
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final group in _pending.groups(
+              sameJob: false,
+              bikeId: widget.snapshot.bike.id,
+            ))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: BikePendingWorkBlock(
+                  key: ValueKey('bike-record-pending-${group.first.jobId}'),
+                  group: group,
+                  compact: narrow,
+                  now: widget.today,
+                  onOpenJob: (item) => _openJob(item.jobId),
+                  onDismiss: (item) => unawaited(
+                      dismissBikePendingWork(context, _pending, item)),
+                ),
+              ),
+          ],
+        ),
+      );
 
   List<_SystemSummary> _systemSummaries(_RecordHistory history) {
     final bySystem = <JobLineSystem, _SystemSummary>{};
@@ -4697,7 +4732,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       if (bike.purchaseDate != null)
         'Comprada el ${bikeFullDate(bike.purchaseDate!)}',
       if (bike.purchasePrice != null && bike.purchasePrice! > 0)
-        'Precio de compra ${_money.format(bike.purchasePrice)}',
+        'Precio de compra ${jobStepMoney(bike.purchasePrice!)}',
       if (bike.warrantyUntil != null)
         'Garantía hasta el ${bikeFullDate(bike.warrantyUntil!)}',
     ];

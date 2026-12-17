@@ -66,6 +66,8 @@ Future<void> runAgentTodayAction(
           'tab': 'products',
           if (item.ask != null) 'claude': item.ask!.id,
         });
+      case AgentTodayAction.addPending:
+        openJob({'tab': 'pending'});
       case AgentTodayAction.reply:
         if (item.conversationId case final String chat) toolbar.openChat(chat);
       case AgentTodayAction.openSupplierChat:

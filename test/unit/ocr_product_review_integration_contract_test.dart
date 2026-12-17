@@ -10,6 +10,8 @@ import 'package:vinabike_erp/shared/services/invoice_parser_service.dart';
 import 'package:vinabike_erp/shared/widgets/ocr_upload_widget.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final source = File(
     'lib/shared/widgets/ocr_upload_widget.dart',
   ).readAsStringSync();

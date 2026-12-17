@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 /// La pregunta de una página con algo sin guardar antes de que una navegación
 /// la saque de su ruta.
@@ -17,6 +18,12 @@ import 'package:flutter/foundation.dart';
 ///
 /// Si la pregunta falla, no se sale: perder lo escrito por un error de la
 /// pregunta es peor que quedarse en la página.
+///
+/// **Cambiar de ancho no es salir (2026-12-17).** Al achicar la ventana o girar
+/// una tableta, el Router se monta en otra parte del árbol y go_router relee la
+/// misma ruta mientras se arma el cuadro. Para él, una página abierta con `push`
+/// sale y vuelve a entrar: abría la pregunta sin que nadie se fuera. Nadie navega
+/// a mitad de un cuadro, así que ahí no se pregunta y la página se queda.
 class RouteExitGuard {
   RouteExitGuard._();
 
@@ -44,6 +51,10 @@ class RouteExitGuard {
   static Future<bool> canExit(Object scope) async {
     final handler = _handlers[scope]?.handler;
     if (handler == null) return true;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      return false;
+    }
     try {
       return await handler();
     } catch (error, stackTrace) {

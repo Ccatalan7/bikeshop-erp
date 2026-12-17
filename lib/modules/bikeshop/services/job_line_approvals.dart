@@ -1,7 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../shared/utils/shop_time.dart';
-import 'chat_review_service.dart' show chatReviewMoney, chatReviewWhen;
+import 'chat_review_service.dart' show chatReviewMoney;
 
 /// Cómo está una línea frente a la aprobación vigente (B3.1 del plan del
 /// ciclo del trabajo, `mechanic_job_line_approvals_v1`, 20261207130000).
@@ -41,8 +40,8 @@ enum JobLineApprovalStatus {
   }
 }
 
-/// Una fila de la lectura: una línea del trabajo, lo aprobado que se quitó o
-/// lo que no aceptó.
+/// Una fila de la lectura: una línea del trabajo o lo aprobado que se quitó.
+/// Lo que no aceptó se lee con lo pendiente (`bike_pending_work.dart`).
 class JobLineApproval {
   const JobLineApproval({
     required this.itemId,
@@ -57,9 +56,6 @@ class JobLineApproval {
     this.approvedProductId,
     this.approvalId,
     this.bySnapshot = false,
-    this.declinedId,
-    this.declinedAt,
-    this.note,
   });
 
   final String itemId;
@@ -79,10 +75,6 @@ class JobLineApproval {
   final String? approvalId;
   final bool bySnapshot;
 
-  final String? declinedId;
-  final DateTime? declinedAt;
-  final String? note;
-
   bool get hasApprovedValues =>
       bySnapshot && approvedQuantity != null && approvedUnitPrice != null;
 
@@ -91,7 +83,6 @@ class JobLineApproval {
     final map = Map<String, dynamic>.from(raw);
     final itemId = map['item_id']?.toString() ?? '';
     if (itemId.isEmpty) return null;
-    final note = map['note']?.toString().trim();
     return JobLineApproval(
       itemId: itemId,
       status: JobLineApprovalStatus.fromCode(map['state']),
@@ -105,10 +96,6 @@ class JobLineApproval {
       approvedProductId: map['approved_product_id']?.toString(),
       approvalId: map['approval_id']?.toString(),
       bySnapshot: map['basis'] == 'snapshot',
-      declinedId: map['declined_id']?.toString(),
-      declinedAt:
-          DateTime.tryParse(map['declined_at']?.toString() ?? '')?.toUtc(),
-      note: note == null || note.isEmpty ? null : note,
     );
   }
 }
@@ -118,13 +105,11 @@ class JobLineApprovals {
   const JobLineApprovals({
     this.lines = const {},
     this.removed = const [],
-    this.declined = const [],
   });
 
   factory JobLineApprovals.fromRows(Iterable<Object?> rows) {
     final lines = <String, JobLineApproval>{};
     final removed = <JobLineApproval>[];
-    final declined = <JobLineApproval>[];
     for (final raw in rows) {
       final row = JobLineApproval.fromMap(raw);
       if (row == null) continue;
@@ -132,20 +117,14 @@ class JobLineApprovals {
         case JobLineApprovalStatus.removed:
           removed.add(row);
         case JobLineApprovalStatus.declined:
-          declined.add(row);
+          break;
         default:
           lines[row.itemId] = row;
       }
     }
-    declined.sort((a, b) {
-      final at = a.declinedAt, bt = b.declinedAt;
-      if (at == null || bt == null) return 0;
-      return at.compareTo(bt);
-    });
     return JobLineApprovals(
       lines: lines,
       removed: removed,
-      declined: declined,
     );
   }
 
@@ -153,7 +132,6 @@ class JobLineApprovals {
 
   final Map<String, JobLineApproval> lines;
   final List<JobLineApproval> removed;
-  final List<JobLineApproval> declined;
 
   /// El estado de una línea tal como está en la pantalla: si está en la foto,
   /// se compara lo que la persona está escribiendo con lo aprobado, así
@@ -203,23 +181,6 @@ String? jobLineApprovalChipLabel(
   }
 }
 
-/// `Eje trasero · 1 × $12.000 · lun 07-12, 10:32`, en la hora del taller.
-String jobDeclinedLineDetail(JobLineApproval line) {
-  final quantity = line.quantity;
-  final unitPrice = line.unitPrice;
-  return [
-    if (quantity != null && unitPrice != null)
-      '${_quantityText(quantity)} × ${chatReviewMoney(unitPrice)}'
-    else if (line.totalPrice != null)
-      chatReviewMoney(line.totalPrice!),
-    if (line.declinedAt != null) chatReviewWhen(shopTime(line.declinedAt!)),
-  ].join(' · ');
-}
-
-String _quantityText(double quantity) => quantity == quantity.roundToDouble()
-    ? quantity.toInt().toString()
-    : quantity.toString().replaceAll('.', ',');
-
 bool _same(double a, double b) => (a - b).abs() < 0.005;
 
 double? _amount(Object? value) {
@@ -237,8 +198,8 @@ class JobLineApprovalService {
 
   SupabaseClient get _supabase => _client ?? Supabase.instance.client;
 
-  /// Una sola lectura por trabajo: sus líneas, lo aprobado que se quitó y lo
-  /// que no aceptó. Lee por el taller de la sesión.
+  /// Una sola lectura por trabajo: sus líneas y lo aprobado que se quitó. Lee
+  /// por el taller de la sesión.
   Future<JobLineApprovals> forJob(String jobId) async {
     final rows = await _supabase.rpc(
       'mechanic_job_line_approvals_v1',

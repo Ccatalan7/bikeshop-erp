@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_pending_work.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_record_panel.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -157,6 +158,41 @@ class _HistoryService extends ChangeNotifier implements BikeshopService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Lo que quedó sin hacer en la bici, sin una base.
+class _Pending implements BikePendingWorkService {
+  final List<(String, bool)> marks = [];
+
+  @override
+  Future<List<BikePendingWork>> load({
+    Iterable<String> bikeIds = const [],
+    String? jobId,
+  }) async =>
+      [
+        for (final (index, name) in ['Cadena', 'Purgado de frenos'].indexed)
+          BikePendingWork.fromMap({
+            'declined_id': 'salida-$index',
+            'item_id': 'linea-$index',
+            'job_id': 'job-old',
+            'job_number': 'PG-00257',
+            'bike_id': bikeIds.single,
+            'basis': 'sent',
+            'name': name,
+            'quantity': 1,
+            'unit_price': 10000,
+            'total': 10000,
+            'left_at': '2026-03-20T15:00:00Z',
+            'item': const {'item_type': 'product'},
+          })!,
+      ];
+
+  @override
+  Future<void> dismiss(BikePendingWork item, {bool dismissed = true}) async =>
+      marks.add((item.name, dismissed));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 BikeRecordSnapshot _snapshot() => BikeRecordSnapshot.fromBikeAndProfile(
       bike: Bike(
         id: 'bike-1',
@@ -268,7 +304,7 @@ void main() {
     expect(find.text('PG-00257'), findsOneWidget);
     expect(find.textContaining('Cambio de cassette 8v'), findsOneWidget);
     expect(find.text('Transmisión'), findsWidgets);
-    expect(find.text(r'$37,000'), findsOneWidget);
+    expect(find.text(r'$37.000'), findsOneWidget);
 
     // «Por sistema» filters the visits.
     await tester.tap(find.text('Frenos').last);
@@ -280,6 +316,55 @@ void main() {
     expect(find.text('Cadena KMC HV408'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (size, brightness) in [
+    (const Size(1400, 1100), Brightness.light),
+    (const Size(390, 844), Brightness.dark),
+  ]) {
+    testWidgets(
+        'what was left undone goes before the visits, and can be dismissed '
+        '(${size.width.round()})', (tester) async {
+      _setSize(tester, size);
+      final pending = _Pending();
+      final before = BikePendingWorkService.shared;
+      BikePendingWorkService.shared = pending;
+      addTearDown(() => BikePendingWorkService.shared = before);
+      final service = _HistoryService()..hasJobs = true;
+      addTearDown(service.dispose);
+      await _pump(tester, service, _snapshot(), brightness);
+
+      final heading =
+          find.textContaining('Sin hacer del 20 mar', findRichText: true);
+      expect(heading, findsOneWidget);
+      expect(find.text(r'$20.000'), findsOneWidget);
+      expect(
+        tester.getTopLeft(heading).dy,
+        lessThan(tester.getTopLeft(find.text('Cadena KMC HV408')).dy),
+      );
+      // Se agrega en el trabajo: aquí no hay botón.
+      expect(find.text('Agregar'), findsNothing);
+
+      final menu = find.bySemanticsLabel('Acciones de Cadena');
+      await tester.ensureVisible(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text('Abrir PG-00257'), findsOneWidget);
+      await tester.tap(find.text('Ya no corre'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cadena'), findsNothing);
+      expect(find.text('Ya no corre · Cadena'), findsOneWidget);
+      await tester.tap(find.text('Deshacer'));
+      await tester.pumpAndSettle();
+      expect(pending.marks, [('Cadena', true), ('Cadena', false)]);
+      expect(
+        tester.getTopLeft(find.text('Cadena')).dy,
+        lessThan(tester.getTopLeft(find.text('Purgado de frenos')).dy),
+        reason: 'vuelve a su lugar',
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
       'a failed job-bike read is an error, never a history for the header bike',

@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
 import '../services/bike_visit_history.dart';
 import '../services/job_line_systems.dart';
 import 'bike_module_style.dart';
-
-final NumberFormat _money =
-    NumberFormat.currency(symbol: r'$', decimalDigits: 0);
 
 bool isCancelledJob(MechanicJob job) =>
     job.status == JobStatus.cancelado ||
@@ -230,7 +227,7 @@ class JobVisitCard extends StatelessWidget {
               border: Border(top: BorderSide(color: roles.hairline)),
             ),
             child: Text(
-              'Además, ${_money.format(visit.separatePurchaseAmount)} en '
+              'Además, ${jobStepMoney(visit.separatePurchaseAmount)} en '
               'compras aparte en este trabajo.',
               style: TextStyle(fontSize: 13, color: roles.faintForeground),
             ),
@@ -362,7 +359,7 @@ class JobVisitCard extends StatelessWidget {
     final theme = Theme.of(context);
     final job = visit.job;
     final figure = Text(
-      visit.amount > 0 ? _money.format(visit.amount) : '—',
+      visit.amount > 0 ? jobStepMoney(visit.amount) : '—',
       style: BikeModuleText.figure(context, size: narrow ? 19 : 22).copyWith(
         color: cancelled
             ? theme.colorScheme.onSurfaceVariant
@@ -500,7 +497,7 @@ class _VisitLine extends StatelessWidget {
         ? ''
         : ' × ${line.quantity == line.quantity.roundToDouble() ? line.quantity.toInt() : line.quantity}';
     final amount = Text(
-      line.amount > 0 ? _money.format(line.amount) : '—',
+      line.amount > 0 ? jobStepMoney(line.amount) : '—',
       textAlign: TextAlign.end,
       style: TextStyle(
         fontSize: 14,

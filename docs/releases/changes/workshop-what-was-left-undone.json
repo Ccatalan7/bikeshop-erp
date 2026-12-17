@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "id": "workshop-what-was-left-undone",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Lo que se saca de un trabajo queda en la bicicleta",
+  "summary": "Antes, lo que se sacaba de un presupuesto se perdía. Ahora queda anotado solo, con su motivo y su precio, y vuelve a aparecer cuando el cliente retira la bicicleta o la trae otra vez.",
+  "items": [
+    "En «Hoy», al retirar: qué quedó sin hacer, por qué y cuánto cuesta. «Agregar al trabajo» abre esa lista.",
+    "Al recibir una bicicleta que vuelve, lo que faltó sale arriba del presupuesto, con «Agregar» en cada cosa. También está en su ficha.",
+    "Achicar la ventana o girar la tableta ya no pregunta si quiere salir sin guardar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "a256ccac2339832d1c8f7c94dcaa15a7305ba40b09545af7625f49b6b6e3f174"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "a88cd2178153dc187df24ed9874c5564901fbd1ff417998915cfb27f5b3f596f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "d4507b3a3c7091d67b8e376b841e308353eb2b667d49da4e258f4cc0f1f0c79c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_pending.dart",
+      "sha256": "06149a824317d4651092d5a3162fc1ccdd1a69d8e147c9f85319f70c6b1cff34"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "d014a090e47acf90d23118df445ada5497c4ff221a6cf72d3ec30a476a3dd047"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_row_button.dart",
+      "sha256": "2f256553b0b141e8236ebafb0f86479b089da7d8367ddf6ebaeead1035f5268a"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "8fe094e957023f50d22bdead538eb430acb26a1462bdaa228c247ebb0b946549"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "7fe0923e008406df729a2861ee9e92c010014d7c5471b76dabc5dd860fde313c"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_pending_work.dart",
+      "sha256": "6171b6ab0c9e9539ad01252a3b3ff8b4fac9683fd891a88d3c98bcc9d9926c6c"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_line_approvals.dart",
+      "sha256": "a993367b900b1e0f68a244e1326cc125e8174943ecf9ab3d9942f3e8a62c346b"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_pending_work_block.dart",
+      "sha256": "1843f12492166f8266ed5752d6a9e6f478509eef7137823d92d6e8c16248c7f1"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "0fcbc0ffcb448afc388a3b141021ed2eee371391710dd709ad2875134dcf6b51"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_declined_lines.dart",
+      "sha256": "680c9b1668b4649864c5e52513a124ae1fc04a20b66d1a2c4785a41dfa93bcd7"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_line_decline_dialog.dart",
+      "sha256": "d30abf5f83aac2dc3686d51e968692b0db9a7a7e9cd5196b094aead3737a3b80"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_visit_card.dart",
+      "sha256": "83f9af5656f7e7b14a11188ce3ce22a31b5d941bf257b5a17804d34ac611ea2e"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_bike_directory_page.dart",
+      "sha256": "ca977f8f439858bc67448b471774b220ab179922308a60ffa556e475e115c7d2"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_list_page.dart",
+      "sha256": "4428200e0d88aab694b6e1cbe966be460bd2b5d5bf75f8c1d569c690bdc343de"
+    },
+    {
+      "path": "lib/shared/routes/route_exit_guard.dart",
+      "sha256": "10a170cac9b433face2bfbcf1df8474947518c3b5c9fec86f1ec6c725c45ed9a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "15fec44481a371f436d81df2ecc626faec653c3e32e9465118e9bb727d24ff9b"
+    },
+    {
+      "path": "supabase/migrations/20261217110000_what_a_job_left_for_later.sql",
+      "sha256": "8941e869fd6d5856641382b7771c7d6cba9f3fb79a83a4d11e81b3fd76f43c59"
+    },
+    {
+      "path": "supabase/migrations/20261217120000_the_pickup_says_what_is_pending.sql",
+      "sha256": "903304995f884df3308e2f8cadd2feb82bb1fffad1599901ef2e2454da96a505"
+    },
+    {
+      "path": "supabase/migrations/20261217130000_undone_work_is_not_a_debt.sql",
+      "sha256": "8b98e4d255bf58c814e5f236db90d8b58d193ec50d70d1ae2fa6c11b972a14ae"
+    }
+  ]
+}

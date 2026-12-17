@@ -4,6 +4,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
+import 'agent_today_pending.dart';
 import 'agent_today_questions.dart';
 import 'agent_today_stock.dart';
 import 'agent_today_week.dart';
@@ -119,10 +120,11 @@ class _Row extends StatelessWidget {
     final touch = handlers.touch;
     final open = handlers.openKey == item.key;
     final primary = line.primary;
-    // Abierta, la lista ya dice lo que queda de cada cosa.
-    final facts = open && item.kind == AgentTodayKind.stockShort
-        ? const <AgentTodayFact>[]
-        : line.facts;
+    // Abierta, lo de adentro ya lo dice entero.
+    final facts = [
+      for (final fact in line.facts)
+        if (!open || !fact.inBody) fact,
+    ];
     final content = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: AISurface.inset,
@@ -213,6 +215,7 @@ class _Row extends StatelessWidget {
       _ => null,
     };
     final messages = agentTodayMessages(item);
+    final pending = agentTodayPendingToTell(item);
     final detail = item.ask?.detail ?? item.task?.detail;
     final secondary = line.secondary;
     final busy = handlers.isBusy(item.key);
@@ -241,6 +244,20 @@ class _Row extends StatelessWidget {
                 foreground: scheme.onSurface,
                 muted: scheme.onSurfaceVariant,
                 rule: VinabikeThemeRoles.of(context).hairline,
+              ),
+            ),
+          if (pending != null)
+            Padding(
+              padding: gap,
+              child: AgentTodayPendingBox(
+                pending: pending,
+                background: scheme.surfaceContainerLow,
+                foreground: scheme.onSurface,
+                muted: scheme.onSurfaceVariant,
+                touch: touch,
+                onAdd: busy
+                    ? null
+                    : () => handlers.onRun(item, agentTodayAddPending, context),
               ),
             ),
           if (detail != null)
@@ -446,11 +463,14 @@ class AgentTodayLeadCard extends StatelessWidget {
     final corner = money ?? item.job?.number;
     final facts = [
       for (final fact in line.facts)
-        // El motivo y el monto ya tienen su lugar.
-        if (!fact.money && fact.text.toLowerCase() != line.label.toLowerCase())
+        // El motivo, el monto y lo que se abre ya tienen su lugar.
+        if (!fact.money &&
+            !fact.inBody &&
+            fact.text.toLowerCase() != line.label.toLowerCase())
           fact.text,
     ].join(' · ');
     final messages = agentTodayMessages(item);
+    final pending = agentTodayPendingToTell(item);
     final asking = item.kind == AgentTodayKind.questions;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -528,6 +548,21 @@ class AgentTodayLeadCard extends StatelessWidget {
                 foreground: shell.foreground,
                 muted: muted,
                 rule: Color.lerp(box, muted, 0.22)!,
+              ),
+            ],
+            if (pending != null) ...[
+              const SizedBox(height: 10),
+              AgentTodayPendingBox(
+                pending: pending,
+                limit: 4,
+                background: box,
+                foreground: shell.foreground,
+                muted: muted,
+                linkColor: shell.foreground,
+                touch: handlers.touch,
+                onAdd: handlers.isBusy(item.key)
+                    ? null
+                    : () => handlers.onRun(item, agentTodayAddPending, context),
               ),
             ],
             for (final step in card.before) _step(context, step, surface),

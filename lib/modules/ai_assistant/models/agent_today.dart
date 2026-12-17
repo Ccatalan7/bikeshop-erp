@@ -409,6 +409,67 @@ class AgentTodaySaid {
   }
 }
 
+/// Algo que le falta a la bicicleta que se retira.
+@immutable
+class AgentTodayPendingLine {
+  const AgentTodayPendingLine({
+    required this.name,
+    this.quantity = 1,
+    this.total = 0,
+    this.reason,
+    this.told = true,
+  });
+
+  final String name;
+  final double quantity;
+  final double total;
+
+  /// Lo que anotó el diagnóstico: `Gastada al 60 %`.
+  final String? reason;
+
+  /// Iba en el presupuesto. En falso, nadie se lo ofreció.
+  final bool told;
+
+  static AgentTodayPendingLine? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final name = _text(raw['name']);
+    if (name == null) return null;
+    return AgentTodayPendingLine(
+      name: name,
+      quantity: _number(raw['quantity']) ?? 1,
+      total: _number(raw['total']) ?? 0,
+      reason: _text(raw['reason']),
+      told: raw['told'] != false,
+    );
+  }
+}
+
+/// Lo que quedó sin hacer en la bicicleta que se retira, con lo que tiene un
+/// motivo anotado primero (20261217120000). El momento de contarlo es ése: la
+/// mayoría no vuelve pronto.
+@immutable
+class AgentTodayPending {
+  const AgentTodayPending(this.lines);
+
+  final List<AgentTodayPendingLine> lines;
+
+  double get total => lines.fold(0, (sum, line) => sum + line.total);
+
+  /// Nada de esto se le ofreció.
+  bool get untold => lines.every((line) => !line.told);
+
+  static AgentTodayPending? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final list = raw['lines'];
+    final lines = [
+      if (list is List)
+        for (final entry in list)
+          if (AgentTodayPendingLine.fromMap(entry) case final line?) line,
+    ];
+    return lines.isEmpty ? null : AgentTodayPending(lines);
+  }
+}
+
 /// Un pedido a un proveedor.
 @immutable
 class AgentTodayOrder {
@@ -650,6 +711,7 @@ class AgentTodayItem {
     this.chat,
     this.said,
     this.ask,
+    this.pending,
     this.order,
     this.web,
     this.task,
@@ -681,6 +743,9 @@ class AgentTodayItem {
   final AgentTodayChat? chat;
   final AgentTodaySaid? said;
   final AgentTodayAsk? ask;
+
+  /// Lo que le falta a la bicicleta que se retira.
+  final AgentTodayPending? pending;
   final AgentTodayOrder? order;
   final AgentTodayWeb? web;
   final AgentTodayTask? task;
@@ -743,6 +808,7 @@ class AgentTodayItem {
       chat: AgentTodayChat.fromMap(raw['chat']),
       said: AgentTodaySaid.fromMap(raw['said']),
       ask: AgentTodayAsk.fromMap(raw['ask']),
+      pending: AgentTodayPending.fromMap(raw['pending']),
       order: AgentTodayOrder.fromMap(raw['order']),
       web: AgentTodayWeb.fromMap(raw['web']),
       task: AgentTodayTask.fromMap(raw['task']),

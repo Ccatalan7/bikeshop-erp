@@ -19,6 +19,9 @@ enum AgentTodayAction {
 
   /// Las líneas que Claude leyó en el chat, listas para confirmar.
   addLines,
+
+  /// Lo que quedó sin hacer, en el trabajo, listo para agregar.
+  addPending,
   reply,
 
   /// El chat con el proveedor: ahí están sus datos para transferir.
@@ -62,7 +65,12 @@ class AgentTodayButton {
 /// del primero. El que apura va con otro color y más peso.
 @immutable
 class AgentTodayFact {
-  const AgentTodayFact(this.text, {this.urgent = false, this.money = false});
+  const AgentTodayFact(
+    this.text, {
+    this.urgent = false,
+    this.money = false,
+    this.inBody = false,
+  });
 
   final String text;
   final bool urgent;
@@ -70,6 +78,9 @@ class AgentTodayFact {
   /// Es la plata de la fila ([AgentTodayLine.money] o [AgentTodayLine.change]):
   /// va primero y con más peso, y sobra donde el monto ya tiene su lugar.
   final bool money;
+
+  /// Resume lo que la fila muestra entero al abrirla: abierta, sobra.
+  final bool inBody;
 }
 
 /// Lo que cambia de plata un trabajo, acordado en el chat: qué, cuánto más, y
@@ -138,6 +149,10 @@ class AgentTodayLine {
 const _openJob = AgentTodayButton('Abrir', AgentTodayAction.openJob);
 const _reply = AgentTodayButton('Responder', AgentTodayAction.reply);
 const _write = AgentTodayButton('Escribirle', AgentTodayAction.reply);
+
+/// Quiere hacer altiro lo que quedó sin hacer.
+const agentTodayAddPending =
+    AgentTodayButton('Agregar al trabajo', AgentTodayAction.addPending);
 
 /// [inCard]: la fila va debajo de otra del mismo trabajo, que ya dice de quién
 /// es.
@@ -288,6 +303,9 @@ AgentTodayLine agentTodayLine(
             AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
                 urgent: _visitIsNow(visit, now)),
           if (owes) AgentTodayFact(jobStepMoney(job!.balance), money: true),
+          // Antes que «lista desde ayer»: en el teléfono el final se corta.
+          if (item.pending case final pending?)
+            AgentTodayFact(agentTodayPendingFact(pending), inBody: true),
           if (job?.since != null)
             AgentTodayFact('lista ${agentTodaySince(job!.since!, now: now)}'),
           if (job?.since == null && visit == null)
@@ -381,6 +399,8 @@ AgentTodayLine agentTodayLine(
             AgentTodayFact('lista ${agentTodaySince(job!.since!, now: now)}'),
           if ((job?.balance ?? 0) > 0)
             AgentTodayFact('debe ${jobStepMoney(job!.balance)}', money: true),
+          if (item.pending case final pending?)
+            AgentTodayFact(agentTodayPendingFact(pending), inBody: true),
         ],
         money: (job?.balance ?? 0) > 0 ? job!.balance : null,
         moneyNote: 'debe',
@@ -602,9 +622,10 @@ AgentTodayLine agentTodayLine(
           if (gone.isNotEmpty)
             // Los nombres traen coma propia: «cámara 27.5, válvula auto».
             AgentTodayFact('no queda: ${gone.map(_lower).join(' · ')}',
-                urgent: true)
+                urgent: true, inBody: true)
           else if (item.needs.isNotEmpty)
-            AgentTodayFact('queda poco: ${_lower(item.needs.first.label)}'),
+            AgentTodayFact('queda poco: ${_lower(item.needs.first.label)}',
+                inBody: true),
         ],
         primary: const AgentTodayButton('Ver', AgentTodayAction.openHere),
       );
@@ -796,6 +817,46 @@ AgentTodayChange? _change(AgentTodayItem item) {
     totalAfter: after,
   );
 }
+
+/// `sin hacer: cadena y 2 más`. Nunca «pendiente» con su monto: al lado de lo
+/// que se cobra se lee como deuda.
+String agentTodayPendingFact(AgentTodayPending pending) {
+  final rest = pending.lines.length - 1;
+  return _join([
+    pending.untold ? 'sin ofrecer:' : 'sin hacer:',
+    _lower(pending.lines.first.name),
+    if (rest > 0) 'y $rest más',
+  ], gap: ' ');
+}
+
+/// El encabezado de lo que quedó sin hacer: si nadie se lo ofreció, se dice una
+/// vez ahí y no en cada línea.
+String agentTodayPendingTitle(AgentTodayPending pending) =>
+    pending.untold ? 'Quedó sin hacer y no se le ofreció' : 'Quedó sin hacer';
+
+/// `2 × Centrado de rueda`.
+String agentTodayPendingName(AgentTodayPendingLine line) {
+  final quantity = line.quantity;
+  if (quantity == 1) return line.name;
+  final count = quantity == quantity.roundToDouble()
+      ? '${quantity.round()}'
+      : '$quantity';
+  return '$count × ${line.name}';
+}
+
+/// Por qué, y si nadie se lo ofreció: `gastada al 60 % · no se le ofreció`.
+String agentTodayPendingDetail(
+  AgentTodayPending pending,
+  AgentTodayPendingLine line,
+) =>
+    _join([
+      if (line.reason case final reason?) _lower(reason),
+      if (!line.told && !pending.untold) 'no se le ofreció',
+    ]);
+
+/// Lo que se le cuenta a quien retira. Quien ya se la llevó no está en el mesón.
+AgentTodayPending? agentTodayPendingToTell(AgentTodayItem item) =>
+    item.said?.step == JobStepCode.deliver ? null : item.pending;
 
 /// Lo que se dijo en el chat, para leerlo antes de apretar: los mensajes que
 /// sostienen lo que leyó Claude; si no leyó nada, lo que escribió quien viene o

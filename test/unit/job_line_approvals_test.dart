@@ -76,8 +76,6 @@ void main() {
     test('separa las líneas, lo quitado y lo que no aceptó', () {
       expect(approvals.lines.keys, ['cadena', 'pastillas', 'eje']);
       expect(approvals.removed.single.productName, 'Cable de cambio');
-      expect(approvals.declined.single.declinedId, 'd1');
-      expect(approvals.declined.single.note, 'La cambia después');
     });
 
     test('una línea en la foto se compara con lo que está escrito', () {
@@ -195,7 +193,6 @@ void main() {
         'no es un mapa',
       ]);
       expect(empty.lines, isEmpty);
-      expect(empty.declined, isEmpty);
     });
   });
 
@@ -224,15 +221,6 @@ void main() {
       );
       expect(jobLineApprovalChipLabel(JobLineApprovalStatus.approved), isNull);
       expect(jobLineApprovalChipLabel(JobLineApprovalStatus.none), isNull);
-    });
-
-    test(
-        'lo que no aceptó dice cantidad, precio y cuándo, en la hora del taller',
-        () {
-      expect(
-        jobDeclinedLineDetail(approvals.declined.single),
-        '1 × \$7.000 · lun 07-12, 10:32',
-      );
     });
 
     test('sólo lo por aprobar espera el sí', () {

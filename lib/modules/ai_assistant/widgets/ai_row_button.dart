@@ -149,6 +149,7 @@ class AILink extends StatelessWidget {
     required this.label,
     required this.touch,
     required this.onPressed,
+    this.color,
   });
 
   /// Cuánto aire trae a los lados: quien lo alinea con un texto lo descuenta.
@@ -158,11 +159,15 @@ class AILink extends StatelessWidget {
   final bool touch;
   final VoidCallback? onPressed;
 
+  /// Sobre una superficie que no es la de la página.
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
+        foregroundColor: color,
         minimumSize: Size(0, touch ? 48 : 32),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: padding),

@@ -3672,7 +3672,8 @@ the app had written was explained by a stale record, the first-save versus
 re-save form of the states, or the line order.
 
 **Lo no aceptado (B6.4, 2026-12-07, 20261207220000).** Cada fila nueva de
-`mechanic_job_declined_items` con bici deja una observación por el
+`mechanic_job_declined_items` con bici y `origin = 'declined'` (desde
+20261217110000 la tabla guarda toda línea que sale) deja una observación por el
 disparador `zz_mechanic_job_declined_items_bike_memory`: el sistema y el
 lado de la línea (`item.system_key`, `item.location_key`; sin sistema,
 `general`), `condition_assessment` / `declined_item`, «Recomendado, no
@@ -5368,9 +5369,33 @@ devuelve a `pending`.
   General si su bici ya no está en el trabajo) y deja `line_restored`. Los
   dos usan la llave de operación y el `updated_at` visto, y borran e insertan
   por los mismos disparadores del guardado del formulario (totales, factura,
-  tareas, ficha y el candado de la factura pagada). La ficha de la bici
-  todavía no muestra lo recomendado que no se aceptó: queda con su bici para
-  B6.4.
+  tareas, ficha y el candado de la factura pagada).
+- **Lo que se saca de un trabajo queda en la bici (20261217110000).** Una línea
+  que se quitaba de un presupuesto se perdía: nadie la ofrecía cuando la bici
+  volvía. Ahora `mechanic_job_declined_items` guarda toda línea que sale, con
+  `origin`: `declined` (alguien marcó «No aceptó»), `left` (se quitó, bajó su
+  cantidad o se cambió por otro producto), `cancelled` e `history` (las de antes,
+  reconstruidas una vez de las versiones enviadas). La deja el disparador
+  `zz_mechanic_job_items_keep_what_left`, que nunca frena el guardado: si falla,
+  avisa en el registro de la base. No cuenta lo que no es una decisión sobre el
+  trabajo: unir dos fichas de producto, una línea en $0, o borrar la bici o el
+  trabajo.
+  - **Qué sigue pendiente lo decide `bike_pending_work_internal`**, al leer: lo que
+    se marcó «No aceptó», lo que iba en un presupuesto enviado, lo aprobado y lo
+    que estuvo una hora o más en el trabajo (menos que eso es alguien armándolo).
+    Un trabajo cancelado con su presupuesto enviado deja todo pendiente. Deja de
+    estarlo si en el mismo trabajo quedó otra línea que hace lo mismo
+    (`job_line_same_work_internal`), si se hizo en otro trabajo de esa bici o si
+    alguien lo descartó. Bajar la cantidad de una limpieza no deja nada.
+  - Cada una trae por qué se proponía, sacado de la hoja de diagnóstico
+    (`job_line_sheet_reason_internal`: «Gastada al 60 %», «Piola deshilachada»), y
+    el motivo es de esa línea, no de su grupo. El repuesto va al precio de hoy; el
+    servicio, a lo que se ofreció si fue más.
+  - La app lee `bike_pending_work_v1(bicis, trabajo)` y descarta con
+    `dismiss_bike_pending_work_v1`, que se deshace. Las aprobaciones por línea y la
+    memoria de la bici leen sólo `origin = 'declined'`.
+  - Vuelta atrás: `rollback_20261217110000_what_a_job_left_for_later.sql`. Prueba:
+    `supabase/tests/what_a_job_left_for_later.sql` (54).
 - **El sí a un cambio, desde el ERP (B3.2, 20261207140000).**
   `register_mechanic_job_approval_v1` anota un cambio (`scope = change`) si
   ya hay una aprobación vigente, y el presupuesto si no. El monto es el

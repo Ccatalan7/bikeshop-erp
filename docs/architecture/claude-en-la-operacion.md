@@ -78,8 +78,10 @@ resto.
   cada envío guarda sus líneas, así que es una resta entre lo enviado y lo hecho.
   De antes queda la historia del trabajo (`mechanic_job_timeline`, `parts_added`),
   que anota cada línea que entra y no la que sale: la que entró y ya no está, se
-  sacó (corregido el 2026-12-16; aquí decía que sólo quedó el total). Sale al abrir
-  el próximo trabajo de esa bicicleta y es el motivo del aviso del módulo 4.
+  sacó (corregido el 2026-12-16; aquí decía que sólo quedó el total). Sale al
+  retirar, en la ficha de la bicicleta y al abrir su próximo trabajo, y es el motivo
+  del aviso del módulo 4. Esperar a que vuelva no basta, porque la mayoría no
+  vuelve pronto: se cuenta en el mesón cuando la retira.
 - **Cada corrección es un caso.** Lo que la persona mueve de un lado a otro se
   guarda y se trae cuando aparece uno parecido; es la forma de que el criterio de
   quien sabe quede en el taller.
@@ -244,3 +246,11 @@ resolver un reclamo o una garantía, borrar.
   instala cuando nadie usa la app, y «Hoy» le avisa a quien manda si un equipo
   sigue un día entero en una anterior. Antes un Mac podía llevar una semana sin
   nada de esto y no se sabía.
+- 2026-12-17 · Presupuestos, primera parte (`20261217110000` a `20261217130000`,
+  Master Schema «Lo que se saca de un trabajo queda en la bici»): toda línea que
+  sale de un trabajo se guarda sola, con su motivo. Aparece en el trabajo, al
+  retirar la bicicleta en «Hoy», en su ficha y arriba del próximo presupuesto, con
+  «Agregar». Falta, en este orden: avisar antes de enviar si el diagnóstico pide
+  algo que no está cobrado; una hoja para ajustar el presupuesto cuando el cliente
+  duda, con el detalle escrito en el mensaje; reconocer esa duda en el chat; y lo
+  que quedó sin hacer en el comprobante de entrega del cliente.

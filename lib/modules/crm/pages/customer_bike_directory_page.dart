@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -13,6 +12,7 @@ import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
+import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../bikeshop/services/bike_directory_entries.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/widgets/bike_module_style.dart';
@@ -42,9 +42,6 @@ enum _DirectoryView { all, workshop }
 /// Más de dos semanas esperando se marca.
 const int _longWaitDays = 14;
 const int _pageSize = 40;
-
-final NumberFormat _money =
-    NumberFormat.currency(symbol: r'$', decimalDigits: 0);
 
 String _shortDate(DateTime date, DateTime today) =>
     bikeShortDate(date, today: today);
@@ -894,7 +891,7 @@ class _WideRow extends StatelessWidget {
       );
       final amount = row.workshopJob?.totalCost ?? 0;
       lastCell = Text(
-        amount > 0 ? _money.format(amount) : '—',
+        amount > 0 ? jobStepMoney(amount) : '—',
         textAlign: TextAlign.end,
         style: TextStyle(
           fontSize: 14,

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
@@ -23,9 +24,7 @@ import '../models/crm_models.dart';
 import '../services/customer_directory.dart';
 import '../services/customer_service.dart';
 
-final NumberFormat _money =
-    NumberFormat.currency(symbol: r'$', decimalDigits: 0);
-final NumberFormat _count = NumberFormat.decimalPattern();
+final NumberFormat _count = NumberFormat.decimalPattern('es_CL');
 
 /// La lista de clientes (`/clientes`), rediseñada el 2026-10-03 desde el
 /// lienzo que aprobó el dueño.
@@ -310,7 +309,7 @@ class _CustomerListPageState extends State<CustomerListPage> {
               _CountTile(
                 count: _invoicesFailed ? null : owedRows.length,
                 title: 'Por cobrar',
-                detail: _invoicesFailed ? 'sin leer' : _money.format(owedTotal),
+                detail: _invoicesFailed ? 'sin leer' : jobStepMoney(owedTotal),
                 warn: !_invoicesFailed && owedRows.isNotEmpty,
                 selected: _view == CustomerListView.owed,
                 onTap: () => _setView(CustomerListView.owed),
@@ -1091,7 +1090,7 @@ class _ActivityWideRow extends StatelessWidget {
                 !invoicesKnown
                     ? '—'
                     : row.paid > 0.5
-                        ? _money.format(row.paid)
+                        ? jobStepMoney(row.paid)
                         : '—',
                 textAlign: TextAlign.end,
                 style: TextStyle(
@@ -1211,7 +1210,7 @@ class _BikeName extends StatelessWidget {
       ? 'en $facturas de $clientes'
       : 'en $facturas: ${assigned.length} de $clientes y '
           '${unassigned.length} sin cliente';
-  return (total: _money.format(total), detail: '$detail$age');
+  return (total: jobStepMoney(total), detail: '$detail$age');
 }
 
 class _OwedSummary extends StatelessWidget {
@@ -1356,8 +1355,8 @@ String _owedInvoicesText(CustomerDirectoryEntry row) {
     final invoice = invoices.single;
     if (invoice.paidAmount > 0.5) {
       return '${invoice.invoiceNumber} · abonó '
-          '${_money.format(invoice.paidAmount)} de '
-          '${_money.format(invoice.total)}';
+          '${jobStepMoney(invoice.paidAmount)} de '
+          '${jobStepMoney(invoice.total)}';
     }
     return invoice.invoiceNumber;
   }
@@ -1400,7 +1399,7 @@ class _OwedWideRow extends StatelessWidget {
     final days = calendarDaysBetween(since, today);
     return Semantics(
       button: true,
-      label: '$name, debe ${_money.format(row.owed)}, '
+      label: '$name, debe ${jobStepMoney(row.owed)}, '
           '${_owedInvoicesText(row)}, desde ${bikeFullDate(since)}',
       excludeSemantics: true,
       onTap: onOpen,
@@ -1467,7 +1466,7 @@ class _OwedWideRow extends StatelessWidget {
                 ],
               ),
               owed: Text(
-                _money.format(row.owed),
+                jobStepMoney(row.owed),
                 textAlign: TextAlign.end,
                 style: TextStyle(
                   fontSize: 16,
@@ -1526,7 +1525,7 @@ class _CompactRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(_money.format(row.owed),
+          Text(jobStepMoney(row.owed),
               style: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
@@ -1572,7 +1571,7 @@ class _CompactRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: owedView
-          ? '$name, debe ${_money.format(row.owed)}, $subtitle'
+          ? '$name, debe ${jobStepMoney(row.owed)}, $subtitle'
           : [
               name,
               subtitle,
@@ -1670,7 +1669,7 @@ class _UnassignedOwedRow extends StatelessWidget {
       ),
     );
     final amount = Text(
-      _money.format(total),
+      jobStepMoney(total),
       textAlign: TextAlign.end,
       style: TextStyle(
         fontSize: compact ? 14.5 : 16,
@@ -1739,7 +1738,7 @@ class _UnassignedOwedRow extends StatelessWidget {
           );
     return Semantics(
       button: true,
-      label: '$title, ${_money.format(total)}, $numbers. Abre Facturas.',
+      label: '$title, ${jobStepMoney(total)}, $numbers. Abre Facturas.',
       excludeSemantics: true,
       onTap: onOpen,
       child: Material(

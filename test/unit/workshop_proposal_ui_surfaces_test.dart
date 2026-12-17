@@ -94,7 +94,11 @@ void main() {
           'The popup must suppress its long built-in tooltip; the concise delayed tooltip and semantics label own that guidance.',
     );
     expect(form, contains('final String? initialTab;'));
-    expect(form, contains("'products' => _JobWorkbenchTab.products"));
+    // «Agregar al trabajo» de «Hoy» llega con `tab=pending`: la misma pestaña.
+    expect(
+      form,
+      contains("'products' || 'pending' => _JobWorkbenchTab.products"),
+    );
     expect(
       router,
       contains("initialTab: state.uri.queryParameters['tab']"),

@@ -1,0 +1,407 @@
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../shared/utils/shop_time.dart';
+import '../models/bikeshop_models.dart';
+import 'chat_review_service.dart' show chatReviewMoney;
+import 'job_line_approvals.dart' show JobLineApprovalService;
+
+/// Por qué una línea que salió de un trabajo cuenta como pendiente
+/// (`bike_pending_work_v1`, 20261217110000).
+enum BikePendingBasis {
+  /// Alguien marcó «No aceptó».
+  declined('declined'),
+
+  /// Iba en el presupuesto que se envió.
+  sent('sent'),
+
+  /// El cliente la había aprobado.
+  approved('approved'),
+
+  /// La encontró el diagnóstico y salió antes de ofrecerla.
+  job('job');
+
+  const BikePendingBasis(this.code);
+
+  final String code;
+
+  static BikePendingBasis fromCode(Object? code) {
+    for (final basis in values) {
+      if (basis.code == code) return basis;
+    }
+    return BikePendingBasis.job;
+  }
+}
+
+/// Un trabajo que le falta a una bicicleta: se sacó de un presupuesto, o el
+/// trabajo se canceló, y nadie lo hizo después.
+class BikePendingWork {
+  const BikePendingWork({
+    required this.itemId,
+    required this.jobId,
+    required this.name,
+    required this.quantity,
+    required this.unitPrice,
+    required this.line,
+    this.declinedId,
+    this.jobNumber,
+    this.bikeId,
+    this.sameJob = false,
+    this.basis = BikePendingBasis.sent,
+    this.detail,
+    this.offeredUnitPrice,
+    this.total,
+    this.reason,
+    this.note,
+    this.leftAt,
+  });
+
+  /// La fila que guardó la salida. Nula cuando la línea sigue en un trabajo
+  /// cancelado.
+  final String? declinedId;
+  final String itemId;
+  final String jobId;
+  final String? jobNumber;
+  final String? bikeId;
+
+  /// Salió del trabajo que se está mirando.
+  final bool sameJob;
+  final BikePendingBasis basis;
+  final String name;
+
+  /// `Rueda trasera · 26" · 36H`, `Delantero`.
+  final String? detail;
+  final double quantity;
+
+  /// Lo que cuesta hoy.
+  final double unitPrice;
+
+  /// Lo que se le ofreció entonces.
+  final double? offeredUnitPrice;
+  final double? total;
+
+  /// Lo que anotó el diagnóstico: `Gastada al 85 %`.
+  final String? reason;
+
+  /// El motivo que alguien escribió al marcar «No aceptó».
+  final String? note;
+  final DateTime? leftAt;
+
+  /// La línea como estaba, para volver a ponerla igual.
+  final MechanicJobItem line;
+
+  String get key => declinedId ?? itemId;
+
+  double get amount => total ?? (quantity * unitPrice);
+
+  static BikePendingWork? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final map = Map<String, dynamic>.from(raw);
+    final itemId = map['item_id']?.toString() ?? '';
+    final jobId = map['job_id']?.toString() ?? '';
+    final name = map['name']?.toString().trim() ?? '';
+    final item = map['item'];
+    if (itemId.isEmpty || jobId.isEmpty || name.isEmpty || item is! Map) {
+      return null;
+    }
+    final quantity = _amount(map['quantity']) ?? 1;
+    final unitPrice = _amount(map['unit_price']) ?? 0;
+    return BikePendingWork(
+      declinedId: _text(map['declined_id']),
+      itemId: itemId,
+      jobId: jobId,
+      jobNumber: _text(map['job_number']),
+      bikeId: _text(map['bike_id']),
+      sameJob: map['same_job'] == true,
+      basis: BikePendingBasis.fromCode(map['basis']),
+      name: name,
+      detail: _text(map['detail']),
+      quantity: quantity,
+      unitPrice: unitPrice,
+      offeredUnitPrice: _amount(map['offered_unit_price']),
+      total: _amount(map['total']),
+      reason: _text(map['reason']),
+      note: _text(map['note']),
+      leftAt: DateTime.tryParse(map['left_at']?.toString() ?? '')?.toUtc(),
+      line: MechanicJobItem.fromJson({
+        ...Map<String, dynamic>.from(item)
+          ..removeWhere((key, _) => _identity.contains(key)),
+        'quantity': quantity,
+        'unit_price': unitPrice,
+        'total_price': quantity * unitPrice,
+      }),
+    );
+  }
+}
+
+/// Lo que era de la línea de antes y no de la que se vuelve a poner.
+const _identity = {
+  'id',
+  'tenant_id',
+  'job_id',
+  'job_bike_id',
+  'created_at',
+  'updated_at',
+  'quantity_before',
+};
+
+/// Lo pendiente de un mismo trabajo, en el orden en que llegó.
+class BikePendingGroup {
+  const BikePendingGroup(this.items);
+
+  final List<BikePendingWork> items;
+
+  BikePendingWork get first => items.first;
+  bool get sameJob => first.sameJob;
+
+  /// Nada de esto se le ofreció al cliente: se dice una vez, en el encabezado.
+  bool get untold => items.every((item) => item.basis == BikePendingBasis.job);
+
+  /// Lo que falta: sin las que ya se pusieron en el trabajo.
+  List<BikePendingWork> without(Set<String> added) => [
+        for (final item in items)
+          if (!added.contains(item.key)) item,
+      ];
+
+  static double amountOf(Iterable<BikePendingWork> items) =>
+      items.fold(0, (sum, item) => sum + item.amount);
+
+  static List<BikePendingGroup> of(Iterable<BikePendingWork> items) {
+    final byJob = <String, List<BikePendingWork>>{};
+    for (final item in items) {
+      byJob.putIfAbsent(item.jobId, () => []).add(item);
+    }
+    return [for (final group in byJob.values) BikePendingGroup(group)];
+  }
+}
+
+/// `Quedó fuera`, o `Sin hacer del 18 nov` si viene de otro trabajo. No dice
+/// «pendiente»: al lado de un monto se lee como deuda.
+String bikePendingHeading(BikePendingGroup group, {DateTime? now}) {
+  if (group.sameJob) return 'Quedó fuera';
+  final at = group.first.leftAt;
+  return at == null
+      ? 'Sin hacer'
+      : 'Sin hacer del ${bikePendingDay(at, now: now)}';
+}
+
+/// `18 nov`, y con el año cuando no es éste.
+String bikePendingDay(DateTime at, {DateTime? now}) {
+  final day = shopTime(at);
+  final today = shopTime(now ?? DateTime.now());
+  final text = '${day.day} ${_months[day.month - 1]}';
+  return day.year == today.year ? text : '$text ${day.year}';
+}
+
+/// `2 × $22.000`, o `$16.000` si es una sola.
+String bikePendingPrice(BikePendingWork item) => item.quantity == 1
+    ? chatReviewMoney(item.unitPrice)
+    : '${bikePendingQuantity(item.quantity)} × ${chatReviewMoney(item.unitPrice)}';
+
+String bikePendingQuantity(double quantity) =>
+    quantity == quantity.roundToDouble()
+        ? quantity.toInt().toString()
+        : quantity.toString().replaceAll('.', ',');
+
+/// Lo que se sabe de por qué faltaba: `Trasero · Gastada al 85 % · No se
+/// ofreció`. Lo que iba en el presupuesto no se repite en cada fila, ni con
+/// [untold] lo que ya dice el encabezado.
+String bikePendingFacts(BikePendingWork item, {bool untold = false}) {
+  final offered = item.offeredUnitPrice;
+  return [
+    if (item.detail != null) item.detail!,
+    if (item.reason != null) item.reason!,
+    switch (item.basis) {
+      BikePendingBasis.declined => item.note ?? 'No aceptó',
+      BikePendingBasis.job => untold ? null : 'No se ofreció',
+      BikePendingBasis.approved => 'Estaba aprobada',
+      BikePendingBasis.sent => null,
+    },
+    if (offered != null && (offered - item.unitPrice).abs() >= 1)
+      'se ofreció en ${chatReviewMoney(offered)}',
+  ].nonNulls.join(' · ');
+}
+
+const _months = [
+  'ene', 'feb', 'mar', 'abr', 'may', 'jun', //
+  'jul', 'ago', 'sept', 'oct', 'nov', 'dic',
+];
+
+String? _text(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
+}
+
+double? _amount(Object? value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '');
+}
+
+/// Lee lo pendiente de unas bicicletas y descarta lo que ya no corre.
+class BikePendingWorkService {
+  BikePendingWorkService({SupabaseClient? client}) : _client = client;
+
+  static BikePendingWorkService shared = BikePendingWorkService();
+
+  final SupabaseClient? _client;
+
+  SupabaseClient get _supabase => _client ?? Supabase.instance.client;
+
+  /// Lo pendiente de [bikeIds]; con [jobId], también lo que salió de ese
+  /// trabajo y lo de sus bicis. Una sola lectura.
+  Future<List<BikePendingWork>> load({
+    Iterable<String> bikeIds = const [],
+    String? jobId,
+  }) async {
+    final bikes = {...bikeIds}.toList();
+    if (bikes.isEmpty && jobId == null) return const [];
+    final rows = await _supabase.rpc(
+      'bike_pending_work_v1',
+      params: {'p_bike_ids': bikes, 'p_job_id': jobId},
+    );
+    return [
+      for (final raw in rows is List ? rows : const [])
+        if (BikePendingWork.fromMap(raw) case final item?) item,
+    ];
+  }
+
+  /// «Ya no corre». Con [dismissed] en falso, vuelve a estar pendiente.
+  Future<void> dismiss(BikePendingWork item, {bool dismissed = true}) async {
+    await _supabase.rpc(
+      'dismiss_bike_pending_work_v1',
+      params: {
+        'p_item_id': item.itemId,
+        'p_declined_id': item.declinedId,
+        'p_dismissed': dismissed,
+      },
+    );
+  }
+
+  static String describeError(Object error) =>
+      JobLineApprovalService.describeError(error);
+}
+
+/// Lo pendiente que muestra un formulario de trabajo: lo de las bicis que
+/// tiene y lo que salió de él. Agregar una deja la línea puesta sin guardar,
+/// y aquí queda cuál es, para que no se ponga dos veces.
+class BikePendingWorkController extends ChangeNotifier {
+  BikePendingWorkController({BikePendingWorkService? service})
+      : _service = service;
+
+  final BikePendingWorkService? _service;
+
+  List<BikePendingWork> _items = const [];
+  final Map<String, String> _lineByKey = {};
+
+  /// Dónde iba cada una que se descartó, para devolverla a su lugar.
+  final Map<String, int> _placeByKey = {};
+  final Set<String> _busyKeys = {};
+  int _generation = 0;
+  bool _disposed = false;
+
+  /// Las que se están poniendo ahora. Cada una va por su cuenta: se pueden
+  /// tocar varias seguidas.
+  Set<String> get busyKeys => Set.unmodifiable(_busyKeys);
+
+  BikePendingWorkService get _shared =>
+      _service ?? BikePendingWorkService.shared;
+
+  /// Lee lo de esas bicis y de ese trabajo. Si falla, no se muestra nada: es
+  /// una ayuda, no un dato del trabajo ni de la ficha.
+  Future<void> load({
+    required Iterable<String> bikeIds,
+    String? jobId,
+  }) async {
+    final generation = ++_generation;
+    var items = const <BikePendingWork>[];
+    try {
+      items = await _shared.load(bikeIds: bikeIds, jobId: jobId);
+    } catch (error) {
+      debugPrint('Could not load the pending work: $error');
+    }
+    if (_disposed || generation != _generation) return;
+    _items = items;
+    _lineByKey.removeWhere((key, _) => !items.any((item) => item.key == key));
+    notifyListeners();
+  }
+
+  /// Los grupos que van con [bikeId] (la pestaña): los de antes, o con
+  /// [sameJob] los que salieron de este trabajo. Con [anyBike], también lo
+  /// que no dice de qué bici es.
+  List<BikePendingGroup> groups({
+    required bool sameJob,
+    String? bikeId,
+    bool anyBike = false,
+  }) =>
+      BikePendingGroup.of([
+        for (final item in _items)
+          if (item.sameJob == sameJob &&
+              (item.bikeId == bikeId || (anyBike && sameJob)))
+            item,
+      ]);
+
+  /// Las que ya tienen su línea entre [lineIds].
+  Set<String> addedAmong(Iterable<String> lineIds) {
+    final present = lineIds.toSet();
+    return {
+      for (final entry in _lineByKey.entries)
+        if (present.contains(entry.value)) entry.key,
+    };
+  }
+
+  /// Pone la línea de [item] con [build]. Un segundo toque en la misma no la
+  /// pone dos veces.
+  Future<void> add(
+    BikePendingWork item,
+    Future<String?> Function(BikePendingWork item) build,
+  ) async {
+    if (!_busyKeys.add(item.key)) return;
+    notifyListeners();
+    try {
+      final lineId = await build(item);
+      if (lineId != null) _lineByKey[item.key] = lineId;
+    } finally {
+      _busyKeys.remove(item.key);
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// La base le dio su id a una línea que estaba sin guardar.
+  void adopt(String clientKey, String persistedId) {
+    for (final entry in _lineByKey.entries.toList()) {
+      if (entry.value == clientKey) _lineByKey[entry.key] = persistedId;
+    }
+  }
+
+  /// «Ya no corre»: sale altiro y vuelve si la base no lo tomó. Con
+  /// [dismissed] en falso se deshace, y queda donde estaba.
+  Future<void> dismiss(BikePendingWork item, {bool dismissed = true}) async {
+    final before = _items;
+    final at = before.indexWhere((other) => other.key == item.key);
+    if (dismissed) {
+      if (at >= 0) {
+        _placeByKey[item.key] = at;
+        _items = [...before]..removeAt(at);
+      }
+    } else if (at < 0) {
+      final place = _placeByKey[item.key] ?? before.length;
+      _items = [...before]..insert(place.clamp(0, before.length), item);
+    }
+    if (!_disposed) notifyListeners();
+    try {
+      await _shared.dismiss(item, dismissed: dismissed);
+    } catch (_) {
+      if (!_disposed) {
+        _items = before;
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

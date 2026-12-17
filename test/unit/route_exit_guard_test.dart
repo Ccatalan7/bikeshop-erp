@@ -5,6 +5,8 @@ import 'package:vinabike_erp/shared/routes/route_exit_guard.dart';
 /// sin decir nada al salir por la barra lateral, porque sólo «atrás» y
 /// «Cancelar» preguntaban.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('sin pregunta registrada se puede salir', () async {
     expect(await RouteExitGuard.canExit(Object()), isTrue);
   });
