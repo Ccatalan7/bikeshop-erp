@@ -33,39 +33,6 @@ void main() {
     expect(status.promptsSupplyNeedCapture, isFalse);
   });
 
-  test('job attention is derived independently from the editable status name',
-      () {
-    final attention = JobSupplyAttention.fromJson({
-      'mechanic_job_id': 'job-a',
-      'prompts_supply_need_capture': true,
-      'active_need_count': 0,
-      'unresolved_identity_count': 0,
-      'requires_supply_definition': true,
-      'latest_need_updated_at': '2026-08-24T12:30:00Z',
-    });
-
-    expect(attention.jobId, 'job-a');
-    expect(attention.promptsSupplyNeedCapture, isTrue);
-    expect(attention.requiresCapture, isTrue);
-    expect(attention.activeNeedCount, 0);
-    expect(
-      attention.latestNeedUpdatedAt,
-      DateTime.parse('2026-08-24T12:30:00Z'),
-    );
-  });
-
-  test('job attention rejects the former client-only projection alias', () {
-    final attention = JobSupplyAttention.fromJson({
-      'mechanic_job_id': 'job-a',
-      'prompts_supply_need_capture': true,
-      'active_need_count': 0,
-      'unresolved_identity_count': 0,
-      'requires_supply_capture': true,
-    });
-
-    expect(attention.requiresCapture, isFalse);
-  });
-
   test('supply need keeps identity, workflow and optimistic version separate',
       () {
     final need = SupplyNeed.fromJson({

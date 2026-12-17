@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "the-customer-knows-when-the-part-arrives-internals",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/workshop_customer_notice_service.dart",
+      "sha256": "7bed2ebcb6dff12d43d31c3891dd3f69e5159fef061771e6e0a7e0bb5c7ae6a0"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "aa8e6eee05627b566a2a53c2821ec9df4adb111cc33509ba2a30a4b63245e232"
+    },
+    {
+      "path": "supabase/functions/_shared/whatsapp_templates.ts",
+      "sha256": "b49a14cee2a2898c3f9253546db6426195fa1b0512e1b911092e903100884b7a"
+    },
+    {
+      "path": "supabase/functions/_shared/whatsapp_workshop_templates_test.ts",
+      "sha256": "9bff1d128c8831ed2933a0cfedbdfa1331051fceead74983e0f23290570dedb6"
+    },
+    {
+      "path": "supabase/migrations/20261218032000_the_customer_knows_when_the_part_arrives.sql",
+      "sha256": "5a2a51de22336e6ac97d443e6f13059fdd5c554ba8cc8310eb55fe2a94f454c9"
+    }
+  ]
+}

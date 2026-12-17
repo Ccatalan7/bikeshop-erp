@@ -135,6 +135,10 @@ class BikeshopService extends ChangeNotifier {
     unawaited(_jobRefreshes.request(jobId).catchError((Object _) {}));
   }
 
+  /// Los vuelve a leer: la base los movió en la lectura de sus repuestos.
+  void rereadJobs(Iterable<String> jobIds) =>
+      jobIds.forEach(_refreshJobOnNotice);
+
   /// Lo mismo para una bici de un trabajo.
   late final KeyedCoalescedReads<String> _jobBikeRefreshes =
       KeyedCoalescedReads<String>((jobBikeId) async {

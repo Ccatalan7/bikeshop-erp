@@ -10,6 +10,8 @@ import {
   workshopNoticeFooter,
   workshopNoticeTemplateNames,
   workshopNoticeV2TemplateNames,
+  workshopPartLateTemplateName,
+  workshopPartOrderedTemplateName,
   workshopPickupReminderTemplateName,
   workshopQuotePdfTemplateName,
   workshopQuoteReminderTemplateName,
@@ -421,4 +423,33 @@ Deno.test("the receipt asks and the reminder answers with the text submitted to 
     reminder.buttons?.some((button) => button.text === "No avisarme más"),
     "every reminder says how to stop them",
   );
+});
+
+const partDates = await Deno.readTextFile(
+  new URL(
+    "../../migrations/20261218032000_the_customer_knows_when_the_part_arrives.sql",
+    import.meta.url,
+  ),
+);
+
+Deno.test("the part notices write the text submitted to Meta, with no number or gender to agree", () => {
+  for (const name of [workshopPartOrderedTemplateName, workshopPartLateTemplateName]) {
+    const template = defaultWhatsAppTemplates.find((item) => item.name === name);
+    assert(template, `${name} is in the catalog`);
+    assert(
+      template.category === "UTILITY" && template.language === "es_CL" &&
+        template.allowCategoryChange === false,
+      `${name}: utility in es_CL, or not at all`,
+    );
+    assert(template.footer === workshopNoticeFooter, `${name}: the workshop footer`);
+    const asFormat = template.body.replace(/\{\{\d+\}\}/g, "%s");
+    assert(partDates.includes(`'${asFormat}'`), `${name}: the migration writes «${asFormat}»`);
+    assert(partDates.includes(`'${name}'`), `${name} is picked by the database`);
+    assert(
+      template.body.match(/\{\{\d+\}\}/g)?.join("") === "{{1}}{{2}}{{3}}{{4}}",
+      `${name}: name, bike, part and day, in order`,
+    );
+    // «las pastillas» y «el volante» caben igual.
+    assert(template.body.includes("esperando {{3}}"), `${name}: the part is what the shop waits for`);
+  }
 });

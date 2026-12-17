@@ -379,6 +379,14 @@ class WhatsAppService {
   static const String workshopDeliveredPdfV3TemplateName =
       'taller_entregada_pdf_v3';
   static const String workshopMaintenanceTemplateName = 'taller_mantencion_v1';
+
+  /// Para cuándo llega lo que espera su trabajo, y si se atrasó
+  /// (20261218032000). Salen donde `company_settings.job_parts_tell` los
+  /// enciende.
+  static const String workshopPartOrderedTemplateName =
+      'taller_repuesto_pedido_v1';
+  static const String workshopPartLateTemplateName =
+      'taller_repuesto_atraso_v1';
   static const List<String> workshopNoticeTemplateNames = [
     workshopReceivedV3TemplateName,
     workshopQuotePdfV4TemplateName,
@@ -387,6 +395,8 @@ class WhatsAppService {
     workshopReadyV4TemplateName,
     workshopDeliveredPdfV3TemplateName,
     workshopMaintenanceTemplateName,
+    workshopPartOrderedTemplateName,
+    workshopPartLateTemplateName,
     workshopDeliveredPdfV2TemplateName,
     workshopQuotePdfTemplateName,
     workshopDeliveredPdfTemplateName,

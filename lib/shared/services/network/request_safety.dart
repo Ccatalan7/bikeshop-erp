@@ -175,6 +175,9 @@ const Set<String> _readsWithoutReadName = {
   'mechanic_job_change_context_v1',
   // Las versiones del presupuesto (20261215040000).
   'mechanic_job_quote_versions_v1',
+  // Los repuestos que esperan los trabajos (20261218030000): al leer se ponen al
+  // día, y leer dos veces da lo mismo.
+  'job_parts_v1',
   // R-93 (2026-12-14): `STABLE` o `IMMUTABLE` en todas sus definiciones, o
   // sea lecturas que la base no deja escribir. La prueba
   // `request_safety_database_reads_test.dart` lee las migraciones y exige
@@ -354,6 +357,8 @@ const Map<String, String> _rpcLabels = {
   'record_cash_count_v1': 'Conteo de caja',
   'stock_count_save_v1': 'Conteo de la bodega',
   'supplier_order_receive_v1': 'Caja de un proveedor',
+  'job_part_decide_v1': 'Repuesto del trabajo',
+  'job_part_tell_v1': 'Fecha dicha al cliente',
   'record_freight_expense_v1': 'Flete',
   'accept_month_v1': 'Cierre del mes',
   'set_bike_maintenance_reminder_v1': 'Aviso de mantención',

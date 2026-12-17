@@ -6,6 +6,8 @@ import '../../accounting/models/cash_ahead_copy.dart'
 import '../../accounting/models/cash_count_copy.dart'
     show cashFirstName, cashMoney;
 import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/models/job_parts_copy.dart'
+    show jobPartBuyDays, jobPartDay, jobPartDays;
 import '../../bikeshop/models/job_quote_adjust.dart' show jobQuoteWithout;
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import 'agent_today.dart';
@@ -35,6 +37,9 @@ enum AgentTodayAction {
 
   /// Compras › Llegó la caja, con ese pedido.
   enterOrder,
+
+  /// Los repuestos de ese trabajo: pedirlo, o decir cuál falta.
+  openParts,
   openWebOrder,
   openWebQuote,
   completeTask,
@@ -517,6 +522,7 @@ AgentTodayLine agentTodayLine(
           if (order?.arrivedAt != null)
             AgentTodayFact(
                 'llegó ${agentTodaySince(order!.arrivedAt!, now: now)}'),
+          if (_waiting(order) case final waiting?) waiting,
           if ((order?.lines ?? 0) > 0) AgentTodayFact(_products(order!.lines)),
           if (order?.total != null)
             AgentTodayFact(jobStepMoney(order!.total!), money: true),
@@ -533,6 +539,16 @@ AgentTodayLine agentTodayLine(
         title: order?.supplier ?? 'Un proveedor',
         label: 'En camino',
         facts: [
+          if ((order?.lateDays ?? 0) > 0)
+            AgentTodayFact(
+              order!.lateDays == 1
+                  ? 'atrasado 1 día'
+                  : 'atrasado ${order.lateDays} días',
+              urgent: true,
+            )
+          else if (order?.on case final on?)
+            AgentTodayFact('llega ${jobPartDay(on, now: now)}'),
+          if (_waiting(order) case final waiting?) waiting,
           AgentTodayFact(order?.shippedAt != null
               ? _join([
                   order?.carrier,
@@ -547,6 +563,52 @@ AgentTodayLine agentTodayLine(
         moneyNote: 'flete',
         // No todo transporte avisa que entregó.
         primary: const AgentTodayButton('Llegó', AgentTodayAction.enterOrder),
+      );
+
+    case AgentTodayKind.partBuy:
+      final part = item.part;
+      final days = part == null ? 0 : jobPartDays(part.since, now: now);
+      final name = part == null ? 'Repuesto' : part.label;
+      final buy = part?.buy;
+      return AgentTodayLine(
+        icon: Icons.inventory_2_outlined,
+        title: _join([name, who ?? job?.number]),
+        heading: 'Pedir ${_lower(name)}${who == null ? '' : ', de $who'}',
+        label: 'Falta un repuesto',
+        facts: [
+          AgentTodayFact(
+            switch (days) {
+              <= 0 => 'por pedir',
+              1 => '1 día sin pedir',
+              _ => '$days días sin pedir',
+            },
+            urgent: days > 0,
+          ),
+          if (buy != null) AgentTodayFact(buy.supplier),
+          if (buy != null)
+            if (jobPartBuyDays(buy) case final lasts?)
+              AgentTodayFact(_lower(lasts)),
+        ],
+        primary: const AgentTodayButton('Pedir', AgentTodayAction.openParts),
+        secondary: _openJob,
+      );
+
+    case AgentTodayKind.partWhich:
+      return AgentTodayLine(
+        icon: Icons.inventory_2_outlined,
+        title: _join(['Repuesto sin anotar', who ?? job?.number]),
+        label: 'Qué espera',
+        facts: [
+          AgentTodayFact(
+            job?.since == null
+                ? 'en REPUESTOS'
+                : 'en REPUESTOS ${agentTodaySince(job!.since!, now: now)}',
+            urgent: job?.since != null &&
+                now.difference(job!.since!) > const Duration(days: 1),
+          ),
+        ],
+        primary: const AgentTodayButton('Anotar', AgentTodayAction.openParts),
+        secondary: _openJob,
       );
 
     case AgentTodayKind.webPrepare:
@@ -1524,6 +1586,18 @@ String _dueMoment(DateTime due, DateTime now) {
     -1 => 'vence mañana',
     _ => 'vence el ${shopTime(due).day} ${_months[shopTime(due).month - 1]}',
   };
+}
+
+/// `para Héctor y Martín`: quién espera algo de ese pedido.
+AgentTodayFact? _waiting(AgentTodayOrder? order) {
+  final names = order?.waiting ?? const <String>[];
+  if (names.isEmpty) return null;
+  final who = names.length == 1
+      ? names.single
+      : names.length > 3
+          ? '${names.length} trabajos'
+          : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
+  return AgentTodayFact('para $who', urgent: true);
 }
 
 String _products(int count) => count == 1 ? '1 producto' : '$count productos';

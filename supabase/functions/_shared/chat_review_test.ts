@@ -187,6 +187,19 @@ Deno.test("every kind of task and every step the schema allows is explained", ()
   }
 });
 
+Deno.test("what the job card says about a part on its way is explained", async () => {
+  const card = (await Promise.all([
+    "20261218030000_the_part_each_job_waits_for",
+    "20261218032000_the_customer_knows_when_the_part_arrives",
+  ].map((name) =>
+    Deno.readTextFile(new URL(`../../migrations/${name}.sql`, import.meta.url))
+  ))).join("\n");
+  for (const key of ["estado", "llega", "a_mas_tardar", "se_le_dijo_a_mas_tardar"]) {
+    assertEquals(card.includes(`'${key}'`), true, `the card sends ${key}`);
+    assertEquals(chatReviewSystemPrompt.includes(`"${key}"`), true, `the prompt explains ${key}`);
+  }
+});
+
 Deno.test("every lookup is a closed, strict, read-only question the prompt explains", () => {
   assertEquals(chatReviewTools.map((tool) => tool.name), [
     "ver_adjunto",

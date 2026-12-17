@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../messaging/services/messaging_service.dart';
+import '../../bikeshop/services/job_parts_service.dart';
 import '../services/stock_needs_controller.dart';
 
 /// Lo que se hace con un pedido: lo mismo en «Lo que no puede faltar» y en el
@@ -24,15 +25,18 @@ mixin StockOrderActions<T extends StatefulWidget> on State<T> {
   }
 
   /// Deja el pedido escrito en el chat del proveedor. Lo manda una persona, y
-  /// desde que sale cuenta como «viene».
-  Future<void> writeStockOrder(StockOrder order) async {
+  /// desde que sale cuenta como «viene». Devuelve si quedó escrito.
+  Future<bool> writeStockOrder(StockOrder order) async {
     final chatId = order.chatId;
-    if (chatId == null) return;
+    if (chatId == null) return false;
     final chats = context.read<ChatProvider>();
     final toolbar = context.read<RightToolbarService>();
     final greeting = _greeting(order.supplierId);
     final ids = await stockNeeds.ask(order, inChat: true);
-    if (ids == null) return stockToast('No se pudo preparar');
+    if (ids == null) {
+      stockToast('No se pudo preparar');
+      return false;
+    }
     chats.setConversationDraft(
       chatId,
       order.message(greeting: await greeting),
@@ -40,13 +44,21 @@ mixin StockOrderActions<T extends StatefulWidget> on State<T> {
       subtitle: 'Sin enviar',
     );
     if (mounted) _waitForChat(chats, chatId);
+    // Quien lo escribió puede cerrar esto: la tabla igual se entera.
+    if (order.jobs.isNotEmpty) {
+      JobPartsService.shared.reloadWhenSent(chats, chatId);
+    }
     toolbar.openChat(chatId, supplier: true);
+    return true;
   }
 
-  /// Ya se pidió, en su portal o por otro lado.
-  Future<void> markStockOrdered(StockOrder order) async {
+  /// Ya se pidió, en su portal o por otro lado. Devuelve si quedó anotado.
+  Future<bool> markStockOrdered(StockOrder order) async {
     final ids = await stockNeeds.ask(order, inChat: false);
-    if (ids == null) return stockToast('No se guardó');
+    if (ids == null) {
+      stockToast('No se guardó');
+      return false;
+    }
     stockToast(
       'Pedido a ${order.supplier}',
       action: SnackBarAction(
@@ -55,6 +67,7 @@ mixin StockOrderActions<T extends StatefulWidget> on State<T> {
             unawaited(stockNeeds.cancelAsks(order.supplierId, ids)),
       ),
     );
+    return true;
   }
 
   void stockToast(String message, {SnackBarAction? action}) {

@@ -93,7 +93,7 @@ void main() {
       'Future<Map<String, WarrantyOutcome>> _loadPendingWarrantyOutcomes()',
     );
     final shared = load.indexOf('_bikeshopService.getAllJobBikes()');
-    final companions = load.indexOf('_loadJobSupplyAttentionSummaries(jobs)');
+    final companions = load.indexOf('JobPartsService.shared.load()');
     expect(shared, isNonNegative);
     expect(companions, greaterThan(shared));
 
@@ -101,8 +101,8 @@ void main() {
       load.substring(shared, companions),
       contains('if (ticket.isSuperseded) return;'),
       reason: 'Varias cargas esperan la misma lectura de trabajos. Cuando '
-          'llega, sólo la más nueva pide la atención de insumos y las '
-          'líneas: las otras eran 7 pedidos cada una para botarlos.',
+          'llega, sólo la más nueva pide las líneas y los repuestos: las '
+          'otras eran 7 pedidos cada una para botarlos.',
     );
   });
 

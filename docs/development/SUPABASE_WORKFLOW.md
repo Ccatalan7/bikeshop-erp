@@ -861,6 +861,14 @@ local temporary eszip path; it does not relax project identity or function
 authentication. Read back the resulting active version and exercise the real
 endpoint before treating the deployment as complete.
 
+**2026-12-17 — a worktree outside your home folder needs `--use-api` too.**
+The local bundler runs inside Docker (Colima), which only shares the user's
+home folder. From a worktree in the session scratchpad (`/private/tmp/...`)
+every deploy stopped with «entrypoint path does not exist» before uploading
+anything, although the file was there. While the shared checkout has to stay
+clean for a release, deploy from that worktree with the same wrapped command
+plus `--use-api`; from a worktree under `$HOME` the local bundler works.
+
 **2026-10-08 — a deploy ships everything the function never shipped.** A
 one-line change to `_shared/google_merchant_feed.ts` deployed
 `google-merchant-feed`, whose live version dated from 2026-07-21; the repo had

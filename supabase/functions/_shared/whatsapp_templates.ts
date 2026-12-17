@@ -233,6 +233,11 @@ export const workshopPickupReminderTemplateName = "taller_retiro_recordatorio_v1
 export const workshopDeliveredPdfV3TemplateName = "taller_entregada_pdf_v3";
 export const workshopMaintenanceTemplateName = "taller_mantencion_v1";
 
+/// Para cuándo llega lo que espera su trabajo, y si se atrasó (20261218032000).
+/// Salen donde `company_settings.job_parts_tell` los enciende.
+export const workshopPartOrderedTemplateName = "taller_repuesto_pedido_v1";
+export const workshopPartLateTemplateName = "taller_repuesto_atraso_v1";
+
 /// El pie de todos los avisos con botón.
 export const workshopNoticeFooter = "Viñabike · Taller de bicicletas";
 
@@ -805,6 +810,31 @@ export const defaultWhatsAppTemplates: TemplateDefinition[] = [
       { type: "QUICK_REPLY", text: "Más adelante" },
       { type: "QUICK_REPLY", text: "No avisarme más" },
     ],
+    allowCategoryChange: false,
+  },
+  {
+    // Todo lo que falta ya está pedido. `{{3}}` es la pieza con su artículo, como
+    // la nombra el presupuesto; `{{4}}`, el día más tarde en que puede llegar.
+    name: workshopPartOrderedTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    headerText: "Actualización de tu servicio",
+    body:
+      "Hola {{1}}, para seguir con tu {{2}} estamos esperando {{3}}. Ya hicimos el pedido y llega a más tardar el {{4}}. Apenas terminemos te avisamos por aquí.",
+    examples: ["Camila", "Trek Marlin 7", "el volante", "viernes 20"],
+    footer: workshopNoticeFooter,
+    allowCategoryChange: false,
+  },
+  {
+    // La fecha que se le dijo ya no se cumple: ésta es la nueva.
+    name: workshopPartLateTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    headerText: "Actualización de tu servicio",
+    body:
+      "Hola {{1}}, tenemos un atraso con tu {{2}}: seguimos esperando {{3}}. La nueva fecha es a más tardar el {{4}}. Disculpa la espera; apenas terminemos te avisamos por aquí.",
+    examples: ["Camila", "Trek Marlin 7", "el volante", "miércoles 25"],
+    footer: workshopNoticeFooter,
     allowCategoryChange: false,
   },
   {

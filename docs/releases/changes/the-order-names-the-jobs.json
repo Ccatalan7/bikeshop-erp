@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "the-order-names-the-jobs",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "El pedido a un proveedor dice qué es para un trabajo",
+  "summary": "Lo que espera una bicicleta va primero y con el nombre del cliente, aparte de lo que es para tener. Antes el pedido se armaba sólo con lo que había que reponer y había que acordarse de sumarlo.",
+  "items": [
+    "También se puede pedir lo que no está en «Lo que no puede faltar»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/intelligent_purchasing_models.dart",
+      "sha256": "d837d3d80a72f84a71a94492ab4eb6e1e23084a9bab05c389ffaee1b07724224"
+    },
+    {
+      "path": "lib/modules/purchases/services/intelligent_purchasing_service.dart",
+      "sha256": "7488d9321954e540a79f6136cfcfdd4397a1a34453843953f59915756a38342c"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "725230a9954816ff4dd798c49ec24954af7bc81b4f0d8b50baff7a07b87ae9be"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "176fd730440443c51df6c61e05b0afd15e0512d354c85b5aa06376a8232a41bc"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_actions.dart",
+      "sha256": "52a173579a215401086151363081d20429a1fbc83e7ef8bfe7d4257e21b93f3c"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "f131ff13c63306d63d2b7f12a10405a3173c071008bafbf43af63cc389140b5a"
+    }
+  ]
+}

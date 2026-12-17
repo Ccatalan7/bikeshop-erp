@@ -1,14 +1,9 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/workshop_operation_metrics.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/mechanic_job_cache_reconciler.dart';
-import 'package:vinabike_erp/modules/purchases/services/intelligent_purchasing_service.dart';
 
 void main() {
   group('authoritative status cache reconciliation', () {
@@ -317,43 +312,5 @@ void main() {
       contains('invalidateJobsCache();'),
       reason: 'unknown outcomes must discard the previous projection',
     );
-  });
-
-  test('supply-attention chunks are issued concurrently', () async {
-    var calls = 0;
-    var active = 0;
-    var maxActive = 0;
-    final release = Completer<void>();
-    final client = SupabaseClient(
-      'https://example.supabase.co',
-      'test-anon-key',
-      httpClient: MockClient((request) async {
-        calls++;
-        active++;
-        if (active > maxActive) maxActive = active;
-        await release.future;
-        active--;
-        return http.Response(
-          '[]',
-          200,
-          headers: const {'content-type': 'application/json'},
-          request: request,
-        );
-      }),
-    );
-    final service = IntelligentPurchasingService(client: client);
-    final fetch = service.fetchJobSupplyAttention(
-      List<String>.generate(250, (index) => 'job-$index'),
-    );
-
-    try {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(calls, 3);
-      expect(maxActive, 3);
-    } finally {
-      release.complete();
-      await fetch;
-      client.dispose();
-    }
   });
 }

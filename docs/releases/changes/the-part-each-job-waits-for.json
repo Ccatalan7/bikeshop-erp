@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "id": "the-part-each-job-waits-for",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "El repuesto que espera cada trabajo, en su estado",
+  "summary": "La tabla dice en qué va lo que le falta a cada bicicleta: por pedir, cuándo llega, si se atrasó o si ya está. Al tocarlo muestra el recorrido con sus fechas. Antes se anotaba a mano y lo sabía sólo quien lo había pedido.",
+  "items": [
+    "Nadie lo anota: el ERP ve qué lleva el trabajo y qué no hay, y lo une al pedido que lo trae. La unidad es de quien dijo que sí primero.",
+    "Desde ahí se pide, se le pregunta al proveedor si se atrasó y se le dice al cliente para cuándo llega. El mensaje lo manda una persona.",
+    "«Hoy» muestra lo que falta pedir y quién espera cada caja. Claude lo sabe al contestar en el chat."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "813b4feb0e7272b8ac8a32f11dd126cdb3d1646011f7f0b3dc524954d69f332d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "0b6a1852844753bdf913bc2621ad758476150e7fdca37c978abbefd8d5f6acc4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "9d1b7520cced9cf96fc378a12ad1b1c0376e276336487bb6ebe120ac019090ab"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "87907eef9241773bfc6a17e09d963df6e86e744c80ecb1c8b635a2973ac486d7"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_parts.dart",
+      "sha256": "ef898ee3221f8c419b742224b09e01672edf09fb211dfb3c86f8485620bb4a72"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_parts_copy.dart",
+      "sha256": "616229d39127c1c05d138160bf6c501e7c5c12811c5c2f8ebdd1126d498b587a"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "5a83f3d4f2511c65fcecda74a0d28aa66ab1bc60ae98f20b51fbb86361f89004"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "2c031f2336b3aae00c94b373f9144b89eb6f63cf2890dda7e300e8a3bc0728a5"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_parts_service.dart",
+      "sha256": "a5086aae0e6351b4dfd77f77fc0e918ae16f3b856377d150134c6478f255f631"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_actions.dart",
+      "sha256": "fa1c79857472c5c4ec548d6b9593a447c9c4c3de15ee5dce525f326e247d897f"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_forms.dart",
+      "sha256": "cdf210851e2b7bd6b59f776e7bc0356ca3dbbefd21aab32151d7540f36bfcd8f"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_panel.dart",
+      "sha256": "e6600230423eb923d1f85e547a1aa536d1a52fc3e242ab5947ffc9005035032e"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_trail.dart",
+      "sha256": "4bcff9b2033f08b810512d29cd5e673fbd47e9660b9b30dca40f01f573d005fc"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_status_manager.dart",
+      "sha256": "9bd90cf736cab740c368d4eaba0fa7b34fdf735e194a22f708b76eb38f3cd589"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_actions.dart",
+      "sha256": "2d5b3de49dac5e72a8c3edf28d97b19e2cc374c1df765eb4e81e04bde166bc80"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "8baf6d192d634a92706bb35506e0cd37348c2a9298e24c7c892c7e70957812ff"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "30c38b5c22c95d782b0620fe8d99608b9d47a16b2b859df4a8dae15dd557d624"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor_test.ts",
+      "sha256": "b994f5bd0f10dc16314a26ca4e864bc9d9b2b7fb3d26954e659a2884cb1093fe"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "53acf338a72bcca210b30f947920752e86268ba0f1754f1595a9384b684d8655"
+    },
+    {
+      "path": "supabase/functions/_shared/chat_review.ts",
+      "sha256": "30521e7860d4b20e774b93d890e378ff832e96521dfd5a9ba975cacfa6045c47"
+    },
+    {
+      "path": "supabase/functions/_shared/chat_review_test.ts",
+      "sha256": "f7541fefd934b61f26be8aa96f8e769835d580e0df7e7543419967fcce3de592"
+    },
+    {
+      "path": "supabase/migrations/20261218030000_the_part_each_job_waits_for.sql",
+      "sha256": "c847cbccea397d9d2f0b085776925138d648b781bcd347989118978c7a0c6334"
+    },
+    {
+      "path": "supabase/migrations/20261218031000_the_old_watch_of_the_parts_leaves.sql",
+      "sha256": "0be814205ad1d0cd7a403e2e94d990176dd97d8617712a2c3b3f201aba1f2308"
+    },
+    {
+      "path": "supabase/migrations/20261218033000_the_assistant_knows_the_parts.sql",
+      "sha256": "01a07cc2402ec30499abdeff8090ebf0556236bb77b74fe5b7c29d3c7b20cf6e"
+    },
+    {
+      "path": "supabase/migrations/20261218034000_what_is_for_a_job_is_not_stock.sql",
+      "sha256": "f1fb5e0101bbc66a4d57623d7754446527671b09cae8dfe658c6992e7ae21989"
+    }
+  ]
+}

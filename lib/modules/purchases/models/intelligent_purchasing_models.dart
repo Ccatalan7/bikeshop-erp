@@ -176,39 +176,6 @@ class SupplyNeed {
   }
 }
 
-class JobSupplyAttention {
-  const JobSupplyAttention({
-    required this.jobId,
-    required this.promptsSupplyNeedCapture,
-    required this.activeNeedCount,
-    required this.unresolvedIdentityCount,
-    required this.requiresCapture,
-    this.latestNeedUpdatedAt,
-  });
-
-  final String jobId;
-  final bool promptsSupplyNeedCapture;
-  final int activeNeedCount;
-  final int unresolvedIdentityCount;
-  final bool requiresCapture;
-  final DateTime? latestNeedUpdatedAt;
-
-  factory JobSupplyAttention.fromJson(Map<String, dynamic> json) {
-    return JobSupplyAttention(
-      jobId: json['mechanic_job_id']?.toString() ?? '',
-      promptsSupplyNeedCapture: json['prompts_supply_need_capture'] == true,
-      activeNeedCount: _asInt(json['active_need_count']),
-      unresolvedIdentityCount: _asInt(json['unresolved_identity_count']),
-      // This is the exact live projection column. An alias here would let a
-      // client-only fixture hide a drift from the production view again.
-      requiresCapture: json['requires_supply_definition'] == true,
-      latestNeedUpdatedAt: DateTime.tryParse(
-        json['latest_need_updated_at']?.toString() ?? '',
-      ),
-    );
-  }
-}
-
 class SupplyInventoryComponent {
   const SupplyInventoryComponent({
     required this.productId,

@@ -205,17 +205,6 @@ Future<void> openConversationJobStatus({
             ),
           );
         },
-        onSupplyNeedCreated: (_) => onChanged(),
-        onSupplyNeedResolve: (needId) {
-          Navigator.pop(hostContext);
-          if (!context.mounted) return;
-          final route = Uri(
-            path: '/purchases/assistant',
-            queryParameters: {'need': needId, 'job': job.jobId},
-          ).toString();
-          unawaited(
-              context.read<WorkspaceManager>().pushActiveWorkspace(route));
-        },
       );
 
   onMenuOpening?.call();

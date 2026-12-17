@@ -18,6 +18,13 @@ enum WorkshopNoticeKind {
       WhatsAppService.workshopReceivedTemplateName,
       WhatsAppService.workshopReceivedV1TemplateName,
     ],
+    // Los que dicen para cuándo llega un repuesto también se crean desde aquí;
+    // salen sólo donde `job_parts_tell` los enciende.
+    ownTemplateNames: [
+      WhatsAppService.workshopReceivedV3TemplateName,
+      WhatsAppService.workshopPartOrderedTemplateName,
+      WhatsAppService.workshopPartLateTemplateName,
+    ],
   ),
   quoteReady(
     code: 'quote_ready',

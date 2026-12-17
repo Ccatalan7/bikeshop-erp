@@ -370,7 +370,7 @@ const toolContracts = {
     maxItems: 3,
   },
   search_workshop_jobs: {
-    rpc: "assistant_query_workshop_jobs_v3",
+    rpc: "assistant_query_workshop_jobs_v4",
     parameters: workshopQueryParameters,
     fields: [
       "entityId",
@@ -385,6 +385,7 @@ const toolContracts = {
       "invoiceNumber",
       "bikeSummary",
       "bikeCount",
+      "waitingFor",
     ],
   },
   get_workshop_job_context: {

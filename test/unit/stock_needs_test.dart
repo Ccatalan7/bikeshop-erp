@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need_copy.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
 
+import '../support/fake_job_parts_gateway.dart';
 import '../support/fake_stock_needs_service.dart';
 
 /// Lo que no puede faltar: «hay productos que simplemente se compran para
@@ -157,6 +159,50 @@ void main() {
           'Tienda de afuera',
           reason: 'la cantidad que alguien había puesto no lo vuelve a pedir');
     });
+  });
+
+  test('lo que espera un trabajo va primero en el pedido a ese proveedor',
+      () async {
+    final parts = JobPartsService(
+      gateway: FakeJobPartsGateway([
+        partsJob('j1', who: 'Marina', parts: [
+          jobPart('volante', 'Volante 46D', buy: partBuy(cost: 13000)),
+          // Lo que ya viene, o no se sabe a quién comprar, no se pide aquí.
+          jobPart('manilla', 'Manilla', step: 'ordered', order: partOrder()),
+          jobPart('pata', 'Una pata', inCatalog: false),
+        ]),
+        partsJob('j2', who: 'Mateo', parts: [
+          // El mismo producto que ya falta para tener.
+          jobPart('camara', 'Cámara 27.5',
+              quantity: 2, buy: partBuy(cost: 2500))
+            ..['product'] = {'id': 'p-camara:27.5:auto', 'sku': 'SKU-C'},
+        ]),
+      ]),
+    );
+    addTearDown(parts.dispose);
+    final stock = StockNeedsController(service: service, parts: parts);
+    addTearDown(stock.dispose);
+    await stock.load();
+    final order = stock.orders.first;
+    expect(order.supplier, 'Distribuidora Norte');
+    expect(
+        [for (final line in order.jobs) line.part.id], ['volante', 'camara']);
+    expect(order.quantities['p-volante'], 1);
+    expect(order.quantities['p-camara:27.5:auto'], 10,
+        reason: 'las 8 para tener y las 2 del trabajo se piden juntas');
+    final message = order.message(greeting: 'Ana');
+    expect(message, contains('• 1 × Volante 46D (SKU-volante)'));
+    expect('• 10 × '.allMatches(message), hasLength(1));
+    expect(message.indexOf('Volante'), lessThan(message.indexOf('10 ×')));
+
+    final before = order.net;
+    stock.toggleJob(order.jobs.first);
+    expect(stock.orders.first.net, before - 13000);
+    expect(stock.orders.first.message(), isNot(contains('Volante')));
+    stock.toggleJob(stock.orders.first.jobs.first);
+    await stock.ask(stock.orders.first, inChat: false);
+    expect(service.commands.last, contains('p-volante×1'));
+    expect(service.commands.last, contains('p-camara:27.5:auto×10'));
   });
 
   test('lo visto en el estante se marca al tiro, y vuelve si no se guardó',

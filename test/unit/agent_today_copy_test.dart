@@ -1360,6 +1360,84 @@ void main() {
     }
   });
 
+  test('el repuesto que falta pedir, y el que nadie anotó', () {
+    final buy = _line({
+      'kind': 'part_buy',
+      'job': {'id': 'j1', 'number': 'PG-1'},
+      'customer': {'name': 'Marina'},
+      'part': {
+        'id': 'n1',
+        'name': 'VOLANTE 46D 170MM',
+        'short': 'volante',
+        'since': _now.subtract(const Duration(days: 6)).toIso8601String(),
+        'step': 'missing',
+        'buy': {
+          'supplier_id': 's1',
+          'supplier': 'Distribuidora Valle',
+          'fastest': 1,
+          'slowest': 5,
+        },
+      },
+    });
+    expect(buy.title, 'Volante · Marina');
+    expect(buy.heading, 'Pedir volante, de Marina');
+    expect(
+      [for (final fact in buy.facts) fact.text],
+      ['6 días sin pedir', 'Distribuidora Valle', 'llega en 1 a 5 días'],
+    );
+    expect(buy.facts.first.urgent, isTrue);
+    expect(buy.primary!.action, AgentTodayAction.openParts);
+
+    final which = _line({
+      'kind': 'part_which',
+      'job': {
+        'id': 'j1',
+        'number': 'PG-1',
+        'since': _now.subtract(const Duration(days: 8)).toIso8601String(),
+      },
+      'customer': {'name': 'Mateo'},
+    });
+    expect(which.title, 'Repuesto sin anotar · Mateo');
+    expect(which.facts.single.text, 'en REPUESTOS hace 8 días');
+    expect(which.facts.single.urgent, isTrue);
+    expect(which.primary!.label, 'Anotar');
+  });
+
+  test('el pedido que alguien espera dice quién, cuándo y si se atrasó', () {
+    List<String> facts(Map<String, Object?> order) => [
+          for (final fact in _line({
+            'kind': 'order_coming',
+            'order': {
+              'id': 'o1',
+              'supplier': 'Distribuidora Valle',
+              'ordered_at':
+                  _now.subtract(const Duration(days: 3)).toIso8601String(),
+              ...order,
+            },
+          }).facts)
+            fact.text,
+        ];
+    final waiting = [
+      {'job_id': 'j1', 'number': 'PG-1', 'who': 'Mateo'},
+      {'job_id': 'j2', 'number': 'PG-2'},
+    ];
+    expect(facts({'waiting': waiting, 'on': '2026-12-21'}).take(2),
+        ['llega el lun 21', 'para Mateo y PG-2']);
+    expect(facts({'waiting': waiting, 'on': '2026-12-13', 'late_days': 3}),
+        contains('atrasado 3 días'));
+    expect(facts({}).join(), isNot(contains('para')));
+    expect(
+      [
+        for (final fact in _line({
+          'kind': 'order_enter',
+          'order': {'id': 'o1', 'waiting': waiting},
+        }).facts)
+          fact.text,
+      ],
+      contains('para Mateo y PG-2'),
+    );
+  });
+
   test('una base más nueva no rompe la lista', () {
     final today = AgentToday.fromMap({
       'day': '2026-12-16',

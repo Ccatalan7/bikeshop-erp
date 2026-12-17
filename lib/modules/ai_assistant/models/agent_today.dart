@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../accounting/models/cash_ahead.dart' show CashBill;
 import '../../accounting/models/month_review.dart' show MonthMark;
 import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/models/job_parts.dart' show JobPart;
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
 import '../../inventory/models/stock_count.dart' show StockCountGroup;
@@ -67,6 +68,12 @@ enum AgentTodayKind {
   ask('ask'),
   orderEnter('order_enter'),
   orderComing('order_coming'),
+
+  /// El repuesto que le falta a un trabajo y nadie ha pedido.
+  partBuy('part_buy'),
+
+  /// Un trabajo en REPUESTOS que no dice cuál espera.
+  partWhich('part_which'),
   webPrepare('web_prepare'),
   webPickup('web_pickup'),
   webQuote('web_quote'),
@@ -547,6 +554,9 @@ class AgentTodayOrder {
     this.due,
     this.lines = 0,
     this.purchaseId,
+    this.waiting = const [],
+    this.on,
+    this.lateDays = 0,
   });
 
   final String id;
@@ -566,6 +576,13 @@ class AgentTodayOrder {
   /// La compra, si ya está en el ERP.
   final String? purchaseId;
 
+  /// De quién son los trabajos que esperan algo de ahí.
+  final List<String> waiting;
+
+  /// Cuándo debiera llegar, si alguien lo espera, y cuánto lleva atrasado.
+  final DateTime? on;
+  final int lateDays;
+
   static AgentTodayOrder? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final id = _text(raw['id']);
@@ -583,6 +600,15 @@ class AgentTodayOrder {
       due: _number(raw['due']),
       lines: _number(raw['lines'])?.toInt() ?? 0,
       purchaseId: _text(raw['purchase_id']),
+      waiting: [
+        if (raw['waiting'] case final List list)
+          for (final entry in list)
+            if (entry is Map)
+              if (_text(entry['who']) ?? _text(entry['number']) case final who?)
+                who,
+      ],
+      on: _instant(raw['on']),
+      lateDays: _number(raw['late_days'])?.round() ?? 0,
     );
   }
 }
@@ -846,6 +872,7 @@ class AgentTodayItem {
     this.ask,
     this.pending,
     this.missing,
+    this.part,
     this.order,
     this.web,
     this.task,
@@ -889,6 +916,9 @@ class AgentTodayItem {
 
   /// Lo que pide el diagnóstico de un trabajo en curso y nadie puso.
   final AgentTodayPending? missing;
+
+  /// El repuesto que hay que pedir.
+  final JobPart? part;
   final AgentTodayOrder? order;
   final AgentTodayWeb? web;
   final AgentTodayTask? task;
@@ -967,6 +997,7 @@ class AgentTodayItem {
       ask: isManual ? null : AgentTodayAsk.fromMap(raw['ask']),
       pending: AgentTodayPending.fromMap(raw['pending']),
       missing: AgentTodayPending.fromMap(raw['missing']),
+      part: JobPart.fromMap(raw['part']),
       order: AgentTodayOrder.fromMap(raw['order']),
       web: AgentTodayWeb.fromMap(raw['web']),
       task: AgentTodayTask.fromMap(raw['task']),

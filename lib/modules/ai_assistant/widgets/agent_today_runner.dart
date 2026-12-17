@@ -10,6 +10,7 @@ import '../../accounting/models/month_review.dart' show monthCode;
 import '../../accounting/widgets/cash_freight_recorder.dart';
 import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/widgets/job_next_step_runner.dart';
+import '../../bikeshop/widgets/job_parts_panel.dart';
 import '../../tasks/services/task_service.dart';
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
@@ -88,6 +89,15 @@ Future<void> runAgentTodayAction(
           open(purchase == null
               ? '/purchases/box/${order.id}'
               : '/purchases/$purchase');
+        }
+      case AgentTodayAction.openParts:
+        if (item.job?.id case final String jobId) {
+          unawaited(showJobParts(
+            context,
+            jobId: jobId,
+            anchorContext: anchorContext,
+            onOpenJob: openJob,
+          ).whenComplete(today.refreshSoon));
         }
       case AgentTodayAction.openWebOrder:
         if (item.web case final web?) {

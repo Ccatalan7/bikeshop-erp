@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../../../shared/utils/responsive_viewport.dart';
@@ -9,18 +9,21 @@ import '../services/job_quote_versions_service.dart';
 import '../widgets/job_approval_block.dart';
 import '../services/job_status_service.dart';
 import '../models/bikeshop_models.dart';
+import '../models/job_parts_copy.dart';
 import '../models/job_stage.dart';
 import '../models/job_status_phases.dart';
 import '../services/job_next_step_service.dart';
+import '../services/job_parts_service.dart';
+import '../widgets/job_parts_panel.dart';
 import '../widgets/job_stage_move_reason_panel.dart';
 import '../widgets/job_status_phase_list.dart';
 import '../widgets/warranty_decision_pending_notice.dart';
-import '../widgets/job_supply_needs_panel.dart';
-import '../../purchases/models/intelligent_purchasing_models.dart';
+import '../../purchases/widgets/stock_controls.dart' show stockUrgentInk;
 
 // El menú de estado de un trabajo, el mismo en la tabla, el formulario, el
 // calendario y el chat (R-27): los estados de la fase en que va, los repuestos
-// que faltan y la decisión de garantía. La aprobación y los pasos del trabajo
+// que espera (`JobPartsPanel`) y la decisión de garantía. Con algo por llegar,
+// abre en los repuestos: es lo que se viene a mirar (dueño, 2026-12-17). La aprobación y los pasos del trabajo
 // se hacen desde las fases («Etapa»); aquí queda sólo la de una cotización sin
 // bici, que no las tiene. El menú sólo elige: crear, editar, ordenar o borrar
 // estados es de «Estados personalizados» (`/taller/estados`). Quien lo abre
@@ -28,10 +31,16 @@ import '../../purchases/models/intelligent_purchasing_models.dart';
 // regla de las etapas encendida (`on`), volver atrás entre etapas, cancelar o
 // reabrir pide antes el motivo, en el mismo menú (B4.2).
 
+/// La tinta de la línea de un repuesto. Nula si es la de siempre.
+Color? jobPartsInk(BuildContext context, JobPartsTone tone) => switch (tone) {
+      JobPartsTone.plain => null,
+      JobPartsTone.urgent => stockUrgentInk(context),
+      JobPartsTone.good => VinabikeThemeRoles.of(context).success.accent,
+    };
+
 class JobStatusManager extends StatefulWidget {
   final MechanicJob job;
   final List<MechanicJobBike> jobBikes;
-  final JobSupplyAttention? supplyAttention;
   final JobStatusService jobStatusService;
 
   /// El estado que se está cambiando cuando no es el del trabajo: el de una
@@ -46,9 +55,6 @@ class JobStatusManager extends StatefulWidget {
   /// El menú del estado de una bici en un trabajo de varias no pregunta el
   /// motivo: ese estado no es el del trabajo.
   final bool asksStageMoveReason;
-  final ValueChanged<String>? onSupplyNeedResolve;
-  final ValueChanged<SupplyNeed>? onSupplyNeedCreated;
-  final ValueChanged<SupplyNeed>? onSupplyNeedUpdated;
   final Future<void> Function(WarrantyOutcome)? onWarrantyOutcomeSelected;
   final Future<void> Function(QuotationStatus)? onQuotationStatusSelected;
 
@@ -66,21 +72,21 @@ class JobStatusManager extends StatefulWidget {
   /// Render as an anchored popover surface instead of a centred dialog.
   /// Set by callers that have a trigger to anchor to; see guide S-05.
   final bool asPopover;
-  final bool initiallyCapturingSupplyNeed;
-  final String? initialSupplyJobBikeId;
+
+  /// El trabajo acaba de pasar a esperar un repuesto: abre en cuál.
+  final bool startsWithParts;
+
+  /// La bicicleta desde la que se abrió, en un trabajo de varias.
+  final String? jobBikeId;
 
   const JobStatusManager({
     super.key,
     required this.job,
     this.jobBikes = const <MechanicJobBike>[],
-    this.supplyAttention,
     required this.jobStatusService,
     this.currentStatusId,
     required this.onStatusSelected,
     this.asksStageMoveReason = true,
-    this.onSupplyNeedResolve,
-    this.onSupplyNeedCreated,
-    this.onSupplyNeedUpdated,
     this.onWarrantyOutcomeSelected,
     this.onQuotationStatusSelected,
     this.approval,
@@ -90,8 +96,8 @@ class JobStatusManager extends StatefulWidget {
     this.warrantyPaymentReviewRequired = false,
     this.pendingWarrantyOutcome,
     this.asPopover = false,
-    this.initiallyCapturingSupplyNeed = false,
-    this.initialSupplyJobBikeId,
+    this.startsWithParts = false,
+    this.jobBikeId,
   });
 
   @override
@@ -104,61 +110,21 @@ class _JobStatusManagerState extends State<JobStatusManager> {
   /// El estado elegido que espera su motivo, y la clase del cambio.
   JobStatusCustom? _reasonTarget;
   JobStageMoveKind? _reasonKind;
-  bool _isCapturingSupplyNeed = false;
-  bool _supplyCaptureHasOpened = false;
-  bool _supplyPanelStartsCreating = true;
-  JobSupplyAttention? _localSupplyAttention;
+
+  /// Los repuestos en vez de los estados.
+  late bool _showsParts;
+
+  /// Recién pasó a esperar uno: todavía se está leyendo cuál.
+  late bool _partsSettling = widget.startsWithParts;
 
   @override
   void initState() {
     super.initState();
-    _localSupplyAttention = widget.supplyAttention;
-    _isCapturingSupplyNeed = widget.initiallyCapturingSupplyNeed;
-    _supplyCaptureHasOpened = widget.initiallyCapturingSupplyNeed;
-  }
-
-  void _openSupplyPanel({required bool create}) {
-    FocusScope.of(context).unfocus();
-    setState(() {
-      if (!_supplyCaptureHasOpened) {
-        _supplyPanelStartsCreating = create;
-      }
-      _isCapturingSupplyNeed = true;
-      _supplyCaptureHasOpened = true;
-    });
-  }
-
-  void _supplyNeedCreated(SupplyNeed need) {
-    final current = _localSupplyAttention;
-    setState(() {
-      _localSupplyAttention = JobSupplyAttention(
-        jobId: widget.job.id ?? '',
-        promptsSupplyNeedCapture: current?.promptsSupplyNeedCapture ?? true,
-        activeNeedCount: (current?.activeNeedCount ?? 0) + 1,
-        unresolvedIdentityCount: (current?.unresolvedIdentityCount ?? 0) +
-            (need.hasConfirmedProduct ? 0 : 1),
-        requiresCapture: false,
-        latestNeedUpdatedAt: need.updatedAt,
-      );
-    });
-    widget.onSupplyNeedCreated?.call(need);
-  }
-
-  void _supplyNeedUpdated(SupplyNeed need) {
-    final current = _localSupplyAttention;
-    if (current != null) {
-      setState(() {
-        _localSupplyAttention = JobSupplyAttention(
-          jobId: current.jobId,
-          promptsSupplyNeedCapture: current.promptsSupplyNeedCapture,
-          activeNeedCount: current.activeNeedCount,
-          unresolvedIdentityCount: current.unresolvedIdentityCount,
-          requiresCapture: false,
-          latestNeedUpdatedAt: need.updatedAt,
-        );
-      });
-    }
-    widget.onSupplyNeedUpdated?.call(need);
+    // El estado de una bici en un trabajo de varias se abre a cambiarlo.
+    _showsParts = widget.startsWithParts ||
+        (widget.currentStatusId == null &&
+            !widget.job.isStandaloneQuotation &&
+            (JobPartsService.shared.forJob(widget.job.id)?.isWaiting ?? false));
   }
 
   /// La clase del cambio a [status] cuando la regla de las etapas está
@@ -215,71 +181,104 @@ class _JobStatusManagerState extends State<JobStatusManager> {
     _reasonTarget = null;
     _reasonKind = null;
 
-    final currentAttention = _localSupplyAttention;
-    final activeNeeds = currentAttention?.activeNeedCount ?? 0;
-    _localSupplyAttention = JobSupplyAttention(
-      jobId: widget.job.id ?? '',
-      promptsSupplyNeedCapture: status.promptsSupplyNeedCapture,
-      activeNeedCount: activeNeeds,
-      unresolvedIdentityCount: currentAttention?.unresolvedIdentityCount ?? 0,
-      requiresCapture: status.promptsSupplyNeedCapture && activeNeeds == 0,
-      latestNeedUpdatedAt: currentAttention?.latestNeedUpdatedAt,
-    );
-
-    final shouldCapture = status.promptsSupplyNeedCapture &&
-        widget.onSupplyNeedResolve != null &&
-        !widget.job.isStandaloneQuotation;
-    if (shouldCapture) {
-      setState(() => _isChangingStatus = false);
-      _openSupplyPanel(create: true);
+    if (status.promptsSupplyNeedCapture && !widget.job.isStandaloneQuotation) {
+      setState(() {
+        _isChangingStatus = false;
+        _partsSettling = true;
+        _showsParts = true;
+      });
       return;
     }
     Navigator.pop(context);
   }
 
-  Widget _buildSupplyTraceEntry(BuildContext context) {
-    final attention = _localSupplyAttention;
-    final active = attention?.activeNeedCount ?? 0;
-    final unresolved = attention?.unresolvedIdentityCount ?? 0;
-    final latest = attention?.latestNeedUpdatedAt;
-    final subtitle = active == 0
-        ? 'Todavía no se registró qué falta para continuar.'
-        : <String>[
-            active == 1 ? '1 repuesto activo' : '$active repuestos activos',
-            if (unresolved > 0)
-              unresolved == 1
-                  ? '1 por identificar'
-                  : '$unresolved por identificar',
-            if (latest != null)
-              'actualizado ${DateFormat('dd/MM · HH:mm').format(latest.toLocal())}',
-          ].join(' · ');
-    return ListTile(
-      key: const ValueKey('workshop-supply-trace-entry'),
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        active == 0
-            ? Icons.add_shopping_cart_outlined
-            : Icons.inventory_2_outlined,
-        color: Theme.of(context).colorScheme.primary,
+  /// Los repuestos del trabajo, desde la lista de estados.
+  Widget? _buildPartsEntry(BuildContext context) {
+    final line = jobPartsLine(
+      JobPartsService.shared.forJob(widget.job.id),
+      now: DateTime.now().toUtc(),
+    );
+    if (line == null) return null;
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      key: const ValueKey('job-parts-entry'),
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => setState(() => _showsParts = true),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                Icons.inventory_2_outlined,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  line.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.3,
+                    fontWeight: FontWeight.w600,
+                    color: jobPartsInk(context, line.tone) ?? scheme.onSurface,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
       ),
-      title: Text(active == 0 ? 'Definir repuestos' : 'Repuestos del trabajo'),
-      subtitle: Text(subtitle),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(active == 0 ? 'Registrar' : 'Ver'),
-          const Icon(Icons.chevron_right),
-        ],
+    );
+  }
+
+  /// Los repuestos ocupan el menú entero: un popover en el escritorio, la
+  /// pantalla en el teléfono.
+  Widget _buildParts(BuildContext context, {required bool compact}) {
+    final panel = JobPartsPanel(
+      jobId: widget.job.id!,
+      jobBikeId: widget.jobBikeId,
+      touch: compact,
+      settling: _partsSettling,
+      onClose: () => Navigator.pop(context),
+      onChangeStatus: () => setState(() {
+        _showsParts = false;
+        _partsSettling = false;
+      }),
+    );
+    if (widget.asPopover) return VbPopoverSurface(width: 396, child: panel);
+    if (compact) return Dialog.fullscreen(child: SafeArea(child: panel));
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: panel,
       ),
-      onTap: () => _openSupplyPanel(create: active == 0),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.jobStatusService,
+      listenable: Listenable.merge(
+        [widget.jobStatusService, JobPartsService.shared],
+      ),
       builder: (context, _) {
+        if (_showsParts && widget.job.id != null) {
+          return _buildParts(
+            context,
+            compact: ResponsiveViewport.usesCompactShell(context),
+          );
+        }
         final currentStatusId = widget.currentStatusId ??
             widget.job.statusId ??
             widget.job.customStatus?.id;
@@ -290,18 +289,9 @@ class _JobStatusManagerState extends State<JobStatusManager> {
           isWarranty: isWarranty,
         );
         final usesCompactLayout = ResponsiveViewport.usesCompactShell(context);
-        final activeSupplyNeedCount =
-            _localSupplyAttention?.activeNeedCount ?? 0;
-        final showsSupplyTrace =
-            _localSupplyAttention?.promptsSupplyNeedCapture == true ||
-                widget.job.customStatus?.promptsSupplyNeedCapture == true ||
-                activeSupplyNeedCount > 0;
-
         final reasonTarget = _reasonTarget;
         final reasonKind = _reasonKind;
-        final asksReason = reasonTarget != null &&
-            reasonKind != null &&
-            !_isCapturingSupplyNeed;
+        final asksReason = reasonTarget != null && reasonKind != null;
         final jobNumber = widget.job.jobNumber?.trim() ?? '';
         final currentStatus = currentStatusId == null
             ? null
@@ -329,52 +319,21 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                   ),
                 ],
               )
-            : Row(
-                children: [
-                  if (_isCapturingSupplyNeed)
-                    IconButton(
-                      key: const ValueKey('supply-need-back-to-statuses'),
-                      icon: const Icon(
-                        Icons.arrow_back,
-                        size: 20,
-                        semanticLabel: 'Volver a estados',
-                      ),
-                      tooltip: 'Volver a estados',
-                      constraints: BoxConstraints.tight(const Size(48, 48)),
-                      onPressed: () {
-                        FocusScope.of(context).unfocus();
-                        setState(() => _isCapturingSupplyNeed = false);
-                      },
-                    ),
-                  Expanded(
-                    child: Text([
-                      _isCapturingSupplyNeed
-                          ? 'Repuestos del trabajo'
-                          : widget.job.isStandaloneQuotation
-                              ? widget.job.proposalDocumentLabel
-                              : 'Estado',
-                      if (!_isCapturingSupplyNeed && jobNumber.isNotEmpty)
-                        jobNumber,
-                    ].join(' · ')),
-                  ),
-                  if (_isCapturingSupplyNeed)
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      tooltip: 'Cerrar',
-                      constraints: BoxConstraints.tight(const Size(48, 48)),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                ],
-              );
+            : Text([
+                widget.job.isStandaloneQuotation
+                    ? widget.job.proposalDocumentLabel
+                    : 'Estado',
+                if (jobNumber.isNotEmpty) jobNumber,
+              ].join(' · '));
 
         // La aprobación se registra desde las fases. Aquí, sólo en una
         // cotización sin bici, o con las fases apagadas en el taller.
         final showsApproval = (widget.job.isStandaloneQuotation ||
                 !JobNextStepService.shared.enabled) &&
             (widget.job.isQuotationWorkflow || widget.approval != null);
-        final showsSupply =
-            showsSupplyTrace && !widget.job.isStandaloneQuotation;
-        final showsHeadSections = isWarranty || showsApproval || showsSupply;
+        final parts =
+            widget.job.isStandaloneQuotation ? null : _buildPartsEntry(context);
+        final showsHeadSections = isWarranty || showsApproval;
         final statusContent = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -404,23 +363,15 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                           QuotationStatus.pending,
                         ),
               ),
-            if (showsSupply) _buildSupplyTraceEntry(context),
-            if (showsHeadSections && !widget.job.isStandaloneQuotation)
+            if (parts != null) parts,
+            if (parts != null ||
+                showsHeadSections && !widget.job.isStandaloneQuotation)
               const Divider(height: 16),
             if (!widget.job.isStandaloneQuotation)
               Flexible(
                 child: _buildStatusList(statusMenu, currentStatusId),
               ),
           ],
-        );
-        final supplyContent = JobSupplyNeedsPanel(
-          job: widget.job,
-          jobBikes: widget.jobBikes,
-          initiallyCreating: _supplyPanelStartsCreating,
-          initialJobBikeId: widget.initialSupplyJobBikeId,
-          onNeedCreated: _supplyNeedCreated,
-          onNeedUpdated: _supplyNeedUpdated,
-          onResolve: (need) => widget.onSupplyNeedResolve?.call(need.id),
         );
         final reasonContent = asksReason
             ? JobStageMoveReasonPanel(
@@ -434,26 +385,10 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                     _selectStatus(reasonTarget, reason: reason),
               )
             : null;
-        final activeContent = reasonContent ??
-            (!_supplyCaptureHasOpened
-                ? statusContent
-                : Stack(
-                    fit: StackFit.loose,
-                    children: [
-                      Offstage(
-                        offstage: _isCapturingSupplyNeed,
-                        child: statusContent,
-                      ),
-                      Offstage(
-                        offstage: !_isCapturingSupplyNeed,
-                        child: supplyContent,
-                      ),
-                    ],
-                  ));
-        // Sólo los estados: el ancho de la lista. Con algo más que leer, o en
-        // los repuestos y el motivo, el de siempre.
-        final listOnly = !_isCapturingSupplyNeed &&
-            !asksReason &&
+        final activeContent = reasonContent ?? statusContent;
+        // Sólo los estados: el ancho de la lista. Con algo más que leer, o en el
+        // motivo, el de siempre.
+        final listOnly = !asksReason &&
             !showsHeadSections &&
             !widget.job.isStandaloneQuotation;
         final dialogContent = SizedBox(
@@ -465,7 +400,7 @@ class _JobStatusManagerState extends State<JobStatusManager> {
           child: activeContent,
         );
 
-        final dialogActions = _isCapturingSupplyNeed || asksReason
+        final dialogActions = asksReason
             ? const <Widget>[]
             : [
                 TextButton(

@@ -274,7 +274,7 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
     }
     final orders = <StockOrder>[
       for (final order in _controller.orders)
-        if (order.lines.isNotEmpty) order,
+        if (order.isNotEmpty) order,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -307,6 +307,7 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
             showsExtras: false,
             busy: _controller.isBusy(order.supplierId),
             onQuantity: _controller.setQuantity,
+            onJob: _controller.toggleJob,
             onWrite: () => unawaited(writeStockOrder(order)),
             onOrdered: () => unawaited(markStockOrdered(order)),
           ),

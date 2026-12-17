@@ -263,6 +263,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
           orders: orders,
           isBusy: _controller.isBusy,
           onQuantity: _controller.setQuantity,
+          onJob: _controller.toggleJob,
           onWrite: writeStockOrder,
           onOrdered: markStockOrdered,
           budget: PurchaseBudget(
@@ -698,7 +699,7 @@ class _OrderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final filled = orders.where((order) => order.lines.isNotEmpty).length;
+    final filled = orders.where((order) => order.isNotEmpty).length;
     if (orders.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     return Container(

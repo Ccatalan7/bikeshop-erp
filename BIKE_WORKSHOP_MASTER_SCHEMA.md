@@ -2472,6 +2472,18 @@ registered in Viñabike production on 2026-08-24; the live function grants
 execute only to `authenticated` and its definition contains the same-job bike,
 optimistic-version, durable-receipt and replay-serialization guards.
 
+**El ERP lleva la lista, no la persona (2026-12-18, `20261218030000`).** Corrige
+las dos partes de arriba en lo que toca a Trabajos: `supply_needs` sigue siendo
+el único registro, pero lo que le falta a un trabajo **lo anota la base** (con
+`created_by` nulo), lo une al pedido que lo trae (`supply_need_links`), lo da
+por recibido cuando entra al stock y por puesto cuando el trabajo termina. La
+tabla lee `job_parts_v1` y ya no `mechanic_job_supply_attention_v1`; una persona
+decide con `job_part_decide_v1` y la app no llama más a
+`update_workshop_supply_need_v1`. Lo que falta y no es una línea del trabajo se
+sigue anotando a mano con `create_supply_need_v1`. Reglas, plazos, reparto y
+el interruptor que mueve el trabajo a REPUESTOS:
+`docs/architecture/job-parts-contract.md`.
+
 `workshop_inventory_commitments` is the pre-invoice physical promise for a
 confirmed need. It is versioned by append-only
 `workshop_inventory_commitment_events`, reduces common ATP, and never writes
@@ -4634,6 +4646,15 @@ de nombres compuestos.
   `reminders_mode`). Desde entonces la fila es una por trabajo, tipo, canal y
   vez (`occurrence`, en `workshop_customer_notices_once`); todo lo de antes
   es la vez 1.
+- **Para cuándo llega el repuesto, y si se atrasó (20261218032000).** Tipos
+  `part_ordered` y `part_late`. Los arma la pasada de los pedidos a proveedores
+  (`job_parts_tell_internal`), sólo para un trabajo en REPUESTOS con todo lo que falta
+  ya pedido, media hora después y con el taller abierto. Prometen la fecha más tarde
+  que ha demorado ese proveedor. Justo antes de salir se miran otra vez
+  (`job_parts_tell_due_internal`): si llegó, si cambió la fecha o si se lo dijo una
+  persona en el chat, no sale lo viejo. Lo que se prometió queda en
+  `details.promised_on`. Nacen apagados: `company_settings.job_parts_tell` dice `on`, o
+  los números con que se prueba. Reglas: `docs/architecture/job-parts-contract.md`.
 - **El aviso de mantención que pide el cliente (20261218015000).** El
   comprobante de entrega pregunta al final si quiere que le avisen cuando a esa
   bicicleta le toque la próxima mantención (`taller_entregada_pdf_v3`, con el mes

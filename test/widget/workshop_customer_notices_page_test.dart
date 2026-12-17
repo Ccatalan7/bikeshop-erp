@@ -226,6 +226,9 @@ void main() {
     // El presupuesto en dos toques (2026-12-02), en su v4, también se crea
     // desde aquí, aunque la preferida siga siendo la v2.
     expect(service.created, [
+      // Para cuándo llega un repuesto, y si se atrasó (20261218032000).
+      'taller_repuesto_pedido_v1',
+      'taller_repuesto_atraso_v1',
       'taller_presupuesto_pdf_v4',
       'taller_lista_v4',
       // El comprobante que pregunta por la próxima mantención, y ese aviso

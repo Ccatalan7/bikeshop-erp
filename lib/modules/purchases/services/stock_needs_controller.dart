@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../bikeshop/models/job_parts.dart';
+import '../../bikeshop/services/job_parts_service.dart';
 import '../models/stock_need.dart';
 import 'stock_needs_service.dart';
 
@@ -20,6 +22,25 @@ class StockOrderLine {
   double get net => buy.cost * quantity;
 }
 
+/// Un repuesto que espera un trabajo, en el pedido al proveedor que lo vende.
+@immutable
+class StockOrderJobLine {
+  const StockOrderJobLine({
+    required this.job,
+    required this.part,
+    required this.included,
+  });
+
+  final JobParts job;
+  final JobPart part;
+
+  /// Va en este pedido. Se puede sacar: quizá se compra en otra parte.
+  final bool included;
+
+  int get quantity => part.quantity.ceil();
+  double get net => (part.buy?.cost ?? 0) * quantity;
+}
+
 /// Lo que se le pide a un proveedor, armado de las necesidades.
 @immutable
 class StockOrder {
@@ -28,6 +49,7 @@ class StockOrder {
     required this.supplier,
     required this.lines,
     required this.extras,
+    this.jobs = const [],
     this.chatId,
   });
 
@@ -35,14 +57,43 @@ class StockOrder {
   final String supplier;
   final String? chatId;
 
-  /// Lo que va en el pedido.
+  /// Lo que esperan los trabajos. Va primero: hay una bicicleta detenida.
+  final List<StockOrderJobLine> jobs;
+
+  /// Lo que va en el pedido para tener.
   final List<StockOrderLine> lines;
 
   /// Lo que conviene sumar de paso: todavía alcanza, pero el flete se paga
   /// igual.
   final List<StockOrderLine> extras;
 
-  double get net => lines.fold(0, (sum, line) => sum + line.net);
+  Iterable<StockOrderJobLine> get _included =>
+      jobs.where((line) => line.included);
+
+  bool get isEmpty => lines.isEmpty && _included.isEmpty;
+  bool get isNotEmpty => !isEmpty;
+
+  double get net =>
+      lines.fold(0.0, (sum, line) => sum + line.net) +
+      _included.fold(0.0, (sum, line) => sum + line.net);
+
+  /// Cuántos de cada producto: lo de un trabajo y lo que es para tener se piden
+  /// juntos.
+  Map<String, int> get quantities {
+    final units = <String, int>{};
+    void add(String? productId, int quantity) {
+      if (productId == null) return;
+      units[productId] = (units[productId] ?? 0) + quantity;
+    }
+
+    for (final line in _included) {
+      add(line.part.productId, line.quantity);
+    }
+    for (final line in lines) {
+      add(line.buy.productId, line.quantity);
+    }
+    return units;
+  }
 
   /// El mensaje para el proveedor. Pregunta si lo tiene y cuánto es, que es
   /// como se hace cada pedido. Cada línea lleva «8 × …»: así la base reconoce
@@ -52,10 +103,21 @@ class StockOrder {
       '${greeting == null ? 'Hola' : 'Hola $greeting'}, '
       '¿me puede reservar esto, por favor?\n',
     );
-    for (final line in lines) {
-      final sku = line.buy.sku;
-      buffer.write('\n• ${line.quantity} × ${line.buy.name}'
+    final units = quantities;
+    final named = <String>{};
+    void add(String productId, String name, String? sku) {
+      if (!named.add(productId)) return;
+      buffer.write('\n• ${units[productId]} × $name'
           '${sku == null ? '' : ' ($sku)'}');
+    }
+
+    for (final line in _included) {
+      if (line.part.productId case final id?) {
+        add(id, line.part.name, line.part.sku);
+      }
+    }
+    for (final line in lines) {
+      add(line.buy.productId, line.buy.name, line.buy.sku);
     }
     buffer.write('\n\n¿Me confirma si lo tiene y el total? Gracias.');
     return buffer.toString();
@@ -65,10 +127,12 @@ class StockOrder {
 /// Lo que no puede faltar: la lista, lo que se decide de cada cosa y el pedido
 /// que se va armando. Las cantidades viven en la pantalla: nada se compra solo.
 class StockNeedsController extends ChangeNotifier {
-  StockNeedsController({StockNeedsService? service})
-      : _service = service ?? StockNeedsService();
+  StockNeedsController({StockNeedsService? service, JobPartsService? parts})
+      : _service = service ?? StockNeedsService(),
+        _parts = parts ?? JobPartsService.shared;
 
   final StockNeedsService _service;
+  final JobPartsService _parts;
 
   StockNeeds? _needs;
   Object? _error;
@@ -81,6 +145,9 @@ class StockNeedsController extends ChangeNotifier {
 
   /// Qué producto pedir, cuando alguien eligió otro.
   final Map<String, StockNeedBuy> _picked = {};
+
+  /// Los repuestos de trabajos que alguien sacó del pedido.
+  final Set<String> _left = {};
 
   List<StockNeed>? get needs => _needs?.needs;
 
@@ -98,7 +165,11 @@ class StockNeedsController extends ChangeNotifier {
 
   Future<void> _read() async {
     try {
+      // Lo que esperan los trabajos se lee junto; si no llega, el pedido es el de
+      // siempre.
+      final parts = _parts.load();
       final needs = await _service.load();
+      await parts;
       final before = {
         for (final need in _needs?.needs ?? const <StockNeed>[])
           need.key: need.asks.length,
@@ -147,8 +218,39 @@ class StockNeedsController extends ChangeNotifier {
   void toggle(StockNeed need) =>
       setQuantity(need, quantityOf(need) > 0 ? 0 : _proposed(need));
 
-  /// Los pedidos por proveedor: primero los que llevan algo y, entre ellos, el
-  /// más grande. Uno que sólo tiene cosas para sumar de paso va al final.
+  /// Saca del pedido un repuesto de un trabajo, o lo devuelve.
+  void toggleJob(StockOrderJobLine line) {
+    if (!_left.remove(line.part.id)) _left.add(line.part.id);
+    _notify();
+  }
+
+  /// Lo que esperan los trabajos y nadie ha pedido, por proveedor.
+  Map<String, List<StockOrderJobLine>> get _jobLines {
+    final bySupplier = <String, List<StockOrderJobLine>>{};
+    for (final job in _parts.jobs) {
+      for (final part in job.parts) {
+        final buy = part.buy;
+        if (part.step != JobPartStep.missing ||
+            part.productId == null ||
+            buy == null) {
+          continue;
+        }
+        bySupplier.putIfAbsent(buy.supplierId, () => []).add(StockOrderJobLine(
+              job: job,
+              part: part,
+              included: !_left.contains(part.id),
+            ));
+      }
+    }
+    for (final lines in bySupplier.values) {
+      lines.sort((a, b) => a.part.since.compareTo(b.part.since));
+    }
+    return bySupplier;
+  }
+
+  /// Los pedidos por proveedor: primero el que espera un trabajo, después los que
+  /// llevan algo y, entre ellos, el más grande. Uno que sólo tiene cosas para sumar
+  /// de paso va al final.
   List<StockOrder> get orders {
     final needs = _needs;
     if (needs == null) return const [];
@@ -163,27 +265,30 @@ class StockNeedsController extends ChangeNotifier {
     }
     StockOrderLine line(StockNeed need, int quantity) =>
         StockOrderLine(need: need, buy: buyOf(need)!, quantity: quantity);
+    final jobLines = _jobLines;
     final orders = [
-      for (final MapEntry(key: supplierId, value: members)
-          in bySupplier.entries)
+      for (final supplierId in {...jobLines.keys, ...bySupplier.keys})
         StockOrder(
           supplierId: supplierId,
           supplier: needs.supplier(supplierId)?.name ??
-              buyOf(members.first)?.supplier ??
+              jobLines[supplierId]?.first.part.buy?.supplier ??
+              buyOf(bySupplier[supplierId]!.first)?.supplier ??
               'Proveedor',
           chatId: needs.supplier(supplierId)?.chatId,
+          jobs: jobLines[supplierId] ?? const [],
           lines: [
-            for (final need in members)
+            for (final need in bySupplier[supplierId] ?? const <StockNeed>[])
               if (quantityOf(need) > 0) line(need, quantityOf(need)),
           ],
           extras: [
-            for (final need in members)
+            for (final need in bySupplier[supplierId] ?? const <StockNeed>[])
               if (quantityOf(need) <= 0) line(need, _proposed(need)),
           ],
         ),
     ];
     orders.sort((a, b) {
-      if (a.lines.isEmpty != b.lines.isEmpty) return a.lines.isEmpty ? 1 : -1;
+      if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+      if (a.jobs.isEmpty != b.jobs.isEmpty) return a.jobs.isEmpty ? 1 : -1;
       final byNet = b.net.compareTo(a.net);
       return byNet != 0 ? byNet : a.supplier.compareTo(b.supplier);
     });
@@ -236,7 +341,7 @@ class StockNeedsController extends ChangeNotifier {
     await _run(order.supplierId, () async {
       ids = await _service.ask(
         order.supplierId,
-        {for (final line in order.lines) line.buy.productId: line.quantity},
+        order.quantities,
         conversationId: inChat ? order.chatId : null,
       );
       if (!inChat) {

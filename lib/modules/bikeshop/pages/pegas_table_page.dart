@@ -43,6 +43,7 @@ import '../services/bikeshop_service.dart';
 import '../services/job_approval_service.dart';
 import '../services/job_next_step_service.dart';
 import '../services/job_quote_lines.dart';
+import '../services/job_parts_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../services/job_intake_service.dart';
 import '../widgets/job_approval_block.dart';
@@ -64,6 +65,7 @@ import '../services/workshop_jobs_load_coordinator.dart';
 import '../services/delivery_document_policy.dart';
 import '../models/bikeshop_models.dart';
 import '../models/customer_notice_reach.dart';
+import '../models/job_parts_copy.dart';
 import '../models/job_phase.dart';
 import '../models/job_review_finding.dart';
 import '../models/job_stage.dart';
@@ -85,8 +87,6 @@ import '../widgets/workshop_board_compact_view.dart';
 import '../widgets/workshop_mobile_bike_chooser.dart';
 import '../widgets/workshop_mobile_payment_workspace.dart';
 import '../widgets/workshop_status_filter_header.dart';
-import '../../purchases/models/intelligent_purchasing_models.dart';
-import '../../purchases/services/intelligent_purchasing_service.dart';
 import 'bike_form_dialog.dart';
 import 'mechanic_job_form_page.dart';
 import '../widgets/bike_fact_problems_snackbar.dart';
@@ -358,7 +358,6 @@ class _PegasTablePageState extends State<PegasTablePage>
   late JobStatusService _jobStatusService;
   late SalesService _salesService;
   late AIAssistantContextService _aiAssistantContextService;
-  late IntelligentPurchasingService _intelligentPurchasingService;
   final Object _aiAssistantContextOwner = Object();
   final TenantService _tenantService = TenantService();
 
@@ -383,7 +382,6 @@ class _PegasTablePageState extends State<PegasTablePage>
   Map<String, List<MechanicJobItem>> _jobItemsMap = {};
   Map<String, String> _productImages = {};
   Map<String, List<MechanicJobBike>> _jobBikesMap = {}; // Multi-bike support
-  Map<String, JobSupplyAttention> _supplyAttentionByJob = const {};
 
   /// La aprobación vigente de cada trabajo (B1.4): sale de
   /// `mechanic_job_approvals` en la misma tanda que los trabajos.
@@ -533,7 +531,6 @@ class _PegasTablePageState extends State<PegasTablePage>
     _customerService = Provider.of<CustomerService>(context, listen: false);
     _jobStatusService = Provider.of<JobStatusService>(context, listen: false);
     _salesService = Provider.of<SalesService>(context, listen: false);
-    _intelligentPurchasingService = IntelligentPurchasingService();
     _aiAssistantContextService =
         Provider.of<AIAssistantContextService>(context, listen: false);
     _ganttHorizontalScrollController.addListener(_rememberGanttScroll);
@@ -547,6 +544,9 @@ class _PegasTablePageState extends State<PegasTablePage>
     _bikeshopService.addListener(_onBikeshopServiceChanged);
     JobNextStepService.shared.addListener(_onNextStepsChanged);
     JobQuoteVersionsService.shared.addListener(_onNextStepsChanged);
+    JobPartsService.shared
+      ..addListener(_onNextStepsChanged)
+      ..moved.addListener(_onJobsMovedByParts);
     // «Recibir» (flujo del trabajo, bloque 3): con el interruptor prendido,
     // «Nuevo trabajo» no pregunta el tipo; lo dice «Deja» en el alta.
     JobIntakeService.shared.addListener(_onNextStepsChanged);
@@ -949,6 +949,9 @@ class _PegasTablePageState extends State<PegasTablePage>
     _bikeshopService.removeListener(_onBikeshopServiceChanged);
     JobNextStepService.shared.removeListener(_onNextStepsChanged);
     JobQuoteVersionsService.shared.removeListener(_onNextStepsChanged);
+    JobPartsService.shared
+      ..removeListener(_onNextStepsChanged)
+      ..moved.removeListener(_onJobsMovedByParts);
     JobIntakeService.shared.removeListener(_onNextStepsChanged);
     // A response that arrives after the page is gone owns nothing.
     _jobsLoadCoordinator.dispose();
@@ -1357,17 +1360,14 @@ class _PegasTablePageState extends State<PegasTablePage>
       final jobBikesMap = results[4] as Map<String, List<MechanicJobBike>>;
       final companionResults = await Future.wait<Object>([
         _loadCompactJobItemSummaries(jobs),
-        _loadJobSupplyAttentionSummaries(jobs),
         _loadPendingWarrantyOutcomes(),
         _loadJobApprovals(),
       ]);
       final jobItemsMap =
           companionResults[0] as Map<String, List<MechanicJobItem>>;
-      final supplyAttentionByJob =
-          companionResults[1] as Map<String, JobSupplyAttention>;
       final pendingWarrantyOutcomes =
-          companionResults[2] as Map<String, WarrantyOutcome>;
-      final approvalsByJob = companionResults[3] as Map<String, JobApproval>;
+          companionResults[1] as Map<String, WarrantyOutcome>;
+      final approvalsByJob = companionResults[2] as Map<String, JobApproval>;
 
       final customerMap = _buildCustomerMap(customers);
       final bikeMap = _buildBikeMap(bikes);
@@ -1387,13 +1387,15 @@ class _PegasTablePageState extends State<PegasTablePage>
           _invoices = invoiceMap;
           _jobBikesMap = jobBikesMap;
           _jobItemsMap = jobItemsMap;
-          _supplyAttentionByJob = supplyAttentionByJob;
           _pendingWarrantyOutcomes = pendingWarrantyOutcomes;
           _approvalsByJob = approvalsByJob;
           _isLoading = false;
         });
         _applyFiltersAndSort();
         _openInitialJobOnce();
+        // En qué va el repuesto que espera cada uno: una lectura para toda la
+        // tabla, aparte por lo mismo.
+        unawaited(JobPartsService.shared.load());
         // Las versiones del presupuesto de los que esperan el sí (flujo del
         // trabajo, bloque 2), en una lectura aparte: si no llega, la línea
         // dice lo de siempre.
@@ -1655,80 +1657,20 @@ class _PegasTablePageState extends State<PegasTablePage>
     return Icons.pending_actions_outlined;
   }
 
-  Future<Map<String, JobSupplyAttention>> _loadJobSupplyAttentionSummaries(
-    List<MechanicJob> jobs,
-  ) async {
-    try {
-      return await _intelligentPurchasingService.fetchJobSupplyAttention(
-        jobs.map((job) => job.id).whereType<String>(),
-      );
-    } catch (error) {
-      debugPrint('Could not load job supply attention: $error');
-      return const {};
-    }
+  /// En qué va lo que espera el trabajo. Una bici que ya se está arreglando no
+  /// dice que lo suyo llegó.
+  JobPartsLine? _partsLineFor(MechanicJob job) {
+    final code = job.customStatus?.code.toUpperCase();
+    return jobPartsLine(
+      JobPartsService.shared.forJob(job.id),
+      now: DateTime.now().toUtc(),
+      inQueue: code == 'COMENZAR' || code == 'ESPERANDO_REPUESTOS',
+    );
   }
 
-  void _setSupplyAttentionCapability(
-    MechanicJob job,
-    JobStatusCustom status,
-  ) {
-    final jobId = job.id;
-    if (!mounted || jobId == null) return;
-    final current = _supplyAttentionByJob[jobId];
-    final active = current?.activeNeedCount ?? 0;
-    setState(() {
-      _supplyAttentionByJob = {
-        ..._supplyAttentionByJob,
-        jobId: JobSupplyAttention(
-          jobId: jobId,
-          promptsSupplyNeedCapture: status.promptsSupplyNeedCapture,
-          activeNeedCount: active,
-          unresolvedIdentityCount: current?.unresolvedIdentityCount ?? 0,
-          requiresCapture: status.promptsSupplyNeedCapture && active == 0,
-          latestNeedUpdatedAt: current?.latestNeedUpdatedAt,
-        ),
-      };
-    });
-  }
-
-  void _recordSupplyNeedCreated(MechanicJob job, SupplyNeed need) {
-    final jobId = job.id;
-    if (!mounted || jobId == null) return;
-    final current = _supplyAttentionByJob[jobId];
-    setState(() {
-      _supplyAttentionByJob = {
-        ..._supplyAttentionByJob,
-        jobId: JobSupplyAttention(
-          jobId: jobId,
-          promptsSupplyNeedCapture: current?.promptsSupplyNeedCapture ??
-              job.customStatus?.promptsSupplyNeedCapture == true,
-          activeNeedCount: (current?.activeNeedCount ?? 0) + 1,
-          unresolvedIdentityCount: (current?.unresolvedIdentityCount ?? 0) +
-              (need.hasConfirmedProduct ? 0 : 1),
-          requiresCapture: false,
-          latestNeedUpdatedAt: need.updatedAt,
-        ),
-      };
-    });
-  }
-
-  Future<void> _refreshSupplyAttention(String? jobId) async {
-    if (jobId == null) return;
-    try {
-      final result =
-          await _intelligentPurchasingService.fetchJobSupplyAttention([jobId]);
-      final attention = result[jobId];
-      if (!mounted || attention == null) return;
-      setState(() {
-        _supplyAttentionByJob = {
-          ..._supplyAttentionByJob,
-          jobId: attention,
-        };
-      });
-    } catch (error) {
-      debugPrint('Could not refresh job supply attention: $error');
-    }
-  }
+  /// Los que la base pasó a REPUESTOS, o devolvió a la fila.
+  void _onJobsMovedByParts() =>
+      _bikeshopService.rereadJobs(JobPartsService.shared.moved.value);
 
   Future<List<Invoice>> _loadInvoices({
     bool forceRefresh = false,
@@ -6115,16 +6057,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     String? metaText;
     JobReviewFinding? reviewFinding;
     VoidCallback? onTap;
-    final supplyAttention =
-        job.id == null ? null : _supplyAttentionByJob[job.id!];
-    final activeSupplyNeeds = supplyAttention?.activeNeedCount ?? 0;
-    final supplyMetaText = activeSupplyNeeds > 0
-        ? activeSupplyNeeds == 1
-            ? '1 repuesto registrado'
-            : '$activeSupplyNeeds repuestos registrados'
-        : supplyAttention?.requiresCapture == true
-            ? 'Repuestos sin definir'
-            : null;
+    JobPartsLine? partsLine;
 
     if (job.deletedAt != null) {
       label = 'Eliminado';
@@ -6151,8 +6084,9 @@ class _PegasTablePageState extends State<PegasTablePage>
       label = job.statusDisplayName;
       color = _operationalStatusColor(job);
       reviewFinding = _reviewFindingFor(job);
+      partsLine = reviewFinding == null ? _partsLineFor(job) : null;
       metaText = reviewFinding?.label ??
-          supplyMetaText ??
+          partsLine?.text ??
           _approvalMetaFor(job) ??
           (job.isServiceBudget
               ? job.proposalStatusDisplayName
@@ -6164,11 +6098,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         toBeginningOfSentenceCase(label.trim().toLowerCase());
     final age = job.isStandaloneQuotation
         ? null
-        : _formatMobileRelativeTime(
-            activeSupplyNeeds > 0
-                ? supplyAttention?.latestNeedUpdatedAt ?? job.statusUpdatedAt
-                : job.statusUpdatedAt,
-          );
+        : _formatMobileRelativeTime(job.statusUpdatedAt);
     final theme = Theme.of(context);
 
     return Semantics(
@@ -8315,24 +8245,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         final approvalMeta = _approvalMetaFor(job);
         final proposalMeta = approvalMeta ??
             (job.isServiceBudget ? job.proposalStatusDisplayName : null);
-        final supplyAttention =
-            job.id == null ? null : _supplyAttentionByJob[job.id!];
-        final requiresSupplyCapture = supplyAttention?.requiresCapture == true;
-        final activeSupplyNeedCount = supplyAttention?.activeNeedCount ?? 0;
-        final unresolvedSupplyNeedCount =
-            supplyAttention?.unresolvedIdentityCount ?? 0;
-        final supplyMetaText = activeSupplyNeedCount > 0
-            ? activeSupplyNeedCount == 1
-                ? unresolvedSupplyNeedCount > 0
-                    ? '1 repuesto · identificar'
-                    : '1 repuesto registrado'
-                : unresolvedSupplyNeedCount > 0
-                    ? '$activeSupplyNeedCount repuestos · '
-                        '$unresolvedSupplyNeedCount por identificar'
-                    : '$activeSupplyNeedCount repuestos registrados'
-            : requiresSupplyCapture
-                ? 'Repuestos sin definir'
-                : null;
+        final partsLine = reviewFinding == null ? _partsLineFor(job) : null;
         return LayoutBuilder(
           builder: (context, constraints) {
             final chipWidth = _statusChipWidth(constraints);
@@ -8346,40 +8259,31 @@ class _PegasTablePageState extends State<PegasTablePage>
                 builder: (chipContext) => _buildStatusBadge(
                   label: statusName,
                   accentColor: statusColor,
-                  timestamp: job.isStandaloneQuotation
-                      ? null
-                      : activeSupplyNeedCount > 0
-                          ? supplyAttention?.latestNeedUpdatedAt ??
-                              statusUpdatedAt
-                          : statusUpdatedAt,
+                  timestamp: job.isStandaloneQuotation ? null : statusUpdatedAt,
                   metaText: reviewFinding?.label ??
-                      supplyMetaText ??
+                      partsLine?.text ??
                       proposalMeta ??
                       _serviceWarrantyMeta(job),
                   metaIcon: reviewFinding != null
                       ? Icons.error_outline_rounded
-                      : supplyMetaText != null
+                      : partsLine != null
                           ? Icons.inventory_2_outlined
                           : approvalMeta != null
                               ? _approvalMetaIcon(job)
                               : proposalMeta == null
                                   ? Icons.shield_outlined
                                   : Icons.request_quote_outlined,
-                  metaColor: reviewFinding == null
-                      ? null
-                      : VinabikeThemeRoles.of(context).danger.accent,
+                  metaColor: reviewFinding != null
+                      ? VinabikeThemeRoles.of(context).danger.accent
+                      : partsLine == null
+                          ? null
+                          : jobPartsInk(context, partsLine.tone),
                   onTap: job.isSaleWorkflow
                       ? null
                       : () => _showStatusMenu(job, anchorContext: chipContext),
                   maxWidth: chipWidth,
-                  tooltip: supplyMetaText == null
-                      ? null
-                      : activeSupplyNeedCount == 0
-                          ? 'Esperando repuestos: todavía no se registró qué falta.'
-                          : '$activeSupplyNeedCount necesidad(es) vinculada(s) '
-                              'a este trabajo; $unresolvedSupplyNeedCount '
-                              'pendiente(s) de identificar. Abre para ver, '
-                              'editar o continuar en Compras.',
+                  // Lo que no cabe en la columna.
+                  tooltip: partsLine?.text,
                 ),
               ),
             );
@@ -11810,7 +11714,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         onChanged: () => unawaited(_loadData(surfaceErrors: false)),
         onMissingPart: (updated) => _showStatusMenu(
           updated,
-          initiallyCapturingSupplyNeed: true,
+          startsWithParts: true,
         ),
       );
     } finally {
@@ -11822,7 +11726,7 @@ class _PegasTablePageState extends State<PegasTablePage>
   void _showStatusMenu(
     MechanicJob job, {
     BuildContext? anchorContext,
-    bool initiallyCapturingSupplyNeed = false,
+    bool startsWithParts = false,
   }) {
     if (job.isSaleWorkflow) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -11850,7 +11754,7 @@ class _PegasTablePageState extends State<PegasTablePage>
           job,
           popoverContext,
           asPopover: true,
-          initiallyCapturingSupplyNeed: initiallyCapturingSupplyNeed,
+          startsWithParts: startsWithParts,
         ),
       );
       return;
@@ -11861,7 +11765,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       builder: (dialogContext) => _buildStatusManager(
         job,
         dialogContext,
-        initiallyCapturingSupplyNeed: initiallyCapturingSupplyNeed,
+        startsWithParts: startsWithParts,
       ),
     );
   }
@@ -11870,15 +11774,14 @@ class _PegasTablePageState extends State<PegasTablePage>
     MechanicJob job,
     BuildContext hostContext, {
     bool asPopover = false,
-    bool initiallyCapturingSupplyNeed = false,
+    bool startsWithParts = false,
   }) {
     final dialogContext = hostContext;
     return JobStatusManager(
       asPopover: asPopover,
-      initiallyCapturingSupplyNeed: initiallyCapturingSupplyNeed,
+      startsWithParts: startsWithParts,
       job: job,
       jobBikes: _jobBikesMap[job.id] ?? const <MechanicJobBike>[],
-      supplyAttention: job.id == null ? null : _supplyAttentionByJob[job.id!],
       jobStatusService: _jobStatusService,
       warrantyPaymentReviewRequired: _hasWarrantyPaymentEvidence(job),
       pendingWarrantyOutcome:
@@ -11901,22 +11804,6 @@ class _PegasTablePageState extends State<PegasTablePage>
       onSendQuote: () {
         Navigator.pop(dialogContext);
         unawaited(_sendJobQuote(job));
-      },
-      onSupplyNeedCreated: (need) => _recordSupplyNeedCreated(job, need),
-      onSupplyNeedUpdated: (need) {
-        unawaited(_refreshSupplyAttention(job.id));
-      },
-      onSupplyNeedResolve: (needId) {
-        Navigator.pop(dialogContext);
-        if (!mounted) return;
-        final route = Uri(
-          path: '/purchases/assistant',
-          queryParameters: {
-            'need': needId,
-            if (job.id != null) 'job': job.id!,
-          },
-        ).toString();
-        context.push(route);
       },
       onWarrantyOutcomeSelected: (outcome) async {
         Navigator.pop(dialogContext);
@@ -12564,10 +12451,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     BuildContext? statusManagerContext,
   }) async {
     if (job.id == null || newStatus.id == null) return false;
-    if (newStatus.id == job.statusId) {
-      _setSupplyAttentionCapability(job, newStatus);
-      return true;
-    }
+    if (newStatus.id == job.statusId) return true;
     _startLocalOperation();
     try {
       final change = await _bikeshopService.changeJobStatus(
@@ -12581,7 +12465,8 @@ class _PegasTablePageState extends State<PegasTablePage>
       );
       final updatedJob = change.job;
       _applyAuthoritativeJobUpdate(updatedJob);
-      _setSupplyAttentionCapability(updatedJob, newStatus);
+      // Un repuesto que faltaba, o que se puso, cambia con el estado.
+      unawaited(JobPartsService.shared.loadJob(job.id!));
 
       if (mounted) {
         showJobStatusChangedSnackBar(
@@ -12650,8 +12535,8 @@ class _PegasTablePageState extends State<PegasTablePage>
             showBikeFactProblems(context, problems),
       );
       _applyAuthoritativeJobUpdate(undone.job);
-      if (previous != null) {
-        _setSupplyAttentionCapability(undone.job, previous);
+      if (undone.job.id case final jobId?) {
+        unawaited(JobPartsService.shared.loadJob(jobId));
       }
       if (mounted && previous != null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -12683,28 +12568,12 @@ class _PegasTablePageState extends State<PegasTablePage>
       builder: (dialogContext) => JobStatusManager(
         job: job,
         jobBikes: _jobBikesMap[job.id] ?? const <MechanicJobBike>[],
-        supplyAttention: job.id == null ? null : _supplyAttentionByJob[job.id!],
         jobStatusService: _jobStatusService,
         currentStatusId: jobBike.statusId,
         onStatusSelected: (status, _) =>
             _updateJobBikeToCustomStatus(job, jobBike, status),
         asksStageMoveReason: false,
-        initialSupplyJobBikeId: jobBike.id,
-        onSupplyNeedCreated: (need) => _recordSupplyNeedCreated(job, need),
-        onSupplyNeedUpdated: (_) => unawaited(_refreshSupplyAttention(job.id)),
-        onSupplyNeedResolve: (needId) {
-          Navigator.pop(dialogContext);
-          if (!mounted) return;
-          context.push(
-            Uri(
-              path: '/purchases/assistant',
-              queryParameters: {
-                'need': needId,
-                if (job.id != null) 'job': job.id!,
-              },
-            ).toString(),
-          );
-        },
+        jobBikeId: jobBike.id,
       ),
     );
   }
@@ -14205,7 +14074,7 @@ class _PegasTablePageState extends State<PegasTablePage>
               orElse: () => job,
             ) ??
         job;
-    _showStatusMenu(updated, initiallyCapturingSupplyNeed: true);
+    _showStatusMenu(updated, startsWithParts: true);
     return true;
   }
 

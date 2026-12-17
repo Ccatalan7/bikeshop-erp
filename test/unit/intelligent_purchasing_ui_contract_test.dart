@@ -11,9 +11,7 @@ void main() {
   late String jobs;
   late String calendar;
   late String statusesPage;
-  late String jobNeeds;
-  late String needCapture;
-  late String supplyModels;
+  late String partsPanel;
   late String routes;
   late String menu;
   late String purchaseForm;
@@ -53,14 +51,8 @@ void main() {
     statusesPage = File(
       'lib/modules/bikeshop/pages/job_statuses_page.dart',
     ).readAsStringSync();
-    jobNeeds = File(
-      'lib/modules/bikeshop/widgets/job_supply_needs_panel.dart',
-    ).readAsStringSync();
-    needCapture = File(
-      'lib/modules/bikeshop/widgets/supply_need_capture_panel.dart',
-    ).readAsStringSync();
-    supplyModels = File(
-      'lib/modules/purchases/models/intelligent_purchasing_models.dart',
+    partsPanel = File(
+      'lib/modules/bikeshop/widgets/job_parts_panel.dart',
     ).readAsStringSync();
     routes = File('lib/shared/routes/app_router.dart').readAsStringSync();
     menu = File('lib/shared/widgets/main_layout.dart').readAsStringSync();
@@ -191,28 +183,22 @@ void main() {
     );
   });
 
-  test('jobs status morphs only through the semantic capability flag', () {
+  test('un estado pide el repuesto por su marca, no por su nombre', () {
     expect(jobs, contains('status.promptsSupplyNeedCapture'));
-    expect(jobs, contains('JobSupplyNeedsPanel('));
-    expect(jobs, contains("ValueKey('supply-need-back-to-statuses')"));
-    expect(jobs, contains("semanticLabel: 'Volver a estados'"));
-    expect(jobs, contains('_supplyCaptureHasOpened'));
-    expect(jobs, contains('Offstage('));
-    expect(jobs, contains("'Repuestos sin definir'"));
+    expect(jobs, contains('JobPartsPanel('));
     // Desde B4.2 el interruptor se edita en «Estados personalizados», con el
     // resto del estado: el menú sólo elige.
     expect(statusesPage, contains("'Solicitar captura de repuestos'"));
     expect(statusesPage,
         contains('promptsSupplyNeedCapture: promptsSupplyNeedCapture'));
-    expect(jobs, contains('final succeeded = await widget.onStatusSelected'));
     final selectStatus = jobs.substring(
       jobs.indexOf('Future<void> _selectStatus'),
-      jobs.indexOf('Widget _buildSupplyTraceEntry('),
+      jobs.indexOf('Widget? _buildPartsEntry('),
     );
     expect(
       selectStatus.indexOf('final succeeded = await widget.onStatusSelected'),
-      lessThan(selectStatus.indexOf('_openSupplyPanel(create: true)')),
-      reason: 'The form may appear only after a confirmed status transition.',
+      lessThan(selectStatus.indexOf('_showsParts = true')),
+      reason: 'Se pregunta cuál falta sólo si el estado de verdad cambió.',
     );
     expect(
       jobs,
@@ -221,31 +207,12 @@ void main() {
     );
   });
 
-  test('Jobs keeps a visible editable trace into canonical purchasing', () {
-    expect(jobs, contains("ValueKey('workshop-supply-trace-entry')"));
-    expect(jobs, contains("'1 repuesto registrado'"));
-    expect(jobs, contains('onSupplyNeedCreated'));
-    expect(jobNeeds, contains('fetchJobNeeds(jobId)'));
-    expect(jobNeeds, contains("ValueKey('workshop-supply-need-"));
-    expect(jobNeeds, contains("tooltip: 'Abrir en Asistente de Compras'"));
-    expect(jobNeeds, contains('need.createdAt.toLocal()'));
-    expect(needCapture, contains("label: 'Aplicar en'"));
-    expect(
-      needCapture,
-      contains("ValueKey('workshop-supply-automatic-scope')"),
-    );
-    expect(needCapture, contains('if (linkedBikes.length <= 1)'));
-    expect(needCapture, contains('autoFocus: false'));
-    expect(needCapture, contains('_willDiscardCatalogIdentity'));
-    expect(needCapture, contains('return null;'));
-    expect(needCapture, contains('_service.updateWorkshopNeed('));
-    expect(jobNeeds, contains('initialJobBikeId'));
-    expect(jobs, contains('initialSupplyJobBikeId: jobBike.id'));
+  test('un repuesto sin proveedor conocido llega al asistente de compras', () {
+    expect(partsPanel, contains("path: '/purchases/assistant'"));
+    expect(partsPanel, contains("'need': parts.first.id, 'job': job.jobId"));
     expect(calendar, contains('onStatusChangeRequested'));
     expect(
         jobs, contains('onStatusChangeRequested: _changeStatusFromCalendar'));
-    expect(supplyService, contains("'update_workshop_supply_need_v1'"));
-    expect(supplyModels, contains("json['requires_supply_definition']"));
     expect(
       routes,
       contains("initialNeedId: state.uri.queryParameters['need']"),

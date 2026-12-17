@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import '../../bikeshop/models/job_parts.dart' show JobParts;
+import '../../bikeshop/models/job_parts_copy.dart' show jobPartDay;
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
 import '../services/stock_needs_controller.dart';
@@ -16,6 +18,7 @@ class StockOrderPanel extends StatelessWidget {
     required this.orders,
     required this.isBusy,
     required this.onQuantity,
+    required this.onJob,
     required this.onWrite,
     required this.onOrdered,
     this.showTitle = true,
@@ -25,6 +28,9 @@ class StockOrderPanel extends StatelessWidget {
   final List<StockOrder> orders;
   final bool Function(String supplierId) isBusy;
   final void Function(StockNeed need, int quantity) onQuantity;
+
+  /// Saca del pedido lo que espera un trabajo, o lo devuelve.
+  final ValueChanged<StockOrderJobLine> onJob;
 
   /// Deja el pedido escrito en el chat del proveedor.
   final ValueChanged<StockOrder> onWrite;
@@ -85,6 +91,7 @@ class StockOrderPanel extends StatelessWidget {
             order: order,
             busy: isBusy(order.supplierId),
             onQuantity: onQuantity,
+            onJob: onJob,
             onWrite: () => onWrite(order),
             onOrdered: () => onOrdered(order),
           ),
@@ -130,15 +137,18 @@ class StockSupplierOrder extends StatelessWidget {
     required this.order,
     required this.busy,
     required this.onQuantity,
+    required this.onJob,
     required this.onWrite,
     required this.onOrdered,
     this.inset = 22,
     this.showsExtras = true,
+    this.titled = true,
   });
 
   final StockOrder order;
   final bool busy;
   final void Function(StockNeed need, int quantity) onQuantity;
+  final ValueChanged<StockOrderJobLine> onJob;
   final VoidCallback onWrite;
   final VoidCallback onOrdered;
 
@@ -148,6 +158,9 @@ class StockSupplierOrder extends StatelessWidget {
   /// Lo que conviene sumar de paso.
   final bool showsExtras;
 
+  /// Dice a quién va. Dentro de una superficie que ya lo dice, sobra.
+  final bool titled;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -156,41 +169,66 @@ class StockSupplierOrder extends StatelessWidget {
     final hasChat = order.chatId != null;
     final extras = showsExtras ? order.extras : const <StockOrderLine>[];
     return Container(
-      padding: EdgeInsets.fromLTRB(inset, 14, inset, 16),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: roles.hairline)),
-      ),
+      padding: EdgeInsets.fromLTRB(inset, titled ? 14 : 0, inset, 16),
+      decoration: titled
+          ? BoxDecoration(
+              border: Border(top: BorderSide(color: roles.hairline)),
+            )
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  order.supplier,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
+          if (titled) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    order.supplier,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
                   ),
                 ),
+                if (order.isEmpty)
+                  Text(
+                    'Nada urgente',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  StockNet(order.net, size: 14),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
+          if (order.jobs.isNotEmpty) ...[
+            _Part(title: 'Para trabajos', count: order.jobs.length),
+            for (final line in order.jobs)
+              _OrderLine(
+                title: stockProductName(line.part.name),
+                detail: stockOrderJobDetail(line.job, line.part.since),
+                net: line.net,
+                faded: !line.included,
+                lead: StockOrderPill(
+                  quantity: line.quantity,
+                  selected: line.included,
+                  label: line.part.name,
+                  touch: touch,
+                  onPressed: () => onJob(line),
+                ),
               ),
-              if (order.lines.isEmpty)
-                Text(
-                  'Nada urgente',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                )
-              else
-                StockNet(order.net, size: 14),
-            ],
-          ),
-          const SizedBox(height: 4),
+            if (order.lines.isNotEmpty)
+              _Part(title: 'Para tener', count: order.lines.length),
+          ],
           for (final line in order.lines)
             _OrderLine(
-              line: line,
+              title: line.need.label,
+              detail: stockProductName(line.buy.name),
+              net: line.net,
               lead: StockStepper(
                 value: line.quantity,
                 label: line.need.label,
@@ -198,21 +236,13 @@ class StockSupplierOrder extends StatelessWidget {
                 onChanged: (value) => onQuantity(line.need, value),
               ),
             ),
-          if (extras.isNotEmpty && order.lines.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                'Para sumar de paso',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
+          if (extras.isNotEmpty && order.isNotEmpty)
+            const _Part(title: 'Para sumar de paso'),
           for (final line in extras)
             _OrderLine(
-              line: line,
+              title: line.need.label,
+              detail: stockProductName(line.buy.name),
+              net: line.net,
               lead: StockOrderPill(
                 quantity: line.quantity,
                 selected: false,
@@ -221,8 +251,27 @@ class StockSupplierOrder extends StatelessWidget {
                 onPressed: () => onQuantity(line.need, line.quantity),
               ),
             ),
-          if (order.lines.isNotEmpty) ...[
+          if (order.isNotEmpty) ...[
             const SizedBox(height: 14),
+            if (!titled)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Total',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    StockNet(order.net, size: 15),
+                  ],
+                ),
+              ),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -249,15 +298,59 @@ class StockSupplierOrder extends StatelessWidget {
   }
 }
 
-class _OrderLine extends StatelessWidget {
-  const _OrderLine({required this.line, required this.lead});
+/// `Héctor · desde el lun 7`.
+String stockOrderJobDetail(JobParts job, DateTime since, {DateTime? now}) => [
+      job.who ?? job.number ?? 'Un trabajo',
+      'desde ${jobPartDay(since, now: now ?? DateTime.now().toUtc())}',
+    ].join(' · ');
 
-  final StockOrderLine line;
+/// Una parte del pedido: lo de los trabajos, lo que es para tener.
+class _Part extends StatelessWidget {
+  const _Part({required this.title, this.count});
+
+  final String title;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: style)),
+          if (count != null) Text('$count', style: style),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderLine extends StatelessWidget {
+  const _OrderLine({
+    required this.title,
+    required this.detail,
+    required this.net,
+    required this.lead,
+    this.faded = false,
+  });
+
+  final String title;
+  final String detail;
+  final double net;
   final Widget lead;
+
+  /// Se sacó del pedido.
+  final bool faded;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final ink = faded ? scheme.onSurfaceVariant : scheme.onSurface;
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Row(
@@ -279,17 +372,17 @@ class _OrderLine extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  line.need.label,
+                  title,
                   style: TextStyle(
                     fontSize: 13.6,
                     height: 1.25,
                     fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
+                    color: ink,
                   ),
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  stockProductName(line.buy.name),
+                  detail,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -301,15 +394,16 @@ class _OrderLine extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Text(
-            jobStepMoney(line.net),
-            style: TextStyle(
-              fontSize: 13.4,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          if (net > 0)
+            Text(
+              jobStepMoney(net),
+              style: TextStyle(
+                fontSize: 13.4,
+                fontWeight: FontWeight.w600,
+                color: ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-          ),
         ],
       ),
     );

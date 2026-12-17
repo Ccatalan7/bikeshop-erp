@@ -312,11 +312,11 @@ set local session_replication_role = replica;
 update public.products set inventory_qty = 1, stock_quantity = 1 where id = '5e7e0000-0000-4000-8000-000000000101';
 set local session_replication_role = origin;
 select is((select string_agg(i.value->>'kind', ',' order by i.value->>'kind') from jsonb_array_elements(public.agent_today_v1()->'items') i
-            where i.value->>'kind' like 'stock%'), 'stock_buy,stock_check,stock_short', 'sin dueño elegido, todo el equipo ve lo que falta pedir');
+            where i.value->>'kind' like 'stock%' and i.value->>'kind' <> 'stock_count'), 'stock_buy,stock_check,stock_short', 'sin dueño elegido, todo el equipo ve lo que falta pedir');
 insert into public.company_settings (tenant_id, key, value) values
   ('5e7e0000-0000-4000-8000-000000000001', 'agent_today_owner', '5e7e0000-0000-4000-8000-000000000092');
 select is((select string_agg(i.value->>'kind', ',' order by i.value->>'kind') from jsonb_array_elements(public.agent_today_v1()->'items') i
-            where i.value->>'kind' like 'stock%'), 'stock_check,stock_short', 'con dueña elegida, el taller no ve la compra');
+            where i.value->>'kind' like 'stock%' and i.value->>'kind' <> 'stock_count'), 'stock_check,stock_short', 'con dueña elegida, el taller no ve la compra');
 select public.stock_need_check_v1('piola:freno', 'plenty');
 select is((select count(*)::integer from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001', null, now())
             where kind = 'stock_check'), 0, 'mirado todo, no se pide de nuevo esta semana');

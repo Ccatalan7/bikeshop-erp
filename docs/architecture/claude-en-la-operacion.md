@@ -235,6 +235,14 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
+- 2026-12-18 · El repuesto de cada trabajo (`20261218030000`,
+  `job-parts-contract.md`). La tarjeta de estado dice en qué va («6 días sin pedir»,
+  «llega el vie 27», «ya llegó») y al tocarla se ve el recorrido con sus fechas, se pide
+  y se le avisa al cliente. Nadie lo anota. El pedido a un proveedor parte por lo que
+  esperan los trabajos, «Hoy» dice qué falta pedir y quién espera cada caja, y Claude lo
+  sabe al contestar en el chat y en el asistente (`20261218033000`). Los dos avisos al
+  cliente, para cuándo llega y si se atrasó (`20261218032000`), nacen apagados hasta que el
+  dueño apruebe los textos. Falta el plazo en el presupuesto.
 - 2026-12-17 · Que alguien nuevo pueda, primera parte: «Llegó la caja»
   (`20261218020000`, `supplier-box-contract.md`). Se marca lo que sale de la caja y
   entra de una vez la compra, su pago, la recepción y el stock. Falta: leer la factura

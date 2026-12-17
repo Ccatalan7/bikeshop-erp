@@ -1561,7 +1561,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "search_workshop_jobs",
-      "Consulta trabajos autorizados combinando texto opcional, horizonte, estado y prioridad. La identidad relacional incluye cliente, todas las bicicletas y la factura vinculada; úsala para resolver primero el trabajo exacto antes de cualquier acción.",
+      "Consulta trabajos autorizados combinando texto opcional, horizonte, estado y prioridad. La identidad relacional incluye cliente, todas las bicicletas y la factura vinculada; úsala para resolver primero el trabajo exacto antes de cualquier acción. `waitingFor` dice qué repuesto espera cada uno y en qué va —por pedir, a quién se pidió, cuándo llega, si se atrasó o si ya está— y qué fecha se le dijo al cliente; null si no espera nada.",
       workshopQuerySchema,
       operationalRead,
     ),

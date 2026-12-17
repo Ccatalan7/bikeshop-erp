@@ -223,7 +223,8 @@ sombra apruebe.
 - Las reglas contables (B5.1 y B5.2) se encendieron el 2026-12-15 en el bloque
   4 del flujo del trabajo (`docs/architecture/flujo-del-trabajo.md`), con su
   ensayo contra los cuadres. La regla de las etapas (B4.1) y la espera por repuesto
-  (B6.4) siguen en sombra: su revisión queda pendiente.
+  (B6.4) siguen en sombra: su revisión queda pendiente. La de repuestos se rehízo
+  el 2026-12-18 (`job-parts-contract.md`).
 
 B3.3 cerró el 2026-12-09. Su base y sus funciones están en producción desde
 las 08:09, y la app salió en la 1.0.92. Sus dos plantillas y las tres de la
@@ -592,7 +593,10 @@ etapa 6, que mandó Claude, las aprobó Meta ese día como Utilidad (leído a la
     cambio (la copia no trae los feriados);
   - volver atrás: `rollback_20261207200000_ready_notice_at_terminado.sql`
     (las tres funciones tal como estaban).
-- 2026-12-07 · B6.4, en la base:
+- 2026-12-07 · B6.4, en la base (la pausa por repuesto se reemplazó el
+  2026-12-18 por el seguimiento de cada repuesto, `job-parts-contract.md`: se
+  retiraron sus disparadores y sus funciones; quedan el interruptor y
+  `mechanic_job_parts_waits`):
   - la pausa y la vuelta por repuesto, en sombra
     (`20261207210000_job_parts_wait_shadow.sql`): `mechanic_job_parts_waits`
     anota cuándo un trabajo que aparta sus repuestos se pausaría porque
