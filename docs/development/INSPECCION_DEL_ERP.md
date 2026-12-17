@@ -802,3 +802,83 @@ Propuestas:
 2. **Que el asistente diga desde cuándo no se registra un depósito de la
    máquina** cuando se le pregunta por la plata. Nace de los casi tres meses
    sin uno.
+
+### 2026-12-17 · Inicio contra los datos (tarea nocturna)
+
+Medido desde las 02:41 de Chile. Se llamaron las lecturas de los cuatro
+paneles de Inicio con una cuenta del taller y se compararon con el libro, la
+tabla de trabajos y «Métricas», con 90 días, noviembre y diciembre.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Con menos de 15 % de margen sigue sólo la rodillera Leatt 3DF XXL (dos
+  colores, 9,8 %), que se dejó así el 2026-12-14.
+- Dos terminados sin factura, PG-00753 y PG-00754, «sin el sí»: los muestra
+  «Revisar» y no se tocan de noche.
+
+Lo que calza:
+- Caja: las barras y su detalle suman lo mismo en los 12 meses, en ingresos y
+  en gastos. Los gastos devengados también.
+- Las dos columnas de stock son iguales en los 1.748 productos activos.
+
+Encontrado:
+- **«Carga actual» contaba 18 trabajos y la tabla 15.** Otra regla de «activo»:
+  sumaba 9 que la tabla no muestra (de prueba, vencidos o rechazados) y le
+  faltaban 6 terminados sin retirar. Con «Mes anterior» medía la antigüedad al
+  fin de ese mes, y el panel dice «a esta hora». **Arreglado.**
+- **«Entregas por semana» mostraba semanas en cero.** Dibuja ocho semanas y las
+  recortaba al período: con «Este mes», cinco de las ocho salían vacías, y
+  habían tenido entre 12 y 18 entregas. La semana partía además el domingo a
+  las 21:00, porque se cortaba en UTC. **Arreglado.**
+- **El detalle de las ventas devengadas sumaba con IVA.** Su título dice «neto
+  sin IVA» y la barra que lo abre va sin IVA: no cuadraban en ninguno de los 12
+  meses (11 % de más en septiembre y noviembre). Tampoco traía las notas de
+  crédito ni los ajustes de bodega, que sí están en la barra. **Arreglado:** los
+  dos leen las cuentas de ingreso del libro y la diferencia es cero en los 12.
+- **Los borradores contaban como venta:** 2 facturas en 90 días, 3 % de más en
+  productos y en servicios. **Arreglado.**
+- **Tres entregas de prueba** contaban como del taller (168 contra las 165 de
+  Métricas). **Arreglado.**
+- **«Negocio abierto» contaba los feriados:** 609 h contra 578,5. Era lo que
+  quedaba de R-48 en Inicio. **Arreglado.**
+- **Seis lecturas contables no pedían autoridad contable en la base:** el
+  detalle de gastos (trae los anticipos con el nombre del trabajador), el
+  balance, el balance de comprobación, el desglose de gastos, la ecuación
+  contable y el resultado neto. La pantalla sí la pide. Hoy no se filtró nada:
+  las tres cuentas activas son administradoras. Se abría con la primera cuenta
+  sin contabilidad. **Arreglado.**
+- **«Ciclo del trabajo» sigue con la regla vieja** que la auditoría del
+  2026-12-09 dio por mala. Dice 98 % de presupuestos aprobados; Métricas, 20 de
+  24 decididos (83 %), porque la marca la pone también el cierre. «Espera a
+  taller» y «Ejecución» salen de un inicio que en 88 de 128 terminados se
+  inventó al terminar, y cuentan noches y domingos. No se cambió: son otras
+  definiciones, y `metricas-de-operacion-del-taller.md` manda avisarle antes al
+  dueño.
+- **Los gastos de Inicio van sin sueldos desde el 14 de septiembre:** 13
+  nóminas semanales seguidas en borrador. El gráfico muestra octubre y
+  noviembre con mucho menos gasto del real, y nada en Inicio lo dice (el
+  asistente sí, desde el 2026-12-16). Confirmarlas es del dueño.
+- **Junio aplasta el gráfico del año:** gastó cinco veces un mes normal en el
+  libro, por las conversiones de mercadería a consumibles del 19 de junio. Es
+  correcto como asiento; no es plata que salió ese mes.
+- **«Entregas a tiempo» tiene 4 muestras de 165 entregas:** casi ningún trabajo
+  lleva plazo.
+- **«Mecánicos» es quien tiene ese cargo escrito:** 2 de las 6 fichas activas.
+  Las horas y el costo del panel 3 dependen de ese texto.
+- **Vivo sin uso:** `accounting_dashboard_section.dart.backup`,
+  `getExpenseBreakdown` y la tarjeta «Workspace Demo» de Inicio («Test
+  TradingView-style tabs»), que es una prueba de desarrollo.
+
+Arreglado esa noche (base; la app no cambia):
+- `20261217210000_home_figures_match_their_source`: las cifras de arriba, con
+  las mismas etiquetas. La carga sale de `workshop_active_jobs_internal_v1`.
+- `20261217211000_accounting_reads_ask_for_authority`: las seis piden
+  `can_manage_tenant_payroll`, como las lecturas de ingresos, y se cerraron
+  tres versiones viejas sin uso.
+
+Propuestas:
+1. **Que «Ciclo del trabajo» lea los hitos de Métricas:** horas de taller
+   abierto, sin inicios inventados, y la aprobación sólo de presupuestos
+   enviados. Nace del 98 % contra 83 %. Cambia lo que el dueño ve en su Inicio.
+2. **Sacar «Imputadas a trabajos» del panel de capacidad,** con los dos avisos
+   que la explican: en 90 días ningún trabajo tiene horas anotadas (0 de 165).

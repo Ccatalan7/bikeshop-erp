@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(14);
 
 select has_function(
   'public',
@@ -202,6 +202,37 @@ values
     '2026-10-10 17:00:00+00'
   );
 
+-- Devengado: una venta con IVA en el libro y un ajuste de bodega el mismo día.
+insert into public.accounts (id, tenant_id, code, name, type, category)
+values
+  ('f1000000-0000-4000-8000-0000000000b1', 'f1000000-0000-4000-8000-000000000001',
+   '4100', 'Ingresos', 'income', 'operatingIncome'),
+  ('f1000000-0000-4000-8000-0000000000b2', 'f1000000-0000-4000-8000-000000000001',
+   '4203', 'Ajustes positivos', 'income', 'nonOperatingIncome');
+insert into public.sales_invoices (
+  id, tenant_id, invoice_number, customer_id, status, date,
+  subtotal, net_amount, iva_amount, total
+) values (
+  'f1000000-0000-4000-8000-0000000000b3', 'f1000000-0000-4000-8000-000000000001',
+  'F-INC-002', 'f1000000-0000-4000-8000-000000000006', 'paid',
+  '2026-10-20 15:00:00+00', 11900, 10000, 1900, 11900
+);
+insert into public.journal_entries (
+  id, tenant_id, entry_number, entry_date, description, status,
+  source_module, source_reference
+) values
+  ('f1000000-0000-4000-8000-0000000000b4', 'f1000000-0000-4000-8000-000000000001',
+   'AS-INC-1', '2026-10-20', 'Venta F-INC-002', 'posted', 'sales_invoices', 'F-INC-002'),
+  ('f1000000-0000-4000-8000-0000000000b5', 'f1000000-0000-4000-8000-000000000001',
+   'AS-INC-2', '2026-10-20', 'Ajuste de bodega', 'posted', 'stock_adjustment', 'AJ-1');
+insert into public.journal_lines (
+  id, tenant_id, entry_id, account_id, debit_amount, credit_amount
+) values
+  ('f1000000-0000-4000-8000-0000000000b6', 'f1000000-0000-4000-8000-000000000001',
+   'f1000000-0000-4000-8000-0000000000b4', 'f1000000-0000-4000-8000-0000000000b1', 0, 10000),
+  ('f1000000-0000-4000-8000-0000000000b7', 'f1000000-0000-4000-8000-000000000001',
+   'f1000000-0000-4000-8000-0000000000b5', 'f1000000-0000-4000-8000-0000000000b2', 0, 500);
+
 set local session_replication_role = origin;
 
 select set_config(
@@ -300,6 +331,29 @@ select is(
   ),
   74000::numeric,
   'the cash chart counts the shop day and leaves the voided payment out, so the bar and its detail agree'
+);
+
+-- Un equipo en otra zona (el Mac del dueño, 5 h atrás) manda su medianoche:
+-- el día del asiento tiene que ser el mismo.
+select results_eq(
+  $$
+    select source_type, document_number, amount, transaction_date
+    from public.get_income_period_details(
+      '2026-10-20 07:00:00+00', '2026-10-21 07:00:00+00', false)
+    order by amount
+  $$,
+  $$ values
+    ('journal_entry'::text, ''::text, 500::numeric, date '2026-10-20'),
+    ('sales_invoice'::text, 'F-INC-002'::text, 10000::numeric, date '2026-10-20') $$,
+  'the accrual detail lists the sale net of IVA and the income that is not a sale'
+);
+select is(
+  (select sum(amount) from public.get_income_period_details(
+     '2026-10-20 03:00:00+00', '2026-10-21 03:00:00+00', false)),
+  (select income from public.get_income_expense_daily_timeseries(
+     '2026-10-20 00:00:00+00', '2026-10-20 23:59:59+00', false)
+    where period_start = date '2026-10-20'),
+  'the accrual bar and its detail add up to the same'
 );
 
 select throws_ok(

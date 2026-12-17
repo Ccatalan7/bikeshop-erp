@@ -1,6 +1,6 @@
 begin;
 
-select plan(11);
+select plan(13);
 
 select has_function(
   'public',
@@ -23,22 +23,26 @@ select ok(
   'dashboard expense drill-down is security definer with a pinned search path'
 );
 
-select lives_ok(
+select throws_ok(
   $$select * from public.get_expense_period_details(
     now() - interval '30 days',
     now(),
     false
   )$$,
-  'dashboard expense drill-down executes safely without tenant claims'
+  '42501',
+  'Accounting access denied',
+  'dashboard expense drill-down is refused without tenant claims'
 );
 
-select lives_ok(
+select throws_ok(
   $$select * from public.get_expense_period_details(
     now() - interval '30 days',
     now(),
     true
   )$$,
-  'dashboard cash-flow expense drill-down executes safely without tenant claims'
+  '42501',
+  'Accounting access denied',
+  'dashboard cash-flow expense drill-down is refused without tenant claims'
 );
 
 select ok(
@@ -379,6 +383,34 @@ select is(
 );
 
 reset role;
+
+-- Una cuenta del taller sin contabilidad no lee ninguna de las lecturas.
+update public.user_profiles
+   set role = 'mechanic', permissions = '{}'::jsonb
+ where id = 'e1000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select throws_ok(
+  $$select * from public.get_expense_period_details(
+    '2026-08-01 00:00:00+00', '2026-09-01 00:00:00+00', true)$$,
+  '42501', 'Accounting access denied',
+  'a member without accounting authority cannot read the expense detail'
+);
+reset role;
+select is(
+  (select string_agg(p.proname || '(' || p.pronargs || ')', ', ' order by p.proname, p.pronargs)
+     from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.proname in (
+        'get_expense_period_details', 'get_income_period_details',
+        'get_expense_breakdown', 'get_trial_balance', 'get_balance_sheet_data',
+        'get_income_statement_data', 'get_income_expense_timeseries',
+        'get_income_expense_daily_timeseries', 'verify_accounting_equation',
+        'calculate_net_income')
+      and has_function_privilege('authenticated', p.oid, 'execute')
+      and p.prosrc not like '%can_manage_tenant_payroll%'),
+  null,
+  'every accounting read open to the app asks for the accounting authority'
+);
 
 select * from finish();
 

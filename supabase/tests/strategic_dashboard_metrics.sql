@@ -2,7 +2,7 @@ begin;
 
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(25);
+select plan(31);
 
 select has_column(
   'public', 'mechanic_jobs', 'actual_labor_hours',
@@ -249,6 +249,49 @@ insert into public.mechanic_jobs(
   'a7170000-0000-4000-8000-000000000071', true, 5, 5
 );
 
+-- Un borrador no es una venta: si contara, productSales subiría.
+insert into public.sales_invoices(
+  id, tenant_id, invoice_number, customer_id, date, status,
+  subtotal, net_amount, iva_amount, total, paid_amount, balance,
+  tax_treatment, items
+) values (
+  'a7170000-0000-4000-8000-000000000072',
+  'a7170000-0000-4000-8000-000000000001',
+  'FV-STRATEGIC-DRAFT',
+  'a7170000-0000-4000-8000-000000000011',
+  '2026-07-07 16:00:00-04', 'draft',
+  100000, 100000, 19000, 119000, 0, 119000,
+  'tax_included',
+  jsonb_build_array(jsonb_build_object(
+    'product_id', 'a7170000-0000-4000-8000-000000000021',
+    'product_name', 'Strategic KPI Product',
+    'quantity', 1, 'line_total', 119000, 'cost', 50000,
+    'is_service', false, 'item_type', 'product'
+  ))
+);
+
+-- Un trabajo de prueba entregado no es una entrega del taller.
+insert into public.mechanic_jobs(
+  id, tenant_id, customer_id, job_number, job_type, workflow_kind,
+  intake_kind, status, arrival_date, client_request
+) values (
+  'a7170000-0000-4000-8000-000000000083',
+  'a7170000-0000-4000-8000-000000000001',
+  'a7170000-0000-4000-8000-000000000011',
+  'PG-E2E-KPI', 'item_service', 'service', 'component',
+  'ENTREGADO', '2026-07-08 09:00:00-04', '[TEST] entrega de prueba'
+);
+insert into public.mechanic_job_delivery_events(
+  id, tenant_id, job_id, event_kind, occurred_at, recorded_at,
+  source, operation_key
+) values (
+  'a7170000-0000-4000-8000-000000000094',
+  'a7170000-0000-4000-8000-000000000001',
+  'a7170000-0000-4000-8000-000000000083',
+  'delivered', '2026-07-08 14:00:00-04', '2026-07-08 14:00:00-04',
+  'status_transition', 'strategic-kpi-fixture-delivery'
+);
+
 create temporary table strategic_result as
 select public.get_strategic_dashboard_metrics(
   '2026-07-06 00:00:00-04',
@@ -315,6 +358,45 @@ select is(
   'paid_payroll',
   'the metric discloses the mechanic cost source'
 ) from strategic_result;
+
+select is(
+  (value #>> '{flow,deliveredCount}')::integer, 1,
+  'a test fixture job is not a workshop delivery'
+) from strategic_result;
+select is(
+  (value #>> '{load,activeCount}')::bigint,
+  (select count(*) from public.workshop_active_jobs_internal_v1(
+    'a7170000-0000-4000-8000-000000000001')),
+  'the current load is the active jobs table, by the same rule'
+) from strategic_result;
+select ok(
+  (value #>> '{load,activeCount}')::integer > 0,
+  'a finished job still in the shop is part of the current load'
+) from strategic_result;
+
+-- Un período de un día: las semanas de antes siguen mostrando sus entregas.
+create temporary table one_day_result as
+select public.get_strategic_dashboard_metrics(
+  '2026-07-16 00:00:00-04',
+  '2026-07-17 00:00:00-04'
+) as value;
+select is(
+  (select jsonb_agg((week ->> 'deliveries')::integer order by week ->> 'start')
+     from one_day_result, jsonb_array_elements(value -> 'weekly') week),
+  '[0, 0, 0, 0, 0, 0, 1, 0]'::jsonb,
+  'the eight weeks are whole, not clipped to the selected period'
+);
+select is(
+  (select (max(week ->> 'start'))::timestamptz
+     from one_day_result, jsonb_array_elements(value -> 'weekly') week),
+  '2026-07-13 00:00:00-04'::timestamptz,
+  'a week starts on the shop''s Monday, not on the UTC one'
+);
+select is(
+  (select (value #>> '{value,businessOpenHours}')::numeric from one_day_result),
+  0::numeric,
+  'a national holiday is not counted as open hours'
+);
 
 create temporary table time_result as
 select * from public.get_mechanic_job_time_metrics(array[

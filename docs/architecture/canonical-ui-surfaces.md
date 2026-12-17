@@ -763,6 +763,15 @@ mecánico, una respuesta o negativa de otro actor se descarta, y una negativa se
 reabre cuando el panel recibe autoridad. Guarda:
 `test/widgets/accounting_dashboard_access_test.dart`.
 
+**De dónde sale cada cifra (2026-12-17).** «Carga actual» es la tabla «Trabajos
+activos» (`workshop_active_jobs_internal_v1`) a esta hora, sin importar el
+período. «Entregas por semana» son ocho semanas enteras del taller hasta el fin
+del período. Una factura en borrador o anulada no es venta, un trabajo de prueba
+no es una entrega y un feriado no es hora abierta. La barra devengada y su
+detalle leen las mismas cuentas de ingreso del libro. Guardas:
+`supabase/tests/strategic_dashboard_metrics.sql` y
+`supabase/tests/income_period_details_contract.sql`.
+
 **Detalle de una barra (2026-10-12).** Tocar una barra abre
 `PeriodDetailView` dentro de la misma tarjeta; `_IncomeExpenseCardState` es el
 único dueño del período, el modo, el filtro y lo desplegado. Arriba van sólo

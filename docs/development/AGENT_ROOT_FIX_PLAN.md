@@ -2045,8 +2045,24 @@ revisión de presupuesto de la tienda). Arreglo: un solo dueño del monto para l
 y la tienda, y que los demás lo llamen; ojo con los campos que vuelven a leer el
 texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney`).
 
+**R-111 · Inicio mide el ciclo del trabajo con el inicio inventado
+(2026-12-17).** `get_strategic_dashboard_metrics` calcula aprobación, espera y
+ejecución con `approved_at` y `started_at`. En 90 días, 88 de 128 terminados
+tienen un inicio puesto al terminar, y 72 de 144 aprobaciones son el sello del
+cierre: Inicio dice 98 % aprobados y Métricas, 83 %. Raíz: dos dueños de la misma
+medida. Arreglo: que el panel lea `mechanic_job_milestones_internal_v1` y las horas
+abiertas, como `workshop_operation_metrics_internal_v1`, y que esa parte de la
+función desaparezca. Espera la palabra del dueño, porque cambia el significado de lo
+que ve en Inicio.
+
 ### Cerrado
 
+- 2026-12-17 · Las cifras de Inicio no calzaban con su fuente y seis lecturas
+  contables no pedían autoridad. Cada panel había escrito su propia regla de
+  «activo», «venta» y «semana», y la compuerta contable se puso función por función.
+  → Leen al dueño de cada regla (`20261217210000`) y la prueba
+  `expense_period_details_contract.sql` falla si una lectura contable abierta a la app
+  no pide la autoridad (`20261217211000`).
 - 2026-12-17 · Se mostraba una medida que nadie tomó. «Gastada al 60 %» parecía un
   calibre y era el número que el formulario guarda cuando alguien marca «Desgastada».
   → El motivo va en palabras (`20261217140000`, Master Schema «El desgaste se dice en
@@ -2502,10 +2518,9 @@ texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney
     tabla entera aunque el disparador no exista, y se cambió por `create or
     replace trigger`.
   - Queda: el sitio y la ficha de Google muestran sólo la semana (publicar la
-    tienda es del dueño; `docs/wiki/sitio-web`, «Depende del dueño»); el
-    Inicio (`get_strategic_dashboard_metrics`) y la nómina
-    (`payroll_period_operational_close_date`) cuentan la semana sin el
-    calendario; el «Puedes pasar…» de los avisos no nombra un cierre
+    tienda es del dueño; `docs/wiki/sitio-web`, «Depende del dueño»); la
+    nómina (`payroll_period_operational_close_date`) cuenta la semana sin el
+    calendario (Inicio lo lee desde `20261217210000`); el «Puedes pasar…» de los avisos no nombra un cierre
     cercano.
   - Volver atrás: `rollback_20261209214700_workshop_calendar_days.sql`.
 
