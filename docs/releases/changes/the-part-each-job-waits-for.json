@@ -76,6 +76,14 @@
       "sha256": "9bd90cf736cab740c368d4eaba0fa7b34fdf735e194a22f708b76eb38f3cd589"
     },
     {
+      "path": "lib/modules/bikeshop/widgets/job_supply_needs_panel.dart",
+      "sha256": "50c8539f8fcde143afa24b6e9d7b25e5edaf28f3204c3caabfe9bdaa5063c9e5"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/supply_need_capture_panel.dart",
+      "sha256": "0692550ff40ed97b004976b7148369193e5a0b9cc86ec166cbac116322329b9e"
+    },
+    {
       "path": "lib/modules/messaging/widgets/conversation_job_actions.dart",
       "sha256": "2d5b3de49dac5e72a8c3edf28d97b19e2cc374c1df765eb4e81e04bde166bc80"
     },
