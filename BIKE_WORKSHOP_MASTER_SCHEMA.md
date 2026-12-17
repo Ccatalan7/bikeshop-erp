@@ -5457,6 +5457,31 @@ devuelve a `pending`.
     el mensaje del cliente («patines de freno (gastados)»), y sale igual.
   - Prueba: `supabase/tests/the_quote_can_be_adjusted.sql`. Vuelta atrás:
     `rollback_20261217180000_the_quote_can_be_adjusted.sql`.
+- **Claude reconoce la duda en el chat y deja el ajuste listo (20261217200000).** La hoja
+  servía si alguien se acordaba de abrirla.
+  - **Qué es.** «Creo que es muy caro», «¿se puede prescindir de algo?» o «dale, pero sin
+    la cadena», con el presupuesto todavía por decidir (`job_quote_open_internal`), es una
+    tarea `ajustar` con `payload.paso = adjust_quote`. `dejar` trae las líneas que
+    esperarían, por su id; `acepta` dice que ya dio el sí a lo demás. **Un sí a una parte no
+    es aprobar el presupuesto.** Si ya está aprobado, sacar algo es una tarea cualquiera y va
+    sin líneas: nunca se ofrece sumarlas.
+  - **Qué elige dejar.** Lo que nombró el cliente. Si no nombró nada, se queda lo que pidió
+    al traer la bici, lo de seguridad y todo lo de los frenos; puede esperar la mantención
+    o la limpieza sin un motivo que apure. Para eso la ficha que lee Claude trae en cada
+    línea el motivo del diagnóstico y si es de seguridad, sólo mientras está por decidir.
+  - **Nada cambia solo, tampoco en `act`.** «Hoy» pone el trabajo con lo urgente, con
+    «Ajustar» y en cuánto quedaría; la hoja abre con esas líneas apagadas
+    (`job_quote_adjust_v1.proposal`, con su mensaje ya escrito) y una persona envía, anota
+    el sí o las vuelve a prender.
+  - **Se va sola** (`chat_review_adjust_done_internal`) cuando el presupuesto se decide,
+    alguien lo ajusta o lo vuelve a enviar, o esas líneas ya salieron, por el camino que
+    sea. Mover el trabajo de estado no es ajustarlo. Una lectura nueva reemplaza a la
+    anterior, y al guardar la hoja se pone al día en la misma orden.
+  - Una versión de la app que no conoce el paso la muestra como «Responder».
+  - Prueba: `supabase/tests/a_quote_that_seems_expensive.sql`. Vuelta atrás:
+    `rollback_20261217200000_a_quote_that_seems_expensive.sql`, **después** de volver a
+    publicar la función anterior: la base sin esto guardaría lo que propone dejar como un
+    adicional.
 - **La bici se le nombra al cliente con lo que se sabe (20261217180000).**
   `bike_name_for_customer_internal` quita lo que se anotó para llenar el casillero
   («Genérica», «xxxx», «sin modelo») y lo repetido; si no queda nada, «bicicleta». Un
@@ -5695,6 +5720,32 @@ subía de precio; la tabla decía «Pendiente» y «Hoy» pedía diagnosticarla.
 - **La cita la firma quien la escribió** (`chat_review_quoted_message_internal`).
   Una propuesta se apoya en varios mensajes y se firmaba con el último: 11 de 28
   tareas mostraban las palabras del mecánico con el nombre del cliente.
+- Un tercer tipo, `ajustar`, es para quien encontró caro el presupuesto
+  (20261217200000): está en «Claude reconoce la duda en el chat y deja el ajuste
+  listo».
+
+### El examen de la lectura de los chats (2026-12-17, `20261217190000`)
+
+La instrucción que lee los chats es larga, y cambiarla para un caso puede echar a
+perder otro. **No se cambia la instrucción (`_shared/chat_review.ts`) ni el modelo
+sin correr el examen**; la función se publica recién cuando pasa.
+
+- `chat_review_cases` guarda lo que Claude habría recibido ese día (`context`), lo
+  que tenía que dejar (`debe`) y lo que no (`nunca`). Son conversaciones de
+  clientes: no salen de la base ni se copian a una prueba.
+- `replay_chat_review_cases(tenant, ids)` lo corre por la misma función de siempre y
+  `chat_review_exam_internal(tenant, desde)` da las notas. Una corrida no es una
+  revisión: tiene su tabla (`chat_review_case_runs`), no toca trabajos ni cuenta como
+  haber leído ese chat. El gasto sí se cuenta en el crédito.
+- **De a trece.** Los veintiséis juntos pasan el límite por minuto de la API y uno
+  vuelve con `limite`, que no es una mala respuesta.
+- La primera vez, la instrucción vieja acertó 14 y la nueva, 26. Un caso real que
+  salga mal entra como pregunta nueva antes de corregir el texto.
+- Lo que hubo que escribir para pasarlo: sin decir que los frenos se quedan siempre,
+  proponía dejar las piolas porque nadie les anotó un motivo; y objetaba si una pieza
+  servía, que es algo que ya vio el mecánico.
+
+Prueba: `supabase/tests/chat_review_exam.sql`.
 
 ### Lo pendiente se vuelve a mirar (2026-12-16, `20261217020000`)
 
@@ -5797,6 +5848,10 @@ Lo que aporta Claude es lo que ya leyó en los chats.
 - **Un presupuesto que salió sin algo que pide el diagnóstico vuelve a la lista**
   (`job_quote` con `data.missing.sent`) por cuatro días, para completarlo. Un
   trabajo en curso o por enviar lo dice en su misma fila.
+- **El presupuesto que le pareció caro a su dueño va con lo urgente**, antes que
+  «Responder»: ajustarlo es contestarle. `ask.leaves` y `ask.total_after` dicen qué
+  quedaría para después y en cuánto, y a esa fila no se le suma lo que pide el
+  diagnóstico (`20261217200000`).
 - **Cada lectura trae los mensajes que la sostienen** (`chat_review_evidence_internal`):
   el citado y los últimos, hasta tres, en orden, con quién los escribió y cuándo.
   La cita sola la escribe un modelo, y ese día otra herramienta le había puesto

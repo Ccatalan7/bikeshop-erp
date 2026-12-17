@@ -5,6 +5,7 @@ import 'package:vinabike_erp/modules/bikeshop/models/job_quote_adjust.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_quote_adjust_sheet.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/vb_button.dart';
 
 import '../support/job_quote_adjust_fakes.dart';
 
@@ -183,6 +184,61 @@ void main() {
     await save();
     expect(opened.service.applied.single.then, 'save');
   });
+
+  testWidgets('abre con lo que propuso Claude, y se vuelve de un toque',
+      (tester) async {
+    final opened =
+        await _open(tester, json: jobQuoteAdjustJson(leaves: ['cadena']));
+    expect(find.text('Propuesta de Claude'), findsOneWidget);
+    expect(find.text('Sin cadena'), findsOneWidget,
+        reason: 'lo apagado puede quedar más abajo de lo que se ve');
+    // El texto del botón calza con los interruptores de abajo.
+    expect(
+      tester.getRect(find.text('Dejar todo')).right,
+      moreOrLessEquals(tester.getRect(_toggle('cadena')).right, epsilon: 2),
+    );
+    expect(tester.widget<Switch>(_toggle('cadena')).value, isFalse);
+    expect(_total(tester), r'$21.000');
+    expect(find.text(r'Enviar por $21.000'), findsOneWidget);
+    await tester.tap(find.text('Dejar todo'));
+    await tester.pumpAndSettle();
+    expect(_total(tester), r'$37.000');
+    expect(tester.widget<Switch>(_toggle('cadena')).value, isTrue);
+    await tester.tap(find.text('Aplicar'));
+    await tester.pumpAndSettle();
+    expect(_total(tester), r'$21.000');
+    await tester.tap(find.byKey(const ValueKey('job-quote-send')));
+    await tester.pumpAndSettle();
+    expect(opened.service.applied.single.out, [
+      {'id': 'cadena'},
+    ]);
+  });
+
+  for (final size in const [Size(1200, 860), Size(390, 844)]) {
+    testWidgets(
+        'si ya aprobó lo demás, primero va anotarlo (${size.width.round()})',
+        (tester) async {
+      await _open(
+        tester,
+        json: jobQuoteAdjustJson(leaves: ['cadena'], agreed: true),
+        size: size,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Claude: aprobó lo demás'), findsOneWidget);
+      final approved = find.byKey(const ValueKey('job-quote-approved'));
+      final send = find.byKey(const ValueKey('job-quote-send'));
+      expect(
+          tester.widget<VbButton>(approved).variant, VbButtonVariant.primary);
+      expect(tester.widget<VbButton>(send).variant, VbButtonVariant.secondary);
+      if (size.width > 700) {
+        expect(tester.getRect(approved).left,
+            greaterThan(tester.getRect(send).right));
+      } else {
+        expect(tester.getRect(send).top,
+            greaterThan(tester.getRect(approved).bottom - 1));
+      }
+    });
+  }
 
   testWidgets('sin mensajes hace más de un día va el PDF', (tester) async {
     await _open(tester, json: jobQuoteAdjustJson(via: 'pdf')..['said'] = []);

@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "id": "workshop-quote-adjusted",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Ajustar el presupuesto cuando el cliente duda",
+  "summary": "Cuando a alguien le parece caro, «Ajustar» deja trabajos para después y le manda el presupuesto nuevo. Antes se borraban líneas a mano y se escribía todo de nuevo. Claude lo reconoce en el chat y lo deja listo en «Hoy».",
+  "items": [
+    "«Ajustar» está en el chat, al lado del monto, y en las fases del trabajo: se apaga lo que espera y se ve el total.",
+    "Si el cliente escribió hoy, le llega con el detalle y sus botones; si no, va el PDF. «Ya aprobó» anota el sí.",
+    "Lo que sale queda anotado en la bicicleta, para ofrecerlo la próxima vez."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "4d0b05ce2dd73c4e817a6528144b9a34123577035cbff8de54f87827814b59ac"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "99a428233b2bc4062ebefadcfffa8dbc617d8e89d5ce1cce6d242ce6ed9819e6"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_next_step.dart",
+      "sha256": "33fb32d6b9c8753eddb6599c4b17547ff3f13fcfd23f53d18e4859e72c4f60a5"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_phase.dart",
+      "sha256": "f7fde1fefcc7232b79607557f2ef38101d545c305bacd14fef6df6665f82b11f"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_quote_adjust.dart",
+      "sha256": "b62594aebfc806b166e9cdd08680d20477ff912571d6d6af92f8bd56d4e0511d"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "17692dbdcd696115970456841f7bf94e55bc5d817aeddefe07c5fd41e6529634"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_review_service.dart",
+      "sha256": "6620538761dfc0873be42a95eb578c3e705b745fac2dfe85da9525ff80870eb2"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_quote_adjust_service.dart",
+      "sha256": "566eea41cfa5b8669de2403b2c0eb414ca2eefc3b5f1dc846b6077cec89e428b"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_approval_block.dart",
+      "sha256": "e5efea292898a08a9ab78e228765c162c4bb7242947e8b651a8429f9d1b7c796"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "313a8efac4829f9692ab7d0e37289e0167fcc3e21961c68eaf9f7783b3ed17ed"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_quote_adjust_sheet.dart",
+      "sha256": "7509c84dc56249e8f1d49ec18c652be9797e34f412b923b2e42ff60a33fba8f3"
+    },
+    {
+      "path": "lib/modules/messaging/services/conversation_jobs_service.dart",
+      "sha256": "19f0b214699f3d96409da28283b2f76f6008a83de47647eb7f9201c42277086e"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "ceea69a09fc75bb067c71e58c77ee5d7465807a169a3e41df64af071d35c004d"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_actions.dart",
+      "sha256": "914ce655176a7e666ecd495cdba45801c125670dff5928ae5572a91095ca3f67"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/conversation_job_strip.dart",
+      "sha256": "42cd425e09e5da531d1df02bbd097d27c57ba1d23e572d9f5adb8087565a2190"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "7d43eef5f0604fc85769a24d149a6d7b7b81f0c513c0f43f6d8c96261c229170"
+    },
+    {
+      "path": "lib/shared/widgets/vb_button.dart",
+      "sha256": "70f83a6321c1ef6971cc25cf38ea27c8ee0f41fd9a9b6452c5eadfb031b223c5"
+    },
+    {
+      "path": "supabase/functions/_shared/chat_review.ts",
+      "sha256": "ebd7a69df64dd11350599c7651f0e316c1802e887eb13440d4a6d8d08d1d0cb9"
+    },
+    {
+      "path": "supabase/migrations/20261217180000_the_quote_can_be_adjusted.sql",
+      "sha256": "8834d0a72b18f8cca3d92009976f649351f1710de57cd096cd0aed99143014ab"
+    },
+    {
+      "path": "supabase/migrations/20261217190000_chat_review_exam.sql",
+      "sha256": "6c7e417b02bdc4542aa4916306d0d7eaad63f898d50fa81985981945dddda538"
+    },
+    {
+      "path": "supabase/migrations/20261217200000_a_quote_that_seems_expensive.sql",
+      "sha256": "2fe20468289d03c0937882f3459d040697d089d0a8f46c9caec865f0e801eac2"
+    }
+  ]
+}

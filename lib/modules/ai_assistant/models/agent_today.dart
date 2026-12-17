@@ -302,6 +302,8 @@ class AgentTodayAsk {
     this.due,
     this.lines = const [],
     this.changes = const [],
+    this.leaves = const [],
+    this.agreed = false,
     this.totalAfter,
     this.messages = const [],
   });
@@ -310,7 +312,7 @@ class AgentTodayAsk {
   final String? title;
   final String? detail;
 
-  /// «adicional», «cambio», «pago», «estado» u «otra».
+  /// «adicional», «cambio», «ajustar», «pago», «estado» u «otra».
   final String? type;
 
   /// El día que se prometió, sin hora.
@@ -319,6 +321,13 @@ class AgentTodayAsk {
 
   /// Líneas que el trabajo ya tiene y cambian de precio (20261217040000).
   final List<ChatReviewLine> changes;
+
+  /// Lo que quedaría para después, cuando el presupuesto le pareció caro: como
+  /// se le dice al cliente (20261217200000).
+  final List<String> leaves;
+
+  /// Ya dijo que sí a lo demás.
+  final bool agreed;
 
   /// En cuánto queda el trabajo. Nulo si su total no es la suma de sus líneas:
   /// con un descuento, sumar daría una cifra que nadie cobra.
@@ -364,6 +373,13 @@ class AgentTodayAsk {
       due: DateTime.tryParse(_text(raw['due']) ?? ''),
       lines: parsed(raw['lines']),
       changes: parsed(raw['changes']),
+      leaves: [
+        if (raw['leaves'] case final List list)
+          for (final entry in list)
+            if (entry is Map && _text(entry['name']) != null)
+              _text(entry['name'])!,
+      ],
+      agreed: raw['agreed'] == true,
       totalAfter: _number(raw['total_after']),
       messages: [
         if (raw['messages'] case final List list)

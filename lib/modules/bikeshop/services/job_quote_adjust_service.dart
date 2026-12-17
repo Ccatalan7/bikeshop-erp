@@ -146,12 +146,27 @@ class JobQuoteAdjustController extends ChangeNotifier {
   double get before => _quote?.totalWith(const JobQuoteOut()) ?? 0;
   double get later => _quote?.laterWith(_out) ?? 0;
 
+  /// Lo que Claude propone dejar, con las líneas que siguen en el presupuesto.
+  /// Nulo si no propuso ninguna.
+  JobQuoteOut? get proposed {
+    final quote = _quote;
+    final out = quote?.proposal?.out.keeping(quote.lines);
+    return out == null || out.isEmpty ? null : out;
+  }
+
+  /// Quedó tal como lo propuso.
+  bool get followsProposal => proposed == _out;
+
+  /// El cliente ya dijo que sí a lo demás: falta anotarlo, no preguntarle.
+  bool get alreadyAgreed => _quote?.proposal?.agreed ?? false;
+
   bool get canAgree => _applying == null && (_quote?.canAgree(_out) ?? false);
   bool get canSend => canAgree && _quote?.via != null;
   bool get canSave => canAgree && _out.isNotEmpty;
 
   Future<void> load() async {
     if (_loading) return;
+    final first = _quote == null;
     _loading = true;
     _refusal = null;
     _notify();
@@ -159,11 +174,15 @@ class JobQuoteAdjustController extends ChangeNotifier {
       final read = await _service.load(jobId, conversationId: conversationId);
       _quote = read.quote;
       _refusal = read.refusal;
+      // La primera vez parte de lo que propuso Claude; al volver a leer manda lo
+      // que eligió la persona.
       _out = read.quote == null
           ? const JobQuoteOut()
-          : _out.keeping(read.quote!.lines);
-      _message = read.quote?.message;
-      _messageOut = const JobQuoteOut();
+          : first
+              ? proposed ?? const JobQuoteOut()
+              : _out.keeping(read.quote!.lines);
+      _message = null;
+      _recall(_out);
     } catch (error) {
       debugPrint('[JobQuoteAdjust] load failed: $error');
       _refusal = 'No se pudo leer el presupuesto.';
@@ -184,12 +203,40 @@ class JobQuoteAdjustController extends ChangeNotifier {
   void keepOnly(JobQuoteAdjustLine line, JobQuoteSide side) =>
       _choose(_out.withOnly(line, side));
 
+  /// De vuelta a lo que propuso Claude.
+  void useProposal() {
+    if (proposed case final out?) _choose(out);
+  }
+
+  /// El presupuesto entero.
+  void keepAll() => _choose(const JobQuoteOut());
+
   void _choose(JobQuoteOut next) {
     if (_applying != null || next == _out) return;
     _out = next;
     _notice = null;
+    _recall(next);
     _notify();
     _writeSoon(previewDelay);
+  }
+
+  /// Los dos mensajes que ya vinieron con la lectura no se vuelven a pedir: el
+  /// presupuesto entero y el de la propuesta.
+  void _recall(JobQuoteOut out) {
+    final quote = _quote;
+    if (quote == null) return;
+    final known = out.isEmpty
+        ? quote.message
+        : out == quote.proposal?.out
+            ? quote.proposal?.message
+            : null;
+    if (known != null) {
+      _message = known;
+      _messageOut = out;
+    } else if (_message == null) {
+      _message = quote.message;
+      _messageOut = const JobQuoteOut();
+    }
   }
 
   void _writeSoon(Duration wait) {

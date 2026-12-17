@@ -53,6 +53,8 @@ Map<String, dynamic> jobQuoteAdjustJson({
   String seen = 'a1',
   List<Map>? lines,
   String? via = 'chat',
+  List<String>? leaves,
+  bool agreed = false,
 }) {
   final rows = lines ?? jobQuoteAdjustLines;
   final total = rows.fold<num>(0, (sum, line) => sum + (line['amount'] as num));
@@ -75,8 +77,31 @@ Map<String, dynamic> jobQuoteAdjustJson({
     'lines': rows,
     'text': jobQuoteAdjustText(total),
     'total': total,
+    // Lo que propone Claude, ya con su mensaje.
+    if (leaves != null)
+      'proposal': {
+        'id': 'propuesta',
+        if (agreed) 'agreed': true,
+        if (leaves.isNotEmpty) ...{
+          'leaves': [
+            for (final id in leaves) {'id': id, 'name': id},
+          ],
+          'message': {
+            'ok': true,
+            'seen': seen,
+            'total': _without(rows, leaves),
+            'text': jobQuoteAdjustText(_without(rows, leaves)),
+          },
+        },
+      },
   };
 }
+
+num _without(List<Map> rows, List<String> leaves) => rows.fold<num>(
+      0,
+      (sum, line) =>
+          leaves.contains(line['id']) ? sum : sum + (line['amount'] as num),
+    );
 
 String jobQuoteAdjustText(num total) =>
     'Camila, el presupuesto de la Trek Marlin 7 queda así:\n\n'

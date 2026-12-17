@@ -110,6 +110,8 @@ Future<bool> runJobStepByCode(
   final still = seenStatusCode != null &&
       plan.statusCode?.toUpperCase() == seenStatusCode.toUpperCase();
   final option = plan.optionFor(step) ??
+      // No es de una fase: la hoja dice si el presupuesto ya no se ajusta.
+      (step == JobStepCode.adjustQuote ? JobStepOption(step: step) : null) ??
       (step == JobStepCode.sendQuote
           ? plan.optionFor(JobStepCode.resendQuote)
           : null) ??

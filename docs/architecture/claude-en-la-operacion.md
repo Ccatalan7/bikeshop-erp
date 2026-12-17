@@ -168,8 +168,9 @@ usarse. Son cuatro capas, de la más barata a la más cara:
 Lo que se dice de palabra o por teléfono, y lo que pasa en el piso sin que nadie
 lo anote, no lo ve nadie más que quien estuvo. Ahí la lista pregunta, no supone.
 
-Tiene su examen, con casos reales y su respuesta correcta: no se cambia la
-instrucción ni el modelo sin correrlo.
+Cada lectura tiene su examen, con casos reales y su respuesta correcta —la de lo
+pendiente (`agent_open_cases`) y la de los chats (`chat_review_cases`)—: no se cambia
+la instrucción ni el modelo sin correrlo.
 
 ## Reglas para no chocar
 
@@ -259,5 +260,11 @@ resolver un reclamo o una garantía, borrar.
 - 2026-12-17 · Presupuestos, tercera parte (`20261217180000`, Master Schema «Ajustar un
   presupuesto cuando el cliente duda»): una hoja para dejar algo para después, desde el
   chat o desde el trabajo. Se ve el total nuevo, se envía con el detalle escrito y sus
-  botones, o se anota que ya aprobó. Falta, en este orden: reconocer esa duda en el chat y
-  proponer qué dejar; y lo que quedó sin hacer en el comprobante de entrega del cliente.
+  botones, o se anota que ya aprobó.
+- 2026-12-17 · Presupuestos, cuarta parte (`20261217190000` y `20261217200000`, Master
+  Schema «Claude reconoce la duda en el chat»): Claude distingue en la conversación a quien
+  lo encontró caro, a quien pide hacerlo por partes y a quien aceptó sólo una parte, elige
+  qué puede esperar y lo deja en «Hoy» con «Ajustar». Lo envía una persona. La lectura de
+  los chats tiene desde ese día su propio examen, con conversaciones reales. Falta lo que
+  quedó sin hacer en el comprobante de entrega del cliente, y mirar en unas semanas qué
+  cambió la gente de lo que Claude propuso: es el examen del módulo.

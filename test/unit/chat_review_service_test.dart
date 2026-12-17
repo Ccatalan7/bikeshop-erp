@@ -237,6 +237,36 @@ void main() {
     expect(
         read({'tarea_tipo': 'estado', 'paso': 'teleport'}).canRunStep, isFalse);
 
+    // Le pareció caro: la hoja, y nunca «agregar» lo que propone dejar.
+    final adjust = read({
+      'tarea_titulo': 'Bajar el presupuesto de TR-0101 a lo necesario',
+      'tarea_tipo': 'ajustar',
+      'paso': 'adjust_quote',
+      'dejar': [
+        {'linea': 'l2', 'nombre': 'Cadena'},
+      ],
+    });
+    expect(adjust.canRunStep, isTrue);
+    expect(adjust.step!.label, 'Ajustar');
+    expect(adjust.lines, isEmpty);
+    expect(adjust.canAddLines, isFalse);
+    expect(adjust.noteText,
+        'propone bajar el presupuesto de TR-0101 a lo necesario');
+    expect(
+      {
+        for (final reason in [
+          'quote_closed',
+          'quote_adjusted',
+          'quote_sent',
+          'superseded',
+        ])
+          read({'tarea_tipo': 'ajustar', 'paso': 'adjust_quote'},
+              state: 'skipped', result: {'skip_reason': reason}).noOpMessage,
+      },
+      hasLength(4),
+      reason: 'cada motivo se dice',
+    );
+
     final price = read({
       'tarea_titulo': r'Subir a $8.000 el centrado',
       'tarea_tipo': 'cambio',

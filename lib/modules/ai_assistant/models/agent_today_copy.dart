@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/utils/shop_time.dart';
 import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/models/job_quote_adjust.dart' show jobQuoteWithout;
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import 'agent_today.dart';
 import 'week_review.dart';
@@ -171,6 +172,17 @@ AgentTodayLine agentTodayLine(
   final person = _join([who, bike], fallback: job?.number ?? 'Trabajo');
   final canReply = item.conversationId != null;
   final said = item.said;
+
+  // Le pareció caro: ajustarlo es contestarle. Una cotización que ya salió de
+  // la tabla llega sólo con lo que leyó Claude, sin `said`.
+  if (job != null &&
+      (said?.step == JobStepCode.adjustQuote || item.ask?.type == 'ajustar')) {
+    switch (item.kind) {
+      case AgentTodayKind.jobReply || AgentTodayKind.ask:
+        return _adjustLine(item, said: said, job: job, now: now);
+      default:
+    }
+  }
 
   switch (item.kind) {
     // El chat va más adelante que la tabla: manda lo que falta marcar.
@@ -807,6 +819,59 @@ AgentTodayLine _saidLine(
   );
 }
 
+/// El presupuesto que le pareció caro al cliente, con lo que quedaría para
+/// después y en cuánto. El botón abre la hoja con eso ya apagado.
+AgentTodayLine _adjustLine(
+  AgentTodayItem item, {
+  required AgentTodaySaid? said,
+  required AgentTodayJob job,
+  required DateTime now,
+}) {
+  final ask = item.ask;
+  final visit = item.visit;
+  final who = item.customerFirstName;
+  final after = ask?.totalAfter;
+  final without = jobQuoteWithout(ask?.leaves ?? const []);
+  return AgentTodayLine(
+    icon: Icons.tune_rounded,
+    title: _askTitle(item) ??
+        'Ajustar el presupuesto de ${who ?? job.number ?? 'un cliente'}',
+    label: visit != null
+        ? agentTodayVisitLabel(visit, now: now)
+        : ask?.agreed ?? false
+            ? 'Aprobó una parte'
+            : 'Le pareció caro',
+    facts: [
+      if (visit != null && _isToday(visit, now))
+        AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
+            urgent: true),
+      if (job.total > 0)
+        AgentTodayFact(
+          after == null
+              ? jobStepMoney(job.total)
+              : '${jobStepMoney(job.total)} → ${jobStepMoney(after)}',
+          money: true,
+        ),
+      if (said != null)
+        AgentTodayFact(_saidFact(said, now, agreed: ask?.agreed ?? false)),
+      if (without != null) AgentTodayFact(without),
+    ],
+    money: job.total > 0 ? job.total : null,
+    change: without == null || after == null
+        ? null
+        : AgentTodayChange(
+            name: agentTodaySentence(without),
+            amount: after - job.total,
+            totalBefore: job.total,
+            totalAfter: after,
+          ),
+    primary: _jobStep(JobStepCode.adjustQuote),
+    secondary: item.conversationId == null
+        ? _openJob
+        : const AgentTodayButton('Ver el chat', AgentTodayAction.reply),
+  );
+}
+
 /// Lo acordado en el chat con líneas: las que el trabajo no tiene, o las que
 /// cambian de precio. Con varias, el nombre es el de la primera y cuántas más.
 AgentTodayChange? _change(AgentTodayItem item) {
@@ -900,6 +965,8 @@ class AgentTodayLack {
 /// Al retirar, lo que quedó sin hacer: quien ya se la llevó no está en el
 /// mesón. Antes, lo que pide el diagnóstico y nadie puso.
 AgentTodayLack? agentTodayLack(AgentTodayItem item) {
+  // A quien le pareció caro no se le suma.
+  if (item.said?.step == JobStepCode.adjustQuote) return null;
   if (item.missing case final missing?) {
     final stage = item.job?.stage;
     return AgentTodayLack(
@@ -1014,7 +1081,7 @@ String agentTodayGroupCount(
 }
 
 /// `Chat: terminada 14:30`.
-String _saidFact(AgentTodaySaid said, DateTime now) {
+String _saidFact(AgentTodaySaid said, DateTime now, {bool agreed = false}) {
   final at = said.at;
   final when = at == null
       ? null
@@ -1031,6 +1098,7 @@ String _saidFact(AgentTodaySaid said, DateTime now) {
       JobStepCode.start => 'empezada',
       JobStepCode.missingPart => 'falta un repuesto',
       JobStepCode.pause => 'en pausa',
+      JobStepCode.adjustQuote => agreed ? 'aprobó lo demás' : 'le pareció caro',
       _ => said.step.label.toLowerCase(),
     },
     when,

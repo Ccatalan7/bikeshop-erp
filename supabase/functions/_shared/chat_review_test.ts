@@ -100,7 +100,8 @@ Deno.test("a failed call is filed by status, and a 400 about credits is no balan
     chatReviewErrorCode({
       status: 400,
       type: "invalid_request_error",
-      apiMessage: "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
+      apiMessage:
+        "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
     }),
     "tope_mensual",
   );
@@ -146,7 +147,9 @@ Deno.test("only an object with a summary and a list of actions is a result", () 
     visitas: [],
   });
   assertEquals(
-    parseChatReviewResult('{"resumen":"ok","acciones":[1,{"tipo":"tarea"}],"visitas":["x",{"motivo":"dejar"}]}'),
+    parseChatReviewResult(
+      '{"resumen":"ok","acciones":[1,{"tipo":"tarea"}],"visitas":["x",{"motivo":"dejar"}]}',
+    ),
     { resumen: "ok", acciones: [{ tipo: "tarea" }], visitas: [{ motivo: "dejar" }] },
   );
   assertEquals(parseChatReviewResult('{"acciones":[]}'), null);
@@ -172,6 +175,16 @@ Deno.test("every action field is required, so the schema stays strict", () => {
     [...chatReviewOutputSchema.required].sort(),
     Object.keys(chatReviewOutputSchema.properties).sort(),
   );
+});
+
+Deno.test("every kind of task and every step the schema allows is explained", () => {
+  const item = chatReviewOutputSchema.properties.acciones.items.properties;
+  for (const kind of item.tarea_tipo.enum.filter((kind) => kind !== "no_aplica")) {
+    assertEquals(chatReviewSystemPrompt.includes(`   - "${kind}": `), true, kind);
+  }
+  for (const step of item.paso.enum.filter((step) => step !== "no_aplica")) {
+    assertEquals(chatReviewSystemPrompt.includes(`"${step}"`), true, step);
+  }
 });
 
 Deno.test("every lookup is a closed, strict, read-only question the prompt explains", () => {

@@ -107,6 +107,10 @@ class JobQuoteAdjustLine {
 class JobQuoteOut {
   const JobQuoteOut([this._out = const {}]);
 
+  /// Esas líneas, enteras.
+  JobQuoteOut.lines(Iterable<String> ids)
+      : _out = {for (final id in ids) id: null};
+
   /// Por línea, el lado que sale; nulo si sale entera.
   final Map<String, JobQuoteSide?> _out;
 
@@ -211,6 +215,61 @@ class JobQuoteAdjustMessage {
   }
 }
 
+/// Lo que Claude propone dejar para después, porque leyó en el chat que el
+/// presupuesto le pareció caro al cliente (20261217200000).
+class JobQuoteProposal {
+  const JobQuoteProposal({
+    required this.id,
+    this.out = const JobQuoteOut(),
+    this.message,
+    this.agreed = false,
+  });
+
+  final String id;
+  final JobQuoteOut out;
+
+  /// El mensaje que iría con eso.
+  final JobQuoteAdjustMessage? message;
+
+  /// Ya dijo que sí a lo demás: «dale, pero sin la cadena».
+  final bool agreed;
+
+  static JobQuoteProposal? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['id']);
+    if (id == null) return null;
+    return JobQuoteProposal(
+      id: id,
+      out: JobQuoteOut.lines([
+        for (final one
+            in raw['leaves'] is List ? raw['leaves'] as List : const [])
+          if (one is Map && _text(one['id']) != null) _text(one['id'])!,
+      ]),
+      message: JobQuoteAdjustMessage.fromMap(raw['message']),
+      agreed: raw['agreed'] == true,
+    );
+  }
+}
+
+/// `sin cadena, centrado de rueda y puños`: lo que quedaría para después, igual
+/// en «Hoy» y en la hoja. Nulo si no queda nada.
+String? jobQuoteWithout(Iterable<String> names) {
+  String said(String name) =>
+      // `KMC X9` se queda como está.
+      name.length > 1 && name[1] != name[1].toLowerCase()
+          ? name
+          : name[0].toLowerCase() + name.substring(1);
+  final list = {
+    for (final name in names)
+      if (name.isNotEmpty) said(name),
+  }.toList();
+  if (list.isEmpty) return null;
+  final last = list.removeLast();
+  if (list.isEmpty) return 'sin $last';
+  final and = RegExp(r'^h?i[^ae]').hasMatch(last) ? 'e' : 'y';
+  return 'sin ${list.join(', ')} $and $last';
+}
+
 /// El presupuesto abierto en la hoja.
 class JobQuoteAdjustment {
   const JobQuoteAdjustment({
@@ -226,6 +285,7 @@ class JobQuoteAdjustment {
     this.via,
     this.refusal,
     this.said = const [],
+    this.proposal,
   });
 
   final String jobId;
@@ -244,6 +304,7 @@ class JobQuoteAdjustment {
   final List<JobQuoteSaid> said;
   final List<JobQuoteAdjustLine> lines;
   final JobQuoteAdjustMessage message;
+  final JobQuoteProposal? proposal;
 
   /// Lo mismo que cobra la base: las líneas que quedan, menos el descuento.
   double totalWith(JobQuoteOut out) {
@@ -285,6 +346,7 @@ class JobQuoteAdjustment {
           if (one is Map && _text(one['text']) != null)
             JobQuoteSaid(text: _text(one['text'])!, at: _time(one['at'])),
       ],
+      proposal: JobQuoteProposal.fromMap(raw['proposal']),
       lines: [
         for (final one
             in raw['lines'] is List ? raw['lines'] as List : const [])

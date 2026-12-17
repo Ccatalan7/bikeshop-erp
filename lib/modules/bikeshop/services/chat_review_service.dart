@@ -202,8 +202,8 @@ class ChatReviewItem {
   final String? taskTitle;
   final String? taskDetail;
 
-  /// De qué clase es la tarea: «adicional», «cambio», «pago», «estado» u
-  /// «otra».
+  /// De qué clase es la tarea: «adicional», «cambio», «ajustar», «pago»,
+  /// «estado» u «otra».
   final String? taskType;
 
   /// Lo que Claude comprobó en el ERP antes de proponerla: el dato que
@@ -359,6 +359,10 @@ class ChatReviewItem {
         'already_moved' => 'La tabla ya muestra ese estado.',
         'changed_since' => 'Esa línea ya tiene otro precio.',
         'seen_gone' => 'Ya no hace falta.',
+        'quote_closed' => 'El presupuesto ya no está por decidir.',
+        'quote_adjusted' => 'El presupuesto ya se ajustó.',
+        'quote_sent' => 'El presupuesto ya se volvió a enviar.',
+        'superseded' => 'Hay una lectura más nueva de ese chat.',
         _ => 'Ya estaba hecho.',
       };
 

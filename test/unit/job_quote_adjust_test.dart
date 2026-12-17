@@ -288,4 +288,83 @@ void main() {
       expect(sheet.canSend, isFalse);
     });
   });
+
+  group('lo que propone Claude', () {
+    JobQuoteAdjustController open(FakeJobQuoteAdjustService service) {
+      final sheet = JobQuoteAdjustController(
+        jobId: 'trabajo',
+        service: service,
+        previewDelay: Duration.zero,
+      );
+      addTearDown(sheet.dispose);
+      return sheet;
+    }
+
+    test('parte con eso apagado y su mensaje, sin otro viaje', () async {
+      final service =
+          FakeJobQuoteAdjustService(jobQuoteAdjustJson(leaves: ['cadena']));
+      final sheet = open(service);
+      await sheet.load();
+      expect(sheet.out, JobQuoteOut.lines(const ['cadena']));
+      expect(sheet.followsProposal, isTrue);
+      expect(sheet.alreadyAgreed, isFalse);
+      expect(sheet.total, 21000);
+      expect(sheet.messageStale, isFalse);
+      expect(sheet.message, contains(r'$21.000'));
+
+      // Ir y volver tampoco pide nada.
+      sheet.keepAll();
+      expect(sheet.total, 37000);
+      expect(sheet.followsProposal, isFalse);
+      expect(sheet.messageStale, isFalse);
+      expect(sheet.message, contains(r'$37.000'));
+      sheet.useProposal();
+      expect(sheet.message, contains(r'$21.000'));
+      await pumpEventQueue();
+      expect(service.previews, 0);
+    });
+
+    test('se dice en una frase, sin repetir', () {
+      expect(jobQuoteWithout(const []), isNull);
+      expect(jobQuoteWithout(['Cadena']), 'sin cadena');
+      expect(jobQuoteWithout(['Cadena', 'Centrado de rueda', 'Puños']),
+          'sin cadena, centrado de rueda y puños');
+      expect(
+        jobQuoteWithout(['Freno hidráulico', 'Freno hidráulico', 'Inflado']),
+        'sin freno hidráulico e inflado',
+      );
+      expect(jobQuoteWithout(['KMC X9', 'Hielo']), 'sin KMC X9 y hielo');
+    });
+
+    test('una línea que ya no está no se propone', () async {
+      final service = FakeJobQuoteAdjustService(
+          jobQuoteAdjustJson(leaves: ['cadena', 'motor']));
+      final sheet = open(service);
+      await sheet.load();
+      expect(sheet.out, JobQuoteOut.lines(const ['cadena']));
+      expect(sheet.followsProposal, isTrue);
+    });
+
+    test('al volver a leer manda lo que eligió la persona', () async {
+      final service =
+          FakeJobQuoteAdjustService(jobQuoteAdjustJson(leaves: ['cadena']));
+      final sheet = open(service);
+      await sheet.load();
+      sheet.keepAll();
+      await sheet.load();
+      expect(sheet.out.isEmpty, isTrue);
+      expect(sheet.total, 37000);
+    });
+
+    test('sin líneas que proponer, la hoja abre como siempre', () async {
+      final service = FakeJobQuoteAdjustService(
+          jobQuoteAdjustJson(leaves: const [], agreed: true));
+      final sheet = open(service);
+      await sheet.load();
+      expect(sheet.proposed, isNull);
+      expect(sheet.followsProposal, isFalse);
+      expect(sheet.alreadyAgreed, isTrue);
+      expect(sheet.total, 37000);
+    });
+  });
 }

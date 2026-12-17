@@ -303,6 +303,7 @@ class _Lines extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (sheet.proposed != null) _Proposal(sheet: sheet, touch: touch),
         for (final (index, line) in quote.lines.indexed)
           _Line(
             key: ValueKey('job-quote-line-${line.id}'),
@@ -337,6 +338,95 @@ class _Lines extends StatelessWidget {
               ],
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Lo que apagó Claude por lo que leyó en el chat, y cómo volver al presupuesto
+/// entero.
+class _Proposal extends StatelessWidget {
+  const _Proposal({required this.sheet, required this.touch});
+
+  final JobQuoteAdjustController sheet;
+  final bool touch;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final follows = sheet.followsProposal;
+    final proposed = sheet.proposed;
+    // Lo apagado suele quedar más abajo de lo que se ve.
+    final without = jobQuoteWithout([
+      for (final line in sheet.quote?.lines ?? const <JobQuoteAdjustLine>[])
+        if (proposed?.isOff(line) ?? false) line.name,
+    ]);
+    final side = touch ? 18.0 : 22.0;
+    final density = touch ? VbDensity.touch : VbDensity.compact;
+    return Column(
+      key: const ValueKey('job-quote-proposal'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          constraints: BoxConstraints(minHeight: touch ? 52 : 46),
+          // Lo que calza con los interruptores es el texto del botón, no su
+          // borde invisible.
+          padding: EdgeInsets.fromLTRB(
+              side, 8, side - VbButton.horizontalPadding(density), 8),
+          child: Row(
+            children: [
+              Icon(Icons.auto_awesome_outlined,
+                  size: 17, color: scheme.primary),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sheet.alreadyAgreed
+                          ? 'Claude: aprobó lo demás'
+                          : 'Propuesta de Claude',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 13.6,
+                        letterSpacing: 0,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    if (without != null)
+                      Text(
+                        without[0].toUpperCase() + without.substring(1),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12.4,
+                          letterSpacing: 0,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              VbButton(
+                key: const ValueKey('job-quote-proposal-toggle'),
+                label: follows ? 'Dejar todo' : 'Aplicar',
+                semanticLabel:
+                    follows ? null : 'Aplicar la propuesta de Claude',
+                variant: VbButtonVariant.text,
+                density: density,
+                onPressed: sheet.applying != null
+                    ? null
+                    : follows
+                        ? sheet.keepAll
+                        : sheet.useProposal,
+              ),
+            ],
+          ),
+        ),
+        Container(
+          height: 1,
+          margin: EdgeInsets.symmetric(horizontal: side),
+          color: VinabikeThemeRoles.of(context).hairline,
+        ),
       ],
     );
   }
@@ -952,10 +1042,14 @@ class _Footer extends StatelessWidget {
       ],
     );
 
+    // Si ya dijo que sí a lo demás, lo que toca es anotarlo.
+    final agreedFirst = !canSendByWhatsApp || sheet.alreadyAgreed;
     final send = VbButton(
       key: const ValueKey('job-quote-send'),
       label: 'Enviar por $total',
       icon: Icons.send_outlined,
+      variant:
+          agreedFirst ? VbButtonVariant.secondary : VbButtonVariant.primary,
       density: touch ? VbDensity.touch : VbDensity.comfortable,
       expand: touch,
       busy: sheet.applying == JobQuoteThen.send,
@@ -983,9 +1077,8 @@ class _Footer extends StatelessWidget {
         label: 'Ya aprobó',
         trailingIcon: Icons.expand_more_rounded,
         // Sin WhatsApp, anotar el sí es lo que se hace acá.
-        variant: canSendByWhatsApp
-            ? VbButtonVariant.secondary
-            : VbButtonVariant.primary,
+        variant:
+            agreedFirst ? VbButtonVariant.primary : VbButtonVariant.secondary,
         density: touch ? VbDensity.touch : VbDensity.comfortable,
         expand: touch,
         busy: sheet.applying == JobQuoteThen.approve ||
@@ -1034,15 +1127,24 @@ class _Footer extends StatelessWidget {
           if (touch) ...[
             totals,
             const SizedBox(height: 10),
-            if (canSendByWhatsApp) ...[send, const SizedBox(height: 8)],
+            if (!agreedFirst) ...[send, const SizedBox(height: 8)],
             agreed,
+            if (agreedFirst && canSendByWhatsApp) ...[
+              const SizedBox(height: 8),
+              send,
+            ],
           ] else
             Row(
               children: [
                 Expanded(child: totals),
                 const SizedBox(width: 16),
+                // Lo que toca, siempre al final de la fila.
+                if (agreedFirst && canSendByWhatsApp) ...[
+                  send,
+                  const SizedBox(width: 10),
+                ],
                 agreed,
-                if (canSendByWhatsApp) ...[const SizedBox(width: 10), send],
+                if (!agreedFirst) ...[const SizedBox(width: 10), send],
               ],
             ),
         ],

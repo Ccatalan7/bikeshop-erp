@@ -253,6 +253,91 @@ void main() {
           JobStepCode.deliver);
     });
 
+    Map<String, Object?> expensive({
+      Map<String, Object?> ask = const {},
+      Map<String, Object?> more = const {},
+    }) =>
+        said('adjust_quote', kind: 'job_reply', balance: 0, more: {
+          'group': 'first',
+          'job': {
+            'id': 'j1',
+            'number': 'PG-00101',
+            'bike': 'Marca Modelo',
+            'total': 60000,
+          },
+          'ask': {
+            'id': 'a1',
+            'type': 'ajustar',
+            'title': 'Bajar el presupuesto de Camila a lo necesario',
+            'total_after': 25000,
+            'leaves': [
+              {'id': 'l2', 'name': 'Cadena', 'amount': 15000},
+              {'id': 'l4', 'name': 'Centrado de rueda', 'amount': 20000},
+            ],
+            ...ask,
+          },
+          ...more,
+        });
+
+    test('le pareció caro: en cuánto queda, sin qué, y «Ajustar»', () {
+      final line = _line(expensive());
+      expect(line.title, 'Bajar el presupuesto de Camila a lo necesario');
+      expect(line.label, 'Le pareció caro');
+      expect(_facts(line),
+          '\$60.000 → \$25.000 · Chat: le pareció caro 10:10 · sin cadena y centrado de rueda');
+      expect(line.change!.name, 'Sin cadena y centrado de rueda');
+      expect(line.change!.amount, -35000);
+      expect(line.change!.totalBefore, 60000);
+      expect(line.change!.totalAfter, 25000);
+      expect(line.primary!.label, 'Ajustar');
+      expect(line.primary!.action, AgentTodayAction.jobStep);
+      expect(line.primary!.step, JobStepCode.adjustQuote);
+      expect(line.secondary!.label, 'Ver el chat');
+    });
+
+    test('ya dijo que sí a lo demás', () {
+      final line = _line(expensive(ask: {'agreed': true}));
+      expect(line.label, 'Aprobó una parte');
+      expect(_facts(line), contains('Chat: aprobó lo demás 10:10'));
+    });
+
+    test('si no hay qué proponer, se ajusta igual', () {
+      final line = _line(expensive(
+        ask: {'leaves': null, 'total_after': null, 'title': null},
+      ));
+      expect(line.title, 'Ajustar el presupuesto de Camila');
+      expect(_facts(line), '\$60.000 · Chat: le pareció caro 10:10');
+      expect(line.change, isNull);
+      expect(line.primary!.step, JobStepCode.adjustQuote);
+    });
+
+    test('una cotización que ya no está en la tabla también se ajusta', () {
+      final line = _line(expensive(
+        ask: {'leaves': null, 'total_after': null},
+        more: {
+          'kind': 'ask',
+          'group': 'calm',
+          'job': {'id': 'j1', 'number': 'PG-00101'},
+          'said': null,
+        },
+      ));
+      expect(line.title, 'Bajar el presupuesto de Camila a lo necesario');
+      expect(_facts(line), '');
+      expect(line.primary!.step, JobStepCode.adjustQuote);
+      expect(line.secondary!.label, 'Ver el chat');
+    });
+
+    test('a quien le pareció caro no se le ofrece sumar', () {
+      final map = expensive(more: {
+        'missing': {
+          'asks': [
+            {'name': 'Patines de freno', 'reason': 'Gastados'},
+          ],
+        },
+      });
+      expect(agentTodayLack(_item(map)), isNull);
+    });
+
     test('un paso que esta versión no conoce deja la fila de siempre', () {
       final line = _line(said('teleport'));
       expect(line.primary!.label, isNot('teleport'));

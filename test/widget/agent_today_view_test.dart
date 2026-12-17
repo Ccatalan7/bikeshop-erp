@@ -383,6 +383,64 @@ void main() {
     expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
   });
 
+  // Arriba va con la cuenta completa; en la lista, en una frase. En los dos, el
+  // mismo botón.
+  testWidgets('le pareció caro: en cuánto queda, y cabe en el teléfono',
+      (tester) async {
+    Map<String, Object?> expensive(int n, {bool agreed = false}) => {
+          'key': 'ask:e$n',
+          'kind': 'job_reply',
+          'group': 'first',
+          'customer': {'id': 'c$n', 'name': 'Victoria Apellido Largo'},
+          'conversation_id': 'conv-e$n',
+          'job': {
+            'id': 'job-e$n',
+            'number': 'PG-0020$n',
+            'bike': 'Marca Con Un Modelo Largo 100',
+            'status': 'ESPERANDO_APROBACION',
+            'total': 104000,
+          },
+          'said': {
+            'step': 'adjust_quote',
+            'text': 'creo que es muy caro',
+            'at': '2026-12-16T13:10:00Z',
+            'from_customer': true,
+          },
+          'ask': {
+            'id': 'e$n',
+            'type': 'ajustar',
+            'title': 'Bajar el presupuesto de Victoria a lo necesario',
+            'total_after': 73000,
+            'leaves': [
+              {'id': 'l1', 'name': 'Limpieza de transmisión', 'amount': 15000},
+              {'id': 'l2', 'name': 'Cadena', 'amount': 16000},
+            ],
+            if (agreed) 'agreed': true,
+          },
+        };
+    service.items = [expensive(1), expensive(2, agreed: true)];
+    await pump(tester, width: 360, panel: 360, textScale: 1.3);
+    expect(tester.takeException(), isNull);
+    final lead = find.byKey(const ValueKey('agent-today-lead-ask:e1'));
+    Finder inLead(Finder finder) => find.descendant(of: lead, matching: finder);
+    expect(inLead(find.text('Le pareció caro')), findsOneWidget);
+    expect(inLead(find.text('Sin limpieza de transmisión y cadena')),
+        findsOneWidget);
+    expect(inLead(find.textContaining('31.000')), findsOneWidget);
+    expect(inLead(find.textContaining(r'$73.000', findRichText: true)),
+        findsOneWidget);
+    expect(inLead(find.text('Ajustar')), findsOneWidget);
+    expect(inLead(find.text('Ver el chat')), findsOneWidget);
+    final row = run('ask:e2');
+    expect(find.descendant(of: row, matching: find.text('Ajustar')),
+        findsOneWidget);
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    expect(
+      find.textContaining('aprobó lo demás', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('la primera lectura que falla se puede repetir', (tester) async {
     service.loadError = StateError('sin red');
     await pump(tester);
