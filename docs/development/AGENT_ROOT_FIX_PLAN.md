@@ -2047,6 +2047,17 @@ texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney
 
 ### Cerrado
 
+- 2026-12-17 · Se hacían preguntas que nadie vio. Las del manual iban en una fila al
+  final de «Con calma», detrás de «Ver 14 más», y pedían escribir la respuesta desde cero:
+  ninguna llegó a mostrarse. Y casi todas las contestaba el propio ERP. → Antes de
+  preguntarle algo a una persona se busca en los registros; lo que es una cifra se calcula
+  solo y lo demás llega escrito para decir «Así es» (`20261217233000`, Master Schema «El
+  manual del taller»). Antes de decir que nadie contesta, se mira si alguien lo vio.
+- 2026-12-17 · «Hecho hoy» daba por hecho lo que sólo dejó de mostrarse. `agent_today_v1`
+  cuenta como hecho lo que sale de la lista, y lo del manual depende de quién está en el
+  local: al irse esa persona aparecía como contestado. → No se sigue en
+  `agent_today_items` (`20261217235000`). Una fila que depende de quién mira no puede
+  darse por hecha porque otro no la ve: ya pasaba con las tareas, que tienen su excepción.
 - 2026-12-17 · El cliente leía lo que dice la caja. El resumen que se aprueba por
   WhatsApp ponía el nombre del catálogo («PIÑON FW-71 … 1PCON WHITE BOX») y los avisos
   decían «tu Generica Genérico», porque cada texto armaba el nombre a su manera con lo

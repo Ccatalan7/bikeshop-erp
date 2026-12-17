@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../bikeshop/models/job_next_step.dart';
+import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/chat_review_service.dart' show ChatReviewLine;
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import 'week_review.dart';
@@ -68,6 +69,9 @@ enum AgentTodayKind {
   webQuote('web_quote'),
   task('task'),
   tasksOld('tasks_old'),
+
+  /// Lo que el manual propone para hoy: va en su propia parte
+  /// ([AgentToday.manual]), no entre las cosas por hacer.
   questions('questions'),
 
   /// Insumos que el ERP no descuenta: se miran una vez por semana.
@@ -755,6 +759,7 @@ class AgentTodayItem {
     this.beforeKeys = const [],
     this.afterKeys = const [],
     this.needs = const [],
+    this.manual,
     this.net,
     this.gain,
     this.week,
@@ -799,6 +804,9 @@ class AgentTodayItem {
   /// Lo que falta, lo que se acaba o lo que hay que mirar.
   final List<AgentTodayNeed> needs;
 
+  /// La regla del manual que toca confirmar, o la pregunta.
+  final ShopManualAsk? manual;
+
   /// Cuánto suma, neto, lo que falta pedir.
   final double? net;
 
@@ -809,7 +817,7 @@ class AgentTodayItem {
   final WeekReview? week;
   final AgentTodayApp? app;
 
-  /// Cuántas junta la fila (tareas viejas, preguntas).
+  /// Cuántas junta la fila (tareas viejas).
   final int count;
   final DateTime? since;
 
@@ -829,6 +837,8 @@ class AgentTodayItem {
     // Una base más nueva puede traer cosas que esta versión no conoce.
     if (key == null || kind == null || group == null) return null;
     final customer = raw['customer'];
+    final count = _number(raw['count'])?.toInt() ?? 0;
+    final isManual = kind == AgentTodayKind.questions;
     List<String> keys(Object? value) => [
           if (value is List)
             for (final entry in value)
@@ -847,7 +857,7 @@ class AgentTodayItem {
       visit: AgentTodayVisit.fromMap(raw['visit']),
       chat: AgentTodayChat.fromMap(raw['chat']),
       said: AgentTodaySaid.fromMap(raw['said']),
-      ask: AgentTodayAsk.fromMap(raw['ask']),
+      ask: isManual ? null : AgentTodayAsk.fromMap(raw['ask']),
       pending: AgentTodayPending.fromMap(raw['pending']),
       missing: AgentTodayPending.fromMap(raw['missing']),
       order: AgentTodayOrder.fromMap(raw['order']),
@@ -860,11 +870,12 @@ class AgentTodayItem {
           for (final entry in list)
             if (AgentTodayNeed.fromMap(entry) case final need?) need,
       ],
+      manual: isManual ? ShopManualAsk.fromMap(raw['ask'], left: count) : null,
       net: _number(raw['net']),
       gain: _number(raw['gain']),
       week: WeekReview.fromMap(raw['week']),
       app: AgentTodayApp.fromMap(raw['app']),
-      count: _number(raw['count'])?.toInt() ?? 0,
+      count: count,
       since: _instant(raw['since']),
       source: _text(raw['source']),
     );
@@ -1032,8 +1043,17 @@ class AgentToday {
           if (item.group == group) item
       ];
 
+  /// Lo del manual que toca ahora, de a una.
+  ShopManualAsk? get manual {
+    for (final item in items) {
+      if (item.manual case final ask?) return ask;
+    }
+    return null;
+  }
+
   /// La lista como se dibuja. Una fila va dentro de la de su trabajo sólo si
-  /// las dos están: al sacar una, lo que queda sigue a la vista.
+  /// las dos están: al sacar una, lo que queda sigue a la vista. El manual no
+  /// es algo por hacer: va aparte.
   List<AgentTodayCard> get cards {
     final byKey = {for (final item in items) item.key: item};
     final inside = {
@@ -1046,7 +1066,7 @@ class AgentToday {
         ];
     return [
       for (final item in items)
-        if (!inside.contains(item.key))
+        if (!inside.contains(item.key) && item.kind != AgentTodayKind.questions)
           AgentTodayCard(
             item,
             before: rows(item.beforeKeys),
@@ -1116,32 +1136,6 @@ class AgentToday {
       later: _number(raw['later'])?.toInt() ?? 0,
       done: list(raw['done'], AgentTodayDone.fromMap),
       events: list(raw['claude'], AgentTodayEvent.fromMap),
-    );
-  }
-}
-
-/// Una pregunta del manual para hoy (`shop_manual_questions_today_v1`).
-@immutable
-class AgentTodayQuestion {
-  const AgentTodayQuestion({
-    required this.id,
-    required this.question,
-    this.context,
-  });
-
-  final String id;
-  final String question;
-  final String? context;
-
-  static AgentTodayQuestion? fromMap(Object? raw) {
-    if (raw is! Map) return null;
-    final id = _text(raw['id']);
-    final question = _text(raw['question']);
-    if (id == null || question == null) return null;
-    return AgentTodayQuestion(
-      id: id,
-      question: question,
-      context: _text(raw['context']),
     );
   }
 }

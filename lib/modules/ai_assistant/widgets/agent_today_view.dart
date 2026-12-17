@@ -8,11 +8,13 @@ import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
 import 'agent_today_card.dart';
+import 'agent_today_manual.dart';
 import 'agent_today_runner.dart';
 import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
@@ -65,8 +67,7 @@ mixin _TodayRows<T extends StatefulWidget> on State<T> {
       setState(() => _openKey = _openKey == key ? null : key);
 
   void _run(AgentTodayItem item, AgentTodayButton button, BuildContext anchor) {
-    if (button.action == AgentTodayAction.answerQuestions ||
-        button.action == AgentTodayAction.openHere) {
+    if (button.action == AgentTodayAction.openHere) {
       _toggle(item.key);
       return;
     }
@@ -102,6 +103,10 @@ class _AgentTodayViewState extends State<AgentTodayView>
   bool _showsDone = false;
   bool _showsEvents = false;
 
+  /// La del manual en que alguien está escribiendo: la lista se puede poner al
+  /// día, pero ella no cambia por otra.
+  ShopManualAsk? _writing;
+
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AgentTodayController>();
@@ -132,6 +137,10 @@ class _AgentTodayViewState extends State<AgentTodayView>
 
     final sections = <Widget>[];
     for (final group in AgentTodayGroup.values) {
+      // Cómo se hace aquí va después de lo del día y antes de lo sin apuro.
+      if (group == AgentTodayGroup.calm) {
+        sections.addAll(_manual(today, touch: handlers.touch));
+      }
       final cards = [
         for (final card in today.cardsOf(group))
           if (card.key != lead?.key) card,
@@ -179,7 +188,7 @@ class _AgentTodayViewState extends State<AgentTodayView>
               card: lead,
               handlers: handlers,
             ),
-          if (today.items.isEmpty)
+          if (today.cards.isEmpty)
             const _Empty(icon: Icons.done_all, title: 'Nada pendiente'),
           ...sections,
           if (today.later > 0)
@@ -209,6 +218,20 @@ class _AgentTodayViewState extends State<AgentTodayView>
         ],
       ),
     );
+  }
+
+  List<Widget> _manual(AgentToday today, {required bool touch}) {
+    final ask = _writing ?? today.manual;
+    if (ask == null) return const [];
+    return [
+      AISurfaceTitle(title: 'Así se hace aquí', trailing: ask.progress),
+      AgentTodayManual(
+        key: ValueKey('agent-today-manual-${ask.id}'),
+        ask: ask,
+        touch: touch,
+        onHold: (writing) => setState(() => _writing = writing ? ask : null),
+      ),
+    ];
   }
 
   Widget _doneToday(BuildContext context, AgentToday today, DateTime now) {

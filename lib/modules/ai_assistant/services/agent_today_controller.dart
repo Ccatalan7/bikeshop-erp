@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../shared/services/authority_scoped_cache.dart';
+import '../../bikeshop/models/shop_manual.dart';
+import '../../bikeshop/services/shop_manual_service.dart';
 import '../../purchases/models/stock_need.dart' show StockSeen;
 import '../models/agent_today.dart';
 import 'agent_today_service.dart';
@@ -17,12 +19,18 @@ import 'agent_today_service.dart';
 class AgentTodayController extends ChangeNotifier {
   AgentTodayController({
     AgentTodayService? service,
+    ShopManualService? manual,
     this.scope,
     this.visibleEvery = const Duration(minutes: 1),
     this.idleEvery = const Duration(minutes: 5),
-  }) : _service = service ?? AgentTodayService();
+  })  : _service = service ?? AgentTodayService(),
+        _manual = manual ?? ShopManualService() {
+    // Lo que se decide en la pantalla del manual también cambia lo de hoy.
+    ShopManualService.changes.addListener(refreshSoon);
+  }
 
   final AgentTodayService _service;
+  final ShopManualService _manual;
 
   /// La cuenta y el taller de la sesión.
   final ErpAuthorityScopeKey? Function()? scope;
@@ -262,11 +270,61 @@ class AgentTodayController extends ChangeNotifier {
     }
   }
 
-  Future<List<AgentTodayQuestion>> loadQuestions() => _service.loadQuestions();
+  static const String _manualKey = 'manual';
 
-  Future<void> answerQuestion(String id, String? answer) async {
-    await _service.answerQuestion(id, answer);
-    refreshSoon();
+  /// Se está guardando una decisión del manual.
+  bool get isDecidingManual => _busy.contains(_manualKey);
+
+  /// «Así es».
+  Future<Object?> confirmManual(ShopManualAsk ask) =>
+      _decideManual(() => _manual.confirm(ask.id));
+
+  /// Corrige la regla, o contesta la pregunta. [operationKey] es la misma en
+  /// cada intento de guardar el mismo texto. Si otro equipo la decidió primero,
+  /// devuelve ese error: lo escrito no se pierde callado.
+  Future<Object?> writeManual(
+    ShopManualAsk ask,
+    String text, {
+    required String operationKey,
+  }) =>
+      _decideManual(
+        () => ask.isQuestion
+            ? _manual.answer(ask.id, text)
+            : _manual.save(
+                operationKey: operationKey,
+                replaces: ask.id,
+                body: text,
+              ),
+        goneIsDone: false,
+      );
+
+  /// «Otra».
+  Future<Object?> skipManual(ShopManualAsk ask) =>
+      _decideManual(() => _manual.skip(ask.id));
+
+  /// Guarda y espera la que sigue: la parte pasa de una a otra sin quedar a
+  /// medias. Devuelve el error. Si ya la decidieron en otro equipo, se lee y
+  /// no es una falla.
+  Future<Object?> _decideManual(
+    Future<void> Function() decide, {
+    bool goneIsDone = true,
+  }) async {
+    if (!_busy.add(_manualKey)) return null;
+    notifyListeners();
+    Object? failure;
+    try {
+      await decide();
+    } catch (error) {
+      debugPrint('[AgentToday] manual failed: $error');
+      if (!goneIsDone || !ShopManualService.isGone(error)) failure = error;
+    }
+    if (failure == null && !_disposed) {
+      _revision++;
+      await refresh(quiet: true);
+    }
+    _busy.remove(_manualKey);
+    if (!_disposed) notifyListeners();
+    return failure;
   }
 
   Future<void> checkShelf(String needKey, StockSeen seen) async {
@@ -277,6 +335,7 @@ class AgentTodayController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    ShopManualService.changes.removeListener(refreshSoon);
     _timer?.cancel();
     _soon?.cancel();
     super.dispose();

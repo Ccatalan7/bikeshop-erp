@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../themes/vinabike_theme_roles.dart';
 
-/// El buscador de una lista: relleno neutro, 40 de alto, lupa y «Limpiar».
+/// El buscador de una lista: relleno neutro, 40 de alto, lupa y «Limpiar». Para
+/// el dedo, [touchHeight].
 ///
 /// Nació como el buscador de Correo (2026-11-08, el mismo en sus dos vistas) y
 /// pasó acá cuando Marcas lo necesitó (2026-11-15): dos listas que se buscan
@@ -16,7 +17,10 @@ class VbSearchField extends StatelessWidget {
     this.onClear,
     this.fieldKey,
     this.semanticLabel,
+    this.height = 40,
   });
+
+  static const double touchHeight = 48;
 
   final TextEditingController controller;
   final String hint;
@@ -26,13 +30,14 @@ class VbSearchField extends StatelessWidget {
 
   /// Lo que se busca, dicho para un lector de pantalla («Buscar marcas»).
   final String? semanticLabel;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final roles = VinabikeThemeRoles.of(context);
     final field = SizedBox(
-      height: 40,
+      height: height,
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
         builder: (context, value, _) => TextField(
@@ -50,8 +55,10 @@ class VbSearchField extends StatelessWidget {
                 TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
             prefixIcon:
                 Icon(Icons.search, size: 18, color: scheme.onSurfaceVariant),
+            // La lupa manda el alto: la densidad del escritorio le quita al
+            // relleno, no a ella.
             prefixIconConstraints:
-                const BoxConstraints(minWidth: 40, minHeight: 40),
+                BoxConstraints(minWidth: 40, minHeight: height),
             suffixIcon: value.text.isEmpty
                 ? null
                 : IconButton(

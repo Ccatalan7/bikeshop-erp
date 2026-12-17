@@ -34,7 +34,6 @@ enum AgentTodayAction {
   completeTask,
   openTask,
   openTasks,
-  answerQuestions,
 
   /// Se abre ahí mismo, en la fila.
   openHere,
@@ -617,16 +616,12 @@ AgentTodayLine agentTodayLine(
         primary: const AgentTodayButton('Revisar', AgentTodayAction.openTasks),
       );
 
+    // Va en su propia parte, con su texto entero (`agent_today_manual.dart`).
     case AgentTodayKind.questions:
       return AgentTodayLine(
         icon: Icons.menu_book_outlined,
-        title: item.count == 1
-            ? '1 pregunta del manual'
-            : '${item.count} preguntas del manual',
+        title: item.manual?.title ?? 'Manual del taller',
         label: 'Manual del taller',
-        facts: const [AgentTodayFact('cómo se hace en el taller')],
-        primary: const AgentTodayButton(
-            'Contestar', AgentTodayAction.answerQuestions),
       );
 
     case AgentTodayKind.stockCheck:

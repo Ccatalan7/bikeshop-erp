@@ -137,6 +137,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         SettingsPage,
         ShiftPlanningPage,
         StockNeedsPage,
+        ShopManualPage,
         SpokeLengthCalculatorPage,
         SpreadsheetDashboardPage,
         SpreadsheetEditorExitGuard,
@@ -1812,6 +1813,14 @@ class AppRouter {
             context,
             state,
             () => erp.WorkshopMetricsPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/taller/manual',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.ShopManualPage(),
           ),
         ),
         GoRoute(

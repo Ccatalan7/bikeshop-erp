@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "id": "workshop-manual-answered-from-records",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El manual del taller llega contestado",
+  "summary": "Las preguntas del manual iban al final de «Hoy» y pedían escribir todo desde cero. Ahora la respuesta llega escrita con lo que el ERP ya sabe, y basta decir «Así es» o corregirla. El manual entero tiene su pantalla, para buscar mientras se trabaja y para quien recién llega.",
+  "items": [
+    "En «Hoy», «Así se hace aquí» muestra una regla a la vez, hasta tres por día: «Así es», «Corregir» ahí mismo u «Otra».",
+    "Taller › «Manual del taller»: las reglas por tema, con su porqué y de dónde sale cada una. Se busca como se pregunta.",
+    "Cuánto demora una bici, en cuánto termina y qué se usa al mes se calculan solos y se ponen al día cada lunes."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "9deebb513f7c8f61ff5668a209c722d9b2181bef13028335e5693324bd9fd3df"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "b9939deb7c9389480c7b5fa6d6acf6631dadaa9f72a549167da14cb4ac0c50e9"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "4787949ab449cbeff5e0b343881e060d211c7342251786afdf05e54bf1164b80"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_service.dart",
+      "sha256": "4dd3768ec54300be7b1c5e905bdf6fc27b958ab53bffbcb7b60d3ca3803f0eba"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "c05c276d132f701ba3f6bc9523596f6ff0e04e1113325f46f5243dd195c512e4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_manual.dart",
+      "sha256": "2857c181156a8cc153005f9caf00e7c94e908d9051a497b7515999bd3e10bb27"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "09eeef9e23fa6a671478d457d3d25c0af0faea0f8079c23b28d59fca464836f0"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "b5342171c2d82171f405d2700bc7b60db66ebcb5fe236809e8faee096a1a43b4"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/shop_manual.dart",
+      "sha256": "b89c79f8a50bad89a3f520e3b3d715e7fe5c6b167a76b0103cfae8c83c01a94d"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/shop_manual_page.dart",
+      "sha256": "d10492cfd5e62c678e8c7cf773135840f833740273116abee654f51009c3d549"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/shop_manual_controller.dart",
+      "sha256": "d1c1dcea502ccbf305362e2cbe0858e4c2e5cd98609018ba5f8c3e8816290998"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/shop_manual_service.dart",
+      "sha256": "eb3c47f7e30098578e2b818991d9efa843d2e40459c65e8d4f018bda5de3ae26"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/shop_manual_editor.dart",
+      "sha256": "0bf668cf7c4aea2967f1caa19c281f6c7de77ee90a168890e362d4d5d46c271e"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/shop_manual_view.dart",
+      "sha256": "ea64a5e912224fcaa08002aedf636e9d13f069710180f90bcb4b3ab9979d3722"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "6881cdc25a252674f797513e0db84653728346c62ed4e384ec5909f1de16d5e0"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "943e5cb9c3c5b9880cf803c9d0e509e81afdf9a6ebc3bc83de12a81879148e93"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "968ffa25ffa2fd87d895b87fbf3acd485e661f3462ff8e8627b8ca3aa98aa8ba"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "dc837130899d2b951902c16dc4f780148092c3ec8a5689649cec13fc4d55d97e"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "de2899ae5fde687b635e2909fa0b6266e543d36538d6b60aa68d047cd8b47981"
+    },
+    {
+      "path": "lib/shared/widgets/vb_search_field.dart",
+      "sha256": "edb745b8ac45a179ef950be2cdc46ebf27935f44884a690839f0cd45d9eeaed7"
+    },
+    {
+      "path": "supabase/migrations/20261217233000_the_manual_answers_from_the_records.sql",
+      "sha256": "b791dc76a1838a5f27dd496e2c85f8781643f7f048a35cf219aac14a1900a255"
+    },
+    {
+      "path": "supabase/migrations/20261217234000_three_manual_decisions_per_person.sql",
+      "sha256": "c85aedc7031f2bd4940bb3023ee49e2f822d5fb9ef9eee7a250b192a286ccbbd"
+    },
+    {
+      "path": "supabase/migrations/20261217235000_the_manual_is_not_done_by_leaving.sql",
+      "sha256": "aad4cf9c36ee500236134f6f4e2517934cfcf79f3a84544d6f35ff3f13f9f00d"
+    }
+  ]
+}

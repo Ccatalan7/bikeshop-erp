@@ -232,6 +232,7 @@ const Set<String> _readsWithoutReadName = {
   'resolve_public_product_url_alias',
   'resolve_supplier_product_alias',
   'service_prices_v1',
+  'shop_manual_v1',
   'smart_task_attachment_pending_cleanup_v2',
   'smart_task_attachment_recovery_status_v1',
   'smart_task_thread_v1',
@@ -277,6 +278,8 @@ const Set<String> _notChangeRpcs = {
   'issue_customer_portal_claim_code_v1',
   // Qué versión corre en este equipo: se dice de nuevo en la próxima revisión.
   'app_installation_checkin_v1',
+  // «Otra» en una regla del manual: la deja para otro día, sin decidir nada.
+  'skip_shop_manual_v1',
 };
 
 /// Comandos que ya tienen su propia cola durable en el equipo.
@@ -336,6 +339,9 @@ const Map<String, String> _rpcLabels = {
   'save_supplier_contact': 'Contacto del proveedor',
   'create_purchase_goods_receipt': 'Recepción de compra',
   'set_product_on_order_terms_v1': 'Venta a pedido del producto',
+  'save_shop_manual_entry_v1': 'Regla del manual',
+  'review_shop_manual_entry_v1': 'Regla del manual',
+  'answer_shop_manual_question_v1': 'Respuesta del manual',
 };
 
 /// Clasifica [method] + [url] con su cuerpo. Nunca lanza: lo que no reconoce es

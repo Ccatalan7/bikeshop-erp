@@ -5,7 +5,6 @@ import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import 'agent_today_pending.dart';
-import 'agent_today_questions.dart';
 import 'agent_today_stock.dart';
 import 'agent_today_week.dart';
 import 'ai_assistant_surfaces.dart';
@@ -201,12 +200,6 @@ class _Row extends StatelessWidget {
   Widget _body(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final touch = handlers.touch;
-    if (item.kind == AgentTodayKind.questions) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(_textLeft, 2, AISurface.inset, 14),
-        child: AgentTodayQuestions(),
-      );
-    }
     final content = switch (item.kind) {
       AgentTodayKind.stockCheck => AgentTodayShelf(needs: item.needs),
       AgentTodayKind.stockShort => AgentTodayShortList(needs: item.needs),
@@ -471,7 +464,6 @@ class AgentTodayLeadCard extends StatelessWidget {
     ].join(' · ');
     final messages = agentTodayMessages(item);
     final lack = agentTodayLack(item);
-    final asking = item.kind == AgentTodayKind.questions;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: surface,
@@ -569,11 +561,6 @@ class AgentTodayLeadCard extends StatelessWidget {
             const SizedBox(height: 13),
             _buttons(context, line, surface: surface, muted: muted),
             for (final step in card.after) _step(context, step, surface),
-            if (asking && handlers.openKey == item.key)
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: AgentTodayQuestions(),
-              ),
           ],
         ),
       ),

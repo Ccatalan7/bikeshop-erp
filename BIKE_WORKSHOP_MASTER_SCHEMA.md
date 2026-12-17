@@ -5978,6 +5978,51 @@ no está atrasado. Los anteriores a la 1.0.120 no se anotan: su versión sale de
 
 Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Hoy»).
 
+## El manual del taller (2026-12-16, contestado con los registros el 2026-12-17)
+
+Cómo se hace cada cosa aquí, con su porqué, de dónde salió y cuándo, para quien
+atiende, para el Asistente IA y para quien recién llega. Migraciones
+`20261216130000`, `20261217233000`, `20261217234000` y `20261217235000`; pgTAP
+`supabase/tests/shop_manual.sql` y
+`supabase/tests/the_manual_answers_from_the_records.sql`. Ninguna regla va en
+este repositorio, que es público: viven en la base.
+
+| Tabla | Guarda |
+|---|---|
+| `shop_manual_entries` | Una regla: tema, título, texto, porqué, palabras con que se pregunta y quién la dijo (`owner`, `team`, `records`, `research`). Corregir crea otra y retira la anterior (`supersedes`); nada se borra |
+| `shop_manual_questions` | Lo que los registros no contestan. Con `title`, la respuesta entra al manual como se dijo |
+
+Hay tres clases de regla, y cada una se mantiene distinto:
+
+- **Una cifra** (`fact_key`): cuánto demora un trabajo según su tamaño, qué sale
+  en el día, en cuánto terminan, cuántas bicis hay a la vez, qué queda fuera
+  cuando parece caro, qué se usa al mes, qué lleva un año parado, cuánto demora
+  cada pedido. `shop_manual_facts_internal` la calcula y
+  `refresh_shop_manual_facts_internal` la reemplaza cada lunes
+  (`vinabike_shop_manual_facts`, 09:40 UTC). Los plazos cuentan **días con el
+  taller abierto**, sin trabajos de prueba, y sólo se dice lo que tiene historia
+  suficiente. No espera confirmación. Corregirla a mano la deja fija: lo que dijo
+  una persona manda.
+- **Lo que los registros sugieren** (`records`, `research`): llega escrita con su
+  evidencia en `source_note` y espera un «Así es»
+  (`review_shop_manual_entry_v1`) o una corrección
+  (`save_shop_manual_entry_v1`, con su `p_operation_key`).
+- **Lo que dijo alguien** (`owner`, `team`): ya vale.
+
+**Una a la vez** (`shop_manual_next_internal`): «Hoy» pone delante la que más
+importa (`priority`), entera. Son tres decisiones por día **de cada persona**; lo
+que cierran los registros o decide otra no gasta las suyas. «Otra»
+(`skip_shop_manual_v1`) la deja detrás de las demás por una semana. Se ofrece
+cuando marcó la entrada quien más sabe (`company_settings.shop_manual_teacher`,
+el id de su ficha de empleado; vacío, a cualquiera) y siempre a quien manda: la
+sesión del equipo del mesón la usan todos, así que no dice quién está. Por lo
+mismo no se sigue en `agent_today_items`: que esa persona salga no es que
+alguien lo hizo.
+
+`shop_manual_search_internal` busca por palabras sueltas, cada una según lo rara
+que es en el manual. El Asistente lo lee con `assistant_search_shop_manual_v1`,
+que dice quién lo dijo y si está confirmado.
+
 ## Lo que no puede faltar: stock por necesidad (2026-12-16)
 
 El concepto es del dueño: «el concepto detrás es si tenemos ejes traseros o

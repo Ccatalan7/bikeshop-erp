@@ -110,7 +110,6 @@ Future<void> runAgentTodayAction(
         open('/purchases/needs');
       case AgentTodayAction.openServicePrices:
         open('/inventory/services/prices');
-      case AgentTodayAction.answerQuestions:
       case AgentTodayAction.openHere:
       case AgentTodayAction.markPaid:
       case AgentTodayAction.retry:

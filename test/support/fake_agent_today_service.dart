@@ -4,13 +4,18 @@ import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 
+import 'fake_shop_manual_service.dart';
+
 /// Responde como `agent_today_v1` y `agent_today_mark_v1` (20261216150000) sin
 /// una base. Todo nombre, número y cita es inventado.
 class FakeAgentTodayService implements AgentTodayService {
-  FakeAgentTodayService({List<Map<String, Object?>>? items})
+  FakeAgentTodayService({List<Map<String, Object?>>? items, this.manual})
       : items = items ?? defaultItems();
 
   List<Map<String, Object?>> items;
+
+  /// Lo que el manual pone delante hoy. Nulo: nada.
+  final FakeShopManualService? manual;
   List<Map<String, Object?>> done = [];
   List<Map<String, Object?>> events = [];
   bool isOwner = false;
@@ -18,19 +23,8 @@ class FakeAgentTodayService implements AgentTodayService {
 
   /// `decisión llave`, en orden.
   final marks = <String>[];
-  final answers = <String, String?>{};
-  List<Map<String, Object?>> questions = [
-    {
-      'id': 'q1',
-      'question': '¿Cuándo se pide abono?',
-      'context': 'Hay dos casos.'
-    },
-    {'id': 'q2', 'question': '¿Quién abre el sábado?'},
-  ];
-
   Object? loadError;
   Object? markError;
-  Object? answerError;
   Completer<void>? holdLoad;
 
   /// Miércoles 16 de diciembre de 2026, 10:32 en Chile.
@@ -120,10 +114,12 @@ class FakeAgentTodayService implements AgentTodayService {
           },
         },
         {
-          'key': 'questions:2026-12-16',
-          'kind': 'questions',
+          'key': 'ask:a9',
+          'kind': 'ask',
           'group': 'calm',
-          'count': 2,
+          'customer': {'id': 'c9', 'name': 'Rosa León'},
+          'conversation_id': 'conv-9',
+          'ask': {'id': 'a9', 'title': 'Preguntar si quiere otra bici'},
         },
         {
           'key': 'order:o1:coming',
@@ -152,6 +148,7 @@ class FakeAgentTodayService implements AgentTodayService {
         'items': [
           for (final item in items)
             if (!_hidden.contains(item['key'])) item,
+          if (manual?.today case final today?) today,
         ],
         'later': _hidden.length,
         'done': done,
@@ -194,19 +191,6 @@ class FakeAgentTodayService implements AgentTodayService {
       for (final item in done)
         if (item['reopen_id'] != reopenId) item,
     ];
-  }
-
-  @override
-  Future<List<AgentTodayQuestion>> loadQuestions() async => [
-        for (final question in questions)
-          if (!answers.containsKey(question['id']))
-            AgentTodayQuestion.fromMap(question)!,
-      ];
-
-  @override
-  Future<void> answerQuestion(String id, String? answer) async {
-    if (answerError case final error?) throw error;
-    answers[id] = answer;
   }
 
   /// Lo que se vio de cada insumo.

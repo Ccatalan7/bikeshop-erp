@@ -37,23 +37,6 @@ class AgentTodayService {
   Future<void> reopen(String reopenId) =>
       _supabase.rpc('agent_open_reopen_v1', params: {'p_verdict_id': reopenId});
 
-  /// Las de hoy: la base pone hasta tres por día.
-  Future<List<AgentTodayQuestion>> loadQuestions() async {
-    final raw = await _supabase.rpc('shop_manual_questions_today_v1');
-    return [
-      if (raw is List)
-        for (final entry in raw)
-          if (AgentTodayQuestion.fromMap(entry) case final question?) question,
-    ];
-  }
-
-  /// Sin respuesta es «no sé»: la pregunta no vuelve.
-  Future<void> answerQuestion(String id, String? answer) =>
-      _supabase.rpc('answer_shop_manual_question_v1', params: {
-        'p_id': id,
-        'p_answer': answer,
-      });
-
   /// Lo que se vio en el estante de un insumo.
   Future<void> checkShelf(String needKey, StockSeen seen) =>
       _supabase.rpc('stock_need_check_v1', params: {

@@ -19,12 +19,12 @@ select is((select string_agg(f || ': ' || r, ', ' order by f, r)
      from unnest(array['shop_manual_words_internal(text)', 'shop_manual_search_internal(uuid, text, text, integer)',
        'shop_manual_tenant_internal()',
        'shop_manual_entry_json_internal(public.shop_manual_entries)', 'shop_manual_v1(text, text)',
-       'save_shop_manual_entry_v1(jsonb, uuid)', 'review_shop_manual_entry_v1(uuid, text)',
+       'save_shop_manual_entry_v1(jsonb, uuid, text)', 'review_shop_manual_entry_v1(uuid, text)',
        'shop_manual_questions_today_v1()', 'answer_shop_manual_question_v1(uuid, text)',
        'assistant_search_shop_manual_v1(text, integer)']) f
     cross join unnest(array['anon', 'authenticated']) r
     where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')),
-  'answer_shop_manual_question_v1(uuid, text): authenticated, assistant_search_shop_manual_v1(text, integer): authenticated, review_shop_manual_entry_v1(uuid, text): authenticated, save_shop_manual_entry_v1(jsonb, uuid): authenticated, shop_manual_questions_today_v1(): authenticated, shop_manual_v1(text, text): authenticated',
+  'answer_shop_manual_question_v1(uuid, text): authenticated, assistant_search_shop_manual_v1(text, integer): authenticated, review_shop_manual_entry_v1(uuid, text): authenticated, save_shop_manual_entry_v1(jsonb, uuid, text): authenticated, shop_manual_questions_today_v1(): authenticated, shop_manual_v1(text, text): authenticated',
   'seis comandos para el equipo, nada sin sesión');
 select is((select risk || ' ' || max_result_count from assistant_runtime.assistant_tool_receipt_contract_internal_v1('search_shop_manual')),
   'read 10', 'la herramienta puede anotar su recibo');
@@ -126,7 +126,7 @@ reset role;
 select set_config('request.jwt.claims', '{"sub": "5e7c0000-0000-4000-8000-000000000092", "role": "authenticated"}', true);
 select set_config('request.jwt.claim.sub', '5e7c0000-0000-4000-8000-000000000092', true);
 set local role authenticated;
-select is(public.shop_manual_v1(), '{"entries": [], "open_questions": 0}'::jsonb, 'otro taller no ve nada');
+select is(public.shop_manual_v1(), '{"entries": [], "questions": [], "open_questions": 0}'::jsonb, 'otro taller no ve nada');
 select is((select count(*)::integer from public.shop_manual_entries), 0, 'ni por la tabla');
 select is((select count(*)::integer from public.shop_manual_questions), 0, 'ni las preguntas');
 select throws_ok($$select public.save_shop_manual_entry_v1('{"body": "pisada"}', '5e7c0000-0000-4000-8000-000000000011')$$,

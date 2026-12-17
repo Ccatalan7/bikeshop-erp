@@ -137,7 +137,8 @@ Lo aprendido se guarda donde menos cueste usarlo, en este orden:
 3. **Casos parecidos** con su resultado: qué se propuso, qué se corrigió, en qué
    terminó. Se traen los dos o tres que se parecen, no todos.
 4. **El manual** (`20261216130000`), sólo para el criterio que no cabe en lo
-   anterior. Se busca por tema y se trae la parte que sirve.
+   anterior. Se busca por tema y se trae la parte que sirve. Una cifra no se
+   escribe ahí: la calcula el ERP (capa 1) y el manual la muestra al día.
 
 Cada repaso semanal intenta bajar algo de la capa 4 a la 1 y borrar lo que ya no
 se usa. La medida son tres cifras por semana: propuestas aceptadas sin cambios,
@@ -273,3 +274,11 @@ resolver un reclamo o una garantía, borrar.
   ninguno imprime una nota del taller. Los correos y «Mi cuenta», igual. Con esto el
   presupuesto habla con las mismas palabras de punta a punta: en el mensaje, en el papel y
   en la cuenta del cliente.
+- 2026-12-17 · Lo que el taller sabe (`20261217233000` a `20261217235000`, Master Schema
+  «El manual del taller»): las preguntas del manual esperaban una respuesta escrita desde
+  cero y nadie las llegó a ver. Casi todas se contestaron con lo que ya estaba guardado.
+  Lo que es una cifra se calcula solo cada lunes; lo demás llega escrito, con su evidencia,
+  y alguien dice «Así es» o lo corrige, de a una y hasta tres por día. Para quien llega
+  hay una pantalla, «Manual del taller». Falta: que lo que una persona corrige de una
+  propuesta de Claude (un presupuesto, un pedido) entre solo como regla por confirmar, y
+  mirar en unas semanas cuántas se corrigieron: es el examen del módulo.

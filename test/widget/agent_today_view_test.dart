@@ -9,11 +9,13 @@ import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
 import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
 import 'package:vinabike_erp/modules/tasks/services/task_service.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
+import 'package:vinabike_erp/shared/services/unsaved_work.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/fake_agent_today_service.dart';
+import '../support/fake_shop_manual_service.dart';
 import '../support/real_fonts.dart';
 
 /// «Hoy»: «una sección activa… con las acciones listas para simplemente
@@ -45,12 +47,16 @@ void main() {
     double panel = 380,
     Brightness brightness = Brightness.light,
     double textScale = 1,
+    FakeShopManualService? manual,
   }) async {
     // Alta: la lista sólo arma lo que se ve.
     tester.view.physicalSize = Size(width, 1300);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    today = AgentTodayController(service: service);
+    today = AgentTodayController(
+      service: service,
+      manual: manual ?? FakeShopManualService(),
+    );
     toolbar = RightToolbarService();
     workspaces = _Workspaces();
     addTearDown(workspaces.dispose);
@@ -460,34 +466,205 @@ void main() {
     expect(find.text('Buenos días, Elena'), findsOneWidget);
   });
 
-  testWidgets('contestar una pregunta del manual ahí mismo', (tester) async {
-    await pump(tester);
-    await tester.scrollUntilVisible(run('questions:2026-12-16'), 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(run('questions:2026-12-16'));
-    await tester.pumpAndSettle();
-    expect(find.text('¿Cuándo se pide abono?'), findsOneWidget);
-    service.answerError = StateError('sin red');
-    await tester.enterText(
-        find.byKey(const ValueKey('agent-today-answer')), 'Desde 50 mil');
-    await tester.pump();
-    await tester
-        .ensureVisible(find.byKey(const ValueKey('agent-today-answer-save')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('agent-today-answer-save')));
-    await tester.pumpAndSettle();
-    expect(find.text('No se guardó'), findsOneWidget);
-    expect(find.text('Desde 50 mil'), findsOneWidget,
-        reason: 'lo escrito queda');
-    service.answerError = null;
-    await tester.tap(find.byKey(const ValueKey('agent-today-answer-save')));
-    await tester.pumpAndSettle();
-    expect(service.answers, {'q1': 'Desde 50 mil'});
-    expect(find.text('¿Quién abre el sábado?'), findsOneWidget);
-    await tester.tap(find.text('No sé'));
-    await tester.pumpAndSettle();
-    expect(service.answers['q2'], isNull);
-    expect(service.answers.containsKey('q2'), isTrue);
+  // Las preguntas del manual iban en una fila al final de «Con calma» y nadie
+  // las vio: ninguna llegó a mostrarse (2026-12-17). Ahora va una sola, con su
+  // texto entero, antes de lo que no apura.
+  group('así se hace aquí', () {
+    late FakeShopManualService manual;
+
+    setUp(() {
+      manual = FakeShopManualService();
+      service = FakeAgentTodayService(manual: manual);
+    });
+
+    Finder button(String name) =>
+        find.byKey(ValueKey('agent-today-manual-$name'));
+    final field = find.byKey(const ValueKey('agent-today-manual-text'));
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'una regla entera, con lo que la respalda, y pasa a la que sigue',
+        (tester) async {
+      await pump(tester, manual: manual);
+      final title = find.text('Así se hace aquí');
+      expect(title, findsOneWidget);
+      expect(find.text('1 de 3'), findsOneWidget);
+      expect(find.text('Le pareció caro'), findsOneWidget);
+      expect(
+          find.text(
+              'Se arma otro con lo indispensable.\nLo demás queda anotado.'),
+          findsOneWidget);
+      expect(find.text('12 cosas dejadas para después'), findsOneWidget);
+      // Después de lo del día y antes de lo sin apuro.
+      double top(Finder finder) => tester.getTopLeft(finder).dy;
+      expect(top(title),
+          greaterThan(top(find.text('En el taller, antes de las 18'))));
+      expect(top(title), lessThan(top(find.text('Con calma'))));
+      // No cuenta como algo por hacer.
+      expect(find.text('0 de 4'), findsOneWidget);
+
+      await tap(tester, button('confirm'));
+      expect(manual.commands, ['confirm caro']);
+      expect(find.text('Le pareció caro'), findsNothing);
+      expect(find.text('Cadena gastada'), findsOneWidget);
+      expect(find.text('2 de 3'), findsOneWidget);
+    });
+
+    testWidgets('los dos botones miden lo mismo', (tester) async {
+      await pump(tester, manual: manual);
+      expect(
+          tester.getSize(button('confirm')), tester.getSize(button('correct')));
+      expect(tester.getTopLeft(button('confirm')).dy,
+          tester.getTopLeft(button('correct')).dy);
+    });
+
+    testWidgets('se corrige ahí mismo; si falla, lo escrito queda',
+        (tester) async {
+      await pump(tester, manual: manual);
+      await tap(tester, button('correct'));
+      expect(tester.widget<TextField>(field).controller!.text,
+          'Se arma otro con lo indispensable.\nLo demás queda anotado.');
+      await tester.enterText(field, 'Primero se pregunta cuánto tiene.');
+      await tester.pump();
+
+      // La lista se pone al día mientras escribe: ésta no cambia por otra.
+      manual.entries = [
+        for (final entry in manual.entries)
+          if (entry['id'] != 'caro') entry,
+      ];
+      await today.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Primero se pregunta cuánto tiene.'), findsOneWidget);
+      expect(find.text('Le pareció caro'), findsOneWidget);
+      manual.entries = FakeShopManualService.defaultEntries();
+
+      manual.error = StateError('sin red');
+      await tap(tester, button('save'));
+      expect(find.text('No se guardó'), findsOneWidget);
+      expect(find.text('Primero se pregunta cuánto tiene.'), findsOneWidget);
+      manual.error = null;
+      await tap(tester, button('save'));
+      expect(manual.commands, ['save caro: Primero se pregunta cuánto tiene.']);
+      expect(manual.keys, hasLength(2));
+      expect(manual.keys.toSet(), hasLength(1),
+          reason: 'el mismo texto va con la misma llave');
+      expect(find.text('No se guardó'), findsNothing);
+      expect(find.text('Cadena gastada'), findsOneWidget);
+    });
+
+    testWidgets('abrirla y dejarla igual es decir que así es', (tester) async {
+      await pump(tester, manual: manual);
+      await tap(tester, button('correct'));
+      await tap(tester, button('save'));
+      expect(manual.commands, ['confirm caro']);
+    });
+
+    testWidgets('«Cancelar» vuelve al texto de antes', (tester) async {
+      await pump(tester, manual: manual);
+      await tap(tester, button('correct'));
+      await tester.enterText(field, 'otra cosa');
+      await tap(tester, find.text('Cancelar'));
+      expect(field, findsNothing);
+      expect(
+          find.text(
+              'Se arma otro con lo indispensable.\nLo demás queda anotado.'),
+          findsOneWidget);
+      expect(manual.commands, isEmpty);
+    });
+
+    testWidgets('una pregunta se contesta, y «Otra» la deja para otro día',
+        (tester) async {
+      manual
+        ..entries = []
+        ..questions = [
+          ...FakeShopManualService.defaultQuestions(),
+          {
+            'id': 'cerrar',
+            'area': 'local',
+            'question': '¿Y al cerrar?',
+          },
+        ];
+      await pump(tester, manual: manual);
+      expect(find.text('¿Qué se hace al abrir?'), findsOneWidget);
+      expect(find.text('Para quien abra solo la primera vez.'), findsOneWidget);
+      expect(find.text('1 de 2'), findsOneWidget);
+      expect(tester.widget<FilledButton>(button('save')).onPressed, isNull,
+          reason: 'sin respuesta no hay qué guardar');
+      await tap(tester, find.text('Otra'));
+      expect(manual.commands, ['skip abrir']);
+      expect(find.text('¿Y al cerrar?'), findsOneWidget);
+      expect(find.text('1 de 2'), findsOneWidget, reason: 'no gasta el día');
+
+      await tester.enterText(field, 'Se apaga el compresor.');
+      await tap(tester, button('save'));
+      expect(manual.commands.last, 'answer cerrar: Se apaga el compresor.');
+      expect(find.text('¿Qué se hace al abrir?'), findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect(find.text('Otra'), findsNothing, reason: 'es la única que queda');
+    });
+
+    testWidgets('con las tres del día se va hasta mañana', (tester) async {
+      manual.done = 2;
+      await pump(tester, manual: manual);
+      expect(find.text('3 de 3'), findsOneWidget);
+      await tap(tester, button('confirm'));
+      expect(find.text('Así se hace aquí'), findsNothing);
+      expect(find.text('Con calma'), findsOneWidget);
+    });
+
+    testWidgets('decidida en otro equipo: pasa a la que sigue sin error',
+        (tester) async {
+      await pump(tester, manual: manual);
+      manual
+        ..entries = [
+          for (final entry in manual.entries)
+            if (entry['id'] != 'caro') entry,
+        ]
+        ..error = const PostgrestException(
+          message: 'shop_manual_entry_not_found',
+          code: 'P0002',
+        );
+      await tap(tester, button('confirm'));
+      expect(find.text('No se guardó'), findsNothing);
+      expect(find.text('Cadena gastada'), findsOneWidget);
+    });
+
+    testWidgets('corregida en otro equipo mientras se escribía: no se pierde',
+        (tester) async {
+      await pump(tester, manual: manual);
+      await tap(tester, button('correct'));
+      expect(UnsavedWork.any, isTrue,
+          reason: 'la app no se actualiza sola encima de lo escrito');
+      await tester.enterText(field, 'Primero se pregunta cuánto tiene.');
+      manual.error = const PostgrestException(
+        message: 'shop_manual_entry_not_found',
+        code: 'P0002',
+      );
+      await tap(tester, button('save'));
+      expect(find.text('Cambió recién en otro equipo'), findsOneWidget);
+      expect(find.text('Primero se pregunta cuánto tiene.'), findsOneWidget);
+      await tap(tester, find.text('Cancelar'));
+      expect(UnsavedWork.any, isFalse);
+    });
+
+    testWidgets('en el teléfono, con letra grande, nada se corta',
+        (tester) async {
+      await pump(tester,
+          manual: manual, width: 360, panel: 360, textScale: 1.3);
+      await tester.ensureVisible(button('confirm'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+          tester.getSize(button('confirm')).height, greaterThanOrEqualTo(48));
+      await tap(tester, button('correct'));
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('lo que no puede faltar', () {
