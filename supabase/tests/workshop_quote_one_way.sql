@@ -173,14 +173,14 @@ select is(
      from jsonb_array_elements(public.job_quote_document_projection_internal(
        '9f032a00-0000-4000-8000-000000000211', '9f032a00-0000-4000-8000-000000000001')->'lines')
        with ordinality as lines(line, ord)),
-  '["Rueda delantera · 26\" · 32H", "Rueda trasera · 26\" · 32H", "Trasero", "Delantero", "Delantero", "Ambas ruedas", null, null]'::jsonb,
+  '["Rueda delantera · 26\", 32H", "Rueda trasera · 26\", 32H", "Atrás", "Adelante", "Adelante", "Adelante y atrás", null, null]'::jsonb,
   'two wheel builds are no longer the same line in the PDF');
 select is(
   (select jsonb_agg(line->'detail' order by ord)
      from jsonb_array_elements(public.job_delivery_document_snapshot_internal(
        '9f032a00-0000-4000-8000-000000000001', '9f032a00-0000-4000-8000-000000000211')->'lines')
        with ordinality as lines(line, ord)),
-  '["Rueda delantera · 26\" · 32H", "Rueda trasera · 26\" · 32H", "Trasero", "Delantero", "Delantero", "Ambas ruedas", null, null]'::jsonb,
+  '["Rueda delantera · 26\", 32H", "Rueda trasera · 26\", 32H", "Atrás", "Adelante", "Adelante", "Adelante y atrás", null, null]'::jsonb,
   'the delivery receipt says it too');
 select is(
   public.workshop_quote_review_summary_internal(
@@ -259,7 +259,7 @@ select is(
              from public.whatsapp_outbox o
             where o.message_id = ((select result->>'message_id' from one_way_results
                                     where step = 'first'))::uuid) read),
-  'quote|Revisar y aprobar|Rueda trasera · 26" · 32H',
+  'quote|Revisar y aprobar|Rueda trasera · 26", 32H',
   'the PDF names the button it travels with and the wheel of each line');
 
 -- 6. Later, with the quote changed: it goes again, as another message.

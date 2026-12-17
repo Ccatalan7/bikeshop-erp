@@ -11,6 +11,7 @@ import 'package:vinabike_public_core/public_store/documents/job_quote_pdf.dart';
 Map<String, Object?> _projection({
   num discount = 0,
   List<Map<String, Object?>>? lines,
+  List<Map<String, Object?>>? later,
   String? item = 'Trek Marlin 7',
 }) =>
     {
@@ -20,25 +21,26 @@ Map<String, Object?> _projection({
       'issued_at': '2026-11-07T14:00:00+00:00',
       'customer': {'name': 'Camila Torres'},
       'item': item,
-      'client_request': 'Cambia mal los cambios',
-      'diagnosis': 'Cassette y cadena gastados.',
       'lines': lines ??
           [
             {
               'kind': 'service',
               'name': 'Cambio de cassette 11-46',
+              'reason': 'Muy gastado',
               'quantity': 1,
               'unit_price': 39990,
               'total': 39990,
             },
             {
               'kind': 'part',
-              'name': 'Cadena 10 velocidades',
+              'name': 'Cadena de 10 velocidades',
+              'detail': 'Marca',
               'quantity': 1,
               'unit_price': 20000,
               'total': 20000,
             },
           ],
+      'later': later,
       'subtotal': 59990,
       'discount': discount,
       'total': 59990 - discount,
@@ -63,14 +65,14 @@ void main() {
     expect(quote.fileName, 'Presupuesto PG-00671.pdf');
     expect(quote.customerName, 'Camila Torres');
     expect(quote.itemLabel, 'Trek Marlin 7');
-    expect(quote.clientRequest, 'Cambia mal los cambios');
-    expect(quote.diagnosis, 'Cassette y cadena gastados.');
     expect([
-      for (final line in quote.lines) '${line.kindLabel} ${line.name}'
+      for (final line in quote.lines)
+        '${line.kind} ${line.name} (${line.secondLine}) ${line.reason}'
     ], [
-      'Servicio Cambio de cassette 11-46',
-      'Repuesto Cadena 10 velocidades',
+      'service Cambio de cassette 11-46 (null) Muy gastado',
+      'part Cadena de 10 velocidades (Marca) null',
     ]);
+    expect(quote.later, isEmpty);
     expect(quote.total, 59990);
     expect(quote.contactLine,
         '¿Dudas? Escríbenos a contacto@example.invalid o al +56 9 0000 0000.');
@@ -149,39 +151,78 @@ void main() {
     );
   });
 
-  test('half a unit reads with a comma', () {
-    const line = JobQuotePdfLine(
-      kind: 'other',
-      name: 'Grasa',
-      quantity: 1.5,
-      unitPrice: 2000,
-      total: 3000,
-    );
-    expect(line.quantityLabel, '1,5');
-    expect(line.kindLabel, 'Otro');
+  test('several of the same say how much each one is; nothing is a price', () {
+    final quote = JobQuotePdfInput.fromProjection(_projection(lines: [
+      {
+        'kind': 'other',
+        'name': 'Rayos',
+        'detail': 'Rueda trasera',
+        'each_one': r'5 × $500',
+        'total': 2500,
+      },
+      {'kind': 'service', 'name': 'Revisión', 'total': 0},
+    ]))!;
+    expect(quote.lines.first.secondLine, r'Rueda trasera · 5 × $500');
+    expect(quote.lines.last.totalLabel, 'Sin costo');
   });
 
+  test('what was left for later goes apart, with what it costs', () {
+    final quote = JobQuotePdfInput.fromProjection(_projection(later: [
+      {
+        'name': 'Patines de freno V-brake',
+        'detail': 'Marca · atrás',
+        'reason': 'Gastados',
+        'safety': true,
+        'amount': 6000,
+      },
+      {'name': '  '},
+      {'name': 'Puños'},
+    ]))!;
+    expect([
+      for (final line in quote.later)
+        (line.name, line.detail, line.reason, line.safety, line.amount)
+    ], [
+      ('Patines de freno V-brake', 'Marca · atrás', 'Gastados', true, 6000.0),
+      ('Puños', null, null, false, 0.0),
+    ]);
+    // It never adds to what the customer is approving.
+    expect(quote.total, 59990);
+  });
+
+  // Set QUOTE_PDF_OUT=<dir> to keep the drawn files for a visual check.
   test('the quote is drawn, with and without a discount', () async {
+    final out = Platform.environment['QUOTE_PDF_OUT'];
     final regular = File('assets/fonts/Barlow-Regular.ttf').readAsBytesSync();
     final bold = File('assets/fonts/Barlow-Bold.ttf').readAsBytesSync();
     final logo = File('assets/images/vinabike_logo.webp').readAsBytesSync();
     for (final discount in [0, 5000]) {
       final bytes = await buildJobQuotePdf(
         JobQuotePdfInput.fromProjection({
-          ..._projection(discount: discount),
+          ..._projection(
+            discount: discount,
+            // Más de las que caben juntas: termina en «y 4 más».
+            later: discount == 0
+                ? null
+                : [
+                    for (var i = 1; i <= 15; i++)
+                      {'name': 'Trabajo $i', 'reason': 'Suena', 'amount': 1000},
+                  ],
+          ),
           'approve_button': 'Revisar y aprobar',
           'lines': [
             {
               'kind': 'service',
               'name': 'Enrayado + centrado',
               'detail': 'Rueda trasera · 26" · 32H',
+              'reason': 'Desviada',
+              'safety': true,
               'quantity': 1,
               'unit_price': 39990,
               'total': 39990,
             },
             {
               'kind': 'part',
-              'name': 'Cadena 10 velocidades',
+              'name': 'Cadena de 10 velocidades',
               'quantity': 1,
               'unit_price': 20000,
               'total': 20000,
@@ -192,6 +233,9 @@ void main() {
         boldFont: ByteData.sublistView(bold),
         logo: logo,
       );
+      if (out != null) {
+        File('$out/presupuesto-$discount.pdf').writeAsBytesSync(bytes);
+      }
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
       expect(bytes.length, greaterThan(2000));
     }

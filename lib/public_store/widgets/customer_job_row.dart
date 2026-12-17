@@ -60,7 +60,7 @@ Widget _bikeThumb(Map<String, dynamic> job, PortalStyle style,
       ),
     );
 
-/// Un trabajo de taller en una fila: la bici, lo que se pidió y cuándo
+/// Un trabajo de taller en una fila: la bici, qué se le hace y cuándo
 /// entró, con el estado en palabras del cliente. En ancho son columnas; en
 /// teléfono se apila. La usan el resumen y «Taller».
 class CustomerJobRow extends StatelessWidget {
@@ -82,7 +82,7 @@ class CustomerJobRow extends StatelessWidget {
     final style = PortalStyle.of(context);
     final presentation = CustomerWorkshopPresentation.of(job);
     final received = CustomerWorkshopPresentation.receivedAt(job);
-    final request = CustomerWorkshopPresentation.requestSummary(job);
+    final work = CustomerWorkshopPresentation.workSummary(job);
     final amount = showTotal ? CustomerWorkshopPresentation.total(job) : null;
     final total = amount == null ? null : ChileanUtils.formatCurrency(amount);
     final number = (job['job_number'] ?? '').toString().trim();
@@ -97,8 +97,8 @@ class CustomerJobRow extends StatelessWidget {
     // Fecha sin cortes: «24 sep 2026» no se parte al final de una línea.
     final date =
         received == null ? null : portalDate(received).replaceAll(' ', ' ');
-    final what = request.isNotEmpty
-        ? request
+    final what = work.isNotEmpty
+        ? work
         : number.isEmpty
             ? null
             : 'Servicio $number';
@@ -394,8 +394,7 @@ class CustomerJobTile extends StatelessWidget {
   }
 }
 
-/// La ficha de un trabajo: qué se pidió, qué encontró el taller, qué se hizo,
-/// fechas y total. Si espera la aprobación del cliente, lo lleva a Soporte.
+/// La ficha de un trabajo: qué se le hace, fechas y total. Si espera la aprobación del cliente, lo lleva a Soporte.
 Future<void> showCustomerJobDetail(
   BuildContext context, {
   required Map<String, dynamic> job,
@@ -406,16 +405,12 @@ Future<void> showCustomerJobDetail(
   final received = CustomerWorkshopPresentation.receivedAt(job);
   final deadline = portalParseDate(job['deadline']);
   final total = CustomerWorkshopPresentation.total(job);
-  final request = CustomerWorkshopPresentation.requestSummary(job);
+  final work = CustomerWorkshopPresentation.workSummary(job, most: null);
   final step = customerWorkshopStep(job);
   final files = [
     for (final value in job['image_urls'] as List? ?? const [])
       if (value is String && value.trim().isNotEmpty) value,
   ];
-  String? text(String key) {
-    final value = (job[key] ?? '').toString().trim();
-    return value.isEmpty ? null : value;
-  }
 
   return showPortalDetail(
     context,
@@ -448,9 +443,7 @@ Future<void> showCustomerJobDetail(
       children: [
         PortalFacts(
           facts: [
-            ('Lo que pediste', request.isEmpty ? null : request),
-            ('Diagnóstico', text('diagnosis')),
-            ('Trabajo realizado', text('work_performed')),
+            (customerWorkshopWorkLabel, work.isEmpty ? null : work),
             ('Ingresó', received == null ? null : portalDate(received)),
             (
               'Fecha estimada',

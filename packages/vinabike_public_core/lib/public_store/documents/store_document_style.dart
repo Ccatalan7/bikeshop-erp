@@ -18,6 +18,9 @@ const storeDocumentSoftSurface = PdfColor.fromInt(0xFFF4F7F8);
 const storeDocumentBrand = PdfColor.fromInt(0xFF174A68);
 const storeDocumentWarning = PdfColor.fromInt(0xFF7A5A20);
 const storeDocumentWarningSurface = PdfColor.fromInt(0xFFFFF8E8);
+
+/// What is dangerous to leave as it is, on a workshop paper.
+const storeDocumentUrgent = PdfColor.fromInt(0xFF9A3B12);
 const storeDocumentPositive = PdfColor.fromInt(0xFF1E6B45);
 const storeDocumentPositiveSurface = PdfColor.fromInt(0xFFE8F4EE);
 

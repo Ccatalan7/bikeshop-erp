@@ -399,7 +399,10 @@ ${rule('.pt-panel-title', heading(28, spacing: 0.5), ';text-transform:uppercase'
 ${rule('.pt-fact', text(16, weight: 500, height: 1.4), ';margin-top:4px')}
 .pt-files{margin-top:24px}
 ${rule('.pt-files-title', FlutterTextCss(head, 14, 1.43, 500, 0.1, heading: true))}
+.pt-facts+.pt-files-title,.pt-doc+.pt-files-title{margin-top:24px}
+.pt-files-title+.pt-facts{margin-top:12px}
 .pt-doc{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:4px 0 14px;padding:0 16px;border:1px solid var(--pt-act);background:transparent;color:var(--pt-act);font:inherit;font-weight:600;cursor:pointer}
+.pt-facts+.pt-doc{margin-top:16px}
 .pt-doc:hover{background:color-mix(in srgb,var(--pt-act) 8%,transparent)}
 .pt-doc:focus-visible{outline:2px solid var(--pt-act);outline-offset:2px}
 .pt-doc:disabled{opacity:.6;cursor:progress}

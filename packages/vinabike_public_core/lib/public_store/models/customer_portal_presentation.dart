@@ -319,27 +319,28 @@ class CustomerWorkshopPresentation {
     return title.isEmpty ? 'Bicicleta' : title;
   }
 
-  /// Lo que el cliente pidió, en una línea. El taller lo anota en
-  /// `client_request` como lista («+Enrayado rueda delantera.\n+Mantención
-  /// maza trasera.»); `mechanic_jobs` no tiene `description`, que es lo que
-  /// el portal leía antes y nunca mostraba nada.
-  static String requestSummary(Map<String, dynamic> job) {
-    final raw = (job['client_request'] ?? '').toString();
-    return raw
-        .split(RegExp(r'[\n\r]+|(?:^|\s)\+'))
-        .map((part) => part.trim().replaceAll(RegExp(r'^[+\-•·]+\s*'), ''))
-        .map((part) => part.replaceAll(RegExp(r'\.$'), '').trim())
-        .where((part) => part.isNotEmpty)
-        .map(_sentenceCaseIfShouting)
-        .join(' · ');
-  }
+  /// Qué se le hace a la bici, con los nombres de los papeles («Mantención de
+  /// freno», «Cámara 29, válvula auto»), o nada si el taller todavía no se lo
+  /// dice (`work` de `list_my_workshop_jobs_v1`). Hasta el 2026-12-17 era lo
+  /// que el taller anotaba del pedido, escrito para el mecánico.
+  static List<String> work(Map<String, dynamic> job) => [
+        for (final name in job['work'] as List? ?? const [])
+          if ('$name'.trim() case final name when name.isNotEmpty) name,
+      ];
 
-  /// «DIAGNÓSTICO» → «Diagnóstico»: el taller a veces escribe en mayúsculas.
-  static String _sentenceCaseIfShouting(String part) {
-    final letters = part.replaceAll(RegExp(r'[^A-Za-zÁÉÍÓÚÑÜáéíóúñü]'), '');
-    if (letters.length < 4 || letters != letters.toUpperCase()) return part;
-    final lower = part.toLowerCase();
-    return lower[0].toUpperCase() + lower.substring(1);
+  /// [work] en una línea: «Mantención de freno · Puños · Cadena de 6 a 8
+  /// velocidades · 4 más». Con [most] en nulo, todo.
+  static String workSummary(Map<String, dynamic> job, {int? most = 3}) {
+    final names = work(job);
+    final shown = most == null || names.length <= most + 1
+        ? names
+        : names.sublist(0, most);
+    return [
+      ...shown,
+      // Sin corte: «3 más» no se parte al final de una línea.
+      if (shown.length < names.length)
+        '${names.length - shown.length}\u00a0más',
+    ].join(' · ');
   }
 
   /// El total del trabajo, o `null` si todavía no tiene precio.
@@ -359,6 +360,10 @@ class CustomerWorkshopPresentation {
       portalParseDate(job['arrival_date']) ??
       portalParseDate(job['created_at']);
 }
+
+/// Cómo se llama, en la ficha de un trabajo, lo que se le hace a la bici
+/// ([CustomerWorkshopPresentation.work]): vale antes, durante y después.
+const customerWorkshopWorkLabel = 'Trabajo y repuestos';
 
 /// Los pasos que el cliente ve de un trabajo de taller, en orden.
 const customerWorkshopSteps = [

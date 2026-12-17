@@ -487,7 +487,7 @@ Component _chatJobSide(Map<String, dynamic> job, String sheet) {
   final number = (job['job_number'] ?? '').toString().trim();
   final received = CustomerWorkshopPresentation.receivedAt(job);
   final total = CustomerWorkshopPresentation.total(job);
-  final request = CustomerWorkshopPresentation.requestSummary(job);
+  final work = CustomerWorkshopPresentation.workSummary(job);
   return Component.element(
     tag: 'aside',
     classes: 'pt-chat-side',
@@ -509,7 +509,7 @@ Component _chatJobSide(Map<String, dynamic> job, String sheet) {
         ),
       ]),
       _facts([
-        ('Lo que pediste', request.isEmpty ? null : request),
+        (customerWorkshopWorkLabel, work.isEmpty ? null : work),
         ('Ingresó', received == null ? null : portalDate(received)),
         ('Total', total == null ? null : ChileanUtils.formatCurrency(total)),
       ]),

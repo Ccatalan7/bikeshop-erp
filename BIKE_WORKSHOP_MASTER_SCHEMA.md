@@ -4428,8 +4428,10 @@ logical save action and refuses to turn missing connectivity into empty truth.
   de la tienda); las excepciones por trabajo siguen siendo `warranty_extended`.
 - **El comprobante es una foto, no una vista.** La primera entrega crea una
   fila en `mechanic_job_delivery_documents` (una por trabajo, ligada al
-  evento) con `snapshot`: cliente, bicis, lo pedido, el diagnóstico, lo hecho y
-  cada línea sin precio (`service`, `part`, `other`). Nadie la escribe a mano:
+  evento) con `snapshot`: cliente, bicis, lo pedido, el diagnóstico, lo hecho,
+  cada línea sin precio (`service`, `part`, `other`) y lo que quedó para más
+  adelante. Lo que sale al cliente es su proyección, sin las notas («Los
+  papeles que recibe el cliente»). Nadie la escribe a mano:
   la crea el disparador de la entrega, o `ensure_job_delivery_document_v1` si
   la entrega es anterior o el disparador falló. Una venta (`workflow_kind =
   sale`) no abre garantía de taller ni comprobante; cualquier otro modo sí,
@@ -4456,8 +4458,52 @@ logical save action and refuses to turn missing connectivity into empty truth.
   que la cuenta confirmó su teléfono. El correo confirmado liga en
   `provision_current_public_store_customer` (único por tienda).
 - **Lo que el cliente ve en su cuenta** sale de
+  `list_my_workshop_jobs_v1`, `list_my_bikes_v1` (20261217230000),
   `list_my_job_delivery_documents_v1` y `list_my_sales_invoices_v1`: sólo lo
-  suyo, sin precios internos ni notas.
+  suyo, sin precios internos ni notas. Del trabajo, su estado, sus fechas, el
+  total y qué se le hace (`work`), esto último recién cuando ya se le dijo.
+
+### Los papeles que recibe el cliente (2026-12-17, 20261217230000)
+
+El PDF del presupuesto, el comprobante de entrega, los correos y «Mi cuenta»
+imprimían lo que el taller escribió para sí mismo: el texto de la ficha del
+repuesto, como viene en la caja, y las notas de «Lo que pidió», «Diagnóstico» y
+«Trabajo realizado», que a veces son un recado entre mecánicos. Tres de cada
+cuatro comprobantes llevaban alguna.
+
+- **Un solo nombre para cada cosa** (`job_line_paper_name_internal`). Un repuesto
+  se llama como su necesidad de compra (`stock_needs.label`: «Cámara 29, válvula
+  auto»), sin abreviar, y su marca va aparte, si es una marca («Genérico» no lo
+  es). Una ficha unida a otra se llama como la que quedó. Sin necesidad se lee el
+  texto, sólo si los dos parten por la misma palabra: un adaptador de disco no es
+  un disco. Lo escrito a mano no se adivina.
+- **Las líneas son las del mensaje** (`job_paper_lines_internal` sobre
+  `job_quote_lines_internal`): mismo lado («Adelante y atrás»), mismo motivo
+  del diagnóstico («Frena poco»), lo de seguridad primero. Dos frenos son uno
+  adelante y otro atrás, no «× 2»; el precio de cada uno sólo cuando son varios
+  iguales (`5 × $500`).
+- **Lo que quedó para más adelante** (`job_paper_later_internal`), en los dos
+  papeles: sólo lo que el cliente ya sabía, porque iba en un presupuesto enviado,
+  lo había aprobado o dijo que no. Lo que nadie le ofreció se lo dice una persona
+  al retirar («Hoy»). En el presupuesto lleva su precio y nunca suma al total.
+- **Ninguna nota sale**, tampoco en los comprobantes ya entregados: el registro
+  guarda todo y la proyección quita `client_request`, `diagnosis`,
+  `work_performed`, `work_requested` y el texto de la ficha (`catalog_name`). Los
+  ya entregados cuyo trabajo sigue con las mismas líneas toman el nombre nuevo, y
+  cada una guarda cómo decía (`before`).
+- **El nombre del papel no es la identidad de la línea.** Si un presupuesto
+  cambió desde que se envió (`mechanic_job_quote_content_hash_internal`,
+  `mechanic_job_quote_diff_internal`) se decide por `catalog_name` y `position`,
+  el texto de la ficha y el orden en que se anotó. Comparando por el nombre que
+  ve el cliente, cambiar una palabra del papel haría ver como cambiados todos los
+  presupuestos ya enviados. Esas dos claves no salen del taller
+  (`workshop_notice_document_v1` las quita).
+- **Saber si cambió es una lectura liviana** (`job_quote_compare_internal`: las
+  líneas, el descuento y el total). La tabla de trabajos lo pregunta por todos a
+  la vez; el papel entero se arma sólo para decir qué cambió.
+- Prueba: `supabase/tests/papers_say_it_plainly.sql`. Vuelta atrás:
+  `rollback_20261217230000_papers_say_it_plainly.sql`, después de volver a la
+  tienda anterior.
 
 ## Avisos del taller al cliente (2026-11-05)
 
@@ -4638,9 +4684,10 @@ de nombres compuestos.
   lecturas) y whatsapp-send lo canjea en la tienda (`POST
   https://<store_url>/cuenta/aviso.pdf` → `workshop_notice_document_v1`), sube
   el PDF a Meta y lo manda por id; sin PDF no sale nada (502). El presupuesto
-  (`job_quote_document_projection_internal`) muestra lo pedido, el
-  diagnóstico y las líneas con su tipo, nunca las notas internas; su total es
-  el de las líneas menos el descuento, que es `total_cost`. Se prefieren sólo
+  (`job_quote_document_projection_internal`) muestra cada línea con cómo está
+  según el diagnóstico y lo que quedó para más adelante, nunca una nota del
+  taller («Los papeles que recibe el cliente», 2026-12-17); su total es el de
+  las líneas menos el descuento, que es `total_cost`. Se prefieren sólo
   con la tienda lista (`company_settings.workshop_notice_documents_enabled`),
   aprobadas por Meta y con un trabajo que puede llevarlas: un presupuesto en
   cotización pendiente y vigente, con líneas y total, o una entrega con su
@@ -4749,7 +4796,8 @@ de nombres compuestos.
   `job_line_customer_detail_internal` le suma la medida y los rayos («Rueda
   trasera · 26" · 32H»). El detalle viaja como `detail` en cada línea, sólo
   cuando existe; un comprobante emitido antes no lo tiene y se lee como
-  antes. El PDF del presupuesto nombra además el botón del mensaje con que
+  antes. Desde 20261217230000 el PDF y el comprobante toman el lado del mismo
+  lugar que el mensaje y lo dicen igual: «Atrás», «Adelante y atrás». El PDF del presupuesto nombra además el botón del mensaje con que
   viaja (`approve_button`, de la plantilla del aviso): decía «Aprobar
   presupuesto» bajo un mensaje cuyo botón es «Revisar y aprobar».
 - **Un aviso sale sólo con una plantilla de servicio (2026-11-07,
@@ -5134,7 +5182,8 @@ mensaje con su monto y nada decía qué líneas vio el cliente.
 - **La tabla.** `mechanic_job_quote_versions` guarda cada versión que le llegó
   al cliente: número, total, `document` (la proyección del PDF,
   `job_quote_document_projection_internal`, de la que el PDF se vuelve a dibujar
-  igual), `content_hash`, primer y último envío, cuántos envíos, el aviso y los
+  igual), `content_hash` (por el texto de la ficha y el orden en que se anotó,
+  nunca por el nombre del papel), primer y último envío, cuántos envíos, el aviso y los
   mensajes. Lo que vio el cliente no se edita (`trg_mechanic_job_quote_versions_guard`):
   sólo se suman envíos. Va en el respaldo (204) y la restauración la trae antes
   del sí que apunta a ella (37 frente a 42).

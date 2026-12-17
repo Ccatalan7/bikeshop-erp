@@ -244,7 +244,6 @@ Future<void> showCustomerBikeDetail(
         ('Talla de cuadro', text('frame_size')),
         ('Número de serie', text('serial_number')),
         ('Comprada', purchased == null ? null : portalDate(purchased)),
-        ('Notas', text('notes')),
       ],
     ),
     actions: [

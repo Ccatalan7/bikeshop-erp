@@ -163,9 +163,9 @@ List<CustomerServiceBandItem> customerServiceBandItems({
 }
 
 /// La frase de un trabajo en grande: el presupuesto cuando espera la
-/// aprobación del cliente, lo que pidió en los demás casos.
+/// aprobación del cliente, qué se le hace en los demás casos.
 String? customerJobMessage(Map<String, dynamic> job) {
-  final request = CustomerWorkshopPresentation.requestSummary(job);
+  final work = CustomerWorkshopPresentation.workSummary(job);
   final amount = CustomerWorkshopPresentation.total(job);
   final presentation = CustomerWorkshopPresentation.of(job);
   final code = (job['status'] ?? '').toString().trim().toUpperCase();
@@ -173,14 +173,14 @@ String? customerJobMessage(Map<String, dynamic> job) {
       presentation.needsCustomer &&
       amount != null) {
     final total = ChileanUtils.formatCurrency(amount);
-    if (request.isEmpty) return 'Presupuesto de $total.';
-    final lower = request[0].toLowerCase() + request.substring(1);
-    return 'Presupuesto de $total por $lower.';
+    return work.isEmpty
+        ? 'Presupuesto de $total.'
+        : 'Presupuesto de $total: $work.';
   }
-  if (presentation.needsCustomer && amount != null && request.isEmpty) {
+  if (presentation.needsCustomer && amount != null && work.isEmpty) {
     return 'Total ${ChileanUtils.formatCurrency(amount)}.';
   }
-  return request.isEmpty ? null : request;
+  return work.isEmpty ? null : work;
 }
 
 /// Un trabajo que espera que el cliente apruebe el presupuesto: su ficha

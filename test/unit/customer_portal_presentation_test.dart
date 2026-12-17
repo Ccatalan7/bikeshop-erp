@@ -124,23 +124,28 @@ void main() {
       expect(p.isActive, isTrue);
     });
 
-    test('lo pedido sale de client_request, en una línea', () {
-      // Tal como los anota el taller (PG-00574, PG-00575, PG-00573).
-      String of(String raw) =>
-          CustomerWorkshopPresentation.requestSummary({'client_request': raw});
+    test('qué se le hace, con los nombres de los papeles', () {
+      const names = ['Mantención de freno', 'Puños', 'Cadena', 'Centrado'];
       expect(
-        of('+Enrayado rueda delantera.\n+Mantención para maza trasera.'),
-        'Enrayado rueda delantera · Mantención para maza trasera',
+        CustomerWorkshopPresentation.workSummary({'work': names}),
+        'Mantención de freno · Puños · Cadena · Centrado',
+        reason: '«1 más» ocupa lo mismo que nombrarlo',
+      );
+      const more = [...names, 'Retiro de óxido'];
+      expect(
+        CustomerWorkshopPresentation.workSummary({'work': more}),
+        'Mantención de freno · Puños · Cadena · 2\u00a0más',
       );
       expect(
-        of('Cambio de maneta izquierda +Diagnostico'),
-        'Cambio de maneta izquierda · Diagnostico',
+        CustomerWorkshopPresentation.workSummary({'work': more}, most: null),
+        'Mantención de freno · Puños · Cadena · Centrado · Retiro de óxido',
       );
-      expect(of('DIAGNÓSTICO'), 'Diagnóstico');
-      expect(of('   '), '');
+      // Mientras el taller no se lo dice, nada; y lo que el taller anota para
+      // sí no se usa aunque venga en la fila.
+      expect(CustomerWorkshopPresentation.workSummary({'work': null}), '');
       expect(
-        CustomerWorkshopPresentation.requestSummary(
-            {'description': 'no existe en mechanic_jobs'}),
+        CustomerWorkshopPresentation.workSummary(
+            {'client_request': 'NOTA DEL TALLER'}),
         '',
       );
     });

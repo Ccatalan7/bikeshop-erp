@@ -4,7 +4,7 @@ resumen: lo que ve un cliente con cuenta en /cuenta — pedidos, taller, bicis, 
 fuentes: [repositorio]
 archivos: [packages/vinabike_public_core/lib/public_store/models/contact_greeting.dart, services/storefront_html/lib/src/workshop_notice_document_route.dart, packages/vinabike_public_core/lib/public_store/documents/job_quote_pdf.dart, supabase/functions/_shared/workshop_notice_document.ts, services/storefront_html/lib/src/claim_page_view.dart, services/storefront_html/lib/src/claim_page_script.dart, services/storefront_html/lib/src/delivery_document_pdf_route.dart, packages/vinabike_public_core/lib/public_store/documents/delivery_warranty_pdf.dart, packages/vinabike_public_core/lib/public_store/models/customer_claim_words.dart, packages/vinabike_public_core/lib/public_store/models/customer_phone_words.dart, supabase/functions/customer-phone-verification/index.ts, services/storefront_html/lib/src/portal_page_view.dart, services/storefront_html/lib/src/portal_forms_view.dart, services/storefront_html/lib/src/portal_page_route.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_forms.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_plans.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_snapshot.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_presentation.dart, lib/public_store/pages/customer_dashboard_page.dart, lib/public_store/pages/customer_orders_page.dart, lib/public_store/pages/customer_service_history_page.dart, lib/public_store/pages/customer_bikes_page.dart, lib/public_store/pages/customer_chat_hub_page.dart, lib/public_store/pages/customer_auth_page.dart, lib/public_store/widgets/customer_portal_style.dart, lib/public_store/widgets/customer_portal_layout.dart, lib/public_store/services/customer_account_service.dart, services/storefront_html/lib/src/android_download_page.dart, packages/vinabike_public_core/lib/public_store/models/android_download_words.dart, services/storefront_html/lib/src/portal_chat_view.dart, services/storefront_html/lib/src/portal_chat_script.dart, packages/vinabike_public_core/lib/public_store/models/customer_chat_words.dart]
 tablas: [customers, bikes, mechanic_jobs, online_orders, website_settings, conversations, messages, messaging_attachments, mechanic_job_delivery_documents, customer_portal_claim_codes, customer_portal_phone_verifications, customer_portal_verified_phones, customer_workshop_notice_preferences, workshop_customer_notices, workshop_notice_document_tokens, whatsapp_template_reviews]
-revisado: 2026-11-21
+revisado: 2026-12-17
 ---
 
 # Portal de clientes
@@ -15,7 +15,8 @@ El cliente entra en `/cuenta` (correo o Google) y ve lo suyo del ERP: sus pedido
 web, sus trabajos en el taller (con presupuestos por aprobar), sus bicicletas y
 el soporte por chat. No es otra base: lee los mismos `online_orders`,
 `mechanic_jobs`, `bikes` y conversaciones, filtrados a su ficha de cliente
-(`customers.auth_user_id`) `[Repo]`.
+(`customers.auth_user_id`) `[Repo]`. De sus trabajos y sus bicicletas recibe sólo
+lo que la página muestra ([qué ve de un trabajo](#qué-ve-de-un-trabajo-2026-12-17)).
 
 ## Páginas
 
@@ -184,6 +185,21 @@ portal», `customer_portal_phone_verification_enabled`), sólo con la plantilla
 aprobada por Meta. El trabajo entregado muestra en `/cuenta/servicios` su
 garantía (días que quedan) con «Descargar comprobante», y su factura.
 
+## Qué ve de un trabajo (2026-12-17)
+
+Su estado, sus fechas, el total y **«Trabajo y repuestos»**: los mismos nombres del
+presupuesto y del comprobante («Mantención de freno · Cámara 29, válvula auto»),
+desde que el taller se lo dijo. Antes mostraba «Lo que pediste», «Diagnóstico» y
+«Trabajo realizado» tal como los anota el taller, que a veces son un recado entre
+mecánicos, y las notas de la bicicleta. Ninguna de esas notas se lee ya desde la
+tienda: los trabajos llegan por `list_my_workshop_jobs_v1` (con su bicicleta, un
+viaje menos) y las bicicletas por `list_my_bikes_v1`; algo nuevo que mostrar se
+agrega ahí, nunca leyendo la fila `[Repo 2026-12-17]`.
+
+Los dos PDF dicen además cómo está cada cosa según el diagnóstico y lo que quedó
+**para más adelante**; qué entra y por qué, en `BIKE_WORKSHOP_MASTER_SCHEMA.md`,
+«Los papeles que recibe el cliente».
+
 ## Los avisos del taller y lo que elige el cliente (2026-11-05)
 
 Desde la 1.0.48 el taller avisa solo en cuatro momentos: la bici recibida, el
@@ -327,7 +343,8 @@ Las fotos del portal salen del editor (`theme_customer_portal_image`,
 - El QR y la cuenta: `claim_page_view.dart`, `claim_page_script.dart`,
   palabras en `customer_claim_words.dart`; `claim-peek` y `claim` en
   `portal_page_route.dart`. El comprobante: `delivery_document_pdf_route.dart`
-  y el PDF compartido con el ERP, `delivery_warranty_pdf.dart`.
+  y el PDF compartido con el ERP, `delivery_warranty_pdf.dart`; «Para más
+  adelante», el mismo en los dos papeles, en `workshop_later.dart`.
 - Los PDF de los avisos: `workshop_notice_document_route.dart` (`POST
   /cuenta/aviso.pdf`, lectura `workshopNoticeDocument` →
   `workshop_notice_document_v1`), el presupuesto en `job_quote_pdf.dart`; del

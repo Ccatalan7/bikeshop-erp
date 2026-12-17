@@ -27,7 +27,8 @@ const base = {
     customerName: "María José Rojas Pérez",
     item: "Trek Marlin 7",
     intake: "bike",
-    request: "Mantención general <y frenos>",
+    // Lo que el taller anota para sí no se escribe aunque llegara.
+    request: "NOTA DEL TALLER",
     receivedAt: "2026-11-05T14:00:00Z",
   },
 };
@@ -40,7 +41,7 @@ Deno.test("the received notice greets by given name, names the bike and links to
   assert(email.html.includes("Trek Marlin 7"), "the bike");
   assert(email.html.includes("Recibida"), "received on");
   assert(email.html.includes("5 de noviembre"), "date in the shop's time");
-  assert(email.html.includes("Mantención general &lt;y frenos&gt;"), "what was asked, escaped");
+  assert(!email.html.includes("NOTA DEL TALLER"), "never what the workshop noted for itself");
   assert(email.html.includes(`href="${claimLink}"`), "claim link");
   assert(email.html.includes("Con tu cuenta ves el estado"), "says what the account gives");
   assert(!email.html.includes("Elige por dónde recibir"), "no preferences link without an account");
@@ -86,8 +87,10 @@ Deno.test("the quote notice shows the total", () => {
   const email = renderWorkshopNotice({
     ...base,
     kind: "quote_ready",
-    job: { ...base.job, total: 45990 },
+    job: { ...base.job, total: 45990, work: "Mantención de freno · Cadena <8>" },
   });
+  assert(email.html.includes("Trabajo y repuestos"), "what it is for");
+  assert(email.html.includes("Mantención de freno · Cadena &lt;8&gt;"), "by name, escaped");
   assert(email.subject === "Tu presupuesto está listo · PG-00333", email.subject);
   assert(email.html.includes("$45.990"), "total");
   assert(email.html.includes("Ver el presupuesto"), "button");
@@ -115,8 +118,8 @@ Deno.test("the delivery notice ends with both warranties and the legal line", ()
   assert(email.html.includes("Sin perjuicio de la garantía legal (Ley 19.496)."), "legal line");
   assert(email.html.includes("Gracias por confiar en Viñabike."), "closing");
   assert(
-    !email.html.includes("Servicio solicitado"),
-    "the receipt says what was done, not what was asked",
+    !email.html.includes("Trabajo y repuestos"),
+    "the receipt says what was done",
   );
 });
 
@@ -172,7 +175,11 @@ Deno.test("a notice greets with the name the customer chose", () => {
 });
 
 Deno.test("«Puede retirarla» says the bike is available, without a total or a warranty", () => {
-  const email = renderWorkshopNotice({ ...base, kind: "released", job: { ...base.job, total: 59990 } });
+  const email = renderWorkshopNotice({
+    ...base,
+    kind: "released",
+    job: { ...base.job, total: 59990 },
+  });
   assert(email.subject === "Tu bicicleta está disponible para el retiro · PG-00333", email.subject);
   assert(email.html.includes("Puedes pasar a retirarla al taller."), "lead");
   assert(email.html.includes("Trek Marlin 7"), "the bike");

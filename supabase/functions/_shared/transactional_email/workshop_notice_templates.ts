@@ -107,7 +107,8 @@ export function renderWorkshopNotice(payload: JsonRecord): RenderedWorkshopNotic
   const firstName = text(job.customerGreeting) ||
     resolveWhatsAppTemplateGreetingName(text(job.customerName));
   const greeting = firstName ? `Hola ${firstName},` : "Hola,";
-  const request = text(job.request);
+  // Qué se le hace, con los nombres de los papeles (20261217230000).
+  const work = text(job.work);
   const total = num(job.total);
   const receivedOn = dayAndMonth(job.receivedAt, timezone);
   const deliveredOn = dayAndMonth(delivery.deliveredAt, timezone);
@@ -171,7 +172,7 @@ export function renderWorkshopNotice(payload: JsonRecord): RenderedWorkshopNotic
     );
   }
   if (kind === "received" && receivedOn) facts.push(["Recibida", receivedOn]);
-  if (request && kind !== "delivered") facts.push(["Servicio solicitado", request]);
+  if (work && kind !== "delivered") facts.push(["Trabajo y repuestos", work]);
   if (kind === "quote_ready" && total !== null && total > 0) {
     facts.push(["Presupuesto", clp(total)]);
   }

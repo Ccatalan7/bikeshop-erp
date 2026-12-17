@@ -253,7 +253,7 @@ select is((select count(*)::int from public.workshop_customer_notices where job_
 select ok(public.job_quote_adjust_v1(pg_temp.id(303))->>'text' like '%Descuento: -$1.000' || E'\n' || 'Total: $17.000%', 'el descuento se dice');
 update public.whatsapp_conversation_bindings set last_inbound_at = now() - interval '2 days' where id = pg_temp.id(521);
 select is((select concat_ws('|', r->>'ok', r->>'template_name', r->>'total') from (select pg_temp.adjust(303, pg_temp.out('421 front'), 'send', 'c-2') as r) sent), 'true|taller_presupuesto_pdf_v4|8000', 'fuera de las 24 horas sale el PDF con el total nuevo');
-select is((select jsonb_agg(line->>'detail') from jsonb_array_elements(public.job_quote_document_projection_internal(pg_temp.id(303), pg_temp.id(1))->'lines') line), '["Trasero"]', 'y el PDF dice de qué lado es');
+select is((select jsonb_agg(line->>'detail') from jsonb_array_elements(public.job_quote_document_projection_internal(pg_temp.id(303), pg_temp.id(1))->'lines') line), '["Atrás"]', 'y el PDF dice de qué lado es');
 delete from public.whatsapp_template_reviews where tenant_id = pg_temp.id(1);
 select pg_temp.line(423, 303, 201);
 select is((select concat_ws('|', r->>'ok', r->>'reason') from (select pg_temp.adjust(303, pg_temp.out('423'), 'send', 'c-3') as r) waiting), 'false|waiting_template', 'si Meta no lo deja salir');

@@ -164,25 +164,24 @@ void main() {
   });
 
   group('frase del trabajo en grande', () {
-    test('espera aprobación con monto: el presupuesto y lo que se pidió', () {
+    test('espera aprobación con monto: el presupuesto y qué incluye', () {
       final message = customerJobMessage({
         'status': 'ESPERANDO_APROBACION',
-        'client_request': 'Cambio de maneta izquierda +DIAGNÓSTICO',
+        'work': ['Mantención de freno', 'Manilla izquierda'],
         'total_cost': 10000,
       });
       expect(message, startsWith('Presupuesto de '));
-      expect(
-          message, endsWith('por cambio de maneta izquierda · Diagnóstico.'));
+      expect(message, endsWith(': Mantención de freno · Manilla izquierda.'));
     });
 
-    test('en reparación: lo que se pidió, sin monto', () {
+    test('en reparación: qué se le hace, sin monto', () {
       expect(
         customerJobMessage({
           'status': 'EN_CURSO',
-          'client_request': '+Purga de frenos',
+          'work': ['Purgado de frenos'],
           'total_cost': 30000,
         }),
-        'Purga de frenos',
+        'Purgado de frenos',
       );
     });
   });

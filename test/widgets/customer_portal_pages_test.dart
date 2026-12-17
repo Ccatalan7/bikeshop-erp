@@ -67,7 +67,8 @@ final _jobs = <Map<String, dynamic>>[
     'bike_brand': 'Trek',
     'bike_model': 'Marlin 7',
     'status': 'ESPERANDO_APROBACION',
-    'client_request': 'Cambio de maneta izquierda +DIAGNÓSTICO',
+    'work': ['Mantención de freno', 'Manilla izquierda'],
+    'diagnosis': 'NOTA DEL TALLER',
     'arrival_date': '2026-09-24T13:00:00Z',
     'total_cost': 10000,
   },
@@ -78,7 +79,7 @@ final _jobs = <Map<String, dynamic>>[
     'bike_brand': 'Oxford',
     'bike_model': 'Cyclotour',
     'status': 'ENTREGADO',
-    'client_request': '+Enrayado rueda delantera.\n+Mantención maza trasera.',
+    'work': ['Enrayado de rueda', 'Mantención de maza'],
     'arrival_date': '2026-09-23T13:00:00Z',
     'total_cost': 32000,
   },
@@ -141,11 +142,11 @@ void main() {
       expect(find.text('ESPERA TU APROBACIÓN'), findsOneWidget);
       expect(find.text('ENTREGADA'), findsOneWidget);
       expect(find.textContaining('ESPERANDO_'), findsNothing);
-      // La ficha grande dice el presupuesto con lo que se pidió.
+      // La ficha grande dice el presupuesto con lo que incluye.
       expect(
         find.textContaining(
-          RegExp(r'^Presupuesto de .*10\.000 por cambio de maneta izquierda · '
-              r'Diagnóstico\.$'),
+          RegExp(r'^Presupuesto de .*10\.000: Mantención de freno · '
+              r'Manilla izquierda\.$'),
         ),
         findsOneWidget,
       );
@@ -155,10 +156,12 @@ void main() {
       await tester.ensureVisible(find.text('Oxford Cyclotour'));
       await tester.tap(find.text('Oxford Cyclotour'));
       await tester.pumpAndSettle();
-      expect(find.text('LO QUE PEDISTE'), findsOneWidget);
+      expect(find.text('TRABAJO Y REPUESTOS'), findsOneWidget);
+      // Lo que el taller anota para sí no se muestra.
+      expect(find.textContaining('NOTA DEL TALLER'), findsNothing);
       expect(
         // En teléfono también está en la fila, detrás de la hoja.
-        find.text('Enrayado rueda delantera · Mantención maza trasera'),
+        find.text('Enrayado de rueda · Mantención de maza'),
         findsWidgets,
       );
       expect(find.text('Servicio PG-00574'), findsOneWidget);

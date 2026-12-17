@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../modules/website/models/website_seo_settings_aliases.dart';
 import 'store_document_style.dart';
+import 'workshop_later.dart';
 
 /// Where the QR of a reception or a delivery takes the customer: the store's
 /// page that links a new or existing account to the shop's customer record
@@ -34,10 +35,12 @@ class DeliveryWarrantyPdfLine {
 
   /// `service`, `part` or `other`.
   final String kind;
+
+  /// What it is, never the text of the box: «Cámara 29, válvula auto».
   final String name;
 
-  /// Which wheel or side, as on the quote: «Rueda trasera · 26" · 32H». Null
-  /// on a receipt issued before 2026-12-03 or on a line that says nothing.
+  /// The brand, and which wheel or side, as on the quote: «Maxxis · rueda
+  /// trasera». Null on a line that says nothing.
   final String? detail;
 
   /// «Enrayado + centrado · Rueda trasera · 26" · 32H».
@@ -64,8 +67,6 @@ class DeliveryWarrantyPdfBike {
     required this.year,
     required this.color,
     required this.serialNumber,
-    required this.workRequested,
-    required this.workPerformed,
   });
 
   final String? jobBikeId;
@@ -74,8 +75,6 @@ class DeliveryWarrantyPdfBike {
   final int? year;
   final String? color;
   final String? serialNumber;
-  final String? workRequested;
-  final String? workPerformed;
 
   /// «Trek Marlin 7 2022».
   String get title {
@@ -98,6 +97,11 @@ class DeliveryWarrantyPdfBike {
 /// (`job_delivery_document_projection_internal`), which the ERP reads with
 /// `ensure_job_delivery_document_v1` and the customer's account with
 /// `list_my_job_delivery_documents_v1`. Both draw this same document.
+///
+/// It says what was done, what was installed and what was left for later, and
+/// nothing the workshop wrote for itself: until 2026-12-17 it printed the
+/// request, the diagnosis and the work as typed, and a customer could read as
+/// the work done a note one mechanic left for another.
 class DeliveryWarrantyPdfInput {
   const DeliveryWarrantyPdfInput({
     required this.storeName,
@@ -114,12 +118,10 @@ class DeliveryWarrantyPdfInput {
     required this.serviceWarrantyExpiresAt,
     required this.partsWarrantyMonths,
     required this.partsWarrantyExpiresAt,
-    required this.clientRequest,
-    required this.diagnosis,
-    required this.workPerformed,
     required this.subjectNotes,
     required this.bikes,
     required this.lines,
+    this.later = const [],
     required this.claimUrl,
     required this.hasAccount,
   });
@@ -176,9 +178,6 @@ class DeliveryWarrantyPdfInput {
       partsWarrantyMonths:
           (value['parts_warranty_months'] as num?)?.toInt() ?? 0,
       partsWarrantyExpiresAt: partsExpires,
-      clientRequest: _text(snapshot['client_request']),
-      diagnosis: _text(snapshot['diagnosis']),
-      workPerformed: _text(snapshot['work_performed']),
       subjectNotes: _text(snapshot['subject_notes']),
       bikes: [
         for (final bike
@@ -190,8 +189,6 @@ class DeliveryWarrantyPdfInput {
             year: (bike['year'] as num?)?.toInt(),
             color: _text(bike['color']),
             serialNumber: _text(bike['serial_number']),
-            workRequested: _text(bike['work_requested']),
-            workPerformed: _text(bike['work_performed']),
           ),
       ],
       lines: [
@@ -206,6 +203,7 @@ class DeliveryWarrantyPdfInput {
               jobBikeId: _text(line['job_bike_id']),
             ),
       ],
+      later: WorkshopLaterLine.listFrom(snapshot['later']),
       claimUrl: _text(claimUrl),
       hasAccount: hasAccount,
     );
@@ -232,14 +230,14 @@ class DeliveryWarrantyPdfInput {
   final DateTime serviceWarrantyExpiresAt;
   final int partsWarrantyMonths;
   final DateTime partsWarrantyExpiresAt;
-  final String? clientRequest;
-  final String? diagnosis;
-  final String? workPerformed;
 
   /// What was serviced when it is a part, not a bike («Rueda trasera 26»).
   final String? subjectNotes;
   final List<DeliveryWarrantyPdfBike> bikes;
   final List<DeliveryWarrantyPdfLine> lines;
+
+  /// What the customer left for later, knowing it.
+  final List<WorkshopLaterLine> later;
   final String? claimUrl;
   final bool hasAccount;
 
@@ -272,17 +270,6 @@ class DeliveryWarrantyPdfInput {
   /// A job that installed no parts gives no parts warranty: the document, the
   /// ERP and the portal leave it out instead of promising one for nothing.
   bool get showsPartsWarranty => hasParts;
-
-  /// What the customer asked for: the job's request, or each bike's when the
-  /// job has several.
-  String? get requestSummary {
-    if (clientRequest != null) return clientRequest;
-    final perBike = [
-      for (final bike in bikes)
-        if (bike.workRequested != null) bike.workRequested!,
-    ];
-    return perBike.isEmpty ? null : perBike.join(' · ');
-  }
 
   /// What the warranty covers and how to use it: three short lines in the
   /// store's voice — a modern brand, neither an app nor a notary
@@ -467,17 +454,13 @@ Future<Uint8List> buildDeliveryWarrantyPdf(
         _documentHeader(document, logoImage),
         pw.SizedBox(height: 20),
         _party(document),
-        if (document.requestSummary != null) ...[
-          pw.SizedBox(height: 16),
-          _textSection('Servicio solicitado', document.requestSummary!),
-        ],
-        if (document.diagnosis != null) ...[
-          pw.SizedBox(height: 12),
-          _textSection('Diagnóstico', document.diagnosis!),
-        ],
-        pw.SizedBox(height: 16),
-        ..._work(document),
         pw.SizedBox(height: 20),
+        ..._work(document),
+        if (document.later.isNotEmpty) ...[
+          pw.SizedBox(height: 18),
+          workshopLaterBlock(document.later),
+        ],
+        pw.SizedBox(height: 18),
         _warranty(document),
         pw.SizedBox(height: 10),
         // The warranty's conditions and, for a customer without an account,
@@ -562,7 +545,7 @@ pw.Widget _documentHeader(
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            'Entregado el ${storeDocumentDate(document.deliveredAt)}',
+            'Entregado el ${storeDocumentLongDate(document.deliveredAt)}',
             style: const pw.TextStyle(color: storeDocumentMuted, fontSize: 9),
           ),
         ],
@@ -716,23 +699,7 @@ pw.Widget _sectionTitle(String text) => pw.Text(
   ),
 );
 
-pw.Widget _textSection(String title, String body) => pw.Column(
-  crossAxisAlignment: pw.CrossAxisAlignment.start,
-  children: [
-    _sectionTitle(title),
-    pw.SizedBox(height: 5),
-    pw.Text(
-      body,
-      style: const pw.TextStyle(
-        color: storeDocumentInk,
-        fontSize: 10,
-        lineSpacing: 2,
-      ),
-    ),
-  ],
-);
-
-pw.Widget _bulletRow(String text, {String? trailing, bool muted = false}) {
+pw.Widget _bulletRow(String text) {
   return pw.Padding(
     padding: const pw.EdgeInsets.only(bottom: 4),
     child: pw.Row(
@@ -750,31 +717,25 @@ pw.Widget _bulletRow(String text, {String? trailing, bool muted = false}) {
         pw.Expanded(
           child: pw.Text(
             text,
-            style: pw.TextStyle(
-              color: muted ? storeDocumentMuted : storeDocumentInk,
+            style: const pw.TextStyle(
+              color: storeDocumentInk,
               fontSize: 10,
               lineSpacing: 2,
             ),
           ),
         ),
-        if (trailing != null) ...[
-          pw.SizedBox(width: 12),
-          pw.Text(
-            trailing,
-            style: const pw.TextStyle(color: storeDocumentMuted, fontSize: 10),
-          ),
-        ],
       ],
     ),
   );
 }
 
-/// What was done and what was installed, per bike when there are several.
+/// What was done and what was installed, per bike when there are several. Side
+/// by side on an ordinary job; a long one goes one list after the other, so
+/// it can continue on the next page.
 List<pw.Widget> _work(DeliveryWarrantyPdfInput document) {
   final widgets = <pw.Widget>[];
   final groups = document.groups;
-  for (var index = 0; index < groups.length; index++) {
-    final group = groups[index];
+  for (final group in groups) {
     final done = [
       for (final line in group.lines)
         if (!line.isPart) line,
@@ -783,11 +744,8 @@ List<pw.Widget> _work(DeliveryWarrantyPdfInput document) {
       for (final line in group.lines)
         if (line.isPart) line,
     ];
-    final performed = groups.length > 1
-        ? group.bike?.workPerformed
-        : document.workPerformed ?? group.bike?.workPerformed;
-    if (done.isEmpty && parts.isEmpty && performed == null) continue;
-    if (widgets.isNotEmpty) widgets.add(pw.SizedBox(height: 14));
+    if (done.isEmpty && parts.isEmpty) continue;
+    if (widgets.isNotEmpty) widgets.add(pw.SizedBox(height: 16));
     if (groups.length > 1) {
       widgets.add(
         pw.Text(
@@ -801,27 +759,85 @@ List<pw.Widget> _work(DeliveryWarrantyPdfInput document) {
       );
       widgets.add(pw.SizedBox(height: 6));
     }
-    if (done.isNotEmpty || performed != null) {
-      widgets.add(_sectionTitle('Trabajo realizado'));
-      widgets.add(pw.SizedBox(height: 6));
-      for (final line in done) {
-        widgets.add(_bulletRow(line.label, trailing: line.quantityLabel));
-      }
-      if (performed != null) widgets.add(_bulletRow(performed));
+    List<pw.Widget> list(String title, List<DeliveryWarrantyPdfLine> lines) => [
+      _sectionTitle(title),
+      pw.SizedBox(height: 6),
+      for (final line in lines) _lineRow(line),
+    ];
+    if (done.isNotEmpty &&
+        parts.isNotEmpty &&
+        done.length <= 12 &&
+        parts.length <= 12) {
+      pw.Widget column(List<pw.Widget> children) => pw.Expanded(
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: children,
+        ),
+      );
+      widgets.add(
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            column(list('Trabajo realizado', done)),
+            pw.SizedBox(width: 26),
+            column(list('Repuestos instalados', parts)),
+          ],
+        ),
+      );
+      continue;
     }
+    if (done.isNotEmpty) widgets.addAll(list('Trabajo realizado', done));
     if (parts.isNotEmpty) {
-      if (done.isNotEmpty || performed != null) {
-        widgets.add(pw.SizedBox(height: 10));
-      }
-      widgets.add(_sectionTitle('Repuestos instalados'));
-      widgets.add(pw.SizedBox(height: 6));
-      for (final line in parts) {
-        widgets.add(_bulletRow(line.label, trailing: line.quantityLabel));
-      }
+      if (done.isNotEmpty) widgets.add(pw.SizedBox(height: 14));
+      widgets.addAll(list('Repuestos instalados', parts));
     }
   }
   return widgets;
 }
+
+pw.Widget _lineRow(DeliveryWarrantyPdfLine line) => pw.Container(
+  padding: const pw.EdgeInsets.symmetric(vertical: 6),
+  decoration: const pw.BoxDecoration(
+    border: pw.Border(top: pw.BorderSide(color: storeDocumentLine)),
+  ),
+  child: pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Expanded(
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              line.name,
+              style: pw.TextStyle(
+                color: storeDocumentInk,
+                fontSize: 10,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            if (line.detail case final detail?) ...[
+              pw.SizedBox(height: 1.5),
+              pw.Text(
+                detail,
+                style: const pw.TextStyle(
+                  color: storeDocumentMuted,
+                  fontSize: 8.8,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      if (line.quantityLabel case final quantity?) ...[
+        pw.SizedBox(width: 10),
+        pw.Text(
+          quantity,
+          style: const pw.TextStyle(color: storeDocumentMuted, fontSize: 10),
+        ),
+      ],
+    ],
+  ),
+);
 
 pw.Widget _instructions(DeliveryWarrantyPdfInput document) {
   return pw.Container(

@@ -176,10 +176,10 @@ typedef CartFitsReads = ({
 /// `provision_current_public_store_customer`, then `customers` by
 /// `auth_user_id` and tenant, their addresses (the principal first, then the
 /// newest), orders with their lines,
-/// active bikes with their brand and model rows, and jobs). [profile] is null
-/// when the session is not a customer of this store. [jobBikes] are the
-/// bikes the jobs name, read apart as Flutter reads them; [productImages] the
-/// order lines' products (`customerOrderImageColumns`, public); [jobFiles]
+/// and their active bikes and jobs, of which the base gives only what the
+/// portal shows (`list_my_bikes_v1`, `list_my_workshop_jobs_v1`, each job
+/// with its bike). [profile] is null when the session is not a customer of
+/// this store; [productImages] are the order lines' products (`customerOrderImageColumns`, public); [jobFiles]
 /// each job file's link to show it, resolved with the same session (only
 /// when asked: the profile and addresses pages show none).
 typedef CustomerPortalReads = ({
@@ -190,7 +190,6 @@ typedef CustomerPortalReads = ({
   List<Object?> quotes,
   List<Object?> bikes,
   List<Object?> jobs,
-  List<Object?> jobBikes,
   List<Object?> productImages,
   Map<String, String> jobFiles,
   // What the portal offers about the account's phone
@@ -1530,7 +1529,6 @@ class SupabasePublicReads implements PublicReads {
         quotes: const <Object?>[],
         bikes: const <Object?>[],
         jobs: const <Object?>[],
-        jobBikes: const <Object?>[],
         productImages: const <Object?>[],
         jobFiles: const <String, String>{},
         phone: const <String, dynamic>{},
@@ -1551,20 +1549,15 @@ class SupabasePublicReads implements PublicReads {
         'tenant_id': 'eq.$tenant',
         'order': 'created_at.desc',
       }),
-      _customerSelect(accessToken, 'bikes', {
-        'select': '*,bike_brands(name),bike_models(name)',
-        'tenant_id': 'eq.$tenant',
-        'customer_id': 'eq.$customer',
-        'is_active': 'eq.true',
-        'order': 'created_at.desc',
-      }),
-      _customerSelect(accessToken, 'mechanic_jobs', {
-        'select': '*',
-        'tenant_id': 'eq.$tenant',
-        'customer_id': 'eq.$customer',
-        'deleted_at': 'is.null',
-        'order': 'created_at.desc',
-      }),
+      // The customer's bikes and jobs (20261217230000): only what the portal
+      // shows of each; the rest of the row is the workshop's.
+      for (final function in const [
+        'list_my_bikes_v1',
+        'list_my_workshop_jobs_v1',
+      ])
+        _customerRpc(accessToken, function, {
+          'p_tenant_id': tenant,
+        }).then<List<Object?>>((rows) => rows is List ? rows : const []),
       // «Cotizaciones» (20261102175500); the rest of the portal draws without
       // it when it fails.
       _customerRpc(accessToken, 'list_my_customer_quotes_v1', {
@@ -1637,11 +1630,6 @@ class SupabasePublicReads implements PublicReads {
                 _uuid.hasMatch(item['product_id']?.toString().trim() ?? ''))
               item['product_id'].toString().trim(),
     };
-    final bikeIds = <String>{
-      for (final job in jobs)
-        if (job is Map && _uuid.hasMatch(job['bike_id']?.toString() ?? ''))
-          job['bike_id'].toString(),
-    };
     final references = <String>{
       if (files)
         for (final job in jobs)
@@ -1663,19 +1651,6 @@ class SupabasePublicReads implements PublicReads {
               );
               return const <Object?>[];
             }),
-      bikeIds.isEmpty
-          ? Future.value(const <Object?>[])
-          : _customerSelect(accessToken, 'bikes', {
-              'select': 'id,brand,model,color,bike_type,wheel_size',
-              'tenant_id': 'eq.$tenant',
-              'id': 'in.(${bikeIds.join(',')})',
-            }).catchError((Object error) {
-              if (error is CustomerSessionRefused) throw error;
-              stderr.writeln(
-                'portal job bikes unavailable: ${error.runtimeType}',
-              );
-              return const <Object?>[];
-            }),
       Future.wait([
         for (final reference in references)
           customerJobFile(
@@ -1692,10 +1667,9 @@ class SupabasePublicReads implements PublicReads {
       quotes: second[4],
       bikes: second[2],
       jobs: jobs,
-      jobBikes: third[1] as List<Object?>,
       productImages: third[0] as List<Object?>,
       jobFiles: {
-        for (final entry in third[2] as List<MapEntry<String, String?>>)
+        for (final entry in third[1] as List<MapEntry<String, String?>>)
           if (entry.value != null) entry.key: entry.value!,
       },
       phone: phoneState,

@@ -265,6 +265,11 @@ resolver un reclamo o una garantía, borrar.
   Schema «Claude reconoce la duda en el chat»): Claude distingue en la conversación a quien
   lo encontró caro, a quien pide hacerlo por partes y a quien aceptó sólo una parte, elige
   qué puede esperar y lo deja en «Hoy» con «Ajustar». Lo envía una persona. La lectura de
-  los chats tiene desde ese día su propio examen, con conversaciones reales. Falta lo que
-  quedó sin hacer en el comprobante de entrega del cliente, y mirar en unas semanas qué
-  cambió la gente de lo que Claude propuso: es el examen del módulo.
+  los chats tiene desde ese día su propio examen, con conversaciones reales. Falta mirar en
+  unas semanas qué cambió la gente de lo que Claude propuso: es el examen del módulo.
+- 2026-12-17 · Presupuestos, quinta parte (`20261217230000`, Master Schema «Los papeles que
+  recibe el cliente»): el PDF del presupuesto y el comprobante de entrega nombran cada cosa
+  como se conversa, dicen cómo está según el diagnóstico y qué quedó para más adelante, y
+  ninguno imprime una nota del taller. Los correos y «Mi cuenta», igual. Con esto el
+  presupuesto habla con las mismas palabras de punta a punta: en el mensaje, en el papel y
+  en la cuenta del cliente.

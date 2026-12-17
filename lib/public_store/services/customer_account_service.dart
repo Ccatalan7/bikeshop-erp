@@ -1156,26 +1156,10 @@ class CustomerAccountService extends ChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      final bikes = List<Map<String, dynamic>>.from(await _supabase
-          .from('bikes')
-          .select('''
-            *,
-            bike_brands(name),
-            bike_models(name)
-          ''')
-          .eq('tenant_id', tenantId)
-          .eq('customer_id', profile['id'])
-          .eq('is_active', true)
-          .order('created_at', ascending: false));
-
+      final bikes = await _mine('list_my_bikes_v1', tenantId);
       final jobs = bikes.isEmpty
-          ? const <dynamic>[]
-          : await _supabase
-              .from('mechanic_jobs')
-              .select('bike_id, arrival_date, created_at')
-              .eq('tenant_id', tenantId)
-              .eq('customer_id', profile['id'])
-              .isFilter('deleted_at', null);
+          ? const <Map<String, dynamic>>[]
+          : await _mine('list_my_workshop_jobs_v1', tenantId);
 
       completeCustomerBikes(bikes, jobs);
 
@@ -1189,40 +1173,23 @@ class CustomerAccountService extends ChangeNotifier {
     }
   }
 
-  /// Get a single bike by ID
-  Future<Map<String, dynamic>?> getBikeById(String bikeId) async {
-    final profile = _customerProfile;
-    if (profile == null) return null;
-    try {
-      final response = await _supabase.from('bikes').select('''
-            *,
-            bike_brands(name),
-            bike_models(name)
-          ''').eq('id', bikeId).eq('tenant_id', profile['tenant_id']).single();
-
-      final bike = Map<String, dynamic>.from(response);
-
-      // Extract brand/model names
-      if (bike['bike_brands'] != null) {
-        bike['brand_name'] = bike['bike_brands']['name'];
-      }
-      if (bike['bike_models'] != null) {
-        bike['model_name'] = bike['bike_models']['name'];
-      }
-
-      return bike;
-    } catch (e) {
-      debugPrint('Error loading bike: $e');
-      return null;
-    }
-  }
-
   // ============================================================================
   // SERVICE HISTORY (MECHANIC JOBS / PEGAS)
   // ============================================================================
 
-  /// Los trabajos de taller del cliente, con la marca y el modelo de cada
-  /// bici. Dos consultas en total, no una por trabajo.
+  /// Lo que la cuenta puede ver de lo suyo, por la función del portal: de cada
+  /// fila sólo lo que se le muestra (20261217230000).
+  Future<List<Map<String, dynamic>>> _mine(
+      String function, Object? tenantId) async {
+    final rows =
+        await _supabase.rpc(function, params: {'p_tenant_id': tenantId});
+    return [
+      for (final row in rows as List? ?? const [])
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
+  /// Los trabajos de taller del cliente, cada uno con su bici.
   Future<void> loadServiceHistory() async {
     final profile = _customerProfile;
     if (profile == null) return;
@@ -1232,79 +1199,13 @@ class CustomerAccountService extends ChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      // Sin join: el RLS de bikes puede cortar la fila anidada.
-      final jobs = List<Map<String, dynamic>>.from(await _supabase
-          .from('mechanic_jobs')
-          .select('*')
-          .eq('tenant_id', tenantId)
-          .eq('customer_id', profile['id'])
-          .isFilter('deleted_at', null)
-          .order('created_at', ascending: false));
-
-      final bikeIds = customerJobBikeIds(jobs);
-      if (bikeIds.isNotEmpty) {
-        try {
-          final bikes = await _supabase
-              .from('bikes')
-              .select('id, brand, model, color, bike_type, wheel_size')
-              .eq('tenant_id', tenantId)
-              .inFilter('id', bikeIds.toList());
-          completeCustomerJobs(jobs, bikes);
-        } catch (e) {
-          debugPrint('⚠️ Could not load bikes for service history: $e');
-        }
-      }
-
-      _serviceHistory = jobs;
+      _serviceHistory = await _mine('list_my_workshop_jobs_v1', tenantId);
       notifyListeners();
     } catch (e) {
       debugPrint('❌ Error loading service history: $e');
     } finally {
       _isLoading = false;
       notifyListeners();
-    }
-  }
-
-  /// Get service history for a specific bike
-  Future<List<Map<String, dynamic>>> getServiceHistoryForBike(
-      String bikeId) async {
-    try {
-      final response = await _supabase
-          .from('mechanic_jobs')
-          .select('*')
-          .eq('bike_id', bikeId)
-          .isFilter('deleted_at', null)
-          .order('created_at', ascending: false);
-
-      return List<Map<String, dynamic>>.from(response);
-    } catch (e) {
-      debugPrint('Error loading bike service history: $e');
-      return [];
-    }
-  }
-
-  /// Get a single service job by ID
-  Future<Map<String, dynamic>?> getServiceById(String jobId) async {
-    final profile = _customerProfile;
-    if (profile == null) return null;
-    try {
-      final response = await _supabase.from('mechanic_jobs').select('''
-            *,
-            bikes(brand, model, color, bike_type, serial_number),
-            mechanic_job_parts(
-              id,
-              product_id,
-              product_name,
-              quantity,
-              unit_price,
-              subtotal
-            )
-          ''').eq('id', jobId).eq('tenant_id', profile['tenant_id']).single();
-
-      return Map<String, dynamic>.from(response);
-    } catch (e) {
-      debugPrint('Error loading service: $e');
-      return null;
     }
   }
 

@@ -208,7 +208,7 @@ create temporary table documentos_read on commit drop as
 
 select is((select answer->>'kind' from documentos_read), 'quote', 'the code opens the quote');
 select is((select answer #> '{document,lines}' from documentos_read),
-  '[{"kind": "service", "name": "Cambio de cassette 11-46", "quantity": 1, "unit_price": 39990, "total": 39990}, {"kind": "part", "name": "Cadena 10 velocidades", "quantity": 1, "unit_price": 20000, "total": 20000}]'::jsonb,
+  '[{"kind": "service", "name": "Cambio de cassette 11-46", "quantity": 1, "unit_price": 39990, "total": 39990}, {"kind": "part", "name": "Cadena de 10 velocidades", "quantity": 1, "unit_price": 20000, "total": 20000}]'::jsonb,
   'each line with its name, quantity and price, and never its internal note');
 select is((select (answer #>> '{document,total}') || '|' || (answer #>> '{document,job_number}') || '|' ||
                   (answer #>> '{document,customer,name}') || '|' || (answer #>> '{document,item}')

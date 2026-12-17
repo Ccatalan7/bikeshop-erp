@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "customer-papers-plain-words",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Presupuesto y comprobante, en palabras claras",
+  "summary": "Los papeles que recibe el cliente nombran cada cosa como se pide en el taller, dicen cómo está y qué quedó para más adelante. Antes llevaban el texto de la caja del repuesto y las notas que el taller escribe para sí.",
+  "items": [
+    "El presupuesto muestra cómo está cada cosa según el diagnóstico, con lo de seguridad primero.",
+    "«Mi cuenta» y los correos usan los mismos nombres, sin notas del taller."
+  ],
+  "evidence": [
+    {
+      "path": "lib/public_store/services/customer_account_service.dart",
+      "sha256": "6df9ca4e065e43dbb1239806279b7318d80dd6fe5682dd50e172baa6ef3090f4"
+    },
+    {
+      "path": "lib/public_store/widgets/customer_bike_card.dart",
+      "sha256": "06e2a949fada5e0950861ba4944f8b7d2ca953b2313d485004042016e527e9c7"
+    },
+    {
+      "path": "lib/public_store/widgets/customer_chat_context_panel.dart",
+      "sha256": "6d791082208f97d8af8d328d952125029288cddb2f4ab87a698576ff885fda59"
+    },
+    {
+      "path": "lib/public_store/widgets/customer_job_row.dart",
+      "sha256": "0a30cbd68fc089aa697546fb4836dd9e7236798f5456186280cbaa5de18347e7"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/delivery_warranty_pdf.dart",
+      "sha256": "75cb33115602740b2405542b1d15576062b577a72dd2045f2b96509cb20ee586"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/job_quote_pdf.dart",
+      "sha256": "4910cb0abbd2a42597fd6aa504253e4ad10e37e3e457274130a7de55d14e74c9"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/store_document_style.dart",
+      "sha256": "05f0168a139b8b7e11da7eb0f123ac83d7105dc597dca13a222c13a7699e592d"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/workshop_later.dart",
+      "sha256": "b4476d67a2def313b7079755f40430b29ecf84b4e0da9c773c433899811dc8bb"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/customer_portal_plans.dart",
+      "sha256": "504efc9dfbe5e015f45d3f803d7222104f714c8f0652172d7841d3a724a2b1df"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/customer_portal_presentation.dart",
+      "sha256": "7bc1f4c4efc94be29024bfd07ad6cdcbe2fb476b6a12d90e9eef326c5cdbd705"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/customer_portal_snapshot.dart",
+      "sha256": "19319d507cc0b4842b7d60c09d74a279917a21de2c24488c8b01a8548250915e"
+    },
+    {
+      "path": "services/storefront_html/lib/src/portal_chat_view.dart",
+      "sha256": "dab085be06610533fd9eedd25c6877ca4606017074be1910f42b549a9d9bc52a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/portal_page_css.dart",
+      "sha256": "a72d31c83744c1651ddda5383947e7396c892692967d6bcf0dbc99e597659e33"
+    },
+    {
+      "path": "services/storefront_html/lib/src/portal_page_view.dart",
+      "sha256": "b44afe718761fd348a7f4d675d6c298f2e9114de632249ef3b1b1b08ea5482f0"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "5ab58c2d0fe23ed7f650acaa08aae1128450071ca7613f4ff8224957701276fe"
+    },
+    {
+      "path": "supabase/functions/_shared/transactional_email/workshop_notice_templates.ts",
+      "sha256": "af31f3efdd607ae710a75e4f6bdbec368ba2d3347a008f411f17e15d71d8f044"
+    },
+    {
+      "path": "supabase/migrations/20261217230000_papers_say_it_plainly.sql",
+      "sha256": "d16283d620fc5202187a5129548c4828a81b99f15339b7817c2eaa264e3ac29c"
+    }
+  ]
+}

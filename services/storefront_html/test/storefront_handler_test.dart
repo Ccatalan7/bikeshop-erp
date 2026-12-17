@@ -12254,27 +12254,16 @@ void main() {
       bikes: const [
         {
           'id': bike,
-          'brand': 'Besatti',
-          'model': 'Priore',
+          'model': 'Besatti Priore',
           'bike_type': 'mountain_hardtail',
           'color': 'negra',
           'wheel_size': '27.5',
           'warranty_until': '2027-03-01',
-          'bike_brands': {'name': 'Besatti'},
-          'bike_models': {'name': 'Priore'},
+          // Lo que el taller anota de ella no se dibuja aunque llegara.
+          'notes': 'RECADO DEL TALLER',
         },
       ],
       jobs: jobs,
-      jobBikes: const [
-        {
-          'id': bike,
-          'brand': 'Besatti',
-          'model': 'Priore',
-          'color': 'negra',
-          'bike_type': 'mountain_hardtail',
-          'wheel_size': '27.5',
-        },
-      ],
       productImages: const [],
       jobFiles: const {},
       phone: phone,
@@ -12438,7 +12427,18 @@ void main() {
                           'bike_id': bike,
                           'job_number': 'PG-00493',
                           'status': 'ESPERANDO_APROBACION',
-                          'client_request': 'Frena poco atrás',
+                          'bike_model': 'Besatti Priore',
+                          'bike_type': 'mountain_hardtail',
+                          'work': [
+                            'Mantención de freno',
+                            'Puños',
+                            'Cadena de 6 a 8 velocidades',
+                            'Centrado de rueda',
+                            'Retiro de óxido',
+                          ],
+                          'client_request': 'OJO CON EL PRECIO',
+                          'diagnosis': 'RECADO DEL TALLER',
+                          'work_performed': 'RECADO DEL TALLER',
                           'total_cost': 48500,
                           'arrival_date': '2026-08-05',
                           'created_at': '2026-08-05T15:00:00Z',
@@ -12456,8 +12456,18 @@ void main() {
         expect(html, contains('Para ti ahora'));
         expect(
           html,
-          contains('Presupuesto de \$ 48.500 por frena poco atrás.'),
+          contains(
+            'Presupuesto de \$ 48.500: Mantención de freno · Puños · Cadena '
+            'de 6 a 8 velocidades · 2\u00a0más.',
+          ),
         );
+        // The job's sheet names all of it, and nothing the workshop wrote
+        // for itself, not even if the row brought it.
+        expect(html, contains('Trabajo y repuestos'));
+        expect(html, contains('Centrado de rueda · Retiro de óxido'));
+        expect(html, contains('Besatti Priore'));
+        expect(html, isNot(contains('RECADO')));
+        expect(html, isNot(contains('OJO CON')));
         expect(html, contains('Responder al taller'));
         expect(html, contains('Tus bicicletas'));
         expect(html, contains('<dialog id="pt-sheet-'));
@@ -12484,7 +12494,8 @@ void main() {
                           'bike_id': bike,
                           'job_number': 'PG-00100',
                           'status': 'ENTREGADO',
-                          'client_request': 'Cambio de cadena',
+                          'bike_model': 'Besatti Priore',
+                          'work': ['Cadena de 6 a 8 velocidades'],
                           'total_cost': 12000,
                           'arrival_date': '2025-12-28',
                           'created_at': '2025-12-28T15:00:00Z',
@@ -12501,6 +12512,7 @@ void main() {
         expect(html, contains('data-view="$bike"'));
         expect(html, isNot(contains('data-view="$bike" hidden')));
         expect(html, contains('Historial'));
+        expect(html, contains('Cadena de 6 a 8 velocidades'));
         expect(html, contains('28 dic 2025'));
       },
     );
@@ -14305,7 +14317,8 @@ void main() {
                           'tenant_id': _tenant,
                           'arrival_date': '2026-03-20T12:00:00Z',
                           'created_at': '2026-03-20T12:00:00Z',
-                          'client_request': 'Revisar frenos',
+                          'bike_model': 'Besatti Priore',
+                          'work': ['Mantención de freno'],
                         },
                       ],
                     ),
@@ -14320,6 +14333,7 @@ void main() {
                 as String;
         expect(about, contains('class="pt-chat-side"'));
         expect(about, contains('Servicio PG-00305'));
+        expect(about, contains('Mantención de freno'));
         expect(about, contains('Ver el trabajo'));
         expect(about, contains(customerChatDetails));
         expect(about, contains('class="pt-col pt-chat-main thread side"'));

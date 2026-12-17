@@ -4,6 +4,9 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-17 — corrección — [portal](paginas/portal-de-clientes.md#qué-ve-de-un-trabajo-2026-12-17): «Mi cuenta», los dos
+  PDF y los correos dejan de mostrar las notas del taller; los trabajos y las bicicletas llegan por su función, con los
+  nombres de los papeles `[Repo]`.
 - 2026-12-15 — consulta archivada — [consolas](fuentes/consolas-google.md): qué guarda «Reportes» de una historia de
   Instagram (canal y página de entrada, no la campaña) y las visitas de Meta desde el norte de Suecia `[GA]` `[Repo]`.
 - 2026-12-15 — corrección — [rendimiento](paginas/rendimiento.md#presupuesto-del-bundle): la tienda ya no compila el marco ni el

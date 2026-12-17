@@ -135,6 +135,13 @@ El árbol, el índice y `main` local son compartidos:
   una variable, en zsh van llaves: `"${H}:refs/heads/main"`. `$H:r…` se lee
   como el modificador `:r` de la variable, se come la `r` y el push falla con
   «src refspec … does not match any».
+- **El número de una migración se mira en producción, no en `main`**
+  (2026-12-17). Dos sesiones eligieron `20261217220000` la misma noche y la otra
+  la aplicó primero: la propia se renumeró en siete archivos, entre ellos
+  comentarios y pruebas que la nombraban. Se lee `select max(version) from
+  supabase_migrations.schema_migrations` antes de elegirlo y otra vez justo antes
+  de aplicar. De paso: cada migración ajena obliga a rehacer la copia con la forma
+  de producción, unos diez minutos.
 - **Nunca se matan procesos por patrón** (Flutter, Dart, navegador, preview).
   Se usa el dueño canónico de cada proceso y su identidad verificada.
 - **`dart format` sólo con los archivos que editaste** (2026-12-07). Sobre una

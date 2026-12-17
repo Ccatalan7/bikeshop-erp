@@ -143,23 +143,6 @@ class _JobDetails extends StatelessWidget {
                 'Ingreso', DateFormat('dd/MM/yyyy').format(job.arrivalDate)),
             _buildInfoRow(
                 'Mecánico', job.assignedTechnicianName ?? 'Por asignar'),
-            const SizedBox(height: 24),
-            _buildSectionTitle('Diagnóstico / Nota'),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.grey[50],
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: Text(
-                job.clientRequest?.isNotEmpty == true
-                    ? job.clientRequest!
-                    : 'Sin notas adicionales.',
-                style: TextStyle(color: Colors.grey[700], fontSize: 13),
-              ),
-            ),
             if (job.isQuotationWorkflow) ...[
               const SizedBox(height: 24),
               _buildSectionTitle(job.proposalDocumentLabel),

@@ -345,8 +345,8 @@ select is((select (payload #>> '{delivery,serviceWarrantyUntil}')::timestamptz |
                   (payload #>> '{delivery,workPerformed}')
      from claimed_notices where payload->>'kind' = 'delivered'),
   ('2026-11-19 11:50:00-03'::timestamptz)::text || '|' || ('2027-01-05 11:50:00-03'::timestamptz)::text
-    || '|Cambio de cadena y ajuste de cambios',
-  'the delivery e-mail carries both warranties because parts were installed');
+    || '|Ajuste de cambios · Cadena KMC X11',
+  'the delivery e-mail names the work of the receipt and carries both warranties because parts were installed');
 select is((select (payload #>> '{sender,enabled}') || '|' || (payload #>> '{sender,email}') || '|' ||
                   (payload->>'preferencesLink')
      from claimed_notices limit 1),

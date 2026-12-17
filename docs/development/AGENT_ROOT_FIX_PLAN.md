@@ -2052,8 +2052,14 @@ texto que escribieron. Hecho en bicicletas y clientes (5 archivos, `jobStepMoney
   decían «tu Generica Genérico», porque cada texto armaba el nombre a su manera con lo
   guardado para el taller. → Una sola función nombra cada línea para el cliente
   (`job_quote_lines_internal`) y otra la bici (`bike_name_for_customer_internal`,
-  `20261217180000`). El PDF sigue con el nombre del catálogo: la huella de las versiones
-  enviadas se calcula con él.
+  `20261217180000`). Los papeles, los correos y «Mi cuenta», desde `20261217230000`, sin
+  las notas que el taller escribe para sí. La huella de una versión enviada se sigue
+  calculando con el texto de la ficha, no con el nombre que se muestra.
+- 2026-12-17 · Saber si un presupuesto cambió armaba el papel entero hasta cuatro veces
+  por trabajo. En Postgres, `cross join lateral (select f(x) as d)` vuelve a llamar a
+  `f` cada vez que la consulta nombra `d`; se notó al medir el papel nuevo, que cuesta
+  más. → `job_quote_compare_internal` lee sólo lo que se compara y el resultado queda
+  quieto en un `materialized`: 30 trabajos, de 225 a 15 ms.
 - 2026-12-17 · La tarjeta del presupuesto en el chat tenía negros fijos y en oscuro no se
   leía. → Usa la tinta de la burbuja (`_buildActionRequestCard`).
 - 2026-12-17 · Se mostraba una medida que nadie tomó. «Gastada al 60 %» parecía un

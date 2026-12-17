@@ -24,7 +24,7 @@ Map<String, Object?> _projection({
   },
   List<Map<String, Object?>>? bikes,
   List<Map<String, Object?>>? lines,
-  String? clientRequest = 'Revisar frenos + cambio de cadena',
+  List<Map<String, Object?>>? later,
   int serviceDays = 14,
 }) =>
     {
@@ -43,10 +43,8 @@ Map<String, Object?> _projection({
       'snapshot': {
         'job_number': 'PG-26-00412',
         'customer': {'name': 'Pía Contreras'},
-        'client_request': clientRequest,
-        'diagnosis': 'Pastillas gastadas y cadena estirada.',
-        'work_performed': null,
         'subject_notes': null,
+        'later': later,
         'bikes': bikes ??
             [
               {
@@ -56,8 +54,6 @@ Map<String, Object?> _projection({
                 'year': 2022,
                 'color': 'Negra',
                 'serial_number': 'WTU123',
-                'work_requested': null,
-                'work_performed': null,
               },
             ],
         'lines': lines ??
@@ -102,8 +98,7 @@ void main() {
     expect(document.customerName, 'Pía Contreras');
     expect(document.serviceWarrantyLabel, '14 días');
     expect(document.partsWarrantyLabel, '2 meses');
-    expect(document.requestSummary, 'Revisar frenos + cambio de cadena');
-    expect(document.diagnosis, 'Pastillas gastadas y cadena estirada.');
+    expect(document.later, isEmpty);
     expect(document.bikes.single.title, 'Trek Marlin 7 2022');
     expect(document.bikes.single.detail, 'Negra · N° de serie WTU123');
     // A line without a name is not drawn.
@@ -158,12 +153,7 @@ void main() {
       _projection(
         bikes: [
           {'job_bike_id': 'jb-1', 'brand': 'Trek', 'model': 'Marlin 7'},
-          {
-            'job_bike_id': 'jb-2',
-            'brand': 'Oxford',
-            'model': 'Merak',
-            'work_requested': 'Parche'
-          },
+          {'job_bike_id': 'jb-2', 'brand': 'Oxford', 'model': 'Merak'},
         ],
         lines: [
           {
@@ -185,7 +175,6 @@ void main() {
             'job_bike_id': null
           },
         ],
-        clientRequest: null,
       ),
     )!;
 
@@ -199,8 +188,6 @@ void main() {
       ['Parche cámara'],
       ['Lavado'],
     ]);
-    // Without a job-level request, each bike's says what was asked.
-    expect(document.requestSummary, 'Parche');
   });
 
   test('no number, no delivery or no warranty dates, no document', () {
@@ -264,6 +251,38 @@ void main() {
     ]);
   });
 
+  test('what was left undone, as the customer already knew it', () {
+    final document = DeliveryWarrantyPdfInput.fromProjection(_projection(
+      later: [
+        {'name': 'Mantención de freno', 'reason': 'Frena poco', 'safety': true},
+        {'name': 'Puños', 'detail': 'Marca', 'amount': 6000},
+      ],
+    ))!;
+    expect([
+      for (final line in document.later)
+        (line.name, line.detail, line.reason, line.safety)
+    ], [
+      ('Mantención de freno', null, 'Frena poco', true),
+      ('Puños', 'Marca', null, false),
+    ]);
+  });
+
+  test('a note the workshop wrote for itself is not read, even if it came', () {
+    final projection = _projection();
+    final snapshot = projection['snapshot']! as Map<String, Object?>;
+    snapshot
+      ..['client_request'] = 'NOTA'
+      ..['diagnosis'] = 'NOTA'
+      ..['work_performed'] = 'NOTA';
+    final document = DeliveryWarrantyPdfInput.fromProjection(projection)!;
+    expect(document.subjectNotes, isNull);
+    expect([
+      for (final line in document.lines) line.label,
+      for (final line in document.later) line.name,
+      for (final bike in document.bikes) bike.title,
+    ], isNot(contains(contains('NOTA'))));
+  });
+
   test('a shop without service warranty says so', () {
     final document =
         DeliveryWarrantyPdfInput.fromProjection(_projection(serviceDays: 0))!;
@@ -312,7 +331,12 @@ void main() {
         ),
       )!,
       'con-cuenta': DeliveryWarrantyPdfInput.fromProjection(
-        _projection(),
+        _projection(
+          later: [
+            {'name': 'Mantención de freno', 'reason': 'Frena poco', 'safety': true},
+            {'name': 'Puños', 'detail': 'Marca'},
+          ],
+        ),
         hasAccount: true,
       )!,
       'varias-bicis': DeliveryWarrantyPdfInput.fromProjection(

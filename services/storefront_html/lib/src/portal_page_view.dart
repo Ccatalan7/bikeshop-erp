@@ -341,7 +341,6 @@ class PortalViewData {
         if (row is Map) Map<String, dynamic>.from(row),
     ];
     completeCustomerBikes(bikes, jobs);
-    completeCustomerJobs(jobs, reads.jobBikes);
     return PortalViewData._(
       page: page,
       query: query,
@@ -1111,8 +1110,8 @@ Component _bikeThumb(Map<String, dynamic> job, int size) => _thumb(
   ),
 );
 
-/// A workshop job in a row: the bike, what was asked and when it came in,
-/// with the state in the customer's words.
+/// A workshop job in a row: the bike, what is done to it and when it came
+/// in, with the state in the customer's words.
 Component _jobRow(
   Map<String, dynamic> job,
   _Sheets sheets, {
@@ -1120,7 +1119,7 @@ Component _jobRow(
 }) {
   final presentation = CustomerWorkshopPresentation.of(job);
   final received = CustomerWorkshopPresentation.receivedAt(job);
-  final request = CustomerWorkshopPresentation.requestSummary(job);
+  final work = CustomerWorkshopPresentation.workSummary(job);
   final amount = showTotal ? CustomerWorkshopPresentation.total(job) : null;
   final total = amount == null ? null : ChileanUtils.formatCurrency(amount);
   final number = (job['job_number'] ?? '').toString().trim();
@@ -1135,8 +1134,8 @@ Component _jobRow(
   final date = received == null
       ? null
       : portalDate(received).replaceAll(' ', ' ');
-  final what = request.isNotEmpty
-      ? request
+  final what = work.isNotEmpty
+      ? work
       : number.isEmpty
       ? null
       : 'Servicio $number';
@@ -1427,16 +1426,12 @@ Component Function(String id) _jobSheet(
   final received = CustomerWorkshopPresentation.receivedAt(job);
   final deadline = portalParseDate(job['deadline']);
   final total = CustomerWorkshopPresentation.total(job);
-  final request = CustomerWorkshopPresentation.requestSummary(job);
+  final work = CustomerWorkshopPresentation.workSummary(job, most: null);
   final step = customerWorkshopStep(job);
   final references = [
     for (final value in job['image_urls'] as List? ?? const [])
       if (value is String && value.trim().isNotEmpty) value.trim(),
   ];
-  String? text(String key) {
-    final value = (job[key] ?? '').toString().trim();
-    return value.isEmpty ? null : value;
-  }
 
   return _sheet(
     id,
@@ -1461,9 +1456,7 @@ Component Function(String id) _jobSheet(
     ],
     body: [
       _facts([
-        ('Lo que pediste', request.isEmpty ? null : request),
-        ('Diagnóstico', text('diagnosis')),
-        ('Trabajo realizado', text('work_performed')),
+        (customerWorkshopWorkLabel, work.isEmpty ? null : work),
         ('Ingresó', received == null ? null : portalDate(received)),
         (
           'Fecha estimada',
@@ -1574,7 +1567,6 @@ Component Function(String id) _bikeSheet(Map<String, dynamic> bike) => (id) {
         ('Talla de cuadro', text('frame_size')),
         ('Número de serie', text('serial_number')),
         ('Comprada', purchased == null ? null : portalDate(purchased)),
-        ('Notas', text('notes')),
       ]),
     ],
     actions: [
