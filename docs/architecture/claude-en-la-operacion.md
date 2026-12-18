@@ -352,3 +352,12 @@ resolver un reclamo o una garantía, borrar.
   hay una pantalla, «Manual del taller». Falta: que lo que una persona corrige de una
   propuesta de Claude (un presupuesto, un pedido) entre solo como regla por confirmar, y
   mirar en unas semanas cuántas se corrigieron: es el examen del módulo.
+- 2026-12-18 · Cuánto depende el mesón de quien más sabe (`20261218100000`,
+  `20261218112000`): `counter_work_share_v1` atribuye trabajos, presupuestos, ventas,
+  compras y mensajes por las marcas de asistencia, porque casi todo se hace con una sola
+  cuenta, y en `cover` dice qué de lo que nace mientras lo cubren se resolvió antes de
+  que volviera. Medido: compras 10 de 10 suyas; 0 de 8 presupuestos antes de su vuelta
+  (diagnóstico y líneas entran juntos cuando vuelve); 53 de 77 esperas de chat sí. Es la
+  cifra del traspaso. «Comprar» pasó al taller (`20261218110000`): le llegaba sólo a
+  quien manda, que vive afuera. Lo siguiente, en enero: Claude propone el presupuesto
+  antes, a escondidas, y se compara con el que se envía.
