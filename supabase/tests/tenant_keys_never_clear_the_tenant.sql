@@ -1,7 +1,7 @@
 -- R-35 (20261207237000): una llave con taller nunca borra el taller.
 -- Datos sintéticos, con rollback.
 begin;
-select plan(9);
+select plan(10);
 
 select is(
   (
@@ -22,6 +22,23 @@ select is(
   ),
   null,
   'no composite key with the tenant clears it on delete. If not: ON DELETE SET NULL (<the other column>) or RESTRICT'
+);
+
+-- R-130 (2026-12-18): tampoco una llave de una columna, ni al cambiar la fila apuntada.
+select is(
+  (
+    select string_agg(format('%s.%s', c.conrelid::regclass, c.conname), ', ' order by 1)
+      from pg_constraint c
+      join pg_attribute a
+        on a.attrelid = c.conrelid and a.attnum = any (c.conkey) and a.attname = 'tenant_id'
+     where c.contype = 'f'
+       and c.connamespace = 'public'::regnamespace
+       and (c.confupdtype in ('n', 'd')
+            or (c.confdeltype in ('n', 'd')
+                and (c.confdelsetcols is null or a.attnum = any (c.confdelsetcols))))
+  ),
+  null,
+  'no key that carries the tenant clears it, on delete or on update, single-column or composite'
 );
 
 insert into public.tenants (id, shop_name, owner_email, timezone) values

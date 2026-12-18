@@ -2420,9 +2420,61 @@ columnas que ya no existen (`journal_entry_id`, `debit`, `credit`):
 `settle_prepaid_inventory_on_order`. plpgsql no lo ve hasta ejecutarlas: están muertas o
 fallan cuando alguien las llama.
 
-Plan, en revisión con GPT antes de construir: una sombra que anote cada fila que entre o
-quede sin taller en las 28, con su interruptor; si queda limpia, `NOT NULL` por lotes
-fuera de horario; las vacías y las funciones rotas, en otro bloque.
+Revisado con GPT antes de construir. De lo que propuso:
+- **Tomado:**
+  - la sombra va sin `OF tenant_id`, porque un `BEFORE` puede vaciarlo aunque el comando
+    no lo nombre;
+  - no guarda el texto de la consulta, sólo su huella;
+  - queda fuera `transactional_email_worker_runtime`: es una fila de configuración, sin
+    taller a propósito mientras está apagada;
+  - `web_presence_runs` anotaba sin taller el error de un secreto que falta, y ese error
+    no lo habría visto nadie. Se arregló antes de sumarla (`20261218225000`): el error se
+    anota en cada taller que ya tiene recolecciones;
+  - `job_quote_capture_failures` no está muerta: es la del presupuesto en sombra de esa
+    misma noche.
+- **Su hallazgo más fuerte:** la guardia de la recuperación de trabajos
+  (`workshop_restore_effects_review_internal`) rechaza cualquier disparador de INSERT que
+  no conoce, en las tablas que escribe al devolver un trabajo. De las 26, cinco son de
+  ésas (`customers`, `bikes`, `mechanic_jobs`, `mechanic_job_items` y
+  `mechanic_job_timeline`): sin el enganche de R-31, un respaldo ya no habría devuelto un
+  trabajo borrado. La sombra lleva el enganche en las 26, y la migración se niega a
+  terminar si la guardia rechaza alguna tabla por ella.
+- **No tomado:** empezar por cinco tablas para medir el costo. Un disparador `AFTER` con
+  `WHEN` evalúa la condición al escribir y no encola nada si es falsa, y con el taller
+  puesto lo es siempre.
+- **Ya estaba:** su revisión de llaves que vacían el taller. La prueba de R-35 la hacía
+  para llaves compuestas al borrar; ahora cubre también las de una columna y al cambiar
+  la fila apuntada. En producción no hay ninguna.
+- **Se vio de paso:** ningún evento de correo sin taller se ve como global, porque su
+  regla de lectura exige el taller. Las 6 filas de `website_content` no las ve nadie: son
+  huérfanas, no globales.
+- **Una falsa alarma, corregida por GPT.** Al releer, apliqué la guardia de la
+  recuperación a sus 76 tablas y rechazaba 27, con 154 disparadores sin revisar. Las 27
+  son las que la recuperación conserva sin escribir (`preserve`), y para ésas la guardia
+  no se mira; de las 43 que sí escribe, no rechaza ninguna. `restore_workshop_graph`
+  (24/24) prueba que un trabajo borrado con su factura vuelve. Una guardia se mide sólo
+  donde el motor la aplica.
+- **Pendiente antes de otro taller:** `product_brands` tiene tres contratos que chocan
+  (nombre único en toda la base, lectura de toda marca activa y guardar un producto sólo
+  con marca global o propia). Va en su propio expediente.
+
+→ `20261218224000_rows_without_a_tenant_in_shadow.sql` (26 tablas) y
+`20261218225000_web_presence_error_has_its_tenant.sql` (la 27.ª), con sus pruebas
+(`rows_without_a_tenant_in_shadow`, 12; `web_presence_error_has_its_tenant`, 4) y sus vueltas
+atrás probadas en la copia. Desplegadas el mismo día a las 20:03 y 20:17, al primer intento;
+releídas: 27 tablas en la sombra, nada anotado, y la recuperación no rechaza ninguna tabla
+que escriba. La copia trae la estructura sin filas, así que la prueba siembra la fila del
+interruptor, que en producción sembró la migración. Lo que la sombra no ve: un
+`INSERT … ON CONFLICT DO NOTHING` sin taller que choca, porque Postgres revisa `NOT NULL`
+antes del choque. Ninguna función de la base inserta en las 26 sin taller, salvo los
+asientos, que lo llenan con su `BEFORE`, y las reglas de inserción de la app lo exigen.
+Antes del `NOT NULL` se revisan además los `insert` y `upsert` de las funciones Edge que
+escriben con la llave de servicio.
+
+**Siguiente paso, el 2026-12-26:** leer `private.rows_without_tenant`. Si está vacía, `NOT
+NULL` en las 27 por lotes, fuera de horario, con `nowait` y reintentos. Si no, cada fila
+dice qué camino escribió sin taller, y ése se arregla primero. Las 10 vacías y las tres
+funciones de asientos rotas van en otro bloque.
 
 ### Cerrado
 

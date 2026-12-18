@@ -238,13 +238,16 @@ select ok(
       -- (R-129, 2026-12-18; revisado con GPT): marcan para recalcular el estado de un
       -- correo, avisan a las pantallas (por sentencia), atan y validan el proveedor
       -- (protegen identidad: no deben saltarse) y despiertan al trabajador de pedidos.
+      -- La sombra de R-130 (2026-12-18) sólo anota, en una tabla privada, la factura que
+      -- quedó sin taller; nunca escribe inventario ni diario.
       -- Un disparador nuevo tiene que entrar aquí con su razón o consumir la guarda.
       and trigger.tgname not in (
         'mail_state_stale_update',
         'table_changes_broadcast_update',
         'trg_bind_purchase_invoice_supplier_resolution',
         'trg_validate_purchase_invoice_supplier_resolution',
-        'work_wake_update')
+        'work_wake_update',
+        'zz_row_without_tenant_shadow')
       and (
         trigger.tgqual is null
         or pg_get_triggerdef(trigger.oid, true)

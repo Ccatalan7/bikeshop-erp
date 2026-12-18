@@ -137,9 +137,10 @@ filas:
 bash scripts/db/test_production_shape.sh --reuse supabase/tests/*.sql > <scratchpad>/suite.out 2>&1
 ```
 
-- **Tiempo.** Tarda unos 15 minutos: medido el 2026-12-18 con 499 archivos,
-  ~6 rehaciendo la plantilla porque producción había cambiado y ~9 de pruebas.
-  De producción sólo lee la estructura; mientras corre, se lee el área.
+- **Tiempo.** Con la plantilla al día, 3 minutos (501 archivos, 2026-12-18 a
+  las 20:00). Si producción cambió desde la última corrida, antes la rehace:
+  de 6 a 11 minutos más ese día. De producción sólo lee la estructura; mientras
+  corre, se lee el área.
 - **Resultado.** Cada archivo deja una línea `… .. ok (n/n)` o
   `… .. FAILED (…)`; los rojos salen con `grep -E '\.\. FAILED' <salida>`.
 - **Rojos conocidos (2026-12-18)**, cada uno con su dueño:
