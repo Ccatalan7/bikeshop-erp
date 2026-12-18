@@ -2076,6 +2076,14 @@ por ahí, y botar la versión por `uuid` que quedó sin uso.
 
 ### Cerrado
 
+- 2026-12-18 · **La regla única de venta no leía lo mismo que el libro.** R-111 dio por
+  venta todo lo que no fuera borrador ni anulada, y así contaba la factura «enviada», que
+  el disparador no asienta ni descuenta del stock (`v_non_posted`). Tres enviadas sumaban
+  como venta y como deuda en trece lecturas, y «comprados juntos» de la tienda seguía con
+  su propia lista, que el guardia no veía. → `20261218040000` y `20261218041000`: la
+  regla usa la lista del disparador y su `--verify` compara, factura por factura, la
+  regla con el asiento vivo. Una regla única se prueba contra el libro, no contra las
+  lecturas que reemplaza: esas calzaban entre sí con el mismo error.
 - 2026-12-17 · **Corregir una factura de compra revivía lo que ya se había vendido.**
   Guardar los cambios de una factura recibida la deshace y la vuelve a ingresar. La
   resta topaba en cero (`greatest(stock - cantidad, 0)`) y la suma iba entera: con tres

@@ -422,7 +422,7 @@ select results_eq(
        from unnest(array['draft', 'borrador', 'sent', 'emitida', 'confirmed',
          'vencida', 'paid', 'PAGADA', 'cancelled', 'cancelado', 'anulada']) with ordinality s(status, n)
       order by n $$,
-  $$ values ('draft'), ('draft'), ('open'), ('open'), ('open'), ('open'),
+  $$ values ('draft'), ('draft'), ('draft'), ('draft'), ('open'), ('open'),
             ('paid'), ('paid'), ('cancelled'), ('cancelled'), ('cancelled') $$,
   'every invoice status the table accepts has one meaning, in both languages'
 );
@@ -431,12 +431,14 @@ select is(
   'a voided invoice is void whatever its status says'
 );
 select ok(
-  public.sales_invoice_is_sale_internal('sent', null)
+  public.sales_invoice_is_sale_internal('confirmed', null)
     and public.sales_invoice_is_sale_internal('paid', null)
+    -- Una enviada no tiene asiento ni movió stock (20261218040000).
+    and not public.sales_invoice_is_sale_internal('sent', null)
     and not public.sales_invoice_is_sale_internal('borrador', null)
     and not public.sales_invoice_is_sale_internal('cancelado', null)
     and not public.sales_invoice_is_sale_internal('paid', now()),
-  'a sale is an invoice that is neither a draft nor void'
+  'a sale is a posted invoice: not a draft, not just sent, not void'
 );
 select ok(
   not has_function_privilege('authenticated',

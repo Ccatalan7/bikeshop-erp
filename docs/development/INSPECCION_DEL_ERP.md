@@ -886,3 +886,108 @@ Propuestas:
    enviados. Nace del 98 % contra 83 %. Cambia lo que el dueño ve en su Inicio.
 2. **Sacar «Imputadas a trabajos» del panel de capacidad,** con los dos avisos
    que la explican: en 90 días ningún trabajo tiene horas anotadas (0 de 165).
+
+### 2026-12-18 · Ventas y facturas (tarea nocturna)
+
+Medido desde las 02:41 de Chile, con 1.222 facturas de venta (1.130 pagadas, 42
+anuladas, 29 borradores, 16 confirmadas y 5 enviadas), 1.214 pagos vivos y 8
+notas de crédito.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Con menos de 15 % de margen sigue sólo la rodillera Leatt 3DF XXL (dos
+  colores, 9,8 %), que se dejó así el 2026-12-14.
+- Ningún terminado sin factura.
+
+Lo que calza:
+- `just db-accounting` no trae ningún descuadre.
+- Lo abonado de cada factura es la suma de sus pagos en las 1.222, y ninguna
+  tiene pagos sobre su total (FV-00326 y FV-00391, de la noche del 2026-12-07,
+  ya no están en ese caso).
+- Cada pago vivo tiene su medio de pago y su asiento.
+- Ninguna anulada conserva pagos ni stock descontado.
+- Neto más IVA da el total en las 1.151 facturas asentadas, y lo acreditado de
+  cada una es la suma de sus notas de crédito.
+- El estado se guarda con un solo nombre desde `a00_sales_invoices_status_one_name`:
+  de R-26 ya no quedan `cancelado` ni `enviado` en la tabla.
+
+Encontrado:
+- **La regla única de venta contaba las facturas «enviadas», que no están en el
+  libro.** `sales_invoice_state_internal` (R-111, del día anterior) daba por
+  venta todo lo que no fuera borrador ni anulada. El disparador que asienta
+  dice otra cosa: «enviada» está en su lista `v_non_posted`, junto al borrador,
+  y no tiene asiento ni descuenta stock. Hay cinco, tres con monto (febrero,
+  abril y junio), sin un pago y sin tocarse desde el 3 de julio. Las sumaban
+  como venta de su mes y como deuda el asistente, el resultado del mes, la
+  demanda de productos y lo por cobrar: 16 facturas «por cobrar» contra 13 en
+  la cuenta 1130. **Arreglado esa noche:** la regla lee la misma lista que el
+  disparador, y lo por cobrar queda igual al saldo de la 1130, salvo el saldo
+  a favor de ocho pedidos web de prueba.
+- **«Comprados juntos» de la tienda tenía su propia lista de estados**
+  (`catalog_related_signals_refresh_v1`): contaba las enviadas y no conocía
+  «vencida» ni la anulación por `voided_at`. El guardia de
+  `deploy_invariants.sql` no la vio, porque su lista no nombra borrador ni
+  anulada. Era la única lectura que quedaba fuera; las otras 32 funciones que
+  comparan estados son comandos que confirman, cobran o anulan. **Arreglado.**
+- **La app decide «se debe» en dos lugares, y los dos contaban las enviadas:**
+  las tarjetas «Por cobrar», «Vencidos hoy» y «Vencidas» de Ventas › Facturas y
+  la deuda de cada cliente (`invoiceIsOwed`). **Arreglado en la app,** sin
+  publicar. Hasta que salga, Facturas muestra 16 y el asistente 13.
+- **Ocho facturas confirmadas llevan entre 3 y 12 meses vencidas sin un solo
+  pago:** FV-00167, FV-00193, FV-00376, FV-00375, FV-00575, FV-00669, FV-00739
+  y FV-01003. Son casi todo lo vencido de la cuenta por cobrar. Nadie las
+  cobró ni las anuló; desde aquí no se sabe si el cliente pagó y no se
+  registró.
+- **Tres números de factura repetidos,** del 8 y 9 de abril: FV-00356, FV-00376
+  y FV-00459 los usa cada uno una factura antigua y la de un trabajo creado
+  esos días. Hoy lo impide un disparador
+  (`guard_sales_invoice_number_uniqueness`), no un índice único.
+- **Una devolución o un reembolso aceptan una factura enviada**
+  (`create_sales_return`, `authorize_online_order_refund_execution`), que
+  nunca movió stock. No ha pasado: hay 0 devoluciones y 0 reembolsos.
+- **15 borradores de noviembre de 2025 a marzo de 2026 sin trabajo ni origen,**
+  5 de ellos del tipo viejo `pega`. No cuentan en ninguna cifra.
+- **Cuatro facturas en $0 confirmadas o pagadas sin asiento** (FV-00441,
+  FV-01072, FV-01263 y FV-01311): correcto, un asiento en cero no existe.
+- **Vivo sin uso:**
+  - `lib/shared/models/invoice.dart`, una segunda clase `Invoice` que nadie
+    importa, y `invoice_list_page.dart.backup`;
+  - las tablas `sales_orders` y `payments`, con 0 filas;
+  - devoluciones y reembolsos a clientes: 0 en toda la historia;
+  - el estado «vencida»: nadie lo escribe (0 filas); lo vencido se calcula con
+    la fecha;
+  - el punto de venta (`source = pos`): su última venta es del 25 de agosto;
+    desde entonces todo entra por la venta rápida.
+- **La tabla de facturas tiene 34 disparadores,** nueve sólo para el rastro de
+  inventario. Va con R-26.
+- **El arreglo de la app del 2026-12-11 nunca salió** (`inspeccion-2026-12-11`,
+  «Garantías» en el teléfono). Va en la rama de esta noche, con su huella al
+  día.
+
+Arreglado esa noche:
+- Base, `20261218040000_a_sent_invoice_is_not_a_sale`: una enviada es «sin
+  asentar», como el borrador. Ensayado en `begin … rollback`: cambian sólo las
+  cinco enviadas; la regla y el libro coinciden factura por factura (toda
+  venta con monto tiene su asiento vivo y ninguna otra lo tiene).
+- Base, `20261218041000_bought_together_uses_the_sale_rule`: «comprados
+  juntos» llama a la regla. Ensayado con su recálculo: los mismos 203 pares y
+  478 productos.
+- Las dos se aplicaron a las 02:58 de Chile con su `--verify` y se releyeron:
+  13 facturas por cobrar, ninguna enviada cuenta y `just db-accounting` sigue
+  sin filas. Las pruebas `strategic_dashboard_metrics.sql`,
+  `job_invoice_at_finish.sql` e `invoice_status_one_name.sql` pasan en la forma
+  de producción (99 de 99).
+- App, en la rama local `inspeccion-2026-12-18` (sin publicar):
+  `invoiceIsOwed` vive en `sales_models.dart` y es la única regla de «se debe»;
+  las tarjetas de Facturas la usan. Pasan las 162 pruebas que leen esos
+  archivos. Nota de versión: `sales-owed-is-what-is-posted`.
+
+Propuestas:
+1. **Decidir las ocho confirmadas vencidas y las tres enviadas con monto:** se
+   cobran o se descartan con «Correcciones › Descartar factura». Nace de que
+   son casi toda la cuenta por cobrar vencida. Es del dueño: descartar una
+   confirmada devuelve su stock y reversa su venta.
+2. **Sacar «Enviar» de la factura de venta.** Se usó cinco veces en un año, la
+   última en junio, y es el estado que deja un documento a medio camino entre
+   presupuesto y venta. Lo que se le manda al cliente antes de vender ya es la
+   cotización. Cambia un botón que se ve: va con lienzo.
