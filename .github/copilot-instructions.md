@@ -292,6 +292,15 @@ la ventana de «Métricas del taller» pedía una fecha corrida. Los días se
 restan con `DateTime(dia.year, dia.month, dia.day - n)`, que sigue en
 medianoche aunque cambie la hora (en Chile cambia en abril y septiembre).
 
+**2026-12-18, dos errores de dibujo que ninguna prueba ve:** (1) una
+`BoxDecoration` con `boxShadow` y sin `color` deja ver el desenfoque **por
+dentro**: el panel del tramo y el detalle lateral del Inicio salieron grises
+enteros, y el dueño preguntó por «ese color tan raro». La caja que lleva la
+sombra lleva también el fondo. (2) Un `ColoredBox` sin hijo dentro de una
+`Row` sin `crossAxisAlignment.stretch` mide cero de alto: la barra de
+contribución y costo no se dibujaba y nada fallaba. Las dos tienen su prueba
+en `test/widgets/home_screen_widgets_test.dart`.
+
 Si el aprendizaje no calza en ninguno, va acá — y si acá crece demasiado, se
 extrae a un documento propio **con su puntero desde acá**.
 

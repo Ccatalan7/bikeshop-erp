@@ -47,6 +47,7 @@ class VinabikeShellRoles {
     required this.onAttention,
     required this.positive,
     required this.positiveContainer,
+    required this.glyph,
   });
 
   final Color canvas;
@@ -66,6 +67,10 @@ class VinabikeShellRoles {
   final Color positive;
   final Color positiveContainer;
 
+  /// Un ícono sobre el cromo que acompaña a un texto (la franja del Inicio):
+  /// más suave que [accent], que marca lo elegido.
+  final Color glyph;
+
   VinabikeShellRoles lerp(VinabikeShellRoles other, double t) {
     return VinabikeShellRoles(
       canvas: Color.lerp(canvas, other.canvas, t)!,
@@ -81,6 +86,7 @@ class VinabikeShellRoles {
       positive: Color.lerp(positive, other.positive, t)!,
       positiveContainer:
           Color.lerp(positiveContainer, other.positiveContainer, t)!,
+      glyph: Color.lerp(glyph, other.glyph, t)!,
     );
   }
 }
@@ -102,6 +108,11 @@ class VinabikeChartRoles {
     required this.customerInk,
     required this.neutral,
     required this.shared,
+    required this.sales,
+    required this.salesDeep,
+    required this.spend,
+    required this.spendDeep,
+    required this.categories,
   });
 
   /// La marca de lo que es tiempo del taller (barra, punto, leyenda).
@@ -122,6 +133,25 @@ class VinabikeChartRoles {
   /// Lo que no se puede repartir entre el taller y el cliente.
   final Color shared;
 
+  /// Lo que entra (ventas, cobros): la punta de la barra y su leyenda.
+  /// Cada tema trae su pareja de ventas y gastos elegida a mano, que se
+  /// distingue también para un daltónico (dueño, 2026-12-18).
+  final Color sales;
+
+  /// El mismo tono, más hondo, donde la barra nace.
+  final Color salesDeep;
+
+  /// Lo que sale (gastos, pagos).
+  final Color spend;
+  final Color spendDeep;
+
+  /// Las partes de un todo (las categorías de gasto), en orden: la primera
+  /// es la más grande. Siempre ocho.
+  final List<Color> categories;
+
+  /// La categoría [index]; las que pasan de ocho repiten desde la primera.
+  Color category(int index) => categories[index % categories.length];
+
   VinabikeChartRoles lerp(VinabikeChartRoles other, double t) {
     return VinabikeChartRoles(
       workshop: Color.lerp(workshop, other.workshop, t)!,
@@ -130,6 +160,14 @@ class VinabikeChartRoles {
       customerInk: Color.lerp(customerInk, other.customerInk, t)!,
       neutral: Color.lerp(neutral, other.neutral, t)!,
       shared: Color.lerp(shared, other.shared, t)!,
+      sales: Color.lerp(sales, other.sales, t)!,
+      salesDeep: Color.lerp(salesDeep, other.salesDeep, t)!,
+      spend: Color.lerp(spend, other.spend, t)!,
+      spendDeep: Color.lerp(spendDeep, other.spendDeep, t)!,
+      categories: [
+        for (var i = 0; i < categories.length; i++)
+          Color.lerp(categories[i], other.category(i), t)!,
+      ],
     );
   }
 }

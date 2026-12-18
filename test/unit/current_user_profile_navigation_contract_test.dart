@@ -9,6 +9,8 @@ void main() {
     ).readAsStringSync();
     final layout =
         File('lib/shared/widgets/main_layout.dart').readAsStringSync();
+    // El Inicio dejó el saludo con «Mi perfil» (dueño, 2026-12-18): el perfil
+    // se abre desde el menú y desde Configuración.
     final dashboard =
         File('lib/shared/screens/dashboard_screen.dart').readAsStringSync();
     final settings = File(
@@ -31,7 +33,7 @@ void main() {
     expect(
       RegExp(r'CurrentUserProfileNavigation\.open\(context\)')
           .allMatches(dashboard),
-      hasLength(1),
+      isEmpty,
     );
     expect(
       RegExp(r'CurrentUserProfileNavigation\.open\(context\)')

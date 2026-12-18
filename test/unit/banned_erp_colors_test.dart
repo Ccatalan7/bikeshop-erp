@@ -23,11 +23,8 @@ const _allowed = <String, String>{
   'lib/shared/themes/app_theme.dart': 'tienda pública',
   // Remuneraciones tiene su propio lenguaje visual aprobado; pendiente.
   'lib/modules/hr/payroll/theme/payroll_tokens.dart': 'Remuneraciones',
-  // Inicio es del dueño: el azul del saludo y el de «Entrada por tipo» quedan
-  // como él los dejó. La 1.0.50 los cambió sin que lo pidiera y tuvo que
-  // devolverlos (2026-11-07).
-  'lib/shared/screens/dashboard_screen.dart': 'Inicio',
-  'lib/shared/widgets/strategic_dashboard_deck.dart': 'Inicio',
+  // El Inicio salió de aquí el 2026-12-18: el dueño aprobó el nuevo, sin el
+  // saludo azul ni «Entrada por tipo»; sus colores salen del tema.
 };
 
 void main() {

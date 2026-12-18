@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "id": "home-redesigned",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Inicio nuevo: lo que hay que atender y las cifras del mes",
+  "summary": "Antes el Inicio era un saludo, tarjetas de módulos y un panel que se pasaba de a uno. Ahora muestra arriba lo que hay que atender hoy y, en pestañas, finanzas, taller y productos, usando todo el ancho de la ventana.",
+  "items": [
+    "Arriba: por retirar con lo que falta cobrar, detenidos, por aprobar y esperando repuesto. Cada parte abre su lista y cada fila abre el trabajo.",
+    "Finanzas: ventas y gastos del tramo elegido, con estrella para dejarlo por defecto. Cifras y categorías del mes tocado; una barra abre sus cobros o gastos.",
+    "Taller y Productos: antigüedad, entregas, tiempo por etapa, capacidad, rotación y más vendidos. Los colores siguen el tema elegido en Configuración."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/period_detail_breakdown.dart",
+      "sha256": "5d900dfc4e59cef32c5dce91553406bc5adb92da97fd90a316217fb14a52027b"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/accounting_dashboard_section.dart",
+      "sha256": "cfabba47bbbc3217282c82d47bcc0dd13a3a802869fbf013542018d037d60626"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/accounting_dashboard_section.dart.backup",
+      "sha256": "1a0ae80405b167f34ce9edc48a184b9da0631ffa49e7d9c1538bf9a1572d6ce8"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/period_detail_panel.dart",
+      "sha256": "b3bffa7b1d98cce4571f9b2b4de712aa5d478d99a2304eec1e098a9b13a34d90"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/period_detail_view.dart",
+      "sha256": "410a09f9dd5ac347ea506f0b644c888e6c216779ee09d3b26f12bb5feace3fb8"
+    },
+    {
+      "path": "lib/shared/home/home_deliveries.dart",
+      "sha256": "fd77b710fe6f34d2e90bfffac08fac911127f0132cac4ba3b60190a4ba6635f7"
+    },
+    {
+      "path": "lib/shared/home/home_finance_controller.dart",
+      "sha256": "ff6fe63dcabe4ca2f540ce9fb0da7d43ac7829bb26c2c5c2209e4113d81840c2"
+    },
+    {
+      "path": "lib/shared/home/home_money.dart",
+      "sha256": "f110cb6343c8d1fbaac2a9860246a74043ee129f4cf814e4ad5b0dcf401d0887"
+    },
+    {
+      "path": "lib/shared/home/home_operations_controller.dart",
+      "sha256": "2f2a5398b742710bc4e3ae14ca9292e58c871c647b480a07968b054d62cf7333"
+    },
+    {
+      "path": "lib/shared/home/home_queues.dart",
+      "sha256": "8445b01d59c5c69df75c489170ffda84728484b355286b1ffce7fc8b05698b81"
+    },
+    {
+      "path": "lib/shared/home/home_range.dart",
+      "sha256": "c58479447bf422174e4419828724667181140324eccb4ce8a8577123ae6cd9d2"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_attention_band.dart",
+      "sha256": "0965449f26a8667e0615c7b416dd52f8540558d30107da69c177ba64d6b62f5b"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_choices.dart",
+      "sha256": "249eef362bd2016b65f8c42ba3eba4001d1ce95b0c4ac3c39e4b579713800809"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_detail_sheet.dart",
+      "sha256": "f4f1663c11a300c9ef7fa29598f95d2a35b4e984de278025d587755611de38a2"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_finance_view.dart",
+      "sha256": "a254b133761ecf356d79d4a208117ba7a6bb81b1fc4832c73ab9739fee4102d1"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_money_chart.dart",
+      "sha256": "830198516487e9fe8c6b6ea28bf7c01a3a061bbc7c429b0be6f8a3b0ad0e408e"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_operations_view.dart",
+      "sha256": "e6b1a7881a858fdba5c25166363c9c7a67323f4a8e2b5c3e80c5c4b848ff1175"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_spending.dart",
+      "sha256": "5a8d84fe74a1ccf28f4c4db834e665719a2643a34fcddbfff90f7552eef67dfa"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_ui.dart",
+      "sha256": "3d60bba1aa7997db3d683de8b35517b7576c748df77ebde77de355cab6efc0a7"
+    },
+    {
+      "path": "lib/shared/screens/dashboard_screen.dart",
+      "sha256": "4f253fb627266837e0d37e009107c089e2fb41d435f9d5ecdb0ad839b63def20"
+    },
+    {
+      "path": "lib/shared/themes/appearance_preset.dart",
+      "sha256": "5b82c0b37fd42b950d671709da3969a0d7fb637227c3f2fa44a4bfd27b689d12"
+    },
+    {
+      "path": "lib/shared/themes/vinabike_theme_resolver.dart",
+      "sha256": "92a1822d6520ea0edac25f740318400d20087cf7a6f0afcd44695c84479b54e6"
+    },
+    {
+      "path": "lib/shared/themes/vinabike_theme_roles.dart",
+      "sha256": "17868c8c866eaf02acbfc09a929daea639bea5e3fd612cfb151b00422c0da0f2"
+    },
+    {
+      "path": "lib/shared/widgets/strategic_dashboard_deck.dart",
+      "sha256": "47ff9c23a73e04ccb850dc8e40ca554785764c9029e03e37546a96cd7a169b1a"
+    },
+    {
+      "path": "supabase/migrations/20261218090000_home_range_and_deliveries.sql",
+      "sha256": "80de04c96a41680de99ac6c50e8f4f1ffe26ec0900df9deefd74974068861345"
+    }
+  ]
+}

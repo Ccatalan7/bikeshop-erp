@@ -867,7 +867,8 @@ Encontrado:
   Las horas y el costo del panel 3 dependen de ese texto.
 - **Vivo sin uso:** `accounting_dashboard_section.dart.backup`,
   `getExpenseBreakdown` y la tarjeta «Workspace Demo» de Inicio («Test
-  TradingView-style tabs»), que es una prueba de desarrollo.
+  TradingView-style tabs»), que es una prueba de desarrollo. El `.backup` y la
+  tarjeta se fueron con el Inicio nuevo del 2026-12-18.
 
 Arreglado esa noche (base; la app no cambia):
 - `20261217210000_home_figures_match_their_source`: las cifras de arriba, con
