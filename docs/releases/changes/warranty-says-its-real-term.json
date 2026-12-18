@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "warranty-says-its-real-term",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "La garantía dice su plazo de verdad",
+  "summary": "Al abrir un trabajo de garantía, el aviso decía siempre «dentro del plazo de 14 días», aunque el taller tuviera configurado otro plazo. Ahora dice los días que regían cuando se entregó la bicicleta.",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "86942addcb5f417023ce92c17bbde4120c5cbae1a6cbcb87b1a686675a76dee1"
+    }
+  ]
+}

@@ -2074,6 +2074,28 @@ poniéndole las letras del proveedor al número interno, pero la compra a mano n
 asiento ya guarda de qué compra es (`source_document_id`): falta que todos lo busquen
 por ahí, y botar la versión por `uuid` que quedó sin uso.
 
+**R-116 · Un pedido que no llega deja de contar a los 60 días
+(2026-12-18).** Dos ventanas fijas sueltan un pedido que todavía no llega:
+`stock_need_asks` cuenta lo pedido fuera del chat sólo 60 días
+(`20261216193000`), y `job_parts_settle_internal` une un repuesto sólo a pedidos de
+los últimos 60 días (`20261218030000`). Pasado ese plazo, lo pedido vuelve a salir
+como faltante y se puede pedir dos veces. Hoy ningún proveedor demora tanto: el que
+más tarda llega en dos semanas, así que sólo pasaría con un pedido perdido o muy
+atrasado. Se había anotado como urgente por una mediana de ~62 días entre la compra y
+el ingreso; estaba inflada por compras de cuatro meses anotadas juntas en un solo día,
+corregido el mismo día. Arreglo, sin apuro: que un pedido cuente hasta que llega, se
+anula o se da por perdido, y no hasta una fecha fija.
+
+**R-117 · Un pedido por chat cuenta entero aunque el proveedor confirme menos
+(2026-12-18).** `stock_need_ask_sent_internal` da por pedido lo que dice el texto
+(«8 × …») apenas sale el mensaje, y «Lo que no puede faltar» lo suma a lo que viene
+hasta que aparece el pedido del correo o pasan 21 días. Si el proveedor contesta en el
+chat que tiene tres, el ERP sigue esperando ocho y no vuelve a sugerir los cinco que
+faltan. El dato ya está en el chat que lee «Claude en los chats»: falta que la
+respuesta del proveedor ajuste lo pedido (con un toque para confirmarlo), y una prueba
+con ocho pedidos, tres confirmados y dos que llegan. Lo encontró GPT al revisar el plan
+del traspaso; leído en el código el mismo día.
+
 ### Cerrado
 
 - 2026-12-18 · **La regla única de venta no leía lo mismo que el libro.** R-111 dio por

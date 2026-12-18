@@ -19560,8 +19560,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final isActive = source.state == ServiceWarrantyState.active;
     final color = isActive ? const Color(0xFF059669) : const Color(0xFFB45309);
     final expiry = source.warrantyExpiresAt?.toLocal();
+    // El plazo es el que regía al entregar (`warranty_days_snapshot`), no uno fijo.
+    final days = source.warrantyDaysSnapshot;
     final text = isActive
-        ? 'Dentro del plazo de 14 días${expiry == null ? '' : ' · vence ${DateFormat('dd/MM/yyyy HH:mm').format(expiry)}'}.'
+        ? 'Dentro del plazo${days == null ? '' : ' de $days ${days == 1 ? 'día' : 'días'}'}${expiry == null ? '' : ' · vence ${DateFormat('dd/MM/yyyy HH:mm').format(expiry)}'}.'
         : source.state == ServiceWarrantyState.expired
             ? 'Fuera del plazo${expiry == null ? '' : ' · venció ${DateFormat('dd/MM/yyyy HH:mm').format(expiry)}'}. Se puede aceptar con justificación.'
             : 'No existe una fecha de entrega confiable. Se puede aceptar con justificación.';
