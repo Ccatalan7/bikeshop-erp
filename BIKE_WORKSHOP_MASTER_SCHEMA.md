@@ -5543,7 +5543,10 @@ devuelve a `pending`.
   - `job_quote_lines_internal` es la única que dice cómo se conversa cada línea: el nombre
     corto, el lado, el motivo del diagnóstico y si dejarla es andar con algo peligroso
     (`job_reason_is_safety_internal`). La usan la hoja, el mensaje y el resumen para
-    aprobar, que antes nombraba los repuestos como vienen en la caja.
+    aprobar, que antes nombraba los repuestos como vienen en la caja. Una línea de dos
+    lados junta sus motivos («Suena adelante · Frena poco atrás»): la regla de seguridad
+    mira cada uno y basta uno peligroso (2026-12-18, `20261218111000`; antes sólo miraba
+    el comienzo y el resultado dependía del orden de los lados).
   - `job_quote_adjust_v1` lee: las líneas, lo último que escribió el cliente, el mensaje y
     por dónde sale. Con `p_out` devuelve sólo el mensaje y el total de lo que quedaría; el
     texto lo escribe siempre la base (`job_quote_text_internal`, hasta 1.024 letras).

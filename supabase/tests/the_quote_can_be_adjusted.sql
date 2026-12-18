@@ -34,6 +34,12 @@ select is((select string_agg(v.part || ' ' || v.reason, ', ' order by v.n) from 
     where public.job_reason_is_safety_internal(v.part, v.reason)),
   'brakes Frena poco, brakes Gastados, tires Dañado, headset Con juego, truing Rayo cortado', 'de seguridad es lo que puede botar a alguien');
 select ok(not public.job_reason_is_safety_internal('brakes', null) and not public.job_reason_is_safety_internal(null, 'Dañado'), 'sin motivo, no');
+select ok(public.job_reason_is_safety_internal('brakes', 'Suena adelante · Frena poco atrás')
+          and public.job_reason_is_safety_internal('brakes', 'Frena poco adelante · Suena atrás'),
+  'un freno que frena poco cuenta como seguridad, sea de adelante o de atrás');
+select ok(not public.job_reason_is_safety_internal('brakes', 'Suena adelante · Roza atrás')
+          and public.job_reason_is_safety_internal('tires', 'Gastado adelante · Dañado atrás'),
+  'dos motivos sin peligro no suman uno; un neumático dañado atrás sí');
 select is((select string_agg(o.id::text || coalesce(' ' || o.side, ''), ', ' order by o.id) from public.job_quote_out_internal(jsonb_build_array(
     jsonb_build_object('id', pg_temp.id(1)), jsonb_build_object('id', pg_temp.id(2), 'side', 'front'),
     jsonb_build_object('id', pg_temp.id(3), 'side', 'front'), jsonb_build_object('id', pg_temp.id(3), 'side', 'rear'))) o),

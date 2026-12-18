@@ -299,8 +299,8 @@ select is((select state || ' ' || suggest from public.stock_needs_now_internal('
 -- 8. «Hoy».
 select is((select string_agg(item_key || ' ' || kind || ' ' || audience || ' ' || (data->>'count'), ', ' order by kind)
              from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001', null, '2026-12-16 14:00+00')),
-  'stock:buy:2026-12-16 stock_buy owner 2, stock:check:2026-W51 stock_check shop 1, stock:short:2026-W51 stock_short shop 1',
-  'mirar insumos y lo que se acaba, para el taller; pedir, para quien compra');
+  'stock:buy:2026-12-16 stock_buy shop 2, stock:check:2026-W51 stock_check shop 1, stock:short:2026-W51 stock_short shop 1',
+  'mirar insumos, lo que se acaba y pedir: todo para el taller, donde está quien compra');
 create function pg_temp.pedir() returns text language sql as $$
   select grp || ' ' || rank from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001', null, now()) where kind = 'stock_buy' $$;
 select is(pg_temp.pedir(), 'calm 4', 'si de todo queda algo, pedir va con calma');
@@ -316,7 +316,7 @@ select is((select string_agg(i.value->>'kind', ',' order by i.value->>'kind') fr
 insert into public.company_settings (tenant_id, key, value) values
   ('5e7e0000-0000-4000-8000-000000000001', 'agent_today_owner', '5e7e0000-0000-4000-8000-000000000092');
 select is((select string_agg(i.value->>'kind', ',' order by i.value->>'kind') from jsonb_array_elements(public.agent_today_v1()->'items') i
-            where i.value->>'kind' like 'stock%' and i.value->>'kind' <> 'stock_count'), 'stock_check,stock_short', 'con dueña elegida, el taller no ve la compra');
+            where i.value->>'kind' like 'stock%' and i.value->>'kind' <> 'stock_count'), 'stock_buy,stock_check,stock_short', 'con dueña elegida, el taller igual ve la compra: compra quien está en el taller');
 select public.stock_need_check_v1('piola:freno', 'plenty');
 select is((select count(*)::integer from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001', null, now())
             where kind = 'stock_check'), 0, 'mirado todo, no se pide de nuevo esta semana');
