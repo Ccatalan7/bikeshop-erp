@@ -2132,31 +2132,67 @@ resto: listar las funciones `language sql` con `proconfig` que se usan dentro de
 `where` o de un índice, y las lecturas grandes bajo RLS, y medir cada una con `explain
 analyze` antes de tocarla. Una función `SECURITY DEFINER` conserva su `SET`: ahí es
 seguridad.
+**Medido el mismo día, las políticas (18-dic, tarde).** De las ayudantes que usan las
+políticas, `user_tenant_id()` va envuelta en `(select …)` en 471 de 481 y se calcula una
+vez por consulta. Las que reciben el `tenant_id` de la fila no se pueden envolver y se
+llaman en cada fila:
+- `can_manage_tenant_hr` 59, `can_manage_tenant_payroll` 53, `is_active_tenant_member` 43;
+- `can_manage_tenant_accounting` 17, `can_edit_tenant_settings` 17;
+- `messaging_is_staff_in_tenant` 13 e `is_tenant_active` 10.
 
-**R-122 · Los gastos que llegan por la cartola no quedan atados a su proveedor
-(2026-12-18).** Casi tres de cada cuatro gastos tienen sólo el nombre de la contraparte, sin
-`supplier_id`, aunque el proveedor exista: el arriendo de cada mes llega así. Por eso la
-ficha del proveedor no los contaba y el buscador no los traía. El buscador los junta
-por el nombre exacto, sin mayúsculas ni espacios dobles; es un puente, no el arreglo.
-Arreglo: que el gasto creado desde la cartola guarde el proveedor que reconoce por
-nombre o alias, y atar los anteriores con su ensayo contra producción (el gasto
-confirmado no cambia de monto ni de asiento, sólo gana el vínculo).
+La lista de clientes como la pide la app (1.843 filas, rol `authenticated`) tarda 43 ms en
+la base, con 3.808 lecturas de bloques. Calculando una vez la lista de talleres donde el
+usuario es miembro activo, baja a 3 ms con 50 lecturas.
 
-**R-123 · «Pata de cambio» es el cambio trasero, y la búsqueda del catálogo trae
-postizas (2026-12-18).** `catalog_search_terms` (`20261024030000`) pone «pata de
-cambio» y «pata del cambio» en el concepto de la postiza, y
-`supabase/tests/catalog_search_vocabulary.sql` lo fija («pata de cambio» is the
-«postiza» the name says). Lo contradicen tres fuentes: el contrato
-`docs/architecture/chilean-bicycle-language.md` (el comercio chileno llama así al
-cambio trasero completo), la taxonomía de productos (`bike_part_taxonomy.dart`
-la pone en «Desviador» y deja «pata postiza» en la postiza) y los pedidos del
-taller: de 15 que dicen «pata de cambio», los que se pueden leer sin duda hablan
-del cambio («cambio pata de cambio shimano tourney ty300», «revisar pata de
-cambio, postiza y regulación», «rectificación de jaula»). El catálogo nombra
-«postiza» 18 productos y «pata de cambio» uno. Lo encontró GPT al revisar el
-vocabulario del buscador; medido el mismo día. Arreglo: mover las dos frases al
-concepto del cambio, dejar «pata postiza» y «colgador» en la postiza, y cambiar
-la prueba; lo lee también la tienda, así que se prueba con sus búsquedas.
+`user_profiles` es único por usuario y taller (`UNIQUE (user_id, tenant_id)`), así que lo
+equivalente es la lista y no «el taller del usuario»:
+`tenant_id = any ((select <talleres donde puede>()))`, una ayudante por permiso.
+
+En `pg_stat_statements`, las lecturas que más tiempo suman son de tablas con estas
+políticas:
+- clientes: 190, 99 y 84 ms de promedio;
+- trabajos: 113 y 109 ms;
+- bicis: 60 ms;
+- trabajadores: 9.000 llamadas de 10 ms.
+
+Es un cambio de seguridad sobre unas 200 políticas. Va con GPT antes de construirlo, una
+prueba de equivalencia (filas visibles por tabla para el personal del taller, el cliente
+del portal y un usuario de otro taller, antes y después, en `begin … rollback`) y fuera
+del horario del taller.
+**Construido el mismo día (`20261218210000` a `213000`, revisado con GPT).**
+- Hay cinco listas (`public.rls_*`) que sólo ejecuta `authenticated`. En RR. HH. y sueldos
+  la lista es un solo taller, el de `erp_member_tenant_id()`.
+- GPT sugirió un esquema propio fuera de la API. No se hizo: los respaldos, la copia con
+  forma de producción y la validación vuelcan sólo `public`, `private` y
+  `assistant_runtime`, y una política que dependiera de otro esquema rompería una
+  restauración. Abrir `private` a `authenticated` habría expuesto sus 92 funciones. Por la
+  API, las listas devuelven los talleres del propio usuario, que ya puede leer.
+- Cada `ayudante(x)` pasa a `COALESCE((x = ANY ((SELECT public.rls_lista())::uuid[])), false)` en
+  203 políticas de 103 tablas, en cuatro lotes atómicos. El reemplazo se generó desde
+  `pg_policies`, con una guardia de huella por política y el texto comprobado carácter
+  por carácter.
+- Dos políticas ya calculaban una vez y quedan igual: el manual del taller, que llama
+  con `user_tenant_id()`.
+- `is_tenant_active` queda como está: una lista de talleres activos los expondría todos.
+- `supabase/tests/policies_ask_once.sql` compara cada ayudante con su reemplazo para 15
+  tipos de usuario y 5 talleres posibles: 450 respuestas, cero diferencias. Prueba además
+  las lecturas y escrituras de punta a punta.
+- Aprendido al probarlo: un usuario tiene **un solo perfil activo**
+  (`user_profiles_one_active_tenant_per_user_uidx`). El usuario de dos talleres activos
+  no existe, y la lista sigue siendo equivalente aunque algún día exista.
+
+**Desplegado el mismo día, 19:25 (las políticas).** El primer ensayo contra producción,
+que cambiaba las políticas dentro de un `begin … rollback`, murió por deadlock con una
+consulta de la app (`AGENT_DATABASE_CONTRACT.md`, «Cambiar políticas con tráfico»). Se
+ensayó entonces sin tocarlas: 239 expresiones por 7 identidades reales, 1.673
+comparaciones sobre 785.036 filas, **cero diferencias**, en 53 segundos y sin candados.
+Cada lote toma sus candados de una vez con `nowait` y reintenta; los cuatro entraron al
+primer intento, con su verificación. La lista de clientes como la pide la app: 5 ms y 508
+lecturas de bloques (antes 43 ms y 3.808). `scripts/db/deploy_invariants.sql` rechaza
+desde ahora una política que vuelva a llamar a una de esas ayudantes con la columna de la
+fila. **Queda la otra mitad:** las ayudantes `language sql` con `SET` dentro de un
+`where` o un índice, `is_tenant_active` por fila, y medir las lecturas grandes que
+siguen arriba en `pg_stat_statements`.
 
 **R-124 · El catálogo de servicios tiene gemelos, y los más cobrados no tienen
 perfil (2026-12-18).** Más de un tercio de los servicios nunca se cobró. Varios
@@ -2174,6 +2210,17 @@ de lo que el taller cobra (uso real por sistema y lado, en `mechanic_job_items`
 por `service_product_id`), no del perfil; los usados reciben su perfil. Los
 gemelos sin uso no se tocan por ahora: los `M…` pueden estar en «Servicios» de la
 tienda, y archivarlos es una decisión de precios del dueño.
+**Medido el mismo día, antes de construirlo (con GPT): el catálogo no es lo que
+falta.** Con 32 presupuestos enviados, la hoja y lo pedido anticipan el 39 % de
+lo presupuestado. De lo que faltó, el 86 % no estaba anotado en ningún lado: la
+transmisión sucia, la cadena gastada, la rueda desviada. Una regla que eligiera
+mejor el servicio recuperaría a lo más el 4 %. El orden queda así:
+- primero el instrumento (`20261218200000`, el presupuesto en sombra), que mide
+  cada semana qué se sabía antes de la primera línea;
+- después la revisión rápida antes de la primera línea, con lienzo;
+- el catálogo de intervenciones (intervención técnica, servicio que se cobra y
+  lo que incluye) queda para cuando se compare el servicio exacto. Los perfiles
+  que faltan esperan lo mismo.
 
 **R-125 · Un pendiente no sabe qué dato lo cierra (2026-12-18).** La revisión con
 IA de lo pendiente (`agent_open_checks`) se disparaba por cliente: cualquier
@@ -2249,8 +2296,125 @@ Medido el 18-dic: unos 3 a 4 minutos al mes.
 Lo viejo que sigue abierto (una propuesta de hace dos semanas) no se cierra por
 viejo: va a un grupo aparte en «Hoy», con lienzo primero.
 
+**R-126 · Cinco pruebas de la base están rojas en `main` y nadie lo ve (2026-12-18).**
+Las encontró la regresión de R-121, y fallan igual sin ningún cambio de ese día:
+- `mail_server_store`: 1 de 45;
+- `messaging_access_hardening`: 1 de 115;
+- `supplier_relationship_foundation`: 11 de 358;
+- `posted_invoice_purge_role_guard_local`: muere antes de su plan;
+- `problem_reports_cloud`: muere antes de su plan.
+
+Ese mismo día aparecieron otras cuatro, rojas por un cambio de regla de la inspección
+nocturna (`AGENT_DATABASE_CONTRACT.md`, «Cambiar una regla rompe las pruebas que arman
+su dato»). La causa es la misma: no hay CI que corra el pgTAP. Arreglo:
+- primero cada una de las cinco, viendo si la prueba describe una regla vieja o si
+  encontró una falla real;
+- después, que la revisión periódica corra la suite completa en la copia y avise
+  cualquier archivo rojo.
+
+Revisadas el mismo día:
+- `mail_server_store`: fechas fijas de octubre que salieron de la ventana de 60 días
+  de `20261209234100` ese mismo 18-dic. El fixture pasó a fechas relativas (45/45).
+- `messaging_access_hardening`: **una falla real**, R-127: la respuesta automática a un
+  botón marcaba el chat como leído (115/115 con el arreglo).
+- `posted_invoice_purge_role_guard_local`: la reproducción del defecto de septiembre,
+  que afirma que el defecto sigue ahí; el arreglo (`20260930020000`) se desplegó ese
+  mismo día y su prueba, `posted_invoice_purge_authorization`, pasa (32/32). Se retira.
+- `problem_reports_cloud`: a la copia le faltaba `net._http_response` y la prueba leía
+  el cuerpo de la llamada como `bytea`, cuando la copia lo guarda en `jsonb` como lo
+  leen las demás (33/33).
+- De paso, la copia se daba por fresca mirando sólo la última migración de producción:
+  una aplicada después de otra de número mayor (las de R-121 entraron tras
+  `20261218222000`) la dejaba vieja sin aviso. El sello lleva ahora la última, cuántas
+  hay y una huella de todas (`scripts/db/test_production_shape.sh`).
+- `supplier_relationship_foundation` (11 de 358): la #302 comparaba el tamaño del
+  respaldo en caracteres y el respaldo lo guarda en bytes: corregida. Las #304–#313 y la
+  #38 prueban la restauración en sitio, que la app ya no usa pero sigue abierta: R-129.
+
+**R-129 · La restauración en sitio quedó viva sin pantalla que la use (2026-12-18).**
+Lo mostró `supplier_relationship_foundation` (R-126). La app restaura con
+`restore_backup_merge` (y su `restore_backup_merge_preflight`); `restore_backup`, la
+restauración en sitio, ya no la llama ninguna pantalla, pero sigue abierta a
+`authenticated`. Esa función hace lo correcto con lo que el respaldo no guarda (líneas de
+facturas de compra, terminales de pago, el libro de costos, los alias de URL y otras
+tablas nacidas después de su formato): no restaura nada y dice qué perdería
+(`restore_would_lose_uncovered_data`). La prueba, en cambio, espera que restaure en sitio
+(#304–#313), y exige que todo disparador de UPDATE de `purchase_invoices` consuma la
+guarda de rehidratación de ese camino (#38); cinco nuevos no lo hacen
+(`mail_state_stale_update`, `table_changes_broadcast_update`,
+`trg_bind_purchase_invoice_supplier_resolution`,
+`trg_validate_purchase_invoice_supplier_resolution`, `work_wake_update`). Arreglo: medir
+si alguien la llamó (registros de PostgREST), cerrarla a `authenticated` si no, y que la
+prueba pruebe la restauración que la app usa; la guarda de rehidratación se revisa con
+ella. Ver también que `restore_backup_merge` diga qué omite de las tablas nuevas.
+
 ### Cerrado
 
+- 2026-12-18 · **Tres clases de mensaje saliente, y cada regla pide la suya (R-128).**
+  R-127 separó lo escrito en el chat para el cursor de lectura; las demás reglas que
+  preguntan «¿ya le contestó alguien?» usaban una lista de automatizaciones a la que le
+  faltaba el ajuste del presupuesto, que contaba como respuesta una factura mandada desde
+  la caja y que tomaba lo desconocido por una persona. → `20261218220000`:
+  `chat_message_class_internal` (por la llave, que está desde la primera fila: `chat`,
+  `automatic`, `elsewhere`; lo desconocido es `automatic`). Callar a Claude fuera de
+  horario, cerrar «responder» y la espera de «Hoy» piden una respuesta escrita en el chat;
+  el PDF del presupuesto y «bicicleta lista» aceptan otra pantalla. Ninguna tarea se
+  cierra con un mensaje sólo encolado, tampoco por la versión del presupuesto que
+  registró un aviso fallido. Claude fuera de horario mira desde el primer mensaje del
+  cliente por número en sus tres pasos (Instagram llega desordenado). `20261218221000`:
+  un pendiente de «responder» se mueve sólo con una respuesta en el chat. `20261218222000`:
+  cada cierre guarda qué mensaje lo cerró y su clase. Diseñado con GPT y revisado dos
+  veces con lo construido; encontró la versión del presupuesto encolada, la mezcla de
+  horas y números, y que renombrar la evidencia habría pedido revisar 3 pendientes sin
+  motivo. Medido antes: de 12 cierres por mensaje, los 12 por una respuesta del
+  compositor; el ensayo no cambió ningún veredicto. Pruebas:
+  `supabase/tests/three_kinds_of_outgoing_message.sql` (con la noche de Claude fuera de
+  horario) y los casos nuevos de `claude_closes_what_it_opens.sql` y
+  `each_pending_knows_what_moves_it.sql`. Quedan del lado del portal los adjuntos que
+  `publish_messaging_attachment` escribe sin la llave del compositor: no leen el chat,
+  la lectura explícita sí.
+- 2026-12-18 · **Un mensaje automático marcaba el chat como leído (R-127).** La regla de
+  mayo («si alguien del equipo le contesta al cliente, lo anterior deja de contar como no
+  leído») decidía por el remitente, y desde noviembre los avisos del taller, la petición
+  de reseña, la respuesta a un botón, la confirmación del presupuesto y la IA fuera de
+  horario salen a nombre de quien atiende el trabajo. Cada uno adelantaba el cursor del
+  equipo por encima de lo que el cliente había escrito, y el push silencioso de octubre
+  borraba esa notificación en todos los teléfonos. En 30 días, 88 mensajes de clientes
+  tuvieron como siguiente salida un mensaje automático, y 34 nunca recibieron respuesta
+  de una persona. Lo destapó la prueba roja de R-126. → `20261218201000`: lee el chat
+  sólo lo que sale del compositor (llave `temp-…`, que el INSERT sí trae; la etiqueta
+  `source` llega después con un UPDATE de la bandeja, y el primer arreglo, que decidía
+  por ella, no habría arreglado nada: lo vio GPT antes de construir). Las dos mediciones
+  del mesón del mismo día usan la misma regla: 374 de 1.251 «mensajes de una persona»
+  eran automáticos, y las esperas de chat contestadas mientras lo cubren bajan de 55 de
+  77 a 45 de 69. Los 4 mensajes de clientes que un aviso escondió en los últimos 7 días
+  volvieron a contar. Prueba: `supabase/tests/automatic_messages_do_not_read_the_chat.sql`
+  (por la bandeja real) y la #44 de `messaging_access_hardening`. Lo siguió R-128 el mismo día.
+- 2026-12-18 · **Los gastos de la cartola no quedaban atados a su proveedor (R-122).**
+  La conciliación los creaba con el nombre de la contraparte y sin `supplier_id`: el
+  arriendo de cada mes, la luz, el agua, Google. Además, cualquier cambio a un gasto
+  contabilizado borraba y rehacía su asiento con número nuevo, así que atarlos a mano
+  renumeraba asientos, y la traza exigía ese asiento nuevo. → `20261218192000`: la
+  cartola ata el gasto al único proveedor con ese nombre (nombre, fantasía o razón
+  social), nunca a un trabajador; atar el proveedor no rehace el asiento y la contraparte
+  llega junta al asiento del gasto y al de sus pagos; cada atadura dice por qué
+  (`expense_supplier_links`) y la traza guarda el proveedor de antes y el de después.
+  Hacia atrás se ataron 32 gastos. Revisado con GPT antes de construir: encontró que la
+  traza exigía rehacer el asiento y que 50 de los primeros 117 calces eran sueldos de
+  trabajadores con ficha de proveedor. Ensayado contra producción: 0 asientos cambiados,
+  balance por cuenta y los 13 meses de «Resultado del mes» idénticos, cuenta por pagar de
+  cada gasto en cero. Prueba: `supabase/tests/an_expense_knows_its_supplier.sql`. El puente
+  por nombre del buscador puede quedarse para lo que no calza; atar a mano los que no
+  calzan necesita su control en la ficha del gasto.
+- 2026-12-18 · **«Pata de cambio» traía postizas (R-123).** El vocabulario de la
+  búsqueda (`20261024030000`) la ponía en la postiza; en Chile es el cambio trasero
+  entero. Lo encontró GPT y se midió con lo cobrado: en 10 de 13 trabajos que la
+  pidieron se instaló un cambio trasero, y las tiendas grandes venden así el
+  RD-TZ500 y el RD-TY200. → `20261218191000`: «pata de cambio», «pata del cambio» y
+  «pata de cambios» van al cambio; la postiza conserva «postiza», «pata postiza»,
+  «colgador de cambio» y «fusible de cambio», y su grupo se llama «Postiza».
+  Ensayado contra la tienda real antes de aplicar. Prueba:
+  `supabase/tests/catalog_search_vocabulary.sql`.
 - 2026-12-18 · **«Hoy» no descartaba lo que se hizo por otro lado.** La mitad de los
   pendientes escritos ya estaban hechos o no correspondían, por tres causas:
   - la revisión con IA no cerraba lo que anotó una persona aunque lo viera hecho;

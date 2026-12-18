@@ -110,11 +110,22 @@ hand the user a query, a test, or a migration the repository can execute.
 |---|---|
 | Guarded reads on `local` and `production` | A write during an analysis-only, diagnosis-only, draft, local-only, or ambiguous-target task |
 | The smallest reviewed `--write` required by an implementation/fix/ship request, with exact read-back | Destructive deletion/repair, broad corrective backfill, credential rotation, or an unrelated pending migration |
-| `just db-test`, `just db-gate`, pgTAP | Mutating probes on production, even in `BEGIN`/`ROLLBACK` |
+| `just db-test`, `just db-gate`, pgTAP; the `BEGIN`/`ROLLBACK` rehearsal of the fix being shipped (since 2026-12-06, below) | Any other mutating probe on production, even in `BEGIN`/`ROLLBACK` |
 | Registration of the exact deployed migration after successful live read-back | Arbitrary migration-history repair or registration without a verified matching deployment |
 | `db-trace`, `db-fingerprint`, `db-drift`, `db-health`, `db-smoke`, `db-accounting` (cuadres de la plata) | Secret removal or function deletion |
 | Control-plane reads and deployment of an in-scope reviewed Edge Function | `--allow-pii` (star projection over a sensitive table) |
 | Reading a hosted PII column by explicit name | Creating a hosted test database (Supabase project or branch); there is none since staging was deleted on 2026-10-30 |
+
+**Corregido el 2026-12-18: el ensayo del arreglo no pide permiso.** Desde el
+2026-12-06 (`CLAUDE.md`, «Claude es el único agente»), el procedimiento de
+`docs/development/AGENT_SESSIONS.md` exige ensayar el arreglo que se va a
+publicar dentro de `begin … rollback` contra producción, con
+`scripts/db/query.sh --write --file`. Esta tabla seguía poniendo todo ensayo
+con escritura en la columna del permiso, y contradecía ese procedimiento.
+- Lo que sigue pidiendo el sí es otro ensayo: probar algo que no se va a
+  publicar, o tantear la base.
+- Un ensayo que toma candados (`alter policy`, `create trigger`) corre fuera
+  del horario del taller, porque bloquea esas tablas hasta el `rollback`.
 
 **Decisión del dueño, 2026-08-17 — las copias de esquema dejan de ser gate.**
 No ejecutar `production_validation.sh` ni presentar un restore `schema-only`
@@ -1089,6 +1100,69 @@ basta para ver que ninguno toca el cambio. Y
 `rollback` que agrega para la lectura sale como `syntax error at or near
 "rollback"`.
 
+## Cambiar una regla rompe las pruebas que arman su dato, no sólo las que la nombran (2026-12-18)
+
+`20261218040000` hizo que una factura «enviada» dejara de ser venta. Se
+probó con las tres pruebas que nombran el estado de la factura, que
+pasaron, y se aplicó. Cuatro pruebas más quedaron rojas en `main` sin que
+nadie lo viera: `bank_reconciliation_candidates_v2`, `month_review`,
+`business_cuts` y `ai_assistant_figures_match_the_screens`. Ninguna nombra
+la regla. Arman una factura `'sent'` como venta o como deuda y esperan
+verla contada. Aparecieron horas después, por casualidad, al probar otro
+arreglo al lado. No hay CI que corra el pgTAP, así que una prueba roja no
+avisa a nadie.
+
+Antes de aplicar un cambio de regla, se corren también las pruebas que
+siembran el valor que cambia de sentido. Se buscan cruzando ese valor con
+su tabla, por ejemplo: `grep -l "'sent'" supabase/tests/*.sql`, y de ésas
+las que nombran `sales_invoices`. Ese día fueron 17, y las cuatro rojas
+estaban entre ellas.
+
+Al corregir la prueba se cambia el fixture al valor que hoy significa lo
+mismo: una venta sin pagar es `'confirmed'`. No se restaura la regla vieja
+ni se borra el caso.
+
+## Un disparador del INSERT se prueba con la fila que escribe el comando, no con la terminada (2026-12-18)
+
+R-127: el disparador de los mensajes movía el cursor de lectura del equipo con
+cualquier saliente a nombre de una persona, también los avisos automáticos. El
+primer arreglo decidía por `metadata.source`, y su prueba insertaba los mensajes
+con `source` puesto: pasaba. En producción no habría arreglado nada:
+`enqueue_whatsapp_message_v1` escribe la primera fila sin `source` (no confía en
+lo que manda quien llama) y el despachador la agrega después con un UPDATE,
+cuando el disparador del INSERT ya corrió. Lo vio GPT al revisar el arreglo
+antes de construirlo. Medir la tabla en producción tampoco lo muestra: se ve la
+fila terminada.
+
+Un disparador del INSERT se prueba llamando al comando real que escribe la fila
+(la bandeja, la RPC), o insertando exactamente la forma de la primera fila que
+deja ese comando, y se afirma esa forma (`source` vacío) para que la prueba
+falle si alguien la cambia. Para decidir en el INSERT, se usa un dato que el
+comando sí escribe de entrada: ahí fue la llave del mensaje (`client_message_id`).
+
+## Cambiar políticas con tráfico: los candados de una vez, y el ensayo sin tocarlas (2026-12-18)
+
+R-121 reescribe 203 políticas en cuatro lotes. `ALTER POLICY` toma un candado exclusivo
+de su tabla y lo guarda hasta el `commit`. El primer ensayo contra producción (un
+`begin … rollback` que cambiaba las políticas y comparaba lo que veía cada identidad)
+murió a las 19:08 por **deadlock**: tenía `mechanic_jobs` y esperaba `messages`, y una
+consulta de la app tenía `messages` y esperaba `mechanic_jobs`. Postgres canceló el
+ensayo y no pasó nada, pero un despliegue armado igual habría fallado igual, y mientras
+tanto la app esperaba.
+
+- **Un lote que toma candados de varias tablas los pide todos al principio, en una sola
+  sentencia y sin esperar:** `lock table a, b, … in access exclusive mode nowait;`. Si
+  una está ocupada falla al tiro sin cambiar nada y se reintenta (el despliegue de R-121
+  reintenta seis veces cada lote). Así nunca se espera teniendo otra tabla tomada, que es
+  lo que arma un deadlock.
+- **La equivalencia se ensaya sin cambiar las políticas.** En una transacción que se
+  deshace se crean las funciones nuevas (eso no toma candados de tablas) y, para cada
+  identidad real, se cuenta fila por fila
+  `count(*) filter (where (expresión vieja) is distinct from (expresión nueva))` como
+  superusuario con los claims de esa identidad. Sólo lee: no bloquea a nadie y compara
+  exactamente lo que importa, expresión por expresión. Comparar «lo que ve cada uno» con
+  las políticas cambiadas obliga a tener todas las tablas tomadas mientras se cuenta.
+
 ## Una reparación por heurística corre una vez, cuando reemplaza al escritor roto (2026-10-01)
 
 `20261001200000` pasa a su bici las líneas de General que parecen de la bici
@@ -1125,6 +1199,18 @@ las filas tal como se respaldaron. El read-back de cada migración fija los
 totales (30/12 en `181000`). Se probó con una primera versión de
 `20261001200000` que agregaba dos disparadores; el dueño la corrigió y esa
 versión no se desplegó.
+
+**Corrección del 2026-12-07 (R-31, `20261207230000`):** la cláusula sola ya
+es la revisión. Un disparador que la lleva queda revisado y apagado durante
+la recuperación sin fila en el registro, y ya no se renombra ni se une la
+función. Además, la cláusula puede cerrar una condición propia:
+`WHEN ((<condición>) AND (NOT workshop_restore_effect_suppressed(…)))`, como
+último operando de un AND de primer nivel, nunca dentro de un OR. El registro
+queda sólo para lo que debe correr durante la recuperación (`keep`). La
+prueba `workshop_recovery_reviews_every_effect` corre en cada copia de
+`test_production_shape.sh` y falla antes de producción si un disparador de
+INSERT nuevo no la lleva. Lo confirmó el 2026-12-18 `20261218200000`: tres
+disparadores con la cláusula sola y la prueba en 14/14, sin tocar el registro.
 
 ## Borrar un cliente borra sus bicis y sus trabajos (2026-10-03)
 
@@ -2280,6 +2366,13 @@ las 01:47 UTC y pasó a las 04:30 sin tocar nada. Una fixture de fechas usa la
 función que usa el código (`tenant_business_date(...) - n`), no
 `current_date` ni `now()`. Ante una prueba que pasa y falla sin cambios, la
 primera pregunta es a qué hora corrió.
+
+La fecha fija también vence (2026-12-18). `mail_server_store.sql` sembraba los
+correos con las fechas de octubre en que se escribió; `20261209234100` pasó a
+contar los espacios de los últimos 60 días, y el 18-dic el correo del 19-oct
+salió de la ventana: la prueba quedó roja sin que nadie tocara nada (R-126). Un
+fixture se fecha relativo al reloj (`now() - interval '20 days'`), con las mismas
+distancias entre sus filas, aunque la regla de hoy no mire ventanas.
 
 En el mismo repaso, dos pruebas que parecían regresiones eran reglas vigentes
 de producción: el peso de la gama se había movido al núcleo de puntaje, y un

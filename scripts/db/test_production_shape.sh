@@ -458,10 +458,14 @@ if [[ "$reuse" == true ]]; then
   # first went on to stamp a half-built copy. A run that waits finds the
   # stamp fresh and reuses it.
   take_template_lock
+  # The stamp is the last migration, how many there are and a fingerprint of all of
+  # them: a migration applied after one with a higher number (R-121's four went in
+  # after 20261218222000, 2026-12-18) leaves the maximum where it was, and a stamp of
+  # only the maximum reused a copy without them.
   production_stamp="$(bash "$DB_ROOT/scripts/db/query.sh" production --format csv --max-rows 0 \
-    --sql "select coalesce(max(version)::text, 'none') as stamp from supabase_migrations.schema_migrations" |
+    --sql "select coalesce(max(version)::text, 'none') || '.' || count(*) || '.' || left(md5(coalesce(string_agg(version::text, ',' order by version), '')), 8) as stamp from supabase_migrations.schema_migrations" |
     tail -n 1 | tr -d '\r"')"
-  [[ "$production_stamp" =~ ^[0-9]+$ ]] || die "Could not read production's last migration (got '$production_stamp')"
+  [[ "$production_stamp" =~ ^[0-9]+\.[0-9]+\.[0-9a-f]{8}$ ]] || die "Could not read production's migrations (got '$production_stamp')"
   # What the template brings besides production's structure (reference rows,
   # pg_cron, realtime policies) is written in this script: a template built
   # by an older version lacks it and fails suites for a reason production
