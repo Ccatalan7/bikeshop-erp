@@ -49,7 +49,9 @@ lo que arregló.
 - **Lo arregla si cabe esa misma noche**, con las reglas de `CLAUDE.md`:
   - Datos y base: se reproduce, se ensaya en `begin … rollback` contra
     producción, se aplica con `scripts/db/deploy_migration.sh` y su
-    `--verify`, y se relee.
+    `--verify`, y se relee. Si cambia una regla, antes se corren también
+    las pruebas que siembran el valor que cambia de sentido, no sólo las
+    que la nombran (`AGENT_DATABASE_CONTRACT.md`, 2026-12-18).
   - Servidor (funciones de Supabase): se prueba y se despliega.
   - App: se escribe y se prueba en un worktree y se publica con la tanda
     siguiente, sin esperar la palabra del dueño (2026-12-12, `CLAUDE.md`).
@@ -977,7 +979,11 @@ Arreglado esa noche:
   13 facturas por cobrar, ninguna enviada cuenta y `just db-accounting` sigue
   sin filas. Las pruebas `strategic_dashboard_metrics.sql`,
   `job_invoice_at_finish.sql` e `invoice_status_one_name.sql` pasan en la forma
-  de producción (99 de 99).
+  de producción (99 de 99). **Corrección del mismo día, 17:10:** otras cuatro
+  pruebas armaban una enviada como venta o como deuda y quedaron rojas
+  (`bank_reconciliation_candidates_v2`, `month_review`, `business_cuts` y
+  `ai_assistant_figures_match_the_screens`). Sus fixtures pasaron a
+  `'confirmed'` y las cuatro pasan.
 - App, en la rama local `inspeccion-2026-12-18` (sin publicar):
   `invoiceIsOwed` vive en `sales_models.dart` y es la única regla de «se debe»;
   las tarjetas de Facturas la usan. Pasan las 162 pruebas que leen esos

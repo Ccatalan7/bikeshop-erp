@@ -108,10 +108,11 @@ insert into public.product_categories (id, tenant_id, name, full_path) values
   ('e15c0000-0000-4000-8000-000000000101', 'e15c0000-0000-4000-8000-000000000001', 'Cámaras', 'Componentes / Ruedas / Cámaras');
 insert into public.products (id, tenant_id, name, category_id) values
   ('e15c0000-0000-4000-8000-000000000102', 'e15c0000-0000-4000-8000-000000000001', 'Cámara', 'e15c0000-0000-4000-8000-000000000101');
+-- Ventas confirmadas: una factura «enviada» no es una venta (20261218040000).
 insert into public.sales_invoices (id, tenant_id, invoice_number, customer_name, date, status, source, subtotal, net_amount, iva_amount, total, paid_amount, balance, items) values
-  ('e15c0000-0000-4000-8000-000000000021', 'e15c0000-0000-4000-8000-000000000001', 'FV-MES-1', 'Cliente Prueba', '2026-11-15 12:00-03', 'sent', 'quick_sale', 300000, 300000, 57000, 357000, 313000, 44000,
+  ('e15c0000-0000-4000-8000-000000000021', 'e15c0000-0000-4000-8000-000000000001', 'FV-MES-1', 'Cliente Prueba', '2026-11-15 12:00-03', 'confirmed', 'quick_sale', 300000, 300000, 57000, 357000, 313000, 44000,
    '[{"product_id": "e15c0000-0000-4000-8000-000000000102", "product_name": "Cámara", "quantity": 10, "unit_price": 35700, "line_total": 357000, "cost": 10000}]'),
-  ('e15c0000-0000-4000-8000-000000000023', 'e15c0000-0000-4000-8000-000000000001', 'FV-MES-3', 'Cliente Prueba', '2026-12-12 12:00-03', 'sent', 'manual_sale', 10000, 10000, 1900, 11900, 0, 11900,
+  ('e15c0000-0000-4000-8000-000000000023', 'e15c0000-0000-4000-8000-000000000001', 'FV-MES-3', 'Cliente Prueba', '2026-12-12 12:00-03', 'confirmed', 'manual_sale', 10000, 10000, 1900, 11900, 0, 11900,
    '[{"product_id": "e15c0000-0000-4000-8000-000000000102", "product_name": "Cámara", "quantity": 1, "unit_price": 11900, "line_total": 11900, "cost": 0}]'),
   ('e15c0000-0000-4000-8000-000000000022', 'e15c0000-0000-4000-8000-000000000001', 'FV-MES-2', 'Cliente Prueba', '2026-11-16 12:00-03', 'cancelled', 'quick_sale', 1, 1, 0, 1, 0, 90000, '[]');
 insert into public.sales_payments (id, tenant_id, invoice_id, invoice_reference, payment_method_id, idempotency_key, amount, date)

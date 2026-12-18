@@ -142,11 +142,12 @@ select is((public.assistant_analyze_cash_and_receivables_v3('today', 1)#>>'{item
   'la caja no incluye lo que la máquina no ha depositado');
 select is((public.assistant_analyze_cash_and_receivables_v3('today', 1)#>>'{items,0,fundsToReceiveBalance}')::numeric, 900::numeric,
   'que se dice aparte');
--- De lo vencido, primero la más grande (20261217081000).
+-- De lo vencido, primero la más grande (20261217081000). Confirmadas: una
+-- «enviada» no es deuda desde 20261218040000.
 reset role;
 set local session_replication_role = replica;
 insert into public.sales_invoices (tenant_id, invoice_number, customer_name, date, due_date, status, subtotal, total, paid_amount, balance, items)
-select 'a1980000-0000-4000-8000-000000000001', 'DEUDA-' || v.n, 'X', now() - interval '60 days', now() + v.vence, 'sent', v.monto, v.monto, 0, v.monto, '[]'
+select 'a1980000-0000-4000-8000-000000000001', 'DEUDA-' || v.n, 'X', now() - interval '60 days', now() + v.vence, 'confirmed', v.monto, v.monto, 0, v.monto, '[]'
   from (values (1, interval '-40 days', 1000), (2, interval '-10 days', 9000), (3, interval '5 days', 700), (4, interval '3 days', 600)) v(n, vence, monto);
 set local session_replication_role = origin;
 set local role authenticated;

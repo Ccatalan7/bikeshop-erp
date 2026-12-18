@@ -66,6 +66,7 @@ insert into public.customers (id, tenant_id, name) values
   ('e3000000-0000-4000-8000-000000000030', 'e3000000-0000-4000-8000-000000000001',
    'Daniela Reyes');
 
+-- An open sale is a confirmed one: a «sent» invoice is not a sale (20261218040000).
 insert into public.sales_invoices (
   id, tenant_id, invoice_number, customer_id, customer_name, status, source,
   subtotal, net_amount, iva_amount, total, paid_amount, balance, tax_treatment, date
@@ -74,7 +75,7 @@ insert into public.sales_invoices (
    'FV-788', 'e3000000-0000-4000-8000-000000000030', 'Daniela Reyes', 'paid', 'pos',
    32000, 32000, 0, 32000, 32000, 0, 'no_tax', '2026-06-27 15:00:00+00'),
   ('e3000000-0000-4000-8000-000000000032', 'e3000000-0000-4000-8000-000000000001',
-   'FV-790', null, 'Paulina Arancibia', 'sent', 'pos',
+   'FV-790', null, 'Paulina Arancibia', 'confirmed', 'pos',
    34000, 34000, 0, 34000, 0, 34000, 'no_tax', '2026-07-06 15:00:00+00');
 
 insert into public.sales_payments (

@@ -34,8 +34,9 @@ insert into public.sales_invoices (id, tenant_id, invoice_number, customer_id, c
   -- Un trabajo: cámara (con la ficha que se unió), pastilla y servicio.
   (pg_temp.u(401), pg_temp.u(1), 'C-1', pg_temp.u(301), 'Persona Uno', '2026-10-05 12:30-03', 'paid', 'mechanic_job', 23800, 20000,
     jsonb_build_array(pg_temp.linea(202, 2, 11900, 2000), pg_temp.linea(203, 1, 5950, 1000), pg_temp.linea(204, 1, 5950, 0)), null),
-  -- Mesón, el mismo lunes a otra hora.
-  (pg_temp.u(402), pg_temp.u(1), 'C-2', null, 'Cliente Mostrador', '2026-10-05 17:10-03', 'sent', 'quick_sale', 10000, 10000, jsonb_build_array(pg_temp.linea(201, 1, 10000, 2000)), null),
+  -- Mesón, el mismo lunes a otra hora. Confirmada y sin pagar: una «enviada»
+  -- no es venta desde 20261218040000.
+  (pg_temp.u(402), pg_temp.u(1), 'C-2', null, 'Cliente Mostrador', '2026-10-05 17:10-03', 'confirmed', 'quick_sale', 10000, 10000, jsonb_build_array(pg_temp.linea(201, 1, 10000, 2000)), null),
   -- Sin hora anotada, y una línea que no explica todo el total.
   (pg_temp.u(403), pg_temp.u(1), 'C-3', null, 'Cliente Mostrador', '2026-10-07 00:00-03', 'paid', 'manual_sale', 5000, 5000, jsonb_build_array(pg_temp.linea(205, 1, 3000, 500)), null),
   -- Sin líneas.
