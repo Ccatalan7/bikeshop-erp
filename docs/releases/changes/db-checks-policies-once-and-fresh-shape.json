@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "db-checks-policies-once-and-fresh-shape",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/deploy_invariants.sql",
+      "sha256": "6d35b43f6996d0be4248c4612f1cf75fba77308b58426e88325153836fe59c25"
+    },
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "f3855865f3e70cb2e82c39a8ca505f025aa55a97b6a28615d703c5ebb37209ea"
+    }
+  ]
+}

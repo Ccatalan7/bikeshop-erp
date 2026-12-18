@@ -105,4 +105,55 @@ void main() {
     expect(nextOmniboxHighlight(current: 2, count: 0, delta: 1), isNull);
     expect(nextOmniboxHighlight(current: 2, count: 5, delta: 0), isNull);
   });
+
+  // El buscador del ERP abre en el navegador lo que es una página, y sólo
+  // eso: la misma caja recibe montos, medidas, códigos, correos y archivos.
+  group('typedWebAddress', () {
+    String? opened(String text) => typedWebAddress(text)?.toString();
+
+    test('un dominio escrito a secas se abre con https', () {
+      expect(opened('vinabike.cl'), 'https://vinabike.cl');
+      expect(opened('  Ejemplo.CL  '), 'https://ejemplo.cl');
+      expect(opened('tienda.ejemplo.com/productos?x=1'),
+          'https://tienda.ejemplo.com/productos?x=1');
+      expect(opened('ejemplo.de'), 'https://ejemplo.de');
+      expect(opened('ejemplo.app'), 'https://ejemplo.app');
+      expect(opened('ejemplo.cl:8080/panel'), 'https://ejemplo.cl:8080/panel');
+    });
+
+    test('con www o con el esquema escrito basta la forma de dominio', () {
+      expect(opened('www.ejemplo.museo'), 'https://www.ejemplo.museo');
+      expect(opened('https://ejemplo.bike'), 'https://ejemplo.bike');
+      expect(opened('http://192.168.1.10/admin'), 'http://192.168.1.10/admin');
+      expect(opened('HTTPS://Ejemplo.cl/Ruta'), 'https://ejemplo.cl/Ruta');
+    });
+
+    test('lo que se busca en el ERP no abre ninguna página', () {
+      for (final text in <String>[
+        '1.234.567', // un monto
+        '27.5', // una medida
+        'v1.2',
+        '2.35x29',
+        'CN-HG601.11', // un código de repuesto
+        'factura.pdf', // un archivo
+        'cartola.xlsx',
+        'respaldo.zip', // dominio real, pero aquí es un archivo
+        'dr.bike', // palabra de bicicletas, no un dominio que se abra solo
+        'sr.lopez',
+        'ana@correo.cl', // un correo
+        'mailto:ana@correo.cl',
+        'javascript:alert(1)',
+        'ftp://ejemplo.cl',
+        'www.ejemplo', // todavía se está escribiendo
+        'ejemplo.c',
+        'ejemplo.',
+        's.a.',
+        'ir a ejemplo.cl', // una frase
+        'ejemplo',
+        '',
+      ]) {
+        expect(opened(text), isNull, reason: text);
+      }
+    });
+  });
 }

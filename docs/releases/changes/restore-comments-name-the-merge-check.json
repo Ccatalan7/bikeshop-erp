@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "restore-comments-name-the-merge-check",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/settings/widgets/backup_restore_dialogs.dart",
+      "sha256": "4e55a23a17bba8c372c0eab0b26d0223c8824d02693c8c6a82cd0b7c1c507505"
+    },
+    {
+      "path": "lib/shared/models/backup.dart",
+      "sha256": "04839fba76f788b8046cb8e4ad33045790c0808c6b02f26c381ccf971b1c6f2f"
+    }
+  ]
+}

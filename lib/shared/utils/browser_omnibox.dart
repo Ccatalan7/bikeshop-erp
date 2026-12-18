@@ -95,3 +95,71 @@ int browserSiteMatchRank({
   if (normalizedUrl.contains(normalizedQuery)) return 5;
   return -1;
 }
+
+/// La dirección web que alguien escribió fuera de la barra del navegador —en
+/// el buscador del ERP—: `vinabike.cl`, `www.shimano.com/es`,
+/// `https://sii.cl`. `null` cuando lo escrito es otra cosa.
+///
+/// Es más estricta que la barra del navegador, donde todo lo escrito es una
+/// dirección o una búsqueda. El buscador recibe en la misma caja montos
+/// (`1.234.567`), medidas (`27.5`), códigos de repuesto, correos y nombres de
+/// archivo (`factura.pdf`), y nada de eso debe abrir una página al apretar
+/// Enter. Sin `http(s)://` ni `www.`, el dominio tiene que terminar en uno de
+/// verdad: dos letras de país (`.cl`, `.de`) o un genérico de
+/// [_typedGenericTlds]. Lo demás se abre escribiendo el `https://`.
+Uri? typedWebAddress(String text) {
+  final value = text.trim();
+  if (value.isEmpty || value.length > 2048 || value.contains(_whitespace)) {
+    return null;
+  }
+  final lower = value.toLowerCase();
+  final explicit = lower.startsWith('http://') || lower.startsWith('https://');
+  // `mailto:`, `tel:`, `javascript:` o cualquier otro esquema no es una
+  // página; `vinabike.cl:8080` sí (lo que sigue a los dos puntos es puerto).
+  if (!explicit && (value.contains('://') || _otherScheme.hasMatch(value))) {
+    return null;
+  }
+  final uri = Uri.tryParse(explicit ? value : 'https://$value');
+  if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+    return null;
+  }
+  // `ana@correo.cl` es un correo, no una página con usuario.
+  if (uri.userInfo.isNotEmpty) return null;
+  final host = uri.host.toLowerCase();
+  if (!_webHostShape.hasMatch(host)) return null;
+  // Con el esquema escrito, la persona ya dijo que es una dirección.
+  if (explicit) return uri;
+
+  final labels = host.split('.');
+  final tld = labels.last;
+  if (!_lettersOnly.hasMatch(tld)) return null;
+  if (labels.first == 'www') return labels.length >= 3 ? uri : null;
+  if (tld.length == 2 || _typedGenericTlds.contains(tld)) return uri;
+  return null;
+}
+
+final RegExp _whitespace = RegExp(r'\s');
+final RegExp _otherScheme =
+    RegExp(r'^[a-z][a-z0-9+.-]*:(?!\d)', caseSensitive: false);
+final RegExp _webHostShape = RegExp(
+  r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$',
+);
+final RegExp _lettersOnly = RegExp(r'^[a-z]{2,}$');
+
+/// Los dominios genéricos que bastan sin `www.` ni `https://`. Quedan fuera
+/// los que también son extensiones de archivo (`.zip`, `.mov`) y los que son
+/// palabras de repuestos y bicicletas (`.bike`, `.pro`, `.racing`,
+/// `.sport`): «dr.bike» se busca, no se abre.
+const Set<String> _typedGenericTlds = <String>{
+  'com', 'net', 'org', 'info', 'biz', 'edu', 'gov', 'mil', 'int', //
+  'app', 'dev', 'page', 'site', 'online', 'website', //
+  'store', 'shop', 'tienda', 'market', 'tech', 'cloud', 'digital', //
+  'software', 'tools', 'systems', 'network', 'solutions', 'services', //
+  'company', 'group', 'agency', 'studio', 'design', 'media', 'news', //
+  'blog', 'wiki', 'live', 'life', 'world', 'today', 'global', 'xyz', //
+  'name', 'mobi', 'tel', 'asia', 'cat', 'lat', 'club', 'space', 'email', //
+  'chat', 'link', 'help', 'zone', 'photo', 'video', 'music', 'travel', //
+  'health', 'finance', 'bank', 'money', 'legal', 'ltd', 'inc', 'llc', //
+  'aero', 'coop', 'museum', 'jobs', 'academy', 'education', 'social', //
+  'marketing',
+};

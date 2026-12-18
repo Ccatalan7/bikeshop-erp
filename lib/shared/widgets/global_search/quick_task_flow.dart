@@ -91,7 +91,10 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
   final TextEditingController _query = TextEditingController();
   late final FocusNode _queryFocus = FocusNode(onKeyEvent: _onListKey);
   final ScrollController _scroll = ScrollController();
-  final GlobalKey _highlightKey = GlobalKey();
+
+  /// Sube cada vez que el teclado mueve la marca: la lista trae a la vista la
+  /// fila elegida.
+  int _revealRequest = 0;
 
   // ── Datos ────────────────────────────────────────────────────────────────
   List<TaskAssignmentPrincipal>? _people;
@@ -413,19 +416,9 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
 
   void _moveHighlight(int delta, int count) {
     // `%` de Dart es euclidiano: -1 % n da n - 1, y la lista da la vuelta.
-    setState(() => _highlight = (_highlight + delta) % count);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _highlightKey.currentContext;
-      if (target != null) {
-        Scrollable.ensureVisible(
-          target,
-          duration: kGlobalSearchFast,
-          curve: _curve,
-          alignmentPolicy: delta > 0
-              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
-              : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-        );
-      }
+    setState(() {
+      _highlight = (_highlight + delta) % count;
+      _revealRequest++;
     });
   }
 
@@ -1052,13 +1045,16 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
     }
 
     final highlight = _highlight.clamp(0, choices.length - 1);
-    return ListView(
+    final note = _step == _Step.subject && !_personTakesJobs;
+    return GlobalSearchSelectionList(
       controller: _scroll,
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      // Antes de las opciones van el encabezado y, a veces, la nota.
+      selected: (note ? 2 : 1) + highlight,
+      rowsKey: '${_step.name}|${choices.map((c) => c.key).join('|')}',
+      revealRequest: _revealRequest,
       children: [
         GlobalSearchGroupHeader(title: '$_stepNumber · ${_question.title}'),
-        if (_step == _Step.subject && !_personTakesJobs)
+        if (note)
           _ListNote(
             'Los trabajos del taller se encargan a alguien del equipo: '
             '${_person?.displayName ?? 'esta cuenta'} no tiene ficha de '
@@ -1066,14 +1062,16 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
           ),
         for (var i = 0; i < choices.length; i++)
           GlobalSearchChoiceRow(
-            key: i == highlight ? _highlightKey : ValueKey(choices[i].key),
+            key: ValueKey(choices[i].key),
             title: choices[i].title,
             subtitle: choices[i].subtitle,
             leading: choices[i].leading,
             badges: choices[i].badges,
             highlighted: i == highlight,
             onTap: choices[i].onChoose,
-            onHover: () => setState(() => _highlight = i),
+            onHover: () {
+              if (_highlight != i) setState(() => _highlight = i);
+            },
           ),
       ],
     );

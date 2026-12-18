@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/services/global_search/global_search_controller.dart';
+import 'package:vinabike_erp/shared/services/global_search/global_search_engine.dart';
 import 'package:vinabike_erp/shared/services/global_search/global_search_entry.dart';
 import 'package:vinabike_erp/shared/services/global_search/global_search_index.dart';
 import 'package:vinabike_erp/shared/utils/bike_finder_search.dart';
@@ -125,5 +126,109 @@ void main() {
     controller.answerFailed();
     expect(controller.isWaiting, isFalse);
     expect(controller.canOpenNow, isTrue);
+  });
+
+  // Dueño, 2026-12-18, con un nombre de dos letras al revés: «no puede
+  // procesar ni siquiera un miss spelling». El servidor corrige y dice qué
+  // buscó; la lista se ordena por eso.
+  group('lo que el servidor corrigió', () {
+    GlobalSearchServerAnswer corrected(
+      String text,
+      String searched,
+      List<GlobalSearchEntry> entries,
+    ) =>
+        GlobalSearchServerAnswer(
+          text: text,
+          entries: entries,
+          totals: const {},
+          finance: true,
+          corrected: searched,
+        );
+
+    test('se dice qué se buscó y la lista se ordena por eso', () {
+      final controller = GlobalSearchController(entries: [clients]);
+      controller.updateText('ejmeplo');
+      controller.applyAnswer(corrected('ejmeplo', 'ejemplo', [ana]));
+      expect(controller.corrected, 'ejemplo');
+      final top = controller.visibleResults.first;
+      expect(top.entry.id, ana.id);
+      // Ordenada por «ejemplo», la ficha calza por nombre, no por parecido.
+      expect(top.tier.index, lessThan(GlobalSearchTier.tolerant.index));
+    });
+
+    test('al escribir otra cosa la corrección deja de valer', () {
+      final controller = GlobalSearchController(entries: [clients]);
+      controller.updateText('ejmeplo');
+      controller.applyAnswer(corrected('ejmeplo', 'ejemplo', [ana]));
+      controller.updateText('ejmeplo x');
+      expect(controller.corrected, isNull);
+    });
+
+    test('la respuesta del servidor trae la corrección', () {
+      final answer = parseGlobalSearchAnswer('ejmeplo', {
+        'v': 1,
+        'finance': true,
+        'kinds': <String, dynamic>{},
+        'corrected': 'ejemplo',
+      });
+      expect(answer.corrected, 'ejemplo');
+      expect(
+        parseGlobalSearchAnswer('ejemplo', {'v': 1, 'kinds': {}}).corrected,
+        isNull,
+      );
+    });
+  });
+
+  // Dueño, 2026-12-18: «si escribo una página web, debería reconocerlo y
+  // abrir el navegador al presionar enter».
+  group('una página web escrita', () {
+    test('va arriba de todo y es lo que abre Enter, sin esperar', () {
+      final controller = GlobalSearchController(entries: [clients]);
+      controller.updateText('ejemplo.cl/catalogo');
+      final row = controller.highlightedRow!;
+      expect(row.isAddress, isTrue);
+      expect(row.address!.browserUrl, 'https://ejemplo.cl/catalogo');
+      expect(row.address!.title, 'ejemplo.cl/catalogo');
+      expect(row.address!.subtitle, kGlobalSearchAddressLabel);
+      // No es un resultado: lo abre el panel, aunque el servidor no conteste.
+      expect(controller.isWaiting, isTrue);
+      expect(controller.primaryTarget, isNull);
+    });
+
+    test('lo que encuentra el ERP con el mismo texto queda debajo', () {
+      final pago = GlobalSearchEntry(
+        kind: GlobalSearchKind.expense,
+        id: 'expense:1',
+        title: 'Pago de dominio ejemplo.cl',
+        route: '/gastos/1',
+        fromServer: true,
+        fields: const <BikeFinderSearchField>[
+          BikeFinderSearchField('Pago de dominio ejemplo.cl', weight: 120),
+        ],
+      );
+      final controller = GlobalSearchController(entries: [clients]);
+      controller.updateText('ejemplo.cl');
+      controller.applyAnswer(answer('ejemplo.cl', [pago]));
+      final rows = controller.visibleRows;
+      expect(rows.first.isAddress, isTrue);
+      expect(rows.map((r) => r.result?.entry.id), contains(pago.id));
+      expect(controller.highlight, 0);
+
+      controller.moveHighlight(1);
+      expect(controller.highlighted?.entry.id, pago.id);
+    });
+
+    test('un monto, un archivo o una frase no son páginas', () {
+      final controller = GlobalSearchController(entries: [clients]);
+      for (final text in ['1.234.567', 'factura.pdf', 'ana', 'ir a x.cl']) {
+        controller.updateText(text);
+        expect(controller.address, isNull, reason: text);
+        expect(controller.visibleRows.any((r) => r.isAddress), isFalse);
+      }
+      controller.updateText('ejemplo.cl');
+      expect(controller.address, isNotNull);
+      controller.clear();
+      expect(controller.address, isNull);
+    });
   });
 }

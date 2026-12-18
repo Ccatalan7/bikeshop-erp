@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "the-search-forgives-a-typo",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Buscador: perdona una letra y abre páginas web",
+  "summary": "Un nombre con una letra mal puesta encuentra lo mismo que bien escrito, y el buscador dice qué buscó. Una dirección web se abre con Enter en el navegador del ERP. La fila elegida se desliza al pasar el mouse en vez de parpadear.",
+  "items": [
+    "Una letra de más, de menos, cambiada o dos al revés ya no dejan el buscador vacío: arriba dice «Mostrando» con lo que buscó.",
+    "Una dirección como vinabike.cl aparece primero y Enter la abre en el navegador del ERP; lo que el ERP tenga con ese texto queda debajo.",
+    "La marca de la fila elegida se desliza de una fila a otra y los títulos ya no cambian de grosor al elegirse."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/utils/browser_omnibox.dart",
+      "sha256": "6ff49f931b721df6b8adb11690a2ea98ff97a0f71c468dcd1d395d438910d0fb"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_controller.dart",
+      "sha256": "9d365e376687c109a7010f13e654b369ae456d5a586b7ad1b92c063f4eb62092"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_index.dart",
+      "sha256": "aa21e96a53b09a2115614fc250ac8aefe699b042564b4d215a78d0e921276961"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_overlay.dart",
+      "sha256": "5db9777572294afb3e160a14796210f67a4dd8a6ebf455401b72d4345a5d03a4"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_result_views.dart",
+      "sha256": "0fabc6b55e45af53d147725b2186b36b6daa0be5b7dc4694cbc4ace3eab5d316"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/quick_task_flow.dart",
+      "sha256": "f66ae2291700dc9ef816116554e28fc5ebc777f714c9daf460985cc157f6d4c4"
+    },
+    {
+      "path": "supabase/migrations/20261218203000_the_search_forgives_a_typo.sql",
+      "sha256": "e63b8cf5f4ffd1563ef03463a730ca6d9beeeda106dc7db01fe19b1b623522f5"
+    }
+  ]
+}

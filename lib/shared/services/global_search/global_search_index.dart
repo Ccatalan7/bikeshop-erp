@@ -24,10 +24,16 @@ class GlobalSearchServerAnswer {
     required this.entries,
     required this.totals,
     required this.finance,
+    this.corrected,
   });
 
   /// Lo escrito, tal cual se preguntó.
   final String text;
+
+  /// Lo que el servidor buscó en vez de [text] porque [text] no encontró nada
+  /// y tenía una letra mal puesta («darnika» → «darinka»); `null` si buscó
+  /// lo escrito.
+  final String? corrected;
 
   final List<GlobalSearchEntry> entries;
 
@@ -148,7 +154,8 @@ class GlobalSearchRecords extends ChangeNotifier {
       _scopeKey = scope;
       _answer = null;
     }
-    final serverKind = onlyKind == null ? null : globalSearchServerKind(onlyKind);
+    final serverKind =
+        onlyKind == null ? null : globalSearchServerKind(onlyKind);
     final value = await _supabase.rpc<dynamic>(
       'global_search_v1',
       params: <String, dynamic>{
@@ -335,11 +342,14 @@ GlobalSearchServerAnswer parseGlobalSearchAnswer(String text, dynamic value) {
   }
   total('payment', GlobalSearchKind.payment);
 
+  final corrected = root['corrected'];
   return GlobalSearchServerAnswer(
     text: text,
     entries: List<GlobalSearchEntry>.unmodifiable(entries),
     totals: Map<GlobalSearchKind, int>.unmodifiable(totals),
     finance: root['finance'] == true,
+    corrected:
+        corrected is String && corrected.trim().isNotEmpty ? corrected : null,
   );
 }
 
@@ -757,7 +767,8 @@ GlobalSearchEntry globalSearchBankEntry(Map<String, dynamic> row) {
   final targetId = _text(target?['id']);
 
   final route = switch (targetKind) {
-    'expense' || 'expense_payment' when expenseId != null =>
+    'expense' ||
+    'expense_payment' when expenseId != null =>
       '/accounting/expenses/$expenseId',
     'sales_payment' when targetId != null => '/sales/payments/$targetId',
     'purchase_payment' when targetId != null => '/purchases/payments/$targetId',
@@ -768,9 +779,8 @@ GlobalSearchEntry globalSearchBankEntry(Map<String, dynamic> row) {
     kind: GlobalSearchKind.bank,
     id: 'bank_row:${row['id']}',
     title: bankMovementTitle(description),
-    emphasis: amount == null
-        ? null
-        : '${debit ? '−' : '+'}${_money(amount.abs())}',
+    emphasis:
+        amount == null ? null : '${debit ? '−' : '+'}${_money(amount.abs())}',
     subtitle: <String>[
       if (date != null) _dateLabel(date),
       if (targetLabel != null)
@@ -798,9 +808,9 @@ GlobalSearchEntry globalSearchBankEntry(Map<String, dynamic> row) {
 /// primera palabra: los nombres quedan como vienen.
 String bankMovementTitle(String description) {
   var text = description
-      .replaceFirst(RegExp(r'^(app|web|cajero)\s*-\s*', caseSensitive: false), '')
-      .replaceAllMapped(
-          RegExp(r'\b(A|DE):\s*', caseSensitive: false),
+      .replaceFirst(
+          RegExp(r'^(app|web|cajero)\s*-\s*', caseSensitive: false), '')
+      .replaceAllMapped(RegExp(r'\b(A|DE):\s*', caseSensitive: false),
           (m) => '${m.group(1)!.toLowerCase()} ')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
@@ -828,7 +838,8 @@ GlobalSearchEntry globalSearchPaymentEntry(Map<String, dynamic> row) {
   return GlobalSearchEntry(
     kind: GlobalSearchKind.payment,
     id: '${sales ? 'sales' : 'purchase'}_payment:$id',
-    title: '${sales ? 'Cobro' : 'Pago'}${document == null ? '' : ' · $document'}',
+    title:
+        '${sales ? 'Cobro' : 'Pago'}${document == null ? '' : ' · $document'}',
     emphasis: amount == null ? null : _money(amount),
     subtitle: <String>[
       if (counterparty != null) counterparty,
@@ -979,9 +990,8 @@ GlobalSearchEntry globalSearchSupplierEntry(Map<String, dynamic> row) {
 
 /// «9 compras · $456.789», y aparte «último 26 nov · al día».
 (String, String)? _supplierMoney(Map<String, dynamic> row) {
-  Map<String, dynamic>? part(String key) => row[key] is Map
-      ? Map<String, dynamic>.from(row[key] as Map)
-      : null;
+  Map<String, dynamic>? part(String key) =>
+      row[key] is Map ? Map<String, dynamic>.from(row[key] as Map) : null;
   final purchases = part('purchases');
   final expenses = part('expenses');
   if (purchases == null && expenses == null) return null;

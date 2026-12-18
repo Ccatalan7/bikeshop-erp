@@ -168,9 +168,6 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
   /// `O-02` · `radius.panel`.
   static const double _panelRadius = 10;
 
-  /// `S-05` · radio de la opción.
-  static const double _rowRadius = 6;
-
   /// `F-06` · bajo 900 px el objetivo es 48 sin importar la preferencia. Se usa
   /// el mismo valor en escritorio: una fila de dos líneas no cabe en los 30 de
   /// la opción de `S-05`, y un segundo alto sin fuente legible sería inventado.
@@ -229,6 +226,13 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
 
   /// Qué fila de acciones está elegida mientras se escribe `/…`.
   int _commandHighlight = 0;
+
+  /// Sube cada vez que el teclado mueve la marca: la lista trae a la vista la
+  /// fila elegida. El puntero no la sube; la fila ya está bajo él.
+  int _revealRequest = 0;
+
+  /// La fila de «Lo que más abres» bajo el puntero, o `null`.
+  int? _startHover;
 
   /// Lo escrito leído como acción rápida, o null si no empieza con «/».
   GlobalSearchCommandInput? get _commandInput =>
@@ -309,6 +313,13 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
   /// viene, espera por ella (hasta 2 s) en vez de abrir lo de antes.
   void _submit() {
     final row = _controller.highlightedRow;
+    // Una página web escrita se abre al tiro: no depende de lo que conteste
+    // el servidor.
+    final address = row?.address;
+    if (address != null) {
+      unawaited(_openResult(address, learn: false));
+      return;
+    }
     if (row != null && row.isMore) {
       unawaited(_expand(row.moreOf!));
       return;
@@ -456,9 +467,14 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     // ⌘K y luego «/» seguía mostrando «Lo que más abres» (medido en la app,
     // 2026-09-26).
     final command = _commandInput?.command;
-    if (command != _paintedCommand || _commandHighlight != 0) {
+    if (command != _paintedCommand ||
+        _commandHighlight != 0 ||
+        _startHover != null) {
       _paintedCommand = command;
-      setState(() => _commandHighlight = 0);
+      setState(() {
+        _commandHighlight = 0;
+        _startHover = null;
+      });
     }
   }
 
@@ -523,7 +539,9 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
 
   bool _opening = false;
 
-  Future<void> _openResult(GlobalSearchEntry entry) async {
+  /// [learn] en `false` no deja rastro en lo aprendido: una página web
+  /// escrita no es un registro del ERP que vuelva a aparecer.
+  Future<void> _openResult(GlobalSearchEntry entry, {bool learn = true}) async {
     // Enter puede llegar por el nodo del campo y por `onSubmitted`. Abrir dos
     // veces cerraría también la ruta que hay debajo.
     if (_opening) return;
@@ -541,7 +559,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     _navigateTo(entry, rootContext, workspaces, toolbar);
     // Se aprende después de abrir: un clic que no llegó a ninguna parte no
     // enseña nada.
-    unawaited(_controller.recordOpened(entry));
+    if (learn) unawaited(_controller.recordOpened(entry));
   }
 
   void _navigateTo(
@@ -627,12 +645,18 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       switch (event.logicalKey) {
         case LogicalKeyboardKey.arrowDown:
           if (count > 0) {
-            setState(() => _commandHighlight = (_commandHighlight + 1) % count);
+            setState(() {
+              _commandHighlight = (_commandHighlight + 1) % count;
+              _revealRequest++;
+            });
           }
           return KeyEventResult.handled;
         case LogicalKeyboardKey.arrowUp:
           if (count > 0) {
-            setState(() => _commandHighlight = (_commandHighlight - 1) % count);
+            setState(() {
+              _commandHighlight = (_commandHighlight - 1) % count;
+              _revealRequest++;
+            });
           }
           return KeyEventResult.handled;
         case LogicalKeyboardKey.enter:
@@ -665,16 +689,9 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     return KeyEventResult.ignored;
   }
 
-  void _revealHighlight() {
-    final index = _controller.highlight;
-    if (index == null || !_scroll.hasClients) return;
-    final target = (index * _rowHeight) - _rowHeight;
-    _scroll.animateTo(
-      target.clamp(0, _scroll.position.maxScrollExtent),
-      duration: _fast,
-      curve: const Cubic(0.22, 1, 0.36, 1),
-    );
-  }
+  /// La lista trae a la vista la fila que el teclado eligió, con su medida
+  /// real (los encabezados de grupo incluidos).
+  void _revealHighlight() => setState(() => _revealRequest++);
 
   @override
   Widget build(BuildContext context) {
@@ -828,16 +845,18 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
           else ...[
             const SizedBox(width: 14),
             AnimatedSwitcher(
-            duration: _fast,
-            child: Icon(
-              _commandInput == null ? Icons.search_rounded : Icons.bolt_rounded,
-              key: ValueKey(_commandInput == null),
-              size: 20,
-              color: _commandInput == null
-                  ? theme.colorScheme.onSurfaceVariant
-                  : theme.colorScheme.primary,
+              duration: _fast,
+              child: Icon(
+                _commandInput == null
+                    ? Icons.search_rounded
+                    : Icons.bolt_rounded,
+                key: ValueKey(_commandInput == null),
+                size: 20,
+                color: _commandInput == null
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.colorScheme.primary,
+              ),
             ),
-          ),
           ],
           SizedBox(width: isCompact ? 2 : 10),
           Expanded(
@@ -905,6 +924,9 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     }
 
     if (_controller.outcome.isEmpty) {
+      // Una página web escrita se ofrece aunque el ERP no tenga nada con ese
+      // texto, y mientras el servidor todavía contesta.
+      if (_controller.address != null) return _buildResults(context);
       // Mientras el servidor contesta, todavía no se sabe si no hay nada.
       if (_controller.isWaiting) return const SizedBox(height: 8);
       final records = _records;
@@ -950,9 +972,11 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       );
     }
     final highlight = _commandHighlight.clamp(0, matches.length - 1);
-    return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return GlobalSearchSelectionList(
+      // El encabezado es la fila 0.
+      selected: 1 + highlight,
+      rowsKey: matches.map((command) => command.id).join('|'),
+      revealRequest: _revealRequest,
       children: [
         const GlobalSearchGroupHeader(title: 'Acciones rápidas'),
         for (var i = 0; i < matches.length; i++)
@@ -965,7 +989,11 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
               GlobalSearchKeyCap(label: '/${matches[i].name.toLowerCase()}'),
             ],
             highlighted: i == highlight,
-            onHover: () => setState(() => _commandHighlight = i),
+            onHover: () {
+              if (_commandHighlight != i) {
+                setState(() => _commandHighlight = i);
+              }
+            },
             onTap: () => _openCommand(matches[i],
                 argument: _commandInput?.argument ?? ''),
           ),
@@ -983,27 +1011,40 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       );
     }
 
-    return ListView(
-      controller: _scroll,
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      children: [
-        GlobalSearchGroupHeader(
-          title: _controller.usage.stats.isEmpty
-              ? 'Para empezar'
-              : 'Lo que más abres',
-        ),
-        for (final entry in suggestions)
-          GlobalSearchResultRow(
-            entry: entry,
-            height: _rowHeight,
-            radius: _rowRadius,
-            transition: _fast,
-            previews: _previews,
-            isHighlighted: false,
-            onTap: () => _openResult(entry),
+    final hover = _startHover;
+    // Esta lista no se recorre con el teclado: la marca sólo sigue al
+    // puntero, a media presencia y sin ↵, y se apaga cuando sale.
+    return MouseRegion(
+      onExit: (_) {
+        if (_startHover != null) setState(() => _startHover = null);
+      },
+      child: GlobalSearchSelectionList(
+        controller: _scroll,
+        style: GlobalSearchSelectionStyle.hover,
+        // El encabezado es la fila 0.
+        selected:
+            hover == null || hover >= suggestions.length ? null : 1 + hover,
+        rowsKey: suggestions.map((entry) => entry.id).join('|'),
+        children: [
+          GlobalSearchGroupHeader(
+            title: _controller.usage.stats.isEmpty
+                ? 'Para empezar'
+                : 'Lo que más abres',
           ),
-      ],
+          for (var i = 0; i < suggestions.length; i++)
+            GlobalSearchResultRow(
+              entry: suggestions[i],
+              height: _rowHeight,
+              transition: _fast,
+              previews: _previews,
+              isHighlighted: false,
+              onHover: () {
+                if (_startHover != i) setState(() => _startHover = i);
+              },
+              onTap: () => _openResult(suggestions[i]),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1024,6 +1065,8 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     final highlight = _controller.highlight;
     final groups = _controller.outcome.groups;
     final children = <Widget>[];
+    // Dónde quedó cada fila en [children], que también lleva encabezados.
+    final childOfRow = <int>[];
 
     // La primera fila, sola en su grupo y con una respuesta clara, va sin
     // encabezado: es «lo que buscabas», no una sección.
@@ -1034,21 +1077,49 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
         first.results.first.tier.index <= GlobalSearchTier.nameWords.index &&
         groups.length > 1;
 
+    // Lo escrito no encontraba nada y el servidor buscó la palabra más
+    // parecida: se dice cuál, antes de las filas.
+    final corrected = _controller.corrected;
+    if (corrected != null) {
+      children.add(GlobalSearchCorrectionLine(searched: corrected));
+    }
+
     GlobalSearchKind? currentKind;
     var isFirstGroup = true;
     for (var i = 0; i < rows.length; i++) {
       final row = rows[i];
+      final isHighlighted = highlight == i;
+      void onHover() => _controller.highlightRow(row);
+
+      // Lo que va arriba sin encabezado: la página web escrita y lo que
+      // propuso Claude.
+      final address = row.address;
+      if (address != null) {
+        childOfRow.add(children.length);
+        children.add(
+          GlobalSearchResultRow(
+            key: const ValueKey('global-search-address'),
+            entry: address,
+            height: _rowHeight,
+            transition: _fast,
+            isHighlighted: isHighlighted,
+            onHover: onHover,
+            onTap: () => _openResult(address, learn: false),
+          ),
+        );
+        continue;
+      }
       final suggestion = row.suggestion;
       if (suggestion != null) {
+        childOfRow.add(children.length);
         children.add(
           GlobalSearchResultRow(
             key: ValueKey('global-search-suggestion-${suggestion.key}'),
             entry: suggestion.display,
             height: _rowHeight,
-            radius: _rowRadius,
             transition: _fast,
-            isHighlighted: highlight == i,
-            onHover: () => _controller.highlightRow(row),
+            isHighlighted: isHighlighted,
+            onHover: onHover,
             onTap: () => _applySuggestion(suggestion),
           ),
         );
@@ -1066,7 +1137,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
         }
         isFirstGroup = false;
       }
-      final isHighlighted = highlight == i;
+      childOfRow.add(children.length);
       final result = row.result;
       if (result != null) {
         children.add(
@@ -1074,11 +1145,10 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
             key: ValueKey('global-search-row-${result.entry.id}'),
             entry: result.entry,
             height: _rowHeight,
-            radius: _rowRadius,
             transition: _fast,
             previews: _previews,
             isHighlighted: isHighlighted,
-            onHover: () => _controller.highlightRow(row),
+            onHover: onHover,
             onTap: () => _openResult(result.entry),
           ),
         );
@@ -1088,18 +1158,23 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
             key: ValueKey('global-search-more-${kind.name}'),
             label: '${row.moreCount} más en ${kind.groupTitle.toLowerCase()}',
             height: _rowHeight,
-            radius: _rowRadius,
             isHighlighted: isHighlighted,
+            onHover: onHover,
             onTap: () => unawaited(_expand(kind)),
           ),
         );
       }
     }
 
-    return ListView(
+    return GlobalSearchSelectionList(
       controller: _scroll,
-      shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      selected: highlight == null || highlight >= childOfRow.length
+          ? null
+          : childOfRow[highlight],
+      // Otras filas (otra búsqueda, un grupo abierto): la marca salta en vez
+      // de deslizarse desde un lugar que ya no existe.
+      rowsKey: '$topHit|$corrected|${rows.map((row) => row.key).join('|')}',
+      revealRequest: _revealRequest,
       children: children,
     );
   }
