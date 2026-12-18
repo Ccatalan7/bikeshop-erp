@@ -1149,6 +1149,17 @@ push con `git reset --soft HEAD~1`, que el hook permite (sólo niega
 `--hard`). Un caso se cuenta por su número de pega o sin nombre, y antes de
 commitear se busca en `git diff --cached` y en el mensaje.
 
+**Ni un proveedor, ni una cifra del negocio, ni en una migración (2026-12-18).**
+Los comentarios del buscador nuevo citaban como ejemplo a la persona que cobra
+el arriendo, su monto y el total pagado, y también la migración, que se aplicó
+a producción antes de su primer commit. Se cambiaron por ejemplos inventados
+antes de empujar —en la migración, sólo los comentarios, contra la regla de no
+editar una migración aplicada—, y la copia que guarda `schema_migrations` quedó
+con el texto real. Los ejemplos se escriben inventados desde el primer borrador
+—ni un nombre, RUT, teléfono ni monto de las cuentas reales—, sobre todo en una
+migración: antes de aplicarla se busca en ella lo mismo que en
+`git diff --cached`.
+
 **Antes de empujar pruebas o fixtures, `scripts/dev/check_real_names_in_tests.sh`
 (2026-12-12).** Lee de producción, en el momento, los nombres de clientes,
 trabajadores, cuentas del ERP, contactos de WhatsApp e Instagram, terceros y

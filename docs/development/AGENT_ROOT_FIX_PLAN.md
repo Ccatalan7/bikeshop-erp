@@ -2142,6 +2142,22 @@ Arreglo: que el gasto creado desde la cartola guarde el proveedor que reconoce p
 nombre o alias, y atar los anteriores con su ensayo contra producción (el gasto
 confirmado no cambia de monto ni de asiento, sólo gana el vínculo).
 
+**R-123 · «Pata de cambio» es el cambio trasero, y la búsqueda del catálogo trae
+postizas (2026-12-18).** `catalog_search_terms` (`20261024030000`) pone «pata de
+cambio» y «pata del cambio» en el concepto de la postiza, y
+`supabase/tests/catalog_search_vocabulary.sql` lo fija («pata de cambio» is the
+«postiza» the name says). Lo contradicen tres fuentes: el contrato
+`docs/architecture/chilean-bicycle-language.md` (el comercio chileno llama así al
+cambio trasero completo), la taxonomía de productos (`bike_part_taxonomy.dart`
+la pone en «Desviador» y deja «pata postiza» en la postiza) y los pedidos del
+taller: de 15 que dicen «pata de cambio», los que se pueden leer sin duda hablan
+del cambio («cambio pata de cambio shimano tourney ty300», «revisar pata de
+cambio, postiza y regulación», «rectificación de jaula»). El catálogo nombra
+«postiza» 18 productos y «pata de cambio» uno. Lo encontró GPT al revisar el
+vocabulario del buscador; medido el mismo día. Arreglo: mover las dos frases al
+concepto del cambio, dejar «pata postiza» y «colgador» en la postiza, y cambiar
+la prueba; lo lee también la tienda, así que se prueba con sus búsquedas.
+
 ### Cerrado
 
 - 2026-12-18 · **El buscador buscaba en una copia de 2.000 filas por clase.** Cargaba en
