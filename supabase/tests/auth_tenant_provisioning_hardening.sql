@@ -1148,9 +1148,15 @@ select ok(
     'public.create_backup(uuid,text,text,text)',
     'EXECUTE'
   )
-  and has_function_privilege(
+  -- La restauración en sitio ya no es de la app: restaura `restore_backup_merge` (R-129).
+  and not has_function_privilege(
     'authenticated',
     'public.restore_backup(uuid,uuid)',
+    'EXECUTE'
+  )
+  and has_function_privilege(
+    'authenticated',
+    'public.restore_backup_merge(uuid,uuid)',
     'EXECUTE'
   )
   and has_function_privilege(

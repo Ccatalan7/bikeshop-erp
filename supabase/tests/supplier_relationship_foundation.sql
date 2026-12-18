@@ -234,13 +234,24 @@ select ok(
       and not trigger.tgisinternal
       and (trigger.tgtype & 16) = 16
       and trigger.tgname <> 'trg_00_supplier_foundation_restore_lock'
+      -- No escriben inventario ni diario, así que una rehidratación no los repite
+      -- (R-129, 2026-12-18; revisado con GPT): marcan para recalcular el estado de un
+      -- correo, avisan a las pantallas (por sentencia), atan y validan el proveedor
+      -- (protegen identidad: no deben saltarse) y despiertan al trabajador de pedidos.
+      -- Un disparador nuevo tiene que entrar aquí con su razón o consumir la guarda.
+      and trigger.tgname not in (
+        'mail_state_stale_update',
+        'table_changes_broadcast_update',
+        'trg_bind_purchase_invoice_supplier_resolution',
+        'trg_validate_purchase_invoice_supplier_resolution',
+        'work_wake_update')
       and (
         trigger.tgqual is null
         or pg_get_triggerdef(trigger.oid, true)
           not ilike '%supplier_foundation_invoice_rehydrate_is_active%'
       )
   ),
-  'every purchase-invoice UPDATE trigger except the restore fence consumes the internal rehydrate guard'
+  'every purchase-invoice UPDATE trigger that writes derived effects consumes the internal rehydrate guard'
 );
 select ok(
   pg_get_functiondef(
@@ -4822,6 +4833,24 @@ select ok(
   ),
   'restore regression begins from inventory state that differs from the backup'
 );
+-- La restauración en sitio ya no es de la app (R-129, 2026-12-18). La app restaura con
+-- `restore_backup_merge`, que deja compras, proveedores, inventario y diario como están
+-- ahora. Lo que la en sitio prometía aquí se prueba al revés, como lo propuso GPT: la app
+-- ya no llega a la en sitio; la mezcla conserva la factura cambiada después del respaldo;
+-- y la en sitio, llamada por el servicio, se niega sin tocar nada.
+create temporary table restore_c_pre as
+select product.stock_quantity, product.inventory_qty,
+       (select coalesce(jsonb_agg(to_jsonb(movement) order by movement.id), '[]'::jsonb)
+          from public.stock_movements movement where movement.tenant_id = 'a8082100-0000-4000-8000-000000000003') as stock_movements,
+       (select coalesce(jsonb_agg(to_jsonb(entry) order by entry.id), '[]'::jsonb)
+          from public.journal_entries entry where entry.tenant_id = 'a8082100-0000-4000-8000-000000000003') as journal_entries,
+       (select coalesce(jsonb_agg(to_jsonb(line) order by line.id), '[]'::jsonb)
+          from public.journal_lines line where line.tenant_id = 'a8082100-0000-4000-8000-000000000003') as journal_lines,
+       (select coalesce(jsonb_agg(to_jsonb(line) order by line.id), '[]'::jsonb)
+          from public.purchase_invoice_lines line
+         where line.purchase_invoice_id = 'a8082100-0006-4000-8000-000000000607') as invoice_lines
+  from public.products product
+ where product.id = 'a8082100-0005-4000-8000-000000000507';
 create temporary table restore_c_result (payload jsonb);
 grant select, insert on restore_c_result to authenticated;
 grant select on restore_c_backup to authenticated;
@@ -4836,8 +4865,16 @@ select set_config(
   true
 );
 set local role authenticated;
+select throws_ok(
+  $$select public.restore_backup(
+      ((select payload->>'backup_id' from restore_c_backup))::uuid,
+      'a8082100-0000-4000-8000-000000000003')$$,
+  '42501',
+  null,
+  'the app no longer reaches the in-place restore'
+);
 insert into restore_c_result
-select public.restore_backup(
+select public.restore_backup_merge(
   ((select payload->>'backup_id' from restore_c_backup))::uuid,
   'a8082100-0000-4000-8000-000000000003'
 );
@@ -4845,41 +4882,61 @@ reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select set_config('request.jwt.claim.sub', '', true);
 select ok(
-  (
-    select payload->>'success' = 'true'
-      and payload->>'foundation_safe' = 'true'
-      and payload->>'foundation_restore_mode' =
-        'same_durable_identity_set'
-      and payload->>'supplier_rows_restored_in_place' = '1'
-    from restore_c_result
-  ),
-  'authenticated tenant admin restore completes through the foundation-aware in-place path'
+  (select payload->>'success' = 'true' from restore_c_result),
+  'the merge restore the app uses completes'
 );
 select ok(
   (
-    select backup.status = 'restored'
-      and backup.restored_at is not null
-    from public.database_backups backup
-    where backup.id = ((
-      select payload->>'backup_id' from restore_c_backup
-    ))::uuid
+    select invoice.invoice_number = 'PI-RESTORE-C-MUTATED'
+      and invoice.total = 750
+    from public.purchase_invoices invoice
+    where invoice.id = 'a8082100-0006-4000-8000-000000000607'
   ),
-  'successful wrapper restore marks the original durable backup as consumed'
+  'the merge keeps the purchase invoice as it is now, not as it was backed up'
 );
 select ok(
   (
-    select supplier.name = 'Proveedor Historico C'
-      and party.display_name = 'Proveedor Historico C'
-      and supplier.rut = '66.666.666-6'
-      and supplier.party_id = before.party_id
+    select product.stock_quantity = pre.stock_quantity
+      and product.inventory_qty is not distinct from pre.inventory_qty
+    from public.products product
+    cross join restore_c_pre pre
+    where product.id = 'a8082100-0005-4000-8000-000000000507'
+  ),
+  'the merge leaves stock as it was before restoring'
+);
+select is(
+  (select coalesce(jsonb_agg(to_jsonb(movement) order by movement.id), '[]'::jsonb)
+     from public.stock_movements movement where movement.tenant_id = 'a8082100-0000-4000-8000-000000000003'),
+  (select stock_movements from restore_c_pre),
+  'and the stock movements'
+);
+select is(
+  (select coalesce(jsonb_agg(to_jsonb(entry) order by entry.id), '[]'::jsonb)
+     from public.journal_entries entry where entry.tenant_id = 'a8082100-0000-4000-8000-000000000003'),
+  (select journal_entries from restore_c_pre),
+  'and the journal entries'
+);
+select is(
+  (select coalesce(jsonb_agg(to_jsonb(line) order by line.id), '[]'::jsonb)
+     from public.journal_lines line where line.tenant_id = 'a8082100-0000-4000-8000-000000000003'),
+  (select journal_lines from restore_c_pre),
+  'and the journal lines'
+);
+select is(
+  (select coalesce(jsonb_agg(to_jsonb(line) order by line.id), '[]'::jsonb)
+     from public.purchase_invoice_lines line
+    where line.purchase_invoice_id = 'a8082100-0006-4000-8000-000000000607'),
+  (select invoice_lines from restore_c_pre),
+  'and the normalized invoice lines'
+);
+select ok(
+  (
+    select supplier.party_id = before.party_id
     from public.suppliers supplier
-    join public.external_parties party
-      on party.tenant_id = supplier.tenant_id
-     and party.id = supplier.party_id
     cross join restore_c_before before
     where supplier.id = 'a8082100-0001-4000-8000-000000000107'
   ),
-  'same-set restore rehydrates legacy supplier and canonical party without rebinding identity'
+  'the merge does not rebind the supplier identity'
 );
 select ok(
   (
@@ -4896,77 +4953,32 @@ select ok(
       and credential.credential_kind = 'portal_password'
       and credential.credential_key = 'default'
   ),
-  'same-set restore preserves Vault credential and foundation classification history'
+  'the merge preserves Vault credential and foundation classification history'
+);
+-- La en sitio sigue para el servicio, y con lo que el respaldo no guarda se niega.
+create temporary table restore_c_old (payload jsonb);
+insert into restore_c_old
+select public.restore_backup(
+  ((select payload->>'backup_id' from restore_c_backup))::uuid,
+  'a8082100-0000-4000-8000-000000000003'
+);
+select ok(
+  (select payload->>'success' = 'false'
+      and payload->>'error_code' = 'restore_would_lose_uncovered_data'
+     from restore_c_old),
+  'the in-place restore, called by the service, refuses what it would lose'
 );
 select ok(
   (
-    select invoice.invoice_number = 'PI-RESTORE-C-SNAPSHOT'
-      and invoice.status = 'received'
-      and invoice.total = 200
-      and invoice.items->0->>'quantity' = '2'
+    select invoice.invoice_number = 'PI-RESTORE-C-MUTATED'
+      and invoice.total = 750
+      and product.stock_quantity = pre.stock_quantity
     from public.purchase_invoices invoice
+    cross join restore_c_pre pre
+    join public.products product on product.id = 'a8082100-0005-4000-8000-000000000507'
     where invoice.id = 'a8082100-0006-4000-8000-000000000607'
   ),
-  'same-set restore rehydrates the exact purchase-invoice snapshot instead of its placeholder identity'
-);
-select ok(
-  (
-    select product.inventory_qty = snapshot.inventory_qty
-      and product.stock_quantity = snapshot.stock_quantity
-    from public.products product
-    cross join restore_c_snapshot snapshot
-    where product.id = 'a8082100-0005-4000-8000-000000000507'
-  ),
-  'invoice restore leaves product stock exactly at the backup snapshot'
-);
-select is(
-  (
-    select coalesce(
-      jsonb_agg(to_jsonb(movement) order by movement.id),
-      '[]'::jsonb
-    )
-    from public.stock_movements movement
-    where movement.tenant_id = 'a8082100-0000-4000-8000-000000000003'
-  ),
-  (select stock_movements from restore_c_snapshot),
-  'invoice restore leaves stock-movement rows byte-for-byte at the backup snapshot'
-);
-select is(
-  (
-    select coalesce(
-      jsonb_agg(to_jsonb(entry) order by entry.id),
-      '[]'::jsonb
-    )
-    from public.journal_entries entry
-    where entry.tenant_id = 'a8082100-0000-4000-8000-000000000003'
-  ),
-  (select journal_entries from restore_c_snapshot),
-  'invoice restore leaves journal entries byte-for-byte at the backup snapshot'
-);
-select is(
-  (
-    select coalesce(
-      jsonb_agg(to_jsonb(line) order by line.id),
-      '[]'::jsonb
-    )
-    from public.journal_lines line
-    where line.tenant_id = 'a8082100-0000-4000-8000-000000000003'
-  ),
-  (select journal_lines from restore_c_snapshot),
-  'invoice restore leaves journal lines byte-for-byte at the backup snapshot'
-);
-select ok(
-  (
-    select count(*) = 1
-      and max(line.quantity) = 2
-      and max(line.total_amount) = 200
-      and bool_and(line.product_id =
-        'a8082100-0005-4000-8000-000000000507'::uuid)
-    from public.purchase_invoice_lines line
-    where line.purchase_invoice_id =
-      'a8082100-0006-4000-8000-000000000607'
-  ),
-  'restore explicitly rebuilds normalized invoice lines without firing derived inventory or journal writers'
+  'and the refusal changes nothing'
 );
 
 select ok(

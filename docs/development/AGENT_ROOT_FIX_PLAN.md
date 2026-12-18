@@ -2347,6 +2347,27 @@ guarda de rehidratación de ese camino (#38); cinco nuevos no lo hacen
 si alguien la llamó (registros de PostgREST), cerrarla a `authenticated` si no, y que la
 prueba pruebe la restauración que la app usa; la guarda de rehidratación se revisa con
 ella. Ver también que `restore_backup_merge` diga qué omite de las tablas nuevas.
+Medido el mismo día: `pg_stat_statements` no registra ninguna llamada a una función
+`restore_backup*` desde el 4-dic, y fuera de las pruebas
+(`auth_tenant_provisioning_hardening`, `restore_backup_legacy_columns`,
+`restore_backup_missing_images`, `restore_backup_replay_reposts_invoice`,
+`supplier_relationship_foundation`) nada llama a la restauración en sitio.
+Revisado con GPT: cerrarla a la app; la mezcla deja compras, proveedores, productos,
+movimientos y diario como están (`preserve`), así que la prueba de proveedores pasa a
+probar eso al revés (la factura cambiada después del respaldo sigue cambiada); y la #38 no
+aplica a la mezcla, que no rehidrata facturas. → `20261218223000`: `restore_backup` y su
+consulta previa sin `execute` para la app, `restore_backup_internal` tampoco para
+`service_role`; la prueba de proveedores prueba la mezcla y la negativa de la en sitio, y
+la #38 nombra los cinco disparadores que no escriben efectos derivados, cada uno con su
+razón. Desplegado el mismo día a las 19:42; la prueba de proveedores pasó de 347 a 360 de
+360. **Queda:** que cada tabla del taller esté clasificada para el respaldo
+(recuperable, guardada pero conservada como está, excluida a propósito) con una prueba que
+falle cuando nace una sin clasificar, y que la pantalla de respaldos diga qué recupera y
+qué no antes de ofrecer restaurar (compras, contabilidad e inventario se conservan). Dos
+pruebas viejas fallan por la misma raíz, con o sin este cambio:
+`restore_backup_missing_images` (#27–#29, la restauración en sitio ya no restaura su
+escenario) y `restore_backup_legacy_columns` (#4, una columna obligatoria omitida que la
+consulta previa ya no detecta).
 
 ### Cerrado
 

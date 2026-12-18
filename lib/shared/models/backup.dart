@@ -517,7 +517,7 @@ class UncoveredDependent {
   }
 }
 
-/// La consulta antes de ofrecer Restaurar (`restore_backup_preflight`).
+/// La consulta antes de ofrecer Restaurar (`restore_backup_merge_preflight`).
 ///
 /// No se puede restaurar si al respaldo le faltan tablas (es de una versión
 /// anterior), si se perderían datos que no devuelve, o si cambiaron los

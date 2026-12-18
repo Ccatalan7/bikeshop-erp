@@ -8,7 +8,7 @@ import '../../../shared/widgets/vb_notice.dart';
 import '../../../shared/utils/shop_time.dart';
 
 /// Restaurar un respaldo, antes de hacerlo: pregunta al servidor
-/// (`restore_backup_preflight`) si se puede sin perder datos que el respaldo
+/// (`restore_backup_merge_preflight`) si se puede sin perder datos que el respaldo
 /// no guarda y qué archivos ya no están. Sólo ofrece Restaurar cuando se puede;
 /// si no, dice qué se perdería y ofrece descargarlo.
 ///
