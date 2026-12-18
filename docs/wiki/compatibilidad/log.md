@@ -97,3 +97,7 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
 - 2026-12-18 — Lo que pide el cliente al recibir la bici se lee con el vocabulario
   del taller (`job_request_asks_internal`): medido con todos los pedidos escritos
   ([palabras del taller](paginas/palabras-del-taller.md)).
+- 2026-12-18 — «Pata de cambio» es el cambio trasero, no la postiza: medido con lo
+  cobrado en los trabajos que la pidieron (10 de 13 llevaron un cambio trasero) y
+  corregido en el buscador (`20261218191000`, R-123)
+  ([palabras del taller](paginas/palabras-del-taller.md)).

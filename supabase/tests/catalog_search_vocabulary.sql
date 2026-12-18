@@ -155,10 +155,22 @@ select is(
   array['5EA7-106', '5EA7-112'],
   'and «pedalier» finds it the same way'
 );
+-- In Chile «pata de cambio» is the whole rear derailleur; the hanger is the «postiza»
+-- (20261218191000, R-123).
 select is(
   pg_temp.found('pata de cambio'),
+  array['5EA7-115'],
+  '«pata de cambio» is the rear derailleur, as the Chilean shops say it'
+);
+select is(
+  pg_temp.found('postiza'),
   array['5EA7-111'],
-  '«pata de cambio» is the «postiza» the name says'
+  'and the hanger is the «postiza»'
+);
+select is(
+  pg_temp.found('pata postiza'),
+  array['5EA7-111'],
+  'or the «pata postiza»'
 );
 select is(
   pg_temp.found('patines'),

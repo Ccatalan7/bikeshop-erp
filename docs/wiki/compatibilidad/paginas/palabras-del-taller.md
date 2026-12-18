@@ -27,7 +27,7 @@ casi no nombraban partes: la evidencia está en el taller.
 |---|---|---|---|
 | Pedalier | **motor** («motor sellado») | 21 | pedalier 1, eje de centro 0 |
 | Cambio trasero | **cambio** | 48 (de 160 «cambio»: 112 son «cambio de…», reemplazar) | desviador 14, descarrilador 0 |
-| Patilla del cambio | **pata de cambio**, postiza | 13 | postiza 6 |
+| Patilla del cambio | **postiza**, pata postiza | 6 | «pata de cambio» es el cambio trasero (ver abajo) |
 | Cable | **piola** | 14 | cable 0 |
 | Funda | **funda** | 2 | forro 0 |
 | Maza | **maza** | 42 | masa 1, buje 0 |
@@ -70,8 +70,17 @@ es lo que el cliente escribe.
 
 ## Trampas de palabra
 
-- **«Pata»** es tres cosas: la pata lateral, la «pata de cambio» (patilla) y el
-  largo de la jaula del cambio («pata larga»). Sola no dice cuál.
+- **«Pata»** es tres cosas: la pata lateral, la «pata de cambio» y el largo de
+  la jaula del cambio («pata larga»). Sola no dice cuál.
+- **«Pata de cambio» es el cambio trasero entero, no la postiza** (corregido el
+  2026-12-18; la medición del 2026-10-24 la había contado como patilla). En los
+  trabajos que la pidieron y cobraron algo del cambio, 10 de 13 llevaron un cambio
+  trasero (RD-TZ500, RD-TY300, RD-M310, un indexado) y 2 una rectificación de
+  postiza [Taller 2026-12-18]. El comercio chileno la usa igual: una tienda grande
+  vende el RD-TZ500 de Shimano como «pata cambio trasero» (fuentes en
+  `docs/architecture/chilean-bicycle-language.md`). La
+  pieza que une el cambio al cuadro es la **postiza** («pata postiza», «fusible
+  de cambio», patilla).
 - **«Llanta»** es el aro de metal, no el neumático.
 - **«Cambio»** solo es el cambio trasero; «manilla de cambio» es el mando, y
   «cambio de cámara» es reemplazarla: 112 de los 160 pedidos con «cambio».

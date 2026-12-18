@@ -1363,7 +1363,8 @@ encontraba nada y «29x2.25» tampoco.
   **parte** sólo la dicen el nombre y la categoría; un **atributo** (válvula,
   tubeless, uso, recargable) también la ficha técnica
   (`spec_public_facet_values_compute_internal_v1`, la misma de los filtros).
-  Una frase («pata de cambio») trae el concepto y sus palabras, salvo la que
+  Una frase («pata de cambio», que desde el 2026-12-18 es el cambio trasero y
+  no la postiza: `20261218191000`) trae el concepto y sus palabras, salvo la que
   nombra otra parte por sí sola o une: «sin cámara» hace tubeless una llanta,
   no la vuelve cámara (`20261024040000`; el dueño vio una llanta tubeless y un
   obús entre las cámaras de «camara fv»).
