@@ -13,7 +13,9 @@
   "module": "workshop",
   "title": "La garantía dice su plazo de verdad",
   "summary": "Al abrir un trabajo de garantía, el aviso decía siempre «dentro del plazo de 14 días», aunque el taller tuviera configurado otro plazo. Ahora dice los días que regían cuando se entregó la bicicleta.",
-  "items": [],
+  "items": [
+    "El aviso de un trabajo de garantía usa los días de garantía que regían cuando se entregó la bicicleta."
+  ],
   "evidence": [
     {
       "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
