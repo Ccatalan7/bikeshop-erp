@@ -2095,9 +2095,37 @@ faltan. El dato ya está en el chat que lee «Claude en los chats»: falta que l
 respuesta del proveedor ajuste lo pedido (con un toque para confirmarlo), y una prueba
 con ocho pedidos, tres confirmados y dos que llegan. Lo encontró GPT al revisar el plan
 del traspaso; leído en el código el mismo día.
+Medido el 18-dic: el pedido por chat se usó una sola vez y nunca salió; la falla espera
+a que alguien lo use, que es justo lo que hará la persona nueva.
+
+**R-118 · La demora de un proveedor toma el ingreso como llegada (2026-12-18).**
+`supplier_days_internal` usa la fecha de ingreso al ERP cuando el transporte no avisó la
+entrega. Una caja ingresada días después infla la demora típica y, con ella, la fecha que
+se le dice al cliente: es el mismo error que dio «62 días» para AliExpress. Hoy no
+distorsiona (AliExpress no tiene pedidos con eventos; Comercial Ciclo da 12 días y
+TeknoBike 2). Arreglo: medir la llegada con un hecho del día (aviso del transporte,
+recepción con caja abierta) y dejar fuera el ingreso tardío. Lo encontró GPT.
+
+**R-119 · «Cámara 29 MTB» junta todos los anchos (2026-12-18).** `stock_need_key` pone
+las cámaras 27,5 y 29 en una sola necesidad por válvula, sin ancho, y
+`job_part_key_internal` deja que el repuesto de un trabajo use cualquiera de ellas. Una
+cámara para 40–62 mm no cubre un neumático de 70 mm. Por medir contra el catálogo antes
+de cambiar la regla: la agrupación sirve para estimar la demanda; el calce se comprueba
+al asignar una unidad. Lo encontró GPT.
+
+**R-120 · El motivo «Delgado» del disco usa un mínimo fijo de 1,55 mm (2026-12-18).**
+El mínimo depende del rotor: 1,5 en Shimano, 1,55 y 1,7 en SRAM según el grosor nuevo.
+Un rotor de 2 mm con 1,6 mm no queda como peligro. Hay 6 discos medidos en total; el
+arreglo espera a que la ficha sepa el mínimo del rotor (`frenos-de-disco.md` del wiki de
+compatibilidad).
 
 ### Cerrado
 
+- 2026-12-18 · **Un peligro atrás no contaba si adelante iba primero.** Una línea de dos
+  lados junta sus motivos («Suena adelante · Frena poco atrás») y
+  `job_reason_is_safety_internal` miraba sólo el comienzo: el resultado dependía del
+  orden. Ahora mira cada motivo (`20261218111000`, prueba con los dos órdenes). En 90
+  días ninguna línea real había caído en el caso. Lo encontró GPT.
 - 2026-12-18 · **La regla única de venta no leía lo mismo que el libro.** R-111 dio por
   venta todo lo que no fuera borrador ni anulada, y así contaba la factura «enviada», que
   el disparador no asienta ni descuenta del stock (`v_non_posted`). Tres enviadas sumaban
