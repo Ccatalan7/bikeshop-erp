@@ -64,6 +64,37 @@ select is(pg_temp.tarea('sales', 'others'), 2, 'con su cuenta sin él marcado, o
 select is(pg_temp.tarea('sales', 'off_shift'), 1, 'sin nadie marcado, fuera de turno');
 select is(pg_temp.lee()#>>'{expert,name}', 'Experto', 'dice quién es quien más sabe');
 
+-- Lo que espera a que vuelva (20261218112000). 01 vuelve al día siguiente (24 a 28 h).
+-- Trabajos: A a las 5 h y B a las 6 h, mientras lo cubre 02; C a la 1 h, con él;
+-- D a las 7 h, sin presupuesto. A sale a las 7 h; B, a las 25 h, ya con él; C, a las 2 h.
+-- Chats: una espera a las 5,5 h que 02 contesta a las 6 h; otra a las 8 h que se
+-- contesta a las 25 h; otra a las 7 h, sin respuesta.
+set local session_replication_role = replica;
+insert into public.attendances (tenant_id, employee_id, check_in, check_out, status) values
+  (pg_temp.t(), pg_temp.e('01'), pg_temp.h(24), pg_temp.h(28), 'approved');
+insert into public.customers (id, tenant_id, name, is_active) values ('c0a7e000-0000-4000-8000-000000000302', pg_temp.t(), 'Cliente Mesón', true);
+insert into public.mechanic_jobs (id, tenant_id, job_number, customer_id, job_type, status, client_request, created_at, updated_at)
+select ('c0a7e000-0000-4000-8000-0000000005' || v.n)::uuid, pg_temp.t(), 'MESON-T' || v.n, 'c0a7e000-0000-4000-8000-000000000302'::uuid,
+       'service', 'ESPERANDO_APROBACION', 'Revisión de frenos', pg_temp.h(v.at), pg_temp.h(v.at)
+  from (values ('01', 5), ('02', 6), ('03', 1), ('04', 7)) v(n, at);
+insert into public.mechanic_job_quote_versions (tenant_id, job_id, version, total, document, content_hash, first_sent_at, last_sent_at, sends, source)
+select pg_temp.t(), ('c0a7e000-0000-4000-8000-0000000005' || v.n)::uuid, 1, 30000, '{}', 'h' || v.n, pg_temp.h(v.at), pg_temp.h(v.at), 1, 'envio'
+  from (values ('01', 7), ('02', 25), ('03', 2)) v(n, at);
+insert into public.conversations (id, tenant_id, type, channel, title, status, created_by, counterparty_type, last_message_at) values
+  ('c0a7e000-0000-4000-8000-000000000601', pg_temp.t(), 'support', 'whatsapp', 'Chat 1', 'active', pg_temp.u('91'), 'customer', now()),
+  ('c0a7e000-0000-4000-8000-000000000602', pg_temp.t(), 'support', 'whatsapp', 'Chat 2', 'active', pg_temp.u('91'), 'customer', now());
+insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type, message_direction, metadata, created_at)
+select ('c0a7e000-0000-4000-8000-0000000007' || v.n)::uuid, ('c0a7e000-0000-4000-8000-00000000060' || v.chat)::uuid,
+       case when v.dir = 'outbound' then pg_temp.u('93') end, pg_temp.t(), 'Hola', 'text', v.dir, '{}', pg_temp.h(v.at)
+  from (values ('01', '1', 'inbound', 5.5), ('02', '1', 'outbound', 6), ('03', '1', 'inbound', 8), ('04', '1', 'outbound', 25),
+               ('05', '2', 'inbound', 7)) v(n, chat, dir, at);
+set local session_replication_role = origin;
+
+select is(pg_temp.lee()->'cover'->'quotes', '{"total": 2, "waited": 1, "before_return": 1}'::jsonb,
+  'de los presupuestos que nacen mientras lo cubren, uno salió antes de que volviera y otro lo esperó');
+select is(pg_temp.lee()->'cover'->'replies', '{"total": 3, "waited": 1, "unanswered": 1, "before_return": 1}'::jsonb,
+  'de las esperas de chat, una se contestó antes, otra lo esperó y otra sigue sin respuesta');
+
 -- Sin quien más sabe configurado, nada se le atribuye.
 delete from public.company_settings where tenant_id = pg_temp.t() and key = 'shop_manual_teacher';
 select is(pg_temp.tarea('sales', 'expert'), 0, 'sin configurar, nada es de él');
