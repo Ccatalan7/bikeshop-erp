@@ -120,6 +120,11 @@ El árbol, el índice y `main` local son compartidos:
   `origin/main`. Se prueba antes de empujar con
   `git merge-file -p <tuyo> <base> <suyo>`, que sale con 0 si no hay choque
   (2026-12-09: los dos agregábamos justo antes de «Cerrado»).
+  Lo mismo con un commit suyo que ya está en el `main` compartido y no se ha
+  empujado: `git merge-tree --write-tree --name-only main <tu sha>` sale con
+  0 si se juntan solos. El 2026-12-18 se empujó sin mirarlo, con las dos
+  entradas del día al comienzo de «Cerrado», y hubo que juntarlas a mano en
+  un worktree aparte para que el `main` compartido avanzara sin conflicto.
 - **Si `origin/main` avanzó después de tu commit, se rehace encima, sin
   `rebase`** (2026-12-10). El hook lo niega («History rewrites are
   owner-controlled»). Se hace `git worktree add --detach <scratchpad>
