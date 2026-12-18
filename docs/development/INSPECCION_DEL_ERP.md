@@ -148,9 +148,8 @@ bash scripts/db/test_production_shape.sh --reuse supabase/tests/*.sql > <scratch
     `20260728200000_tenant_scope_google_integrations`, que nunca se desplegó
     (R-37);
   - `restore_backup_legacy_columns` (#4): su ejemplo de columna obligatoria es
-    `products.tenant_id`, que en producción acepta nulo (R-130);
-  - `restore_backup_missing_images` (#27–29): prueba la restauración en sitio,
-    que la app ya no alcanza (R-129).
+    `products.tenant_id`, que en producción acepta nulo (R-130). Pasa cuando el
+    taller sea obligatorio (el 2026-12-26, si la sombra queda limpia).
 - **Un rojo fuera de esa lista es nuevo y se mira esa noche.**
   - Si la prueba describe una regla que cambió a propósito, se corrige la
     prueba con un comentario fechado que diga qué cambió y cuándo.

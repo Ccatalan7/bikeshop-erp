@@ -2388,8 +2388,13 @@ razón. Desplegado el mismo día a las 19:42; la prueba de proveedores pasó de 
 (recuperable, guardada pero conservada como está, excluida a propósito) con una prueba que
 falle cuando nace una sin clasificar, y que la pantalla de respaldos diga qué recupera y
 qué no antes de ofrecer restaurar (compras, contabilidad e inventario se conservan).
-`restore_backup_missing_images` (#27–#29) falla por esta raíz, con o sin el cambio: la
-restauración en sitio ya no restaura su escenario. `restore_backup_legacy_columns` (#4) no:
+`restore_backup_missing_images` (#27–#29) fallaba por esta raíz: la restauración en sitio
+ya no restauraba su escenario. Su escenario pasó el mismo día a la restauración que usa la
+app, `restore_merge_missing_files` (9/9 al primer intento): un trabajo y su bici borrados
+vuelven sin la URL cuyo archivo falta, la consulta previa y la respuesta dicen qué se
+omitió, y el respaldo no cambia. La prueba vieja se retiró: probaba un camino que ni la
+app ni la llave de servicio alcanzan, y lo que importaba de ella lo prueba la nueva.
+`restore_backup_legacy_columns` (#4) no es de esta raíz:
 su ejemplo de columna obligatoria es `products.tenant_id`, y en producción esa columna
 acepta nulo (R-130). La consulta previa hace bien en no marcarla.
 
