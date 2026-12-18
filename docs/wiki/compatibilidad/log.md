@@ -94,3 +94,6 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   1,5) y la falla del motivo «Delgado», fijo en 1,55 mm, que no ve un HS2 gastado
   ([frenos de disco](paginas/frenos-de-disco.md)). Lo señaló GPT al revisar el
   presupuesto desde el diagnóstico.
+- 2026-12-18 — Lo que pide el cliente al recibir la bici se lee con el vocabulario
+  del taller (`job_request_asks_internal`): medido con todos los pedidos escritos
+  ([palabras del taller](paginas/palabras-del-taller.md)).

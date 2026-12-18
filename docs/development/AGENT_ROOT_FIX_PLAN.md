@@ -2158,6 +2158,23 @@ vocabulario del buscador; medido el mismo día. Arreglo: mover las dos frases al
 concepto del cambio, dejar «pata postiza» y «colgador» en la postiza, y cambiar
 la prueba; lo lee también la tienda, así que se prueba con sus búsquedas.
 
+**R-124 · El catálogo de servicios tiene gemelos, y los más cobrados no tienen
+perfil (2026-12-18).** Más de un tercio de los servicios nunca se cobró. Varios
+trabajos tienen dos fichas y sólo una se usa: «Mantención de maza» se cobra
+seguido y «Servicio de mazas (c/u)» nunca; «Purgado de frenos hidráulicos» se
+cobra y «Sangrado de frenos hidráulicos» casi nunca, a otro precio; «Cambio de
+piola + regulación» mucho más que los dos «Reemplazo de fundas y piolas +
+regulación». Y varios de los más cobrados no tienen perfil de servicio, así que
+no hacen sus preguntas ni los puede proponer nada que parta del perfil: «Cambio
+de piola + regulación», «Mecánica básica», «Mecánica media», «Ajuste de maza»,
+«Ajuste de dirección», «Limpieza general» y «Cambio de fundas y piolas (frenos y
+cambios)». Se vio al armar la recepción que propone el presupuesto:
+el primer lienzo ofrecía la ficha que nadie cobra. Arreglo: lo que se propone sale
+de lo que el taller cobra (uso real por sistema y lado, en `mechanic_job_items`
+por `service_product_id`), no del perfil; los usados reciben su perfil. Los
+gemelos sin uso no se tocan por ahora: los `M…` pueden estar en «Servicios» de la
+tienda, y archivarlos es una decisión de precios del dueño.
+
 ### Cerrado
 
 - 2026-12-18 · **El buscador buscaba en una copia de 2.000 filas por clase.** Cargaba en

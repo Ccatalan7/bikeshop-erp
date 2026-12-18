@@ -5,7 +5,7 @@ fuentes: []
 k: []
 claves_bici: []
 claves_producto: []
-revisado: 2026-11-27
+revisado: 2026-12-18
 ---
 
 # Palabras del taller chileno
@@ -120,6 +120,14 @@ es lo que el cliente escribe.
   servicios: centrar, enrayar, lavar, ajustar o regular, instalar) también lo
   dice la ficha técnica. El detalle del buscador está en [el catálogo del
   sitio](../../sitio-web/paginas/catalogo-y-fichas.md).
+- Lo que pide el cliente al dejar la bici («Pide») lo lee
+  `job_request_asks_internal` (migración `20261218160000`) con este mismo
+  vocabulario, para saber qué revisar y qué presupuestar desde la recepción:
+  «pata de cambio» es el cambio trasero, «cambio trasero» una pieza y «cambio
+  de…» un verbo, «motor» el pedalier, «patines» las zapatas, «freno de disco»
+  el freno y «aro 29» una medida. Medido el 2026-12-18 con todos los pedidos
+  escritos: menos de 2 de cada 100 quedan sin asunto, y ninguno nombraba una
+  pieza [Taller 2026-12-18].
 - Una palabra nueva se agrega como fila de esa tabla, no en el código. Desde
   el 2026-10-24 la tienda la agrega en el ERP, «Búsquedas» del catálogo de la
   tienda: ahí llega cada búsqueda que no encontró nada en vinabike.cl, y «Es

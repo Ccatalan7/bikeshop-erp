@@ -5532,6 +5532,22 @@ devuelve a `pending`.
     esa bici mientras el diagnóstico diga lo mismo; queda en `mechanic_job_declined_items`
     con `origin = 'sheet'`, que no es una línea y nadie más lee.
   - Prueba: `supabase/tests/what_the_diagnosis_asks.sql`.
+- **Lo que pidió el cliente, en asuntos (20261218160000).** «Pide» se escribe a mano al
+  recibir, y para preparar la revisión y el presupuesto desde ahí el ERP tiene que saber
+  qué se pidió. `job_request_asks_internal(texto)` lo lee sin IA y devuelve un asunto por
+  pieza: la clave de `job_sheet_asks_internal` cuando la hoja la tiene (`pads:brakes`,
+  `bearing:hubs`…) o una propia (`tube:tubes`, `axle:hubs`, `build:assembly`), el lado y
+  qué se pide (`change`, `service`, `review` o `full`, el diagnóstico completo).
+  - Habla como el taller (`docs/wiki/compatibilidad/paginas/palabras-del-taller.md`):
+    «pata de cambio» es el cambio trasero, «motor» el pedalier, «cambio trasero» una pieza
+    y «cambio de…» un verbo; «freno de disco» es el freno, no el disco.
+  - El lado sale de la pieza y, si no, del trozo; lo unido por «y», «,» o «más» conserva el
+    del anterior. «Revisión completa de la transmisión» revisa la transmisión; sólo sin
+    pieza nombrada es el diagnóstico completo.
+  - Medido con todos los pedidos escritos: menos de 2 de cada 100 quedan sin asunto, y
+    ninguno nombraba una pieza. Lo que no entiende no lo inventa. Interna: todavía no la
+    lee ninguna pantalla.
+  - Prueba: `supabase/tests/what_the_customer_asked.sql` (34).
 - **Ajustar un presupuesto cuando el cliente duda (20261217180000).** Con «¿se puede dejar
   algo para después?» se contestaba escribiendo el detalle a mano, se borraban las líneas
   en el formulario y se enviaba otro PDF, o nada. Ahora hay una hoja: se apaga lo que
