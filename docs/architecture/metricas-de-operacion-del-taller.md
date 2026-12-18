@@ -302,6 +302,53 @@ que se abre o se pasa el mouse, y se recuerda un minuto.
 `get_mechanic_job_time_metrics` se queda sin lector en la app nueva; se
 borra de la base cuando Mac, Windows y Android tengan esa versión.
 
+### El presupuesto en sombra (2026-12-18)
+
+Mide qué podía proponer el ERP antes de que una persona armara el presupuesto
+(`20261218200000`, `quote_shadow_week_internal`). Hay una foto por bici en tres
+momentos: al recibirla, con su primera línea y al primer envío. Las tres se
+comparan con el mismo primer presupuesto enviado.
+
+- **Diagnóstico independiente / simultáneo / sin diagnóstico:** si la hoja
+  decía algo de alguna pieza en una transacción **anterior** a la primera
+  línea, si se escribió junto con las líneas (el servicio guiado la llena al
+  configurar el servicio) o si no había nada.
+- **Propuestas, decisiones, resueltas, sobrantes:** lo que piden la hoja y el
+  cliente con las reglas de «Hoy». «Revisar» o el diagnóstico completo es una
+  decisión, no una línea. Una propuesta está resuelta si el presupuesto la
+  trae, según las mismas reglas.
+- **Líneas, anticipadas, por decisión, faltaron, pesos que faltaron:** cada
+  línea del presupuesto con parte conocida, si alguna propuesta de la misma
+  parte y tipo la anticipaba, o sólo una decisión de esa parte. Frenos y
+  neumáticos se cuentan aparte. Las líneas sin parte («Mecánica básica») van
+  como no clasificadas.
+- **Con evidencia:** líneas cuya parte estaba pedida o mirada en la hoja de
+  ese momento. En la foto de la primera línea es el indicador adelantado: qué
+  parte de lo que se cobró tenía algo anotado antes de escribir líneas.
+
+Línea base medida a mano el 18-dic, con 32 presupuestos enviados desde el
+8-nov y la hoja actual (la foto real parte ese día):
+- La hoja y lo pedido anticipan el 39 % de lo presupuestado, y el 57 % de lo
+  que proponen se presupuesta.
+- De lo que faltó, el 4 % estaba anotado y la regla no lo leyó, el 10 %
+  apareció al configurar el servicio y el 86 % no estaba en ningún lado.
+- Lo que más faltó fue la limpieza, el centrado y la regulación, junto con la
+  cadena y los piñones. Son observaciones que no se anotan: sucia, desviada,
+  frena poco, gastada.
+- La costumbre no las explica. Por tipo de pedido, ningún servicio pasa del
+  57 % de los trabajos (frenos en un pedido completo); la limpieza llega al
+  41 %.
+- Si esas observaciones se hubieran anotado, las reglas de hoy proponen todas
+  las omisiones (68 contando cada lado), sin agregar ninguna línea de más.
+  Para eso cada bici necesitaba en promedio 2,3 observaciones, con un máximo
+  de 5, y 24 de los 32 trabajos necesitaban alguna.
+- Seis preguntas cubren el 96 %: ruedas (16), frenos (15), transmisión sucia
+  (12), cadena medida (10), piñones (6) y cambios (6). Neumáticos y mazas
+  suman 3. Es el contenido de la revisión rápida antes de la primera línea.
+
+La cifra que importa sigue siendo cuántos presupuestos salen sin la persona
+que los arma. Ésta dice dónde se pierde lo que haría falta para eso.
+
 ## 3. Conceptos de gestión de operaciones que se usan aquí
 
 - **Tiempo de entrega al cliente** (*lead time*): de la recepción a «lista
@@ -525,3 +572,8 @@ hora parte el 22 de julio, y lo anterior va a «Sin hora» (`business_cut_intern
   la etapa; y en la sección, la cifra de las tarjetas se cortaba a la mitad
   de su texto. Corregidas, cada una con su prueba. Con datos de ese día,
   PG-00414 lleva 701 horas de taller esperando que la retiren.
+- 2026-12-18 · El presupuesto en sombra (`20261218200000`, sección 2): las
+  tres fotos de cada bici recibida desde ese día y su comparación con el
+  primer presupuesto enviado. Revisado con GPT antes de construirlo: separar
+  la decisión de la línea, congelar las entradas y las líneas reales, contar
+  los fallos y elegir la hoja de una transacción anterior. Nada se muestra.

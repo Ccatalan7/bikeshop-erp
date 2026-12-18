@@ -5545,9 +5545,42 @@ devuelve a `pending`.
     del anterior. «Revisión completa de la transmisión» revisa la transmisión; sólo sin
     pieza nombrada es el diagnóstico completo.
   - Medido con todos los pedidos escritos: menos de 2 de cada 100 quedan sin asunto, y
-    ninguno nombraba una pieza. Lo que no entiende no lo inventa. Interna: todavía no la
-    lee ninguna pantalla.
+    ninguno nombraba una pieza. Lo que no entiende no lo inventa.
   - Prueba: `supabase/tests/what_the_customer_asked.sql` (34).
+- **Lo pedido que ninguna línea resuelve, a la vista (20261218170000 y 20261218190000).**
+  `job_request_gaps_internal` compara los asuntos de «Pide» con las líneas, igual que la
+  hoja: un cambio lo resuelve la pieza o una línea que la cambia en su lado; una mantención
+  o revisión, cualquier línea de esa pieza o una mantención completa (una revisión, además,
+  la hoja que ya miró esa pieza); el diagnóstico completo, cualquier servicio.
+  - Sale donde ya salen los vacíos de la hoja: en el formulario, con sus opciones y «No
+    hace falta»; en «Hoy» y el asistente; y en lo que la bici se llevó sin hacer, contado
+    desde el 18-dic para no cargarle a nadie lo de antes. Si la hoja dice algo de la misma
+    pieza, el aviso es el de la hoja.
+  - Avisa y no frena nada. Interruptor sin publicar la app: `company_settings`
+    `request_gaps` = `off` (`job_request_gaps_on_internal`).
+  - Pruebas: `supabase/tests/what_was_asked_and_no_line_has.sql` y
+    `supabase/tests/what_was_asked_shows_up.sql`.
+- **El presupuesto en sombra: el instrumento (20261218200000).** Antes de que el ERP
+  proponga un presupuesto se mide qué podía saber y cuándo. Para cada bici recibida desde
+  el 18-dic guarda lo que habría propuesto en tres momentos, con las entradas congeladas
+  (`job_quote_proposals`):
+  - `reception`, al insertarse la bici (también sin pedido);
+  - `before_lines`, con su primera línea, con la hoja de **antes** de esa transacción
+    (`job_diagnosis_snapshots`, una foto por transacción mientras no tiene líneas, porque
+    `save_mechanic_job_lines_v1` escribe las bicis antes que las líneas) y si el
+    diagnóstico fue independiente, simultáneo o no hubo;
+  - `first_send`, con la primera versión enviada (`version = 1`, origen `envio`). Las
+    líneas reales quedan congeladas en `job_quote_first_sends`.
+  - La propuesta son las reglas de vacíos con las líneas vacías. Revisar o el diagnóstico
+    completo es una decisión, no una línea. La acción de un servicio del que sólo se sabe
+    la parte queda indeterminada.
+  - `quote_shadow_week_internal` compara las tres fotos con el mismo primer presupuesto:
+    lo resuelto, lo que sobró, lo anticipado, lo que faltó en pesos, frenos y neumáticos
+    aparte, y cuántas líneas tenían evidencia anotada antes de la primera.
+  - Nunca impide guardar ni enviar: un error queda en `job_quote_capture_failures`.
+    Interruptor: `company_settings` `quote_shadow` = `off`. La recuperación de un trabajo
+    no lo dispara (cláusula de R-31). Todo es interno, sin pantalla.
+  - Prueba: `supabase/tests/the_quote_in_shadow.sql`.
 - **Ajustar un presupuesto cuando el cliente duda (20261217180000).** Con «¿se puede dejar
   algo para después?» se contestaba escribiendo el detalle a mano, se borraban las líneas
   en el formulario y se enviaba otro PDF, o nada. Ahora hay una hoja: se apaga lo que
