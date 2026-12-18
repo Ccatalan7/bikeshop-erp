@@ -212,6 +212,35 @@ usarse. Son cuatro capas, de la más barata a la más cara:
 Lo que se dice de palabra o por teléfono, y lo que pasa en el piso sin que nadie
 lo anote, no lo ve nadie más que quien estuvo. Ahí la lista pregunta, no supone.
 
+**Corrección del 2026-12-18 (20261218180000).** El dueño encontró en «Hoy» unos
+audios por escuchar y responder que el mecánico ya había respondido: «no sé si
+están descartando las cosas que se están realizando paralelamente». Ese día, la
+mitad de los pendientes escritos ya estaban hechos o ya no correspondían, y
+ninguno se iba a ir solo. Desde ahí:
+
+- **También se cierra lo que anotó una persona.** Hasta el 16-dic sólo se cerraba
+  lo que había dejado Claude, y lo demás se miraba una y otra vez. Ahora se
+  cierra si cumple cuatro condiciones:
+  - Claude lo vio hecho con un dato que tiene hora;
+  - sigue pendiente (no en curso ni detenido);
+  - nadie lo cambió desde que se miró;
+  - nunca fue reabierto.
+  Se reabre desde «Hoy» como lo demás.
+- **Lo reabierto no se vuelve a cerrar.** Una persona puede reabrir desde «Hoy» o
+  desde la tarea; después de eso, ninguna regla ni revisión lo cierra.
+- **Un trabajo sobre la bici deja de corresponder al entregarla.** Mirar el freno
+  antes de entregar o sumar una pieza al trabajo se descarta; no se da por
+  hecho. Lo que el diagnóstico pedía sigue en la historia de la bici, para la
+  próxima visita. Preguntar, avisar, cobrar o corregir la ficha siguen.
+- **«Escuchar los audios y responderle» se cierra con la respuesta.** Un detalle
+  que duda («ver si es un reclamo») no lo vuelve reclamo; lo que dice el cliente
+  sí cuenta.
+- **Nada se cierra sólo por viejo.** Diez mensajes sobre otra cosa no contestan
+  la pregunta pendiente.
+
+Lo que falta para que esté al día sin gastar de más está en el registro de raíz
+(R-125): qué dato cierra cada pendiente y los audios sin transcribir.
+
 Cada lectura tiene su examen, con casos reales y su respuesta correcta —la de lo
 pendiente (`agent_open_cases`) y la de los chats (`chat_review_cases`)—: no se cambia
 la instrucción ni el modelo sin correrlo.

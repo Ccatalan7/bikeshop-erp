@@ -2175,8 +2175,48 @@ por `service_product_id`), no del perfil; los usados reciben su perfil. Los
 gemelos sin uso no se tocan por ahora: los `M…` pueden estar en «Servicios» de la
 tienda, y archivarlos es una decisión de precios del dueño.
 
+**R-125 · Un pendiente no sabe qué dato lo cierra, y por eso se vuelve a mirar
+entero (2026-12-18).** La revisión con IA de lo pendiente (`agent_open_checks`)
+se dispara por cliente: cualquier mensaje o cambio de ese cliente manda todos
+sus pendientes otra vez. Ese día, dos tareas que ya no podían cambiar llevaban
+quince revisiones, todas «sigue». Y la prueba que deja la revisión es texto con
+una hora, no un dato que el servidor pueda comprobar. Por eso lo que anotó una
+persona sólo se cierra con un dato con hora (20261218180000). GPT, al revisar
+ese arreglo, propuso tres cosas:
+- que cada pendiente guarde, al nacer, qué hecho lo cierra (una compra, una
+  línea, un mensaje, la entrega, un pago) y la huella de lo último que se miró;
+- que se revise sólo cuando cambia ese hecho, sin dejar de juntar los
+  pendientes de un mismo cliente en una sola llamada;
+- que la revisión devuelva el identificador del hecho y que la base compruebe
+  que existe y sigue vigente.
+
+Los audios del cliente entran como «[audio]» sin transcribir: ni la regla ni la
+revisión saben qué dijeron, y una tarea de contestarlos se cierra porque el
+taller escribió después, sin saber si contestó eso. Arreglo pendiente:
+- transcribir una sola vez, y sólo los audios de una conversación con algo
+  abierto;
+- guardar la transcripción por mensaje;
+- elegir el proveedor midiendo costo y calidad con audios reales.
+
+Lo viejo que sigue abierto (una propuesta de hace dos semanas) no se cierra por
+viejo: va a un grupo aparte en «Hoy», con lienzo primero.
+
 ### Cerrado
 
+- 2026-12-18 · **«Hoy» no descartaba lo que se hizo por otro lado.** La mitad de los
+  pendientes escritos ya estaban hechos o no correspondían, por tres causas:
+  - la revisión con IA no cerraba lo que anotó una persona aunque lo viera hecho;
+  - lo que era para antes de entregar seguía después de entregar;
+  - «escuchar los audios y responderle» esperaba a una persona porque el detalle
+    dudaba si era un reclamo.
+
+  → `20261218180000`: se cierra con su dato también lo de una persona (pendiente,
+  sin cambios desde que se miró, nunca reabierto). El trabajo sobre una bici
+  entregada se descarta, y lo que pedía el diagnóstico queda en su historia. Lo
+  reabierto no lo vuelve a cerrar ninguna regla. Revisado con GPT antes de
+  desplegar: sacó el cierre por antigüedad, exigió que el trabajo nombre la bici y
+  no la plata, y pidió la protección de lo reabierto y de lo editado. Prueba:
+  `supabase/tests/what_was_done_elsewhere_leaves_today.sql`. Lo que falta, en R-125.
 - 2026-12-18 · **El buscador buscaba en una copia de 2.000 filas por clase.** Cargaba en
   la app hasta el `max_rows` de PostgREST por clase y buscaba ahí: lo de más no existía,
   lo nuevo no aparecía hasta recargar, y no sabía que los gastos de una persona son de

@@ -246,8 +246,10 @@ select is(pg_temp.answer(pg_temp.ticket('customer:' || pg_temp.id(1, 4), 'on'), 
      jsonb_build_object('id', pg_temp.id(9, 14), 'estado', 'hecho', 'prueba', 'Firmó', 'cuando', pg_temp.stamp(now() - interval '1 hour'), 'falta', ''),
      jsonb_build_object('id', pg_temp.id(9, 15), 'estado', 'hecho', 'prueba', 'De otro taller', 'cuando', pg_temp.stamp(now() - interval '1 hour'), 'falta', ''),
      jsonb_build_object('id', pg_temp.id(9, 1), 'estado', 'hecho', 'prueba', 'De otro cliente', 'cuando', pg_temp.stamp(now() - interval '1 hour'), 'falta', '')))->>'seen', '1', 'sólo cuenta lo que se le preguntó');
-select is((select status from public.smart_tasks where id = pg_temp.id(9, 14)), 'pending', 'lo que anotó una persona no lo cierra Claude');
-select is((select verdict from public.agent_open_verdicts where item_id = pg_temp.id(9, 14)), 'done', 'pero queda visto');
+-- Desde el 2026-12-18 (20261218180000) también se cierra lo que anotó una persona, con
+-- su prueba, y se reabre igual que lo demás.
+select is((select status from public.smart_tasks where id = pg_temp.id(9, 14)), 'completed', 'lo que anotó una persona también se cierra');
+select is((select verdict || ':' || (applied_at is not null)::text from public.agent_open_verdicts where item_id = pg_temp.id(9, 14)), 'done:true', 'con lo que se vio');
 
 -- ---------------------------------------------------------------------------
 -- Volver a abrir
