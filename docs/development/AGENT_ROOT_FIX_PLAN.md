@@ -2200,6 +2200,14 @@ Además:
   media hora.
 - Un veredicto en sombra ya no cambia lo que ve el taller.
 
+GPT revisó lo desplegado y encontró dos pendientes que nunca se iban a volver a
+mirar: una tarea suelta que nombra una bici y un trabajo que terminó antes de
+dejar la tarea. → `20261218186000`:
+- la tarea suelta busca su trabajo por el nombre de la bici;
+- un trabajo terminado, entregado o cancelado cuenta con su estado de hoy;
+- las compras salen de las líneas de la factura (`purchase_invoice_lines`);
+- un veredicto no se aplica si los hechos cambiaron mientras Claude contestaba.
+
 **Lo que sigue**, revisado con GPT antes de construir:
 1. **Que la prueba sea un dato con referencia.**
    - Claude recibe los hechos con referencias cortas y contesta con ellas, no
@@ -2215,21 +2223,28 @@ Además:
    «avisar cuando llegue el eje»: la vuelve urgente.
 3. **Que la lectura del chat diga, al dejar la propuesta, qué dato la cerrará.**
 
-**Los audios del cliente** entran como «[audio]» sin transcribir: ni la regla ni la
-revisión saben qué dijeron. Medido el 18-dic: unos 3 a 4 minutos al mes.
-- Proveedor elegido: OpenAI `gpt-transcribe`, a US$0,0045 por minuto. Lee OGG y
-  MP4, y su servicio de transcripción no guarda registros ni estado (página
-  oficial de datos de OpenAI).
-  - Claude no acepta audio.
-  - El plan gratis de Gemini usa los datos para mejorar sus productos.
-- Falta la llave, que crea el dueño.
-- Correcciones de GPT al diseño:
-  - el disparo va cuando el adjunto queda guardado (`messaging_attachments`), no
-    al insertar el mensaje;
-  - una transcripción que llega tarde despierta las dos lecturas;
-  - tres intentos;
-  - una transcripción no autoriza sola un presupuesto, un precio ni nada
-    irreversible.
+**Los audios del cliente (`20261218187000`, apagado hasta la llave).** Entraban
+como «Audio recibido»: ni la regla ni la revisión sabían qué dijo el cliente.
+Medido el 18-dic: unos 3 a 4 minutos al mes.
+- Cuando el archivo de un audio entrante queda guardado (`messaging_attachments`
+  en 'attached', no al insertar el mensaje, que llega antes), la base lo manda a
+  transcribir con un boleto de un solo uso a la función `message-transcribe`.
+- El proveedor es OpenAI `gpt-transcribe`, a US$0,0045 por minuto. Lee OGG y MP4,
+  y su servicio de transcripción no guarda registros ni estado (página oficial de
+  datos de OpenAI). Claude no acepta audio, y el plan gratis de Gemini usa los
+  datos para mejorar sus productos.
+- Tres intentos: al tiro, a los 5 y a los 30 minutos. AAC no lo lee y queda
+  anotado sin intentarlo.
+- La lectura del chat espera hasta tres minutos un audio que se está
+  transcribiendo. Lo pendiente de esa conversación se mueve una sola vez, cuando
+  aparece el texto.
+- Los tres que leen el chat (la lectura, la revisión de lo pendiente y el
+  contestador fuera de horario) saben que es automática: puede equivocarse en una
+  negación, un monto o una medida, y no autoriza sola un presupuesto, un precio ni
+  nada irreversible.
+- Falta: la llave `OPENAI_API_KEY` como secreto de las funciones (la crea el
+  dueño), probar con los audios reales y prender
+  `company_settings.audio_transcripts_mode`.
 
 Lo viejo que sigue abierto (una propuesta de hace dos semanas) no se cierra por
 viejo: va a un grupo aparte en «Hoy», con lienzo primero.

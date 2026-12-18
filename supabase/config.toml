@@ -594,6 +594,13 @@ verify_jwt = false
 # copy comes from that redeem and never from the request.
 verify_jwt = false
 
+[functions.message-transcribe]
+# Started by the database when a customer's audio is stored (20261218187000),
+# which cannot attach a Supabase JWT. Its DB-generated, hashed, single-use
+# ticket is redeemed by a service-only RPC; the file to transcribe comes from
+# that redeem and never from the request.
+verify_jwt = false
+
 [functions.meta-send]
 # Staff JWT is gateway-verified and independently resolved before a durable
 # service-only send receipt is created.
