@@ -2481,6 +2481,46 @@ NULL` en las 27 por lotes, fuera de horario, con `nowait` y reintentos. Si no, c
 dice qué camino escribió sin taller, y ése se arregla primero. Las 10 vacías y las tres
 funciones de asientos rotas van en otro bloque.
 
+**R-132 · La ficha de producto de la tienda es lo que más pesa en la base (2026-12-18).**
+`pg_stat_statements`, acumulado desde el 2026-12-04 (14 días y medio):
+
+| Función | Llamadas | ms por llamada | Bloques por llamada | Segundos en total |
+|---|---|---|---|---|
+| `get_public_product_page_v2` (la ficha) | 52.636 | 87,5 | 9.118 | 4.605 |
+| `run_due_work_v1` (la pasada de cada minuto) | 20.806 | 98,5 | 3.358 | 2.049 |
+| `agent_today_v1` («Hoy» del asistente) | 1.706 | 555 | 30.148 | 948 |
+| `mail_counts_v2` (el número de «Correo») | 10.901 | 74 | 2.876 | 809 |
+| `get_public_product_facets_v2` (filtros de categoría) | 10.794 | 74 | 7.084 | 800 |
+| `get_income_expense_timeseries` (gráfico de Inicio) | 1.679 | 335 | 12.548 | 563 |
+
+La revisión del 2026-12-13 ya la vio arriba (18,8 % del tiempo) y no se abrió arreglo.
+
+La ficha, medida por partes en un producto real con relacionados: 116 ms y 14.813
+bloques.
+- **Los relacionados (`get_public_related_v2`) son la mitad:** 45 ms y 7.775 bloques
+  para elegir 9. Puntúan, en cada visita, a los 502 productos ofrecidos contra el de la
+  página.
+- **Dentro de eso:**
+  - calcular para cada uno la talla, el ancho de cadena y si es de niños a partir del
+    nombre: 12,7 ms y 1.863 bloques, contra 377 sin esas tres funciones;
+  - la lista publicada de los 61 mejores: 10,6 ms;
+  - sus fichas técnicas: 10,3 ms.
+- **El resto de la ficha:** las fichas técnicas del producto (12,7 ms), el producto
+  (6 ms) y lo que va con él (4,9 ms).
+
+Raíz: trabajo por visita que sólo cambia cuando cambia el catálogo. El mismo código ya lo
+reconoce para otros rasgos («worked out once per change, not once per visit», con el
+documento de búsqueda de cada producto).
+- El arreglo es guardar talla, ancho de cadena y niño en `catalog_search_documents` al
+  cambiar el producto, como sus medidas.
+- Después, medir si conviene que los relacionados de cada producto se calculen al
+  cambiar el catálogo y no en cada visita: la mayoría de las visitas son rastreadores,
+  unas 3.600 al día.
+- Va con GPT antes de construir, con las pruebas de los relacionados y sin cambiar ni
+  una posición de la lista.
+
+Las otras cinco filas de la tabla se miden igual, por partes, antes de proponer nada.
+
 ### Cerrado
 
 - 2026-12-18 · **Un cambio subía sin su registro de versión y frenaba la siguiente
