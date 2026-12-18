@@ -82,6 +82,7 @@ class GlobalSearchResultRow extends StatefulWidget {
     required this.isHighlighted,
     required this.onTap,
     this.previews,
+    this.onHover,
   });
 
   final GlobalSearchEntry entry;
@@ -90,6 +91,10 @@ class GlobalSearchResultRow extends StatefulWidget {
   final Duration transition;
   final bool isHighlighted;
   final VoidCallback onTap;
+
+  /// El mouse pasó por encima: la fila pasa a ser la que abre Enter, como en
+  /// cualquier lista de opciones.
+  final VoidCallback? onHover;
 
   /// Quién resuelve la miniatura de un archivo recibido. `null` en pruebas y
   /// en superficies que no la necesitan: la fila cae al icono.
@@ -120,12 +125,16 @@ class GlobalSearchResultRowState extends State<GlobalSearchResultRow> {
             : Colors.transparent;
 
     final subtitle = entry.subtitle;
+    final emphasis = entry.emphasis;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
+        onEnter: (_) {
+          setState(() => _hovered = true);
+          widget.onHover?.call();
+        },
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           onTap: widget.onTap,
@@ -167,9 +176,32 @@ class GlobalSearchResultRowState extends State<GlobalSearchResultRow> {
                           color: theme.colorScheme.onSurface,
                         ),
                       ),
-                      if (subtitle != null && subtitle.isNotEmpty)
-                        Text(
-                          subtitle,
+                      if ((subtitle != null && subtitle.isNotEmpty) ||
+                          emphasis != null)
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              // La plata va primero y con más peso: es lo que
+                              // se busca con la vista en una lista de gastos.
+                              if (emphasis != null)
+                                TextSpan(
+                                  text: emphasis,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              if (emphasis != null &&
+                                  subtitle != null &&
+                                  subtitle.isNotEmpty)
+                                const TextSpan(text: ' · '),
+                              if (subtitle != null && subtitle.isNotEmpty)
+                                TextSpan(text: subtitle),
+                            ],
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -198,6 +230,8 @@ class GlobalSearchResultRowState extends State<GlobalSearchResultRow> {
   }
 }
 
+/// «12 más en gastos»: abre el grupo entero. Se recorre con el teclado como
+/// cualquier fila y se abre con Enter.
 class GlobalSearchMoreRow extends StatelessWidget {
   const GlobalSearchMoreRow({
     super.key,
@@ -205,34 +239,61 @@ class GlobalSearchMoreRow extends StatelessWidget {
     required this.height,
     required this.radius,
     required this.onTap,
+    this.isHighlighted = false,
   });
 
   final String label;
   final double height;
   final double radius;
   final VoidCallback onTap;
+  final bool isHighlighted;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final roles = VinabikeThemeRoles.maybeOf(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(radius),
-        child: SizedBox(
-          height: height - 10,
-          child: Row(
-            children: [
-              const SizedBox(width: 36),
-              Text(
-                label,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(radius),
+          child: AnimatedContainer(
+            duration: kGlobalSearchFast,
+            curve: kGlobalSearchCurve,
+            height: height - 8,
+            decoration: BoxDecoration(
+              color: isHighlighted
+                  ? roles?.selectionContainer ??
+                      theme.colorScheme.primaryContainer
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(
+                color: isHighlighted
+                    ? roles?.accentBorder ?? theme.colorScheme.primary
+                    : Colors.transparent,
               ),
-            ],
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 44),
+                Text(
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.expand_more_rounded,
+                  size: 16,
+                  color: theme.colorScheme.primary,
+                ),
+              ],
+            ),
           ),
         ),
       ),

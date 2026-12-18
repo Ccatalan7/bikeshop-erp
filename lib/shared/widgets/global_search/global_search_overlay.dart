@@ -4,14 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../services/current_user_profile_service.dart';
 import '../../services/global_search/global_search_commands.dart';
 import '../../services/global_search/global_search_controller.dart';
+import '../../services/global_search/global_search_engine.dart';
 import '../../services/global_search/global_search_entry.dart';
 import '../../services/global_search/global_search_previews.dart';
 import '../../services/global_search/global_search_index.dart';
 import '../../services/global_search/global_search_menu_source.dart';
+import '../../services/query_performance_service.dart';
 import '../../services/right_toolbar_service.dart';
+import '../../services/tenant_service.dart';
+import '../toolbar_tool_presentation.dart';
 import '../../services/workspace_manager.dart';
 import '../../themes/vinabike_theme_roles.dart';
 import '../../utils/internal_chat_link.dart';
@@ -252,15 +258,93 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
   }
 
+  /// Quien contesta los registros. Se suelta al cerrar.
+  GlobalSearchRecords? _records;
+
+  /// Se apretó Enter mientras llegaba la respuesta de lo escrito: se abre lo
+  /// de arriba apenas llegue, nunca lo de la consulta anterior.
+  bool _enterQueued = false;
+  Timer? _enterFallback;
+
   Future<void> _bootstrap() async {
     if (!mounted) return;
-    final index = context.read<GlobalSearchIndex>();
-    final scope = index.authorityScope;
-    await _controller.loadUsage(
-      userId: scope?.userId,
-      tenantId: scope?.tenantId,
-    );
-    await index.ensureLoaded();
+    final records = context.read<GlobalSearchRecords>();
+    _records = records;
+    records.addListener(_onRecordsChanged);
+    if (_controller.hasActionableQuery) records.search(_searchText);
+    String? userId;
+    String? tenantId;
+    try {
+      userId = Supabase.instance.client.auth.currentUser?.id;
+      tenantId = await TenantService().getTenantId();
+    } catch (_) {
+      // Sin sesión no hay costumbre que cargar; la búsqueda dirá lo suyo.
+    }
+    if (!mounted) return;
+    await _controller.loadUsage(userId: userId, tenantId: tenantId);
+  }
+
+  void _onRecordsChanged() {
+    final records = _records;
+    if (records == null || !mounted) return;
+    final answer = records.answer;
+    if (answer != null && answer.text == _searchText.trim()) {
+      _controller.applyAnswer(answer);
+      if (_enterQueued) _openQueued();
+    } else if (!records.isLoading && records.lastError != null) {
+      _controller.answerFailed();
+      if (_enterQueued) _openQueued();
+    }
+  }
+
+  void _openQueued() {
+    _enterQueued = false;
+    _enterFallback?.cancel();
+    final target = _controller.primaryTarget;
+    if (target != null) _openResult(target.entry);
+  }
+
+  /// Enter: abre lo de arriba si es de lo escrito; si la respuesta todavía
+  /// viene, espera por ella (hasta 2 s) en vez de abrir lo de antes.
+  void _submit() {
+    final row = _controller.highlightedRow;
+    if (row != null && row.isMore) {
+      unawaited(_expand(row.moreOf!));
+      return;
+    }
+    if (_controller.canOpenNow) {
+      final target = _controller.primaryTarget;
+      if (target != null) _openResult(target.entry);
+      return;
+    }
+    _enterQueued = true;
+    _enterFallback?.cancel();
+    _enterFallback = Timer(const Duration(seconds: 2), () {
+      if (mounted && _enterQueued) _openQueued();
+    });
+  }
+
+  /// Abre un grupo entero: trae del servidor las filas que faltan.
+  Future<void> _expand(GlobalSearchKind kind) async {
+    final records = _records;
+    final text = _searchText.trim();
+    if (records == null || globalSearchServerKind(kind) == null) {
+      _controller.expandGroup(kind);
+      return;
+    }
+    try {
+      final answer = await records.fetch(text, limit: 60, onlyKind: kind);
+      if (!mounted || _searchText.trim() != text) return;
+      _controller.expandGroup(
+        kind,
+        more: <GlobalSearchEntry>[
+          for (final entry in answer.entries)
+            if (entry.kind == kind) entry,
+        ],
+      );
+    } catch (_) {
+      if (mounted) _controller.expandGroup(kind);
+    }
   }
 
   /// Publica el índice recién compuesto **después** del frame.
@@ -307,6 +391,8 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
 
   void _onTextChanged() {
     _controller.updateText(_searchText);
+    _enterQueued = false;
+    _records?.search(_searchText);
     // Las acciones no pasan por el índice: entrar al modo «/», salir de él o
     // cambiar la acción escrita no lo hace avisar —de «» a «/» el índice
     // sigue recibiendo «»—, así que el panel se repinta desde acá. Sin esto,
@@ -361,6 +447,9 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
 
   @override
   void dispose() {
+    _enterFallback?.cancel();
+    _records?.removeListener(_onRecordsChanged);
+    _records?.cancel();
     widget.sharedText?.removeListener(_adoptBufferedKeys);
     _controller.removeListener(_onControllerChanged);
     _text.removeListener(_onTextChanged);
@@ -388,9 +477,21 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     // panel; se captura antes de cerrar porque después este `context` ya no
     // sirve.
     final rootContext = Navigator.of(context, rootNavigator: true).context;
+    final workspaces = context.read<WorkspaceManager>();
+    final toolbar = context.read<RightToolbarService>();
     _close();
+    _navigateTo(entry, rootContext, workspaces, toolbar);
+    // Se aprende después de abrir: un clic que no llegó a ninguna parte no
+    // enseña nada.
     unawaited(_controller.recordOpened(entry));
+  }
 
+  void _navigateTo(
+    GlobalSearchEntry entry,
+    BuildContext rootContext,
+    WorkspaceManager workspaces,
+    RightToolbarService toolbar,
+  ) {
     final attachment = entry.attachment;
     if (attachment != null) {
       unawaited(_previewAttachment(rootContext, attachment));
@@ -401,7 +502,6 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     // catálogo no debería costar la pantalla en la que uno estaba.
     final browserUrl = entry.browserUrl;
     if (browserUrl != null) {
-      final workspaces = context.read<WorkspaceManager>();
       if (workspaces.openBrowserWorkspace(browserUrl) == null) {
         // El techo de espacios se dice, no se descubre fallando.
         ScaffoldMessenger.maybeOf(rootContext)?.showSnackBar(
@@ -418,7 +518,6 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
 
     final tool = entry.toolbarTool;
     if (tool != null) {
-      final toolbar = context.read<RightToolbarService>();
       // Un hilo se abre **dentro** de su bandeja, ya seleccionado. Abrir la
       // bandeja y dejar al operador buscándolo otra vez es devolverle el
       // trabajo que acababa de hacer.
@@ -433,7 +532,6 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       }
       return;
     }
-    final workspaces = context.read<WorkspaceManager>();
     // El módulo de Mensajería, pedido por su nombre en el menú, es la página;
     // los chats que se encuentran se abren en la barra (arriba).
     workspaces.navigateActiveWorkspace(
@@ -453,12 +551,13 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       showReceivedAttachment(hostContext, attachment);
 
   /// Lo que no se encontró, se pregunta. El asistente sí puede razonar sobre
-  /// una frase; el buscador contesta por identidad y nunca inventa.
+  /// una frase; el buscador contesta por identidad y nunca inventa. Lo escrito
+  /// queda en la caja del asistente, sin mandarse.
   void _askAssistant() {
     final text = _controller.text.trim();
+    final toolbar = context.read<RightToolbarService>();
     _close();
-    context.read<RightToolbarService>().openAssistant();
-    debugPrint('[global-search] se abrió el asistente tras «$text».');
+    toolbar.openAssistant(draft: text);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -499,8 +598,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
         return KeyEventResult.handled;
       case LogicalKeyboardKey.enter:
       case LogicalKeyboardKey.numpadEnter:
-        final target = _controller.primaryTarget;
-        if (target != null) _openResult(target.entry);
+        _submit();
         return KeyEventResult.handled;
       case LogicalKeyboardKey.escape:
         _close();
@@ -525,17 +623,26 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     final media = MediaQuery.of(context);
     final isCompact = media.size.width < ResponsiveBreakpoints.desktopMin;
 
-    final index = context.watch<GlobalSearchIndex>();
-    _publishEntries(<GlobalSearchEntry>[
-      ...buildGlobalSearchMenuEntries(
+    final profile = context.watch<CurrentUserProfileService?>();
+    final toolbar = context.watch<RightToolbarService>();
+    final canManageHr = profile != null &&
+        !profile.isLoading &&
+        profile.loadIssue == null &&
+        profile.profile?.canManageUsers == true;
+    _publishEntries(
+      buildGlobalSearchMenuEntries(
         modules: resolveOrderedAppModules(context),
         fixedModules: resolveFixedAppModules(
           context,
           currentLocation: _currentLocation(),
         ),
+        visibleTools: resolveVisibleToolbarTools(
+          canManageHr: canManageHr,
+          performanceEnabled: QueryPerformanceService.isEnabled,
+          performancePinned: toolbar.isGaugePinned,
+        ).toSet(),
       ),
-      ...index.records,
-    ]);
+    );
 
     final panel = _buildPanel(context, isCompact: isCompact);
 
@@ -589,13 +696,27 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildField(context),
-                    Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: roles?.hairline ?? theme.dividerColor),
+                    _buildField(context, isCompact: isCompact),
+                    // Mientras el servidor contesta, una línea fina bajo el
+                    // campo: lo de abajo puede cambiar todavía.
+                    SizedBox(
+                      height: 2,
+                      child: _controller.isWaiting &&
+                              _commandInput == null &&
+                              _controller.hasActionableQuery
+                          ? LinearProgressIndicator(
+                              minHeight: 2,
+                              backgroundColor:
+                                  roles?.hairline ?? theme.dividerColor,
+                            )
+                          : Divider(
+                              height: 2,
+                              thickness: 1,
+                              color: roles?.hairline ?? theme.dividerColor,
+                            ),
+                    ),
                     Flexible(child: _buildBody(context)),
-                    _buildFooter(context),
+                    _buildFooter(context, isCompact: isCompact),
                   ],
                 ),
         ),
@@ -628,7 +749,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     );
   }
 
-  Widget _buildField(BuildContext context) {
+  Widget _buildField(BuildContext context, {required bool isCompact}) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.maybeOf(context);
 
@@ -636,8 +757,18 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       height: _rowHeight + 8,
       child: Row(
         children: [
-          const SizedBox(width: 14),
-          AnimatedSwitcher(
+          // En el teléfono el panel es la pantalla: se vuelve con una flecha,
+          // no con Esc.
+          if (isCompact)
+            IconButton(
+              key: const ValueKey('global-search-back'),
+              tooltip: 'Volver',
+              onPressed: _close,
+              icon: const Icon(Icons.arrow_back_rounded),
+            )
+          else ...[
+            const SizedBox(width: 14),
+            AnimatedSwitcher(
             duration: _fast,
             child: Icon(
               _commandInput == null ? Icons.search_rounded : Icons.bolt_rounded,
@@ -648,7 +779,8 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
                   : theme.colorScheme.primary,
             ),
           ),
-          const SizedBox(width: 10),
+          ],
+          SizedBox(width: isCompact ? 2 : 10),
           Expanded(
             child: TextField(
               key: const ValueKey('global-search-field'),
@@ -674,8 +806,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
                   _submitCommand();
                   return;
                 }
-                final target = _controller.primaryTarget;
-                if (target != null) _openResult(target.entry);
+                _submit();
               },
             ),
           ),
@@ -701,26 +832,30 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
 
   String _closeHintLabel() => 'esc';
 
+  /// Cuántos hay de verdad, sumando la cuenta de cada grupo: «16
+  /// resultados» con 15 gastos y la ficha, aunque se vean cuatro filas.
+  static String _resultCountLabel(int count) =>
+      count == 1 ? '1 resultado' : '$count resultados';
+
   Widget _buildBody(BuildContext context) {
     if (_commandInput != null) return _buildCommands(context);
-    final index = context.watch<GlobalSearchIndex>();
-    // Un error de carga no se muestra como «no hay nada»: eso afirmaría que el
-    // taller no tiene clientes cuando lo que pasó es que no se pudieron leer.
-    if (index.lastError != null && index.records.isEmpty) {
-      return const GlobalSearchMessage(
-        icon: Icons.cloud_off_rounded,
-        title: 'No se pudo cargar el buscador',
-        detail: 'Revisa la conexión. Los módulos del menú siguen disponibles.',
-      );
-    }
 
-    // Una sola letra no es «no existe»: es «sigue escribiendo». Decir «nada
-    // con «f»» afirma una ausencia que nadie midió.
+    // Una sola letra no es «no existe»: es «sigue escribiendo».
     if (!_controller.hasActionableQuery) {
-      return _buildSuggestions(context, index);
+      return _buildSuggestions(context);
     }
 
     if (_controller.outcome.isEmpty) {
+      // Mientras el servidor contesta, todavía no se sabe si no hay nada.
+      if (_controller.isWaiting) return const SizedBox(height: 8);
+      final records = _records;
+      if (records != null && records.lastError != null) {
+        return const GlobalSearchMessage(
+          icon: Icons.cloud_off_rounded,
+          title: 'Sin conexión con el servidor',
+          detail: 'Los destinos del menú siguen disponibles.',
+        );
+      }
       return _buildNoResults(context);
     }
 
@@ -767,20 +902,16 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     );
   }
 
-  Widget _buildSuggestions(BuildContext context, GlobalSearchIndex index) {
+  Widget _buildSuggestions(BuildContext context) {
     final suggestions = _controller.suggestions();
     if (suggestions.isEmpty) {
-      return GlobalSearchMessage(
+      return const GlobalSearchMessage(
         icon: Icons.keyboard_rounded,
         title: 'Escribe para buscar',
-        detail: index.isLoading
-            ? 'Terminando de cargar los registros…'
-            : 'Un nombre, un número de documento o un SKU. '
-                'Con «/» adelante, una acción: /tarea.',
+        detail: 'Un nombre, un número, un monto. «/» para acciones rápidas.',
       );
     }
 
-    var cursor = 0;
     return ListView(
       controller: _scroll,
       shrinkWrap: true,
@@ -798,7 +929,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
             radius: _rowRadius,
             transition: _fast,
             previews: _previews,
-            isHighlighted: _controller.highlight == cursor++,
+            isHighlighted: false,
             onTap: () => _openResult(entry),
           ),
       ],
@@ -809,50 +940,71 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     return GlobalSearchMessage(
       icon: Icons.search_off_rounded,
       title: 'Nada con «${_controller.text.trim()}»',
-      // El asistente se abre, pero NO se lleva el texto: no hay todavía por
-      // dónde pasárselo, y prometerlo en el rótulo sería mentir en el botón.
-      detail: 'Revisa el nombre, o ábrelo en el asistente, que sí puede '
-          'razonar sobre una frase.',
+      detail: 'El asistente puede buscarlo como pregunta.',
       action: TextButton.icon(
         onPressed: _askAssistant,
         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-        label: const Text('Abrir el asistente'),
+        label: const Text('Preguntarle al asistente'),
       ),
     );
   }
 
   Widget _buildResults(BuildContext context) {
+    final rows = _controller.visibleRows;
+    final highlight = _controller.highlight;
     final groups = _controller.outcome.groups;
-    final rows = <Widget>[];
-    var cursor = 0;
+    final children = <Widget>[];
 
-    for (final group in groups) {
-      final results = _controller.resultsOf(group);
-      rows.add(GlobalSearchGroupHeader(
-          title: group.kind.groupTitle, count: group.totalCount));
-      for (final result in results) {
-        final isHighlighted = _controller.highlight == cursor;
-        cursor++;
-        rows.add(
+    // La primera fila, sola en su grupo y con una respuesta clara, va sin
+    // encabezado: es «lo que buscabas», no una sección.
+    final first = groups.isEmpty ? null : groups.first;
+    final topHit = first != null &&
+        first.totalCount == 1 &&
+        first.results.length == 1 &&
+        first.results.first.tier.index <= GlobalSearchTier.nameWords.index &&
+        groups.length > 1;
+
+    GlobalSearchKind? currentKind;
+    var isFirstGroup = true;
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final kind = row.result?.entry.kind ?? row.moreOf!;
+      if (kind != currentKind) {
+        currentKind = kind;
+        final group = groups.firstWhere((g) => g.kind == kind);
+        if (!(isFirstGroup && topHit)) {
+          children.add(GlobalSearchGroupHeader(
+            title: kind.groupTitle,
+            count: group.totalCount,
+          ));
+        }
+        isFirstGroup = false;
+      }
+      final isHighlighted = highlight == i;
+      final result = row.result;
+      if (result != null) {
+        children.add(
           GlobalSearchResultRow(
+            key: ValueKey('global-search-row-${result.entry.id}'),
             entry: result.entry,
             height: _rowHeight,
             radius: _rowRadius,
             transition: _fast,
             previews: _previews,
             isHighlighted: isHighlighted,
+            onHover: () => _controller.highlightRow(row),
             onTap: () => _openResult(result.entry),
           ),
         );
-      }
-      if (group.hasMore && !_controller.isExpanded(group.kind)) {
-        rows.add(
+      } else {
+        children.add(
           GlobalSearchMoreRow(
-            label: '${group.totalCount - results.length} más en '
-                '${group.kind.groupTitle.toLowerCase()}',
+            key: ValueKey('global-search-more-${kind.name}'),
+            label: '${row.moreCount} más en ${kind.groupTitle.toLowerCase()}',
             height: _rowHeight,
             radius: _rowRadius,
-            onTap: () => _controller.expandGroup(group.kind),
+            isHighlighted: isHighlighted,
+            onTap: () => unawaited(_expand(kind)),
           ),
         );
       }
@@ -862,11 +1014,11 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       controller: _scroll,
       shrinkWrap: true,
       padding: const EdgeInsets.symmetric(vertical: 6),
-      children: rows,
+      children: children,
     );
   }
 
-  Widget _buildFooter(BuildContext context) {
+  Widget _buildFooter(BuildContext context, {required bool isCompact}) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.maybeOf(context);
     final ink = roles?.faintForeground ?? theme.colorScheme.onSurfaceVariant;
@@ -881,14 +1033,17 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       child: Row(
         children: [
-          Text('↑ ↓ moverse', style: style),
-          const SizedBox(width: 14),
-          Text(_commandInput == null ? '↵ abrir' : '↵ abrir la acción',
-              style: style),
+          // Las teclas sólo se dicen donde hay teclado.
+          if (!isCompact) ...[
+            Text('↑ ↓ moverse', style: style),
+            const SizedBox(width: 14),
+            Text(_commandInput == null ? '↵ abrir' : '↵ abrir la acción',
+                style: style),
+          ],
           const Spacer(),
           if (_commandInput == null && _controller.outcome.query != null)
             Text(
-              '${_controller.outcome.flattened.length} resultados',
+              _resultCountLabel(_controller.outcome.totalCount),
               style: style,
             )
           else if (_commandInput == null)

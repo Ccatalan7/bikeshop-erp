@@ -2119,7 +2119,44 @@ Un rotor de 2 mm con 1,6 mm no queda como peligro. Hay 6 discos medidos en total
 arreglo espera a que la ficha sepa el mínimo del rotor (`frenos-de-disco.md` del wiki de
 compatibilidad).
 
+**R-121 · Un ayudante SQL con `SET` no se pliega, y una política RLS se paga por fila
+(2026-12-18).** Medido en el buscador, antes de publicarlo: como `SECURITY INVOKER`,
+cada consulta tardaba 600 a 850 ms, porque las políticas llaman a
+`is_active_tenant_member(tenant_id)` o `messaging_can_access_conversation(id)` por cada
+fila que leen (los adjuntos solos, 177 ms). Y una función SQL de una línea con `SET
+search_path` no se pliega en la consulta: plegar los nombres de unos dos mil productos
+para compararlos costaba 100 ms. En el buscador se corrigió las dos cosas: `SECURITY DEFINER`
+que revisa los permisos sólo sobre lo que ya calzó por texto, y ayudantes sin `SET`, con
+cada llamada calificada (`pg_catalog.lower`); quedó en 42 a 140 ms. Falta lo mismo en el
+resto: listar las funciones `language sql` con `proconfig` que se usan dentro de un
+`where` o de un índice, y las lecturas grandes bajo RLS, y medir cada una con `explain
+analyze` antes de tocarla. Una función `SECURITY DEFINER` conserva su `SET`: ahí es
+seguridad.
+
+**R-122 · Los gastos que llegan por la cartola no quedan atados a su proveedor
+(2026-12-18).** Casi tres de cada cuatro gastos tienen sólo el nombre de la contraparte, sin
+`supplier_id`, aunque el proveedor exista: el arriendo de cada mes llega así. Por eso la
+ficha del proveedor no los contaba y el buscador no los traía. El buscador los junta
+por el nombre exacto, sin mayúsculas ni espacios dobles; es un puente, no el arreglo.
+Arreglo: que el gasto creado desde la cartola guarde el proveedor que reconoce por
+nombre o alias, y atar los anteriores con su ensayo contra producción (el gasto
+confirmado no cambia de monto ni de asiento, sólo gana el vínculo).
+
 ### Cerrado
+
+- 2026-12-18 · **El buscador buscaba en una copia de 2.000 filas por clase.** Cargaba en
+  la app hasta el `max_rows` de PostgREST por clase y buscaba ahí: lo de más no existía,
+  lo nuevo no aparecía hasta recargar, y no sabía que los gastos de una persona son de
+  su ficha de proveedor (el dueño buscaba a quien le cobra el arriendo y sólo veía la
+  ficha). → `20261218130000`: `global_search_v1` contesta cada consulta desde la base,
+  con permisos por rol, relaciones (un proveedor con lo que se le pagó), montos, meses y
+  estados, y la app ordena por niveles (`docs/architecture/canonical-ui-surfaces.md`,
+  «Buscador global»). Prueba: `supabase/tests/the_search_asks_the_server.sql`.
+- 2026-12-18 · **Renombrar una pantalla la hacía desaparecer del buscador.** «Facturas
+  de compra» pasó a «Documentos de compra» y quien escribía el nombre de siempre no la
+  encontraba. → `kGlobalSearchDestinationNames` guarda los nombres de antes, y
+  `test/unit/global_search_destination_names_test.dart` falla si se renombra sin
+  guardarlo.
 
 - 2026-12-18 · **El reintento del Mac sin máquina no sobrevivía a otra sesión.** Al
   quedarse sin Mac, el publicador volvía a despachar desde el estado preparado, que

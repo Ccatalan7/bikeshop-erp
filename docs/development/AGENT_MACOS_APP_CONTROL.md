@@ -610,6 +610,16 @@ coordenadas) y aun así `tap --label` responde «sin coincidencias: nada que
 controlar». Que `find` la encuentre no prueba que esté a la vista: compáralo
 con el `shot` y toca una fila que se vea.
 
+**Un comando guardado en una variable no corre en zsh, y una captura con nombre
+repetido miente (2026-12-18).** `A="bash scripts/dev/app_control.sh"; $A key 53`
+no separa la variable en palabras: zsh busca un programa que se llame así,
+entero, y con `>/dev/null 2>&1` no queda rastro. Ninguna tecla llegó a la app, y
+el `shot` siguiente, también silenciado, no escribió nada: la imagen que se leyó
+era la de una prueba anterior con el mismo nombre y mostraba otra búsqueda.
+Costó dos rondas sospechando del pegado. Cada línea lleva el comando entero, la
+salida de `shot` se mira (imprime la ruta y el tamaño) y cada captura lleva un
+nombre nuevo.
+
 ### El selector de archivos es una ventana del sistema (2026-08-01)
 
 `Elegir archivo` abre un panel de macOS que no pertenece al árbol semántico de

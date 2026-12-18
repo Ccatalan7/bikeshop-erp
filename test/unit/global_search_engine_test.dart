@@ -6,11 +6,10 @@ import 'package:vinabike_erp/shared/services/global_search/global_search_usage.d
 import 'package:vinabike_erp/shared/utils/bike_finder_search.dart';
 
 /// Los identificadores de este archivo son los **formatos reales de
-/// producción**, leídos el 2026-09-17: `FV-01035`, `PG-00570` y SKU de cinco
-/// dígitos sin prefijo. Una fixture con formatos inventados prueba el
-/// algoritmo y no el producto.
+/// producción**: `FV-01035`, `PG-00570`, `GTO-00510` y SKU de cinco dígitos
+/// sin prefijo. Los nombres de personas y empresas son inventados.
 void main() {
-  final now = DateTime.utc(2026, 9, 17, 12);
+  final now = DateTime.utc(2026, 12, 18, 12);
 
   GlobalSearchEntry menu(
     String title,
@@ -18,6 +17,7 @@ void main() {
     String route, {
     bool frontDoor = false,
     String? toolKey,
+    Set<String> otherNames = const <String>{},
   }) {
     Set<String> words(String value) => normalizeBikeFinderSearch(value)
         .split(RegExp(r'[^a-z0-9]+'))
@@ -30,9 +30,12 @@ void main() {
       subtitle: module,
       route: route,
       moduleWords: words(module),
+      modulePhrase: globalSearchPhraseOf(module),
       isModuleFrontDoor: frontDoor,
+      alsoNamed: otherNames,
       fields: [
         BikeFinderSearchField(title, weight: 130),
+        for (final name in otherNames) BikeFinderSearchField(name, weight: 112),
         BikeFinderSearchField(module, weight: 65),
         BikeFinderSearchField(
           <String>[route, if (toolKey != null) toolKey].join(' '),
@@ -51,28 +54,40 @@ void main() {
       route: route,
       fields: [
         BikeFinderSearchField(title, weight: 130),
-        BikeFinderSearchField(module, weight: 90),
+        BikeFinderSearchField(module, weight: 65),
       ],
     );
   }
 
-  final payroll = menu('Nóminas', 'RR.HH.', '/hr/payroll');
-  final customersList = menu('Lista de clientes', 'Clientes', '/clientes');
+  final payroll = menu('Nóminas', 'RR.HH.', '/hr/payroll',
+      otherNames: {'Liquidaciones', 'Sueldos'});
+  final customersList = menu('Lista de clientes', 'Clientes', '/clientes',
+      frontDoor: true);
   final newInvoice = action('Nueva factura', 'Ventas', '/sales/invoices/new');
   final newCustomer = action('Nuevo cliente', 'Clientes', '/clientes/nuevo');
+  final salesInvoices = menu('Facturas de venta', 'Ventas', '/sales/invoices',
+      frontDoor: true);
+  final purchaseInvoices = menu('Facturas de compra', 'Compras', '/purchases',
+      otherNames: {'Documentos de compra', 'Facturas recibidas'});
+  final needs = menu('Lo que no puede faltar', 'Compras', '/purchases/needs',
+      frontDoor: true);
+  final expensesList = menu('Gastos', 'Contabilidad', '/accounting/expenses');
+  final available = menu('Disponible', 'Contabilidad', '/accounting/available',
+      otherNames: {'Plata para comprar', 'Cuanto puedo gastar'});
 
-  final gonzalo = GlobalSearchEntry(
+  final bruno = GlobalSearchEntry(
     kind: GlobalSearchKind.customer,
     id: 'customer:c-1',
-    title: 'Gonzalo Villagra',
-    subtitle: '+56 9 3391 5497',
-    identifier: '17.845.221-3',
+    title: 'Bruno Ejemplo',
+    subtitle: '+56 9 8765 4321',
+    identifier: '11.111.111-1',
+    otherKeys: const {'987654321'},
     route: '/clientes/c-1',
     updatedAt: DateTime.utc(2026, 9, 10),
     fields: const [
-      BikeFinderSearchField('Gonzalo Villagra', weight: 130),
-      BikeFinderSearchField('17845221 3', weight: 128),
-      BikeFinderSearchField('933915497', weight: 128),
+      BikeFinderSearchField('Bruno Ejemplo', weight: 135),
+      BikeFinderSearchField('11111111 1', weight: 130),
+      BikeFinderSearchField('987654321', weight: 128),
     ],
   );
 
@@ -80,13 +95,15 @@ void main() {
     kind: GlobalSearchKind.salesInvoice,
     id: 'sales_invoice:i-1',
     title: 'FV-01035',
-    subtitle: 'Gonzalo Villagra · 12 sep 2026',
+    subtitle: 'Bruno Ejemplo · 12 sep',
     identifier: 'FV-01035',
+    isDocument: true,
+    amount: 52000,
     route: '/sales/invoices/i-1',
     updatedAt: DateTime.utc(2026, 9, 12),
     fields: const [
       BikeFinderSearchField('FV-01035', weight: 140),
-      BikeFinderSearchField('Gonzalo Villagra', weight: 110),
+      BikeFinderSearchField('Bruno Ejemplo', weight: 115),
     ],
   );
 
@@ -94,8 +111,9 @@ void main() {
     kind: GlobalSearchKind.job,
     id: 'mechanic_job:j-1',
     title: 'PG-01035',
-    subtitle: 'Oxford South · Gonzalo Villagra',
+    subtitle: 'Bruno Ejemplo · Oxford South',
     identifier: 'PG-01035',
+    isDocument: true,
     route: '/taller/pegas/j-1',
     updatedAt: DateTime.utc(2026, 9, 14),
     fields: const [
@@ -113,20 +131,31 @@ void main() {
     route: '/inventory/products/p-1/edit',
     updatedAt: DateTime.utc(2026, 9, 1),
     fields: const [
-      BikeFinderSearchField('Cadena KMC X11 116L', weight: 130),
+      BikeFinderSearchField('Cadena KMC X11 116L', weight: 135),
       BikeFinderSearchField('16448', weight: 140),
     ],
+  );
+
+  final sameNumberInvoice = GlobalSearchEntry(
+    kind: GlobalSearchKind.salesInvoice,
+    id: 'sales_invoice:i-2',
+    title: 'FV-16448',
+    identifier: 'FV-16448',
+    isDocument: true,
+    route: '/sales/invoices/i-2',
+    fields: const [BikeFinderSearchField('FV-16448', weight: 140)],
   );
 
   // El caso que reportó el dueño: `pos` contestaba postizas antes que el módulo.
   final posModule = menu('Panel POS', 'POS', '/pos', frontDoor: true);
 
   // El módulo Taller, tal como lo publica el modelo de navegación: Trabajos es
-  // su primera pantalla.
+  // su primera pantalla. El Manual del taller lleva «taller» en el título.
   final jobsList = menu('Trabajos', 'Taller', '/taller/pegas', frontDoor: true);
   final bikesList =
       menu('Bicicletas registradas', 'Taller', '/taller/bicicletas');
   final workshopCalendar = menu('Calendario', 'Taller', '/taller/calendario');
+  final manual = menu('Manual del taller', 'Taller', '/taller/manual');
 
   // Una herramienta del rail: su rótulo no dice «notificaciones», su clave sí.
   final dailySummary = menu(
@@ -155,31 +184,39 @@ void main() {
     jobsList,
     bikesList,
     workshopCalendar,
+    manual,
     dailySummary,
     payroll,
     customersList,
     newInvoice,
     newCustomer,
-    gonzalo,
+    salesInvoices,
+    purchaseInvoices,
+    needs,
+    expensesList,
+    available,
+    bruno,
     invoice,
     job,
     chain,
+    sameNumberInvoice,
   ];
 
   GlobalSearchOutcome search(
     String input, {
     GlobalSearchUsage usage = GlobalSearchUsage.empty,
+    List<GlobalSearchEntry>? from,
   }) {
     return rankGlobalSearch(
       query: GlobalSearchQuery.parse(input),
-      entries: entries,
+      entries: from ?? entries,
       usage: usage,
       now: now,
     );
   }
 
-  String? firstId(String input) {
-    final outcome = search(input);
+  String? firstId(String input, {GlobalSearchUsage? usage}) {
+    final outcome = search(input, usage: usage ?? GlobalSearchUsage.empty);
     return outcome.isEmpty ? null : outcome.flattened.first.entry.id;
   }
 
@@ -196,12 +233,11 @@ void main() {
     });
 
     test('el número suelto encuentra el documento de cualquier familia', () {
-      final outcome = search('1035');
-      final ids = outcome.flattened.map((result) => result.entry.id).toList();
+      final ids = search('1035').flattened.map((r) => r.entry.id).toList();
       expect(ids, containsAll(<String>[invoice.id, job.id]));
     });
 
-    test('el prefijo tecleado descarta la otra familia', () {
+    test('el prefijo tecleado elige la familia', () {
       expect(firstId('fv 1035'), invoice.id);
       expect(firstId('FV-01035'), invoice.id);
       expect(firstId('pg 1035'), job.id);
@@ -209,37 +245,34 @@ void main() {
 
     test('el SKU exacto gana al documento con el mismo número', () {
       expect(firstId('16448'), chain.id);
+      final ids = search('16448').flattened.map((r) => r.entry.id).toList();
+      expect(ids.indexOf(sameNumberInvoice.id), greaterThan(0));
     });
 
     test('el RUT completo lleva al cliente', () {
-      expect(firstId('17.845.221-3'), gonzalo.id);
-      expect(firstId('178452213'), gonzalo.id);
+      expect(firstId('11.111.111-1'), bruno.id);
+      expect(firstId('111111111'), bruno.id);
     });
 
     test('el teléfono lleva al cliente', () {
-      expect(firstId('933915497'), gonzalo.id);
+      expect(firstId('987654321'), bruno.id);
     });
 
     test('un nombre gana al menú que lo contiene', () {
-      expect(firstId('gonzalo'), gonzalo.id);
+      expect(firstId('bruno'), bruno.id);
     });
 
     test('una palabra entera gana a ser el principio de otra más larga', () {
-      // `pos` nombra el módulo POS. `Postiza` sólo empieza igual.
       expect(firstId('pos'), posModule.id);
     });
 
     test('la regla es nombrar, no el caso POS', () {
-      // Mismo principio con otras palabras y otros destinos: si lo escrito es
-      // una palabra del nombre, gana; si además son varias, también.
       expect(firstId('nominas'), payroll.id);
       expect(firstId('lista de clientes'), customersList.id);
     });
 
     test('un destino a medio escribir se ofrece mientras se escribe', () {
-      // `posti` ya no nombra al módulo: nombra al producto.
       expect(firstId('posti'), postiza.id);
-      // `po` es el principio del nombre de un destino y de ninguno mejor.
       expect(firstId('pan'), posModule.id);
     });
 
@@ -250,130 +283,51 @@ void main() {
   });
 
   group('nombrar el módulo, no la pantalla', () {
-    test('«taller» aterriza en la puerta de entrada del módulo Taller', () {
-      // Nadie escribió «taller significa trabajos»: Trabajos es, según el menú,
-      // la primera pantalla de Taller.
+    test('«taller» abre Trabajos, no el Manual del taller', () {
+      // 2026-12-18: con bonos sumados, el Manual (415) le ganaba a Trabajos
+      // (290) porque «taller» es una palabra de su título.
       expect(firstId('taller'), jobsList.id);
-    });
-
-    test('el resto del módulo acompaña, no se dispersa', () {
       final ids = search('taller').flattened.map((r) => r.entry.id).toList();
-      expect(ids.take(3),
-          containsAll(<String>[bikesList.id, workshopCalendar.id]));
+      expect(ids, contains(manual.id));
     });
 
-    test('nombrar la pantalla sigue ganándole a nombrar el módulo', () {
+    test('nombrar la pantalla entera le gana a nombrar el módulo', () {
+      expect(firstId('manual del taller'), manual.id);
+      expect(firstId('manual taller'), manual.id);
       expect(firstId('calendario'), workshopCalendar.id);
+    });
+
+    test('«compras» abre la puerta del módulo', () {
+      expect(firstId('compras'), needs.id);
     });
   });
 
-  group('el vocabulario que el producto ya tiene', () {
+  group('una pantalla responde a todos sus nombres', () {
+    test('el título entero, con o sin plural y sin palabras vacías', () {
+      expect(firstId('facturas de compra'), purchaseInvoices.id);
+      expect(firstId('factura de compra'), purchaseInvoices.id);
+      expect(firstId('facturas compra'), purchaseInvoices.id);
+    });
+
+    test('el nombre que tuvo sigue llevando a ella', () {
+      // El caso del dueño: «Facturas de compra» se llamó «Documentos de
+      // compra» en octubre y escribir el otro nombre no la encontraba.
+      expect(firstId('documentos de compra'), purchaseInvoices.id);
+      expect(firstId('liquidaciones'), payroll.id);
+    });
+
+    test('cómo se la pide en el taller', () {
+      expect(firstId('plata para comprar'), available.id);
+      expect(firstId('cuánto puedo gastar'), available.id);
+    });
+
     test('la palabra de la ruta encuentra la pantalla', () {
-      // `pegas` no está en el título «Trabajos»; está en `/taller/pegas`.
       expect(firstId('pegas'), jobsList.id);
     });
 
     test('la clave técnica encuentra una herramienta sin ese rótulo', () {
-      // «Resumen diario» no dice «notificaciones» por ninguna parte.
       expect(firstId('notifi'), dailySummary.id);
       expect(firstId('notificaciones'), dailySummary.id);
-    });
-  });
-
-  group('aprender del uso, progresivamente', () {
-    GlobalSearchUsage taught(String query, GlobalSearchEntry entry, int times) {
-      var usage = GlobalSearchUsage.empty;
-      for (var i = 0; i < times; i++) {
-        usage = usage.recording(
-          entry.id,
-          now: now.subtract(Duration(minutes: times - i)),
-          query: query,
-        );
-      }
-      return usage;
-    }
-
-    test('elegir con una palabra enseña esa palabra', () {
-      final usage = taught('cadena', chain, 2);
-      expect(
-        usage.choiceBonusFor('cadena', normalizedQuery: 'cadena', now: now),
-        0,
-        reason: 'el bono es del destino elegido, no de la palabra',
-      );
-      expect(
-        usage.choiceBonusFor(chain.id, normalizedQuery: 'cadena', now: now),
-        greaterThan(0),
-      );
-    });
-
-    test('lo aprendido orienta ya mientras se escribe', () {
-      final usage = taught('taller', bikesList, 3);
-      final partial =
-          usage.choiceBonusFor(bikesList.id, normalizedQuery: 'tall', now: now);
-      final full = usage.choiceBonusFor(bikesList.id,
-          normalizedQuery: 'taller', now: now);
-      expect(partial, greaterThan(0));
-      expect(full, greaterThan(partial));
-    });
-
-    test('una sola elección no tapa un nombre literal', () {
-      final once = taught('pos', postiza, 1);
-      expect(
-        rankGlobalSearch(
-          query: GlobalSearchQuery.parse('pos'),
-          entries: entries,
-          usage: once,
-          now: now,
-        ).flattened.first.entry.id,
-        posModule.id,
-      );
-    });
-
-    test('insistir sí cambia el resultado', () {
-      final often = taught('pos', postiza, 4);
-      expect(
-        rankGlobalSearch(
-          query: GlobalSearchQuery.parse('pos'),
-          entries: entries,
-          usage: often,
-          now: now,
-        ).flattened.first.entry.id,
-        postiza.id,
-      );
-    });
-
-    test('lo aprendido no tapa un identificador exacto', () {
-      final often = taught('16448', postiza, 6);
-      expect(
-        rankGlobalSearch(
-          query: GlobalSearchQuery.parse('16448'),
-          entries: entries,
-          usage: often,
-          now: now,
-        ).flattened.first.entry.id,
-        chain.id,
-      );
-    });
-
-    test('el vocabulario sobrevive al archivo y vence con el tiempo', () {
-      final usage = taught('taller', jobsList, 2);
-      final restored = GlobalSearchUsage.decode(usage.encode());
-      expect(
-        restored.choiceBonusFor(jobsList.id,
-            normalizedQuery: 'taller', now: now),
-        usage.choiceBonusFor(jobsList.id, normalizedQuery: 'taller', now: now),
-      );
-
-      final old = GlobalSearchUsage.empty.recording(
-        jobsList.id,
-        now: DateTime.utc(2026, 1, 1),
-        query: 'taller',
-      );
-      expect(
-        old.choiceBonusFor(jobsList.id, normalizedQuery: 'taller', now: now),
-        0,
-      );
-      expect(old.pruned(now: now).choices, isEmpty);
     });
   });
 
@@ -390,60 +344,221 @@ void main() {
     test('«clientes» a secas sigue siendo navegar', () {
       expect(firstId('clientes'), customersList.id);
     });
+
+    test('«abrir» es navegar, no crear', () {
+      expect(GlobalSearchQuery.parse('abrir facturas').looksLikeCreate, isFalse);
+      expect(firstId('abrir facturas'), isNot(newInvoice.id));
+    });
   });
 
-  group('orden y agrupación', () {
-    test('el grupo se ordena por su mejor fila', () {
-      final outcome = search('gonzalo');
-      expect(outcome.groups.first.kind, GlobalSearchKind.customer);
+  group('lo que trae el servidor', () {
+    // Una contraparte que llegó por la cartola sólo con su nombre.
+    final landlord = GlobalSearchEntry(
+      kind: GlobalSearchKind.supplier,
+      id: 'supplier:s-1',
+      title: 'Arrendadora Ejemplo',
+      emphasis: '3 gastos · \$973.450',
+      route: '/purchases/suppliers/s-1',
+      fromServer: true,
+      fields: const [BikeFinderSearchField('Arrendadora Ejemplo', weight: 135)],
+    );
+    GlobalSearchEntry rent(String number, int month, int amount) =>
+        GlobalSearchEntry(
+          kind: GlobalSearchKind.expense,
+          id: 'expense:$number',
+          title: 'Arriendo · mes $month',
+          identifier: number,
+          isDocument: true,
+          amount: amount,
+          occurredAt: DateTime.utc(2026, month, 5),
+          route: '/accounting/expenses/$number',
+          fromServer: true,
+          fields: [
+            BikeFinderSearchField(number, weight: 140),
+            const BikeFinderSearchField('Arrendadora Ejemplo', weight: 120),
+            const BikeFinderSearchField('Arriendo', weight: 100),
+          ],
+        );
+    final october = rent('GTO-90001', 10, 400000);
+    final november = rent('GTO-90002', 11, 450000);
+    final december = rent('GTO-90003', 12, 123450);
+    final server = <GlobalSearchEntry>[
+      expensesList,
+      landlord,
+      october,
+      november,
+      december,
+    ];
+
+    test('el nombre trae la ficha primero y sus gastos detrás, por fecha', () {
+      final outcome = search('arrendadora', from: server);
+      expect(outcome.flattened.first.entry.id, landlord.id);
+      final expenses = outcome.groups
+          .firstWhere((g) => g.kind == GlobalSearchKind.expense)
+          .results
+          .map((r) => r.entry.id)
+          .toList();
+      expect(expenses, [december.id, november.id, october.id]);
     });
 
-    test('dos consultas iguales dan exactamente el mismo orden', () {
-      final first = search('gonzalo').flattened.map((r) => r.entry.id).toList();
-      final second =
-          search('gonzalo').flattened.map((r) => r.entry.id).toList();
-      expect(first, second);
-    });
-
-    test('el grupo declara cuántas dejó fuera', () {
+    test('la cuenta del grupo es la del servidor, no las filas que llegaron',
+        () {
       final outcome = rankGlobalSearch(
-        query: GlobalSearchQuery.parse('gonzalo'),
-        entries: entries,
+        query: GlobalSearchQuery.parse('arrendadora'),
+        entries: server,
+        totals: const {GlobalSearchKind.expense: 15},
         now: now,
-        groupLimit: 1,
       );
-      final customers = outcome.groups
-          .firstWhere((group) => group.kind == GlobalSearchKind.customer);
-      expect(customers.results.length, 1);
+      final group =
+          outcome.groups.firstWhere((g) => g.kind == GlobalSearchKind.expense);
+      expect(group.totalCount, 15);
+      expect(group.hasMore, isTrue);
+      // Con una respuesta clara arriba, los demás grupos van con tres filas.
+      expect(group.results.length, kGlobalSearchRelatedLimit);
+      expect(outcome.totalCount, 16);
+    });
+
+    test('una clase con su contraparte deja sólo esa clase, por fecha', () {
+      final outcome = search('gastos arrendadora', from: server);
+      expect(outcome.flattened.first.entry.id, december.id);
+      expect(
+        outcome.flattened.first.tier,
+        GlobalSearchTier.determined,
+      );
+    });
+
+    test('un monto encuentra el gasto aunque su texto no lo diga', () {
+      final outcome = search('\$123.450', from: server);
+      expect(outcome.flattened.first.entry.id, december.id);
+      expect(outcome.flattened.first.tier, GlobalSearchTier.determined);
+    });
+
+    test('aprender el gasto abierto no lo vuelve el más nuevo', () {
+      var usage = GlobalSearchUsage.empty;
+      for (var i = 0; i < 6; i++) {
+        usage = usage.recording(october.id,
+            now: now, query: 'gastos arrendadora');
+      }
+      final outcome = search('gastos arrendadora', from: server, usage: usage);
+      // Seis elecciones lo vuelven el atajo de esa persona: va primero.
+      expect(outcome.flattened.first.entry.id, october.id);
+      // Y con una sola, la lista sigue por fecha.
+      final once = GlobalSearchUsage.empty
+          .recording(october.id, now: now, query: 'gastos arrendadora');
+      expect(
+        search('gastos arrendadora', from: server, usage: once)
+            .flattened
+            .first
+            .entry
+            .id,
+        december.id,
+      );
+    });
+  });
+
+  group('aprender del uso', () {
+    GlobalSearchUsage taught(String query, GlobalSearchEntry entry, int times) {
+      var usage = GlobalSearchUsage.empty;
+      for (var i = 0; i < times; i++) {
+        usage = usage.recording(entry.id, now: now, query: query);
+      }
+      return usage;
+    }
+
+    test('elegir con una palabra la premia dentro de su nivel', () {
+      final usage = taught('nom', payroll, 1);
+      expect(
+        usage.bonusWithinTier(payroll.id, query: 'nom', now: now),
+        greaterThan(0),
+      );
+      expect(
+        usage.bonusWithinTier(payroll.id, query: 'nom', now: now),
+        lessThanOrEqualTo(GlobalSearchUsage.maxWithinTierBonus),
+      );
+    });
+
+    test('lo aprendido orienta ya mientras se escribe', () {
+      final usage = taught('taller', jobsList, 2);
+      final partial =
+          usage.bonusWithinTier(jobsList.id, query: 'tall', now: now);
+      final full =
+          usage.bonusWithinTier(jobsList.id, query: 'taller', now: now);
+      expect(partial, greaterThan(0));
+      expect(full, greaterThan(partial));
+    });
+
+    test('una sola elección no tapa un nombre literal', () {
+      expect(firstId('pos', usage: taught('pos', postiza, 1)), posModule.id);
+    });
+
+    test('insistir sí cambia el resultado: es el atajo de esa persona', () {
+      expect(firstId('pos', usage: taught('pos', postiza, 4)), postiza.id);
+      expect(firstId('pos', usage: taught('pos', postiza, 2)), postiza.id);
+    });
+
+    test('lo aprendido no tapa un identificador exacto', () {
+      expect(firstId('16448', usage: taught('16448', postiza, 6)), chain.id);
+      expect(
+        firstId('16448', usage: taught('16448', sameNumberInvoice, 6)),
+        chain.id,
+      );
+    });
+
+    test('lo escrito antes de reformular también enseña', () {
+      final usage = GlobalSearchUsage.empty.recording(
+        expensesList.id,
+        now: now,
+        query: 'gastos',
+        previousQuery: 'lo del arriendo',
+      );
+      // «lo del arriendo» no calza con ningún texto, y ahora trae Gastos.
+      expect(firstId('lo del arriendo', usage: usage), expensesList.id);
+    });
+
+    test('una consulta con forma de dato personal no se guarda', () {
+      final usage = GlobalSearchUsage.empty
+          .recording(bruno.id, now: now, query: '11.111.111-1')
+          .recording(bruno.id, now: now, query: '+56 9 8765 4321')
+          .recording(invoice.id, now: now, query: '\$52.000');
+      expect(usage.choices, isEmpty);
+      expect(usage.stats, isNotEmpty);
+    });
+
+    test('el vocabulario sobrevive al archivo y vence con el tiempo', () {
+      final usage = taught('taller', jobsList, 2);
+      final decoded = GlobalSearchUsage.decode(usage.encode());
+      expect(decoded.isShortcut('taller', jobsList.id, now: now), isTrue);
+      final later = now.add(const Duration(days: 121));
+      expect(decoded.isShortcut('taller', jobsList.id, now: later), isFalse);
+      expect(decoded.pruned(now: later).choices, isEmpty);
     });
   });
 
   group('la costumbre desempata, no manda', () {
     test('un destino usado sube entre parecidos', () {
       final usage = GlobalSearchUsage.empty
-          .recording(customersList.id,
-              now: now.subtract(const Duration(hours: 2)))
-          .recording(customersList.id,
-              now: now.subtract(const Duration(hours: 1)));
-      final outcome = search('clientes', usage: usage);
-      expect(outcome.flattened.first.entry.id, customersList.id);
+          .recording(customersList.id, now: now)
+          .recording(customersList.id, now: now);
+      expect(
+        usage.bonusWithinTier(customersList.id, query: 'cl', now: now),
+        greaterThan(0),
+      );
     });
 
     test('la costumbre no tapa un identificador exacto', () {
       var usage = GlobalSearchUsage.empty;
-      for (var i = 0; i < 20; i++) {
-        usage = usage.recording(customersList.id, now: now);
+      for (var i = 0; i < 10; i++) {
+        usage = usage.recording(postiza.id, now: now);
       }
-      final outcome = search('16448', usage: usage);
-      expect(outcome.flattened.first.entry.id, chain.id);
+      expect(firstId('16448', usage: usage), chain.id);
     });
 
     test('lo que no se abre hace meses deja de pesar', () {
       final usage = GlobalSearchUsage.empty.recording(
         payroll.id,
-        now: DateTime.utc(2026, 1, 1),
+        now: now.subtract(const Duration(days: 200)),
       );
-      expect(usage.bonusFor(payroll.id, now: now), 0);
+      expect(usage.bonusWithinTier(payroll.id, query: '', now: now), 0);
       expect(usage.pruned(now: now).stats, isEmpty);
     });
 
@@ -452,6 +567,26 @@ void main() {
       expect(GlobalSearchUsage.decode(null).stats, isEmpty);
       final usage = GlobalSearchUsage.empty.recording('a', now: now);
       expect(GlobalSearchUsage.decode(usage.encode()).stats['a']?.count, 1);
+    });
+  });
+
+  group('orden y agrupación', () {
+    test('el grupo se ordena por su mejor fila', () {
+      final outcome = search('bruno');
+      expect(outcome.groups.first.kind, GlobalSearchKind.customer);
+    });
+
+    test('dos consultas iguales dan exactamente el mismo orden', () {
+      final first = search('taller').flattened.map((r) => r.entry.id).toList();
+      final second = search('taller').flattened.map((r) => r.entry.id).toList();
+      expect(first, second);
+    });
+
+    test('mismas frases con y sin plural', () {
+      expect(samePhrase('factura compra', 'facturas compra'), isTrue);
+      expect(samePhrase('proveedor', 'proveedores'), isTrue);
+      expect(samePhrase('cliente', 'clientes'), isTrue);
+      expect(samePhrase('manual taller', 'taller'), isFalse);
     });
   });
 
@@ -468,9 +603,9 @@ void main() {
     });
 
     test('lee RUT y teléfono chilenos', () {
-      expect(GlobalSearchQuery.parse('17.845.221-3').rut, '178452213');
-      expect(GlobalSearchQuery.parse('+56 9 3391 5497').phone, '933915497');
-      expect(GlobalSearchQuery.parse('933915497').phone, '933915497');
+      expect(GlobalSearchQuery.parse('11.111.111-1').rut, '111111111');
+      expect(GlobalSearchQuery.parse('+56 9 8765 4321').phone, '987654321');
+      expect(GlobalSearchQuery.parse('987654321').phone, '987654321');
     });
 
     test('separa el verbo del sustantivo', () {

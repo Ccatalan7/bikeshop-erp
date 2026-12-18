@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "the-mac-retry-reruns-the-same-run",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/publish_macos_update.sh",
+      "sha256": "14c4dd09df9433229d2bf0fe80fb973cc9280dbb724968f019278257794fb02e"
+    }
+  ]
+}

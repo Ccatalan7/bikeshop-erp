@@ -155,11 +155,39 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
   }
 
+  /// Lo que otra pantalla dejó para preguntar (`RightToolbarService`).
+  ValueNotifier<String?>? _handedDraft;
+
+  void _takeHandedDraft() {
+    final source = _handedDraft;
+    final text = source?.value;
+    if (source == null || text == null || !mounted) return;
+    source.value = null;
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _inputFocus.requestFocus();
+  }
+
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onDraftChanged);
     _showLastQuestion();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Un panel montado sin el rail (una prueba, otra pantalla) no recibe
+      // borradores: no es un error.
+      final RightToolbarService toolbar;
+      try {
+        toolbar = context.read<RightToolbarService>();
+      } on ProviderNotFoundException {
+        return;
+      }
+      _handedDraft = toolbar.assistantDraft..addListener(_takeHandedDraft);
+      _takeHandedDraft();
+    });
     if (kIsWeb) {
       _webPasteEvents = clip.ClipboardEvents.instance;
       _webPasteEvents?.registerPasteEventListener(_onWebPaste);
@@ -988,6 +1016,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
 
   @override
   void dispose() {
+    _handedDraft?.removeListener(_takeHandedDraft);
     _webPasteEvents?.unregisterPasteEventListener(_onWebPaste);
     _controller.removeListener(_onDraftChanged);
     _speechToText.stop();

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/barcode_scanner_service.dart';
-import '../../services/global_search/global_search_index.dart';
 import 'global_search_overlay.dart';
 
 /// Escribir abre el buscador, en cualquier pantalla del ERP.
@@ -47,11 +46,6 @@ class _GlobalSearchShortcutState extends State<GlobalSearchShortcut> {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
     _registered = true;
-    // El índice se calienta al entrar al ERP, no al primer tecleo: la primera
-    // búsqueda del día tiene que encontrar registros y no sólo menús.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<GlobalSearchIndex>().ensureLoaded();
-    });
   }
 
   @override

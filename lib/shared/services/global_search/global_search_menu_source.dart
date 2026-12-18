@@ -4,7 +4,9 @@ import '../../services/right_toolbar_service.dart';
 import '../../utils/bike_finder_search.dart';
 import '../../widgets/toolbar_tool_presentation.dart';
 import '../../widgets/main_layout.dart';
+import 'global_search_destination_names.dart';
 import 'global_search_entry.dart';
+import 'global_search_query.dart';
 
 /// Rutas de creación que **existen en el router** y no están en la barra
 /// lateral, porque el menú lleva a la lista y se crea desde adentro.
@@ -56,9 +58,14 @@ final RegExp _createTitle = RegExp(r'^(nuevo|nueva)\b');
 /// Toma los módulos ya resueltos —con el orden del usuario, sus permisos y sus
 /// badges— en vez de recorrer el router: lo que el buscador ofrece es
 /// exactamente lo que ese usuario puede abrir desde el menú, ni más ni menos.
+///
+/// [visibleTools] son las herramientas del rail que esa persona ve
+/// (`resolveVisibleToolbarTools`): el Kiosko sin RR.HH. no se ofrece. `null`
+/// las ofrece todas (pruebas).
 List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
   required List<AppDestinationModule> modules,
   required List<AppDestinationModule> fixedModules,
+  Set<ToolbarTool>? visibleTools,
 }) {
   final entries = <GlobalSearchEntry>[
     GlobalSearchEntry(
@@ -88,11 +95,14 @@ List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
     String? searchContext,
     ToolbarTool? tool,
     bool isModuleFrontDoor = false,
+    bool moduleIsName = true,
   }) {
     final isAction = _createTitle.hasMatch(normalizeBikeFinderSearch(title));
     final kind = isAction ? GlobalSearchKind.action : GlobalSearchKind.menu;
     final id = '${isAction ? 'action' : 'menu'}:$route';
     if (!seen.add(id)) return;
+    final otherNames =
+        kGlobalSearchDestinationNames[route] ?? const <String>[];
 
     entries.add(
       GlobalSearchEntry(
@@ -104,9 +114,16 @@ List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
         icon: icon,
         toolbarTool: tool,
         moduleWords: _words(module),
+        // La descripción de una herramienta se puede escribir, pero no es el
+        // nombre de un módulo: no abre su puerta.
+        modulePhrase: moduleIsName ? globalSearchPhraseOf(module) : null,
         isModuleFrontDoor: isModuleFrontDoor,
+        alsoNamed: otherNames.toSet(),
         fields: <BikeFinderSearchField>[
           BikeFinderSearchField(title, weight: 130),
+          // Los otros nombres de la pantalla: el que tuvo y como se la pide.
+          for (final name in otherNames)
+            BikeFinderSearchField(name, weight: 112),
           // El módulo pesa poco a propósito: es contexto, no nombre. Cuando
           // pesaba 90, «clientes» contestaba `Nuevo cliente` —cuyo módulo se
           // llama «Clientes»— antes que `Lista de clientes`.
@@ -150,6 +167,7 @@ List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
   // que pinta el rail y el lanzador compacto— para que el buscador no tenga una
   // segunda lista que se desincronice.
   for (final entry in toolbarToolPresentationCatalog.entries) {
+    if (visibleTools != null && !visibleTools.contains(entry.key)) continue;
     final presentation = entry.value;
     add(
       title: presentation.title,
@@ -172,6 +190,7 @@ List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
       route: presentation.route ?? 'tool:${entry.key.name}',
       icon: presentation.icon,
       tool: presentation.opensPanel ? entry.key : null,
+      moduleIsName: false,
     );
   }
 
@@ -220,7 +239,9 @@ List<GlobalSearchEntry> _disambiguated(List<GlobalSearchEntry> entries) {
           updatedAt: entry.updatedAt,
           toolbarTool: entry.toolbarTool,
           moduleWords: entry.moduleWords,
+          modulePhrase: entry.modulePhrase,
           isModuleFrontDoor: entry.isModuleFrontDoor,
+          alsoNamed: entry.names.skip(1).toSet(),
           fields: entry.fields,
         )
       else

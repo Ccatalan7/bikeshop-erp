@@ -12,9 +12,9 @@
   ],
   "module": "workshop",
   "title": "La garantía muestra el plazo legal para reclamar",
-  "summary": "Cuando la garantía del taller ya vencía, el aviso de un trabajo de garantía sólo decía «Fuera del plazo». La ley permite reclamar un servicio mal hecho hasta 30 días hábiles desde la entrega, sea cual sea la garantía del taller. Ahora el aviso y la lista de trabajos de origen muestran hasta cuándo corre ese plazo.",
+  "summary": "Con la garantía del taller vencida, el aviso sólo decía «Fuera del plazo». La ley permite reclamar un servicio mal hecho hasta 30 días hábiles desde la entrega; ahora el aviso y la lista de trabajos de origen muestran hasta cuándo corre ese plazo.",
   "items": [
-    "Con la garantía del taller vencida, el aviso dice hasta qué fecha corre el plazo legal para reclamar el servicio (30 días hábiles desde la entrega, Ley 19.496, art. 41).",
+    "Con la garantía vencida, el aviso dice hasta qué fecha corre el plazo legal para reclamar (30 días hábiles desde la entrega, Ley 19.496, art. 41).",
     "La lista para elegir el trabajo de origen marca «vencida · plazo legal hasta» mientras ese plazo corre."
   ],
   "evidence": [

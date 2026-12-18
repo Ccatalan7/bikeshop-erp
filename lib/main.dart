@@ -555,7 +555,7 @@ class VinabikeApp extends StatelessWidget {
         ),
         // El índice del buscador global. Se liga a la autoridad cuando lo
         // piden y se vacía solo al cambiar de usuario o de tenant.
-        ChangeNotifierProvider(create: (_) => GlobalSearchIndex()),
+        ChangeNotifierProvider(create: (_) => GlobalSearchRecords()),
         ChangeNotifierProvider(create: (_) => AIAssistantContextService()),
         // The assistant session binds to one coherent authority. Auth alone is
         // not enough: the ERP profile carries the tenant, role and permissions

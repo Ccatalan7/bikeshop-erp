@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "the-search-asks-the-server",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Buscador: gastos, pagos, montos y nombres de antes",
+  "summary": "El buscador rápido busca ahora en todos los datos del taller, no en una copia parcial. Un proveedor muestra lo que se le ha pagado, con sus gastos debajo; un monto encuentra el gasto, el pago o el movimiento del banco, y una pantalla se encuentra también por su nombre anterior.",
+  "items": [
+    "Al buscar a un proveedor se ve cuánto se le ha pagado y sus gastos por fecha, también los que llegaron por la cartola sólo con el nombre.",
+    "Un monto, un mes, «por pagar», «por cobrar» o «sin stock» afinan la búsqueda, y «facturas de compra» lleva a su pantalla aunque cambió de nombre.",
+    "En el teléfono hay una lupa en el encabezado; sin resultados, la búsqueda pasa al asistente, y lo que cada persona elige seguido aparece primero."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "90e7c3e51a54775f83e042c851ee241630367a5989bc8cae12cea992d6b4c028"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "a04df1eb0defc9aa489694d5ba5e415b79460efff1d070368b289e3e095736b3"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_controller.dart",
+      "sha256": "da78ca4230b9a89a9e28f65c6e0d8835d1e9ad7d8d21d61c10a6c721fab99167"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_destination_names.dart",
+      "sha256": "768e901b4530c16368ea32b08361b29ab345f7b80af1ee93990b9642521855b1"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_engine.dart",
+      "sha256": "0b57fc43aeaac37bf911354a715298a1b8464ea9d6263b435ef2207e75649bd3"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_entry.dart",
+      "sha256": "e89e98215c5730de0be6791759f0188987be71d27a52478be12f796856789461"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_index.dart",
+      "sha256": "20cddadc371a0c1183d15f97d1ff0e2e14968fcbc9d2e46d2752d55ed41506b8"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_menu_source.dart",
+      "sha256": "74f14cb8b36c886d119dd5fc4ba41fc5a94d09a753af66dd2aa2d00a8bc026a8"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_query.dart",
+      "sha256": "8a2a2c03b20876639943c5bcd7d00b2f43f171de8a999048f7ca78aea80c8b56"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_usage.dart",
+      "sha256": "360336bba3805dfc69ea6e5fba7b2903ecd75021a3eac71ab394ede2a85b9393"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "89aeecb09c7f9cf50286a6f1c0f9a90e189f021941f3c526fccefeaeda2351c2"
+    },
+    {
+      "path": "lib/shared/services/right_toolbar_service.dart",
+      "sha256": "7a57e282f4670928305057826adf42898d4cf0324438cf64ef0997812f1903f2"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_overlay.dart",
+      "sha256": "be9f88b13983c069ef77cc60047c7703545bbfb38b2b3af7f86206179638669d"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_result_views.dart",
+      "sha256": "570c8a68b28f1b710a63cbfad162ba1ffe10bb6dfa87403e97777f0e3730948a"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_shortcut.dart",
+      "sha256": "e06ddb532858255876b08b7c7884f31c54d5e3f99aa6a81f6996dd30ceb0072e"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "630d67405f76688050c4a03aee1a2e067637449d210baa4a3fbeed52880dbc65"
+    },
+    {
+      "path": "supabase/migrations/20261218130000_the_search_asks_the_server.sql",
+      "sha256": "0a7412fb4dd40a7b18c52f4c6438f76e875ecbc6eb98aec04b798fd029611396"
+    }
+  ]
+}

@@ -219,8 +219,18 @@ class RightToolbarService extends ChangeNotifier {
     if (assistantTab == AssistantTab.settings) _assistantPages.removeLast();
   }
 
-  /// Abre el Asistente IA en [tab].
-  void openAssistant({AssistantTab tab = AssistantTab.conversation}) {
+  /// Lo escrito en otra parte para preguntárselo al asistente. El panel lo
+  /// deja en su caja, sin mandarlo: lo manda la persona (2026-12-18, el
+  /// buscador que no encontró algo se lo pasa al asistente).
+  final ValueNotifier<String?> assistantDraft = ValueNotifier<String?>(null);
+
+  /// Abre el Asistente IA en [tab], con [draft] escrito en su caja.
+  void openAssistant({
+    AssistantTab tab = AssistantTab.conversation,
+    String? draft,
+  }) {
+    final text = draft?.trim();
+    if (text != null && text.isNotEmpty) assistantDraft.value = text;
     if (_activeTool == ToolbarTool.aiAssistant && assistantTab == tab) return;
     if (assistantTab != tab) _showAssistantTab(tab);
     _activeTool = ToolbarTool.aiAssistant;

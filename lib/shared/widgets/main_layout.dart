@@ -28,6 +28,7 @@ import 'expandable_menu_item.dart';
 import '../services/workspace_launch_options.dart';
 import 'browser_workspace_favicon.dart';
 import 'toolbar_tool_presentation.dart';
+import 'global_search/global_search_overlay.dart';
 import 'current_user_profile_tile.dart';
 import 'workspace_shell_scope.dart';
 
@@ -2183,10 +2184,19 @@ class _CompactShellActions extends StatelessWidget {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Cuatro entradas separadas y cada una dice lo que abre: lo que
-            // toca hacer hoy, la campana sólo avisos, el globo sólo mensajes,
-            // y la cuadrícula lo que no es bandeja —tareas abiertas y
-            // herramientas—.
+            // Cinco entradas separadas y cada una dice lo que abre: buscar,
+            // lo que toca hacer hoy, la campana sólo avisos, el globo sólo
+            // mensajes, y la cuadrícula lo que no es bandeja —tareas
+            // abiertas y herramientas—. La lupa es la única entrada al
+            // buscador en un teléfono: ahí no hay ⌘K (2026-12-18).
+            _CompactHeaderAction(
+              key: const ValueKey('main-layout-mobile-search'),
+              chrome: chrome,
+              icon: Icons.search_rounded,
+              count: 0,
+              tooltip: 'Buscar',
+              onPressed: () => GlobalSearchOverlay.open(context),
+            ),
             _CompactTodayAction(chrome: chrome),
             _CompactHeaderAction(
               key: const ValueKey('main-layout-mobile-notifications'),

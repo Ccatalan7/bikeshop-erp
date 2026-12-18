@@ -58,9 +58,9 @@ void main() {
         'parent_set_id': null,
       };
 
-  final teknobike = <String, dynamic>{
-    'id': 'teknobike',
-    'name': 'TeknoBike',
+  final ciclex = <String, dynamic>{
+    'id': 'ciclex',
+    'name': 'Ciclex',
     'official': true,
     'image_url': null,
   };
@@ -72,7 +72,7 @@ void main() {
       logo: 'https://example.invalid/maxxis.png',
       products: 16,
       inStock: 9,
-      supplier: teknobike,
+      supplier: ciclex,
       supplierCount: 2,
     ),
   );
@@ -82,7 +82,7 @@ void main() {
     globalSearchBrandEntry(brand('fox', 'Fox')),
     globalSearchBrandEntry(
       brand('kenda', 'Kenda',
-          products: 3, inStock: 1, supplier: teknobike, supplierCount: 1),
+          products: 3, inStock: 1, supplier: ciclex, supplierCount: 1),
     ),
     globalSearchProductEntry(
         product('p1', 'Neumático Maxxis Ardent 29x2.40 EXO', brand: 'Maxxis')),
@@ -91,8 +91,8 @@ void main() {
     globalSearchProductEntry(
         product('p3', 'Cámara Maxxis 29 Presta 48 mm', brand: 'Maxxis')),
     globalSearchSupplierEntry(<String, dynamic>{
-      'id': 'teknobike',
-      'name': 'TeknoBike',
+      'id': 'ciclex',
+      'name': 'Ciclex',
       'rut': null,
       'trade_name': null,
       'legal_name': null,
@@ -122,7 +122,7 @@ void main() {
   test('la marca abre su página y dice lo que guarda y quién la trae', () {
     expect(maxxis.route, '/inventory/brands/maxxis');
     expect(maxxis.subtitle, 'Marca · 16 productos · 9 con stock · '
-        'TeknoBike y 1 más');
+        'Ciclex y 1 más');
     expect(maxxis.imageUrl, 'https://example.invalid/maxxis.png');
     expect(maxxis.kind.listRoute, '/inventory/brands');
   });
@@ -138,10 +138,10 @@ void main() {
 
   test('el proveedor trae sus marcas, detrás de su propia ficha', () {
     final outcome = rankGlobalSearch(
-      query: GlobalSearchQuery.parse('teknobike'),
+      query: GlobalSearchQuery.parse('ciclex'),
       entries: entries,
     );
-    expect(outcome.flattened.first.entry.id, 'supplier:teknobike');
+    expect(outcome.flattened.first.entry.id, 'supplier:ciclex');
     final brands = outcome.groups
         .firstWhere((group) => group.kind == GlobalSearchKind.brand)
         .results
@@ -150,9 +150,14 @@ void main() {
   });
 
   test('«marca kenda» también llega a la marca', () {
+    // El servidor admite las filas: con «marca» la clase la cumple la marca y
+    // «kenda» su nombre. Acá se simula lo que contesta.
     final outcome = rankGlobalSearch(
       query: GlobalSearchQuery.parse('marca kenda'),
-      entries: entries,
+      entries: <GlobalSearchEntry>[
+        for (final entry in entries)
+          if (entry.haystack.contains('kenda')) entry,
+      ],
     );
     expect(outcome.flattened.first.entry.id, 'brand:kenda');
   });

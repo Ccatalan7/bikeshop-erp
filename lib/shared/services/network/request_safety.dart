@@ -178,6 +178,9 @@ const Set<String> _readsWithoutReadName = {
   // Los repuestos que esperan los trabajos (20261218030000): al leer se ponen al
   // día, y leer dos veces da lo mismo.
   'job_parts_v1',
+  // El buscador (20261218130000): cada tecla lee, y un corte no deja nada
+  // «Sin guardar».
+  'global_search_v1',
   // R-93 (2026-12-14): `STABLE` o `IMMUTABLE` en todas sus definiciones, o
   // sea lecturas que la base no deja escribir. La prueba
   // `request_safety_database_reads_test.dart` lee las migraciones y exige
