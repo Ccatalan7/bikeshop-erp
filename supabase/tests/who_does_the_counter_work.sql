@@ -68,7 +68,8 @@ select is(pg_temp.lee()#>>'{expert,name}', 'Experto', 'dice quién es quien más
 -- Trabajos: A a las 5 h y B a las 6 h, mientras lo cubre 02; C a la 1 h, con él;
 -- D a las 7 h, sin presupuesto. A sale a las 7 h; B, a las 25 h, ya con él; C, a las 2 h.
 -- Chats: una espera a las 5,5 h que 02 contesta a las 6 h; otra a las 8 h que se
--- contesta a las 25 h; otra a las 7 h, sin respuesta.
+-- contesta a las 25 h; otra a las 7 h, sin respuesta: el aviso automático de las
+-- 7,5 h no la contesta ni la parte en dos con el mensaje de las 8,5 h (R-127).
 set local session_replication_role = replica;
 insert into public.attendances (tenant_id, employee_id, check_in, check_out, status) values
   (pg_temp.t(), pg_temp.e('01'), pg_temp.h(24), pg_temp.h(28), 'approved');
@@ -85,9 +86,16 @@ insert into public.conversations (id, tenant_id, type, channel, title, status, c
   ('c0a7e000-0000-4000-8000-000000000602', pg_temp.t(), 'support', 'whatsapp', 'Chat 2', 'active', pg_temp.u('91'), 'customer', now());
 insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type, message_direction, metadata, created_at)
 select ('c0a7e000-0000-4000-8000-0000000007' || v.n)::uuid, ('c0a7e000-0000-4000-8000-00000000060' || v.chat)::uuid,
-       case when v.dir = 'outbound' then pg_temp.u('93') end, pg_temp.t(), 'Hola', 'text', v.dir, '{}', pg_temp.h(v.at)
-  from (values ('01', '1', 'inbound', 5.5), ('02', '1', 'outbound', 6), ('03', '1', 'inbound', 8), ('04', '1', 'outbound', 25),
-               ('05', '2', 'inbound', 7)) v(n, chat, dir, at);
+       case when v.dir = 'outbound' then pg_temp.u('93') end, pg_temp.t(), 'Hola', 'text', v.dir,
+       case when v.dir = 'outbound' then jsonb_build_object('client_message_id', v.llave) else '{}'::jsonb end,
+       pg_temp.h(v.at)
+  -- Una respuesta lleva la llave del compositor del chat (`temp-…`). El aviso del
+  -- taller que sale solo a nombre del equipo no contesta la espera (R-127).
+  from (values ('01', '1', 'inbound', 5.5, null), ('02', '1', 'outbound', 6, 'temp-wa-02'),
+               ('03', '1', 'inbound', 8, null), ('04', '1', 'outbound', 25, 'temp-wa-04'),
+               ('05', '2', 'inbound', 7, null), ('06', '2', 'outbound', 7.5, 'workshop-notice:06'),
+               ('07', '2', 'inbound', 8.5, null))
+         v(n, chat, dir, at, llave);
 set local session_replication_role = origin;
 
 select is(pg_temp.lee()->'cover'->'quotes', '{"total": 2, "waited": 1, "before_return": 1}'::jsonb,

@@ -176,6 +176,12 @@ create or replace function net.http_post(
 ) returns bigint language sql as $$
   insert into net.http_request_queue (url, body, headers) values (url, body, headers) returning id
 $$;
+-- pg_net's answers, same columns: the cloud wake-up of problem reports reads
+-- them, and its suite died on its first call without the table (R-126,
+-- 2026-12-18). Empty in the copy: nothing ever answers.
+create table if not exists net._http_response (
+  id bigint, status_code integer, content_type text, headers jsonb, content text,
+  timed_out boolean, error_msg text, created timestamptz not null default now());
 create schema if not exists vault;
 create table if not exists vault.decrypted_secrets (id uuid default gen_random_uuid(), name text, decrypted_secret text, created_at timestamptz default now());
 create table if not exists vault.secrets (id uuid default gen_random_uuid(), name text, description text, secret text, key_id uuid, nonce bytea, created_at timestamptz default now(), updated_at timestamptz default now());

@@ -78,7 +78,9 @@ select ok((select request_id is not null and fires = 1 from private.problem_repo
   where report_id = 'a1910000-0000-4000-8000-000000000101'), 'the call keeps its pg_net request');
 select ok((select r.headers ->> 'Authorization' = 'Bearer token-de-prueba'
        and r.headers ->> 'anthropic-beta' = 'experimental-cc-routine-2026-04-01'
-       and convert_from(r.body, 'utf8')::jsonb ->> 'text'
+       -- La copia de producción guarda el cuerpo en jsonb, como lo leen las demás
+       -- pruebas (`scripts/db/test_production_shape.sh`); pg_net lo guarda en bytea.
+       and r.body ->> 'text'
            = 'Reporte N°1 (acordado): a1910000-0000-4000-8000-000000000101'
        and r.url = 'https://api.anthropic.com/v1/claude_code/routines/trig_0123456789abcdef/fire'
   from net.http_request_queue r

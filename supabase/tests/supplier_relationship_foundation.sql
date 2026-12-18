@@ -4750,7 +4750,9 @@ select public.create_backup_internal(
 );
 select ok(
   (
-    select backup.backup_size_bytes = length(backup.backup_data::text)
+    -- El tamaño es en bytes (`octet_length`), no en caracteres: una letra con tilde
+    -- pesa dos (R-126, 2026-12-18).
+    select backup.backup_size_bytes = octet_length(backup.backup_data::text)
       and result.payload->>'size_mb' = round(
         (backup.backup_size_bytes / 1024.0 / 1024.0)::numeric,
         2

@@ -53,11 +53,11 @@ insert into public.mechanic_jobs (id, tenant_id, customer_id, job_number, job_ty
 
 insert into public.purchase_invoices (id, tenant_id, supplier_id, invoice_number, total, status, created_at) values
   ('a7a00000-0000-4000-8000-000000000041', 'a7a00000-0000-4000-8000-000000000001',
-   'a7a00000-0000-4000-8000-000000000021', '52947', 204811, 'paid', '2026-10-30 12:53:33-03');
+   'a7a00000-0000-4000-8000-000000000021', '52947', 204811, 'paid', now() - interval '9 days');
 
 insert into public.expenses (id, tenant_id, expense_number, supplier_id, supplier_name, document_number, total_amount, created_at) values
   ('a7a00000-0000-4000-8000-000000000051', 'a7a00000-0000-4000-8000-000000000001', 'GS-T1',
-   'a7a00000-0000-4000-8000-000000000023', 'Starken', '13710616', 16340, '2026-10-21 10:00:00-03');
+   'a7a00000-0000-4000-8000-000000000023', 'Starken', '13710616', 16340, now() - interval '18 days');
 
 -- En modo réplica no corren las llaves foráneas: la cuenta contable no hace falta.
 insert into public.payment_methods (id, tenant_id, code, name, is_active, account_id) values
@@ -101,6 +101,9 @@ update public.mail_mailboxes set is_active = true
 -- ---------------------------------------------------------------------------
 -- Los correos reales de octubre, sintetizados
 -- ---------------------------------------------------------------------------
+-- Las fechas van relativas a now(), con las mismas distancias que los correos
+-- de octubre: el conteo por espacio mira 60 días (20261209234100) y una fecha
+-- fija se salió de la ventana el 2026-12-18, con la prueba en rojo (R-126).
 
 select is(public.mail_upsert_messages_v1(
   (select id from public.mail_mailboxes where tenant_id = 'a7a00000-0000-4000-8000-000000000001'),
@@ -110,7 +113,7 @@ select is(public.mail_upsert_messages_v1(
       'subject', 'Documento Tributario Electronico Nro 52947 de Comercial Ciclo SPA',
       'has_attachments', true,
       'attachments', jsonb_build_array(jsonb_build_object('filename', 'DTE_52947.xml', 'mime_type', 'text/xml', 'attachment_id', 'a1')),
-      'received_at', '2026-10-19 13:21:25-03'),
+      'received_at', now() - interval '20 days'),
     jsonb_build_object('provider_message_id', 'm-dte-new', 'provider_thread_id', 't-dte2',
       'from_address', '76442832-3@intercambio.skilldte.cl',
       'subject', 'Documento Tributario Electronico Nro 52999 de Comercial Ciclo SPA',
@@ -120,10 +123,10 @@ select is(public.mail_upsert_messages_v1(
       'subject', 'Envío de Documento Electrónico', 'received_at', now() - interval '2 days'),
     jsonb_build_object('provider_message_id', 'm-flete', 'from_address', 'infodte@starken.cl',
       'subject', 'Starken OF: 279929344  -  Factura Electrónica  : 13710616',
-      'received_at', '2026-10-20 14:20:00-03'),
+      'received_at', now() - interval '19 days'),
     jsonb_build_object('provider_message_id', 'm-envio', 'from_address', 'notificaciones@starken.cl',
       'subject', 'Envío en camino, realiza el pago ahora', 'body_text', 'Orden de flete N° 279929344. Paga el flete.',
-      'received_at', '2026-10-20 10:14:16-03'),
+      'received_at', now() - interval '19 days 4 hours'),
     jsonb_build_object('provider_message_id', 'm-transfer', 'from_address', 'serviciodetransferencias@bancochile.cl',
       'subject', 'Aviso de transferencia de fondos',
       'body_text', E'Le informamos que se ha realizado una transferencia.\nMonto: $45.990\nNombre del originante: Camila Prueba',

@@ -1,7 +1,8 @@
 -- 20260930020000: la purga de facturas contabilizadas exige una autorización
 -- privada de la fila; authenticated ya no la abre con una variable de sesión
 -- ni con un claim inventado (defecto reproducido en
--- posted_invoice_purge_role_guard_local.sql).
+-- posted_invoice_purge_role_guard_local.sql, retirada el 2026-12-18 porque
+-- afirmaba el defecto ya arreglado; está en git, e04741596).
 --
 -- Prueba el SQL forward instalado, no una copia: aplicar antes en local
 --   scripts/db/query.sh local --write --file supabase/migrations/20260930020000_guard_posted_invoice_delete_authorization.sql
