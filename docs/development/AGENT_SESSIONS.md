@@ -89,6 +89,11 @@ El árbol, el índice y `main` local son compartidos:
   del archivo: con una anterior a su última compilación sigue dibujando el código
   viejo y no avisa. El 2026-12-17 un comprobante salió con los datos nuevos y el
   dibujo de antes, y parecía un error del PDF.
+- **Después de probar, el checkout vuelve a su `HEAD`** archivo por archivo:
+  `git show HEAD:<ruta> > <ruta>` para cada uno de los que copiaste, y un
+  `native_session.sh restart`. El hook rechaza `git checkout -- <ruta>` (puede
+  borrar lo que otra sesión tiene sin commitear), y dejar los archivos
+  copiados le bloquea a las demás sesiones editarlos (2026-12-18).
 - **Se commitea siempre con `git commit --only -F msg -- <mis archivos>`.**
   - Un `git add` seguido de `git commit` se lleva también lo que otra sesión
     ya preparó. El 2026-10-01 salieron así 29 archivos de la 1.0.4 con el

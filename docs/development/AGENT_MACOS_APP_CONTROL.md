@@ -2039,6 +2039,20 @@ del teléfono del dueño, y montarlos con subtítulos en inglés. En el Mac no h
   abrió la ventana de Facebook, aunque el aviso del ERP dijo que sí. Repetir
   el clic la abrió. Antes de seguir grabando, mira que la ventana exista.
 
+## Una animación se prueba a medio camino con el reloj lento (2026-12-18)
+
+Un `shot` tarda más que una transición de 150 ms: dos capturas muestran el
+antes y el después, nunca el movimiento, y eso no prueba si algo «parpadea» o
+«se desliza». La app de debug expone `ext.flutter.timeDilation` en el mismo
+VM service que usa `shot`: con el reloj 15 veces más lento, un `hover` de
+`app_control.sh` y `_flutter.screenshot` en bucle dan unos 50 frames reales de
+la transición. La posición se lee de los píxeles de cada frame (en el Mac no
+hay PIL: el PNG se decodifica con `zlib` en veinte líneas de Python) y se
+elige qué frames mostrar. **El reloj se devuelve a `1.0` en un `finally`**:
+si queda lento, todo el ERP de prueba se arrastra para la sesión siguiente.
+Así se midió la marca del buscador: de y=263 a y=161 sin saltos, ~100 ms al
+90 % a velocidad real.
+
 ## El teléfono del dueño por adb (2026-11-09)
 
 - **adb deja de verlo.** Tras un bloqueo de pantalla o al reconectar el
