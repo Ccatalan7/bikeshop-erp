@@ -331,13 +331,15 @@ class GlobalSearchMessage extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.detail,
+    this.detail,
     this.action,
   });
 
   final IconData icon;
   final String title;
-  final String detail;
+
+  /// Una línea más, sólo donde hace falta: la pantalla habla con etiquetas.
+  final String? detail;
   final Widget? action;
 
   @override
@@ -363,14 +365,16 @@ class GlobalSearchMessage extends StatelessWidget {
               color: theme.colorScheme.onSurface,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            detail,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (detail case final String detail) ...[
+            const SizedBox(height: 4),
+            Text(
+              detail,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
           if (action != null) ...[const SizedBox(height: 10), action!],
         ],
       ),

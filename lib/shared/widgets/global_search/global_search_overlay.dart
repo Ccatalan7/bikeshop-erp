@@ -13,6 +13,7 @@ import '../../services/global_search/global_search_engine.dart';
 import '../../services/global_search/global_search_entry.dart';
 import '../../services/global_search/global_search_previews.dart';
 import '../../services/global_search/global_search_index.dart';
+import '../../services/global_search/global_search_interpretation.dart';
 import '../../services/global_search/global_search_menu_source.dart';
 import '../../services/query_performance_service.dart';
 import '../../services/right_toolbar_service.dart';
@@ -312,6 +313,11 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
       unawaited(_expand(row.moreOf!));
       return;
     }
+    final suggestion = row?.suggestion;
+    if (suggestion != null) {
+      _applySuggestion(suggestion);
+      return;
+    }
     if (_controller.canOpenNow) {
       final target = _controller.primaryTarget;
       if (target != null) _openResult(target.entry);
@@ -380,7 +386,57 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
   }
 
   void _onControllerChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _maybeInterpret();
+  }
+
+  /// Claude lee una frase que el buscador no entendió, cuando se deja de
+  /// escribir: una pausa más larga que la del servidor, para no pagar por cada
+  /// letra.
+  Timer? _interpretTimer;
+  String? _interpretTimerText;
+
+  void _maybeInterpret() {
+    if (!_controller.wantsInterpretation) return;
+    final text = _searchText.trim();
+    if (_interpretTimer?.isActive == true && _interpretTimerText == text) {
+      return;
+    }
+    _interpretTimer?.cancel();
+    _interpretTimerText = text;
+    _interpretTimer = Timer(
+      const Duration(milliseconds: 450),
+      () => unawaited(_interpret(text)),
+    );
+  }
+
+  Future<void> _interpret(String text) async {
+    final records = _records;
+    if (!mounted || records == null) return;
+    if (_searchText.trim() != text || !_controller.wantsInterpretation) return;
+    _controller.markInterpreting(text);
+    final interpretation = await records.interpret(text, _controller.entries);
+    if (!mounted) return;
+    _controller.applyInterpretation(text, interpretation);
+  }
+
+  /// Una propuesta de Claude: la pantalla se abre como cualquier destino, y
+  /// la búsqueda queda escrita en el campo para que la conteste el motor de
+  /// siempre. Lo que se abra después queda aprendido con la frase original.
+  void _applySuggestion(GlobalSearchSuggestion suggestion) {
+    final destination = suggestion.destination;
+    if (destination != null) {
+      _openResult(destination);
+      return;
+    }
+    final text = suggestion.searchText;
+    if (text == null) return;
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _fieldFocus.requestFocus();
   }
 
   /// Lo que busca el índice: nada mientras se escribe una acción rápida.
@@ -390,6 +446,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
   String? _paintedCommand;
 
   void _onTextChanged() {
+    _interpretTimer?.cancel();
     _controller.updateText(_searchText);
     _enterQueued = false;
     _records?.search(_searchText);
@@ -448,6 +505,7 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
   @override
   void dispose() {
     _enterFallback?.cancel();
+    _interpretTimer?.cancel();
     _records?.removeListener(_onRecordsChanged);
     _records?.cancel();
     widget.sharedText?.removeListener(_adoptBufferedKeys);
@@ -701,7 +759,8 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
                     // campo: lo de abajo puede cambiar todavía.
                     SizedBox(
                       height: 2,
-                      child: _controller.isWaiting &&
+                      child: (_controller.isWaiting ||
+                                  _controller.isInterpreting) &&
                               _commandInput == null &&
                               _controller.hasActionableQuery
                           ? LinearProgressIndicator(
@@ -856,6 +915,18 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
           detail: 'Los destinos del menú siguen disponibles.',
         );
       }
+      // Lo que propuso Claude va arriba; «Nada con…» sigue diciendo que el
+      // buscador no encontró lo escrito.
+      if (_controller.interpretedSuggestions.isNotEmpty) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(child: _buildResults(context)),
+            _buildNoResults(context),
+          ],
+        );
+      }
       return _buildNoResults(context);
     }
 
@@ -940,7 +1011,6 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     return GlobalSearchMessage(
       icon: Icons.search_off_rounded,
       title: 'Nada con «${_controller.text.trim()}»',
-      detail: 'El asistente puede buscarlo como pregunta.',
       action: TextButton.icon(
         onPressed: _askAssistant,
         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
@@ -968,6 +1038,22 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
     var isFirstGroup = true;
     for (var i = 0; i < rows.length; i++) {
       final row = rows[i];
+      final suggestion = row.suggestion;
+      if (suggestion != null) {
+        children.add(
+          GlobalSearchResultRow(
+            key: ValueKey('global-search-suggestion-${suggestion.key}'),
+            entry: suggestion.display,
+            height: _rowHeight,
+            radius: _rowRadius,
+            transition: _fast,
+            isHighlighted: highlight == i,
+            onHover: () => _controller.highlightRow(row),
+            onTap: () => _applySuggestion(suggestion),
+          ),
+        );
+        continue;
+      }
       final kind = row.result?.entry.kind ?? row.moreOf!;
       if (kind != currentKind) {
         currentKind = kind;

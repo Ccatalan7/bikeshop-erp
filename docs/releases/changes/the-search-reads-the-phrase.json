@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "the-search-reads-the-phrase",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Buscador: entiende frases con IA",
+  "summary": "Cuando una frase no encuentra nada, la IA propone cómo buscarla o qué pantalla abrir: «lo que le pago a la dueña del local» ofrece «gastos arriendo». La propuesta se elige con Enter, nada se abre solo, y lo que se abre después queda aprendido con esa frase.",
+  "items": [
+    "Una frase sin resultados ofrece, con IA, una búsqueda escrita como la entiende el buscador o una pantalla del menú.",
+    "Al elegir la búsqueda queda escrita en el campo y contesta el buscador de siempre; lo que se abre después aprende la frase original."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/global_search/global_search_interpretation.dart",
+      "sha256": "6bb0d1bfd4f0c100b5407fb13af89a07eaacfb4e155efa3506108b22f7393664"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_index.dart",
+      "sha256": "08c416279475145e21f13317783e4b1a1506bb25a46b0deaaeb684b8409f621f"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_controller.dart",
+      "sha256": "04ec2162595d20b23400daab1047936ad2b131a44b53115c7fbd1d0e18ecdd28"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_overlay.dart",
+      "sha256": "6880512c95bb6c0e5e46d338ebc293f77f59f11a4a33dbe962a9f1996f6e538c"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_result_views.dart",
+      "sha256": "c64509868732736efba3d7ae0792454a509ef3c47e76d9d9b1c11819339f3a2f"
+    },
+    {
+      "path": "supabase/functions/_shared/global_search_interpret.ts",
+      "sha256": "5b576e6394457dfde9aa4ea5b0a001db6014dd1117ca98309eff6770e404a3a2"
+    },
+    {
+      "path": "supabase/functions/global-search-interpret/index.ts",
+      "sha256": "a56e861cd85f5938acf717a3d19df6d621f8a34326e166efc901e9450ec40b2d"
+    }
+  ]
+}

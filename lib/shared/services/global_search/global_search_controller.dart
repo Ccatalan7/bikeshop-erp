@@ -4,28 +4,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'global_search_engine.dart';
 import 'global_search_entry.dart';
 import 'global_search_index.dart';
+import 'global_search_interpretation.dart';
 import 'global_search_query.dart';
 import 'global_search_usage.dart';
 
-/// Una fila que se recorre con el teclado: un resultado, o «N más» de un
-/// grupo, que también se abre con Enter.
+/// Una fila que se recorre con el teclado: un resultado, «N más» de un grupo,
+/// o lo que propuso Claude. Todas se abren con Enter.
 @immutable
 class GlobalSearchRow {
   const GlobalSearchRow.result(GlobalSearchResult this.result)
       : moreOf = null,
-        moreCount = 0;
+        moreCount = 0,
+        suggestion = null;
 
   const GlobalSearchRow.more(GlobalSearchKind this.moreOf, this.moreCount)
-      : result = null;
+      : result = null,
+        suggestion = null;
+
+  const GlobalSearchRow.suggestion(GlobalSearchSuggestion this.suggestion)
+      : result = null,
+        moreOf = null,
+        moreCount = 0;
 
   final GlobalSearchResult? result;
   final GlobalSearchKind? moreOf;
   final int moreCount;
+  final GlobalSearchSuggestion? suggestion;
 
   bool get isMore => moreOf != null;
+  bool get isSuggestion => suggestion != null;
 
   /// Lo que identifica la fila aunque la lista se reordene.
-  String get key => result?.entry.id ?? 'more:${moreOf!.name}';
+  String get key =>
+      result?.entry.id ?? suggestion?.key ?? 'more:${moreOf!.name}';
 }
 
 /// El estado vivo del buscador: qué se escribió, qué contestó el servidor y
@@ -74,9 +85,13 @@ class GlobalSearchController extends ChangeNotifier {
   /// La respuesta publicada es de lo escrito ahora.
   bool get isSettled => !_waiting;
 
-  /// Las filas en el orden en que se ven, con «N más» donde corresponde.
+  /// Las filas en el orden en que se ven: lo que propuso Claude arriba, y
+  /// cada grupo con su «N más» donde corresponde.
   List<GlobalSearchRow> get visibleRows {
-    final rows = <GlobalSearchRow>[];
+    final rows = <GlobalSearchRow>[
+      for (final suggestion in interpretedSuggestions)
+        GlobalSearchRow.suggestion(suggestion),
+    ];
     for (final group in _outcome.groups) {
       final shown = resultsOf(group);
       for (final result in shown) {
@@ -124,10 +139,11 @@ class GlobalSearchController extends ChangeNotifier {
 
   GlobalSearchResult? get highlighted => highlightedRow?.result;
 
-  /// La fila que abre Enter.
+  /// La fila que abre Enter. Una propuesta de Claude no es un resultado: la
+  /// aplica el panel.
   GlobalSearchResult? get primaryTarget {
     final row = highlightedRow;
-    if (row == null) return null;
+    if (row == null || row.isSuggestion) return null;
     if (row.result != null) return row.result;
     final results = visibleResults;
     return results.isEmpty ? null : results.first;
@@ -145,6 +161,89 @@ class GlobalSearchController extends ChangeNotifier {
         !target.entry.fromServer;
   }
 
+  // ------------------------------------------------------------ lo de Claude
+
+  GlobalSearchInterpretation? _interpretation;
+  String? _interpretAsked;
+  bool _interpreting = false;
+
+  /// Claude está leyendo lo escrito.
+  bool get isInterpreting => _interpreting;
+
+  /// Lo escrito merece la lectura de Claude: la respuesta del servidor ya
+  /// llegó, es una frase y no encontró nada mejor que un parecido
+  /// (`globalSearchDeservesInterpretation`). Se pregunta una vez por texto.
+  bool get wantsInterpretation {
+    final text = _text.trim();
+    if (text.isEmpty || _waiting || _interpreting) return false;
+    if (_interpretAsked == text) return false;
+    final answer = _answer;
+    if (answer == null || answer.text != text) return false;
+    return globalSearchDeservesInterpretation(
+      GlobalSearchQuery.parse(_text),
+      _outcome,
+    );
+  }
+
+  /// Se le preguntó a Claude por [text].
+  void markInterpreting(String text) {
+    if (text.trim() != _text.trim()) return;
+    _interpretAsked = text.trim();
+    _interpreting = true;
+    notifyListeners();
+  }
+
+  /// Llegó la lectura de Claude. Sólo se usa si es de lo escrito ahora.
+  void applyInterpretation(
+    String text,
+    GlobalSearchInterpretation? interpretation,
+  ) {
+    if (text.trim() != _text.trim()) return;
+    _interpreting = false;
+    _interpretation = interpretation;
+    notifyListeners();
+  }
+
+  /// Lo que propuso Claude para lo escrito ahora: a lo más una pantalla y una
+  /// búsqueda, la lectura segura primero. Una pantalla que esta persona ya no
+  /// ve no se ofrece.
+  List<GlobalSearchSuggestion> get interpretedSuggestions {
+    final interpretation = _interpretation;
+    if (interpretation == null || interpretation.text != _text.trim()) {
+      return const <GlobalSearchSuggestion>[];
+    }
+    GlobalSearchSuggestion? destination;
+    final key = interpretation.destinationKey;
+    if (key != null) {
+      for (final entry in _destinations) {
+        if (entry.id == key) {
+          destination = GlobalSearchSuggestion.destination(
+            entry,
+            confident: interpretation.destinationConfident,
+          );
+          break;
+        }
+      }
+    }
+    final text = interpretation.searchText;
+    final search = text == null
+        ? null
+        : GlobalSearchSuggestion.search(
+            text,
+            confident: interpretation.searchConfident,
+          );
+    if (destination != null &&
+        search != null &&
+        search.confident &&
+        !destination.confident) {
+      return <GlobalSearchSuggestion>[search, destination];
+    }
+    return <GlobalSearchSuggestion>[
+      if (destination != null) destination,
+      if (search != null) search,
+    ];
+  }
+
   void replaceEntries(List<GlobalSearchEntry> entries) {
     if (identical(_destinations, entries)) return;
     _destinations = entries;
@@ -158,6 +257,9 @@ class GlobalSearchController extends ChangeNotifier {
     _highlightKey = null;
     _expandedGroups.clear();
     _moreRows.clear();
+    _interpretation = null;
+    _interpretAsked = null;
+    _interpreting = false;
     _waiting = GlobalSearchQuery.parse(value).isActionable;
     _recompute();
   }
@@ -187,6 +289,9 @@ class GlobalSearchController extends ChangeNotifier {
   void clear() {
     if (_text.isEmpty && _outcome.isEmpty) return;
     _text = '';
+    _interpretation = null;
+    _interpretAsked = null;
+    _interpreting = false;
     _highlightKey = null;
     _expandedGroups.clear();
     _moreRows.clear();

@@ -502,6 +502,12 @@ verify_jwt = true
 # gateway and function both require an authorized ERP caller.
 verify_jwt = true
 
+[functions.global-search-interpret]
+# Called by the ERP search with the person's session. The gateway verifies the
+# JWT, and the function asks global_search_v1 with that same session whether
+# the caller belongs to the tenant and sees finances before Claude is asked.
+verify_jwt = true
+
 [functions.admin-user-management]
 # Account administration is an authenticated ERP-only surface. The function
 # also revalidates tenant-scoped administrative permission before any mutation.

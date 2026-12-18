@@ -9,9 +9,12 @@ import '../right_toolbar_service.dart';
 import '../../utils/bike_finder_search.dart';
 import '../../utils/chilean_utils.dart';
 import '../../utils/shop_time.dart';
+import '../supabase_functions_region.dart';
 import '../tenant_service.dart';
 import '../../widgets/status_badge.dart';
 import 'global_search_entry.dart';
+import 'global_search_interpretation.dart';
+import 'global_search_query.dart';
 
 /// Lo que contestó el servidor para una consulta.
 @immutable
@@ -158,6 +161,47 @@ class GlobalSearchRecords extends ChangeNotifier {
     if (_scopeKey != scope) throw StateError('Cambió la sesión');
     return parseGlobalSearchAnswer(text.trim(), value);
   }
+
+  /// Lo que Claude leyó en [text], para esta persona en este taller, o
+  /// `null` si no hay lectura o no contestó. Una frase ya preguntada no se
+  /// vuelve a pagar: se recuerda mientras la app esté abierta.
+  Future<GlobalSearchInterpretation?> interpret(
+    String text,
+    List<GlobalSearchEntry> destinations,
+  ) async {
+    final asked = text.trim();
+    final userId = _supabase.auth.currentUser?.id;
+    final tenantId = await _tenants.getTenantId();
+    if (userId == null || tenantId == null || tenantId.isEmpty) return null;
+    final key =
+        '$userId|$tenantId|${GlobalSearchQuery.parse(asked).normalized}';
+    if (_interpretations.containsKey(key)) return _interpretations[key];
+    try {
+      final response = await _supabase.functions.invoke(
+        'global-search-interpret',
+        body: <String, Object?>{
+          'tenant_id': tenantId,
+          'query': asked,
+          'destinations': globalSearchInterpretCatalog(destinations),
+        },
+        headers: kSupabaseFunctionsRegionHeaders,
+      );
+      final result = parseGlobalSearchInterpretation(asked, response.data);
+      if (_interpretations.length >= 60) {
+        _interpretations.remove(_interpretations.keys.first);
+      }
+      _interpretations[key] = result;
+      return result;
+    } catch (error) {
+      // Sin lectura el buscador sigue igual; no se guarda, se puede volver a
+      // preguntar.
+      debugPrint('[global-search] Claude no contestó: $error');
+      return null;
+    }
+  }
+
+  final Map<String, GlobalSearchInterpretation?> _interpretations =
+      <String, GlobalSearchInterpretation?>{};
 
   @override
   void dispose() {
