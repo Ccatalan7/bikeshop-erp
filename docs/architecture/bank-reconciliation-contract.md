@@ -40,6 +40,23 @@ the authoritative operation, without posting it again. `dismiss` creates no
 accounting and never makes the import look fully reconciled. All writes for one
 review are tenant-scoped, idempotent, revision-checked and atomic.
 
+**The expense knows its supplier (2026-12-18, `20261218192000`).** The expense a
+row or a split part creates is tied to the tenant's one supplier whose name,
+trade name or legal name is the counterparty's name (case, accents and spaces
+aside). Two suppliers with that name, a worker (a salary account of a worker or
+a worker's name: some workers also have a supplier record, and their salaries,
+bonuses and reimbursements arrive with their name) or a name nobody has leave
+it unlinked, as before. A part whose supplier was chosen keeps it. Each link
+records why in `expense_supplier_links`. The statement carries no RUT, and an
+alias nobody confirmed as identity is not enough.
+
+Linking a posted expense to its supplier does not touch the books: when the
+only change is the supplier (from none to one), the accrual entry stays as it
+was — same id, number, lines and amounts — and the trace accepts it; the lines
+of the expense's entry and of its payments' entries gain the supplier
+counterparty together, so the supplier's payable never shows a debt already
+paid. Before that, any update rebuilt the entry with a new number.
+
 The source file and full OCR text stay in memory. Persistence is limited to a
 file hash, an optional hashed account identity, parser metadata, structured
 movements, source coordinates, decisions and allocations.

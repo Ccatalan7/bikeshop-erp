@@ -150,6 +150,10 @@ insert into public.sales_payments (
 
 set local session_replication_role = origin;
 
+-- The one supplier whose name the statement writes (20261218192000).
+insert into public.suppliers (id, tenant_id, name)
+values ('a2000000-0000-4000-8000-000000000050', 'a2000000-0000-4000-8000-000000000001', 'Mercado Pago');
+
 select set_config(
   'request.jwt.claims',
   '{"sub":"a2000000-0000-4000-8000-000000000002","role":"authenticated"}',
@@ -393,6 +397,31 @@ select ok(
       and line.credit_amount = 13580
   ),
   'the generated gasto posts accrual and bank-payment journals without double-counting'
+);
+
+select ok(
+  exists (
+    select 1
+    from public.bank_reconciliation_row_decisions decision
+    join public.expenses expense on expense.id = decision.generated_target_id
+    join public.expense_supplier_links link on link.expense_id = expense.id
+    where decision.action_kind = 'create_expense'
+      and expense.supplier_id = 'a2000000-0000-4000-8000-000000000050'
+      and link.reason = 'statement_name'
+  )
+  and not exists (
+    select 1
+    from public.bank_reconciliation_row_decisions decision
+    join public.expenses expense on expense.id = decision.generated_target_id
+    join public.journal_entries entry
+      on entry.source_module in ('expenses', 'expense_payments')
+     and entry.source_reference in (expense.expense_number, expense.id::text,
+           (select payment.id::text from public.expense_payments payment where payment.expense_id = expense.id limit 1))
+    join public.journal_lines line on line.entry_id = entry.id
+    where decision.action_kind = 'create_expense'
+      and line.counterparty_party_id is null
+  ),
+  'the gasto is tied to the one supplier with the statement''s name, says why, and both its journals carry it'
 );
 
 select ok(
