@@ -191,6 +191,10 @@ begin
   values (pg_temp.a(), p_subject, p_mode, encode(extensions.digest('llave', 'sha256'), 'hex'), clock_timestamp() + interval '2 minutes',
           coalesce(public.agent_open_moved_internal(pg_temp.a(), p_subject), now()))
   returning id into v_id;
+  -- Como el despacho: anota qué pendientes viajan (20261218185000).
+  insert into public.agent_open_check_items (check_id, tenant_id, item_kind, item_id)
+  select v_id, pg_temp.a(), item.item_kind, item.item_id
+    from public.agent_open_items_internal(pg_temp.a()) item where item.subject = p_subject;
   return v_id;
 end $$;
 create function pg_temp.answer(p_check uuid, p_items jsonb) returns jsonb language plpgsql as $$

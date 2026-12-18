@@ -2175,28 +2175,61 @@ por `service_product_id`), no del perfil; los usados reciben su perfil. Los
 gemelos sin uso no se tocan por ahora: los `M…` pueden estar en «Servicios» de la
 tienda, y archivarlos es una decisión de precios del dueño.
 
-**R-125 · Un pendiente no sabe qué dato lo cierra, y por eso se vuelve a mirar
-entero (2026-12-18).** La revisión con IA de lo pendiente (`agent_open_checks`)
-se dispara por cliente: cualquier mensaje o cambio de ese cliente manda todos
-sus pendientes otra vez. Ese día, dos tareas que ya no podían cambiar llevaban
-quince revisiones, todas «sigue». Y la prueba que deja la revisión es texto con
-una hora, no un dato que el servidor pueda comprobar. Por eso lo que anotó una
-persona sólo se cierra con un dato con hora (20261218180000). GPT, al revisar
-ese arreglo, propuso tres cosas:
-- que cada pendiente guarde, al nacer, qué hecho lo cierra (una compra, una
-  línea, un mensaje, la entrega, un pago) y la huella de lo último que se miró;
-- que se revise sólo cuando cambia ese hecho, sin dejar de juntar los
-  pendientes de un mismo cliente en una sola llamada;
-- que la revisión devuelva el identificador del hecho y que la base compruebe
-  que existe y sigue vigente.
+**R-125 · Un pendiente no sabe qué dato lo cierra (2026-12-18).** La revisión con
+IA de lo pendiente (`agent_open_checks`) se disparaba por cliente: cualquier
+mensaje o cambio de ese cliente mandaba todos sus pendientes otra vez. Ese día,
+dos tareas que ya no podían cambiar llevaban quince revisiones, todas «sigue». No
+es por plata: las revisiones cuestan centavos de dólar al día. Es por precisión:
+cada revisión de más es otra oportunidad de cerrar mal algo pendiente, y la
+prueba que deja es texto con una hora, no un dato que la base pueda comprobar.
 
-Los audios del cliente entran como «[audio]» sin transcribir: ni la regla ni la
-revisión saben qué dijeron, y una tarea de contestarlos se cierra porque el
-taller escribió después, sin saber si contestó eso. Arreglo pendiente:
-- transcribir una sola vez, y sólo los audios de una conversación con algo
-  abierto;
-- guardar la transcripción por mensaje;
-- elegir el proveedor midiendo costo y calidad con audios reales.
+**Hecho (`20261218185000`).** Cada pendiente sabe qué hechos lo mueven
+(`agent_open_watch_internal`):
+- contestar: los mensajes;
+- mandar un presupuesto: el envío, la decisión y las líneas;
+- comprar: las compras parecidas, todas y no las ocho más parecidas;
+- corregir la ficha: la ficha;
+- un reclamo: nada, porque lo cierra una persona;
+- lo que no se sabe: todo, como antes.
+
+Además:
+- Se vuelve a mirar sólo el pendiente cuya huella cambió desde la última vez que
+  Claude lo contestó.
+- La revisión anota qué pendientes viajaron (`agent_open_check_items`): una
+  respuesta sobre otro no cuenta, y uno que Claude no contestó vuelve después de
+  media hora.
+- Un veredicto en sombra ya no cambia lo que ve el taller.
+
+**Lo que sigue**, revisado con GPT antes de construir:
+1. **Que la prueba sea un dato con referencia.**
+   - Claude recibe los hechos con referencias cortas y contesta con ellas, no
+     con una hora.
+   - La base comprueba que el dato viajó en esa revisión, que es de ese pendiente
+     y que cumple lo pedido, y lo marca comprobado, sugerido o rechazado.
+   - Sólo lo comprobado se cierra solo; lo sugerido queda «Parece hecha».
+   - Las compras se comprueban con `purchase_invoice_lines` y el producto, no con
+     la mitad de las palabras.
+   - El examen suma los casos que propuso GPT y deja de contar como acierto una
+     respuesta que falta.
+2. **Separar lo que despierta de lo que cierra.** La llegada del eje no cierra
+   «avisar cuando llegue el eje»: la vuelve urgente.
+3. **Que la lectura del chat diga, al dejar la propuesta, qué dato la cerrará.**
+
+**Los audios del cliente** entran como «[audio]» sin transcribir: ni la regla ni la
+revisión saben qué dijeron. Medido el 18-dic: unos 3 a 4 minutos al mes.
+- Proveedor elegido: OpenAI `gpt-transcribe`, a US$0,0045 por minuto. Lee OGG y
+  MP4, y su servicio de transcripción no guarda registros ni estado (página
+  oficial de datos de OpenAI).
+  - Claude no acepta audio.
+  - El plan gratis de Gemini usa los datos para mejorar sus productos.
+- Falta la llave, que crea el dueño.
+- Correcciones de GPT al diseño:
+  - el disparo va cuando el adjunto queda guardado (`messaging_attachments`), no
+    al insertar el mensaje;
+  - una transcripción que llega tarde despierta las dos lecturas;
+  - tres intentos;
+  - una transcripción no autoriza sola un presupuesto, un precio ni nada
+    irreversible.
 
 Lo viejo que sigue abierto (una propuesta de hace dos semanas) no se cierra por
 viejo: va a un grupo aparte en «Hoy», con lienzo primero.

@@ -203,8 +203,11 @@ usarse. Son cuatro capas, de la más barata a la más cara:
    Cobrar, entregar, contestar o mandar un comprobante la mueve al minuto.
 2. **Reglas** que prueban lo hecho con un dato exacto: el pago, la línea, el
    presupuesto enviado, la respuesta.
-3. **Volver a mirar** lo que no cabe en una regla, sólo cuando algo se movió
-   (`agent_open_checks`). Cada cierre dice con qué dato y se puede reabrir.
+3. **Volver a mirar** lo que no cabe en una regla, sólo cuando se movió lo que
+   ese pendiente espera (`agent_open_checks`). Desde el 2026-12-18
+   (20261218185000) cada pendiente sabe qué hechos lo mueven y se vuelve a mirar
+   sólo el que cambió, no todo el cliente. Cada cierre dice con qué dato y se
+   puede reabrir.
 4. **Leer el chat también cuando escribe el taller**: lo que ya se dijo ahí y la
    tabla no muestra queda con su botón (Master Schema, «El chat va adelante de la
    tabla»).
