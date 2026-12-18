@@ -99,6 +99,10 @@
       "sha256": "4f253fb627266837e0d37e009107c089e2fb41d435f9d5ecdb0ad839b63def20"
     },
     {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "01e0dff9b0572e72e4b513e6f4ad5d49eac6c05de615e6618749c8483bf1f5d5"
+    },
+    {
       "path": "lib/shared/themes/appearance_preset.dart",
       "sha256": "5b82c0b37fd42b950d671709da3969a0d7fb637227c3f2fa44a4bfd27b689d12"
     },
