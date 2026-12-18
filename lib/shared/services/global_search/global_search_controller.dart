@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../utils/browser_omnibox.dart';
 import 'global_search_engine.dart';
 import 'global_search_entry.dart';
 import 'global_search_index.dart';
@@ -9,34 +10,73 @@ import 'global_search_query.dart';
 import 'global_search_usage.dart';
 
 /// Una fila que se recorre con el teclado: un resultado, «N más» de un grupo,
-/// o lo que propuso Claude. Todas se abren con Enter.
+/// lo que propuso Claude o la página web escrita. Todas se abren con Enter.
 @immutable
 class GlobalSearchRow {
   const GlobalSearchRow.result(GlobalSearchResult this.result)
       : moreOf = null,
         moreCount = 0,
-        suggestion = null;
+        suggestion = null,
+        address = null;
 
   const GlobalSearchRow.more(GlobalSearchKind this.moreOf, this.moreCount)
       : result = null,
-        suggestion = null;
+        suggestion = null,
+        address = null;
 
   const GlobalSearchRow.suggestion(GlobalSearchSuggestion this.suggestion)
       : result = null,
         moreOf = null,
-        moreCount = 0;
+        moreCount = 0,
+        address = null;
+
+  const GlobalSearchRow.address(GlobalSearchEntry this.address)
+      : result = null,
+        moreOf = null,
+        moreCount = 0,
+        suggestion = null;
 
   final GlobalSearchResult? result;
   final GlobalSearchKind? moreOf;
   final int moreCount;
   final GlobalSearchSuggestion? suggestion;
 
+  /// La página web que se escribió, para abrirla en el navegador del ERP.
+  final GlobalSearchEntry? address;
+
   bool get isMore => moreOf != null;
   bool get isSuggestion => suggestion != null;
+  bool get isAddress => address != null;
 
   /// Lo que identifica la fila aunque la lista se reordene.
   String get key =>
-      result?.entry.id ?? suggestion?.key ?? 'more:${moreOf!.name}';
+      result?.entry.id ??
+      suggestion?.key ??
+      address?.id ??
+      'more:${moreOf!.name}';
+}
+
+/// Lo que dice la fila de una página web escrita, bajo la dirección.
+const String kGlobalSearchAddressLabel = 'Abrir en el navegador';
+
+/// La fila de una página web escrita en el buscador (`vinabike.cl`): se abre
+/// en el navegador del ERP, como el sitio de un proveedor. `null` cuando lo
+/// escrito no es una dirección (`typedWebAddress`).
+GlobalSearchEntry? globalSearchAddressEntry(String text) {
+  final uri = typedWebAddress(text);
+  if (uri == null) return null;
+  final url = uri.toString();
+  final shown = url
+      .replaceFirst(RegExp(r'^https?://', caseSensitive: false), '')
+      .replaceFirst(RegExp(r'/$'), '');
+  return GlobalSearchEntry(
+    kind: GlobalSearchKind.website,
+    id: 'address:$url',
+    title: shown,
+    subtitle: kGlobalSearchAddressLabel,
+    route: url,
+    browserUrl: url,
+  );
 }
 
 /// El estado vivo del buscador: qué se escribió, qué contestó el servidor y
@@ -57,6 +97,7 @@ class GlobalSearchController extends ChangeNotifier {
   GlobalSearchOutcome _outcome = GlobalSearchOutcome.empty;
   GlobalSearchUsage _usage = GlobalSearchUsage.empty;
   String _text = '';
+  GlobalSearchEntry? _address;
   String? _highlightKey;
   final Map<GlobalSearchKind, List<GlobalSearchEntry>> _moreRows =
       <GlobalSearchKind, List<GlobalSearchEntry>>{};
@@ -76,19 +117,32 @@ class GlobalSearchController extends ChangeNotifier {
 
   bool get hasQuery => _text.trim().isNotEmpty;
 
+  /// Lo escrito es una página web: va arriba de todo y Enter la abre.
+  GlobalSearchEntry? get address => _address;
+
   /// Hay texto suficiente para afirmar algo sobre el resultado.
   bool get hasActionableQuery => GlobalSearchQuery.parse(_text).isActionable;
 
   /// Se espera la respuesta del servidor para lo escrito ahora.
   bool get isWaiting => _waiting;
 
+  /// Lo que el servidor buscó en vez de lo escrito, porque lo escrito tenía
+  /// una letra mal puesta y no encontraba nada. `null` si buscó lo escrito.
+  String? get corrected {
+    final answer = _answer;
+    if (answer == null || answer.text != _text.trim()) return null;
+    return answer.corrected;
+  }
+
   /// La respuesta publicada es de lo escrito ahora.
   bool get isSettled => !_waiting;
 
-  /// Las filas en el orden en que se ven: lo que propuso Claude arriba, y
-  /// cada grupo con su «N más» donde corresponde.
+  /// Las filas en el orden en que se ven: la página web escrita y lo que
+  /// propuso Claude arriba, y cada grupo con su «N más» donde corresponde.
   List<GlobalSearchRow> get visibleRows {
+    final address = _address;
     final rows = <GlobalSearchRow>[
+      if (address != null) GlobalSearchRow.address(address),
       for (final suggestion in interpretedSuggestions)
         GlobalSearchRow.suggestion(suggestion),
     ];
@@ -139,11 +193,11 @@ class GlobalSearchController extends ChangeNotifier {
 
   GlobalSearchResult? get highlighted => highlightedRow?.result;
 
-  /// La fila que abre Enter. Una propuesta de Claude no es un resultado: la
-  /// aplica el panel.
+  /// La fila que abre Enter. Una propuesta de Claude o una página web no son
+  /// resultados: las abre el panel.
   GlobalSearchResult? get primaryTarget {
     final row = highlightedRow;
-    if (row == null || row.isSuggestion) return null;
+    if (row == null || row.isSuggestion || row.isAddress) return null;
     if (row.result != null) return row.result;
     final results = visibleResults;
     return results.isEmpty ? null : results.first;
@@ -253,6 +307,7 @@ class GlobalSearchController extends ChangeNotifier {
   void updateText(String value) {
     if (_text == value) return;
     _text = value;
+    _address = globalSearchAddressEntry(value);
     // Al escribir, el resaltado deja de describir lo que hay en pantalla.
     _highlightKey = null;
     _expandedGroups.clear();
@@ -289,6 +344,7 @@ class GlobalSearchController extends ChangeNotifier {
   void clear() {
     if (_text.isEmpty && _outcome.isEmpty) return;
     _text = '';
+    _address = null;
     _interpretation = null;
     _interpretAsked = null;
     _interpreting = false;
@@ -377,8 +433,11 @@ class GlobalSearchController extends ChangeNotifier {
     } else {
       final answer = _answer;
       final current = answer != null && answer.text == _text.trim();
+      // Si el servidor corrigió lo escrito, las filas se ordenan por lo que
+      // buscó: «darnika» ordena como «darinka», con la ficha arriba.
+      final corrected = current ? answer.corrected : null;
       _outcome = rankGlobalSearch(
-        query: query,
+        query: corrected == null ? query : GlobalSearchQuery.parse(corrected),
         entries: <GlobalSearchEntry>[..._destinations, ..._records(query)],
         usage: _usage,
         totals: current ? answer.totals : const <GlobalSearchKind, int>{},
@@ -422,7 +481,9 @@ class GlobalSearchController extends ChangeNotifier {
   /// parte no enseña nada.
   Future<void> recordOpened(GlobalSearchEntry entry) async {
     final now = DateTime.now();
-    final query = GlobalSearchQuery.parse(_text).normalized;
+    // Se aprende con lo que se buscó: si el servidor corrigió lo escrito, con
+    // la corrección, que es también lo que ordena la lista.
+    final query = GlobalSearchQuery.parse(corrected ?? _text).normalized;
     String? earlier;
     for (final seen in _seen.reversed) {
       if (now.difference(seen.at) > const Duration(seconds: 90)) break;
