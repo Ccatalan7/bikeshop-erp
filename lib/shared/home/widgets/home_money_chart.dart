@@ -188,6 +188,7 @@ class _HomePairedChartState extends State<HomePairedChart> {
               label:
                   '$name, ${income ? model.labels.income : model.labels.expense} ${homeMoney(value)}',
               excludeSemantics: true,
+              onTap: () => widget.onOpen(i, income),
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: GestureDetector(
@@ -262,6 +263,7 @@ class _HomePairedChartState extends State<HomePairedChart> {
               selected: model.chosen(point),
               label: 'Mostrar cifras de ${homeMonthLong(point.month)}',
               excludeSemantics: true,
+              onTap: () => widget.onSelect(i),
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: GestureDetector(
@@ -648,6 +650,7 @@ class _HomeMirrorChartState extends State<HomeMirrorChart> {
                   label:
                       '$name, ${model.labels.income} ${homeMoney(point.income)}',
                   excludeSemantics: true,
+                  onTap: () => widget.onOpen(i, true),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => widget.onOpen(i, true),
@@ -681,6 +684,7 @@ class _HomeMirrorChartState extends State<HomeMirrorChart> {
                   selected: model.chosen(point),
                   label: 'Mostrar cifras de ${homeMonthLong(point.month)}',
                   excludeSemantics: true,
+                  onTap: () => widget.onSelect(i),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => widget.onSelect(i),
@@ -721,6 +725,7 @@ class _HomeMirrorChartState extends State<HomeMirrorChart> {
                     label:
                         '$name, ${model.labels.expense} ${homeMoney(point.expense ?? 0)}',
                     excludeSemantics: true,
+                    onTap: () => widget.onOpen(i, false),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => widget.onOpen(i, false),

@@ -463,6 +463,7 @@ class _ViewBar extends StatelessWidget {
       button: true,
       label: _label(view),
       excludeSemantics: true,
+      onTap: () => onSelect(view),
       child: InkWell(
         onTap: () => onSelect(view),
         borderRadius: BorderRadius.circular(6),

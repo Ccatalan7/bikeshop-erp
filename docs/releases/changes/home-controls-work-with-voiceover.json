@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "home-controls-work-with-voiceover",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Los botones del Inicio responden al lector de pantalla",
+  "summary": "Las pestañas, la franja de lo que hay que atender, las barras del gráfico, las categorías y los selectores del Inicio se anunciaban como botones, pero el lector de pantalla no podía activarlos. Ahora sí.",
+  "items": [
+    "Con VoiceOver o TalkBack, cada botón del Inicio abre lo mismo que al tocarlo con el dedo o el mouse."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/home/widgets/home_attention_band.dart",
+      "sha256": "faa611896a30e6da7c6da5900d8395f498f0bc78c0f4ffd1998b33df6f5d97ed"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_choices.dart",
+      "sha256": "54361cef6654f44cc3ee5961662d076fc477a907db724249579a63819fa2bbf6"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_finance_view.dart",
+      "sha256": "c2d7b6c13b0982f38c99793a04ee32554ea9328836709f44f1d41bd6b744dd08"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_money_chart.dart",
+      "sha256": "ee38dfeec8a7a867346a6599e27d360f9b1f4997f4118641a1367d26f46d79f4"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_operations_view.dart",
+      "sha256": "339fd81dafad027d5df53207c8859e5b9fb44b6186ad1c52581dc8542c99a536"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_spending.dart",
+      "sha256": "0a7d9d66bb7df48b6f6bb459924313f3b150fb01b023ebd81212de6ff7ec42ec"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_ui.dart",
+      "sha256": "440852563cd3046c9f07e2816fca2628cf70297ea1c411ebd2e57cf8b0f1b950"
+    },
+    {
+      "path": "lib/shared/screens/dashboard_screen.dart",
+      "sha256": "d5e0cbb97ee6fd9f89f7f9ac00a95f146069f2fc48d2712eefd726e5190874e1"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -338,6 +339,95 @@ void main() {
     expect(shadowed, isNotEmpty);
     for (final decoration in shadowed) {
       expect(decoration.color, scheme.surface);
+    }
+  });
+
+  // 2026-12-18: los controles del Inicio envolvían su toque en una
+  // semántica con `excludeSemantics` y sin `onTap`: para VoiceOver eran
+  // botones que no se podían activar. Todo botón del Inicio tiene su acción.
+  group('accesibilidad', () {
+    List<String> buttonsWithoutTap(WidgetTester tester) {
+      final missing = <String>[];
+      void visit(SemanticsNode node) {
+        final data = node.getSemanticsData();
+        final disabled = data.hasFlag(SemanticsFlag.hasEnabledState) &&
+            !data.hasFlag(SemanticsFlag.isEnabled);
+        if (data.hasFlag(SemanticsFlag.isButton) &&
+            !disabled &&
+            !data.hasAction(SemanticsAction.tap)) {
+          missing.add(data.label);
+        }
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+      return missing;
+    }
+
+    for (final (layout, width) in [
+      (HomeLayout.wide, 1320.0),
+      (HomeLayout.phone, 390.0),
+    ]) {
+      testWidgets('todo botón se puede tocar, ${layout.name}', (tester) async {
+        final handle = tester.ensureSemantics();
+        final reports = FakeReports();
+        final finance = HomeFinanceController(
+          loader: HomeMoneyLoader(reports),
+          loadPreference: () async => HomeRangePreference.fallback,
+          savePreference: (_) async {},
+          today: () => today,
+        );
+        addTearDown(finance.dispose);
+        await tester.runAsync(finance.start);
+        final operations = HomeOperationsController(
+          loadMetrics: (_) async => sampleMetrics(),
+          loadDeliveries: (day) async =>
+              HomeDeliveries(today: day, byDay: const {}),
+          today: () => today,
+        );
+        addTearDown(operations.dispose);
+        await tester.runAsync(operations.load);
+        await pumpAt(
+          tester,
+          width,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HomeAttentionBand(
+                queues: sampleQueues(),
+                compact: layout == HomeLayout.phone,
+                onOpenJob: (_) {},
+              ),
+              HomeFinanceView(
+                controller: finance,
+                layout: layout,
+                viewportHeight: 900,
+              ),
+              HomeWorkshopView(
+                controller: operations,
+                queues: sampleQueues(),
+                layout: layout,
+              ),
+              HomeProductsView(controller: operations, layout: layout),
+            ],
+          ),
+          reports: reports,
+        );
+        expect(buttonsWithoutTap(tester), isEmpty);
+
+        // También dentro de la franja abierta y del panel del tramo.
+        await tester.tap(find.text('Detenidos'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byWidgetPredicate((w) =>
+            w is Semantics && w.properties.label == 'Tramo · Últimos 6 meses'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tramo'), findsOneWidget);
+        expect(buttonsWithoutTap(tester), isEmpty);
+        handle.dispose();
+      });
     }
   });
 

@@ -180,6 +180,7 @@ class HomeLink extends StatelessWidget {
       button: true,
       label: semanticsLabel ?? label,
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
@@ -241,6 +242,7 @@ class HomeSegmented<T> extends StatelessWidget {
                 selected: entry.key == selected,
                 label: entry.value,
                 excludeSemantics: true,
+                onTap: () => onSelect(entry.key),
                 child: Material(
                   color: entry.key == selected
                       ? scheme.surface

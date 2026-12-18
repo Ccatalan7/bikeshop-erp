@@ -356,6 +356,7 @@ class _Donut extends StatelessWidget {
           ? 'Sin gastos en ${homeMonthLong(spending.month)}'
           : 'Ver los ${homeMoney(spending.total)} de gastos de ${homeMonthLong(spending.month)}',
       excludeSemantics: true,
+      onTap: onTap,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
@@ -533,6 +534,7 @@ class _LegendRow extends StatelessWidget {
       label:
           '${slice.label}, ${homeMoney(slice.amount)}, ${homePercent(share)}. Ver detalle',
       excludeSemantics: true,
+      onTap: onTap,
       child: MouseRegion(
         onEnter: (_) => onHover(true),
         onExit: (_) => onHover(false),

@@ -769,6 +769,7 @@ class _PhoneFigures extends StatelessWidget {
           button: true,
           label: '$label, ${amount == null ? '—' : homeMoney(amount)}. Ver detalle',
           excludeSemantics: true,
+          onTap: () => onOpen(income),
           child: InkWell(
             onTap: () => onOpen(income),
             borderRadius: BorderRadius.circular(8),
@@ -835,6 +836,7 @@ class _PhoneFigures extends StatelessWidget {
               button: true,
               label: '${homeMonthLong(month)}. Volver al mes actual',
               excludeSemantics: true,
+              onTap: controller.backToCurrentMonth,
               child: InkWell(
                 onTap: controller.backToCurrentMonth,
                 borderRadius: BorderRadius.circular(8),

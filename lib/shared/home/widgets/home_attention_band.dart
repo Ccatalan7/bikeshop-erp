@@ -429,6 +429,7 @@ class _WideSegment extends StatelessWidget {
       expanded: expanded,
       label: label.toString(),
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -658,6 +659,7 @@ class _CompactPickup extends StatelessWidget {
       label:
           '${spec.label}, ${spec.count}, ${homeMoney(spec.amount ?? 0)} por cobrar',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -772,6 +774,7 @@ class _CompactSegment extends StatelessWidget {
       expanded: expanded,
       label: '${spec.label}, ${spec.count}',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -1061,6 +1064,7 @@ class _QueueRow extends StatelessWidget {
           .join(', '),
       hint: 'Abrir trabajo',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(

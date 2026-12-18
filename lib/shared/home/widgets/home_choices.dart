@@ -41,12 +41,15 @@ class HomeChoiceButton extends StatelessWidget {
         : compact
             ? Colors.transparent
             : scheme.surface;
-    return Semantics(
-      button: true,
-      label: semanticsLabel,
-      excludeSemantics: true,
-      child: Builder(builder: (buttonContext) {
-        return Material(
+    // El contexto del botón ubica el panel bajo él; la acción de la
+    // semántica lo necesita igual que el toque.
+    return Builder(builder: (buttonContext) {
+      return Semantics(
+        button: true,
+        label: semanticsLabel,
+        excludeSemantics: true,
+        onTap: () => onPressed(buttonContext),
+        child: Material(
           color: background,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(compact ? 10 : 9),
@@ -88,9 +91,9 @@ class HomeChoiceButton extends StatelessWidget {
               ),
             ),
           ),
-        );
-      }),
-    );
+        ),
+      );
+    });
   }
 }
 
@@ -120,7 +123,8 @@ Future<T?> showHomePanel<T>({
     );
   }
   final box = anchorContext.findRenderObject() as RenderBox?;
-  final overlay = Overlay.of(anchorContext).context.findRenderObject() as RenderBox?;
+  final overlay =
+      Overlay.of(anchorContext).context.findRenderObject() as RenderBox?;
   Rect? anchor;
   if (box != null && overlay != null && box.hasSize) {
     final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
@@ -303,6 +307,7 @@ class _ChoiceRow extends StatelessWidget {
       selected: selected,
       label: '$title, $secondary',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: selected ? roles.selectionContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
@@ -598,6 +603,7 @@ class _HomeRangeOptionsState extends State<HomeRangeOptions> {
                   toggled: _favorite.range == range,
                   label: '${range.label} como tramo por defecto',
                   excludeSemantics: true,
+                  onTap: () => _star(range),
                   child: IconButton(
                     onPressed: () => _star(range),
                     tooltip: 'Por defecto',
@@ -699,7 +705,8 @@ class _HomeRangeOptionsState extends State<HomeRangeOptions> {
               const SizedBox(height: 4),
               CheckboxListTile(
                 value: _pinDates,
-                onChanged: (value) => setState(() => _pinDates = value ?? false),
+                onChanged: (value) =>
+                    setState(() => _pinDates = value ?? false),
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 title: const Text('Usar por defecto'),

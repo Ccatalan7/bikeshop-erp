@@ -1034,6 +1034,7 @@ class _TopProductsCardState extends State<_TopProductsCard> {
         button: true,
         label: 'Ordenar por ${text.toLowerCase()}',
         excludeSemantics: true,
+        onTap: () => _sortBy(sort),
         child: InkWell(
           onTap: () => _sortBy(sort),
           borderRadius: BorderRadius.circular(6),
