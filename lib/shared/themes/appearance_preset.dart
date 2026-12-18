@@ -21,6 +21,7 @@ class AppearanceShellSeed {
     required this.dirty,
     required this.attention,
     required this.onAttention,
+    this.glyph,
   });
 
   final Color canvas;
@@ -33,6 +34,34 @@ class AppearanceShellSeed {
   final Color dirty;
   final Color attention;
   final Color onAttention;
+
+  /// An icon beside a text on the chrome (the Inicio band); null uses
+  /// [accent].
+  final Color? glyph;
+}
+
+/// Los colores de la plata en un gráfico, elegidos a mano para un tema y un
+/// brillo (el Inicio que aprobó el dueño el 2026-12-18): ventas y gastos con
+/// el tono hondo donde nace la barra, y las ocho categorías del anillo de
+/// gastos. No se derivan del menú: cada pareja se eligió para que ventas y
+/// gastos se distingan también para un daltónico.
+@immutable
+class AppearanceMoneyChartSeed {
+  const AppearanceMoneyChartSeed({
+    required this.sales,
+    required this.salesDeep,
+    required this.spend,
+    required this.spendDeep,
+    required this.categories,
+  });
+
+  final Color sales;
+  final Color salesDeep;
+  final Color spend;
+  final Color spendDeep;
+
+  /// Siempre ocho (lo cuida `test/unit/home_money_palette_test.dart`).
+  final List<Color> categories;
 }
 
 /// The surfaces and inks of a preset that chooses them one by one instead of
@@ -85,6 +114,7 @@ class AppearanceContentSeed {
     required this.onPrimary,
     required this.surfaceTint,
     this.surfaces,
+    this.money,
   });
 
   final Color primary;
@@ -93,6 +123,9 @@ class AppearanceContentSeed {
 
   /// Null where the resolver derives them from the chrome.
   final AppearanceSurfaceSeed? surfaces;
+
+  /// Null takes the Vinabike ones of the same brightness.
+  final AppearanceMoneyChartSeed? money;
 }
 
 /// One complete app appearance preset.
@@ -226,6 +259,7 @@ abstract final class AppearancePresets {
       dirty: Color(0xFFF5B545),
       attention: Color(0xFFF2637A),
       onAttention: Color(0xFF08222F),
+      glyph: Color(0xFFAAD3FF),
     ),
     // `F-01` accent #1668BD: «acción y selección». The Material blue
     // (#1976D2) that sat here until 2026-09-05 was the legacy AppBar blue the
@@ -235,6 +269,16 @@ abstract final class AppearancePresets {
       primary: Color(0xFF1668BD),
       onPrimary: Color(0xFFFFFFFF),
       surfaceTint: Color(0xFF1668BD),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF246CC7),
+        salesDeep: Color(0xFF16519E),
+        spend: Color(0xFFD48108),
+        spendDeep: Color(0xFFB76A08),
+        categories: [
+          Color(0xFF315CB5), Color(0xFF13998C), Color(0xFFF1AD33), Color(0xFFCA567E),
+          Color(0xFF8861CB), Color(0xFF42B0D6), Color(0xFFCB6538), Color(0xFF8694AA),
+        ],
+      ),
     ),
     // En oscuro la acción va en blanco acero con texto marino, no en celeste
     // (dueño, 2026-11-06).
@@ -242,6 +286,16 @@ abstract final class AppearancePresets {
       primary: Color(0xFFE3EAF2),
       onPrimary: Color(0xFF0C2537),
       surfaceTint: Color(0xFF1668BD),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF60A9FF),
+        salesDeep: Color(0xFF3986E2),
+        spend: Color(0xFFFFD273),
+        spendDeep: Color(0xFFEDAC45),
+        categories: [
+          Color(0xFF78A6FF), Color(0xFF39CCBC), Color(0xFFFFCC69), Color(0xFFFF8EAC),
+          Color(0xFFB595FF), Color(0xFF54D0FA), Color(0xFFFF9964), Color(0xFFABB8CB),
+        ],
+      ),
     ),
   );
 
@@ -258,16 +312,37 @@ abstract final class AppearancePresets {
       dirty: Color(0xFFF5B545),
       attention: Color(0xFFF2637A),
       onAttention: Color(0xFF08222F),
+      glyph: Color(0xFFA9DBFF),
     ),
     light: AppearanceContentSeed(
       primary: Color(0xFF285F8A),
       onPrimary: Color(0xFFFFFFFF),
       surfaceTint: Color(0xFF3D78A5),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF5A61C8),
+        salesDeep: Color(0xFF3C49A4),
+        spend: Color(0xFFE46A52),
+        spendDeep: Color(0xFFCB5141),
+        categories: [
+          Color(0xFF5761C9), Color(0xFF218AAE), Color(0xFFE59662), Color(0xFFB65194),
+          Color(0xFF24AC9A), Color(0xFF9370D1), Color(0xFFD4AA42), Color(0xFF8797B3),
+        ],
+      ),
     ),
     dark: AppearanceContentSeed(
       primary: Color(0xFF7DD3FC),
       onPrimary: Color(0xFF082F49),
       surfaceTint: Color(0xFF3D78A5),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF979CFB),
+        salesDeep: Color(0xFF767BE6),
+        spend: Color(0xFFFFBE8A),
+        spendDeep: Color(0xFFF89963),
+        categories: [
+          Color(0xFF919DFF), Color(0xFF58C8F3), Color(0xFFFBB58B), Color(0xFFE685BE),
+          Color(0xFF50D5C3), Color(0xFFB893F9), Color(0xFFEDD175), Color(0xFF93A3BD),
+        ],
+      ),
     ),
   );
 
@@ -284,16 +359,37 @@ abstract final class AppearancePresets {
       dirty: Color(0xFFF5B545),
       attention: Color(0xFFF2637A),
       onAttention: Color(0xFF08222F),
+      glyph: Color(0xFFEDBEEA),
     ),
     light: AppearanceContentSeed(
       primary: Color(0xFF7B3C8F),
       onPrimary: Color(0xFFFFFFFF),
       surfaceTint: Color(0xFF8B4A99),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF924997),
+        salesDeep: Color(0xFF6E2F80),
+        spend: Color(0xFFCB8118),
+        spendDeep: Color(0xFFAE6615),
+        categories: [
+          Color(0xFF8D4F9D), Color(0xFFD4607F), Color(0xFFE9AD43), Color(0xFF517DAD),
+          Color(0xFF55A499), Color(0xFF6354BC), Color(0xFFD47241), Color(0xFF988A9D),
+        ],
+      ),
     ),
     dark: AppearanceContentSeed(
       primary: Color(0xFFF0ABFC),
       onPrimary: Color(0xFF3B0A45),
       surfaceTint: Color(0xFF8B4A99),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFFC59AF7),
+        salesDeep: Color(0xFF9E73D3),
+        spend: Color(0xFFFFCC7B),
+        spendDeep: Color(0xFFF7A944),
+        categories: [
+          Color(0xFFCA92E1), Color(0xFFFF90AB), Color(0xFFFBC65E), Color(0xFF83B7EC),
+          Color(0xFF6DD8BF), Color(0xFF9987F0), Color(0xFFF6A273), Color(0xFFADA4BA),
+        ],
+      ),
     ),
   );
 
@@ -310,16 +406,37 @@ abstract final class AppearancePresets {
       dirty: Color(0xFFF5B545),
       attention: Color(0xFFF2637A),
       onAttention: Color(0xFF08222F),
+      glyph: Color(0xFFFFCF87),
     ),
     light: AppearanceContentSeed(
       primary: Color(0xFF895000),
       onPrimary: Color(0xFFFFFFFF),
       surfaceTint: Color(0xFFB26A12),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF465F78),
+        salesDeep: Color(0xFF31495E),
+        spend: Color(0xFFCF742C),
+        spendDeep: Color(0xFFAE571B),
+        categories: [
+          Color(0xFF526A80), Color(0xFFC87623), Color(0xFFD8B052), Color(0xFF4B978F),
+          Color(0xFF985777), Color(0xFF9C85BE), Color(0xFFD06950), Color(0xFFA3A09A),
+        ],
+      ),
     ),
     dark: AppearanceContentSeed(
       primary: Color(0xFFF5B545),
       onPrimary: Color(0xFF271703),
       surfaceTint: Color(0xFFB26A12),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF91B8DD),
+        salesDeep: Color(0xFF7194B4),
+        spend: Color(0xFFFFC766),
+        spendDeep: Color(0xFFE6A344),
+        categories: [
+          Color(0xFF9DBDD9), Color(0xFFF6A255), Color(0xFFEACB79), Color(0xFF77C0B8),
+          Color(0xFFDD8DAD), Color(0xFFB49CDC), Color(0xFFF08A73), Color(0xFFA5A29F),
+        ],
+      ),
     ),
   );
 
@@ -336,16 +453,37 @@ abstract final class AppearancePresets {
       dirty: Color(0xFFF5B545),
       attention: Color(0xFFF2637A),
       onAttention: Color(0xFF08222F),
+      glyph: Color(0xFF93E3C9),
     ),
     light: AppearanceContentSeed(
       primary: Color(0xFF0F6B5B),
       onPrimary: Color(0xFFFFFFFF),
       surfaceTint: Color(0xFF12836D),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF108576),
+        salesDeep: Color(0xFF066759),
+        spend: Color(0xFFD47C25),
+        spendDeep: Color(0xFFBC6215),
+        categories: [
+          Color(0xFF11806D), Color(0xFF6674BE), Color(0xFFDAA142), Color(0xFFCB6C79),
+          Color(0xFF3E98BF), Color(0xFF96B34C), Color(0xFF9963AA), Color(0xFF82958C),
+        ],
+      ),
     ),
     dark: AppearanceContentSeed(
       primary: Color(0xFF5EEAD4),
       onPrimary: Color(0xFF042F2E),
       surfaceTint: Color(0xFF12836D),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF48D7BB),
+        salesDeep: Color(0xFF29B59E),
+        spend: Color(0xFFFFCE83),
+        spendDeep: Color(0xFFF3AB53),
+        categories: [
+          Color(0xFF4ACBAF), Color(0xFF96A3FF), Color(0xFFFBC561), Color(0xFFF2959E),
+          Color(0xFF68BFEA), Color(0xFFBFDA70), Color(0xFFD397E3), Color(0xFF9EAEA5),
+        ],
+      ),
     ),
   );
 
@@ -362,16 +500,37 @@ abstract final class AppearancePresets {
       dirty: Color(0xFFF5B545),
       attention: Color(0xFFF2637A),
       onAttention: Color(0xFF08222F),
+      glyph: Color(0xFF93DCFA),
     ),
     light: AppearanceContentSeed(
       primary: Color(0xFF087DA5),
       onPrimary: Color(0xFFFFFFFF),
       surfaceTint: Color(0xFF1295C7),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF0986B3),
+        salesDeep: Color(0xFF056C98),
+        spend: Color(0xFFEA7028),
+        spendDeep: Color(0xFFCF5B20),
+        categories: [
+          Color(0xFF5264C9), Color(0xFF10A2AA), Color(0xFFF0A634), Color(0xFFD75D87),
+          Color(0xFF398ED3), Color(0xFF9970C2), Color(0xFFC57142), Color(0xFF8396A7),
+        ],
+      ),
     ),
     dark: AppearanceContentSeed(
       primary: Color(0xFF38BDF8),
       onPrimary: Color(0xFF082F49),
       surfaceTint: Color(0xFF1295C7),
+      money: AppearanceMoneyChartSeed(
+        sales: Color(0xFF43C7FC),
+        salesDeep: Color(0xFF229FD5),
+        spend: Color(0xFFFFB274),
+        spendDeep: Color(0xFFF58D54),
+        categories: [
+          Color(0xFF8E9BFF), Color(0xFF39CED2), Color(0xFFFFBE59), Color(0xFFFF82A7),
+          Color(0xFF65B3F5), Color(0xFFC29BF4), Color(0xFFF69C70), Color(0xFFA1B3C5),
+        ],
+      ),
     ),
   );
 

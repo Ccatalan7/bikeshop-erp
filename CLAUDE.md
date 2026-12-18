@@ -81,6 +81,18 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   cualquier parte): mismo ancho, misma línea, el monto abajo. Se mira la columna
   de arriba abajo antes de mostrar o aprobar un boceto, también uno ajeno: ese
   lo había aprobado Claude.
+- **Todo el ancho, sin máximo** (dueño, 2026-12-18: «Me carga cuando dejan
+  como un máximo de ancho. Se ve terrible esa guay al medio»). Ninguna
+  pantalla lleva ancho máximo de página ni márgenes que la centren. Lo que
+  sobra lo toma el bloque que gana con espacio (un gráfico), no un hueco.
+- **El orden de Claude con los colores de GPT** (dueño, 2026-12-18, sobre el
+  Inicio que GPT diseñó y ya estaba construido: «se veía más ordenado… como
+  lo había hecho Claude… las distribuciones, los tamaños… la disposición de
+  los botones… quédate con lo mejor de GPT… como el lenguaje visual»):
+  - de Claude: tarjetas planas con borde, título de 16 con su bajada en gris,
+    los controles chicos arriba a la derecha de la tarjeta que cambian, y el
+    «Ver ›» junto a su cifra;
+  - de GPT: los colores por tema y el estilo de las barras.
 - **Lo visible se propone primero en un lienzo de Claude Design**, con datos
   reales, abierto por Claude sin que lo pida. El código puede avanzar en
   paralelo, pero no va delante del lienzo.

@@ -643,7 +643,22 @@ osascript -e "tell application \"System Events\" to tell (first process whose un
 
 Anchos útiles: **430** (compacto/teléfono) · **880** (tablet) · **1180**
 (sidebar expandido) · **1672** (escritorio). Devuelve la ventana a como estaba
-al terminar. Para gestos táctiles reales y safe areas de verdad, el Simulador
+al terminar.
+
+**Bajo 900 de ancho la ventana pierde el zoom de escritorio (2026-12-18).**
+`WindowZoomScope` aplica el 80 % sólo desde 900: una ventana de 312 puntos es
+un teléfono de 312 de ancho lógico, más angosto que cualquiera real, y los
+títulos salían cortados con «…» sin estarlo en un teléfono. El del dueño
+(Galaxy S23 Ultra) mide 384; se prueba entre 360 y 430.
+
+**Si el dueño está usando la ventana de debug**, no se le achica ni se le
+cambia de pantalla para revisar un diseño: se dibuja el widget en una prueba a
+PNG (`RepaintBoundary` → `toImage`, con Manrope cargada como en
+`home_screen_widgets_test.dart`) y se mira la imagen; la captura de la app real
+se toma cuando la suelta. Un toque se manda por identidad
+(`app_control.sh tap --label X`), no por coordenada: ese día dos toques por
+coordenada a ancho de teléfono no cambiaron la pestaña y no se encontró por
+qué. Para gestos táctiles reales y safe areas de verdad, el Simulador
 de iOS; para verificar sólo la composición del breakpoint, redimensionar basta.
 
 **2026-12-15 — `OverlayEntry.remove()` síncrono al cruzar un breakpoint con `LayoutBuilder`, y la trampa de `entry.mounted`.**

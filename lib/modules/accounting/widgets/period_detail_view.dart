@@ -49,6 +49,7 @@ class PeriodDetailView extends StatelessWidget {
     required this.openItemKey,
     required this.loadingItemKey,
     required this.expandedItemBuilder,
+    this.maxBuckets = 5,
   });
 
   final PeriodDetailKind kind;
@@ -79,14 +80,18 @@ class PeriodDetailView extends StatelessWidget {
   /// Lo que se despliega bajo un movimiento abierto (la factura en línea).
   final Widget? Function(PeriodDetailItem item) expandedItemBuilder;
 
+  /// Cuántos grupos antes de juntar el resto (ver [PeriodDetailBreakdown.of]).
+  final int maxBuckets;
+
   static String itemKey(PeriodDetailItem item) =>
       '${item.sourceType}:${item.id}';
 
   @override
   Widget build(BuildContext context) {
     final allItems = items;
-    final breakdown =
-        allItems == null ? null : PeriodDetailBreakdown.of(allItems, kind);
+    final breakdown = allItems == null
+        ? null
+        : PeriodDetailBreakdown.of(allItems, kind, maxBuckets: maxBuckets);
     final selected = breakdown?.bucket(selectedBucketKey);
     final visibleItems = allItems == null || breakdown == null
         ? null

@@ -11,8 +11,6 @@ void main() {
         File('lib/shared/widgets/main_layout.dart').readAsStringSync();
     final settings = File('lib/modules/settings/pages/settings_page.dart')
         .readAsStringSync();
-    final dashboard =
-        File('lib/shared/screens/dashboard_screen.dart').readAsStringSync();
     final service = File(
       'lib/shared/services/current_user_profile_service.dart',
     ).readAsStringSync();
@@ -27,7 +25,6 @@ void main() {
     expect(layout, contains("'/profile'"));
     expect(settings, contains('CurrentUserProfileService'));
     expect(settings, isNot(contains(".from('user_profiles')")));
-    expect(dashboard, contains('profile.displayName'));
     expect(service, contains("rpc('get_my_erp_profile')"));
     expect(service, contains("'update_my_employee_contact'"));
     expect(service, contains("'emergency_contact_phone'"));

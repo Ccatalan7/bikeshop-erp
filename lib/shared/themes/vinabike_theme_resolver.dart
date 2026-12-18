@@ -807,6 +807,7 @@ abstract final class VinabikeThemeResolver {
     final scheme = palette.colorScheme;
     // A preset that chooses its own surfaces takes its neutral from them.
     final own = (isDark ? preset.dark : preset.light).surfaces;
+    final money = _moneyChartSeed(preset, brightness);
     final avatarA = isDark ? const Color(0xFF7DD3FC) : const Color(0xFF087DA5);
     final avatarB = isDark ? const Color(0xFFF0ABFC) : const Color(0xFF7B3C8F);
     final avatarC = isDark ? const Color(0xFF69D39C) : const Color(0xFF18764B);
@@ -839,6 +840,7 @@ abstract final class VinabikeThemeResolver {
           shellPositive.withValues(alpha: shellIsDark ? 0.2 : 0.14),
           shell.canvas,
         ),
+        glyph: shell.glyph ?? shell.accent,
       ),
       success: isDark
           ? const VinabikeSemanticTone(
@@ -970,24 +972,45 @@ abstract final class VinabikeThemeResolver {
       // Métricas del taller: añil para el taller y ámbar para el cliente, los
       // del lienzo «Métricas del taller». En oscuro suben de tono para seguir
       // separándose de la superficie y entre sí.
+      // La plata (ventas, gastos y las categorías) la elige cada tema a mano.
       chart: isDark
-          ? const VinabikeChartRoles(
-              workshop: Color(0xFF8B93F8),
-              workshopInk: Color(0xFFC7CCFD),
-              customer: Color(0xFFF0A23B),
-              customerInk: Color(0xFFFBD38D),
-              neutral: Color(0xFFAEB9C7),
-              shared: Color(0xFF7D8896),
+          ? VinabikeChartRoles(
+              workshop: const Color(0xFF8B93F8),
+              workshopInk: const Color(0xFFC7CCFD),
+              customer: const Color(0xFFF0A23B),
+              customerInk: const Color(0xFFFBD38D),
+              neutral: const Color(0xFFAEB9C7),
+              shared: const Color(0xFF7D8896),
+              sales: money.sales,
+              salesDeep: money.salesDeep,
+              spend: money.spend,
+              spendDeep: money.spendDeep,
+              categories: money.categories,
             )
-          : const VinabikeChartRoles(
-              workshop: Color(0xFF4338CA),
-              workshopInk: Color(0xFF3730A3),
-              customer: Color(0xFFB45309),
-              customerInk: Color(0xFF92400E),
-              neutral: Color(0xFF334155),
-              shared: Color(0xFF7A8594),
+          : VinabikeChartRoles(
+              workshop: const Color(0xFF4338CA),
+              workshopInk: const Color(0xFF3730A3),
+              customer: const Color(0xFFB45309),
+              customerInk: const Color(0xFF92400E),
+              neutral: const Color(0xFF334155),
+              shared: const Color(0xFF7A8594),
+              sales: money.sales,
+              salesDeep: money.salesDeep,
+              spend: money.spend,
+              spendDeep: money.spendDeep,
+              categories: money.categories,
             ),
     );
+  }
+
+  /// La plata del tema en ese brillo; un tema sin la suya usa la de Vinabike.
+  static AppearanceMoneyChartSeed _moneyChartSeed(
+    AppearancePreset preset,
+    Brightness brightness,
+  ) {
+    final own = preset.contentSeedFor(brightness).money;
+    if (own != null) return own;
+    return AppearancePresets.vinabike.contentSeedFor(brightness).money!;
   }
 
   static WidgetStateProperty<Color?> _buttonForeground({

@@ -141,6 +141,9 @@ class PeriodDetailBreakdown {
 
   bool get isEmpty => buckets.isEmpty;
 
+  /// Cuántos grupos se juntaron en «Otras cuentas» (u «Otros métodos»).
+  int get mergedCount => _mergedKeys.length;
+
   /// El grupo (o subgrupo) con esa llave, si existe en este período.
   PeriodDetailBucket? bucket(String? key) {
     if (key == null) return null;

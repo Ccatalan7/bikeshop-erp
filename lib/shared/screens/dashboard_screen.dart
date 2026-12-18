@@ -1,13 +1,37 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../modules/accounting/services/financial_projection_refresh_coordinator.dart';
-import '../services/current_user_profile_navigation.dart';
+import '../../modules/accounting/services/financial_reports_service.dart';
+import '../home/home_deliveries.dart';
+import '../home/home_finance_controller.dart';
+import '../home/home_money.dart';
+import '../home/home_operations_controller.dart';
+import '../home/home_queues.dart';
+import '../home/home_range.dart';
+import '../home/widgets/home_attention_band.dart';
+import '../home/widgets/home_finance_view.dart';
+import '../home/widgets/home_operations_view.dart';
+import '../models/current_user_profile.dart';
 import '../services/current_user_profile_service.dart';
+import '../services/database_service.dart';
+import '../services/strategic_dashboard_service.dart';
+import '../utils/responsive_viewport.dart';
 import '../widgets/main_layout.dart';
-import '../widgets/strategic_dashboard_deck.dart';
 
+/// Las tres vistas del Inicio.
+enum HomeView { finance, shop, products }
+
+/// El Inicio (dueño, 2026-12-18: el lienzo de GPT, «está mejor de lo que ya
+/// había antes»): arriba lo que hay que atender hoy y debajo Finanzas, Taller y
+/// Productos. Sin saludo ni grilla de módulos.
+///
+/// Finanzas es de quien administra la contabilidad del taller: sin esa
+/// autoridad la pestaña no aparece y el Inicio abre en Taller.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -16,260 +40,469 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  bool _showWelcomeBanner = true;
+  HomeQueues? _queues;
+  bool _queuesFailed = false;
+  int _queuesRequest = 0;
+  HomeView? _view;
+  HomeFinanceController? _finance;
+  HomeOperationsController? _operations;
+  FinancialProjectionRefreshCoordinator? _coordinator;
+  StreamSubscription<FinancialProjectionRefreshSignal>? _signals;
+  bool _surfaceActive = true;
+  bool _queuesStale = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final coordinator = _readCoordinator();
+    if (!identical(coordinator, _coordinator)) {
+      _coordinator = coordinator;
+      unawaited(_signals?.cancel());
+      _signals = coordinator.signals.listen(_onProjectionChanged);
+      _finance?.dispose();
+      _operations?.dispose();
+      _finance = null;
+      _operations = null;
+      if (_view != null) _ensureViewLoaded(_view!);
+    }
+    final wasActive = _surfaceActive;
+    _surfaceActive = TickerMode.of(context);
+    if (_queues == null && _queuesRequest == 0) {
+      unawaited(_loadQueues());
+    } else if (!wasActive && _surfaceActive && _queuesStale) {
+      // De vuelta al Inicio desde otra pestaña del espacio de trabajo.
+      unawaited(_loadQueues());
+    } else if (wasActive && !_surfaceActive) {
+      _queuesStale = true;
+    }
+  }
+
+  FinancialProjectionRefreshCoordinator _readCoordinator() {
+    try {
+      return context.read<FinancialProjectionRefreshCoordinator>();
+    } on ProviderNotFoundException {
+      return FinancialProjectionRefreshCoordinator.fallback;
+    }
+  }
+
+  @override
+  void dispose() {
+    _queuesRequest++;
+    unawaited(_signals?.cancel());
+    _finance?.dispose();
+    _operations?.dispose();
+    super.dispose();
+  }
+
+  /// Lo que falta cobrar cambia con un pago; un taller nuevo, con todo.
+  void _onProjectionChanged(FinancialProjectionRefreshSignal signal) {
+    if (!mounted) return;
+    if (signal.changes.contains(FinancialProjectionChangeKind.tenantScope)) {
+      setState(() => _queues = null);
+    }
+    if (_surfaceActive) {
+      unawaited(_loadQueues());
+    } else {
+      _queuesStale = true;
+    }
+  }
+
+  Future<void> _loadQueues() async {
+    final request = ++_queuesRequest;
+    _queuesStale = false;
+    if (_queuesFailed) setState(() => _queuesFailed = false);
+    try {
+      final queues =
+          await HomeQueuesService(context.read<DatabaseService>()).load();
+      if (!mounted || request != _queuesRequest) return;
+      setState(() {
+        _queues = queues;
+        _queuesFailed = false;
+      });
+    } catch (error) {
+      if (!mounted || request != _queuesRequest) return;
+      debugPrint('Home queues failed: $error');
+      setState(() => _queuesFailed = true);
+    }
+  }
+
+  /// Un trabajo se abre encima del Inicio; al volver, la franja se lee de nuevo.
+  Future<void> _openJob(String jobId) async {
+    if (jobId.isEmpty) return;
+    await context.push('/taller/pegas/$jobId');
+    if (mounted) unawaited(_loadQueues());
+  }
+
+  HomeFinanceController _financeController() {
+    return _finance ??= HomeFinanceController(
+      loader: HomeMoneyLoader(context.read<FinancialReportsService>()),
+      loadPreference: () =>
+          HomePreferencesService(context.read<DatabaseService>()).load(),
+      savePreference: (preference) =>
+          HomePreferencesService(context.read<DatabaseService>())
+              .saveChartRange(preference),
+      today: StrategicDashboardService.businessToday,
+      coordinator: _coordinator,
+    );
+  }
+
+  HomeOperationsController _operationsController() {
+    return _operations ??= HomeOperationsController(
+      loadMetrics: (window) =>
+          StrategicDashboardService(context.read<DatabaseService>())
+              .load(window: window),
+      loadDeliveries: (today) =>
+          HomeDeliveriesService(context.read<DatabaseService>())
+              .load(today: today),
+      today: StrategicDashboardService.businessToday,
+      coordinator: _coordinator,
+    );
+  }
+
+  void _ensureViewLoaded(HomeView view) {
+    switch (view) {
+      case HomeView.finance:
+        unawaited(_financeController().start());
+      case HomeView.shop:
+      case HomeView.products:
+        _operationsController().ensureLoaded();
+    }
+  }
+
+  void _select(HomeView view) {
+    if (_view == view) return;
+    setState(() => _view = view);
+    _ensureViewLoaded(view);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final profile = context.watch<CurrentUserProfileService>().profile;
+    final profile = _readProfile(context);
+    // Sin autoridad contable conocida, Finanzas no aparece; mientras el
+    // perfil no llega se ofrece y la base decide (42501 → «Lo ve quien…»).
+    final finance = profile?.canAccessAccounting ?? true;
+    final views = [
+      if (finance) HomeView.finance,
+      HomeView.shop,
+      HomeView.products,
+    ];
+    var view = _view;
+    if (view == null || !views.contains(view)) {
+      view = views.first;
+      _view = view;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ensureViewLoaded(_view!);
+      });
+    }
+    final compactShell = ResponsiveViewport.usesCompactShell(context);
+    final today = StrategicDashboardService.businessToday();
+
     return MainLayout(
-      title: 'Dashboard',
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Welcome Header (dismissible)
-            if (_showWelcomeBanner)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF1565C0),
-                      Color(0xFF1976D2),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Stack(
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile == null
-                              ? 'Bienvenido a Vinabike ERP'
-                              : 'Bienvenido, ${profile.displayName}',
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Sistema completo de gestión para tu tienda de bicicletas',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.white.withValues(alpha: 0.85),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              CurrentUserProfileNavigation.open(context),
-                          icon: const Icon(Icons.person_outline),
-                          label: const Text('Mi perfil'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.72),
-                            ),
-                            minimumSize: const Size(48, 48),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Positioned(
-                      top: -8,
-                      right: -8,
-                      child: IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white),
-                        tooltip: 'Cerrar',
-                        onPressed: () {
-                          setState(() {
-                            _showWelcomeBanner = false;
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      title: 'Inicio',
+      compactHeader: MainLayoutCompactHeader(
+        title: 'Inicio',
+        contextLine: _shortDate(today),
+      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final layout = width >= 900
+            ? HomeLayout.wide
+            : width >= 670
+                ? HomeLayout.medium
+                : HomeLayout.phone;
+        final phone = layout == HomeLayout.phone;
+        // Todo el ancho, sin un máximo: el dueño estira la ventana y el
+        // Inicio la ocupa entera (2026-12-18).
+        final side = phone ? 12.0 : (width * 0.02).clamp(20.0, 32.0);
+        final financeController =
+            views.contains(HomeView.finance) ? _financeController() : null;
+        final operations = _operationsController();
 
-            if (_showWelcomeBanner) const SizedBox(height: 32),
+        Widget content;
+        switch (view!) {
+          case HomeView.finance:
+            content = HomeFinanceView(
+              controller: financeController!,
+              layout: layout,
+              viewportHeight: MediaQuery.sizeOf(context).height,
+            );
+          case HomeView.shop:
+            content = HomeWorkshopView(
+              controller: operations,
+              queues: _queues,
+              layout: layout,
+            );
+          case HomeView.products:
+            content = HomeProductsView(controller: operations, layout: layout);
+        }
 
-            StrategicDashboardDeck(
-              financialProjectionRefresh:
-                  context.read<FinancialProjectionRefreshCoordinator>(),
+        // Los selectores de Finanzas viven en la tarjeta del gráfico; Taller y
+        // Productos sólo dicen su período.
+        final Widget? controls = view == HomeView.finance
+            ? null
+            : HomeOperationsPeriod(controller: operations);
+
+        return RefreshIndicator(
+          onRefresh: () async {
+            await Future.wait([
+              _loadQueues(),
+              if (view == HomeView.finance) financeController!.refresh(),
+              if (view != HomeView.finance) operations.load(),
+            ]);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              side,
+              compactShell ? 12 : 26,
+              side,
+              phone ? 24 : 32,
             ),
-
-            const SizedBox(height: 32),
-
-            // Module Cards Section
-            const Text(
-              'Módulos Principales',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Core Modules Grid
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: _getCrossAxisCount(context),
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 1.2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildModuleCard(
-                  context,
-                  'Contabilidad',
-                  'Plan de cuentas y asientos contables',
-                  Icons.account_balance,
-                  Colors.blue,
-                  () => context.go('/accounting/accounts'),
+                if (!compactShell) ...[
+                  _Heading(today: today),
+                  const SizedBox(height: 16),
+                ],
+                HomeAttentionBand(
+                  queues: _queues,
+                  compact: phone,
+                  failed: _queuesFailed,
+                  onRetry: _loadQueues,
+                  onOpenJob: (id) => unawaited(_openJob(id)),
                 ),
-                _buildModuleCard(
-                  context,
-                  'Clientes',
-                  'Gestión de clientes y CRM',
-                  Icons.people,
-                  Colors.orange,
-                  () => context.go('/clientes'),
+                SizedBox(height: phone ? 8 : 10),
+                _ViewBar(
+                  views: views,
+                  selected: view,
+                  phone: phone,
+                  onSelect: _select,
+                  controls: controls,
                 ),
-                _buildModuleCard(
-                  context,
-                  'Inventario',
-                  'Control de stock y productos',
-                  Icons.inventory,
-                  Colors.green,
-                  () => context.go('/inventory/products'),
-                ),
-                _buildModuleCard(
-                  context,
-                  'Ventas',
-                  'Facturación y punto de venta',
-                  Icons.point_of_sale,
-                  Colors.teal,
-                  () => context.go('/sales/invoices'),
-                ),
-                _buildModuleCard(
-                  context,
-                  'Compras',
-                  'Proveedores y órdenes de compra',
-                  Icons.shopping_cart,
-                  Colors.indigo,
-                  () => context.go('/purchases/suppliers'),
-                ),
-                _buildModuleCard(
-                  context,
-                  'POS',
-                  'Punto de venta rápido',
-                  Icons.store,
-                  Colors.red,
-                  () => context.go('/pos'),
-                ),
-                _buildModuleCard(
-                  context,
-                  'Sitio Web',
-                  'Gestión de tienda online',
-                  Icons.language,
-                  const Color(0xFF4CAF50), // Green for web/online
-                  () => context.go('/website'),
-                ),
-                _buildModuleCard(
-                  context,
-                  'Taller',
-                  'Gestión de bicicletas y reparaciones',
-                  Icons.build,
-                  Colors.purple,
-                  () => context.go('/taller/pegas'),
-                ),
-                // Workspace Demo (for testing)
-                _buildModuleCard(
-                  context,
-                  'Workspace Demo',
-                  'Test TradingView-style tabs',
-                  Icons.tab,
-                  Colors.deepOrange,
-                  () => context.go('/workspace-demo'),
-                ),
+                SizedBox(height: phone ? 14 : 18),
+                content,
               ],
             ),
+          ),
+        );
+      }),
+    );
+  }
+
+  static CurrentUserProfile? _readProfile(BuildContext context) {
+    try {
+      return context.watch<CurrentUserProfileService>().profile;
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+}
+
+const _weekdaysLong = [
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+  'Domingo',
+];
+
+const _monthsLong = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/// «Viernes 18 de diciembre de 2026».
+String _longDate(DateTime day) =>
+    '${_weekdaysLong[day.weekday - 1]} ${day.day} de ${_monthsLong[day.month - 1]} de ${day.year}';
+
+/// «Vie 18 dic 2026».
+String _shortDate(DateTime day) =>
+    '${_weekdaysLong[day.weekday - 1].substring(0, 3)} ${homeDayShort(day)} ${day.year}';
+
+class _Heading extends StatelessWidget {
+  const _Heading({required this.today});
+
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Inicio',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontSize: 27,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+              height: 1.15,
+            ),
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          _longDate(today),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontSize: 13,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ViewBar extends StatelessWidget {
+  const _ViewBar({
+    required this.views,
+    required this.selected,
+    required this.phone,
+    required this.onSelect,
+    required this.controls,
+  });
+
+  final List<HomeView> views;
+  final HomeView selected;
+  final bool phone;
+  final ValueChanged<HomeView> onSelect;
+  final Widget? controls;
+
+  static String _label(HomeView view) => switch (view) {
+        HomeView.finance => 'Finanzas',
+        HomeView.shop => 'Taller',
+        HomeView.products => 'Productos',
+      };
+
+  void _step(int delta) {
+    final index = views.indexOf(selected);
+    final next = (index + delta) % views.length;
+    onSelect(views[next < 0 ? next + views.length : next]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tabs = Semantics(
+      container: true,
+      label: 'Vistas de Inicio',
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () => _step(1),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _step(-1),
+        },
+        child: Row(
+          mainAxisSize: phone ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            for (final view in views)
+              phone
+                  ? Expanded(child: _tab(context, view))
+                  : Padding(
+                      padding: const EdgeInsets.only(right: 26),
+                      child: _tab(context, view),
+                    ),
           ],
         ),
       ),
     );
+
+    if (phone) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+            ),
+            child: tabs,
+          ),
+          if (controls != null) ...[
+            const SizedBox(height: 12),
+            Center(child: controls!),
+          ],
+        ],
+      );
+    }
+    // Una línea fina de lado a lado; la pestaña elegida la subraya.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          tabs,
+          const Spacer(),
+          if (controls != null) Flexible(child: controls!),
+        ],
+      ),
+    );
   }
 
-  Widget _buildModuleCard(
-    BuildContext context,
-    String title,
-    String description,
-    IconData icon,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return Card(
-      elevation: 2,
+  Widget _tab(BuildContext context, HomeView view) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final active = view == selected;
+    return Semantics(
+      selected: active,
+      button: true,
+      label: _label(view),
+      excludeSemantics: true,
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
+        onTap: () => onSelect(view),
+        borderRadius: BorderRadius.circular(6),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: phone ? 48 : 44),
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 24,
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: phone ? 4 : 2),
+                child: Text(
+                  _label(view),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: phone ? 15 : 14.5,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    letterSpacing: -0.1,
+                    color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+              Positioned(
+                left: phone ? 18 : 0,
+                right: phone ? 18 : 0,
+                bottom: 0,
+                height: 3,
+                child: AnimatedOpacity(
+                  opacity: active ? 1 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                 ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                description,
-                style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  int _getCrossAxisCount(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    if (width > 1200) return 4;
-    if (width > 800) return 3;
-    if (width > 600) return 2;
-    return 1;
   }
 }

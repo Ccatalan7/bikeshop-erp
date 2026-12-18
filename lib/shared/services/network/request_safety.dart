@@ -268,6 +268,11 @@ const Set<String> _readsWithoutReadName = {
   'workshop_job_tramos_v1',
   'workshop_legacy_asset_read_v1',
   'workshop_operation_metrics_v1',
+  // El Inicio (2026-12-18): lo que hay que atender, la estrella del tramo y
+  // las entregas por día. Guardar la estrella es `home_chart_range_set_v1`.
+  'home_deliveries_v1',
+  'home_preferences_v1',
+  'home_queues_v1',
 };
 
 /// Funciones con nombre de lectura que hacen algo (volátiles en producción el

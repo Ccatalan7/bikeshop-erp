@@ -288,7 +288,7 @@ void main() {
       'lib/shared/utils/notification_deep_link.dart',
     );
     final accounting = _read(
-      'lib/modules/accounting/widgets/accounting_dashboard_section.dart',
+      'lib/modules/accounting/widgets/period_detail_panel.dart',
     );
 
     expect(
