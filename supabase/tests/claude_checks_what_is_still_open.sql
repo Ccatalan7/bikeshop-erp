@@ -167,6 +167,11 @@ set local session_replication_role = replica;
 insert into public.purchase_invoices (id, tenant_id, invoice_number, supplier_id, date, status, items, created_at) values
   (pg_temp.id(12, 1), pg_temp.a(), 'X-1', pg_temp.id(11, 1), now() - interval '5 days', 'received',
    '[{"product_name": "CAMARA 20 X 1.50/2.20", "quantity": 3}, {"product_name": "CAMARA 26 X 1.50/2.20", "quantity": 9}, {"product_name": "Cadena 8v", "quantity": 2}]', now() - interval '5 days');
+-- Sus líneas, como las deja el ERP (20261218186000 las mira por línea).
+insert into public.purchase_invoice_lines (tenant_id, purchase_invoice_id, line_number, line_kind, line_nature, classification_status,
+  description, product_name_snapshot, quantity, created_at, updated_at)
+select pg_temp.a(), pg_temp.id(12, 1), n, 'item', 'inventory', 'classified', name, name, qty, now() - interval '5 days', now() - interval '5 days'
+  from (values (1, 'CAMARA 20 X 1.50/2.20', 3), (2, 'CAMARA 26 X 1.50/2.20', 9), (3, 'Cadena 8v', 2)) v(n, name, qty);
 set local session_replication_role = origin;
 select results_eq($$ select product, quantity from public.agent_open_purchases_internal(pg_temp.a(), 'Conseguir cámaras 20 para BMX', now() - interval '20 days') $$,
   $$ values ('CAMARA 20 X 1.50/2.20', 3::numeric) $$, 'el 20 es la medida de la cámara, no el del «2.20»');

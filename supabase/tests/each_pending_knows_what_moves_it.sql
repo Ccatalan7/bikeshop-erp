@@ -64,7 +64,8 @@ select is(public.agent_open_watch_internal(title, payload, null, loose), expecte
     ('Contactar por el reclamo de la cadena', null, false, '{}'::text[]),
     ('Preguntar si quiere revisar la dirección', null, false,
      array['message_in', 'message_out', 'job_line', 'job_status', 'quote_sent', 'quote_decided', 'delivery', 'bike_sheet', 'payment', 'invoice']),
-    ('Hacer el trabajo de la Phoenix', null, true, array['delivery', 'job_line', 'job_status'])
+    -- Suelta, encuentra su trabajo por el nombre de la bici (20261218186000).
+    ('Hacer el trabajo de la Phoenix', null, true, array['delivery', 'job_line', 'job_status', 'named_job'])
   ) as t(title, payload, loose, expected);
 
 -- ---------------------------------------------------------------------------
@@ -194,6 +195,11 @@ select pg_temp.id(10, n), pg_temp.a(), 'X-' || n, pg_temp.id(9, 1), now() - (n |
        jsonb_build_array(jsonb_build_object('product_name', 'LLAVE ALLEN 4MM CROMADA', 'quantity', 1)),
        now() - (n || ' days')::interval
   from generate_series(2, 10) n;
+insert into public.purchase_invoice_lines (tenant_id, purchase_invoice_id, line_number, line_kind, line_nature, classification_status,
+  description, product_name_snapshot, quantity, created_at, updated_at)
+select pg_temp.a(), pg_temp.id(10, n), 1, 'item', 'inventory', 'classified', 'LLAVE ALLEN 4MM CROMADA', 'LLAVE ALLEN 4MM CROMADA', 1,
+       now() - (n || ' days')::interval, now() - (n || ' days')::interval
+  from generate_series(2, 10) n;
 set local session_replication_role = origin;
 select is((select count(*)::integer from public.agent_open_purchases_internal(pg_temp.a(), 'COMPRAR ALLEN 4MM USO TALLER', now() - interval '20 days')),
   8, 'lo que se le muestra a Claude sigue siendo lo más parecido');
@@ -232,7 +238,50 @@ select is((select today.data->'task'->'seen'->>'proof' from public.agent_today_t
             where today.data->'task'->>'id' = pg_temp.id(8, 1)::text), 'Se compró la llave', 'prendida, sí');
 
 -- ---------------------------------------------------------------------------
--- 9. El de siempre, por cliente, sigue respondiendo
+-- 9. Una tarea suelta cuyo trabajo ya había terminado se mira una vez (20261218186000)
+-- ---------------------------------------------------------------------------
+
+insert into public.customers (id, tenant_id, name, phone) values
+  (pg_temp.id(1, 2), pg_temp.a(), 'Diego Prueba', '+56 9 3333 4444');
+insert into public.bikes (id, tenant_id, customer_id, brand, model, created_at, updated_at)
+values (pg_temp.id(12, 1), pg_temp.a(), pg_temp.id(1, 2), 'Phoenix', '04D', now() - interval '30 days', now() - interval '30 days');
+set local session_replication_role = replica;
+insert into public.mechanic_jobs (id, tenant_id, customer_id, bike_id, job_number, job_type, workflow_kind, intake_kind, status,
+  quotation_status, created_by, created_at, status_updated_at)
+values (pg_temp.id(2, 2), pg_temp.a(), pg_temp.id(1, 2), pg_temp.id(12, 1), 'PG-H2', 'quotation', 'quotation', 'bike', 'FINALIZADO',
+        'pending', 'c1070000-0000-4000-8000-000000000091', now() - interval '30 days', now() - interval '25 days');
+set local session_replication_role = origin;
+insert into public.smart_tasks (id, tenant_id, title, status, task_kind, visibility, created_by, created_at, updated_at)
+values (pg_temp.id(8, 2), pg_temp.a(), 'Hacer el trabajo de la Phoenix 04D', 'pending', 'task', 'team',
+        'c1070000-0000-4000-8000-000000000091', now() - interval '20 days', now() - interval '20 days');
+select is((select array_agg(e.kind) from public.agent_open_evidence_internal(pg_temp.a(), 'task:' || pg_temp.id(8, 2)) e),
+          array['named_job'], 'la encuentra por la bici que nombra');
+select ok(pg_temp.id(8, 2) = any (select due.item_id from public.agent_open_items_due_internal(pg_temp.a(), null, false) due),
+  'y como el trabajo ya terminó, se mira aunque no haya pasado nada después');
+
+-- ---------------------------------------------------------------------------
+-- 10. Si los hechos cambian mientras Claude contesta, no se cierra con lo que vio
+-- ---------------------------------------------------------------------------
+
+insert into public.agent_open_checks (id, tenant_id, subject, mode, token_hash, lease_until, moved_at)
+values (pg_temp.id(11, 10), pg_temp.a(), 'job:' || pg_temp.id(2, 1), 'on', encode(extensions.digest('llave', 'sha256'), 'hex'),
+        clock_timestamp() + interval '2 minutes', now());
+insert into public.agent_open_check_items (check_id, tenant_id, item_kind, item_id)
+values (pg_temp.id(11, 10), pg_temp.a(), 'action', pg_temp.id(7, 1));
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select ok(public.redeem_agent_open_check(pg_temp.id(11, 10), 'llave') is not null, 'Claude recibe los hechos');
+insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type, message_direction, created_at)
+values (pg_temp.id(5, 5), pg_temp.id(4, 1), null, pg_temp.a(), 'ya está, gracias', 'text', 'inbound', now() - interval '5 minutes');
+select is(public.finish_agent_open_check(pg_temp.id(11, 10), jsonb_build_object('pendientes', jsonb_build_array(
+            jsonb_build_object('id', pg_temp.id(7, 1), 'estado', 'no_corresponde', 'prueba', 'Dijo que ya no la necesita',
+                               'cuando', to_char((now() - interval '6 minutes') at time zone 'America/Santiago', 'YYYY-MM-DD HH24:MI'),
+                               'falta', ''))),
+          '{}', 'claude-haiku-5-5', 0.0001, null)->>'closed', '0', 'llegó un mensaje mientras contestaba: no se cierra');
+select set_config('request.jwt.claims', '{}', true);
+select is((select state from public.chat_review_actions where id = pg_temp.id(7, 1)), 'proposed', 'y sigue propuesta');
+
+-- ---------------------------------------------------------------------------
+-- 11. El de siempre, por cliente, sigue respondiendo
 -- ---------------------------------------------------------------------------
 
 select ok((select count(*) from public.agent_open_due_internal(pg_temp.a(), null, false)) >= 1, 'el resumen por cliente responde');
