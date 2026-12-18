@@ -106,7 +106,13 @@ insert into casos values
   (14, 'Responder si la rueda sirve', 'otra', 'proposed', 'persona', 'skipped', 'answered'),
   (15, 'Responder si la rueda sirve', 'otra', 'proposed', 'nada', 'proposed', null),
   -- Un pago no se cierra porque alguien escribió: espera el pago.
-  (16, 'Confirmar transferencia de $10.000', 'pago', 'applied', 'persona', 'pending', null);
+  (16, 'Confirmar transferencia de $10.000', 'pago', 'applied', 'persona', 'pending', null),
+  -- La factura mandada desde la caja no es una respuesta (R-128).
+  (18, 'Responder si la rueda sirve', 'otra', 'applied', 'pantalla', 'pending', null),
+  -- Una respuesta sólo encolada todavía no le llegó a nadie (R-128).
+  (19, 'Responder si la rueda sirve', 'otra', 'applied', 'encolado', 'pending', null),
+  -- La versión quedó registrada, pero el aviso que la llevaba falló (R-128).
+  (20, 'Mandar el presupuesto de la mantención', 'otra', 'applied', 'presupuesto_fallido', 'pending', null);
 
 create function pg_temp.id(p_kind integer, p_n integer) returns uuid language sql immutable as $$
   select format('c1050000-0000-4000-8%s-%s', lpad(p_kind::text, 3, '0'), lpad(p_n::text, 12, '0'))::uuid
@@ -146,28 +152,41 @@ select pg_temp.id(5, n), 'c1050000-0000-4000-8000-000000000001', pg_temp.id(2, n
        now() - interval '2 hours', now() - interval '2 hours', now() - interval '118 minutes'
   from casos;
 -- Lo que pasó después en ese chat.
+-- Como los escribe cada camino (R-128): la respuesta del chat lleva la llave del
+-- compositor y el número de WhatsApp; lo automático, su llave; la factura de la
+-- caja, sólo `flutter_erp`.
 insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type,
-  message_direction, external_status, metadata, created_at)
+  message_direction, external_provider, external_message_id, external_status, metadata, created_at)
 select pg_temp.id(4, n), pg_temp.id(2, n), 'c1050000-0000-4000-8000-000000000091',
        'c1050000-0000-4000-8000-000000000001',
-       case despues when 'pdf' then 'Presupuesto PG-C13.pdf' else 'sí, le sirve' end,
+       case despues when 'pdf' then 'Presupuesto PG-C13.pdf' when 'pantalla' then 'Factura 1234'
+                    when 'presupuesto_fallido' then 'Le dejamos el presupuesto' else 'sí, le sirve' end,
        case despues when 'pdf' then 'file' else 'text' end,
        'outbound',
-       case despues when 'fallido' then 'failed' else 'delivered' end,
+       'whatsapp',
+       case when despues not in ('encolado', 'presupuesto_fallido') then 'wamid.cierra.' || n end,
+       case despues when 'fallido' then 'failed' when 'presupuesto_fallido' then 'failed'
+                    when 'encolado' then 'queued' else 'delivered' end,
        case despues
-         when 'automatico' then '{"source": "workshop_notice"}'::jsonb
-         when 'claude' then '{"source": "claude_after_hours"}'::jsonb
-         else '{"source": "flutter_erp"}'::jsonb end,
+         when 'automatico' then jsonb_build_object('source', 'workshop_notice', 'client_message_id', 'workshop-notice:' || n)
+         when 'presupuesto_fallido' then jsonb_build_object('client_message_id', 'quote-adjust:' || n)
+         when 'claude' then jsonb_build_object('source', 'claude_after_hours', 'client_message_id', 'after-hours:' || n)
+         when 'pantalla' then jsonb_build_object('source', 'flutter_erp', 'invoiceId', n)
+         when 'pdf' then jsonb_build_object('source', 'flutter_erp')
+         else jsonb_build_object('source', 'flutter_erp', 'client_message_id', 'temp-wa-' || n) end,
        now() - interval '1 hour'
   from casos
- where despues in ('persona', 'automatico', 'claude', 'fallido', 'pdf');
+ where despues in ('persona', 'automatico', 'claude', 'fallido', 'pdf', 'pantalla', 'encolado',
+                   'presupuesto_fallido');
 insert into public.mechanic_job_quote_versions (tenant_id, job_id, version, total, first_sent_at,
-  last_sent_at)
+  last_sent_at, last_message_id)
 select 'c1050000-0000-4000-8000-000000000001', pg_temp.id(1, n), 1, 45000,
        now() - interval '3 hours',
-       case despues when 'presupuesto' then now() - interval '1 hour' else now() - interval '3 hours' end
+       case when despues in ('presupuesto', 'presupuesto_fallido') then now() - interval '1 hour'
+            else now() - interval '3 hours' end,
+       case when despues = 'presupuesto_fallido' then pg_temp.id(4, n) end
   from casos
- where despues in ('presupuesto', 'presupuesto_antes');
+ where despues in ('presupuesto', 'presupuesto_antes', 'presupuesto_fallido');
 insert into public.mechanic_job_delivery_events (tenant_id, job_id, event_kind, occurred_at,
   recorded_at, actor_id, source, operation_key)
 select 'c1050000-0000-4000-8000-000000000001', pg_temp.id(1, n), 'delivered',
@@ -213,6 +232,22 @@ select is(
   join public.chat_review_actions action on action.id = pg_temp.id(7, casos.n)
   left join public.smart_tasks task on task.id = pg_temp.id(6, casos.n)
  order by casos.n;
+
+-- Cada cierre dice qué mensaje lo cerró y de qué clase (R-128).
+select is((select (action.result->>'closing_message_id')::uuid || '|' || (action.result->>'closing_message_class')
+             from public.chat_review_actions action where action.id = pg_temp.id(7, 1)),
+          pg_temp.id(4, 1)::text || '|chat',
+  'la tarea cerrada por una respuesta dice qué respuesta la cerró');
+select is((select (action.result->>'closing_message_id')::uuid || '|' || (action.result->>'closing_message_class')
+             from public.chat_review_actions action where action.id = pg_temp.id(7, 14)),
+          pg_temp.id(4, 14)::text || '|chat',
+  'también la propuesta que se descartó porque ya estaba contestada');
+select is((select action.result->>'closing_message_class'
+             from public.chat_review_actions action where action.id = pg_temp.id(7, 13)),
+          'elsewhere', 'el PDF mandado desde la ficha es de una persona desde otra pantalla');
+select is((select action.result ? 'closing_message_id'
+             from public.chat_review_actions action where action.id = pg_temp.id(7, 7)),
+          false, 'un cierre que no fue por un mensaje no nombra ninguno');
 
 -- La persona tiene la última palabra: si reabre la tarea, no se vuelve a cerrar.
 update public.smart_tasks set status = 'pending' where id = pg_temp.id(6, 1);

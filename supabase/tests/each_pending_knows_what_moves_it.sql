@@ -55,7 +55,8 @@ select is((select count(*)::integer
 
 select is(public.agent_open_watch_internal(title, payload, null, loose), expected, title)
   from (values
-    ('Responder si la rueda sirve', null::jsonb, false, array['message_in', 'message_out']),
+    -- «Responder» escucha una respuesta escrita en el chat, no cualquier envío (R-128).
+    ('Responder si la rueda sirve', null::jsonb, false, array['message_in', 'message_reply']),
     ('Mandar el presupuesto de la mantención', null, false, array['job_line', 'message_in', 'quote_decided', 'quote_sent']),
     ('Agregar el caliper al trabajo', '{"tarea_titulo": "Agregar el caliper al trabajo", "tarea_tipo": "adicional"}'::jsonb, false,
      array['delivery', 'job_line', 'job_status', 'quote_decided', 'quote_sent']),
@@ -122,6 +123,17 @@ select is(pg_temp.due(), '{}', 'nada pasó después de dejarlos: no se pregunta 
 -- ---------------------------------------------------------------------------
 -- 3. Un mensaje mueve sólo lo que espera un mensaje
 -- ---------------------------------------------------------------------------
+
+-- Una factura mandada desde la caja no responde la pregunta; una respuesta escrita
+-- en el chat sí (R-128).
+insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type, message_direction, metadata, created_at)
+values (pg_temp.id(5, 90), pg_temp.id(4, 1), null, pg_temp.a(), 'Factura 1234', 'text', 'outbound',
+        '{"source": "flutter_erp", "invoiceId": "1"}', now() - interval '10 minutes');
+select is(pg_temp.due(), '{}', 'una factura desde la caja no mueve «responder»');
+update public.messages set metadata = '{"source": "flutter_erp", "client_message_id": "temp-wa-90"}'
+ where id = pg_temp.id(5, 90);
+select is(pg_temp.due(), array['000000000001'], 'una respuesta escrita en el chat sí');
+delete from public.messages where id = pg_temp.id(5, 90);
 
 insert into public.messages (id, conversation_id, sender_id, tenant_id, content, type, message_direction, created_at)
 values (pg_temp.id(5, 2), pg_temp.id(4, 1), null, pg_temp.a(), '¿y?', 'text', 'inbound', now() - interval '10 minutes');

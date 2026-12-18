@@ -182,7 +182,9 @@ insert into public.messages (id, conversation_id, sender_id, tenant_id, content,
   message_direction, external_status, metadata, created_at)
 select pg_temp.id(4, n), pg_temp.id(2, n), 'c1060000-0000-4000-8000-000000000091',
        'c1060000-0000-4000-8000-000000000001', 'Hola, sí, se lo revisamos', 'text', 'outbound',
-       'delivered', '{"source": "flutter_erp"}'::jsonb, now() - interval '30 minutes'
+       -- La respuesta escrita en el chat lleva la llave del compositor (R-128).
+       'delivered', jsonb_build_object('source', 'flutter_erp', 'client_message_id', 'temp-wa-' || n),
+       now() - interval '30 minutes'
   from casos
  where escribio;
 insert into public.mechanic_job_delivery_events (tenant_id, job_id, event_kind, occurred_at,

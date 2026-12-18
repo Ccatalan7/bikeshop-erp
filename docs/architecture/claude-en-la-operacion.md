@@ -400,3 +400,33 @@ resolver un reclamo o una garantía, borrar.
   cifra del traspaso. «Comprar» pasó al taller (`20261218110000`): le llegaba sólo a
   quien manda, que vive afuera. Lo siguiente, en enero: Claude propone el presupuesto
   antes, a escondidas, y se compara con el que se envía.
+  **Corregido el mismo día (R-127, `20261218201000`):** las dos mediciones contaban como
+  escrito por una persona cualquier saliente con remitente, y 374 de 1.251 mensajes en
+  60 días eran avisos, reseñas y respuestas automáticas a nombre del equipo; además un
+  aviso entre dos mensajes del cliente partía una espera en dos. Contando sólo lo que
+  sale del compositor del chat: 877 mensajes de una persona, 721 (82 %) de quien más sabe;
+  de 69 esperas mientras lo cubren, 45 se contestaron antes de que volviera, 13 lo
+  esperaron y 11 nunca tuvieron respuesta de una persona. Contestar se cubre menos de lo
+  que decía la primera cifra. Lo encontró GPT al revisar R-127.
+- 2026-12-18 · El presupuesto en sombra, primero como instrumento (`20261218200000`,
+  `docs/architecture/metricas-de-operacion-del-taller.md`). Antes de construir el
+  generador se midió con 32 presupuestos enviados: la hoja y lo pedido anticipan el 39 %
+  de lo presupuestado, y el 86 % de lo que faltó no estaba anotado en ningún lado
+  (sucia, gastada, desviada, frena poco). Ni un catálogo mejor ni la costumbre lo
+  cambian. Desde ese día cada bici guarda lo que el ERP habría propuesto al recibirla,
+  con su primera línea y al primer envío, y la semana se compara con lo que salió. Lo
+  siguiente es la revisión rápida antes de la primera línea, con lienzo: unas pocas
+  observaciones de un toque, con «falta revisar» de partida.
+- 2026-12-18 · Lo que sale solo no cuenta como una persona (R-127 `20261218201000`, R-128
+  `20261218220000`). Los avisos del taller, la petición de reseña, la respuesta a un
+  botón, la confirmación del presupuesto y Claude fuera de horario salen a nombre de quien
+  atiende el trabajo, y el ERP los tomaba por una persona: marcaban el chat como leído
+  (escondían lo que el cliente escribió y borraban la notificación de los teléfonos) y
+  contaban como respuesta. Desde ese día cada mensaje saliente tiene una de tres clases,
+  por su llave, que está desde la primera fila: escrito en el chat (`temp-…`), enviado
+  solo por el ERP, o enviado por una persona desde otra pantalla (la factura de la caja).
+  Leer el chat, contestar una espera, cerrar «responder» y callar a Claude fuera de
+  horario piden una respuesta escrita en el chat; el presupuesto en PDF y «bicicleta
+  lista» aceptan también otra pantalla; lo desconocido no cuenta. Una tarea no se cierra
+  con un mensaje sólo encolado. Diseñado y revisado con GPT en tres vueltas; las dos
+  primeras encontraron fallas que las pruebas no veían.

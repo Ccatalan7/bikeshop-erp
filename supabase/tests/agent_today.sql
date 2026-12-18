@@ -121,14 +121,14 @@ values ('5e7d0000-0000-4000-8000-000000000001', '5e7d0000-0000-4000-8000-0000000
 create temp table dicho (orden serial, chat integer, dir text, texto text, hace interval, meta jsonb, tipo text) on commit drop;
 insert into dicho (chat, dir, texto, hace, meta, tipo) values
   (1, 'inbound', 'Perfecto, paso más tarde', '5 hours', '{}', 'text'),
-  (1, 'outbound', 'Lo esperamos', '4 hours', '{}', 'text'),
-  (3, 'outbound', 'Le mando el presupuesto', '5 hours', '{}', 'text'),
+  (1, 'outbound', 'Lo esperamos', '4 hours', '{"client_message_id": "temp-wa-1"}', 'text'),
+  (3, 'outbound', 'Le mando el presupuesto', '5 hours', '{"client_message_id": "temp-wa-3"}', 'text'),
   (4, 'inbound', 'Agréguele el caliper por 10 mil', '6 hours', '{}', 'text'),
   (5, 'inbound', '¿Cómo va mi bici?', '7 hours', '{}', 'text'),
   (5, 'inbound', '¿Y el cambio trasero?', '6 hours', '{}', 'text'),
   (10, 'inbound', '¿Tienen cámaras 29?', '30 hours', '{}', 'text'),
   (11, 'inbound', '¿Tienen cascos?', '29 hours', '{}', 'text'),
-  (11, 'outbound', 'Sí, desde 20 mil', '28 hours', '{}', 'text'),
+  (11, 'outbound', 'Sí, desde 20 mil', '28 hours', '{"client_message_id": "temp-wa-11"}', 'text'),
   (12, 'inbound', '¿Puedo llevar otra bici?', '27 hours', '{}', 'text'),
   (12, 'outbound', 'Su bici está lista', '26 hours', '{"source": "workshop_notice"}', 'text'),
   (13, 'inbound', 'Hola, ¿hacen mantención de horquilla?', '25 hours', '{}', 'text'),
@@ -375,9 +375,9 @@ select is((select string_agg(outcome, ',') from public.agent_today_items where i
   null, 'y vuelve a estar pendiente');
 
 -- 8. Lo hecho, y lo que sólo se movió.
-insert into public.messages (conversation_id, sender_id, tenant_id, content, type, message_direction, created_at)
+insert into public.messages (conversation_id, sender_id, tenant_id, content, type, message_direction, metadata, created_at)
 values ('5e7d0000-0000-4000-8000-000000000412', '5e7d0000-0000-4000-8000-000000000091', '5e7d0000-0000-4000-8000-000000000001',
-  'Claro, tráigala', 'text', 'outbound', now());
+  'Claro, tráigala', 'text', 'outbound', '{"client_message_id": "temp-wa-412"}', now());
 set local session_replication_role = replica;
 update public.mechanic_jobs set status = 'EN_PAUSA', status_updated_at = now() - interval '6 days',
        status_id = (select id from public.job_statuses where tenant_id = '5e7d0000-0000-4000-8000-000000000001' and upper(code) = 'EN_PAUSA' limit 1)
