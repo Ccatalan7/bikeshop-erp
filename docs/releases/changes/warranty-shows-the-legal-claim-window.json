@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "warranty-shows-the-legal-claim-window",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "La garantía muestra el plazo legal para reclamar",
+  "summary": "Cuando la garantía del taller ya vencía, el aviso de un trabajo de garantía sólo decía «Fuera del plazo». La ley permite reclamar un servicio mal hecho hasta 30 días hábiles desde la entrega, sea cual sea la garantía del taller. Ahora el aviso y la lista de trabajos de origen muestran hasta cuándo corre ese plazo.",
+  "items": [
+    "Con la garantía del taller vencida, el aviso dice hasta qué fecha corre el plazo legal para reclamar el servicio (30 días hábiles desde la entrega, Ley 19.496, art. 41).",
+    "La lista para elegir el trabajo de origen marca «vencida · plazo legal hasta» mientras ese plazo corre."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "262b164990ca5c7a05c33ba104769db0d04f0daef9d4e1869bc5d0859d6490a0"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/service_claim_window.dart",
+      "sha256": "9ac6c593cfa9f84695b96a165edd7642263ba091522258f2401c1d7a69710013"
+    }
+  ]
+}

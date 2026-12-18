@@ -90,3 +90,7 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   se detienen por la ficha, el buscador muestra todo y la línea no juzga si
   calza. Hay un interruptor en la base y otro en la app
   ([modelo](paginas/modelo-vinabike.md)).
+- 2026-12-18 — Mínimo de desgaste del rotor por marca (SRAM 1,55/1,7; Shimano
+  1,5) y la falla del motivo «Delgado», fijo en 1,55 mm, que no ve un HS2 gastado
+  ([frenos de disco](paginas/frenos-de-disco.md)). Lo señaló GPT al revisar el
+  presupuesto desde el diagnóstico.

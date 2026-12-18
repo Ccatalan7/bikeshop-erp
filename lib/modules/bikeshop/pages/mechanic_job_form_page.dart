@@ -56,6 +56,7 @@ import '../services/chat_review_service.dart';
 import '../services/job_approval_service.dart';
 import '../services/job_line_approvals.dart';
 import '../services/job_line_stock.dart';
+import '../services/service_claim_window.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_approval_difference_bar.dart';
 import '../services/bike_pending_work.dart';
@@ -19363,9 +19364,17 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final dateLabel = deliveredAt == null
         ? 'sin fecha'
         : DateFormat('dd/MM/yyyy').format(deliveredAt);
+    final legal = source.state == ServiceWarrantyState.expired
+        ? openServiceClaimLegalDeadline(
+            source.warrantyStartedAt ?? source.lastDeliveredAt,
+            DateTime.now(),
+          )
+        : null;
     final warrantyLabel = switch (source.state) {
       ServiceWarrantyState.active => 'vigente ${source.daysRemaining ?? 0}d',
-      ServiceWarrantyState.expired => 'vencida',
+      ServiceWarrantyState.expired => legal == null
+          ? 'vencida'
+          : 'vencida · plazo legal hasta ${DateFormat('dd/MM').format(legal)}',
       ServiceWarrantyState.notStarted => 'sin ventana',
     };
     final classificationLabel =
@@ -19557,16 +19566,27 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     MechanicJobServiceWarranty source,
   ) {
     final theme = Theme.of(context);
-    final isActive = source.state == ServiceWarrantyState.active;
-    final color = isActive ? const Color(0xFF059669) : const Color(0xFFB45309);
     final expiry = source.warrantyExpiresAt?.toLocal();
+    // Vencida la del taller, la ley igual deja reclamar el servicio 30 días
+    // hábiles desde la entrega (`service_claim_window.dart`).
+    final legal = source.state == ServiceWarrantyState.expired
+        ? openServiceClaimLegalDeadline(
+            source.warrantyStartedAt ?? source.lastDeliveredAt,
+            DateTime.now(),
+          )
+        : null;
+    final isActive =
+        source.state == ServiceWarrantyState.active || legal != null;
+    final color = isActive ? const Color(0xFF059669) : const Color(0xFFB45309);
     // El plazo es el que regía al entregar (`warranty_days_snapshot`), no uno fijo.
     final days = source.warrantyDaysSnapshot;
-    final text = isActive
+    final text = source.state == ServiceWarrantyState.active
         ? 'Dentro del plazo${days == null ? '' : ' de $days ${days == 1 ? 'día' : 'días'}'}${expiry == null ? '' : ' · vence ${DateFormat('dd/MM/yyyy HH:mm').format(expiry)}'}.'
-        : source.state == ServiceWarrantyState.expired
-            ? 'Fuera del plazo${expiry == null ? '' : ' · venció ${DateFormat('dd/MM/yyyy HH:mm').format(expiry)}'}. Se puede aceptar con justificación.'
-            : 'No existe una fecha de entrega confiable. Se puede aceptar con justificación.';
+        : legal != null
+            ? 'Garantía del taller vencida${expiry == null ? '' : ' el ${DateFormat('dd/MM/yyyy').format(expiry)}'} · plazo legal para reclamar el servicio: hasta el ${DateFormat('dd/MM/yyyy').format(legal)}.'
+            : source.state == ServiceWarrantyState.expired
+                ? 'Fuera del plazo${expiry == null ? '' : ' · venció ${DateFormat('dd/MM/yyyy HH:mm').format(expiry)}'}. Se puede aceptar con justificación.'
+                : 'No existe una fecha de entrega confiable. Se puede aceptar con justificación.';
 
     return Container(
       padding: const EdgeInsets.all(10),

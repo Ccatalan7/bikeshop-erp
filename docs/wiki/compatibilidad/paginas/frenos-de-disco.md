@@ -59,6 +59,15 @@ Centerlock **no** se monta en una maza de 6 pernos [PT].
   grueso puede no entrar en el cáliper [Fab][Taller].
 - Hay rotores **sólo para pastilla orgánica (resina)**: una metálica los gasta
   rápido [Fab].
+- **El mínimo de desgaste depende del rotor**, y el que manda es el que trae
+  grabado (consultado el 2026-12-18) [Fab]:
+  - Shimano: se cambia con 1,5 mm o menos, o cuando asoma el aluminio.
+  - SRAM: 1,55 mm en los de 1,85 mm (CenterLine, Paceline) y 1,7 mm en los de
+    2 mm (HS2).
+  - Magura usa 1,8 mm según una referencia secundaria (Bike Gremlin); sin
+    confirmar en su manual.
+  - Consecuencia: 1,6 mm está bien en un Shimano y es para cambiar en un HS2.
+    Una medida sola no dice si el disco está gastado.
 
 ## Trampas frecuentes
 
@@ -82,11 +91,22 @@ Centerlock **no** se monta en una maza de 6 pernos [PT].
   `_assessHydraulicDiscFamilyCompatibility`,
   `_assessMechanicalDiscFamilyCompatibility` y
   `_assessBrakePadFamilyCompatibility`.
+- **Diagnóstico (2026-12-18):** la hoja guarda sólo el espesor medido
+  (`rotor_thickness_mm`). El motivo «Delgado», que cuenta como seguridad en el
+  presupuesto, sale con 1,55 mm o menos (`20261217140000`), y el formulario pinta
+  crítico hasta 1,5 y atención hasta 1,7. Así un HS2 de 1,6 mm no queda como
+  peligro. Pendiente: usar el mínimo del rotor cuando se sepa (el producto ya
+  tiene `rotor_nominal_thickness_mm`) y, si no, pedir mirar el grabado. Hasta esa
+  fecha había sólo 6 discos medidos en total (uno entre 1,56 y 1,69 mm).
 - **Residuo conocido (2026-10-02):** 4 adaptadores de freno publicados no
   muestran datos en la tienda: su información está en tablas que aún no tienen
   vista de tienda.
 
 ## Fuentes
 
+- SRAM, «Brake Service Guide» (sram.com/en/learn/brake-welcome-guide/brake-service-guide),
+  leído el 2026-12-18: mínimos de 1,55 y 1,7 mm según el grosor nuevo.
+- Shimano, «Service tips» y «Tune-up guide — MTB disc brakes» (bike.shimano.com),
+  vistos el 2026-12-18 en resumen del buscador: cambiar con 1,5 mm o menos.
 - Park Tool, «Disc Brake Rotor Removal & Installation», «Mechanical Disc Brake
   Alignment» y la ficha DT-5.2 (IS, post mount y flat mount).
