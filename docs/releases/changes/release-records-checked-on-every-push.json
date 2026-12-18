@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "release-records-checked-on-every-push",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/check_release_records_on_main.sh",
+      "sha256": "fec2260328b0d8134cb5208dd7228a6d9935a6ae8d983716e03afa8cec63113b"
+    },
+    {
+      "path": ".github/workflows/release-records.yml",
+      "sha256": "160d09adf7eabfd682425bba94515c016e96e33c5ce461d059d1596f6d7c77d2"
+    },
+    {
+      "path": "scripts/releases/release_version.mjs",
+      "sha256": "0bca8d8bd95f0184e8ce1840c31d2c991ce6d46bcb08c44ddc6174f83728b35f"
+    }
+  ]
+}

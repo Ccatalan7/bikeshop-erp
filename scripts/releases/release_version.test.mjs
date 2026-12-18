@@ -63,3 +63,24 @@ test("preparation writes the next source version and bound metadata once; a retr
   assert.equal((await prepareReleaseVersion(options)).changed, false);
   assert.equal(await readFile(recordPath, "utf8"), before);
 });
+
+test("a named branch reads the plan from a detached worktree and never writes", async (t) => {
+  const repoDir = await mkdtemp(path.join(os.tmpdir(), "release-version-branch-"));
+  t.after(() => rm(repoDir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: repoDir, encoding: "utf8" }).trim();
+  git("init", "-q"); git("config", "user.name", "Release test"); git("config", "user.email", "release-test@example.invalid");
+  await writeFile(path.join(repoDir, "pubspec.yaml"), "name: fixture\nversion: 1.0.3+61\n");
+  git("add", "-A"); git("commit", "-qm", "Published source"); const published = git("rev-parse", "HEAD");
+  await writeFile(path.join(repoDir, "new.txt"), "Pushed change\n");
+  git("add", "-A"); git("commit", "-qm", "Pushed change"); git("switch", "-q", "--detach", "HEAD");
+  let branchRead;
+  const options = { repoDir, readDesktopPublication: async () => ({ version: "1.0.3", commit: published }),
+    readAndroidPublication: async ({ branch }) => { branchRead = branch; return { version_name: "1.0.3", build_number: 78, commit: published }; } };
+  await prepareReleaseVersion(options);
+  assert.equal(branchRead, "", "detached, the checked-out branch is empty: the real reader refuses it");
+  assert.equal((await prepareReleaseVersion({ ...options, branch: "main" })).notes_base, published);
+  assert.equal(branchRead, "main");
+  await assert.rejects(prepareReleaseVersion({ ...options, branch: "main", write: true }), /only reads/u);
+  await assert.rejects(prepareReleaseVersion({ ...options, branch: "" }), /valid release branch/u);
+  assert.equal(await readFile(path.join(repoDir, "pubspec.yaml"), "utf8"), "name: fixture\nversion: 1.0.3+61\n");
+});
