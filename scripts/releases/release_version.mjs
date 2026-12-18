@@ -77,11 +77,16 @@ async function desktopPublication(repoDir, desktop) {
   return desktopPublicationFromManifest(manifest, desktop);
 }
 
-export async function prepareReleaseVersion({ repoDir = process.cwd(), desktop = "macos", write = false,
+// `branch` names the release branch for a read-only plan: a check of what a push
+// to main ships runs from a detached worktree too (check_release_records_on_main.sh).
+// Writing the next version always reads the branch that is checked out.
+export async function prepareReleaseVersion({ repoDir = process.cwd(), desktop = "macos", write = false, branch: namedBranch,
   readDesktopPublication = desktopPublication, readAndroidPublication = resolveLatestAndroidPublicationManifest } = {}) {
   if (!["macos", "windows"].includes(desktop)) throw new Error("Select a supported desktop release channel.");
+  if (namedBranch !== undefined && write) throw new Error("A named branch only reads the release plan; --write uses the checked-out branch.");
+  if (namedBranch !== undefined && !/^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/u.test(namedBranch)) throw new Error("Name a valid release branch.");
   const head = command(repoDir, "git", ["rev-parse", "HEAD"]);
-  const branch = command(repoDir, "git", ["branch", "--show-current"]);
+  const branch = namedBranch ?? command(repoDir, "git", ["branch", "--show-current"]);
   const desktopRelease = await readDesktopPublication(repoDir, desktop);
   const android = await readAndroidPublication({ repositoryRoot: repoDir, branch, headSha: head });
   const publications = [desktopRelease, { version: android.version_name, commit: android.commit }];
@@ -131,8 +136,11 @@ async function main() {
     assertForwardReleaseVersion({ version, publishedVersion, commit, publishedCommit });
     return;
   }
-  if (!args.includes("--prepare") || args.some((arg) => !["--prepare", "--write", "--macos", "--windows"].includes(arg))) throw new Error("Use --prepare [--write] [--macos|--windows] or --assert-forward version publishedVersion commit publishedCommit.");
-  console.log(JSON.stringify(await prepareReleaseVersion({ desktop: args.includes("--windows") ? "windows" : "macos", write: args.includes("--write") })));
+  const branchArg = args.find((arg) => arg.startsWith("--branch="));
+  const flags = args.filter((arg) => arg !== branchArg);
+  if (!flags.includes("--prepare") || flags.some((arg) => !["--prepare", "--write", "--macos", "--windows"].includes(arg))) throw new Error("Use --prepare [--write | --branch=<name>] [--macos|--windows] or --assert-forward version publishedVersion commit publishedCommit.");
+  console.log(JSON.stringify(await prepareReleaseVersion({ desktop: flags.includes("--windows") ? "windows" : "macos", write: flags.includes("--write"),
+    branch: branchArg?.slice("--branch=".length) })));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -335,7 +335,8 @@ node scripts/releases/publish_android_workflow.mjs --prepared-state auto &
 ```
 
 **Después de publicar, unas horas con uso real (2026-12-10).**
-- `gh run list --commit <sha>`: tienen que terminar en verde las ocho corridas.
+- `gh run list --commit <sha>`: tienen que terminar en verde todas las
+  corridas, «Release records» incluida.
 - Los `release.json` de la web del ERP y de vinabike.cl dicen el commit.
 - `just db-logs --since 5h --file scripts/db/log_queries/erp_failed_requests.sql`
   muestra lo que el ERP pidió y la base rechazó. Con la 1.0.94 no dio ninguna
@@ -940,6 +941,15 @@ el `--check-index` de la 1.0.90 en el clon, con la 1.0.89 publicándose
 (`db-copy-brings-production-and-deploy-checks-readbacks.json`, `e12f65adb`).
 **El commit que toca `scripts/` lleva su registro interno en el mismo commit**:
 cada vez que quedó para después, se encontró en la publicación.
+**Desde el 2026-12-18 lo mira cada push (R-131).** La cuarta vez fueron tres
+commits de una tarde (`scripts/db/deploy_invariants.sql`,
+`scripts/db/test_production_shape.sh` y dos comentarios de `lib/`), y le
+costaron unos 20 minutos a quien preparó la 1.0.137, que escribió registros de
+cambios ajenos. El flujo «Release records» corre en cada push a `main`
+`scripts/releases/check_release_records_on_main.sh`, la revisión de la
+preparación desde la base de los publicadores, y queda en rojo nombrando los
+archivos. No frena la web, la tienda ni las apps. Se corre igual antes de
+empujar.
 Un cambio sólo de `supabase/` (migraciones, Edge Functions) o de `web/` no
 lleva registro propio: uno que sólo cite esas rutas falla con «Documentation
 or tests alone cannot establish a shipped behavior», aunque no sea

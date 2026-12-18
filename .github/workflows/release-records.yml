@@ -1,0 +1,38 @@
+name: Release records
+
+# A push that ships a change without its reviewed record stopped the next
+# release four times, found only by whoever prepared it (2026-12-18, R-131).
+# This says so on the push itself. It never gates a deploy: no workflow needs
+# it, and a red run here names the files for the session that pushed.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # The notes base is the last Android publication, read from its run.
+  actions: read
+
+jobs:
+  records:
+    name: Every shipped change has its reviewed record
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out complete history
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.18.0"
+
+      - name: Check the records since the last published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/releases/check_release_records_on_main.sh

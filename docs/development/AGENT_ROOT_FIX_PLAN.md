@@ -2426,6 +2426,17 @@ fuera de horario; las vacías y las funciones rotas, en otro bloque.
 
 ### Cerrado
 
+- 2026-12-18 · **Un cambio subía sin su registro de versión y frenaba la siguiente
+  (R-131).** Cuatro veces (2026-10-29, 2026-12-06, 2026-12-08 y 2026-12-18, esta con
+  tres commits: dos scripts de `scripts/db/` y dos comentarios de `lib/`). Lo encontraba
+  `prepare_erp_update.sh` de quien publicaba después, que escribía los registros de
+  cambios ajenos: unos 20 minutos en la 1.0.137. La regla existía sólo escrita en
+  `RELEASES.md`. → el flujo «Release records» (`.github/workflows/release-records.yml`)
+  corre en cada push a `main` `scripts/releases/check_release_records_on_main.sh`, la
+  revisión de la preparación desde la base de los publicadores. En rojo nombra los
+  archivos, y ningún despliegue lo espera. Probado con el `main` de esa tarde (nombra los
+  cuatro archivos en 5 s) y con la 1.0.137 (pasa). Prueba:
+  `scripts/releases/check_release_records_on_main.test.mjs`.
 - 2026-12-18 · **Tres clases de mensaje saliente, y cada regla pide la suya (R-128).**
   R-127 separó lo escrito en el chat para el cursor de lectura; las demás reglas que
   preguntan «¿ya le contestó alguien?» usaban una lista de automatizaciones a la que le
