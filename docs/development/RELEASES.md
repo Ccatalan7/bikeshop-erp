@@ -51,6 +51,19 @@ nuevo a mano. Desde el 2026-12-16 el publicador lee esa anotación y pide la
 misma versión otra vez, hasta cuatro veces; cualquier otra falla sigue
 deteniéndose.
 
+**El reintento repite la misma corrida, no la despacha de nuevo
+(2026-12-18, 1.0.134).** El reintento del 2026-12-16 volvía a correr el
+publicador con `--prepared-state`, y el estado preparado exige que `main`
+siga en el commit de la versión. Durante los 15 minutos de cola otra sesión
+empujó a `main`, el reintento se negó («The live remote branch no longer
+matches the prepared ERP update») y el Mac quedó sin la 1.0.134 con Android y
+la web ya afuera. Ahora el publicador hace `gh run rerun <run> --failed`: la
+misma corrida, con su commit, sus notas y su revisión ya atados, no depende de
+dónde esté `main`. Si un publicador viejo se niega así, se hace a mano ese
+mismo `gh run rerun`. No se deja una versión del Mac sin publicar: la próxima
+toma de base de notas la versión anterior y su revisión exige que esa base
+esté en la última del Mac, así que también se caería.
+
 **La compilación de Android bajaba una pieza que a veces llega dañada
 (2026-12-16, 1.0.122).** «Publish Android» falló a los cinco minutos con
 `Error on ZipFile unknown archive` al instalar el NDK. La imagen nueva de GitHub

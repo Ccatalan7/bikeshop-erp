@@ -2098,6 +2098,14 @@ del traspaso; leído en el código el mismo día.
 
 ### Cerrado
 
+- 2026-12-18 · **El reintento del Mac sin máquina no sobrevivía a otra sesión.** Al
+  quedarse sin Mac, el publicador volvía a despachar desde el estado preparado, que
+  exige que `main` siga en el commit de la versión; con varias sesiones empujando, 15
+  minutos de cola bastan para que eso falle. La 1.0.134 salió a Android y a la web y el
+  Mac se quedó atrás, lo que además habría tumbado la revisión de notas de la próxima
+  versión del Mac. → `scripts/publish_macos_update.sh` repite la misma corrida
+  (`gh run rerun --failed`), que ya trae su commit y su revisión atados
+  (`docs/development/RELEASES.md`).
 - 2026-12-18 · **La regla única de venta no leía lo mismo que el libro.** R-111 dio por
   venta todo lo que no fuera borrador ni anulada, y así contaba la factura «enviada», que
   el disparador no asienta ni descuenta del stock (`v_non_posted`). Tres enviadas sumaban

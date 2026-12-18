@@ -631,37 +631,60 @@ if [[ "$NO_WAIT" == 'YES' ]]; then
   exit 0
 fi
 
+run_attempt_number() {
+  gh run view "$1" --repo "$REPO" --json attempt --jq '.attempt'
+}
+
 step 'Waiting for macOS release build and publication'
+runner_attempt=1
 while true; do
-  view_json="$(
-    gh run view "$run_id" \
-      --repo "$REPO" \
-      --json status,conclusion,url
-  )"
-  status="$(jq -r '.status' <<< "$view_json")"
-  conclusion="$(jq -r '.conclusion // ""' <<< "$view_json")"
-  printf 'Elapsed: %s | Phase: building macOS release | Status: %s | Conclusion: %s\n' \
-    "$(format_elapsed "$((SECONDS - timer_start))")" \
-    "$status" \
-    "${conclusion:-pending}"
-  if [[ "$status" == 'completed' ]]; then
+  while true; do
+    view_json="$(
+      gh run view "$run_id" \
+        --repo "$REPO" \
+        --json status,conclusion,url
+    )"
+    status="$(jq -r '.status' <<< "$view_json")"
+    conclusion="$(jq -r '.conclusion // ""' <<< "$view_json")"
+    printf 'Elapsed: %s | Phase: building macOS release | Status: %s | Conclusion: %s\n' \
+      "$(format_elapsed "$((SECONDS - timer_start))")" \
+      "$status" \
+      "${conclusion:-pending}"
+    if [[ "$status" == 'completed' ]]; then
+      break
+    fi
+    sleep 30
+  done
+
+  if [[ "$conclusion" == 'success' ]]; then
     break
   fi
-  sleep 30
-done
 
-if [[ "$conclusion" != 'success' ]]; then
-  runner_attempt="${ERP_UPDATE_MACOS_RUNNER_ATTEMPT:-1}"
-  if [[ -n "$PREPARED_STATE_REQUEST" && "$runner_attempt" -lt "$MAX_RUNNER_ATTEMPTS" ]] \
+  # Sin Mac libre, GitHub cancela el build. Se repite la misma corrida, que ya
+  # tiene su commit, sus notas y su revisión atados. Antes se volvía a
+  # despachar desde el estado preparado, que exige que main siga en ese
+  # commit: en la 1.0.134 (2026-12-18) otra sesión empujó durante los 15
+  # minutos de cola y el reintento se negó, con Android y la web ya afuera.
+  if [[ "$runner_attempt" -lt "$MAX_RUNNER_ATTEMPTS" ]] \
     && run_never_got_a_runner "$run_id"; then
-    step "GitHub had no Mac free for $run_url; asking again ($((runner_attempt + 1)) of $MAX_RUNNER_ATTEMPTS)"
-    ERP_UPDATE_MACOS_RUNNER_ATTEMPT="$((runner_attempt + 1))" \
-      exec bash "$SCRIPT_DIR/publish_macos_update.sh" --prepared-state "$PREPARED_STATE_REQUEST"
+    runner_attempt="$((runner_attempt + 1))"
+    step "GitHub had no Mac free for $run_url; running the same build again ($runner_attempt of $MAX_RUNNER_ATTEMPTS)"
+    previous_run_attempt="$(run_attempt_number "$run_id")"
+    gh run rerun "$run_id" --repo "$REPO" --failed
+    for _ in $(seq 1 30); do
+      if [[ "$(run_attempt_number "$run_id")" -gt "$previous_run_attempt" ]]; then
+        continue 2
+      fi
+      sleep 10
+    done
+    echo "GitHub accepted the rerun of $run_url, but no new attempt appeared within five minutes." >&2
+    exit 1
   fi
+
   echo "macOS publication did not complete: $run_url" >&2
   echo "Source commit $head_sha remains pushed; fix the reported failure and run the task again." >&2
   show_workflow_failure_diagnostics "$run_id"
   exit 1
-fi
+done
 
 verify_published_release "$head_sha" "$run_id"

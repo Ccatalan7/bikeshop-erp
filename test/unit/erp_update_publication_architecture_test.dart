@@ -331,15 +331,20 @@ void main() {
 
   // GitHub se quedó sin Mac cuatro veces entre el 2026-11-30 y el 2026-12-16, y
   // cada vez hubo que volver a correr a mano una publicación sin nada malo.
-  test('a build GitHub gave no Mac to is asked again, and only that one', () {
+  // El 2026-12-18 (1.0.134) el reintento volvió a despachar desde el estado
+  // preparado, que exige que main siga en el commit de la versión; otra sesión
+  // había empujado durante los 15 minutos de cola y el Mac quedó sin publicar.
+  // Ahora se repite la misma corrida, que no depende de dónde esté main.
+  test('a build GitHub gave no Mac to runs again as the same run', () {
     final asksAgain = macosPublisher.substring(
-      macosPublisher.indexOf('runner_attempt="\${'),
+      macosPublisher.indexOf("step 'Waiting for macOS release build"),
       macosPublisher.indexOf('macOS publication did not complete'),
     );
-    expect(asksAgain, contains(r'-n "$PREPARED_STATE_REQUEST"'));
     expect(asksAgain, contains(r'-lt "$MAX_RUNNER_ATTEMPTS"'));
     expect(asksAgain, contains(r'run_never_got_a_runner "$run_id"'));
-    expect(asksAgain, contains(r'--prepared-state "$PREPARED_STATE_REQUEST"'));
+    expect(asksAgain, contains(r'gh run rerun "$run_id" --repo "$REPO" --failed'));
+    expect(asksAgain, isNot(contains('exec bash')));
+    expect(asksAgain, isNot(contains('--prepared-state')));
     expect(macosPublisher, contains("grep -Fq 'was not acquired by Runner'"));
   });
 
