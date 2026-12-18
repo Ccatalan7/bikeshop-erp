@@ -133,3 +133,26 @@ select 1/(case when not exists (
          or routine.prosrc ~ 'mechanic_job_delivery_events')
     and routine.prosrc !~ 'mechanic_job_milestones_internal_v1'
 ) then 1 else 0 end) as un_solo_ciclo_del_trabajo;
+
+-- R-121 (2026-12-18): una política que pregunta por el taller del usuario lo calcula
+-- una vez por consulta. `is_active_tenant_member(tenant_id)` y sus hermanas reciben la
+-- columna de la fila y Postgres las llama en cada fila: la lista de clientes tardaba
+-- 43 ms en la base, y 3 con la lista. Se escribe con la lista de su permiso:
+--   COALESCE((tenant_id = ANY ((SELECT public.rls_member_tenant_ids())::uuid[])), false)
+-- (rls_accounting_tenant_ids, rls_settings_tenant_ids; en RR. HH. y sueldos,
+-- `= (SELECT public.rls_hr_tenant_id())` o `rls_payroll_tenant_id`).
+
+select policy.tablename || '.' || policy.policyname as politica_que_pregunta_por_fila
+from pg_policies policy
+where policy.schemaname = 'public'
+  and coalesce(policy.qual, '') || ' ' || coalesce(policy.with_check, '') ~
+      '(is_active_tenant_member|messaging_is_staff_in_tenant|can_manage_tenant_accounting|can_edit_tenant_settings|can_manage_tenant_hr|can_manage_tenant_payroll)\([a-z_.]*tenant_id\)'
+order by 1;
+
+select 1/(case when not exists (
+  select 1
+  from pg_policies policy
+  where policy.schemaname = 'public'
+    and coalesce(policy.qual, '') || ' ' || coalesce(policy.with_check, '') ~
+        '(is_active_tenant_member|messaging_is_staff_in_tenant|can_manage_tenant_accounting|can_edit_tenant_settings|can_manage_tenant_hr|can_manage_tenant_payroll)\([a-z_.]*tenant_id\)'
+) then 1 else 0 end) as ninguna_politica_pregunta_por_fila;

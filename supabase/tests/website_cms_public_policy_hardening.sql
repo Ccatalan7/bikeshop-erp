@@ -1,4 +1,6 @@
 begin;
+-- Desde R-121 (20261218212000) el permiso de ajustes se pregunta una vez por consulta:
+-- can_edit_tenant_settings(tenant_id) pasó a ser la lista rls_settings_tenant_ids().
 
 select no_plan();
 
@@ -22,8 +24,8 @@ select ok(
       and tablename = 'website_blocks'
       and policyname = 'website_blocks_update'
       and roles = array['authenticated']::name[]
-      and qual = 'can_edit_tenant_settings(tenant_id)'
-      and with_check = 'can_edit_tenant_settings(tenant_id)'
+      and qual = 'COALESCE((tenant_id = ANY (( SELECT rls_settings_tenant_ids() AS rls_settings_tenant_ids)::uuid[])), false)'
+      and with_check = 'COALESCE((tenant_id = ANY (( SELECT rls_settings_tenant_ids() AS rls_settings_tenant_ids)::uuid[])), false)'
   ),
   'website block updates require explicit settings authority on old and new rows'
 );
@@ -36,8 +38,8 @@ select ok(
       and tablename = 'website_pages'
       and policyname = 'website_pages_update'
       and roles = array['authenticated']::name[]
-      and qual = 'can_edit_tenant_settings(tenant_id)'
-      and with_check = 'can_edit_tenant_settings(tenant_id)'
+      and qual = 'COALESCE((tenant_id = ANY (( SELECT rls_settings_tenant_ids() AS rls_settings_tenant_ids)::uuid[])), false)'
+      and with_check = 'COALESCE((tenant_id = ANY (( SELECT rls_settings_tenant_ids() AS rls_settings_tenant_ids)::uuid[])), false)'
   ),
   'website page updates use the same settings authority contract'
 );

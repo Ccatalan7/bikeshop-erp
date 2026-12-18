@@ -1,4 +1,6 @@
 begin;
+-- Desde R-121 (20261218212000) el permiso de ajustes se pregunta una vez por consulta:
+-- can_edit_tenant_settings(tenant_id) pasó a ser la lista rls_settings_tenant_ids().
 
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
@@ -101,7 +103,7 @@ select ok(
       and policy.cmd = 'SELECT'
       and policy.roles = array['authenticated']::name[]
       and policy.qual like '%is_published%'
-      and policy.qual like '%can_edit_tenant_settings(tenant_id)%'
+      and policy.qual like '%rls_settings_tenant_ids()%'
   ),
   'authenticated page reads expose published rows or rows with explicit editor authority'
 );
@@ -115,7 +117,7 @@ select ok(
       and policy.policyname = 'website_blocks_select'
       and policy.cmd = 'SELECT'
       and policy.roles = array['authenticated']::name[]
-      and policy.qual = 'can_edit_tenant_settings(tenant_id)'
+      and policy.qual = 'COALESCE((tenant_id = ANY (( SELECT rls_settings_tenant_ids() AS rls_settings_tenant_ids)::uuid[])), false)'
   ),
   'the private block read policy requires explicit editor authority'
 );
