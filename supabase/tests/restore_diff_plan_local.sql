@@ -474,7 +474,10 @@ begin
   for v_fk in
     select c.*, child.relname as child_name, n.nspname as child_schema,
       format('%I.%I', n.nspname, child.relname) as child_relation,
-      n.nspname in ('public', 'auth') or n.oid = pg_my_temp_schema() as child_read_allowed,
+      -- `private` es nuestro desde el 2026-12-05: las copias de las fotos de cada
+      -- producto y los avisos a la nube cuelgan de `products` y `tenants` con
+      -- borrado en cascada. Un plan que no los cuenta no ve lo que se perdería.
+      n.nspname in ('public', 'auth', 'private') or n.oid = pg_my_temp_schema() as child_read_allowed,
       n.oid = pg_my_temp_schema() or exists (
         select 1 from public.restore_backup_covered_scope() s
         where n.nspname = 'public' and s.table_name = child.relname

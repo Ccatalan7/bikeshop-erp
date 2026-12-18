@@ -2331,6 +2331,30 @@ Revisadas el mismo día:
   respaldo en caracteres y el respaldo lo guarda en bytes: corregida. Las #304–#313 y la
   #38 prueban la restauración en sitio, que la app ya no usa pero sigue abierta: R-129.
 
+Suite entera el mismo día, de 19:28 a 19:43 en la copia: 499 archivos en 15 minutos
+(~6 rehaciendo la plantilla y ~9 de pruebas), 492 verdes y 7 rojos.
+- `auth_tenant_provisioning_hardening` (#121) y `supplier_relationship_foundation` (#304):
+  la copia se armó antes de `20261218223000` (R-129, desplegada a las 19:42); con ella
+  pasan enteras.
+- `supplier_need_portal_adapter_kernel` (#6): la prueba estaba vieja. Esperaba que la
+  firma de 7 argumentos rechazara a quien llama sin taller, pero desde `20260830080000`
+  esa firma es un aviso para la app instalada y no guarda nada para nadie. Ahora prueba
+  eso: el aviso, que no queda evidencia y que corre con los permisos de quien llama. El
+  rechazo sin taller del comando de verdad lo prueba `supplier_need_portal_search`.
+- `restore_diff_plan_local`: la prueba tenía razón. Desde el 2026-12-05,
+  `private.product_photo_copies` cuelga de `products` y `tenants`, y los avisos a la nube
+  (`private.problem_report_cloud_*`) de `tenants` y `problem_reports`, todos con borrado
+  en cascada. El plan de restauración se negaba a mirar un esquema que no conocía. Ahora
+  los cuenta: un motor que borre productos para restaurarlos tiene que saber que se
+  lleva las copias de sus fotos (R-129).
+- Quedan tres archivos, con dos dueños: `google_oauth_tenant_scope` (R-37, la migración
+  nunca desplegada) y `restore_backup_legacy_columns` y `restore_backup_missing_images`
+  (R-129, la restauración en sitio).
+
+La suite entera pasa a correr cada noche, antes del área de la inspección
+(`INSPECCION_DEL_ERP.md`, «las pruebas de la base, enteras»), con la lista de rojos
+conocidos: uno fuera de ella es nuevo y se mira esa noche.
+
 **R-129 · La restauración en sitio quedó viva sin pantalla que la use (2026-12-18).**
 Lo mostró `supplier_relationship_foundation` (R-126). La app restaura con
 `restore_backup_merge` (y su `restore_backup_merge_preflight`); `restore_backup`, la
@@ -2363,11 +2387,42 @@ razón. Desplegado el mismo día a las 19:42; la prueba de proveedores pasó de 
 360. **Queda:** que cada tabla del taller esté clasificada para el respaldo
 (recuperable, guardada pero conservada como está, excluida a propósito) con una prueba que
 falle cuando nace una sin clasificar, y que la pantalla de respaldos diga qué recupera y
-qué no antes de ofrecer restaurar (compras, contabilidad e inventario se conservan). Dos
-pruebas viejas fallan por la misma raíz, con o sin este cambio:
-`restore_backup_missing_images` (#27–#29, la restauración en sitio ya no restaura su
-escenario) y `restore_backup_legacy_columns` (#4, una columna obligatoria omitida que la
-consulta previa ya no detecta).
+qué no antes de ofrecer restaurar (compras, contabilidad e inventario se conservan).
+`restore_backup_missing_images` (#27–#29) falla por esta raíz, con o sin el cambio: la
+restauración en sitio ya no restaura su escenario. `restore_backup_legacy_columns` (#4) no:
+su ejemplo de columna obligatoria es `products.tenant_id`, y en producción esa columna
+acepta nulo (R-130). La consulta previa hace bien en no marcarla.
+
+**R-130 · Tablas del negocio que aceptan una fila sin taller (2026-12-18).** Lo destapó
+`restore_backup_legacy_columns` (R-126). De 487 tablas de `public` con `tenant_id`, 52 lo
+aceptan nulo:
+- **28 del negocio** tienen filas y ninguna sin taller en toda su historia: `products`,
+  `customers`, `journal_entries`, `journal_lines`, `mechanic_jobs`, `mechanic_job_items`,
+  `mechanic_job_timeline`, `sales_payments`, `expenses` y sus líneas y pagos, `accounts`,
+  `bikes`, `suppliers`, `purchase_invoices`, `purchase_payments`, `online_orders` y otras
+  once. La más grande tiene unas 11 mil filas. Ninguna tiene `default`; sólo los asientos
+  llenan el taller con un disparador.
+- **14 son globales a propósito o mezcladas:** las fichas técnicas (`spec_*`), los
+  perfiles de servicio (`service_profile*`), `catalog_search_terms`, `website_content`,
+  `product_brands` (137 globales de 282), los eventos del proveedor de correo sin taller
+  (86 de 124) y la categoría huérfana de abril (R-35).
+- **10 están vacías** (`orders`, `order_items`, `payments`, `work_orders`, `warehouses`,
+  `contracts`, `departments`, `categories`, `product_images`,
+  `job_quote_capture_failures`).
+
+Una fila sin taller queda escondida para todos por RLS, sin aviso: ya pasó con la
+categoría de gastos de abril (R-35). Las tablas más nuevas nacen con `NOT NULL`; éstas son
+de antes, cuando el taller se agregó como columna opcional para llenarla después.
+
+De paso, el análisis de los `INSERT` encontró tres funciones de asientos que escriben en
+columnas que ya no existen (`journal_entry_id`, `debit`, `credit`):
+`create_purchase_invoice_journal_entry`, `create_prepaid_purchase_confirmation_entry` y
+`settle_prepaid_inventory_on_order`. plpgsql no lo ve hasta ejecutarlas: están muertas o
+fallan cuando alguien las llama.
+
+Plan, en revisión con GPT antes de construir: una sombra que anote cada fila que entre o
+quede sin taller en las 28, con su interruptor; si queda limpia, `NOT NULL` por lotes
+fuera de horario; las vacías y las funciones rotas, en otro bloque.
 
 ### Cerrado
 

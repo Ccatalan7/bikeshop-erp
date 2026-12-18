@@ -120,6 +120,49 @@ sigue sin factura confirmada, o uno cancelado con la factura viva.
   sombra. Se mira `company_settings.job_accounting_gates_mode` antes de
   creerlo.
 
+## Todas las noches, antes del área: las pruebas de la base, enteras
+
+No hay CI que corra las pruebas de la base (pgTAP). El 2026-12-18 había diez
+archivos rojos en `main`. Varios ya estaban anotados el 2026-12-09, y nadie
+volvió a correrlos (R-126):
+- uno encontró una falla real: un aviso automático marcaba como leído el chat
+  del cliente (R-127);
+- otro llevaba rojo desde agosto, porque probaba una firma que ya era sólo un
+  aviso para la app vieja.
+
+Se corre la suite entera en la copia de producción, que tiene la estructura sin
+filas:
+
+```bash
+bash scripts/db/test_production_shape.sh --reuse supabase/tests/*.sql > <scratchpad>/suite.out 2>&1
+```
+
+- **Tiempo.** Tarda unos 15 minutos: medido el 2026-12-18 con 499 archivos,
+  ~6 rehaciendo la plantilla porque producción había cambiado y ~9 de pruebas.
+  De producción sólo lee la estructura; mientras corre, se lee el área.
+- **Resultado.** Cada archivo deja una línea `… .. ok (n/n)` o
+  `… .. FAILED (…)`; los rojos salen con `grep -E '\.\. FAILED' <salida>`.
+- **Rojos conocidos (2026-12-18)**, cada uno con su dueño:
+  - `google_oauth_tenant_scope`: prueba
+    `20260728200000_tenant_scope_google_integrations`, que nunca se desplegó
+    (R-37);
+  - `restore_backup_legacy_columns` (#4): su ejemplo de columna obligatoria es
+    `products.tenant_id`, que en producción acepta nulo (R-130);
+  - `restore_backup_missing_images` (#27–29): prueba la restauración en sitio,
+    que la app ya no alcanza (R-129).
+- **Un rojo fuera de esa lista es nuevo y se mira esa noche.**
+  - Si la prueba describe una regla que cambió a propósito, se corrige la
+    prueba con un comentario fechado que diga qué cambió y cuándo.
+  - Si encontró una falla real, va a `AGENT_ROOT_FIX_PLAN.md` con su
+    reproducción y se arregla si cabe.
+- **Una prueba roja no se borra para dejar la suite verde.** Sólo se retira la
+  que reproduce un defecto ya arreglado y cubierto por otra prueba, y se dice
+  en el registro.
+- **Una prueba de una migración que todavía no está en producción** queda roja
+  en la copia. Se corre aparte con `--apply <migración>`.
+- **Se anota en el registro de la noche:** archivos, verdes, rojos y cuáles son
+  nuevos. Un rojo conocido que pasa a verde sale de la lista de arriba.
+
 ## Orden de las áreas
 
 El taller primero, porque es lo que más usa el negocio.
