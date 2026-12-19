@@ -786,6 +786,14 @@ parte; y el read-back se ensaya en las dos mitades —con los datos de hoy debe
 fallar, y con la consulta que simula el después debe pasar— antes de pedir el
 despliegue.
 
+La mitad que pasa se ensaya gratis: la migración y su read-back juntos en un
+`begin … rollback`. El 2026-12-19 no se hizo con `20261219045000` y quedó
+aplicada sin sello: el read-back exigía para `service_role` un permiso que dos
+de las funciones le niegan desde que nacieron. Los permisos se leen en vivo
+(`proacl`), no se suponen. Y la guardia de huellas de una migración acepta la
+versión de antes **y la que ella misma deja**: si sólo acepta la primera, el
+mismo comando no puede completar un despliegue a medias.
+
 **Mirarlo en la app, después de recargar (2026-11-26).** Aplicada esa junta,
 con el read-back en verde y una sola Karla en la base, el panel de Mensajería
 de la app de prueba seguía mostrando seis al buscarla. No era la base: el

@@ -4,6 +4,9 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-19 — corrección — [rendimiento](paginas/rendimiento.md#trampas): los listados y los filtros de categoría dejan
+  de leer lo que no puede estar disponible (18,2 → 8,7 y 42,0 → 20,6 ms en la base); la medición en vivo de la ficha,
+  de 153 a 100 ms de espera a la base `[Prod]`.
 - 2026-12-19 — corrección — [rendimiento](paginas/rendimiento.md#trampas): la ficha de producto guarda sus planes
   (35,1 → 13,6 ms en la base) y se lee en un viaje; quién pide las fichas, contado por agente: 74 % es el rastreador de
   Meta `[Prod]` `[Repo]`.

@@ -1,4 +1,4 @@
--- R-132 (20261219040000, 20261219042000 y 20261219043000): lo que la tienda pide en cada visita guarda su plan.
+-- R-132 (20261219040000, 20261219042000, 20261219043000 y 20261219045000): lo que la tienda pide en cada visita guarda su plan.
 --
 -- PostgreSQL 17 arma el plan de una función `language sql` que no puede embeber (con `SET` o
 -- `security definer`) en cada consulta que la llama, y lo olvida al terminar. La ficha de
@@ -31,6 +31,14 @@ insert into visited values
   ('public.spec_template_resolution_internal_v1(uuid,uuid,uuid)'),
   ('public.get_public_sold_out_offers_v1(uuid,uuid[])'),
   ('public.get_public_image_thumbnails_v1(uuid,text[])'),
+  ('public.catalog_on_order_product_ids_internal_v1(uuid)'),
+  ('public.spec_public_facet_matches_internal_v1(uuid,jsonb,text)'),
+  ('public.get_public_spec_option_labels_v1(uuid)'),
+  ('public.get_public_featured_products(uuid,integer)'),
+  ('public.get_public_showcase_products_v1(uuid,text,uuid[],integer)'),
+  ('public.get_public_product_facets_v2(uuid,uuid[],text,text,boolean,uuid[],numeric,numeric,jsonb,boolean,boolean)'),
+  ('public.get_public_products_faceted_v2(uuid,uuid[],text,text,boolean,uuid[],numeric,numeric,jsonb,text,integer,integer,boolean,boolean)'),
+  ('public.get_public_search_facet_counts_v1(uuid,text,boolean,boolean)'),
   ('public.customer_quote_sold_out_modes_internal(uuid,uuid[])'),
   ('public.product_on_order_offer_internal_v1(uuid,uuid[])');
 
@@ -43,7 +51,7 @@ select is(
       and l.lanname = 'sql'
       and (p.proconfig is not null or p.prosecdef)),
   '',
-  'ninguna función de la ficha se planifica de nuevo en cada visita');
+  'ninguna función que la tienda pide en cada visita se planifica de nuevo');
 
 select ok(
   (select 'plan_cache_mode=force_generic_plan' = any (proconfig)

@@ -1,4 +1,4 @@
--- R-132 (20261219044000): un documento del buscador no se queda con la ficha de antes.
+-- R-132 (20261219044000 y 20261219044500): un documento del buscador no se queda con la ficha de antes.
 --
 -- El documento de un producto se borra cuando cambia su ficha y la pasada de cada minuto lo
 -- rearma. Si el cambio cae mientras se arma uno que no existía, el borrado no encuentra fila:
@@ -90,6 +90,10 @@ select ok(
   (select position('pg_advisory_xact_lock(hashtextextended(''catalog_search_documents_build'', 0))' in prosrc) between 1 and position('catalog_search_document_wanted_internal_v1(p)' in prosrc)
      from pg_proc where oid = 'public.catalog_search_documents_reconcile_v1(integer,interval)'::regprocedure),
   'la de la noche también, antes de leer los productos');
+select ok(
+  (select position('pg_advisory_xact_lock(hashtextextended(''catalog_search_documents_build'', 0))' in prosrc) between 1 and position('insert into public.catalog_search_documents_pending' in prosrc)
+     from pg_proc where oid = 'public.catalog_search_documents_forget_all_internal_v1()'::regprocedure),
+  'un cambio de definición retiene a los constructores antes de anotar nada');
 select is(public.catalog_search_documents_refresh_v1(), 2, 'libre el candado, la pasada arma los dos');
 select is(pg_temp.notes('11') + pg_temp.notes('12'), 0, 'y no quedan notas');
 select is(

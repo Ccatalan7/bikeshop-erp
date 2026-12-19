@@ -6,9 +6,11 @@
 -- compared with them row by row and in order: with and without words, every
 -- filter, order and page, and every stock rule of the site. A split that
 -- answered anything else would be a change of what the store shows.
+-- What the listing leaves unread when only what is in stock is asked for
+-- (20261219046000) is in `the_listing_reads_what_can_be_in_stock.sql`.
 begin;
 
-select plan(239);
+select plan(237);
 
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
@@ -1324,7 +1326,6 @@ insert into cases_listing (label, args, has_words) values
     ('another shop', $a$'c47a0000-0000-4000-8000-000000000002', null, null, null, null, null, false, 'name', 100, 0$a$, false),
     ('a shop that does not exist', $a$'c47a0000-0000-4000-8000-0000000000ee', null, null, null, null, null, false, 'name', 100, 0$a$, false),
     ('no shop at all', $a$null, null, null, null, null, null, false, 'name', 100, 0$a$, false),
-    ('the flag of stock is not read here', $a$'c47a0000-0000-4000-8000-000000000001', null, null, null, null, null, true, 'name', 100, 0$a$, false),
     ('a word', $a$'c47a0000-0000-4000-8000-000000000001', null, null, null, 'camara', null, false, 'name', 100, 0$a$, true),
     ('a word with its accent and capitals', $a$'c47a0000-0000-4000-8000-000000000001', null, null, null, '  CÁMARA ', null, false, 'name', 100, 0$a$, true),
     ('a word and a wheel size', $a$'c47a0000-0000-4000-8000-000000000001', null, null, null, 'camara 29', null, false, 'name', 100, 0$a$, true),

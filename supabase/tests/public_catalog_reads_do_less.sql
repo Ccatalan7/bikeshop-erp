@@ -649,7 +649,10 @@ select is(
 );
 select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', null, null, null, null, null, false, 'name', 100, 0$$),
   'every product by name, as before');
-select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', null, null, null, '', 'product', true, 'price_asc', 2, 1$$),
+-- Asked without «only in stock»: since 20261219046000 the listing leaves unread
+-- what could not be in stock, which the body kept above never did. That half is
+-- in the_listing_reads_what_can_be_in_stock.sql.
+select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', null, null, null, '', 'product', false, 'price_asc', 2, 1$$),
   'by price, a page, as before');
 select ok(pg_temp.same_listing($$'7fae0000-0000-4000-8000-000000000001', null, null, null, null, null, false, 'price_desc', 100, 0$$),
   'by price, descending, as before');

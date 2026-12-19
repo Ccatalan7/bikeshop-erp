@@ -434,6 +434,10 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   Ahora `get_public_product_page_v2` trae las dos (`sold_out_offers` y
   `photo_copies`, `20261219043000`) y el servidor sólo pide aparte lo que no
   venga. Los listados y la ficha retirada siguen en dos viajes `[Repo]`.
+  En vivo, las mismas 45 fichas antes y después: de 153 a 100 ms de espera a
+  la base (mediana) y de 570 a 166 en la décima parte más lenta. El primer
+  byte desde Estados Unidos no cambió (776 y 800 ms): desde ahí manda el
+  viaje `[Prod 2026-12-19]`.
 - **Quién pide las fichas (11 al 18 de diciembre, registros de Cloud Run).**
   27.906 en siete días; 93 % programas. `meta-externalagent` hace el 74 %:
   relee cada ficha unas 9 veces por semana, y el 28 % de lo suyo son productos
@@ -676,6 +680,13 @@ antes de subir.
   `20261219042000`). `supabase/tests/public_reads_keep_their_plans.sql`
   nombra las que la tienda pide en cada visita: una lectura nueva se agrega
   ahí `[Prod 2026-12-19]`.
+- **Los listados y los filtros leían el catálogo entero (arreglado el
+  2026-12-19).** El listado de una categoría bajó de 18,2 a 8,7 ms en la
+  base y sus filtros de 42,0 a 20,6, con las mismas respuestas en 4.922
+  pedidos. Para mostrar los ~320 con stock se leían ~1.270 fichas con su
+  descripción y sus fotos (`20261219046000`), y lo que va a pedido se armaba
+  dos veces (`20261219045000`). Una búsqueda sigue en ~200 ms: puntúa el
+  catálogo completo `[Prod 2026-12-19]`.
 - **La huella se lee antes de armar la página, nunca después (2026-11-28).**
   La copia se guarda con la huella que la base tenía antes de sus lecturas:
   un cambio que cae a mitad la encuentra vieja y la rehace. Al revés

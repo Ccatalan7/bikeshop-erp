@@ -2545,8 +2545,10 @@ Las otras cinco filas de la tabla se miden igual, por partes, antes de proponer 
   - Su ficha técnica: 12,0 ms.
   - El modelo: 5,8 ms.
   - Lo que va con él: 4,9 ms.
-- **La planificación no explica el resto.** Una consulta por ficha, como llega cada pedido
-  de la tienda, cuesta 36,1 ms; 50 en una sola, 34,5.
+- **«La planificación no explica el resto» era falso (corregido el 2026-12-19).** Lo deduje
+  de comparar una consulta por ficha (36,1 ms) contra 50 en una sola (34,5). Esa comparación
+  no podía verlo: las funciones que la ficha llama por dentro rehacían su plan en las dos
+  formas. Era justamente la planificación, como se ve abajo.
 
 **La ficha, aligerada de verdad (2026-12-19).** Medida por dentro con el perfil por función
 (`track_functions`), no con `explain`. De 35,1 a 13,6 ms por ficha, con las mismas respuestas.
@@ -2574,11 +2576,46 @@ Las otras cinco filas de la tabla se miden igual, por partes, antes de proponer 
   podía escribir lo viejo encima de la de cada minuto. Los filtros y el buscador mostraban lo
   de antes hasta la noche. → `20261219044000`: se anota igual, y un constructor a la vez.
   Probado con dos conexiones a producción, porque la copia no admite dos sesiones.
+  Una tercera, también de GPT: un producto publicado mientras cambia una definición podía
+  quedar con la anterior sin nota. → `20261219044500`: el aviso toma el mismo candado que los
+  constructores antes de anotar.
+- **En vivo, las mismas 45 fichas antes y después:** lo que el servidor de páginas espera a la
+  base bajó de 153 a 100 ms (mediana) y de 570 a 166 en la décima parte más lenta. El primer
+  byte medido desde el Mac del dueño no cambió (776 y 800 ms): ahí manda el viaje, no la base.
 - **Descartado, con GPT:** guardar la ficha técnica ya calculada. Ahorraría 4 a 6 ms más a
   cambio de datos que pueden quedar viejos.
 - Comparado antes de aplicar: la ficha de los 1.889 productos, sus ofertas, las 404 retiradas
   y los relacionados de los 1.432 que se muestran. Sólo cambió el orden de las marcas, que no
   tenía uno. Prueba que lo cuida: `supabase/tests/public_reads_keep_their_plans.sql`.
+
+**Los listados y los filtros de categoría (2026-12-19, la misma madrugada).** Medido en
+producción sin `explain`, dentro de una transacción que se deshace; mejor de tres vueltas:
+
+| | antes | después |
+|---|---|---|
+| Listado de una categoría | 18,2 | 8,7 ms |
+| Filtros de una categoría | 42,0 | 20,6 ms |
+| Catálogo entero, una página | 43,1 | 20,9 ms |
+| Lectura del catálogo con stock | 21,5 | 7,9 ms |
+| Vitrina del inicio | 32,7 | 28,4 ms |
+| Una búsqueda | 207 | 195 ms |
+
+- **La lista de lo que va a pedido se armaba dos veces por listado,** y las ocho funciones se
+  planificaban en cada visita. → `20261219045000`: se arma una vez (`offset 0`) y guardan su
+  plan.
+- **Para mostrar lo que hay se leía el catálogo entero:** ~1.270 fichas con su descripción y
+  sus fotos, para quedarse con las 311 a 322 con stock. La lectura interna ya recibía «sólo con
+  stock» y no lo miraba. → `20261219046000`: lo que no podría estar disponible no se lee. Quién
+  lo está lo sigue decidiendo `get_public_products`, porque una reserva sólo resta.
+- Comparado antes de aplicar: 4.922 pedidos de 27 tipos, 0 diferencias. Prueba propia:
+  `supabase/tests/the_listing_reads_what_can_be_in_stock.sql`.
+- **Dos comprobaciones viejas cambiaron a propósito:** le pasaban «con stock» a la lectura
+  interna y exigían que no lo mirara.
+- **El despliegue de `20261219045000` quedó dos minutos aplicado y sin sellar:** la
+  comprobación exigía un permiso que esas funciones le niegan a `service_role` desde que
+  nacieron. La base estaba bien. La comprobación se ensaya junto con la migración, antes de
+  aplicar.
+- Una búsqueda sigue en ~200 ms: puntúa el catálogo entero. Es lo próximo de la tienda.
 
 **Queda de R-132:**
 - El rastreador de Meta: servirle menos es decisión del dueño, porque es su tienda la que
