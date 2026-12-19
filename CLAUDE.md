@@ -78,7 +78,10 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   del 2026-12-15. Lo que pidió: la etapa en que está y la que sigue, «que
   invite a usarla, que sea al final el control más usado para avanzar en los
   trabajos». Nada se abre sólo con pasar el mouse por una lista. La propuesta
-  está en el lienzo, página 26; todavía no la aprueba.
+  está en el lienzo, página 26: «mucho mejor que lo de antes, todavía no estoy
+  tan seguro, pero bueno, vamos a probar». Pidió que «Sigue» no se vea activa:
+  gris en reposo, como un control inactivo, y en color sólo con el mouse
+  encima. En el teléfono, sin mouse, la flecha queda en color.
 - **En una lista, una sola cosa a la derecha y todos los botones iguales**
   (dueño, 2026-12-16: «el tema de los botones está super desordenado bro», por
   botones de ancho distinto, flechas que empujaban a algunos y montos en
