@@ -7,6 +7,7 @@ import 'package:vinabike_erp/shared/services/network/network_resilience.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/widgets/connection_status_prompt.dart';
+import 'package:vinabike_erp/shared/widgets/workspace_prompt_bar.dart';
 
 class _MemoryStore implements UnsavedChangesStore {
   final Map<String, String> values = {};
@@ -42,7 +43,7 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester,
-      {Brightness brightness = Brightness.light}) async {
+      {Brightness brightness = Brightness.light, VoidCallback? onPage}) async {
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(
@@ -50,11 +51,13 @@ void main() {
         preset: AppearancePresets.all.first,
         brightness: brightness,
       ),
-      home: Scaffold(
-        body: Stack(children: [
-          const SizedBox.expand(),
-          ConnectionStatusPrompt(status: status, journal: journal),
-        ]),
+      home: WorkspacePromptScaffold(
+        body: GestureDetector(
+          key: const ValueKey('page'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onPage,
+        ),
+        prompts: [ConnectionStatusPrompt(status: status, journal: journal)],
       ),
     ));
   }
@@ -75,6 +78,7 @@ void main() {
 
   testWidgets('sin nada que decir no ocupa lugar', (tester) async {
     await pump(tester);
+    expect(tester.getSize(find.byType(WorkspacePromptBar)).height, 0);
     expect(find.textContaining('Sin conexión'), findsNothing);
     expect(find.textContaining('sin guardar'), findsNothing);
   });
@@ -107,7 +111,43 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(find.textContaining('Conexión recuperada'), findsNothing);
+    expect(tester.getSize(find.byType(WorkspacePromptBar)).height, 0);
   });
+
+  testWidgets(
+    'en el computador flota: no mueve la página ni le quita un clic',
+    (tester) async {
+      var clicks = 0;
+      await pump(tester, onPage: () => clicks++);
+      final page = find.byKey(const ValueKey('page'));
+      final before = tester.getRect(page);
+      status.reportUnreachable();
+      await tester.pumpAndSettle();
+      final pill = tester
+          .getRect(find.byKey(const ValueKey('connection-prompt-offline')));
+      expect(tester.getRect(page), before);
+      expect(before.bottom - pill.bottom, 18);
+      await tester.tapAt(Offset(40, pill.center.dy));
+      expect(clicks, 1);
+    },
+    variant: const TargetPlatformVariant(
+        {TargetPlatform.macOS, TargetPlatform.windows}),
+  );
+
+  testWidgets(
+    'en una pantalla táctil la página termina donde empieza el aviso',
+    (tester) async {
+      await pump(tester);
+      status.reportUnreachable();
+      await tester.pumpAndSettle();
+      final pill = tester
+          .getRect(find.byKey(const ValueKey('connection-prompt-offline')));
+      expect(tester.getRect(find.byKey(const ValueKey('page'))).bottom,
+          lessThanOrEqualTo(pill.top));
+    },
+    variant: const TargetPlatformVariant(
+        {TargetPlatform.android, TargetPlatform.iOS}),
+  );
 
   testWidgets('un guardado lento lo dice mientras espera', (tester) async {
     await pump(tester);
@@ -158,11 +198,9 @@ void main() {
         preset: AppearancePresets.all.first,
         brightness: Brightness.dark,
       ),
-      home: Scaffold(
-        body: Stack(children: [
-          const SizedBox.expand(),
-          ConnectionStatusPrompt(status: status, journal: journal),
-        ]),
+      home: WorkspacePromptScaffold(
+        body: const SizedBox.expand(),
+        prompts: [ConnectionStatusPrompt(status: status, journal: journal)],
       ),
     ));
     await recordFailure('Ana', notSent: true);

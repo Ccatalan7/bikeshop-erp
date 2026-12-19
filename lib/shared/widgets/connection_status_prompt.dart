@@ -8,7 +8,7 @@ import 'vb_button.dart';
 import 'vb_overlay_surfaces.dart';
 import 'vb_status_pill.dart';
 
-/// Lo que el ERP dice de la conexión, encima de todas las pantallas.
+/// Lo que el ERP dice de la conexión, al pie del espacio de trabajo.
 ///
 /// Nunca dice «guardado» si no llegó (2026-11-04: «cosas que yo sé que
 /// registré no quedan registradas»). Muestra, en este orden de importancia:
@@ -111,32 +111,22 @@ class _ConnectionStatusPromptState extends State<ConnectionStatusPrompt>
   @override
   Widget build(BuildContext context) {
     final kind = _kind;
-    final bottom = MediaQuery.paddingOf(context).bottom + 18;
-    return Positioned(
-      left: 16,
-      right: 16,
-      bottom: bottom,
-      child: IgnorePointer(
-        ignoring: kind == _PromptKind.none,
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.35),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
+    return IgnorePointer(
+      ignoring: kind == _PromptKind.none,
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: kind == _PromptKind.none
+            ? const SizedBox.shrink(key: ValueKey('connection-prompt-none'))
+            : Padding(
+                key: ValueKey(kind),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                child:
+                    Center(heightFactor: 1, child: _buildPill(context, kind)),
               ),
-            ),
-            child: _buildPill(context, kind),
-          ),
-        ),
       ),
     );
   }
@@ -150,7 +140,7 @@ class _ConnectionStatusPromptState extends State<ConnectionStatusPrompt>
     final compact = MediaQuery.sizeOf(context).width < 600;
     switch (kind) {
       case _PromptKind.none:
-        return const SizedBox.shrink(key: ValueKey('connection-prompt-none'));
+        return const SizedBox.shrink();
       case _PromptKind.offline:
         return Builder(
           key: const ValueKey('connection-prompt-offline'),
@@ -158,11 +148,12 @@ class _ConnectionStatusPromptState extends State<ConnectionStatusPrompt>
             tone: roles.warning,
             icon: Icons.wifi_off_rounded,
             title: 'Sin conexión',
-            detail: pending == 0
-                ? 'Reintentando…'
-                : compact
-                    ? unsavedText
-                    : 'Reintentando · $unsavedText',
+            maxLines: compact ? 2 : 1,
+            detail: compact
+                ? (pending == 0 ? null : unsavedText)
+                : (pending == 0
+                    ? 'Reintentando…'
+                    : 'Reintentando · $unsavedText'),
             actionLabel: pending > 0 ? 'Revisar' : 'Probar ahora',
             onTap: pending > 0
                 ? () => _openJournal(anchorContext)
@@ -178,6 +169,7 @@ class _ConnectionStatusPromptState extends State<ConnectionStatusPrompt>
             title: pending == 1
                 ? '1 cambio sin guardar'
                 : '$pending cambios sin guardar',
+            maxLines: compact ? 2 : 1,
             detail: 'Quedaron en este equipo',
             actionLabel: 'Revisar',
             onTap: () => _openJournal(anchorContext),
@@ -189,6 +181,7 @@ class _ConnectionStatusPromptState extends State<ConnectionStatusPrompt>
           tone: roles.info,
           busy: true,
           title: 'Guardando…',
+          maxLines: compact ? 2 : 1,
           detail: 'La conexión está lenta',
         );
       case _PromptKind.recovered:
@@ -197,6 +190,7 @@ class _ConnectionStatusPromptState extends State<ConnectionStatusPrompt>
           tone: roles.success,
           icon: Icons.cloud_done_rounded,
           title: 'Conexión recuperada',
+          maxLines: compact ? 2 : 1,
           detail: _sentSinceRecovery == 0
               ? null
               : _sentSinceRecovery == 1

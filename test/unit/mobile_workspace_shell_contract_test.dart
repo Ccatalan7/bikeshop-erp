@@ -93,7 +93,7 @@ void main() {
   test('stable shell owns desktop tabs without remounting route state', () {
     final rootChrome = _between(
       mainSource,
-      'return Scaffold(',
+      'return WorkspacePromptScaffold(',
       'const QueryPerformanceGauge()',
     );
     final shell = _between(

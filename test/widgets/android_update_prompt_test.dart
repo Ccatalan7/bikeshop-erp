@@ -1,11 +1,18 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/hr/widgets/payroll_money_bar.dart';
 import 'package:vinabike_erp/shared/models/android_release_manifest.dart';
 import 'package:vinabike_erp/shared/services/android_update_service.dart';
+import 'package:vinabike_erp/shared/services/network/network_resilience.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/widgets/android_update_prompt.dart';
+import 'package:vinabike_erp/shared/widgets/connection_status_prompt.dart';
+import 'package:vinabike_erp/shared/widgets/workspace_prompt_bar.dart';
 
 void main() {
   const tenantId = '5443b130-cc28-45af-a420-cd500b288890';
@@ -17,7 +24,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'https://example.supabase.co',
-      anonKey: 'test-anon-key',
+      publishableKey: 'test-anon-key',
       authOptions: const FlutterAuthClientOptions(autoRefreshToken: false),
     );
   });
@@ -77,6 +84,10 @@ void main() {
     Size size = const Size(384, 824),
     double textScale = 1,
     double bottomInset = 0,
+    VoidCallback? editDraft,
+    ConnectionStatus? connection,
+    bool withBar = true,
+    Brightness brightness = Brightness.light,
     String? errorMessage,
     int consecutiveCheckFailures = 0,
     bool isDownloading = false,
@@ -103,23 +114,56 @@ void main() {
       ChangeNotifierProvider<AndroidUpdateService>.value(
         value: service,
         child: MaterialApp(
+          theme: editDraft == null
+              ? null
+              : AppTheme.resolve(
+                  preset: AppearancePresets.byCode('pacific'),
+                  brightness: brightness,
+                ),
           builder: (context, child) {
             final mediaQuery = MediaQuery.of(context);
             return MediaQuery(
               data: mediaQuery.copyWith(
-                padding: EdgeInsets.only(bottom: bottomInset),
+                viewPadding: EdgeInsets.only(bottom: bottomInset),
+                padding: EdgeInsets.only(
+                  bottom: mediaQuery.viewInsets.bottom > 0 ? 0 : bottomInset,
+                ),
                 textScaler: TextScaler.linear(textScale),
               ),
               child: child!,
             );
           },
-          home: const Scaffold(
-            body: Stack(
-              children: [
-                AndroidUpdatePrompt(),
+          home: Builder(builder: (context) {
+            final page = SizedBox.expand(
+              key: const ValueKey('page'),
+              child: editDraft == null
+                  ? null
+                  : Column(
+                      children: [
+                        const Spacer(),
+                        PayrollMoneyBar(
+                          figures: const [
+                            PayrollMoneyFigure(label: 'Total', amount: 0)
+                          ],
+                          primaryAction: PayrollSecondaryAction(
+                            label: 'Editar borrador',
+                            icon: Icons.edit_outlined,
+                            onPressed: editDraft,
+                          ),
+                        ),
+                      ],
+                    ),
+            );
+            if (!withBar) return Scaffold(body: page);
+            return WorkspacePromptScaffold(
+              body: page,
+              prompts: [
+                if (connection != null)
+                  ConnectionStatusPrompt(status: connection),
+                const AndroidUpdatePrompt(),
               ],
-            ),
-          ),
+            );
+          }),
         ),
       ),
     );
@@ -359,6 +403,133 @@ void main() {
           .height,
       greaterThanOrEqualTo(48),
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Sin avisos la página llega al borde y todo queda como sin pie',
+    (tester) async {
+      final desktop = defaultTargetPlatform == TargetPlatform.macOS;
+      final status = ConnectionStatus();
+      addTearDown(status.dispose);
+      Future<List<Rect>> rects({required bool withBar}) async {
+        await pumpPrompt(
+          tester,
+          release: null,
+          editDraft: () {},
+          connection: status,
+          size: desktop ? const Size(1440, 900) : const Size(412, 915),
+          bottomInset: desktop ? 0 : 24,
+          withBar: withBar,
+        );
+        await tester.pumpAndSettle();
+        return [
+          tester.getRect(find.byKey(const ValueKey('page'))),
+          // La barra pinta también la zona de gestos.
+          tester.getRect(find.byType(PayrollMoneyBar)),
+          tester.getRect(find.text('Editar borrador')),
+        ];
+      }
+
+      final original = await rects(withBar: false);
+      expect(await rects(withBar: true), original);
+      expect(original.first.bottom, desktop ? 900 : 915);
+      expect(original[1].bottom, original.first.bottom);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  for (final size in [const Size(360, 800), const Size(412, 915)]) {
+    for (final gestures in [0.0, 24.0]) {
+      testWidgets(
+          'El aviso deja editar el borrador y cede su alto sin salto · '
+          '$size · gestos $gestures', (tester) async {
+        var edits = 0;
+        await pumpPrompt(
+          tester,
+          release: release(notes: releaseNotes()),
+          editDraft: () => edits++,
+          size: size,
+          bottomInset: gestures,
+          textScale: 1.6,
+        );
+        await tester.pumpAndSettle();
+        final page = find.byKey(const ValueKey('page'));
+        final element = tester.element(page);
+        final prompt =
+            find.byKey(const ValueKey('android-update-ready-prompt'));
+        final action = find.text('Editar borrador');
+        double bottom() => tester.getBottomLeft(page).dy;
+        final before = bottom();
+        expect(before, lessThanOrEqualTo(tester.getTopLeft(prompt).dy));
+        expect(tester.getBottomLeft(prompt).dy,
+            lessThanOrEqualTo(size.height - gestures));
+        expect(tester.getBottomLeft(action).dy, lessThanOrEqualTo(before));
+        await tester.tap(action);
+        expect(edits, 1);
+
+        await tester.tap(find.byTooltip('Ahora no'));
+        await tester.pump();
+        expect(bottom(), closeTo(before, 0.01));
+        await tester.pump(const Duration(milliseconds: 70));
+        expect(bottom(), greaterThan(before));
+        expect(bottom(), lessThan(size.height - gestures));
+        final moving = tester.getRect(action);
+        await tester.pumpAndSettle();
+        expect(bottom(), size.height);
+        expect(tester.getRect(action).bottom, greaterThan(moving.bottom));
+        expect(tester.getRect(action).bottom,
+            lessThanOrEqualTo(size.height - gestures));
+        expect(tester.element(page), same(element));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets(
+      'Los dos avisos caben juntos y escribir los oculta sin reiniciar la consulta',
+      (tester) async {
+    const size = Size(360, 800);
+    final status = ConnectionStatus()..reportUnreachable();
+    addTearDown(status.dispose);
+    addTearDown(tester.view.resetViewInsets);
+    final service = await pumpPrompt(
+      tester,
+      release: release(notes: releaseNotes()),
+      size: size,
+      bottomInset: 24,
+      textScale: 1.5,
+      connection: status,
+      brightness: Brightness.dark,
+      editDraft: () {},
+    );
+    await tester.pumpAndSettle();
+    final prompt = find.byKey(const ValueKey('android-update-ready-prompt'));
+    final offline = find.byKey(const ValueKey('connection-prompt-offline'));
+    final page = find.byKey(const ValueKey('page'));
+    final before = tester.getSize(page);
+    expect(before.height, lessThanOrEqualTo(tester.getTopLeft(offline).dy));
+    expect(tester.getBottomLeft(offline).dy,
+        lessThanOrEqualTo(tester.getTopLeft(prompt).dy));
+    expect(
+        tester.getBottomLeft(prompt).dy, lessThanOrEqualTo(size.height - 24));
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await tester.pumpAndSettle();
+    expect(prompt, findsNothing);
+    expect(offline, findsNothing);
+    expect(tester.getSize(page).height, size.height - 320);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(prompt, findsOneWidget);
+    expect(offline, findsOneWidget);
+    expect(tester.getSize(page), before);
+    expect(service.checkForces, [true]);
     expect(tester.takeException(), isNull);
   });
 

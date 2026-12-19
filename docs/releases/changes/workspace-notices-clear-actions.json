@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "workspace-notices-clear-actions",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "Botones libres al pie de la pantalla",
+  "summary": "En el teléfono, los avisos de conexión y de versión nueva dejan libres los botones de abajo y se esconden al escribir.",
+  "items": [
+    "En el teléfono, el aviso de versión nueva y el de conexión ya no tapan los botones de abajo, como «Editar borrador» en Nóminas."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "b13d0135e21ea9f11aaebfc8f547ec713c3aef5c38d0e2237aa0a1264103dc23"
+    },
+    {
+      "path": "lib/shared/widgets/android_update_prompt.dart",
+      "sha256": "eb2e564377fc7cbd530f2918b77be4b25c09c618f18bf61ccdbc9aecf0d2a16a"
+    },
+    {
+      "path": "lib/shared/widgets/connection_status_prompt.dart",
+      "sha256": "9c0a01e3505ae19deb6a98b9c38f9601221c5eb9843a0aba0b4d4e375d49fdaf"
+    },
+    {
+      "path": "lib/shared/widgets/workspace_prompt_bar.dart",
+      "sha256": "7e9a9b4e56c8d2c9cf9725069e17fa2631f009bd13db2c0e8b93d703fcb95572"
+    }
+  ]
+}

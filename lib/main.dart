@@ -118,6 +118,7 @@ import 'shared/services/android_update_service.dart';
 import 'shared/widgets/window_zoom_scope.dart';
 import 'shared/widgets/branded_loading.dart';
 import 'shared/widgets/connection_status_prompt.dart';
+import 'shared/widgets/workspace_prompt_bar.dart';
 import 'shared/services/form_drafts/form_draft_store.dart';
 import 'shared/widgets/desktop_update_prompt.dart';
 import 'shared/widgets/android_update_prompt.dart';
@@ -1093,7 +1094,7 @@ class VinabikeApp extends StatelessWidget {
                     );
                   }
 
-                  return Scaffold(
+                  return WorkspacePromptScaffold(
                     // `⌘K` / `Ctrl+K` existe sólo dentro del ERP autenticado:
                     // en la pantalla de acceso no hay nada que buscar.
                     body: GlobalSearchShortcut(
@@ -1115,13 +1116,16 @@ class VinabikeApp extends StatelessWidget {
                             authService: authService,
                           ),
                           const QueryPerformanceGauge(),
-                          const ConnectionStatusPrompt(),
                           const DesktopUpdatePrompt(),
-                          const AndroidUpdatePrompt(),
+                          // Sólo escucha. Lo compartido abre su propia ruta.
                           const IncomingSharePrompt(),
                         ],
                       )),
                     ),
+                    prompts: const [
+                      ConnectionStatusPrompt(),
+                      AndroidUpdatePrompt(),
+                    ],
                   );
                 },
               ),
