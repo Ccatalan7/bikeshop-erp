@@ -133,6 +133,8 @@ export type AgentFinishReason =
 
 export interface AgentProviderRequest {
   modelRole: LogicalModelRole;
+  /** Lo decide el servidor según las herramientas disponibles en esta corrida. */
+  canQueryData?: boolean;
   systemInstruction: string;
   messages: readonly AgentMessage[];
   tools: readonly AgentToolDefinition[];

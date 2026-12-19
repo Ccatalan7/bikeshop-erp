@@ -23,6 +23,8 @@ export type DataQueryCheck =
     relations: string[];
     /// Las funciones que no son de PostgreSQL: cálculos del ERP, que también comprueba la base.
     calculations: string[];
+    /// Señal para revisar la agrupación. No interviene en los permisos.
+    orderedGroups: boolean;
   }
   | { ok: false; reason: string };
 
@@ -183,7 +185,13 @@ export async function checkDataQuery(text: string): Promise<DataQueryCheck> {
     return refused("sólo se puede leer: escribe un select");
   }
 
-  const found = { relations: new Set<string>(), calculations: new Set<string>(), nodes: 0 };
+  const found: Found = {
+    relations: new Set(),
+    calculations: new Set(),
+    nodes: 0,
+    grouped: false,
+    ordered: false,
+  };
   try {
     walk(statement, new Set(), found, 0);
   } catch (error) {
@@ -195,6 +203,7 @@ export async function checkDataQuery(text: string): Promise<DataQueryCheck> {
     sql,
     relations: [...found.relations].sort(),
     calculations: [...found.calculations].sort(),
+    orderedGroups: found.grouped && found.ordered,
   };
 }
 
@@ -202,6 +211,8 @@ interface Found {
   relations: Set<string>;
   calculations: Set<string>;
   nodes: number;
+  grouped: boolean;
+  ordered: boolean;
 }
 
 /// Recorre el árbol entero. Una clave con mayúscula es un nodo y una con minúscula es un campo; las
@@ -278,6 +289,9 @@ function select(
   found: Found,
   depth: number,
 ): void {
+  // Se puede agrupar dentro de un WITH y ordenar recién afuera.
+  if (Array.isArray(value.groupClause)) found.grouped = true;
+  if (Array.isArray(value.sortClause)) found.ordered = true;
   const inside = new Set(named);
   const { withClause, ...rest } = value;
   if (withClause !== undefined) {
@@ -323,6 +337,7 @@ function relation(value: Json, named: ReadonlySet<string>, found: Found): void {
 function functionCall(value: Json, found: Found): void {
   const name = names(value.funcname);
   const last = name.at(-1) ?? "";
+  if (["rank", "dense_rank", "row_number"].includes(last)) found.ordered = true;
   // `pg_catalog.` lo pone el analizador en `extract`, `at time zone`, `trim` y `position`.
   if (name.length === 2 && name[0] === "pg_catalog" && FUNCTIONS.has(last)) return;
   if (name.length !== 1) throw new Refused("escribe la función sin esquema");

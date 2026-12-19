@@ -209,7 +209,7 @@ select is((select (data#>>'{ask,total_after}')::numeric from lista where job = '
 update public.mechanic_job_items set unit_price = 8000, total_price = 8000, updated_at = clock_timestamp() where id = pg_temp.id(7, 1);
 select public.chat_review_settle_internal(pg_temp.a());
 select is((select a.state || ':' || (a.result->>'skip_reason') from public.chat_review_actions a where a.payload->>'tarea_tipo' = 'cambio' and a.conversation_id = pg_temp.id(3, 1)), 'skipped:already_added', 'el precio cambió por otro lado: su aviso se va solo');
-select results_eq($$ select kind, grp, said, data#>>'{said,from_customer}' from lista where job = 'PG-T-1' $$, $$ values ('job_diagnose', 'pickup', 'finish', 'false') $$, 'y queda el paso que falta, entre los que vienen hoy');
+select results_eq($$ select kind, grp, said, data#>>'{said,from_customer}' from lista where job = 'PG-T-1' $$, $$ values ('job_workshop', 'pickup', 'finish', 'false') $$, 'queda marcarla terminada, entre los que vienen hoy, sin pedir otro diagnóstico');
 
 -- Otro precio que el del chat: lo decidió una persona, y no se le vuelve a preguntar.
 select pg_temp.read_chat(4, jsonb_build_array(pg_temp.act(4, 42, 'cambio', 'no_aplica', 'Dejar en $6.000 el centrado', '[{"nombre": "Centrado rueda", "sku": "", "cantidad": 1, "precio": 6000}]')));

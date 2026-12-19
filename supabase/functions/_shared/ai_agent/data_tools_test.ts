@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import type { AgentAuthority, JsonObject } from "./contracts.ts";
-import { dataQueryLabel } from "./data_tools.ts";
+import { dataQueryLabel, InvestigationEvidence } from "./data_tools.ts";
 import { agentToolStatusLabel } from "./run_events.ts";
 import { type AgentRpcClient, SupabaseUserDataError } from "./supabase_user_data.ts";
 import {
@@ -207,4 +207,51 @@ Deno.test("mientras corre se ve qué está averiguando", () => {
     agentToolStatusLabel("search_inventory", { purpose: "otra cosa" }),
     "Revisando el inventario…",
   );
+});
+
+Deno.test("el catálogo distingue una agenda, la franja de totales y una búsqueda", () => {
+  const tools = createDefaultAgentToolRegistry().advertisedFor(reader);
+  const description = (name: string) => tools.find((tool) => tool.name === name)!.description;
+  assertStringIncludes(description("list_today"), "omite lo postergado");
+  assertStringIncludes(description("list_today"), "a lo sumo 20");
+  assertStringIncludes(description("get_business_snapshot"), "totales explícitos");
+  assert(!description("get_business_snapshot").includes("nunca cuentes trabajos"));
+  assertStringIncludes(description("search_workshop_jobs"), "página de coincidencias");
+  assertStringIncludes(description("rank_purchase_suppliers"), "Ordena proveedores");
+  assertStringIncludes(description("cut_business"), "montos por proveedor");
+});
+
+Deno.test("ni un rechazo, ni otra fuente, ni una página truncada contrastan un ranking", async () => {
+  const evidence = new InvestigationEvidence([], null);
+  const ordered = "select kind, count(*) n from parts group by kind order by n desc";
+  const record = async (sql: string, more = false, status = "ok") => {
+    const { execution } = await query(sql, { status, rows: [{ kind: "A", n: 7 }], more });
+    evidence.record({ id: "q", name: "query_data", arguments: { sql } }, execution);
+  };
+  await record(ordered);
+  await record(ordered + ";");
+  await record("select id from other");
+  await record("select id from parts", false, "too_slow");
+  await record("select kind from parts", true);
+  assert(evidence.pending);
+  assertStringIncludes(evidence.review("Gana A")!.reason, "detalle original");
+  await record("select kind, id from parts");
+  assert(!evidence.pending);
+  assertEquals(evidence.review("Gana A"), undefined);
+});
+
+Deno.test("el resumen y la descripción de tablas no cuentan como una lectura actual", async () => {
+  const evidence = new InvestigationEvidence([], "El saldo anterior era 23.");
+  assert(evidence.review("Quedan 23."));
+  assertEquals(evidence.review("De acuerdo."), undefined);
+  const call = { id: "e", name: "explore_data", arguments: { names: [], words: ["saldo"] } };
+  const { client } = clientWith({ authorityTenantId: tenantId, tables: [], calculations: [] });
+  const result = await createSupabaseAgentToolExecutor(client).execute(
+    call,
+    reader,
+    new AbortController().signal,
+    context,
+  );
+  evidence.record(call, result);
+  assert(evidence.review("Ese dato no se registra."));
 });

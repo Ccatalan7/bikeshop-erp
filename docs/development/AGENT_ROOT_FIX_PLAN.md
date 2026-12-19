@@ -2708,6 +2708,12 @@ tenía las tres.
   entraba en la huella de permisos, y cada conversación queda atada a la huella con que partió.
   Prenderlo cerraba las 59 abiertas. Las pruebas firmaban una consulta suelta y no seguían una
   conversación. → `20261219055000_the_switch_is_not_a_permission.sql`: va después de la huella.
+- **La fuente importa (2026-12-19).** Dos repreguntas se cerraron tras una sola lectura de
+  `list_today` cada una. Omite postergaciones y corta en veinte. El resumen además prohibía
+  contar por cuenta propia. En otra comparación se ordenaron presentaciones distintas antes
+  de pasarlas a una misma unidad. `data_tools.ts` y `runtime.ts` piden contrastar cifras y
+  agrupaciones con lecturas del turno. Las pruebas del servidor simulan al proveedor. Falta
+  medir acierto, costo y tiempo con el modelo en la app.
 - **Queda:** retirar las herramientas angostas que ya no hagan falta y achicar las instrucciones.
 
 **R-138 · Los datos no decían qué eran (2026-12-19).** Con la consulta libre, a «¿cuántos
@@ -2719,6 +2725,10 @@ tomó por enviados los que nadie había mandado.
   dato, con la misma regla de la pantalla y lo que le falta a cada uno; `workshop_test_jobs_v1()`,
   los de prueba; y 50 explicaciones comprobadas con los datos (el signo de una salida de bodega
   cambió de época, `stock_quantity` repite `inventory_qty`, `total_cost` no es un costo).
+- **Recepción (2026-12-19).** «Hoy» deducía la acción por la fase y el tiempo transcurrido.
+  En la copia local un envío antiguo ya aprobado aún figuraba sin respuesta.
+  `20261219057000` conserva la prioridad y la llave de postergación y toma el paso de la tabla.
+  La prueba contrasta tabla, agenda y respuesta del asistente como integrante del taller.
 - Una prueba cuenta las tablas sin explicación: el número sólo puede bajar. Una tabla nueva llega
   con su `comment on table`.
 - **Queda:** explicar las demás. Cuál sigue lo dice `assistant_runtime.data_queries`: donde el

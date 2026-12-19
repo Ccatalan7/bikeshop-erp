@@ -140,7 +140,8 @@ Deno.test("the same days of another year are told apart, even from an earlier an
   const both = "```grafico\nventas-2026-12-01\nventas-2025-12-01\n```";
   assertEquals(finishAnswerPieces(both, all, found), "", "nobody remembered the first one");
   found.remember("Sin nada que dibujar.");
-  found.remember(answered);
+  found.remember("Antes eran 87.\n" + answered, false);
+  assertEquals(found.saw(87), false, "la prosa anterior no acredita una cifra nueva");
   const chart = chartIn(finishAnswerPieces(both, all, found));
   assertEquals([chart?.titulo, chart?.tipo], ["Vendido acumulado por día", "lineas"]);
   assertEquals(chart?.series, [

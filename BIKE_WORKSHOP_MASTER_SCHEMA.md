@@ -6055,6 +6055,16 @@ que falta pedir (`assistant_list_stock_needs_v1`) y las ventas con sus puntos
 para el gráfico (`assistant_analyze_sales_period_v3`). Reemplazaron a
 `list_attention_items` y `find_inventory_risks`, que tenían regla propia.
 
+**Recepción en «Hoy»** (`20261219057000`). La tabla `workshop_board_v1()` y
+`agent_today_work_internal` leen el primer paso de `mechanic_job_step_plans_internal`.
+`workshop_step_label_internal` comparte el nombre del paso con la frase que
+recibe el asistente. La tarjeta se elige por el paso, respetando las prioridades
+del chat y las visitas. La llave de la fila se conserva para que siga vigente
+una postergación. Un envío antiguo sólo indica falta de respuesta en recepción
+si todavía se espera la aprobación. El recuento por condición se hace sobre la
+tabla completa, incluidas las prioridades postergadas. Se prueba en
+`supabase/tests/today_follows_the_workshop_board.sql`.
+
 `assistant_shop_clock_v1` le dice además qué día y hora es en el taller y cuándo
 abre, con su calendario (`workshop_open_periods_internal`).
 

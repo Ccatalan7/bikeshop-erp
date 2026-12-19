@@ -18,6 +18,7 @@ import {
   executeAgentRun,
   OWNER_VOICE_RULE,
 } from "./runtime.ts";
+import { createSupabaseAgentToolExecutor } from "./tool_executor.ts";
 import type {
   AgentToolExecution,
   AgentToolExecutionContext,
@@ -184,15 +185,16 @@ function providerRouter(
     request: AgentProviderRequest,
     signal: AbortSignal,
   ) => Promise<AgentProviderTurn>,
+  provider: "openai" | "anthropic" = "openai",
 ) {
   return new AgentProviderRouter({
-    providers: [{ id: "openai", modelFor: () => "gpt-test-exact", generate }],
+    providers: [{ id: provider, modelFor: () => "gpt-test-exact", generate }],
     routes: {
-      fast: { provider: "openai" },
-      deep: { provider: "openai" },
-      vision: { provider: "openai" },
-      light: { provider: "openai" },
-      frontier: { provider: "openai" },
+      fast: { provider },
+      deep: { provider },
+      vision: { provider },
+      light: { provider },
+      frontier: { provider },
     },
   });
 }
@@ -8374,4 +8376,188 @@ Deno.test("quien puede averiguar en la base tiene nueve vueltas y se ve qué bus
     !without.instructions[0].includes("AVERIGUAR POR TU CUENTA"),
     "and not to someone without them",
   );
+});
+
+Deno.test("el esfuerzo y el tope dependen de las herramientas de la corrida ya filtradas", async () => {
+  for (
+    const [provider, permission, draft, limit, expected, tokens] of [
+      ["anthropic", true, false, undefined, true, 4096],
+      ["anthropic", false, false, undefined, false, 2048],
+      ["anthropic", true, true, undefined, false, 2048],
+      ["anthropic", true, false, 1024, true, 1024],
+      ["openai", true, false, undefined, true, 2048],
+    ] as const
+  ) {
+    const store = new TestRunStore();
+    const who: AgentAuthority = permission
+      ? { ...authority, capabilities: [...authority.capabilities, "ai.read.data"] }
+      : authority;
+    const result = await executeAgentRun(request(draft ? purchasingView : undefined), who, {
+      providerRouter: providerRouter((sent) => {
+        assertEquals(sent.canQueryData, expected, "server selects effort before any tool call");
+        assertEquals(sent.tools.some((t) => t.name === "query_data"), expected, "effective tools");
+        assertEquals(sent.maxOutputTokens, tokens, "explicit limits win");
+        assertEquals(sent.systemInstruction.includes("AVERIGUAR POR TU CUENTA"), expected, "scope");
+        return Promise.resolve(finalTurn());
+      }, provider),
+      maxOutputTokens: limit,
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: unexpectedExecutor(),
+      runStore: store,
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+    }, new AbortController().signal);
+    assertEquals(result.status, "completed", "ordinary answers need no investigation");
+  }
+});
+
+// El proveedor y las filas son sintéticos. Registro, analizador, ejecutor,
+// recibos y decisión de volver a preguntar recorren el camino real.
+async function investigate(
+  turns: (string | AgentToolCall)[],
+  rows: JsonObject[][] = [],
+  options: { history?: string; deadlineAt?: number; firstAttempt?: number } = {},
+) {
+  const store = new TestRunStore();
+  const message = "¿Y entonces?";
+  store.leaseValue = {
+    ...lease(),
+    nextProviderAttemptNo: options.firstAttempt ?? 1,
+    canonicalMessages: options.history
+      ? [{ role: "user", content: "Revisa" }, { role: "assistant", content: options.history }, {
+        role: "user",
+        content: message,
+      }]
+      : [{ role: "user", content: message }],
+  };
+  const inputs: AgentProviderRequest[] = [];
+  const queries: string[] = [];
+  const result = await executeAgentRun({ ...request(), message }, {
+    ...authority,
+    capabilities: [...authority.capabilities, "ai.read.data"],
+  }, {
+    providerRouter: providerRouter((sent) => {
+      const next = turns[inputs.length];
+      inputs.push({ ...sent, messages: [...sent.messages] });
+      if (!next) throw new Error("unexpected extra attempt");
+      return Promise.resolve(
+        typeof next === "string" ? finalTurn(next) : {
+          ...finalTurn(""),
+          toolCalls: [next],
+          finishReason: "tool_calls",
+          continuationToken: "opaque",
+        },
+      );
+    }),
+    toolRegistry: createDefaultAgentToolRegistry(),
+    toolExecutor: createSupabaseAgentToolExecutor({
+      rpc(name) {
+        if (name === "assistant_shop_clock_v1") return Promise.resolve(null);
+        assertEquals(name, "assistant_list_today_v1", "only agenda over the ordinary channel");
+        return Promise.resolve({
+          authorityTenantId: tenantId,
+          asOf: "2026-12-19T12:00:00Z",
+          status: "success",
+          items: [{ part: "En el taller", what: "Revisar PG-42" }],
+          resultCount: 1,
+          hasMore: false,
+        });
+      },
+    }, {
+      signedClient: {
+        rpc(name, params) {
+          assertEquals(name, "assistant_query_data_v2", "signed query");
+          queries.push(String(params.p_query));
+          return Promise.resolve({ status: "ok", rows: rows[queries.length - 1], more: false });
+        },
+      },
+    }),
+    runStore: store,
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+    deadlineAt: options.deadlineAt,
+  }, new AbortController().signal);
+  assertEquals(store.completions, ["succeeded"], "only the final answer is saved");
+  assert(
+    inputs.every((i) => i.canQueryData && i.systemInstruction === inputs[0].systemInstruction),
+    "stable investigation policy through follow-ups",
+  );
+  return { inputs, queries, store, text: result.text };
+}
+
+const priorities: AgentToolCall = { id: "agenda", name: "list_today", arguments: { limit: 12 } };
+function dataCall(id: string, sql: string): AgentToolCall {
+  return { id, name: "query_data", arguments: { purpose: "Comparando", sql, limit: 50 } };
+}
+
+Deno.test("una cifra anterior y una agenda sin más páginas no acreditan un total", async () => {
+  const count = "select count(*) as n from workshop_board_v1() where waiting_part";
+  for (const agenda of [true, false]) {
+    const checked = await investigate(
+      [
+        ...(agenda ? [priorities] : []),
+        "Siguen siendo 8.",
+        dataCall("all", count),
+        "Son 4 en espera.",
+      ],
+      [[{ n: 4 }]],
+      { history: "Antes eran 8." },
+    );
+    assertEquals(checked.queries, [count], "a new read even in a follow-up");
+    assertEquals(checked.text, "Son 4 en espera.", "the corrected result is delivered");
+    assertEquals(checked.store.toolReceipts, agenda ? 2 : 1, "no synthetic receipt");
+    const note = checked.inputs[agenda ? 2 : 1].messages.at(-1);
+    assert(note?.role === "user" && note.text.includes("conjunto completo"), "reason to revisit");
+    assert(checked.inputs[0].systemInstruction.includes("workshop_board_v1()"), "screen source");
+  }
+});
+
+Deno.test("la revisión respeta la agenda, los topes y la respuesta ya verificada", async () => {
+  const priority = "Empieza por PG-42 a las 10:30.";
+  assertEquals(
+    (await investigate([priorities, priority])).text,
+    priority,
+    "an agenda serves priorities",
+  );
+  const count = "Son 8.";
+  const repeated = await investigate([priorities, count, "Revisa sólo las prioridades."]);
+  assertEquals(repeated.inputs.length, 3, "even without history a page alone is insufficient");
+  for (const limits of [{ deadlineAt: Date.now() + 5000 }, { firstAttempt: 12 }]) {
+    const limited = await investigate([count], [], { history: count, ...limits });
+    assertEquals(limited.inputs.length, 1, "never start a check that cannot finish");
+    assert(limited.text.startsWith("No pude comprobar"), "disclose an unverified figure");
+  }
+  const once = await investigate([count, count], [], { history: count });
+  assertEquals(once.inputs.length, 2, "one correction at most");
+  assert(once.text.startsWith("No pude comprobar"), "an echo never verifies itself");
+  const partial = await investigate([priorities, count, count]);
+  assert(partial.text.includes("selección"), "a priority list cannot confirm the total");
+  const verified = await investigate([dataCall("all", "select count(*) from smart_tasks"), count], [
+    [{ count: 8 }],
+  ], { history: count });
+  assertEquals(verified.inputs.length, 2, "a fresh query can agree with history");
+});
+
+Deno.test("un primer puesto por nombre se contrasta en otra unidad antes de cerrar", async () => {
+  const raw = "select label, sum(qty) as n from lines group by label order by n desc";
+  const normalized =
+    "select kind, sum(qty * pack_size) as pieces, count(distinct doc) as docs from lines group by kind order by pieces desc";
+  const checked = await investigate([
+    dataCall("raw", raw),
+    "Ganan las tuercas.",
+    dataCall("normalized", normalized),
+    "Ganan las golillas con 14 piezas en 2 documentos.",
+  ], [
+    [{ label: "Tuerca", n: 9 }, { label: "Golilla", n: 4 }, { label: "Arandela bolsa de 5", n: 2 }],
+    [{ kind: "Golilla", pieces: 14, docs: 2 }, { kind: "Tuerca", pieces: 9, docs: 1 }],
+  ]);
+  assertEquals(checked.queries, [raw, normalized], "same source, different grouping");
+  assert(checked.inputs[2].messages.at(-1)?.text.includes("unidad común"), "review the unit");
+  assert(checked.text.includes("14 piezas"), "answer from the second comparison");
+});
+
+Deno.test("la vuelta de revisión no puede gastar un intento que la base ya no recibe", async () => {
+  const result = await investigate(["Listo"], [], { firstAttempt: 13 })
+    .then(() => "unexpected provider call", (error) => error.code);
+  assertEquals(result, "agent_budget_exhausted", "closed before generation");
 });

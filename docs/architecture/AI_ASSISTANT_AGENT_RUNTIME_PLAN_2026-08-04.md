@@ -59,11 +59,12 @@ sin compararla con la pantalla que el dueño usa.
   aprobación». Cada fuente trae sólo sus cifras: antes las tres llevaban las
   mismas claves rellenas con null. La plata llega sólo con `ai.read.sales`.
   La v1 se borró en `20261206235000`.
-- `search_workshop_jobs` acepta `status: active`, exactamente la tabla; el
-  modelo lo usa para «activos», «abiertos» o «en el taller».
-- Lo atrasado o del día sale de `list_today` (2026-12-16): la misma lista de
-  «Hoy», en el mismo orden y para la misma persona. Reemplazó a
-  `list_attention_items`, que tenía su propia regla.
+- `search_workshop_jobs` con `status: active` localiza trabajos de la tabla y
+  entrega las referencias necesarias para actuar sobre ellos.
+- `list_today` sirve para priorizar el día. Comparte el orden de «Hoy», omite
+  lo postergado y trae hasta veinte prioridades de distintas clases.
+- Para contar por condición se usa el conjunto completo de `workshop_board_v1()`.
+  El primer paso y las condiciones pendientes pueden ser distintos.
 
 Ensayado en producción con el usuario del dueño: 14 activos, 12 bicicletas,
 8 presupuestos y 2 cotizaciones, y la plata igual a la franja.
@@ -592,6 +593,25 @@ Se ofrece a quien tiene las cuatro lecturas (`ai.read.operational`, `sales`,
 **Cuando una pregunta falla**, no se agrega una herramienta para esa pregunta:
 se lee en `data_queries` cómo buscó y se arregla lo que se lo impidió (una tabla
 sin explicación, un cálculo sin comentario, un dato que no se guarda).
+
+**Qué respalda una respuesta (2026-12-19).** El hilo conserva el tema y los
+filtros. Una cifra de una respuesta previa necesita evidencia de este turno.
+Las series ya dibujadas se conservan para comparar. Una herramienta especializada
+sirve si entrega exactamente el total solicitado. Para comparar artículos se
+revisa el detalle y la unidad antes de ordenar, con respaldo para cada conversión.
+
+En el chat general, `InvestigationEvidence` pide a lo sumo una revisión cuando
+detecta cifras repetidas sin lectura nueva, sólo una selección parcial con
+cifras, sólo el catálogo o grupos ordenados sin otra lectura completa de una
+fuente común. Decide por lo que se leyó, sin clasificar la pregunta. Es una
+señal para volver a consultar. Dos lecturas pueden compartir el mismo error.
+Si falta margen o persiste la duda, el servidor indica el alcance de la cifra.
+
+Cuando la corrida ofrece `query_data`, Anthropic en `fast` usa `medium` desde
+la primera vuelta, con 4096 tokens de salida por defecto. El límite explícito
+del servidor prevalece. La revisión comparte las nueve rondas, los doce
+intentos del proveedor y el plazo original. El borrador de compras conserva
+sus herramientas y su esfuerzo habituales.
 
 ### Matriz de escenarios del negocio
 

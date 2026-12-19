@@ -193,8 +193,9 @@ export class AnswerPieceEvidence {
   /// Lo que ya se dijo y se dibujó en la conversación. «Compáralo con el año
   /// pasado» lee sólo la otra serie: ésta viene con las cifras que puso el
   /// servidor. Y «¿y si pago 500.000 de arriendo?» trae la suya.
-  remember(message: string): void {
-    this.#see(message);
+  remember(message: string, includeNumbers = true): void {
+    // Los gráficos guardados se pueden comparar aunque la prosa ya no sea evidencia.
+    if (includeNumbers) this.#see(message);
     if (!message.includes("```")) return;
     for (const block of splitPieces(message).blocks) {
       if (block.piece === "dibujo") {

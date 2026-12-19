@@ -45,7 +45,7 @@ import type {
   AgentToolExecutor,
   ShopClock,
 } from "./tool_executor.ts";
-import { DATA_READ_CAPABILITY, INVESTIGATE_RULE, QUERY_DATA_TOOL_NAME } from "./data_tools.ts";
+import { INVESTIGATE_RULE, InvestigationEvidence, QUERY_DATA_TOOL_NAME } from "./data_tools.ts";
 import { AgentToolRegistry, ToolRegistryError } from "./tool_registry.ts";
 import { ERP_USAGE_GUIDE } from "./erp_usage_guide.ts";
 import {
@@ -90,6 +90,8 @@ const MAX_PURCHASING_TOOL_CALLS = 18;
 /// Averiguar en la base es mirar qué hay, consultar, corregir y contrastar: cinco vueltas se
 /// acababan antes de la respuesta (R-137). La base acepta 12 intentos y estos dos topes de llamadas.
 const MAX_INVESTIGATION_ROUNDS = 9;
+// assistant_begin_run_v1 guarda 2 * (p_turn_budget + 1), incluidos los reintentos.
+const MAX_PROVIDER_ATTEMPTS = 12;
 const MAX_TOOL_OUTPUT_BYTES_PER_RUN = 96 * 1024;
 const MAX_TOOL_RECEIPT_OUTPUT_BYTES = 48 * 1024;
 const MAX_VISIBLE_HISTORY_BYTES = 64 * 1024;
@@ -242,7 +244,33 @@ export async function executeAgentRun(
   let finalized = false;
   try {
     throwIfAborted(signal);
-    const maxOutputTokens = boundedOutputTokens(options.maxOutputTokens);
+    const advertisedTools = options.toolRegistry.advertisedFor(authority);
+    const purchasingDraftMode = request.viewContext.kind === "intelligent_purchasing";
+    const reportContext = request.viewContext.kind === "problem_report"
+      ? request.viewContext.report
+      : undefined;
+    const tools = purchasingDraftMode
+      ? advertisedTools.filter((tool) => PURCHASING_DRAFT_TOOL_NAMES.has(tool.name))
+      : reportContext
+      ? advertisedTools.filter((tool) => !REPORT_MODE_EXCLUDED_TOOL_NAMES.has(tool.name))
+      : advertisedTools.filter((tool) =>
+        tool.name !== "prepare_supply_request" &&
+        tool.name !== PREPARE_PROBLEM_REPORT_TOOL_NAME
+      );
+    const advertisedToolNames = new Set(tools.map((tool) => tool.name));
+    const investigates = advertisedToolNames.has(QUERY_DATA_TOOL_NAME);
+    const maxToolRounds = investigates ? MAX_INVESTIGATION_ROUNDS : MAX_TOOL_ROUNDS;
+    const maxToolCalls = purchasingDraftMode || investigates
+      ? MAX_PURCHASING_TOOL_CALLS
+      : MAX_TOOL_CALLS;
+    const provider = options.providerRouter.providerFor(request.modelRole);
+    const adaptiveInvestigation = investigates && request.modelRole === "fast" &&
+      provider.id === "anthropic";
+    // El razonamiento adaptativo y el SQL comparten el tope de la respuesta.
+    // Se reserva el mismo máximo en la corrida y en cada pedido al proveedor.
+    const maxOutputTokens = boundedOutputTokens(
+      options.maxOutputTokens ?? (adaptiveInvestigation ? 4096 : undefined),
+    );
     lease = await options.runStore.begin({
       authority,
       clientRequestId: request.clientRequestId,
@@ -251,11 +279,7 @@ export async function executeAgentRun(
       modelRole: request.modelRole,
       threadId: request.threadId,
       maxOutputTokens,
-      // El presupuesto se decide antes de conocer el borrador, así que se ata
-      // a la superficie: el Asistente de compras es donde el taller escribe
-      // varias necesidades de una vez.
-      wideToolBudget: request.viewContext.kind === "intelligent_purchasing" ||
-        authority.capabilities.includes(DATA_READ_CAPABILITY),
+      wideToolBudget: purchasingDraftMode || investigates,
     }, signal);
 
     if (lease.runDisposition === "terminal") {
@@ -299,17 +323,6 @@ export async function executeAgentRun(
       resolveViewContext(request, authority, options.toolExecutor, signal),
       options.toolExecutor.shopClock?.(signal),
     ]);
-    const advertisedTools = options.toolRegistry.advertisedFor(authority);
-    const purchasingDraftMode = request.viewContext.kind === "intelligent_purchasing";
-    const investigates = !purchasingDraftMode &&
-      advertisedTools.some((tool) => tool.name === QUERY_DATA_TOOL_NAME);
-    const maxToolRounds = investigates ? MAX_INVESTIGATION_ROUNDS : MAX_TOOL_ROUNDS;
-    const maxToolCalls = purchasingDraftMode || investigates
-      ? MAX_PURCHASING_TOOL_CALLS
-      : MAX_TOOL_CALLS;
-    const reportContext = request.viewContext.kind === "problem_report"
-      ? request.viewContext.report
-      : undefined;
     // La superficie viaja a TODA proyección de tarjetas, incluida la que se
     // persiste: una tarjeta guardada se vuelve a entregar en el replay.
     const cardSurface: AgentCardSurface = purchasingDraftMode ? "purchasing_draft" : "general";
@@ -329,15 +342,6 @@ export async function executeAgentRun(
         purchasingDraftMode,
       ),
     ];
-    const tools = purchasingDraftMode
-      ? advertisedTools.filter((tool) => PURCHASING_DRAFT_TOOL_NAMES.has(tool.name))
-      : reportContext
-      ? advertisedTools.filter((tool) => !REPORT_MODE_EXCLUDED_TOOL_NAMES.has(tool.name))
-      : advertisedTools.filter((tool) =>
-        tool.name !== "prepare_supply_request" &&
-        tool.name !== PREPARE_PROBLEM_REPORT_TOOL_NAME
-      );
-    const advertisedToolNames = new Set(tools.map((tool) => tool.name));
     const publicResearchRequired = requiresPublicResearch(
       request.message,
       tools,
@@ -346,12 +350,17 @@ export async function executeAgentRun(
     const pieces: ReadonlySet<AnswerPiece> = purchasingDraftMode || reportContext || !options.pieces
       ? new Set()
       : options.pieces;
+    const investigation = investigates && !reportContext && !publicResearchRequired
+      ? new InvestigationEvidence(messages, lease.canonicalSummary)
+      : undefined;
+    let reviewed = false;
     const pieceEvidence = new AnswerPieceEvidence();
     if (pieces.has("grafico") || pieces.has("dibujo")) {
-      for (const message of lease.canonicalMessages) pieceEvidence.remember(message.content);
+      for (const message of lease.canonicalMessages) {
+        pieceEvidence.remember(message.content, !investigates || message.role === "user");
+      }
       pieceEvidence.remember(request.message);
     }
-    const provider = options.providerRouter.providerFor(request.modelRole);
     options.pricingCatalog.requireModel(provider.modelFor(request.modelRole));
     const systemInstruction = buildSystemInstruction(
       options.systemInstruction,
@@ -457,6 +466,7 @@ export async function executeAgentRun(
       }
       const providerRequest: AgentProviderRequest = {
         modelRole: request.modelRole,
+        canQueryData: investigates,
         systemInstruction,
         messages,
         tools: groundedTerminal ? [...tools, groundedTerminal] : tools,
@@ -480,7 +490,7 @@ export async function executeAgentRun(
         // cuando la respuesta la arma el servidor (evidencia técnica de
         // internet o el aviso de una herramienta que falló).
         streamText: requiredToolName === undefined && !groundedTerminal &&
-          !lastCapabilityFailureCode,
+          !lastCapabilityFailureCode && !investigation?.pending,
       });
       nextProviderAttemptNo = generated.nextAttemptNo;
       lastProviderAttemptNo = generated.attemptNo;
@@ -699,6 +709,25 @@ export async function executeAgentRun(
             "AI provider response is invalid",
           );
         }
+        const review = !lastCapabilityFailureCode && !publicResearchDispatched && turn.text.trim()
+          ? investigation?.review(withoutPieceData(turn.text))
+          : undefined;
+        // Deja sitio para otra lectura (hasta 12 s de cliente) y la respuesta.
+        // Si no alcanza o insiste, el servidor avisa qué quedó sin verificar.
+        if (
+          review && !reviewed && toolRounds < maxToolRounds && toolCalls < maxToolCalls &&
+          nextProviderAttemptNo + 1 <= MAX_PROVIDER_ATTEMPTS &&
+          toolOutputBytes + MAX_TOOL_RECEIPT_OUTPUT_BYTES <= MAX_TOOL_OUTPUT_BYTES_PER_RUN &&
+          (options.deadlineAt === undefined || options.deadlineAt - Date.now() >= 20_000)
+        ) {
+          reviewed = true;
+          messages.push({ role: "assistant", text: turn.text }, {
+            role: "user",
+            text: "Nota del servidor para revisar el borrador. " + review.reason +
+              " Responde de nuevo sin mencionar esta nota.",
+          });
+          continue;
+        }
         const undrawable = drawingsCorrected || lastCapabilityFailureCode
           ? []
           : drawingProblems(turn.text, pieces, pieceEvidence);
@@ -722,7 +751,7 @@ export async function executeAgentRun(
             cardSurface,
           )
           : undefined;
-        const text = lastCapabilityFailureCode
+        const answer = lastCapabilityFailureCode
           ? renderToolExecutionFailure(lastCapabilityFailureCode)
           : finishAnswerPieces(
             publicSourceUrls.length === 0
@@ -733,6 +762,7 @@ export async function executeAgentRun(
             pieces,
             pieceEvidence,
           );
+        const text = review?.scope && answer ? review.scope + "\n\n" + answer : answer;
         // Las tarjetas de trabajos acompañan lo que la respuesta nombra, no
         // los tres primeros resultados de cada búsqueda.
         cards = cardsBesidePieces(jobCardsNamedIn(cards, text), pieces, text);
@@ -1234,6 +1264,7 @@ export async function executeAgentRun(
           );
         }
         if (execution.succeeded && !modelOutput.originalTooLarge) {
+          investigation?.record(executableCall, execution);
           registerToolEntityReferences(
             execution,
             entityReferences,
@@ -2129,6 +2160,13 @@ async function generateWithOneRetry(input: {
     );
   }
   for (let retry = 0; retry < 2; retry++, attemptNo++) {
+    if (input.providerRequest.canQueryData && attemptNo > MAX_PROVIDER_ATTEMPTS) {
+      throw new AgentRuntimeError(
+        409,
+        "agent_budget_exhausted",
+        "Assistant request reached its safe limit",
+      );
+    }
     const startedAt = new Date().toISOString();
     let turn: AgentProviderTurn;
     // Un reintento vuelve a escribir desde cero.
@@ -2625,7 +2663,7 @@ function buildSystemInstruction(
     : "Si la inspección muestra populatedCount=0, una igualdad o membresía exacta (eq/in) todavía puede consultar search_inventory: PostgreSQL la comprueba sólo contra identidad curada de nombre/modelo y rotula cada fila identity_fallback. Explica esa procedencia y no la presentes como ficha técnica poblada. Para rangos, desigualdades, contains u otra comparación sin cobertura, no uses nombres: ejecuta igualmente search_inventory con la frase del operador y, sólo si esa búsqueda ya corrió y el campo sigue sin cobertura, llama report_capability_gap con missing_structured_data y field igual a la clave exacta inspeccionada.";
   const supplyWorkflowRule = purchasingDraftMode
     ? "Este workspace está en la etapa de capturar y revisar necesidades, no en la etapa de elegir proveedor. Después de inspeccionar la ficha y consultar inventario, termina siempre con una única llamada prepare_supply_request: enlaza catalogItemRef sólo si search_inventory demostró una identidad exacta y deja unresolved cualquier alternativa o carencia. Conserva margen, gama, marca, urgencia y demás objetivos comerciales en preference/profile para que los pasos posteriores calculen el ranking. No compares proveedores ni construyas escenarios de canasta durante esta etapa, aunque el operador mencione rentabilidad o varios productos; prepara una línea por producto y deja que el flujo guiado revise primero el stock."
-    : "Si existe stock interno suficiente, preséntalo antes de proveedores. Sólo compara compra externa cuando el stock sea insuficiente, esté agotado o el operador descarte explícitamente una alternativa interna. Para qué falta, qué reponer o qué pedir usa list_stock_needs, que ya descuenta lo que viene en camino y lo que llegó en una caja sin ingresar. Antes de recomendar comprar otra cosa llama list_incoming_orders: lo que ya viene de un proveedor no se vuelve a pedir, y lo que ya llegó al local se ingresa antes de comprar más. Dilo con la cantidad, el proveedor y en qué va. Cuando la pregunta es por TIPO de producto y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta», «a quién le compramos cámaras»— la herramienta es rank_purchase_suppliers, y se le manda la frase del operador COMPLETA, sin descomponerla y sin quitarle las palabras de gama: el servidor la traduce. Si el operador nombra DOS O MÁS cosas, usa rank_basket_suppliers UNA vez con todas las líneas: llamar la herramienta de una frase varias veces agota el presupuesto del turno y la respuesta se pierde entera. Esa herramienta cuenta sólo calces exactos en `coveredNeeds`; `approximateNeeds` y `approximateList` son alternativas parecidas que JAMÁS completan una línea exacta. Ya trae decidido si conviene un proveedor o repartir en dos —`missingList` y `complementSupplierName` en la fila de rango 1—: dilo tal cual y no lo recalcules. Contesta con el proveedor concentrado y la evidencia que lo sostiene —«de 17 líneas de rayos, 7 son de Derman: el 57% del gasto»—, di hace cuánto fue la última compra, y no la presentes como disponibilidad actual. Para saber si lo tienen HOY y a cuánto, llama check_supplier_stock con esos proveedores (o suppliers=null para buscar en todos los archivos de proveedor) y di de cuándo es cada dato. rank_purchase_candidates acepta una catalogItemRef exacta o una identidad breve, nunca ambas; sus proveedores son alternativas históricas con disponibilidad no verificada. Para una canasta, resuelve primero cada producto exacto y luego usa build_purchase_scenarios con sus referencias, cantidades y un máximo de proveedores; externalOnly sólo puede ser true por descarte explícito del operador. Explica costo aterrizado, margen, historial, recencia, cobertura y calidad de evidencia sin presentar el score como certeza, esconder líneas faltantes ni crear una compra.";
+    : "Si existe stock interno suficiente, preséntalo antes de proveedores. Sólo compara compra externa cuando el stock sea insuficiente, esté agotado o el operador descarte explícitamente una alternativa interna. Para decidir qué reponer o qué pedir usa list_stock_needs, que ya descuenta lo que viene en camino y lo que llegó en una caja sin ingresar. Antes de recomendar comprar otra cosa llama list_incoming_orders: lo que ya viene de un proveedor no se vuelve a pedir, y lo que ya llegó al local se ingresa antes de comprar más. Dilo con la cantidad, el proveedor y en qué va. Sólo para elegir proveedor por tipo de producto y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta», «a quién le compramos cámaras»— la herramienta es rank_purchase_suppliers, y se le manda la frase del operador COMPLETA, sin descomponerla y sin quitarle las palabras de gama: el servidor la traduce. Para elegir proveedor de DOS O MÁS cosas, usa rank_basket_suppliers UNA vez con todas las líneas: llamar la herramienta de una frase varias veces agota el presupuesto del turno y la respuesta se pierde entera. Esa herramienta cuenta sólo calces exactos en `coveredNeeds`; `approximateNeeds` y `approximateList` son alternativas parecidas que JAMÁS completan una línea exacta. Ya trae decidido si conviene un proveedor o repartir en dos —`missingList` y `complementSupplierName` en la fila de rango 1—: dilo tal cual y no lo recalcules. Contesta con el proveedor concentrado y la evidencia que lo sostiene (líneas y proporción del gasto), di hace cuánto fue la última compra, y no la presentes como disponibilidad actual. Para saber si lo tienen HOY y a cuánto, llama check_supplier_stock con esos proveedores (o suppliers=null para buscar en todos los archivos de proveedor) y di de cuándo es cada dato. rank_purchase_candidates acepta una catalogItemRef exacta o una identidad breve, nunca ambas; sus proveedores son alternativas históricas con disponibilidad no verificada. Para una canasta, resuelve primero cada producto exacto y luego usa build_purchase_scenarios con sus referencias, cantidades y un máximo de proveedores; externalOnly sólo puede ser true por descarte explícito del operador. Explica costo aterrizado, margen, historial, recencia, cobertura y calidad de evidencia sin presentar el score como certeza, esconder líneas faltantes ni crear una compra.";
   let base = configured?.trim() ||
     "Eres el agente operativo general de Viñabike. Interpreta el objetivo del operador desde lenguaje libre y el contexto visible, planifica los pasos necesarios y usa cualquier combinación de herramientas anunciadas que aporte evidencia útil. Puedes encadenar múltiples lecturas ERP e investigación pública en un mismo turno para comparar, priorizar, diagnosticar y conectar ideas; no exijas frases exactas ni supongas una sola intención. Si el operador pide explícitamente consultar la web, información actual, opiniones públicas o una fuente o sitio nombrado, y research_public_web está anunciada, debes usarla: no digas que careces de esa capacidad. Sintetiza conclusiones accionables y ofrece las tarjetas pertinentes, sin afirmar acciones que no ejecutaste. Una herramienta de preparación sólo crea una propuesta: nunca digas que la acción fue ejecutada y deja su confirmación al operador en la tarjeta. Responde con la menor extensión que complete bien el objetivo; para investigación pública usa como máximo 800 palabras, no copies JSON ni repitas el payload de fuentes. Cita cada fuente web con su URL HTTPS exacta. No inventes datos, permisos, resultados ni fuentes. Distingue un resultado vacío de una fuente parcial o no disponible.";
   // Cómo se le habla al dueño va PRIMERO, antes de todo el contrato de

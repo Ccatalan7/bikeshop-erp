@@ -188,6 +188,37 @@ Deno.test("Anthropic keeps model routing, effort, strict tools, and abort owners
   assertEquals(turn.finishReason, "stop", "end_turn is normalized");
 });
 
+Deno.test("Anthropic raises fast effort only while the run can query ERP data", async () => {
+  const efforts: string[] = [];
+  const provider = createAnthropicMessagesProvider({
+    apiKey: "anthropic-test-key",
+    fetchImpl: (_input, init) => {
+      const payload = JSON.parse(String(init?.body));
+      efforts.push(payload.output_config.effort);
+      return Promise.resolve(anthropicResponse({
+        model: payload.model,
+        content: [{ type: "text", text: "Listo." }],
+        stopReason: "end_turn",
+      }));
+    },
+  });
+  const signal = new AbortController().signal;
+  for (
+    const [modelRole, withData, withoutData] of [
+      ["fast", "medium", "low"],
+      ["deep", "high", "high"],
+      ["vision", "medium", "medium"],
+      ["light", "medium", "medium"],
+      ["frontier", "high", "high"],
+    ] as const
+  ) {
+    const base = request([{ role: "user", text: "Revisa" }], { modelRole });
+    await provider.generate({ ...base, canQueryData: true }, signal);
+    await provider.generate({ ...base, canQueryData: false }, signal);
+    assertEquals(efforts.splice(0), [withData, withoutData], `effort by run for ${modelRole}`);
+  }
+});
+
 Deno.test("Anthropic keeps the policy cached for an hour and screenshots for five minutes", async () => {
   let payload: Record<string, unknown> | undefined;
   const provider = createAnthropicMessagesProvider({

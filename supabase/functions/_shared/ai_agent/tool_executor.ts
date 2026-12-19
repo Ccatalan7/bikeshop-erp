@@ -823,6 +823,8 @@ export interface AgentToolExecution {
   publicResearchCompleteness?: PublicResearchEvidenceCompleteness;
   /// El corte entero, para dibujarlo: al modelo le llegan sólo sus filas.
   cut?: BusinessCut;
+  /// Sólo para el control de evidencia del turno. Nunca viene del resultado de la base.
+  dataRead?: { sources: readonly string[]; orderedGroups: boolean };
 }
 
 export interface AgentToolEntityReference {
@@ -937,11 +939,7 @@ export function createSupabaseAgentToolExecutor(
         );
       }
       if (call.name === "report_capability_gap") {
-        return capabilityGapExecution(
-          call.arguments,
-          authority.tenantId,
-          context?.runId,
-        );
+        return capabilityGapExecution(call.arguments, authority.tenantId);
       }
       const contract = toolContracts[call.name as keyof typeof toolContracts];
       if (!contract) return unavailable(authority.tenantId, "unknown_tool");
@@ -4628,7 +4626,6 @@ function unavailable(tenantId: string, failureCode: string): AgentToolExecution 
 function capabilityGapExecution(
   argumentsValue: JsonObject,
   tenantId: string,
-  runId?: string,
 ): AgentToolExecution {
   const exactKeys = ["domain", "operation", "reason", "alternative", "field"];
   const domains = [

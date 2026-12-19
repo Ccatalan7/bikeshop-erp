@@ -238,7 +238,7 @@ Deno.test("v1 request parser accepts only the closed client contract", () => {
 });
 
 Deno.test("v1 request parser rejects provider, tenant, tools and history", () => {
-  for (const key of ["provider", "tenantId", "tools", "messages", "permissions"]) {
+  for (const key of ["provider", "tenantId", "tools", "messages", "permissions", "canQueryData"]) {
     let rejected = false;
     try {
       parseGatewayRequest(body({ [key]: "attacker" }));
@@ -1170,7 +1170,8 @@ Deno.test("production provider effort remains a closed server-owned route", asyn
         : { ANTHROPIC_API_KEY: "provider-key", AI_AGENT_ANTHROPIC_DEEP_EFFORT: "max" }),
     };
     const fetchImpl: typeof fetch = (_input, init = {}) => {
-      bodies.push(JSON.parse(String(init.body)));
+      const request = JSON.parse(String(init.body));
+      bodies.push(request);
       return Promise.resolve(
         new Response(JSON.stringify(
           providerId === "openai"
@@ -1182,7 +1183,7 @@ Deno.test("production provider effort remains a closed server-owned route", asyn
             : {
               type: "message",
               role: "assistant",
-              model: "claude-opus-5",
+              model: request.model,
               content: [{ type: "text", text: "Listo." }],
               stop_reason: "end_turn",
               usage: { input_tokens: 1, output_tokens: 1 },
@@ -1191,17 +1192,28 @@ Deno.test("production provider effort remains a closed server-owned route", asyn
       );
     };
     const production = createProductionOptions((name) => env[name], fetchImpl);
-    await production.providerRouter.providerFor("deep").generate({
+    const request: AgentProviderRequest = {
       modelRole: "deep",
       systemInstruction: "Server policy",
       messages: [{ role: "user", text: "Analiza" }],
       tools: [],
       maxOutputTokens: 256,
-    }, new AbortController().signal);
+      canQueryData: true,
+    };
+    const signal = new AbortController().signal;
+    await production.providerRouter.providerFor("deep").generate(request, signal);
     assertEquals(
       providerId === "openai" ? bodies[0].reasoning : bodies[0].output_config,
       { effort: "max" },
       `${providerId} deep effort is selected only from server configuration`,
+    );
+    const fast = production.providerRouter.providerFor("fast");
+    await fast.generate({ ...request, modelRole: "fast" }, signal);
+    await fast.generate({ ...request, modelRole: "fast", canQueryData: false }, signal);
+    assertEquals(
+      bodies.slice(1).map((body) => providerId === "openai" ? body.reasoning : body.output_config),
+      [{ effort: "medium" }, { effort: providerId === "anthropic" ? "low" : "medium" }],
+      `${providerId} fast effort with and without a database investigation`,
     );
   }
 });

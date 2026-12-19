@@ -888,7 +888,7 @@ const purchaseInvoiceSearchSchema: StrictJsonSchema = {
       ],
       "Período del negocio resuelto por el servidor. Úsalo para «qué compré " +
         "este mes», «cuánto le compré a mis proveedores la semana pasada» o " +
-        "cualquier pregunta de compras acotada en el tiempo: cada fila trae " +
+        "totales de facturas del período. Cada fila trae " +
         "matchedCount, matchedTotal y matchedBalance del conjunto COMPLETO del " +
         "período, no de la página. Con eso respondes totales sin sumar a mano " +
         "y sin declarar que falta una herramienta. any no acota el tiempo.",
@@ -921,7 +921,11 @@ const incomingOrdersSchema: StrictJsonSchema = {
 const todaySchema: StrictJsonSchema = {
   type: "object",
   properties: {
-    limit: integerProperty(1, 20, "Cuántas cosas, en orden. Usa 12, o 20 si piden todo."),
+    limit: integerProperty(
+      1,
+      20,
+      "Máximo de prioridades en orden. Usa 12. Incluso con 20 es una selección.",
+    ),
   },
   required: ["limit"],
   additionalProperties: false,
@@ -1032,7 +1036,7 @@ const cutBusinessSchema: StrictJsonSchema = {
   properties: {
     measure: enumProperty(
       cutMeasures,
-      "Qué se mide. sold: lo vendido con IVA. net: sin IVA. margin: lo que deja la venta, sin IVA y descontado lo que costó. goods: lo que costó. units: unidades. tickets: cuántas ventas. collected: lo cobrado. spent: los gastos anotados. bought: las compras a proveedores. jobs: los trabajos que entraron. delivered: los entregados. hours: horas marcadas. wages: esas horas por lo que gana cada persona. result: lo que quedó en el mes, sólo por month, part o detail y hasta seis meses atrás.",
+      "Qué se mide. sold: lo vendido con IVA. net: sin IVA. margin: lo que deja la venta, sin IVA y descontado lo que costó. goods: lo que costó. units: unidades. tickets: cuántas ventas. collected: lo cobrado. spent: los gastos anotados. bought: monto de facturas de compra. jobs: los trabajos que entraron. delivered: los entregados. hours: horas marcadas. wages: esas horas por lo que gana cada persona. result: lo que quedó en el mes, sólo por month, part o detail y hasta seis meses atrás.",
     ),
     by: enumProperty(
       cutDimensions,
@@ -1501,13 +1505,13 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       basketSupplierToolName,
-      "Resuelve una LISTA completa en una sola llamada y decide si conviene un proveedor o repartir en dos. Úsala en cuanto el operador nombre dos o más cosas —«necesito rayos 27.5, cámaras 29 y cadenas de 11v»—, NUNCA llames rank_purchase_suppliers una vez por línea: eso agota el presupuesto del turno y la respuesta se pierde (medido). Devuelve los proveedores ordenados por cuántas líneas EXACTAS cubre cada uno según el historial real de compras, con `coveredNeeds` de `totalNeeds` y `coveredList`. Una búsqueda ampliada viaja aparte en `approximateNeeds` y `approximateList`: es una sugerencia parecida y JAMÁS completa la línea exacta. La fila de rango 1 trae además `missingList` —lo que ese proveedor NO cubre exactamente— y `complementSupplierName`, que es el segundo proveedor que completa la lista: ésa es la decisión de repartir, ya calculada; dila tal cual y no la recalcules. Si `missingList` viene nulo, un solo proveedor cubre todo y se dice así. Cubrir significa que se lo hemos comprado exacto, nunca que tenga stock hoy: para eso, check_supplier_stock.",
+      "Resuelve una LISTA completa en una sola llamada y decide si conviene un proveedor o repartir en dos. Úsala para elegir proveedor de dos o más cosas —«necesito rayos 27.5, cámaras 29 y cadenas de 11v»—, NUNCA llames rank_purchase_suppliers una vez por línea: eso agota el presupuesto del turno y la respuesta se pierde (medido). Devuelve los proveedores ordenados por cuántas líneas EXACTAS cubre cada uno según el historial real de compras, con `coveredNeeds` de `totalNeeds` y `coveredList`. Una búsqueda ampliada viaja aparte en `approximateNeeds` y `approximateList`: es una sugerencia parecida y JAMÁS completa la línea exacta. La fila de rango 1 trae además `missingList` —lo que ese proveedor NO cubre exactamente— y `complementSupplierName`, que es el segundo proveedor que completa la lista: ésa es la decisión de repartir, ya calculada; dila tal cual y no la recalcules. Si `missingList` viene nulo, un solo proveedor cubre todo y se dice así. Cubrir significa que se lo hemos comprado exacto, nunca que tenga stock hoy: para eso, check_supplier_stock.",
       basketSupplierSchema,
       purchasesRead,
     ),
     readTool(
       supplierRankingToolName,
-      "Responde A QUIÉN LE COMPRAMOS UN tipo de producto —una sola frase—, analizando el historial real de facturas de compra. Para una lista de dos o más cosas usa rank_basket_suppliers en su lugar, que las resuelve todas de una vez. Es la herramienta del Asistente de compras cuando el operador pide algo por categoría y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta»— y no por un producto exacto del catálogo. Devuelve los proveedores ordenados por CONCENTRACIÓN del gasto aterrizado (con flete prorrateado), con su participación, cuántas líneas y facturas la respaldan, hace cuántos días fue la última compra, el costo unitario promedio, las marcas que les compramos, la mezcla de gama y el sitio del proveedor. Cada fila trae `evidencePurchaseLines` y `evidenceSuppliers`: dilo siempre, porque un 57% sobre 17 líneas y un 100% sobre 3 no son la misma respuesta. Si `scopeRelaxed` es true, el servidor tuvo que ensanchar la pregunta para poder contestarla: di qué soltó —`droppedWords` son palabras suyas que no calzaron con ningún producto, `droppedFilters` nombra el filtro que se dejó ir— y presenta el resultado como lo que es, la rama y no la frase literal. Un resultado vacío es un resultado: significa que eso no aparece en el historial de compras, y se dice así, nunca como una herramienta que falló. La disponibilidad del proveedor NUNCA se verifica aquí: esto es historia de compras, no stock del proveedor. Para saber si lo tiene HOY y a cuánto, llama después check_supplier_stock con los nombres que salieron.",
+      "Compara proveedores de un tipo de producto según facturas de compra. Ordena proveedores, no artículos ni unidades compradas. Para una lista de dos o más cosas usa rank_basket_suppliers en su lugar, que las resuelve todas de una vez. Es la herramienta del Asistente de compras cuando el operador pide algo por categoría y características —«necesito rayos 27.5», «faltan neumáticos 29 de gama media y alta»— y no por un producto exacto del catálogo. Devuelve los proveedores ordenados por CONCENTRACIÓN del gasto aterrizado (con flete prorrateado), con su participación, cuántas líneas y facturas la respaldan, hace cuántos días fue la última compra, el costo unitario promedio, las marcas que les compramos, la mezcla de gama y el sitio del proveedor. Cada fila trae `evidencePurchaseLines` y `evidenceSuppliers`: di siempre cuántas líneas y proveedores respaldan el resultado. Si `scopeRelaxed` es true, el servidor tuvo que ensanchar la pregunta para poder contestarla: di qué soltó —`droppedWords` son palabras suyas que no calzaron con ningún producto, `droppedFilters` nombra el filtro que se dejó ir— y presenta el resultado como lo que es, la rama y no la frase literal. Sin resultados sólo sabes que esos filtros no encontraron proveedores. La disponibilidad del proveedor NUNCA se verifica aquí: esto es historia de compras, no stock del proveedor. Para saber si lo tiene HOY y a cuánto, llama después check_supplier_stock con los nombres que salieron.",
       supplierRankingSchema,
       purchasesRead,
     ),
@@ -1545,7 +1549,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "list_today",
-      "La lista de «Hoy» del taller, la misma que la app muestra y en el mismo orden: a quién hay que contestarle, qué presupuesto mandar, qué viene a retirarse, qué sigue en el taller, qué pagar, qué pedir y qué viene en camino. Úsala para «qué hago hoy», «qué hay pendiente», «por dónde empiezo» y «qué es lo más urgente». `part` es la sección: no espera, vienen hoy, en el taller, con calma, en camino.",
+      "Agenda para priorizar el día en el orden de «Hoy». Úsala para «por dónde empiezo» y «qué es lo más urgente». Es parcial, omite lo postergado, muestra a lo sumo 20 prioridades y mezcla asuntos distintos. Nunca cuentes pendientes a partir de ella. `part` es la sección: no espera, vienen hoy, en el taller, con calma, en camino.",
       todaySchema,
       operationalRead,
     ),
@@ -1557,13 +1561,13 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "get_business_snapshot",
-      "Resume el negocio para hoy, mañana o los próximos siete días: taller, tareas e inventario. El taller cuenta exactamente como la tabla «Trabajos activos» del ERP y trae su misma franja, que se dice con sus mismas palabras: activos, bicicletas, ítems, garantías, presupuestos, cotizaciones y ventas sueltas (saleCount); Total, Pagado y Por cobrar de esos trabajos sin presupuestos ni cotizaciones (totalAmount, paidAmount, outstandingAmount: no son ventas, son lo que cobran los trabajos); Presupuestado y Cotizado (budgetAmount, quotationAmount), que cuentan también los ya aprobados, los terminados y los que aún no tienen precio: no los llames «esperando que el cliente apruebe». La plata viene null si quien pregunta no ve ventas. Trae también atrasados, por vencer y urgentes. Para «cuántos trabajos hay» o «resumen de los trabajos» da esas cifras tal como vienen; nunca cuentes trabajos por tu cuenta.",
+      "Resume el negocio para hoy, mañana o los próximos siete días: taller, tareas e inventario. El taller cuenta exactamente como la tabla «Trabajos activos» del ERP y trae su misma franja, que se dice con sus mismas palabras: activos, bicicletas, ítems, garantías, presupuestos, cotizaciones y ventas sueltas (saleCount); Total, Pagado y Por cobrar de esos trabajos sin presupuestos ni cotizaciones (totalAmount, paidAmount, outstandingAmount: no son ventas, son lo que cobran los trabajos); Presupuestado y Cotizado (budgetAmount, quotationAmount), que cuentan también los ya aprobados, los terminados y los que aún no tienen precio: no los llames «esperando que el cliente apruebe». La plata viene null si quien pregunta no ve ventas. Trae también atrasados, por vencer y urgentes. Usa sólo los totales explícitos de esa franja. No indican qué le falta a cada trabajo ni cuántos cumplen otra condición.",
       businessSnapshotSchema,
       operationalRead,
     ),
     readTool(
       "search_workshop_jobs",
-      "Consulta trabajos autorizados combinando texto opcional, horizonte, estado y prioridad. La identidad relacional incluye cliente, todas las bicicletas y la factura vinculada; úsala para resolver primero el trabajo exacto antes de cualquier acción. `waitingFor` dice qué repuesto espera cada uno y en qué va —por pedir, a quién se pidió, cuándo llega, si se atrasó o si ya está— y qué fecha se le dijo al cliente; null si no espera nada.",
+      "Busca trabajos concretos por texto, horizonte, estado y prioridad. Es una página de coincidencias. No sirve para contar pasos pendientes. La identidad relacional incluye cliente, todas las bicicletas y la factura vinculada; úsala para resolver primero el trabajo exacto antes de cualquier acción. `waitingFor` dice qué repuesto espera cada uno y en qué va —por pedir, a quién se pidió, cuándo llega, si se atrasó o si ya está— y qué fecha se le dijo al cliente; null si no espera nada.",
       workshopQuerySchema,
       operationalRead,
     ),
@@ -1629,7 +1633,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       CUT_BUSINESS_TOOL_NAME,
-      "El negocio cortado por donde haga falta: una medida por una dimensión, en unas fechas, con filtros y contra lo anterior. Sirve para cualquier «cuánto», «qué», «quién», «cuándo» o «cómo ha cambiado» de ventas, cobros, margen, compras, gastos, trabajos, horas y resultado, y es lo que se dibuja: pide el corte que contesta esta pregunta, no el de siempre, y más de uno si hacen falta (van juntos en la misma ronda). La primera fila trae `cut`, su nombre para dibujarlo, y `total`; las demás, cada grupo. partial: el último tramo va a medias, no digas que cayó. estimated: arriendo o sueldos que nadie anotó. previous: cuánto iba en lo anterior. parts: cómo se reparte la fila. restGroups y restValue: lo que no cupo. «(no aparece)» en filters: ese nombre no está en esas fechas.",
+      "El negocio cortado por donde haga falta: una medida por una dimensión, en unas fechas, con filtros y contra lo anterior. Sólo para las combinaciones que admiten measure y by. En compras mide montos por proveedor o fecha, no cantidades por artículo. Para dibujar, pide el corte que contesta esta pregunta, no el de siempre, y más de uno si hacen falta (van juntos en la misma ronda). La primera fila trae `cut`, su nombre para dibujarlo, y `total`; las demás, cada grupo. partial: el último tramo va a medias, no digas que cayó. estimated: arriendo o sueldos que nadie anotó. previous: cuánto iba en lo anterior. parts: cómo se reparte la fila. restGroups y restValue: lo que no cupo. «(no aparece)» en filters: ese nombre no está en esas fechas.",
       cutBusinessSchema,
       operationalRead,
     ),
@@ -1718,20 +1722,6 @@ function enumProperty(values: readonly string[], description: string): StrictJso
 
 function integerProperty(minimum: number, maximum: number, description: string): StrictJsonSchema {
   return { type: "integer", minimum, maximum, description };
-}
-
-function closedSearchSchema(extra: Readonly<Record<string, readonly string[]>>): StrictJsonSchema {
-  const properties: Record<string, StrictJsonSchema> = { query: optionalQueryProperty() };
-  for (const [name, values] of Object.entries(extra)) {
-    properties[name] = enumProperty(values, `Filtro cerrado ${name}.`);
-  }
-  properties.limit = integerProperty(1, 10, "Máximo seguro de resultados.");
-  return {
-    type: "object",
-    properties,
-    required: Object.keys(properties),
-    additionalProperties: false,
-  };
 }
 
 function filteredSearchSchema(options: {

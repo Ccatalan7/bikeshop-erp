@@ -1,5 +1,6 @@
 import type {
   AgentAuthority,
+  AgentMessage,
   AgentToolCall,
   AgentToolDefinition,
   AgentToolResultEnvelope,
@@ -33,7 +34,7 @@ export const dataToolDefinitions: readonly AgentToolDefinition[] = [
   {
     name: EXPLORE_DATA_TOOL_NAME,
     description:
-      "Qué hay guardado en el ERP sobre un tema, para consultarlo después con query_data: las tablas, con sus columnas, los valores que acepta cada una y a qué apunta (→), y los cálculos que el ERP ya hace. Un cálculo da lo mismo que la persona ve en la pantalla: si contesta la pregunta, va antes que rehacer la cuenta con tablas. En `words` van palabras sueltas del tema, en español y en inglés, porque los nombres están en inglés («consumible», «consumable», «compra», «purchase»). En `names` van nombres exactos que quieras ver completos.",
+      "Qué hay guardado en el ERP sobre un tema, para consultarlo después con query_data: las tablas, con sus columnas, los valores que acepta cada una y a qué apunta (→), y los cálculos que el ERP ya hace. Un cálculo da lo mismo que la persona ve en la pantalla: si contesta la pregunta, va antes que rehacer la cuenta con tablas. En `words` van palabras sueltas del tema, en español y en inglés, porque los nombres están en inglés («pago», «payment», «pedido», «order»). En `names` van nombres exactos que quieras ver completos.",
     parameters: {
       type: "object",
       properties: {
@@ -69,7 +70,7 @@ export const dataToolDefinitions: readonly AgentToolDefinition[] = [
           minLength: 4,
           maxLength: 120,
           description:
-            "Qué estás averiguando, para mostrarlo mientras corre: «Contando los diagnósticos pendientes».",
+            "Qué estás averiguando, para mostrarlo mientras corre: «Comparando los últimos meses».",
         },
         sql: {
           type: "string",
@@ -94,22 +95,114 @@ export const dataToolDefinitions: readonly AgentToolDefinition[] = [
 /// Cuándo se averigua y qué se revisa antes de contestar. Sólo va en las instrucciones de quien
 /// tiene las herramientas.
 export const INVESTIGATE_RULE =
-  " AVERIGUAR POR TU CUENTA: con explore_data y query_data puedes contestar cualquier pregunta" +
-  " sobre los datos del taller. Si otra herramienta contesta exacto lo que preguntaron, úsala. Si" +
-  " ninguna calza, o la que probaste falló, volvió vacía o cuenta otra cosa, averígualo en la" +
-  " base: mira qué hay sobre el tema, consulta, lee el resultado y vuelve a consultar hasta" +
-  " tener la respuesta. Nunca digas que el taller no lleva un dato, que no lo tienes o que no se" +
-  " puede sin haberlo buscado así; report_capability_gap es para una acción que no existe, no" +
-  " para un dato que falta encontrar. Contesta lo que sirve para actuar: si son pocos, cuáles" +
-  " son —número, de quién, cuánto—, y si te falta saberlo, consúltalo en esta misma respuesta;" +
-  " no digas que no pudiste ver algo que no buscaste." +
-  " Antes de contestar comprueba que la cuenta sea la que" +
-  " pidieron: documentos anulados o en borrador, trabajos de prueba, con o sin IVA, el período, y" +
-  " filas repetidas al juntar tablas. Si el número sorprende, contrástalo con otra consulta. Una" +
-  " palabra con más de un sentido («el que más compramos»: en unidades, en plata o en veces) se" +
-  " contesta con el sentido más probable, dicho en la respuesta, y con el otro si cambia el" +
-  " resultado. Los nombres de tablas, columnas y códigos son tuyos: en la respuesta van las" +
-  " palabras del taller.";
+  " AVERIGUAR POR TU CUENTA. El hilo da contexto y filtros. Tus respuestas anteriores no son" +
+  " evidencia. Incluso al repreguntar, vuelve a leer los datos en este turno y corrige cualquier" +
+  " cifra anterior que cambie. Usa una herramienta especializada si entrega la medida exacta" +
+  " para todo el conjunto pedido. Una agenda, una página de búsqueda o un total de otra cosa" +
+  " no sirven para contar. En los demás casos, o si falla o vuelve vacía, usa explore_data" +
+  " y query_data antes de concluir que falta información. report_capability_gap es para acciones." +
+  " Busca primero el cálculo que alimenta la pantalla. Para Trabajos activos es workshop_board_v1()." +
+  " Lee sus columnas con explore_data y cuenta en SQL por las condiciones que correspondan, no" +
+  " sólo por el estado o el primer paso. Separa etapas distintas, comprueba si se superponen" +
+  " antes de sumar y, si son pocos, identifica cuáles son. Comprueba período, anulaciones," +
+  " borradores, pruebas, IVA y duplicación al unir tablas. Habla con las palabras del taller." +
+  " Para comparar, define qué es una misma cosa y en qué unidad se mide. Salvo que pidan un" +
+  " código o marca, compara por función y características equivalentes aunque cambien nombres," +
+  " marcas, códigos o presentaciones. Antes de cortar por los primeros, consulta el desglose" +
+  " con descripciones originales, cantidades e importes. Si more es true, filtra o reagrupa" +
+  " hasta cubrir el conjunto. Convierte envases y juegos" +
+  " a unidades comparables sólo con un factor documentado. Distingue contenido, medida y cantidad" +
+  " ya convertida. No multipliques también la plata. Reagrupa y contrasta en SQL, cuenta documentos" +
+  " distintos, muestra cómo juntaste las variantes y separa lo dudoso. Si el criterio es ambiguo," +
+  " di cuál usaste y si cambia el primero por unidades, monto o frecuencia.";
+
+/// Una segunda oportunidad si intenta cerrar con una fuente parcial o una cifra
+/// del hilo. Miramos qué leyó y qué pretende afirmar, sin clasificar la pregunta.
+/// Dos consultas diferentes son una señal de contraste, no una prueba de equivalencia.
+export class InvestigationEvidence {
+  readonly #previous: Set<string>;
+  readonly #reads = new Map<
+    string,
+    NonNullable<AgentToolExecution["dataRead"]> & { complete: boolean }
+  >();
+  #partial = false;
+  #discovered = false;
+  #current = false;
+
+  constructor(messages: readonly AgentMessage[], summary: string | null) {
+    this.#previous = new Set(quantities(summary ?? ""));
+    for (const message of messages) {
+      if (message.role !== "assistant") continue;
+      for (const n of quantities(message.text)) this.#previous.add(n);
+    }
+  }
+
+  record(call: AgentToolCall, execution: AgentToolExecution): void {
+    if (!execution.succeeded) return;
+    if (call.name === EXPLORE_DATA_TOOL_NAME) {
+      this.#discovered = true;
+    } else if (
+      call.name === "list_today" || call.name === "search_workshop_jobs" ||
+      (call.name === QUERY_DATA_TOOL_NAME && execution.result.hasMore)
+    ) {
+      this.#partial = true;
+    } else {
+      this.#current = true;
+    }
+    if (execution.dataRead && execution.result.resultCount > 0) {
+      const sql = String(call.arguments.sql).trim().replace(/;$/, "").trim();
+      this.#reads.set(sql, { ...execution.dataRead, complete: !execution.result.hasMore });
+    }
+  }
+
+  get #unconfirmedGroups(): boolean {
+    const reads = [...this.#reads.values()];
+    return reads.some((read) =>
+      read.orderedGroups && read.sources.length > 0 &&
+      !reads.some((other) =>
+        other !== read && other.complete &&
+        other.sources.some((source) => read.sources.includes(source))
+      )
+    );
+  }
+
+  get pending(): boolean {
+    return this.#unconfirmedGroups ||
+      (!this.#current && (this.#partial || this.#discovered || this.#previous.size > 0));
+  }
+
+  review(answer: string): { reason: string; scope?: string } | undefined {
+    if (this.#unconfirmedGroups) {
+      return {
+        scope: "El orden es provisional. Falta contrastar cómo se agruparon los datos.",
+        reason: "Hay grupos ordenados sin contrastar. Verifica con otra consulta sobre los mismos" +
+          " datos qué representa cada grupo y si recortaste antes de juntar equivalentes. Si hay" +
+          " presentaciones distintas, revisa el detalle original y sus factores, recalcula en una" +
+          " unidad común y separa importes. Si faltan datos, limita la conclusión a lo comprobado.",
+      };
+    }
+    if (this.#current) return;
+    const numbers = quantities(answer);
+    const repeated = numbers.some((n) => this.#previous.has(n));
+    if (!this.#discovered && !(this.#partial && numbers.length) && !repeated) return;
+    return {
+      scope: numbers.length === 0
+        ? undefined
+        : this.#partial
+        ? "Sólo revisé una selección. El total del taller sigue sin confirmar."
+        : "No pude comprobar esta cifra con datos nuevos del taller.",
+      reason: "El historial y el catálogo no verifican cifras actuales. Una agenda o una página" +
+        " son parciales. Si das una cifra del taller, verifica ahora el conjunto completo con el" +
+        " cálculo de la pantalla o query_data. Si sólo te pidieron prioridades, describe la" +
+        " selección sin extrapolar. Corrige lo anterior si corresponde.",
+    };
+  }
+}
+
+// Excluye folios con guion, horas y medidas pegadas a una unidad.
+function quantities(text: string): string[] {
+  return text.match(/(?<![\p{L}\d:-])\d+(?:[.,]\d+)*(?![\p{L}\d:-])/gu) ?? [];
+}
 
 /// La app no muestra una etiqueta de más de 80 letras.
 const MAX_LABEL_LENGTH = 78;
@@ -186,12 +279,18 @@ export async function executeQueryData(
   switch (value?.status) {
     case "ok": {
       const rows = listOf(value.rows).filter(isObject);
-      return execution(
-        authority,
-        { status: "ok", ...compact(rows), more: value.more === true },
-        rows.length,
-        value.more === true,
-      );
+      return {
+        ...execution(
+          authority,
+          { status: "ok", ...compact(rows), more: value.more === true },
+          rows.length,
+          value.more === true,
+        ),
+        dataRead: {
+          sources: [...check.relations, ...check.calculations],
+          orderedGroups: check.orderedGroups,
+        },
+      };
     }
     case "unknown_name":
       return retry(

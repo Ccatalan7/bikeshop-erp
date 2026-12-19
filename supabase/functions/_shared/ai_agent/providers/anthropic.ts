@@ -149,7 +149,13 @@ export function createAnthropicMessagesProvider(
           ? { type: "auto", disable_parallel_tool_use: true }
           : undefined,
         thinking: { type: "adaptive", display: "omitted" },
-        output_config: { effort: effortByRole[request.modelRole] },
+        // Desde la primera vuelta hay que decidir qué fuente sirve y cómo contrastarla.
+        // El mismo rol en el borrador de compras conserva el esfuerzo habitual.
+        output_config: {
+          effort: request.modelRole === "fast" && request.canQueryData
+            ? "medium"
+            : effortByRole[request.modelRole],
+        },
         // Por partes sólo cuando alguien mira (2026-12-05): el mensaje que se
         // arma al final es el mismo que la API entrega entero.
         stream: observer ? true : undefined,

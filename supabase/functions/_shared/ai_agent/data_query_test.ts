@@ -183,3 +183,22 @@ Deno.test("los tamaños tienen tope y los rechazos dicen qué cambiar", async ()
   await refuses(`select ${"(".repeat(300)}1${" + 1)".repeat(300)}`, "demasiado");
   await refuses("select json_object('a': 1)", "jsonb_build_object");
 });
+
+Deno.test("la señal de contraste lee el árbol, incluidas agrupaciones dentro de un WITH", async () => {
+  for (
+    const [sql, expected] of [
+      ["select 'group by x order by y' as label from rows", false],
+      ["select id from jobs order by id limit 1", false],
+      ["select count(*) from jobs group by stage", false],
+      [
+        "with g as (select id, sum(qty) n from lines group by id) select * from g order by n desc",
+        true,
+      ],
+      ["select id, rank() over(order by count(*) desc) from lines group by id", true],
+    ] as const
+  ) {
+    const check = await checkDataQuery(sql);
+    assert(check.ok, sql);
+    assertEquals(check.orderedGroups, expected, sql);
+  }
+});
