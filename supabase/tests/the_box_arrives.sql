@@ -278,9 +278,11 @@ create temp table de_nuevo on commit drop as
 select public.supplier_order_receive_v1(pg_temp.o('08'), pg_temp.lineas(pg_temp.o('08')), '{"number": "808"}') as r;
 select is((select array[r->>'already', r#>>'{invoice,number}', r->>'units'] from de_nuevo), array[null, '808', '4'], 'la caja entra otra vez, con su mismo número');
 select is(pg_temp.stock('15'), 4, 'una sola vez');
+-- Sólo las compras: la referencia de un pago es su identificador, al azar, y de vez en cuando
+-- empieza con «808» (2026-12-19).
 select is((select string_agg(l.account_code || ' ' || s, ', ' order by l.account_code) from (
      select l.account_code, sum(l.debit_amount - l.credit_amount)::text as s from public.journal_entries j join public.journal_lines l on l.entry_id = j.id
-      where j.tenant_id = 'ca1a0000-0000-4000-8000-000000000001' and j.status = 'posted' and j.source_reference like '808%' group by 1 having sum(l.debit_amount - l.credit_amount) <> 0) l),
+      where j.tenant_id = 'ca1a0000-0000-4000-8000-000000000001' and j.status = 'posted' and j.source_module = 'purchase_invoices' and j.source_reference like '808%' group by 1 having sum(l.debit_amount - l.credit_amount) <> 0) l),
   '1105 8000.00, 2101 -9520.00, 2120 1520.00', 'y el libro queda con una sola compra');
 
 select * from finish();
