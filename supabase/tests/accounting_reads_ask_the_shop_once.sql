@@ -24,7 +24,7 @@ insert into still_asking values
   ('get_product_spec_research_application_status_v1'), ('get_product_spec_research_receipt_v1'),
   ('get_product_spec_research_revocation_v1'), ('get_product_spec_research_snapshot_v2'),
   ('get_product_spec_snapshot_v1'), ('get_stock_adjustment_details'), ('mechanic_job_line_approvals_v1'),
-  ('mechanic_job_line_stock_v1'), ('mechanic_job_quote_versions_v1'), ('pay_payroll_voucher_internal'),
+  ('mechanic_job_line_stock_v1'), ('pay_payroll_voucher_internal'),
   ('refresh_payroll_voucher_status'), ('restore_product_conversion_state'), ('revert_payroll_payment_internal'),
   ('revert_payroll_to_draft_internal'), ('smart_task_can_view_v1'), ('smart_task_service_notes_readable_v1'),
   ('workshop_job_tramos_v1');

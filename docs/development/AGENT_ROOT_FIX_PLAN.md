@@ -2801,6 +2801,33 @@ tomó por enviados los que nadie había mandado.
 - **Queda:** explicar las demás. Cuál sigue lo dice `assistant_runtime.data_queries`: donde el
   asistente consultó a tientas.
 
+**R-139 · Inicio, chat, presupuestos y correo repetían trabajo por fila (2026-12-19).**
+Guardar el plan de una consulta interna ayuda cuando se repite (R-133). También importa
+cuántas filas llegan a ella y qué parte de la respuesta usa quien la llama.
+
+Medianas en ms en la copia local de PostgreSQL 17.6 con datos sintéticos. Se alternaron
+las versiones tras calentar la conexión, con 12 muestras por versión y 60 en el chat.
+Las pruebas comparan los resultados con las funciones anteriores y cambian de taller
+en la misma conexión. Falta medir el uso real.
+
+| Migración y lectura | Antes | Después | Trabajo que se evita |
+|---|---:|---:|---|
+| 068000 · Inicio, 828 trabajos | 84,28 | 16,37 | La regla de R-47 usa los datos del cliente y de la bicicleta ya unidos, y cada texto se normaliza una vez. Las cinco colas comparten los trabajos clasificados. |
+| 069000 · Trabajos del chat | 4,23 | 1,17 | Conserva el plan al abrir los trabajos y al pedir los hechos. |
+| 069000 · Hechos del trabajo | 12,85 | 2,38 | Primero se acotan los avisos por trabajo y fecha. Con 100 chats se leyó una tarjeta en vez de 99. La RLS sigue decidiendo si hay monto visible. |
+| 070000 · Versiones de 118 presupuestos | 153,06 | 84,31 | Comparar un cambio sólo necesita las líneas impresas, el descuento y el total. El documento completo conserva la historia de la bici. El taller se pide una vez y se reutiliza el plan de la suma. |
+| 071000 · Resumen de 90 revisiones, con 070000 instalada | 19,31 | 15,09 | Se conservan los planes de la ficha y la cita. Las notas por chat bajaron de 4,94 a 3,53 y por trabajo de 1,60 a 0,97. |
+| 072000 · Bandeja de 120 correos | 69,77 | 14,54 | Se conserva el plan de los vínculos de cada mensaje. |
+
+- Inicio pasa los identificadores ya filtrados a repuestos. El detalle de un pedido
+  compartido clasifica una vez a cada trabajo para nombrar a los demás clientes del
+  mismo taller. Una prueba cuenta las llamadas, incluso con dos piezas del mismo trabajo.
+- Se descartaron cambios sin ganancia repetible en `job_is_test_internal`, el armado
+  de cada correo y otros ocho auxiliares de presupuestos. El documento completo y la
+  búsqueda de correo vacía siguieron cerca de 11 ms. Las revisiones pueden cerrar
+  propuestas al abrirse. Para medirlas en uso, leer las estadísticas de las llamadas
+  de la app y evitar provocar lecturas adicionales.
+
 ### Cerrado
 
 - 2026-12-18 · **Un cambio subía sin su registro de versión y frenaba la siguiente
