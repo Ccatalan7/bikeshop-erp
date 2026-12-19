@@ -62,8 +62,12 @@ select ok(
       count(*) = 5
       and bool_and(owner_role.rolname = 'postgres')
       and bool_and(procedure_record.prosecdef)
+      -- Besides it, only how a function keeps its plan (R-132, 2026-12-19).
       and bool_and(
-        procedure_record.proconfig = array['search_path=public']::text[]
+        array(
+          select setting from unnest(procedure_record.proconfig) setting
+           where setting not like 'plan\_cache\_mode=%'
+        ) = array['search_path=public']::text[]
       )
     from pg_proc procedure_record
     join pg_roles owner_role on owner_role.oid = procedure_record.proowner

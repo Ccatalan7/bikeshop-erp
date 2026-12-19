@@ -4,7 +4,7 @@ resumen: cuánto pesa y tarda la tienda, la página instantánea que muestra con
 fuentes: [web-dev, flutter-web, repositorio, consolas-google]
 archivos: [services/storefront_html/lib/src/shared_files.dart, services/storefront_html/lib/src/photo_sources.dart, services/storefront_html/lib/src/photos_script.dart, services/storefront_html/lib/src/phone_menu_view.dart, services/storefront_html/lib/src/machine_turns.dart, services/storefront_html/lib/src/database_gate.dart, services/storefront_html/lib/src/page_copies.dart, supabase/manual_checks/verify_public_storefront_change_stamp.sql, supabase/manual_checks/verify_public_storefront_shell_write_stamp.sql, services/storefront_html/lib/src/public_reads.dart, services/storefront_html/lib/src/search_overlay_view.dart, services/storefront_html/deploy_cloud_run.sh, scripts/fonts/subset_storefront_fonts.sh, services/storefront_html/lib/src/storefront_fonts.dart, scripts/generate_public_image_thumbnails.dart, docs/architecture/storefront-instant-page.md, docs/architecture/storefront-html-migration-plan.md, services/storefront_html/tool/measure.mjs, scripts/storefront_instant_page/instant_page.js, scripts/storefront_instant_page/instant_page.css, web/index.html, cloudflare-worker/src/index.js, scripts/check_storefront_bundle_budget.sh, supabase/functions/website-optimize-image/index.ts]
 tablas: [website_settings, website_blocks, public_image_thumbnails, catalog_search_documents]
-revisado: 2026-12-11
+revisado: 2026-12-19
 ---
 
 # Rendimiento y carga
@@ -428,6 +428,18 @@ entrega cada archivo en ~0,08 s (`x-cache: HIT`) `[Prod 2026-12-04]`.
   adelanto se ve igual que una visita: desde ese día los pedidos por página
   cuentan de más, y las visitas se leen en GA4
   ([medición](medicion.md#trampas)).
+- **La ficha se lee en un viaje (2026-12-19).** El servidor leía la ficha y
+  volvía a la base por las ofertas de lo agotado y las copias de sus fotos:
+  de 153 ms de lecturas por ficha (mediana de 39), sólo ~45 eran de la base.
+  Ahora `get_public_product_page_v2` trae las dos (`sold_out_offers` y
+  `photo_copies`, `20261219043000`) y el servidor sólo pide aparte lo que no
+  venga. Los listados y la ficha retirada siguen en dos viajes `[Repo]`.
+- **Quién pide las fichas (11 al 18 de diciembre, registros de Cloud Run).**
+  27.906 en siete días; 93 % programas. `meta-externalagent` hace el 74 %:
+  relee cada ficha unas 9 veces por semana, y el 28 % de lo suyo son productos
+  retirados. Las páginas guardadas no les sirven: sólo 444 de 18.113 fichas
+  a programas salieron de una copia, porque cualquier venta las vence
+  `[Prod 2026-12-18]`.
 - **Las conexiones a Supabase duran 30 s (2026-11-28).** Una pregunta por una
   conexión nueva tardó 348 ms y por una abierta ~30 ms. A 10 s, la tienda
   con poca gente pagaba la conexión en cada visita; el borde de Supabase las
@@ -648,12 +660,22 @@ antes de subir.
   «relacionados» y «va con» leen lo que necesitan: **62–105 ms por ficha**
   (185 ms la primera de una conexión nueva), con las mismas respuestas
   —comparadas fila por fila con el catálogo real antes y después— `[Prod
-  2026-12-04]`. Quedan ~40 ms de «relacionados» y 11–25 ms de validar la
-  ficha técnica en cada visita. Dos cosas del camino: marcar `materialized`
+  2026-12-04]`. Quedaban ~40 ms de «relacionados» y 11–25 ms de validar la
+  ficha técnica en cada visita: ver la trampa siguiente. Dos cosas del camino: marcar `materialized`
   las CTE no cambia nada (`explain` reparte el tiempo de una CTE entre quienes
   la leen), y **quitar** el guardado (`not materialized`) sí, cuando la CTE
   calcula para todas las filas algo que usan pocas. Causas, método y trampas
   en `AGENT_DATABASE_CONTRACT.md`, «La ficha de la tienda».
+- **La ficha rehacía sus planes en cada visita (arreglado el 2026-12-19).**
+  De 35,1 a 13,6 ms por ficha, medido en producción con las mismas respuestas
+  para los 1.889 productos. Leer un producto costaba 4 ms fijos, fuera uno o
+  61, y se hacía 3 veces por ficha (hasta 11 en neumáticos y cámaras); los
+  «relacionados» puntuaban 501 productos para quedarse con 18; y la ficha, su
+  ficha técnica y las ofertas de lo agotado estaban escritas como funciones
+  SQL, que PostgreSQL 17 planifica en cada llamada (`20261219040000` a
+  `20261219042000`). `supabase/tests/public_reads_keep_their_plans.sql`
+  nombra las que la tienda pide en cada visita: una lectura nueva se agrega
+  ahí `[Prod 2026-12-19]`.
 - **La huella se lee antes de armar la página, nunca después (2026-11-28).**
   La copia se guarda con la huella que la base tenía antes de sus lecturas:
   un cambio que cae a mitad la encuentra vieja y la rehace. Al revés

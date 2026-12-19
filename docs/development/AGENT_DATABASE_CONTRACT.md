@@ -604,6 +604,23 @@ doce subconsultas, gastaba así ~1 ms de cada 2,7 en planificar.
 - **Para medir filas chicas, `timing off`:** con `timing`, cada nodo mide
   cada fila, y en una consulta de cientos de filas chicas esa medición pesa
   más que la diferencia entre dos variantes.
+- **Un costo fijo es un plan (2026-12-19, R-132).** `get_public_products`
+  costaba 4 ms fuera para 1 producto o para 61: rehacía el plan en cada
+  llamada, y la ficha de la tienda la llama 3 veces o más. El genérico le
+  salía caro porque el filtro opcional iba escrito como «o no se pidió, o es
+  uno de estos» (`p_ids is null or p.id = any (p_ids)`): sin saber el valor,
+  eso recorre la tabla. Se arregla con una rama por forma de pedir que repite
+  la condición sola, donde el índice sirve sin saber el valor; la regla sigue
+  en su única dueña. 4,0 → 0,45 ms.
+- **`plan_cache_mode` en una función alcanza a las que llama.** La de afuera
+  va en `force_generic_plan` y la de adentro, que sí depende de lo pedido, se
+  devuelve a `auto` con su propio `set`.
+- **Para saber cuál gasta, el perfil por función:** con `set local
+  track_functions = 'all'`, `self_time / calls` de
+  `pg_stat_xact_user_functions`. Una función SQL que se llama una vez y gasta
+  milisegundos propios casi siempre está planificando (trampa 9 de «La ficha
+  de la tienda»). `explain analyze` no lo muestra y además infla: en esta
+  misma ficha dio 12,7 ms donde había 1,3.
 
 ## Una estampa que viaja con un valor sale de la misma foto (2026-12-09)
 
@@ -3755,6 +3772,12 @@ numeración de las cuatro de arriba.
    columnas de `returns table` son variables ahí) y los tipos exactos: plpgsql
    no convierte como lo hace una función SQL. La primera llamada de una
    conexión paga los planes; PostgREST reutiliza las suyas.
+   **La ficha misma seguía en SQL (2026-12-19, R-132):** ella, su ficha
+   técnica, seis ayudantes y las tres de las ofertas de lo agotado. Esta
+   trampa estaba escrita hacía 15 días y nadie había vuelto sobre las que ya
+   existían. `supabase/tests/public_reads_keep_their_plans.sql` nombra las que
+   la tienda pide en cada visita y falla si una vuelve a SQL antes de
+   Postgres 18: una lectura nueva de la ficha se agrega ahí.
 10. Una función SQL **de conjunto** sin `SET`, `STRICT` ni `SECURITY DEFINER`
     se integra como una vista con parámetros: el planificador ve las tablas y
     usa sus llaves. Así una regla tiene una sola dueña y dos lectores, sin

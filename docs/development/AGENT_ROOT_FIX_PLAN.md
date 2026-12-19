@@ -2547,12 +2547,43 @@ Las otras cinco filas de la tabla se miden igual, por partes, antes de proponer 
   - Lo que va con él: 4,9 ms.
 - **La planificación no explica el resto.** Una consulta por ficha, como llega cada pedido
   de la tienda, cuesta 36,1 ms; 50 en una sola, 34,5.
-- **Los 87,5 ms del promedio de producción son carga:** rastreadores en ráfagas sobre una
-  máquina chica (337 de 904 MB libres el 12-13). Bajarlos es hacer menos trabajo por
-  visita, y la mayor parte está en los relacionados.
-- **Siguiente paso:** medir por dentro los 24,6 ms de los relacionados con el mismo
-  método. Son la lista de candidatos con su puntaje (503 nombres con `similarity`), sus
-  vínculos de piezas, las facetas y la lista publicada de los 61 finalistas.
+
+**La ficha, aligerada de verdad (2026-12-19).** Medida por dentro con el perfil por función
+(`track_functions`), no con `explain`. De 35,1 a 13,6 ms por ficha, con las mismas respuestas.
+- **Quién la pide, contado en los registros (corrige «la mayoría son rastreadores», que no
+  estaba medido):** 27.906 fichas en 7 días. El 93 % son programas; uno solo, el rastreador
+  de Meta, hace el 74 % y relee cada ficha unas 9 veces por semana. El 28 % de lo suyo son
+  productos retirados. El 18-dic entraron 164 con nombre de navegador, y ahí se cuela más de
+  un programa.
+- **Los 87,5 ms no eran «carga», como decía aquí:** arrastraban versiones anteriores de la
+  función. Las últimas 1.900 llamadas costaron 73, contra 47 con la misma mezcla de pedidos
+  en una sola conexión. Esa diferencia sigue sin explicación: no son lecturas de disco, y las
+  conexiones de la API viven días, así que tampoco son planes de conexiones nuevas.
+- **Leer un producto rehacía un plan cada vez:** 4 ms fijos, 3 veces por ficha y hasta 11 en
+  neumáticos y cámaras. → `20261219040000`: 0,45 ms. También lo usan los listados, el carro
+  y el buscador.
+- **Los relacionados puntuaban 501 productos para quedarse con 18.** → `20261219041000`
+  busca primero los que comparten categoría, pieza o vínculo. 21,2 → 7,2 ms.
+- **La ficha, su ficha técnica, seis ayudantes y las ofertas de lo agotado se planificaban en
+  cada visita,** porque PostgreSQL 17 no guarda el plan de una función SQL que no puede
+  embeber. → `20261219042000`, la misma consulta en plpgsql.
+- **La página volvía a la base por las ofertas y las copias de fotos,** otros ~27 ms de viaje.
+  → `20261219043000` las trae en la misma respuesta.
+- **Descartado, con GPT:** guardar la ficha técnica ya calculada. Ahorraría 4 a 6 ms más a
+  cambio de datos que pueden quedar viejos.
+- Comparado antes de aplicar: la ficha de los 1.889 productos, sus ofertas, las 404 retiradas
+  y los relacionados de los 1.432 que se muestran. Sólo cambió el orden de las marcas, que no
+  tenía uno. Prueba que lo cuida: `supabase/tests/public_reads_keep_their_plans.sql`.
+
+**Queda de R-132:**
+- El rastreador de Meta: servirle menos es decisión del dueño, porque es su tienda la que
+  aparece o no en esas respuestas. Del 14-oct al 10-nov GA4 contó 52 visitas desde ChatGPT y
+  5 desde Gemini; ninguna desde Meta AI.
+- La validación de la ficha técnica, 6 de los 13,6 ms.
+- Las otras cinco consultas de la tabla, con este mismo método.
+- Dos reconstrucciones del documento de búsqueda pueden pisarse (la de cada minuto y la
+  nocturna), y un cambio de ficha que cae mientras se arma un documento que no existía no
+  deja aviso: lo viejo queda hasta la noche. Lo vio GPT.
 
 ### Cerrado
 

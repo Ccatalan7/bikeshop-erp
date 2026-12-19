@@ -689,6 +689,7 @@ class SupabasePublicReads implements PublicReads {
       );
     }
     final read = Map<String, dynamic>.from(page);
+    _keepPageCopies(read);
     // Beside the offers, and it never fails.
     final copies = _copiesOf(_productPagePhotos(read));
     final offered = await _pageWithSoldOutOffers(read);
@@ -737,11 +738,16 @@ class SupabasePublicReads implements PublicReads {
     // bought now, with a dispatch time or not at all (20261120230000).
     final model = read['model'];
     final variants = model is Map ? model['variants'] : null;
-    final offers = await _soldOutOffers([
-      if (product is Map) product,
-      if (variants is List) ...variants,
-      if (related is List) ...related,
-    ]);
+    // They come with the page since 20261219043000; asked for apart only of
+    // a database that does not bring them.
+    final brought = read['sold_out_offers'];
+    final offers = brought is Map
+        ? Map<String, Object?>.from(brought)
+        : await _soldOutOffers([
+            if (product is Map) product,
+            if (variants is List) ...variants,
+            if (related is List) ...related,
+          ]);
     if (offers.isEmpty) return read;
     return {
       ...read,
@@ -2577,6 +2583,49 @@ class SupabasePublicReads implements PublicReads {
       }
     }
     return [for (final photo in photos) ?_copies[photo]?.row];
+  }
+
+  /// Keeps the records that came with a product's page (`photo_copies`,
+  /// 20261219043000), so its photos are not asked for in a second trip. The
+  /// page brings the copies of every photo its rows name: one named there and
+  /// without a record has none yet. A photo its rows do not name is asked for
+  /// as always.
+  void _keepPageCopies(Map<String, dynamic> read) {
+    final brought = read['photo_copies'];
+    if (brought is! List) return;
+    final until = DateTime.now().add(_copiesKeptFor);
+    final found = {
+      for (final row in brought)
+        if (row is Map) row['source_url']?.toString(): row,
+    };
+    Object? inside(String key, String list) => switch (read[key]) {
+      final Map<Object?, Object?> map => map[list],
+      _ => null,
+    };
+    for (final rows in [
+      [read['product']],
+      read['related'],
+      inside('fits', 'items'),
+      inside('model', 'variants'),
+    ]) {
+      if (rows is! List) continue;
+      for (final row in rows) {
+        if (row is! Map) continue;
+        for (final named in [
+          row['website_image_url'],
+          row['website_image_url_optimized'],
+          row['image_url'],
+          row['image_url_optimized'],
+          if (row['website_image_urls'] case final List<Object?> photos)
+            ...photos,
+          if (row['image_urls'] case final List<Object?> photos) ...photos,
+        ]) {
+          final photo = named?.toString().trim() ?? '';
+          if (photo.isEmpty) continue;
+          _copies[photo] = (row: found[photo], until: until);
+        }
+      }
+    }
   }
 
   Future<void> _readCopies(List<String> photos, DateTime now) async {

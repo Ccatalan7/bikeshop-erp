@@ -1,0 +1,281 @@
+-- Vuelta atrás de 20261219040000_public_listing_keeps_its_plan.sql: cada función vuelve a su cuerpo del 2026-12-18.
+begin;
+set local lock_timeout = '5s';
+
+CREATE OR REPLACE FUNCTION public.get_public_products_without_inventory_reservations(p_tenant_id uuid, p_category_ids uuid[] DEFAULT NULL::uuid[], p_product_ids uuid[] DEFAULT NULL::uuid[], p_sku text DEFAULT NULL::text, p_search_term text DEFAULT NULL::text, p_product_type text DEFAULT NULL::text, p_only_in_stock boolean DEFAULT true, p_sort_by text DEFAULT 'name'::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0)
+ RETURNS TABLE(id uuid, tenant_id uuid, name text, sku text, barcode text, price numeric, cost numeric, inventory_qty integer, stock_quantity integer, image_url text, image_url_optimized text, image_urls text[], description text, website_description text, category text, category_id uuid, category_name text, brand_id uuid, brand text, model text, manufacturer text, manufacturer_sku text, gtin text, product_type text, track_stock boolean, is_active boolean, is_published boolean, show_on_website boolean, created_at timestamp with time zone, updated_at timestamp with time zone, is_set boolean, is_service boolean, total_count bigint)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+declare
+  v_term text := '';
+  v_policy jsonb;
+  v_sort text := lower(coalesce(nullif(trim(p_sort_by), ''), 'name'));
+  v_limit integer := greatest(coalesce(p_limit, 20), 0);
+  v_offset integer := greatest(coalesce(p_offset, 0), 0);
+begin
+  -- Las palabras, como las entiende la tienda: normalizadas y corregidas
+  -- contra su vocabulario. Sin palabras no se calcula nada de eso.
+  if nullif(btrim(coalesce(p_search_term, '')), '') is not null then
+    v_term := coalesce(public.catalog_search_correct_v1(
+      p_tenant_id, public.catalog_search_query_v2(p_search_term)), '');
+  end if;
+
+  -- Los ajustes del sitio se leen una vez por llamada.
+  v_policy := public.catalog_web_policy_v1(p_tenant_id);
+
+  if v_term = '' then
+    -- Sin búsqueda: lo que se puede mostrar, en el orden pedido. No toca
+    -- nada del buscador. (p_only_in_stock no se mira aquí: el stock lo
+    -- decide get_public_products, que es quien sabe de reservas.)
+    return query
+    select r.*, count(*) over() as total_count
+      from public.catalog_public_product_rows_internal_v1(
+             p_tenant_id, v_policy, p_category_ids, p_product_ids, p_sku,
+             p_product_type) r
+     order by
+       case when v_sort = 'price_asc' then r.price end asc nulls last,
+       case when v_sort = 'price_desc' then r.price end desc nulls last,
+       case when v_sort = 'newest' then r.created_at end desc nulls last,
+       r.name asc,
+       r.id asc
+     limit v_limit
+    offset v_offset;
+  else
+    -- Con búsqueda: el buscador dice cuáles y con qué puntaje; la fila de
+    -- cada uno sale de la misma dueña que sin búsqueda.
+    return query
+    select r.*, count(*) over() as total_count
+      from public.catalog_public_search_hits_internal_v1(
+             p_tenant_id, v_term, v_policy, p_category_ids, p_product_ids,
+             p_sku, p_product_type) hit
+      join public.catalog_public_product_rows_internal_v1(
+             p_tenant_id, v_policy, null, null, null, null) r
+        on r.id = hit.id
+     order by
+       hit.search_score desc nulls last,
+       r.name asc,
+       r.id asc
+     limit v_limit
+    offset v_offset;
+  end if;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_public_products(p_tenant_id uuid, p_category_ids uuid[] DEFAULT NULL::uuid[], p_product_ids uuid[] DEFAULT NULL::uuid[], p_sku text DEFAULT NULL::text, p_search_term text DEFAULT NULL::text, p_product_type text DEFAULT NULL::text, p_only_in_stock boolean DEFAULT true, p_sort_by text DEFAULT 'name'::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0)
+ RETURNS TABLE(id uuid, tenant_id uuid, name text, sku text, barcode text, price numeric, cost numeric, inventory_qty integer, stock_quantity integer, image_url text, image_url_optimized text, image_urls text[], description text, website_description text, category text, category_id uuid, category_name text, brand_id uuid, brand text, model text, manufacturer text, manufacturer_sku text, gtin text, product_type text, track_stock boolean, is_active boolean, is_published boolean, show_on_website boolean, created_at timestamp with time zone, updated_at timestamp with time zone, total_count bigint)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+begin
+  return query
+    with policy as (
+      select case
+        -- Una ficha pide productos puntuales sin filtrar por stock: un agotado
+        -- conserva su ficha (con «Agotado» y sin compra) aunque el sitio oculte
+        -- los agotados de los listados. Destacados, carrito y listados piden
+        -- con p_only_in_stock y siguen el ajuste del sitio.
+        when not coalesce(p_only_in_stock, true)
+          and (
+            coalesce(cardinality(p_product_ids), 0) > 0
+            or nullif(btrim(coalesce(p_sku, '')), '') is not null
+          )
+          then 'all'
+        -- Una búsqueda que el visitante amplía a los agotados («Incluir
+        -- agotados»), si la tienda lo ofrece (Reglas de la tienda:
+        -- product_visibility_search_out_of_stock, 'offer' sin ajuste): quien
+        -- busca encuentra lo que existe aunque hoy no haya stock, con su
+        -- «Agotado» (2026-10-24).
+        when not coalesce(p_only_in_stock, true)
+          and nullif(btrim(coalesce(p_search_term, '')), '') is not null
+          and lower(coalesce(nullif(btrim(coalesce((
+            select setting.value
+              from public.website_settings setting
+             where setting.tenant_id = p_tenant_id
+               and setting.key = 'product_visibility_search_out_of_stock'
+             limit 1
+          ), '')), ''), 'offer')) = 'offer'
+          then 'all'
+        else case lower(coalesce(
+          nullif(btrim(coalesce((
+            select setting.value
+              from public.website_settings setting
+             where setting.tenant_id = p_tenant_id
+               and setting.key = 'product_visibility_stock_policy'
+             limit 1
+          ), '')), ''),
+          case when p_only_in_stock then 'available_only' else 'all' end
+        ))
+          when 'all' then 'all'
+          when 'both' then 'all'
+          when 'out_of_stock_only' then 'out_of_stock_only'
+          when 'out_of_stock' then 'out_of_stock_only'
+          when 'sin_stock' then 'out_of_stock_only'
+          else 'available_only'
+        end
+      end as stock_policy
+    ), raw_rows as (
+      select raw.*
+        from public.get_public_products_without_inventory_reservations(
+          p_tenant_id,
+          p_category_ids,
+          p_product_ids,
+          p_sku,
+          p_search_term,
+          p_product_type,
+          false,
+          p_sort_by,
+          2147483647,
+          0
+        ) with ordinality as raw
+    ), candidate as (
+      -- `is_set` and `is_service` come with each row of the listing
+      -- (20261204060000). Reading them here again was a pass over every
+      -- product of the store on each call, even to list one.
+      select r.id,
+             r.tenant_id,
+             r.stock_quantity,
+             r.inventory_qty,
+             r.is_set,
+             r.is_service
+        from raw_rows r
+       where r.product_type is distinct from 'service'
+         and coalesce(r.track_stock, true)
+    ), reserved as (
+      -- Aggregated once for the whole tenant, then joined. Covers both the
+      -- products themselves and the components of any set among them.
+      select reservation.product_id,
+             sum(reservation.quantity)::integer as quantity
+        from public.online_order_inventory_reservations reservation
+       where reservation.tenant_id = p_tenant_id
+         and reservation.state = 'active'
+         and reservation.expires_at > clock_timestamp()
+       group by reservation.product_id
+    ), simple_availability as (
+      select candidate.id,
+             greatest(
+               coalesce(candidate.stock_quantity, candidate.inventory_qty, 0)
+                 - coalesce(reserved.quantity, 0),
+               0
+             ) as available_quantity
+        from candidate
+        left join reserved on reserved.product_id = candidate.id
+       where not candidate.is_set
+         and not candidate.is_service
+    ), set_availability as (
+      -- A set is limited by its scarcest component. An inner join means a set
+      -- with no components produces no row here and resolves to zero below,
+      -- which is what the per-row function returned for that case.
+      select candidate.id,
+             min(greatest(floor(
+               (
+                 coalesce(component.stock_quantity, component.inventory_qty, 0)
+                 - coalesce(component_reserved.quantity, 0)
+               )::numeric / set_component.quantity_in_set
+             ), 0))::integer as available_quantity
+        from candidate
+        join public.product_set_components set_component
+          on set_component.tenant_id = candidate.tenant_id
+         and set_component.set_product_id = candidate.id
+        join public.products component
+          on component.id = set_component.component_product_id
+         and component.tenant_id = set_component.tenant_id
+        left join reserved component_reserved
+          on component_reserved.product_id = component.id
+       where candidate.is_set
+         and not candidate.is_service
+       group by candidate.id
+    ), availability as (
+      select id, available_quantity from simple_availability
+      union all
+      select id, available_quantity from set_availability
+    ), base_rows as (
+      select r.*,
+             case
+               when r.product_type = 'service'
+                 or not coalesce(r.track_stock, true)
+                 or coalesce(service_like.is_service, false)
+                 then greatest(coalesce(r.stock_quantity, r.inventory_qty, 0), 0)
+               else coalesce(availability.available_quantity, 0)
+             end as available_quantity
+        from raw_rows r
+        left join availability on availability.id = r.id
+        left join candidate service_like on service_like.id = r.id
+    ), filtered as (
+      select base.*
+        from base_rows base
+        cross join policy
+       where policy.stock_policy = 'all'
+          or base.product_type = 'service'
+          -- Un producto de venta que no controla stock pasa como antes; un
+          -- consumible del taller (que tampoco lleva) ya no llega hasta aquí:
+          -- lo saca la regla única en la lectura interna.
+          or not coalesce(base.track_stock, true)
+          or (
+            policy.stock_policy = 'available_only'
+            and base.available_quantity > 0
+          )
+          or (
+            policy.stock_policy = 'out_of_stock_only'
+            and base.available_quantity <= 0
+          )
+    ), paged as (
+      select filtered.*,
+             count(*) over() as filtered_total
+        from filtered
+       order by filtered.ordinality
+       limit greatest(coalesce(p_limit, 20), 0)
+       offset greatest(coalesce(p_offset, 0), 0)
+    )
+    select
+      paged.id,
+      paged.tenant_id,
+      paged.name,
+      paged.sku,
+      paged.barcode,
+      paged.price,
+      paged.cost,
+      case
+        when paged.product_type = 'service'
+          or not coalesce(paged.track_stock, true)
+          then paged.inventory_qty
+        else paged.available_quantity
+      end as inventory_qty,
+      case
+        when paged.product_type = 'service'
+          or not coalesce(paged.track_stock, true)
+          then paged.stock_quantity
+        else paged.available_quantity
+      end as stock_quantity,
+      paged.image_url,
+      paged.image_url_optimized,
+      paged.image_urls,
+      paged.description,
+      paged.website_description,
+      paged.category,
+      paged.category_id,
+      paged.category_name,
+      paged.brand_id,
+      paged.brand,
+      paged.model,
+      paged.manufacturer,
+      paged.manufacturer_sku,
+      paged.gtin,
+      paged.product_type,
+      paged.track_stock,
+      paged.is_active,
+      paged.is_published,
+      paged.show_on_website,
+      paged.created_at,
+      paged.updated_at,
+      paged.filtered_total as total_count
+    from paged
+    order by paged.ordinality;
+end;
+$function$;
+
+commit;

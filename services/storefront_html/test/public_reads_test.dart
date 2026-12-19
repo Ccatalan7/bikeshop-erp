@@ -279,9 +279,17 @@ void main() {
       } else if (name == 'get_public_product_page_v2') {
         answer = {
           'product': row('1', more: ['b']),
-          'related': [row('2', more: ['b'])],
-          'fits': {'kind': 'tubes', 'items': [row('3')]},
-          'model': {'id': 'm', 'variants': [row('1'), row('4')]},
+          'related': [
+            row('2', more: ['b']),
+          ],
+          'fits': {
+            'kind': 'tubes',
+            'items': [row('3')],
+          },
+          'model': {
+            'id': 'm',
+            'variants': [row('1'), row('4')],
+          },
         };
       } else if (name == 'get_public_image_thumbnails_v1') {
         asked.add(body['p_urls'] as List<Object?>);
@@ -307,6 +315,90 @@ void main() {
         'https://cdn.example/$name.jpg',
     ]);
     expect((read.page!['thumbnails'] as List).single['source_width'], 9);
+  });
+
+  // Since 20261219043000 the page's own answer brings how each product is
+  // offered without stock and the copies of its photos: the second trip to
+  // the database (~27 ms of every visit) is gone.
+  test("a product's page that brings its offers and copies asks for nothing "
+      'else', () async {
+    const pageId = '11111111-1111-4111-8111-111111111111';
+    const relatedId = '22222222-2222-4222-8222-222222222222';
+    const variantId = '33333333-3333-4333-8333-333333333333';
+    final asked = <String>[];
+    Map<String, Object?> row(String id, String photo) => {
+      'id': id,
+      'name': 'Producto',
+      'product_type': 'product',
+      'image_url': ' https://cdn.example/$photo.jpg ',
+    };
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      final name = request.uri.pathSegments.last;
+      await utf8.decodeStream(request);
+      asked.add(name);
+      final answer = switch (name) {
+        'get_public_storefront_shell_if_changed_v1' => {
+          'stamp': 'a',
+          'shell': <String, Object?>{},
+        },
+        'get_public_product_page_v2' => {
+          'product': row(pageId, 'a'),
+          'related': [row(relatedId, 'b')],
+          'model': {
+            'id': 'm',
+            'variants': [row(pageId, 'a'), row(variantId, 'c')],
+          },
+          'sold_out_offers': {
+            pageId: {'mode': 'quote'},
+            variantId: {
+              'mode': 'on_order',
+              'leadDaysMin': 3,
+              'leadDaysMax': 5,
+              'maxQuantity': 2,
+            },
+          },
+          // `b.jpg` has no copy yet: it is missing, and not asked for.
+          'photo_copies': [
+            {'source_url': 'https://cdn.example/a.jpg', 'source_width': 9},
+            {'source_url': 'https://cdn.example/c.jpg', 'source_width': 7},
+          ],
+        },
+        _ => const <Object?>[],
+      };
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(answer));
+      await request.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+    final reads = SupabasePublicReads(
+      StorefrontConfig(
+        supabaseUrl: 'http://127.0.0.1:${server.port}',
+        publishableKey: 'test',
+      ),
+    );
+
+    final page = (await reads.productPage(sku: 'x')).page!;
+
+    expect((page['product'] as Map)['sold_out_offer'], 'quote');
+    final related = (page['related'] as List).single as Map;
+    expect(related.containsKey('sold_out_offer'), isFalse);
+    final variants = (page['model'] as Map)['variants'] as List;
+    expect((variants.last as Map)['on_order'], {
+      'leadDaysMin': 3,
+      'leadDaysMax': 5,
+      'maxQuantity': 2,
+    });
+    expect(
+      [
+        for (final copy in page['thumbnails'] as List)
+          (copy as Map)['source_width'],
+      ],
+      [9, 7],
+    );
+    expect(asked, isNot(contains('get_public_sold_out_offers_v1')));
+    expect(asked, isNot(contains('get_public_image_thumbnails_v1')));
   });
 
   // A page is kept while the database's stamp stands (`PageCopies`,
@@ -769,91 +861,88 @@ void main() {
   // read it, of a category when the tab names one; a shuffled block reads
   // twice what it shows of «Lo más visto», for the browser to choose from,
   // and «Recién llegados» keeps its order.
-  test(
-    'the tabs of a products block read the showcase in their order, twice '
-    'what they show when shuffled, with their category',
-    () async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(() => server.close(force: true));
-      final asked = <String, List<Map<String, dynamic>>>{};
-      server.listen((request) async {
-        final name = request.uri.pathSegments.last;
-        final text = await utf8.decodeStream(request);
-        if (text.isNotEmpty && text.startsWith('{')) {
-          (asked[name] ??= []).add(
-            Map<String, dynamic>.from(jsonDecode(text) as Map),
-          );
-        }
-        Object? body;
-        switch (name) {
-          case 'get_public_storefront_shell_if_changed_v1':
-            body = {'stamp': 'a', 'shell': <String, Object?>{}};
-          case 'website_pages':
-            body = [
-              {
-                'id': 'home',
-                'slug': 'inicio',
-                'is_published': true,
-                'website_blocks': [
-                  {
-                    'id': 'v',
-                    'block_type': 'products',
-                    'order_index': 0,
-                    'is_visible': true,
-                    'block_data': {
-                      'maxProducts': 6,
-                      'rotate': true,
-                      'tabs': [
-                        {
-                          'id': 'bicis',
-                          'productSource': 'trending',
-                          'categoryId': 'cat-bici',
-                        },
-                        {'id': 'nuevo', 'productSource': 'newest'},
-                      ],
-                    },
+  test('the tabs of a products block read the showcase in their order, twice '
+      'what they show when shuffled, with their category', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final asked = <String, List<Map<String, dynamic>>>{};
+    server.listen((request) async {
+      final name = request.uri.pathSegments.last;
+      final text = await utf8.decodeStream(request);
+      if (text.isNotEmpty && text.startsWith('{')) {
+        (asked[name] ??= []).add(
+          Map<String, dynamic>.from(jsonDecode(text) as Map),
+        );
+      }
+      Object? body;
+      switch (name) {
+        case 'get_public_storefront_shell_if_changed_v1':
+          body = {'stamp': 'a', 'shell': <String, Object?>{}};
+        case 'website_pages':
+          body = [
+            {
+              'id': 'home',
+              'slug': 'inicio',
+              'is_published': true,
+              'website_blocks': [
+                {
+                  'id': 'v',
+                  'block_type': 'products',
+                  'order_index': 0,
+                  'is_visible': true,
+                  'block_data': {
+                    'maxProducts': 6,
+                    'rotate': true,
+                    'tabs': [
+                      {
+                        'id': 'bicis',
+                        'productSource': 'trending',
+                        'categoryId': 'cat-bici',
+                      },
+                      {'id': 'nuevo', 'productSource': 'newest'},
+                    ],
                   },
-                ],
-              },
-            ];
-          case 'get_public_showcase_products_v1':
-            final order = asked[name]!.last['p_order'];
-            body = [
-              order == 'trending'
-                  ? {'id': 'p1', 'name': 'Bici', 'sku': 'B1', 'price': 149990}
-                  : {'id': 'p2', 'name': 'Casco', 'sku': 'C1', 'price': 39990},
-            ];
-          default:
-            body = <Object?>[];
-        }
-        request.response
-          ..headers.contentType = ContentType.json
-          ..write(jsonEncode(body));
-        await request.response.close();
-      });
-      final reads = SupabasePublicReads(
-        StorefrontConfig(
-          supabaseUrl: 'http://127.0.0.1:${server.port}',
-          publishableKey: 'test',
-        ),
-      );
-      final home = await reads.homePage(pagePicks);
-      expect(
-        asked['get_public_showcase_products_v1'],
-        unorderedEquals([
-          {
-            'p_tenant_id': isA<String>(),
-            'p_order': 'trending',
-            'p_category_ids': ['cat-bici'],
-            'p_limit': 12,
-          },
-          {'p_tenant_id': isA<String>(), 'p_order': 'newest', 'p_limit': 6},
-        ]),
-      );
-      expect(home.lists['trending:cat-bici:12'], ['p1']);
-      expect(home.lists['newest::6'], ['p2']);
-    },
-  );
+                },
+              ],
+            },
+          ];
+        case 'get_public_showcase_products_v1':
+          final order = asked[name]!.last['p_order'];
+          body = [
+            order == 'trending'
+                ? {'id': 'p1', 'name': 'Bici', 'sku': 'B1', 'price': 149990}
+                : {'id': 'p2', 'name': 'Casco', 'sku': 'C1', 'price': 39990},
+          ];
+        default:
+          body = <Object?>[];
+      }
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(body));
+      await request.response.close();
+    });
+    final reads = SupabasePublicReads(
+      StorefrontConfig(
+        supabaseUrl: 'http://127.0.0.1:${server.port}',
+        publishableKey: 'test',
+      ),
+    );
+    final home = await reads.homePage(pagePicks);
+    expect(
+      asked['get_public_showcase_products_v1'],
+      unorderedEquals([
+        {
+          'p_tenant_id': isA<String>(),
+          'p_order': 'trending',
+          'p_category_ids': ['cat-bici'],
+          'p_limit': 12,
+        },
+        {'p_tenant_id': isA<String>(), 'p_order': 'newest', 'p_limit': 6},
+      ]),
+    );
+    expect(home.lists['trending:cat-bici:12'], ['p1']);
+    expect(home.lists['newest::6'], ['p2']);
+  });
 
   // How a product is offered without stock (20261103070000): one read for
   // the page and its related cards, or a listing, in stock too (the quote

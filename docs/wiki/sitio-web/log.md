@@ -4,6 +4,9 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-19 — corrección — [rendimiento](paginas/rendimiento.md#trampas): la ficha de producto guarda sus planes
+  (35,1 → 13,6 ms en la base) y se lee en un viaje; quién pide las fichas, contado por agente: 74 % es el rastreador de
+  Meta `[Prod]` `[Repo]`.
 - 2026-12-17 — corrección — [portal](paginas/portal-de-clientes.md#qué-ve-de-un-trabajo-2026-12-17): «Mi cuenta», los dos
   PDF y los correos dejan de mostrar las notas del taller; los trabajos y las bicicletas llegan por su función, con los
   nombres de los papeles `[Repo]`.
