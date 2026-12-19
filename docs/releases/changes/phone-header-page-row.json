@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "phone-header-page-row",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "En el teléfono, el título y los botones de cada página se ven completos",
+  "summary": "Antes «Nuevo» quedaba encima del menú en Trabajos, el título se cortaba y el buscador de Clientes, Marcas y Bicicletas casi no se veía. Ahora van en su propia línea, debajo de los accesos de siempre.",
+  "items": [
+    "En Trabajos puedes tocar el menú y «Nuevo» sin que uno tape al otro.",
+    "El buscador ocupa el ancho de la pantalla y lees lo que escribes.",
+    "Los títulos largos, como «Conciliación bancaria», se leen enteros."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "e079d67bce4cb2bd0ca6ace4d467230ecda25fb6b88ce09c453bed552596f023"
+    },
+    {
+      "path": "test/widgets/main_layout_compact_actions_test.dart",
+      "sha256": "6b8c20873bb2e4620f1f5b35593151c3518488ec133479aec16ea5adec146c84"
+    }
+  ]
+}

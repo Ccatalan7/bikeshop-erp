@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,10 +13,13 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/themes/workspace_chrome_theme.dart';
 import 'package:vinabike_erp/shared/widgets/main_layout.dart';
 
+import '../support/real_fonts.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    await loadRealFonts();
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'http://127.0.0.1:54321',
@@ -95,4 +99,198 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // Los cinco accesos fijos y lo de la página no caben en la misma línea de un
+  // teléfono: «Nuevo» se dibujaba encima del menú y el buscador quedaba en 68 px.
+  // Con letra de verdad, que es la que decide si el título cabe.
+  for (final width in const [360.0, 384.0, 412.0]) {
+    for (final scale in const [1.0, 1.3]) {
+      testWidgets('nada se pisa en ${width.toInt()} px con letra $scale',
+          (tester) async {
+        await _pump(
+          tester,
+          width: width,
+          scale: scale,
+          header: MainLayoutCompactHeader(
+            title: 'Trabajos',
+            contextLine: 'Activos · 42 · 3 vencidos',
+            actions: [
+              TextButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nuevo'),
+              ),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.manage_search_rounded),
+              ),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.more_vert),
+              ),
+            ],
+          ),
+        );
+
+        final title = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text('Trabajos'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(title.didExceedMaxLines, isFalse);
+        expect(title.size.width, greaterThan(40));
+
+        final pieces = {
+          'menú': find.byKey(const ValueKey('main-layout-mobile-menu')),
+          'título': find.text('Trabajos'),
+          'buscar': find.byKey(const ValueKey('main-layout-mobile-search')),
+          'avisos':
+              find.byKey(const ValueKey('main-layout-mobile-notifications')),
+          'mensajes': find.byKey(const ValueKey('main-layout-mobile-messages')),
+          'tareas': find.byKey(const ValueKey('main-layout-mobile-workspaces')),
+          'contexto': find.text('Activos · 42 · 3 vencidos'),
+          'nuevo': find.ancestor(
+            of: find.text('Nuevo'),
+            matching: find.byWidgetPredicate((w) => w is TextButton),
+          ),
+          'más': find.widgetWithIcon(IconButton, Icons.more_vert),
+        }.map((name, finder) => MapEntry(name, tester.getRect(finder)));
+        final screen = Offset.zero & Size(width, 900);
+        for (final a in pieces.entries) {
+          expect(screen.contains(a.value.topLeft), isTrue, reason: a.key);
+          expect(a.value.right, lessThanOrEqualTo(width), reason: a.key);
+          for (final b in pieces.entries) {
+            if (a.key == b.key) continue;
+            expect(a.value.deflate(.5).overlaps(b.value), isFalse,
+                reason: '${a.key} encima de ${b.key}');
+          }
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('en un teléfono el buscador toma el ancho de la pantalla',
+      (tester) async {
+    final controller = TextEditingController(text: 'horquilla');
+    addTearDown(controller.dispose);
+    await _pump(
+      tester,
+      width: 412,
+      header: MainLayoutCompactHeader(
+        title: 'Clientes',
+        contextLine: '1.204',
+        search: MainLayoutCompactSearch(
+          controller: controller,
+          onChanged: (_) {},
+          onClear: () {},
+        ),
+        actions: [
+          IconButton(onPressed: () {}, icon: const Icon(Icons.close_rounded)),
+        ],
+      ),
+    );
+
+    expect(tester.getSize(find.byType(TextField)).width, greaterThan(320));
+    expect(find.text('Clientes'), findsOneWidget);
+    expect(find.text('1.204'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('desde la tableta lo de la página sigue en la barra',
+      (tester) async {
+    await _pump(
+      tester,
+      width: 720,
+      header: MainLayoutCompactHeader(
+        title: 'Marcas',
+        actions: [
+          IconButton(onPressed: () {}, icon: const Icon(Icons.close_rounded)),
+        ],
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('main-layout-compact-page-row')),
+        findsNothing);
+    expect(
+      tester.getCenter(find.byIcon(Icons.close_rounded)).dy,
+      tester.getCenter(find.byIcon(Icons.menu)).dy,
+    );
+  });
+
+  testWidgets('sin nada propio, el teléfono no gasta otra línea',
+      (tester) async {
+    await _pump(
+      tester,
+      width: 412,
+      header: const MainLayoutCompactHeader(title: 'Caja', contextLine: 'Hoy'),
+    );
+
+    expect(find.byKey(const ValueKey('main-layout-compact-page-row')),
+        findsNothing);
+    expect(find.text('Hoy'), findsOneWidget);
+  });
+
+  testWidgets('un título largo baja entero en vez de cortarse', (tester) async {
+    await _pump(
+      tester,
+      width: 412,
+      header: const MainLayoutCompactHeader(title: 'Conciliación bancaria'),
+    );
+
+    expect(find.byKey(const ValueKey('main-layout-compact-page-row')),
+        findsOneWidget);
+    final title = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Conciliación bancaria'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(title.didExceedMaxLines, isFalse);
+  });
+}
+
+Future<void> _pump(
+  WidgetTester tester, {
+  required double width,
+  required MainLayoutCompactHeader header,
+  double scale = 1,
+}) async {
+  final navigation = NavigationService();
+  final workspaces = WorkspaceManager(sessionIdentity: 'compact-$width-$scale');
+  final appearance = AppearanceService();
+  final chat = ChatProvider();
+  addTearDown(navigation.dispose);
+  addTearDown(workspaces.dispose);
+  addTearDown(appearance.dispose);
+  addTearDown(chat.dispose);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, 900);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<NavigationService>.value(value: navigation),
+        ChangeNotifierProvider<WorkspaceManager>.value(value: workspaces),
+        ChangeNotifierProvider<AppearanceService>.value(value: appearance),
+        ChangeNotifierProvider<ChatProvider>.value(value: chat),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.resolve(
+          preset: AppearancePresets.all.first,
+          brightness: Brightness.light,
+        ),
+        home: MainLayout(
+          title: header.title,
+          compactHeader: header,
+          body: const SizedBox.expand(),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

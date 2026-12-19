@@ -340,8 +340,9 @@ void main() {
     }
   });
 
-  test('compact search replaces the app bar title without adding a body row',
-      () {
+  // El ancho que le queda al buscador se mide dibujado, en
+  // `main_layout_compact_actions_test.dart`.
+  test('compact search stays inside the same app bar, without a body row', () {
     final compactHeaderContract = _section(
       mainLayout,
       'class MainLayoutCompactHeader',
@@ -356,7 +357,7 @@ void main() {
       contains('final MainLayoutCompactSearch? search;'),
     );
     expect(compactHeaderContract, contains('final List<Widget> actions;'));
-    expect(mainLayout, contains('final search = header?.search;'));
+    expect(mainLayout, contains('_buildCompactSearch(context, chrome)'));
     expect(mainLayout, contains('color: chrome.foreground'));
     expect(mainLayout, contains('fillColor: chrome.raised'));
     expect(

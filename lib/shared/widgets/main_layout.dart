@@ -1650,77 +1650,186 @@ class _MainLayoutState extends State<MainLayout> {
     super.dispose();
   }
 
-  Widget _buildCompactTitle(
+  String get _compactTitle =>
+      widget.compactHeader?.title ?? widget.title ?? 'Viñabike ERP';
+
+  TextStyle? _compactTitleStyle(
+    BuildContext context,
+    WorkspaceChromeStyleData chrome,
+  ) =>
+      Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: chrome.foreground,
+            fontWeight: FontWeight.w700,
+          );
+
+  /// En un teléfono los cinco accesos fijos ocupan más de la mitad de la barra.
+  /// Lo de la página no cabía al lado: el título desaparecía, el buscador
+  /// quedaba en 68 px y «Nuevo» se dibujaba encima del menú (2026-12-19). Va en
+  /// una segunda línea si la página trae algo propio o si su título no cabe; si
+  /// no, la barra sigue siendo una sola. Desde la tableta hay espacio para todo.
+  bool _usesCompactPageRow(
+    BuildContext context,
+    WorkspaceChromeStyleData chrome,
+  ) {
+    final width = ResponsiveViewport.widthOf(context);
+    if (width >= ResponsiveViewport.phoneMaxExclusive) return false;
+    final header = widget.compactHeader;
+    if (header != null &&
+        (header.search != null || header.actions.isNotEmpty)) {
+      return true;
+    }
+    final title = TextPainter(
+      text: TextSpan(
+        text: _compactTitle,
+        style: _compactTitleStyle(context, chrome),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    )..layout();
+    final needed = title.width;
+    title.dispose();
+    return needed > width - _compactLeadingWidth - _CompactShellActions.width;
+  }
+
+  static const double _compactLeadingWidth = 56;
+
+  double _compactPageRowHeight(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(52).clamp(52, 72).toDouble();
+
+  Widget _buildCompactPageRow(
     BuildContext context,
     WorkspaceChromeStyleData chrome,
   ) {
     final header = widget.compactHeader;
-    final search = header?.search;
-    if (search != null) {
-      final textTheme = Theme.of(context).textTheme;
-      final fieldBorder = OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: chrome.edge),
-      );
-      return SizedBox(
-        height: 40,
-        child: TextField(
-          key: search.fieldKey,
-          controller: search.controller,
-          autofocus: search.autofocus,
-          textInputAction: search.textInputAction,
-          cursorColor: chrome.accent,
-          style: textTheme.bodyMedium?.copyWith(
-            color: chrome.foreground,
-            fontWeight: FontWeight.w600,
-          ),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: chrome.raised,
-            hintText: search.hintText,
-            hintStyle: textTheme.bodyMedium?.copyWith(
-              color: chrome.mutedForeground,
+    final actions = header?.actions ?? const <Widget>[];
+    return SizedBox(
+      key: const ValueKey('main-layout-compact-page-row'),
+      height: _compactPageRowHeight(context),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, actions.isEmpty ? 16 : 4, 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: header?.search != null
+                  ? _buildCompactSearch(context, chrome)
+                  : _buildCompactTitle(context, chrome),
             ),
-            prefixIcon: Icon(
-              Icons.search_rounded,
-              size: 19,
-              color: chrome.mutedForeground,
-            ),
-            suffixIcon: search.controller.text.isEmpty || search.onClear == null
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.clear_rounded, size: 18),
-                    color: chrome.foreground,
-                    tooltip: 'Limpiar búsqueda',
-                    onPressed: search.onClear,
+            // La barra sólo tiñe sus propias acciones: aquí se repite.
+            if (actions.isNotEmpty)
+              IconTheme.merge(
+                data: IconThemeData(color: chrome.foreground),
+                child: IconButtonTheme(
+                  data: IconButtonThemeData(
+                    style: IconButton.styleFrom(
+                      foregroundColor: chrome.foreground,
+                    ),
                   ),
-            border: fieldBorder,
-            enabledBorder: fieldBorder,
-            focusedBorder: fieldBorder.copyWith(
-              borderSide: BorderSide(color: chrome.accent, width: 1.5),
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 9,
-            ),
-          ),
-          onChanged: search.onChanged,
+                  child: TextButtonTheme(
+                    data: TextButtonThemeData(
+                      style: TextButton.styleFrom(
+                        foregroundColor: chrome.foreground,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    final contextLine = header?.contextLine?.trim();
-    final title = header?.title ?? widget.title ?? 'Viñabike ERP';
+  /// Lo que va en la primera línea, entre el menú y los accesos.
+  Widget? _buildCompactBarTitle(
+    BuildContext context,
+    WorkspaceChromeStyleData chrome, {
+    required bool pageRow,
+  }) {
+    final searching = widget.compactHeader?.search != null;
+    if (!pageRow) {
+      return searching
+          ? _buildCompactSearch(context, chrome)
+          : _buildCompactTitle(context, chrome);
+    }
+    // Buscando, el campo ocupa la segunda línea y el título queda arriba.
+    return searching ? _buildCompactTitle(context, chrome) : null;
+  }
+
+  Widget _buildCompactSearch(
+    BuildContext context,
+    WorkspaceChromeStyleData chrome,
+  ) {
+    final search = widget.compactHeader!.search!;
+    final textTheme = Theme.of(context).textTheme;
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: chrome.edge),
+    );
+    return SizedBox(
+      height: 40,
+      child: TextField(
+        key: search.fieldKey,
+        controller: search.controller,
+        autofocus: search.autofocus,
+        textInputAction: search.textInputAction,
+        cursorColor: chrome.accent,
+        style: textTheme.bodyMedium?.copyWith(
+          color: chrome.foreground,
+          fontWeight: FontWeight.w600,
+        ),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: chrome.raised,
+          hintText: search.hintText,
+          hintStyle: textTheme.bodyMedium?.copyWith(
+            color: chrome.mutedForeground,
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 19,
+            color: chrome.mutedForeground,
+          ),
+          suffixIcon: search.controller.text.isEmpty || search.onClear == null
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.clear_rounded, size: 18),
+                  color: chrome.foreground,
+                  tooltip: 'Limpiar búsqueda',
+                  onPressed: search.onClear,
+                ),
+          border: fieldBorder,
+          enabledBorder: fieldBorder,
+          focusedBorder: fieldBorder.copyWith(
+            borderSide: BorderSide(color: chrome.accent, width: 1.5),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 9,
+          ),
+        ),
+        onChanged: search.onChanged,
+      ),
+    );
+  }
+
+  Widget _buildCompactTitle(
+    BuildContext context,
+    WorkspaceChromeStyleData chrome,
+  ) {
+    final contextLine = widget.compactHeader?.contextLine?.trim();
+    final title = _compactTitle;
     if (contextLine == null || contextLine.isEmpty) {
       return Text(
         title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: chrome.foreground,
-              fontWeight: FontWeight.w700,
-            ),
+        style: _compactTitleStyle(context, chrome),
       );
     }
 
@@ -1732,10 +1841,7 @@ class _MainLayoutState extends State<MainLayout> {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: chrome.foreground,
-                fontWeight: FontWeight.w700,
-              ),
+          style: _compactTitleStyle(context, chrome),
         ),
         Text(
           contextLine,
@@ -1973,12 +2079,13 @@ class _MainLayoutState extends State<MainLayout> {
             palette: context.watch<AppearanceService>().sidebarPalette,
             brightness: Theme.of(context).brightness,
           );
+      final pageRow = _usesCompactPageRow(context, compactChrome);
       return Scaffold(
         appBar: AppBar(
           key: const ValueKey('main-layout-compact-header'),
           automaticallyImplyLeading: false,
           toolbarHeight: 56,
-          leadingWidth: 56,
+          leadingWidth: _compactLeadingWidth,
           titleSpacing: 0,
           leading: widget.onBackPressed != null
               ? IconButton(
@@ -2008,7 +2115,11 @@ class _MainLayoutState extends State<MainLayout> {
                         ),
                       ),
                     ),
-          title: _buildCompactTitle(context, compactChrome),
+          title: _buildCompactBarTitle(
+            context,
+            compactChrome,
+            pageRow: pageRow,
+          ),
           backgroundColor: compactChrome.canvas,
           foregroundColor: compactChrome.foreground,
           // La barra de estado del sistema toma este mismo navy. Sin esto
@@ -2020,10 +2131,15 @@ class _MainLayoutState extends State<MainLayout> {
           shadowColor: Colors.transparent,
           elevation: 0,
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1.0),
-            child: Container(
-              color: compactChrome.edge,
-              height: 1.0,
+            preferredSize: Size.fromHeight(
+              pageRow ? _compactPageRowHeight(context) + 1 : 1,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (pageRow) _buildCompactPageRow(context, compactChrome),
+                Container(color: compactChrome.edge, height: 1),
+              ],
             ),
           ),
           iconTheme: IconThemeData(
@@ -2036,7 +2152,7 @@ class _MainLayoutState extends State<MainLayout> {
             color: compactChrome.foreground,
           ),
           actions: [
-            ...?widget.compactHeader?.actions,
+            if (!pageRow) ...?widget.compactHeader?.actions,
             _CompactShellActions(
               chrome: compactChrome,
             ),
@@ -2134,6 +2250,9 @@ class _CompactShellActions extends StatelessWidget {
   const _CompactShellActions({
     required this.chrome,
   });
+
+  /// Cinco accesos de 48 y el margen del final.
+  static const double width = 5 * 48 + 4;
 
   final WorkspaceChromeStyleData chrome;
 
