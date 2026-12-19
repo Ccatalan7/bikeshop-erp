@@ -20,10 +20,11 @@ void main() {
     HomeFinanceController controller,
     FakeReports reports,
     List<HomeRangePreference> saved,
+    List<HomeMoneyBasis> savedBases,
     FinancialProjectionRefreshCoordinator coordinator,
   }) build({
-    HomeRangePreference preference = HomeRangePreference.fallback,
-    Object? failPreference,
+    HomePreferences preferences = const HomePreferences(),
+    Future<HomePreferences> Function()? loadPreferences,
     bool failSave = false,
     Object? failMonths,
   }) {
@@ -33,15 +34,17 @@ void main() {
       duplicateWindow: const Duration(milliseconds: 20),
     );
     final saved = <HomeRangePreference>[];
+    final savedBases = <HomeMoneyBasis>[];
     final controller = HomeFinanceController(
       loader: HomeMoneyLoader(reports),
-      loadPreference: () async {
-        if (failPreference != null) throw failPreference;
-        return preference;
-      },
-      savePreference: (p) async {
+      loadPreferences: loadPreferences ?? () async => preferences,
+      saveRange: (range) async {
         if (failSave) throw StateError('sin red');
-        saved.add(p);
+        saved.add(range);
+      },
+      saveBasis: (basis) async {
+        if (failSave) throw StateError('sin red');
+        savedBases.add(basis);
       },
       today: () => today,
       coordinator: coordinator,
@@ -52,6 +55,7 @@ void main() {
       controller: controller,
       reports: reports,
       saved: saved,
+      savedBases: savedBases,
       coordinator: coordinator,
     );
   }
@@ -61,7 +65,9 @@ void main() {
   test('parte en el tramo de la estrella con las cifras del mes en curso',
       () async {
     final h = build(
-      preference: const HomeRangePreference(range: HomeChartRange.year),
+      preferences: const HomePreferences(
+        range: HomeRangePreference(range: HomeChartRange.year),
+      ),
     );
     await h.controller.start();
     await settle();
@@ -83,6 +89,73 @@ void main() {
     expect(h.controller.range, HomeChartRange.six);
     expect(h.controller.points, hasLength(6));
     expect(h.controller.points!.first.from, DateTime(2026, 7));
+  });
+
+  // 2026-12-19: el Inicio nuevo partía en devengado y el de siempre en
+  // efectivo. «Siempre el default fue el efectivo» (dueño).
+  test('sin estrella guardada, parte en efectivo', () async {
+    final h = build();
+    h.reports.cashIncomeBase = 900000.0;
+    await h.controller.start();
+    await settle();
+    expect(h.controller.basis, HomeMoneyBasis.cash);
+    expect(h.controller.favorites.basis, HomeMoneyBasis.cash);
+    expect(h.controller.figures!.income, 900000.0);
+    expect(h.controller.points!.last.income, 900000.0);
+    expect(h.reports.monthsRequests, 1);
+    expect(h.reports.cashMonthsRequests, 1);
+  });
+
+  test('con la estrella en devengado parte ahí, sin mostrar antes el efectivo',
+      () async {
+    final star = Completer<HomePreferences>();
+    final h = build(loadPreferences: () => star.future);
+    h.reports.cashIncomeBase = 900000.0;
+    final shown = <double>{};
+    h.controller.addListener(() {
+      final figures = h.controller.figures;
+      if (figures != null) shown.add(figures.income);
+    });
+    unawaited(h.controller.start());
+    await settle();
+    expect(h.controller.figures, isNull, reason: 'la base aún no se sabe');
+    expect(h.controller.spending, isNull);
+
+    star.complete(const HomePreferences(basis: HomeMoneyBasis.accrual));
+    await settle();
+    expect(h.controller.basis, HomeMoneyBasis.accrual);
+    expect(h.controller.figures!.income, 1000000.0);
+    expect(h.controller.points, hasLength(6));
+    expect(h.controller.spending, isNotNull);
+    expect(shown, {1000000.0});
+  });
+
+  test('si la estrella no se puede leer, seis meses en efectivo', () async {
+    final h = build(loadPreferences: () async => throw StateError('sin red'));
+    await h.controller.start();
+    await settle();
+    expect(h.controller.basis, HomeMoneyBasis.cash);
+    expect(h.controller.range, HomeChartRange.six);
+    expect(h.controller.figures, isNotNull);
+    expect(h.controller.points, hasLength(6));
+  });
+
+  test('lo elegido a mano antes de que llegue la estrella se queda', () async {
+    final star = Completer<HomePreferences>();
+    final h = build(loadPreferences: () => star.future);
+    unawaited(h.controller.start());
+    h.controller.chooseRange(HomeChartRange.week);
+    h.controller.chooseBasis(HomeMoneyBasis.cash);
+    star.complete(const HomePreferences(
+      range: HomeRangePreference(range: HomeChartRange.year),
+      basis: HomeMoneyBasis.accrual,
+    ));
+    await settle();
+    expect(h.controller.range, HomeChartRange.week);
+    expect(h.controller.basis, HomeMoneyBasis.cash);
+    expect(h.controller.points, hasLength(7));
+    expect(h.controller.favorites.range.range, HomeChartRange.year);
+    expect(h.controller.favorites.basis, HomeMoneyBasis.accrual);
   });
 
   test('el tramo cambia el gráfico y no las cifras', () async {
@@ -135,20 +208,34 @@ void main() {
     final h = build();
     await h.controller.start();
     await settle();
-    await h.controller.pin(const HomeRangePreference(range: HomeChartRange.week));
+    await h.controller
+        .pinRange(const HomeRangePreference(range: HomeChartRange.week));
     expect(h.saved.single.range, HomeChartRange.week);
-    expect(h.controller.favorite.range, HomeChartRange.week);
+    expect(h.controller.favorites.range.range, HomeChartRange.week);
+
+    // La base tiene su propia estrella: no cambia la del tramo ni lo que se
+    // está mirando.
+    await h.controller.pinBasis(HomeMoneyBasis.accrual);
+    expect(h.savedBases.single, HomeMoneyBasis.accrual);
+    expect(h.controller.favorites.basis, HomeMoneyBasis.accrual);
+    expect(h.controller.favorites.range.range, HomeChartRange.week);
+    expect(h.controller.basis, HomeMoneyBasis.cash);
 
     final failing = build(failSave: true);
     await failing.controller.start();
     await settle();
     await expectLater(
-      failing.controller.pin(
+      failing.controller.pinRange(
         const HomeRangePreference(range: HomeChartRange.month),
       ),
       throwsStateError,
     );
-    expect(failing.controller.favorite.range, HomeChartRange.six);
+    await expectLater(
+      failing.controller.pinBasis(HomeMoneyBasis.accrual),
+      throwsStateError,
+    );
+    expect(failing.controller.favorites.range.range, HomeChartRange.six);
+    expect(failing.controller.favorites.basis, HomeMoneyBasis.cash);
   });
 
   test('un cambio de plata vuelve a pedir sin borrar lo que se ve', () async {
@@ -200,14 +287,39 @@ void main() {
     expect(h.controller.figures!.income, 7000000.0);
   });
 
-  test('cambiar de base vuelve a pedir todo con la base nueva', () async {
-    final h = build();
+  test('al cambiar de taller mandan las estrellas de ese taller', () async {
+    var star = const HomePreferences(
+      range: HomeRangePreference(range: HomeChartRange.year),
+      basis: HomeMoneyBasis.accrual,
+    );
+    final h = build(loadPreferences: () async => star);
+    await h.coordinator.synchronizeTenant('taller-a');
     await h.controller.start();
     await settle();
-    h.controller.setCash(true);
-    expect(h.controller.points, isNull);
+    expect(h.controller.basis, HomeMoneyBasis.accrual);
+
+    star = const HomePreferences();
+    await h.coordinator.synchronizeTenant('taller-b');
     await settle();
+    expect(h.controller.favorites.range.range, HomeChartRange.six);
+    expect(h.controller.favorites.basis, HomeMoneyBasis.cash);
+    expect(h.controller.range, HomeChartRange.six);
+    expect(h.controller.basis, HomeMoneyBasis.cash);
+    expect(h.controller.points, hasLength(6));
+  });
+
+  test('cambiar de base vuelve a pedir todo con la base nueva', () async {
+    final h = build();
+    h.reports.cashIncomeBase = 900000.0;
+    await h.controller.start();
+    await settle();
+    h.controller.chooseBasis(HomeMoneyBasis.accrual);
+    expect(h.controller.points, isNull);
+    expect(h.controller.figures, isNull);
+    await settle();
+    expect(h.reports.monthsRequests, 2);
     expect(h.reports.cashMonthsRequests, 1);
+    expect(h.controller.figures!.income, 1000000.0);
     expect(h.controller.points, hasLength(6));
     expect(h.controller.spendingFailed, isFalse);
     expect(h.controller.spending!.month, DateTime(2026, 12));

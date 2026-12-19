@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "home-starts-in-cash",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "El Inicio parte en Efectivo, con su estrella",
+  "summary": "Finanzas vuelve a abrir en Efectivo, como siempre. Si alguien prefiere Devengado, lo marca con la estrella y queda así en todos sus equipos.",
+  "items": [
+    "Al abrir el Inicio se ven cobros y pagos; antes abría en Devengado y había que cambiarlo cada vez.",
+    "En el menú de Efectivo y Devengado, la estrella deja una de las dos por defecto, igual que en el tramo del gráfico."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/home/home_finance_controller.dart",
+      "sha256": "0fd4d05197ce6ab8fea13217a072a63edad7f3a421c3da75b23dbf1c64e755de"
+    },
+    {
+      "path": "lib/shared/home/home_range.dart",
+      "sha256": "ec46513c1e9ed8d9d6bfd58ef98fd57c0da5cdfbcff12b5446b63ce64601e27a"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_choices.dart",
+      "sha256": "91c9cfc97551adf766a4bfae993cf457a63029d0cc9ee3d5180e62fa8e00935d"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_finance_view.dart",
+      "sha256": "2af59993c6eb91c03610fc7d5d2710b2754f1d47568b2a675035bb8a4428b054"
+    },
+    {
+      "path": "lib/shared/screens/dashboard_screen.dart",
+      "sha256": "6cfc07bd15eb5fe41133a7df9799240bbc93bd2a9b22b4c13127455dcbd438a5"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "809f4716d321976425e2767831a47e2c3f8b5785bf3035be799b894837b0a2f8"
+    }
+  ]
+}

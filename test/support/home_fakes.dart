@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import 'package:vinabike_erp/modules/accounting/models/dashboard_metrics.dart';
 import 'package:vinabike_erp/modules/accounting/services/financial_reports_service.dart';
@@ -29,6 +30,9 @@ class FakeReports extends FinancialReportsService {
   /// Lo que vende el taller de la prueba: cambia para simular otro taller.
   double incomeBase = 1000000.0;
 
+  /// Lo que cobra, si la prueba distingue las dos bases.
+  double? cashIncomeBase;
+
   /// Si está puesto, la serie de meses espera a que se complete: así una
   /// respuesta llega tarde, después de cambiar de taller.
   Completer<void>? monthsGate;
@@ -41,7 +45,7 @@ class FakeReports extends FinancialReportsService {
     monthsRequests++;
     if (isCashFlow) cashMonthsRequests++;
     if (failMonths != null) throw failMonths!;
-    final income = incomeBase;
+    final income = (isCashFlow ? cashIncomeBase : null) ?? incomeBase;
     final gate = monthsGate;
     if (gate != null) await gate.future;
     return [
@@ -83,7 +87,12 @@ class FakeReports extends FinancialReportsService {
     bool isCashFlow = false,
   }) async {
     if (failMonths != null) throw failMonths!;
-    expenseStarts.add(startDate.isUtc ? startDate.toLocal() : startDate);
+    // En efectivo llega el instante en que el taller parte el mes; en
+    // devengado, la fecha del asiento. Las dos se anotan como el día del taller.
+    final shop = isCashFlow
+        ? tz.TZDateTime.from(startDate, tz.getLocation('America/Santiago'))
+        : startDate;
+    expenseStarts.add(DateTime(shop.year, shop.month, shop.day));
     return [
       PeriodDetailItem(
         id: 'g1',

@@ -165,16 +165,73 @@ class HomeRangePreference {
   int get hashCode => Object.hash(range, from, to);
 }
 
+/// La base contable de Finanzas: lo cobrado y pagado, o lo facturado.
+enum HomeMoneyBasis {
+  cash('cash', 'Efectivo', 'Cobros y pagos'),
+  accrual('accrual', 'Devengado', 'Ventas sin IVA y gastos facturados');
+
+  const HomeMoneyBasis(this.code, this.label, this.description);
+
+  /// Lo que guarda `home_preferences.money_basis`.
+  final String code;
+  final String label;
+  final String description;
+
+  /// La base mientras nadie marque otra con la estrella. El Inicio parte en
+  /// efectivo desde siempre; el del 18-12 partía en devengado y el dueño lo
+  /// devolvió (2026-12-19).
+  static const HomeMoneyBasis fallback = HomeMoneyBasis.cash;
+
+  static HomeMoneyBasis? fromCode(String? code) {
+    for (final basis in values) {
+      if (basis.code == code) return basis;
+    }
+    return null;
+  }
+}
+
+/// Lo que una persona dejó por defecto en su Inicio, cada cosa con su
+/// estrella: el tramo del gráfico y la base contable.
+class HomePreferences {
+  const HomePreferences({
+    this.range = HomeRangePreference.fallback,
+    this.basis = HomeMoneyBasis.fallback,
+  });
+
+  final HomeRangePreference range;
+  final HomeMoneyBasis basis;
+
+  factory HomePreferences.fromJson(Map<String, dynamic> json) =>
+      HomePreferences(
+        range: HomeRangePreference.fromJson(json),
+        basis: HomeMoneyBasis.fromCode(json['moneyBasis']?.toString()) ??
+            HomeMoneyBasis.fallback,
+      );
+
+  HomePreferences copyWith({
+    HomeRangePreference? range,
+    HomeMoneyBasis? basis,
+  }) =>
+      HomePreferences(range: range ?? this.range, basis: basis ?? this.basis);
+}
+
 class HomePreferencesService {
   const HomePreferencesService(this._database);
 
   final DatabaseService _database;
 
-  Future<HomeRangePreference> load() async {
+  Future<HomePreferences> load() async {
     final result = await _database.rpc('home_preferences_v1');
-    if (result is! Map) return HomeRangePreference.fallback;
-    return HomeRangePreference.fromJson(
+    if (result is! Map) return const HomePreferences();
+    return HomePreferences.fromJson(
       result.map((key, value) => MapEntry(key.toString(), value)),
+    );
+  }
+
+  Future<void> saveMoneyBasis(HomeMoneyBasis basis) async {
+    await _database.rpc(
+      'home_money_basis_set_v1',
+      params: {'p_basis': basis.code},
     );
   }
 

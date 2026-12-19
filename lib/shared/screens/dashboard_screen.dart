@@ -134,13 +134,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   HomeFinanceController _financeController() {
-    return _finance ??= HomeFinanceController(
+    final existing = _finance;
+    if (existing != null) return existing;
+    final preferences = HomePreferencesService(context.read<DatabaseService>());
+    return _finance = HomeFinanceController(
       loader: HomeMoneyLoader(context.read<FinancialReportsService>()),
-      loadPreference: () =>
-          HomePreferencesService(context.read<DatabaseService>()).load(),
-      savePreference: (preference) =>
-          HomePreferencesService(context.read<DatabaseService>())
-              .saveChartRange(preference),
+      loadPreferences: preferences.load,
+      saveRange: preferences.saveChartRange,
+      saveBasis: preferences.saveMoneyBasis,
       today: StrategicDashboardService.businessToday,
       coordinator: _coordinator,
     );

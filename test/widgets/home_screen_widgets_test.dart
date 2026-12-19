@@ -18,6 +18,7 @@ import 'package:vinabike_erp/shared/home/home_operations_controller.dart';
 import 'package:vinabike_erp/shared/home/home_range.dart';
 import 'package:vinabike_erp/shared/home/widgets/home_attention_band.dart';
 import 'package:vinabike_erp/shared/home/widgets/home_finance_view.dart';
+import 'package:vinabike_erp/shared/home/widgets/home_money_chart.dart';
 import 'package:vinabike_erp/shared/home/widgets/home_operations_view.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
@@ -181,7 +182,10 @@ void main() {
   });
 
   group('finanzas', () {
-    for (final brightness in Brightness.values) {
+    for (final (brightness, basis) in [
+      for (final brightness in Brightness.values)
+        for (final basis in HomeMoneyBasis.values) (brightness, basis),
+    ]) {
       for (final (layout, width) in [
         (HomeLayout.wide, 1320.0),
         (HomeLayout.wide, 960.0),
@@ -190,15 +194,17 @@ void main() {
         (HomeLayout.phone, 320.0),
       ]) {
         testWidgets(
-            '${layout.name} a ${width.toInt()} px, ${brightness.name}: '
-            'gráfico, cifras del mes y categorías', (tester) async {
+            '${layout.name} a ${width.toInt()} px, ${brightness.name}, '
+            '${basis.label}: gráfico, cifras del mes y categorías',
+            (tester) async {
           final reports = FakeReports();
           final coordinator = FinancialProjectionRefreshCoordinator();
           addTearDown(coordinator.dispose);
           final controller = HomeFinanceController(
             loader: HomeMoneyLoader(reports),
-            loadPreference: () async => HomeRangePreference.fallback,
-            savePreference: (_) async {},
+            loadPreferences: () async => HomePreferences(basis: basis),
+            saveRange: (_) async {},
+            saveBasis: (_) async {},
             today: () => today,
             coordinator: coordinator,
           );
@@ -216,7 +222,11 @@ void main() {
             reports: reports,
           );
           expect(tester.takeException(), isNull);
-          expect(find.text('Ventas sin IVA'), findsWidgets);
+          final labels =
+              HomeMoneyLabels(cash: basis == HomeMoneyBasis.cash);
+          expect(find.text(labels.income), findsWidgets);
+          expect(find.text(labels.expense), findsWidgets);
+          expect(find.text(basis.label), findsOneWidget);
           expect(find.text(r'$1.000.000'), findsOneWidget);
           expect(find.text(r'+$200.000'), findsOneWidget);
           expect(find.text('Arriendo de locales'), findsOneWidget);
@@ -229,8 +239,9 @@ void main() {
       final reports = FakeReports();
       final controller = HomeFinanceController(
         loader: HomeMoneyLoader(reports),
-        loadPreference: () async => HomeRangePreference.fallback,
-        savePreference: (_) async {},
+        loadPreferences: () async => const HomePreferences(),
+        saveRange: (_) async {},
+        saveBasis: (_) async {},
         today: () => today,
       );
       addTearDown(controller.dispose);
@@ -263,8 +274,9 @@ void main() {
       final saved = <HomeRangePreference>[];
       final controller = HomeFinanceController(
         loader: HomeMoneyLoader(reports),
-        loadPreference: () async => HomeRangePreference.fallback,
-        savePreference: (p) async => saved.add(p),
+        loadPreferences: () async => const HomePreferences(),
+        saveRange: (range) async => saved.add(range),
+        saveBasis: (_) async {},
         today: () => today,
       );
       addTearDown(controller.dispose);
@@ -301,6 +313,86 @@ void main() {
     });
   });
 
+  // 2026-12-19, pedido del dueño: la base por defecto se elige «como con una
+  // estrella», igual que el tramo.
+  for (final (layout, width) in [
+    (HomeLayout.wide, 1320.0),
+    (HomeLayout.phone, 320.0),
+  ]) {
+    testWidgets('la base se elige y su estrella se marca, ${layout.name}',
+        (tester) async {
+      final reports = FakeReports();
+      final saved = <HomeMoneyBasis>[];
+      var fail = false;
+      final controller = HomeFinanceController(
+        loader: HomeMoneyLoader(reports),
+        loadPreferences: () async => const HomePreferences(),
+        saveRange: (_) async {},
+        saveBasis: (basis) async {
+          if (fail) throw StateError('sin red');
+          saved.add(basis);
+        },
+        today: () => today,
+      );
+      addTearDown(controller.dispose);
+      await tester.runAsync(controller.start);
+      await pumpAt(
+        tester,
+        width,
+        HomeFinanceView(
+          controller: controller,
+          layout: layout,
+          viewportHeight: 844,
+        ),
+        reports: reports,
+      );
+      final button = find.byWidgetPredicate((w) =>
+          w is Semantics && w.properties.label == 'Base contable · Efectivo');
+      Future<void> open() async {
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      expect(find.text('Base contable'), findsOneWidget);
+      expect(find.text('Por defecto · Efectivo'), findsOneWidget);
+      // Efectivo va primero: es la base de siempre.
+      expect(
+        tester.getTopLeft(find.text('Cobros y pagos').last).dy,
+        lessThan(tester
+            .getTopLeft(find.text('Ventas sin IVA y gastos facturados'))
+            .dy),
+      );
+
+      // La estrella deja la base por defecto y no cambia lo que se mira.
+      await tester.tap(find.byTooltip('Por defecto').last);
+      await tester.pumpAndSettle();
+      expect(saved, [HomeMoneyBasis.accrual]);
+      expect(find.text('Por defecto · Devengado'), findsOneWidget);
+      expect(controller.favorites.basis, HomeMoneyBasis.accrual);
+      expect(controller.basis, HomeMoneyBasis.cash);
+
+      // Sin red vuelve a la de antes y lo dice.
+      fail = true;
+      await tester.tap(find.byTooltip('Por defecto').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Por defecto · Devengado'), findsOneWidget);
+      expect(find.text('No se guardó la base por defecto'), findsOneWidget);
+      expect(controller.favorites.basis, HomeMoneyBasis.accrual);
+
+      // El nombre cambia la base y cierra el menú.
+      await tester.tap(find.text('Ventas sin IVA y gastos facturados'));
+      await tester.runAsync(() => Future<void>.delayed(
+            const Duration(milliseconds: 50),
+          ));
+      await tester.pumpAndSettle();
+      expect(controller.basis, HomeMoneyBasis.accrual);
+      expect(find.text('Base contable'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   // 2026-12-18: la sombra iba en una caja sin fondo y su desenfoque teñía de
   // gris el panel entero. La caja con sombra lleva el fondo de la superficie.
   testWidgets('el panel del tramo es de su superficie, sin velo gris',
@@ -308,8 +400,9 @@ void main() {
     final reports = FakeReports();
     final controller = HomeFinanceController(
       loader: HomeMoneyLoader(reports),
-      loadPreference: () async => HomeRangePreference.fallback,
-      savePreference: (_) async {},
+      loadPreferences: () async => const HomePreferences(),
+      saveRange: (_) async {},
+      saveBasis: (_) async {},
       today: () => today,
     );
     addTearDown(controller.dispose);
@@ -376,8 +469,9 @@ void main() {
         final reports = FakeReports();
         final finance = HomeFinanceController(
           loader: HomeMoneyLoader(reports),
-          loadPreference: () async => HomeRangePreference.fallback,
-          savePreference: (_) async {},
+          loadPreferences: () async => const HomePreferences(),
+          saveRange: (_) async {},
+          saveBasis: (_) async {},
           today: () => today,
         );
         addTearDown(finance.dispose);
@@ -425,6 +519,19 @@ void main() {
             w is Semantics && w.properties.label == 'Tramo · Últimos 6 meses'));
         await tester.pumpAndSettle();
         expect(find.text('Tramo'), findsOneWidget);
+        expect(buttonsWithoutTap(tester), isEmpty);
+
+        // Y del panel de la base, con sus estrellas.
+        await tester.tap(find.byTooltip('Cerrar'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byWidgetPredicate((w) =>
+            w is Semantics &&
+            w.properties.label == 'Base contable · Efectivo'));
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsLabel('Efectivo como base por defecto'),
+          findsOneWidget,
+        );
         expect(buttonsWithoutTap(tester), isEmpty);
         handle.dispose();
       });

@@ -7,7 +7,7 @@ import '../../themes/vinabike_theme_roles.dart';
 import '../home_range.dart';
 import 'home_ui.dart';
 
-/// El botón chico de un selector: «Últimos 6 meses ▾», «Devengado ▾».
+/// El botón chico de un selector: «Últimos 6 meses ▾», «Efectivo ▾».
 class HomeChoiceButton extends StatelessWidget {
   const HomeChoiceButton({
     super.key,
@@ -294,7 +294,7 @@ class _ChoiceRow extends StatelessWidget {
     final ink = selected ? scheme.primary : scheme.onSurface;
     final secondaryText = Text(
       secondary,
-      maxLines: 1,
+      maxLines: inline ? 1 : 2,
       textAlign: inline ? TextAlign.right : TextAlign.left,
       style: theme.textTheme.bodySmall?.copyWith(
         fontSize: inline ? 12 : 13,
@@ -375,42 +375,143 @@ class _ChoiceRow extends StatelessWidget {
   }
 }
 
-/// La base contable: devengado (lo facturado) o efectivo (lo cobrado y
-/// pagado).
-class HomeBasisOptions extends StatelessWidget {
-  const HomeBasisOptions({
-    super.key,
-    required this.cash,
-    required this.onChoose,
+/// La estrella de una opción: la deja por defecto para esa persona, en todos
+/// sus equipos. No cambia lo que se está mirando.
+class _DefaultStar extends StatelessWidget {
+  const _DefaultStar({
+    required this.label,
+    required this.marked,
+    required this.onTap,
   });
 
-  final bool cash;
-  final ValueChanged<bool> onChoose;
+  /// Lo que dice el lector de pantalla: «Efectivo como base por defecto».
+  final String label;
+  final bool marked;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    void choose(bool value) {
-      Navigator.of(context).maybePop();
-      onChoose(value);
-    }
+    return Semantics(
+      button: true,
+      toggled: marked,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: IconButton(
+        onPressed: onTap,
+        tooltip: 'Por defecto',
+        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+        icon: Icon(
+          marked ? Icons.star_rounded : Icons.star_outline_rounded,
+          size: 21,
+          color: marked
+              ? Theme.of(context).colorScheme.primary
+              : VinabikeThemeRoles.of(context).faintForeground,
+        ),
+      ),
+    );
+  }
+}
 
+/// Bajo las opciones, qué quedó con la estrella: «★ Por defecto · Efectivo».
+class _DefaultFoot extends StatelessWidget {
+  const _DefaultFoot({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 2),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.star_rounded, size: 16, color: scheme.primary),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              'Por defecto · $label',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// La base contable, cada una con su estrella.
+class HomeBasisOptions extends StatefulWidget {
+  const HomeBasisOptions({
+    super.key,
+    required this.basis,
+    required this.favorite,
+    required this.onChoose,
+    required this.onPin,
+  });
+
+  final HomeMoneyBasis basis;
+  final HomeMoneyBasis favorite;
+  final ValueChanged<HomeMoneyBasis> onChoose;
+
+  /// Guarda la estrella; si falla, vuelve a la de antes.
+  final Future<void> Function(HomeMoneyBasis basis) onPin;
+
+  @override
+  State<HomeBasisOptions> createState() => _HomeBasisOptionsState();
+}
+
+class _HomeBasisOptionsState extends State<HomeBasisOptions> {
+  late HomeMoneyBasis _favorite = widget.favorite;
+
+  Future<void> _pin(HomeMoneyBasis basis) async {
+    final before = _favorite;
+    if (basis == before) return;
+    setState(() => _favorite = basis);
+    try {
+      await widget.onPin(basis);
+    } catch (_) {
+      if (mounted) setState(() => _favorite = before);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _PanelHead(title: 'Base contable'),
-        _ChoiceRow(
-          title: 'Devengado',
-          secondary: 'Ventas sin IVA y gastos facturados',
-          selected: !cash,
-          onTap: () => choose(false),
-        ),
-        _ChoiceRow(
-          title: 'Efectivo',
-          secondary: 'Cobros y pagos',
-          selected: cash,
-          onTap: () => choose(true),
-        ),
+        for (final basis in HomeMoneyBasis.values)
+          Row(
+            children: [
+              Expanded(
+                child: _ChoiceRow(
+                  title: basis.label,
+                  secondary: basis.description,
+                  selected: widget.basis == basis,
+                  onTap: () {
+                    Navigator.of(context).maybePop();
+                    widget.onChoose(basis);
+                  },
+                ),
+              ),
+              _DefaultStar(
+                label: '${basis.label} como base por defecto',
+                marked: _favorite == basis,
+                onTap: () => unawaited(_pin(basis)),
+              ),
+            ],
+          ),
+        _DefaultFoot(label: _favorite.label),
       ],
     );
   }
@@ -440,9 +541,8 @@ class HomeRangeOptions extends StatefulWidget {
   final void Function(HomeChartRange range, DateTime? from, DateTime? to)
       onChoose;
 
-  /// Guarda la estrella; responde lo que quedó guardado.
-  final Future<HomeRangePreference> Function(HomeRangePreference preference)
-      onPin;
+  /// Guarda la estrella; si falla, vuelve a la de antes.
+  final Future<void> Function(HomeRangePreference preference) onPin;
 
   @override
   State<HomeRangeOptions> createState() => _HomeRangeOptionsState();
@@ -489,8 +589,7 @@ class _HomeRangeOptionsState extends State<HomeRangeOptions> {
     final before = _favorite;
     setState(() => _favorite = preference);
     try {
-      final saved = await widget.onPin(preference);
-      if (mounted) setState(() => _favorite = saved);
+      await widget.onPin(preference);
     } catch (_) {
       if (mounted) setState(() => _favorite = before);
     }
@@ -577,9 +676,6 @@ class _HomeRangeOptionsState extends State<HomeRangeOptions> {
   }
 
   Widget _buildRanges(BuildContext context) {
-    final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
-    final scheme = theme.colorScheme;
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -598,53 +694,14 @@ class _HomeRangeOptionsState extends State<HomeRangeOptions> {
                     onTap: () => _choose(range),
                   ),
                 ),
-                Semantics(
-                  button: true,
-                  toggled: _favorite.range == range,
+                _DefaultStar(
                   label: '${range.label} como tramo por defecto',
-                  excludeSemantics: true,
+                  marked: _favorite.range == range,
                   onTap: () => _star(range),
-                  child: IconButton(
-                    onPressed: () => _star(range),
-                    tooltip: 'Por defecto',
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    icon: Icon(
-                      _favorite.range == range
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 21,
-                      color: _favorite.range == range
-                          ? scheme.primary
-                          : roles.faintForeground,
-                    ),
-                  ),
                 ),
               ],
             ),
-          Container(
-            margin: const EdgeInsets.only(top: 6),
-            padding: const EdgeInsets.fromLTRB(8, 14, 8, 2),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: scheme.outlineVariant)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.star_rounded, size: 16, color: scheme.primary),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Por defecto · ${_favorite.range.label}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _DefaultFoot(label: _favorite.range.label),
         ],
       ),
     );

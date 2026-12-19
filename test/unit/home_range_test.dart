@@ -100,6 +100,26 @@ void main() {
       expect(custom.from, DateTime(2026, 11, 1));
       expect(custom.to, DateTime(2026, 11, 30));
     });
+
+    test('la estrella de la base; sin estrella, efectivo', () {
+      expect(HomePreferences.fromJson(const {}).basis, HomeMoneyBasis.cash);
+      expect(
+        HomePreferences.fromJson(const {'chartRange': 'year'}).basis,
+        HomeMoneyBasis.cash,
+        reason: 'quien sólo marcó el tramo parte en efectivo',
+      );
+      final both = HomePreferences.fromJson(const {
+        'chartRange': 'year',
+        'moneyBasis': 'accrual',
+      });
+      expect(both.range.range, HomeChartRange.year);
+      expect(both.basis, HomeMoneyBasis.accrual);
+      expect(
+        HomePreferences.fromJson(const {'moneyBasis': 'otra'}).basis,
+        HomeMoneyBasis.cash,
+        reason: 'una base que la app no conoce no sirve',
+      );
+    });
   });
 
   group('entregas', () {

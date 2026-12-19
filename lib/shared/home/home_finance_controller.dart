@@ -17,6 +17,9 @@ import 'widgets/home_spending.dart';
 /// que se toque en el gráfico (dueño, 2026-12-18: «quiero saber lo del mes
 /// actual, no quiero saber que del año he gastado 24 millones»).
 ///
+/// El tramo y la base parten en lo que la persona marcó con la estrella en ese
+/// taller; sin estrella, seis meses en efectivo.
+///
 /// Cada lectura lleva su número: una respuesta lenta de un tramo, una base o un
 /// mes anterior no pisa lo que se está mirando. Un cambio de la plata (una
 /// venta, un pago, un gasto) llega por [FinancialProjectionRefreshCoordinator]
@@ -25,22 +28,24 @@ import 'widgets/home_spending.dart';
 class HomeFinanceController extends ChangeNotifier {
   HomeFinanceController({
     required HomeMoneyLoader loader,
-    required Future<HomeRangePreference> Function() loadPreference,
-    required Future<void> Function(HomeRangePreference preference)
-        savePreference,
+    required Future<HomePreferences> Function() loadPreferences,
+    required Future<void> Function(HomeRangePreference range) saveRange,
+    required Future<void> Function(HomeMoneyBasis basis) saveBasis,
     required DateTime Function() today,
     FinancialProjectionRefreshCoordinator? coordinator,
   })  : _loader = loader,
-        _loadPreference = loadPreference,
-        _savePreference = savePreference,
+        _loadPreferences = loadPreferences,
+        _saveRange = saveRange,
+        _saveBasis = saveBasis,
         _today = today {
     final source = coordinator ?? FinancialProjectionRefreshCoordinator.fallback;
     _signals = source.signals.listen(_onProjectionChanged);
   }
 
   final HomeMoneyLoader _loader;
-  final Future<HomeRangePreference> Function() _loadPreference;
-  final Future<void> Function(HomeRangePreference preference) _savePreference;
+  final Future<HomePreferences> Function() _loadPreferences;
+  final Future<void> Function(HomeRangePreference range) _saveRange;
+  final Future<void> Function(HomeMoneyBasis basis) _saveBasis;
   final DateTime Function() _today;
   StreamSubscription<FinancialProjectionRefreshSignal>? _signals;
 
@@ -48,13 +53,23 @@ class HomeFinanceController extends ChangeNotifier {
   bool _started = false;
 
   // Lo que se pidió.
-  bool cash = false;
+  HomeMoneyBasis basis = HomeMoneyBasis.fallback;
   HomeChartRange range = HomeChartRange.fallback;
   DateTime? customFrom;
   DateTime? customTo;
-  HomeRangePreference favorite = HomeRangePreference.fallback;
-  bool preferenceReady = false;
   DateTime? _selectedMonth;
+
+  /// Lo marcado con la estrella.
+  HomePreferences favorites = const HomePreferences();
+  bool preferenceReady = false;
+
+  // Lo elegido a mano antes de que llegue la estrella le gana a la estrella.
+  bool _rangeChosen = false;
+  bool _basisChosen = false;
+
+  // Se cumple cuando la estrella llegó o falló. Los meses y el anillo se piden
+  // a la vez que ella y la esperan antes de mostrarse: su base puede ser otra.
+  Completer<void> _preferenceSettled = Completer<void>();
 
   // Lo que llegó.
   List<HomeMonthTotals>? months;
@@ -71,10 +86,14 @@ class HomeFinanceController extends ChangeNotifier {
   /// La base dijo que esta persona no administra la contabilidad del taller.
   bool accessDenied = false;
 
+  int _preferenceRequest = 0;
   int _monthsRequest = 0;
   int _pointsRequest = 0;
   int _spendingRequest = 0;
   Timer? _spendingDebounce;
+
+  /// Lo cobrado y pagado, en vez de lo facturado.
+  bool get cash => basis == HomeMoneyBasis.cash;
 
   DateTime get today {
     final now = _today();
@@ -121,33 +140,65 @@ class HomeFinanceController extends ChangeNotifier {
     return math.min(120, math.max(12, HomeMoneyLoader.monthsSince(oldest, today)));
   }
 
-  /// Primera lectura: el tramo de la estrella, los meses y el anillo del mes, a
-  /// la vez. Sólo el tramo espera a la estrella.
   Future<void> start() async {
     if (_started) return;
     _started = true;
+    await _begin();
+  }
+
+  /// Primera lectura de un taller: las estrellas, los meses y el anillo del
+  /// mes, a la vez. Los meses y el anillo salen con la base de siempre; si la
+  /// estrella dice la otra, se piden de nuevo y los primeros no se muestran.
+  Future<void> _begin() async {
+    final request = ++_preferenceRequest;
+    _releasePreference();
+    final settled = _preferenceSettled = Completer<void>();
+    preferenceReady = false;
+    _rangeChosen = false;
+    _basisChosen = false;
+    favorites = const HomePreferences();
+    range = favorites.range.range;
+    customFrom = null;
+    customTo = null;
+    basis = favorites.basis;
     unawaited(_loadMonths());
     unawaited(_loadSpending());
+    HomePreferences? loaded;
     try {
-      final preference = await _loadPreference();
-      if (_disposed) return;
-      favorite = preference;
-      range = preference.range;
-      if (preference.range == HomeChartRange.custom) {
-        customFrom = preference.from;
-        customTo = preference.to;
-      }
+      loaded = await _loadPreferences();
     } catch (error) {
+      if (_disposed || request != _preferenceRequest) return;
       if (_isDenied(error)) {
         _deny();
+        settled.complete();
         return;
       }
-      debugPrint('Home range preference failed: $error');
+      debugPrint('Home preferences failed: $error');
     }
-    if (_disposed) return;
+    if (_disposed || request != _preferenceRequest) return;
+    if (loaded != null) {
+      favorites = loaded;
+      if (!_rangeChosen) {
+        range = loaded.range.range;
+        if (range == HomeChartRange.custom) {
+          customFrom = loaded.range.from;
+          customTo = loaded.range.to;
+        }
+      }
+      if (!_basisChosen && loaded.basis != basis) {
+        basis = loaded.basis;
+        unawaited(_loadMonths());
+        unawaited(_loadSpending());
+      }
+    }
     preferenceReady = true;
+    settled.complete();
     _notify();
     await _loadPoints();
+  }
+
+  void _releasePreference() {
+    if (!_preferenceSettled.isCompleted) _preferenceSettled.complete();
   }
 
   /// Todo de nuevo, sin borrar lo que se ve.
@@ -161,6 +212,7 @@ class HomeFinanceController extends ChangeNotifier {
   }
 
   void chooseRange(HomeChartRange next, {DateTime? from, DateTime? to}) {
+    _rangeChosen = true;
     range = next;
     if (next == HomeChartRange.custom) {
       customFrom = from;
@@ -171,24 +223,38 @@ class HomeFinanceController extends ChangeNotifier {
     unawaited(_loadPoints());
   }
 
-  /// Deja [preference] por defecto para esta persona y responde lo que quedó.
-  Future<HomeRangePreference> pin(HomeRangePreference preference) async {
-    final before = favorite;
-    favorite = preference;
+  /// Deja [next] como tramo por defecto de esta persona.
+  Future<void> pinRange(HomeRangePreference next) async {
+    final before = favorites.range;
+    favorites = favorites.copyWith(range: next);
     _notify();
     try {
-      await _savePreference(preference);
-      return preference;
+      await _saveRange(next);
     } catch (error) {
-      favorite = before;
+      favorites = favorites.copyWith(range: before);
       _notify();
       rethrow;
     }
   }
 
-  void setCash(bool value) {
-    if (cash == value) return;
-    cash = value;
+  /// Deja [next] como base por defecto de esta persona.
+  Future<void> pinBasis(HomeMoneyBasis next) async {
+    final before = favorites.basis;
+    favorites = favorites.copyWith(basis: next);
+    _notify();
+    try {
+      await _saveBasis(next);
+    } catch (error) {
+      favorites = favorites.copyWith(basis: before);
+      _notify();
+      rethrow;
+    }
+  }
+
+  void chooseBasis(HomeMoneyBasis next) {
+    _basisChosen = true;
+    if (basis == next) return;
+    basis = next;
     months = null;
     points = null;
     spending = null;
@@ -227,6 +293,7 @@ class HomeFinanceController extends ChangeNotifier {
         cash: asked.cash,
         today: today,
       );
+      if (!_preferenceSettled.isCompleted) await _preferenceSettled.future;
       if (_disposed || request != _monthsRequest || asked.cash != cash) return;
       months = loaded;
       loadingMonths = false;
@@ -300,6 +367,7 @@ class HomeFinanceController extends ChangeNotifier {
         cash: askedCash,
         today: today,
       );
+      if (!_preferenceSettled.isCompleted) await _preferenceSettled.future;
       if (_disposed || request != _spendingRequest) return;
       spending = HomeSpending.of(askedMonth, items, cash: askedCash);
       loadingSpending = false;
@@ -323,6 +391,9 @@ class HomeFinanceController extends ChangeNotifier {
       spending = null;
       accessDenied = false;
       _notify();
+      // Las estrellas son de la persona en cada taller.
+      unawaited(_begin());
+      return;
     }
     unawaited(refresh());
   }
@@ -345,6 +416,7 @@ class HomeFinanceController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _releasePreference();
     _spendingDebounce?.cancel();
     unawaited(_signals?.cancel());
     _signals = null;

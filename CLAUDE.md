@@ -106,6 +106,11 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
     dueño y lo hereda todo el ERP, no se copia suelto;
   - accesibilidad: contraste legible, foco visible, objetivo táctil de 48 en
     pantallas táctiles, el estado nunca sólo por color, movimiento reducido;
+  - lo que una pantalla trae puesto al abrir (base contable, orden, filtro): al
+    rehacerla se anota de la vieja y lleva su prueba. El lienzo dibuja un
+    estado cualquiera y no pide cambiarlo: el Inicio nuevo partía en Devengado
+    porque así estaba dibujado (dueño, 2026-12-19: «siempre el default fue el
+    efectivo»);
   - corrección: una búsqueda muestra lo que hay en el servidor, no un adelanto
     en memoria; un comando no se manda dos veces; un error recuperable no
     borra lo escrito; una línea no se funde con otra sin que la persona lo

@@ -15,9 +15,9 @@ import 'home_ui.dart';
 /// Cómo se acomoda el Inicio según el ancho que tiene.
 enum HomeLayout { wide, medium, phone }
 
-/// Los dos selectores de Finanzas: el tramo (con su estrella) y la base
-/// contable. Van arriba a la derecha de la tarjeta del gráfico, que es lo que
-/// cambian; en el teléfono, más chicos.
+/// Los dos selectores de Finanzas, cada uno con su estrella: el tramo y la
+/// base contable. Van arriba a la derecha de la tarjeta del gráfico, que es lo
+/// que cambian; en el teléfono, más chicos.
 class HomeFinanceControls extends StatelessWidget {
   const HomeFinanceControls({
     super.key,
@@ -40,7 +40,7 @@ class HomeFinanceControls extends StatelessWidget {
             : range == HomeChartRange.custom
                 ? controller.window.label
                 : range.label;
-        final basis = controller.cash ? 'Efectivo' : 'Devengado';
+        final basis = controller.basis.label;
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -74,23 +74,16 @@ class HomeFinanceControls extends StatelessWidget {
         range: controller.range,
         customFrom: controller.customFrom,
         customTo: controller.customTo,
-        favorite: controller.favorite,
+        favorite: controller.favorites.range,
         today: today,
         firstDate: DateTime(today.year - 3, 1, 1),
         onChoose: (range, from, to) =>
             controller.chooseRange(range, from: from, to: to),
-        onPin: (preference) async {
-          try {
-            return await controller.pin(preference);
-          } catch (_) {
-            if (anchor.mounted) {
-              ScaffoldMessenger.maybeOf(anchor)?.showSnackBar(
-                const SnackBar(content: Text('No se guardó el tramo por defecto')),
-              );
-            }
-            rethrow;
-          }
-        },
+        onPin: (preference) => _pin(
+          anchor,
+          () => controller.pinRange(preference),
+          failed: 'No se guardó el tramo por defecto',
+        ),
       ),
     ));
   }
@@ -100,10 +93,34 @@ class HomeFinanceControls extends StatelessWidget {
       anchorContext: anchor,
       phone: phone,
       builder: (context) => HomeBasisOptions(
-        cash: controller.cash,
-        onChoose: controller.setCash,
+        basis: controller.basis,
+        favorite: controller.favorites.basis,
+        onChoose: controller.chooseBasis,
+        onPin: (basis) => _pin(
+          anchor,
+          () => controller.pinBasis(basis),
+          failed: 'No se guardó la base por defecto',
+        ),
       ),
     ));
+  }
+
+  /// Guarda una estrella; si no se pudo, lo dice y el menú vuelve a la de
+  /// antes.
+  Future<void> _pin(
+    BuildContext anchor,
+    Future<void> Function() save, {
+    required String failed,
+  }) async {
+    try {
+      await save();
+    } catch (_) {
+      if (anchor.mounted) {
+        ScaffoldMessenger.maybeOf(anchor)
+            ?.showSnackBar(SnackBar(content: Text(failed)));
+      }
+      rethrow;
+    }
   }
 }
 

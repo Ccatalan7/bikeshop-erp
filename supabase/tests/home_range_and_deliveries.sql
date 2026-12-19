@@ -1,7 +1,8 @@
--- El tramo por defecto del Inicio y las entregas por día (20261218090000). Datos
--- sintéticos, con rollback.
+-- El tramo por defecto del Inicio y las entregas por día (20261218090000), y la base
+-- contable por defecto (20261219053719). Datos sintéticos, con rollback.
 --   * Cada persona guarda su tramo en su taller; nadie más lo lee.
 --   * Sólo el tramo a elección lleva fechas.
+--   * La base tiene su propia estrella: marcar una no toca la otra.
 --   * Las entregas se cuentan por día del taller, sin trabajos de prueba ni de otro taller.
 begin;
 select no_plan();
@@ -55,12 +56,15 @@ set local session_replication_role = origin;
 
 select ok(has_function_privilege('authenticated', 'public.home_preferences_v1()', 'execute'), 'una sesión lee su Inicio');
 select ok(has_function_privilege('authenticated', 'public.home_chart_range_set_v1(text, date, date)', 'execute'), 'una sesión guarda su tramo');
+select ok(has_function_privilege('authenticated', 'public.home_money_basis_set_v1(text)', 'execute'), 'una sesión guarda su base');
 select ok(has_function_privilege('authenticated', 'public.home_deliveries_v1(date, date)', 'execute'), 'una sesión lee las entregas');
 select ok(not has_function_privilege('anon', 'public.home_chart_range_set_v1(text, date, date)', 'execute'), 'anon no guarda nada');
+select ok(not has_function_privilege('anon', 'public.home_money_basis_set_v1(text)', 'execute'), 'tampoco la base');
 select ok(not has_function_privilege('authenticated', 'public.home_deliveries_internal(uuid, date, date)', 'execute'),
   'la lectura interna no se llama desde afuera');
 select ok(not has_table_privilege('authenticated', 'public.home_preferences', 'select'), 'la tabla no se lee directo');
 select throws_ok($$ select public.home_preferences_v1() $$, '42501', 'home_preferences_forbidden', 'sin sesión no se lee el tramo');
+select throws_ok($$ select public.home_money_basis_set_v1('cash') $$, '42501', 'home_preferences_forbidden', 'sin sesión no se guarda la base');
 select throws_ok($$ select public.home_deliveries_v1(current_date - 1, current_date) $$, '42501', 'home_deliveries_forbidden',
   'sin sesión no se leen las entregas');
 
@@ -86,7 +90,26 @@ select is(public.home_chart_range_set_v1('today')->>'chartRange', 'today', 'y ma
 select pg_temp.entra('191');
 select is(public.home_preferences_v1(), '{"chartRange": "week"}'::jsonb, 'la de la primera sigue igual');
 
--- 3. Entregas por día ---------------------------------------------------------------
+-- 3. La base de cada persona --------------------------------------------------------
+
+select is(public.home_money_basis_set_v1('accrual'), '{"moneyBasis": "accrual"}'::jsonb, 'marca devengado');
+select is(public.home_preferences_v1(), '{"chartRange": "week", "moneyBasis": "accrual"}'::jsonb, 'y su tramo sigue igual');
+select is(public.home_chart_range_set_v1('year')->>'chartRange', 'year', 'marca otro tramo');
+select is(public.home_preferences_v1(), '{"chartRange": "year", "moneyBasis": "accrual"}'::jsonb, 'y su base sigue igual');
+select is(public.home_money_basis_set_v1('cash')->>'moneyBasis', 'cash', 'vuelve a efectivo');
+select is(public.home_preferences_v1(), '{"chartRange": "year", "moneyBasis": "cash"}'::jsonb, 'queda la última');
+select throws_ok($$ select public.home_money_basis_set_v1('devengado') $$, '22023', 'Invalid home money basis', 'una base que no existe');
+select throws_ok($$ select public.home_money_basis_set_v1(null) $$, '22023', 'Invalid home money basis', 'sin base');
+select is(public.home_preferences_v1(), '{"chartRange": "year", "moneyBasis": "cash"}'::jsonb, 'un error no cambia nada');
+
+select pg_temp.entra('192');
+select is(public.home_preferences_v1(), '{"chartRange": "today"}'::jsonb, 'otra persona del mismo taller no ve la base de la primera');
+select pg_temp.entra('193');
+select is(public.home_preferences_v1(), '{}'::jsonb, 'en el otro taller no hay nada guardado');
+select is(public.home_money_basis_set_v1('accrual')->>'moneyBasis', 'accrual', 'quien parte por la base');
+select is(public.home_preferences_v1(), '{"chartRange": "six", "moneyBasis": "accrual"}'::jsonb, 'queda con los seis meses de siempre');
+
+-- 4. Entregas por día ---------------------------------------------------------------
 
 select pg_temp.entra('191');
 select is(jsonb_array_length(public.home_deliveries_v1(pg_temp.hoy() - 6, pg_temp.hoy())), 7, 'un día por fila, los dos extremos incluidos');
