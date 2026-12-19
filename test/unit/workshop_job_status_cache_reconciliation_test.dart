@@ -290,6 +290,30 @@ void main() {
     );
   });
 
+  test('una fila que cambió de estado vuelve a leer su factura', () {
+    final source = File(
+      'lib/modules/bikeshop/pages/pegas_table_page.dart',
+    ).readAsStringSync();
+    final apply = source.substring(
+      source.indexOf('void _applyAuthoritativeJobUpdate('),
+      source.indexOf('void _startLocalOperation() {'),
+    );
+    final read = source.substring(
+      source.indexOf('Future<void> _readInvoiceOf('),
+      source.indexOf('Future<void> _loadJobDetails('),
+    );
+
+    // La factura se crea y se confirma en la base con el estado. La lista de
+    // facturas no se entera y la fila decía «Borrador» (2026-12-19).
+    expect(apply, contains('unawaited(_readInvoiceOf(updatedJob));'));
+    expect(read, contains('fetchInvoice(id, refresh: true)'));
+    expect(
+      source,
+      isNot(contains('job.isPaid ? InvoiceStatus.paid : InvoiceStatus.draft')),
+      reason: 'una factura que no se ha leído no es un borrador',
+    );
+  });
+
   test('the service publishes the receipt row and invalidates only on failure',
       () {
     final source = File(

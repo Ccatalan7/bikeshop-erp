@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "jobs-table-reads-its-new-invoice",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La columna Factura se actualiza al cambiar el estado",
+  "summary": "Al terminar o entregar un trabajo, la tabla seguía mostrando «Borrador» en una factura ya confirmada hasta recargar la página. Ahora la lee apenas cambia el estado.",
+  "items": [
+    "En Trabajos, la factura que nace o se confirma al mover un trabajo muestra su estado real en la misma fila."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "7e86fb1aaba94428f36dc72dfb7b8ffea24c92c7f8e36b95635436b5b6ca91ad"
+    },
+    {
+      "path": "test/unit/workshop_job_status_cache_reconciliation_test.dart",
+      "sha256": "cce013aaac355a71451116b8f59f6b8534d57293813c664b07fabe7299b5f7b7"
+    }
+  ]
+}

@@ -910,6 +910,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       }
     });
     _applyFiltersAndSort();
+    unawaited(_readInvoiceOf(updatedJob));
   }
 
   /// Mark that we're starting a local operation (to suppress unnecessary reloads)
@@ -1686,6 +1687,22 @@ class _PegasTablePageState extends State<PegasTablePage>
     } catch (_) {
       if (throwOnError) rethrow;
       return [];
+    }
+  }
+
+  /// La factura nace, se confirma o se anula con el estado del trabajo. La
+  /// lista de facturas no se entera, y la fila decía «Borrador» de una ya
+  /// confirmada hasta la próxima carga (2026-12-19).
+  Future<void> _readInvoiceOf(MechanicJob job) async {
+    final id = job.invoiceId;
+    if (id == null || id.isEmpty) return;
+    try {
+      final invoice = await _salesService.fetchInvoice(id, refresh: true);
+      if (!mounted || invoice == null) return;
+      setState(() => _invoices = {..._invoices, id: invoice});
+      _applyFiltersAndSort();
+    } catch (error) {
+      debugPrint('[PegasTablePage] invoice of ${job.jobNumber}: $error');
     }
   }
 
@@ -8925,8 +8942,8 @@ class _PegasTablePageState extends State<PegasTablePage>
         }
 
         final invoice = job.invoiceId != null ? _invoices[job.invoiceId] : null;
-        final status = invoice?.status ??
-            (job.isPaid ? InvoiceStatus.paid : InvoiceStatus.draft);
+        final status =
+            invoice?.status ?? (job.isPaid ? InvoiceStatus.paid : null);
 
         // An invoice status is a MEANING, not a colour. Asking the theme for
         // the tone is what makes the chip invert between light and dark
@@ -8944,6 +8961,13 @@ class _PegasTablePageState extends State<PegasTablePage>
         String label;
 
         switch (status) {
+          case null:
+            // Todavía no se lee: se dice que hay factura, no en qué va.
+            tone = roles.neutral;
+            filled = false;
+            icon = Icons.receipt_long_outlined;
+            label = 'FACTURA';
+            break;
           case InvoiceStatus.draft:
             tone = roles.neutral;
             filled = false;
