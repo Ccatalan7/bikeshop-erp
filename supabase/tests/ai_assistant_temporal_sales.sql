@@ -206,11 +206,11 @@ select ok((select payload::text not like '%FV-POISON%'
     from collected_last_week),
   'temporal analysis remains tenant-bound');
 select is((select payload#>>'{items,0,invoiceCount}'
-    from issued_last_week), '3',
-  'issued analysis uses invoice economic dates independently of payments');
+    from issued_last_week), '2',
+  'issued analysis uses invoice dates and excludes the unconfirmed sent invoice');
 select is((select payload#>>'{items,0,highestInvoiceNumber}'
-    from issued_last_week), 'FV-LAST-C',
-  'issued analysis identifies the largest invoice issued in the period');
+    from issued_last_week), 'FV-LAST-A',
+  'issued analysis ranks only posted sales by their invoice amount');
 select is((select payload#>>'{items,0,otherBasis}' || ' ' ||
       (payload#>>'{items,0,otherBasisInvoiceCount}') || ' ' ||
       (payload#>>'{items,0,otherBasisEventCount}') || ' ' ||
@@ -220,7 +220,7 @@ select is((select payload#>>'{items,0,otherBasis}' || ' ' ||
 select is((select payload#>>'{items,0,otherBasis}' || ' ' ||
       (payload#>>'{items,0,otherBasisInvoiceCount}') || ' ' ||
       (payload#>>'{items,0,otherBasisTotalAmount}')
-    from collected_last_week), 'issued 3 440000.00',
+    from collected_last_week), 'issued 2 240000.00',
   'what was collected comes with what was issued in the same period');
 select is((select (payload#>>'{items,0,invoiceCount}') || ' ' ||
       (payload#>>'{items,0,totalAmount}') || ' / ' ||

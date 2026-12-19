@@ -1,3 +1,4 @@
+import { businessSnapshotItems, workshopBoardFixture } from "./workshop_board_fixture.ts";
 import type { AgentAuthority, AgentToolCall, JsonObject } from "./contracts.ts";
 import { type AgentRpcClient, SupabaseUserDataError } from "./supabase_user_data.ts";
 import { createSupabaseAgentToolExecutor } from "./tool_executor.ts";
@@ -45,54 +46,11 @@ function envelope(items: JsonObject[] = []) {
   };
 }
 
-/// Las tres fuentes del resumen, vacías salvo lo que se pise.
-function businessSnapshotItems(
-  horizon: string,
-  workshop: JsonObject,
-  { money = true }: { money?: boolean } = {},
-): JsonObject[] {
-  const amount = money ? 0 : null;
-  return [
-    {
-      source: "workshop_jobs",
-      sourceStatus: "verifiedEmpty",
-      horizon,
-      activeCount: 0,
-      bicycleCount: 0,
-      itemCount: 0,
-      warrantyCount: 0,
-      budgetCount: 0,
-      quotationCount: 0,
-      saleCount: 0,
-      totalAmount: amount,
-      paidAmount: amount,
-      outstandingAmount: amount,
-      budgetAmount: amount,
-      quotationAmount: amount,
-      overdueCount: 0,
-      dueInHorizonCount: 0,
-      urgentCount: 0,
-      ...workshop,
-    },
-    {
-      source: "tasks",
-      sourceStatus: "verifiedEmpty",
-      horizon,
-      openCount: 0,
-      overdueCount: 0,
-      dueInHorizonCount: 0,
-      urgentCount: 0,
-      assignedToMeCount: 0,
-    },
-    {
-      source: "inventory",
-      sourceStatus: "verifiedEmpty",
-      horizon,
-      trackedItemCount: 0,
-      lowStockCount: 0,
-      outOfStockCount: 0,
-    },
-  ];
+function withBoard(items: JsonObject[] = []) {
+  return {
+    ...envelope(items),
+    workshopBoard: workshopBoardFixture(Number(items[0]?.activeCount ?? 0)),
+  };
 }
 
 Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async () => {
@@ -100,10 +58,13 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
   const client: AgentRpcClient = {
     rpc(name, parameters) {
       calls.push({ name, parameters });
-      if (name === "assistant_get_business_snapshot_v2") {
-        return Promise.resolve(envelope(businessSnapshotItems("next_7_days", {})));
+      if (name === "assistant_get_business_snapshot_v3") {
+        return Promise.resolve(withBoard(businessSnapshotItems("next_7_days", {})));
       }
-      if (name === "assistant_analyze_cash_and_receivables_v3") {
+      if (name === "assistant_list_today_v2" || name === "assistant_query_workshop_jobs_v5") {
+        return Promise.resolve(withBoard());
+      }
+      if (name === "assistant_analyze_cash_and_receivables_v4") {
         return Promise.resolve(envelope([{
           kind: "summary",
           asOfDate: "2026-08-11",
@@ -113,6 +74,10 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
           fundsToReceiveBalance: 40000,
           cashAccountCount: 2,
           receivablesSourceStatus: "verifiedEmpty",
+          sentInvoiceCount: 0,
+          sentBalance: 0,
+          invoiceListCount: 0,
+          invoiceListBalance: 0,
           receivablesTotal: 0,
           overdueReceivables: 0,
           dueInHorizonReceivables: 0,
@@ -211,12 +176,31 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
   for (const tool of tools) {
     const execution = await executor.execute(tool, authority, new AbortController().signal);
     assertEquals(execution.succeeded, true, `${tool.name} executes`);
+    const scope = JSON.parse(execution.outputText).scope;
+    assertEquals(typeof scope.covers, "string", `${tool.name} explains the scope even when empty`);
+    assertEquals(scope.limit, tool.arguments.limit, "effective page limit");
+    if (tool.name === "search_tasks") {
+      assertEquals(
+        [scope.status, scope.horizon, scope.textFilter],
+        ["pending", "week", true],
+        "task filters",
+      );
+      assertEquals(scope.query, undefined, "no raw text");
+    }
+    if (tool.name === "list_recent_expenses") {
+      assertEquals([scope.days, scope.postingStatus, scope.paymentStatus, scope.approvalStatus], [
+        30,
+        "posted",
+        "pending",
+        "approved",
+      ], "all expense filters");
+    }
   }
   assertEquals(calls.map((call) => call.name), [
-    "assistant_search_inventory_v7",
-    "assistant_list_today_v1",
-    "assistant_get_business_snapshot_v2",
-    "assistant_query_workshop_jobs_v4",
+    "assistant_search_inventory_v8",
+    "assistant_list_today_v2",
+    "assistant_get_business_snapshot_v3",
+    "assistant_query_workshop_jobs_v5",
     "assistant_query_tasks_v2",
     "assistant_search_customers_v1",
     "assistant_search_suppliers_v1",
@@ -224,7 +208,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     "assistant_search_purchase_invoices_v1",
     "assistant_list_stock_needs_v1",
     "assistant_list_recent_expenses_v1",
-    "assistant_analyze_cash_and_receivables_v3",
+    "assistant_analyze_cash_and_receivables_v4",
     "assistant_search_conversations_v1",
     "assistant_search_shop_manual_v1",
   ], "only fixed RPC names are reachable");
@@ -1169,7 +1153,7 @@ Deno.test("inventory availability is mapped before limit and revalidated after t
     new AbortController().signal,
   );
   assertEquals(captured, {
-    name: "assistant_search_inventory_v7",
+    name: "assistant_search_inventory_v8",
     parameters: {
       p_query: "camara 29",
       p_category: "Cámaras",
@@ -1357,6 +1341,13 @@ Deno.test("inventory top-N order and full-set metrics are server-validated", asy
   };
   const valid = await executor.execute(call, authority, new AbortController().signal);
   assertEquals(valid.succeeded, true, "top-N may summarize more matches than it returns");
+  const page = JSON.parse(valid.outputText);
+  assertEquals([page.hasMore, page.totalMatches, page.resultCount, page.scope.selectionMode], [
+    true,
+    3,
+    1,
+    "top_n",
+  ], "the model can distinguish the selection from its population");
   assertEquals(
     valid.outputText.includes('"matchedCount":3'),
     true,
@@ -1497,7 +1488,7 @@ Deno.test("inventory schema discovery and typed comparisons are composable primi
       p_category: "Motores",
     },
   }, {
-    name: "assistant_search_inventory_v7",
+    name: "assistant_search_inventory_v8",
     parameters: {
       p_query: null,
       p_category: "Motores",
@@ -1868,6 +1859,7 @@ Deno.test("public research is conditionally advertised and executes outside ERP 
     "hasMore",
     "items",
     "resultCount",
+    "scope",
     "status",
     // `totalMatches` es del ERP, no del proveedor: dice cuántas coincidencias
     // hay más allá del tope. La lista que ve el modelo sigue siendo cerrada.
@@ -2354,6 +2346,10 @@ Deno.test("cash analysis enforces source availability and overdue timing semanti
     fundsToReceiveBalance: null,
     cashAccountCount: null,
     receivablesSourceStatus: "success",
+    sentInvoiceCount: 1,
+    sentBalance: 20,
+    invoiceListCount: 2,
+    invoiceListBalance: 45,
     receivablesTotal: 40000,
     overdueReceivables: 10000,
     dueInHorizonReceivables: 5000,
@@ -2670,8 +2666,8 @@ Deno.test("workshop reads and preparations are typed, run-bound and never free-f
   const executor = createSupabaseAgentToolExecutor({
     rpc(name, parameters) {
       calls.push({ name, parameters });
-      if (name === "assistant_get_workshop_job_context_v1") {
-        return Promise.resolve(envelope([{
+      if (name === "assistant_get_workshop_job_context_v2") {
+        return Promise.resolve(withBoard([{
           entityId: jobId,
           jobBikeId,
           jobNumber: "PG-00420",
@@ -2864,7 +2860,7 @@ Deno.test("workshop reads and preparations are typed, run-bound and never free-f
     }
   }
   assertEquals(calls.map((call) => call.name), [
-    "assistant_get_workshop_job_context_v1",
+    "assistant_get_workshop_job_context_v2",
     "assistant_inspect_diagnosis_schema_v1",
     "assistant_analyze_sales_period_v3",
     "assistant_prepare_diagnosis_update_v1",
@@ -2903,6 +2899,10 @@ Deno.test("cash summary cannot contradict returned receivables or requested limi
     fundsToReceiveBalance: 0,
     cashAccountCount: 0,
     receivablesSourceStatus: "verifiedEmpty",
+    sentInvoiceCount: 0,
+    sentBalance: 0,
+    invoiceListCount: 0,
+    invoiceListBalance: 0,
     receivablesTotal: 0,
     overdueReceivables: 0,
     dueInHorizonReceivables: 0,
@@ -2919,6 +2919,39 @@ Deno.test("cash summary cannot contradict returned receivables or requested limi
     daysOverdue: null,
     timing: "no_due_date",
   };
+  const sentOnly = {
+    ...emptySummary,
+    sentInvoiceCount: 1,
+    sentBalance: 20,
+    invoiceListCount: 1,
+    invoiceListBalance: 20,
+  };
+  for (
+    const [summary, ok] of [
+      [sentOnly, true],
+      [{ ...sentOnly, invoiceListBalance: 0 }, false],
+      [{ ...sentOnly, invoiceListCount: 0 }, false],
+      [{ ...sentOnly, sentInvoiceCount: 0 }, false],
+    ] as const
+  ) {
+    const execution = await createSupabaseAgentToolExecutor({
+      rpc: () => Promise.resolve(envelope([summary])),
+    }).execute(
+      {
+        id: "sent-only",
+        name: "analyze_cash_and_receivables",
+        arguments: { horizon: "today", limit: 1 },
+      },
+      authority,
+      new AbortController().signal,
+    );
+    assertEquals(execution.succeeded, ok, "sent invoices are part of the list");
+    if (ok) {
+      const visible = JSON.parse(execution.outputText);
+      assertEquals(visible.items[0].sentBalance, 20, "sent balance reaches the model");
+      assertEquals(visible.items[0].receivablesTotal, 0, "no posted debt");
+    }
+  }
   const contradictory = await createSupabaseAgentToolExecutor({
     rpc: () => Promise.resolve(envelope([emptySummary, row])),
   }).execute(
@@ -2935,6 +2968,10 @@ Deno.test("cash summary cannot contradict returned receivables or requested limi
   const successSummary = {
     ...emptySummary,
     receivablesSourceStatus: "success",
+    sentInvoiceCount: 1,
+    sentBalance: 20,
+    invoiceListCount: 2,
+    invoiceListBalance: 45,
     receivablesTotal: 20000,
     noDueDateReceivables: 20000,
     openInvoiceCount: 2,
@@ -2955,6 +2992,17 @@ Deno.test("cash summary cannot contradict returned receivables or requested limi
     new AbortController().signal,
   );
   assertEquals(consistent.succeeded, true, "one row plus accurate hasMore is consistent");
+  const projected = JSON.parse(consistent.outputText);
+  assertEquals(
+    [projected.totalMatches, projected.scope.limit, projected.items[0].openInvoiceCount],
+    [null, 1, 2],
+    "a truncated envelope size is not a debt count",
+  );
+  assertEquals(
+    projected.scope.covers.includes("enviadas sin confirmar"),
+    true,
+    "scope distinguishes both groups",
+  );
 
   const invalidAggregates = await createSupabaseAgentToolExecutor({
     rpc: () =>
@@ -3320,6 +3368,11 @@ Deno.test("a filter the source dropped means zero, not a source outage", async (
   assertEquals(execution.failureCode, undefined, "no fake outage");
   assertEquals(execution.result?.status, "verifiedEmpty", "zero is the honest answer");
   assertEquals(execution.result?.resultCount, 0, "the widened rows are not the answer");
+  assertEquals(
+    JSON.parse(execution.outputText).scope.excluded.includes("filtro técnico"),
+    true,
+    "a discarded filter does not silently prove absence",
+  );
   assertEquals(execution.result?.hasMore, false, "an empty result never has more");
 });
 
@@ -3488,8 +3541,8 @@ async function runSnapshot(
 ) {
   const executor = createSupabaseAgentToolExecutor({
     rpc: (name) => {
-      assertEquals(name, "assistant_get_business_snapshot_v2", "snapshot reads the table rule");
-      return Promise.resolve({ ...envelope(items), status: "success" });
+      assertEquals(name, "assistant_get_business_snapshot_v3", "snapshot reads the table rule");
+      return Promise.resolve({ ...withBoard(items), status: "success" });
     },
   });
   return await executor.execute(
@@ -3564,7 +3617,7 @@ Deno.test("workshop job search accepts the jobs table scope", async () => {
   const executor = createSupabaseAgentToolExecutor({
     rpc: (_name, parameters) => {
       calls.push(parameters);
-      return Promise.resolve(envelope());
+      return Promise.resolve(withBoard());
     },
   });
   const execution = await executor.execute(

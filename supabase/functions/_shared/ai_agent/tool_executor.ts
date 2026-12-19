@@ -1,3 +1,7 @@
+import { workshopBoardResult } from "./workshop_board.ts";
+import { tubeFitForModel } from "./tube_fit.ts";
+import { SearchPrivacy } from "./search_privacy.ts";
+import { readScope } from "./read_scope.ts";
 import type {
   AgentAuthority,
   AgentReportContext,
@@ -102,6 +106,14 @@ const businessResultBookFields = [
   "idleStockProducts",
   "idleStockCost",
 ] as const;
+export type RpcRead = Exclude<
+  keyof typeof toolContracts,
+  | "prepare_task"
+  | "prepare_problem_report"
+  | "prepare_diagnosis_update"
+  | "prepare_workshop_item"
+  | "prepare_supply_request"
+>;
 const toolContracts = {
   inspect_inventory_schema: {
     // v3 publica `entityId` con la identidad de la categoría que el inspector
@@ -127,7 +139,7 @@ const toolContracts = {
     maxItems: 40,
   },
   search_inventory: {
-    rpc: "assistant_search_inventory_v7",
+    rpc: "assistant_search_inventory_v8",
     parameters: inventorySearchParameters,
     fields: [
       "entityId",
@@ -357,7 +369,7 @@ const toolContracts = {
     maxItems: 20,
   },
   list_today: {
-    rpc: "assistant_list_today_v1",
+    rpc: "assistant_list_today_v2",
     parameters: (args: JsonObject) => ({ p_limit: args.limit }),
     fields: ["part", "what"],
     maxItems: 20,
@@ -368,7 +380,7 @@ const toolContracts = {
     fields: ["entityId", "area", "title", "body", "why", "saidBy", "saidOn", "confirmed"],
   },
   get_business_snapshot: {
-    rpc: "assistant_get_business_snapshot_v2",
+    rpc: "assistant_get_business_snapshot_v3",
     parameters: (args: JsonObject) => ({ p_horizon: args.horizon }),
     // Cada fuente trae sus propias claves: las valida
     // validateBusinessSnapshotEnvelope, no la lista común.
@@ -376,7 +388,7 @@ const toolContracts = {
     maxItems: 3,
   },
   search_workshop_jobs: {
-    rpc: "assistant_query_workshop_jobs_v4",
+    rpc: "assistant_query_workshop_jobs_v5",
     parameters: workshopQueryParameters,
     fields: [
       "entityId",
@@ -395,7 +407,7 @@ const toolContracts = {
     ],
   },
   get_workshop_job_context: {
-    rpc: "assistant_get_workshop_job_context_v1",
+    rpc: "assistant_get_workshop_job_context_v2",
     parameters: (args: JsonObject) => ({ p_job_id: args.jobId }),
     fields: [
       "entityId",
@@ -539,7 +551,7 @@ const toolContracts = {
     ],
   },
   analyze_business_result: {
-    rpc: "assistant_business_result_v1",
+    rpc: "assistant_business_result_v2",
     parameters: (args: JsonObject) => ({ p_months: args.months }),
     fields: [...businessResultMonthFields, ...businessResultBookFields],
     maxItems: 6,
@@ -581,7 +593,7 @@ const toolContracts = {
   },
   analyze_cash_and_receivables: {
     // v3 (2026-12-15): lo que la máquina de tarjetas aún no deposita va aparte.
-    rpc: "assistant_analyze_cash_and_receivables_v3",
+    rpc: "assistant_analyze_cash_and_receivables_v4",
     parameters: (args: JsonObject) => ({
       p_horizon: args.horizon,
       p_limit: args.limit,
@@ -817,6 +829,10 @@ export interface AgentToolExecution {
   outputText: string;
   outputBytes: number;
   succeeded: boolean;
+  /// La selección de cámaras separa las coincidencias de las que quedan por verificar.
+  tubeFit?: JsonObject;
+  /// Totales del taller independientes de los filtros de la lista.
+  workshopBoard?: JsonObject;
   failureCode?: string;
   entityReferences?: readonly AgentToolEntityReference[];
   externalAccounting?: PublicResearchAccounting;
@@ -857,6 +873,7 @@ export interface ShopClock {
 }
 
 export interface AgentToolExecutionContext {
+  searchPrivacy?: SearchPrivacy;
   runId: string;
   providerAttemptNo: number;
   providerCallHash: string;
@@ -960,10 +977,18 @@ export function createSupabaseAgentToolExecutor(
             "quien pregunta no tiene permiso para ver esa cifra",
           );
         }
-        const value = await client.rpc(
+        const raw = await client.rpc(
           contract.rpc,
           parameters,
           toolSignal,
+        );
+        const { tubeFit: measured, ...rest } = call.name === "search_inventory" && isRecord(raw)
+          ? raw
+          : {};
+        const { envelope: value, workshopBoard } = workshopBoardResult(
+          call.name,
+          measured === undefined ? raw : rest,
+          authority,
         );
         const requestedLimit = typeof call.arguments.limit === "number"
           ? call.arguments.limit
@@ -1000,7 +1025,24 @@ export function createSupabaseAgentToolExecutor(
           : result;
         validateSpecializedResult(call.name, normalized, call.arguments);
         const projection = modelVisibleResult(call.name, normalized);
-        const outputText = JSON.stringify(projection.value);
+        const scope = readScope(call);
+        if (scope && normalized !== result) {
+          scope.excluded =
+            "La fuente omitió el filtro técnico. Se descartaron todas las filas sin verificar. No demuestra que no existan coincidencias.";
+        }
+        const tubeFit = measured === undefined
+          ? undefined
+          : tubeFitForModel(measured, normalized, call.arguments);
+        // El estado del recibo sigue describiendo las filas de la RPC. Un
+        // detalle vacío no implica que el tablero o el stock estén vacíos.
+        if (normalized.status === "verifiedEmpty") {
+          if (tubeFit?.canRuleOut === false) projection.value.status = "partial";
+          if (workshopBoard?.activeCount) {
+            projection.value.itemsStatus = normalized.status;
+            projection.value.status = "success";
+          }
+        }
+        const outputText = JSON.stringify({ ...projection.value, workshopBoard, tubeFit, scope });
         const outputBytes = new TextEncoder().encode(outputText).byteLength;
         if (outputBytes > MAX_TOOL_OUTPUT_BYTES) {
           return unavailable(authority.tenantId, "tool_output_too_large");
@@ -1011,6 +1053,8 @@ export function createSupabaseAgentToolExecutor(
           outputBytes,
           succeeded: true,
           entityReferences: projection.entityReferences,
+          ...(workshopBoard ? { workshopBoard } : {}),
+          ...(tubeFit ? { tubeFit } : {}),
           ...(drawn ? { cut: drawn.cut } : {}),
         };
       } catch (error) {
@@ -1134,6 +1178,7 @@ async function executePublicResearch(
     const visibleResult = modelVisibleResult("research_public_web", result);
     const outputText = JSON.stringify({
       ...visibleResult.value,
+      scope: readScope(call),
       ...(research.evidenceCompleteness.targets.length
         ? {
           evidenceCompleteness: {
@@ -1270,6 +1315,7 @@ async function executeSupplierStock(
   const query = args.query.trim();
   let targets: JsonObject[];
   let otherNames: readonly string[];
+  let canDelegate: boolean;
   try {
     throwIfAborted(signal);
     const value = await client.rpc(
@@ -1282,7 +1328,7 @@ async function executeSupplierStock(
       AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
     );
     targets = supplierStockTargets(value, authority.tenantId);
-    otherNames = supplierOtherNames(value);
+    ({ otherNames, canDelegate } = supplierOtherNames(value, context?.searchPrivacy));
   } catch (_) {
     return unavailable(authority.tenantId, "tool_source_unavailable");
   }
@@ -1318,6 +1364,7 @@ async function executeSupplierStock(
       clock,
       context?.runId ?? null,
       otherNames,
+      canDelegate,
     )
     : undefined;
 
@@ -1405,6 +1452,7 @@ async function executeSupplierStock(
   const outputText = JSON.stringify({
     asOf,
     status: result.status,
+    scope: { ...readScope(call), limit: SUPPLIER_STOCK_MAX_ANSWERS },
     query,
     ...(otherNames.length > 0 ? { alsoSearchedAs: otherNames } : {}),
     items,
@@ -1420,14 +1468,18 @@ async function executeSupplierStock(
 /// taller (`private.supplier_query_other_names_v1`). Probados el 2026-12-14 los
 /// cinco proveedores con cuenta, tres decían «no tiene» a «cassette 11v»: en
 /// sus catálogos es «piñón».
-function supplierOtherNames(value: unknown): readonly string[] {
+function supplierOtherNames(value: unknown, privacy = new SearchPrivacy()) {
   const names = (value as Record<string, unknown> | null)?.otherNames;
-  if (!Array.isArray(names)) return [];
-  return names
-    .filter((name): name is string =>
-      typeof name === "string" && name.trim().length >= 2 && utf8Bytes(name) <= 120
-    )
-    .slice(0, SUPPLIER_OTHER_NAMES);
+  const all = Array.isArray(names) ? names : [];
+  const safe = all.filter((name): name is string =>
+    typeof name === "string" && utf8Bytes(name) <= 120 &&
+    !privacy.rejection(name, "supplier")
+  );
+  // Al reclamar la tarea, otro equipo regeneraría los alias desde la base.
+  return {
+    otherNames: safe.slice(0, SUPPLIER_OTHER_NAMES),
+    canDelegate: safe.length === all.length,
+  };
 }
 
 /// Lo que contestó la base, comprobado: el taller de quien pregunta y filas
@@ -1985,6 +2037,7 @@ class SupplierBrowserReadings {
     private readonly clock: AgentToolClock,
     private readonly runId: string | null,
     private readonly otherNames: readonly string[],
+    private readonly canDelegate: boolean,
   ) {}
 
   asked(supplierId: string): boolean {
@@ -2071,7 +2124,9 @@ class SupplierBrowserReadings {
   /// alcanzó. Falso si no queda tiempo o la base no lo aceptó: vale lo que
   /// dijo el equipo propio.
   private async askElsewhere(supplierId: string, own: JsonObject): Promise<boolean> {
-    if (this.endsAt - this.clock.now() < SUPPLIER_BROWSER_MIN_WAIT_MS) return false;
+    if (!this.canDelegate || this.endsAt - this.clock.now() < SUPPLIER_BROWSER_MIN_WAIT_MS) {
+      return false;
+    }
     try {
       const value = await this.client.rpc(
         "assistant_request_supplier_read_v1",
@@ -2222,7 +2277,10 @@ const inventorySearchDefaults: Readonly<JsonObject> = {
   operationalPredicates: [],
 };
 
-function inventorySearchParameters(rawArgs: JsonObject): JsonObject {
+function inventorySearchParameters(
+  rawArgs: JsonObject,
+  context?: AgentToolExecutionContext,
+): JsonObject {
   const args: JsonObject = { ...inventorySearchDefaults, ...rawArgs };
   if (
     !hasExactKeys(args, [
@@ -2273,6 +2331,11 @@ function inventorySearchParameters(rawArgs: JsonObject): JsonObject {
     p_query: typeof args.query === "string" ? args.query.trim() : null,
     p_category: typeof args.category === "string" ? args.category.trim() : null,
     p_availability: args.availability,
+    // La pregunta sólo viaja a la RPC interna de inventario. Permite recuperar
+    // la medida o la válvula cuando el modelo abrevia la frase.
+    ...(context?.currentUserMessage
+      ? { p_request: Array.from(context.currentUserMessage).slice(0, 1024).join("") }
+      : {}),
     p_technical_predicates: technicalPredicates,
     p_operational_predicates: operationalPredicates,
     p_sort_field: args.sort.field,
@@ -3589,7 +3652,7 @@ function sameTechnicalPredicates(actual: unknown, expected: unknown): boolean {
 /// **El resumen del negocio: cada fuente con sus propias cifras.**
 ///
 /// El taller cuenta como la tabla «Trabajos activos» del ERP y trae su misma
-/// franja (assistant_get_business_snapshot_v2). Antes las tres fuentes traían
+/// franja (assistant_get_business_snapshot_v3). Antes las tres fuentes traían
 /// las mismas claves rellenas con null y el taller contaba con otra regla: el
 /// 2026-12-06 el asistente le dijo al dueño 17 «abiertos» y 12 «esperando
 /// aprobación» con 14 en su tabla («donde chucha hay 17 trabajos weon?»).
@@ -3674,7 +3737,7 @@ function validateBusinessSnapshotEnvelope(
 
 /// **Un filtro que la fuente dejó caer significa cero, no una caída.**
 ///
-/// `assistant_search_inventory_v7` tiene una escalera de degradación: cuando el
+/// `assistant_search_inventory_v8` tiene una escalera de degradación: cuando el
 /// predicado técnico no calza con NINGÚN producto, no devuelve vacío — devuelve
 /// la categoría entera con todas las filas marcadas `not_applicable`. Medido el
 /// 2026-08-24 con `spoke_length_mm eq 264`: `matchedCount` saltó de 2 (con 265,
@@ -4239,6 +4302,10 @@ function validateCashAndReceivablesEnvelope(
     "fundsToReceiveBalance",
     "cashAccountCount",
     "receivablesSourceStatus",
+    "sentInvoiceCount",
+    "sentBalance",
+    "invoiceListCount",
+    "invoiceListBalance",
     "receivablesTotal",
     "overdueReceivables",
     "dueInHorizonReceivables",
@@ -4314,6 +4381,23 @@ function validateCashSummary(item: JsonObject, args: JsonObject): void {
         (item.noDueDateReceivables as number) > (item.receivablesTotal as number) ||
         (item.overdueInvoiceCount as number) > (item.openInvoiceCount as number)))
   ) throw new Error("invalid successful source metrics");
+  // verifiedEmpty sólo describe la deuda contabilizada. Puede haber
+  // enviadas y el saldo guardado de Facturas puede diferir del reconstruido.
+  validateSourceMetrics(
+    item.receivablesSourceStatus === "unavailable" ? "unavailable" : "success",
+    [item.sentBalance, item.invoiceListBalance],
+    [item.sentInvoiceCount, item.invoiceListCount],
+  );
+  if (
+    item.receivablesSourceStatus !== "unavailable" && (
+      (item.sentBalance as number) < 0 ||
+      (item.sentInvoiceCount === 0) !== (item.sentBalance === 0) ||
+      (item.invoiceListCount as number) < (item.sentInvoiceCount as number) ||
+      (item.invoiceListBalance as number) < (item.sentBalance as number) ||
+      (item.invoiceListCount === item.sentInvoiceCount) !==
+        (item.invoiceListBalance === item.sentBalance)
+    )
+  ) throw new Error("inconsistent invoice balances");
   validateSourceMetrics(
     item.receivablesSourceStatus,
     [
@@ -4516,6 +4600,13 @@ function modelVisibleResult(
     : null;
   const referencesByEntityId = new Map<string, AgentToolEntityReference>();
   const entityReferences: AgentToolEntityReference[] = [];
+  // search_inventory devuelve el tamaño del conjunto en la fila incluso
+  // en top_n, cuando hasMore es falso por diseño. Las demás RPC sin conteo
+  // propio rellenan totalMatches con el largo de la página.
+  const matched = toolName === "search_inventory" ? result.items[0]?.matchedCount : undefined;
+  const knownMatches = typeof matched === "number" && matched > result.resultCount
+    ? matched
+    : result.totalMatches;
   const value: JsonObject = {
     asOf: result.asOf,
     status: result.status,
@@ -4555,11 +4646,8 @@ function modelVisibleResult(
       return visible;
     }),
     resultCount: result.resultCount,
-    hasMore: result.hasMore,
-    // El modelo no puede decir «de 1016» si sólo recibe las 10 que caben.
-    // `hasMore` avisa que faltan; no dice cuántas, y sin el número la
-    // respuesta suena completa cuando no lo es.
-    totalMatches: result.totalMatches,
+    hasMore: result.hasMore || knownMatches > result.resultCount,
+    totalMatches: result.hasMore && knownMatches === result.resultCount ? null : knownMatches,
   };
   return { value, entityReferences: Object.freeze(entityReferences) };
 }

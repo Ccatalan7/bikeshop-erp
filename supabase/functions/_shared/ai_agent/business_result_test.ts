@@ -1,3 +1,4 @@
+import { month, workshopBoardFixture } from "./workshop_board_fixture.ts";
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import type { AgentAuthority, JsonObject, JsonValue } from "./contracts.ts";
 import { agentToolStatusLabel } from "./run_events.ts";
@@ -18,41 +19,6 @@ const authority: AgentAuthority = {
   authorityFingerprint: "a".repeat(64),
 };
 
-const books: JsonObject = {
-  invoicedSamePointLastMonth: 900000,
-  collectedSamePointLastMonth: 1200000,
-  unbookedCosts: 2400000,
-  bankStatementThrough: "2026-07-31",
-  lastCardDepositOn: "2026-07-20",
-  cardDepositsPending: 3000000,
-  owedByBikesInWorkshop: 150000,
-  quotesAwaiting: 1,
-  quotesAwaitingAmount: 80000,
-  idleStockProducts: 40,
-  idleStockCost: 500000,
-};
-const blank = Object.fromEntries(Object.keys(books).map((key) => [key, null])) as JsonObject;
-
-function month(overrides: JsonObject = {}, first = true): JsonObject {
-  return {
-    month: "2026-10",
-    through: "2026-10-16",
-    partial: true,
-    invoiced: 1000000,
-    collected: 900000,
-    netSales: 900000,
-    goodsCost: 300000,
-    rent: 150000,
-    rentSource: "estimated",
-    wages: 400000,
-    wagesSource: "estimated",
-    otherExpenses: 70000,
-    result: -20000,
-    stockCorrections: -600000,
-    ...(first ? books : blank),
-    ...overrides,
-  };
-}
 const september = month({ month: "2026-09", through: "2026-09-30", partial: false }, false);
 
 async function ask(items: JsonValue[], months: JsonValue = 4) {
@@ -62,6 +28,7 @@ async function ask(items: JsonValue[], months: JsonValue = 4) {
       calls.push({ name, parameters });
       return Promise.resolve({
         authorityTenantId: tenantId,
+        workshopBoard: workshopBoardFixture(1, 1),
         asOf: "2026-10-16T18:00:00Z",
         status: items.length ? "success" : "verifiedEmpty",
         items,
@@ -82,7 +49,7 @@ async function ask(items: JsonValue[], months: JsonValue = 4) {
 Deno.test("the result of each month reaches the model with where its parts come from", async () => {
   const { execution, calls } = await ask([month(), september]);
   assertEquals(execution.succeeded, true);
-  assertEquals(calls, [{ name: "assistant_business_result_v1", parameters: { p_months: 4 } }]);
+  assertEquals(calls, [{ name: "assistant_business_result_v2", parameters: { p_months: 4 } }]);
   const visible = JSON.parse(execution.outputText);
   assertEquals(
     visible.items.map((item: JsonObject) => [item.month, item.result, item.rentSource]),

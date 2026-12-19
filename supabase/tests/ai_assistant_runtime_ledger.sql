@@ -865,7 +865,7 @@ where scope='user' and scope_id = any(array[
   'a1700000-0000-4000-8000-000000000024'::uuid
 ]);
 
-update public.assistant_quota_buckets set request_count = 10
+update public.assistant_quota_buckets set request_count = 20
 where tenant_id = 'a1700000-0000-4000-8000-000000000001'
   and scope = 'user' and scope_id = 'a1700000-0000-4000-8000-000000000011'
   and period = 'five_minutes';
@@ -876,7 +876,7 @@ set local role authenticated;
 select throws_ok($$select public.assistant_begin_run_v1(
   gen_random_uuid(),repeat('c',64),'Cuota usuario','fast',null,5,8,2048,
   'ai-agent-gateway-v1',110)$$, 'P0001','Assistant request quota exceeded',
-  'ten requests in five minutes are the hard per-user admission cap');
+  'twenty requests in five minutes are the hard per-user admission cap');
 reset role;
 update public.assistant_quota_buckets set request_count = case
   when scope = 'user' then 0 else 30 end

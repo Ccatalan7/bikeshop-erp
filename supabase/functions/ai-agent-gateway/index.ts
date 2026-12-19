@@ -114,6 +114,7 @@ class GatewayError extends Error {
     readonly status: number,
     readonly code: string,
     readonly publicMessage: string,
+    readonly quota?: AgentRuntimeError["quota"],
   ) {
     super(publicMessage);
     this.name = "GatewayError";
@@ -223,6 +224,7 @@ export async function handler(
     return json(request, allowedOrigins, safe.status, {
       error: safe.publicMessage,
       code: safe.code,
+      quota: safe.quota,
     });
   } finally {
     if (!streaming) release();
@@ -286,6 +288,7 @@ function streamGatewayRun(
             error: safe.publicMessage,
             code: safe.code,
             status: safe.status,
+            quota: safe.quota,
           });
         },
       ).finally(() => {
@@ -985,10 +988,10 @@ function safeGatewayError(error: unknown): GatewayError {
   if (error instanceof AgentApprovalActionError) {
     return new GatewayError(error.status, error.code, error.publicMessage);
   }
-  if (
-    error instanceof AuthorityError || error instanceof ToolRegistryError ||
-    error instanceof AgentRuntimeError
-  ) {
+  if (error instanceof AgentRuntimeError) {
+    return new GatewayError(error.status, error.code, error.publicMessage, error.quota);
+  }
+  if (error instanceof AuthorityError || error instanceof ToolRegistryError) {
     return new GatewayError(error.status, error.code, error.publicMessage);
   }
   if (error instanceof ProviderError) {

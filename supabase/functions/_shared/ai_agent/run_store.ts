@@ -7,7 +7,7 @@ import type {
   JsonObject,
   LogicalModelRole,
 } from "./contracts.ts";
-import type { AgentRpcClient } from "./supabase_user_data.ts";
+import type { AgentRpcClient, AssistantQuota } from "./supabase_user_data.ts";
 import { SupabaseUserDataError } from "./supabase_user_data.ts";
 import { validateStoredCards } from "./cards.ts";
 import type { PublicResearchAccounting } from "./public_research.ts";
@@ -18,7 +18,7 @@ const LEASE_TTL_SECONDS = 110;
 export type RunBeginFailure = "idempotency_conflict" | "forbidden" | "quota_exceeded";
 
 export class RunBeginError extends Error {
-  constructor(readonly outcome: RunBeginFailure) {
+  constructor(readonly outcome: RunBeginFailure, readonly quota?: AssistantQuota) {
     super("AI run admission failed");
     this.name = "RunBeginError";
   }
@@ -173,7 +173,7 @@ export function createSupabaseAgentRunStore(
           (error.outcome === "idempotency_conflict" || error.outcome === "forbidden" ||
             error.outcome === "quota_exceeded")
         ) {
-          throw new RunBeginError(error.outcome);
+          throw new RunBeginError(error.outcome, error.quota);
         }
         throw error;
       }

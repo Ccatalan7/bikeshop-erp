@@ -4,8 +4,8 @@ resumen: qué cámara va en qué neumático, tipos de válvula, agujero de la ll
 fuentes: [sheldon-brown, park-tool]
 k: [K14, K15]
 claves_bici: [valveType, frontTireBsdMm, rearTireBsdMm]
-claves_producto: [tube_fit_rows, tube_width_min_mm, tube_width_max_mm, valve_type, valve_standard, valve_length_mm, rim_valve_bore_mm, valve_base_shape, valve_core_removable, tube_has_sealant]
-revisado: 2026-10-02
+claves_producto: [tube_fit_rows, tube_width_min_mm, tube_width_max_mm, valve_type, valve_standard, valve_length_mm, valve_length_mm_value, rim_valve_bore_mm, valve_base_shape, valve_core_removable, tube_has_sealant]
+revisado: 2026-12-19
 ---
 
 # Cámaras y válvulas
@@ -56,6 +56,14 @@ de carbono no se taladra [Taller].
   `valve_base_shape`, `valve_core_removable`, `tube_has_sealant`.
 - **Motor:** `_assessTubeFamilyCompatibility`, `_assessTubelessValveFamilyCompatibility`
   y `_assessTubelessConsumableFamilyCompatibility`.
+- **Inventario del asistente** (`assistant_search_inventory_v8`, 2026-12-19).
+  Para 700 × 28 o 28-622 busca una misma fila de `tube_fit_rows` con BSD 622
+  y un intervalo que incluya 28 mm. Si se pide válvula, contrasta
+  `valve_standard` y el largo numérico `valve_length_mm_value` cuando se
+  especifica. La ficha vigente prevalece sobre un nombre contradictorio.
+  Una medida que depende del rótulo se distingue de una confirmada por ficha.
+  A falta de medida suficiente queda por comprobar. El ancho por sí solo
+  tampoco determina la válvula [PT].
 - La tienda publica como dato deducido (`inferred`) que una cámara es de butilo
   y sin líquido cuando el nombre no dice otra cosa (229 datos, 2026-10-01).
 

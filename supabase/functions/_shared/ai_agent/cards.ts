@@ -58,7 +58,7 @@ export function cardsForToolResult(
   }
   if (result.status !== "success" && result.status !== "partial") return [];
   if (toolName === "analyze_cash_and_receivables") {
-    return receivableCards(result.items.filter((item) => item.kind === "receivable").slice(0, 3));
+    return receivableCards(result.items.filter((item) => item.kind === "receivable"));
   }
   if (toolName === "analyze_sales_period") return salesPeriodCards(result.items);
   if (toolName === "rank_purchase_suppliers") return supplierHistoryCards(result.items);
@@ -86,7 +86,9 @@ export function cardsForToolResult(
       });
     });
   }
-  const items = result.items.slice(0, 3);
+  // Sólo las propuestas se emiten de inmediato. Al investigar aún no se sabe
+  // cuál de las filas va a nombrar la respuesta.
+  const items = toolName.startsWith("prepare_") ? result.items.slice(0, 3) : result.items;
   switch (toolName) {
     case "search_workshop_jobs":
       return items.map((item, index) =>
@@ -256,7 +258,7 @@ function inventorySearchCards(
     : null;
   const title = resultCount === 0
     ? "Sin resultados"
-    : result.hasMore
+    : result.hasMore || totalMatches !== null
     ? (totalMatches === null
       ? `Los primeros ${resultCount}`
       : `Los primeros ${resultCount} de ${totalMatches}`)
@@ -337,7 +339,9 @@ function inventoryOrderChips(
   const field = (value as Record<string, unknown>).field;
   const direction = (value as Record<string, unknown>).direction;
   if (
-    !["relevance", "name", "stock", "minimum_stock", "price"].includes(String(field)) ||
+    !["relevance", "name", "stock", "minimum_stock", "price", "margin", "sold_recently"].includes(
+      String(field),
+    ) ||
     !["asc", "desc"].includes(String(direction)) ||
     (field === "relevance" && direction !== "desc")
   ) return null;
@@ -346,6 +350,8 @@ function inventoryOrderChips(
     stock: { asc: "Menor stock", desc: "Mayor stock" },
     minimum_stock: { asc: "Menor stock mínimo", desc: "Mayor stock mínimo" },
     price: { asc: "Menor precio", desc: "Mayor precio" },
+    margin: { asc: "Menor margen", desc: "Mayor margen" },
+    sold_recently: { asc: "Menos vendidos", desc: "Más vendidos" },
   };
   const orderLabel = field === "relevance" ? null : labels[String(field)]?.[String(direction)];
   if (field !== "relevance" && !orderLabel) return null;
@@ -361,6 +367,7 @@ function inventoryOperationalFilterChips(value: unknown): readonly string[] | nu
     stock: "Stock",
     minimum_stock: "Stock mínimo",
     price: "Precio",
+    sold_recently: "Ventas en 90 días",
   };
   const fields = new Set<string>();
   const chips: string[] = [];
@@ -392,7 +399,13 @@ function inventoryTechnicalMatchSummary(
   technicalFilterChips: readonly string[] | null,
 ): string | null {
   if (technicalFilterChips === null) return null;
-  if (technicalFilterChips.length === 0 || result.items.length === 0) return "";
+  // La RPC también puede aplicar la medida sin predicados explícitos.
+  if (
+    result.items.length === 0 || (technicalFilterChips.length === 0 &&
+      result.items.some((row) =>
+        !["product_spec", "identity_fallback"].includes(String(row.technicalMatch))
+      ))
+  ) return "";
   let productSpec = 0;
   let identityFallback = 0;
   for (const item of result.items) {
@@ -697,13 +710,13 @@ function receivableCards(items: readonly JsonObject[]): readonly AgentActionCard
 }
 
 function conversationCards(items: readonly JsonObject[]): readonly AgentActionCard[] {
-  return items.map((item) =>
+  // El canal por sí solo no identifica la conversación.
+  return items.filter((item) => optionalText(item, "contextLabel")).map((item) =>
     card({
       kind: "conversation",
-      eyebrow: "Conversación",
-      title: channelTitle(item.channel),
+      eyebrow: channelTitle(item.channel),
+      title: text(item, "contextLabel", "Conversación"),
       subtitle: join([
-        optionalText(item, "contextLabel"),
         counterpartyLabel(optionalText(item, "contextType")),
         // Una marca ISO completa no es una fecha para leer.
         dueDateLabel(optionalText(item, "lastMessageAt"))?.replace(
@@ -759,36 +772,75 @@ function dropSearchScaffolding(
   return limpio.length > 0 ? Object.freeze(limpio) : cards;
 }
 
-/**
- * Las tarjetas de trabajos son las de los trabajos que la respuesta nombra.
- *
- * Antes salían las tres primeras de cada búsqueda, hablara de ellas el texto
- * o no. El 2026-12-06, bajo «hay 17 trabajos abiertos», el dueño vio tres
- * trabajos entregados y uno de prueba, y no entendió nada. Una tarjeta de un
- * trabajo (con su `entityRef`) queda sólo si la respuesta escribe su número;
- * las de listas, propuestas y agregados no cambian. Las dos opciones de
- * seguimiento quedan una sola vez, en la primera tarjeta de trabajo.
- */
-export function jobCardsNamedIn(
+// Una fila leída es candidata hasta que el texto la identifica. Una tarea
+// abre el módulo, por eso no trae entityRef. Elegir un contacto, revisar una
+// propuesta o abrir una lista son acciones de la respuesta.
+export function needsMention(item: AgentActionCard): boolean {
+  return item.kind === "task" || (item.listRef !== undefined && !item.listRef.autoOpen) ||
+    (!!item.entityRef && item.kind !== "customer_contact" && !item.approvalRef);
+}
+
+function mentionWords(value: string): string {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export function cardsNamedIn(
   cards: readonly AgentActionCard[],
   answer: string,
 ): readonly AgentActionCard[] {
-  const named = cards.filter((item) =>
-    item.kind !== "job" || !item.entityRef || answer.includes(item.title)
-  );
-  let followUpSeen = false;
-  let changed = named.length !== cards.length;
-  const result = named.map((item) => {
-    if (item.kind !== "job" || item.optionKind !== "follow_up") return item;
-    if (!followUpSeen) {
-      followUpSeen = true;
+  // Una sugerencia para el próximo turno tampoco es evidencia de éste.
+  const text = ` ${mentionWords(answer.replace(/```[\s\S]*?```/gu, " "))} `;
+  const candidates = new Map<string, Map<string, AgentActionCard | null>>();
+  for (const item of cards) {
+    if (!needsMention(item)) continue;
+    // Una lista usada al investigar se identifica por su tema. «Resultados»
+    // o una cantidad por sí solos no la vinculan con la respuesta.
+    const subject = item.listRef?.spokenSubject ?? item.listRef?.query ?? item.title;
+    const words = mentionWords(subject);
+    if (!words) continue;
+    const name = item.listRef && text.includes(` ${words}s `) ? ` ${words}s ` : ` ${words} `;
+    if (!text.includes(name)) continue;
+    const group = candidates.get(item.kind) ?? new Map<string, AgentActionCard | null>();
+    candidates.set(item.kind, group);
+    // Si el mismo título identifica dos filas distintas (p.ej. una tarea
+    // hecha y otra pendiente), no escoger la que se leyó primero.
+    const other = group.get(name);
+    if (other === undefined) group.set(name, item);
+    else if (other && !sameReadRow(other, item)) group.set(name, null);
+  }
+  const selected = new Set<AgentActionCard>();
+  for (const group of candidates.values()) {
+    // «Revisar caja» no nombra también a otra tarea que se llama «Revisar».
+    let rest = text;
+    for (const name of [...group.keys()].sort((a, b) => b.length - a.length)) {
+      if (!rest.includes(name)) continue;
+      const item = group.get(name);
+      if (item) selected.add(item);
+      rest = rest.replaceAll(name, " ");
+    }
+  }
+  const named = cards.filter((item) => !needsMention(item) || selected.has(item));
+  const followUps = new Set<string>();
+  const result = mergeCards([], named).map((item) => {
+    if (item.optionKind !== "follow_up") return item;
+    if (!followUps.has(item.kind)) {
+      followUps.add(item.kind);
       return item;
     }
-    changed = true;
     const { options: _repeated, optionKind: _kind, ...withoutOptions } = item;
     return card(withoutOptions as AgentActionCard);
   });
-  return changed ? Object.freeze(result) : cards;
+  return Object.freeze(result);
+}
+
+function sameReadRow(left: AgentActionCard, right: AgentActionCard): boolean {
+  if (left.listRef || right.listRef) {
+    return JSON.stringify(left.listRef) === JSON.stringify(right.listRef);
+  }
+  if (left.entityRef || right.entityRef) return left.entityRef?.id === right.entityRef?.id;
+  return left.subtitle === right.subtitle &&
+    JSON.stringify(left.chips) === JSON.stringify(right.chips);
 }
 
 /// «Ana» trae a tres personas; «Ana Prueba», a una. Cuando el modelo
@@ -849,12 +901,12 @@ export function mergeCards(
   const result = [...existing];
   const seen = new Set(result.map(cardIdentity));
   for (const item of additions) {
+    if (result.length >= MAX_CARDS) break;
     const key = cardIdentity(item);
     if (!seen.has(key)) {
       seen.add(key);
       result.push(item);
     }
-    if (result.length >= MAX_CARDS) break;
   }
   return Object.freeze(result);
 }
@@ -944,7 +996,7 @@ export function validateStoredCards(value: unknown): readonly AgentActionCard[] 
 /// diecisiete son conclusiones distintas, y quien lee la tarjeta tiene que
 /// poder distinguirlas sin abrir nada.
 function supplierHistoryCards(items: readonly JsonObject[]): readonly AgentActionCard[] {
-  return items.slice(0, 3).map((item) => {
+  return items.map((item) => {
     const share = typeof item.spendSharePercent === "number" ? item.spendSharePercent : null;
     const lines = typeof item.purchaseLines === "number" ? item.purchaseLines : null;
     const evidence = typeof item.evidencePurchaseLines === "number"
@@ -988,7 +1040,7 @@ function supplierHistoryCards(items: readonly JsonObject[]): readonly AgentActio
 /// tomada —qué cubre, qué le falta y quién completa lo que falta—, porque
 /// dejársela al lector significa que la tome mal.
 function basketSupplierCards(items: readonly JsonObject[]): readonly AgentActionCard[] {
-  return items.slice(0, 3).map((item) => {
+  return items.map((item) => {
     const covered = typeof item.coveredNeeds === "number" ? item.coveredNeeds : null;
     const total = typeof item.totalNeeds === "number" ? item.totalNeeds : null;
     const days = typeof item.daysSinceLastPurchase === "number" ? item.daysSinceLastPurchase : null;

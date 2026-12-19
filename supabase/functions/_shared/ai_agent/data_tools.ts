@@ -1,3 +1,4 @@
+import { isPartialRead } from "./read_scope.ts";
 import type {
   AgentAuthority,
   AgentMessage,
@@ -102,7 +103,8 @@ export const INVESTIGATE_RULE =
   " no sirven para contar. En los demás casos, o si falla o vuelve vacía, usa explore_data" +
   " y query_data antes de concluir que falta información. report_capability_gap es para acciones." +
   " Busca primero el cálculo que alimenta la pantalla. Para Trabajos activos es workshop_board_v1()." +
-  " Lee sus columnas con explore_data y cuenta en SQL por las condiciones que correspondan, no" +
+  " Usa sus totales por condición y folios en workshopBoard, incluso con items vacío." +
+  " Si necesitas otro corte lee las columnas con explore_data y cuenta en SQL, no" +
   " sólo por el estado o el primer paso. Separa etapas distintas, comprueba si se superponen" +
   " antes de sumar y, si son pocos, identifica cuáles son. Comprueba período, anulaciones," +
   " borradores, pruebas, IVA y duplicación al unir tablas. Habla con las palabras del taller." +
@@ -126,6 +128,7 @@ export class InvestigationEvidence {
     NonNullable<AgentToolExecution["dataRead"]> & { complete: boolean }
   >();
   #partial = false;
+  #hasBoard = false;
   #discovered = false;
   #current = false;
 
@@ -141,11 +144,9 @@ export class InvestigationEvidence {
     if (!execution.succeeded) return;
     if (call.name === EXPLORE_DATA_TOOL_NAME) {
       this.#discovered = true;
-    } else if (
-      call.name === "list_today" || call.name === "search_workshop_jobs" ||
-      (call.name === QUERY_DATA_TOOL_NAME && execution.result.hasMore)
-    ) {
+    } else if (isPartialRead(call.name, execution.result)) {
       this.#partial = true;
+      this.#hasBoard ||= Boolean(execution.workshopBoard);
     } else {
       this.#current = true;
     }
@@ -188,12 +189,18 @@ export class InvestigationEvidence {
     return {
       scope: numbers.length === 0
         ? undefined
+        : this.#hasBoard
+        ? "Los totales por paso cubren todo el taller. El detalle es una selección."
         : this.#partial
         ? "Sólo revisé una selección. El total del taller sigue sin confirmar."
         : "No pude comprobar esta cifra con datos nuevos del taller.",
       reason: "El historial y el catálogo no verifican cifras actuales. Una agenda o una página" +
         " son parciales. Si das una cifra del taller, verifica ahora el conjunto completo con el" +
-        " cálculo de la pantalla o query_data. Si sólo te pidieron prioridades, describe la" +
+        " cálculo de la pantalla o query_data." +
+        (this.#hasBoard
+          ? " Para los pendientes de trabajos ya tienes la tabla completa en workshopBoard. Usa los recuentos por condición."
+          : "") +
+        " Si sólo te pidieron prioridades, describe la" +
         " selección sin extrapolar. Corrige lo anterior si corresponde.",
     };
   }
@@ -241,7 +248,17 @@ export async function executeExploreData(
   if (!value || value.authorityTenantId !== authority.tenantId) return unanswered(authority);
   const { authorityTenantId: _tenant, asOf: _asOf, ...found } = value;
   const count = listOf(found.tables).length + listOf(found.calculations).length;
-  return execution(authority, found, count, false);
+  return execution(
+    authority,
+    {
+      ...found,
+      scope: names.length
+        ? "Sólo nombres pedidos y autorizados."
+        : "Catálogo parcial por relevancia. Describe hasta cinco tablas y seis cálculos. Los demás nombres llegan hasta las posiciones 35 y 30.",
+    },
+    count,
+    false,
+  );
 }
 
 export async function executeQueryData(
@@ -253,6 +270,7 @@ export async function executeQueryData(
 ): Promise<AgentToolExecution> {
   if (!signedClient || !context?.lease) return unanswered(authority);
   const { sql, limit } = call.arguments;
+  const pageSize = typeof limit === "number" ? Math.min(Math.max(1, limit), MAX_ROWS) : 50;
   const check = await checkDataQuery(typeof sql === "string" ? sql : "");
   if (!check.ok) return retry(authority, check.reason);
 
@@ -270,7 +288,7 @@ export async function executeQueryData(
           p_query: check.sql,
           p_tables: check.relations,
           p_calculations: check.calculations,
-          p_limit: typeof limit === "number" ? Math.min(Math.max(1, limit), MAX_ROWS) : 50,
+          p_limit: pageSize,
         },
         AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
       ),
@@ -279,10 +297,21 @@ export async function executeQueryData(
   switch (value?.status) {
     case "ok": {
       const rows = listOf(value.rows).filter(isObject);
+      // Después de compactar ya no hay claves en cada fila.
+      context?.searchPrivacy?.rememberQuery(rows, check);
       return {
         ...execution(
           authority,
-          { status: "ok", ...compact(rows), more: value.more === true },
+          {
+            status: "ok",
+            ...compact(rows),
+            more: value.more === true,
+            scope: {
+              limit: pageSize,
+              maxBytes: 24000,
+              covers: "Resultado del SELECT. more sólo detecta recortes posteriores al propio SQL.",
+            },
+          },
           rows.length,
           value.more === true,
         ),

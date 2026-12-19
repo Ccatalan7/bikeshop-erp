@@ -2714,6 +2714,37 @@ tenía las tres.
   de pasarlas a una misma unidad. `data_tools.ts` y `runtime.ts` piden contrastar cifras y
   agrupaciones con lecturas del turno. Las pruebas del servidor simulan al proveedor. Falta
   medir acierto, costo y tiempo con el modelo en la app.
+- **Alcance y elección de fuente (2026-12-19).** En la primera tanda de doce preguntas,
+  el saldo de deuda asentada ocultó las enviadas sin confirmar que sí suma Facturas.
+  `read_scope.ts` describe filtros y recortes en cada resultado. Un total ausente
+  en una página incompleta queda desconocido. 058000 separa los dos saldos y 059000
+  alinea resumen y gráfico. La palabra «web» obligaba a un viaje a internet incluso
+  para un canal del taller. Una medida obligaba a inspeccionar el esquema antes
+  de buscar. El modelo elige la lectura y el servidor valida el
+  texto que sale y los predicados estructurados.
+- **Cámaras (2026-12-19).** Quitar la inspección obligatoria dejó a la vista
+  otra vez el fallo de agosto. La traducción de palabras no sabía que un ancho
+  cabe en un intervalo y la ficha resumida omitía las filas JSON. Una sola
+  coincidencia literal agotada ocultó opciones disponibles. En 063000 la búsqueda
+  compara la misma medida con filas de ficha y rótulos antes de paginar. Agrupa
+  por evidencia y conserva el stock por verificar aparte. Cuatro consultas en
+  la copia local con 5.000 productos sintéticos adicionales tardaron 64 a 132 ms.
+- **Búsquedas externas (2026-12-19).** Exigir una frase literal del operador
+  impedía reformular el pedido o buscar una pieza identificada en el catálogo.
+  El servidor comprueba el texto que sale hacia internet y tiendas contra los
+  datos sensibles de la corrida, incluidos nombres y cifras internas. Antes de
+  compactar SQL conserva pistas de las columnas originales. La prueba de tiendas
+  cubre también los alias que otro computador volvería a generar.
+- **Cierre (2026-12-19).** Cortar primero las tarjetas de cada búsqueda pegó tareas
+  completadas bajo un recuento. Se eligen al cerrar según lo nombrado. El contrato
+  de la base exigía ids nulos en páginas parciales de inventario aunque la app abre
+  justamente esos ids. El cierre repetía la escritura sin tarjetas. 061000 acepta
+  ambas formas y comprueba la página. 060000 comunica el final del bloque que
+  rechazó una pregunta, sin cambiar los topes.
+- **Admisión (2026-12-19).** Diez preguntas por persona en un bloque de cinco
+  minutos interrumpían una conversación normal. 062000 acepta veinte, con las
+  mismas treinta para el taller y sin tocar las simultáneas ni el gasto. Se
+  prueban la última pregunta admitida, la primera rechazada y el bloque siguiente.
 - **Queda:** retirar las herramientas angostas que ya no hagan falta y achicar las instrucciones.
 
 **R-138 · Los datos no decían qué eran (2026-12-19).** Con la consulta libre, a «¿cuántos
@@ -2725,10 +2756,17 @@ tomó por enviados los que nadie había mandado.
   dato, con la misma regla de la pantalla y lo que le falta a cada uno; `workshop_test_jobs_v1()`,
   los de prueba; y 50 explicaciones comprobadas con los datos (el signo de una salida de bodega
   cambió de época, `stock_quantity` repite `inventory_qty`, `total_cost` no es un costo).
+- **Pendientes (2026-12-19).** Una lectura reciente de la franja y otra de los
+  libros bastaban para que el asistente confundiera presupuestar con esperar al
+  cliente. En 064000 las cinco lecturas de trabajos llevan el mismo desglose de
+  la tabla, incluso cuando la selección está vacía. La prueba compara los grupos
+  y folios con la tabla y distingue hacer, enviar, reenviar y esperar aprobación.
 - **Recepción (2026-12-19).** «Hoy» deducía la acción por la fase y el tiempo transcurrido.
   En la copia local un envío antiguo ya aprobado aún figuraba sin respuesta.
   `20261219057000` conserva la prioridad y la llave de postergación y toma el paso de la tabla.
   La prueba contrasta tabla, agenda y respuesta del asistente como integrante del taller.
+  La tarjeta aún mostraba «Recibida» aun con un paso pendiente en la fila. El modelo
+  de presentación de «Hoy» usa ahora ese paso en la tarjeta y en la fila compacta.
 - Una prueba cuenta las tablas sin explicación: el número sólo puede bajar. Una tabla nueva llega
   con su `comment on table`.
 - **Queda:** explicar las demás. Cuál sigue lo dice `assistant_runtime.data_queries`: donde el

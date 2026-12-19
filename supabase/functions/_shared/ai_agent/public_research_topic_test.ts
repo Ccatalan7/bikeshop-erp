@@ -1,4 +1,5 @@
 import {
+  isSafePublicResearchTask,
   PublicResearchError,
   publicResearchTopic,
   validatePublicResearchArguments,
@@ -58,4 +59,10 @@ Deno.test("a topic passes the same guard as the operator's message", () => {
     true,
     "no other field reaches the search",
   );
+});
+
+Deno.test("las tiendas admiten códigos breves y aplican el filtro de datos sensibles", () => {
+  assertEquals(isSafePublicResearchTask("AB", "supplier"), true, "código de producto");
+  assertEquals(isSafePublicResearchTask("AB"), false, "la búsqueda web mantiene su mínimo");
+  assertEquals(isSafePublicResearchTask("ab@example.invalid", "supplier"), false, "correo");
 });

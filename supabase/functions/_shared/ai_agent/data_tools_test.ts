@@ -115,6 +115,11 @@ Deno.test("la consulta va firmada con la corrida, y vuelve con las columnas una 
     columns: ["job_number", "name"],
     rows: [["PG-1", "Pendiente"], ["PG-2", "En curso"]],
     more: true,
+    scope: {
+      limit: 50,
+      maxBytes: 24000,
+      covers: "Resultado del SELECT. more sólo detecta recortes posteriores al propio SQL.",
+    },
   });
   assertEquals([execution.succeeded, execution.result.resultCount], [true, 2]);
 });
@@ -254,4 +259,39 @@ Deno.test("el resumen y la descripción de tablas no cuentan como una lectura ac
   );
   evidence.record(call, result);
   assert(evidence.review("Ese dato no se registra."));
+});
+
+Deno.test("una lista truncada no verifica una cifra, un resumen completo sí", async () => {
+  const call = { id: "page", name: "search_customers", arguments: { query: "prueba", limit: 1 } };
+  const { client } = clientWith({
+    authorityTenantId: tenantId,
+    asOf: "2026-12-19T12:00:00Z",
+    status: "success",
+    items: [{
+      entityId: reader.userId,
+      name: "Prueba",
+      isActive: true,
+      updatedAt: "2026-12-18T12:00:00Z",
+    }],
+    resultCount: 1,
+    hasMore: true,
+    totalMatches: 1,
+  });
+  const page = await createSupabaseAgentToolExecutor(client).execute(
+    call,
+    reader,
+    new AbortController().signal,
+  );
+  assert(page.succeeded);
+  const output = JSON.parse(page.outputText);
+  assertEquals(output.totalMatches, null);
+  assertEquals(output.scope.limit, 1);
+  assert(!page.outputText.includes(reader.userId));
+  const evidence = new InvestigationEvidence([], null);
+  evidence.record(call, page);
+  assert(evidence.review("Hay 1."));
+  const sql = "select count(*) from customers";
+  const checked = await query(sql, { status: "ok", rows: [{ n: 4 }], more: false });
+  evidence.record({ id: "q", name: "query_data", arguments: { sql } }, checked.execution);
+  assertEquals(evidence.review("Hay 4."), undefined);
 });

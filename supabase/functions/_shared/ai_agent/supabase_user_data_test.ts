@@ -213,7 +213,7 @@ Deno.test("PostgREST SQLSTATE outcomes are closed and never expose server prose"
   const cases = [
     ["22023", "idempotency_conflict"],
     ["42501", "forbidden"],
-    ["P0001", "quota_exceeded"],
+    ["P0001", "unavailable"],
   ] as const;
   for (const [sqlstate, outcome] of cases) {
     const secret = `secret-${sqlstate}`;

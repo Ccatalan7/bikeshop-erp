@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import type { AgentAuthority, AgentCapability, JsonObject } from "./contracts.ts";
+import { SearchPrivacy } from "./search_privacy.ts";
 import type { AgentRpcClient } from "./supabase_user_data.ts";
 import {
   type AgentToolClock,
@@ -828,6 +829,30 @@ Deno.test("a store the browser could not read three times rests, saying what it 
 const otherRequest = "66666666-6666-4666-8666-666666666666";
 const unreachableReading = () =>
   browserReading({ status: "unreachable", browserMethod: null, offers: [] });
+
+Deno.test("only public aliases reach the server and browser, even if a portal is unreachable", async () => {
+  const time = fakeClock();
+  const link = fakeBridge();
+  const searchPrivacy = new SearchPrivacy();
+  searchPrivacy.remember("search_customers", [{ name: "Persona Sintética" }]);
+  const { executor, reads, rpcCalls } = setup([storeItem(), portalItem()], tenantId, {
+    clock: time.clock,
+    otherNames: ["cadena Persona Sintética", "cadena OC-1234", "CN-HG601", "cadena 11v"],
+    browserReadings: () => [unreachableReading()],
+    elsewhere: { requestId: otherRequest, claimed: () => true },
+  });
+  const execution = await run(executor, { query: "cadena 11 velocidades", suppliers: null }, {
+    clientTools: link.bridge,
+    deadlineAt: time.start + 80_000,
+    searchPrivacy,
+  });
+  const names = ["CN-HG601", "cadena 11v"];
+  assertEquals(reads.map((input) => input.otherNames), [names]);
+  assertEquals(link.requests.map((request) => request.input.otherNames), [names]);
+  assertEquals(JSON.parse(execution.outputText).alsoSearchedAs, names);
+  // Al tomar un pedido otro equipo vuelve a generar los nombres desde la base.
+  assertEquals(rpcCalls.some((call) => call.name === "assistant_request_supplier_read_v1"), false);
+});
 
 Deno.test("a site out of reach from here is read by another open device of the shop", async () => {
   // 2026-12-14: Comercial Ciclo sólo contesta desde Chile y el dueño pregunta

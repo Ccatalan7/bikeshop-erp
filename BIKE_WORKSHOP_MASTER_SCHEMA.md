@@ -6045,7 +6045,7 @@ Nada de esto cambia un trabajo, una factura ni el stock: cada botón corre el
 comando de siempre. Con las dos últimas se mide si la lista sirve: cuántas
 propuestas se aceptan sin cambios, cuánto se demora cada cosa y cuánto cuesta.
 
-**El asistente lee la misma lista** (`assistant_list_today_v1`,
+**El asistente lee la misma lista** (`assistant_list_today_v2` conserva la agenda de v1,
 `20261216220000`): `agent_today_rows_internal` es la lectura común y
 `agent_today_line_internal` la escribe en renglones cortos —qué hacer, con quién
 y lo que apura—, unas veinte líneas en vez de toda la pantalla. Cuándo viene un
@@ -6055,6 +6055,14 @@ que falta pedir (`assistant_list_stock_needs_v1`) y las ventas con sus puntos
 para el gráfico (`assistant_analyze_sales_period_v3`). Reemplazaron a
 `list_attention_items` y `find_inventory_risks`, que tenían regla propia.
 
+**Pendientes del taller** (`20261219064000`). El resumen, los libros, «Hoy», la
+búsqueda y el detalle de trabajos llevan aparte `workshopBoard`. Una lectura de
+`workshop_board_v1()` por consulta agrupa los activos por primer paso y por cada
+condición pendiente, con recuentos completos y folios acotados. Un mismo folio
+puede necesitar diagnóstico y presupuesto. Se distinguen los presupuestos que
+faltan por armar, enviar o reenviar de aquellos que esperan al cliente. Los filtros
+de la página, el mes y la postergación de la agenda se aplican sólo a sus filas.
+
 **Recepción en «Hoy»** (`20261219057000`). La tabla `workshop_board_v1()` y
 `agent_today_work_internal` leen el primer paso de `mechanic_job_step_plans_internal`.
 `workshop_step_label_internal` comparte el nombre del paso con la frase que
@@ -6063,7 +6071,17 @@ del chat y las visitas. La llave de la fila se conserva para que siga vigente
 una postergación. Un envío antiguo sólo indica falta de respuesta en recepción
 si todavía se espera la aprobación. El recuento por condición se hace sobre la
 tabla completa, incluidas las prioridades postergadas. Se prueba en
-`supabase/tests/today_follows_the_workshop_board.sql`.
+`supabase/tests/today_follows_the_workshop_board.sql`. En la app, `agentTodayLine` lee
+`job.step` para la tarjeta y la fila. El primer paso prevalece sobre el estado.
+La antigüedad de la recepción se muestra como llegada. Registrar una aprobación
+vuelve a consultar el plan con `runJobStepByCode` y requiere elegir el canal.
+
+**Alcance de los saldos de venta** (2026-12-19). La vista sin filtros de Facturas
+suma los saldos guardados positivos de ventas y enviadas sin confirmar. El asistente
+lee ese total en `invoiceListBalance` y su parte enviada en `sentBalance` (058000).
+`receivablesTotal` reconstruye el saldo de ventas asentadas con pagos, notas de
+crédito y devoluciones. El resumen, gráfico y comparación de ventas del período
+usan `sales_invoice_state_internal` (059000). Una enviada aún no es una venta.
 
 `assistant_shop_clock_v1` le dice además qué día y hora es en el taller y cuándo
 abre, con su calendario (`workshop_open_periods_internal`).

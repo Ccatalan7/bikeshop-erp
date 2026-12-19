@@ -1,3 +1,9 @@
+import {
+  board,
+  businessSnapshotItems,
+  month,
+  workshopBoardFixture,
+} from "./workshop_board_fixture.ts";
 import type {
   AgentAuthority,
   AgentGatewayRequest,
@@ -484,7 +490,7 @@ Deno.test("una respuesta rechazada por sus tarjetas no se pierde", async () => {
         status: "success" as const,
         items: [{
           entityId: contextJobId,
-          title: "Llamar a Droppbike",
+          title: "Revisar el banco",
           status: "pending",
           priority: "normal",
           assigneeName: null,
@@ -522,7 +528,7 @@ Deno.test("una respuesta rechazada por sus tarjetas no se pierde", async () => {
           continuationToken: "opaque",
         });
       }
-      return Promise.resolve(finalTurn("No tienes tareas pendientes."));
+      return Promise.resolve(finalTurn("Falta revisar el banco."));
     }),
     toolRegistry: createDefaultAgentToolRegistry(),
     toolExecutor: executor,
@@ -534,7 +540,7 @@ Deno.test("una respuesta rechazada por sus tarjetas no se pierde", async () => {
   assertEquals(response.status, "completed", "la respuesta llega igual");
   assertEquals(
     response.text,
-    "No tienes tareas pendientes.",
+    "Falta revisar el banco.",
     "el texto es la respuesta y sobrevive",
   );
   assertEquals(
@@ -1795,7 +1801,7 @@ Deno.test("model-first runtime can plan ERP and public-web tools in one turn", a
   );
 });
 
-Deno.test("explicit web request forces Specialized research before synthesis", async () => {
+Deno.test("the model can choose public research before synthesis", async () => {
   const question =
     "Investiga en la web y dime: para la Specialized Stumpjumper Comp Alloy 29 modelo 2022, ¿cuál es el modelo exacto de la maza trasera que trae de fábrica, su medida de eje, el tipo de driver/freehub y la cantidad de agujeros? Cita fuentes confiables; si cambia por mercado, talla o montaje, separa las variantes y no adivines.";
   const privateErpContext = "ERP-PRIVATE: cliente y margen que nunca deben salir a investigación";
@@ -1822,7 +1828,7 @@ Deno.test("explicit web request forces Specialized research before synthesis", a
         id: "specialized-research",
         name: "research_public_web",
         arguments: { topic: null },
-      }, "provider-enforced dispatch produces the closed research call");
+      }, "research uses the closed projection");
       if (context) executionContexts.push(context);
       const result = {
         authorityTenantId: tenantId,
@@ -1858,8 +1864,8 @@ Deno.test("explicit web request forces Specialized research before synthesis", a
         if (providerRequests.length === 1) {
           assertEquals(
             providerRequest.requiredToolName,
-            "research_public_web",
-            "the first provider turn is protocol-forced to public research",
+            undefined,
+            "the model chooses which sources to use",
           );
           return Promise.resolve<AgentProviderTurn>({
             text: "Consultaré la fuente pública.",
@@ -1894,22 +1900,15 @@ Deno.test("explicit web request forces Specialized research before synthesis", a
   assertEquals(
     providerRequests.length,
     2,
-    "forced research and synthesis need only two turns",
+    "research and synthesis need only two turns",
   );
-  // La herramienta exigida se pide en el historial, que sólo crece: el
-  // comienzo de la conversación (sistema y turnos anteriores) nunca cambia,
-  // así el razonamiento ya hecho sigue valiendo (Fable 5.2, 2026-12-05).
   const firstTurn = JSON.parse(messageSnapshots[0]) as Array<{ role: string; text?: string }>;
   const secondTurn = JSON.parse(messageSnapshots[1]) as Array<{ role: string; text?: string }>;
-  assertEquals(firstTurn.at(-1)?.role, "user", "the required tool is asked as a user turn");
-  assert(
-    firstTurn.at(-1)?.text?.includes("`research_public_web`"),
-    "naming the required tool",
-  );
+  assertEquals(firstTurn.at(-1)?.text, question, "no injected tool demand");
   assertEquals(
     secondTurn.slice(0, firstTurn.length),
     firstTurn,
-    "a later turn keeps that ask where it was",
+    "a later turn preserves the history",
   );
   assertEquals(
     providerRequests[1].systemInstruction,
@@ -1924,7 +1923,7 @@ Deno.test("explicit web request forces Specialized research before synthesis", a
   assertEquals(
     store.toolReceipts,
     1,
-    "the enforced research call remains durably receipted",
+    "the research call remains durably receipted",
   );
   assertEquals(
     executionContexts[0]?.currentUserMessage,
@@ -3093,62 +3092,124 @@ Deno.test("a second unstructured stop after unresolved research fails closed", a
   );
 });
 
-Deno.test("provider cannot bypass a server-required public research call", async () => {
-  const question = "Investiga en la web las especificaciones actuales de esta bicicleta";
-  const store = new TestRunStore();
-  store.leaseValue = {
-    ...lease(),
-    canonicalMessages: [{ role: "user", content: question }],
-  };
-  let providerCalls = 0;
-
-  try {
-    await executeAgentRun({ ...request(), message: question }, authority, {
-      providerRouter: providerRouter((providerRequest) => {
-        providerCalls++;
-        assertEquals(
-          providerRequest.requiredToolName,
-          "research_public_web",
-          "runtime sets a named protocol constraint",
-        );
+Deno.test("a channel, domain or source never mandates an external tool", async () => {
+  for (
+    const message of [
+      "¿Cuántos pedidos web llegaron este mes?",
+      "Ventas de ejemplo.cl",
+      "Precios actuales del catálogo",
+      "Opiniones recibidas por internet",
+      "Según el fabricante",
+    ]
+  ) {
+    const store = new TestRunStore();
+    store.leaseValue = { ...lease(), canonicalMessages: [{ role: "user", content: message }] };
+    let rounds = 0;
+    const response = await executeAgentRun({ ...request(), message }, authority, {
+      providerRouter: providerRouter((turn) => {
+        assertEquals(turn.requiredToolName, undefined, "no required source");
+        assert(turn.tools.some((t) => t.name === "research_public_web"), "web still available");
         return Promise.resolve(
-          finalTurn("Responderé de memoria sin investigar."),
+          ++rounds === 1
+            ? inventorySearchTurn("artículo", "answer")
+            : finalTurn("Revisé el catálogo."),
         );
       }),
       toolRegistry: createDefaultAgentToolRegistry({ publicResearch: true }),
-      toolExecutor: unexpectedExecutor(),
+      toolExecutor: inventoryExecutor(),
       runStore: store,
       auditHmacKey: hmacKey,
       pricingCatalog,
     }, new AbortController().signal);
-    throw new Error("provider bypass must not complete");
-  } catch (error) {
-    assert(
-      error instanceof AgentRuntimeError,
-      "bypass is contained by runtime",
-    );
+    assertEquals(response.status, "completed", "internal answer allowed");
     assertEquals(
-      error.code,
-      "provider_invalid_response",
-      "bypass fails closed",
+      store.toolReceiptInputs.map((r) => r.toolName),
+      ["search_inventory"],
+      "internal only",
     );
   }
+});
 
+Deno.test("puede reformular desde el historial y la lectura, pero no enviar los montos ni nombres del lote", async () => {
+  const message = "faltan cámaras 29, ¿quién las tiene?";
+  const store = new TestRunStore();
+  store.leaseValue = {
+    ...lease(),
+    canonicalSummary: "Buscamos insumos para bicicletas.",
+    canonicalMessages: [
+      { role: "user", content: "Para una bicicleta de montaña" },
+      { role: "assistant", content: "Revisemos las alternativas." },
+      { role: "user", content: message },
+    ],
+  };
+  const sent: string[] = [];
+  const inputs: AgentProviderRequest[] = [];
+  const supplier = (id: string, query: string) => ({
+    id,
+    name: "check_supplier_stock",
+    arguments: { query, suppliers: null },
+  });
+  const web = (id: string, topic: string) => ({
+    id,
+    name: "research_public_web",
+    arguments: { topic },
+  });
+  const batch = [
+    priorities,
+    supplier("a", "camara 29"),
+    web("b", "precio para Persona Sintetica"),
+    supplier("c", "pieza $87.654"),
+    web("d", "cámara MTB 29 precio"),
+  ];
+  const executor = inventoryExecutor();
+  await executeAgentRun({ ...request(), message }, authority, {
+    providerRouter: providerRouter((input) => {
+      inputs.push({ ...input, messages: [...input.messages] });
+      return Promise.resolve<AgentProviderTurn>(
+        inputs.length === 1
+          ? { ...inventorySearchTurn("", "answer"), toolCalls: batch }
+          : finalTurn("Revisé las alternativas."),
+      );
+    }),
+    toolRegistry: createDefaultAgentToolRegistry({ publicResearch: true }),
+    toolExecutor: {
+      ...executor,
+      async execute(call, auth, signal, context) {
+        const answer = await executor.execute(call, auth, signal, context);
+        const items = call.name === "list_today"
+          ? [{ part: "En el taller", what: "Sintética retira su bicicleta · debe $87.654" }]
+          : [{
+            title: "Catálogo",
+            url: "https://example.org/catalog",
+            snippet: "Cámaras de bicicleta",
+          }];
+        if (call.name !== "list_today") {
+          sent.push(String(call.arguments.topic ?? call.arguments.query));
+        }
+        const result = { ...answer.result, items };
+        return { ...answer, result, outputText: JSON.stringify(result) };
+      },
+    },
+    runStore: store,
+    auditHmacKey: hmacKey,
+    pricingCatalog,
+  }, new AbortController().signal);
   assertEquals(
-    providerCalls,
-    1,
-    "a protocol violation is never prompt-retried",
+    sent,
+    ["camara 29", "cámara MTB 29 precio"],
+    "sólo las búsquedas públicas se despachan",
   );
-  assertEquals(
-    store.providerAttempts,
-    1,
-    "the violating response remains audited",
-  );
-  assertEquals(store.toolReceipts, 0, "no fabricated tool receipt is written");
-  assertEquals(
-    store.completions,
-    ["failed"],
-    "no ungrounded answer is persisted",
+  assertEquals(store.toolReceiptInputs.map((r) => r.status), [
+    "succeeded",
+    "succeeded",
+    "rejected",
+    "rejected",
+    "succeeded",
+  ], "orden del lote");
+  const retry = inputs[1].messages.filter((m) => m.role === "tool").map((m) => m.text).join(" ");
+  assert(
+    retry.includes("Quita el nombre") && retry.includes("Quita los costos"),
+    "correcciones concretas",
   );
 });
 
@@ -3198,8 +3259,8 @@ Deno.test("named-forum question is model-first public research with an exact cit
         if (providerRequests.length === 1) {
           assertEquals(
             providerRequest.requiredToolName,
-            "research_public_web",
-            "the named public source forces the real research tool",
+            undefined,
+            "a named public source leaves routing to the model",
           );
           return Promise.resolve<AgentProviderTurn>({
             text: "Voy a contrastar opiniones públicas y evidencia técnica.",
@@ -3242,7 +3303,7 @@ Deno.test("named-forum question is model-first public research with an exact cit
     "the model writes only the topic, never a destination",
   );
   assert(
-    providerRequests[0].systemInstruction.includes("debes usarla") &&
+    providerRequests[0].systemInstruction.includes("Nunca pongas en topic datos de clientes") &&
       providerRequests[0].systemInstruction.includes(
         "capacidades amplias y componibles",
       ) &&
@@ -3600,7 +3661,7 @@ Deno.test("server cash semantics survive a configured system instruction", async
       providerRequest.systemInstruction.includes(
         "nunca lo presentes como saldo bancario",
       ) &&
-      providerRequest.systemInstruction.includes("debes usarla") &&
+      providerRequest.systemInstruction.includes("Nunca pongas en topic datos de clientes") &&
       providerRequest.systemInstruction.includes(
         "capacidades amplias y componibles",
       ),
@@ -3829,7 +3890,9 @@ Deno.test("an answer carries its chart, its order and its options to the app tha
         seen.push({ ...providerRequest, messages: [...providerRequest.messages] });
         return Promise.resolve<AgentProviderTurn>(
           seen.length > 1
-            ? finalTurn("Falta pedir $18.900.\n```opciones\nPedir todo\nSólo lo urgente\n```")
+            ? finalTurn(
+              "Falta pedir $18.900. Tarea pendiente «Llamar».\n```opciones\nPedir todo\nSólo lo urgente\n```",
+            )
             : {
               text: "",
               toolCalls: [{
@@ -3890,7 +3953,7 @@ Deno.test("an answer carries its chart, its order and its options to the app tha
   const now = await answered(new Set(["opciones", "grafico", "pedido", "hoy"] as const));
   assertEquals(
     now.response.text,
-    "Falta pedir $18.900.\n\n```pedido\n```\n\n```opciones\nPedir todo\nSólo lo urgente\n```",
+    "Falta pedir $18.900. Tarea pendiente «Llamar».\n\n```pedido\n```\n\n```opciones\nPedir todo\nSólo lo urgente\n```",
     "the server adds the order and keeps the options last",
   );
   assertEquals(now.stored.content, now.response.text, "and what is stored is what was shown");
@@ -3901,8 +3964,82 @@ Deno.test("an answer carries its chart, its order and its options to the app tha
     "the model rereads what it wrote, without the numbers",
   );
   const before = await answered(undefined);
-  assertEquals(before.response.text, "Falta pedir $18.900.", "an older app gets the words");
+  assertEquals(
+    before.response.text,
+    "Falta pedir $18.900. Tarea pendiente «Llamar».",
+    "an older app gets the words",
+  );
   assertEquals(before.response.cards[0].optionKind, "follow_up", "and its cards as they were");
+});
+
+Deno.test("only tasks identified by the final answer are shown and persisted", async () => {
+  for (
+    const [answer, names] of [
+      ["Hay varias vencidas.", []],
+      ["Falta ajustar el banco.", ["Ajustar el banco"]],
+    ] as const
+  ) {
+    const store = new TestRunStore();
+    let turns = 0;
+    const response = await executeAgentRun(request(), authority, {
+      providerRouter: providerRouter(() =>
+        Promise.resolve<AgentProviderTurn>(
+          ++turns === 1
+            ? {
+              ...inventorySearchTurn("", "answer"),
+              toolCalls: [{
+                id: "tasks",
+                name: "search_tasks",
+                arguments: {
+                  query: null,
+                  horizon: "overdue",
+                  status: "any",
+                  priority: "any",
+                  assignee: "any",
+                  limit: 5,
+                },
+              }],
+            }
+            : finalTurn(answer),
+        )
+      ),
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: {
+        ...unexpectedExecutor(),
+        execute: () => {
+          const items = ["Ordenar", "Limpiar", "Reponer", "Ajustar el banco"].map((title, i) => ({
+            title,
+            status: i < 3 ? "completed" : "pending",
+          }));
+          const result = {
+            authorityTenantId: tenantId,
+            asOf: "2026-12-16T12:00:00Z",
+            status: "success" as const,
+            items,
+            resultCount: 4,
+            totalMatches: 4,
+            hasMore: false,
+          };
+          const outputText = JSON.stringify(result);
+          return Promise.resolve({
+            result,
+            outputText,
+            outputBytes: new TextEncoder().encode(outputText).length,
+            succeeded: true,
+          });
+        },
+      },
+      runStore: store,
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+    }, new AbortController().signal);
+    assertEquals(
+      response.cards.map((c) => c.title),
+      names,
+      "only named tasks, even after the third",
+    );
+    assertEquals(store.completionInputs.at(-1)?.cards, response.cards, "replay agrees");
+  }
 });
 
 Deno.test("the model knows the shop's day and hours, and answers without them if they fail", async () => {
@@ -7407,14 +7544,6 @@ Deno.test("un JSON mal escrito dos veces entrega el texto que sí hay", async ()
   );
 });
 
-/// Un calce pegado es una medida, aunque la respuesta salga en prosa.
-///
-/// Medido en la app real el 2026-08-24 con «camara para 700x28»: el modelo
-/// mandó `presentation: "answer"` y ningún predicado, la compuerta lo dejó
-/// pasar por partida doble —el patrón no veía `700x28`, y «answer» estaba
-/// exento— y la respuesta enumeró cinco cámaras con SKU y stock **saltándose
-/// una sexta con 2 unidades disponibles**, más 7 del catálogo. Por ficha son
-/// 12 las que cubren 28 mm y 3 las que tienen stock.
 function inventorySearchTurn(query: string, presentation: string) {
   return {
     text: "",
@@ -7439,7 +7568,7 @@ function inventorySearchTurn(query: string, presentation: string) {
   };
 }
 
-async function gatedInventorySearch(
+async function runInventorySearch(
   query: string,
   presentation: string,
   viewContext?: AgentGatewayRequest["viewContext"],
@@ -7578,7 +7707,7 @@ Deno.test("a basket that fans out in one turn resolves every line", async () => 
   );
 });
 
-Deno.test("a glued tyre size names a measurement even when the answer is prose", async () => {
+Deno.test("numbers and sizes never force an inventory schema inspection", async () => {
   for (
     const query of [
       "camara para 700x28",
@@ -7588,20 +7717,16 @@ Deno.test("a glued tyre size names a measurement even when the answer is prose",
     ]
   ) {
     for (const presentation of ["answer", "open_list", "open_list_with_analysis"]) {
-      const { executorCalls, failureCode } = await gatedInventorySearch(
+      const { executorCalls, failureCode } = await runInventorySearch(
         query,
         presentation,
       );
       assertEquals(
         executorCalls,
-        0,
-        `«${query}» con presentation=${presentation} no llega a la RPC sin ficha`,
+        1,
+        `«${query}» con presentation=${presentation} llega a la RPC`,
       );
-      assertEquals(
-        failureCode,
-        "schema_discovery_required",
-        `«${query}» con presentation=${presentation} exige inspeccionar el esquema`,
-      );
+      assertEquals(failureCode, undefined, "el servidor puede inferir la ficha");
     }
   }
 });
@@ -7618,7 +7743,7 @@ Deno.test("a code or a SKU is not a measurement and still searches by name", asy
       "camara ornate",
     ]
   ) {
-    const { failureCode } = await gatedInventorySearch(query, "open_list");
+    const { failureCode } = await runInventorySearch(query, "open_list");
     assertEquals(
       failureCode,
       undefined,
@@ -7630,7 +7755,7 @@ Deno.test("a code or a SKU is not a measurement and still searches by name", asy
 Deno.test("the purchasing lane keeps resolving each line without inspection", async () => {
   // El carril de compras resuelve la frase por diseño y tiene su propio
   // presupuesto: la compuerta nunca lo alcanza, cualquiera sea la medida.
-  const { failureCode } = await gatedInventorySearch(
+  const { failureCode } = await runInventorySearch(
     "camara para 700x28",
     "answer",
     { kind: "intelligent_purchasing", jobIds: [], truncated: false },
@@ -8185,7 +8310,7 @@ Deno.test("sin nadie mirando, la corrida es la de siempre", async () => {
   assertEquals(response.text, "Listo", "same answer");
 });
 
-Deno.test("un turno obligado a una herramienta no muestra texto", async () => {
+Deno.test("el modelo elige investigar y la app muestra el avance", async () => {
   const question = "Busca en internet cuál es la presión recomendada para un neumático 29x2.4";
   const recorded: RecordedRunEvent[] = [];
   const observers: Array<AgentProviderObserver | undefined> = [];
@@ -8247,8 +8372,8 @@ Deno.test("un turno obligado a una herramienta no muestra texto", async () => {
     },
     new AbortController().signal,
   );
-  assertEquals(requiredTools, ["research_public_web", undefined], "research was forced first");
-  assertEquals(observers[0], undefined, "the forced turn cannot be the answer");
+  assertEquals(requiredTools, [undefined, undefined], "no forced tools");
+  assert(observers[0] !== undefined, "ordinary first turn");
   assert(observers[1] !== undefined, "the answer turn streams");
   assert(
     recorded.some((event) => event.kind === "status" && event.label === "Buscando en internet…"),
@@ -8416,10 +8541,16 @@ Deno.test("el esfuerzo y el tope dependen de las herramientas de la corrida ya f
 async function investigate(
   turns: (string | AgentToolCall)[],
   rows: JsonObject[][] = [],
-  options: { history?: string; deadlineAt?: number; firstAttempt?: number } = {},
+  options: {
+    message?: string;
+    history?: string;
+    deadlineAt?: number;
+    firstAttempt?: number;
+    rpc?: (name: string) => JsonObject;
+  } = {},
 ) {
   const store = new TestRunStore();
-  const message = "¿Y entonces?";
+  const message = options.message ?? "¿Y entonces?";
   store.leaseValue = {
     ...lease(),
     nextProviderAttemptNo: options.firstAttempt ?? 1,
@@ -8432,6 +8563,7 @@ async function investigate(
   };
   const inputs: AgentProviderRequest[] = [];
   const queries: string[] = [];
+  const topics: string[] = [];
   const result = await executeAgentRun({ ...request(), message }, {
     ...authority,
     capabilities: [...authority.capabilities, "ai.read.data"],
@@ -8449,21 +8581,56 @@ async function investigate(
         },
       );
     }),
-    toolRegistry: createDefaultAgentToolRegistry(),
+    toolRegistry: createDefaultAgentToolRegistry({ publicResearch: true }),
     toolExecutor: createSupabaseAgentToolExecutor({
       rpc(name) {
         if (name === "assistant_shop_clock_v1") return Promise.resolve(null);
-        assertEquals(name, "assistant_list_today_v1", "only agenda over the ordinary channel");
+        if (options.rpc) return Promise.resolve(options.rpc(name));
+        assertEquals(name, "assistant_list_today_v2", "only agenda over the ordinary channel");
         return Promise.resolve({
           authorityTenantId: tenantId,
           asOf: "2026-12-19T12:00:00Z",
           status: "success",
+          workshopBoard: workshopBoardFixture(),
           items: [{ part: "En el taller", what: "Revisar PG-42" }],
           resultCount: 1,
           hasMore: false,
         });
       },
     }, {
+      publicResearch: {
+        research({ task }) {
+          topics.push(task);
+          return Promise.resolve({
+            asOf: "2026-12-19T12:00:00Z",
+            status: "success",
+            sources: [{
+              title: "Ficha pública",
+              url: "https://example.org/chain",
+              snippet: "Cadena de transmisión",
+            }],
+            resultCount: 1,
+            hasMore: false,
+            unresolvedFacts: [],
+            evidenceCompleteness: {
+              targets: [],
+              requestedFacts: [],
+              unresolvedFacts: [],
+              supportingSourceUrls: {},
+            },
+            accounting: {
+              provider: "anthropic",
+              model: "test",
+              state: "provider_reported",
+              inputTokens: 1,
+              outputTokens: 1,
+              meter: "web_search_request",
+              meterUnits: 1,
+              costMicrousd: 1,
+            },
+          });
+        },
+      },
       signedClient: {
         rpc(name, params) {
           assertEquals(name, "assistant_query_data_v2", "signed query");
@@ -8482,13 +8649,182 @@ async function investigate(
     inputs.every((i) => i.canQueryData && i.systemInstruction === inputs[0].systemInstruction),
     "stable investigation policy through follow-ups",
   );
-  return { inputs, queries, store, text: result.text };
+  return { inputs, queries, store, topics, text: result.text, cards: result.cards };
 }
 
 const priorities: AgentToolCall = { id: "agenda", name: "list_today", arguments: { limit: 12 } };
 function dataCall(id: string, sql: string): AgentToolCall {
   return { id, name: "query_data", arguments: { purpose: "Comparando", sql, limit: 50 } };
 }
+
+Deno.test("busca afuera el artículo descubierto con SQL y corrige una proyección privada", async () => {
+  const { topics, store } = await investigate(
+    [
+      dataCall("articulo", "select p.name as articulo, p.cost as importe from products p"),
+      {
+        id: "private",
+        name: "research_public_web",
+        arguments: { topic: "cadena CN-HG601 87.654" },
+      },
+      {
+        id: "public",
+        name: "research_public_web",
+        arguments: { topic: "precio cadena CN-HG601 11v" },
+      },
+      "Revisé el catálogo.",
+    ],
+    [[{ articulo: "Cadena CN-HG601", importe: 87654 }]],
+    {
+      message: "¿Cuánto vale afuera la cadena que más vendemos?",
+      history: "Revisemos el catálogo.",
+    },
+  );
+  assertEquals(topics, ["precio cadena CN-HG601 11v"], "lo que recibió el buscador");
+  assertEquals(
+    store.toolReceiptInputs.map((r) => r.status),
+    ["succeeded", "rejected", "succeeded"],
+    "se pudo corregir",
+  );
+});
+
+Deno.test("el mensaje literal también se coteja si el tema es nulo", async () => {
+  const { topics, store } = await investigate(
+    [
+      dataCall("people", "select technician from workshop_board_v1()"),
+      { id: "fallback", name: "research_public_web", arguments: { topic: null } },
+      "Revisé el taller.",
+    ],
+    [[{ technician: "Persona Sintética" }]],
+    { message: "Busca el repuesto de PERSONA SINTETICA" },
+  );
+  assertEquals(topics, [], "no sale el nombre");
+  assertEquals(store.toolReceiptInputs[1].status, "rejected", "el fallback tampoco lo autoriza");
+});
+
+Deno.test("una consulta interna sobre la web no exige internet ni autoriza exportar una fila", async () => {
+  const sql = "select customer_name as comprador from orders";
+  const { inputs, queries, store } = await investigate(
+    [
+      dataCall("orders", sql),
+      { id: "external", name: "research_public_web", arguments: { topic: "texto reservado" } },
+      "Revisé los pedidos.",
+    ],
+    [[{ comprador: "texto reservado" }]],
+    { message: "¿Cuántos pedidos web recibimos?" },
+  );
+  assert(inputs[0].tools.some((t) => t.name === "research_public_web"), "web disponible");
+  assert(inputs.every((t) => !t.requiredToolName), "el origen se elige en cada ronda");
+  assertEquals(queries, [sql], "la lectura interna llegó a la base");
+  assertEquals(
+    store.toolReceiptInputs.map((r) => r.status),
+    ["succeeded", "rejected"],
+    "el resultado no sale",
+  );
+});
+
+Deno.test("una cámara sin medida en stock no termina con una tarjeta de inventario vacío", async () => {
+  const zero = { count: 0, inStock: 0, units: 0, untracked: 0 };
+  const answer = "Hay una cámara por verificar en la caja.";
+  const { inputs, text, cards } = await investigate(
+    [inventorySearchTurn("700x28", "open_list").toolCalls[0], answer],
+    [],
+    {
+      message: "¿Hay cámara para 700x28?",
+      rpc(name) {
+        assertEquals(name, "assistant_search_inventory_v8", "one measured search");
+        return {
+          authorityTenantId: tenantId,
+          asOf: "2026-10-16T18:00:00Z",
+          status: "verifiedEmpty",
+          items: [],
+          resultCount: 0,
+          hasMore: false,
+          totalMatches: 0,
+          tubeFit: {
+            requested: { bsd: 622, lo: 28, hi: 28 },
+            sheet: zero,
+            nameOnly: zero,
+            unverified: { count: 1, inStock: 1, units: 2, untracked: 0 },
+            examples: ["Cámara lisa"],
+          },
+        };
+      },
+    },
+  );
+  assert(
+    inputs[1].messages.some((m) => m.role === "tool" && m.text.includes('"canRuleOut":false')),
+    "pending verification",
+  );
+  assertEquals(cards, [], "no misleading empty list");
+  assertEquals(text, answer, "the qualification stays visible");
+});
+Deno.test("el modelo recibe los mismos pendientes si pregunta por la franja, los libros, la agenda o una página", async () => {
+  const snapshot: AgentToolCall = {
+    id: "snapshot",
+    name: "get_business_snapshot",
+    arguments: { horizon: "today" },
+  };
+  const books: AgentToolCall = {
+    id: "books",
+    name: "analyze_business_result",
+    arguments: { months: 1 },
+  };
+  const page: AgentToolCall = {
+    id: "jobs",
+    name: "search_workshop_jobs",
+    arguments: { query: "DEMO-Z", status: "any", priority: "any", horizon: "any", limit: 10 },
+  };
+  const rows: Record<string, JsonObject[]> = {
+    assistant_get_business_snapshot_v3: businessSnapshotItems("today", {
+      sourceStatus: "success",
+      activeCount: 7,
+      bicycleCount: 7,
+      budgetCount: 6,
+    }),
+    assistant_business_result_v2: [month({ quotesAwaiting: 2 })],
+    assistant_list_today_v2: [],
+    assistant_query_workshop_jobs_v5: [],
+  };
+  for (
+    const [message, calls] of [
+      ["¿Cuántos presupuestos faltan?", [snapshot, books]],
+      ["¿Qué queda por presupuestar en el taller?", [books]],
+      ["¿Cuáles falta mandar o corregir?", [priorities]],
+      ["¿Y cuáles siguen pendientes de aprobación?", [page]],
+    ] as const
+  ) {
+    const { inputs } = await investigate([...calls, "Revisé los pasos."], [], {
+      message,
+      history: "Me quedaron 9 pendientes.",
+      rpc(name) {
+        const items = rows[name];
+        return {
+          authorityTenantId: tenantId,
+          asOf: "2026-10-16T18:00:00Z",
+          status: items.length ? "success" : "verifiedEmpty",
+          items,
+          resultCount: items.length,
+          hasMore: false,
+          totalMatches: items.length,
+          workshopBoard: board,
+        };
+      },
+    });
+    for (const [i, call] of calls.entries()) {
+      const output = inputs[i + 1].messages.filter((m) => m.role === "tool").at(-1);
+      assert(output?.role === "tool", call.name);
+      const data = JSON.parse(output.text.slice(output.text.indexOf("\n") + 1)).data;
+      assert(data.workshopBoard, "missing board for " + call.name + " " + output.text);
+      assertEquals(data.status, "success", call.name);
+      if (!data.items.length) {
+        assertEquals(data.itemsStatus, "verifiedEmpty", "only the page is empty");
+      }
+      const { scope, ...actual } = data.workshopBoard;
+      assertEquals(actual, board, call.name);
+      assert(scope.includes("espera al cliente"), call.name);
+    }
+  }
+});
 
 Deno.test("una cifra anterior y una agenda sin más páginas no acreditan un total", async () => {
   const count = "select count(*) as n from workshop_board_v1() where waiting_part";

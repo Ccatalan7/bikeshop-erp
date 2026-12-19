@@ -3,8 +3,9 @@ import {
   cardsBesidePieces,
   cardsForClient,
   cardsForToolResult,
-  jobCardsNamedIn,
+  cardsNamedIn,
   mergeCards,
+  needsMention,
   validateStoredCards,
 } from "./cards.ts";
 import type { AgentActionCard, AgentToolResultEnvelope, JsonObject } from "./contracts.ts";
@@ -109,6 +110,9 @@ Deno.test("server cards match every closed Flutter destination-kind pair", () =>
   ];
   for (const [tool, item, destination, kind, entityKind] of cases) {
     const card = cardsForToolResult(tool, result(item))[0];
+    assertEquals(needsMention(card), true, `${tool} is a candidate until the answer names it`);
+    assertEquals(cardsNamedIn([card], "Sólo el total."), [], `${tool} omits unrelated results`);
+    assertEquals(cardsNamedIn([card], card.title), [card], `${tool} keeps its named row`);
     assertEquals(card.destination, destination, `${tool} destination`);
     assertEquals(card.kind, kind, `${tool} kind`);
     const decoded = validateStoredCards([card])[0];
@@ -346,6 +350,29 @@ Deno.test("el campo interno de la lista no viaja al cliente", () => {
     technicalPredicates: [],
   });
 
+  const [lookup] = cardsForToolResult("search_inventory", inventoryResult, {
+    query: "cámara",
+    category: null,
+    availability: "any",
+    presentation: "answer",
+    sort: { field: "sold_recently", direction: "desc" },
+    limit: 5,
+    selectionMode: "top_n",
+    operationalPredicates: [],
+    technicalPredicates: [],
+  });
+  assertEquals(
+    cardsNamedIn([lookup], "Quedan tareas."),
+    [],
+    "una lectura intermedia no es la respuesta",
+  );
+  assertEquals(
+    cardsNamedIn([lookup], "Hay cámaras."),
+    [lookup],
+    "la lista nombrada acompaña al texto",
+  );
+  assertEquals(cardsNamedIn(cards, "Aquí va."), cards, "abrir una lista es una acción explícita");
+
   // Adentro sirve para redactar la frase.
   assertEquals(cards[0].listRef?.spokenSubject, "Cámaras", "el servidor lo usa");
 
@@ -502,6 +529,21 @@ Deno.test("inventory empty and truncated result sets remain truthful", () => {
     "a truncated page still hands over the rows it could show",
   );
   assertEquals(truncated.listRef?.hasMore, true, "truncation survives persistence");
+  const durable = cardsForClient(cardsNamedIn([truncated], "Hay más cámaras."), "general", true);
+  assertEquals(
+    durable[0].listRef,
+    {
+      kind: "inventory",
+      query: "camara",
+      availability: "any",
+      resultCount: 1,
+      hasMore: true,
+      entityIds: [entityId],
+      autoOpen: false,
+    },
+    "el cierre recibe la primera página con sus ids y sin los campos internos",
+  );
+  assertEquals(validateStoredCards(durable)[0].listRef?.entityIds, [entityId], "reabre las filas");
   assertEquals(
     truncated.title,
     "Los primeros 1",
@@ -634,6 +676,7 @@ Deno.test("cards deduplicate and remain bounded to six", () => {
   }));
   const merged = mergeCards([cards[0]], [cards[0], ...cards.slice(1)]);
   assertEquals(merged.length, 6, "card array bound");
+  assertEquals(mergeCards(merged, cards.slice(6)).length, 6, "otro lote no abre un séptimo lugar");
   assertEquals(merged.filter((card) => card.title === "Tarea 0").length, 1, "duplicate removed");
 
   const sameTitleDifferentRecords = mergeCards([], [
@@ -688,7 +731,7 @@ Deno.test("las tarjetas de trabajos son las que la respuesta nombra", () => {
   ];
   const answer = "Hay **17 trabajos abiertos**. El que se entrega esta semana es " +
     "PG-00744; PG-00735 está en curso.";
-  const kept = jobCardsNamedIn(cards, answer);
+  const kept = cardsNamedIn(cards, answer);
   assertEquals(
     kept.map((item) => item.title),
     ["PG-00744", "PG-00735", "Revisar trabajos que requieren atención"],
@@ -700,13 +743,85 @@ Deno.test("las tarjetas de trabajos son las que la respuesta nombra", () => {
     "las opciones se fueron con su tarjeta",
   );
 
-  const both = jobCardsNamedIn(cards, "PG-00360 y PG-00006 siguen abiertos.");
+  const both = cardsNamedIn(cards, "PG-00360 y PG-00006 siguen abiertos.");
   assertEquals(
     both.filter((item) => item.optionKind === "follow_up").map((item) => item.title),
     ["PG-00360"],
     "las opciones de seguimiento quedan una sola vez",
   );
-  assertEquals(jobCardsNamedIn([aggregate], "nada"), [aggregate], "sin trabajos no cambia");
+  assertEquals(cardsNamedIn([aggregate], "nada"), [aggregate], "sin trabajos no cambia");
+});
+
+Deno.test("una cifra no identifica tareas, y la tarea nombrada puede venir al final", () => {
+  const items = [
+    { title: "Revisar", status: "completed" },
+    { title: "Ajustar", status: "completed" },
+    { title: "Preparar", status: "completed" },
+    { title: "Revisar cámara", status: "pending" },
+    { title: "Pedir repuesto", status: "completed" },
+    { title: "Pedir repuesto", status: "pending" },
+    { title: "Retirar caja", status: "completed" },
+  ];
+  const cards = cardsForToolResult("search_tasks", {
+    ...result(items[0]),
+    items,
+    resultCount: items.length,
+    totalMatches: items.length,
+  });
+  assertEquals(cardsNamedIn(cards, "Hay dos pendientes."), [], "el conteo no trae ejemplos");
+  assertEquals(
+    cardsNamedIn(cards, "Pendiente **REVISAR CAMARA**.\n\n```opciones\nAjustar\n```")
+      .map((item) => item.title),
+    ["Revisar cámara"],
+    "no salen ni el título más corto ni el de una opción de seguimiento",
+  );
+  assertEquals(
+    cardsNamedIn(cards, "Pedir repuesto"),
+    [],
+    "el estado no se adivina ante dos iguales",
+  );
+  assertEquals(
+    cardsNamedIn(cards, "Se completó retirar caja.").map((item) => item.title),
+    ["Retirar caja"],
+    "las completadas se ven cuando se nombran, incluso fuera del primer grupo",
+  );
+});
+
+Deno.test("los números de documento se reconocen completos, sin mezclar dos fichas", () => {
+  const [invoice] = cardsForToolResult(
+    "search_sales_invoices",
+    result({
+      entityId,
+      invoiceNumber: "FV-3",
+    }),
+  );
+  assertEquals(cardsNamedIn([invoice], "Saldo de FV-32"), [], "no vale un prefijo");
+  const other = { ...invoice, entityRef: { kind: "salesInvoice" as const, id: tenantId } };
+  assertEquals(cardsNamedIn([invoice, other], "FV-3"), [], "un número ambiguo no elige una ficha");
+  assertEquals(cardsNamedIn([invoice, invoice], "FV-3"), [invoice], "una ficha repetida sí sirve");
+});
+
+Deno.test("el límite se aplica después de seleccionar las filas y conserva las acciones", () => {
+  const [contact] = cardsForToolResult(
+    "prepare_customer_contact",
+    result({
+      entityId,
+      customerName: "Contacto",
+      windowOpen: true,
+    }),
+  );
+  const tasks = Array.from(
+    { length: 10 },
+    (_, index) => cardsForToolResult("search_tasks", result({ title: `Prueba ${index}` }))[0],
+  );
+  const response = cardsNamedIn([contact, ...tasks], tasks.map((item) => item.title).join(", "));
+  assertEquals(response.length, 6, "el contrato de cierre sigue siendo de seis tarjetas");
+  assertEquals(response[0], contact, "la acción no depende de una segunda mención");
+  assertEquals(
+    response.filter((item) => item.optionKind === "follow_up").length,
+    1,
+    "no se duplican las preguntas de seguimiento entre búsquedas",
+  );
 });
 
 Deno.test("el estado de una tarjeta de trabajo va en palabras del taller", () => {

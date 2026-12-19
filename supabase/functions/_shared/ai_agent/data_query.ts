@@ -25,6 +25,8 @@ export type DataQueryCheck =
     calculations: string[];
     /// Señal para revisar la agrupación. No interviene en los permisos.
     orderedGroups: boolean;
+    /// Pistas de procedencia para el filtro de salida. No autorizan la lectura.
+    origins: ReadonlyMap<string, readonly string[]>;
   }
   | { ok: false; reason: string };
 
@@ -204,7 +206,85 @@ export async function checkDataQuery(text: string): Promise<DataQueryCheck> {
     relations: [...found.relations].sort(),
     calculations: [...found.calculations].sort(),
     orderedGroups: found.grouped && found.ordered,
+    origins: projectionOrigins(statement, found.relations),
   };
+}
+
+/// Conserva los campos que alimentan expresiones y alias como
+/// «c.name AS comprador» o «sum(p.cost) AS importe». En subconsultas se
+/// acumulan las pistas homónimas. Es información local, nunca va a la RPC.
+function projectionOrigins(statement: Json, relations: ReadonlySet<string>): Map<string, string[]> {
+  const tables = new Map<string, Set<string>>();
+  const fields = new Map<string, string[][]>();
+  function visit(node: unknown, target?: string[][]): void {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, target);
+      return;
+    }
+    if (!isRecord(node)) return;
+    const range = node.RangeVar;
+    if (isRecord(range) && isRecord(range.alias) && typeof range.alias.aliasname === "string") {
+      const alias = range.alias.aliasname;
+      const names = tables.get(alias) ?? new Set<string>();
+      tables.set(alias, names.add(String(range.relname)));
+    }
+    const out = node.ResTarget;
+    if (isRecord(out)) {
+      const value = out.val;
+      const fn = isRecord(value) && isRecord(value.FuncCall) ? value.FuncCall : undefined;
+      const name = out.name ?? (fn && names(fn.funcname).at(-1));
+      const refs: string[][] = [];
+      visit(value, refs);
+      const key = name ?? refs[0]?.at(-1);
+      if (typeof key === "string") fields.set(key, [...fields.get(key) ?? [], ...refs]);
+      target?.push(...refs);
+      return;
+    }
+    // Las líneas de factura pueden venir en JSON (item ->> 'cost').
+    const expr = node.A_Expr;
+    if (
+      target && isRecord(expr) && Array.isArray(expr.name) &&
+      ["->", "->>", "#>", "#>>"].includes(names(expr.name)[0]) && isRecord(expr.rexpr)
+    ) {
+      const arg = expr.rexpr.A_Const;
+      if (isRecord(arg) && isRecord(arg.sval) && typeof arg.sval.sval === "string") {
+        target.push([arg.sval.sval.replace(/[{}]/g, "").split(",").at(-1)!]);
+      }
+    }
+    const ref = node.ColumnRef;
+    if (target && isRecord(ref) && Array.isArray(ref.fields)) {
+      target.push(
+        ref.fields.flatMap((part) =>
+          isRecord(part) && isRecord(part.String) ? [String(part.String.sval)] : []
+        ),
+      );
+    }
+    for (const child of Object.values(node)) visit(child, target);
+  }
+  visit(statement);
+  const origins = new Map<string, string[]>();
+  for (const [key, refs] of fields) {
+    const sources = new Set<string>();
+    const seen = new Set<string>([key]);
+    const pending = [...refs];
+    for (const parts of pending) {
+      const field = parts.at(-1);
+      if (!field) continue;
+      const table = parts.at(-2);
+      if (table) {
+        const matched = [...tables.get(table) ?? [table]];
+        for (const source of matched) sources.add(source + "." + field);
+        // p.name ya es una columna real, aunque otra proyección se llame name.
+        if (matched.every((s) => relations.has(s))) continue;
+      } else sources.add(field);
+      if (!seen.has(field)) {
+        seen.add(field);
+        pending.push(...fields.get(field) ?? []);
+      }
+    }
+    origins.set(key, [...sources]);
+  }
+  return origins;
 }
 
 interface Found {

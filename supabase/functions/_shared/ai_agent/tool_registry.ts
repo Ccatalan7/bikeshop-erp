@@ -8,7 +8,7 @@ import type {
 } from "./contracts.ts";
 import { CUT_BUSINESS_TOOL_NAME, cutDimensions, cutMeasures } from "./business_cut.ts";
 import { dataToolDefinitions } from "./data_tools.ts";
-import { validatePublicResearchArguments } from "./public_research.ts";
+import { publicSearchCorrection, validatePublicResearchArguments } from "./public_research.ts";
 
 const operationalRead = "ai.read.operational";
 const salesRead = "ai.read.sales";
@@ -423,7 +423,7 @@ const supplierStockSchema: StrictJsonSchema = {
       minLength: 2,
       maxLength: 120,
       description:
-        "Qué buscar, corto y con las palabras con que el proveedor lo vende: «motor sellado 118», «cadena 11v kmc», «neumático 29 2.4». El buscador de una tienda no entiende frases: nada de «necesito», «para la bici de».",
+        "Reformula el producto de la conversación o del ERP, sin personas ni cifras internas, con las palabras con que el proveedor lo vende: «motor sellado 118», «cadena 11v kmc», «neumático 29 2.4». El buscador de una tienda no entiende frases: nada de «necesito», «para la bici de».",
     },
     suppliers: {
       type: ["array", "null"],
@@ -431,7 +431,7 @@ const supplierStockSchema: StrictJsonSchema = {
       maxItems: 5,
       items: { type: "string", minLength: 1, maxLength: 80 },
       description:
-        "Proveedores por su nombre, sólo cuando quien pregunta nombra proveedores en ESTE mensaje: nombrar restringe la revisión a esos. null: el servidor revisa todos los archivos de proveedor, todos los proveedores donde el taller tiene cuenta y nos vende productos, quienes más nos han vendido eso y las tiendas con conexión pública. Para «todas las opciones», «dónde lo compro», «quién lo tiene» o «a cuánto está», usa null aunque la conversación ya haya nombrado proveedores.",
+        "Proveedores por su nombre si la conversación pide revisar sólo esos, incluso si los identificaste en una lectura anterior. null: el servidor revisa todos los archivos de proveedor, todos los proveedores donde el taller tiene cuenta y nos vende productos, quienes más nos han vendido eso y las tiendas con conexión pública. Para «todas las opciones», «dónde lo compro», «quién lo tiene» o «a cuánto está», usa null aunque la conversación ya haya nombrado proveedores.",
     },
   },
   required: ["query", "suppliers"],
@@ -911,7 +911,7 @@ const incomingOrdersSchema: StrictJsonSchema = {
       type: "integer",
       minimum: 1,
       maximum: 10,
-      description: "Máximo de pedidos. Usa 10: casi siempre son menos y se necesitan todos.",
+      description: "Máximo de pedidos de la página. Usa 10.",
     },
   },
   required: ["limit"],
@@ -1159,7 +1159,7 @@ const salesPeriodSchema: StrictJsonSchema = {
     },
     invoiceStatus: enumProperty(
       ["any", "open", "paid", "cancelled"],
-      "Estado comercial opcional aplicado a las facturas; any conserva todos los documentos válidos para la base elegida: las anuladas sólo salen con cancelled.",
+      "Estado comercial opcional aplicado a las facturas; any conserva todos los documentos válidos para la base elegida: en emisión excluye anuladas, en cobros incluye pagos vigentes incluso si la factura se anuló. Ambas bases excluyen borradores y enviadas sin confirmar.",
     ),
   },
   required: [
@@ -1394,7 +1394,7 @@ const publicResearchProjectionSchema: StrictJsonSchema = {
       minLength: 3,
       maxLength: 400,
       description:
-        "Qué buscar, escrito por ti con el contexto de toda la conversación, como lo buscaría una persona: tras «¿quién es Messi?» y «búscalo», «Lionel Messi noticias». Nunca datos de clientes, teléfonos, correos, RUT, direcciones web ni números de documentos: el servidor rechaza esos temas. null busca el mensaje actual tal cual.",
+        "Tema público. Reformula lo que pide la conversación usando también datos públicos del producto que leíste en el ERP. Omite nombres de clientes o trabajadores y cifras internas. Nunca datos de clientes, teléfonos, correos, RUT, direcciones web ni números de documentos: el servidor rechaza esos temas. null busca el mensaje actual tal cual.",
     },
   },
   required: ["topic"],
@@ -1499,7 +1499,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "search_inventory",
-      "Consulta productos, precio, costo, margen, stock y ficha técnica del inventario autorizado. Cada fila trae `soldRecently` (unidades vendidas o usadas en taller en 90 días, así que «nunca se vende» es el predicado operacional sold_recently=0 y «lo que más rota» es sort.field=sold_recently), `cost` y `marginPercent` (margen sobre el precio de venta, nulo si falta costo), y el conjunto trae `inventoryRetailValue` (lo que vale si se vende todo) e `inventoryCostValue` con `costedCount` (la plata inmovilizada y sobre cuántos productos se calculó), así que preguntas como «cuál me deja más margen» se contestan con sort.field=margin y selectionMode=top_n, sin declarar una carencia. Hay dos caminos y NO se mezclan. (1) Sin predicados, el que debes preferir: manda en query la frase del operador tal como la dijo y technicalPredicates en []; el servidor la traduce contra el vocabulario real de fichas y las medidas del catálogo, y basta una llamada sin inspección previa. (2) Con predicados: inspecciona antes el esquema en una ronda aparte y usa su categoría y campos exactos; mandarlos sin esa inspección hace que el servidor rechace la llamada. Cada fila trae technicalSpecs con la ficha resuelta del producto: úsala para responder qué medidas o qué características tiene, y nunca deduzcas una especificación del nombre ni la busques en la web. Trae además métricas verificadas del conjunto completo filtrado —conteo, stock total, valor, mínimo, máximo y promedio de precio— para responder totales sin sumar una página truncada. availability expresa estados, no reemplaza un umbral. Usa sort y selectionMode para top-N, y nunca enumeres un conjunto distinto del que devolvió la herramienta.",
+      "Consulta productos, precio, costo, margen, stock y ficha técnica del inventario autorizado. Cada fila trae `soldRecently` (unidades vendidas desde hace 90 días, redondeadas hacia abajo. sold_recently=0 no prueba que nunca se haya vendido. Para rotación usa sort.field=sold_recently), `cost` y `marginPercent` (margen sobre el precio de venta, nulo si falta costo), y el conjunto trae `inventoryRetailValue` (lo que vale si se vende todo) e `inventoryCostValue` con `costedCount` (la plata inmovilizada y sobre cuántos productos se calculó), así que preguntas como «cuál me deja más margen» se contestan con sort.field=margin y selectionMode=top_n, sin declarar una carencia. Hay dos caminos y NO se mezclan. (1) Sin predicados, el que debes preferir: manda en query la frase del operador tal como la dijo y technicalPredicates en []; el servidor la traduce contra el vocabulario real de fichas y las medidas del catálogo, y basta una llamada sin inspección previa. (2) Con predicados: inspecciona antes el esquema en una ronda aparte y usa su categoría y campos exactos; mandarlos sin esa inspección hace que el servidor rechace la llamada. En cámaras incluye la medida y la válvula pedida en query. Para comprobar disponibilidad usa availability=any. tubeFit compara antes de paginar la ficha con la medida y el nombre, e identifica por separado lo que falta comprobar. Cada fila trae technicalSpecs con la ficha resuelta del producto: úsala para responder qué medidas o qué características tiene, y presenta lo que sólo figura en el nombre como pendiente de confirmar y no completes la ficha desde la web. Trae además métricas verificadas del conjunto completo filtrado —conteo, stock total, valor, mínimo, máximo y promedio de precio— para responder totales sin sumar una página truncada. availability expresa estados, no reemplaza un umbral. Usa sort y selectionMode para top-N, y nunca enumeres un conjunto distinto del que devolvió la herramienta.",
       inventorySearchSchema,
       operationalRead,
     ),
@@ -1549,7 +1549,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "list_today",
-      "Agenda para priorizar el día en el orden de «Hoy». Úsala para «por dónde empiezo» y «qué es lo más urgente». Es parcial, omite lo postergado, muestra a lo sumo 20 prioridades y mezcla asuntos distintos. Nunca cuentes pendientes a partir de ella. `part` es la sección: no espera, vienen hoy, en el taller, con calma, en camino.",
+      "Agenda para priorizar el día en el orden de «Hoy». Úsala para «por dónde empiezo» y «qué es lo más urgente». Es parcial, omite lo postergado, muestra a lo sumo 20 prioridades y mezcla asuntos distintos. Para contar pendientes usa el bloque separado workshopBoard con los pasos y folios de toda la tabla. `part` es la sección: no espera, vienen hoy, en el taller, con calma, en camino.",
       todaySchema,
       operationalRead,
     ),
@@ -1561,19 +1561,19 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "get_business_snapshot",
-      "Resume el negocio para hoy, mañana o los próximos siete días: taller, tareas e inventario. El taller cuenta exactamente como la tabla «Trabajos activos» del ERP y trae su misma franja, que se dice con sus mismas palabras: activos, bicicletas, ítems, garantías, presupuestos, cotizaciones y ventas sueltas (saleCount); Total, Pagado y Por cobrar de esos trabajos sin presupuestos ni cotizaciones (totalAmount, paidAmount, outstandingAmount: no son ventas, son lo que cobran los trabajos); Presupuestado y Cotizado (budgetAmount, quotationAmount), que cuentan también los ya aprobados, los terminados y los que aún no tienen precio: no los llames «esperando que el cliente apruebe». La plata viene null si quien pregunta no ve ventas. Trae también atrasados, por vencer y urgentes. Usa sólo los totales explícitos de esa franja. No indican qué le falta a cada trabajo ni cuántos cumplen otra condición.",
+      "Resume el negocio para hoy, mañana o los próximos siete días: taller, tareas e inventario. El taller cuenta exactamente como la tabla «Trabajos activos» del ERP y trae su misma franja, que se dice con sus mismas palabras: activos, bicicletas, ítems, garantías, presupuestos, cotizaciones y ventas sueltas (saleCount); Total, Pagado y Por cobrar de esos trabajos sin presupuestos ni cotizaciones (totalAmount, paidAmount, outstandingAmount: no son ventas, son lo que cobran los trabajos); Presupuestado y Cotizado (budgetAmount, quotationAmount), que cuentan también los ya aprobados, los terminados y los que aún no tienen precio: no los llames «esperando que el cliente apruebe». La plata viene null si quien pregunta no ve ventas. Trae también atrasados, por vencer y urgentes. Para esas cifras usa los totales explícitos de esa franja. Para saber qué falta y a quién le toca, workshopBoard trae los recuentos por condición y paso con folios de la tabla completa.",
       businessSnapshotSchema,
       operationalRead,
     ),
     readTool(
       "search_workshop_jobs",
-      "Busca trabajos concretos por texto, horizonte, estado y prioridad. Es una página de coincidencias. No sirve para contar pasos pendientes. La identidad relacional incluye cliente, todas las bicicletas y la factura vinculada; úsala para resolver primero el trabajo exacto antes de cualquier acción. `waitingFor` dice qué repuesto espera cada uno y en qué va —por pedir, a quién se pidió, cuándo llega, si se atrasó o si ya está— y qué fecha se le dijo al cliente; null si no espera nada.",
+      "Busca trabajos concretos por texto, horizonte, estado y prioridad. items es una página de coincidencias. workshopBoard trae aparte el total por paso y los folios de todo el taller. La identidad relacional incluye cliente, todas las bicicletas y la factura vinculada; úsala para resolver primero el trabajo exacto antes de cualquier acción. `waitingFor` dice qué repuesto espera cada uno y en qué va —por pedir, a quién se pidió, cuándo llega, si se atrasó o si ya está— y qué fecha se le dijo al cliente; null si no espera nada.",
       workshopQuerySchema,
       operationalRead,
     ),
     readTool(
       "get_workshop_job_context",
-      "Lee el contexto exacto de un trabajo ya resuelto: sus bicicletas internas, factura vinculada, revisión concurrente y si cada acción puede prepararse. No acepta nombres ni hace coincidencias aproximadas.",
+      "Lee el contexto exacto de un trabajo ya resuelto: sus bicicletas internas, factura vinculada, revisión concurrente y si cada acción puede prepararse. No acepta nombres ni hace coincidencias aproximadas. El bloque workshopBoard indica qué falta por folio en la tabla completa.",
       workshopJobContextSchema,
       operationalRead,
     ),
@@ -1585,7 +1585,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "search_tasks",
-      "Consulta tareas autorizadas combinando texto opcional, horizonte, estado, prioridad y asignación.",
+      "Busca tareas visibles por texto, vencimiento, estado, prioridad y asignación. Vencimiento y estado son filtros independientes. Para totales de tareas abiertas revisa get_business_snapshot.",
       taskQuerySchema,
       operationalRead,
     ),
@@ -1603,13 +1603,13 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "search_sales_invoices",
-      "Busca facturas de venta autorizadas por folio, cliente o estado. Sin término devuelve las MÁS RECIENTES, cobradas o no, así que no sirve para cobranza: para «cuánto me deben», «a quién le cobro primero» o cualquier pregunta sobre saldos pendientes usa analyze_cash_and_receivables, que ya trae lo vencido, lo por vencer y el saldo. Mezclar las dos mete facturas con saldo cero en una respuesta de cobranza.",
+      "Busca por folio, cliente o estado entre las facturas de venta autorizadas, incluidas las pagadas y las que aún no son venta. Es una página por fecha, sin totales. Para saldos usa analyze_cash_and_receivables.",
       boundedSearchSchema,
       salesRead,
     ),
     readTool(
       "search_purchase_invoices",
-      "Busca facturas de compra autorizadas por folio, proveedor o estado, y responde totales por período. Con relativePeriod cada fila trae matchedCount, matchedTotal y matchedBalance del conjunto completo del período —no de la página, y sin borradores ni anuladas—, así que «qué le compré a mis proveedores este mes» o «cuánto gasté en compras la semana pasada» se contestan con esta misma herramienta, sin sumar a mano y sin declarar que falta una capacidad.",
+      "Busca facturas de compra por período, folio, proveedor o estado. La página incluye todos los estados. Lee el alcance de cada total antes de usarlo. matchedCount y matchedTotal incluyen enviadas. matchedBalance sólo considera compras asentadas.",
       purchaseInvoiceSearchSchema,
       purchasesRead,
     ),
@@ -1627,7 +1627,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "analyze_business_result",
-      "Si el negocio gana o pierde plata, mes a mes. Es lo PRIMERO para un análisis financiero, «cómo va el negocio», «estoy ganando plata», «cuánto quedó» y cualquier conclusión sobre la plata: ninguna otra herramienta resta el arriendo y los sueldos. Cada fila es un mes, del más nuevo al más viejo: `invoiced` lo vendido con IVA, `collected` lo cobrado, `netSales` lo vendido sin IVA (tampoco el de lo cobrado con tarjeta sin factura, que se paga igual), `goodsCost` lo que costó la mercadería, `rent`, `wages`, `otherExpenses` y `result`, lo que quedó. partial=true es el mes que va corriendo, hasta `through`, con el arriendo de esos días. rentSource y wagesSource dicen de dónde salen: booked, de los libros; estimated, nadie los ha anotado y van calculados con el último arriendo y con las horas marcadas (dilo en pocas palabras: «con arriendo y sueldos estimados»); unknown, no hay cómo saberlo, y entonces no digas cuánto ganó. `stockCorrections` son ajustes de la bodega (conteos, stock que pasó a consumible, correcciones de costo): no son de lo vendido ese mes y no van en `result`. Cada mes se abre por dentro, con lo que falta para creerle, en Contabilidad › Resultado del mes. La primera fila trae además: invoicedSamePointLastMonth y collectedSamePointLastMonth, lo vendido y lo cobrado del mes anterior a la misma altura; bankStatementThrough, hasta qué día llega la última cartola cargada, y unbookedCosts, el arriendo y los sueldos que faltan en los libros: con una cartola de hace más de un mes, nadie puede decir cuánta plata hay; lastCardDepositOn y cardDepositsPending, el último depósito de la máquina de tarjetas que alguien anotó y lo que falta anotar: si es de hace semanas, lo más probable es que ya esté en el banco; owedByBikesInWorkshop, la parte de lo por cobrar que es de bicis que siguen en el taller; quotesAwaiting y quotesAwaitingAmount, los presupuestos que de verdad esperan al cliente; idleStockProducts e idleStockCost, lo que lleva más de un año sin venderse.",
+      "Si el negocio gana o pierde plata, mes a mes. Es lo PRIMERO para un análisis financiero, «cómo va el negocio», «estoy ganando plata», «cuánto quedó» y cualquier conclusión sobre la plata: ninguna otra herramienta resta el arriendo y los sueldos. Cada fila es un mes, del más nuevo al más viejo: `invoiced` lo vendido con IVA, `collected` lo cobrado, `netSales` lo vendido sin IVA (tampoco el de lo cobrado con tarjeta sin factura, que se paga igual), `goodsCost` lo que costó la mercadería, `rent`, `wages`, `otherExpenses` y `result`, lo que quedó. partial=true es el mes que va corriendo, hasta `through`, con el arriendo de esos días. rentSource y wagesSource dicen de dónde salen: booked, de los libros; estimated, nadie los ha anotado y van calculados con el último arriendo y con las horas marcadas (dilo en pocas palabras: «con arriendo y sueldos estimados»); unknown, no hay cómo saberlo, y entonces no digas cuánto ganó. `stockCorrections` son ajustes de la bodega (conteos, stock que pasó a consumible, correcciones de costo): no son de lo vendido ese mes y no van en `result`. Cada mes se abre por dentro, con lo que falta para creerle, en Contabilidad › Resultado del mes. La primera fila trae además: invoicedSamePointLastMonth y collectedSamePointLastMonth, lo vendido y lo cobrado del mes anterior a la misma altura; bankStatementThrough, hasta qué día llega la última cartola cargada, y unbookedCosts, el arriendo y los sueldos que faltan en los libros: con una cartola de hace más de un mes, nadie puede decir cuánta plata hay; lastCardDepositOn y cardDepositsPending, el último depósito de la máquina de tarjetas que alguien anotó y lo que falta anotar: si es de hace semanas, lo más probable es que ya esté en el banco; owedByBikesInWorkshop, la parte de lo por cobrar que es de bicis que siguen en el taller; quotesAwaiting y quotesAwaitingAmount, los presupuestos enviados que esperan aprobación del cliente. workshopBoard separa lo que aún le toca al taller con los folios de cada grupo; idleStockProducts e idleStockCost, lo que lleva más de un año sin venderse.",
       businessResultSchema,
       accountingRead,
     ),
@@ -1645,13 +1645,13 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "analyze_cash_and_receivables",
-      "Cobranza: responde «cuánto me deben», «a quién le cobro primero», «qué está vencido» y cualquier pregunta sobre saldos pendientes. Devuelve cada factura por cobrar con su saldo y si está vencida, por vencer o sin fecha, así que NO hace falta combinarla con search_sales_invoices —esa trae las más recientes aunque estén pagadas y ensucia la respuesta con saldos cero—. Analiza además el saldo contable de caja y banco (bookLiquidFundsBalance) y, aparte, lo cobrado con tarjeta que la máquina todavía no figura depositando (fundsToReceiveBalance): no los sumes como plata disponible. Son saldos del libro, no del banco: con ellos no se puede decir si la caja está bien ni mal (para eso, analyze_business_result) ni cuánta plata hay (para eso, check_available_funds). Lo que cobran los trabajos del taller ya va dentro de receivablesTotal: no lo sumes aparte.",
+      "Cobranza. Distingue la deuda asentada (receivablesTotal) de «Por cobrar» en Facturas sin filtros (invoiceListBalance). Este último ya incluye las enviadas sin confirmar (sentBalance). Si hay de ambos grupos, informa ambos y aclara la diferencia. Sólo el detalle de deuda asentada se limita. Analiza además el saldo contable de caja y banco (bookLiquidFundsBalance) y, aparte, lo cobrado con tarjeta que la máquina todavía no figura depositando (fundsToReceiveBalance): no los sumes como plata disponible. Son saldos del libro, no del banco: con ellos no se puede decir si la caja está bien ni mal (para eso, analyze_business_result) ni cuánta plata hay (para eso, check_available_funds). Lo que cobran los trabajos del taller ya va dentro de receivablesTotal: no lo sumes aparte.",
       cashAndReceivablesSchema,
       accountingRead,
     ),
     readTool(
       "analyze_sales_period",
-      "Calcula sobre un intervalo inclusivo de fechas del negocio cuántas facturas se emitieron o recibieron cobros, el monto total, la factura de mayor monto Y el desglose por cliente del período: cuántos clientes distintos, quién encabeza con su monto y número de facturas, y el top 5 en topCustomers. Con eso responde también «quién me compró más», «mi mejor cliente del mes» o cualquier ranking por cliente: no hace falta ninguna otra herramienta ni declarar que falta una. collected usa eventos reales de sales_payments y cuenta facturas distintas; no infiere cobro desde el estado de la factura. Trae además la otra base del mismo período (otherBasis, otherBasisInvoiceCount, otherBasisEventCount, otherBasisTotalAmount): lo cobrado si pediste lo emitido, y al revés; cuánto llevaba el período anterior a la misma altura (previousTotalAmount, entre previousStartDate y previousEndDate; null si el ERP todavía no anotaba todo en ese tiempo: entonces no compares); y cómo se repartió, en `chartPoints` (fecha|monto por día, semana o mes), con `chart`, el nombre con que se dibuja.",
+      "Calcula sobre un intervalo inclusivo de fechas del negocio cuántas facturas se emitieron o recibieron cobros, el monto total, la factura de mayor monto Y el desglose por cliente del período: cuántos clientes distintos, quién encabeza con su monto y número de facturas, y el top 5 en topCustomers. Con eso responde también «quién me compró más», «mi mejor cliente del mes» o un ranking de hasta cinco clientes. collected usa eventos reales de sales_payments y cuenta facturas distintas; no infiere cobro desde el estado de la factura. Trae además la otra base del mismo período (otherBasis, otherBasisInvoiceCount, otherBasisEventCount, otherBasisTotalAmount): lo cobrado si pediste lo emitido, y al revés; cuánto llevaba el período anterior a la misma altura (previousTotalAmount, entre previousStartDate y previousEndDate; null si el ERP todavía no anotaba todo en ese tiempo: entonces no compares); y cómo se repartió, en `chartPoints` (fecha|monto por día, semana o mes), con `chart`, el nombre con que se dibuja.",
       salesPeriodSchema,
       salesRead,
     ),
@@ -1698,7 +1698,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       publicResearchToolName,
-      "Busca en internet, incluidos sitios o foros nombrados, y devuelve fuentes HTTPS citadas. Escribe en topic qué buscar usando toda la conversación. Úsala por tu cuenta, sin pedir permiso, cuando la respuesta dependa de información actual o pública que no está en el ERP: noticias, personas, precios, opiniones, manuales.",
+      "Busca en internet, incluidos sitios o foros nombrados, y devuelve fuentes HTTPS citadas. Escribe en topic sólo el tema público. Úsala por tu cuenta, sin pedir permiso, cuando la respuesta dependa de información actual o pública que no está en el ERP: noticias, personas, precios, opiniones, manuales.",
       publicResearchProjectionSchema,
       operationalRead,
     ),
@@ -1780,7 +1780,11 @@ function validatePublicResearchProjection(
   try {
     validatePublicResearchArguments(argumentsValue);
   } catch (_) {
-    throw invalidPublicResearchArguments(status);
+    throw new ToolRegistryError(
+      status,
+      "invalid_tool_arguments",
+      publicSearchCorrection(argumentsValue.topic),
+    );
   }
 }
 
@@ -2122,14 +2126,6 @@ function isIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}
-
-function invalidPublicResearchArguments(status: 400 | 502): ToolRegistryError {
-  return new ToolRegistryError(
-    status,
-    "invalid_tool_arguments",
-    "AI tool arguments are invalid",
-  );
 }
 
 export function validateStrictSchema(schema: StrictJsonSchema): void {

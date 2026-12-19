@@ -11,6 +11,12 @@ export type SupabaseUserDataOutcome =
   | "forbidden"
   | "quota_exceeded";
 
+export interface AssistantQuota {
+  scope: "user" | "tenant";
+  kind: "requests" | "concurrency";
+  retryAt?: string;
+}
+
 export class SupabaseUserDataError extends Error {
   constructor(
     readonly code: "rpc_unavailable" | "rpc_invalid_response" | "request_aborted",
@@ -26,6 +32,7 @@ export class SupabaseUserDataError extends Error {
     readonly rpcName?: string,
     /// Frase fija de la RPC que explica el rechazo, cuando es segura.
     readonly detail?: string,
+    readonly quota?: AssistantQuota,
   ) {
     super(
       rpcName
@@ -345,8 +352,18 @@ async function sanitizedRpcFailure(
       if (value.code === "42501") {
         return new SupabaseUserDataError("rpc_invalid_response", false, "forbidden", name);
       }
-      if (value.code === "P0001") {
-        return new SupabaseUserDataError("rpc_unavailable", false, "quota_exceeded", name);
+      if (value.code === "P0001" && name === "assistant_begin_run_v1") {
+        const quota = admissionQuota(value);
+        if (quota) {
+          return new SupabaseUserDataError(
+            "rpc_unavailable",
+            false,
+            "quota_exceeded",
+            name,
+            undefined,
+            quota,
+          );
+        }
       }
     }
   } catch (error) {
@@ -358,6 +375,37 @@ async function sanitizedRpcFailure(
     "rpc_unavailable",
     response.status === 408 || response.status === 429 || response.status >= 500,
   );
+}
+
+// P0001 también es el código por defecto de cualquier RAISE EXCEPTION.
+// Sólo los cuatro rechazos de admisión llevan información de cuota al cliente.
+function admissionQuota(value: Record<string, unknown>): AssistantQuota | undefined {
+  const message = value.message;
+  if (message === "Assistant user concurrency limit reached") {
+    return { scope: "user", kind: "concurrency" };
+  }
+  if (message === "Assistant tenant concurrency limit reached") {
+    return { scope: "tenant", kind: "concurrency" };
+  }
+  if (
+    message !== "Assistant request quota exceeded" && message !== "Assistant tenant quota exceeded"
+  ) {
+    return undefined;
+  }
+  const quota: AssistantQuota = {
+    scope: message === "Assistant request quota exceeded" ? "user" : "tenant",
+    kind: "requests",
+  };
+  // Sólo el final de un bloque de cinco minutos. Una base anterior a
+  // 20261219060000 sigue indicando el motivo sin inventar una hora.
+  const match = typeof value.details === "string" && /^retry_at=(\d{10})$/.exec(value.details);
+  if (match) {
+    const seconds = Number(match[1]);
+    if (seconds % 300 === 0 && Math.abs(seconds * 1000 - Date.now()) <= 300_000) {
+      quota.retryAt = new Date(seconds * 1000).toISOString();
+    }
+  }
+  return quota;
 }
 
 async function readBoundedJson(

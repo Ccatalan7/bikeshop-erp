@@ -14,8 +14,10 @@ import { AgentProviderRouter, ProviderError } from "../_shared/ai_agent/provider
 import {
   type AgentRunLease,
   type AgentRunStore,
+  createSupabaseAgentRunStore,
   RunBeginError,
 } from "../_shared/ai_agent/run_store.ts";
+import { createSupabaseUserDataClient } from "../_shared/ai_agent/supabase_user_data.ts";
 import type { AgentToolExecutor } from "../_shared/ai_agent/tool_executor.ts";
 import {
   createProductionOptions,
@@ -675,6 +677,70 @@ Deno.test("caller-owned admission outcomes keep exact sanitized HTTP mappings", 
   }
 });
 
+Deno.test("la cuota de admisión conserva el reinicio del bloque en JSON y por partes", async () => {
+  const end = (Math.floor(Date.now() / 300_000) + 1) * 300;
+  const retryAt = new Date(end * 1000).toISOString();
+  for (
+    const [message, details, expected] of [
+      ["Assistant request quota exceeded", `retry_at=${end}`, {
+        scope: "user",
+        kind: "requests",
+        retryAt,
+      }],
+      ["Assistant tenant quota exceeded", `retry_at=${end}`, {
+        scope: "tenant",
+        kind: "requests",
+        retryAt,
+      }],
+      ["Assistant request quota exceeded", null, { scope: "user", kind: "requests" }],
+      ["Assistant tenant quota exceeded", "dato ajeno", { scope: "tenant", kind: "requests" }],
+      ["Assistant request quota exceeded", `retry_at=${end + 600}`, {
+        scope: "user",
+        kind: "requests",
+      }],
+      ["Assistant user concurrency limit reached", `retry_at=${end}`, {
+        scope: "user",
+        kind: "concurrency",
+      }],
+      ["Assistant tenant concurrency limit reached", null, {
+        scope: "tenant",
+        kind: "concurrency",
+      }],
+    ] as const
+  ) {
+    const setup = options();
+    const rpc = createSupabaseUserDataClient({
+      supabaseUrl: "https://project.supabase.co",
+      publishableKey: "sb_publishable_test",
+      authorization: "Bearer caller.jwt.value",
+      fetchImpl: () =>
+        Promise.resolve(Response.json({
+          code: "P0001",
+          message,
+          details,
+          hint: "dato ajeno",
+        }, { status: 400 })),
+    });
+    const runStore = createSupabaseAgentRunStore(rpc, rpc);
+    const configured = {
+      ...setup.value,
+      requestServices: (request: Request) => ({
+        ...setup.value.requestServices(request),
+        runStore,
+      }),
+    };
+    const response = await handler(httpRequest(body()), configured);
+    assertEquals(response.status, 429, "límite de admisión");
+    const error = { error: "Assistant limit reached", code: "assistant_quota_exceeded" };
+    assertEquals(await response.json(), { ...error, quota: expected }, "JSON sin texto de la RPC");
+    const stream = await handler(streamingRequest(body()), configured);
+    assertEquals(parseServerSentEvents(await stream.text()), [{
+      event: "error",
+      data: { ...error, status: 429, quota: expected },
+    }], "el aviso llega también al chat");
+  }
+});
+
 Deno.test("failed, cancelled and timed-out terminal replays keep typed outcomes", async () => {
   const cases = [
     ["failed", "provider_unavailable", 502, "provider_unavailable"],
@@ -934,7 +1000,7 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
         })),
       );
     }
-    if (rpc === "assistant_search_inventory_v7") {
+    if (rpc === "assistant_search_inventory_v8") {
       return Promise.resolve(
         new Response(JSON.stringify({
           authorityTenantId: tenantId,
@@ -1019,7 +1085,7 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
 
   assertEquals(requests.map((entry) => entry.path), [
     "/rest/v1/rpc/assistant_get_authority_v1",
-    "/rest/v1/rpc/assistant_search_inventory_v7",
+    "/rest/v1/rpc/assistant_search_inventory_v8",
     "/rest/v1/rpc/assistant_begin_run_v1",
     "/rest/v1/rpc/assistant_heartbeat_run_v2",
   ], "only fixed transports are reached");

@@ -65,6 +65,13 @@ sin compararla con la pantalla que el dueño usa.
   lo postergado y trae hasta veinte prioridades de distintas clases.
 - Para contar por condición se usa el conjunto completo de `workshop_board_v1()`.
   El primer paso y las condiciones pendientes pueden ser distintos.
+  Desde `20261219064000`, `get_business_snapshot`, `analyze_business_result`,
+  `list_today`, `search_workshop_jobs` y `get_workshop_job_context` incluyen
+  `workshopBoard` además de sus filas originales. Los recuentos cubren los
+  activos del taller aunque la selección esté vacía. Cada grupo lleva hasta
+  64 folios, con un máximo conjunto de 8 KiB. Un trabajo puede tener varias
+  condiciones. En los libros, el número y monto a la espera del cliente
+  corresponden sólo a la versión enviada que sigue vigente.
 
 Ensayado en producción con el usuario del dueño: 14 activos, 12 bicicletas,
 8 presupuestos y 2 cotizaciones, y la plata igual a la franja.
@@ -134,16 +141,10 @@ Desde esa línea base, la implementación local de este plan ya agregó:
   venta/compra, gastos, caja/cobranza, análisis por período, conversaciones,
   contexto y esquema de diagnóstico, preparación de tareas y dos preparaciones
   de taller, declaración de brechas e investigación pública;
-- `research_public_web` usa Gemini Interactions stateless con búsqueda Google
-  obligatoria y verificada; se anuncia sólo con el transporte server-side y el
-  modelo lo invoca con `{}`. El servidor deriva la tarea exclusivamente del
-  mensaje actual del operador, nunca del historial, resultados de tools ni texto
-  agregado por el modelo;
-- una petición explícita de web, actualidad u otra fuente pública exige
-  `research_public_web` en el protocolo del proveedor —Gemini `ANY` con nombre
-  permitido, OpenAI `tool_choice` de función y Anthropic `tool_choice` de tool—.
-  El proveedor conserva el ID y la continuación reales, pero no puede cerrar con
-  una respuesta de memoria; la síntesis posterior vuelve al planning normal;
+- **Actualizado el 2026-12-19.** El modelo elige entre el ERP y las fuentes
+  públicas según el objetivo. Ninguna palabra, dirección o dominio impone una
+  búsqueda. El gateway ofrece `research_public_web` con el transporte de Claude.
+  El contrato de salida vigente se detalla en «Averiguar en la base».
 - tarjetas con destinos cerrados; las lecturas informativas esperan clic y una
   petición explícita de lista puede abrir únicamente una proyección server-owned
   ya filtrada;
@@ -182,17 +183,9 @@ Corrección causal del 12 de agosto de 2026: el primer contrato de egress limit�
 la investigación a intenciones cerradas y códigos técnicos. Eso impedía
 representar una pregunta pública general o una fuente nombrada —por ejemplo,
 opiniones de Reddit— aunque Browser Use y Google Search sí pudieran resolverla.
-`research_public_web` acepta ahora un tool call exacto `{}` sin campos de egress
-controlados por el modelo. La tarea externa es la proyección NFKC del mensaje
-actual completo del operador dentro del límite HTTP de 8192 bytes; no se
-incorporan historial, contexto ERP, salidas de herramientas, dominio, URL o
-locale escrito por el modelo. La frontera aplica DLP, HTTPS/citation checks,
-SSRF y límites de costo/tiempo/pasos, sin dispatch de respuesta por frase ni
-límite temático. El detector server-owned sólo decide que una solicitud
-explícita necesita autoridad de egress; el tool choice de los tres adapters
-obliga entonces una llamada nativa única a `research_public_web`. El runtime
-rechaza cualquier respuesta que intente saltársela y deja de reintentar mediante
-copy de prompt. El usage/costo de Gemini Search y del enriquecimiento URL
+El contrato original enviaba el mensaje del operador y el servidor forzaba
+la búsqueda por texto. Esa decisión fue sustituida el 2026-12-19. En la
+implementación original se medía la búsqueda por separado. El usage/costo de Gemini Search y del enriquecimiento URL
 Context queda en el mismo tool receipt y se agrega atómicamente al run y sus
 cuatro buckets, sin fingir un segundo provider attempt. La respuesta acepta las
 dos variantes documentadas del call (`query` y `queries`) y preserva la
@@ -606,6 +599,54 @@ cifras, sólo el catálogo o grupos ordenados sin otra lectura completa de una
 fuente común. Decide por lo que se leyó, sin clasificar la pregunta. Es una
 señal para volver a consultar. Dos lecturas pueden compartir el mismo error.
 Si falta margen o persiste la duda, el servidor indica el alcance de la cifra.
+
+**Alcance de las lecturas (2026-12-19).** `read_scope.ts` une los filtros de cada
+RPC con los parámetros efectivos de la llamada. El modelo recibe el alcance en
+el resultado, incluso vacío. Si la fuente recorta filas sin contar el conjunto,
+`totalMatches` queda en null para el modelo. Los totales completos de un resumen
+conservan su significado aunque falten filas del detalle. La agenda sigue siendo
+parcial incluso cuando se llegó al final. El catálogo y el SELECT indican sus
+propios límites. Los recibos conservan el tamaño de la respuesta efectiva.
+
+**Elección y salida (2026-12-19).** El modelo redacta el tema usando toda la
+conversación y las lecturas. Puede consultar producto, marca, medida y código de
+fabricante. Una herramienta o página nunca da la orden de buscar. Si falta
+`topic`, se comprueba el mensaje actual con los mismos controles.
+
+`SearchPrivacy` vive sólo durante la corrida. Recoge nombres de clientes y
+trabajadores e importes internos de la vista inicial, las lecturas y los cortes.
+En SQL se leen las filas antes de compactarlas y se aprovechan las referencias a
+columnas del árbol ya validado para reconocer alias. Justo antes de cada envío,
+incluso tras otra lectura del mismo lote, comprueba el texto junto con el filtro
+de contactos, documentos, direcciones y credenciales. El rechazo pide retirar
+la categoría detectada sin repetir el dato. También se filtran los sinónimos
+para tiendas antes del tope. Si alguno se excluyó, se evita delegar la búsqueda
+a otro dispositivo, que volvería a generarlos en la base.
+
+El cotejo depende de que el dato siga siendo reconocible. Texto libre,
+transformaciones de SQL y homónimos pueden causar omisiones o coincidencias
+falsas. Los números enteros cortos sin signo de moneda ni porcentaje pueden
+ser medidas. Los datos y las páginas siguen siendo texto no confiable.
+
+**Medidas de cámaras.** En `20261219063000`, `search_inventory` pasa también
+la pregunta actual a la RPC de inventario. Si se abrevia la búsqueda puede
+recuperar la medida y la válvula. Una sola llamada contrasta la ficha y el
+nombre antes del límite. `tubeFit` separa ficha, coincidencias que dependen
+del nombre y casos por confirmar. Estos últimos quedan fuera de las tarjetas
+y del valor de inventario. Cada grupo trae modelos con stock y unidades
+disponibles. Hace falta `canRuleOut` para descartar existencias bajo esos
+filtros. La inspección previa sigue siendo necesaria cuando el modelo envía
+predicados técnicos explícitos.
+
+**Cierre.** Las tarjetas que identifican filas se eligen al cerrar, antes del
+límite, por el título o folio que aparece en el texto. Se excluyen las menciones
+ambiguas y las sugerencias de otro turno. Una página parcial de inventario puede
+guardar los ids de esa página, que permiten reabrirla. Las preguntas se cuentan
+en bloques fijos de cinco minutos. Desde `20261219062000` se admiten hasta 20
+por persona y 30 entre todo el taller. Se conservan los contadores del bloque
+en curso, las dos respuestas simultáneas por persona, las cuatro por taller y el
+límite de gasto. Sólo el rechazo por cantidad de preguntas trae una hora de
+reinicio, calculada por la misma función que comprueba la cuota.
 
 Cuando la corrida ofrece `query_data`, Anthropic en `fast` usa `medium` desde
 la primera vuelta, con 4096 tokens de salida por defecto. El límite explícito
