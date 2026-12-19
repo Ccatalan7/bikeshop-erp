@@ -2569,6 +2569,11 @@ Las otras cinco filas de la tabla se miden igual, por partes, antes de proponer 
   embeber. → `20261219042000`, la misma consulta en plpgsql.
 - **La página volvía a la base por las ofertas y las copias de fotos,** otros ~27 ms de viaje.
   → `20261219043000` las trae en la misma respuesta.
+- **Dos carreras que ya existían en los documentos del buscador,** vistas por GPT: cambiar la
+  ficha mientras se arma un documento que no existía no dejaba nota, y la pasada nocturna
+  podía escribir lo viejo encima de la de cada minuto. Los filtros y el buscador mostraban lo
+  de antes hasta la noche. → `20261219044000`: se anota igual, y un constructor a la vez.
+  Probado con dos conexiones a producción, porque la copia no admite dos sesiones.
 - **Descartado, con GPT:** guardar la ficha técnica ya calculada. Ahorraría 4 a 6 ms más a
   cambio de datos que pueden quedar viejos.
 - Comparado antes de aplicar: la ficha de los 1.889 productos, sus ofertas, las 404 retiradas
@@ -2581,9 +2586,6 @@ Las otras cinco filas de la tabla se miden igual, por partes, antes de proponer 
   5 desde Gemini; ninguna desde Meta AI.
 - La validación de la ficha técnica, 6 de los 13,6 ms.
 - Las otras cinco consultas de la tabla, con este mismo método.
-- Dos reconstrucciones del documento de búsqueda pueden pisarse (la de cada minuto y la
-  nocturna), y un cambio de ficha que cae mientras se arma un documento que no existía no
-  deja aviso: lo viejo queda hasta la noche. Lo vio GPT.
 
 ### Cerrado
 
