@@ -2744,6 +2744,15 @@ tenía las tres.
   común. La prueba recorre el vocabulario y compara tanto los identificadores
   como los totales de v8 y v9. El aviso de abrir Inventario también podía
   sustituir la respuesta de stock. La navegación queda en la tarjeta.
+- **Una sola lectura (2026-12-19, 067000).** Conservar las identidades en
+  066000 ejecutaba la búsqueda completa otra vez. La RPC v10 arma una sola
+  proyección de productos y compara la frase literal y la rama en una
+  inferencia compartida. En PostgreSQL 17.6 local, con 1.815 productos
+  sintéticos y 13.320 hechos de ficha, 14 consultas alternadas cinco veces
+  tras calentar bajaron de 368,1 a 67,7 ms de media y de 1.015,3 a 138,4 ms
+  en p95. El máximo de v10 fue 139,2 ms. Falta medir el catálogo real.
+  `inventory_search_one_pass.sql` compara la respuesta completa con v9
+  salvo la hora e incluye cantidades independientes para reservas y conjuntos.
 - **Respuesta (2026-12-19).** En tres de once respuestas se antepuso un aviso
   sobre el detalle aunque el dato pedido estaba completo. Además, presentar
   el borrador como mensaje previo provocaba correcciones en voz alta. La

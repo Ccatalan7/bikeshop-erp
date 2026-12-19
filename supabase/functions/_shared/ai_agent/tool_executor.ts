@@ -140,7 +140,7 @@ const toolContracts = {
     maxItems: 40,
   },
   search_inventory: {
-    rpc: "assistant_search_inventory_v9",
+    rpc: "assistant_search_inventory_v10",
     parameters: inventorySearchParameters,
     fields: [
       "entityId",

@@ -1000,7 +1000,7 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
         })),
       );
     }
-    if (rpc === "assistant_search_inventory_v9") {
+    if (rpc === "assistant_search_inventory_v10") {
       return Promise.resolve(
         new Response(JSON.stringify({
           authorityTenantId: tenantId,
@@ -1083,7 +1083,7 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
     resolved,
     signal,
   );
-  assertEquals(inventory.succeeded, true, "the v9 response is valid");
+  assertEquals(inventory.succeeded, true, "the v10 response is valid");
   assertEquals(
     JSON.parse(inventory.outputText).status,
     "partial",
@@ -1102,7 +1102,7 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
 
   assertEquals(requests.map((entry) => entry.path), [
     "/rest/v1/rpc/assistant_get_authority_v1",
-    "/rest/v1/rpc/assistant_search_inventory_v9",
+    "/rest/v1/rpc/assistant_search_inventory_v10",
     "/rest/v1/rpc/assistant_begin_run_v1",
     "/rest/v1/rpc/assistant_heartbeat_run_v2",
   ], "only fixed transports are reached");

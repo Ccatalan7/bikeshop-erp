@@ -106,7 +106,7 @@ async function search(
     },
   );
   assertEquals(calls.length, 1);
-  assertEquals(calls[0].name, "assistant_search_inventory_v9");
+  assertEquals(calls[0].name, "assistant_search_inventory_v10");
   assertEquals(calls[0].params.p_request, message);
   assertEquals(calls[0].params.p_query, query);
   return { result, args };

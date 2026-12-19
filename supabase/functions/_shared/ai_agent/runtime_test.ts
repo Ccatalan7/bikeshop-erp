@@ -8769,7 +8769,7 @@ Deno.test("una cámara sin medida en stock no termina con una tarjeta de inventa
     {
       message: "¿Hay cámara para 700x28?",
       rpc(name) {
-        assertEquals(name, "assistant_search_inventory_v9", "one measured search");
+        assertEquals(name, "assistant_search_inventory_v10", "one measured search");
         return {
           authorityTenantId: tenantId,
           asOf: "2026-10-16T18:00:00Z",

@@ -666,6 +666,22 @@ todas las coincidencias disponibles. `omittedInStock` cuenta los modelos con
 stock fuera de la página, incluso en `top_n`. Una búsqueda limitada por texto
 no acredita que la familia esté agotada.
 
+**Una sola búsqueda (20261219067000).** `search_inventory` llama a
+`assistant_search_inventory_v10`. La RPC obtiene el taller y exige
+`ai.read.operational`. Sus auxiliares privados trabajan sobre una proyección
+de la llamada. `inventory_catalog_v10` resuelve la plantilla y la disponibilidad
+por lotes. Si cambia `inventory_available_quantity_v1`, comprobar aquí también
+reservas, compromisos, conjuntos y productos sin seguimiento de stock.
+`inventory_plan_v10` reúne el pedido original y la frase de familia en una
+sola inferencia. Las cámaras conservan la comparación por intervalo y válvula.
+Cada producto se evalúa una vez por filtro distinto. Los niveles de relajación
+se eligen sobre esa evidencia antes de ordenar y paginar. La versión anterior
+queda disponible para comparar y para volver al gateway previo.
+
+Límite compartido con v9 en la copia de prueba del 2026-12-19. Una ruta
+de subcategoría sin texto ni código puede interpretarse como la familia
+del primer segmento. Con un código exacto se respeta la ruta completa.
+
 **Cierre.** Las tarjetas que identifican filas se eligen al cerrar, antes del
 límite, por el título o folio que aparece en el texto. Se excluyen las menciones
 ambiguas y las sugerencias de otro turno. Una página parcial de inventario puede

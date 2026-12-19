@@ -77,7 +77,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
   const client: AgentRpcClient = {
     rpc(name, parameters) {
       calls.push({ name, parameters });
-      if (name === "assistant_search_inventory_v9") return Promise.resolve(inventoryEnvelope());
+      if (name === "assistant_search_inventory_v10") return Promise.resolve(inventoryEnvelope());
       if (name === "assistant_get_business_snapshot_v3") {
         return Promise.resolve(withBoard(businessSnapshotItems("next_7_days", {})));
       }
@@ -217,7 +217,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     }
   }
   assertEquals(calls.map((call) => call.name), [
-    "assistant_search_inventory_v9",
+    "assistant_search_inventory_v10",
     "assistant_list_today_v2",
     "assistant_get_business_snapshot_v3",
     "assistant_query_workshop_jobs_v5",
@@ -1173,7 +1173,7 @@ Deno.test("inventory availability is mapped before limit and revalidated after t
     new AbortController().signal,
   );
   assertEquals(captured, {
-    name: "assistant_search_inventory_v9",
+    name: "assistant_search_inventory_v10",
     parameters: {
       p_query: "camara 29",
       p_category: "Cámaras",
@@ -1185,7 +1185,7 @@ Deno.test("inventory availability is mapped before limit and revalidated after t
       p_limit: 10,
       p_selection_mode: "all_matches",
     },
-  }, "category, canonical specs and availability reach only the v9 projection");
+  }, "category, canonical specs and availability reach only the v10 projection");
   assertEquals(
     invalid.succeeded,
     false,
@@ -1286,7 +1286,7 @@ Deno.test("inventory operational thresholds are typed, mapped and revalidated", 
     p_sort_direction: "desc",
     p_limit: 10,
     p_selection_mode: "all_matches",
-  }, "the exact operational predicate reaches only the closed v9 RPC");
+  }, "the exact operational predicate reaches only the closed v10 RPC");
 
   returnedStock = 6;
   const valid = await executor.execute(call, authority, new AbortController().signal);
@@ -1572,7 +1572,7 @@ Deno.test("inventory schema discovery and typed comparisons are composable primi
       p_category: "Motores",
     },
   }, {
-    name: "assistant_search_inventory_v9",
+    name: "assistant_search_inventory_v10",
     parameters: {
       p_query: null,
       p_category: "Motores",
