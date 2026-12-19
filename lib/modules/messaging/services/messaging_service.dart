@@ -499,26 +499,20 @@ class MessagingService {
 
     // One read brings every row the rules below may need (a superset); the
     // fifteen dependent round trips it replaces took about four seconds.
-    late final _ContextHintRows rows;
-    try {
-      rows = _ContextHintRows.fromJson(
-        await _client.rpc(
-          'inbox_context_hint_rows_v1',
-          params: {
-            'p_conversation_ids': conversationRows.keys.toList(),
-            'p_job_ids': explicitJobIds.toList(),
-            'p_invoice_ids': explicitInvoiceIds.toList(),
-            'p_purchase_invoice_ids': explicitPurchaseInvoiceIds.toList(),
-            'p_order_ids': orderIds.toList(),
-            'p_creator_ids': creatorIds.toList(),
-            'p_supplier_ids': supplierIdByConversation.values.toSet().toList(),
-          },
-        ),
-      );
-    } catch (e) {
-      debugPrint('⚠️ Error loading context hint rows: $e');
-      return {};
-    }
+    final rows = _ContextHintRows.fromJson(
+      await _client.rpc(
+        'inbox_context_hint_rows_v1',
+        params: {
+          'p_conversation_ids': conversationRows.keys.toList(),
+          'p_job_ids': explicitJobIds.toList(),
+          'p_invoice_ids': explicitInvoiceIds.toList(),
+          'p_purchase_invoice_ids': explicitPurchaseInvoiceIds.toList(),
+          'p_order_ids': orderIds.toList(),
+          'p_creator_ids': creatorIds.toList(),
+          'p_supplier_ids': supplierIdByConversation.values.toSet().toList(),
+        },
+      ),
+    );
 
     final customerRowsById = <String, Map<String, dynamic>>{};
     final customerRowsByAuthId = <String, Map<String, dynamic>>{};
@@ -1079,7 +1073,18 @@ class MessagingService {
           },
         )
         .toList(growable: false);
-    return await _fetchContextHintsForConversations(rows);
+    return _optionalContextHints(rows);
+  }
+
+  Future<Map<String, ConversationContextHint>> _optionalContextHints(
+    List<dynamic> rows,
+  ) async {
+    try {
+      return await _fetchContextHintsForConversations(rows);
+    } catch (e) {
+      debugPrint('⚠️ Error loading context hint rows: $e');
+      return {};
+    }
   }
 
   Future<void> _addCurrentUserAsParticipant({
@@ -1128,20 +1133,19 @@ class MessagingService {
     }.whereType<String>().toSet();
   }
 
-  /// Fetch conversations for the current user with unread counts
-  /// [type] filter: 'internal' or 'support'
-  /// The inbox list in the PostgREST embed shape (`conversation_participants`
-  /// and `conversation_contexts` inside each row), decided once per
-  /// conversation on the server. The former three embedded selects paid
-  /// row-level security per embedded row: 735-900 ms of server time.
-  Future<List<dynamic>> _loadInboxConversationRows(String? type) async {
-    final rows = await _client.rpc(
-      'inbox_conversations_v1',
-      params: {'p_type': type},
-    ) as List<dynamic>;
-    return rows
-        .map((row) => Map<String, dynamic>.from(row as Map))
-        .toList(growable: false);
+  /// Los hilos antiguos pueden tener el folio sólo en el título. Mantener la
+  /// misma búsqueda por contenido del lateral, limitada a folios sin comodines.
+  Future<Set<String>> getConversationIdsByTitle(String identifier) async {
+    final folio = identifier.trim();
+    if (!RegExp(r'^(PG|FV|INV)-[0-9]+$', caseSensitive: false)
+        .hasMatch(folio)) {
+      return {};
+    }
+    final rows = await _client
+        .from('conversations')
+        .select('id')
+        .ilike('title', '%$folio%');
+    return {for (final row in rows) row['id'] as String};
   }
 
   Future<List<Conversation>> getConversations({
@@ -1150,23 +1154,59 @@ class MessagingService {
   }) async {
     final userId = currentUserId;
     if (userId == null) return [];
-    final stopwatch = Stopwatch()..start();
-    List<dynamic> data = [];
+    return _readInbox(userId, type, includeContextHints);
+  }
 
-    if (type == 'support') {
-      // For support chats: show ALL support conversations (shared inbox)
-      data = await _loadInboxConversationRows('support');
-      debugPrint('📬 Support chats loaded: ${data.length}');
-    } else if (type == 'internal') {
-      // For internal chats: only show ones where user is a participant
-      data = await _loadInboxConversationRows('internal');
-      debugPrint('💬 Internal chats loaded: ${data.length}');
-    } else {
-      // No filter: internal (participated) and support (all), already
-      // ordered by activity on the server.
-      data = await _loadInboxConversationRows(null);
-      debugPrint('📊 Total conversations: ${data.length}');
+  /// Un resultado vacío para un id elimina esa fila de la bandeja. Por eso
+  /// una lectura parcial fallida debe llegar al propietario de la lista.
+  Future<List<Conversation>> getConversationsByIds(
+    Set<String> conversationIds, {
+    String? type,
+    bool includeContextHints = true,
+  }) async {
+    if (conversationIds.isEmpty) return [];
+    final userId = currentUserId;
+    if (userId == null) throw StateError('Se necesita una sesión activa');
+
+    // El último mensaje devuelve hasta tres filas por chat y admite 500 ids.
+    // Los nombres usan filtros en la URL. Mantener ambos dentro de sus límites.
+    const batchSize = 100;
+    final ids = conversationIds.toList(growable: false);
+    final result = <Conversation>[];
+    for (var start = 0; start < ids.length; start += batchSize) {
+      result.addAll(await _readInbox(
+        userId,
+        type,
+        includeContextHints,
+        requestedIds: ids.skip(start).take(batchSize).toSet(),
+      ));
+      if (userId != currentUserId) {
+        throw StateError('La sesión cambió durante la lectura de mensajes');
+      }
     }
+    if (ids.length > batchSize) result.sort(Conversation.compareActivity);
+    return result;
+  }
+
+  Future<List<Conversation>> _readInbox(
+    String userId,
+    String? type,
+    bool includeContextHints, {
+    Set<String>? requestedIds,
+  }) async {
+    final stopwatch = Stopwatch()..start();
+    final filter = type == 'support' || type == 'internal' ? type : null;
+    final rows = requestedIds == null
+        ? await _client.rpc('inbox_conversations_v1', params: {
+            'p_type': filter,
+          })
+        : await _client.rpc('inbox_conversations_by_ids_v1', params: {
+            'p_conversation_ids': requestedIds.toList(),
+            'p_type': filter,
+          });
+    final data = (rows as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
     _debugInboxService(
       'getConversations:baseRows',
       stopwatch,
@@ -1177,8 +1217,14 @@ class MessagingService {
       },
     );
 
-    final conversationIds =
-        data.map((json) => json['id']?.toString()).whereType<String>().toSet();
+    if (userId != currentUserId) {
+      throw StateError('La sesión cambió durante la lectura de mensajes');
+    }
+    if (data.isEmpty) return [];
+    final conversationIds = data.map((json) => json['id'] as String).toSet();
+    if (requestedIds != null && !requestedIds.containsAll(conversationIds)) {
+      throw StateError('La bandeja devolvió conversaciones no solicitadas');
+    }
 
     // Collect support conversation IDs and creator IDs to fetch customer names
     // and WhatsApp contact names in batch.
@@ -1195,10 +1241,14 @@ class MessagingService {
     }
 
     final unreadFuture = (() async {
-      final response = await _client
-          .from('conversation_unread_counts')
-          .select('conversation_id, unread_count')
-          .eq('user_id', userId);
+      final response = requestedIds == null
+          ? await _client
+              .from('conversation_unread_counts')
+              .select('conversation_id, unread_count')
+              .eq('user_id', userId)
+          : await _client.rpc('inbox_unread_counts_by_ids_v1', params: {
+              'p_conversation_ids': conversationIds.toList(),
+            });
       final rows = response as List<dynamic>;
       _debugInboxService(
         'getConversations:unread',
@@ -1209,8 +1259,10 @@ class MessagingService {
     })();
 
     final latestMessagesFuture = (() async {
-      final latestMessages =
-          await _fetchLatestMessagesForConversations(conversationIds);
+      final latestMessages = await _fetchLatestMessagesForConversations(
+        conversationIds,
+        strict: requestedIds != null,
+      );
       _debugInboxService(
         'getConversations:latestMessages',
         stopwatch,
@@ -1245,6 +1297,7 @@ class MessagingService {
         );
         return rows;
       } catch (e) {
+        if (requestedIds != null) rethrow;
         debugPrint('Error fetching WhatsApp contact names: $e');
         return <dynamic>[];
       }
@@ -1273,6 +1326,7 @@ class MessagingService {
         );
         return rows;
       } catch (e) {
+        if (requestedIds != null) rethrow;
         debugPrint('Error fetching customer names: $e');
         return <dynamic>[];
       }
@@ -1291,7 +1345,9 @@ class MessagingService {
         return <String, ConversationContextHint>{};
       }
 
-      final hints = await _fetchContextHintsForConversations(data);
+      final hints = requestedIds == null
+          ? await _optionalContextHints(data)
+          : await _fetchContextHintsForConversations(data);
       _debugInboxService(
         'getConversations:contextHints',
         stopwatch,
@@ -1399,8 +1455,9 @@ class MessagingService {
 
   Future<Map<String, Map<String, dynamic>>>
       _fetchLatestMessagesForConversations(
-    Set<String> conversationIds,
-  ) async {
+    Set<String> conversationIds, {
+    required bool strict,
+  }) async {
     if (conversationIds.isEmpty) return {};
 
     try {
@@ -1424,6 +1481,7 @@ class MessagingService {
 
       return latestByConversation;
     } catch (e) {
+      if (strict) rethrow;
       debugPrint('⚠️ Error fetching latest message previews: $e');
       return {};
     }
@@ -2444,10 +2502,13 @@ class MessagingService {
   /// subscriptions. The payload carries only the table, the operation, the
   /// ids and a delivery status: [onMessageReceiptUpdate] therefore receives
   /// an update whose `record` holds just those keys and the caller must
-  /// re-read the row before painting anything else.
+  /// re-read the row before painting anything else. Other changes are
+  /// scoped to one conversation when possible. Listeners without
+  /// [onConversationUpdate] still receive [onUpdate].
   Future<TenantBroadcastListener> subscribeToTenantMessagingUpdates({
     required String tenantId,
     required VoidCallback onUpdate,
+    ValueChanged<String>? onConversationUpdate,
     ValueChanged<MessageReceiptRealtimeUpdate>? onMessageReceiptUpdate,
     void Function(TenantBroadcastStatus status, Object? error)? onStatus,
   }) {
@@ -2456,10 +2517,11 @@ class MessagingService {
       topic: messagingTopic(tenantId),
       onStatus: onStatus,
       onEvent: (payload) {
+        final rawId = payload['conversation_id'];
+        final conversationId = rawId is String ? _text(rawId) : null;
         if (payload['table'] == 'messages' &&
             payload['operation'] == 'update') {
           final messageId = _text(payload['message_id']);
-          final conversationId = _text(payload['conversation_id']);
           final externalStatus = _text(payload['external_status']);
           if (messageId != null &&
               conversationId != null &&
@@ -2479,7 +2541,11 @@ class MessagingService {
             return;
           }
         }
-        onUpdate();
+        if (onConversationUpdate != null && conversationId != null) {
+          onConversationUpdate(conversationId);
+        } else {
+          onUpdate();
+        }
       },
     );
   }

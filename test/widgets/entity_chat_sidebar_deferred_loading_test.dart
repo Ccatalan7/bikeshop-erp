@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -15,36 +17,44 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'http://127.0.0.1:54321',
-      anonKey: 'test-anon-key',
+      publishableKey: 'test-anon-key',
       realtimeClientOptions: silentRealtimeOptions,
     );
   });
 
-  testWidgets('collapsed deferred sidebar performs no inbox work until opened',
-      (tester) async {
-    final messaging = _RecordingMessagingService();
-    await tester.pumpWidget(
-      Provider<MessagingService>.value(
-        value: messaging,
-        child: const MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 600,
-              height: 800,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: EntityChatSidebar(
-                  entityType: 'job',
-                  entityId: 'job-1',
-                  entityTitle: 'Trabajo #PG-00001',
-                  deferLoadingUntilExpanded: true,
-                ),
+  Widget sidebar(
+    _RecordingMessagingService messaging, {
+    String type = 'job',
+    String id = 'job-1',
+    String title = 'Trabajo #PG-00001',
+    bool deferred = false,
+  }) {
+    return Provider<MessagingService>.value(
+      value: messaging,
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 600,
+            height: 800,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: EntityChatSidebar(
+                entityType: type,
+                entityId: id,
+                entityTitle: title,
+                deferLoadingUntilExpanded: deferred,
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  testWidgets('collapsed deferred sidebar performs no inbox work until opened',
+      (tester) async {
+    final messaging = _RecordingMessagingService();
+    await tester.pumpWidget(sidebar(messaging, deferred: true));
     await tester.pumpAndSettle();
 
     expect(messaging.contextReads, 0);
@@ -55,9 +65,71 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(messaging.contextReads, 1);
-    expect(messaging.conversationReads, 1);
+    expect(messaging.conversationReads, 0);
+    expect(messaging.byIds, isEmpty);
+    expect(messaging.titleReads, ['PG-00001']);
     expect(messaging.subscriptions, 1);
     expect(find.text('No hay conversaciones'), findsOneWidget);
+  });
+
+  testWidgets(
+      'el vínculo visible tiene prioridad y al desaparecer vuelve el folio',
+      (tester) async {
+    final messaging = _RecordingMessagingService()
+      ..linked = {'actual'}
+      ..byTitle = {'antiguo', 'otro'};
+    await tester.pumpWidget(sidebar(messaging,
+        type: 'invoice', id: 'invoice-1', title: 'Factura #FV-00001'));
+    await tester.pumpAndSettle();
+
+    expect(messaging.byIds, [
+      {'actual'}
+    ]);
+    expect(messaging.titleReads, isEmpty);
+    expect(find.text('1'), findsOneWidget);
+
+    // Un id vinculado puede dejar de verse por permisos.
+    messaging.hidden.add('actual');
+    messaging.onUpdate!();
+    messaging.onUpdate!();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    expect(messaging.contextReads, 2);
+    expect(messaging.titleReads, ['FV-00001']);
+    expect(messaging.byIds.last, {'antiguo', 'otro'});
+    expect(find.text('2'), findsOneWidget);
+
+    messaging.linked = {'nuevo'};
+    messaging.onUpdate!();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    expect(messaging.byIds.last, {'nuevo'});
+    expect(messaging.titleReads, hasLength(1));
+    expect(find.text('1'), findsOneWidget);
+    expect(messaging.conversationReads, 0);
+  });
+
+  testWidgets(
+      'una lectura tardía no publica ni pide los chats del trabajo anterior',
+      (tester) async {
+    final pending = Completer<Set<String>>();
+    final messaging = _RecordingMessagingService()
+      ..delayedContext = pending
+      ..linked = {'nuevo'};
+    await tester.pumpWidget(sidebar(messaging));
+    expect(messaging.contextReads, 1);
+    await tester
+        .pumpWidget(sidebar(messaging, id: 'job-2', title: 'Otro trabajo'));
+    pending.complete({'anterior'});
+    await tester.pumpAndSettle();
+
+    expect(messaging.contextReads, 2);
+    expect(messaging.byIds, [
+      {'nuevo'}
+    ]);
+    expect(messaging.conversationReads, 0);
+    expect(messaging.titleReads, isEmpty);
+    expect(find.text('1'), findsOneWidget);
   });
 }
 
@@ -65,6 +137,13 @@ class _RecordingMessagingService extends MessagingService {
   int contextReads = 0;
   int conversationReads = 0;
   int subscriptions = 0;
+  Set<String> linked = {};
+  Set<String> byTitle = {};
+  final hidden = <String>{};
+  final byIds = <Set<String>>[];
+  final titleReads = <String>[];
+  Completer<Set<String>>? delayedContext;
+  VoidCallback? onUpdate;
 
   @override
   Future<Set<String>> getConversationIdsForContext({
@@ -72,7 +151,36 @@ class _RecordingMessagingService extends MessagingService {
     required String contextId,
   }) async {
     contextReads++;
-    return const <String>{};
+    final pending = delayedContext;
+    delayedContext = null;
+    if (pending != null) return pending.future;
+    return linked;
+  }
+
+  @override
+  Future<Set<String>> getConversationIdsByTitle(String identifier) async {
+    titleReads.add(identifier);
+    return byTitle;
+  }
+
+  @override
+  Future<List<Conversation>> getConversationsByIds(
+    Set<String> conversationIds, {
+    String? type,
+    bool includeContextHints = true,
+  }) async {
+    byIds.add(conversationIds);
+    return [
+      for (final id in conversationIds.difference(hidden))
+        Conversation(
+          id: id,
+          type: 'support',
+          channel: 'whatsapp',
+          title: id,
+          updatedAt: DateTime.utc(2026, 12, 19),
+          participantIds: const [],
+        ),
+    ];
   }
 
   @override
@@ -90,6 +198,7 @@ class _RecordingMessagingService extends MessagingService {
     ValueChanged<MessageReceiptRealtimeUpdate>? onMessageReceiptUpdate,
   }) {
     subscriptions++;
+    this.onUpdate = onUpdate;
     return Supabase.instance.client.channel('deferred-sidebar-test');
   }
 }

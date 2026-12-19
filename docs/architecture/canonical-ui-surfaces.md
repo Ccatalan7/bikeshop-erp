@@ -1101,6 +1101,12 @@ instead of exposing an owner-only journal helper or writing ledger rows itself.
 
 ## Messaging Inbox Surfaces
 
+En escritorio, teléfono y paneles rápidos, la bandeja compartida conserva
+las filas ajenas al aviso, el orden por actividad y las marcas de lectura.
+El lateral de una ficha conserva la selección si el hilo sigue vinculado y
+busca por folio sólo cuando faltan vínculos visibles. Ver R-20 y
+[el contrato de carga](async-data-loading-contract.md), §6.4.
+
 | Workflow / host | User entry point | Canonical implementation | Required shared behavior |
 |---|---|---|---|
 | Meta channel authorization | `Ajustes > Canales y alertas > Instagram y Messenger`; `/settings/meta` | `MetaSettingsPage` + `MetaSettingsService` + `meta-oauth` | Every staff role may inspect and refresh the tenant-scoped Instagram/Facebook Messenger channel projection, which contains account identity, actual Meta-granted permissions, and subscription metadata but never provider credentials. Only an active `admin` or `manager` may start authorization. The ERP accepts only the expected versioned `https://www.facebook.com/vN.N/dialog/oauth` contract from the authenticated Edge Function and opens it in the external browser after a clear user action; it never claims success from opening the URL or from a stale subscription timestamp. Meta owns the account/permission confirmation, and the worker returns to this canonical page to refresh server-authoritative status. |

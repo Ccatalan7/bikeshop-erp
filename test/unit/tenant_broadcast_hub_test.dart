@@ -154,6 +154,55 @@ void main() {
     expect(receipts, hasLength(1));
   });
 
+  test('la bandeja distingue un hilo, un recibo y un aviso sin destino',
+      () async {
+    var reloads = 0;
+    final ids = <String>[];
+    final receipts = <MessageReceiptRealtimeUpdate>[];
+    await MessagingService(client: client).subscribeToTenantMessagingUpdates(
+      tenantId: 'tienda',
+      onUpdate: () => reloads++,
+      onConversationUpdate: ids.add,
+      onMessageReceiptUpdate: receipts.add,
+    );
+    await server.joined('messaging:tienda');
+
+    server.send('messaging:tienda', {
+      'table': 'messages',
+      'operation': 'insert',
+      'conversation_id': 'chat-1',
+      'message_id': 'mensaje-1',
+    });
+    server.send('messaging:tienda', {
+      'table': 'messages',
+      'operation': 'update',
+      'conversation_id': 'chat-1',
+      'message_id': 'mensaje-1',
+      'external_status': 'read',
+    });
+    server.send('messaging:tienda', {
+      'table': 'conversation_participants',
+      'operation': 'delete',
+      'conversation_id': 'chat-2',
+    });
+    server.send('messaging:tienda', {
+      'table': 'conversations',
+      'operation': 'update',
+      'conversation_id': 'chat-3',
+    });
+    for (final value in [null, ' ', 99]) {
+      server.send('messaging:tienda', {
+        'table': 'conversations',
+        'operation': 'update',
+        'conversation_id': value,
+      });
+    }
+    await _until(() => ids.length + receipts.length + reloads >= 7);
+    expect(ids, ['chat-1', 'chat-2', 'chat-3']);
+    expect(receipts.single.messageId, 'mensaje-1');
+    expect(reloads, 3);
+  });
+
   test('un chat abierto se lee de nuevo cuando cambia un mensaje suyo',
       () async {
     var reads = 0;

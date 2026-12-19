@@ -385,12 +385,18 @@ reset role;
 -- ---------------------------------------------------------------------------
 -- 5. La forma
 -- ---------------------------------------------------------------------------
-select ok(position('public.messaging_can_read_conversation_messages(' in pg_get_functiondef('public.inbox_unread_counts_v1()'::regprocedure)) = 0
-      and position('exists (select 1 from staff_tenants st where st.tenant_id = conversation.tenant_id))' in
-                   pg_get_functiondef('public.inbox_unread_counts_v1()'::regprocedure)) > 0
-      and position('or public.messaging_can_access_conversation(conversation.id)' in
-                   pg_get_functiondef('public.inbox_unread_counts_v1()'::regprocedure)) > 0,
-  'the unread count asks per conversation only for whoever is not the staff of that shop');
+-- 073000. La lista y el aviso comparten la selección y el cálculo de la marca.
+with paths as (
+  select pg_get_functiondef('public.inbox_unread_counts_v1()'::regprocedure) as whole,
+         pg_get_functiondef('public.inbox_unread_counts_by_ids_v1(uuid[])'::regprocedure) as changed,
+         pg_get_functiondef('public.inbox_unread_counts_internal(uuid[],boolean)'::regprocedure) as common
+)
+select ok(position('public.inbox_unread_counts_internal(null::uuid[], true)' in whole) > 0
+      and position('public.inbox_unread_counts_internal(p_conversation_ids, false)' in changed) > 0
+      and position('public.messaging_can_read_conversation_messages(' in common) = 0
+      and position('exists (select 1 from staff_tenants st where st.tenant_id = conversation.tenant_id))' in common) > 0
+      and position('or public.messaging_can_access_conversation(conversation.id)' in common) > 0,
+  'the unread count asks per conversation only for whoever is not the staff of that shop') from paths;
 select ok(position('or public.messaging_can_read_conversation_messages(c.id)' in
                    pg_get_functiondef('public.inbox_latest_messages_v1(uuid[])'::regprocedure)) > 0,
   'the latest messages keep asking per conversation for everyone else');

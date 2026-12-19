@@ -431,6 +431,27 @@ rápido como `/chat` omiten contadores provisionales. Guardas:
 `quick_supplier_messages_panel_loading_test.dart` y
 `purchase_invoice_list_loading_test.dart`.
 
+### 6.4 Un aviso de chat identifica la conversación que cambió (R-20, 2026-12-19)
+
+`ChatProvider` reúne los ids durante 80 ms desde el primer aviso. Una lectura
+en curso tiene un lote siguiente que conserva hasta otro cambio del mismo id.
+Una petición completa cubre los avisos anteriores. Al cambiar de sesión se
+invalidan tanto las respuestas en vuelo como los avisos en espera. Un recibo
+de entrega con id de mensaje conserva su camino directo.
+
+Tras la primera lista, `MessagingService.getConversationsByIds` pide las filas
+visibles y consulta últimos mensajes y no leídos sólo para esas filas. Los
+contadores necesitan el filtro dentro de la función, antes de leer mensajes.
+Una respuesta válida puede quitar un id pedido que dejó de ser visible. Un
+error conserva la lista e inicia una sola reconciliación completa. Se mantiene
+la lectura completa al recuperar el canal, en la revisión periódica y cuando
+falta la identidad del chat. La primera lista con datos permite precargar
+hasta tres hilos recientes. Expulsar un hilo de memoria no vuelve a habilitar
+precargas en esa sesión.
+
+Pruebas en `tenant_broadcast_hub_test.dart`, `chat_inbox_refresh_test.dart`,
+`messaging_inbox_delta_test.dart` y `entity_chat_sidebar_deferred_loading_test.dart`.
+
 ## 7. Antipatrones que una revisión debe rechazar
 
 - dos `initState`/listener/post-frame callbacks que llaman la misma carga sin

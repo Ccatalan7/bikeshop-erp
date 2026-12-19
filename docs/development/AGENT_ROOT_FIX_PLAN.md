@@ -484,6 +484,24 @@ pedidos del ERP): igual. `messages` 2.558, `inbox_latest_messages_v1` 898,
 `message_reactions` 235: el 54 % de lo que pidió el ERP (era el 47 %, porque
 lo demás bajó con R-04 y R-08). Es hoy el desperdicio más grande del ERP.
 
+**Preparado en la copia local, 2026-12-19.** La bandeja agrupa los ids del
+aviso del taller, del teléfono y de la marca de lectura. La 20261219073000
+filtra tanto la lista como los contadores antes de armar contextos y contar
+mensajes. Filtrar desde fuera la vista de no leídos seguía calculando todos.
+El último mensaje ya aceptaba ids. El lateral de una ficha pide sólo los
+hilos vinculados. Se precargan hasta tres hilos una vez por sesión.
+
+En PostgreSQL 17.6, con 68 conversaciones sintéticas visibles y plan genérico,
+lista y contadores juntos ocupaban 58,1 kB de JSON y la selección de una
+conversación 1,3 kB. Son dos respuestas sin cabeceras ni últimos mensajes.
+En `chat_inbox_refresh_test.dart`, 30 avisos de dos chats en una ráfaga
+producen un lote con esos dos ids. Dieciséis relecturas completas posteriores
+no vuelven a precargar. `inbox_reads_changed_conversations.sql` compara con
+ambas definiciones anteriores, incluidos los permisos y el orden.
+Falta aplicar la migración antes de distribuir la app, comprobar un aviso
+real y una reconexión en dos equipos, y medir de nuevo el tráfico del día.
+El 54 % incluía también lecturas necesarias del chat abierto.
+
 **R-21 · Una venta se guarda en varios pedidos sin transacción
 (2026-12-06).** La venta rápida (`quick_sale_panel.dart`) guarda la factura,
 la confirma, pide el asiento «por si acaso» y registra el pago; el punto de

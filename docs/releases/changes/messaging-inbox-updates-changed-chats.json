@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "messaging-inbox-updates-changed-chats",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "La bandeja actualiza sólo los chats con novedades",
+  "summary": "Antes se recargaba toda la bandeja al llegar un mensaje. Ahora se actualizan sólo las conversaciones que cambiaron.",
+  "items": [
+    "Ves el último mensaje y cuántos quedan sin leer en cada chat que cambió, sin volver a cargar los demás.",
+    "Si se corta la conexión, los chats que ya veías siguen en la lista. Al volver la señal, la bandeja se pone al día."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/providers/chat_provider.dart",
+      "sha256": "396ca8031871fae46d9cd9518208d0d8536455d61269538bacaeb93e6a1e56a6"
+    },
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "32c79ed9e153b3f319a17180177839a6ce0492ec6916f86cf087e200a4856479"
+    },
+    {
+      "path": "lib/modules/messaging/models/conversation.dart",
+      "sha256": "17398b19d9dc67512898c177349d0fb9af16cd32ab4c97c74f6113c10a93a467"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/entity_chat_sidebar.dart",
+      "sha256": "aacd8f1ffe434676c56c9d2febf64fa2d08a6110e717f6151887e4e8d2e19df7"
+    },
+    {
+      "path": "supabase/migrations/20261219073000_inbox_reads_changed_conversations.sql",
+      "sha256": "003489860e766a87c1e2023b0f06ed5ce9307426d645f38a3fff7be66da44b9b"
+    }
+  ]
+}

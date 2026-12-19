@@ -85,6 +85,13 @@ class Conversation {
     this.taskThreadContexts = const [],
   });
 
+  /// Same ordering as inbox_conversations_v1, including equal timestamps.
+  static int compareActivity(Conversation a, Conversation b) {
+    final byActivity = (b.lastMessageAt ?? b.updatedAt)
+        .compareTo(a.lastMessageAt ?? a.updatedAt);
+    return byActivity != 0 ? byActivity : a.id.compareTo(b.id);
+  }
+
   static String normalizeChannel(dynamic rawChannel, String type) {
     final value = rawChannel?.toString().trim();
     if (value == 'internal' ||

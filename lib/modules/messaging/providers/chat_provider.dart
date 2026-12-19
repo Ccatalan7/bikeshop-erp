@@ -94,8 +94,32 @@ class _OutgoingConversationPreview {
   });
 }
 
+/// A full read covers any ids queued for the same inbox. A change received
+/// during a read belongs to the next batch, even for the same conversation.
+class _InboxRead {
+  final String? type;
+  final bool hints;
+  final Set<String>? ids;
+
+  const _InboxRead({this.type, required this.hints, this.ids});
+
+  _InboxRead merge(_InboxRead other) {
+    final current = ids;
+    final next = other.ids;
+    return _InboxRead(
+      type: current != null
+          ? other.type
+          : next != null || type == other.type
+              ? type
+              : null,
+      hints: hints || other.hints,
+      ids: current != null && next != null ? {...current, ...next} : null,
+    );
+  }
+}
+
 class ChatProvider extends ChangeNotifier {
-  final MessagingService _service = MessagingService();
+  final MessagingService _service;
 
   /// Recent timeline of each conversation on this device, so a chat opens on
   /// what it already has instead of on a spinner. See the store's note.
@@ -114,7 +138,7 @@ class ChatProvider extends ChangeNotifier {
   final List<String> _messageCacheOrder = [];
   final Map<Object, String> _conversationViewByOwner = {};
   final List<Object> _visibleConversationOwnerOrder = [];
-  final Set<String> _prefetchedConversationIds = {};
+  bool _didPrefetchInbox = false;
   final Map<String, int> _messageTimelineRevisionByConversation = {};
   final Map<String, bool> _hasMoreMessagesByConversation = {};
   final Map<String, bool> _loadingOlderMessagesByConversation = {};
@@ -149,9 +173,7 @@ class ChatProvider extends ChangeNotifier {
   final List<String> _recentIncomingNotificationKeyOrder = [];
   bool _isLoading = false;
   bool _isLoadingConversations = false;
-  bool _hasPendingConversationRefresh = false;
-  bool _pendingConversationRefreshNeedsContextHints = false;
-  String? _pendingConversationRefreshType;
+  _InboxRead? _pendingInboxRead;
   Completer<void>? _activeConversationLoadCompleter;
   Completer<void>? _pendingConversationRefreshCompleter;
   Future<void>? _contextHintCacheLoadFuture;
@@ -189,7 +211,10 @@ class ChatProvider extends ChangeNotifier {
   StreamSubscription? _notificationSubscription;
   StreamSubscription<AuthState>? _authStateSubscription;
   Timer? _conversationsRefreshTimer;
-  Timer? _conversationsFollowUpRefreshTimer;
+  final Set<String> _changedConversationIds = {};
+  bool _fullInboxScheduled = false;
+  bool _hasInboxSnapshot = false;
+  String? _inboxType;
   Timer? _messagesRetryTimer;
   Timer? _contextHintCachePersistTimer;
   Timer? _safetyRefreshTimer;
@@ -452,7 +477,8 @@ class ChatProvider extends ChangeNotifier {
     this._userService,
     TenantService? tenantService,
     this.inboxTransport = ChatInboxTransport.postgresChanges,
-  ]) : _tenantService = tenantService ?? TenantService() {
+  ])  : _service = MessagingService(),
+        _tenantService = tenantService ?? TenantService() {
     _messageReceiptRefreshCoalescer = MessageReceiptRefreshCoalescer(
       onRefresh: _refreshMessageReceipts,
     );
@@ -471,6 +497,18 @@ class ChatProvider extends ChangeNotifier {
       );
     });
     unawaited(synchronizeSessionScope());
+  }
+
+  /// Exercise the real inbox queue without opening sockets or reading a device.
+  @visibleForTesting
+  ChatProvider.forInbox(this._service, this._tenantService)
+      : _userService = null,
+        inboxTransport = ChatInboxTransport.tenantBroadcast {
+    _messageReceiptRefreshCoalescer = MessageReceiptRefreshCoalescer(
+      onRefresh: _refreshMessageReceipts,
+    );
+    _sessionReady = true;
+    _dropReadAlertsAfterLoad = false;
   }
 
   /// Synchronizes all in-memory messaging state with the authenticated user and
@@ -527,6 +565,23 @@ class ChatProvider extends ChangeNotifier {
     return !_disposed && _sessionReady && epoch == _sessionEpoch;
   }
 
+  void _cancelInboxRefreshes() {
+    _conversationsRefreshTimer?.cancel();
+    _conversationsRefreshTimer = null;
+    _changedConversationIds.clear();
+    _fullInboxScheduled = false;
+    _pendingInboxRead = null;
+    _isLoadingConversations = false;
+    for (final waiter in [
+      _activeConversationLoadCompleter,
+      _pendingConversationRefreshCompleter,
+    ]) {
+      if (waiter != null && !waiter.isCompleted) waiter.complete();
+    }
+    _activeConversationLoadCompleter = null;
+    _pendingConversationRefreshCompleter = null;
+  }
+
   void _invalidateSessionState({required String? nextUserId}) {
     _composerDrafts.clear();
     _composerAttachments.clear();
@@ -537,8 +592,7 @@ class ChatProvider extends ChangeNotifier {
     _sessionUserId = nextUserId;
     _sessionTenantId = null;
 
-    _conversationsRefreshTimer?.cancel();
-    _conversationsFollowUpRefreshTimer?.cancel();
+    _cancelInboxRefreshes();
     _messageReceiptRefreshCoalescer.clear();
     _messagesRetryTimer?.cancel();
     _contextHintCachePersistTimer?.cancel();
@@ -570,15 +624,6 @@ class ChatProvider extends ChangeNotifier {
     _notificationSubscription = null;
     _conversationsSubscription = null;
 
-    final activeCompleter = _activeConversationLoadCompleter;
-    if (activeCompleter != null && !activeCompleter.isCompleted) {
-      activeCompleter.complete();
-    }
-    final pendingCompleter = _pendingConversationRefreshCompleter;
-    if (pendingCompleter != null && !pendingCompleter.isCompleted) {
-      pendingCompleter.complete();
-    }
-
     _conversations = [];
     _activeMessages = [];
     _messageCacheByConversation.clear();
@@ -592,7 +637,9 @@ class ChatProvider extends ChangeNotifier {
     _historyCursorByConversation.clear();
     _conversationViewByOwner.clear();
     _visibleConversationOwnerOrder.clear();
-    _prefetchedConversationIds.clear();
+    _didPrefetchInbox = false;
+    _hasInboxSnapshot = false;
+    _inboxType = null;
     _optimisticMessages.clear();
     _userCache.clear();
     _conversationDrafts.clear();
@@ -616,12 +663,6 @@ class ChatProvider extends ChangeNotifier {
     _contextHintCacheUserId = null;
     _activeConversationId = null;
     _isLoading = false;
-    _isLoadingConversations = false;
-    _hasPendingConversationRefresh = false;
-    _pendingConversationRefreshNeedsContextHints = false;
-    _pendingConversationRefreshType = null;
-    _activeConversationLoadCompleter = null;
-    _pendingConversationRefreshCompleter = null;
     _contextHintCacheLoadFuture = null;
     _contextHintsRefreshFuture = null;
     _messagesRetryAttempt = 0;
@@ -862,8 +903,12 @@ class ChatProvider extends ChangeNotifier {
     var awayFromTopic = false;
     final listener = await _service.subscribeToTenantMessagingUpdates(
       tenantId: tenantId,
+      onConversationUpdate: (id) {
+        if (!_isCurrentSession(epoch) || fellBack) return;
+        conversationChanged(id);
+      },
       onUpdate: () {
-        if (!_isCurrentSession(epoch)) return;
+        if (!_isCurrentSession(epoch) || fellBack) return;
         _scheduleConversationRefresh(const Duration(milliseconds: 80));
       },
       onMessageReceiptUpdate: (update) {
@@ -934,7 +979,6 @@ class ChatProvider extends ChangeNotifier {
 
     if (conversationId == null) {
       _scheduleConversationRefresh(const Duration(milliseconds: 80));
-      _scheduleConversationFollowUpRefresh();
       return;
     }
 
@@ -955,7 +999,7 @@ class ChatProvider extends ChangeNotifier {
       return;
     }
 
-    final updated = _applyIncomingMessagePreview(
+    _applyIncomingMessagePreview(
       conversationId: conversationId,
       content: content,
       messageType: _textValue(data['type']) ?? 'text',
@@ -966,12 +1010,7 @@ class ChatProvider extends ChangeNotifier {
       messageSequence: _intValue(data['message_sequence']),
     );
 
-    if (updated) {
-      _scheduleConversationRefresh(const Duration(milliseconds: 900));
-    } else {
-      _scheduleConversationRefresh(const Duration(milliseconds: 80));
-    }
-    _scheduleConversationFollowUpRefresh();
+    conversationChanged(conversationId);
   }
 
   bool _isNonChatNotification(Map<String, dynamic> data) {
@@ -1016,7 +1055,7 @@ class ChatProvider extends ChangeNotifier {
     return true;
   }
 
-  bool _applyIncomingMessagePreview({
+  void _applyIncomingMessagePreview({
     required String conversationId,
     required String content,
     required String messageType,
@@ -1027,7 +1066,7 @@ class ChatProvider extends ChangeNotifier {
     required int? messageSequence,
   }) {
     final index = _conversations.indexWhere((c) => c.id == conversationId);
-    if (index == -1) return false;
+    if (index == -1) return;
 
     final old = _conversations[index];
     final isCurrentUserSender =
@@ -1109,46 +1148,48 @@ class ChatProvider extends ChangeNotifier {
 
     _sortConversationsByRecentActivity();
     notifyListeners();
-    return true;
   }
 
   void _sortConversationsByRecentActivity() {
-    _conversations.sort((a, b) {
-      final aDate = a.lastMessageAt ?? a.updatedAt;
-      final bDate = b.lastMessageAt ?? b.updatedAt;
-      return bDate.compareTo(aDate);
-    });
+    _conversations.sort(Conversation.compareActivity);
+  }
+
+  /// Broadcast, a push and the local read cursor often describe the same chat.
+  /// Use one bounded window so a busy conversation cannot starve another.
+  void conversationChanged(String id) {
+    if (!_sessionReady || _disposed) return;
+    if (id.isEmpty || inboxTransport != ChatInboxTransport.tenantBroadcast) {
+      _scheduleConversationRefresh();
+      return;
+    }
+    _changedConversationIds.add(id);
+    _startInboxTimer(const Duration(milliseconds: 80));
   }
 
   void _scheduleConversationRefresh([
-    Duration delay = const Duration(milliseconds: 120),
-    bool refreshContextHints = false,
+    Duration delay = const Duration(milliseconds: 80),
   ]) {
-    final epoch = _sessionEpoch;
-    _conversationsRefreshTimer?.cancel();
-    _conversationsRefreshTimer = Timer(
-      delay,
-      () {
-        if (_isCurrentSession(epoch)) {
-          unawaited(
-            loadConversations(refreshContextHints: refreshContextHints),
-          );
-        }
-      },
-    );
+    if (!_sessionReady || _disposed) return;
+    _fullInboxScheduled = true;
+    _startInboxTimer(delay);
   }
 
-  void _scheduleConversationFollowUpRefresh() {
+  void _startInboxTimer(Duration delay) {
     final epoch = _sessionEpoch;
-    _conversationsFollowUpRefreshTimer?.cancel();
-    _conversationsFollowUpRefreshTimer = Timer(
-      const Duration(milliseconds: 700),
-      () {
-        if (_isCurrentSession(epoch)) {
-          unawaited(loadConversations(refreshContextHints: false));
-        }
-      },
-    );
+    _conversationsRefreshTimer ??= Timer(delay, () {
+      _conversationsRefreshTimer = null;
+      if (!_isCurrentSession(epoch)) return;
+      final full = _fullInboxScheduled;
+      final ids = Set<String>.of(_changedConversationIds);
+      _fullInboxScheduled = false;
+      _changedConversationIds.clear();
+      if (full) {
+        unawaited(
+            loadConversations(type: _inboxType, refreshContextHints: false));
+      } else if (ids.isNotEmpty) {
+        unawaited(_readInbox(_InboxRead(ids: ids, hints: false)));
+      }
+    });
   }
 
   /// Paints a provider receipt straight from the realtime row, on the bubble
@@ -1566,67 +1607,76 @@ class ChatProvider extends ChangeNotifier {
     }
   }
 
-  /// Load conversation previews and unread state. A concurrent caller now
-  /// waits for the coalesced follow-up read instead of returning prematurely.
+  /// All reads, including explicit reloads, share the same session queue.
   Future<void> loadConversations({
     String? type,
     bool refreshContextHints = true,
-  }) async {
+  }) {
+    // A full snapshot requested after a signal covers that signal. A later
+    // signal starts a fresh batch even while this request is still in flight.
+    _conversationsRefreshTimer?.cancel();
+    _conversationsRefreshTimer = null;
+    _fullInboxScheduled = false;
+    _changedConversationIds.clear();
+    return _readInbox(_InboxRead(type: type, hints: refreshContextHints));
+  }
+
+  Future<void> _readInbox(_InboxRead request) async {
     final operationEpoch = _sessionEpoch;
     if (!_isCurrentSession(operationEpoch)) return;
-
-    // Don't set global loading here to avoid screen flickering on updates.
     if (_isLoadingConversations) {
-      if (!_hasPendingConversationRefresh) {
-        _pendingConversationRefreshType = type;
-      } else if (_pendingConversationRefreshType != type) {
-        _pendingConversationRefreshType = null;
-      }
-      _pendingConversationRefreshNeedsContextHints |= refreshContextHints;
+      _pendingInboxRead = _pendingInboxRead?.merge(request) ?? request;
       final pendingCompleter =
           _pendingConversationRefreshCompleter ??= Completer<void>();
-      _debugInboxSync(
-        'loadConversations:queued',
-        details: {
-          'type': type ?? 'all',
-          'refreshContextHints': refreshContextHints,
-          'pendingNeedsContextHints':
-              _pendingConversationRefreshNeedsContextHints,
-          'outgoingPreviews': _outgoingConversationPreviews.length,
-          'incomingPreviews': _incomingConversationPreviews.length,
-        },
-      );
-      _hasPendingConversationRefresh = true;
       return pendingCompleter.future;
     }
 
-    final startedAt = DateTime.now();
-    _debugInboxSync(
-      'loadConversations:start',
-      details: {
-        'type': type ?? 'all',
-        'refreshContextHints': refreshContextHints,
-        'active': _shortDebugId(_activeConversationId),
-        'outgoingPreviews': _outgoingConversationPreviews.length,
-        'incomingPreviews': _incomingConversationPreviews.length,
-      },
-    );
-
     _isLoadingConversations = true;
-    final activeLoadCompleter = Completer<void>();
-    _activeConversationLoadCompleter = activeLoadCompleter;
+    final active = Completer<void>();
+    _activeConversationLoadCompleter = active;
+    final startedAt = DateTime.now();
+    final ids = _hasInboxSnapshot ? request.ids : null;
+    final type = request.ids == null ? request.type : _inboxType;
     try {
-      final conversationsFuture = _service.getConversations(
-        type: type,
-        includeContextHints: refreshContextHints,
-      );
-      await _contextHintCacheLoadFuture;
-      final newConversations = await conversationsFuture;
+      // The device and the server can answer independently. Only the merge
+      // needs both, and only within the session that started the read.
+      final cachedHints = _contextHintCacheLoadFuture;
+      final newConversations = ids == null
+          ? await _service.getConversations(
+              type: type,
+              includeContextHints: request.hints,
+            )
+          : await _service.getConversationsByIds(
+              ids,
+              type: type,
+              includeContextHints: request.hints,
+            );
+      await cachedHints;
       if (!_isCurrentSession(operationEpoch)) return;
-      if (refreshContextHints) {
-        _replaceCachedContextHints(newConversations);
+
+      if (ids == null) {
+        _hasInboxSnapshot = true;
+        _inboxType = type;
+        if (request.hints) _replaceCachedContextHints(newConversations);
+      } else {
+        // An absent requested row left this inbox. No inference about any
+        // other id is valid, including its unread count and cached context.
+        final missing =
+            ids.difference(newConversations.map((c) => c.id).toSet());
+        for (final id in missing) {
+          _cachedContextHints.remove(id);
+          _incomingConversationPreviews.remove(id);
+          _outgoingConversationPreviews.remove(id);
+        }
+        for (final row in newConversations) {
+          final hint = row.contextHint;
+          if (hint != null) _cachedContextHints[row.id] = hint;
+        }
+        if (missing.isNotEmpty || request.hints) {
+          _scheduleContextHintCachePersist();
+        }
       }
-      _conversations = _applyOutgoingConversationPreviews(
+      final rows = _applyOutgoingConversationPreviews(
         _applyIncomingConversationPreviews(
           _applyLocalReadOverrides(
             _mergeCachedContextHints(
@@ -1635,88 +1685,77 @@ class ChatProvider extends ChangeNotifier {
           ),
         ),
       );
+      _conversations = [
+        if (ids != null)
+          for (final c in _conversations)
+            if (!ids.contains(c.id)) c,
+        ...rows,
+      ];
+      _sortConversationsByRecentActivity();
       _debugInboxSync(
         'loadConversations:applied',
         startedAt: startedAt,
         details: {
-          'rows': _conversations.length,
-          'refreshContextHints': refreshContextHints,
-          'outgoingPreviews': _outgoingConversationPreviews.length,
-          'incomingPreviews': _incomingConversationPreviews.length,
+          'rows': rows.length,
+          'requested': ids?.length ?? 'all',
+          'refreshContextHints': request.hints,
         },
       );
       notifyListeners();
-      _dropAlertsOfReadConversationsIfDue();
-
-      unawaited(_prefetchRecentConversations(operationEpoch));
-
-      if (_userCache.isEmpty) await _loadUserCache(operationEpoch);
-    } catch (e) {
+      if (ids == null && _isCurrentSession(operationEpoch)) {
+        _dropAlertsOfReadConversationsIfDue();
+        unawaited(_prefetchRecentConversations(operationEpoch));
+        if (_userCache.isEmpty) await _loadUserCache(operationEpoch);
+      }
+    } catch (error) {
       if (!_isCurrentSession(operationEpoch)) return;
-      _debugInboxSync(
-        'loadConversations:error',
-        startedAt: startedAt,
-        details: {'error': e},
-      );
-      debugPrint('❌ Error loading conversations: $e');
+      _debugInboxSync('loadConversations:error',
+          startedAt: startedAt, details: {'error': error});
+      // An unavailable RPC or failed batch is never a deletion. Reconcile
+      // once through the complete read; its own failure cannot loop.
+      if (ids != null) {
+        final recovery = _InboxRead(type: type, hints: request.hints);
+        _pendingInboxRead = _pendingInboxRead?.merge(recovery) ?? recovery;
+      }
     } finally {
-      if (!activeLoadCompleter.isCompleted) activeLoadCompleter.complete();
+      if (!active.isCompleted) active.complete();
       if (_isCurrentSession(operationEpoch)) {
         _isLoadingConversations = false;
-        if (identical(_activeConversationLoadCompleter, activeLoadCompleter)) {
-          _activeConversationLoadCompleter = null;
-        }
-
-        if (_hasPendingConversationRefresh) {
-          _hasPendingConversationRefresh = false;
-          final pendingType = _pendingConversationRefreshType;
-          _pendingConversationRefreshType = null;
-          final pendingNeedsContextHints =
-              _pendingConversationRefreshNeedsContextHints;
-          _pendingConversationRefreshNeedsContextHints = false;
-          final pendingCompleter = _pendingConversationRefreshCompleter;
-          _pendingConversationRefreshCompleter = null;
-          _debugInboxSync(
-            'loadConversations:runQueued',
-            details: {
-              'type': pendingType ?? 'all',
-              'refreshContextHints': pendingNeedsContextHints,
-            },
-          );
-          unawaited(
-            Future<void>.delayed(const Duration(milliseconds: 80), () async {
-              try {
-                if (_isCurrentSession(operationEpoch)) {
-                  await loadConversations(
-                    type: pendingType,
-                    refreshContextHints: pendingNeedsContextHints,
-                  );
-                }
-              } finally {
-                if (pendingCompleter != null && !pendingCompleter.isCompleted) {
-                  pendingCompleter.complete();
-                }
-              }
-            }),
-          );
+        _activeConversationLoadCompleter = null;
+        final pending = _pendingInboxRead;
+        final pendingCompleter = _pendingConversationRefreshCompleter;
+        _pendingInboxRead = null;
+        _pendingConversationRefreshCompleter = null;
+        if (pending != null) {
+          unawaited(_readInbox(pending).whenComplete(() {
+            if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+              pendingCompleter.complete();
+            }
+          }));
         }
       }
     }
   }
 
   Future<void> _prefetchRecentConversations(int operationEpoch) async {
-    if (!_isCurrentSession(operationEpoch)) return;
-    final candidates = _conversations
-        .where((conversation) =>
-            !_messageCacheByConversation.containsKey(conversation.id) &&
-            !_prefetchedConversationIds.contains(conversation.id))
-        .take(3)
-        .toList(growable: false);
-
+    if (!_isCurrentSession(operationEpoch) ||
+        _didPrefetchInbox ||
+        _conversations.isEmpty) {
+      return;
+    }
+    _didPrefetchInbox = true;
+    // Pick the first three once per session. Eviction is not a new request.
+    final candidates = _conversations.take(3).toList(growable: false);
     for (final conversation in candidates) {
+      if (!_isCurrentSession(operationEpoch)) return;
+      if (!_conversations.any((row) => row.id == conversation.id) ||
+          _messageCacheByConversation.containsKey(conversation.id) ||
+          _activeConversationId == conversation.id ||
+          isConversationVisible(conversation.id)) {
+        continue;
+      }
       final revisionAtRequest =
           _messageTimelineRevisionByConversation[conversation.id] ?? 0;
-      _prefetchedConversationIds.add(conversation.id);
       try {
         final messages = await _service.getRecentMessages(conversation.id);
         if (!_isCurrentSession(operationEpoch)) return;
@@ -1724,6 +1763,7 @@ class ChatProvider extends ChangeNotifier {
             _messageTimelineRevisionByConversation[conversation.id] ?? 0;
         if (messages.isNotEmpty &&
             revisionNow == revisionAtRequest &&
+            _conversations.any((row) => row.id == conversation.id) &&
             _activeConversationId != conversation.id &&
             !isConversationVisible(conversation.id)) {
           final merged = mergeMessageTimelinesMonotonically(
@@ -1736,7 +1776,6 @@ class ChatProvider extends ChangeNotifier {
         }
       } catch (error) {
         if (!_isCurrentSession(operationEpoch)) return;
-        _prefetchedConversationIds.remove(conversation.id);
         debugPrint(
           '⚠️ Could not preload conversation ${conversation.id}: $error',
         );
@@ -1852,12 +1891,20 @@ class ChatProvider extends ChangeNotifier {
       final current = currentById[conversation.id];
       final cachedHint =
           current?.contextHint ?? _cachedContextHints[conversation.id];
-      if (cachedHint == null) return conversation;
+      // Lightweight reads omit contact names too. An unlinked chat still
+      // has a name even if it never had a job or customer hint.
+      final creator = conversation.creatorName ??
+          (current?.createdBy == conversation.createdBy
+              ? current?.creatorName
+              : null);
+      if (cachedHint == null && creator == conversation.creatorName) {
+        return conversation;
+      }
 
       return _withContextHint(
         conversation,
         cachedHint,
-        creatorName: conversation.creatorName ?? current?.creatorName,
+        creatorName: creator,
       );
     }).toList(growable: false);
   }
@@ -2116,7 +2163,6 @@ class ChatProvider extends ChangeNotifier {
       _messageCacheOrder.removeAt(0);
       _messageCacheByConversation.remove(candidate);
       _messageTimelineRevisionByConversation.remove(candidate);
-      _prefetchedConversationIds.remove(candidate);
       _hasMoreMessagesByConversation.remove(candidate);
       _loadingOlderMessagesByConversation.remove(candidate);
       _olderMessagesErrorByConversation.remove(candidate);
@@ -2606,7 +2652,8 @@ class ChatProvider extends ChangeNotifier {
 
     try {
       _messagesSubscription = _service
-          .getMessagesStream(conversationId, staffTenantId: _staffStreamTenantId)
+          .getMessagesStream(conversationId,
+              staffTenantId: _staffStreamTenantId)
           .listen(
         (messages) {
           if (!_isCurrentSession(operationEpoch) ||
@@ -2804,7 +2851,6 @@ class ChatProvider extends ChangeNotifier {
     _markConversationReadAndRefresh(
       conversationId,
       readThroughMessage: latestVisibleMessage,
-      refreshAfter: false,
     );
   }
 
@@ -2893,7 +2939,6 @@ class ChatProvider extends ChangeNotifier {
   void _markConversationReadAndRefresh(
     String conversationId, {
     required Message readThroughMessage,
-    bool refreshAfter = true,
   }) {
     final operationEpoch = _sessionEpoch;
     if (!_isCurrentSession(operationEpoch)) return;
@@ -2919,11 +2964,7 @@ class ChatProvider extends ChangeNotifier {
     )
         .then((_) {
       if (!_isCurrentSession(operationEpoch)) return;
-      if (refreshAfter) {
-        loadConversations(refreshContextHints: false);
-      } else {
-        _scheduleConversationRefresh(const Duration(milliseconds: 120));
-      }
+      conversationChanged(conversationId);
     }).catchError((error) {
       if (!_isCurrentSession(operationEpoch)) return;
       if (_lastReadSyncByConversation[conversationId] == readMarker &&
@@ -2937,7 +2978,7 @@ class ChatProvider extends ChangeNotifier {
         _localReadMessageSequenceByConversation.remove(conversationId);
       }
       debugPrint('⚠️ Error marking conversation as read: $error');
-      _scheduleConversationRefresh(const Duration(milliseconds: 250));
+      conversationChanged(conversationId);
     });
   }
 
@@ -3990,8 +4031,7 @@ class ChatProvider extends ChangeNotifier {
     _disposed = true;
     _sessionResolutionEpoch += 1;
     _historyStore.dispose();
-    _conversationsRefreshTimer?.cancel();
-    _conversationsFollowUpRefreshTimer?.cancel();
+    _cancelInboxRefreshes();
     _messagesRetryTimer?.cancel();
     _contextHintCachePersistTimer?.cancel();
     _safetyRefreshTimer?.cancel();

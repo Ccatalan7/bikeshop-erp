@@ -63,6 +63,12 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
   RealtimeChannel? _realtimeChannel;
   TenantBroadcastListener? _broadcastListener;
   bool _hasStartedLoading = false;
+  final _changedIds = <String>{};
+  Timer? _refreshTimer;
+  Future<void>? _refreshing;
+  bool _refreshAll = false;
+  (String?, String?)? _loadedFor;
+  int _recordEpoch = 0;
 
   int get _unreadCount =>
       _conversations.fold<int>(0, (sum, item) => sum + item.unreadCount);
@@ -120,7 +126,26 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
   }
 
   @override
+  void didUpdateWidget(EntityChatSidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.entityType == oldWidget.entityType &&
+        widget.entityId == oldWidget.entityId &&
+        widget.entityTitle == oldWidget.entityTitle) {
+      return;
+    }
+    _recordEpoch++;
+    if (widget.entityType != oldWidget.entityType ||
+        widget.entityId != oldWidget.entityId) {
+      _conversations = [];
+      _activeConversation = null;
+      _isLoading = true;
+    }
+    if (_hasStartedLoading) unawaited(_loadConversations());
+  }
+
+  @override
   void dispose() {
+    _refreshTimer?.cancel();
     _realtimeChannel?.unsubscribe();
     _broadcastListener?.cancel();
     super.dispose();
@@ -133,9 +158,9 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
           Provider.of<MessagingService>(context, listen: false);
       final tenantId = TenantService().currentTenantId;
       if (tenantId == null || tenantId.isEmpty) {
-        _realtimeChannel = messagingService.subscribeToConversationsUpdates(() {
-          if (mounted) _loadConversations();
-        });
+        _realtimeChannel = messagingService.subscribeToConversationsUpdates(
+          _scheduleRefresh,
+        );
         return;
       }
       // ERP staff: the tenant's private Broadcast topic (migration
@@ -144,9 +169,8 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
         messagingService
             .subscribeToTenantMessagingUpdates(
           tenantId: tenantId,
-          onUpdate: () {
-            if (mounted) _loadConversations();
-          },
+          onUpdate: _scheduleRefresh,
+          onConversationUpdate: _scheduleRefresh,
         )
             .then((listener) {
           if (!mounted) {
@@ -173,77 +197,95 @@ class _EntityChatSidebarState extends State<EntityChatSidebar> {
     _startConversationLoading();
   }
 
-  Future<void> _loadConversations() async {
+  void _scheduleRefresh([String? conversationId]) {
     if (!mounted) return;
-    try {
-      final messagingService =
-          Provider.of<MessagingService>(context, listen: false);
+    if (conversationId == null) {
+      _refreshAll = true;
+    } else {
+      _changedIds.add(conversationId);
+    }
+    if (_refreshing != null) return;
+    _refreshTimer ??= Timer(const Duration(milliseconds: 80), _flushRefresh);
+  }
 
-      // Get all conversations and filter by context
-      final linkedConversationIds =
-          await messagingService.getConversationIdsForContext(
-        contextType: widget.entityType,
-        contextId: widget.entityId,
-      );
-      final allConversations = await messagingService.getConversations();
-      debugPrint(
-          '🔍 EntityChatSidebar: Found ${allConversations.length} total conversations');
-      debugPrint(
-          '🔍 Looking for: entityType=${widget.entityType}, entityId=${widget.entityId}');
-      debugPrint('🔍 Entity title: ${widget.entityTitle}');
-      debugPrint('🔍 Context table matches: ${linkedConversationIds.length}');
+  Future<void> _loadConversations() {
+    _refreshAll = true;
+    return _flushRefresh();
+  }
 
-      // Primary filter: exact context match
-      var filtered = allConversations.where((c) {
-        return linkedConversationIds.contains(c.id) ||
-            (c.contextType == widget.entityType &&
-                c.contextId == widget.entityId);
-      }).toList();
-      debugPrint('🔍 Context-linked matches: ${filtered.length}');
+  Future<void> _flushRefresh() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    return _refreshing ??= _refreshConversations().whenComplete(() {
+      _refreshing = null;
+    });
+  }
 
-      // Fallback: if no context-linked chats, search by entity identifier in title
-      // Extract identifier from entityTitle (e.g., "Trabajo #PG-00105" -> "PG-00105")
-      if (filtered.isEmpty) {
-        final identifierMatch =
-            RegExp(r'#?(PG-\d+|FV-\d+|INV-\d+)').firstMatch(widget.entityTitle);
-        debugPrint('🔍 Fallback regex match: ${identifierMatch?.group(0)}');
-        if (identifierMatch != null) {
-          final identifier =
-              identifierMatch.group(0)?.replaceFirst('#', '') ?? '';
-          debugPrint('🔍 Searching for identifier: $identifier');
+  Future<void> _refreshConversations() async {
+    while (_refreshAll || _changedIds.isNotEmpty) {
+      if (!mounted) return;
+      final service = context.read<MessagingService>();
+      final epoch = _recordEpoch;
+      final scope = (service.currentUserId, TenantService().currentTenantId);
+      bool current() =>
+          mounted &&
+          epoch == _recordEpoch &&
+          scope == (service.currentUserId, TenantService().currentTenantId);
+      final retained = <String, Conversation>{
+        if (!_refreshAll && _loadedFor == scope)
+          for (final chat in _conversations)
+            if (!_changedIds.contains(chat.id)) chat.id: chat,
+      };
+      // Los avisos que lleguen durante esta lectura se recogen en la siguiente.
+      _refreshAll = false;
+      _changedIds.clear();
 
-          // Log all conversation titles for debugging
-          for (final c in allConversations) {
-            debugPrint(
-                '   📝 Conv title: "${c.title}" | context: ${c.contextType}/${c.contextId}');
+      Future<List<Conversation>> visible(Set<String> ids) async {
+        final missing = ids.where((id) => !retained.containsKey(id)).toSet();
+        final fetched = missing.isEmpty
+            ? const <Conversation>[]
+            : await service.getConversationsByIds(missing);
+        return [
+          ...retained.values.where((chat) => ids.contains(chat.id)),
+          ...fetched,
+        ]..sort(Conversation.compareActivity);
+      }
+
+      try {
+        // El vínculo puede aparecer o desaparecer aunque no se abra este chat.
+        // Se consultan sus ids por registro y se leen sólo los chats que cambiaron.
+        final linked = await service.getConversationIdsForContext(
+          contextType: widget.entityType,
+          contextId: widget.entityId,
+        );
+        if (!current()) continue;
+        var chats = await visible(linked);
+        if (!current()) continue;
+        if (chats.isEmpty) {
+          // El folio del título sólo sirve para descubrir chats antiguos.
+          final identifier = RegExp(r'PG-\d+|FV-\d+|INV-\d+')
+              .firstMatch(widget.entityTitle)
+              ?.group(0);
+          if (identifier != null) {
+            final matches = await service.getConversationIdsByTitle(identifier);
+            if (!current()) continue;
+            chats = await visible(matches);
+            if (!current()) continue;
           }
-
-          filtered = allConversations.where((c) {
-            final title = c.title?.toLowerCase() ?? '';
-            return title.contains(identifier.toLowerCase());
-          }).toList();
-          debugPrint('🔍 Title-matched: ${filtered.length}');
         }
-      }
-
-      if (mounted) {
-        _safeSetState(() {
-          _conversations = filtered;
+        setState(() {
+          _loadedFor = scope;
+          _conversations = chats;
           _isLoading = false;
-          if (_activeConversation != null &&
-              !filtered.any((item) => item.id == _activeConversation!.id)) {
-            _activeConversation = null;
-          }
-          // Auto-select if only one conversation
-          if (filtered.length == 1 && _activeConversation == null) {
-            _activeConversation = filtered.first;
-          }
+          _activeConversation = chats.length == 1
+              ? chats.first
+              : chats.where((c) => c.id == _activeConversation?.id).firstOrNull;
         });
-      }
-    } catch (e) {
-      debugPrint('❌ Error loading entity conversations: $e');
-      if (mounted) {
-        _safeSetState(() => _isLoading = false);
+      } catch (e) {
+        if (!current()) continue;
+        _loadedFor = null;
+        debugPrint('Error loading entity conversations: $e');
+        setState(() => _isLoading = false);
       }
     }
   }
