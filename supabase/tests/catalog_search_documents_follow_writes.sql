@@ -105,6 +105,9 @@ as $$
    where p_tenant_id is null or q.tenant_id = p_tenant_id
 $$;
 
+-- Se pregunta por su llave, no por la fila entera: en SQL una fila con un campo nulo
+-- no es «not null», y el documento tiene columnas nulas de verdad desde
+-- 20261218230000 (talla y ancho que el nombre no dice). 2026-12-18.
 create function pg_temp.doc(p_sku text)
 returns public.catalog_search_documents
 language sql
@@ -410,7 +413,7 @@ select ok((pg_temp.doc('SIGUE-105')).name_n like '%26%', 'as it is now');
 update public.products set is_published = false
  where id = '51900000-0000-4000-8000-000000000104';
 select is(pg_temp.noted(), '{}'::text[], 'a product that leaves the store notes nothing');
-select ok(pg_temp.doc('SIGUE-104') is not null, 'its document stays, as before');
+select ok((pg_temp.doc('SIGUE-104')).product_id is not null, 'its document stays, as before');
 
 update public.products set name = 'Cámara Kenda 29 x 2.20'
  where id = '51900000-0000-4000-8000-000000000101';
@@ -425,7 +428,7 @@ select ok((pg_temp.doc('SIGUE-101')).name_n like '%2 30%' or (pg_temp.doc('SIGUE
 
 update public.spec_facts set value_number = 584
  where id = '51957000-0000-4000-8000-000000000004';
-select ok(pg_temp.doc('SIGUE-102') is null, 'a changed spec fact forgets its product''s document');
+select ok((pg_temp.doc('SIGUE-102')).product_id is null, 'a changed spec fact forgets its product''s document');
 select is(pg_temp.noted(), array['SIGUE-102'], 'and the forgotten document is noted');
 select is(public.catalog_search_documents_refresh_v1(), 1, 'the pass rebuilds it');
 select ok('bead:584' = any ((pg_temp.doc('SIGUE-102')).measures), 'from the new sheet');

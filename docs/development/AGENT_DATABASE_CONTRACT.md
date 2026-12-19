@@ -2885,6 +2885,21 @@ diciembre es hábil». Se vuelve a pasar la migración que siembra con otro
 `--apply` antes de la nueva (`--apply …030000.sql --apply …040000.sql`); una
 migración idempotente lo soporta.
 
+## Una corrida que no dice nada no pasó: contar los archivos (2026-12-18)
+
+En zsh, una lista de archivos guardada en una variable llega como **un solo
+argumento**: `T=$(git grep -l … -- supabase/tests)` y después
+`test_production_shape.sh … $T` muere al instante con «No such test file: <la
+lista entera>». Se pasa con `${=T}` (o `set -- ${=T}` y `"$@"`). Ese día se
+desplegó `20261218230000` creyendo que 15 pruebas del buscador habían pasado:
+el filtro `grep -v " ok ("` sólo mostraba fallas, y no mostró nada porque nada
+había corrido. Las cuatro pruebas nombradas una por una sí habían corrido, y
+las 15 se corrieron después, con el cambio siguiente.
+
+Un filtro de sólo fallas no distingue «no corrió nada» de «pasó todo». Se
+cuenta: tantas líneas `… .. ok` como archivos se pidieron, y la salida
+completa se guarda en un archivo para mirarla si no cuadra.
+
 ## Una suite que falla en la copia: compararla primero sin el cambio (2026-12-07)
 
 Antes de culpar a la migración nueva, se corre la misma suite sin su

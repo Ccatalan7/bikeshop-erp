@@ -2521,6 +2521,25 @@ documento de búsqueda de cada producto).
 
 Las otras cinco filas de la tabla se miden igual, por partes, antes de proponer nada.
 
+**Construido el mismo día, revisado con GPT.**
+- Tomado de GPT: las mismas entradas exactas (talla y ancho de `products.name`; niño de
+  `coalesce(nullif(name_n, ''), lower(name))`); `related_is_kids` como marca de
+  calculado, porque talla y ancho pueden ser nulos de verdad; guardar en el mismo
+  `insert … on conflict` del constructor; el criterio «al día» de las facetas, con los
+  pendientes repetidos una sola vez y el producto de la página calculado si no se muestra;
+  y la comparación completa aparte, en `repeatable read`.
+- No tomado: nada. GPT también desaconsejó guardar las listas enteras: el puntaje depende
+  de stock, precio, encargo, popularidad y compras juntas.
+- `20261218230000` guarda los tres rasgos (desplegada a las 20:40, 1.486 documentos).
+  `20261218231000` hace que los relacionados los lean.
+- **El ensayo contra producción corrigió mi cifra.** Las listas de los 503 productos
+  ofrecidos (hasta 12) salen idénticas, con lugar y tipo, pero cada llamada pasa sólo de
+  23,4 a 22,1 ms (5 %), medido en los dos órdenes. Los 45 ms y los 12,7 ms medidos con
+  `explain analyze` eran en buena parte el costo del instrumento, que cronometra cada paso.
+  Para medir una función se cronometran muchas llamadas sin `explain`.
+- Sigue: medir igual, sin `explain`, la lista de los 61 finalistas y sus facetas (20,9 ms
+  con `explain`), y el resto de la ficha.
+
 ### Cerrado
 
 - 2026-12-18 · **Un cambio subía sin su registro de versión y frenaba la siguiente

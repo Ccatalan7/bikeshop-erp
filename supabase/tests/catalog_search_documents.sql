@@ -105,6 +105,9 @@ as $$
   ) r
 $$;
 
+-- Se pregunta por su llave, no por la fila entera: en SQL una fila con un campo nulo
+-- no es «not null», y el documento tiene columnas nulas de verdad desde
+-- 20261218230000 (talla y ancho que el nombre no dice). 2026-12-18.
 create function pg_temp.doc(p_sku text)
 returns public.catalog_search_documents
 language sql
@@ -171,14 +174,14 @@ select ok((pg_temp.doc('DOC-103')).name_n like '%16%', 'with the new name');
 -- A spec sheet changed: the product's document is forgotten.
 update public.spec_facts set value_number = 584
 where id = 'd0c57000-0000-4000-8000-000000000004';
-select ok(pg_temp.doc('DOC-102') is null,
+select ok((pg_temp.doc('DOC-102')).product_id is null,
   'a changed spec fact forgets its product''s document');
-select ok(pg_temp.doc('DOC-101') is not null, 'and only that one');
+select ok((pg_temp.doc('DOC-101')).product_id is not null, 'and only that one');
 select is(pg_temp.ranked('camara 27.5'), array['DOC-102'],
   'the search reads the new sheet at once');
 delete from public.spec_fact_values
 where fact_id = 'd0c57000-0000-4000-8000-000000000001';
-select ok(pg_temp.doc('DOC-101') is null,
+select ok((pg_temp.doc('DOC-101')).product_id is null,
   'removing an option value forgets its product''s document too');
 
 -- What every document reads changed: all are forgotten.

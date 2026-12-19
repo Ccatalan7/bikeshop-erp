@@ -1898,7 +1898,13 @@ shox» y «horquilla», teléfono «weinmann»). Lo que quedó:
   `catalog_product_popularity` (boletas de 12 meses por producto), que rehace
   `catalog_related_signals_refresh_v1` (pg_cron
   `vinabike_catalog_related_signals`, 07:41 UTC). La ficha
-  (`get_public_product_page_v2`) arma `related` con ella.
+  (`get_public_product_page_v2`) arma `related` con ella. Desde
+  `20261218230000` y `20261218231000` (R-132), la talla, el ancho de cadena y si
+  es de niños, que los relacionados leían del nombre de cada producto en cada
+  visita, se guardan con su documento del buscador (`related_size_label`,
+  `related_chain_width`, `related_is_kids`) y se leen con el criterio de las
+  facetas guardadas. Ensayado con los 503 productos ofrecidos: las listas no
+  cambian y cada llamada baja de 23,4 a 22,1 ms `[Prod 2026-12-18]`.
 - Guía de tallas (2026-12-15): los datos, en `spec_facts` de cada variante; el
   comando, `product_model_size_guide_save_v1`, con `product_size_fits_internal_v1`
   para leerlos (`20261215201743`; pgTAP `supabase/tests/product_model_size_guide.sql`);
