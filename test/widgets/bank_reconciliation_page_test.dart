@@ -82,11 +82,14 @@ void main() {
           find.text('FECHA'),
           width >= 900 ? findsOneWidget : findsNothing,
         );
-        await tester.tap(
-          find.byKey(
-            const ValueKey('bank-reconciliation-resolve-transbank'),
-          ),
+        // En el teléfono el título largo lleva su propia línea en la barra y
+        // la fila puede quedar bajo el borde.
+        final resolve = find.byKey(
+          const ValueKey('bank-reconciliation-resolve-transbank'),
         );
+        await tester.ensureVisible(resolve);
+        await tester.pump();
+        await tester.tap(resolve);
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Vincular operación'));
         await tester.pump();
