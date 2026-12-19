@@ -2624,6 +2624,54 @@ producción sin `explain`, dentro de una transacción que se deshace; mejor de t
 - La validación de la ficha técnica, 6 de los 13,6 ms.
 - Las otras cinco consultas de la tabla, con este mismo método.
 
+**R-133 · Los permisos del chat se planificaban de nuevo en cada mensaje (2026-12-19).**
+Abrir una conversación costaba 46 ms en la base para 41 mensajes: la quinta consulta más
+cara, 31.326 veces en 15 días. El 81 % se iba en preguntar permiso.
+- Cada mensaje pregunta dos veces si la persona puede verlo: por su política y por la de su
+  conversación. Las preguntas son triviales (0,03 ms), pero eran `language sql` con `SET` y
+  `security definer`, llamadas desde otra función, y PostgreSQL 17 planifica una así en cada
+  llamada: 0,20 ms. Es la causa de R-132, pagada por fila.
+- **El 2026-12-04 se midió el síntoma y se rodeó.** «~0,5 ms por conversación» llevó a no
+  preguntarle al personal en la bandeja (`20261204050000`), sin buscar por qué una pregunta
+  tan simple costaba eso. Abrir una conversación, los adjuntos y los contextos siguieron
+  pagándolo.
+- → `20261219050000_messaging_permissions_keep_their_plans.sql`: las mismas 18 preguntas,
+  palabra por palabra, en plpgsql. Las políticas no cambian.
+
+| Medido en vivo, con los permisos de una persona del taller | antes | después |
+|---|---|---|
+| Mensajes de una conversación | 47,2 | 10,1 ms |
+| Las conversaciones, leídas por la tabla | 66,1 | 15,3 ms |
+| Los adjuntos | 147 | 31 ms |
+| Los contextos | 168 | 35 ms |
+| Los hechos del trabajo, 10 conversaciones | 473 | 231 ms |
+
+- Con GPT: guardar las respuestas viejas antes de cambiar ninguna (se llaman entre ellas),
+  comparar también adjuntos, copias de audio y contextos, y probar a varias personas por la
+  misma conexión con los planes ya hechos. De acuerdo los dos en no tocar las políticas:
+  ver una conversación y leer sus mensajes son permisos distintos a propósito.
+- Comparado antes de aplicar, con las 24 cuentas reales y sin cuenta: 53.443 preguntas, más
+  lo que cada una lee de verdad por las políticas. 0 diferencias.
+- **Dónde más puede estar:** hay 537 funciones escritas así que otra función llama. Sólo
+  duelen las que corren por fila; se buscan con `track_functions`, pantalla por pantalla.
+
+**R-134 · Las lecturas contables preguntaban el taller en cada fila (2026-12-19).** El gráfico
+de Inicio costaba 753 ms en la base, y 651 eran 25.731 llamadas a `user_tenant_id()`:
+`je.tenant_id = user_tenant_id()` la llama por cada fila que el filtro mira.
+- → `20261219051000_accounting_reads_ask_the_shop_once.sql`: 93 comparaciones en 17 lecturas
+  pasan a `= (select public.user_tenant_id())`, como las políticas desde R-121. En vivo, el
+  gráfico quedó en 76 ms y los gastos del período pasaron de 41 a 7.
+- **Cuatro sumaban de más, y lo vio GPT al revisar esto.** El balance de comprobación y los
+  saldos por tipo y por categoría filtraban la fecha dentro de un `left join`, así que sumaban
+  las líneas de cualquier fecha: con un mes elegido, el 92 % no era de ese mes. Ninguna
+  pantalla las usa. Ahora calzan con el saldo de cada cuenta por sí sola, y debe y haber son
+  iguales en los 12 meses revisados.
+- Comparado antes de aplicar, con todas las cuentas del personal: 2.326 casos, 0 diferencias.
+  Las tres versiones viejas que ya nadie puede llamar, con copias de otro nombre.
+- **Queda:** 33 funciones con la misma comparación, una por función y con poco peso. La prueba
+  lleva la lista y sólo puede achicarse. Retirar las cinco lecturas contables y las tres
+  versiones viejas que nadie llama.
+
 ### Cerrado
 
 - 2026-12-18 · **Un cambio subía sin su registro de versión y frenaba la siguiente

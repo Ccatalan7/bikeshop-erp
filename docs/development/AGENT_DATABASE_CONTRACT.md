@@ -621,6 +621,32 @@ doce subconsultas, gastaba así ~1 ms de cada 2,7 en planificar.
   milisegundos propios casi siempre está planificando (trampa 9 de «La ficha
   de la tienda»). `explain analyze` no lo muestra y además infla: en esta
   misma ficha dio 12,7 ms donde había 1,3.
+- **Ese costo se multiplica por fila en un permiso (R-133).** Una política que
+  pregunta por fila con una función que a su vez llama a otras en `language
+  sql` las planifica en cada fila: los 41 mensajes de una conversación
+  costaban 46 ms por preguntas de 0,03. Las ayudantes que una política llama
+  con un dato de la fila van en plpgsql. El cuerpo no cambia: `begin return
+  (<la misma consulta>); end`. Antes de reemplazar se guardan las respuestas
+  de todas, porque se llaman entre ellas.
+- **Y `tenant_id = user_tenant_id()` la llama por fila (R-134).** Una función
+  estable se calcula una vez sólo si sirve para entrar a un índice; como
+  filtro corre en cada fila que mira. El gráfico de Inicio la llamaba 25.731
+  veces. Se escribe `= (select public.user_tenant_id())`, igual que en las
+  políticas (R-121). `supabase/tests/accounting_reads_ask_the_shop_once.sql`
+  lleva la lista de las que faltan, y sólo puede achicarse.
+- **Al comparar dos versiones, contar los errores aparte.** Las versiones
+  viejas del gráfico daban el mismo error antes y después (la llamada era
+  ambigua entre dos firmas), y «0 diferencias» no probaba nada. Se compararon
+  con copias temporales de otro nombre.
+
+**Un `left join` con la fecha en la unión no filtra la suma (2026-12-19).**
+`accounts a left join journal_lines jl … left join journal_entries je on
+je.id = jl.entry_id and je.entry_date >= …` deja pasar la línea aunque su
+asiento no calce: `je` queda nulo y `sum(jl.debit_amount)` la suma igual. El
+balance de comprobación y tres lecturas de saldos sumaban así todas las fechas
+(las vio GPT; ninguna pantalla las usaba). Se suma con `filter (where je.id is
+not null)`, y se prueba contra el saldo de cada cuenta por sí sola y con debe
+igual a haber.
 
 ## Una estampa que viaja con un valor sale de la misma foto (2026-12-09)
 
