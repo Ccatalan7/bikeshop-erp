@@ -82,6 +82,13 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   tan seguro, pero bueno, vamos a probar». Pidió que «Sigue» no se vea activa:
   gris en reposo, como un control inactivo, y en color sólo con el mouse
   encima. En el teléfono, sin mouse, la flecha queda en color.
+- **La tabla de trabajos se cambia primero en su espejo** (dueño, 2026-12-19:
+  «para cada cambio vamos a ir trabajando primero en el canvas, aquí en el
+  artifact, y si me gustan los cambios, se aplican directamente al código del
+  ERP real»). El espejo es un solo artifact con la app real compilada para la
+  web y datos inventados, no un dibujo: lo que aprueba es el mismo código que
+  se aplica. Los cambios a prueba viven en la rama local `espejo`, en
+  `~/Dev/vinabike-espejo`; a `main` pasan con su sí.
 - **En una lista, una sola cosa a la derecha y todos los botones iguales**
   (dueño, 2026-12-16: «el tema de los botones está super desordenado bro», por
   botones de ancho distinto, flechas que empujaban a algunos y montos en
