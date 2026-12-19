@@ -105,7 +105,7 @@ class CashBill {
   /// Venció y no aparece pagado: se pregunta, y no se descuenta.
   final bool unclear;
 
-  /// Lo agregado a mano, la compra o el pedido.
+  /// Lo agregado a mano, la compra, el pedido o la nómina guardada.
   final String? refId;
 
   /// Los sueldos se pagan en Planilla, una compra en Compras.
@@ -113,6 +113,18 @@ class CashBill {
       kind == CashBillKind.vat ||
       kind == CashBillKind.monthly ||
       kind == CashBillKind.planned;
+
+  /// Dónde se resuelve lo que no se marca aquí. Los sueldos, en la nómina de
+  /// esa semana; si nadie la guardó, en Nóminas.
+  String? get route => switch (kind) {
+        CashBillKind.purchase when refId != null => '/purchases/$refId',
+        CashBillKind.order => '/purchases',
+        CashBillKind.wages => Uri(
+            path: '/hr/payroll',
+            queryParameters: refId == null ? null : {'voucher': refId!},
+          ).toString(),
+        _ => null,
+      };
 
   static CashBill? fromMap(Object? raw) {
     if (raw is! Map) return null;

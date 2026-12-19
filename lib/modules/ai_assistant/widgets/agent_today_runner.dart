@@ -148,10 +148,11 @@ Future<void> runAgentTodayAction(
         }
       case AgentTodayAction.openBill:
         if (item.bill case final bill?) {
-          open(Uri(
-            path: '/accounting/available',
-            queryParameters: {'bill': bill.key},
-          ).toString());
+          open(bill.route ??
+              Uri(
+                path: '/accounting/available',
+                queryParameters: {'bill': bill.key},
+              ).toString());
         }
       case AgentTodayAction.openMonth:
         open(Uri(

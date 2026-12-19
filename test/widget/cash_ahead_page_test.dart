@@ -291,6 +291,27 @@ void main() {
     }
   });
 
+  testWidgets('la nómina guardada va con su monto y abre esa semana',
+      (tester) async {
+    final first = (service.raw['bills']! as List)
+        .cast<Map<String, Object?>>()
+        .firstWhere((bill) => bill['kind'] == 'wages');
+    first
+      ..['amount'] = 200000
+      ..['ref'] = 'v1'
+      ..remove('estimated');
+    await pump(tester);
+    expect(
+      find.descendant(
+          of: key('ahead-wages'), matching: find.textContaining('200.000')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('nómina guardada'), findsOneWidget);
+    await tester.tap(find.text('Sueldos'));
+    await tester.pumpAndSettle();
+    expect(opened.last, '/hr/payroll?voucher=v1');
+  });
+
   testWidgets('los montos de una lista terminan en la misma línea',
       (tester) async {
     await pump(tester);

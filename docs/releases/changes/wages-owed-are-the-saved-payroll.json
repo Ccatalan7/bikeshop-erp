@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "wages-owed-are-the-saved-payroll",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Los sueldos de la semana, en «Hoy»",
+  "summary": "«Hoy» muestra los sueldos por pagar desde que la nómina está guardada, y abre esa semana en Nóminas. Antes mostraba el IVA y las cuentas, pero no los sueldos.",
+  "items": [
+    "Disponible descuenta la nómina guardada y lo que falta pagar de ella. Antes descontaba un promedio, también de lo que ya se había pagado el sábado."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/cash_ahead.dart",
+      "sha256": "57883daf8f00887f2835d015d0349c8fa5959c59e55bed801095c65a27ee257f"
+    },
+    {
+      "path": "lib/modules/accounting/models/cash_ahead_copy.dart",
+      "sha256": "fac609775462595a69fab2c4095978d6f433e974683470cda7485a8eb0b3f100"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/cash_ahead_view.dart",
+      "sha256": "f0dbe56d58366839cf96338eff33c0da19bfba8f13c533ff906bc98a38f360cb"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "ce61aea0e8a00ecc41a1d51b1c9618cd76e43c0d278e563517a2f928f3bfa572"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "f8b0d77f5f798394101b2864d08f8e22ba6b15f9fce9da527aff87c739c33deb"
+    }
+  ]
+}

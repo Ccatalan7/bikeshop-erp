@@ -97,12 +97,8 @@ List<String> aheadBillFacts(
   PlannedBill? planned,
 }) {
   final repeat = BillRepeat.of(planned?.everyMonths);
-  // Una compra vencida se debe desde antes: la fecha no se disfraza de hoy.
-  final when = bill.on.isBefore(today)
-      ? 'venció el ${aheadDay(bill.on, today: today)}'
-      : aheadWhen(bill.on, today: today);
   return [
-    '${when[0].toUpperCase()}${when.substring(1)}',
+    _billWhen(bill, today: today),
     if (bill.kind == CashBillKind.purchase) 'compra por pagar',
     if (bill.kind == CashBillKind.order) 'por transferir',
     if (bill.estimated) 'estimado',
@@ -111,13 +107,34 @@ List<String> aheadBillFacts(
   ];
 }
 
-/// Los sueldos de varias semanas son un solo renglón.
-List<String> aheadWagesFacts(List<CashBill> wages) {
-  const days = _weekdays;
-  final same = wages.every((bill) => bill.on.weekday == wages.first.on.weekday);
+/// Una compra vencida se debe desde antes: la fecha no se disfraza de hoy.
+String _billWhen(CashBill bill, {required DateTime today}) {
+  final when = bill.on.isBefore(today)
+      ? 'venció el ${aheadDay(bill.on, today: today)}'
+      : aheadWhen(bill.on, today: today);
+  return '${when[0].toUpperCase()}${when.substring(1)}';
+}
+
+/// Los sueldos de varias semanas son un solo renglón: lo de la próxima cuando
+/// se sabe cuánto es, y si no, el promedio.
+List<String> aheadWagesFacts(List<CashBill> wages, {required DateTime today}) {
+  final next = wages.first;
+  final later = wages.skip(1).firstOrNull;
+  final every = wages.every((bill) => bill.on.weekday == next.on.weekday)
+      ? 'cada ${_weekdays[next.on.weekday - 1]}'
+      : 'cada semana';
+  final known =
+      !next.estimated || (later != null && later.amount != next.amount);
+  if (!known) {
+    return [
+      '${every[0].toUpperCase()}${every.substring(1)}',
+      'promedio de seis semanas',
+    ];
+  }
   return [
-    same ? 'Cada ${days[wages.first.on.weekday - 1]}' : 'Cada semana',
-    'promedio de seis semanas',
+    _billWhen(next, today: today),
+    next.estimated ? 'según las horas marcadas' : 'nómina guardada',
+    if (later != null) 'después $every',
   ];
 }
 

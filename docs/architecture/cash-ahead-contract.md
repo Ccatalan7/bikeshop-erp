@@ -33,7 +33,7 @@ gastar en mercadería cada semana. «Una compra de $…» dice si alcanza.
 | `vat:AAAA-MM` | El IVA de cada mes (`vat_months_internal`) |
 | `monthly:…:AAAA-MM` | Lo que se le paga al mismo, una vez al mes y casi por lo mismo: cuatro de los últimos seis meses, con hasta 15 % de diferencia. Se aprende de los gastos y deja de estar cuando se deja de pagar (`learned_monthly_bills_internal`) |
 | `planned:…:fecha` | Lo que alguien agregó, una vez o cada ciertos meses (`planned_bills`) |
-| `wages:lunes` | La semana se paga el lunes siguiente; el promedio de seis planillas |
+| `wages:lunes` | La semana se paga el lunes siguiente (`wages_owed_internal`, 2026-12-19). Con la nómina guardada, lo que falta pagar de ella; la que terminó sin guardarse, las horas marcadas por su valor; las que vienen, el promedio de seis planillas |
 | `purchase:…`, `order:…` | Una compra recibida con saldo y un pedido que el proveedor espera que se transfiera |
 
 **Lo vencido hace más de tres días que no aparece pagado se pregunta y no se
@@ -77,6 +77,22 @@ demás gastos y lo que viene; la compra no se resta, porque es lo que se busca.
 
 Es una semana de sueldos y no más a propósito: es lo único que no puede esperar.
 
+### Los sueldos (2026-12-19)
+
+Se restaba el promedio aunque la semana ya estuviera guardada con su monto, y el
+total aunque el sábado se hubiera pagado a una parte en efectivo: esa plata ya había
+salido de la caja y se contaba dos veces hasta el lunes. «Hoy» no nombraba los
+sueldos: mostraba al contador y no la semana. Lo vio el dueño al preguntar si el
+asistente sabía de las nóminas; el chat contestaba bien y la lista no las traía.
+
+- Lo que falta de cada persona es la misma cuenta de Nóminas: su línea menos pagos,
+  anticipos y conceptos incluidos. La prueba compara las dos.
+- Una pagada vuelve en cero, no ausente: ausente caería en el promedio.
+- Nóminas deja pagar desde el último día de la semana: «Hoy» dice «Ver» antes y
+  «Pagar» desde ahí.
+- Comparado en 24 lunes y 23 sábados: lo que queda para comprar cambia poco, casi
+  siempre hacia arriba, y en ninguno aparece una falta que antes no estuviera.
+
 ### El examen
 
 Se calculó para 24 semanas pasadas con lo que se sabía ese día y se comparó con lo
@@ -110,7 +126,8 @@ borra el gasto por el camino de siempre y revierte el asiento
 
 - «Hoy», a quien manda: lo que vence en cinco días (arriba cuando es hoy o mañana)
   y lo que venció sin que aparezca pagado. Abre la página con ese pago listo
-  (`?bill=<llave>`).
+  (`?bill=<llave>`). Los sueldos van desde que la semana está guardada y abren
+  Nóminas en esa semana; si nadie la guardó, desde el lunes.
 - Compras › «Lo que no puede faltar»: «Para comprar a la semana», lo que suma el
   pedido con IVA y si alcanza (`PurchaseBudget`). A quien no lleva la contabilidad no
   le aparece, y un error nunca detiene un pedido.

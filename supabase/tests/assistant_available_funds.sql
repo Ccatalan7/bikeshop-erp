@@ -95,6 +95,19 @@ select throws_ok($$select public.assistant_available_funds_v1(100000000)$$, '220
 select throws_ok($$select public.cash_ahead_spend_internal('{}', 1)$$, '42501', null, 'la regla no se llama desde la app');
 reset role;
 
+-- La nómina de esta semana ya está guardada.
+set local session_replication_role = replica;
+insert into public.payroll_vouchers (tenant_id, voucher_number, period_start, period_end, total_amount, status)
+select 'a5f00000-0000-4000-8000-000000000001', 'LIQ-AF-HOY', monday, monday + 6, 200000, 'draft'
+  from (select date_trunc('week', pg_temp.hoy()::timestamp)::date as monday) esta;
+set local session_replication_role = origin;
+set local role authenticated;
+select is((select jsonb_agg(line order by n) from jsonb_array_elements(pg_temp.fondos()->'coming') with ordinality x(line, n) where line #>> '{}' like '%Sueldos%'),
+  (select jsonb_build_array((monday + 7) || '|Sueldos de la semana|200000', (monday + 14) || '|Sueldos, cada lunes|100000|estimado')
+     from (select date_trunc('week', pg_temp.hoy()::timestamp)::date as monday) esta),
+  'la semana guardada va con su monto, y las que vienen se dicen una vez');
+reset role;
+
 select pg_temp.entra('a5f00000-0000-4000-8000-000000000093');
 set local role authenticated;
 select is((select jsonb_build_object('status', r->'status', 'total', r#>'{items,0,total}', 'budget', r#>'{items,0,weeklyPurchases}', 'coming', r#>'{items,0,coming}', 'unseen', r#>'{items,0,notSeenPaid}')

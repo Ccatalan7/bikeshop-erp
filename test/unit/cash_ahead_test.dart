@@ -88,6 +88,39 @@ void main() {
     );
   });
 
+  test('la nómina guardada dice su día, y abre esa semana', () {
+    CashBill week(int day, int amount, {String? voucher, bool known = false}) =>
+        CashBill(
+          key: 'wages:$day',
+          kind: CashBillKind.wages,
+          title: 'Sueldos',
+          amount: amount,
+          on: DateTime.utc(2026, 12, day),
+          estimated: !known,
+          refId: voucher,
+        );
+    final saturday = DateTime.utc(2026, 12, 19);
+    List<String> said(List<CashBill> wages) =>
+        aheadWagesFacts(wages, today: saturday);
+
+    final saved = week(21, 200000, voucher: 'v1', known: true);
+    expect(said([saved, week(28, 210000)]),
+        ['Lunes 21', 'nómina guardada', 'después cada lunes']);
+    expect(said([saved]), ['Lunes 21', 'nómina guardada']);
+    expect(said([week(21, 190000), week(28, 210000)]), [
+      'Lunes 21',
+      'según las horas marcadas',
+      'después cada lunes',
+    ]);
+    expect(
+      aheadWagesFacts([saved], today: DateTime.utc(2026, 12, 22)).first,
+      'Venció el 21 de diciembre',
+    );
+    expect(saved.route, '/hr/payroll?voucher=v1');
+    expect(week(21, 190000).route, '/hr/payroll');
+    expect(saved.canSettle, isFalse);
+  });
+
   test('una base más nueva puede traer algo que esta versión no conoce', () {
     final raw = cashAheadRaw();
     (raw['bills']! as List).add({
@@ -169,7 +202,7 @@ void main() {
         aheadWagesFacts([
           for (final bill in ahead.bills)
             if (bill.kind == CashBillKind.wages) bill,
-        ]),
+        ], today: today),
         ['Cada lunes', 'promedio de seis semanas'],
       );
     });

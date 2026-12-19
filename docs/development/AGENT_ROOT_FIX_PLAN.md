@@ -3877,6 +3877,15 @@ esa tarde; falta un día hábil.
 - 2026-12-04 · Las listas del ERP sondeaban con reloj → escuchan el aviso de
   la base (1.0.72).
 
+**R-140 · El aviso de versión nueva tapa la barra de abajo en Android (2026-12-19).**
+Se vio en una captura del dueño: en Nóminas, «Versión 1.0.141 · Instalar» queda encima
+de «Editar borrador». `AndroidUpdatePrompt` va en el `Stack` de `main.dart`, a 12 puntos
+del borde, por encima de cualquier página: pasa en toda pantalla con acciones abajo.
+- **Arreglo:** que el aviso ocupe su lugar en el armazón y la página termine donde él
+  empieza, en vez de flotar. Con el teclado abierto no se muestra. Misma revisión para
+  `IncomingSharePrompt` y `ConnectionStatusPrompt`, que viven en el mismo `Stack`.
+- Abierto: hay que verlo en un teléfono Android con actualización pendiente.
+
 ## 5. La revisión periódica
 
 Una tarea programada del equipo del dueño (`vinabike-revision-de-raiz`,

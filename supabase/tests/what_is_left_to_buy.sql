@@ -331,12 +331,77 @@ select pg_temp.entra('d15b0000-0000-4000-8000-000000000092');
 select ok(not exists (select 1 from jsonb_array_elements(public.agent_today_v1()->'items') item where item->>'key' like 'bill:%'), 'el mesón no');
 select is((select count(*) from jsonb_array_elements(public.agent_today_v1()->'items') item where item->>'kind' = 'source_down'), 0::bigint, 'y ninguna parte de «Hoy» falla');
 select is(public.agent_today_title_internal('bill_due', '{"bill": {"title": "IVA de noviembre"}}'), 'IVA de noviembre', 'su nombre en lo hecho');
-select is(public.agent_today_line_internal('bill_due', '{"bill": {"title": "IVA de noviembre", "amount": 139155, "on": "2026-12-20", "estimated": true}}', now(), 'America/Santiago'),
-  'Pagar IVA de noviembre · $139.155 estimado, vence el 20-12', 'y cómo lo cuenta el asistente');
+select is(public.agent_today_line_internal('bill_due', '{"bill": {"title": "IVA de noviembre", "amount": 120000, "on": "2026-12-20", "estimated": true}}', now(), 'America/Santiago'),
+  'Pagar IVA de noviembre · $120.000 estimado, vence el 20-12', 'y cómo lo cuenta el asistente');
 select is(public.agent_today_line_internal('bill_unclear', '{"bill": {"title": "Contador", "amount": 50000, "on": "2026-11-20"}}', now(), 'America/Santiago'),
   'Contador no aparece pagado · $50.000, venció el 20-11', 'y lo que no aparece');
 
--- 7. Las tablas, cada taller las suyas ---------------------------------------------
+-- 7. Los sueldos: lo que falta pagar de la nómina guardada ---------------------------
+
+select pg_temp.entra('d15b0000-0000-4000-8000-000000000091');
+create function pg_temp.sueldos(p_at text, p_weeks integer default 3) returns text language sql as $$
+  select coalesce(string_agg(concat_ws(' ', bill->>'on', bill->>'amount', case when bill ? 'estimated' then 'estimado' end, case when bill ? 'ref' then 'guardada' end), ' / ' order by n), 'nada')
+    from jsonb_array_elements(pg_temp.j(p_weeks, p_at)->'bills') with ordinality x(bill, n) where bill->>'kind' = 'wages'
+$$;
+create function pg_temp.sueldos_hoy(p_at text) returns text language sql as $$
+  select coalesce(string_agg(concat_ws(' ', kind, grp, audience, data#>>'{bill,title}', data#>>'{bill,amount}', data#>>'{bill,on}', case when data->'bill' ? 'estimated' then 'estimado' end), ' / '), 'nada')
+    from public.agent_today_bills_internal('d15b0000-0000-4000-8000-000000000001', null, p_at::timestamp at time zone 'America/Santiago') where data#>>'{bill,kind}' = 'wages'
+$$;
+create function pg_temp.se_debe(p_at text) returns numeric language sql as $$
+  select amount from public.wages_owed_internal('d15b0000-0000-4000-8000-000000000001', p_at::timestamp at time zone 'America/Santiago') where voucher_id = 'd15b0000-0000-4000-8000-000000000161'
+$$;
+select ok(not has_function_privilege('authenticated', 'public.wages_owed_internal(uuid, timestamptz)', 'execute'), 'una sesión no elige de qué taller se leen los sueldos');
+select is(pg_temp.sueldos('2026-12-19 19:00'), '2026-12-21 100000 estimado / 2026-12-28 100000 estimado', 'sin guardar, el promedio de las últimas');
+select is(pg_temp.sueldos_hoy('2026-12-19 19:00'), 'nada', 'y «Hoy» todavía no los nombra');
+set local session_replication_role = replica;
+insert into public.payroll_vouchers (id, tenant_id, voucher_number, period_start, period_end, total_amount, status)
+values ('d15b0000-0000-4000-8000-000000000161', 'd15b0000-0000-4000-8000-000000000001', 'LIQ-DIS-HOY', '2026-12-14', '2026-12-20', 200000, 'draft');
+insert into public.payroll_voucher_lines (id, tenant_id, voucher_id, employee_id, employee_name, worked_hours, hourly_rate, regular_amount, total_amount, payment_method, is_included) values
+  ('d15b0000-0000-4000-8000-000000000171', 'd15b0000-0000-4000-8000-000000000001', 'd15b0000-0000-4000-8000-000000000161', gen_random_uuid(), 'Uno', 30, 4000, 120000, 120000, 'transfer', true),
+  ('d15b0000-0000-4000-8000-000000000172', 'd15b0000-0000-4000-8000-000000000001', 'd15b0000-0000-4000-8000-000000000161', gen_random_uuid(), 'Dos', 20, 3000, 60000, 60000, 'transfer', true),
+  ('d15b0000-0000-4000-8000-000000000173', 'd15b0000-0000-4000-8000-000000000001', 'd15b0000-0000-4000-8000-000000000161', gen_random_uuid(), 'Tres', 5, 4000, 20000, 20000, 'cash', true),
+  ('d15b0000-0000-4000-8000-000000000174', 'd15b0000-0000-4000-8000-000000000001', 'd15b0000-0000-4000-8000-000000000161', gen_random_uuid(), 'Cuatro', 0, 4000, 0, 0, 'transfer', false);
+set local session_replication_role = origin;
+select is(pg_temp.sueldos('2026-12-19 19:00'), '2026-12-21 200000 guardada / 2026-12-28 100000 estimado', 'guardada, vale su monto y no el promedio');
+select is(pg_temp.sueldos_hoy('2026-12-19 19:00'), 'bill_due calm owner Sueldos de la semana 200000 2026-12-21', '«Hoy» la muestra desde que se guarda');
+select is(pg_temp.sueldos_hoy('2026-12-20 10:00'), 'bill_due first owner Sueldos de la semana 200000 2026-12-21', 'y el día antes, primero');
+
+-- El sábado se le paga a uno en efectivo, y otro tenía un anticipo.
+set local session_replication_role = replica;
+insert into public.expenses (id, tenant_id, expense_number, supplier_name, issue_date, posting_status, payment_status, total_amount, subtotal)
+values ('d15b0000-0000-4000-8000-000000000181', 'd15b0000-0000-4000-8000-000000000001', 'GTO-DIS-SUELDO', 'Tres', '2026-12-19 17:30-03', 'posted', 'paid', 20000, 20000);
+insert into public.expense_payments (tenant_id, expense_id, payment_method_id, amount, payment_date)
+select 'd15b0000-0000-4000-8000-000000000001', 'd15b0000-0000-4000-8000-000000000181', medios.transferencia, 20000, '2026-12-19 18:00-03' from medios;
+update public.payroll_voucher_lines set expense_id = 'd15b0000-0000-4000-8000-000000000181' where id = 'd15b0000-0000-4000-8000-000000000173';
+insert into public.employee_advance_allocations (tenant_id, advance_id, voucher_line_id, amount)
+values ('d15b0000-0000-4000-8000-000000000001', gen_random_uuid(), 'd15b0000-0000-4000-8000-000000000172', 7000);
+update public.payroll_vouchers set status = 'partial' where id = 'd15b0000-0000-4000-8000-000000000161';
+set local session_replication_role = origin;
+select is(pg_temp.sueldos('2026-12-19 19:00'), '2026-12-21 173000 guardada / 2026-12-28 100000 estimado', 'lo que ya se pagó no se cuenta dos veces');
+select is(pg_temp.se_debe('2026-12-19 19:00'), (select sum(balance) from public.get_payroll_voucher_line_settlements_internal('d15b0000-0000-4000-8000-000000000161')), 'es la misma cuenta que hace Nóminas');
+select is(pg_temp.se_debe('2026-12-18 12:00'), 193000::numeric, 'y mirada desde el viernes, el pago del sábado no existía');
+
+-- Pagada el lunes.
+set local session_replication_role = replica;
+update public.payroll_vouchers set status = 'paid', paid_at = '2026-12-21 09:00-03' where id = 'd15b0000-0000-4000-8000-000000000161';
+set local session_replication_role = origin;
+select is(pg_temp.sueldos('2026-12-21 10:00'), '2026-12-28 116667 estimado / 2027-01-04 116667 estimado', 'pagada, deja de deberse y entra al promedio');
+select is(pg_temp.sueldos_hoy('2026-12-21 10:00'), 'nada', 'y sale de «Hoy»');
+
+-- La semana terminó y nadie la guardó: lo marcado, por el valor de cada uno.
+set local session_replication_role = replica;
+delete from public.payroll_voucher_lines where voucher_id = 'd15b0000-0000-4000-8000-000000000161';
+delete from public.payroll_vouchers where id = 'd15b0000-0000-4000-8000-000000000161';
+insert into public.employees (id, tenant_id, first_name, last_name, hourly_rate) values ('d15b0000-0000-4000-8000-000000000191', 'd15b0000-0000-4000-8000-000000000001', 'Persona', 'Prueba', 4000);
+insert into public.attendances (tenant_id, employee_id, check_in, check_out, worked_hours, status) values
+  ('d15b0000-0000-4000-8000-000000000001', 'd15b0000-0000-4000-8000-000000000191', '2026-12-15 10:00-03', '2026-12-15 20:00-03', 10, 'completed'),
+  ('d15b0000-0000-4000-8000-000000000001', 'd15b0000-0000-4000-8000-000000000191', '2026-12-21 09:00-03', '2026-12-21 10:00-03', 1, 'completed');
+set local session_replication_role = origin;
+select is(pg_temp.sueldos('2026-12-21 10:00'), '2026-12-21 40000 estimado / 2026-12-28 100000 estimado / 2027-01-04 100000 estimado', 'sin guardar, la que terminó vale las horas marcadas');
+select is(pg_temp.sueldos_hoy('2026-12-21 10:00'), 'bill_due first owner Sueldos de la semana 40000 2026-12-21 estimado', 'y «Hoy» la pide desde el lunes');
+select is((select count(*) from public.wages_owed_internal('d15b0000-0000-4000-8000-000000000002', timestamp '2026-12-21 10:00' at time zone 'America/Santiago')), 0::bigint, 'el otro taller no debe nada');
+
+-- 8. Las tablas, cada taller las suyas ---------------------------------------------
 
 set local role authenticated;
 select pg_temp.entra('d15b0000-0000-4000-8000-000000000093');

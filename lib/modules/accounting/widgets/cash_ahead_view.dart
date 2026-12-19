@@ -359,11 +359,11 @@ class _CashAheadViewState extends State<CashAheadView> {
               key: const ValueKey('ahead-wages'),
               icon: Icons.person_outline,
               title: bill.title,
-              facts: aheadWagesFacts(wages),
+              facts: aheadWagesFacts(wages, today: ahead.today),
               amount: bill.amount,
               touch: touch,
               arrow: Icons.chevron_right,
-              onTap: () => widget.onOpenRoute('/hr/payroll'),
+              onTap: () => widget.onOpenRoute(bill.route ?? '/hr/payroll'),
             )
           else
             _bill(ahead, bill, touch: touch),
@@ -467,12 +467,7 @@ class _CashAheadViewState extends State<CashAheadView> {
         ? ahead.planned.where((entry) => entry.id == bill.refId).firstOrNull
         : null;
     final open = _open == bill.key;
-    final route = switch (bill) {
-      CashBill(kind: CashBillKind.purchase, :final refId?) =>
-        '/purchases/$refId',
-      CashBill(kind: CashBillKind.order) => '/purchases',
-      _ => null,
-    };
+    final route = bill.route;
     return Column(
       key: bill.key == widget.openBill ? _asked : ValueKey(bill.key),
       crossAxisAlignment: CrossAxisAlignment.stretch,

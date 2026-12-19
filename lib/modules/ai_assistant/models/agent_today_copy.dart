@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/utils/shop_time.dart';
+import '../../accounting/models/cash_ahead.dart' show CashBillKind;
 import '../../accounting/models/cash_ahead_copy.dart'
     show aheadDay, aheadMonth, aheadWhen;
 import '../../accounting/models/cash_count_copy.dart'
@@ -893,8 +894,11 @@ AgentTodayLine agentTodayLine(
       final clock = shopTime(now);
       final today = DateTime.utc(clock.year, clock.month, clock.day);
       final when = bill == null ? null : aheadWhen(bill.on, today: today);
+      final wages = bill?.kind == CashBillKind.wages;
+      // Nóminas deja pagar desde el último día de la semana, el de antes.
+      final payable = wages && bill!.on.difference(today).inDays <= 1;
       return AgentTodayLine(
-        icon: Icons.receipt_long_outlined,
+        icon: wages ? Icons.person_outline : Icons.receipt_long_outlined,
         title: bill?.title ?? 'Un pago',
         label: unclear ? 'No aparece pagado' : 'Por pagar',
         facts: [
@@ -914,7 +918,12 @@ AgentTodayLine agentTodayLine(
         ],
         money: bill?.amount.toDouble(),
         primary: AgentTodayButton(
-            unclear ? 'Ya se pagó' : 'Ver', AgentTodayAction.openBill),
+            unclear
+                ? 'Ya se pagó'
+                : payable
+                    ? 'Pagar'
+                    : 'Ver',
+            AgentTodayAction.openBill),
       );
 
     case AgentTodayKind.monthReview:

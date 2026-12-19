@@ -421,6 +421,31 @@ void main() {
         reason: 'abrirlo no es haberlo pagado');
   });
 
+  testWidgets('los sueldos se pagan en la nómina de esa semana',
+      (tester) async {
+    service.items = [
+      {
+        'key': 'bill:wages:2026-12-14',
+        'kind': 'bill_due',
+        'group': 'first',
+        'audience': 'owner',
+        'bill': {
+          'key': 'wages:2026-12-14',
+          'kind': 'wages',
+          'title': 'Sueldos de la semana',
+          'amount': 200000,
+          'on': '2026-12-07',
+          'ref': 'v1',
+        },
+      },
+    ];
+    await pump(tester);
+    expect(find.text('Sueldos de la semana'), findsOneWidget);
+    await tester.tap(find.text('Pagar'));
+    await tester.pumpAndSettle();
+    expect(workspaces.opened, ['/hr/payroll?voucher=v1']);
+  });
+
   testWidgets('«Ver» abre el mes que cerró y lo saca de la lista',
       (tester) async {
     service.items = [

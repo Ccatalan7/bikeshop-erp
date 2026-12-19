@@ -868,7 +868,7 @@ void main() {
             'key': 'vat:2026-11',
             'kind': 'vat',
             'title': 'IVA de noviembre',
-            'amount': 139155,
+            'amount': 120000,
             'on': on,
             'estimated': true,
           },
@@ -878,21 +878,49 @@ void main() {
       final line = bill('2026-12-20');
       expect(line.title, 'IVA de noviembre');
       expect(line.label, 'Por pagar');
-      expect(_facts(line), '\$139.155 · estimado · vence el domingo 20');
-      expect(line.money, 139155);
+      expect(_facts(line), '\$120.000 · estimado · vence el domingo 20');
+      expect(line.money, 120000);
       expect(line.primary!.label, 'Ver');
       expect(line.primary!.action, AgentTodayAction.openBill);
       expect(
-          _facts(bill('2026-12-17')), '\$139.155 · estimado · !vence mañana');
-      expect(_facts(bill('2026-12-16')), '\$139.155 · estimado · !vence hoy');
+          _facts(bill('2026-12-17')), '\$120.000 · estimado · !vence mañana');
+      expect(_facts(bill('2026-12-16')), '\$120.000 · estimado · !vence hoy');
       expect(_facts(bill('2026-12-14')),
-          '\$139.155 · estimado · venció el 14 de diciembre');
+          '\$120.000 · estimado · venció el 14 de diciembre');
+    });
+
+    test('los sueldos de la semana se pagan en Nóminas', () {
+      AgentTodayLine wages(
+              {String on = '2026-12-21', bool estimated = false}) =>
+          _line({
+            'kind': 'bill_due',
+            'group': 'calm',
+            'audience': 'owner',
+            'bill': {
+              'key': 'wages:2026-12-14',
+              'kind': 'wages',
+              'title': 'Sueldos de la semana',
+              'amount': 200000,
+              'on': on,
+              if (estimated) 'estimated': true,
+              if (!estimated) 'ref': 'v1',
+            },
+          });
+      expect(wages().title, 'Sueldos de la semana');
+      expect(_facts(wages()), '\$200.000 · vence el lunes 21');
+      expect(wages().primary!.label, 'Ver',
+          reason: 'la semana sigue corriendo: Nóminas todavía no deja pagar');
+      expect(wages(on: '2026-12-17').primary!.label, 'Pagar');
+      expect(wages(on: '2026-12-14').primary!.label, 'Pagar');
+      expect(wages().primary!.action, AgentTodayAction.openBill);
+      expect(_facts(wages(estimated: true)),
+          '\$200.000 · estimado · vence el lunes 21');
     });
 
     test('uno que no aparece pagado se anota desde la fila', () {
       final line = bill('2026-11-20', unclear: true);
       expect(line.label, 'No aparece pagado');
-      expect(_facts(line), '\$139.155 · estimado · venció el 20 de noviembre');
+      expect(_facts(line), '\$120.000 · estimado · venció el 20 de noviembre');
       expect(line.primary!.label, 'Ya se pagó');
     });
   });
