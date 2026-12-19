@@ -20,6 +20,14 @@
         "services/storefront_html/run_local.sh"
       ],
       "port": 4325
+    },
+    {
+      "name": "espejo",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "/Users/Claudio/Dev/vinabike-espejo/tool/espejo/vivo.sh"
+      ],
+      "port": 4455
     }
   ]
 }
