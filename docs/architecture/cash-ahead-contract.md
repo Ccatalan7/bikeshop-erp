@@ -47,8 +47,12 @@ Un solo cálculo para esta página, «Hoy» y el F29 (`vat_months_internal`):
 - El débito es lo que dice el libro o, si es más, el IVA de lo cobrado con
   tarjeta: eso lo informa el banco al SII aunque la venta no tenga su factura.
 - El crédito que sobra un mes se descuenta del siguiente.
-- Vence el 20. La página del F29 decía el 12 y restaba del débito del mes lo que
-  se había pagado a Tesorería.
+- Vence el 20 o, si cae sábado, domingo o feriado, el primer día hábil que sigue
+  (Código Tributario, art. 36; `20261219080000`). El de noviembre de 2026 vencía
+  el lunes 21 y la página decía domingo 20. Antes la del F29 decía el 12 y
+  restaba del débito del mes lo que se había pagado a Tesorería.
+- Comprobado con la cifra real de noviembre de 2026: 1,5 % de diferencia. En los
+  meses con ventas o compras sin registrar queda corto, y más lejos.
 - **Un pago dice cuánto y cuándo, no de qué mes.** Es del mes que vencía esos
   días; si no calza, del que más se parece; y de todos los que se debían sólo
   cuando el monto se parece más al total que a uno solo.

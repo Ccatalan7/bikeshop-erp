@@ -218,9 +218,9 @@ select is(public.month_review_internal('e15c0000-0000-4000-8000-000000000002', n
 
 -- 5. Lo que falta para creerle ---------------------------------------------------------
 
-select is(pg_temp.revisar(pg_temp.mes()), 'bank look 2 65000 2026-11-10 / bill wait IVA de noviembre 100000 2026-12-20 / owed look 1 44000',
+select is(pg_temp.revisar(pg_temp.mes()), 'bank look 2 65000 2026-11-10 / bill wait IVA de noviembre 100000 2026-12-21 / owed look 1 44000',
   'lo que nadie explicó en el banco, el IVA que todavía no vence y la venta que deben');
-select is(pg_temp.revisar(pg_temp.mes(p_at => '2026-12-28 08:00')), 'bank look 2 65000 2026-11-10 / bill look IVA de noviembre 100000 2026-12-20 / owed look 1 44000',
+select is(pg_temp.revisar(pg_temp.mes(p_at => '2026-12-28 08:00')), 'bank look 2 65000 2026-11-10 / bill look IVA de noviembre 100000 2026-12-21 / owed look 1 44000',
   'el IVA vencido, por revisar');
 select is((select string_agg(concat_ws(' ', one->>'key', line->>'id', line->>'title', line->>'number', line->>'on', line->>'amount'), ' / ' order by n, m)
      from jsonb_array_elements(pg_temp.mes()#>'{month,checks}') with ordinality x(one, n) cross join lateral jsonb_array_elements(one->'rows') with ordinality y(line, m)),

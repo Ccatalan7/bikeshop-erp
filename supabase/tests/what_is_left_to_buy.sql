@@ -165,15 +165,15 @@ select is(public.funds_now_internal('d15b0000-0000-4000-8000-000000000001', time
   'la caja, el banco según la cartola y lo que el banco todavía no abona');
 select is((select string_agg(concat_ws(' ', to_char(month, 'MM'), debit, credit, due, due_on, paid_on), ' / ' order by month)
      from public.vat_months_internal('d15b0000-0000-4000-8000-000000000001', '2026-09-01', '2026-11-01', timestamp '2026-12-17 08:00' at time zone 'America/Santiago')),
-  '09 50000 90000 0 2026-10-20 / 10 100000 40000 20000 2026-11-20 / 11 120000 20000 100000 2026-12-20',
-  'el crédito que sobra un mes baja el siguiente, y se paga hasta el 20');
+  '09 50000 90000 0 2026-10-20 / 10 100000 40000 20000 2026-11-20 / 11 120000 20000 100000 2026-12-21',
+  'el crédito que sobra un mes baja el siguiente, y se paga hasta el 20 o el primer día hábil que sigue');
 select is((select string_agg(to_char(month, 'YYYY-MM') || ' ' || round(rate), ' ' order by month) filter (where month < '2026-04-01')
      from public.takings_by_month_internal('d15b0000-0000-4000-8000-000000000001', timestamp '2026-12-17 08:00' at time zone 'America/Santiago')),
   '2025-12 10000 2026-01 8000 2026-02 8000 2026-03 10000', 'un mes con ventas en pocos días no cuenta para la temporada');
 
 select is((select string_agg(concat_ws(' ', bill->>'title', bill->>'amount', bill->>'on', bill->>'unclear'), ' / ' order by n)
      from jsonb_array_elements(pg_temp.j(5)->'bills') with ordinality x(bill, n) where bill->>'kind' <> 'wages'),
-  'IVA de octubre 20000 2026-11-20 true / IVA de noviembre 100000 2026-12-20 / Mayorista Prueba 30000 2026-12-22 / Arriendo de Locales 400000 2027-01-15',
+  'IVA de octubre 20000 2026-11-20 true / IVA de noviembre 100000 2026-12-21 / Mayorista Prueba 30000 2026-12-22 / Arriendo de Locales 400000 2027-01-15',
   'el IVA, la compra que se debe y el arriendo que se aprendió solo; lo vencido se pregunta');
 select is((select concat_ws(' ', bill->>'title', bill->>'amount', bill->>'on') from jsonb_array_elements(pg_temp.j(6)->'bills') bill where bill->>'key' = 'vat:2026-12'),
   'IVA de diciembre 10966 2027-01-20', 'el IVA del mes que corre: lo que va, más lo que falta por vender, menos lo que se suele recuperar');
@@ -181,7 +181,7 @@ select is((select string_agg(bill->>'on', ' ' order by n) from jsonb_array_eleme
   '2026-12-21 2026-12-28 2027-01-04', 'los sueldos, cada lunes; la semana pasada ya se pagó');
 select is((select string_agg(concat_ws(' ', w->>'income', w->>'others', w->>'bills', w->>'season', w->>'balance'), ' / ' order by n)
      from jsonb_array_elements(pg_temp.j()->'weeks') with ordinality x(w, n)),
-  '255000 5000 100000 0 579000 / 510000 10000 130000 0 949000 / 510000 10000 100000 0 1349000 / 408000 10000 100000 -20 1647000',
+  '255000 5000 0 0 679000 / 510000 10000 230000 0 949000 / 510000 10000 100000 0 1349000 / 408000 10000 100000 -20 1647000',
   'lo que queda cada semana: lo vencido sin aclarar no se descuenta y enero vende 20 % menos');
 select is(pg_temp.j() - 'bills' - 'weeks' - 'funds',
   '{"today": "2026-12-17", "total": 429000, "normal": {"income": 510000, "wages": 100000, "others": 10000, "purchases": 0}, "cushion": 100000, "budget": 433000, "tight": "2027-01-04"}'::jsonb,
@@ -227,7 +227,7 @@ select pg_temp.entra('d15b0000-0000-4000-8000-000000000091');
 select is(public.generate_f29_from_accounting('d15b0000-0000-4000-8000-000000000001', 2026, 11) - 'f29_id' - 'ventas_netas' - 'ppm_monto' - 'total_a_pagar',
   '{"success": true, "period": "11/2026", "iva_debito": 120000, "iva_credito": 20000, "iva_neto": 100000}'::jsonb, 'el F29 sale de la misma cuenta');
 select is((select concat_ws(' ', f.due_date, f.iva_remanente_mes_anterior::bigint, f.total_a_pagar::bigint - f.ppm_monto::bigint)
-     from public.f29_declarations f where f.tenant_id = 'd15b0000-0000-4000-8000-000000000001' and f.period_month = 11), '2026-12-20 0 100000', 'y vence el 20');
+     from public.f29_declarations f where f.tenant_id = 'd15b0000-0000-4000-8000-000000000001' and f.period_month = 11), '2026-12-21 0 100000', 'y vence el 21: el 20 cae domingo');
 select is((public.generate_f29_from_accounting('d15b0000-0000-4000-8000-000000000001', 2026, 10)->>'iva_neto')::numeric, 20000::numeric, 'con el crédito que sobró en septiembre');
 rollback to savepoint pagos;
 
@@ -346,6 +346,11 @@ select is((select count(*) from public.planned_bills) + (select count(*) from pu
 select pg_temp.entra('d15b0000-0000-4000-8000-000000000091');
 select ok((select count(*) from public.planned_bills) > 0, 'la dueña sí');
 reset role;
+
+-- Al final: un feriado también cierra el taller ese día y mueve lo de arriba.
+insert into public.chile_public_holidays (holiday_date, name, source) values ('2026-12-21', 'Feriado de prueba', 'prueba');
+select is((select due_on from public.vat_months_internal('d15b0000-0000-4000-8000-000000000001', '2026-11-01', '2026-11-01', timestamp '2026-12-17 08:00' at time zone 'America/Santiago')),
+  date '2026-12-22', 'si ese lunes es feriado, el martes');
 
 select * from finish();
 rollback;
