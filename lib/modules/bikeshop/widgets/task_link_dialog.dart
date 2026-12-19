@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
@@ -91,7 +92,7 @@ class _TaskLinkDialogState extends State<TaskLinkDialog>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final query = _searchController.text.toLowerCase();
+    final query = RowSearch(_searchController.text);
 
     return Dialog(
       child: ConstrainedBox(
@@ -240,11 +241,9 @@ class _TaskLinkDialogState extends State<TaskLinkDialog>
     );
   }
 
-  Widget _buildJobsList(String query) {
-    final filtered = _jobs.where((job) {
-      final jobNumber = (job.jobNumber ?? job.id ?? '').toLowerCase();
-      return jobNumber.contains(query);
-    }).toList();
+  Widget _buildJobsList(RowSearch query) {
+    final filtered =
+        _jobs.where((job) => query.matches([job.jobNumber ?? job.id])).toList();
 
     if (filtered.isEmpty) {
       return Center(
@@ -298,12 +297,11 @@ class _TaskLinkDialogState extends State<TaskLinkDialog>
     );
   }
 
-  Widget _buildSalesInvoicesList(String query) {
-    final filtered = _salesInvoices.where((invoice) {
-      final invoiceNumber = invoice.invoiceNumber.toLowerCase();
-      final customerName = (invoice.customerName ?? '').toLowerCase();
-      return invoiceNumber.contains(query) || customerName.contains(query);
-    }).toList();
+  Widget _buildSalesInvoicesList(RowSearch query) {
+    final filtered = _salesInvoices
+        .where((invoice) =>
+            query.matches([invoice.invoiceNumber, invoice.customerName]))
+        .toList();
 
     if (filtered.isEmpty) {
       return Center(
@@ -358,12 +356,11 @@ class _TaskLinkDialogState extends State<TaskLinkDialog>
     );
   }
 
-  Widget _buildPurchaseInvoicesList(String query) {
-    final filtered = _purchaseInvoices.where((invoice) {
-      final invoiceNumber = invoice.invoiceNumber.toLowerCase();
-      final supplierName = (invoice.supplierName ?? '').toLowerCase();
-      return invoiceNumber.contains(query) || supplierName.contains(query);
-    }).toList();
+  Widget _buildPurchaseInvoicesList(RowSearch query) {
+    final filtered = _purchaseInvoices
+        .where((invoice) =>
+            query.matches([invoice.invoiceNumber, invoice.supplierName]))
+        .toList();
 
     if (filtered.isEmpty) {
       return Center(

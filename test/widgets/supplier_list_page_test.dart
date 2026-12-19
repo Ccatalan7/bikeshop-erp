@@ -233,6 +233,11 @@ void main() {
       );
       final carrier = tester.getTopLeft(find.text('Trae Shimano'));
       expect(official.dy, lessThan(carrier.dy));
+
+      await tester.enterText(find.byType(TextField).first, 'shimano ciclo');
+      await tester.pumpAndSettle();
+      expect(find.text('1 de 3'), findsOneWidget);
+      expect(find.text('Coincide con varios datos'), findsOneWidget);
     },
   );
 

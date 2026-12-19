@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -86,18 +87,16 @@ class _ExpenseCategoriesPageState extends State<ExpenseCategoriesPage> {
   }
 
   void _applyFilters() {
-    final q = _searchController.text.trim().toLowerCase();
-    if (q.isEmpty) {
+    final search = RowSearch(_searchController.text);
+    if (search.isEmpty) {
       setState(() => _filtered = _categories);
       return;
     }
 
     setState(() {
-      _filtered = _categories.where((c) {
-        final name = c.name.toLowerCase();
-        final desc = (c.description ?? '').toLowerCase();
-        return name.contains(q) || desc.contains(q);
-      }).toList(growable: false);
+      _filtered = _categories
+          .where((c) => search.matches([c.name, c.description]))
+          .toList(growable: false);
     });
   }
 

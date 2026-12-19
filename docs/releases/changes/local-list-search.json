@@ -1,0 +1,399 @@
+{
+  "schema_version": 1,
+  "id": "local-list-search",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "Buscar sin tildes",
+  "summary": "«jose oxford» encuentra la Oxford de José, y «pinon», los piñones. Un teléfono, un RUT o un folio también se encuentran sin separadores.",
+  "items": [
+    "En las listas puedes buscar sin tildes y combinar palabras de distintos datos, como el apellido y la marca de la bici en Trabajos.",
+    "Al agregar un repuesto o elegir un cliente aparecen todos los que calzan. Antes, escribir sin tilde dejaba fuera a la mayoría mientras la lista no había cargado.",
+    "En una venta puedes buscar al cliente por su teléfono."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/pages/account_list_page.dart",
+      "sha256": "71ffe86e7ff20d11ecae1c7e4841c0accf9accba259596645771dd8829eed7e0"
+    },
+    {
+      "path": "lib/modules/accounting/pages/chart_of_accounts_page.dart",
+      "sha256": "5a1998490b11d9ea330aeedb8f570eea5378c5c0e175222627e3d61cbec57987"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_categories_page.dart",
+      "sha256": "87e21601f675f78e17aa4e8e1193f9512de3bce4f8ded8c95feb1c6675169993"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_form_page.dart",
+      "sha256": "d2fdbebc13f5cfdcb3ae0857da34a5d617311611e27b2446b69b79eb93507e5b"
+    },
+    {
+      "path": "lib/modules/accounting/pages/expense_list_page.dart",
+      "sha256": "eaf8e13dd79739c10ac6e73731b8ba6cd6955c8b4234c224fd9ac3fee7ee9e44"
+    },
+    {
+      "path": "lib/modules/accounting/pages/journal_entry_form_page.dart",
+      "sha256": "ec12441f0047127c43e2bba7cbd2c65e5ec90b27f38ab9147a0acc74e295b7e3"
+    },
+    {
+      "path": "lib/modules/accounting/pages/journal_entry_list_page.dart",
+      "sha256": "fbb60b9ad856cfb5c9e1017a9ad26301f6bd53b94db1e629cbf7fa8fff2f4cdf"
+    },
+    {
+      "path": "lib/modules/accounting/services/chart_of_accounts_service.dart",
+      "sha256": "b2d1e7f8ecf4971902fd1db5edfd0141caa54cac24f394a1f60a600031b128db"
+    },
+    {
+      "path": "lib/modules/accounting/services/journal_entry_service.dart",
+      "sha256": "1adba0f20121ab29653e7994c77476ec964b6513cf2bc81e1a45c0bb3262fd6f"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_brands_page.dart",
+      "sha256": "6095a8c68ed7656553944eb4df20b01baa13a99ab4ae03b3b48fa61f0573b254"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "f7a8a0b37565755a4ca6821de683eec7eb2fd07f6c75de015ce1ee5bcf91a9f9"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/clients_list_page.dart",
+      "sha256": "a35ae602fb714398704c8d08b70cb625ce9a49ed16a6543be75bf9beb1c96241"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/job_subjects_page.dart",
+      "sha256": "c6de8124db013c6d4e4ef6ad1ea01c360f1d8b3915de40043ff42d1b539d17ce"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "de179e782db56a9d93fc37caaaa9a4abfd1d4efb9a2559806021c2eff3d38d3a"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_list_page.dart",
+      "sha256": "35c3427e0c06e51c5ebe78b55cd53395ce31d437d8ee35848bde05704695bed6"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "37c87a071bf4206e4cb3a1d512604ccf05c2393c2a6cb7ad8b8974db357a0e9c"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_hubs_page.dart",
+      "sha256": "f6657037a8631b1ad5de6dc92edc3dcd96bd9491a0f7999774516b233043a5ca"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_rims_page.dart",
+      "sha256": "09e009cc9dd340dce1875ba50fea5656c0e87e3d220bba9cf76b36ae16f688bc"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_spokes_page.dart",
+      "sha256": "ed3a997b48762c9ae4fd73ef597cb0c0ac8575d0dc9a2b874e544cf35cc0db3b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "c324fd7253afc01afbc4b9ea747c3cd46b4fbe53bb055102e72f10d55f36d2fb"
+    },
+    {
+      "path": "lib/modules/bikeshop/utils/job_row_search.dart",
+      "sha256": "1472e70ab82a3e901210d9fa8ea37ae18a29f1ae3729e0deaf7f1012ae74bff6"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pegas_tasks_widget.dart",
+      "sha256": "73b51090f2ae0138555af717cc555232df1d5978886a4802fdcfa9efb8a42887"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/task_link_dialog.dart",
+      "sha256": "b869354c0b2e1a9e28beb2171acfc0b5da951f1b96aaf402148dd0bfc3257dab"
+    },
+    {
+      "path": "lib/modules/hr/pages/kiosk_mode_page.dart",
+      "sha256": "f3688a2ab68938e1051e17ac80e44ac34d5f2f45adb6f74d0ccde843ecca198b"
+    },
+    {
+      "path": "lib/modules/hr/pages/medical_leaves_page.dart",
+      "sha256": "3579e9843e4c28271e084ec329859591ea374970dbd3dc986e61e6c07e1f4cb0"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_advances_and_cash_surfaces.dart",
+      "sha256": "7b7234a3dc07f8024a9ebe12bd0b74bc32af222754b4feebb9522130f3693118"
+    },
+    {
+      "path": "lib/modules/hr/widgets/payroll_advance_entry.dart",
+      "sha256": "17578e513958cebc36fb4dc1eeb43bdb108dd371526af82f84306b381a1fd2c9"
+    },
+    {
+      "path": "lib/modules/inventory/pages/brand_page.dart",
+      "sha256": "6223ec6f661ffed787068e930faa804eeeed1c29094e7d9b5d295221a0a3ebb7"
+    },
+    {
+      "path": "lib/modules/inventory/pages/category_form_page.dart",
+      "sha256": "6c2bc90f291f051f386aacba5413f2aa3e053c1198db07864ead9bdb674ab807"
+    },
+    {
+      "path": "lib/modules/inventory/pages/category_list_page.dart",
+      "sha256": "af117f9c8d441f2d48a0b4ab4cc19c3af9e832d0ed4ed4ccf9e64ce2a815fcd6"
+    },
+    {
+      "path": "lib/modules/inventory/pages/hierarchical_category_page.dart",
+      "sha256": "5c420f47519fe9c718cacaafed48dd72c4884b6b36f614659cceab92afddf899"
+    },
+    {
+      "path": "lib/modules/inventory/pages/inventory_list_page.dart",
+      "sha256": "880a82fe374120300974160fc3e451e068e55572486123114571c63bbdc1bba7"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "2dc8ff6ae32bfc8f8a1b37e154652e03dd349fb17f94f687397e5eecff719f6c"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "55c0b1b35417a33f9951d2be13abdf21a82ce87a0168ff6833fce6f45b8371ad"
+    },
+    {
+      "path": "lib/modules/inventory/services/bulk_product_edit_service.dart",
+      "sha256": "a33e26ac92625275e71d3ba0f6e3a358ddd9c8686b94d8cf7aecb46a62867b6d"
+    },
+    {
+      "path": "lib/modules/inventory/services/inventory_service.dart",
+      "sha256": "2b032a567ccc92a2a392cda61c7bd28762750f131c84b30d08f9bae6bdd40d56"
+    },
+    {
+      "path": "lib/modules/inventory/utils/product_row_search.dart",
+      "sha256": "561d1c7db1961dfcba30e63d9ea8610b05485820a2b71e4d2a917324081a44fc"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/bulk_product_create_dialog.dart",
+      "sha256": "45b84116ea119df280338a3aa578fc55367721cd14f6c4efad1c60c2c3f1ec10"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/bulk_product_edit_dialog.dart",
+      "sha256": "bf9f8095998941969cd5f7da068a2ee8475e5530b7f3f3806b74c5218ee09873"
+    },
+    {
+      "path": "lib/modules/mail/pages/mail_inbox_page.dart",
+      "sha256": "df434737140216aabf342adfbcc8274c01b859e582b9b6dee8581aae4d981413"
+    },
+    {
+      "path": "lib/modules/mail/providers/email_provider.dart",
+      "sha256": "762b84f6ff56ca86b27535733b0835167ad86dfa08c4636e249fab29bf750641"
+    },
+    {
+      "path": "lib/modules/mail/providers/zoho_provider.dart",
+      "sha256": "b2cf781d1e31389d6049533f7be1ce4fff3acba3c5bf1b1e5c34a98b91a62131"
+    },
+    {
+      "path": "lib/modules/mail/services/mail_recipient_directory.dart",
+      "sha256": "b56b0916d4abe822644b3fdc112d399b67234ba876f5cb1ae73d91696a2a6584"
+    },
+    {
+      "path": "lib/modules/messaging/utils/conversation_search.dart",
+      "sha256": "93649f9a979cfde2b9e343bd009690ec5db277e3508fd00819b127a2d211e24f"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/assign_context_dialog.dart",
+      "sha256": "6d199f0b67cb5ca5b3d5b9031a1cddcf1765fb59a772d1e8da63106780384217"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/assign_supplier_dialog.dart",
+      "sha256": "4f3e7ff711aa723382bd287f0d9837985fabbed8495740168ad384fbbc0c3177"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "5498117af37e5fdf12829d12167119f6e5d2b1e1ecb791b2d74dbbe568fb66da"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/new_chat_dialog.dart",
+      "sha256": "bf434486a4febfa81a39f28a08490c95e208b37d213e0f5af1d3412180f5bc2d"
+    },
+    {
+      "path": "lib/modules/pos/pages/pos_dashboard_page.dart",
+      "sha256": "f3280c18673239df95ea49ca5ed8bfba6f973ac41511801fd40c19fd6e255807"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "83e41a70152f79f29f5d74897dccd7fd96f616604b038ba56c1ced23d7d16b57"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_form_page.dart",
+      "sha256": "ad5c9b2b85d121f01666a088c8936c3ac7969ca6bf4975e299552e72b8d993f8"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "399276d6cced5145656b1f1ff413907ab6e7444967d9b8e42fd29333c3aea56b"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_payments_list_page.dart",
+      "sha256": "81ce47e99ec8e3fe54ce276ae3e48f2ee73c002eda87721a08231323c720bfc5"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_form_page.dart",
+      "sha256": "52c2a6e79f49488e9bb4fc14871e2633104a08791dc193e613cc7dd8e46df6de"
+    },
+    {
+      "path": "lib/modules/purchases/pages/supplier_list_page.dart",
+      "sha256": "e56f0abf7407fa41ea73f297783a72854d13c64ce3b946ef500e865fc436afee"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "b16d7eb92633f9c3e6509d7cf73039290c86cab6a6aab5f4274a1475b6b1b3e7"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "92c05307c668cbbdd6b38e2cfe744a02867d233a02643f0c48dfc727c0e284c3"
+    },
+    {
+      "path": "lib/modules/sales/pages/payment_form_page.dart",
+      "sha256": "1ff3ee2cac326baa144e97d4198db0541a99bde6045912b56aa930d01bc033d9"
+    },
+    {
+      "path": "lib/modules/sales/services/sales_service.dart",
+      "sha256": "4da8d4b09b7397dafc5cf70653b591094915e8addd54a9245a9d97901def5ab9"
+    },
+    {
+      "path": "lib/modules/settings/pages/user_management_page.dart",
+      "sha256": "fef6e79e37870bb0d1cbc76c201dccfd731afa00a42467e44fcd25794961fa94"
+    },
+    {
+      "path": "lib/modules/spreadsheets/pages/spreadsheet_dashboard_page.dart",
+      "sha256": "3b5c354b33315cc41dfe3374da96a29df302be6e0a1b874080c2f62c156bf5a1"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_categories_view.dart",
+      "sha256": "90b7a37f90f3f35170c34f09c785a89d435a9b80751a4dd7f3a46d085f035a2f"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_featured_view.dart",
+      "sha256": "efae0699335b952a3d99c0d4db78d6cdb82b98d03ba8eaa234a22b5e0f620142"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_products_view.dart",
+      "sha256": "d6d4ac54e282bf34bbb9eb602bb48546f80fa86b463332f156cb8a7f26979ef7"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_search_models.dart",
+      "sha256": "01d98f914fbabcf6f8f9797df1a34f3613bd2aacae68f56d20d0b082645c72f9"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_services_view.dart",
+      "sha256": "afc7d4ad810f3bce3f6434e91d477465d10c1519a1cb121c089b6428c10220fc"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_models.dart",
+      "sha256": "d032f7e8d4125cea8eb84c3d82f0685fd8f1307ba16e2f3c08528e4fffcfbf57"
+    },
+    {
+      "path": "lib/modules/website/models/website_block_catalog.dart",
+      "sha256": "63496b80051856eb6a6b4ee55061bbedb1e00f6cfe456ceddb7329499b156b6f"
+    },
+    {
+      "path": "lib/modules/website/pages/navigation_management_page.dart",
+      "sha256": "670326741a9cdc4896f73a26465d397557352cdd730fa4fd181ab7468908a727"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "d76de28fe73095672967300cae133142f88910b8f77bd93bc836f61af532818b"
+    },
+    {
+      "path": "lib/modules/website/pages/website_destination_management_page.dart",
+      "sha256": "7d5e8c180c0cfb0e8bb612f5a1c9421b270c40c8302a3e8e51e4d1c79ab8f0a1"
+    },
+    {
+      "path": "lib/modules/website/services/website_media_service.dart",
+      "sha256": "342b68ad8602f10cb0ddab79583a3098bdf80646cb491bd3147c4325866f04f5"
+    },
+    {
+      "path": "lib/modules/website/widgets/navigation_brand_picker.dart",
+      "sha256": "19e11e6586a6ab97cd9cc3394731e5837329fe603a73f6d9599f057fd6349c66"
+    },
+    {
+      "path": "lib/modules/website/widgets/seo_center_lists.dart",
+      "sha256": "f79d0f49d96ff0ee1bd872fe3a8ee84c72f97d5be6b9ad22df9bc4622ef3d7e9"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_media_picker.dart",
+      "sha256": "8d528765138162ba13ddd37259a1430a0ae8fb8beb78ecc6ac88e339b3558e2a"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_commands.dart",
+      "sha256": "862cef3a40b67c3115ed53045a74410e425b47387721315c7b69390023e2db56"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_controller.dart",
+      "sha256": "1721c4e6a95b5f1b4c0b65fd1a5fb06be935b55ab55e89ffcc29a568fbb64f51"
+    },
+    {
+      "path": "lib/shared/services/global_search/quick_task_draft.dart",
+      "sha256": "be8bf266692707b01c3a725ce1dca26c07981973b496f02cc4a34480699c63a0"
+    },
+    {
+      "path": "lib/shared/services/inventory_service.dart",
+      "sha256": "f2345c456b432968621ec9433f32cb5c7bc37efaca48970c37db982a6b3c3383"
+    },
+    {
+      "path": "lib/shared/utils/bike_finder_search.dart",
+      "sha256": "ccd6f08c4cc471528c21835750247a3681bcffa7c35e786dea6cae68e7d2c8fa"
+    },
+    {
+      "path": "lib/shared/utils/row_search.dart",
+      "sha256": "bcb9d16c71cee760b7f685aa37ef04a4969c05171494fce6a3d7d0830dc43ab3"
+    },
+    {
+      "path": "lib/shared/widgets/dropdown_row_search.dart",
+      "sha256": "6559e4a97a6ff2b276aef07187862cdfa4a6a7f29051b456275a3b369b1cec45"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/quick_task_flow.dart",
+      "sha256": "288c96c5325451d21c986bdb53c2cbe9647483521c7dd38b9949c84fd21a38e7"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "59d71e1a5bff9322273198783b434e10fe91f42a054bbf643e88ecba5d26e848"
+    },
+    {
+      "path": "lib/shared/widgets/ocr_upload_widget.dart",
+      "sha256": "91eecc92370e453c98fbab8f85e2096664f959fd488715cc27351b25f4ea40d2"
+    },
+    {
+      "path": "lib/shared/widgets/product_autocomplete_field.dart",
+      "sha256": "ff5758b14dab6516f3e5849b7b25a21017b0e52303283775afcf72367a6d1f09"
+    },
+    {
+      "path": "lib/shared/widgets/quick_access_expense_rail.dart",
+      "sha256": "bfae9795542a6b0eefb9de6febafd1550f5911257167cf1b80beda1249a40939"
+    },
+    {
+      "path": "lib/shared/widgets/vb_searchable_select.dart",
+      "sha256": "595c3a95d3ededdeaa3e21bef0d78ee6a820cbc606dedb0c2d7626144a91065e"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "c549b89cc812ac8156739b58a9f4f1366d41c828aa4e17eb3c095067b87f3513"
+    },
+    {
+      "path": "lib/shared/services/database_service.dart",
+      "sha256": "de405a3e4e03258b0318a56cd3ce30f8497d0524d3c8b54b3cfa2bd7ee727092"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_service.dart",
+      "sha256": "fd51f6b8ee30fc71f2a716038cb4f65a32cf3176137075aa5fc97918c28e5bec"
+    },
+    {
+      "path": "lib/modules/hr/services/hr_service.dart",
+      "sha256": "655527eb9599d64572fd104c3c826d89a8dfd7abae14b41646f5ddea13dda133"
+    },
+    {
+      "path": "lib/modules/storage/services/app_file_storage_service.dart",
+      "sha256": "c67fa05c0b685bf754571e37e96df459df60e2edd2b4fe6bc182dce3879d4e02"
+    },
+    {
+      "path": "supabase/migrations/20261219110000_server_lists_search_without_accents.sql",
+      "sha256": "085c6464d04c5cd7333ed2007fa9940ca0f4655edcfbefa67e16b585b171cfd3"
+    }
+  ]
+}

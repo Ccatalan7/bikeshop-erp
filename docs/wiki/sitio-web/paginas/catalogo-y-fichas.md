@@ -4,7 +4,7 @@ resumen: qué producto sale en la tienda y por qué, cómo se arman categorías,
 fuentes: [repositorio, google-search-central]
 archivos: [packages/vinabike_public_core/lib/public_store/models/public_size_guide.dart, lib/modules/inventory/models/product_size_guide.dart, lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart, services/storefront_html/lib/src/retired_product_view.dart]
 tablas: [products, spec_facts, product_categories, product_url_aliases, website_settings, featured_products, catalog_issue_dismissals, catalog_search_terms, catalog_search_misses, catalog_search_documents, catalog_search_words, product_models, product_model_members]
-revisado: 2026-12-15
+revisado: 2026-12-19
 ---
 
 # Catálogo, categorías y fichas de producto
@@ -592,6 +592,11 @@ Lo que se hizo, con el «perfecto, hazlo» del dueño `[Repo]` `[Prod 2026-12-11
   `index,follow` (`storefront_seo_route.dart`) `[Repo]`.
 
 ## Las categorías y `/productos` en el editor
+
+En el editor (2026-12-19), los filtros de Catálogo, medios, bloques, destinos,
+pedidos y SEO usan `RowSearch` sobre los datos cargados. Se puede repartir la
+consulta entre campos y omitir tildes. La búsqueda pública conserva su propio
+motor y sus reglas de publicación. [Repo]
 
 Desde el 2026-10-06 (etapa 3a del rediseño) `/productos` y cada categoría
 publicada (30 desde el 2026-10-08; 11 antes) se

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -1243,12 +1244,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                               ),
                             ),
                             onChanged: (term) {
-                              final lower = term.toLowerCase();
+                              final search = RowSearch(term);
                               setDialogState(() {
                                 filtered = _expenseAccounts
-                                    .where((a) =>
-                                        a.code.toLowerCase().contains(lower) ||
-                                        a.name.toLowerCase().contains(lower))
+                                    .where(
+                                        (a) => search.matches([a.code, a.name]))
                                     .toList();
                               });
                             },
@@ -1528,12 +1528,11 @@ class _SupplierPickerSheetState extends State<_SupplierPickerSheet> {
   }
 
   void _applyFilter() {
-    final query = _searchController.text.toLowerCase();
+    final search = RowSearch(_searchController.text);
     setState(() {
-      _filtered = widget.suppliers.where((s) {
-        return s.name.toLowerCase().contains(query) ||
-            (s.rut?.toLowerCase().contains(query) ?? false);
-      }).toList();
+      _filtered = widget.suppliers
+          .where((s) => search.matches([s.name, s.rut]))
+          .toList();
     });
   }
 

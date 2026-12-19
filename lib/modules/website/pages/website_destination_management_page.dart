@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../models/website_destination.dart';
@@ -84,14 +85,12 @@ class _WebsiteDestinationManagementPageState
   Widget _list(BuildContext context, WebsiteDestinationAudit audit) {
     final wrong = audit.items.where((item) => item.needsAttention).length;
     final onlyWrong = (_onlyWrong ?? wrong > 0) && wrong > 0;
-    final words = _query.trim().toLowerCase();
+    final words = RowSearch(_query);
     final items = [
       for (final item in audit.items)
         if (!onlyWrong || item.needsAttention)
-          if ('${item.title} ${item.href} ${item.message} '
-                  '${_placesOf(item)}'
-              .toLowerCase()
-              .contains(words))
+          if (words
+              .matches([item.title, item.href, item.message, _placesOf(item)]))
             item,
     ];
     return WebsiteAdminBody(

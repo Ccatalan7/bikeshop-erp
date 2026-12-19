@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
@@ -172,7 +173,7 @@ class _AssignContextDialogState extends State<AssignContextDialog>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchController.text.trim();
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -894,6 +895,7 @@ class _AssignContextDialogState extends State<AssignContextDialog>
   }
 
   List<MechanicJob> _filterJobs(String query) {
+    final search = RowSearch(query);
     return _jobs.where((job) {
       if (!_jobMatchesStatusFilter(job, _jobStatusFilter)) return false;
       if (_showOnlyOverdueJobs && !job.isOverdue) return false;
@@ -901,20 +903,15 @@ class _AssignContextDialogState extends State<AssignContextDialog>
           (_isJobPaidEffective(job) || !_isJobInvoicedEffective(job))) {
         return false;
       }
-      if (query.isNotEmpty && !_jobSearchText(job).contains(query)) {
-        return false;
-      }
-      return true;
+      return search.isEmpty || search.matches(_jobSearchFields(job));
     }).toList();
   }
 
   int _jobCountForStatus(String statusFilter, String query) {
+    final search = RowSearch(query);
     return _jobs.where((job) {
       if (!_jobMatchesStatusFilter(job, statusFilter)) return false;
-      if (query.isNotEmpty && !_jobSearchText(job).contains(query)) {
-        return false;
-      }
-      return true;
+      return search.isEmpty || search.matches(_jobSearchFields(job));
     }).length;
   }
 
@@ -1021,13 +1018,14 @@ class _AssignContextDialogState extends State<AssignContextDialog>
   }
 
   List<Invoice> _filterInvoices(String query) {
-    if (query.isEmpty) return _invoices;
+    final search = RowSearch(query);
+    if (search.isEmpty) return _invoices;
     return _invoices
-        .where((invoice) => _invoiceSearchText(invoice).contains(query))
+        .where((invoice) => search.matches(_invoiceSearchFields(invoice)))
         .toList();
   }
 
-  String _jobSearchText(MechanicJob job) {
+  List<String> _jobSearchFields(MechanicJob job) {
     final bikes = _bikesForJob(job);
     final parts = <String>[
       _jobNumber(job),
@@ -1048,10 +1046,10 @@ class _AssignContextDialogState extends State<AssignContextDialog>
         bike.wheelSize ?? '',
       ],
     ];
-    return parts.join(' ').toLowerCase();
+    return parts;
   }
 
-  String _invoiceSearchText(Invoice invoice) {
+  List<String> _invoiceSearchFields(Invoice invoice) {
     return [
       _invoiceNumber(invoice),
       _invoiceCustomerName(invoice),
@@ -1060,7 +1058,7 @@ class _AssignContextDialogState extends State<AssignContextDialog>
       invoice.jobNumber ?? '',
       invoice.id ?? '',
       ChileanUtils.formatCurrency(invoice.total),
-    ].join(' ').toLowerCase();
+    ];
   }
 
   void _resolveSelectedLabel() {

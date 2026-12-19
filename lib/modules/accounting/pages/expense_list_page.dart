@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -181,13 +182,12 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
   }
 
   void _applyFilters() {
-    final searchTokens = _searchTokens(_searchController.text);
+    final search = RowSearch(_searchController.text);
     final filtered = _allExpenses.where((expense) {
       final purchaseLinks = expense.id == null
           ? const <ExpenseLink>[]
           : _expenseLinksByExpenseId[expense.id] ?? const <ExpenseLink>[];
-      final matchesSearch =
-          _matchesSearch(expense, purchaseLinks, searchTokens);
+      final matchesSearch = _matchesSearch(expense, purchaseLinks, search);
 
       final matchesPosting =
           _postingFilter == null || expense.postingStatus == _postingFilter;
@@ -391,82 +391,43 @@ class _ExpenseListPageState extends State<ExpenseListPage> {
     }
   }
 
-  String _linkSearchText(ExpenseLink link) {
-    return [
-      _purchaseInvoiceLabel(link),
-      _linkKindLabel(link.linkKind),
-      link.notes ?? '',
-    ].join(' ');
-  }
-
   bool _matchesSearch(
     Expense expense,
     List<ExpenseLink> purchaseLinks,
-    List<String> tokens,
+    RowSearch search,
   ) {
-    if (tokens.isEmpty) return true;
+    if (search.isEmpty) return true;
 
-    final index = _normalizeSearchText(
-      [
-        expense.expenseNumber,
-        expense.supplierName ?? '',
-        expense.supplierRut ?? '',
-        _documentTypeLabel(expense.documentType),
-        expense.documentNumber ?? '',
-        expense.paymentTerms ?? '',
-        expense.reference ?? '',
-        expense.notes ?? '',
-        expense.category?.name ?? '',
-        _categoryNamesById[expense.categoryId] ?? '',
-        _postingStatusLabel(expense.postingStatus),
-        _paymentStatusLabel(expense.paymentStatus),
-        _approvalStatusLabel(expense.approvalStatus),
-        _paymentMethodNameFor(expense),
-        ChileanUtils.formatDate(expense.issueDate),
-        if (expense.dueDate != null) ChileanUtils.formatDate(expense.dueDate!),
-        ...expense.tags,
-        ...expense.lines.expand(
-          (line) => [
-            line.accountCode,
-            line.accountName,
-            line.description ?? '',
-            line.costCenter ?? '',
-          ],
-        ),
-        ...purchaseLinks.map(_linkSearchText),
-      ].join(' '),
-    );
-    final compactIndex = index.replaceAll(' ', '');
-
-    return tokens.every((token) {
-      final compactToken = token.replaceAll(' ', '');
-      return index.contains(token) ||
-          (compactToken.isNotEmpty && compactIndex.contains(compactToken));
-    });
-  }
-
-  List<String> _searchTokens(String value) {
-    final normalized = _normalizeSearchText(value);
-    if (normalized.isEmpty) return const [];
-    return normalized
-        .split(' ')
-        .where((token) => token.trim().isNotEmpty)
-        .toList(growable: false);
-  }
-
-  String _normalizeSearchText(String value) {
-    final lower = value.toLowerCase();
-    final withoutAccents = lower
-        .replaceAll(RegExp('[áàäâã]'), 'a')
-        .replaceAll(RegExp('[éèëê]'), 'e')
-        .replaceAll(RegExp('[íìïî]'), 'i')
-        .replaceAll(RegExp('[óòöôõ]'), 'o')
-        .replaceAll(RegExp('[úùüû]'), 'u')
-        .replaceAll('ñ', 'n');
-    return withoutAccents
-        .replaceAll(RegExp('[^a-z0-9]+'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    return search.matches([
+      expense.expenseNumber,
+      expense.supplierName,
+      expense.supplierRut,
+      _documentTypeLabel(expense.documentType),
+      expense.documentNumber,
+      expense.paymentTerms,
+      expense.reference,
+      expense.notes,
+      expense.category?.name,
+      _categoryNamesById[expense.categoryId],
+      _postingStatusLabel(expense.postingStatus),
+      _paymentStatusLabel(expense.paymentStatus),
+      _approvalStatusLabel(expense.approvalStatus),
+      _paymentMethodNameFor(expense),
+      ChileanUtils.formatDate(expense.issueDate),
+      if (expense.dueDate != null) ChileanUtils.formatDate(expense.dueDate!),
+      ...expense.tags,
+      for (final line in expense.lines) ...[
+        line.accountCode,
+        line.accountName,
+        line.description,
+        line.costCenter,
+      ],
+      for (final link in purchaseLinks) ...[
+        _purchaseInvoiceLabel(link),
+        _linkKindLabel(link.linkKind),
+        link.notes,
+      ],
+    ]);
   }
 
   String _paymentMethodNameFor(Expense expense) {

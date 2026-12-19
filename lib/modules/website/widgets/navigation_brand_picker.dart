@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../inventory/models/brand_directory.dart';
 import '../../inventory/services/brand_directory_service.dart';
 import 'website_editor_host_theme.dart';
@@ -115,10 +116,10 @@ class _NavigationBrandPickerState extends State<NavigationBrandPicker> {
     if (brands == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final query = _search.text.trim().toLowerCase();
+    final query = RowSearch(_search.text);
     final shown = [
       for (final brand in brands)
-        if (query.isEmpty || brand.name.toLowerCase().contains(query)) brand,
+        if (query.isEmpty || query.matches([brand.name])) brand,
     ];
     if (shown.isEmpty) {
       return Center(

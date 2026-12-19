@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/row_search.dart';
 import '../themes/vinabike_theme_roles.dart';
 import '../utils/responsive_breakpoints.dart';
 import 'vb_anchored_popover.dart';
@@ -63,11 +64,6 @@ class VbSearchableSelectOption<T> {
   /// (the rim's ISO sizes, 2026-11-25). The closed field still names it when
   /// it is the value. Any such option keeps the search field on.
   final bool onlyWhenSearched;
-
-  String get _haystack => <String?>[label, context, searchText]
-      .whereType<String>()
-      .join(' ')
-      .toLowerCase();
 }
 
 class VbSearchableSelect<T> extends StatefulWidget {
@@ -397,8 +393,8 @@ String? _creatable<T>(
 ) {
   final text = query.trim();
   if (text.isEmpty) return null;
-  final lower = text.toLowerCase();
-  if (options.any((option) => option.label.trim().toLowerCase() == lower)) {
+  final folded = foldSearchText(text);
+  if (options.any((option) => foldSearchText(option.label.trim()) == folded)) {
     return null;
   }
   return text;
@@ -409,18 +405,15 @@ List<VbSearchableSelectOption<T>> _filter<T>(
   List<VbSearchableSelectOption<T>> options,
   String query,
 ) {
-  final terms = query
-      .toLowerCase()
-      .split(RegExp(r'\s+'))
-      .where((term) => term.isNotEmpty)
-      .toList(growable: false);
-  if (terms.isEmpty) {
+  final search = RowSearch(query);
+  if (search.isEmpty) {
     return options
         .where((option) => !option.onlyWhenSearched)
         .toList(growable: false);
   }
   return options
-      .where((option) => terms.every(option._haystack.contains))
+      .where((option) =>
+          search.matches([option.label, option.context, option.searchText]))
       .toList(growable: false);
 }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -64,7 +65,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
   StockNeedsController get stockNeeds => widget.controller;
 
   StockRhythm _rhythm = StockRhythm.always;
-  String _query = '';
+  late RowSearch _query;
   String? _openKey;
   bool _showsFine = false;
 
@@ -76,6 +77,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_changed);
+    _query = RowSearch(widget.search.text);
     widget.search.addListener(_searchChanged);
     unawaited(_controller.load());
   }
@@ -98,10 +100,8 @@ class _StockNeedsViewState extends State<StockNeedsView>
   }
 
   void _searchChanged() {
-    final query = stockFold(widget.search.text.trim());
-    if (query == _query) return;
     setState(() {
-      _query = query;
+      _query = RowSearch(widget.search.text);
       // Quien busca vuelve a la lista.
       _showsOrder = false;
     });

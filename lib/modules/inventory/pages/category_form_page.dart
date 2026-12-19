@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -773,10 +774,10 @@ class _CategoryTreePickerState extends State<_CategoryTreePicker> {
   }
 
   Widget _buildSearchResults() {
-    final filteredCategories = _allCategories.where((category) {
-      return category.name.toLowerCase().contains(_searchTerm) ||
-          category.fullPath.toLowerCase().contains(_searchTerm);
-    }).toList();
+    final search = RowSearch(_searchTerm);
+    final filteredCategories = _allCategories
+        .where((category) => search.matches([category.name, category.fullPath]))
+        .toList();
 
     if (filteredCategories.isEmpty) {
       return const Center(
@@ -917,7 +918,7 @@ class _CategoryTreePickerState extends State<_CategoryTreePicker> {
                         horizontal: 12, vertical: 12),
                   ),
                   onChanged: (value) {
-                    setState(() => _searchTerm = value.toLowerCase());
+                    setState(() => _searchTerm = value.trim());
                   },
                 ),
               ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/row_search.dart';
 import '../models/product_compatibility.dart';
 import '../services/inventory_service.dart' as shared_inventory;
 import '../models/product.dart';
@@ -1949,38 +1950,12 @@ class _FilterPopoverPanelState extends State<_FilterPopoverPanel> {
     super.dispose();
   }
 
-  /// Normalize string for accent-insensitive search (camara matches cámara)
-  String _norm(String s) => s
-      .toLowerCase()
-      .replaceAll('á', 'a')
-      .replaceAll('à', 'a')
-      .replaceAll('ä', 'a')
-      .replaceAll('â', 'a')
-      .replaceAll('é', 'e')
-      .replaceAll('è', 'e')
-      .replaceAll('ë', 'e')
-      .replaceAll('ê', 'e')
-      .replaceAll('í', 'i')
-      .replaceAll('ì', 'i')
-      .replaceAll('ï', 'i')
-      .replaceAll('î', 'i')
-      .replaceAll('ó', 'o')
-      .replaceAll('ò', 'o')
-      .replaceAll('ö', 'o')
-      .replaceAll('ô', 'o')
-      .replaceAll('ú', 'u')
-      .replaceAll('ù', 'u')
-      .replaceAll('ü', 'u')
-      .replaceAll('û', 'u')
-      .replaceAll('ñ', 'n')
-      .replaceAll('ç', 'c');
-
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    final filtered = widget.items
-        .where((item) => _norm(item).contains(_norm(_query)))
-        .toList();
+    final search = RowSearch(_query);
+    final filtered =
+        widget.items.where((item) => search.matches([item])).toList();
 
     return MouseRegion(
       onEnter: (_) => widget.onMouseEnter?.call(),

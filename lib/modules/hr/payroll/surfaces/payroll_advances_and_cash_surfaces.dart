@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
 import '../theme/payroll_tokens.dart';
 import 'payroll_accent_action.dart';
 
@@ -423,6 +424,8 @@ class _CompactAdvancePersonChooser extends StatelessWidget {
                 searchable ? 'Busca por nombre si la lista es larga.' : null,
             enableFilter: searchable,
             enableSearch: searchable,
+            filterCallback: searchable ? filterDropdownRows : null,
+            searchCallback: searchable ? highlightDropdownRow : null,
             requestFocusOnTap: searchable,
             // `label` es lo que el `DropdownMenu` **escribe en el campo**, y ahí
             // no hay elipsis: lo que no cabe se corta en seco (§4.6, se veía

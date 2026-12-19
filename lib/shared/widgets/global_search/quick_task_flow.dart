@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../utils/row_search.dart';
 import '../../../modules/tasks/models/task_assignment_principal.dart';
 import '../../../modules/tasks/models/task_model.dart';
 import '../../../modules/tasks/services/task_service.dart';
@@ -888,10 +889,10 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
             Icons.inventory_2_outlined
           ),
         ];
-        final query = _query.text.trim().toLowerCase();
+        final query = RowSearch(_query.text);
         return [
           for (final (kind, title, subtitle, icon) in options)
-            if (query.isEmpty || title.toLowerCase().contains(query))
+            if (query.matches([title, subtitle]))
               _Choice(
                 key: 'kind-${kind.name}',
                 title: title,
@@ -916,12 +917,11 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
             ),
         ];
       case _Step.intent:
-        final query = _query.text.trim().toLowerCase();
+        final query = RowSearch(_query.text);
         final job = _job;
         return [
           for (final intent in QuickTaskIntent.values)
-            if (query.isEmpty ||
-                intent.label.toLowerCase().contains(query) ||
+            if (query.matches([intent.label]) ||
                 intent == QuickTaskIntent.other)
               if (intent != QuickTaskIntent.other || query.isEmpty)
                 _Choice(

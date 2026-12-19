@@ -6,7 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
+import '../utils/product_row_search.dart';
 import '../../../shared/models/supplier.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/supplier_availability_service.dart';
@@ -990,75 +993,6 @@ class _ProductListPageState extends State<ProductListPage> {
     }
   }
 
-  /// Normalizes text by removing diacritics and converting to lowercase
-  String _normalizeText(String text) {
-    if (text.isEmpty) return text;
-    String normalized = text.toLowerCase();
-    normalized = normalized.replaceAll(RegExp(r'[áàäâ]'), 'a');
-    normalized = normalized.replaceAll(RegExp(r'[éèëê]'), 'e');
-    normalized = normalized.replaceAll(RegExp(r'[íìïî]'), 'i');
-    normalized = normalized.replaceAll(RegExp(r'[óòöô]'), 'o');
-    normalized = normalized.replaceAll(RegExp(r'[úùüû]'), 'u');
-    normalized = normalized.replaceAll(RegExp(r'[ñ]'), 'n');
-    normalized = normalized.replaceAll(RegExp(r'[ç]'), 'c');
-    return normalized;
-  }
-
-  /// Naive Spanish stemming for search queries
-  String _stemSearchTerm(String term) {
-    if (term.length <= 3) return term;
-    if (term.endsWith('es')) {
-      if (term == 'mes' || term == 'tres') return term;
-      final beforeEs = term.substring(0, term.length - 2);
-      if (beforeEs.isNotEmpty) {
-        final lastChar = beforeEs[beforeEs.length - 1];
-        if ('ldrn'.contains(lastChar)) return beforeEs;
-      }
-    }
-    if (term.endsWith('s')) {
-      if (term == 'cas' ||
-          term == 'dos' ||
-          term == 'mas' ||
-          term == 'las' ||
-          term == 'los' ||
-          term == 'sus') {
-        return term;
-      }
-      return term.substring(0, term.length - 1);
-    }
-    return term;
-  }
-
-  /// Token-based search: splits query into words and matches if ALL tokens found
-  bool _matchesTokenSearch(String query, Product product) {
-    if (query.isEmpty) return true;
-    final rawTokens = query.toLowerCase().split(RegExp(r'\s+'));
-    final tokens =
-        rawTokens.map((t) => _stemSearchTerm(_normalizeText(t))).toList();
-
-    final searchableText = [
-      _normalizeText(product.name),
-      _normalizeText(product.sku),
-      _normalizeText(product.supplierCode ?? ''),
-      _normalizeText(product.brand ?? ''),
-      _normalizeText(product.model ?? ''),
-      _normalizeText(_resolveCategoryName(product) ?? ''),
-      _normalizeText(product.barcode ?? ''),
-      // Los códigos de las fichas unidas a esta (merge_products_v1).
-      for (final code in product.alternateCodes) _normalizeText(code),
-    ].join(' ');
-
-    // ALL tokens must be found in searchable text.
-    // Numeric tokens use word-boundary matching to avoid "29" matching "295".
-    return tokens.every((token) {
-      if (RegExp(r'^\d+$').hasMatch(token)) {
-        return RegExp('(?:^|\\s|[^0-9])$token(?:\$|\\s|[^0-9])')
-            .hasMatch(searchableText);
-      }
-      return searchableText.contains(token);
-    });
-  }
-
   void _applyFilters({bool resetPagination = true}) {
     List<Product> filtered = List<Product>.from(_products);
 
@@ -1170,9 +1104,19 @@ class _ProductListPageState extends State<ProductListPage> {
           .where((product) => product.id != null && idSet.contains(product.id))
           .toList();
     } else if (_searchTerm.isNotEmpty) {
-      filtered = filtered.where((product) {
-        return _matchesTokenSearch(_searchTerm, product);
-      }).toList();
+      final search = RowSearch.terms(productSearchTerms(_searchTerm));
+      filtered = filtered
+          .where((product) => search.matches([
+                product.name,
+                product.sku,
+                product.supplierCode,
+                product.brand,
+                product.model,
+                _resolveCategoryName(product),
+                product.barcode,
+                ...product.alternateCodes,
+              ]))
+          .toList();
     }
 
     // 6. Sorting
@@ -3333,6 +3277,8 @@ class _ProductListPageState extends State<ProductListPage> {
           ),
           menuHeight: 300,
           enableFilter: true,
+          filterCallback: filterDropdownRows,
+          searchCallback: highlightDropdownRow,
           requestFocusOnTap: true,
           inputDecorationTheme: InputDecorationTheme(
             isDense: true,
@@ -5476,26 +5422,12 @@ class _DesktopSearchableFilterListState<T>
     super.dispose();
   }
 
-  String _normalizeText(String text) {
-    if (text.isEmpty) return text;
-    String normalized = text.toLowerCase();
-    normalized = normalized.replaceAll(RegExp(r'[áàäâ]'), 'a');
-    normalized = normalized.replaceAll(RegExp(r'[éèëê]'), 'e');
-    normalized = normalized.replaceAll(RegExp(r'[íìïî]'), 'i');
-    normalized = normalized.replaceAll(RegExp(r'[óòöô]'), 'o');
-    normalized = normalized.replaceAll(RegExp(r'[úùüû]'), 'u');
-    normalized = normalized.replaceAll(RegExp(r'[ñ]'), 'n');
-    normalized = normalized.replaceAll(RegExp(r'[ç]'), 'c');
-    return normalized;
-  }
-
   void _filter(String query) {
-    final normalizedQuery = _normalizeText(query);
+    final search = RowSearch(query);
     setState(() {
-      _filtered = widget.items.where((e) {
-        final normalizedLabel = _normalizeText(widget.labelBuilder(e));
-        return normalizedLabel.contains(normalizedQuery);
-      }).toList();
+      _filtered = widget.items
+          .where((e) => search.matches([widget.labelBuilder(e)]))
+          .toList();
     });
   }
 

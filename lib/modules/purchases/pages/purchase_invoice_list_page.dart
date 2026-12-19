@@ -36,6 +36,7 @@ import '../../../shared/services/inventory_service.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 // Purchase Invoice List Page with Split-Pane View
 
@@ -322,16 +323,16 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     }
 
     // Search filter
-    if (_searchTerm.isNotEmpty) {
-      final term = _searchTerm.toLowerCase();
-      filtered = filtered.where((invoice) {
-        return invoice.invoiceNumber.toLowerCase().contains(term) ||
-            (invoice.supplierName?.toLowerCase().contains(term) ?? false) ||
-            (invoice.supplierRut?.toLowerCase().contains(term) ?? false) ||
-            (invoice.transportCarriers
-                    ?.any((carrier) => carrier.toLowerCase().contains(term)) ??
-                false);
-      }).toList();
+    final search = RowSearch(_searchTerm);
+    if (search.isNotEmpty) {
+      filtered = filtered
+          .where((invoice) => search.matches([
+                invoice.invoiceNumber,
+                invoice.supplierName,
+                invoice.supplierRut,
+                ...?invoice.transportCarriers,
+              ]))
+          .toList();
     }
 
     filtered.sort((a, b) {

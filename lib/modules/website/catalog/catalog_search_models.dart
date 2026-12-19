@@ -3,6 +3,8 @@
 /// understands.
 library;
 
+import 'package:vinabike_erp/shared/utils/row_search.dart';
+
 /// Where a search without results stands.
 enum CatalogSearchMissState { open, word, ignored }
 
@@ -126,11 +128,11 @@ class CatalogSearchConcept {
 
   /// Whether [query] (as the search folds it) names this group.
   bool matches(String query) {
-    final folded = foldCatalogSearchText(query);
-    if (folded.isEmpty) return true;
-    return foldCatalogSearchText(concept).contains(folded) ||
-        foldCatalogSearchText(label).contains(folded) ||
-        allWords.any((word) => word.contains(folded));
+    return RowSearch(foldCatalogSearchText(query)).matches([
+      foldCatalogSearchText(concept),
+      label,
+      ...allWords,
+    ]);
   }
 }
 
@@ -200,13 +202,5 @@ class CatalogSearchWordsResult {
 /// The text as the search compares it: lower case, no accents, letters and
 /// digits (`catalog_search_normalize_v1` without its measures).
 String foldCatalogSearchText(String text) {
-  const from = 'áàäâãéèëêíìïîóòöôõúùüûñç';
-  const to = 'aaaaaeeeeiiiiooooouuuunc';
-  final buffer = StringBuffer();
-  for (final rune in text.toLowerCase().runes) {
-    final char = String.fromCharCode(rune);
-    final at = from.indexOf(char);
-    buffer.write(at >= 0 ? to[at] : char);
-  }
-  return buffer.toString().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  return foldSearchText(text).replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 }

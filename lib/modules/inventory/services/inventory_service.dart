@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../utils/product_row_search.dart';
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/models/stock_adjustment_origin.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
@@ -340,8 +342,8 @@ class InventoryService extends ChangeNotifier {
       return products.take(limit).toList(growable: false);
     }
 
-    final searchTerms = _searchTermsFor(trimmed);
-    if (searchTerms.isEmpty) return const [];
+    final search = RowSearch.terms(productSearchTerms(trimmed));
+    if (search.isEmpty) return const [];
 
     final cachedSource = _isCacheValid(_productsCacheTime)
         ? _cachedProducts
@@ -349,40 +351,30 @@ class InventoryService extends ChangeNotifier {
             ? _cachedListProducts
             : null;
     if (cachedSource != null && cachedSource.isNotEmpty) {
-      return _filterProductsByTerms(cachedSource, searchTerms, limit);
+      return _filterProducts(cachedSource, search, limit);
     }
 
     try {
-      final rows = await _db.searchRecordsMultiToken(
+      final rows = await _db.searchRows(
         'products',
-        const [
-          'name',
-          'sku',
-          'brand',
-          'model',
-          'supplier_code',
-          'barcode',
-          'category_name',
-        ],
-        searchTerms,
+        search,
+        orderBy: 'name',
         limit: limit,
         selectColumns: Product.listPreviewSelect,
       );
-
-      final products = await _hydrateSetAvailability(
+      return await _hydrateSetAvailability(
         rows.map((json) => Product.fromJson(json)).toList(),
       )
         ..sort((a, b) => a.name.compareTo(b.name));
-      if (products.isNotEmpty) return products;
     } catch (e) {
       if (!kReleaseMode) {
         debugPrint('⚠️ [InventoryService] Product preview search failed: $e');
       }
     }
 
-    // Accent-insensitive fallback: still preview-width, but local filtered.
+    // The database did not answer: still preview-width, but filtered here.
     final products = await getProductsForList();
-    return _filterProductsByTerms(products, searchTerms, limit);
+    return _filterProducts(products, search, limit);
   }
 
   Future<List<Product>> getProductsForList({
@@ -1125,43 +1117,13 @@ class InventoryService extends ChangeNotifier {
     }
   }
 
-  /// Normalizes text by removing diacritics and converting to lowercase
-  String _normalizeText(String text) {
-    if (text.isEmpty) return text;
-
-    // Convert to lowercase first
-    String normalized = text.toLowerCase();
-
-    // Replace accented characters
-    normalized = normalized.replaceAll(RegExp(r'[áàäâ]'), 'a');
-    normalized = normalized.replaceAll(RegExp(r'[éèëê]'), 'e');
-    normalized = normalized.replaceAll(RegExp(r'[íìïî]'), 'i');
-    normalized = normalized.replaceAll(RegExp(r'[óòöô]'), 'o');
-    normalized = normalized.replaceAll(RegExp(r'[úùüû]'), 'u');
-    normalized = normalized.replaceAll(RegExp(r'[ñ]'), 'n');
-    normalized = normalized.replaceAll(RegExp(r'[ç]'), 'c');
-
-    return normalized;
-  }
-
-  List<String> _searchTermsFor(String searchTerm) {
-    return searchTerm
-        .toLowerCase()
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((term) => term.isNotEmpty)
-        .map((term) => _stemSearchTerm(_normalizeText(term)))
-        .where((term) => term.isNotEmpty)
-        .toList(growable: false);
-  }
-
-  List<Product> _filterProductsByTerms(
+  List<Product> _filterProducts(
     Iterable<Product> products,
-    List<String> searchTerms,
+    RowSearch search,
     int limit,
   ) {
     final filtered = products.where((product) {
-      final searchableText = _normalizeText([
+      return search.matches([
         product.name,
         product.sku,
         product.brand ?? '',
@@ -1172,58 +1134,10 @@ class InventoryService extends ChangeNotifier {
         product.tags.join(' '),
         // Los códigos de las fichas unidas encuentran la que quedó.
         ...product.alternateCodes,
-      ].join(' '));
-
-      for (final term in searchTerms) {
-        if (RegExp(r'^\d+$').hasMatch(term)) {
-          final pattern =
-              RegExp('(?:^|\\s|[^0-9])${RegExp.escape(term)}(?:\$|\\s|[^0-9])');
-          if (!pattern.hasMatch(searchableText)) return false;
-        } else if (!searchableText.contains(term)) {
-          return false;
-        }
-      }
-      return true;
+      ]);
     }).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
     return filtered.take(limit).toList(growable: false);
-  }
-
-  /// Naive Spanish stemming for search queries
-  /// Removes trailing 's' or 'es' to match singular products
-  String _stemSearchTerm(String term) {
-    if (term.length <= 3) return term; // Too short to stem safely
-
-    // If it ends in 'es' (e.g. pedales -> pedal, cassettes (wait, cassette ends in e))
-    if (term.endsWith('es')) {
-      // Exceptions where removing 'es' is wrong
-      if (term == 'mes' || term == 'tres') return term;
-
-      // Let's strip 's' first, which is the most common plural.
-      // If the word ends in a consonant + 'es' (like l, d, r, n), removing 'es' might be better.
-      final beforeEs = term.substring(0, term.length - 2);
-      if (beforeEs.isNotEmpty) {
-        final lastChar = beforeEs[beforeEs.length - 1];
-        if ('ldrn'.contains(lastChar)) {
-          return beforeEs; // pedales -> pedal
-        }
-      }
-    }
-
-    // Most common: just remove trailing 's'
-    if (term.endsWith('s')) {
-      if (term == 'cas' ||
-          term == 'dos' ||
-          term == 'mas' ||
-          term == 'las' ||
-          term == 'los' ||
-          term == 'sus') {
-        return term;
-      }
-      return term.substring(0, term.length - 1);
-    }
-
-    return term;
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/row_search.dart';
 import 'seo_center_scope_rail.dart';
 import 'seo_readiness_badge.dart';
 
@@ -91,13 +92,6 @@ class SeoCenterEntityRow {
 
   bool get hasPlanes =>
       appEligibility != null && buildInclusion != null && googleIndex != null;
-
-  bool matches(String query) {
-    final normalized = query.trim().toLowerCase();
-    if (normalized.isEmpty) return true;
-    return title.toLowerCase().contains(normalized) ||
-        (subtitle ?? '').toLowerCase().contains(normalized);
-  }
 }
 
 /// Scope-level header shown above the rows.
@@ -219,10 +213,13 @@ class SeoCenterList extends StatelessWidget {
   /// the actions and the rows.
   final Widget? leading;
 
-  List<SeoCenterEntityRow> get visibleRows => group.rows
-      .where((row) => !onlyAttention || row.needsAttention)
-      .where((row) => row.matches(query))
-      .toList(growable: false);
+  List<SeoCenterEntityRow> get visibleRows {
+    final search = RowSearch(query);
+    return group.rows
+        .where((row) => !onlyAttention || row.needsAttention)
+        .where((row) => search.matches([row.title, row.subtitle]))
+        .toList(growable: false);
+  }
 
   @override
   Widget build(BuildContext context) {

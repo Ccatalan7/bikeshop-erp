@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vinabike_public_core/public_store/models/public_size_guide.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/models/product_tax_treatment.dart';
@@ -1036,17 +1037,11 @@ class _ProductFormPageState extends State<ProductFormPage>
     bool includeInactive = false;
 
     List<ProductBrand> applyFilter() {
-      final query = searchController.text.trim().toLowerCase();
+      final search = RowSearch(searchController.text);
       final filtered = _brands.where((brand) {
         if (!includeInactive && !brand.isActive) return false;
-        if (query.isEmpty) return true;
-        final description = brand.description ?? '';
-        final website = brand.website ?? '';
-        final country = brand.country ?? '';
-        return brand.name.toLowerCase().contains(query) ||
-            description.toLowerCase().contains(query) ||
-            website.toLowerCase().contains(query) ||
-            country.toLowerCase().contains(query);
+        return search.matches(
+            [brand.name, brand.description, brand.website, brand.country]);
       }).toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       return filtered;
@@ -13124,13 +13119,13 @@ class _CategorySearchDialogState extends State<_CategorySearchDialog> {
   }
 
   void _filterCategories() {
-    final query = _searchController.text.toLowerCase();
+    final query = RowSearch(_searchController.text);
     setState(() {
       if (query.isEmpty) {
         _filteredCategories = widget.categories;
       } else {
         _filteredCategories = widget.categories
-            .where((cat) => cat.fullPath.toLowerCase().contains(query))
+            .where((cat) => query.matches([cat.fullPath]))
             .toList();
       }
     });

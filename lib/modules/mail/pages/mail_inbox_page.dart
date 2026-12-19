@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
@@ -1305,7 +1306,7 @@ ${email.content ?? email.summary ?? ''}
   }
 
   List<Email> get _visibleEmails {
-    final query = _searchQuery.toLowerCase();
+    final query = RowSearch(_searchQuery);
     return _manager.emails.where((email) {
       if (_quickFilter == _InboxQuickFilter.unread && email.isRead) {
         return false;
@@ -1317,15 +1318,7 @@ ${email.content ?? email.summary ?? ''}
       if (_manager.isSearchActive) return true;
       if (query.isEmpty) return true;
 
-      final searchable = [
-        email.subject,
-        email.senderName,
-        email.senderEmail,
-        email.fromAddress,
-        email.toAddress,
-        email.summary ?? '',
-      ].join(' ').toLowerCase();
-      return searchable.contains(query);
+      return query.matches(email.searchFields);
     }).toList(growable: false);
   }
 

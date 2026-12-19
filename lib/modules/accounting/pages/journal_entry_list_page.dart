@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/search_widget.dart';
@@ -71,22 +72,14 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
   void _filterEntries() {
     if (!mounted) return;
     setState(() {
+      final search = RowSearch(_searchTerm);
       _filteredEntries = _journalEntries.where((entry) {
-        final matchesSearch = _searchTerm.isEmpty ||
-            entry.entryNumber
-                .toLowerCase()
-                .contains(_searchTerm.toLowerCase()) ||
-            entry.description
-                .toLowerCase()
-                .contains(_searchTerm.toLowerCase()) ||
-            (entry.sourceModule
-                    ?.toLowerCase()
-                    .contains(_searchTerm.toLowerCase()) ??
-                false) ||
-            (entry.sourceReference
-                    ?.toLowerCase()
-                    .contains(_searchTerm.toLowerCase()) ??
-                false);
+        final matchesSearch = search.matches([
+          entry.entryNumber,
+          entry.description,
+          entry.sourceModule,
+          entry.sourceReference,
+        ]);
 
         final matchesType =
             _selectedType == null || entry.type == _selectedType;

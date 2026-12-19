@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
@@ -115,31 +116,22 @@ class _BikeshopClientsListPageState extends State<BikeshopClientsListPage> {
   void _applyFilters() {
     var filtered = _customers;
 
-    // Apply search
-    if (_searchTerm.isNotEmpty) {
-      filtered = filtered.where((customer) {
-        final matchesName =
-            customer.name.toLowerCase().contains(_searchTerm.toLowerCase());
-        final matchesPhone =
-            customer.phone?.toLowerCase().contains(_searchTerm.toLowerCase()) ??
-                false;
-
-        // Also search in bike brands/models
-        final bikes = _customerBikes[customer.id] ?? [];
-        final matchesBike = bikes.any((bike) =>
-            (bike.brand
-                    ?.toLowerCase()
-                    .contains(_searchTerm.toLowerCase()) ??
-                false) ||
-            (bike.model?.toLowerCase().contains(_searchTerm.toLowerCase()) ??
-                false) ||
-            (bike.serialNumber
-                    ?.toLowerCase()
-                    .contains(_searchTerm.toLowerCase()) ??
-                false));
-
-        return matchesName || matchesPhone || matchesBike;
-      }).toList();
+    final search = RowSearch(_searchTerm);
+    if (search.isNotEmpty) {
+      filtered = filtered
+          .where((customer) => search.matches([
+                customer.name,
+                customer.phone,
+                customer.rut,
+                customer.email,
+                for (final bike
+                    in _customerBikes[customer.id] ?? const <Bike>[]) ...[
+                  bike.brand,
+                  bike.model,
+                  bike.serialNumber,
+                ],
+              ]))
+          .toList();
     }
 
     // Apply status filter

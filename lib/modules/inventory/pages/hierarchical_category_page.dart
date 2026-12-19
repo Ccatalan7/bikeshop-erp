@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:excel/excel.dart' as excel_lib;
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/erp_frame.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -392,11 +393,10 @@ class _HierarchicalCategoryPageState extends State<HierarchicalCategoryPage> {
 
   Widget _buildContent() {
     // When searching, search ALL categories globally (don't show products in search)
-    if (_searchTerm.isNotEmpty) {
+    final search = RowSearch(_searchTerm);
+    if (search.isNotEmpty) {
       final filteredCategories = _allCategories
-          .where((cat) =>
-              cat.fullPath.toLowerCase().contains(_searchTerm.toLowerCase()) ||
-              cat.name.toLowerCase().contains(_searchTerm.toLowerCase()))
+          .where((cat) => search.matches([cat.fullPath, cat.name]))
           .toList();
 
       if (filteredCategories.isEmpty) {

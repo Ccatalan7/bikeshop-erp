@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/services/image_service.dart';
 import '../models/website_editor_capability.dart';
 import '../providers/website_edit_mode_provider.dart';
@@ -821,11 +822,11 @@ class _WebsiteMediaPickerDialogState extends State<WebsiteMediaPickerDialog> {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final query = _searchController.text.trim().toLowerCase();
+                final query = RowSearch(_searchController.text);
                 final assets = [
                   for (final asset
                       in snapshot.data ?? const <WebsiteMediaAsset>[])
-                    if (asset.name.toLowerCase().contains(query)) asset,
+                    if (query.matches([asset.name])) asset,
                 ];
                 if (assets.isEmpty) {
                   return _EmptyPicker(

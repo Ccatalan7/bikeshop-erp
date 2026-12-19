@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/database_service.dart';
@@ -10,6 +11,7 @@ import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/coalesced_read.dart';
 import '../models/bikeshop_models.dart';
+import '../utils/job_row_search.dart';
 import '../models/job_stage.dart';
 import '../models/workshop_operation_metrics.dart';
 import 'bike_technical_fact_patch.dart';
@@ -3237,16 +3239,9 @@ class BikeshopService extends ChangeNotifier {
 
       jobs = await _hydrateJobOperationalProjections(jobs);
 
-      if (searchTerm != null && searchTerm.isNotEmpty) {
-        final searchLower = searchTerm.toLowerCase();
-        jobs = jobs.where((job) {
-          final jobNumber = (job.jobNumber ?? '').toLowerCase();
-          final diagnosis = job.diagnosis?.toLowerCase() ?? '';
-          final clientRequest = job.clientRequest?.toLowerCase() ?? '';
-          return jobNumber.contains(searchLower) ||
-              diagnosis.contains(searchLower) ||
-              clientRequest.contains(searchLower);
-        }).toList();
+      final search = RowSearch(searchTerm);
+      if (search.isNotEmpty) {
+        jobs = jobs.where((job) => search.matchesJob(job)).toList();
       }
 
       jobs.sort((a, b) => b.arrivalDate.compareTo(a.arrivalDate));

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../services/wheel_building_service.dart';
@@ -48,15 +49,10 @@ class _WheelRimsPageState extends State<WheelRimsPage> {
   }
 
   void _applyFilters() {
+    final search = RowSearch(_searchQuery);
     _filteredRims = _rims.where((rim) {
-      // Search filter
-      if (_searchQuery.isNotEmpty) {
-        final query = _searchQuery.toLowerCase();
-        if (!rim.name.toLowerCase().contains(query) &&
-            !(rim.manufacturer?.toLowerCase().contains(query) ?? false) &&
-            !(rim.model?.toLowerCase().contains(query) ?? false)) {
-          return false;
-        }
+      if (!search.matches([rim.name, rim.manufacturer, rim.model])) {
+        return false;
       }
 
       // Wheel size filter

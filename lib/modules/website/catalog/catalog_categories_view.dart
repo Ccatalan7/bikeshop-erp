@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_guide.dart'
     show websiteCatalogLandingMinimumItems;
 
-import '../../../shared/services/global_search/global_search_commands.dart'
-    show normalizeCommandText;
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import 'catalog_ui_parts.dart';
 import 'catalog_web_controller.dart';
@@ -94,7 +93,7 @@ class _CatalogCategoriesViewState extends State<CatalogCategoriesView> {
           final side = compact ? 12.0 : 20.0;
           // «camaras» finds «Cámaras»: the keyboard often drops the accent
           // (2026-10-23).
-          final query = normalizeCommandText(_search.text);
+          final query = RowSearch(_search.text);
           final all = widget.controller.categories;
           final rows = [
             for (final category in all)
@@ -105,8 +104,7 @@ class _CatalogCategoriesViewState extends State<CatalogCategoriesView> {
                           0 ||
                       category.visible) &&
                   (query.isEmpty ||
-                      normalizeCommandText(category.fullPath ?? category.name)
-                          .contains(query)))
+                      query.matches([category.fullPath ?? category.name])))
                 category,
           ];
           final visible = all.where((c) => c.visible).toList();

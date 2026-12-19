@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/product_row_search.dart';
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/models/stock_adjustment_origin.dart';
 import '../../../shared/models/product_tax_treatment.dart';
 import '../../../shared/models/product.dart'
@@ -119,27 +121,31 @@ class BulkProductEditService {
     }
 
     if (filters.keyword.trim().isNotEmpty) {
-      final tokens = filters.keyword
-          .toLowerCase()
-          .split(RegExp(r'\s+'))
-          .where((token) => token.trim().isNotEmpty)
-          .map((token) => _stemSearchTerm(_normalizeText(token)))
-          .toList();
-      filtered = filtered.where((product) => _matchesTokens(product, tokens));
+      final search = RowSearch.terms(productSearchTerms(filters.keyword));
+      filtered = filtered.where((product) => search.matches([
+            product.name,
+            product.sku,
+            product.brand,
+            product.model,
+            product.categoryName,
+            product.supplierName,
+            product.barcode,
+            product.manufacturerSku,
+            product.supplierCode,
+            ...product.specifications.values,
+          ]));
     }
 
     if (filters.specQuery.trim().isNotEmpty) {
-      final specTokens = filters.specQuery
-          .toLowerCase()
-          .split(RegExp(r'\s+'))
-          .where((token) => token.trim().isNotEmpty)
-          .map((token) => _stemSearchTerm(_normalizeText(token)))
-          .toList();
+      final search = RowSearch.terms(
+        productSearchTerms(filters.specQuery),
+        wholeNumbers: false,
+      );
       filtered = filtered.where((product) {
         final productId = product.id;
         if (productId == null) return false;
         final searchable = specSearchIndex[productId] ?? '';
-        return specTokens.every(searchable.contains);
+        return search.matches([searchable]);
       });
     }
 
@@ -2101,7 +2107,7 @@ class BulkProductEditService {
   Set<String> _extractMeaningfulTokens(String text) {
     return text
         .split(RegExp(r'\s+'))
-        .map((token) => _stemSearchTerm(token.trim()))
+        .map((token) => stemProductTerm(token.trim()))
         .where((token) => token.isNotEmpty)
         .where((token) => !_isGenericImageToken(token))
         .where((token) => token.length >= 3 || _looksLikeProductCode(token))
@@ -2171,29 +2177,6 @@ class BulkProductEditService {
     return _normalizeText(text).replaceAll(RegExp(r'[^a-z0-9]'), '');
   }
 
-  bool _matchesTokens(Product product, List<String> tokens) {
-    final searchableText = [
-      _normalizeText(product.name),
-      _normalizeText(product.sku),
-      _normalizeText(product.brand ?? ''),
-      _normalizeText(product.model ?? ''),
-      _normalizeText(product.categoryName ?? ''),
-      _normalizeText(product.supplierName ?? ''),
-      _normalizeText(product.barcode ?? ''),
-      _normalizeText(product.manufacturerSku ?? ''),
-      _normalizeText(product.supplierCode ?? ''),
-      _normalizeText(product.specifications.values.join(' ')),
-    ].join(' ');
-
-    return tokens.every((token) {
-      if (RegExp(r'^\d+$').hasMatch(token)) {
-        return RegExp('(?:^|\\s|[^0-9])$token(?:\$|\\s|[^0-9])')
-            .hasMatch(searchableText);
-      }
-      return searchableText.contains(token);
-    });
-  }
-
   String _normalizeText(String text) {
     if (text.isEmpty) return text;
     var normalized = text.toLowerCase();
@@ -2205,30 +2188,6 @@ class BulkProductEditService {
     normalized = normalized.replaceAll(RegExp(r'[ñ]'), 'n');
     normalized = normalized.replaceAll(RegExp(r'[ç]'), 'c');
     return normalized;
-  }
-
-  String _stemSearchTerm(String term) {
-    if (term.length <= 3) return term;
-    if (term.endsWith('es')) {
-      if (term == 'mes' || term == 'tres') return term;
-      final beforeEs = term.substring(0, term.length - 2);
-      if (beforeEs.isNotEmpty) {
-        final lastChar = beforeEs[beforeEs.length - 1];
-        if ('ldrn'.contains(lastChar)) return beforeEs;
-      }
-    }
-    if (term.endsWith('s')) {
-      if (term == 'cas' ||
-          term == 'dos' ||
-          term == 'mas' ||
-          term == 'las' ||
-          term == 'los' ||
-          term == 'sus') {
-        return term;
-      }
-      return term.substring(0, term.length - 1);
-    }
-    return term;
   }
 
   Iterable<List<String>> _chunk(List<String> items, int size) sync* {

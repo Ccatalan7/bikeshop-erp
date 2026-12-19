@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../utils/row_search.dart';
 import '../../utils/browser_omnibox.dart';
 import 'global_search_engine.dart';
 import 'global_search_entry.dart';
@@ -403,10 +404,10 @@ class GlobalSearchController extends ChangeNotifier {
     if (answer.text == now) {
       base = answer.entries;
     } else if (now.startsWith(answer.text) && answer.text.isNotEmpty) {
-      final words = query.freeWords;
+      final search = RowSearch(query.freeWords.join(' '));
       base = <GlobalSearchEntry>[
         for (final entry in answer.entries)
-          if (words.every(entry.haystack.contains)) entry,
+          if (search.matches([entry.haystack])) entry,
       ];
     } else {
       return const <GlobalSearchEntry>[];

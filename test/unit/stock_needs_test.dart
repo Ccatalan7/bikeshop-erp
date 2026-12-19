@@ -3,6 +3,7 @@ import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need_copy.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../support/fake_job_parts_gateway.dart';
 import '../support/fake_stock_needs_service.dart';
@@ -230,8 +231,11 @@ void main() {
   });
 
   test('buscar no distingue tildes y mira también los productos', () {
-    expect(stock.needs!.where((need) => need.matches(stockFold('CÁMARA 27.5'))),
-        hasLength(1));
-    expect(need('camara:27.5:auto').matches(stockFold('Cámara Dos')), isTrue);
+    final search = RowSearch('CÁMARA 27.5');
+    expect(stock.needs!.where((need) => need.matches(search)), hasLength(1));
+    final group = need('camara:27.5:auto');
+    expect(group.matches(RowSearch('Cámara Dos')), isTrue);
+    expect(group.matches(RowSearch('dos VALVULA 27.5')), isTrue);
+    expect(group.matches(RowSearch('dos VALVULA ausente')), isFalse);
   });
 }

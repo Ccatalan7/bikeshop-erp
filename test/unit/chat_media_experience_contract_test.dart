@@ -35,7 +35,7 @@ void main() {
     test('no chat image is drawn straight from a network URL any more', () {
       final rendering = window.substring(
         window.indexOf('Widget _buildMediaTile('),
-        window.indexOf('Widget _buildImageLoadingMessage()'),
+        window.indexOf('Widget _buildImageUnavailableMessage('),
       );
       expect(rendering, isNot(contains('Image.network(')));
       expect(rendering, contains('ChatMediaThumbnail('));

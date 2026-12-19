@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/services/spreadsheet_file_handoff_service.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../storage/models/app_stored_file.dart';
@@ -46,10 +47,10 @@ class _SpreadsheetDashboardPageState extends State<SpreadsheetDashboardPage> {
   }
 
   List<SpreadsheetModel> get _visibleSheets {
-    final normalized = _query.trim().toLowerCase();
+    final normalized = RowSearch(_query);
     if (normalized.isEmpty) return List.unmodifiable(_store.spreadsheets);
     return _store.spreadsheets
-        .where((sheet) => sheet.name.toLowerCase().contains(normalized))
+        .where((sheet) => normalized.matches([sheet.name]))
         .toList(growable: false);
   }
 

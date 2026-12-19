@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/services/tenant_service.dart';
@@ -159,11 +160,10 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
                 }
 
                 final brands = snapshot.data ?? [];
-                final filteredBrands = brands.where((brand) {
-                  if (_searchController.text.isEmpty) return true;
-                  final query = _searchController.text.toLowerCase();
-                  return brand.name.toLowerCase().contains(query);
-                }).toList();
+                final search = RowSearch(_searchController.text);
+                final filteredBrands = brands
+                    .where((brand) => search.matches([brand.name]))
+                    .toList();
 
                 if (filteredBrands.isEmpty) {
                   return Center(

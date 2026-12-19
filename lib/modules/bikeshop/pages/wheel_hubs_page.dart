@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../services/wheel_building_service.dart';
@@ -48,15 +49,10 @@ class _WheelHubsPageState extends State<WheelHubsPage> {
   }
 
   void _applyFilters() {
+    final search = RowSearch(_searchQuery);
     _filteredHubs = _hubs.where((hub) {
-      // Search filter
-      if (_searchQuery.isNotEmpty) {
-        final query = _searchQuery.toLowerCase();
-        if (!hub.name.toLowerCase().contains(query) &&
-            !(hub.manufacturer?.toLowerCase().contains(query) ?? false) &&
-            !(hub.model?.toLowerCase().contains(query) ?? false)) {
-          return false;
-        }
+      if (!search.matches([hub.name, hub.manufacturer, hub.model])) {
+        return false;
       }
 
       // Hub type filter

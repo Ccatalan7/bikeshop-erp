@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../config/bike_sheet_options.dart';
 import '../config/brake_canonical_data.dart';
@@ -2970,14 +2971,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       key: _brandFieldKey,
       initialValue: TextEditingValue(text: _selectedBrand?.name ?? ''),
       optionsBuilder: (TextEditingValue textEditingValue) {
-        if (textEditingValue.text == '') {
-          return const Iterable<BikeBrand>.empty();
-        }
-        return _brands.where((BikeBrand option) {
-          return option.name
-              .toLowerCase()
-              .contains(textEditingValue.text.toLowerCase());
-        });
+        final search = RowSearch(textEditingValue.text);
+        if (search.isEmpty) return const Iterable<BikeBrand>.empty();
+        return _brands.where((option) => search.matches([option.name]));
       },
       displayStringForOption: (BikeBrand option) => option.name,
       onSelected: (BikeBrand selection) async {
@@ -3066,14 +3062,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       key: _modelFieldKey,
       initialValue: TextEditingValue(text: _selectedModel?.name ?? ''),
       optionsBuilder: (TextEditingValue textEditingValue) {
-        if (textEditingValue.text == '') {
-          return const Iterable<BikeModel>.empty();
-        }
-        return _models.where((BikeModel option) {
-          return option.name
-              .toLowerCase()
-              .contains(textEditingValue.text.toLowerCase());
-        });
+        final search = RowSearch(textEditingValue.text);
+        if (search.isEmpty) return const Iterable<BikeModel>.empty();
+        return _models.where((option) => search.matches([option.name]));
       },
       displayStringForOption: (BikeModel option) => option.name,
       onSelected: (BikeModel selection) {
@@ -3331,11 +3322,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         if (textEditingValue.text.isEmpty) {
           return kBikeFrameSizeOptions;
         }
-        return kBikeFrameSizeOptions.where((String option) {
-          return option
-              .toLowerCase()
-              .contains(textEditingValue.text.toLowerCase());
-        });
+        final search = RowSearch(textEditingValue.text);
+        return kBikeFrameSizeOptions
+            .where((option) => search.matches([option]));
       },
       onSelected: (String selection) {
         _frameSizeController.text = selection;

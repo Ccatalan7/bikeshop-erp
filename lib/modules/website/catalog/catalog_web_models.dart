@@ -395,14 +395,14 @@ class CatalogWebItem {
   }
 
   /// Text the list search matches: names, SKU, GTIN, brand and category.
-  String get searchText => [
+  List<String?> get searchFields => [
         name,
         websiteName ?? '',
         sku,
         gtin ?? '',
         brand ?? '',
         categoryName ?? '',
-      ].join(' ').toLowerCase();
+      ];
 }
 
 /// One category of «Categorías», counted over the catalog rows of the same

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/database_service.dart';
 import '../models/journal_entry.dart';
@@ -281,16 +282,15 @@ class JournalEntryService extends ChangeNotifier {
   }
 
   List<JournalEntry> searchEntries(String query) {
-    if (query.isEmpty) return _journalEntries;
-
-    final lowerQuery = query.toLowerCase();
+    final search = RowSearch(query);
+    if (search.isEmpty) return _journalEntries;
     return _journalEntries
-        .where((entry) =>
-            entry.entryNumber.toLowerCase().contains(lowerQuery) ||
-            entry.description.toLowerCase().contains(lowerQuery) ||
-            (entry.sourceModule?.toLowerCase().contains(lowerQuery) ?? false) ||
-            (entry.sourceReference?.toLowerCase().contains(lowerQuery) ??
-                false))
+        .where((entry) => search.matches([
+              entry.entryNumber,
+              entry.description,
+              entry.sourceModule,
+              entry.sourceReference,
+            ]))
         .toList();
   }
 

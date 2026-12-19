@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/user_management_navigation.dart';
@@ -352,7 +353,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     _IdentityAudience audience,
   ) {
     final items = _itemsForAudience(audience);
-    final query = _searchController.text.trim().toLowerCase();
+    final query = RowSearch(_searchController.text);
     if (query.isEmpty || audience == _IdentityAudience.customers) {
       return items;
     }
@@ -360,14 +361,13 @@ class _UserManagementPageState extends State<UserManagementPage> {
       final employee = audience == _IdentityAudience.invitations
           ? _employeeAccessById(_invitationEmployeeId(item))
           : _employeeStateForStaff(item);
-      final searchable = <String>[
+      return query.matches([
         item['displayName']?.toString() ?? '',
         item['email']?.toString() ?? '',
         _roleLabel(item['role']),
         employee?.employeeName ?? '',
         employee?.email ?? '',
-      ].join(' ').toLowerCase();
-      return searchable.contains(query);
+      ]);
     }).toList(growable: false);
   }
 

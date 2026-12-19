@@ -11,6 +11,7 @@ import '../../../shared/widgets/vb_searchable_select.dart';
 import '../../../shared/widgets/vb_segmented.dart';
 import 'task_form_dialog.dart';
 import 'package:go_router/go_router.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 /// Parent-owned compact task browsing context.
 ///
@@ -224,6 +225,7 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
         }).toList();
 
         // Filter tasks
+        final search = RowSearch(_searchQuery);
         final filteredTasks = allTasks.where((task) {
           if (_statusFilter != null && task.status != _statusFilter) {
             return false;
@@ -231,13 +233,8 @@ class _PegasTasksWidgetState extends State<PegasTasksWidget> {
           if (_priorityFilter != null && task.priority != _priorityFilter) {
             return false;
           }
-          if (_searchQuery.isNotEmpty) {
-            final q = _searchQuery.toLowerCase();
-            return task.title.toLowerCase().contains(q) ||
-                (task.description?.toLowerCase().contains(q) ?? false) ||
-                (task.linkedJobNumber?.toLowerCase().contains(q) ?? false);
-          }
-          return true;
+          return search
+              .matches([task.title, task.description, task.linkedJobNumber]);
         }).toList();
 
         // Count stats

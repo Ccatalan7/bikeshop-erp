@@ -2857,6 +2857,30 @@ esa tarde; falta un día hábil.
 
 ### Cerrado
 
+- 2026-12-19 · **Buscar exigía la tilde y la frase seguida (R-141).** Cada lista
+  comparaba la frase completa contra cada dato (226 comparaciones sueltas en `lib/`):
+  «jose» no encontraba a «José» y «jose oxford» no encontraba nada, con 181 de 692
+  trabajos de alguien con tilde. En la base era peor: sin el catálogo cargado —en un
+  teléfono, casi siempre— se le pedía `ilike '%pinon%'` en siete columnas, y de 47
+  piñones volvían 2, de 34 hidráulicos 2 y de 27 puños ninguno. Como algo volvía, la
+  pantalla lo mostraba como si fuera todo. → una sola regla, `RowSearch`
+  (`lib/shared/utils/row_search.dart`): palabras sueltas en cualquier dato de la fila,
+  sin tildes; un código de cuatro dígitos o más, también sin separadores; con menos es
+  una medida y «24» no encuentra un 29x2.4. Lo que busca la base lleva el mismo patrón
+  (`RowSearch.patterns`, `DatabaseService.searchRows`) sobre `search_text`, el texto
+  plegado de la fila (migración `20261219110000`): una consulta donde clientes hacía
+  tres, 44 ms en 1.900 productos. La guardia `row_search_contract_test.dart` no deja
+  crecer las comparaciones sueltas (quedan 50, clasificadas por archivo);
+  `tool/benchmark_row_search.dart` mide 4 ms en 3.000 filas. Siguen con `ilike` las
+  ramas sin llamada de bicicletas, paquetes y categorías, la identidad de una marca y la
+  enciclopedia de bicicletas (4 filas).
+- 2026-12-19 · **Los avisos tapaban los botones de abajo (R-140).** El de versión nueva
+  flotaba sobre «Editar borrador» de Nóminas en Android, y el de conexión igual. →
+  `WorkspacePromptScaffold`: en una pantalla táctil la página termina donde empieza el
+  aviso; en el computador flota, porque un corte de internet no puede mover la tabla
+  debajo del mouse. Trampa: un `bottomNavigationBar`, aunque esté vacío, le quita a todas
+  las páginas la zona de gestos y deja una franja sin pintar; por eso el armazón se la
+  devuelve cuando no hay avisos. Falta verlo en un Android real con una versión pendiente.
 - 2026-12-18 · **Un cambio subía sin su registro de versión y frenaba la siguiente
   (R-131).** Cuatro veces (2026-10-29, 2026-12-06, 2026-12-08 y 2026-12-18, esta con
   tres commits: dos scripts de `scripts/db/` y dos comentarios de `lib/`). Lo encontraba
@@ -3876,15 +3900,6 @@ esa tarde; falta un día hábil.
 - 2026-12-04 · Siete tareas recalculaban todo cada minuto → una sola pasada.
 - 2026-12-04 · Las listas del ERP sondeaban con reloj → escuchan el aviso de
   la base (1.0.72).
-
-**R-140 · El aviso de versión nueva tapa la barra de abajo en Android (2026-12-19).**
-Se vio en una captura del dueño: en Nóminas, «Versión 1.0.141 · Instalar» queda encima
-de «Editar borrador». `AndroidUpdatePrompt` va en el `Stack` de `main.dart`, a 12 puntos
-del borde, por encima de cualquier página: pasa en toda pantalla con acciones abajo.
-- **Arreglo:** que el aviso ocupe su lugar en el armazón y la página termine donde él
-  empieza, en vez de flotar. Con el teclado abierto no se muestra. Misma revisión para
-  `IncomingSharePrompt` y `ConnectionStatusPrompt`, que viven en el mismo `Stack`.
-- Abierto: hay que verlo en un teléfono Android con actualización pendiente.
 
 ## 5. La revisión periódica
 

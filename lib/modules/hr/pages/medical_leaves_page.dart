@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../models/hr_models.dart';
 import '../services/hr_service.dart';
 import '../../../shared/widgets/main_layout.dart';
@@ -115,18 +116,17 @@ class _MedicalLeavesPageState extends State<MedicalLeavesPage> {
                           .where((l) => l.employeeId == _filterEmployeeId)
                           .toList();
                     }
-                    if (_searchController.text.isNotEmpty) {
-                      final query = _searchController.text.toLowerCase();
-                      leaves = leaves.where((l) {
-                        final employee = employees.firstWhere(
-                          (e) => e.id == l.employeeId,
-                          orElse: () => employees.first,
-                        );
-                        return employee.fullName
-                                .toLowerCase()
-                                .contains(query) ||
-                            l.diagnosis?.toLowerCase().contains(query) == true;
-                      }).toList();
+                    final search = RowSearch(_searchController.text);
+                    if (search.isNotEmpty) {
+                      final names = {
+                        for (final employee in employees)
+                          employee.id: employee.fullName,
+                      };
+                      leaves = leaves
+                          .where((leave) => search.matches(
+                                [names[leave.employeeId], leave.diagnosis],
+                              ))
+                          .toList();
                     }
 
                     if (leaves.isEmpty) {

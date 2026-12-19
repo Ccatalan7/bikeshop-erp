@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/utils/row_search.dart';
 import '../models/app_stored_file.dart';
 
 class PayrollAdvanceReceiptValidation {
@@ -177,15 +178,8 @@ class AppFileStorageService {
         .eq('tenant_id', tenantId)
         .isFilter('deleted_at', null);
 
-    final trimmedQuery = query?.trim();
-    if (trimmedQuery != null && trimmedQuery.isNotEmpty) {
-      final safeQuery = trimmedQuery.replaceAll(',', ' ').replaceAll('%', '');
-      request = request.or(
-        'file_name.ilike.%$safeQuery%,'
-        'context_title.ilike.%$safeQuery%,'
-        'context_subtitle.ilike.%$safeQuery%,'
-        'source_provider.ilike.%$safeQuery%',
-      );
+    for (final pattern in RowSearch(query).patterns) {
+      request = request.matchRegex('search_text', pattern);
     }
 
     if (sourceType != null && sourceType != 'all') {

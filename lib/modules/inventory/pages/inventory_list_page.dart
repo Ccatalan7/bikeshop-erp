@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/search_widget.dart';
@@ -88,15 +89,10 @@ class _InventoryListPageState extends State<InventoryListPage> {
   void _applyFilters() {
     List<Product> filtered = _products;
 
-    if (_searchTerm.isNotEmpty) {
+    final search = RowSearch(_searchTerm);
+    if (search.isNotEmpty) {
       filtered = filtered
-          .where((product) =>
-              product.name.toLowerCase().contains(_searchTerm.toLowerCase()) ||
-              product.sku.toLowerCase().contains(_searchTerm.toLowerCase()) ||
-              (product.brand
-                      ?.toLowerCase()
-                      .contains(_searchTerm.toLowerCase()) ??
-                  false))
+          .where((p) => search.matches([p.name, p.sku, p.brand]))
           .toList();
     }
 

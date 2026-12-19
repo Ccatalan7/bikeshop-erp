@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/models/erp_employee_directory_entry.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/erp_employee_directory_service.dart';
@@ -378,10 +379,9 @@ class _NewChatDialogState extends State<NewChatDialog> {
 
   Widget _buildList(List<ChatCandidate> source, Function(ChatCandidate) onTap,
       {CandidateType? type}) {
+    final query = RowSearch(_searchQuery);
     final filtered = source.where((c) {
-      if (_searchQuery.isEmpty) return true;
-      return c.displayName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          c.subtitle.toLowerCase().contains(_searchQuery.toLowerCase());
+      return query.matches([c.displayName, c.subtitle]);
     }).toList();
 
     if (filtered.isEmpty) {
@@ -426,9 +426,9 @@ class _NewChatDialogState extends State<NewChatDialog> {
   Widget _buildGroupList() {
     // Filter out users who can't chat
     final eligible = _internalCandidates.where((c) => c.canChat).toList();
+    final query = RowSearch(_searchQuery);
     final filtered = eligible.where((c) {
-      if (_searchQuery.isEmpty) return true;
-      return c.displayName.toLowerCase().contains(_searchQuery.toLowerCase());
+      return query.matches([c.displayName]);
     }).toList();
 
     return Column(

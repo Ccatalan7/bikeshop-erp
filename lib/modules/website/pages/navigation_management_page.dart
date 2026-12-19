@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:vinabike_public_core/modules/website/models/website_menu_icons.dart';
+import '../../../shared/utils/row_search.dart';
 import '../../../public_store/widgets/website_menu_icon_view.dart';
 import '../models/website_editor_capability.dart';
 import '../services/website_service.dart';
@@ -377,7 +378,7 @@ class _NavigationManagementPageState extends State<NavigationManagementPage> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             final theme = Theme.of(context);
-            final needle = _fold(filter);
+            final needle = RowSearch(filter);
             final rows = <Widget>[
               if (needle.isEmpty)
                 WebsiteEditorRow(
@@ -390,7 +391,7 @@ class _NavigationManagementPageState extends State<NavigationManagementPage> {
               if (depth + 1 > deepest) return;
               for (final node in nodes) {
                 if (excluded.contains(node.id)) continue;
-                if (needle.isEmpty || _fold(node.label).contains(needle)) {
+                if (needle.matches([node.label])) {
                   rows.add(
                     WebsiteEditorRow(
                       key: ValueKey<String>(
@@ -468,16 +469,6 @@ class _NavigationManagementPageState extends State<NavigationManagementPage> {
   static int _heightOf(WebsiteNavigation node) => node.children.isEmpty
       ? 0
       : 1 + node.children.map(_heightOf).reduce((a, b) => a > b ? a : b);
-
-  /// Lower case without accents, for the move dialog's search.
-  static String _fold(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp('[áà]'), 'a')
-      .replaceAll(RegExp('[éè]'), 'e')
-      .replaceAll(RegExp('[íì]'), 'i')
-      .replaceAll(RegExp('[óò]'), 'o')
-      .replaceAll(RegExp('[úùü]'), 'u')
-      .trim();
 
   Future<void> _toggleLinkVisibility(WebsiteNavigation link) async {
     try {

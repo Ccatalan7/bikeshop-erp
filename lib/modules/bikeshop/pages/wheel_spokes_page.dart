@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../services/wheel_building_service.dart';
@@ -48,15 +49,10 @@ class _WheelSpokesPageState extends State<WheelSpokesPage> {
   }
 
   void _applyFilters() {
+    final search = RowSearch(_searchQuery);
     _filteredSpokes = _spokes.where((spoke) {
-      // Search filter
-      if (_searchQuery.isNotEmpty) {
-        final query = _searchQuery.toLowerCase();
-        if (!spoke.name.toLowerCase().contains(query) &&
-            !(spoke.manufacturer?.toLowerCase().contains(query) ?? false) &&
-            !(spoke.model?.toLowerCase().contains(query) ?? false)) {
-          return false;
-        }
+      if (!search.matches([spoke.name, spoke.manufacturer, spoke.model])) {
+        return false;
       }
 
       // Length filter

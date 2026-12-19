@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey, rootBundle;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import '../utils/row_search.dart';
 import '../utils/browser_passkey_policy.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
@@ -4269,7 +4270,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     if (!_showAddressSuggestions) return const [];
 
     final query = _addressSuggestionQuery;
-    final normalizedQuery = query.toLowerCase();
+    final historySearch = RowSearch(query);
     final suggestions = <_BrowserAddressSuggestion>[];
     final seen = <String>{};
 
@@ -4295,9 +4296,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     }
 
     final historyMatches = _historyEntries.where((entry) {
-      return entry.title.toLowerCase().contains(normalizedQuery) ||
-          entry.host.toLowerCase().contains(normalizedQuery) ||
-          entry.url.toLowerCase().contains(normalizedQuery);
+      return historySearch.matches([entry.title, entry.host, entry.url]);
     });
 
     for (final entry in historyMatches.take(4)) {

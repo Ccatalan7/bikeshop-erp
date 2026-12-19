@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 /// Lo que no puede faltar, como lo leyó la base (`stock_needs_v1`).
 @immutable
@@ -164,12 +165,12 @@ class StockNeed {
 
   double get incoming => onSite + coming;
 
-  bool matches(String folded) =>
-      folded.isEmpty ||
-      stockFold(label).contains(folded) ||
-      products.any((product) =>
-          stockFold(product.name).contains(folded) ||
-          stockFold(product.sku ?? '').contains(folded));
+  bool matches(RowSearch search) =>
+      search.isEmpty ||
+      search.matches([
+        label,
+        for (final product in products) ...[product.name, product.sku],
+      ]);
 
   StockNeed copyWith(
           {StockSeen? seen, DateTime? seenAt, StockNeedState? state}) =>
@@ -396,18 +397,6 @@ class StockNeedProduct {
       supplier: raw['supplier']?.toString(),
     );
   }
-}
-
-/// Para buscar: minúsculas y sin tildes, como lo escribe cualquiera.
-String stockFold(String text) {
-  const from = 'áéíóúüñ';
-  const to = 'aeiouun';
-  final buffer = StringBuffer();
-  for (final char in text.toLowerCase().split('')) {
-    final index = from.indexOf(char);
-    buffer.write(index < 0 ? char : to[index]);
-  }
-  return buffer.toString().trim();
 }
 
 /// Varios nombres del catálogo traen un salto de línea adentro.

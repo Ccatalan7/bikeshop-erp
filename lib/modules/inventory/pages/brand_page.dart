@@ -8,7 +8,7 @@ import '../../../shared/services/return_navigation.dart';
 import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/services/workspace_manager.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
-import '../../../shared/utils/bike_finder_search.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/global_search/received_attachment_preview.dart';
@@ -450,18 +450,11 @@ class _BrandPageState extends State<BrandPage>
     ];
     // Sin tildes y por palabras: «neumatico 29» encuentra «Neumático Maxxis
     // Ardent 29x2.40».
-    final words = normalizeBikeFinderSearch(_productQuery)
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
+    final search = RowSearch(_productQuery);
+    if (search.isEmpty) return rows;
+    return rows
+        .where((product) => search.matches([product.name, product.sku]))
         .toList();
-    if (words.isEmpty) return rows;
-    return [
-      for (final product in rows)
-        if (words.every(
-            normalizeBikeFinderSearch('${product.name} ${product.sku ?? ''}')
-                .contains))
-          product,
-    ];
   }
 
   int _countFor(BrandPageData data, BrandProductFilter filter) =>

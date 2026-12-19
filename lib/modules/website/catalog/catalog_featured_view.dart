@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../widgets/premium_product_card.dart';
@@ -98,14 +99,14 @@ class _CatalogFeaturedViewState extends State<CatalogFeaturedView> {
               .where((item) => item.state == CatalogItemState.selling)
               .toList();
           final suggestions = _suggestions;
-          final query = _search.text.trim().toLowerCase();
+          final query = RowSearch(_search.text);
           final candidates = query.isEmpty
               ? const <CatalogWebItem>[]
               : [
                   for (final item in _c.goods)
                     if (item.state == CatalogItemState.selling &&
                         !_c.featuredIds.contains(item.id) &&
-                        item.searchText.contains(query))
+                        query.matches(item.searchFields))
                       item,
                 ].take(8).toList();
 

@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 // Conditional import for web-only features
 // import 'dart:html' as html; // Removed - causes issues on native platforms
 import 'package:file_picker/file_picker.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -166,13 +167,15 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   List<Invoice> _getFilteredAndSortedInvoices(List<Invoice> invoices) {
     List<Invoice> filtered = List.from(invoices);
 
-    if (_searchTerm.isNotEmpty) {
-      final term = _searchTerm.toLowerCase();
-      filtered = filtered.where((invoice) {
-        return invoice.invoiceNumber.toLowerCase().contains(term) ||
-            (invoice.customerName?.toLowerCase().contains(term) ?? false) ||
-            (invoice.customerRut?.toLowerCase().contains(term) ?? false);
-      }).toList();
+    final search = RowSearch(_searchTerm);
+    if (search.isNotEmpty) {
+      filtered = filtered
+          .where((invoice) => search.matches([
+                invoice.invoiceNumber,
+                invoice.customerName,
+                invoice.customerRut,
+              ]))
+          .toList();
     }
 
     if (_filterStatus != null) {

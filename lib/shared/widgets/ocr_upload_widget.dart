@@ -20,6 +20,7 @@ import 'package:http/http.dart' as http;
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:uuid/uuid.dart';
 
+import '../utils/row_search.dart';
 import '../services/ocr_service.dart';
 import '../services/ocr_file_handoff_service.dart';
 import '../services/ocr_product_resolution_policy.dart';
@@ -2290,12 +2291,13 @@ class OCRUploadWidgetState extends State<OCRUploadWidget> {
                       prefixIcon: Icon(Icons.search),
                     ),
                     onChanged: (value) => updateDialog(() {
-                      final query = _normalizeSimilarityText(value);
+                      final query = RowSearch(value);
                       filteredSuppliers = allSuppliers
-                          .where((supplier) =>
-                              _supplierSearchText(supplier).contains(query) ||
-                              _normalizeSimilarityText(supplier.rut ?? '')
-                                  .contains(query))
+                          .where((supplier) => query.matches([
+                                ...supplier.identityNames,
+                                supplier.rut,
+                                supplier.phone,
+                              ]))
                           .toList();
                     }),
                   ),

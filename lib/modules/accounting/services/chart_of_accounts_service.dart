@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/database_service.dart';
 import '../data/standard_chart_of_accounts.dart';
@@ -118,16 +119,12 @@ class ChartOfAccountsService extends ChangeNotifier {
   }
 
   List<Account> searchAccounts(String query) {
-    if (query.isEmpty) return List.unmodifiable(_accounts);
-
-    final lowerQuery = query.toLowerCase();
-    return _accounts.where((account) {
-      final matchesCode = account.code.toLowerCase().contains(lowerQuery);
-      final matchesName = account.name.toLowerCase().contains(lowerQuery);
-      final matchesDescription =
-          account.description?.toLowerCase().contains(lowerQuery) ?? false;
-      return matchesCode || matchesName || matchesDescription;
-    }).toList(growable: false);
+    final search = RowSearch(query);
+    if (search.isEmpty) return List.unmodifiable(_accounts);
+    return _accounts
+        .where((account) =>
+            search.matches([account.code, account.name, account.description]))
+        .toList(growable: false);
   }
 
   Future<Account> addAccount(Account account) async {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/return_navigation.dart';
@@ -2549,11 +2550,11 @@ class _RelationPickerSheetState extends State<_RelationPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final needle = _query.trim().toLowerCase();
-    final matches = needle.isEmpty
+    final search = RowSearch(_query);
+    final matches = search.isEmpty
         ? widget.kinds
         : widget.kinds
-            .where((kind) => kind.label.toLowerCase().contains(needle))
+            .where((kind) => search.matches([kind.label]))
             .toList(growable: false);
     return SafeArea(
       top: false,

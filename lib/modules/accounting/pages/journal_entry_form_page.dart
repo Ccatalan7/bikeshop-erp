@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/utils/chilean_utils.dart';
@@ -582,23 +583,10 @@ class _AccountField extends StatelessWidget {
 
   static String _label(Account account) => '${account.code} · ${account.name}';
 
-  static String _plain(String text) {
-    const from = 'áéíóúüñ';
-    const to = 'aeiouun';
-    var plain = text.toLowerCase();
-    for (var i = 0; i < from.length; i++) {
-      plain = plain.replaceAll(from[i], to[i]);
-    }
-    return plain;
-  }
-
   Iterable<Account> _matches(String typed) {
-    final words =
-        _plain(typed).split(RegExp(r'[\s·]+')).where((word) => word.isNotEmpty);
-    return accounts.where((account) {
-      final text = _plain(_label(account));
-      return words.every(text.contains);
-    });
+    final search = RowSearch(typed.replaceAll('·', ' '));
+    return accounts
+        .where((account) => search.matches([account.code, account.name]));
   }
 
   @override

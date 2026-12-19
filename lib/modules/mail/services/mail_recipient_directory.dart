@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/utils/row_search.dart';
+
 /// La libreta del campo «Para» del correo integrado.
 ///
 /// El dueño (2026-11-16): «la lista de correos como de destinatarios posibles
@@ -112,15 +114,7 @@ List<MailRecipient> parseMailRecipients(Object? raw) {
 }
 
 /// Minúsculas y sin tildes, como buscan los demás buscadores del ERP.
-String foldMailSearch(String value) => value
-    .toLowerCase()
-    .replaceAll('á', 'a')
-    .replaceAll('é', 'e')
-    .replaceAll('í', 'i')
-    .replaceAll('ó', 'o')
-    .replaceAll('ú', 'u')
-    .replaceAll('ü', 'u')
-    .replaceAll('ñ', 'n');
+String foldMailSearch(String value) => foldSearchText(value);
 
 final _wordSplit = RegExp(r'[^a-z0-9]+');
 

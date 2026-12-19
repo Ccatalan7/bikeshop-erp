@@ -241,6 +241,9 @@ class Email {
 
   int get attachmentCount => attachments.length;
 
+  List<String?> get searchFields =>
+      [subject, senderName, senderEmail, fromAddress, toAddress, summary];
+
   /// Get sender display name (extract from "Name <email>" format)
   String get senderName {
     final match = RegExp(r'^"?([^"<]+)"?\s*<').firstMatch(fromAddress);

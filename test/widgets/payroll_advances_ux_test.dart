@@ -169,7 +169,7 @@ void main() {
       for (var index = 1; index <= 8; index++)
         <String, dynamic>{
           'id': 'worker-$index',
-          'first_name': 'Trabajador',
+          'first_name': index == 7 ? 'Técnico' : 'Trabajador',
           'last_name': '$index',
           'rut': '11.111.111-$index',
           'status': 'active',
@@ -217,6 +217,16 @@ void main() {
     );
     expect(
       find.text('Trabajador 1 · 11.111.111-1').hitTestable(),
+      findsNothing,
+    );
+    await tester.enterText(searchField, '111111117 tecnico');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Técnico 7 · 11.111.111-7').hitTestable(),
+      findsWidgets,
+    );
+    expect(
+      find.text('Trabajador 8 · 11.111.111-8').hitTestable(),
       findsNothing,
     );
     expect(tester.takeException(), isNull);

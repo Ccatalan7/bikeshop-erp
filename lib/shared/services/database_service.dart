@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../utils/row_search.dart';
 import 'query_performance_service.dart';
 import 'tenant_service.dart';
 
@@ -652,64 +653,39 @@ class DatabaseService extends ChangeNotifier {
     }
   }
 
-  Future<List<Map<String, dynamic>>> searchRecordsMultiToken(
+  /// Las filas que contestan [search], sin tildes y por palabras sueltas: la
+  /// misma regla con que [RowSearch] busca en lo que ya está cargado.
+  ///
+  /// Para las tablas con `search_text` (`products`, `customers`, `app_files`;
+  /// migración 20261219110000).
+  Future<List<Map<String, dynamic>>> searchRows(
     String table,
-    List<String> columns,
-    List<String> searchTerms, {
+    RowSearch search, {
+    required String orderBy,
     int limit = 50,
     String? selectColumns,
-    String? where,
+    Map<String, Object> equals = const {},
   }) async {
-    if (searchTerms.isEmpty || columns.isEmpty) return [];
+    if (search.isEmpty) return [];
 
     final stopwatch = Stopwatch()..start();
     try {
       dynamic query = selectColumns == null
           ? _client.from(table).select()
           : _client.from(table).select(selectColumns);
-
-      if (where != null && where.contains('=')) {
-        final parts = where.split('=');
-        final field = parts[0].trim();
-        final rawValue = parts.sublist(1).join('=').trim();
-        final dynamic value = int.tryParse(rawValue) ??
-            double.tryParse(rawValue) ??
-            (rawValue == 'true'
-                ? true
-                : rawValue == 'false'
-                    ? false
-                    : rawValue);
-        query = query.eq(field, value);
+      query = _scopedRead(query, table, await _tenantIdForRead(table));
+      for (final MapEntry(:key, :value) in equals.entries) {
+        query = query.eq(key, value);
       }
-
-      var hasAppliedFilter = false;
-
-      // For every search token, it MUST be present in AT LEAST ONE of the columns
-      for (final term in searchTerms) {
-        final normalizedTerm = term
-            .trim()
-            .replaceAll(RegExp(r'[,()]'), ' ')
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .trim();
-        if (normalizedTerm.isEmpty) continue;
-
-        final safeTerm =
-            normalizedTerm.replaceAll('%', '\\%').replaceAll('_', '\\_');
-        // e.g. "name.ilike.%term%,sku.ilike.%term%"
-        final orFilter =
-            columns.map((col) => '$col.ilike.%$safeTerm%').join(',');
-        query = query.or(orFilter);
-        hasAppliedFilter = true;
+      for (final pattern in search.patterns) {
+        query = query.matchRegex('search_text', pattern);
       }
-
-      if (!hasAppliedFilter) return [];
-
-      final data = await query.limit(limit);
+      final data = await query.order(orderBy, ascending: true).limit(limit);
       final rows = List<Map<String, dynamic>>.from(data);
       stopwatch.stop();
       _recordReadMetric(
         label: table,
-        operation: 'search_multi',
+        operation: 'search_rows',
         rowCount: rows.length,
         data: rows,
         durationMs: stopwatch.elapsedMilliseconds,
@@ -717,7 +693,7 @@ class DatabaseService extends ChangeNotifier {
       return rows;
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('searchRecordsMultiToken error: $e');
+        debugPrint('searchRows error: $e');
       }
       rethrow;
     }

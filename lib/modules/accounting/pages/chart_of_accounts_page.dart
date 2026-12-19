@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -62,15 +63,14 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
   }
 
   Map<AccountType, List<Account>> _getFilteredAccounts() {
-    if (_searchTerm.isEmpty) return _chartOfAccounts;
+    final search = RowSearch(_searchTerm);
+    if (search.isEmpty) return _chartOfAccounts;
 
     final filtered = <AccountType, List<Account>>{};
 
     for (final entry in _chartOfAccounts.entries) {
       final filteredAccounts = entry.value
-          .where((account) =>
-              account.code.toLowerCase().contains(_searchTerm.toLowerCase()) ||
-              account.name.toLowerCase().contains(_searchTerm.toLowerCase()))
+          .where((account) => search.matches([account.code, account.name]))
           .toList();
 
       if (filteredAccounts.isNotEmpty) {

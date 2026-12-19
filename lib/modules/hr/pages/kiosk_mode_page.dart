@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import 'dart:async';
 
 import '../models/hr_models.dart';
@@ -249,13 +250,11 @@ class _KioskModePageState extends State<KioskModePage> {
   }
 
   List<Employee> get _filteredEmployees {
-    if (_searchQuery.isEmpty) return _employees;
-
-    final query = _searchQuery.toLowerCase();
-    return _employees.where((emp) {
-      return emp.fullName.toLowerCase().contains(query) ||
-          emp.jobTitle.toLowerCase().contains(query);
-    }).toList();
+    final search = RowSearch(_searchQuery);
+    if (search.isEmpty) return _employees;
+    return _employees
+        .where((emp) => search.matches([emp.fullName, emp.jobTitle]))
+        .toList();
   }
 
   void _handleClose() {

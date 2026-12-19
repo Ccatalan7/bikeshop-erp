@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
@@ -227,10 +228,10 @@ class WebsiteMediaService {
       }
     }
 
-    final normalizedQuery = query.trim().toLowerCase();
+    final normalizedQuery = RowSearch(query);
     if (normalizedQuery.isNotEmpty) {
       assets.removeWhere(
-        (asset) => !asset.name.toLowerCase().contains(normalizedQuery),
+        (asset) => !normalizedQuery.matches([asset.name]),
       );
     }
     assets.sort((a, b) {

@@ -15,6 +15,7 @@ import 'package:printing/printing.dart';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cross_file/cross_file.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/asset_pdf_preview_dialog.dart';
@@ -64,6 +65,7 @@ import '../services/mechanic_job_warranty_command_coordinator.dart';
 import '../services/workshop_jobs_load_coordinator.dart';
 import '../services/delivery_document_policy.dart';
 import '../models/bikeshop_models.dart';
+import '../utils/job_row_search.dart';
 import '../models/customer_notice_reach.dart';
 import '../models/job_parts_copy.dart';
 import '../models/job_phase.dart';
@@ -2164,6 +2166,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       'filteredBefore=${_filteredJobs.length} statusFilter=$_statusFilter '
       'search="$_searchTerm" hasContextService=${identityHashCode(_aiAssistantContextService)}',
     );
+    final search = RowSearch(_searchTerm);
     final hasCustomStatusFilter = _customStatusFilter.isNotEmpty;
 
     var filtered = _jobs.where((job) {
@@ -2247,25 +2250,15 @@ class _PegasTablePageState extends State<PegasTablePage>
           break;
       }
 
-      // Search filter
-      if (_searchTerm.isNotEmpty) {
-        final searchLower = _searchTerm.toLowerCase();
-        final customer = _customers[job.customerId];
-        final bike = _bikes[job.bikeId];
-        final itemText =
-            _jobItemsMap[job.id]?.map((item) => item.productName).join(' ') ??
-                '';
-
-        final matches =
-            (job.jobNumber ?? '').toLowerCase().contains(searchLower) ||
-                (customer?.name ?? '').toLowerCase().contains(searchLower) ||
-                (customer?.phone ?? '').toLowerCase().contains(searchLower) ||
-                (bike?.displayName ?? '').toLowerCase().contains(searchLower) ||
-                (job.clientRequest ?? '').toLowerCase().contains(searchLower) ||
-                (job.subjectNotes ?? '').toLowerCase().contains(searchLower) ||
-                itemText.toLowerCase().contains(searchLower);
-
-        if (!matches) return false;
+      if (search.isNotEmpty &&
+          !search.matchesJob(
+            job,
+            customer: _customers[job.customerId],
+            bikes: _bikes,
+            links: _jobBikesMap[job.id],
+            items: _jobItemsMap[job.id],
+          )) {
+        return false;
       }
 
       // Custom status filter - now uses status IDs

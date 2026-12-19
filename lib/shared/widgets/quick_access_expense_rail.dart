@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../utils/row_search.dart';
 import '../../modules/accounting/models/account.dart';
 import '../../modules/accounting/models/expense.dart';
 import '../../modules/accounting/models/expense_category.dart';
@@ -235,16 +236,14 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   }
 
   Iterable<shared_supplier.Supplier> get _supplierSuggestions {
-    final query = _normalizeSearchText(_supplierController.text);
-    final rutQuery = _normalizeRut(_supplierController.text);
+    final query = RowSearch(_supplierController.text);
     if (query.isEmpty) {
       return const Iterable<shared_supplier.Supplier>.empty();
     }
 
     return _suppliers.where((supplier) {
-      return _supplierSearchText(supplier).contains(query) ||
-          (rutQuery.isNotEmpty &&
-              _normalizeRut(supplier.rut).contains(rutQuery));
+      return query
+          .matches([...supplier.identityNames, supplier.rut, supplier.phone]);
     }).take(6);
   }
 
@@ -285,22 +284,12 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
   }
 
   List<PurchaseInvoice> get _filteredPurchaseInvoices {
-    final query = _normalizeSearchText(_purchaseInvoiceSearchController.text)
-        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-        .trim();
-    if (query.isEmpty) {
-      return _purchaseInvoices.take(12).toList(growable: false);
-    }
-
-    final tokens = query
-        .split(RegExp(r'\s+'))
-        .where((token) => token.isNotEmpty)
-        .toList(growable: false);
+    final search = RowSearch(
+        foldSearchText(_purchaseInvoiceSearchController.text)
+            .replaceAll(RegExp(r'[^a-z0-9]+'), ' '));
     return _purchaseInvoices
-        .where((invoice) {
-          final searchText = _purchaseInvoiceSearchText(invoice);
-          return tokens.every(searchText.contains);
-        })
+        .where((invoice) =>
+            search.isEmpty || search.matches(_purchaseInvoiceFields(invoice)))
         .take(12)
         .toList(growable: false);
   }
@@ -3573,9 +3562,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
     });
   }
 
-  String _purchaseInvoiceSearchText(PurchaseInvoice invoice) {
-    return _normalizeSearchText(
-      [
+  List<String> _purchaseInvoiceFields(PurchaseInvoice invoice) => [
         _formatPurchaseInvoiceLabel(invoice),
         invoice.invoiceNumber,
         invoice.supplierName ?? '',
@@ -3583,9 +3570,7 @@ class _QuickAccessExpenseRailState extends State<QuickAccessExpenseRail> {
         invoice.status.displayName,
         invoice.total.round().toString(),
         _numberFormat.format(invoice.total.round()),
-      ].join(' '),
-    ).replaceAll(RegExp(r'[^a-z0-9]+'), ' ');
-  }
+      ];
 
   Color _purchaseInvoiceStatusColor(PurchaseInvoiceStatus status) {
     return switch (status) {

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../shared/utils/row_search.dart';
 import '../../messaging/providers/chat_provider.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/image_service.dart';
@@ -512,12 +513,12 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       }
     }
 
-    final query = _searchTerm.trim().toLowerCase();
+    final query = RowSearch(_searchTerm);
     final orders = visible.where((order) {
       // A search looks through every list: the order asked about may already
       // be closed.
       if (query.isEmpty) return _list.includes(_queueOf(order));
-      final searchIndex = [
+      return query.matches([
         order.orderNumber,
         order.customerName,
         order.customerEmail,
@@ -525,8 +526,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
         order.paymentReference ?? '',
         ...order.items.map((item) => item.productName),
         ...order.items.map((item) => item.productSku ?? ''),
-      ].join(' ').toLowerCase();
-      return searchIndex.contains(query);
+      ]);
     }).toList()
       ..sort(_compareOrders);
 

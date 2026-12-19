@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
@@ -1047,16 +1048,12 @@ class SalesService extends ChangeNotifier {
   }
 
   List<Invoice> searchInvoices(String term) {
-    if (term.isEmpty) return invoices;
-    final search = term.toLowerCase();
-    return _invoices.where((invoice) {
-      final customerName = invoice.customerName?.toLowerCase() ?? '';
-      final reference = invoice.reference?.toLowerCase() ?? '';
-      final invoiceNumber = invoice.invoiceNumber.toLowerCase();
-      return customerName.contains(search) ||
-          reference.contains(search) ||
-          invoiceNumber.contains(search);
-    }).toList();
+    final search = RowSearch(term);
+    if (search.isEmpty) return invoices;
+    return _invoices
+        .where((invoice) => search.matches(
+            [invoice.invoiceNumber, invoice.customerName, invoice.reference]))
+        .toList();
   }
 
   Future<List<Invoice>> getInvoicesForCustomer({

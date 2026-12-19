@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/vb_button.dart';
 import 'catalog_hidden_view.dart';
@@ -49,11 +50,11 @@ class _CatalogProductsViewState extends State<CatalogProductsView> {
   }
 
   List<CatalogWebItem> _rows() {
-    final query = _search.text.trim().toLowerCase();
+    final query = RowSearch(_search.text);
     final rows = [
       for (final item in widget.controller.goods)
         if (item.state == _state &&
-            (query.isEmpty || item.searchText.contains(query)))
+            (query.isEmpty || query.matches(item.searchFields)))
           item,
     ];
     int byName(CatalogWebItem a, CatalogWebItem b) =>

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/row_search.dart';
 import '../models/product.dart';
 import '../models/supplier_product_identity.dart';
 import 'database_service.dart';
@@ -272,7 +273,8 @@ class InventoryService extends ChangeNotifier {
             .eq(column, code)
             .limit(5);
         final products = [
-          for (final row in rows) _productFromMap(Map<String, dynamic>.from(row)),
+          for (final row in rows)
+            _productFromMap(Map<String, dynamic>.from(row)),
         ];
         if (products.isNotEmpty) {
           return products.firstWhere((p) => !p.isMerged,
@@ -283,8 +285,7 @@ class InventoryService extends ChangeNotifier {
           .from('products')
           .select(Product.listPreviewSelect)
           .eq('tenant_id', tenantId)
-          .contains('alternate_codes', [code])
-          .limit(1);
+          .contains('alternate_codes', [code]).limit(1);
       if (rows.isEmpty) return null;
       return _productFromMap(Map<String, dynamic>.from(rows.first));
     } catch (e) {
@@ -759,18 +760,6 @@ class InventoryService extends ChangeNotifier {
     );
   }
 
-  String _normalize(String text) {
-    return text
-        .toLowerCase()
-        .replaceAll('á', 'a')
-        .replaceAll('é', 'e')
-        .replaceAll('í', 'i')
-        .replaceAll('ó', 'o')
-        .replaceAll('ú', 'u')
-        .replaceAll('ñ', 'n')
-        .replaceAll('ü', 'u');
-  }
-
   Future<List<Product>> searchProducts(
     String query, {
     int limit = 200,
@@ -819,22 +808,9 @@ class InventoryService extends ChangeNotifier {
           .toList();
     }
 
-    final normalizedQuery = _normalize(query);
-    final searchTerms = normalizedQuery
-        .split(RegExp(r'\s+'))
-        .where((t) => t.isNotEmpty)
-        .toList();
+    final search = RowSearch(query);
 
-    if (searchTerms.isEmpty) {
-      return await searchProducts(
-        '',
-        limit: limit,
-        productType: productType,
-      );
-    }
-
-    // If products are already in local memory, use accent-insensitive filter
-    // (avoids DB ILIKE which is accent-sensitive in PostgreSQL by default)
+    // Con el catálogo cargado no hace falta preguntarle a la base.
     if (_hasLoaded && _products.isNotEmpty) {
       final results = _products
           .where((product) {
@@ -843,7 +819,7 @@ class InventoryService extends ChangeNotifier {
             }
             // Una ficha unida está archivada: su código vive en la que quedó.
             if (product.isMerged) return false;
-            final searchableText = _normalize([
+            return search.matches([
               product.name,
               product.sku,
               product.brand ?? '',
@@ -852,59 +828,46 @@ class InventoryService extends ChangeNotifier {
               product.categoryName ?? '',
               product.supplierCode ?? '',
               ...product.alternateCodes,
-            ].join(' '));
-            return searchTerms.every((term) => searchableText.contains(term));
+            ]);
           })
           .take(limit)
           .toList();
       return _hydrateSetAvailabilityBatch(results);
     }
 
-    // 1. Try DB search first if available for efficiency on large datasets
+    // Sin él, la base contesta con la misma regla: lo que no vuelve no existe.
     if (_db != null) {
       try {
-        final rawResults = await _db.searchRecordsMultiToken(
+        final rows = await _db.searchRows(
           'products',
-          [
-            'name',
-            'sku',
-            'brand',
-            'model',
-            'supplier_code',
-            'barcode',
-            'category_name'
-          ],
-          searchTerms,
+          search,
+          orderBy: 'name',
           limit: limit,
           selectColumns: Product.listPreviewSelect,
-          where:
-              productType == null ? null : 'product_type=${productType.name}',
+          equals: {if (productType != null) 'product_type': productType.name},
         );
 
-        final List<Product> mappedResults = [];
-        for (var map in rawResults) {
-          final product = _productFromMap(map);
-          if (product.isMerged) continue;
-          mappedResults.add(product);
-        }
-        if (mappedResults.isEmpty && searchTerms.length == 1) {
+        final found = rows
+            .map(_productFromMap)
+            .where((product) => !product.isMerged)
+            .toList();
+        if (found.isEmpty && search.patterns.length == 1) {
           final byCode = await findProductByCode(query);
-          if (byCode != null) mappedResults.add(byCode);
+          if (byCode != null) found.add(byCode);
         }
 
-        final results = await _hydrateSetAvailabilityBatch(mappedResults);
+        final results = await _hydrateSetAvailabilityBatch(found);
         for (final product in results) {
           _upsertLocalProduct(product);
         }
-
-        if (results.isNotEmpty) return results;
+        return results;
       } catch (e) {
         debugPrint(
             '⚠️ [InventoryService] DB search failed, falling back to cache: $e');
       }
     }
 
-    // 2. Fallback to local cache search
+    // La base no contestó: se carga el catálogo y se busca en él.
     final products = await getProducts();
     return products
         .where((product) {
@@ -912,7 +875,7 @@ class InventoryService extends ChangeNotifier {
             return false;
           }
           if (product.isMerged) return false;
-          final searchableText = _normalize([
+          return search.matches([
             product.name,
             product.sku,
             product.brand ?? '',
@@ -921,9 +884,7 @@ class InventoryService extends ChangeNotifier {
             product.categoryName ?? '',
             product.supplierCode ?? '',
             ...product.alternateCodes,
-          ].join(' '));
-
-          return searchTerms.every((term) => searchableText.contains(term));
+          ]);
         })
         .take(limit)
         .toList();

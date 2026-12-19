@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_presentation.dart';
 import 'package:vinabike_public_core/modules/website/models/website_catalog_price_list.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../public_store/widgets/catalog_price_list_view.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../services/website_service.dart';
@@ -158,10 +159,10 @@ class _ServiceList extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final query = search.text.trim().toLowerCase();
+    final query = RowSearch(search.text);
     final services = [
       for (final item in controller.services)
-        if (query.isEmpty || item.searchText.contains(query)) item,
+        if (query.isEmpty || query.matches(item.searchFields)) item,
     ];
     final byCategory = <String, List<CatalogWebItem>>{};
     for (final item in services) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/row_search.dart';
 import '../../../modules/tasks/models/task_assignment_principal.dart';
 import '../../../modules/tasks/models/task_model.dart';
 import '../../../modules/tasks/services/task_service.dart';
@@ -143,11 +144,10 @@ List<TaskAssignmentPrincipal> filterQuickTaskPeople(
   List<TaskAssignmentPrincipal> people,
   String query,
 ) {
-  final words = _words(query);
-  if (words.isEmpty) return people;
+  final search = RowSearch(query);
+  if (search.isEmpty) return people;
   return people.where((person) {
-    final haystack = normalizeCommandText(person.displayName);
-    return words.every(haystack.contains);
+    return search.matches([person.displayName]);
   }).toList(growable: false);
 }
 
@@ -156,10 +156,10 @@ List<TaskLinkableJob> filterQuickTaskJobs(
   List<TaskLinkableJob> jobs,
   String query,
 ) {
-  final words = _words(query);
-  if (words.isEmpty) return jobs;
+  final search = RowSearch(query);
+  if (search.isEmpty) return jobs;
   return jobs.where((job) {
-    final haystack = normalizeCommandText([
+    return search.matches([
       job.jobNumber,
       job.customerName,
       job.bikeLabel,
@@ -167,8 +167,7 @@ List<TaskLinkableJob> filterQuickTaskJobs(
       job.componentDetail,
       job.clientRequest,
       job.statusLabel,
-    ].whereType<String>().join(' '));
-    return words.every(haystack.contains);
+    ]);
   }).toList(growable: false);
 }
 
@@ -242,19 +241,12 @@ List<TaskContextTarget> filterQuickTaskTargets(
   List<TaskContextTarget> targets,
   String query,
 ) {
-  final words = _words(query);
-  if (words.isEmpty) return targets;
+  final search = RowSearch(query);
+  if (search.isEmpty) return targets;
   return targets.where((target) {
-    final haystack = normalizeCommandText(
-        '${target.label} ${target.context ?? ''} ${target.searchText ?? ''}');
-    return words.every(haystack.contains);
+    return search.matches([target.label, target.context, target.searchText]);
   }).toList(growable: false);
 }
-
-List<String> _words(String query) => normalizeCommandText(query)
-    .split(RegExp(r'\s+'))
-    .where((word) => word.isNotEmpty)
-    .toList(growable: false);
 
 /// Cómo le llega la tarea, dicho antes de crearla y después de crearla.
 String quickTaskDeliveryNote(

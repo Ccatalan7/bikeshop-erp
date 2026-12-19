@@ -9,6 +9,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/models/supplier.dart';
 import '../../../shared/services/image_service.dart';
@@ -513,21 +514,17 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
   }
 
   List<BulkCustomProductFieldDefinition> get _filteredCustomFields {
-    final query = _normalizeSearchText(_customFieldSearch);
+    final query = RowSearch(_customFieldSearch);
     return _customProductFields.where((field) {
       if (_customSelectedGroup != null && field.group != _customSelectedGroup) {
         return false;
       }
-      if (query.isEmpty) return true;
-      final haystack = _normalizeSearchText(
-        [
-          field.label,
-          field.group.label,
-          field.helperText,
-          ...field.searchAliases,
-        ].whereType<String>().join(' '),
-      );
-      return query.split(' ').every(haystack.contains);
+      return query.matches([
+        field.label,
+        field.group.label,
+        field.helperText,
+        ...field.searchAliases,
+      ]);
     }).toList(growable: false);
   }
 
@@ -5000,22 +4997,6 @@ class _BulkProductEditDialogState extends State<BulkProductEditDialog> {
         .map((item) => item.trim())
         .where((item) => item.isNotEmpty)
         .toList(growable: false);
-  }
-
-  String _normalizeSearchText(String value) {
-    const replacements = {
-      'á': 'a',
-      'é': 'e',
-      'í': 'i',
-      'ó': 'o',
-      'ú': 'u',
-      'ñ': 'n',
-    };
-    var text = value.toLowerCase();
-    replacements.forEach((from, to) {
-      text = text.replaceAll(from, to);
-    });
-    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   Future<void> _loadCustomTemplates() async {

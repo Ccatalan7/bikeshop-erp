@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
 import 'package:vinabike_erp/shared/widgets/vb_searchable_select.dart';
 
 Future<List<String>> _pump(
@@ -44,6 +45,46 @@ Future<List<String>> _pump(
 }
 
 void main() {
+  test(
+      'menús de productos y personas filtran y resaltan la misma opción habilitada',
+      () {
+    const entries = [
+      DropdownMenuEntry<int?>(value: null, label: 'Todos'),
+      DropdownMenuEntry<int?>(
+          value: 1, label: 'Piñón de montaña', enabled: false),
+      DropdownMenuEntry<int?>(value: 2, label: 'Piñón de montaña'),
+    ];
+    final rows = filterDropdownRows(entries, 'montana pinon');
+    expect(rows.map((row) => row.value), [1, 2]);
+    expect(highlightDropdownRow(rows, 'pinon'), 1);
+    expect(highlightDropdownRow(rows, 'otro'), isNull);
+    expect(filterDropdownRows(entries, '  '), same(entries));
+  });
+
+  for (final width in [412.0, 1440.0]) {
+    testWidgets('selector a $width cruza campos y reconoce el nombre con tilde',
+        (tester) async {
+      await _pump(tester, size: Size(width, 900), chosen: [], options: const [
+        VbSearchableSelectOption(
+          value: 'a',
+          label: 'José Pérez',
+          context: 'Oxford',
+          searchText: '12.345.678-K',
+        ),
+        VbSearchableSelectOption(value: 'b', label: 'Otra opción'),
+      ]);
+      await tester.tap(find.bySemanticsLabel('Marca').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'oxford 12345678k perez');
+      await tester.pumpAndSettle();
+      expect(find.text('José Pérez'), findsOneWidget);
+      expect(find.text('Otra opción'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'jose perez');
+      await tester.pumpAndSettle();
+      expect(find.text('Agregar «jose perez»'), findsNothing);
+    });
+  }
+
   testWidgets('typing a name that is not in the list offers to add it',
       (tester) async {
     final chosen = <String>[];

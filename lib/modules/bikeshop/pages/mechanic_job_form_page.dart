@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../modules/ai_assistant/services/ai_service.dart';
 import '../../../modules/crm/models/crm_models.dart';
@@ -18976,13 +18977,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         String search = '';
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final filtered = _availableSubjects.where((subject) {
-              final term = search.toLowerCase();
-              return term.isEmpty ||
-                  subject.name.toLowerCase().contains(term) ||
-                  subject.category.toLowerCase().contains(term) ||
-                  (subject.description?.toLowerCase().contains(term) ?? false);
-            }).toList()
+            final query = RowSearch(search);
+            final filtered = _availableSubjects
+                .where(
+                    (s) => query.matches([s.name, s.category, s.description]))
+                .toList()
               ..sort((a, b) {
                 final categoryCompare = a.category.compareTo(b.category);
                 if (categoryCompare != 0) return categoryCompare;
@@ -23964,13 +23963,11 @@ class _ProductSelectorDialogState extends State<_ProductSelectorDialog> {
   }
 
   void _filterProducts() {
-    final query = _searchController.text.toLowerCase();
+    final query = RowSearch(_searchController.text);
     setState(() {
-      _filteredProducts = widget.products.where((p) {
-        return p.name.toLowerCase().contains(query) ||
-            p.sku.toLowerCase().contains(query) ||
-            (p.brand?.toLowerCase().contains(query) ?? false);
-      }).toList();
+      _filteredProducts = widget.products
+          .where((p) => query.matches([p.name, p.sku, p.brand]))
+          .toList();
     });
   }
 
@@ -24127,16 +24124,14 @@ class _ServiceEntryDialogState extends State<_ServiceEntryDialog> {
   }
 
   void _applyFilter() {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = RowSearch(_searchController.text);
     setState(() {
       if (query.isEmpty) {
         _filteredServices = List<Product>.from(widget.serviceProducts);
       } else {
-        _filteredServices = widget.serviceProducts.where((service) {
-          final nameMatch = service.name.toLowerCase().contains(query);
-          final skuMatch = service.sku.toLowerCase().contains(query);
-          return nameMatch || skuMatch;
-        }).toList();
+        _filteredServices = widget.serviceProducts
+            .where((service) => query.matches([service.name, service.sku]))
+            .toList();
       }
     });
   }
@@ -24413,36 +24408,11 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
   }
 
   List<Customer> _filterCustomers(String term) {
-    final query = _normalizeSearchTerm(term);
-    if (query.isEmpty) {
-      return List<Customer>.from(_allCustomers);
-    }
-
-    return _allCustomers.where((customer) {
-      final searchableParts = [
-        customer.name,
-        customer.rut,
-        customer.email ?? '',
-        customer.phone ?? '',
-      ];
-
-      return searchableParts.any(
-        (value) => _normalizeSearchTerm(value).contains(query),
-      );
-    }).toList(growable: false);
-  }
-
-  String _normalizeSearchTerm(String value) {
-    return value
-        .toLowerCase()
-        .trim()
-        .replaceAll('á', 'a')
-        .replaceAll('é', 'e')
-        .replaceAll('í', 'i')
-        .replaceAll('ó', 'o')
-        .replaceAll('ú', 'u')
-        .replaceAll('ñ', 'n')
-        .replaceAll('ü', 'u');
+    final query = RowSearch(term);
+    if (query.isEmpty) return List<Customer>.from(_allCustomers);
+    return _allCustomers
+        .where((c) => query.matches([c.name, c.rut, c.email, c.phone]))
+        .toList(growable: false);
   }
 
   void _populateFormFromCustomer(Customer customer) {

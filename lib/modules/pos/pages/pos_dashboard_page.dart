@@ -5,6 +5,9 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
+import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
+import '../../inventory/utils/product_row_search.dart';
 import '../../../shared/models/product.dart';
 import '../../../shared/models/customer.dart';
 import '../../../shared/models/tax_treatment.dart';
@@ -563,9 +566,17 @@ class _POSDashboardPageState extends State<POSDashboardPage> {
     List<Product> products, {
     Set<String> categoryMatchers = const <String>{},
   }) {
+    final search = RowSearch.terms(productSearchTerms(_searchQuery));
     return products.where((product) {
-      final matchesSearch =
-          _searchQuery.isEmpty || _matchesTokenSearch(_searchQuery, product);
+      final matchesSearch = search.isEmpty ||
+          search.matches([
+            product.name,
+            product.sku,
+            product.supplierCode,
+            product.brand,
+            product.model,
+            _categoryLabelFor(product),
+          ]);
 
       final categoryKey = _categoryKeyFor(product);
       final normalizedLabel =
@@ -591,73 +602,6 @@ class _POSDashboardPageState extends State<POSDashboardPage> {
 
       return matchesSearch && matchesCategory && matchesType && hasStock;
     }).toList();
-  }
-
-  String _normalizeText(String text) {
-    if (text.isEmpty) return text;
-
-    String normalized = text.toLowerCase();
-    normalized = normalized.replaceAll(RegExp(r'[áàäâ]'), 'a');
-    normalized = normalized.replaceAll(RegExp(r'[éèëê]'), 'e');
-    normalized = normalized.replaceAll(RegExp(r'[íìïî]'), 'i');
-    normalized = normalized.replaceAll(RegExp(r'[óòöô]'), 'o');
-    normalized = normalized.replaceAll(RegExp(r'[úùüû]'), 'u');
-    normalized = normalized.replaceAll(RegExp(r'[ñ]'), 'n');
-    normalized = normalized.replaceAll(RegExp(r'[ç]'), 'c');
-    return normalized;
-  }
-
-  String _stemSearchTerm(String term) {
-    if (term.length <= 3) return term;
-
-    if (term.endsWith('es')) {
-      if (term == 'mes' || term == 'tres') return term;
-      final beforeEs = term.substring(0, term.length - 2);
-      if (beforeEs.isNotEmpty) {
-        final lastChar = beforeEs[beforeEs.length - 1];
-        if ('ldrn'.contains(lastChar)) return beforeEs;
-      }
-    }
-
-    if (term.endsWith('s')) {
-      if (term == 'cas' ||
-          term == 'dos' ||
-          term == 'mas' ||
-          term == 'las' ||
-          term == 'los' ||
-          term == 'sus') {
-        return term;
-      }
-      return term.substring(0, term.length - 1);
-    }
-
-    return term;
-  }
-
-  bool _matchesTokenSearch(String query, Product product) {
-    if (query.isEmpty) return true;
-
-    final rawTokens = query.toLowerCase().split(RegExp(r'\s+'));
-    final tokens = rawTokens
-        .map((token) => _stemSearchTerm(_normalizeText(token)))
-        .toList();
-
-    final searchableText = [
-      _normalizeText(product.name),
-      _normalizeText(product.sku),
-      _normalizeText(product.supplierCode ?? ''),
-      _normalizeText(product.brand ?? ''),
-      _normalizeText(product.model ?? ''),
-      _normalizeText(_categoryLabelFor(product)),
-    ].join(' ');
-
-    return tokens.every((token) {
-      if (RegExp(r'^\d+$').hasMatch(token)) {
-        return RegExp('(?:^|\\s|[^0-9])$token(?:\$|\\s|[^0-9])')
-            .hasMatch(searchableText);
-      }
-      return searchableText.contains(token);
-    });
   }
 
   bool get _hasActiveProductFilters =>
@@ -3865,14 +3809,11 @@ class _CustomerSearchFieldState extends State<_CustomerSearchField> {
       focusNode: _focusNode,
       displayStringForOption: _labelFor,
       optionsBuilder: (textEditingValue) {
-        final query = textEditingValue.text.trim().toLowerCase();
+        final query = RowSearch(textEditingValue.text);
         final active = widget.customers.where((c) => c.isActive);
         if (query.isEmpty) return active.take(50);
         return active
-            .where((c) =>
-                c.name.toLowerCase().contains(query) ||
-                (c.rut ?? '').toLowerCase().contains(query) ||
-                (c.email ?? '').toLowerCase().contains(query))
+            .where((c) => query.matches([c.name, c.rut, c.email, c.phone]))
             .take(50);
       },
       fieldViewBuilder:
@@ -4137,6 +4078,8 @@ class _SearchableSelectorFieldState<T>
               : widget.hint,
           menuHeight: 300,
           enableFilter: true,
+          filterCallback: filterDropdownRows,
+          searchCallback: highlightDropdownRow,
           requestFocusOnTap: true,
           textStyle: theme.textTheme.bodySmall?.copyWith(
             color: hasValue

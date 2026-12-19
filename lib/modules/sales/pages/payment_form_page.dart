@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/payment_method_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
@@ -309,7 +310,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
   }
 
   List<_PaymentRow> _filteredAndSortedRows(List<_PaymentRow> rows) {
-    final normalizedQuery = _normalizeSearch(_searchTerm);
+    final search = RowSearch(_searchTerm);
     final filtered = rows.where((row) {
       if (!_matchesDatePreset(row.payment.date, _datePreset)) return false;
       if (_selectedMethodId != _allFilterValue &&
@@ -320,7 +321,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
           row.sourceKey != _selectedSource) {
         return false;
       }
-      return _matchesSmartSearch(row, normalizedQuery);
+      return _matchesSmartSearch(row, search);
     }).toList();
 
     filtered.sort((left, right) {
@@ -346,11 +347,14 @@ class _PaymentsPageState extends State<PaymentsPage> {
   }
 
   int _compareText(String left, String right) =>
-      _normalizeSearch(left).compareTo(_normalizeSearch(right));
+      _sortText(left).compareTo(_sortText(right));
 
-  bool _matchesSmartSearch(_PaymentRow row, String normalizedQuery) {
-    if (normalizedQuery.isEmpty) return true;
-    final values = <Object?>[
+  String _sortText(String value) =>
+      foldSearchText(value).replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+
+  bool _matchesSmartSearch(_PaymentRow row, RowSearch search) {
+    if (search.isEmpty) return true;
+    return search.matches([
       row.code,
       row.payment.id,
       row.invoiceNumber,
@@ -367,42 +371,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
       row.payment.ivaAmount.toStringAsFixed(0),
       ChileanUtils.formatDate(row.payment.date),
       ChileanUtils.formatDateTime(row.payment.date),
-    ];
-    final normalizedValues = values
-        .where((value) => value != null)
-        .map((value) => _normalizeSearch(value.toString()))
-        .where((value) => value.isNotEmpty)
-        .toList(growable: false);
-    final compactDigits = values
-        .where((value) => value != null)
-        .map((value) => value.toString().replaceAll(RegExp(r'[^0-9]'), ''))
-        .where((value) => value.isNotEmpty)
-        .toList(growable: false);
-
-    return normalizedQuery
-        .split(' ')
-        .where((token) => token.isNotEmpty)
-        .every((token) {
-      if (normalizedValues.any((value) => value.contains(token))) return true;
-      if (!RegExp(r'^\d+$').hasMatch(token)) return false;
-      return compactDigits.any((value) => value.contains(token));
-    });
-  }
-
-  String _normalizeSearch(String value) {
-    return value
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[áàäâãåā]'), 'a')
-        .replaceAll(RegExp(r'[éèëêē]'), 'e')
-        .replaceAll(RegExp(r'[íìïîī]'), 'i')
-        .replaceAll(RegExp(r'[óòöôõøō]'), 'o')
-        .replaceAll(RegExp(r'[úùüûū]'), 'u')
-        .replaceAll('ñ', 'n')
-        .replaceAll('ç', 'c')
-        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-        .trim()
-        .replaceAll(RegExp(r'\s+'), ' ');
+    ]);
   }
 
   bool _matchesDatePreset(DateTime value, _PaymentDatePreset preset) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -552,7 +553,9 @@ class _SupplierListPageState extends State<SupplierListPage> {
   }
 
   List<SupplierProfile> get _directoryProfiles {
-    final normalizedQuery = _normalize(_query);
+    final search = RowSearch(_query);
+    final prefix = _namePrefix(_query);
+    final roleLabels = _supplierRoleLabels(_catalog);
     final matches = <({
       SupplierProfile profile,
       _SupplierSearchReason? reason,
@@ -574,15 +577,16 @@ class _SupplierListPageState extends State<SupplierListPage> {
           !_matchesAttention(profile, _attentionScope!)) {
         continue;
       }
-      final reason = normalizedQuery.isEmpty
+      final reason = search.isEmpty
           ? null
           : _SupplierSearch._matchReason(
               profile,
-              _catalog,
-              normalizedQuery,
+              roleLabels,
+              search,
+              prefix,
               _brandIndex,
             );
-      if (normalizedQuery.isNotEmpty && reason == null) continue;
+      if (search.isNotEmpty && reason == null) continue;
       matches.add((profile: profile, reason: reason));
     }
     matches.sort((left, right) {
@@ -838,11 +842,14 @@ class _SupplierSearch extends StatelessWidget {
       focusNode: focusNode,
       displayStringForOption: (option) => option.profile.displayName,
       optionsBuilder: (value) {
-        final query = _normalize(value.text);
-        if (query.isEmpty) return const Iterable.empty();
+        final search = RowSearch(value.text);
+        if (search.isEmpty) return const Iterable.empty();
+        final prefix = _namePrefix(value.text);
+        final roleLabels = _supplierRoleLabels(catalog);
         final matches = <_SupplierSearchResult>[];
         for (final profile in profiles) {
-          final reason = _matchReason(profile, catalog, query, brandIndex);
+          final reason =
+              _matchReason(profile, roleLabels, search, prefix, brandIndex);
           if (reason != null) {
             matches.add(_SupplierSearchResult(profile, reason));
           }
@@ -957,70 +964,69 @@ class _SupplierSearch extends StatelessWidget {
 
   static _SupplierSearchReason? _matchReason(
     SupplierProfile profile,
-    SupplierClassificationCatalog catalog,
-    String query,
+    Map<String, String> roleLabels,
+    RowSearch search,
+    String prefix,
     SupplierBrandIndex brandIndex,
   ) {
-    final name = _normalize(profile.displayName);
-    if (name.split(RegExp(r'\s+')).any((word) => word.startsWith(query))) {
-      return const _SupplierSearchReason(1, 'Coincide con el nombre');
+    final party = profile.party;
+    final supplierId = profile.relationship.id;
+    // Se conservan el umbral para las marcas y la prioridad del representante.
+    final brands =
+        prefix.length >= 2 ? brandIndex.brandsOf(supplierId) : const <String>[];
+    final labels = [
+      for (final role in profile.relationship.roles)
+        role.label ?? roleLabels[role.code] ?? role.code,
+    ];
+    final summary = profile.serviceRelationshipSummary;
+    if (!search.matches([
+      profile.displayName,
+      party.legalName,
+      party.tradeName,
+      ...party.aliases,
+      for (final identifier in party.identifiers) identifier.value,
+      ...brands,
+      summary,
+      ...labels,
+    ])) {
+      return null;
     }
-    if (name.contains(query)) {
+
+    // El orden y el motivo distinguen las coincidencias en un solo campo.
+    if (search.matches([profile.displayName])) {
+      if (prefix.isNotEmpty &&
+          _namePrefix(profile.displayName)
+              .split(' ')
+              .any((word) => word.startsWith(prefix))) {
+        return const _SupplierSearchReason(1, 'Coincide con el nombre');
+      }
       return const _SupplierSearchReason(2, 'Coincide con el nombre');
     }
-    for (final candidate in <(String?, String)>[
-      (profile.party.legalName, 'nombre legal'),
-      (profile.party.tradeName, 'nombre comercial'),
-    ]) {
-      final value = candidate.$1;
-      if (value != null && _normalize(value).contains(query)) {
-        return _SupplierSearchReason(2, 'Coincide con el ${candidate.$2}');
-      }
+    if (search.matches([party.legalName])) {
+      return const _SupplierSearchReason(2, 'Coincide con el nombre legal');
     }
-    if (profile.party.aliases.any(
-      (value) => _normalize(value).contains(query),
-    )) {
+    if (search.matches([party.tradeName])) {
+      return const _SupplierSearchReason(2, 'Coincide con el nombre comercial');
+    }
+    if (party.aliases.any((value) => search.matches([value]))) {
       return const _SupplierSearchReason(3, 'Coincide con un alias');
     }
-    if (profile.party.identifiers.any(
-      (value) => _normalize(value.value).contains(query),
-    )) {
+    if (party.identifiers.any((id) => search.matches([id.value]))) {
       return const _SupplierSearchReason(4, 'Coincide con el RUT');
     }
-    // Una marca la traen varios: «shimano» encuentra a quien la trae, primero
-    // a su representante oficial. Desde dos letras, para no listar a todos.
-    if (query.length >= 2) {
-      final supplierId = profile.relationship.id;
-      for (final brand in brandIndex.brandsOf(supplierId)) {
-        final normalized = _normalize(brand);
-        if (normalized == query ||
-            normalized
-                .split(RegExp(r'[\s\-/]+'))
-                .any((word) => word.startsWith(query))) {
-          return brandIndex.isOfficial(supplierId, brand)
-              ? _SupplierSearchReason(3, 'Representante oficial de $brand')
-              : _SupplierSearchReason(4, 'Trae $brand');
-        }
+    for (final brand in brands) {
+      if (search.matches([brand])) {
+        return brandIndex.isOfficial(supplierId, brand)
+            ? _SupplierSearchReason(3, 'Representante oficial de $brand')
+            : _SupplierSearchReason(4, 'Trae $brand');
       }
     }
-    final relationshipSummary = profile.serviceRelationshipSummary;
-    if (relationshipSummary != null &&
-        _normalize(relationshipSummary).contains(query)) {
-      return _SupplierSearchReason(
-        5,
-        'Coincide con “$relationshipSummary”',
-      );
-    }
-    final roleLabels = {
-      for (final definition in catalog.roles) definition.code: definition.label,
-    };
-    for (final role in profile.relationship.roles) {
-      final label = role.label ?? roleLabels[role.code] ?? role.code;
-      if (_normalize(label).contains(query)) {
+    for (final label in [if (summary != null) summary, ...labels]) {
+      if (search.matches([label])) {
         return _SupplierSearchReason(5, 'Coincide con “$label”');
       }
     }
-    return null;
+    return const _SupplierSearchReason(5, 'Coincide con varios datos');
   }
 }
 
@@ -1758,15 +1764,14 @@ class _SupplierSearchReason {
   final String label;
 }
 
-String _normalize(String value) {
-  const accents = 'áéíóúüñÁÉÍÓÚÜÑ';
-  const ascii = 'aeiouunAEIOUUN';
-  var normalized = value.trim().toLowerCase();
-  for (var index = 0; index < accents.length; index++) {
-    normalized = normalized.replaceAll(accents[index], ascii[index]);
-  }
-  return normalized.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
-}
+Map<String, String> _supplierRoleLabels(
+        SupplierClassificationCatalog catalog) =>
+    {
+      for (final role in catalog.roles) role.code: role.label,
+    };
+
+String _namePrefix(String value) =>
+    foldSearchText(value).replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 
 String _engagementSummary(SupplierProfile profile) {
   final published = profile.serviceRelationshipSummary?.trim();

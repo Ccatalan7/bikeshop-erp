@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/utils/row_search.dart';
 import '../models/hr_models.dart';
 
 class EmployeeRetirementResult {
@@ -280,14 +281,18 @@ class HRService extends ChangeNotifier {
         query = query.eq('department_id', departmentId);
       }
 
-      if (searchQuery != null && searchQuery.isNotEmpty) {
-        query = query.or(
-            'first_name.ilike.%$searchQuery%,last_name.ilike.%$searchQuery%,employee_number.ilike.%$searchQuery%,rut.ilike.%$searchQuery%');
-      }
-
       final response = await query.order('last_name').order('first_name');
-      final employees =
-          (response as List).map((json) => Employee.fromMap(json)).toList();
+      final search = RowSearch(searchQuery);
+      final employees = (response as List)
+          .map((json) => Employee.fromMap(json))
+          .where((employee) => search.matches([
+                employee.firstName,
+                employee.lastName,
+                employee.employeeNumber,
+                employee.rut,
+                employee.jobTitle,
+              ]))
+          .toList();
 
       // Cache only non-filtered queries
       if (!isFilteredQuery) {

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
 import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/vb_notice.dart';
@@ -990,6 +991,8 @@ class _PayrollAdvanceEntryState extends State<PayrollAdvanceEntry>
           hintText: 'Buscar por nombre o RUT',
           enableFilter: true,
           enableSearch: true,
+          filterCallback: filterDropdownRows,
+          searchCallback: highlightDropdownRow,
           requestFocusOnTap: true,
           dropdownMenuEntries: [
             for (final employee in employees)

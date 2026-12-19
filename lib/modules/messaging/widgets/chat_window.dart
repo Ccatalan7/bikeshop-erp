@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
     show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 
+import '../../../shared/utils/row_search.dart';
 import 'counterparty_avatar_image.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/whatsapp_outgoing_preview.dart';
@@ -7619,24 +7620,6 @@ class _ChatWindowState extends State<ChatWindow> {
     return _buildImageMessage(context, message);
   }
 
-  Widget _buildImageLoadingMessage() {
-    return Container(
-      width: 220,
-      height: 160,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE5E7EB),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: const Center(
-        child: SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      ),
-    );
-  }
-
   Widget _buildImageUnavailableMessage({
     required String title,
     required String subtitle,
@@ -12522,12 +12505,17 @@ class _ChatWindowState extends State<ChatWindow> {
   }
 
   List<_EmojiSection> _emojiSectionsForPicker(String rawQuery) {
-    final query = rawQuery.trim().toLowerCase();
+    final query = RowSearch(rawQuery);
     if (query.isNotEmpty) {
       return _emojiGroups
           .map((group) {
             final emojis = group.emojis
-                .where((emoji) => _emojiMatchesQuery(emoji, group, query))
+                .where((emoji) => query.matches([
+                      emoji,
+                      group.label,
+                      ...group.keywords,
+                      _emojiAliases[emoji]
+                    ]))
                 .toList();
             return _EmojiSection(group.label, emojis);
           })
@@ -12547,14 +12535,6 @@ class _ChatWindowState extends State<ChatWindow> {
         .toInt();
     final group = _emojiGroups[groupIndex];
     return [_EmojiSection(group.label, group.emojis)];
-  }
-
-  bool _emojiMatchesQuery(String emoji, _EmojiGroup group, String query) {
-    if (emoji.contains(query)) return true;
-    if (group.label.toLowerCase().contains(query)) return true;
-    if (group.keywords.any((keyword) => keyword.contains(query))) return true;
-    final alias = _emojiAliases[emoji]?.toLowerCase();
-    return alias?.contains(query) ?? false;
   }
 
   void _showWhatsAppResultSnackbar({
@@ -12593,7 +12573,7 @@ class _ChatWindowState extends State<ChatWindow> {
     if (name == 'Cliente') return dark ? Colors.blue[200]! : Colors.blue[800]!;
 
     final colors = [
-      VinabikeThemeRoles.of(context).warning.onContainer!,
+      VinabikeThemeRoles.of(context).warning.onContainer,
       dark ? Colors.purple[200]! : Colors.purple[700]!,
       dark ? Colors.pink[200]! : Colors.pink[700]!,
       dark ? Colors.teal[200]! : Colors.teal[700]!,
@@ -14260,7 +14240,7 @@ class _ChatWindowState extends State<ChatWindow> {
         title = 'Solicitud de Pago';
         accentColor = VinabikeThemeRoles.of(context).success.accent;
         iconColor = isMe
-            ? VinabikeThemeRoles.of(context).success.onContainer!
+            ? VinabikeThemeRoles.of(context).success.onContainer
             : accentColor; // Visible green on green
         break;
       case 'confirm_delivery':
@@ -14274,7 +14254,7 @@ class _ChatWindowState extends State<ChatWindow> {
         icon = Icons.help_outline;
         title = 'Acción Requerida';
         accentColor = Colors.grey;
-        iconColor = Theme.of(context).colorScheme.onSurfaceVariant!;
+        iconColor = Theme.of(context).colorScheme.onSurfaceVariant;
     }
 
     // Build status badge

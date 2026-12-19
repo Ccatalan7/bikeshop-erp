@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -82,14 +83,11 @@ class _CategoryListPageState extends State<CategoryListPage> {
   void _applyFilters() {
     List<Category> filtered = _categories;
 
-    if (_searchTerm.isNotEmpty) {
+    final search = RowSearch(_searchTerm);
+    if (search.isNotEmpty) {
       filtered = filtered
           .where((category) =>
-              category.name.toLowerCase().contains(_searchTerm.toLowerCase()) ||
-              (category.description
-                      ?.toLowerCase()
-                      .contains(_searchTerm.toLowerCase()) ??
-                  false))
+              search.matches([category.name, category.description]))
           .toList();
     }
 

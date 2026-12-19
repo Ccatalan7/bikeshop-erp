@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/row_search.dart';
+
 /// Acciones rápidas del buscador: se escriben con «/» adelante (dueño,
 /// 2026-09-26).
 ///
@@ -80,18 +82,7 @@ class GlobalSearchCommandInput {
 }
 
 /// Minúsculas y sin tildes: «/Tárea» y «/tarea» son lo mismo.
-String normalizeCommandText(String value) {
-  const from = 'áàäâãéèëêíìïîóòöôõúùüûñç';
-  const to = 'aaaaaeeeeiiiiooooouuuunc';
-  final lower = value.toLowerCase().trim();
-  final buffer = StringBuffer();
-  for (final rune in lower.runes) {
-    final char = String.fromCharCode(rune);
-    final index = from.indexOf(char);
-    buffer.write(index < 0 ? char : to[index]);
-  }
-  return buffer.toString();
-}
+String normalizeCommandText(String value) => foldSearchText(value).trim();
 
 /// Las acciones que calzan con lo escrito, la mejor primero.
 ///
@@ -106,6 +97,7 @@ List<GlobalSearchCommand> matchGlobalSearchCommands(
   final needle = normalizeCommandText(query);
   if (needle.isEmpty) return List.unmodifiable(commands);
 
+  final search = RowSearch(needle);
   int? rank(GlobalSearchCommand command) {
     final name = normalizeCommandText(command.name);
     final aliases = command.aliases.map(normalizeCommandText);
@@ -113,7 +105,7 @@ List<GlobalSearchCommand> matchGlobalSearchCommands(
     if (aliases.any((alias) => alias.startsWith(needle))) return 1;
     if (name.contains(needle)) return 2;
     if (aliases.any((alias) => alias.contains(needle))) return 3;
-    return null;
+    return search.matches([name, ...aliases]) ? 4 : null;
   }
 
   final ranked = <(int, int, GlobalSearchCommand)>[];

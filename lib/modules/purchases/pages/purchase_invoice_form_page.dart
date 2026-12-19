@@ -9,6 +9,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/barcode_scanner_service.dart';
 import '../../../shared/models/product.dart';
@@ -5611,7 +5612,7 @@ class _PurchaseLineEntry {
     productNameController.text = catalogProduct.name;
     productSkuController.text = catalogProduct.sku;
     line = line.copyWith(
-      productId: catalogProduct.id ?? '',
+      productId: catalogProduct.id,
       productName: catalogProduct.name,
       productSku: catalogProduct.sku,
       purchaseTreatment: catalogProduct.purchaseTreatment,
@@ -5622,7 +5623,7 @@ class _PurchaseLineEntry {
 
   Future<void> _editCatalogProduct(Product catalogProduct) async {
     final context = _hostContext;
-    final id = catalogProduct.id?.trim() ?? '';
+    final id = catalogProduct.id.trim();
     if (context == null || id.isEmpty) return;
     final inventory = context.read<InventoryService>();
     final saved = await showProductEditorDialog(
@@ -5668,7 +5669,7 @@ class _PurchaseLineEntry {
   Future<void> _showProductDetails(Product catalogProduct) async {
     final context = _hostContext;
     if (context == null) return;
-    final id = catalogProduct.id?.trim() ?? '';
+    final id = catalogProduct.id.trim();
     if (id.isEmpty) return;
     await showProductDetailSheet(
       context: context,
@@ -5711,13 +5712,12 @@ class _SupplierSelectorState extends State<_SupplierSelector> {
   }
 
   void _applyFilter() {
-    final query = _searchController.text.toLowerCase();
+    final search = RowSearch(_searchController.text);
     setState(() {
-      _filtered = widget.suppliers.where((supplier) {
-        return supplier.name.toLowerCase().contains(query) ||
-            (supplier.rut?.toLowerCase().contains(query) ?? false) ||
-            (supplier.email?.toLowerCase().contains(query) ?? false);
-      }).toList();
+      _filtered = widget.suppliers
+          .where((supplier) =>
+              search.matches([supplier.name, supplier.rut, supplier.email]))
+          .toList();
     });
   }
 
@@ -5918,18 +5918,12 @@ class _ProductSelectorState extends State<_ProductSelector> {
   }
 
   void _applyFilter() {
-    final query = _searchController.text.toLowerCase();
+    final search = RowSearch(_searchController.text);
     setState(() {
-      _filtered = widget.products.where((product) {
-        final candidates = [
-          product.name,
-          product.sku,
-          product.brand,
-          product.model,
-        ];
-        return candidates.any(
-            (value) => value != null && value.toLowerCase().contains(query));
-      }).toList();
+      _filtered = widget.products
+          .where((product) => search.matches(
+              [product.name, product.sku, product.brand, product.model]))
+          .toList();
     });
   }
 

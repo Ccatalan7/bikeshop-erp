@@ -82,7 +82,8 @@ void main() {
 
       expect(master, contains('onTap: () => _changeSort(column.id)'));
       expect(master, contains('bool _matchesSmartSearch('));
-      expect(master, contains('.every((token)'));
+      expect(master, contains('RowSearch(_searchTerm)'));
+      expect(master, contains('search.matches(['));
       expect(master, contains('Widget _buildDateFilter('));
       expect(master, contains('Widget _buildMethodFilter('));
       expect(master, contains('Widget _buildSupplierFilter('));

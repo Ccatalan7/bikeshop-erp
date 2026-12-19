@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../shared/utils/row_search.dart';
 import 'website_block_definition.dart';
 import 'website_block_registry.dart';
 import 'website_block_type.dart';
@@ -83,21 +84,9 @@ class WebsiteBlockCatalogEntry {
   String get id => type.name;
 
   /// Everything a search should be able to reach.
-  String get searchText => <String>[
-        title,
-        type.name,
-        category,
-        description,
-        ...tags,
-      ].join(' ').toLowerCase();
-
-  /// Case- and accent-insensitive containment. A query of "catalogo" must find
-  /// "Catálogo": the operator types on a phone keyboard, not in a database.
-  bool matches(String query) {
-    final needle = WebsiteBlockCatalog.normalize(query);
-    if (needle.isEmpty) return true;
-    return WebsiteBlockCatalog.normalize(searchText).contains(needle);
-  }
+  List<String> get _fields =>
+      [title, type.name, category, description, ...tags];
+  String get searchText => _fields.join(' ').toLowerCase();
 }
 
 /// The one catalog of insertable blocks, derived from
@@ -139,19 +128,6 @@ abstract final class WebsiteBlockCatalog {
   static const Set<WebsiteBlockType> singletonTypes = <WebsiteBlockType>{
     WebsiteBlockType.footer,
   };
-
-  /// Strips diacritics and case so a phone query matches the real titles.
-  static String normalize(String value) {
-    const from = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
-    const to = 'aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC';
-    final buffer = StringBuffer();
-    for (final rune in value.trim().toLowerCase().runes) {
-      final char = String.fromCharCode(rune);
-      final index = from.indexOf(char);
-      buffer.write(index == -1 ? char : to[index]);
-    }
-    return buffer.toString();
-  }
 
   /// Every registered family, exactly once, in registry order.
   ///
@@ -196,9 +172,10 @@ abstract final class WebsiteBlockCatalog {
     String query = '',
     String category = allCategory,
   }) {
+    final search = RowSearch(query);
     return entries(presentBlockTypes: presentBlockTypes)
         .where((entry) => category == allCategory || entry.category == category)
-        .where((entry) => entry.matches(query))
+        .where((entry) => search.matches(entry._fields))
         .toList(growable: false);
   }
 

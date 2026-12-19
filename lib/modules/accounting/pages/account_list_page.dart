@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/search_widget.dart';
@@ -63,14 +64,10 @@ class _AccountListPageState extends State<AccountListPage> {
 
   void _filterAccounts() {
     setState(() {
+      final search = RowSearch(_searchTerm);
       _filteredAccounts = _accounts.where((account) {
-        final matchesSearch = _searchTerm.isEmpty ||
-            account.code.toLowerCase().contains(_searchTerm.toLowerCase()) ||
-            account.name.toLowerCase().contains(_searchTerm.toLowerCase()) ||
-            (account.description
-                    ?.toLowerCase()
-                    .contains(_searchTerm.toLowerCase()) ??
-                false);
+        final matchesSearch =
+            search.matches([account.code, account.name, account.description]);
 
         final matchesType =
             _selectedType == null || account.type == _selectedType;

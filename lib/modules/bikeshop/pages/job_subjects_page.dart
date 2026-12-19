@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../models/bikeshop_models.dart';
@@ -85,13 +86,10 @@ class _JobSubjectsPageState extends State<JobSubjectsPage> {
   }
 
   List<JobSubject> get _filteredSubjects {
-    if (_searchTerm.isEmpty) return _subjects;
-    final term = _searchTerm.toLowerCase();
+    final search = RowSearch(_searchTerm);
+    if (search.isEmpty) return _subjects;
     return _subjects
-        .where((s) =>
-            s.name.toLowerCase().contains(term) ||
-            s.category.toLowerCase().contains(term) ||
-            (s.description?.toLowerCase().contains(term) ?? false))
+        .where((s) => search.matches([s.name, s.category, s.description]))
         .toList();
   }
 

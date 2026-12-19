@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../shared/utils/row_search.dart';
 import '../models/mail_folder.dart';
 import 'email_provider.dart';
 
@@ -479,15 +480,15 @@ class ZohoProvider extends EmailProvider {
         _folderHasMore[folder] = messages.length >= providerLimit;
       }
 
+      final filter = RowSearch(effectiveSearch);
       _emails = messages
           .whereType<Map>()
           .map((m) => _parseZohoMessage(
                 Map<String, dynamic>.from(m),
                 fallbackFolderId: folderId,
               ))
-          .where((email) =>
-              effectiveSearch == null ||
-              _matchesLocalSearch(email, effectiveSearch))
+          .where(
+              (email) => filter.isEmpty || filter.matches(email.searchFields))
           .toList();
       return _emails;
     } catch (e) {
@@ -599,19 +600,6 @@ class ZohoProvider extends EmailProvider {
       }
     }
     return const [];
-  }
-
-  bool _matchesLocalSearch(Email email, String query) {
-    final loweredQuery = query.toLowerCase();
-    final searchable = [
-      email.subject,
-      email.senderName,
-      email.senderEmail,
-      email.fromAddress,
-      email.toAddress,
-      email.summary ?? '',
-    ].join(' ').toLowerCase();
-    return searchable.contains(loweredQuery);
   }
 
   Email _parseZohoMessage(

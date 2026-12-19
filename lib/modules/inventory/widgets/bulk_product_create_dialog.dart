@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 
+import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import 'package:provider/provider.dart';
 
@@ -1081,6 +1082,8 @@ class _BulkProductCreateDialogState extends State<BulkProductCreateDialog> {
           constraints: const BoxConstraints(maxHeight: 32),
         ),
         enableFilter: true,
+        filterCallback: filterDropdownRows,
+        searchCallback: highlightDropdownRow,
         requestFocusOnTap: true,
         dropdownMenuEntries: entries,
         onSelected: onSelected,
@@ -1821,6 +1824,8 @@ class _BulkProductCreateDialogState extends State<BulkProductCreateDialog> {
         ),
         enabled: enabled,
         enableFilter: true,
+        filterCallback: filterDropdownRows,
+        searchCallback: highlightDropdownRow,
         requestFocusOnTap: true,
         dropdownMenuEntries: entries,
         onSelected: onSelected,

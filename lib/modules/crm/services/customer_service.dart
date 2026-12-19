@@ -5,6 +5,7 @@ import '../../../shared/services/database_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/chilean_utils.dart';
+import '../../../shared/utils/row_search.dart';
 import '../models/crm_models.dart';
 import 'client_data_draft.dart';
 
@@ -86,38 +87,13 @@ class CustomerService extends ChangeNotifier {
       List<Map<String, dynamic>> data;
 
       if (searchTerm != null && searchTerm.isNotEmpty) {
-        // Search by name, RUT, or email
-        final nameResults = await _db.searchRecords(
+        data = await _db.searchRows(
           'customers',
-          'name',
-          searchTerm,
+          RowSearch(searchTerm),
+          orderBy: 'name',
+          limit: limit,
           selectColumns: Customer.listPreviewSelect,
         );
-        final rutResults = await _db.searchRecords(
-          'customers',
-          'rut',
-          searchTerm,
-          selectColumns: Customer.listPreviewSelect,
-        );
-        final emailResults = await _db.searchRecords(
-          'customers',
-          'email',
-          searchTerm,
-          selectColumns: Customer.listPreviewSelect,
-        );
-
-        // Combine and deduplicate results
-        final Set<String> ids = {};
-        final List<Map<String, dynamic>> combined = [];
-
-        for (var item in [...nameResults, ...rutResults, ...emailResults]) {
-          final id = item['id']?.toString();
-          if (id != null && ids.add(id)) {
-            combined.add(item);
-          }
-          if (combined.length >= limit) break;
-        }
-        data = combined;
       } else {
         // Fetch ALL customers (uses pagination internally to bypass 1000 row limit)
         // If no searchTerm, we might want to respect the limit too, but the cache logic usually wants "all"

@@ -1,3 +1,5 @@
+import 'row_search.dart';
+
 /// A searchable value that belongs to a bicycle or one of its related records.
 class BikeFinderSearchField {
   const BikeFinderSearchField(this.value, {this.weight = 100});
@@ -69,18 +71,7 @@ int bikeFinderRelationalSearchScore({
   return score;
 }
 
-String normalizeBikeFinderSearch(String? value) {
-  return (value ?? '')
-      .trim()
-      .toLowerCase()
-      .replaceAll('á', 'a')
-      .replaceAll('é', 'e')
-      .replaceAll('í', 'i')
-      .replaceAll('ó', 'o')
-      .replaceAll('ú', 'u')
-      .replaceAll('ü', 'u')
-      .replaceAll('ñ', 'n');
-}
+String normalizeBikeFinderSearch(String? value) => foldSearchText(value).trim();
 
 int _tokenMatchQuality(String queryToken, _NormalizedBikeFinderField field) {
   final value = field.value;

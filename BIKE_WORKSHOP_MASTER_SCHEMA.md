@@ -10838,6 +10838,17 @@ antes y un después.
   conviene dejar la copia viva un tiempo antes de borrar la tabla.
 
 
+### Buscar en los trabajos cargados (2026-12-19)
+
+La tabla y la lista usan `JobRowSearch.matchesJob` sobre los campos disponibles
+del cliente, la solicitud, las bicicletas vinculadas y las líneas. Cada palabra
+debe aparecer en el mismo trabajo y puede estar en otro campo. El nombre del
+cliente y la marca de una segunda bici sirven juntos. `RowSearch` comparte el
+plegado de tildes y ñ con los directorios y admite teléfono o RUT compactos.
+La búsqueda sigue respetando el estado y los demás filtros de la vista. Ningún
+campo requiere otra lectura de la base. Esta regla de texto local tampoco
+decide compatibilidad de repuestos.
+
 ### El buscador traduce la frase del operador (2026-08-21)
 
 El operador no escribe predicados: escribe «motores de caja BSA con ancho de

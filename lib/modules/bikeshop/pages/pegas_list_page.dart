@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
@@ -19,6 +20,7 @@ import '../services/bikeshop_service.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import '../services/job_completion_blocked.dart';
 import '../models/bikeshop_models.dart';
+import '../utils/job_row_search.dart';
 import '../widgets/pega_detail_view.dart';
 import '../widgets/split_new_job_button.dart';
 import '../widgets/bike_fact_problems_snackbar.dart';
@@ -239,37 +241,12 @@ class _PegasListPageState extends State<PegasListPage> {
   void _applyFiltersAndSort() {
     var filtered = _jobs;
 
-    // Apply search
-    if (_searchTerm.isNotEmpty) {
-      filtered = filtered.where((job) {
-        final matchesJobNumber = (job.jobNumber ?? '')
-            .toLowerCase()
-            .contains(_searchTerm.toLowerCase());
-        final matchesRequest = job.clientRequest
-                ?.toLowerCase()
-                .contains(_searchTerm.toLowerCase()) ??
-            false;
-        final matchesDiagnosis =
-            job.diagnosis?.toLowerCase().contains(_searchTerm.toLowerCase()) ??
-                false;
-
-        final customer = _customers[job.customerId];
-        final matchesCustomer =
-            customer?.name.toLowerCase().contains(_searchTerm.toLowerCase()) ??
-                false;
-
-        final bike = _bikes[job.bikeId];
-        final matchesBike = bike?.displayName
-                .toLowerCase()
-                .contains(_searchTerm.toLowerCase()) ??
-            false;
-
-        return matchesJobNumber ||
-            matchesRequest ||
-            matchesDiagnosis ||
-            matchesCustomer ||
-            matchesBike;
-      }).toList();
+    final search = RowSearch(_searchTerm);
+    if (search.isNotEmpty) {
+      filtered = filtered
+          .where((job) => search.matchesJob(job,
+              customer: _customers[job.customerId], bikes: _bikes))
+          .toList();
     }
 
     // Apply status filter

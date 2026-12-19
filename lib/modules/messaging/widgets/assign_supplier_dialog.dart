@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/utils/row_search.dart';
 import '../../../shared/models/supplier.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../services/messaging_service.dart';
@@ -82,18 +83,18 @@ class _AssignSupplierDialogState extends State<AssignSupplierDialog> {
   }
 
   List<Supplier> get _visibleSuppliers {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = RowSearch(_searchController.text);
     if (query.isEmpty) return _suppliers;
     return _suppliers.where((supplier) {
-      final haystack = [
+      return query.matches([
         supplier.name,
         supplier.legalName,
         supplier.tradeName,
         supplier.rut,
         supplier.salesRepName,
         ...supplier.aliases,
-      ].whereType<String>().join(' ').toLowerCase();
-      return haystack.contains(query);
+        supplier.phone,
+      ]);
     }).toList();
   }
 
