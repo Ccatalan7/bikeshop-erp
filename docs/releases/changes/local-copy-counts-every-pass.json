@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "local-copy-counts-every-pass",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "324c660c5d6e79d7963fc3669bc1077f9a2c9fa3f7bda6309a30f87e70121c24"
+    }
+  ]
+}

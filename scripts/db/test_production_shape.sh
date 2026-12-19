@@ -529,8 +529,11 @@ for test_file in "${tests[@]}"; do
   output="$(expand_includes "$test_file" | in_scratch -q -At -v ON_ERROR_STOP=0 -f - 2>&1 || true)"
   printf '%s\n' "$output" >>"$log"
   planned="$(printf '%s\n' "$output" | sed -nE 's/^1\.\.([0-9]+)$/\1/p' | head -1)"
-  passed="$(printf '%s\n' "$output" | grep -cE '^ok [0-9]+' || true)"
-  not_ok="$(printf '%s\n' "$output" | grep -cE '^not ok [0-9]+' || true)"
+  # psql escribe «psql:<stdin>:» y el aviso por separado: un «ok» puede caer en
+  # medio y quedar con ese prefijo. Sin contarlo, 79 aciertos salían «FAILED
+  # (ok 78, not ok 0)» (2026-12-19).
+  passed="$(printf '%s\n' "$output" | grep -cE '^(psql:<stdin>:)?ok [0-9]+' || true)"
+  not_ok="$(printf '%s\n' "$output" | grep -cE '^(psql:<stdin>:)?not ok [0-9]+' || true)"
   errors="$(printf '%s\n' "$output" | grep -cE '^(psql:.*)?ERROR:|^psql:[^ ]*: error:' || true)"
   if [[ -n "$planned" && "$passed" == "$planned" && "$not_ok" == 0 && "$errors" == 0 ]]; then
     echo "${test_file#"$DB_ROOT/"} .. ok ($passed/$planned)"
