@@ -2537,8 +2537,22 @@ Las otras cinco filas de la tabla se miden igual, por partes, antes de proponer 
   23,4 a 22,1 ms (5 %), medido en los dos órdenes. Los 45 ms y los 12,7 ms medidos con
   `explain analyze` eran en buena parte el costo del instrumento, que cronometra cada paso.
   Para medir una función se cronometran muchas llamadas sin `explain`.
-- Sigue: medir igual, sin `explain`, la lista de los 61 finalistas y sus facetas (20,9 ms
-  con `explain`), y el resto de la ficha.
+- **La división real, medida esa noche sin `explain`:** 100 productos ofrecidos, con los
+  planes ya hechos, dentro de la base.
+  - La ficha entera: 42,5 ms.
+  - Los relacionados: 24,6 ms (58 %).
+  - El producto: 8,0 ms.
+  - Su ficha técnica: 12,0 ms.
+  - El modelo: 5,8 ms.
+  - Lo que va con él: 4,9 ms.
+- **La planificación no explica el resto.** Una consulta por ficha, como llega cada pedido
+  de la tienda, cuesta 36,1 ms; 50 en una sola, 34,5.
+- **Los 87,5 ms del promedio de producción son carga:** rastreadores en ráfagas sobre una
+  máquina chica (337 de 904 MB libres el 12-13). Bajarlos es hacer menos trabajo por
+  visita, y la mayor parte está en los relacionados.
+- **Siguiente paso:** medir por dentro los 24,6 ms de los relacionados con el mismo
+  método. Son la lista de candidatos con su puntaje (503 nombres con `similarity`), sus
+  vínculos de piezas, las facetas y la lista publicada de los 61 finalistas.
 
 ### Cerrado
 
