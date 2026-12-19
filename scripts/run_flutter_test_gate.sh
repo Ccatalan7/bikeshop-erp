@@ -122,6 +122,11 @@ if [[ "$test_status" -eq 0 ]]; then
       test/unit/workshop_outbox_web_lock_test.dart
   fi
   echo '[flutter-test-gate] All Flutter and browser-only tests passed.'
+  # Entera y en este equipo: es lo que pide la preparación de una versión.
+  if [[ -z "${GITHUB_ACTIONS:-}" && ( -z "$shard_total" || "$shard_total" == '1' ) ]]; then
+    bash "$(dirname "${BASH_SOURCE[0]}")/releases/full_suite_receipt.sh" --write ||
+      echo '[flutter-test-gate] No se pudo anotar la suite completa.' >&2
+  fi
   exit 0
 fi
 

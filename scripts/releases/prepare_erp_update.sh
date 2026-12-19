@@ -189,6 +189,11 @@ if ! git merge-base --is-ancestor "$remote_before" HEAD; then
   fi
 fi
 
+# 1.0.141 was prepared on the changed files' own tests, and a screen that never
+# names the shared bar failed in the gate: nothing shipped (2026-12-19).
+step 'Checking that the full suite passed on this source'
+bash scripts/releases/full_suite_receipt.sh --check
+
 step 'Refreshing the pinned Flutter dependency lock before the shared commit'
 if [[ -x .fvm/flutter_sdk/bin/flutter ]]; then
   .fvm/flutter_sdk/bin/flutter pub get

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "release-needs-the-full-suite",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/full_suite_receipt.sh",
+      "sha256": "069cb2337973a84998842ac277b26231c1f46d85961d0f58f96a5beed6c69bcf"
+    },
+    {
+      "path": "scripts/releases/full_suite_receipt.test.mjs",
+      "sha256": "e72526e7864e45ba8a0e4ce68123fd2a428da974659a9709dd75f289c7772bd3"
+    },
+    {
+      "path": "scripts/releases/prepare_erp_update.sh",
+      "sha256": "6f35f0f2f6bcc4469b2edb529031af32aa118ab030d2f3616a43729f6f24af1e"
+    },
+    {
+      "path": "scripts/run_flutter_test_gate.sh",
+      "sha256": "6e543c60060dc8c6b4daab823c40973ec2bef3bf447018c50919abc47003ef1d"
+    }
+  ]
+}

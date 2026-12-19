@@ -583,6 +583,18 @@ seis archivos pueden leer `tenants`, y el inicio de Sitio web había empezado a
 leerlo); macOS, Android, la web del ERP y la tienda se negaron a publicar y la
 ronda perdida costó ~35 min.
 
+**La preparación lo exige desde el 2026-12-19.** La regla vivía sólo en este
+párrafo y se saltó dos veces. La segunda, la 1.0.141 cambió la barra compartida
+del teléfono con las pruebas de esa barra en verde, y cayó una pantalla que no
+la nombra (`bank_reconciliation_page_test` a 390 px): ~25 min. Una pieza
+compartida no se prueba buscando quién la nombra.
+
+La suite entera, al terminar en verde, anota el árbol que probó
+(`full_suite_receipt.sh --write`) y `prepare_erp_update.sh` se niega si el
+código cambió desde entonces, nombrando los archivos. Vale también la corrida
+verde de «ERP Integrity Gate» sobre ese mismo commit. Cuando de verdad no hace
+falta, `FULL_SUITE_ACKNOWLEDGED="motivo"` la deja pasar y lo deja escrito.
+
 **La suite local corre en UTC, como el gate (2026-12-17).** El Mac está en la
 hora del Pacífico y GitHub en UTC: la 1.0.132 pasó las 1.177 pruebas aquí y
 cayó en el gate por una que leía una fecha sin hora como instante («llega el
