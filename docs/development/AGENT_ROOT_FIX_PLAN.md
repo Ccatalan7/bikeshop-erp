@@ -498,6 +498,12 @@ En `chat_inbox_refresh_test.dart`, 30 avisos de dos chats en una ráfaga
 producen un lote con esos dos ids. Dieciséis relecturas completas posteriores
 no vuelven a precargar. `inbox_reads_changed_conversations.sql` compara con
 ambas definiciones anteriores, incluidos los permisos y el orden.
+
+**En uso desde el 2026-12-19 (1.0.140).** A las 17:30 salieron dos avisos
+programados y la app pidió tres veces `inbox_conversations_by_ids_v1` en tres
+segundos, sin una sola lectura de la bandeja entera. Los dos chats subieron solos
+a la cabeza de la lista con su hora y su texto. Falta contar un día hábil completo
+contra los 9.000 pedidos del 12-11.
 Falta aplicar la migración antes de distribuir la app, comprobar un aviso
 real y una reconexión en dos equipos, y medir de nuevo el tráfico del día.
 El 54 % incluía también lecturas necesarias del chat abierto.
@@ -2826,7 +2832,10 @@ cuántas filas llegan a ella y qué parte de la respuesta usa quien la llama.
 Medianas en ms en la copia local de PostgreSQL 17.6 con datos sintéticos. Se alternaron
 las versiones tras calentar la conexión, con 12 muestras por versión y 60 en el chat.
 Las pruebas comparan los resultados con las funciones anteriores y cambian de taller
-en la misma conexión. Falta medir el uso real.
+en la misma conexión. En uso real, la tarde del 2026-12-19, medido en
+`pg_stat_statements` entre dos muestras: Inicio pasó de 292 a 68 ms (4 lecturas) y
+las versiones de presupuestos de 55 a 8 ms (2 lecturas). Las otras no tuvieron uso
+esa tarde; falta un día hábil.
 
 | Migración y lectura | Antes | Después | Trabajo que se evita |
 |---|---:|---:|---|
