@@ -81,7 +81,10 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   está en el lienzo, página 26: «mucho mejor que lo de antes, todavía no estoy
   tan seguro, pero bueno, vamos a probar». Pidió que «Sigue» no se vea activa:
   gris en reposo, como un control inactivo, y en color sólo con el mouse
-  encima. En el teléfono, sin mouse, la flecha queda en color.
+  encima. Después pidió «algo un poco más minimalista»: a la derecha del chip
+  quedan la flecha y un ícono, y con el mouse el chip siguiente se desliza
+  sobre el actual. En el teléfono va el mismo chip («no puedes hacer que se
+  vea igual en mobile?»): el primer toque lo desliza y el segundo avanza.
 - **La tabla de trabajos se cambia primero en su espejo** (dueño, 2026-12-19:
   «para cada cambio vamos a ir trabajando primero en el canvas, aquí en el
   artifact, y si me gustan los cambios, se aplican directamente al código del
