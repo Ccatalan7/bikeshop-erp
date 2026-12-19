@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # pgTAP against the shape of production, without its data.
 #
-# Usage: test_production_shape.sh [--reuse] [--apply <migration.sql>]... <test.sql>...
+# Usage: test_production_shape.sh [--reuse | --offline] [--apply <migration.sql>]... <test.sql>...
 #
 # The local database is not production: on 2026-11-02 it lacked 530 functions,
 # 863 columns and 113 triggers that production has (`just db-drift`), so a
@@ -20,12 +20,18 @@
 # container (`forma_prod_plantilla`) and clones it for each run: the dump
 # takes ~9 minutes through the pooler and is load on production, a clone
 # takes seconds. The template remembers the last migration production had
-# when it was dumped and the digest of this script that built it, and is
+# when it was dumped and the digest of the code that built it, and is
 # rebuilt when either changed: a run never tests against a shape older than
 # production, nor against a copy that lacks what this script now brings
 # (reference rows, pg_cron). Use it while iterating on one change; without it
 # every run dumps again, as before. Runs from several sessions or worktrees
 # take turns with the template; each one tests in its own copy.
+#
+# --offline runs on the template that is already there and asks production
+# nothing, not even its last migration: for whoever writes SQL without access
+# to production, or from a network that does not reach it. It says where the
+# template stands. It is for iterating: what is going to be deployed still
+# needs its run with --reuse, which does compare with production.
 
 set -euo pipefail
 
@@ -34,10 +40,16 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 applies=()
 tests=()
 reuse=false
+offline=false
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --reuse)
       reuse=true
+      shift
+      ;;
+    --offline)
+      reuse=true
+      offline=true
       shift
       ;;
     --apply)
@@ -56,7 +68,7 @@ while [[ "$#" -gt 0 ]]; do
       ;;
   esac
 done
-[[ "${#tests[@]}" -gt 0 ]] || die "Usage: test_production_shape.sh [--reuse] [--apply <migration.sql>]... <test.sql>..."
+[[ "${#tests[@]}" -gt 0 ]] || die "Usage: test_production_shape.sh [--reuse | --offline] [--apply <migration.sql>]... <test.sql>..."
 
 # Contracts every copy checks, whatever it was asked for. They are cheap and
 # guard what no single suite owns: an INSERT trigger added to a table the
@@ -72,15 +84,17 @@ for standing in "${STANDING_TESTS[@]}"; do
   [[ "$already" == true ]] || tests+=("$standing_path")
 done
 require_command docker
-require_command psql
+[[ "$offline" == true ]] || require_command psql
 
 container="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -m1 '^supabase_db_' || true)"
 [[ -n "$container" ]] || die "The local Supabase database is not running (scripts/db/ensure_local.sh)"
 
 readonly SHAPE_PROJECT_REF="xzdvtzdqjeyqxnkqprtf"
-configure_remote_pg production
-[[ "$PGUSER" == "postgres.$SHAPE_PROJECT_REF" ]] || die "The linked project is not the approved production project"
-export PGCONNECT_TIMEOUT=20 PGAPPNAME=vinabike_shape_test
+if [[ "$offline" == false ]]; then
+  configure_remote_pg production
+  [[ "$PGUSER" == "postgres.$SHAPE_PROJECT_REF" ]] || die "The linked project is not the approved production project"
+  export PGCONNECT_TIMEOUT=20 PGAPPNAME=vinabike_shape_test
+fi
 
 # The process id keeps two runs started in the same second apart: with the
 # second alone, the later run failed to create the database, and its cleanup
@@ -458,33 +472,44 @@ if [[ "$reuse" == true ]]; then
   # first went on to stamp a half-built copy. A run that waits finds the
   # stamp fresh and reuses it.
   take_template_lock
-  # The stamp is the last migration, how many there are and a fingerprint of all of
-  # them: a migration applied after one with a higher number (R-121's four went in
-  # after 20261218222000, 2026-12-18) leaves the maximum where it was, and a stamp of
-  # only the maximum reused a copy without them.
-  production_stamp="$(bash "$DB_ROOT/scripts/db/query.sh" production --format csv --max-rows 0 \
-    --sql "select coalesce(max(version)::text, 'none') || '.' || count(*) || '.' || left(md5(coalesce(string_agg(version::text, ',' order by version), '')), 8) as stamp from supabase_migrations.schema_migrations" |
-    tail -n 1 | tr -d '\r"')"
-  [[ "$production_stamp" =~ ^[0-9]+\.[0-9]+\.[0-9a-f]{8}$ ]] || die "Could not read production's migrations (got '$production_stamp')"
-  # What the template brings besides production's structure (reference rows,
-  # pg_cron, realtime policies) is written in this script: a template built
-  # by an older version lacks it and fails suites for a reason production
-  # does not have (2026-12-07: the shared spec catalog, added that morning,
-  # stayed out of every reused copy until production moved).
-  runner_digest="$(shasum -a 256 "${BASH_SOURCE[0]}" | cut -c1-16)"
-  wanted_stamp="production=$production_stamp runner=$runner_digest"
   template_stamp="$(in_database postgres -At -c \
     "select coalesce(shobj_description(oid, 'pg_database'), '') from pg_database where datname = '$TEMPLATE_DB'" 2>/dev/null || true)"
-  if [[ "$template_stamp" == "$wanted_stamp" ]]; then
-    echo "Reusing the structure dumped at production migration $production_stamp ($TEMPLATE_DB)"
+  if [[ "$offline" == true ]]; then
+    [[ -n "$template_stamp" ]] ||
+      die "There is no finished template to use offline: one run with --reuse leaves it, where production answers"
+    echo "Offline, production was not asked. $TEMPLATE_DB as it is: $template_stamp"
   else
-    [[ -z "$template_stamp" ]] || echo "Rebuilding $TEMPLATE_DB: it was built as '$template_stamp', this run wants '$wanted_stamp'"
-    docker exec "$container" dropdb -U postgres --if-exists --force "$TEMPLATE_DB" >/dev/null
-    build_structure_into "$TEMPLATE_DB"
-    # Stamped last: a dump that stopped half way leaves no stamp and is
-    # rebuilt by the next run.
-    in_database postgres -q -v ON_ERROR_STOP=1 -c \
-      "comment on database $TEMPLATE_DB is '$wanted_stamp'" >/dev/null
+    # The stamp is the last migration, how many there are and a fingerprint of all of
+    # them: a migration applied after one with a higher number (R-121's four went in
+    # after 20261218222000, 2026-12-18) leaves the maximum where it was, and a stamp of
+    # only the maximum reused a copy without them.
+    production_stamp="$(bash "$DB_ROOT/scripts/db/query.sh" production --format csv --max-rows 0 \
+      --sql "select coalesce(max(version)::text, 'none') || '.' || count(*) || '.' || left(md5(coalesce(string_agg(version::text, ',' order by version), '')), 8) as stamp from supabase_migrations.schema_migrations" |
+      tail -n 1 | tr -d '\r"')"
+    [[ "$production_stamp" =~ ^[0-9]+\.[0-9]+\.[0-9a-f]{8}$ ]] || die "Could not read production's migrations (got '$production_stamp')"
+    # What the template brings besides production's structure (reference rows,
+    # pg_cron, realtime policies) is written in this script: a template built
+    # by an older version lacks it and fails suites for a reason production
+    # does not have (2026-12-07: the shared spec catalog, added that morning,
+    # stayed out of every reused copy until production moved). Only the code
+    # that builds it counts: with the digest of the whole file, fixing how the
+    # results are counted dumped production again, ten minutes (2026-12-19).
+    template_builder="$(sed -n '/^readonly REFERENCE_TABLES=/,/^if \[\[ "\$reuse" == true \]\]; then$/p' "${BASH_SOURCE[0]}" |
+      grep -vE '^[[:space:]]*(#|$)')"
+    [[ "$template_builder" == *'build_structure_into() {'* ]] || die "Could not read the code that builds the template"
+    runner_digest="$(sha256_text "$template_builder" | cut -c1-16)"
+    wanted_stamp="production=$production_stamp runner=$runner_digest"
+    if [[ "$template_stamp" == "$wanted_stamp" ]]; then
+      echo "Reusing the structure dumped at production migration $production_stamp ($TEMPLATE_DB)"
+    else
+      [[ -z "$template_stamp" ]] || echo "Rebuilding $TEMPLATE_DB: it was built as '$template_stamp', this run wants '$wanted_stamp'"
+      docker exec "$container" dropdb -U postgres --if-exists --force "$TEMPLATE_DB" >/dev/null
+      build_structure_into "$TEMPLATE_DB"
+      # Stamped last: a dump that stopped half way leaves no stamp and is
+      # rebuilt by the next run.
+      in_database postgres -q -v ON_ERROR_STOP=1 -c \
+        "comment on database $TEMPLATE_DB is '$wanted_stamp'" >/dev/null
+    fi
   fi
   docker exec "$container" createdb -U postgres -T "$TEMPLATE_DB" "$scratch"
   release_template_lock

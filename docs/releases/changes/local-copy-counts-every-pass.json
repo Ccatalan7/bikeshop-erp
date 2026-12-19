@@ -17,7 +17,7 @@
   "evidence": [
     {
       "path": "scripts/db/test_production_shape.sh",
-      "sha256": "324c660c5d6e79d7963fc3669bc1077f9a2c9fa3f7bda6309a30f87e70121c24"
+      "sha256": "04d4856cc886471b39e01feeebc4bc51bde5636eee8d791767b5f041368be060"
     }
   ]
 }

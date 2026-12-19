@@ -188,7 +188,11 @@ no quedaron en ella. El pgTAP falló en la que no iba en `--apply`: probaba el
 cuerpo viejo. Y como producción ya tenía migraciones más nuevas que la
 plantilla, el `--reuse` siguiente copió de nuevo, otros ~13 minutos.
 - Toda migración que el pgTAP necesita va en `--apply`, aunque ya esté en
-  producción.
+  producción, mientras la copia sea anterior a ella. Si la copia se rehízo
+  después, ya la trae y se corre sin `--apply`: una migración que comprueba
+  el cuerpo que reemplaza se niega a aplicarse dos veces (2026-12-19:
+  «month_checks_internal no es la que se revisó (0 coincidencias)», y la
+  corrida murió antes de la primera prueba).
 - Se aplica a producción después de la corrida, no durante: además de la
   regla de arriba, cada aplicación vuelve vieja la plantilla.
 
@@ -3000,13 +3004,16 @@ tres días (R-31). Desde ese día:
   `spec_template_fields`, `spec_definition_values`, todo sin taller) con las
   palabras del buscador; llegan con la próxima plantilla;
 - **la plantilla se rehace sola cuando producción tiene otra migración y
-  también cuando cambió `test_production_shape.sh`**: lleva la huella del
-  script que la armó. Antes sólo miraba producción, y lo que el script
+  también cuando cambió lo que `test_production_shape.sh` le pone**: lleva la
+  huella de ese código (las tablas de referencia, los reemplazos y
+  `build_structure_into`). Antes sólo miraba producción, y lo que el script
   aprendía a traer (el catálogo de fichas, `pg_cron`) no llegaba a ninguna
   copia `--reuse` hasta la migración siguiente: una suite de fichas falló el
   2026-12-07 con «Unknown specification template» en una plantilla de esa
-  mañana. Tras editar el script, la primera corrida `--reuse` vuelve a
-  copiar (~10 minutos) y lo dice;
+  mañana. Hasta el 2026-12-19 la huella era del archivo entero, y corregir
+  cómo se cuentan los aciertos volvió a copiar producción (~10 minutos).
+  Tras editar ese código, la primera corrida `--reuse` vuelve a copiar y lo
+  dice;
 - la copia trae `realtime`: su tabla de mensajes (por día, como en
   producción) y su `send` con el mismo cuerpo, en cada corrida, y las
   políticas de quién lee qué tema, que lee de producción al crear la
@@ -3122,6 +3129,13 @@ estaba quedando sin memoria.
   producción cuando se copió y se rehace sola cuando producción tiene otra,
   así que nunca se prueba contra una forma más vieja. Sin `--reuse` copia de
   nuevo cada vez, como antes.
+- **`--offline` corre sobre la plantilla que ya está y no le pregunta nada a
+  producción** (2026-12-19): para quien escribe SQL sin acceso a producción
+  y para una red desde la que la base no conecta. Dice en qué migración está
+  la plantilla. Sirve para iterar; lo que se va a desplegar se corre también
+  con `--reuse`. Nació porque una migración de 2.158 líneas se entregó sin
+  ejecutar, por falta de una forma de probarla sin credenciales, y murió en
+  el primer comando por un nombre ambiguo entre variable y columna.
 - Dos corridas con `--reuse` pueden ir en paralelo una vez sellada la
   plantilla. Hasta el 2026-12-09 la base de cada corrida se llamaba sólo por
   el segundo en que partía: dos lanzadas juntas chocaban, y la limpieza de la
