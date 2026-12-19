@@ -623,6 +623,9 @@ void main() {
       expect(line.label, 'Falta enviarlo');
       expect(_facts(line), startsWith('!falta: patines de freno y 1 más'));
       expect(line.primary?.step, JobStepCode.sendQuote);
+      final changed = _line(row('job_quote', step: 'resend_quote'));
+      expect(changed.label, 'Falta reenviarlo');
+      expect(changed.primary?.step, JobStepCode.resendQuote);
     });
 
     test('con el trabajo en el taller también lo dice', () {
@@ -673,16 +676,81 @@ void main() {
           },
         });
     final queued = job('job_workshop', 'COMENZAR', 'approve');
-    expect(queued.primary!.label, 'Empezar',
-        reason: 'la aprobación que falta la pregunta el mismo paso');
-    expect(_facts(queued), 'en la cola hace 9 días · \$22.000');
+    expect(queued.primary!.step, JobStepCode.approve);
+    expect(_facts(queued), contains('en la cola hace 9 días'));
     expect(
         job('job_workshop', 'EN_CURSO', 'finish').primary!.label, 'Terminar');
     final quote = job('job_diagnose', 'DIAGNOSTICO', 'prepare_quote');
     expect(quote.primary!.label, 'Presupuestar');
     expect(
         _facts(quote), 'falta el presupuesto · llegó hace 9 días · \$22.000');
-    expect(job('job_paused', 'EN_PAUSA', 'approve').primary!.label, 'Reanudar');
+    expect(job('job_paused', 'EN_PAUSA', 'approve_change').primary!.step,
+        JobStepCode.approveChange);
+  });
+
+  test('el paso de recepción va delante de la fecha y la visita', () {
+    for (final (step, reason) in [
+      (JobStepCode.diagnose, 'Por diagnosticar'),
+      (JobStepCode.prepareQuote, 'Falta el presupuesto'),
+      (JobStepCode.sendQuote, 'Presupuesto por enviar'),
+      (JobStepCode.resendQuote, 'Presupuesto por reenviar'),
+      (JobStepCode.approve, 'Aprobación pendiente'),
+      (JobStepCode.approveChange, 'Cambio por aprobar'),
+      (JobStepCode.toWorkshop, 'Pasar al taller'),
+      (JobStepCode.start, 'Por comenzar'),
+      (JobStepCode.release, 'Por retirar'),
+    ]) {
+      final line = _line({
+        'kind': 'job_workshop',
+        'job': {
+          'id': 'job',
+          'stage': 'recepcion',
+          'status': 'PENDIENTE',
+          'step': step.code,
+          'since': '2026-12-07T15:00:00Z',
+          'deadline': '2026-12-16T20:00:00Z',
+        },
+        'visit': _visit('2026-12-16T21:00:00Z', '2026-12-16T22:00:00Z'),
+      });
+      expect(line.label, reason);
+      expect(line.facts.first.text, reason.toLowerCase());
+      expect(line.facts.where((fact) => fact.urgent), hasLength(2));
+      expect(_facts(line), endsWith('llegó hace 9 días'));
+      expect(line.primary!.action, AgentTodayAction.jobStep);
+      expect(line.primary!.step, step);
+      expect(line.secondary!.action, AgentTodayAction.openJob);
+    }
+  });
+
+  test('llegó ayer, y un plazo sin hora dura todo el día', () {
+    String facts(String deadline) => _facts(_line({
+          'kind': 'job_workshop',
+          'job': {
+            'id': 'job',
+            'stage': 'recepcion',
+            'status': 'PENDIENTE',
+            'step': 'approve',
+            'since': '2026-12-15T15:00:00Z',
+            'deadline': deadline,
+          },
+        }));
+    // Las 0:00 de Chile son las 3:00 UTC.
+    expect(facts('2026-12-16T03:00:00Z'),
+        'aprobación pendiente · !para hoy · llegó ayer');
+    expect(facts('2026-12-15T03:00:00Z'), contains('era para ayer · '));
+    expect(facts('2026-12-16T12:00:00Z'), contains('era para hoy 9:00'));
+  });
+
+  test('sin paso conserva la acción del estado o permite abrir una sola vez',
+      () {
+    AgentTodayLine legacy(String status) => _line({
+          'kind': 'job_workshop',
+          'job': {'id': 'job', 'status': status},
+        });
+    expect(legacy('EN_CURSO').primary?.step, JobStepCode.finish);
+    final pending = legacy('PENDIENTE');
+    expect(pending.primary?.action, AgentTodayAction.openJob);
+    expect(pending.secondary, isNull);
   });
 
   test('un pedido por pagar dice a quién, cuánto y desde cuándo', () {

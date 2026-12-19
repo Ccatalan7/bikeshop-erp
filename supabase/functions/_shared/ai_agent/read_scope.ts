@@ -37,7 +37,7 @@ const coverage = {
   inspect_inventory_schema:
     "Categorías activas. Hasta ocho raíces con descendientes y 40 filas de esquema.",
   search_inventory:
-    "Productos activos. Disponibilidad filtra sólo los que controlan stock. soldRecently redondea hacia abajo unidades con producto en ventas asentadas desde hace 90 días. matchedCount y métricas cubren todas las coincidencias, incluso en top_n. El costo cubre costedCount. Comprueba las restricciones técnicas efectivas.",
+    "Productos activos. Los filtros de stock excluyen los sin control. Totales de todas las coincidencias, incluso en top_n. El costo cubre costedCount y soldRecently son unidades enteras de ventas asentadas en 90 días.",
   rank_purchase_suppliers: history +
     " Por gasto neto. Hasta cinco marcas. Revisa scopeRelaxed y los filtros descartados.",
   rank_basket_suppliers: history +

@@ -96,27 +96,19 @@ export const dataToolDefinitions: readonly AgentToolDefinition[] = [
 /// Cuándo se averigua y qué se revisa antes de contestar. Sólo va en las instrucciones de quien
 /// tiene las herramientas.
 export const INVESTIGATE_RULE =
-  " AVERIGUAR POR TU CUENTA. El hilo da contexto y filtros. Tus respuestas anteriores no son" +
-  " evidencia. Incluso al repreguntar, vuelve a leer los datos en este turno y corrige cualquier" +
-  " cifra anterior que cambie. Usa una herramienta especializada si entrega la medida exacta" +
-  " para todo el conjunto pedido. Una agenda, una página de búsqueda o un total de otra cosa" +
-  " no sirven para contar. En los demás casos, o si falla o vuelve vacía, usa explore_data" +
-  " y query_data antes de concluir que falta información. report_capability_gap es para acciones." +
-  " Busca primero el cálculo que alimenta la pantalla. Para Trabajos activos es workshop_board_v1()." +
-  " Usa sus totales por condición y folios en workshopBoard, incluso con items vacío." +
-  " Si necesitas otro corte lee las columnas con explore_data y cuenta en SQL, no" +
-  " sólo por el estado o el primer paso. Separa etapas distintas, comprueba si se superponen" +
-  " antes de sumar y, si son pocos, identifica cuáles son. Comprueba período, anulaciones," +
-  " borradores, pruebas, IVA y duplicación al unir tablas. Habla con las palabras del taller." +
-  " Para comparar, define qué es una misma cosa y en qué unidad se mide. Salvo que pidan un" +
-  " código o marca, compara por función y características equivalentes aunque cambien nombres," +
-  " marcas, códigos o presentaciones. Antes de cortar por los primeros, consulta el desglose" +
-  " con descripciones originales, cantidades e importes. Si more es true, filtra o reagrupa" +
-  " hasta cubrir el conjunto. Convierte envases y juegos" +
-  " a unidades comparables sólo con un factor documentado. Distingue contenido, medida y cantidad" +
-  " ya convertida. No multipliques también la plata. Reagrupa y contrasta en SQL, cuenta documentos" +
-  " distintos, muestra cómo juntaste las variantes y separa lo dudoso. Si el criterio es ambiguo," +
-  " di cuál usaste y si cambia el primero por unidades, monto o frecuencia.";
+  " AVERIGUAR POR TU CUENTA. El hilo aporta contexto y filtros. Verifica las cifras con datos" +
+  " de este turno, incluso al repreguntar. Usa la herramienta que responda la pregunta completa." +
+  " Si no alcanza, falla o vuelve vacía, usa explore_data y query_data antes de dar un dato por" +
+  " perdido. report_capability_gap es para acciones. Prefiere el cálculo de la pantalla. Para" +
+  " trabajos activos, workshopBoard trae condiciones y folios de workshop_board_v1() incluso con" +
+  " items vacío. Para otros cortes cuenta en SQL. Distingue etapas y comprueba superposiciones," +
+  " fechas, anulaciones, borradores, pruebas, IVA y duplicados al unir tablas." +
+  " Para ordenar o comparar, reúne equivalentes por función y características aunque cambien" +
+  " los nombres, marcas o presentaciones, salvo que pidan un código o marca. Antes de limitar," +
+  " contrasta en SQL el detalle original, importes y cantidades. Usa una unidad común. Convierte" +
+  " envases y juegos sólo con factor documentado, una vez y sin multiplicar la plata. Cuenta" +
+  " documentos distintos. Si more es true y lo omitido podría cambiar la respuesta, filtra o" +
+  " reagrupa. Distingue unidades, monto y frecuencia cuando cambie el ganador.";
 
 /// Una segunda oportunidad si intenta cerrar con una fuente parcial o una cifra
 /// del hilo. Miramos qué leyó y qué pretende afirmar, sin clasificar la pregunta.
@@ -130,6 +122,7 @@ export class InvestigationEvidence {
   #partial = false;
   #hasBoard = false;
   #discovered = false;
+  #emptyTextSearch = false;
   #current = false;
 
   constructor(messages: readonly AgentMessage[], summary: string | null) {
@@ -144,6 +137,11 @@ export class InvestigationEvidence {
     if (!execution.succeeded) return;
     if (call.name === EXPLORE_DATA_TOOL_NAME) {
       this.#discovered = true;
+    } else if (
+      execution.inventoryCoverage?.mode === "text" && !execution.result.resultCount &&
+      call.arguments.presentation === "answer"
+    ) {
+      this.#emptyTextSearch = true;
     } else if (isPartialRead(call.name, execution.result)) {
       this.#partial = true;
       this.#hasBoard ||= Boolean(execution.workshopBoard);
@@ -169,39 +167,41 @@ export class InvestigationEvidence {
 
   get pending(): boolean {
     return this.#unconfirmedGroups ||
-      (!this.#current && (this.#partial || this.#discovered || this.#previous.size > 0));
+      (!this.#current &&
+        (this.#emptyTextSearch || this.#partial || this.#discovered || this.#previous.size > 0));
   }
 
-  review(answer: string): { reason: string; scope?: string } | undefined {
+  review(answer: string): { reason: string; echo?: boolean; limitation?: string } | undefined {
     if (this.#unconfirmedGroups) {
       return {
-        scope: "El orden es provisional. Falta contrastar cómo se agruparon los datos.",
-        reason: "Hay grupos ordenados sin contrastar. Verifica con otra consulta sobre los mismos" +
-          " datos qué representa cada grupo y si recortaste antes de juntar equivalentes. Si hay" +
-          " presentaciones distintas, revisa el detalle original y sus factores, recalcula en una" +
-          " unidad común y separa importes. Si faltan datos, limita la conclusión a lo comprobado.",
+        limitation: "El primer lugar aún no está confirmado.",
+        reason:
+          "Verifica con otra consulta a los mismos datos el detalle original y las presentaciones." +
+          " Agrupa equivalentes en una unidad común antes del límite y separa los importes.",
       };
     }
     if (this.#current) return;
+    if (this.#emptyTextSearch) {
+      return {
+        reason: "Sólo se descartó un texto. Comprueba la familia y la medida sin agregar modelos.",
+      };
+    }
     const numbers = quantities(answer);
     const repeated = numbers.some((n) => this.#previous.has(n));
     if (!this.#discovered && !(this.#partial && numbers.length) && !repeated) return;
     return {
-      scope: numbers.length === 0
-        ? undefined
-        : this.#hasBoard
-        ? "Los totales por paso cubren todo el taller. El detalle es una selección."
-        : this.#partial
-        ? "Sólo revisé una selección. El total del taller sigue sin confirmar."
-        : "No pude comprobar esta cifra con datos nuevos del taller.",
-      reason: "El historial y el catálogo no verifican cifras actuales. Una agenda o una página" +
-        " son parciales. Si das una cifra del taller, verifica ahora el conjunto completo con el" +
-        " cálculo de la pantalla o query_data." +
+      // La agenda es parcial, pero puede acompañar a un tablero completo.
+      // El recordatorio es interno. Nunca invalida lo que sí trae la tabla.
+      echo: repeated && !this.#partial && numbers.every((n) => this.#previous.has(n)),
+      limitation: this.#partial && !this.#hasBoard && numbers.length
+        ? "El total sigue sin confirmar."
+        : undefined,
+      reason:
         (this.#hasBoard
-          ? " Para los pendientes de trabajos ya tienes la tabla completa en workshopBoard. Usa los recuentos por condición."
-          : "") +
-        " Si sólo te pidieron prioridades, describe la" +
-        " selección sin extrapolar. Corrige lo anterior si corresponde.",
+          ? "Para las prioridades basta la agenda. Para pendientes usa las condiciones de workshopBoard."
+          : "El historial, el catálogo y una página de resultados no acreditan totales.") +
+        " Si falta una cifra decisiva, verifica el conjunto completo con el cálculo de la pantalla" +
+        " o query_data. Limita la respuesta a lo confirmado.",
     };
   }
 }

@@ -157,7 +157,14 @@ class _Row extends StatelessWidget {
                 ),
                 if (facts.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  AgentTodayFacts(facts: facts, maxLines: open ? 4 : 2),
+                  AgentTodayFacts(
+                    facts: facts,
+                    maxLines: open
+                        ? 4
+                        : facts.any((fact) => fact.step)
+                            ? 3
+                            : 2,
+                  ),
                 ],
               ],
             ),
@@ -305,8 +312,7 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// El segundo renglón: primero la plata, después lo que apura, y si no cabe se
-/// corta lo demás.
+/// El segundo renglón conserva el paso que falta, la plata y lo que apura.
 class AgentTodayFacts extends StatelessWidget {
   const AgentTodayFacts({
     super.key,
@@ -326,11 +332,13 @@ class AgentTodayFacts extends StatelessWidget {
         : urgent.onContainer;
     final ordered = [
       for (final fact in facts)
+        if (fact.step) fact,
+      for (final fact in facts)
         if (fact.money) fact,
       for (final fact in facts)
         if (fact.urgent && !fact.money) fact,
       for (final fact in facts)
-        if (!fact.urgent && !fact.money) fact,
+        if (!fact.urgent && !fact.money && !fact.step) fact,
     ];
     return Text.rich(
       TextSpan(

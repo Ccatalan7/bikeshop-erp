@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "today-shows-the-next-step",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Hoy muestra el paso pendiente",
+  "summary": "La tarjeta y las filas de Hoy muestran el paso que falta según la tabla de trabajos. Antes una bicicleta podía figurar como recibida aunque estuviera esperando la aprobación del cliente.",
+  "items": [
+    "En el teléfono y en el computador, Hoy muestra qué falta en cada trabajo de recepción y permite registrar la aprobación desde la tarjeta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "d592077286bac558f038c738785c6a9252bbd7347116d6e806bdc10399ce8f54"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "16bef21452a52c08b8ce43444d78c31783b0323b81f49d3bb4c6d74e27541575"
+    },
+    {
+      "path": "supabase/migrations/20261219057000_today_follows_the_workshop_board.sql",
+      "sha256": "1b3221b3863b1ff250d68ec8ebbe2bb887048e0ca34c61d8148f67393ea89b2a"
+    },
+    {
+      "path": "test/unit/agent_today_copy_test.dart",
+      "sha256": "b0481e81c97658a8547d365e22145025f340c7770fa0d4b6e7cef1ce9e41282e"
+    }
+  ]
+}

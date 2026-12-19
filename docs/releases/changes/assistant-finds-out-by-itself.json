@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "id": "assistant-finds-out-by-itself",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "El asistente averigua por su cuenta",
+  "summary": "El asistente puede consultar los datos del taller cuando los resúmenes no bastan. Antes podía repetir una cifra o confundir los pedidos de la tienda web con una búsqueda en internet. Ahora también puede comparar afuera el producto que encontró en el taller.",
+  "items": [
+    "El asistente revisa la tabla de trabajos, distingue las facturas enviadas sin confirmar y sólo muestra tarjetas de tareas que menciona.",
+    "Puede buscar precios afuera con el producto que encontró en el taller. El chat admite hasta 20 preguntas por persona en cinco minutos y avisa cuándo seguir."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "054ca8723db3e01ecb730efabcad1ada866771c6ffafdacbbe596c33da2633e4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "decdd330359123e5d4248f240e8ec411e86ec53abcf2045c601f4f4c58b3f222"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "5ac6301fa2796bf0b54d835f91c51b57179435fd58e818cc642e1a515e6d04ed"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/read_scope.ts",
+      "sha256": "a3338a5ac0e7e6518700d1e6c307f559aa1887d760ae2f9fd629da408c4a95f9"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/data_tools.ts",
+      "sha256": "18ef137161450469d5bd09580bd2c06a22510b0b1e76a56cf9a4e7fa50b3752e"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "6ee17059a6a308511b9210928cc814469ce9be8d83c74c969d74f6ab89ddd96d"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "c5e6f130f9e0a84597453990089c8bc22b1edf577e5f555067035c8aa30daa8c"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/cards.ts",
+      "sha256": "2aceb3b6f9cad0bd13b3ed94087f96924aa7144526226702e787de50af460518"
+    },
+    {
+      "path": "supabase/functions/ai-agent-gateway/index.ts",
+      "sha256": "f13ba4773fc1457b7eea993e013d634dac9e6b4ac526964adff3c64c936c567f"
+    },
+    {
+      "path": "supabase/migrations/20261219058000_receivables_show_their_scope.sql",
+      "sha256": "19998907d58d6efdea8f77746d646a7c1e2e8fa550220ccd0d7459da212af9ad"
+    },
+    {
+      "path": "supabase/migrations/20261219059000_sales_period_uses_one_scope.sql",
+      "sha256": "ceab5287569eb27a298d28d26b9adc1be5a295924aaf37b3c3704c91e04df9b7"
+    },
+    {
+      "path": "supabase/migrations/20261219060000_assistant_quota_reset.sql",
+      "sha256": "6e290059c5fb6106f6673f3b76aa3f6e9abdb2370e0b6f82b497043080b95f19"
+    },
+    {
+      "path": "supabase/migrations/20261219061000_assistant_inventory_list_cards.sql",
+      "sha256": "3cab1caab69433fbb4cd47b79972e347f1b02fff091f5ac1bc9e7736fbf52054"
+    },
+    {
+      "path": "supabase/migrations/20261219054000_the_assistant_reads_the_shop.sql",
+      "sha256": "e00fb1b8a45d53f9155d1139e011e5599f5d8b3f62e991fd1a9d08a35cda35fb"
+    },
+    {
+      "path": "supabase/migrations/20261219055000_the_switch_is_not_a_permission.sql",
+      "sha256": "9d22caa296b49ff0a460b7b05ea00db5b0b1803dd6ea02a4864dec32976ebd89"
+    },
+    {
+      "path": "supabase/migrations/20261219056000_the_data_says_what_it_is.sql",
+      "sha256": "b4be148c452f857a7a0d89f723d4d23c260102101b5338269a97164d058bb41e"
+    },
+    {
+      "path": "supabase/migrations/20261219053000_the_search_keeps_its_sheet_plan.sql",
+      "sha256": "153ae8c792c333341384d1e32ca855abea9f5205757d9e2efa6f818824e9aea4"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/data_query.ts",
+      "sha256": "3d135f431aa2535a7978778a47d0db677b426f79853943d61f7c20c267f7cf47"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/answer_pieces.ts",
+      "sha256": "aa62154df5e4ef8b0c53dced116c487a8f9200ddb04ecd97201bc316f67da69b"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/contracts.ts",
+      "sha256": "cf74b1e00382a1dab1967cfa2bc520a72c9d4d5da78ad2f3fbf8a6df96aa633e"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/providers/anthropic.ts",
+      "sha256": "3eeb04f1ad1e66a75f4550925de3d47f1aa1ed77ff8e67c9e0dfd5fe082a686d"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/public_research.ts",
+      "sha256": "0b418de10f71fa780463755cbd7eb9d0c1bea0cbcde28e9fae0c28c987a72faf"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/run_events.ts",
+      "sha256": "e348e0c1ae4c32006500938632215823418ccaaf2b43189fe61ef60e9c6bbd0c"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/run_store.ts",
+      "sha256": "6d8f984272e391e5a191062af969b506e9f47e11753ebfce0e4f4e39f098acde"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/supabase_user_data.ts",
+      "sha256": "550877c321c32eeae56a1aa3ce4bd40ca2fc13ff549cdd419ad483ec94c8d2da"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/search_privacy.ts",
+      "sha256": "2908167701371179a75304e9d11d9333f276c8271dd4fd6fa350e858938b1715"
+    },
+    {
+      "path": "supabase/migrations/20261219062000_twenty_assistant_questions_per_person.sql",
+      "sha256": "d555205e3ebe8521eb3b3ed748b8cc4a3bcf35350238a7b69e3ff4fd43cada42"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/inventory_coverage.ts",
+      "sha256": "0f7b5ff8ccf103a9f3e3d8e64b4079c57d276a2187cc88a7eabaf09275c4e900"
+    },
+    {
+      "path": "supabase/migrations/20261219063000_tube_sizes_use_the_sheet.sql",
+      "sha256": "d2501d99cf950a843bf4e9de0a9a2083f1a291c03a167e5b1e4de0c19bd3cfcb"
+    },
+    {
+      "path": "supabase/migrations/20261219064000_the_assistant_sees_each_workshop_step.sql",
+      "sha256": "5f0cf7412492f11b5ce3a3608024510336fd53866e74a24afdb0bd118a850665"
+    },
+    {
+      "path": "supabase/migrations/20261219065000_the_inventory_understands_the_shop.sql",
+      "sha256": "063758d7464f6611baa0622c2b2e5fe87963eeae6ede3f0dc6cb04353927f24d"
+    },
+    {
+      "path": "supabase/migrations/20261219066000_inventory_families_add_to_names.sql",
+      "sha256": "5eaf4db87b57b275cf6370e1cb41e47314031991618709a3e02588b5a6ed9d42"
+    }
+  ]
+}

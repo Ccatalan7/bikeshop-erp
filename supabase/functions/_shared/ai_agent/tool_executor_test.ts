@@ -46,6 +46,25 @@ function envelope(items: JsonObject[] = []) {
   };
 }
 
+function inventoryEnvelope(items: JsonObject[] = [], overrides: JsonObject = {}) {
+  const available = items.filter((item) => item.tracksInventory && Number(item.stock) > 0);
+  return {
+    ...envelope(items),
+    inventoryCoverage: {
+      mode: "family",
+      inStock: available.length,
+      omittedInStock: 0,
+      units: available.reduce((n, item) => n + Number(item.stock), 0),
+      sheet: items.filter((item) => item.technicalMatch === "product_spec").length,
+      nameOnly: items.filter((item) => item.technicalMatch === "identity_fallback").length,
+      unverified: 0,
+      untracked: 0,
+      examples: [],
+      ...overrides,
+    },
+  };
+}
+
 function withBoard(items: JsonObject[] = []) {
   return {
     ...envelope(items),
@@ -58,6 +77,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
   const client: AgentRpcClient = {
     rpc(name, parameters) {
       calls.push({ name, parameters });
+      if (name === "assistant_search_inventory_v9") return Promise.resolve(inventoryEnvelope());
       if (name === "assistant_get_business_snapshot_v3") {
         return Promise.resolve(withBoard(businessSnapshotItems("next_7_days", {})));
       }
@@ -197,7 +217,7 @@ Deno.test("tool executor maps all ERP reads to fixed caller-scoped RPCs", async 
     }
   }
   assertEquals(calls.map((call) => call.name), [
-    "assistant_search_inventory_v8",
+    "assistant_search_inventory_v9",
     "assistant_list_today_v2",
     "assistant_get_business_snapshot_v3",
     "assistant_query_workshop_jobs_v5",
@@ -286,7 +306,7 @@ Deno.test("tool executor contains tenant mismatch as unavailable", async () => {
   const executor = createSupabaseAgentToolExecutor({
     rpc: () =>
       Promise.resolve({
-        ...envelope(),
+        ...inventoryEnvelope(),
         authorityTenantId: "99999999-9999-4999-8999-999999999999",
       }),
   });
@@ -317,7 +337,7 @@ Deno.test("server entity IDs remain available for cards but never enter model ou
   const entityId = "77777777-7777-4777-8777-777777777777";
   const executor = createSupabaseAgentToolExecutor({
     rpc: () =>
-      Promise.resolve(envelope([{
+      Promise.resolve(inventoryEnvelope([{
         entityId,
         name: "Cadena",
         sku: "CAD-1",
@@ -1131,7 +1151,7 @@ Deno.test("inventory availability is mapped before limit and revalidated after t
   const invalid = await createSupabaseAgentToolExecutor({
     rpc(name, parameters) {
       captured = { name, parameters };
-      return Promise.resolve(envelope([row]));
+      return Promise.resolve(inventoryEnvelope([row]));
     },
   }).execute(
     {
@@ -1153,7 +1173,7 @@ Deno.test("inventory availability is mapped before limit and revalidated after t
     new AbortController().signal,
   );
   assertEquals(captured, {
-    name: "assistant_search_inventory_v8",
+    name: "assistant_search_inventory_v9",
     parameters: {
       p_query: "camara 29",
       p_category: "Cámaras",
@@ -1165,7 +1185,7 @@ Deno.test("inventory availability is mapped before limit and revalidated after t
       p_limit: 10,
       p_selection_mode: "all_matches",
     },
-  }, "category, canonical specs and availability reach only the V6 projection");
+  }, "category, canonical specs and availability reach only the v9 projection");
   assertEquals(
     invalid.succeeded,
     false,
@@ -1206,7 +1226,7 @@ Deno.test("inventory operational thresholds are typed, mapped and revalidated", 
     rpc(_name, parameters) {
       calls++;
       captured = parameters;
-      return Promise.resolve(envelope([{
+      return Promise.resolve(inventoryEnvelope([{
         entityId: "77777777-7777-4777-8777-777777777777",
         name: "Producto con umbral",
         sku: "THRESHOLD-1",
@@ -1266,7 +1286,7 @@ Deno.test("inventory operational thresholds are typed, mapped and revalidated", 
     p_sort_direction: "desc",
     p_limit: 10,
     p_selection_mode: "all_matches",
-  }, "the exact operational predicate reaches only the closed V6 RPC");
+  }, "the exact operational predicate reaches only the closed v9 RPC");
 
   returnedStock = 6;
   const valid = await executor.execute(call, authority, new AbortController().signal);
@@ -1290,6 +1310,63 @@ Deno.test("inventory operational thresholds are typed, mapped and revalidated", 
     "invented operational fields are rejected",
   );
   assertEquals(calls, 2, "an invented operational field never reaches PostgREST");
+});
+
+Deno.test("los servicios por nombre conservan sus precios aunque no lleven stock", async () => {
+  const rows = [1200, 1800].map((price, i) => ({
+    entityId: i ? "77777777-7777-4777-8777-777777777777" : "88888888-8888-4888-8888-888888888888",
+    name: `Revisión completa ${i + 1}`,
+    category: "Servicios",
+    brand: null,
+    sku: null,
+    location: null,
+    price,
+    cost: 0,
+    marginPercent: null,
+    soldRecently: 0,
+    stock: 0,
+    minimumStock: 0,
+    availability: "not_tracked",
+    tracksInventory: false,
+    technicalMatch: "identity_fallback",
+    technicalSpecs: null,
+    matchedCount: 2,
+    trackedCount: 0,
+    totalStock: 0,
+    inventoryRetailValue: 0,
+    inventoryCostValue: 0,
+    costedCount: 0,
+    averagePrice: 1500,
+    minimumPrice: 1200,
+    maximumPrice: 1800,
+  }));
+  const executor = createSupabaseAgentToolExecutor({
+    rpc: () => Promise.resolve(inventoryEnvelope(rows, { mode: "text", untracked: 2 })),
+  });
+  const result = await executor.execute(
+    {
+      id: "prices",
+      name: "search_inventory",
+      arguments: {
+        query: "revision completa",
+        category: null,
+        availability: "any",
+        presentation: "answer",
+        sort: { field: "relevance", direction: "desc" },
+        limit: 10,
+        selectionMode: "all_matches",
+        technicalPredicates: [],
+        operationalPredicates: [],
+      },
+    },
+    authority,
+    new AbortController().signal,
+  );
+  const view = JSON.parse(result.outputText);
+  assertEquals(view.status, "success", "price lookup succeeded");
+  assertEquals(view.items.map((row: JsonObject) => row.price), [1200, 1800], "both prices");
+  assertEquals(view.inventoryCoverage.nameOnly, 2, "both found by name");
+  assertEquals(view.inventoryCoverage.canRuleOut, false, "a service cannot be sold out");
 });
 
 Deno.test("inventory top-N order and full-set metrics are server-validated", async () => {
@@ -1322,7 +1399,12 @@ Deno.test("inventory top-N order and full-set metrics are server-validated", asy
   });
   let items = [row("77777777-7777-4777-8777-777777777777", 7)];
   const executor = createSupabaseAgentToolExecutor({
-    rpc: () => Promise.resolve(envelope(items)),
+    rpc: () =>
+      Promise.resolve(inventoryEnvelope(items, {
+        inStock: items[0].matchedCount,
+        omittedInStock: Number(items[0].matchedCount) - items.length,
+        units: items[0].totalStock,
+      })),
   });
   const call: AgentToolCall = {
     id: "inventory-top-n",
@@ -1348,6 +1430,8 @@ Deno.test("inventory top-N order and full-set metrics are server-validated", asy
     1,
     "top_n",
   ], "the model can distinguish the selection from its population");
+  assertEquals(page.inventoryCoverage.omittedInStock, 2, "the model knows the omitted stock");
+  assertEquals(valid.inventoryCoverage, page.inventoryCoverage, "the runtime gets the same totals");
   assertEquals(
     valid.outputText.includes('"matchedCount":3'),
     true,
@@ -1408,7 +1492,7 @@ Deno.test("inventory schema discovery and typed comparisons are composable primi
           populatedCount: 3,
         }]));
       }
-      return Promise.resolve(envelope());
+      return Promise.resolve(inventoryEnvelope());
     },
   });
   const inspection = await executor.execute(
@@ -1488,7 +1572,7 @@ Deno.test("inventory schema discovery and typed comparisons are composable primi
       p_category: "Motores",
     },
   }, {
-    name: "assistant_search_inventory_v8",
+    name: "assistant_search_inventory_v9",
     parameters: {
       p_query: null,
       p_category: "Motores",
@@ -3347,26 +3431,68 @@ function spokeSearch(technicalPredicates: JsonObject[]): AgentToolCall {
   };
 }
 
-Deno.test("a filter the source dropped means zero, not a source outage", async () => {
-  // Medido en producción el 2026-08-24: `spoke_length_mm eq 264` no calza con
-  // ningún rayo, y la RPC devuelve los 48 con `technicalMatch: not_applicable`
-  // en vez de vacío. El validador lanzaba y el operador leía «No pude procesar
-  // esa solicitud ahora. Intenta de nuevo en unos segundos» — y reintentar no
-  // iba a funcionar nunca, porque no hay rayos de 264.
+Deno.test("sin cobertura válida el ejecutor descarta también las filas y referencias", async () => {
+  const row = rayo({ matchedCount: 1, totalStock: 4 });
+  for (
+    const raw of [
+      envelope([row]),
+      inventoryEnvelope([row], { inStock: 0 }),
+      inventoryEnvelope([row], { extra: row.name }),
+      inventoryEnvelope([row], { mode: "tube" }),
+    ]
+  ) {
+    const execution = await createSupabaseAgentToolExecutor({
+      rpc: () => Promise.resolve(raw),
+    }).execute(spokeSearch([]), authority, new AbortController().signal);
+    assertEquals(execution.succeeded, false, "coverage is required");
+    assertEquals(execution.result.items, [], "no items");
+    assertEquals(execution.inventoryCoverage, undefined, "no coverage");
+    assertEquals(execution.entityReferences, undefined, "no references");
+    assertEquals(execution.outputText.includes(String(row.name)), false, "no raw data");
+  }
+});
+
+Deno.test("un vacío sin restricciones sólo descarta existencias si la familia está comprobada", async () => {
+  const call = spokeSearch([]);
+  call.arguments.category = null;
+  for (
+    const [mode, unverified, expected] of [
+      ["text", 0, "partial"],
+      ["family", 1, "partial"],
+      ["family", 0, "verifiedEmpty"],
+    ] as const
+  ) {
+    const execution = await createSupabaseAgentToolExecutor({
+      rpc: () => Promise.resolve(inventoryEnvelope([], { mode, unverified })),
+    }).execute(call, authority, new AbortController().signal);
+    assertEquals(execution.succeeded, true, mode);
+    assertEquals(execution.result.status, "verifiedEmpty", "receipt has no rows");
+    assertEquals(JSON.parse(execution.outputText).status, expected, mode);
+    assertEquals(execution.inventoryCoverage?.canRuleOut, expected === "verifiedEmpty", mode);
+  }
+});
+
+Deno.test("un filtro omitido pide verificar la medida sin entregar el stock de toda la categoría", async () => {
   const executor = createSupabaseAgentToolExecutor({
     rpc: () =>
-      Promise.resolve(
-        { ...envelope([rayo()]), hasMore: true } as unknown as JsonObject,
-      ),
+      Promise.resolve({
+        ...inventoryEnvelope([rayo()], { inStock: 9, omittedInStock: 8, units: 60 }),
+        hasMore: true,
+      }),
   });
   const execution = await executor.execute(
     spokeSearch([{ field: "spoke_length_mm", operator: "eq", values: [264] }]),
     authority,
     new AbortController().signal,
   );
-  assertEquals(execution.succeeded, true, "the turn survives a business «no»");
+  assertEquals(execution.succeeded, true, "a second search is possible");
   assertEquals(execution.failureCode, undefined, "no fake outage");
-  assertEquals(execution.result?.status, "verifiedEmpty", "zero is the honest answer");
+  assertEquals(execution.result?.status, "verifiedEmpty", "no verified rows for the receipt");
+  const visible = JSON.parse(execution.outputText);
+  assertEquals(visible.status, "partial", "a dropped filter cannot establish absence");
+  assertEquals(visible.totalMatches, null, "no total for the requested filter");
+  assertEquals(visible.inventoryCoverage, { canRuleOut: false }, "no figures from the wider group");
+  assertEquals(visible.items, [], "no unrelated products");
   assertEquals(execution.result?.resultCount, 0, "the widened rows are not the answer");
   assertEquals(
     JSON.parse(execution.outputText).scope.excluded.includes("filtro técnico"),
@@ -3381,8 +3507,8 @@ Deno.test("an evaluated row still answers, and a half-evaluated page is still re
   const evaluado = createSupabaseAgentToolExecutor({
     rpc: () =>
       Promise.resolve(
-        envelope([
-          rayo({ technicalMatch: "product_spec", matchedCount: 1 }),
+        inventoryEnvelope([
+          rayo({ technicalMatch: "product_spec", matchedCount: 1, totalStock: 4 }),
         ]) as unknown as JsonObject,
       ),
   });
@@ -3399,7 +3525,7 @@ Deno.test("an evaluated row still answers, and a half-evaluated page is still re
   const mezclado = createSupabaseAgentToolExecutor({
     rpc: () =>
       Promise.resolve(
-        envelope([
+        inventoryEnvelope([
           rayo({ technicalMatch: "product_spec", matchedCount: 2 }),
           rayo({
             entityId: "99999999-9999-4999-8999-999999999999",

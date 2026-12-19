@@ -1000,10 +1000,21 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
         })),
       );
     }
-    if (rpc === "assistant_search_inventory_v8") {
+    if (rpc === "assistant_search_inventory_v9") {
       return Promise.resolve(
         new Response(JSON.stringify({
           authorityTenantId: tenantId,
+          inventoryCoverage: {
+            mode: "text",
+            inStock: 0,
+            omittedInStock: 0,
+            units: 0,
+            sheet: 0,
+            nameOnly: 0,
+            unverified: 0,
+            untracked: 0,
+            examples: [],
+          },
           asOf: "2026-08-11T12:00:00Z",
           status: "verifiedEmpty",
           items: [],
@@ -1053,7 +1064,7 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
   );
   const signal = new AbortController().signal;
   const resolved = await services.authoritySource.resolve(signal);
-  await services.toolExecutor.execute(
+  const inventory = await services.toolExecutor.execute(
     {
       id: "call-1",
       name: "search_inventory",
@@ -1072,6 +1083,12 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
     resolved,
     signal,
   );
+  assertEquals(inventory.succeeded, true, "the v9 response is valid");
+  assertEquals(
+    JSON.parse(inventory.outputText).status,
+    "partial",
+    "a text search cannot prove absence",
+  );
   const runLease = await services.runStore.begin({
     authority: resolved,
     clientRequestId: requestId,
@@ -1085,7 +1102,7 @@ Deno.test("production wiring isolates caller data and assistant_runtime ledger t
 
   assertEquals(requests.map((entry) => entry.path), [
     "/rest/v1/rpc/assistant_get_authority_v1",
-    "/rest/v1/rpc/assistant_search_inventory_v8",
+    "/rest/v1/rpc/assistant_search_inventory_v9",
     "/rest/v1/rpc/assistant_begin_run_v1",
     "/rest/v1/rpc/assistant_heartbeat_run_v2",
   ], "only fixed transports are reached");
@@ -1787,9 +1804,8 @@ Deno.test("sólo la app que dibuja tablas recibe una comparación en tabla", asy
   assert(!drawn.includes("scope=to_order la app muestra"), "and nothing it did not name");
   assert(!before.includes("```opciones"), "an older app is never told about them");
   assert(
-    !drawn.includes("termina con UNA pregunta corta") &&
-      before.includes("termina con UNA pregunta corta"),
-    "options replace the closing question",
+    ![drawn, before].some((instruction) => instruction.includes("termina con UNA pregunta corta")),
+    "neither client requires an extra closing question",
   );
   assert(
     !(await instructionFor(pieces, {

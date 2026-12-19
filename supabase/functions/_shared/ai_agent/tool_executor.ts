@@ -1,4 +1,5 @@
 import { workshopBoardResult } from "./workshop_board.ts";
+import { inventoryCoverageForModel } from "./inventory_coverage.ts";
 import { tubeFitForModel } from "./tube_fit.ts";
 import { SearchPrivacy } from "./search_privacy.ts";
 import { readScope } from "./read_scope.ts";
@@ -139,7 +140,7 @@ const toolContracts = {
     maxItems: 40,
   },
   search_inventory: {
-    rpc: "assistant_search_inventory_v8",
+    rpc: "assistant_search_inventory_v9",
     parameters: inventorySearchParameters,
     fields: [
       "entityId",
@@ -831,6 +832,8 @@ export interface AgentToolExecution {
   succeeded: boolean;
   /// La selección de cámaras separa las coincidencias de las que quedan por verificar.
   tubeFit?: JsonObject;
+  /// Existencias y evidencia de todo el conjunto antes de paginar.
+  inventoryCoverage?: JsonObject;
   /// Totales del taller independientes de los filtros de la lista.
   workshopBoard?: JsonObject;
   failureCode?: string;
@@ -982,12 +985,12 @@ export function createSupabaseAgentToolExecutor(
           parameters,
           toolSignal,
         );
-        const { tubeFit: measured, ...rest } = call.name === "search_inventory" && isRecord(raw)
-          ? raw
-          : {};
+        const inventory = call.name === "search_inventory";
+        const { inventoryCoverage: coverage, tubeFit: measured, ...rest } =
+          inventory && isRecord(raw) ? raw : {};
         const { envelope: value, workshopBoard } = workshopBoardResult(
           call.name,
-          measured === undefined ? raw : rest,
+          inventory ? rest : raw,
           authority,
         );
         const requestedLimit = typeof call.arguments.limit === "number"
@@ -1020,29 +1023,43 @@ export function createSupabaseAgentToolExecutor(
             call.name === "inspect_inventory_schema",
             stringListFields[call.name] ?? {},
           );
-        const normalized = call.name === "search_inventory"
+        const normalized = inventory
           ? inventorySearchWithoutDroppedFilter(result, call.arguments)
           : result;
         validateSpecializedResult(call.name, normalized, call.arguments);
-        const projection = modelVisibleResult(call.name, normalized);
-        const scope = readScope(call);
-        if (scope && normalized !== result) {
-          scope.excluded =
-            "La fuente omitió el filtro técnico. Se descartaron todas las filas sin verificar. No demuestra que no existan coincidencias.";
-        }
         const tubeFit = measured === undefined
           ? undefined
-          : tubeFitForModel(measured, normalized, call.arguments);
+          : tubeFitForModel(measured, result, call.arguments);
+        let inventoryCoverage = inventory
+          ? inventoryCoverageForModel(coverage, result, call.arguments, tubeFit)
+          : undefined;
+        const projection = modelVisibleResult(call.name, normalized);
+        const scope = readScope(call);
+        if (normalized !== result) {
+          // Los totales recibidos describen otra búsqueda. Tampoco prueban cero.
+          inventoryCoverage = { canRuleOut: false };
+          projection.value.totalMatches = null;
+          if (scope) {
+            scope.excluded =
+              "Faltó aplicar el filtro técnico. Vuelve a buscar con la familia y la medida en query.";
+          }
+        }
         // El estado del recibo sigue describiendo las filas de la RPC. Un
         // detalle vacío no implica que el tablero o el stock estén vacíos.
         if (normalized.status === "verifiedEmpty") {
-          if (tubeFit?.canRuleOut === false) projection.value.status = "partial";
+          if (inventoryCoverage?.canRuleOut === false) projection.value.status = "partial";
           if (workshopBoard?.activeCount) {
             projection.value.itemsStatus = normalized.status;
             projection.value.status = "success";
           }
         }
-        const outputText = JSON.stringify({ ...projection.value, workshopBoard, tubeFit, scope });
+        const outputText = JSON.stringify({
+          ...projection.value,
+          workshopBoard,
+          tubeFit,
+          inventoryCoverage,
+          scope,
+        });
         const outputBytes = new TextEncoder().encode(outputText).byteLength;
         if (outputBytes > MAX_TOOL_OUTPUT_BYTES) {
           return unavailable(authority.tenantId, "tool_output_too_large");
@@ -1055,6 +1072,7 @@ export function createSupabaseAgentToolExecutor(
           entityReferences: projection.entityReferences,
           ...(workshopBoard ? { workshopBoard } : {}),
           ...(tubeFit ? { tubeFit } : {}),
+          ...(inventoryCoverage ? { inventoryCoverage } : {}),
           ...(drawn ? { cut: drawn.cut } : {}),
         };
       } catch (error) {
@@ -3735,29 +3753,10 @@ function validateBusinessSnapshotEnvelope(
   return envelope;
 }
 
-/// **Un filtro que la fuente dejó caer significa cero, no una caída.**
-///
-/// `assistant_search_inventory_v8` tiene una escalera de degradación: cuando el
-/// predicado técnico no calza con NINGÚN producto, no devuelve vacío — devuelve
-/// la categoría entera con todas las filas marcadas `not_applicable`. Medido el
-/// 2026-08-24 con `spoke_length_mm eq 264`: `matchedCount` saltó de 2 (con 265,
-/// que sí existe) a 48, o sea los rayos completos.
-///
-/// El validador de abajo exige, con razón, que si el modelo pidió una condición
-/// técnica ninguna fila vuelva sin evaluarla, así que lanzaba — y el ejecutor
-/// convertía eso en `tool_source_unavailable`. El operador que preguntó «tengo
-/// rayos de 264» leía **«No pude procesar esa solicitud ahora. Intenta de nuevo
-/// en unos segundos»**, y reintentar no iba a funcionar nunca: no hay rayos de
-/// 264. Un «no tengo» del negocio no es una fuente caída.
-///
-/// La verdad de lo que se preguntó es **cero**. Devolverla como vacío
-/// verificado deja al modelo decir «no tengo de 264» y ofrecer el más cercano,
-/// que es lo que el mecánico necesita, en vez de matar el turno.
-///
-/// La condición es estrecha a propósito: predicados pedidos, **todas** las
-/// filas sin evaluar, y un conjunto más ancho que la página. Si sólo algunas
-/// filas vienen sin evaluar, eso sí es una inconsistencia real y el validador
-/// debe seguir rechazándola.
+/// Cuando la búsqueda amplía los resultados descartando el filtro pedido
+/// y ninguna fila lo evaluó, el recibo conserva cero filas utilizables. El
+/// modelo ve el filtro que falta y puede volver a buscar. Una página mixta
+/// sigue siendo una inconsistencia que debe rechazar el validador.
 function inventorySearchWithoutDroppedFilter(
   result: AgentToolResultEnvelope,
   args: JsonObject,
@@ -3768,6 +3767,7 @@ function inventorySearchWithoutDroppedFilter(
   if (!result.items.every((item) => item.technicalMatch === "not_applicable")) {
     return result;
   }
+  validateInventorySearch(result, { ...args, technicalPredicates: [] });
   return {
     ...result,
     status: "verifiedEmpty",

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "purchasing-assistant-question-limit",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "purchases",
+  "title": "Cuándo volver a preguntar en Compras",
+  "summary": "El Asistente de compras distingue el límite de preguntas de una falla de conexión y avisa si se alcanzó el máximo personal o el del taller.",
+  "items": [
+    "El límite personal sube de 10 a 20 preguntas cada cinco minutos. Compras muestra cuándo seguir o avisa si debe terminar otra respuesta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/pages/intelligent_purchasing_workspace_page.dart",
+      "sha256": "2dafb49825feaec1245a2632ce4bd6d3953e5c5fc7070b932ee13add45e719f4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "054ca8723db3e01ecb730efabcad1ada866771c6ffafdacbbe596c33da2633e4"
+    },
+    {
+      "path": "supabase/functions/ai-agent-gateway/index.ts",
+      "sha256": "f13ba4773fc1457b7eea993e013d634dac9e6b4ac526964adff3c64c936c567f"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/supabase_user_data.ts",
+      "sha256": "550877c321c32eeae56a1aa3ce4bd40ca2fc13ff549cdd419ad483ec94c8d2da"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/run_store.ts",
+      "sha256": "6d8f984272e391e5a191062af969b506e9f47e11753ebfce0e4f4e39f098acde"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "5ac6301fa2796bf0b54d835f91c51b57179435fd58e818cc642e1a515e6d04ed"
+    },
+    {
+      "path": "supabase/migrations/20261219060000_assistant_quota_reset.sql",
+      "sha256": "6e290059c5fb6106f6673f3b76aa3f6e9abdb2370e0b6f82b497043080b95f19"
+    },
+    {
+      "path": "supabase/migrations/20261219062000_twenty_assistant_questions_per_person.sql",
+      "sha256": "d555205e3ebe8521eb3b3ed748b8cc4a3bcf35350238a7b69e3ff4fd43cada42"
+    }
+  ]
+}

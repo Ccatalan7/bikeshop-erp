@@ -93,6 +93,7 @@ class AgentTodayButton {
 class AgentTodayFact {
   const AgentTodayFact(
     this.text, {
+    this.step = false,
     this.urgent = false,
     this.money = false,
     this.inBody = false,
@@ -100,6 +101,9 @@ class AgentTodayFact {
 
   final String text;
   final bool urgent;
+
+  /// El paso pendiente encabeza la fila y ya es el motivo en la tarjeta.
+  final bool step;
 
   /// Es la plata de la fila ([AgentTodayLine.money] o [AgentTodayLine.change]):
   /// va primero y con más peso, y sobra donde el monto ya tiene su lugar.
@@ -320,9 +324,11 @@ AgentTodayLine agentTodayLine(
         heading: 'Presupuesto para ${who ?? person}',
         label: sentAt != null
             ? 'Salió incompleto'
-            : sends
-                ? 'Falta enviarlo'
-                : 'Falta armarlo',
+            : switch (step) {
+                JobStepCode.sendQuote => 'Falta enviarlo',
+                JobStepCode.resendQuote => 'Falta reenviarlo',
+                _ => 'Falta armarlo',
+              },
         facts: [
           if (item.missing case final missing?) _missingFact(missing),
           if (bike != null) AgentTodayFact(bike),
@@ -402,44 +408,48 @@ AgentTodayLine agentTodayLine(
       final deadline = job?.deadline;
       final diagnose = item.kind == AgentTodayKind.jobDiagnose;
       final paused = item.kind == AgentTodayKind.jobPaused;
-      final status = diagnose
-          ? (job?.step == JobStepCode.prepareQuote
-              ? 'Falta el presupuesto'
-              : 'Por diagnosticar')
-          : _workshopStatus(job?.status);
+      // La tabla y el asistente usan el primer paso del plan. El estado por
+      // sí solo no dice qué falta, ni desde cuándo falta ese paso.
+      final step = job?.step;
+      final pending = step == null ? null : _pendingStep(step);
+      final reception = diagnose || job?.stage == 'recepcion';
+      final status =
+          diagnose ? 'Por diagnosticar' : _workshopStatus(job?.status);
       final since = job?.since;
+      final primary = _workshopButton(job);
       return AgentTodayLine(
         icon: Icons.build_outlined,
         title: person,
         heading: _join([bike, if (who != null) 'de $who'],
             gap: ' ', fallback: person),
-        label: visit != null
-            ? agentTodayVisitLabel(visit, now: now)
-            : deadline != null
-                ? _deadline(deadline, now)
-                : status,
+        label: pending ??
+            (visit != null
+                ? agentTodayVisitLabel(visit, now: now)
+                : deadline != null
+                    ? _deadline(deadline, now)
+                    : status),
         facts: [
+          if (pending != null) AgentTodayFact(_lower(pending), step: true),
           if (visit != null)
             AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
                 urgent: true),
           if (deadline != null)
             AgentTodayFact(_lower(_deadline(deadline, now)),
                 urgent: deadline.isBefore(now.add(const Duration(hours: 12)))),
-          if (diagnose || since == null)
-            AgentTodayFact(_lower(status))
-          else
+          if (!reception && since != null)
             AgentTodayFact(
                 '${_lower(status)} ${agentTodaySince(since, now: now)}',
-                urgent: paused),
+                urgent: paused)
+          else if (pending == null)
+            AgentTodayFact(_lower(status)),
           if (item.missing case final missing?) _missingFact(missing),
-          if (diagnose && since != null)
-            AgentTodayFact('llegó ${agentTodaySince(since, now: now)}'),
+          if (reception && since != null) AgentTodayFact(_arrived(since, now)),
           if ((job?.total ?? 0) > 0)
             AgentTodayFact(jobStepMoney(job!.total), money: true),
         ],
         money: (job?.total ?? 0) > 0 ? job!.total : null,
-        primary: _workshopButton(job, paused: paused) ?? _openJob,
-        secondary: _openJob,
+        primary: primary ?? _openJob,
+        secondary: primary == null ? null : _openJob,
       );
 
     case AgentTodayKind.jobUnclaimed:
@@ -520,8 +530,7 @@ AgentTodayLine agentTodayLine(
             : 'Llegó ${agentTodayWhen(order!.arrivedAt!, now: now)}',
         facts: [
           if (order?.arrivedAt != null)
-            AgentTodayFact(
-                'llegó ${agentTodaySince(order!.arrivedAt!, now: now)}'),
+            AgentTodayFact(_arrived(order!.arrivedAt!, now)),
           if (_waiting(order) case final waiting?) waiting,
           if ((order?.lines ?? 0) > 0) AgentTodayFact(_products(order!.lines)),
           if (order?.total != null)
@@ -1376,6 +1385,10 @@ String? agentTodayProof(AgentTodayDone done, {required DateTime now}) {
   return _join([proof, if (at != null) agentTodayWhen(at, now: now)]);
 }
 
+/// Llegar ocurre una vez: «llegó ayer», no «llegó desde ayer».
+String _arrived(DateTime at, DateTime now) =>
+    'llegó ${agentTodaySince(at, now: now).replaceFirst('desde ', '')}';
+
 /// `hoy 13:55`, `ayer 13:55`, `el lunes`, `el 26 nov`.
 String agentTodayWhen(DateTime at, {required DateTime now, bool clock = true}) {
   final local = shopTime(at);
@@ -1511,29 +1524,44 @@ AgentTodayButton _jobStep(JobStepCode step) =>
     AgentTodayButton(agentTodayStepLabel(step), AgentTodayAction.jobStep,
         step: step);
 
-AgentTodayButton? _workshopButton(AgentTodayJob? job, {required bool paused}) {
+String _pendingStep(JobStepCode step) => switch (step) {
+      JobStepCode.diagnose => 'Por diagnosticar',
+      JobStepCode.prepareQuote => 'Falta el presupuesto',
+      JobStepCode.sendQuote => 'Presupuesto por enviar',
+      JobStepCode.resendQuote => 'Presupuesto por reenviar',
+      JobStepCode.approve => 'Aprobación pendiente',
+      JobStepCode.approveChange => 'Cambio por aprobar',
+      JobStepCode.askChange => 'Cambio por consultar',
+      JobStepCode.notifyChange => 'Cambio por avisar',
+      JobStepCode.release || JobStepCode.pickedUp => 'Por retirar',
+      JobStepCode.decline => 'Rechazo por registrar',
+      JobStepCode.start => 'Por comenzar',
+      JobStepCode.finish => 'Por terminar',
+      JobStepCode.resume => 'Por reanudar',
+      JobStepCode.partArrived => 'Repuesto pendiente',
+      JobStepCode.contacted => 'Contacto pendiente',
+      JobStepCode.collect => 'Por cobrar',
+      JobStepCode.deliver => 'Por entregar',
+      _ => step.label,
+    };
+
+AgentTodayButton? _workshopButton(AgentTodayJob? job) {
   if (job == null) return null;
-  // Empezar y terminar preguntan por la aprobación que falte: no hace falta
-  // un botón para eso antes.
-  final step = switch (job.status) {
-    'COMENZAR' => JobStepCode.start,
-    'EN_CURSO' => JobStepCode.finish,
-    'EN_PAUSA' => JobStepCode.resume,
-    'ESPERANDO_REPUESTOS' => JobStepCode.partArrived,
-    _ => job.step,
-  };
+  // Compatibilidad con filas sin plan. El comando siempre vuelve a leerlo.
+  final step = job.step ??
+      switch (job.status) {
+        'COMENZAR' => JobStepCode.start,
+        'EN_CURSO' => JobStepCode.finish,
+        'EN_PAUSA' => JobStepCode.resume,
+        'ESPERANDO_REPUESTOS' => JobStepCode.partArrived,
+        _ => null,
+      };
   return switch (step) {
-    JobStepCode.start ||
-    JobStepCode.finish ||
-    JobStepCode.resume ||
-    JobStepCode.contacted ||
-    JobStepCode.diagnose ||
-    JobStepCode.partArrived ||
-    JobStepCode.prepareQuote ||
-    JobStepCode.sendQuote ||
-    JobStepCode.resendQuote =>
-      _jobStep(step!),
-    _ => null,
+    null => null,
+    JobStepCode.approve ||
+    JobStepCode.approveChange =>
+      AgentTodayButton('Registrar', AgentTodayAction.jobStep, step: step),
+    _ => _jobStep(step),
   };
 }
 
@@ -1549,11 +1577,11 @@ String agentTodayStepLabel(JobStepCode step) => switch (step) {
 String _deadline(DateTime deadline, DateTime now) {
   final local = shopTime(deadline);
   final days = -_daysBetween(local, shopTime(now));
-  final clock = local.hour == 0 && local.minute == 0
-      ? ''
-      : ' ${agentTodayClock(deadline)}';
-  if (deadline.isBefore(now)) {
-    return 'Era para ${agentTodayWhen(deadline, now: now)}';
+  // Las 0:00 son un día sin hora: vence cuando ese día termina.
+  final dayOnly = local.hour == 0 && local.minute == 0;
+  final clock = dayOnly ? '' : ' ${agentTodayClock(deadline)}';
+  if (dayOnly ? days < 0 : deadline.isBefore(now)) {
+    return 'Era para ${agentTodayWhen(deadline, now: now, clock: !dayOnly)}';
   }
   return switch (days) {
     0 => 'Para hoy$clock',

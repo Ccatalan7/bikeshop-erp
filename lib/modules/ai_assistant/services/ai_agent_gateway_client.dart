@@ -27,10 +27,19 @@ class AIAgentGatewayException implements Exception {
     required this.code,
     this.statusCode,
     this.outcomeUnknown = false,
+    this.quota,
   });
 
   final String code;
   final int? statusCode;
+  final AIAssistantQuota? quota;
+
+  /// La conversación y Compras reciben el mismo rechazo, incluso cuando el
+  /// servidor anterior sólo informa el código.
+  String? get quotaNotice => code == 'assistant_quota_exceeded'
+      ? quota?.notice ??
+          'Se alcanzó el límite de preguntas. Vuelve a intentar en unos minutos.'
+      : null;
 
   /// True only when the transport cannot prove whether the server admitted or
   /// completed the request. A retry must reuse the same clientRequestId.
@@ -38,6 +47,54 @@ class AIAgentGatewayException implements Exception {
 
   @override
   String toString() => 'AI agent gateway request failed ($code)';
+}
+
+class AIAssistantQuota {
+  const AIAssistantQuota._(this.shop, this.concurrent, this.retryAt);
+
+  final bool shop;
+  final bool concurrent;
+  final DateTime? retryAt;
+
+  static AIAssistantQuota? _read(Object? value) {
+    if (value is! Map) return null;
+    final scope = value['scope'];
+    final kind = value['kind'];
+    if (scope != 'user' && scope != 'tenant') return null;
+    if (kind != 'requests' && kind != 'concurrency') return null;
+    final raw = value['retryAt'];
+    final time = kind == 'requests' && raw is String && raw.endsWith('Z')
+        ? DateTime.tryParse(raw)?.toLocal()
+        : null;
+    return AIAssistantQuota._(scope == 'tenant', kind == 'concurrency', time);
+  }
+
+  String get notice {
+    if (concurrent) {
+      final who = shop ? 'El taller tiene' : 'Tienes';
+      return '$who el máximo de preguntas en curso. Vuelve a preguntar cuando termine una.';
+    }
+    final who = shop ? 'El taller alcanzó' : 'Alcanzaste';
+    final time = retryAt;
+    final when =
+        time == null ? 'en cinco minutos' : 'a las ${formatClock(time)}';
+    return '$who el límite de preguntas de estos cinco minutos. Vuelve a preguntar $when.';
+  }
+}
+
+AIAgentGatewayException _gatewayFailure(Object? decoded, int status) {
+  final code = _safeErrorCode(decoded) ?? _codeForStatus(status);
+  return AIAgentGatewayException(
+    code: code,
+    statusCode: status,
+    quota: status == 429 && code == 'assistant_quota_exceeded' && decoded is Map
+        ? AIAssistantQuota._read(decoded['quota'])
+        : null,
+    // An admitted but unconfirmed run must reuse its clientRequestId.
+    // Approval actions have their own stable clientActionId.
+    outcomeUnknown:
+        code == 'run_finalization_pending' || code == 'approval_unavailable',
+  );
 }
 
 abstract interface class AIAgentGatewayTransport {
@@ -195,18 +252,7 @@ class SupabaseAIAgentGatewayTransport
       final bytes = await _readBoundedResponse(response);
       final decoded = _decodeJson(bytes);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final code =
-            _safeErrorCode(decoded) ?? _codeForStatus(response.statusCode);
-        throw AIAgentGatewayException(
-          code: code,
-          statusCode: response.statusCode,
-          // The gateway uses this code only when a run was admitted but its
-          // terminal commit could not be confirmed. Replaying with the same
-          // client identifier is the sole safe reconciliation path. Approval
-          // actions have their own stable clientActionId.
-          outcomeUnknown: code == 'run_finalization_pending' ||
-              code == 'approval_unavailable',
-        );
+        throw _gatewayFailure(decoded, response.statusCode);
       }
       return decoded;
     } on http.RequestAbortedException {
@@ -406,13 +452,7 @@ Object? _dispatchStreamEvent(
       final status = decoded is Map ? decoded['status'] : null;
       final statusCode =
           status is int && status >= 400 && status < 600 ? status : 502;
-      final code = _safeErrorCode(decoded) ?? _codeForStatus(statusCode);
-      throw AIAgentGatewayException(
-        code: code,
-        statusCode: statusCode,
-        outcomeUnknown: code == 'run_finalization_pending' ||
-            code == 'approval_unavailable',
-      );
+      throw _gatewayFailure(decoded, statusCode);
     case 'status':
       final label = decoded is Map ? decoded['label'] : null;
       if (label is String &&

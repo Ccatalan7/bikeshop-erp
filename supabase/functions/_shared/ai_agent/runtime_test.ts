@@ -17,6 +17,7 @@ import { createDefaultAgentToolRegistry } from "./tool_registry.ts";
 import { cut } from "./business_cut_fixture.ts";
 import { type AgentProviderObserver, AgentProviderRouter } from "./providers/provider.ts";
 import { ProviderError } from "./providers/provider.ts";
+import { createAnthropicMessagesProvider } from "./providers/anthropic.ts";
 import { type AgentRunLease, type AgentRunStore, RunBeginError } from "./run_store.ts";
 import {
   AgentRuntimeError,
@@ -555,7 +556,7 @@ Deno.test("una respuesta rechazada por sus tarjetas no se pierde", async () => {
   );
 });
 
-Deno.test("explicit inventory listing has one server-owned answer, result set and navigation intent", async () => {
+Deno.test("an explicit list can open with a fallback if the model returns no prose", async () => {
   const store = new TestRunStore();
   const providerRequests: AgentProviderRequest[] = [];
   const secondProductId = "88888888-8888-4888-8888-888888888888";
@@ -690,9 +691,7 @@ Deno.test("explicit inventory listing has one server-owned answer, result set an
             continuationToken: "opaque-inventory-list",
           });
         }
-        return Promise.resolve(finalTurn(
-          "Texto inconsistente del modelo que enumera productos agotados.",
-        ));
+        return Promise.resolve(finalTurn(""));
       }),
       toolRegistry: createDefaultAgentToolRegistry(),
       toolExecutor: executor,
@@ -707,7 +706,7 @@ Deno.test("explicit inventory listing has one server-owned answer, result set an
   assertEquals(
     response.text,
     'Abrí 2 resultados coincidentes para “Cámaras” en Inventario con el filtro “En stock · 29"”.',
-    "server projection replaces divergent model prose",
+    "a list-only reply can still close",
   );
   assertEquals(response.cards.length, 1, "only one compact result-set action is returned");
   assertEquals(
@@ -947,12 +946,7 @@ Deno.test("inventory follow-up restores the interactive list, uses exact sparse 
     "inspect_inventory_schema",
     "search_inventory",
   ], "zero structured coverage no longer blocks exact identity evidence");
-  assert(
-    response.text.startsWith(
-      "Abrí 1 resultado coincidente para “Shimano” en Inventario con el filtro “Agotados · 7 · Top 10 · Mayor stock mínimo”.",
-    ),
-    "the server still owns the interactive opening acknowledgement",
-  );
+  assert(response.text.startsWith("Revisa primero"), "the action stays first when opening a list");
   assert(
     response.text.includes("Revisa primero Piñón Shimano 7V") &&
       response.text.includes("no por una ficha técnica poblada"),
@@ -8546,6 +8540,8 @@ async function investigate(
     history?: string;
     deadlineAt?: number;
     firstAttempt?: number;
+    todayCard?: boolean;
+    anthropic?: ReturnType<typeof createAnthropicMessagesProvider>;
     rpc?: (name: string) => JsonObject;
   } = {},
 ) {
@@ -8568,9 +8564,12 @@ async function investigate(
     ...authority,
     capabilities: [...authority.capabilities, "ai.read.data"],
   }, {
-    providerRouter: providerRouter((sent) => {
+    pieces: options.todayCard ? new Set(["hoy", "opciones"]) : undefined,
+    supportsResultLists: true,
+    providerRouter: providerRouter((sent, signal) => {
       const next = turns[inputs.length];
       inputs.push({ ...sent, messages: [...sent.messages] });
+      if (options.anthropic) return options.anthropic.generate(sent, signal);
       if (!next) throw new Error("unexpected extra attempt");
       return Promise.resolve(
         typeof next === "string" ? finalTurn(next) : {
@@ -8580,7 +8579,7 @@ async function investigate(
           continuationToken: "opaque",
         },
       );
-    }),
+    }, options.anthropic ? "anthropic" : "openai"),
     toolRegistry: createDefaultAgentToolRegistry({ publicResearch: true }),
     toolExecutor: createSupabaseAgentToolExecutor({
       rpc(name) {
@@ -8722,6 +8721,45 @@ Deno.test("una consulta interna sobre la web no exige internet ni autoriza expor
   );
 });
 
+Deno.test("un texto vacío de resultados se contrasta antes de descartar existencias", async () => {
+  const search = (query: string) => inventorySearchTurn(query, "answer").toolCalls[0];
+  let reads = 0;
+  const answer = "Hay un modelo en bodega. Falta revisar la medida.";
+  const { inputs, text, cards } = await investigate(
+    [search("pieza Z9"), "No hay.", { ...search("pieza"), id: "family" }, answer],
+    [],
+    {
+      message: "¿Queda alguna de esa medida?",
+      rpc() {
+        const family = ++reads === 2;
+        return {
+          authorityTenantId: tenantId,
+          asOf: "2026-10-16T18:00:00Z",
+          status: "verifiedEmpty",
+          items: [],
+          resultCount: 0,
+          hasMore: false,
+          inventoryCoverage: {
+            mode: family ? "family" : "text",
+            inStock: 0,
+            omittedInStock: 0,
+            units: 0,
+            sheet: 0,
+            nameOnly: 0,
+            unverified: family ? 1 : 0,
+            untracked: 0,
+            examples: family ? ["Pieza de muestra"] : [],
+          },
+        };
+      },
+    },
+  );
+  assertEquals(reads, 2, "the family is checked before answering");
+  assert(inputs[2].messages.at(-1)?.text.includes("familia"), "recheck the scope");
+  assertEquals(cards, [], "an empty text search leaves no stale card");
+  assertEquals(text, answer, "only the supported answer reaches the operator");
+});
+
 Deno.test("una cámara sin medida en stock no termina con una tarjeta de inventario vacío", async () => {
   const zero = { count: 0, inStock: 0, units: 0, untracked: 0 };
   const answer = "Hay una cámara por verificar en la caja.";
@@ -8731,7 +8769,7 @@ Deno.test("una cámara sin medida en stock no termina con una tarjeta de inventa
     {
       message: "¿Hay cámara para 700x28?",
       rpc(name) {
-        assertEquals(name, "assistant_search_inventory_v8", "one measured search");
+        assertEquals(name, "assistant_search_inventory_v9", "one measured search");
         return {
           authorityTenantId: tenantId,
           asOf: "2026-10-16T18:00:00Z",
@@ -8740,6 +8778,17 @@ Deno.test("una cámara sin medida en stock no termina con una tarjeta de inventa
           resultCount: 0,
           hasMore: false,
           totalMatches: 0,
+          inventoryCoverage: {
+            mode: "tube",
+            inStock: 0,
+            omittedInStock: 0,
+            units: 0,
+            sheet: 0,
+            nameOnly: 0,
+            unverified: 1,
+            untracked: 0,
+            examples: ["Cámara lisa"],
+          },
           tubeFit: {
             requested: { bsd: 622, lo: 28, hi: 28 },
             sheet: zero,
@@ -8758,6 +8807,85 @@ Deno.test("una cámara sin medida en stock no termina con una tarjeta de inventa
   assertEquals(cards, [], "no misleading empty list");
   assertEquals(text, answer, "the qualification stays visible");
 });
+Deno.test("abrir una lista conserva el stock y los casos por verificar, también por texto", async () => {
+  for (
+    const [question, query, mode, stock, answer] of [
+      ["¿Tienes pastillas de freno?", "pastillas", "text", 12, "Sí, quedan 12 unidades."],
+      ["¿Quedan piolas?", "piolas", "family", 0, "No, están agotadas."],
+      ["¿Hay rotores de 180?", "rotores de 180", "family", 12, "Sí, hay 12 unidades."],
+      ["¿Hay rotores de 180?", "rotores de 180", "family", null, "Falta mirar la caja."],
+    ] as const
+  ) {
+    const matched = Boolean(stock);
+    const pending = stock === null;
+    const line = {
+      entityId: contextJobId,
+      name: "Muestra",
+      sku: "DEMO",
+      category: null,
+      brand: null,
+      stock: 8,
+      price: 100,
+      cost: 25,
+      marginPercent: 75,
+      soldRecently: 0,
+      minimumStock: 1,
+      availability: "in_stock",
+      tracksInventory: true,
+      location: null,
+      technicalMatch: mode === "text" ? "not_applicable" : "product_spec",
+      technicalSpecs: mode === "text" ? null : "Medida en ficha",
+      matchedCount: 2,
+      trackedCount: 2,
+      totalStock: 12,
+      inventoryRetailValue: 1200,
+      inventoryCostValue: 300,
+      costedCount: 2,
+      averagePrice: 100,
+      minimumPrice: 100,
+      maximumPrice: 100,
+    };
+    const call = inventorySearchTurn(query, "open_list").toolCalls[0];
+    call.arguments.limit = 1;
+    const { text, cards, inputs, store } = await investigate(
+      [call, answer],
+      [],
+      {
+        message: question,
+        rpc: () => ({
+          authorityTenantId: tenantId,
+          asOf: "2026-10-16T18:00:00Z",
+          status: matched ? "success" : "verifiedEmpty",
+          items: matched ? [line] : [],
+          resultCount: matched ? 1 : 0,
+          hasMore: matched,
+          inventoryCoverage: {
+            mode,
+            inStock: matched ? 2 : 0,
+            omittedInStock: matched ? 1 : 0,
+            units: stock ?? 0,
+            sheet: mode === "family" && matched ? 2 : 0,
+            nameOnly: 0,
+            unverified: pending ? 1 : 0,
+            untracked: 0,
+            examples: pending ? ["Muestra"] : [],
+          },
+        }),
+      },
+    );
+    if (matched) {
+      assert(
+        inputs[1].messages.some((m) => m.role === "tool" && m.text.includes('"omittedInStock":1')),
+        "the model sees the available stock outside the page",
+      );
+    }
+    assertEquals(text, answer, "no technical preface");
+    assertEquals(store.completionInputs[0].content, answer, "history retains the answer");
+    assertEquals(cards.length, pending ? 0 : 1, "only useful actions");
+    if (!pending) assertEquals(cards[0]?.listRef?.autoOpen, true, "opening a list still works");
+  }
+});
+
 Deno.test("el modelo recibe los mismos pendientes si pregunta por la franja, los libros, la agenda o una página", async () => {
   const snapshot: AgentToolCall = {
     id: "snapshot",
@@ -8866,12 +8994,81 @@ Deno.test("la revisión respeta la agenda, los topes y la respuesta ya verificad
   const once = await investigate([count, count], [], { history: count });
   assertEquals(once.inputs.length, 2, "one correction at most");
   assert(once.text.startsWith("No pude comprobar"), "an echo never verifies itself");
-  const partial = await investigate([priorities, count, count]);
-  assert(partial.text.includes("selección"), "a priority list cannot confirm the total");
+  // El primer intento extrapola la agenda. La revisión puede contestar
+  // con los totales acreditados del tablero aunque la página sea parcial.
+  const answer = "Quedan 2 por armar.";
+  const partial = await investigate([priorities, count, answer], [], {
+    rpc: () => ({
+      authorityTenantId: tenantId,
+      asOf: "2026-10-16T18:00:00Z",
+      status: "success",
+      items: [{ part: "En el taller", what: "Armar el presupuesto de DEMO-A" }],
+      workshopBoard: board,
+      resultCount: 1,
+      hasMore: true,
+    }),
+  });
+  assertEquals(partial.text, answer, "board answer without a scope preface");
+  assert(
+    partial.inputs[2].messages.at(-1)?.text.includes("workshopBoard"),
+    "use the counts in the board",
+  );
+  assert(
+    !partial.inputs[2].messages.some((m) => m.role === "assistant" && m.text === count),
+    "the draft is not a previous answer",
+  );
   const verified = await investigate([dataCall("all", "select count(*) from smart_tasks"), count], [
     [{ count: 8 }],
   ], { history: count });
   assertEquals(verified.inputs.length, 2, "a fresh query can agree with history");
+});
+
+Deno.test("Hoy muestra la acción y su tarjeta sin contar el cambio de borrador", async () => {
+  const intro = "Confirma primero la entrega de PG-42.";
+  const long = "Revisa los mensajes.\nConfirma el retiro.\nMira los trabajos.\nMira el pedido.";
+  const sent: string[] = [];
+  // El adaptador real valida la continuidad de cada llamada con sus
+  // resultados. La respuesta descartada no es parte de esa secuencia.
+  const anthropic = createAnthropicMessagesProvider({
+    apiKey: "synthetic",
+    fetchImpl(_input, init) {
+      const payload = JSON.parse(String(init?.body));
+      sent.push(JSON.stringify(payload.messages));
+      const first = sent.length === 1;
+      return Promise.resolve(Response.json({
+        type: "message",
+        id: "msg_demo",
+        role: "assistant",
+        model: payload.model,
+        stop_reason: first ? "tool_use" : "end_turn",
+        content: first
+          ? [{
+            type: "tool_use",
+            id: priorities.id,
+            name: priorities.name,
+            input: priorities.arguments,
+          }]
+          : [{ type: "text", text: sent.length === 2 ? long : intro }],
+        usage: { input_tokens: 8, output_tokens: 4 },
+      }));
+    },
+  });
+  const { text } = await investigate([], [], {
+    anthropic,
+    todayCard: true,
+    message: "¿Qué hago hoy?",
+  });
+  assertEquals(sent.length, 3, "one invisible rewrite");
+  assert(
+    sent[2].includes("tool_result") && !sent[2].includes("Revisa los mensajes"),
+    "only the tool evidence survives",
+  );
+  assertEquals(text, intro + "\n\n```hoy\n```", "priorities and live list");
+  for (const message of ["¿Por dónde parto?", "¿Qué es lo urgente esta mañana?"]) {
+    const result = await investigate([priorities, intro], [], { todayCard: true, message });
+    assertEquals(result.inputs.length, 2, "a short answer needs no second pass");
+    assertEquals(result.text, text, "same card whatever the phrasing");
+  }
 });
 
 Deno.test("un primer puesto por nombre se contrasta en otra unidad antes de cerrar", async () => {
@@ -8889,7 +9086,17 @@ Deno.test("un primer puesto por nombre se contrasta en otra unidad antes de cerr
   ]);
   assertEquals(checked.queries, [raw, normalized], "same source, different grouping");
   assert(checked.inputs[2].messages.at(-1)?.text.includes("unidad común"), "review the unit");
-  assert(checked.text.includes("14 piezas"), "answer from the second comparison");
+  assert(
+    !checked.inputs[2].messages.some((m) =>
+      m.role === "assistant" && m.text === "Ganan las tuercas."
+    ),
+    "the model does not see the discarded ranking as its own reply",
+  );
+  assertEquals(
+    checked.text,
+    "Ganan las golillas con 14 piezas en 2 documentos.",
+    "only the verified answer",
+  );
 });
 
 Deno.test("la vuelta de revisión no puede gastar un intento que la base ya no recibe", async () => {

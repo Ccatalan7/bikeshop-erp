@@ -68,6 +68,17 @@ async function search(
         resultCount: items.length,
         hasMore: !!items.length,
         tubeFit,
+        inventoryCoverage: {
+          mode: "tube",
+          inStock: items.length ? 2 : 0,
+          omittedInStock: items.length ? 1 : 0,
+          units: items.length ? 14 : 0,
+          sheet: items.length ? 1 : 0,
+          nameOnly: items.length ? 1 : 0,
+          unverified: (tubeFit.unverified as JsonObject).inStock,
+          untracked: (tubeFit.unverified as JsonObject).untracked,
+          examples: tubeFit.examples,
+        },
       });
     },
   });
@@ -95,7 +106,7 @@ async function search(
     },
   );
   assertEquals(calls.length, 1);
-  assertEquals(calls[0].name, "assistant_search_inventory_v8");
+  assertEquals(calls[0].name, "assistant_search_inventory_v9");
   assertEquals(calls[0].params.p_request, message);
   assertEquals(calls[0].params.p_query, query);
   return { result, args };
@@ -116,6 +127,8 @@ Deno.test("el inventario contrasta la medida en una llamada y conserva los grupo
     assertEquals(visible.tubeFit.nameOnly.units, 6);
     assertEquals(visible.tubeFit.unverified, unknown);
     assertEquals(visible.tubeFit.canRuleOut, false);
+    assertEquals(visible.inventoryCoverage.canRuleOut, false);
+    assertEquals(visible.inventoryCoverage.omittedInStock, 1);
     assertStringIncludes(visible.tubeFit.scope, "confirma en la caja");
     assertEquals(visible.items.length, 1);
     assert(!result.outputText.includes(row.entityId));

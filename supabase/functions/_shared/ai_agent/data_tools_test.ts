@@ -247,7 +247,8 @@ Deno.test("ni un rechazo, ni otra fuente, ni una página truncada contrastan un 
 
 Deno.test("el resumen y la descripción de tablas no cuentan como una lectura actual", async () => {
   const evidence = new InvestigationEvidence([], "El saldo anterior era 23.");
-  assert(evidence.review("Quedan 23."));
+  assert(evidence.review("Quedan 23.")?.echo);
+  assert(!evidence.review("De las 23, faltan 7.")?.echo);
   assertEquals(evidence.review("De acuerdo."), undefined);
   const call = { id: "e", name: "explore_data", arguments: { names: [], words: ["saldo"] } };
   const { client } = clientWith({ authorityTenantId: tenantId, tables: [], calculations: [] });
@@ -289,7 +290,9 @@ Deno.test("una lista truncada no verifica una cifra, un resumen completo sí", a
   assert(!page.outputText.includes(reader.userId));
   const evidence = new InvestigationEvidence([], null);
   evidence.record(call, page);
-  assert(evidence.review("Hay 1."));
+  const provisional = evidence.review("Hay 1.");
+  assert(provisional);
+  assertEquals(provisional.limitation, "El total sigue sin confirmar.");
   const sql = "select count(*) from customers";
   const checked = await query(sql, { status: "ok", rows: [{ n: 4 }], more: false });
   evidence.record({ id: "q", name: "query_data", arguments: { sql } }, checked.execution);

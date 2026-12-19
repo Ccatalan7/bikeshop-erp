@@ -942,6 +942,10 @@ class AIAssistantSessionService extends ChangeNotifier {
   /// reintentar no sirve hasta que vuelva, así que se dice eso y cuándo
   /// (2026-12-05).
   String _turnFailureText(Object error) {
+    if (error is AIAgentGatewayException) {
+      final quota = error.quotaNotice;
+      if (quota != null) return quota;
+    }
     if (_isCreditExhausted(error)) {
       final next = _creditStatus?.nextCreditAt;
       final back = next == null

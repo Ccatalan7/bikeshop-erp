@@ -8867,10 +8867,11 @@ class _IntelligentPurchasingWorkspacePageState
 }
 
 String _assistantGatewayErrorMessage(AIAgentGatewayException error) {
+  final quota = error.quotaNotice;
+  if (quota != null) return quota;
   return switch (error.code) {
     'agent_budget_exhausted' =>
       'No pude cerrar el análisis con evidencia suficiente. Reintenta o simplifica sólo si quieres acotar la búsqueda.',
-    'assistant_quota_exceeded' ||
     'rate_limited' =>
       'El asistente alcanzó su límite momentáneo. Espera un momento y vuelve a intentarlo.',
     'provider_unavailable' ||

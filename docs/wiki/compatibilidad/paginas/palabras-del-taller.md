@@ -5,7 +5,7 @@ fuentes: []
 k: []
 claves_bici: []
 claves_producto: []
-revisado: 2026-12-18
+revisado: 2026-12-19
 ---
 
 # Palabras del taller chileno
@@ -118,6 +118,17 @@ es lo que el cliente escribe.
   sigue pidiendo «trasero») `[Repo: 20261116234500]`.
 
 ## En Vinabike
+
+- El asistente busca en inventario por las palabras y frases de la pieza.
+  «Rotores» incluye discos de freno aunque ninguno diga «rotor». Un rotor
+  de cables tiene otra plantilla. La familia indica qué fichas mirar y la
+  medida se comprueba en cada una. Si sólo aparece en el rótulo, queda
+  indicada la diferencia [Repo: 20261219065000].
+  La familia también puede estar mal asignada. Por eso se conservan los
+  nombres que coinciden aunque la categoría o la plantilla sean otras. En
+  un motor con dos medidas en el rótulo, el orden de los números y el campo
+  que se destaca en la tienda no prueban cuál es el ancho de caja
+  [Repo: 20261219066000].
 
 - La búsqueda del catálogo usa este vocabulario como datos
   (`catalog_search_terms`, migración `20261024030000`): cada concepto tiene

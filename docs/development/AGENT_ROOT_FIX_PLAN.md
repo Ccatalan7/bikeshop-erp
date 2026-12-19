@@ -2729,6 +2729,26 @@ tenía las tres.
   compara la misma medida con filas de ficha y rótulos antes de paginar. Agrupa
   por evidencia y conserva el stock por verificar aparte. Cuatro consultas en
   la copia local con 5.000 productos sintéticos adicionales tardaron 64 a 132 ms.
+- **Familias (2026-12-19).** Buscar el nombre de la pieza como texto dejaba
+  fuera modelos de la misma familia. El vocabulario del catálogo y la
+  inferencia de fichas estaban separados. 065000 reconoce la pieza y sus
+  sinónimos antes de resolver la medida por plantilla, incluso si el nombre
+  ya encontró algo. La ficha prevalece sobre el rótulo. Los casos por medir
+  van aparte y se cuentan las opciones con stock que quedaron fuera de la
+  página. Seis búsquedas por familia con 5.000 productos sintéticos adicionales
+  tardaron entre 191 y 220 ms en la copia local.
+- **Nombres y servicios (2026-12-19).** Al reconocer una pieza, 065000 cerraba
+  la selección a su plantilla y excluía los servicios. En la comparación del
+  catálogo, 35 de 270 búsquedas pasaron de tener resultados a quedar vacías.
+  En 066000 las coincidencias por nombre y por familia entran en una selección
+  común. La prueba recorre el vocabulario y compara tanto los identificadores
+  como los totales de v8 y v9. El aviso de abrir Inventario también podía
+  sustituir la respuesta de stock. La navegación queda en la tarjeta.
+- **Respuesta (2026-12-19).** En tres de once respuestas se antepuso un aviso
+  sobre el detalle aunque el dato pedido estaba completo. Además, presentar
+  el borrador como mensaje previo provocaba correcciones en voz alta. La
+  revisión recibe las lecturas sin ese borrador y contrasta un resultado
+  vacío por texto. Hoy deja la agenda en la tarjeta y prioriza en pocas líneas.
 - **Búsquedas externas (2026-12-19).** Exigir una frase literal del operador
   impedía reformular el pedido o buscar una pieza identificada en el catálogo.
   El servidor comprueba el texto que sale hacia internet y tiendas contra los

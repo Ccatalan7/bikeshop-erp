@@ -25,7 +25,8 @@ void main() {
   setUpAll(() async {
     await loadRealFonts();
     SharedPreferences.setMockInitialValues({});
-    await Supabase.initialize(url: 'http://127.0.0.1:54321', anonKey: 'k');
+    await Supabase.initialize(
+        url: 'http://127.0.0.1:54321', publishableKey: 'k');
   });
 
   late FakeAgentTodayService service;
@@ -97,6 +98,51 @@ void main() {
   }
 
   Finder run(String key) => find.byKey(ValueKey('agent-today-run-$key'));
+
+  for (final phone in [false, true]) {
+    testWidgets(
+        'aprobación pendiente en tarjeta y fila, ${phone ? 'teléfono' : 'escritorio'}',
+        (tester) async {
+      service.items = [
+        for (final n in [1, 2])
+          {
+            'key': 'job-$n',
+            'kind': 'job_workshop',
+            'group': 'workshop',
+            'job': {
+              'id': 'j$n',
+              'number': 'PG-$n',
+              'stage': 'recepcion',
+              'status': 'PENDIENTE',
+              'step': 'approve',
+              'total': 123,
+            },
+          },
+      ];
+      await pump(tester,
+          width: phone ? 360 : 1440,
+          panel: phone ? 360 : 380,
+          brightness: phone ? Brightness.dark : Brightness.light,
+          textScale: phone ? 1.3 : 1);
+      expect(find.text('Recibida'), findsNothing);
+      expect(find.text('Aprobó'), findsNothing);
+      for (final (n, key) in [(1, 'lead-job-1'), (2, 'job-2')]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('agent-today-$key')),
+            matching:
+                find.textContaining('Aprobación pendiente', findRichText: true),
+          ),
+          findsOneWidget,
+        );
+        expect(
+            find.descendant(
+                of: run('job-$n'), matching: find.text('Registrar')),
+            findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('arriba lo que toca ahora; debajo, el día por partes',
       (tester) async {

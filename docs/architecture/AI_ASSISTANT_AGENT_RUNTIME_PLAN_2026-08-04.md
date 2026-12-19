@@ -22,10 +22,11 @@ cada búsqueda: trabajos entregados bajo «17 abiertos». La causa: la
 instrucción de sistema tenía miles de palabras sobre herramientas y ninguna
 sobre cómo hablarle a él.
 
-- `OWNER_VOICE_RULE` (`runtime.ts`) va primero en la instrucción, también con
-  una instrucción configurada: la primera frase responde con el dato, después
-  hasta cinco líneas, palabras del taller y no del sistema, estados en
-  minúscula, sin adivinar, sin datos de prueba y una sola pregunta al final.
+- `OWNER_VOICE_RULE` (`runtime.ts`) va primero incluso con una instrucción
+  configurada. Desde el 2026-12-19 abre con el dato o la acción, en palabras
+  del taller. Para priorizar pide hasta tres líneas. Si sólo se consultó Hoy
+  y la app muestra la agenda, una introducción larga admite una revisión
+  interna. La tarjeta conserva el detalle.
 - `jobCardsNamedIn` (`cards.ts`): una tarjeta de trabajo queda sólo si la
   respuesta nombra su número; las opciones de seguimiento, una vez.
 - Las tarjetas dicen el estado en palabras del taller («Por empezar», no
@@ -513,11 +514,10 @@ traducen como caída del servicio.
 una consulta y una categoría tentativa, resuelve el árbol real del tenant y
 devuelve como máximo cuarenta filas cerradas con categoría/path, familia,
 `spec_definitions.key`, label, tipo, unidad, operadores, valores finitos y
-`populatedCount/productCount`. Para medidas, rangos, estándares o compatibilidad,
-el runtime exige que esta inspección ocurra en una ronda anterior y vincula la
-búsqueda posterior a una categoría, claves y operadores presentes en esa
-respuesta; así el modelo no puede precomprometer ni cambiar una clave inventada
-después de ver el esquema.
+`populatedCount/productCount`. El runtime exige una inspección anterior para
+los predicados técnicos que escribe el modelo y vincula la búsqueda a la
+categoría, claves y operadores descubiertos. Una medida en texto libre se
+resuelve en la propia búsqueda.
 
 `search_inventory` conserva una sola selección para texto, cards y navegación.
 Su contrato vigente separa `query` opcional, categoría canónica,
@@ -525,15 +525,15 @@ disponibilidad, presentación, `technicalPredicates`, `operationalPredicates`,
 `sort`, `limit` y `selectionMode`. La categoría incluye descendientes y sus familias
 técnicas activas. Los predicados tipados soportan igualdad/desigualdad,
 comparaciones numéricas, rango y membresía —más `contains` sólo para texto— y
-PostgreSQL los revalida contra el tipo descubierto. `product_spec_values` es
-autoridad y un conflicto estructurado elimina la fila. El fallback de identidad
+PostgreSQL los revalida contra el tipo descubierto. Manda la ficha activa en
+`spec_facts` y un conflicto estructurado elimina la fila. El fallback de identidad
 se conserva únicamente para igualdad/membresía exacta con ficha vacía; nunca
 satisface `<`, `>`, `between` ni otra comparación. Por eso un nombre con varias
 medidas como `68x122.5` no puede probar cuál de ellas es el largo de eje. Cada
 fila sigue declarando `product_spec`, `identity_fallback` o `not_applicable`.
-Disponibilidad se aplica antes del límite. Con `open_list`, el runtime reemplaza
-la prosa del modelo y Flutter abre sólo el `listRef` server-owned; con `answer`,
-la card espera clic.
+Disponibilidad se aplica antes del límite. Con `open_list` la app abre la lista
+identificada por el servidor. Con `answer` la tarjeta espera un clic. Ninguna
+de las dos formas reemplaza la respuesta por un aviso de navegación.
 
 Desde `20260813225000`, los campos operativos cerrados `stock`,
 `minimum_stock` y `price` usan la misma álgebra numérica tipada que las fichas:
@@ -595,10 +595,13 @@ revisa el detalle y la unidad antes de ordenar, con respaldo para cada conversi�
 
 En el chat general, `InvestigationEvidence` pide a lo sumo una revisión cuando
 detecta cifras repetidas sin lectura nueva, sólo una selección parcial con
-cifras, sólo el catálogo o grupos ordenados sin otra lectura completa de una
+cifras, sólo el catálogo, una búsqueda de inventario por texto que volvió
+vacía o grupos ordenados sin otra lectura completa de una
 fuente común. Decide por lo que se leyó, sin clasificar la pregunta. Es una
 señal para volver a consultar. Dos lecturas pueden compartir el mismo error.
-Si falta margen o persiste la duda, el servidor indica el alcance de la cifra.
+La revisión conserva las lecturas y omite el borrador descartado. No se antepone
+una advertencia por el tamaño de la página. Si queda un total sin comprobar se
+avisa en una frase. El tablero completo sigue siendo válido con detalle parcial.
 
 **Alcance de las lecturas (2026-12-19).** `read_scope.ts` une los filtros de cada
 RPC con los parámetros efectivos de la llamada. El modelo recibe el alcance en
@@ -637,6 +640,31 @@ y del valor de inventario. Cada grupo trae modelos con stock y unidades
 disponibles. Hace falta `canRuleOut` para descartar existencias bajo esos
 filtros. La inspección previa sigue siendo necesaria cuando el modelo envía
 predicados técnicos explícitos.
+
+**Vocabulario y medidas (2026-12-19).** La RPC v9 de `20261219065000` conserva
+los intervalos de v8. Para las demás piezas busca términos y frases de
+`catalog_search_terms` compartidos y del taller, categorías y plantillas activas
+antes de acotar por texto. Un nombre literal puede cubrir sólo parte de la
+familia. Una palabra amplia o un atributo de otra pieza no prueban identidad.
+La inferencia de v7 aporta filtros y la plantilla resuelve la medida según las
+unidades, opciones y datos de ficha. Si dos campos empatan o dos medidas apuntan
+al mismo campo escalar, se requiere confirmar el calce.
+
+**La familia amplía la búsqueda (20261219066000).** La coincidencia por
+nombre no necesita una plantilla ni pertenecer a la categoría inferida. Sin
+medida se conservan también los identificadores que la búsqueda anterior
+encuentra en el catálogo, incluidos los servicios con precio. Cuando hay
+medida, una contradicción en la ficha activa descarta la fila. Destacar un
+campo en la tienda no determina qué dimensión pidió el operador. El nombre
+puede aportar la medida aunque falte esa información en la ficha. Cada
+producto entra una sola vez antes de valorar y paginar. Los filtros
+explícitos siguen acotando la selección.
+
+`inventoryCoverage` separa ficha, rótulo y pendientes con stock. Estos últimos
+se excluyen de las tarjetas, cantidades y valoración. `inStock` y `units` cubren
+todas las coincidencias disponibles. `omittedInStock` cuenta los modelos con
+stock fuera de la página, incluso en `top_n`. Una búsqueda limitada por texto
+no acredita que la familia esté agotada.
 
 **Cierre.** Las tarjetas que identifican filas se eligen al cerrar, antes del
 límite, por el título o folio que aparece en el texto. Se excluyen las menciones

@@ -199,6 +199,61 @@ void main() {
     );
   });
 
+  test('la cuota dice de quién es y a qué hora local volver a preguntar',
+      () async {
+    final reset = DateTime(2026, 12, 19, 14, 35).toUtc().toIso8601String();
+    var scope = 'user';
+    var kind = 'requests';
+    final transport = _transport((_) async {
+      final failure = {
+        'code': 'assistant_quota_exceeded',
+        'status': 429,
+        'quota': {'kind': kind, 'scope': scope, 'retryAt': reset},
+      };
+      return scope == 'user'
+          ? _streamed(_event('error', failure))
+          : _streamed(jsonEncode(failure),
+              status: 429, contentType: 'application/json');
+    });
+    final session = AIAssistantSessionService(
+      engineFactory: () => GatewayAIAssistantTurnEngine(
+        client: AIAgentGatewayClient(transport: transport),
+      ),
+      usageRepositoryFactory: () => const SilentAIAssistantUsageRepository(),
+    );
+    addTearDown(session.dispose);
+    await session.synchronize(
+      authUserId: 'user-test',
+      profile: aiTestProfile(),
+      profileIsLoading: false,
+      profileLoadIssue: null,
+      cachedTenantId: 'tenant-test',
+      resolveTenantId: () async => 'tenant-test',
+    );
+    Future<String> ask() async {
+      await session.send(
+        'Pregunta',
+        services: const AIAssistantTurnServices(),
+        visibleJobs: const [],
+        hasVisibleJobsContext: false,
+      );
+      expect(session.canSend, isTrue);
+      return session.transcript.last.text;
+    }
+
+    expect(await ask(),
+        'Alcanzaste el límite de preguntas de estos cinco minutos. Vuelve a preguntar a las 14:35.');
+    scope = 'tenant';
+    expect(await ask(),
+        'El taller alcanzó el límite de preguntas de estos cinco minutos. Vuelve a preguntar a las 14:35.');
+    kind = 'concurrency';
+    expect(await ask(),
+        'El taller tiene el máximo de preguntas en curso. Vuelve a preguntar cuando termine una.');
+    scope = 'user';
+    expect(await ask(),
+        'Tienes el máximo de preguntas en curso. Vuelve a preguntar cuando termine una.');
+  });
+
   test('un error por partes es el mismo error de la respuesta entera',
       () async {
     Future<void> expectError(

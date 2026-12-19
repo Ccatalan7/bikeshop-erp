@@ -206,27 +206,25 @@ const inventorySearchSchema: StrictJsonSchema = {
       minLength: 1,
       maxLength: 240,
       description:
-        "Identidad o contexto textual opcional del producto: nombre, marca, modelo, SKU o código. Usa null cuando categoría y predicados técnicos expresen completamente la búsqueda.",
+        "Nombre, pieza con sus medidas y atributos, marca, modelo, SKU o código. null para una búsqueda sin texto.",
     },
     category: {
       type: ["string", "null"],
       minLength: 1,
       maxLength: 160,
-      description:
-        'Categoría canónica del catálogo, por ejemplo "Cámaras". El backend la resuelve contra product_categories y expande sólo su category_tech_mappings. Usa null para una identidad concreta o una consulta acotada sobre todo el inventario, como un top-N o un resumen general.',
+      description: "Categoría exacta si se conoce. null permite reconocer la familia por query.",
     },
     availability: enumProperty(
       ["any", "in_stock", "low_stock", "out_of_stock"],
-      "Filtro de disponibilidad pedido: in_stock incluye stock bajo; any sólo cuando el operador no condicionó disponibilidad.",
+      "any para comprobar si tenemos. in_stock incluye el stock bajo.",
     ),
     presentation: enumProperty(
       ["answer", "open_list", "open_list_with_analysis"],
-      "Usa open_list cuando abrir el listado filtrado completa por sí solo una petición explícita de buscar, mostrar, listar o abrir productos. Usa open_list_with_analysis cuando el operador además pide explicar, comparar, priorizar o recomendar sobre esa misma selección; el servidor confirma la apertura y conserva tu análisis grounded. Usa answer cuando no debe abrirse la lista, por ejemplo para conteos o resúmenes.",
+      "answer para consultas. Sólo al pedir abrir la lista usa open_list, o bien open_list_with_analysis si también piden análisis.",
     ),
     sort: {
       type: "object",
-      description:
-        "Orden server-owned de la selección. relevance conserva el ranking de identidad; los demás campos permiten ordenar de forma exacta sin pedir al modelo que reordene texto.",
+      description: "relevance prioriza identidad y, al buscar por familia, disponibilidad.",
       properties: {
         field: {
           type: "string",
@@ -259,7 +257,7 @@ const inventorySearchSchema: StrictJsonSchema = {
       minItems: 0,
       maxItems: 8,
       description:
-        'Predicados sobre claves y operadores que anunció inspect_inventory_schema. No inventes claves ni operadores. **Los valores SÍ se traducen**: pasa el vocabulario que anunció el esquema, no las palabras del operador — «VA», «válvula de auto» y «americana» son el valor Schrader, «VF» y «francesa» son Presta, «aro 26» es la medida 26". Antes decía lo contrario y el resultado era una búsqueda de texto contra el nombre del producto, que ignora la ficha. Usa [] sólo cuando la petición no nombre ninguna medida ni atributo técnico: si nombra una y llegas sin predicados, el servidor te va a pedir inspeccionar primero. **Una cobertura baja NO significa un dato faltante.** El ancho vive en dos campos según la unidad con que el catálogo escribe esa medida —pulgadas en montaña (`*_width*_in`), milímetros en ruta (`*_width*_mm`)—, así que cada campo cubre sólo su mitad del catálogo y su populatedCount se ve bajo aunque para la medida que te pidieron la cobertura sea total. Elige el campo por la UNIDAD de lo que dijo el operador, nunca por su populatedCount: «700x28», «700x25c» y «28C» son milímetros; «26x2.1», «29x2.4» y «27.5x2.25» son pulgadas. **Una fracción de taller es un número:** «1 3/8», «1-3/8» y «1.3/8» son 1.375, y «1 5/8» es 1.625. **Un neumático tiene un ancho y una cámara cubre una banda:** para «qué neumático 2.25» el predicado es una igualdad sobre el ancho del neumático; para «qué cámara le sirve a un neumático 2.25» son dos, ancho mínimo ≤ 2.25 y ancho máximo ≥ 2.25.',
+        "Usa [] para buscar por frase, incluso con medidas. Para filtros explícitos inspecciona antes el esquema y usa las claves, operadores, valores y unidades que anunció. Elige el campo según la unidad pedida, no por populatedCount.",
       items: {
         type: "object",
         properties: {
@@ -1493,13 +1491,13 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ...dataToolDefinitions,
     readTool(
       inventorySchemaToolName,
-      "Descubre el árbol real de categorías, familias técnicas y campos operativos/técnicos filtrables, con tipos, unidades, operadores y cobertura de datos. No adivines claves desde la frase del operador: llama primero a esta herramienta y usa exactamente su contrato.",
+      "Devuelve categorías y campos técnicos disponibles con tipos, unidades, operadores y cobertura. Úsala para construir filtros explícitos.",
       inventorySchemaInspectionSchema,
       operationalRead,
     ),
     readTool(
       "search_inventory",
-      "Consulta productos, precio, costo, margen, stock y ficha técnica del inventario autorizado. Cada fila trae `soldRecently` (unidades vendidas desde hace 90 días, redondeadas hacia abajo. sold_recently=0 no prueba que nunca se haya vendido. Para rotación usa sort.field=sold_recently), `cost` y `marginPercent` (margen sobre el precio de venta, nulo si falta costo), y el conjunto trae `inventoryRetailValue` (lo que vale si se vende todo) e `inventoryCostValue` con `costedCount` (la plata inmovilizada y sobre cuántos productos se calculó), así que preguntas como «cuál me deja más margen» se contestan con sort.field=margin y selectionMode=top_n, sin declarar una carencia. Hay dos caminos y NO se mezclan. (1) Sin predicados, el que debes preferir: manda en query la frase del operador tal como la dijo y technicalPredicates en []; el servidor la traduce contra el vocabulario real de fichas y las medidas del catálogo, y basta una llamada sin inspección previa. (2) Con predicados: inspecciona antes el esquema en una ronda aparte y usa su categoría y campos exactos; mandarlos sin esa inspección hace que el servidor rechace la llamada. En cámaras incluye la medida y la válvula pedida en query. Para comprobar disponibilidad usa availability=any. tubeFit compara antes de paginar la ficha con la medida y el nombre, e identifica por separado lo que falta comprobar. Cada fila trae technicalSpecs con la ficha resuelta del producto: úsala para responder qué medidas o qué características tiene, y presenta lo que sólo figura en el nombre como pendiente de confirmar y no completes la ficha desde la web. Trae además métricas verificadas del conjunto completo filtrado —conteo, stock total, valor, mínimo, máximo y promedio de precio— para responder totales sin sumar una página truncada. availability expresa estados, no reemplaza un umbral. Usa sort y selectionMode para top-N, y nunca enumeres un conjunto distinto del que devolvió la herramienta.",
+      "Busca productos y servicios por nombre, familia, sinónimos y ficha. Pon en query lo pedido con sus medidas sin inventar marcas ni modelos. Usa technicalPredicates=[] salvo filtros explícitos con inspect_inventory_schema previo. inventoryCoverage da modelos y unidades disponibles antes del límite. Acota si necesitas identificar los restantes. Comprueba las medidas en technicalSpecs. El nombre solo es un indicio de calce. No completes la ficha desde internet. Para valorar el inventario usa inventoryRetailValue o inventoryCostValue y costedCount. soldRecently cubre 90 días. Ordena por sold_recently para rotación o margin para margen sobre precio de venta.",
       inventorySearchSchema,
       operationalRead,
     ),
@@ -1549,7 +1547,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     ),
     readTool(
       "list_today",
-      "Agenda para priorizar el día en el orden de «Hoy». Úsala para «por dónde empiezo» y «qué es lo más urgente». Es parcial, omite lo postergado, muestra a lo sumo 20 prioridades y mezcla asuntos distintos. Para contar pendientes usa el bloque separado workshopBoard con los pasos y folios de toda la tabla. `part` es la sección: no espera, vienen hoy, en el taller, con calma, en camino.",
+      "Prioridades de Hoy en orden de atención. La agenda omite lo postergado y trae a lo sumo 20 entradas. Para contar trabajos pendientes usa workshopBoard.",
       todaySchema,
       operationalRead,
     ),
