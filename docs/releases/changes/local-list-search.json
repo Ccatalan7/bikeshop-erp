@@ -15,7 +15,7 @@
   "summary": "«jose oxford» encuentra la Oxford de José, y «pinon», los piñones. Un teléfono, un RUT o un folio también se encuentran sin separadores.",
   "items": [
     "En las listas puedes buscar sin tildes y combinar palabras de distintos datos, como el apellido y la marca de la bici en Trabajos.",
-    "Al agregar un repuesto o elegir un cliente aparecen todos los que calzan. Antes, escribir sin tilde dejaba fuera a la mayoría mientras la lista no había cargado.",
+    "Al agregar un repuesto aparecen todos los que calzan. Antes, en el teléfono, escribir sin tilde dejaba fuera a la mayoría.",
     "En una venta puedes buscar al cliente por su teléfono."
   ],
   "evidence": [
