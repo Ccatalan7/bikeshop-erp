@@ -1041,3 +1041,71 @@ Propuestas:
    última en junio, y es el estado que deja un documento a medio camino entre
    presupuesto y venta. Lo que se le manda al cliente antes de vender ya es la
    cotización. Cambia un botón que se ve: va con lienzo.
+
+### 2026-12-19 · Compras y proveedores (tarea nocturna)
+
+Medido desde las 02:41 de Chile: 99 compras (72 recibidas, 22 pagadas, 4
+borradores y 1 anulada), 92 proveedores, 16 pedidos a proveedor abiertos y 344
+gastos.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Con menos de 15 % de margen sigue sólo la rodillera Leatt 3DF XXL (dos
+  colores, 9,8 %), que se dejó así el 2026-12-14.
+- Ningún terminado sin factura.
+- La suite de la base: 502 archivos en verde y 2 rojos, los dos conocidos
+  (`google_oauth_tenant_scope` y `restore_backup_legacy_columns`). Después de
+  la migración de la noche, las afectadas se corrieron otra vez y pasan.
+
+Lo que calza:
+- Las 22 compras «pagadas» sin fecha de recepción tienen su recepción
+  registrada y su stock (817 de 818 unidades). Es el diseño: lo financiero y lo
+  físico se leen por separado.
+- El saldo de la 2101 se explica entero: una nota de crédito de octubre que
+  quedó como saldo a favor y un peso de redondeo de febrero.
+- De 1.096 movimientos de salida decididos del banco, sólo 3 siguen
+  pendientes; toda transferencia a un proveedor desde julio está conciliada o
+  decidida.
+- Los pedidos a proveedor pasan a «recibido» solos.
+
+Encontrado:
+- **La compra «enviada» se contaba como deuda y como comprada.**
+  `handle_purchase_invoice_change` asienta sólo `confirmed`, `received` y
+  `paid`; lo por pagar (`bills_ahead_internal`), lo comprado
+  (`business_cut_internal`) y el saldo del asistente daban por deuda todo lo que
+  no fuera borrador ni anulada. No había ninguna enviada esa noche, pero el
+  envío automático de pedidos deja ese estado. **Arreglado:** las tres leen
+  `purchase_invoice_is_posted_internal`.
+- **86 de 126 gastos con proveedor salían «revisar»** en la ficha de 19
+  proveedores, todos bien pagados y asentados: la vista sólo aceptaba como pago
+  las filas de `expense_payments`, que el gasto pagado al registrarlo no tiene.
+  **Arreglado:** su asiento contra la cuenta de pago vale como pago. Quedan 0.
+- **Facturas de compra contaba como «Vencidas» borradores y una anulada,** con
+  lo que se debe en cero. **Arreglado en la app,** rama `inspeccion-2026-12-19`,
+  sin publicar.
+- **Un pedido pagado el 30-09 y entregado el 01-10 sigue sin su compra** (Andes
+  834718): su stock y su IVA no están. Ya estaba anotado como «pendiente» en
+  Cuentas; el dato nuevo es la entrega firmada por el taller.
+- **El saldo a favor con un proveedor no se ve en ninguna pantalla:**
+  `supplier_credit_balance` se guarda y nadie lo muestra. Hay uno abierto desde
+  el 27-10 y ese proveedor se pagó completo dos veces después.
+- **Vivo sin uso:** `settle_prepaid_inventory_on_order` (nadie la llama, y lee
+  las cuentas 1150 y 1155 sin `tenant_id`), `received_tax_documents`,
+  `purchase_orders` y `purchase_order_items`, las tres con 0 filas.
+
+Arreglado esa noche:
+- Base, `20261219030000_a_sent_purchase_is_not_a_debt`: ensayado en
+  `begin … rollback` (un borrador pasado a enviada contaba como deuda antes y
+  no después; 86 gastos «revisar» → 0), aplicado a las 02:48 con su `--verify`.
+  Prueba: `supabase/tests/a_sent_purchase_is_not_a_debt.sql`.
+- App, rama local `inspeccion-2026-12-19`, que incluye la de la noche anterior:
+  `purchaseInvoiceIsOwed` en `purchase_invoice.dart`, con su prueba. Pasan las
+  190 pruebas que leen esos archivos. Nota de versión:
+  `purchases-overdue-is-what-is-owed`.
+
+Propuestas:
+1. **Mostrar el saldo a favor en el proveedor y al pagarle.** Nace del abierto
+   desde octubre. Cambia algo que se ve: va con lienzo.
+2. **Que Abastecimiento marque el pedido entregado que lleva más de una semana
+   sin compra.** Nace del de Andes: la entrega estaba en el correo desde el
+   01-10 y la compra nunca se registró.
