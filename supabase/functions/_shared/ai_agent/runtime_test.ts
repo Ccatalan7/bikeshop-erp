@@ -8286,3 +8286,92 @@ Deno.test("si quien escucha falla, la respuesta sigue", async () => {
   assertEquals(calls, 1, "a broken listener is not called again");
   assertEquals(response.text, "Listo", "the answer is unaffected");
 });
+
+// ── Averiguar en la base (R-137) ───────────────────────────────────────────
+
+Deno.test("quien puede averiguar en la base tiene nueve vueltas y se ve qué busca", async () => {
+  const investigator: AgentAuthority = {
+    ...authority,
+    capabilities: [...authority.capabilities, "ai.read.data"],
+  };
+  const run = async (who: AgentAuthority, rounds: number) => {
+    const store = new TestRunStore();
+    const recorded: RecordedRunEvent[] = [];
+    const instructions: string[] = [];
+    let turns = 0;
+    const executor: AgentToolExecutor = {
+      execute: (_call, _authority, _signal, context) => {
+        assertEquals(context?.lease, { leaseToken, fenceToken: 1 }, "the call carries its lease");
+        const outputText = JSON.stringify({ status: "ok", columns: ["n"], rows: [[2]] });
+        return Promise.resolve({
+          result: {
+            authorityTenantId: tenantId,
+            asOf: "2026-12-19T12:00:00Z",
+            status: "success",
+            items: [],
+            resultCount: 1,
+            hasMore: false,
+            totalMatches: 1,
+          },
+          outputText,
+          outputBytes: outputText.length,
+          succeeded: true,
+        });
+      },
+      workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+    };
+    const outcome = await executeAgentRun(
+      request(),
+      who,
+      {
+        providerRouter: providerRouter((sent) => {
+          instructions.push(sent.systemInstruction ?? "");
+          turns++;
+          if (turns > rounds) return Promise.resolve(finalTurn("Faltan 2 diagnósticos."));
+          return Promise.resolve({
+            text: "",
+            toolCalls: [{
+              id: `call-${turns}`,
+              name: "query_data",
+              arguments: {
+                purpose: `Contando la parte ${turns}`,
+                sql: "select count(*) as n from mechanic_jobs",
+                limit: 50,
+              },
+            }],
+            usage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 },
+            finishReason: "tool_calls",
+            continuationToken: "opaque",
+          });
+        }),
+        toolRegistry: createDefaultAgentToolRegistry(),
+        toolExecutor: executor,
+        runStore: store,
+        auditHmacKey: hmacKey,
+        pricingCatalog,
+        events: recordingEvents(recorded),
+      },
+      new AbortController().signal,
+    ).then((response) => response.status, (error) => (error as AgentRuntimeError).code);
+    return { outcome, recorded, instructions };
+  };
+
+  const nine = await run(investigator, 9);
+  assertEquals(nine.outcome, "completed", "nine rounds of reading still answer");
+  assert(
+    nine.recorded.some((event) =>
+      event.kind === "status" && event.label === "Contando la parte 3…"
+    ),
+    "the person sees what is being looked up",
+  );
+  assert(
+    nine.instructions[0].includes("AVERIGUAR POR TU CUENTA"),
+    "the rule travels with the tools",
+  );
+  assertEquals((await run(investigator, 10)).outcome, "agent_budget_exhausted", "ten is the cap");
+  const without = await run(authority, 1);
+  assert(
+    !without.instructions[0].includes("AVERIGUAR POR TU CUENTA"),
+    "and not to someone without them",
+  );
+});

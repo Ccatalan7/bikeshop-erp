@@ -1478,6 +1478,29 @@ cambios de índices), y cada una costó una pasada:
   de aplicar; el deploy quedó aplicado sin stamp y se cerró en una segunda
   pasada idempotente. Leer `contype` antes de escribir el número.
 
+## Lo nuevo dice qué es: el asistente lee los comentarios (2026-12-19)
+
+Desde R-137 el asistente del ERP escribe sus propias consultas. Busca por el nombre y por el
+comentario de cada tabla, columna y función, así que un dato sin explicación lo obliga a adivinar:
+contó por enviados presupuestos que nadie había mandado, con la consulta bien escrita.
+
+- Una tabla nueva lleva `comment on table` en la misma migración: qué es y qué filas cuentan
+  («valen las filas con deleted_at vacío»). `the_assistant_reads_the_shop.sql` falla si sube el
+  número de tablas sin explicación.
+- Una columna lleva comentario cuando su nombre engaña: `total_cost` es lo presupuestado, no un
+  costo; `stock_movements.quantity` cambió de signo según la época.
+- Una regla que las pantallas aplican y la base no dice (qué trabajo es de prueba, cuál está
+  activo) se ofrece como función `stable` con su comentario, para `authenticated` y no para `anon`.
+  Así la encuentra sola: no hay lista que actualizar.
+- Nombre o cuerpo con `token`, `secret`, `credential` o `password` la deja afuera, y también una
+  función que entregue el texto de un chat.
+- Se comprueba con los datos antes de escribirlo: un comentario equivocado es peor que ninguno.
+
+**Sólo lectura dentro de una función volátil.** `set_config('transaction_read_only', 'on', true)`
+deja escribir antes (la firma, el registro) y nada después, y PostgreSQL no permite volver atrás en
+la misma transacción. En un pgTAP, cada llamada va en un bloque que se deshace: si no, el resto de la
+prueba queda en sólo lectura.
+
 ## `greatest` y `least` ignoran los nulos (2026-12-17)
 
 `greatest(null, 0.6)` da `0.6`, no nulo. En «Disponible» la temporada de un mes se

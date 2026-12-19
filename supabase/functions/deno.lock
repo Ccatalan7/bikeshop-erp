@@ -5,7 +5,8 @@
     "jsr:@std/assert@1": "1.0.19",
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "npm:@anthropic-ai/sdk@1.16.0": "1.16.0",
-    "npm:@imagemagick/magick-wasm@0.0.35": "0.0.35"
+    "npm:@imagemagick/magick-wasm@0.0.35": "0.0.35",
+    "npm:libpg-query@17.8.3": "17.8.3"
   },
   "jsr": {
     "@std/assert@1.0.19": {
@@ -36,6 +37,9 @@
     },
     "@opentelemetry/api@1.10.0": {
       "integrity": "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="
+    },
+    "@pgsql/types@17.6.2": {
+      "integrity": "sha512-1UtbELdbqNdyOShhrVfSz3a1gDi0s9XXiQemx+6QqtsrXe62a6zOGU+vjb2GRfG5jeEokI1zBBcfD42enRv0Rw=="
     },
     "@stablelib/base64@1.0.1": {
       "integrity": "sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ=="
@@ -86,6 +90,12 @@
       "dependencies": [
         "@babel/runtime",
         "ts-algebra"
+      ]
+    },
+    "libpg-query@17.8.3": {
+      "integrity": "sha512-xTnGMsBFFUSarYUBGgechWdLV3OyI3B7uEZhrRQTh0KwUbMcJB6sn4y26BxsR5YTwrh9MzDDhB77xv0xRO9q+g==",
+      "dependencies": [
+        "@pgsql/types"
       ]
     },
     "standardwebhooks@1.4.1": {

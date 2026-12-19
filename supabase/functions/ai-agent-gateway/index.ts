@@ -597,6 +597,7 @@ export function createProductionOptions(
         toolExecutor: createSupabaseAgentToolExecutor(client, {
           publicResearch,
           supplierStore,
+          signedClient: runtimeClient,
         }),
         approvalActionExecutor: createSupabaseAgentApprovalActionExecutor(
           client,

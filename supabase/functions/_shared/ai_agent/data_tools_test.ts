@@ -1,0 +1,210 @@
+import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import type { AgentAuthority, JsonObject } from "./contracts.ts";
+import { dataQueryLabel } from "./data_tools.ts";
+import { agentToolStatusLabel } from "./run_events.ts";
+import { type AgentRpcClient, SupabaseUserDataError } from "./supabase_user_data.ts";
+import {
+  type AgentToolExecutionContext,
+  createSupabaseAgentToolExecutor,
+} from "./tool_executor.ts";
+import { createDefaultAgentToolRegistry } from "./tool_registry.ts";
+
+// Averiguar en la base por su cuenta (R-137). Todo inventado.
+
+const tenantId = "22222222-2222-4222-8222-222222222222";
+const reader: AgentAuthority = {
+  userId: "11111111-1111-4111-8111-111111111111",
+  tenantId,
+  role: "owner",
+  permissions: {},
+  capabilities: [
+    "ai.read.operational",
+    "ai.read.sales",
+    "ai.read.purchases",
+    "ai.read.accounting",
+    "ai.read.data",
+  ],
+  authorityFingerprint: "a".repeat(64),
+};
+const context: AgentToolExecutionContext = {
+  runId: "33333333-3333-4333-8333-333333333333",
+  providerAttemptNo: 1,
+  providerCallHash: "b".repeat(64),
+  argumentsHash: "c".repeat(64),
+  currentUserMessage: "¿Cuántos diagnósticos faltan?",
+  lease: { leaseToken: "44444444-4444-4444-8444-444444444444", fenceToken: 3 },
+};
+
+interface Asked {
+  name: string;
+  parameters: JsonObject;
+}
+
+function clientWith(answer: unknown): { client: AgentRpcClient; asked: Asked[] } {
+  const asked: Asked[] = [];
+  return {
+    asked,
+    client: {
+      rpc(name, parameters) {
+        asked.push({ name, parameters });
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+      },
+    },
+  };
+}
+
+async function query(
+  sql: string,
+  answer: unknown,
+  withContext: AgentToolExecutionContext = context,
+) {
+  const plain = clientWith(new Error("la consulta no va por el cliente sin firma"));
+  const signed = clientWith(answer);
+  const execution = await createSupabaseAgentToolExecutor(plain.client, {
+    signedClient: signed.client,
+  }).execute(
+    { id: "q", name: "query_data", arguments: { purpose: "Contando", sql, limit: 50 } },
+    reader,
+    new AbortController().signal,
+    withContext,
+  );
+  assertEquals(plain.asked.length, 0);
+  return { execution, output: JSON.parse(execution.outputText), asked: signed.asked };
+}
+
+Deno.test("sólo se le ofrecen a quien la base dejó averiguar", () => {
+  const names = (authority: AgentAuthority) =>
+    createDefaultAgentToolRegistry().advertisedFor(authority).map((tool) => tool.name);
+  assert(names(reader).includes("explore_data") && names(reader).includes("query_data"));
+  const without = names({
+    ...reader,
+    capabilities: reader.capabilities.filter((capability) => capability !== "ai.read.data"),
+  });
+  assert(!without.includes("explore_data") && !without.includes("query_data"));
+});
+
+Deno.test("la consulta va firmada con la corrida, y vuelve con las columnas una sola vez", async () => {
+  const { execution, output, asked } = await query(
+    "select j.job_number, s.name from mechanic_jobs j join job_statuses s on s.id = j.status_id;",
+    {
+      status: "ok",
+      rows: [{ job_number: "PG-1", name: "Pendiente" }, { job_number: "PG-2", name: "En curso" }],
+      rowCount: 2,
+      more: true,
+      ms: 12,
+    },
+  );
+  assertEquals(asked, [{
+    name: "assistant_query_data_v2",
+    parameters: {
+      p_tenant_id: tenantId,
+      p_actor_user_id: reader.userId,
+      p_authority_fingerprint: reader.authorityFingerprint,
+      p_run_id: context.runId,
+      p_lease_token: context.lease!.leaseToken,
+      p_fence_token: 3,
+      p_query:
+        "select j.job_number, s.name from mechanic_jobs j join job_statuses s on s.id = j.status_id",
+      p_tables: ["job_statuses", "mechanic_jobs"],
+      p_calculations: [],
+      p_limit: 50,
+    },
+  }]);
+  assertEquals(output, {
+    status: "ok",
+    columns: ["job_number", "name"],
+    rows: [["PG-1", "Pendiente"], ["PG-2", "En curso"]],
+    more: true,
+  });
+  assertEquals([execution.succeeded, execution.result.resultCount], [true, 2]);
+});
+
+Deno.test("una consulta que no pasa vuelve con el motivo, sin llegar a la base", async () => {
+  const { execution, output, asked } = await query("delete from products", { status: "ok" });
+  assertEquals(asked.length, 0);
+  assertEquals(output.status, "retry");
+  assertStringIncludes(output.reason, "sólo se puede leer");
+  assertEquals(execution.failureCode, "tool_arguments_invalid");
+});
+
+Deno.test("lo que dice la base le sirve al modelo para corregir", async () => {
+  const wrong = await query("select nombre from products", {
+    status: "sql_error",
+    code: "42703",
+    message: 'column "nombre" does not exist',
+    hint: 'Perhaps you meant to reference the column "products.name".',
+  });
+  assertEquals(wrong.output, {
+    status: "retry",
+    reason:
+      'column "nombre" does not exist. Perhaps you meant to reference the column "products.name".',
+  });
+  const unknown = await query("select * from productos", {
+    status: "unknown_name",
+    names: ["productos"],
+  });
+  assertStringIncludes(unknown.output.reason, "productos");
+  assertStringIncludes(unknown.output.reason, "explore_data");
+  // Una fila que no cabe no es «no hay nada».
+  for (const status of ["too_big", "too_wide", "too_slow"]) {
+    assertEquals((await query("select 1 as uno", { status })).output.status, "retry");
+  }
+});
+
+Deno.test("si la base no responde, lo dice y la respuesta sigue", async () => {
+  const down = await query(
+    "select 1 as uno",
+    new SupabaseUserDataError("rpc_unavailable", true, undefined, "assistant_query_data_v2"),
+  );
+  assertEquals(down.output.status, "unavailable");
+  assertEquals(down.execution.failureCode, "tool_source_unavailable");
+  const { lease: _lease, ...withoutLease } = context;
+  assertEquals((await query("select 1 as uno", { status: "ok" }, withoutLease)).asked.length, 0);
+});
+
+Deno.test("mirar qué hay pasa las palabras y no muestra de qué taller es", async () => {
+  const { client, asked } = clientWith({
+    authorityTenantId: tenantId,
+    asOf: "2026-12-19T09:00:00.000Z",
+    tables: [{ name: "products", columns: "id uuid\nname text" }],
+    calculations: [],
+    otherTables: ["product_brands"],
+    otherCalculations: [],
+    unknown: [],
+  });
+  const execution = await createSupabaseAgentToolExecutor(client).execute(
+    { id: "e", name: "explore_data", arguments: { words: [" consumible ", ""], names: [] } },
+    reader,
+    new AbortController().signal,
+    context,
+  );
+  assertEquals(asked, [{
+    name: "assistant_explore_data_v1",
+    parameters: { p_words: ["consumible"], p_names: [] },
+  }]);
+  assertEquals(execution.result.resultCount, 1);
+  assert(!execution.outputText.includes(tenantId));
+  const other = clientWith({ authorityTenantId: reader.userId, tables: [] });
+  const foreign = await createSupabaseAgentToolExecutor(other.client).execute(
+    { id: "e", name: "explore_data", arguments: { words: ["x1"], names: [] } },
+    reader,
+    new AbortController().signal,
+    context,
+  );
+  assertEquals(foreign.succeeded, false);
+});
+
+Deno.test("mientras corre se ve qué está averiguando", () => {
+  assertEquals(
+    agentToolStatusLabel("query_data", { purpose: "Contando los\n diagnósticos  pendientes." }),
+    "Contando los diagnósticos pendientes…",
+  );
+  assertEquals(agentToolStatusLabel("query_data", {}), "Buscando en los datos…");
+  assertEquals(dataQueryLabel("no"), undefined);
+  const long = dataQueryLabel("Comparando lo comprado a cada proveedor ".repeat(6))!;
+  assert(long.length <= 80 && long.endsWith("…") && !long.includes("  "), long);
+  assertEquals(
+    agentToolStatusLabel("search_inventory", { purpose: "otra cosa" }),
+    "Revisando el inventario…",
+  );
+});

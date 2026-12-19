@@ -399,6 +399,16 @@ create temp table snapshot_mechanic as
 select public.assistant_get_business_snapshot_v2('today') payload;
 select is((select (payload#>>'{items,0,activeCount}')::int from snapshot_mechanic), 9,
   'a mechanic sees the same active count');
+-- La tabla como dato (R-138): las mismas filas que cuenta la franja, ninguna de prueba.
+select is((select count(*)::integer from public.workshop_board_v1()), 9,
+  'the board returns one row per active job');
+select is((select count(*)::integer from public.workshop_board_v1() board
+    join public.workshop_test_jobs_v1() test on test.job_id = board.job_id), 0,
+  'and none of them is a test job');
+select is((select string_agg(job_number, ', ') from public.workshop_board_v1()
+    where (needs_diagnosis and total >= 1) or (quote_not_sent and last_sent_at is not null)
+       or (waiting_approval and last_sent_at is null) or (quote_not_sent and waiting_approval)), null,
+  'what is missing never contradicts itself');
 select ok((select payload#>'{items,0,totalAmount}' = 'null'::jsonb
     and payload#>'{items,0,paidAmount}' = 'null'::jsonb
     and payload#>'{items,0,outstandingAmount}' = 'null'::jsonb
@@ -423,6 +433,8 @@ select is((select payload->>'authorityTenantId' from snapshot_b),
   'second role remains bound to its own tenant');
 select is((select (payload#>>'{items,0,activeCount}')::int from snapshot_b), 1,
   'the other tenant counts only its own job');
+select is((select count(*)::integer from public.workshop_board_v1()), 1,
+  'and its board shows only that one');
 select is((select payload#>>'{items,1,sourceStatus}' from snapshot_b), 'verifiedEmpty',
   'an empty source reports verifiedEmpty rather than unavailable');
 reset role;

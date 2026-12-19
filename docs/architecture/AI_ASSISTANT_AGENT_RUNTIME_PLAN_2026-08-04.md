@@ -283,7 +283,10 @@ Evidencia productiva v61:
    declara no disponible; jamás se transforma en cero resultados.
 5. **Toda herramienta tiene esquema cerrado y salida acotada.** Los objetos
    niegan propiedades adicionales y las salidas no vuelcan tablas completas al
-   modelo.
+   modelo. **Corregido el 2026-12-19:** eso vale para la salida, no para la
+   pregunta. El modelo escribe su propia lectura con `query_data`
+   («Averiguar en la base», abajo); escribir sigue pidiendo una herramienta y
+   la confirmación de la persona.
 6. **Toda acción deja evidencia.** Run, tool call, autoridad, riesgo, decisión
    de política, resultado, latencia, proveedor/modelo y read-back se registran
    sin guardar secretos ni razonamiento privado.
@@ -547,14 +550,54 @@ cada fila métricas server-owned del conjunto filtrado completo:
 `matchedCount`, `trackedCount`, `totalStock`, `inventoryRetailValue`,
 `averagePrice`, `minimumPrice` y `maximumPrice`. Así un conteo o suma no se
 calcula desde la primera página, y un top-N explícito queda completo aunque
-existan más filas fuera de N. Agrupar por dimensiones arbitrarias aún no está
-implementado; debe terminar en `report_capability_gap`, no en una agrupación
-inventada por el modelo.
+existan más filas fuera de N. Agrupar por dimensiones arbitrarias se hace con
+`query_data` (2026-12-19).
+
+### Averiguar en la base (2026-12-19, R-137)
+
+El dueño preguntó cuál era el consumible más comprado, cuántos diagnósticos
+faltaban y cuántos presupuestos. El asistente no supo ninguna, y la base tenía
+las tres. «Este debería poder pensar por sí mismo, revisar la base y con eso
+sacar conclusiones… No que le estemos configurando cosas manualmente», y
+después: «pensé que el asistente iba a ser casi lo mismo que preguntarte a ti».
+
+La causa era esta misma página: sólo se podía contestar lo que alguien había
+previsto como herramienta, con cinco vueltas por pregunta, y un rechazo le
+mandaba seguir «sin esa parte». Desde hoy:
+
+- **`explore_data`** muestra qué tablas y qué cálculos del ERP hay sobre un
+  tema. Nada se lista a mano: sale del catálogo, con los valores permitidos de
+  cada columna y a qué apunta. Una palabra rara pesa más que una común.
+- **`query_data`** corre el `select` que escriba el modelo.
+- Un cálculo del ERP va antes que rehacer la cuenta con tablas: de ahí sale la
+  pantalla, así que no la contradice.
+- Nueve vueltas y 18 llamadas. Un error vuelve con su motivo para corregirlo.
+- Mientras corre se ve qué está averiguando, con las palabras del modelo.
+
+| Control | Dónde |
+|---|---|
+| Corre como la persona que pregunta: RLS de PostgreSQL, sin copia de permisos | `assistant_runtime.assistant_query_data_v2` (`security invoker`) |
+| Sólo lectura, sin vuelta atrás dentro de la transacción | la misma, `transaction_read_only` |
+| Se lee con el analizador de PostgreSQL y listas cerradas de nodos, funciones, operadores y tipos | `_shared/ai_agent/data_query.ts` |
+| El plan dice qué se va a leer de verdad y cuánto cuesta, antes de correr | la misma, `explain` |
+| Sin columnas de claves ni ajustes que guardan una; sin chats ni correo | `data_table_internal_v1` |
+| Firmada por el gateway, atada a la persona, al taller y a la corrida | `assistant_open_data_query_v2` |
+| 8 segundos, 200 filas, 24 KB; queda anotada 30 días | `assistant_runtime.data_queries` |
+
+Se ofrece a quien tiene las cuatro lecturas (`ai.read.operational`, `sales`,
+`purchases`, `accounting`), en un taller con
+`company_settings.assistant_data_reads = 'on'`: la base le agrega la capacidad
+`ai.read.data` y de ahí sale lo que anuncia el gateway.
+
+**Cuando una pregunta falla**, no se agrega una herramienta para esa pregunta:
+se lee en `data_queries` cómo buscó y se arregla lo que se lo impidió (una tabla
+sin explicación, un cálculo sin comentario, un dato que no se guarda).
 
 ### Matriz de escenarios del negocio
 
-Esta matriz evita dos extremos: herramientas diminutas por frase y una
-herramienta genérica con SQL o writes arbitrarios. Cada familia nueva debe
+Esta matriz es de acciones y de lecturas con forma propia. Para leer, lo que no
+tenga herramienta se averigua en la base. Evita herramientas diminutas por
+frase y una herramienta genérica con writes arbitrarios. Cada familia nueva debe
 componerse de `discover/read/filter/aggregate/compare/draft/confirm/commit`, con
 un dueño canónico y un receipt verificable.
 
@@ -574,7 +617,7 @@ un dueño canónico y un receipt verificable.
 | Proveedores autenticados | estado de pedido, disponibilidad privada, carrito | ninguna | browser aislado + allowlist + stop antes de submit; hoy capability gap |
 | Tienda/marketing | productos publicados, campañas, SEO, rendimiento | ninguna lectura anunciada | read models primero; publicación siempre preview/confirm |
 | Personal/nómina | turnos, liquidaciones, pendientes, pagos | ninguna herramienta del agente | lecturas PII mínimas por permiso; pagos siempre sensitiveWrite específico |
-| Analítica | margen, rotación, forecast, comparación por período | snapshots acotados solamente | agregadores server-owned con métricas definidas; nunca descargar tablas al modelo |
+| Analítica | margen, rotación, forecast, comparación por período | `query_data`, `cut_business`, `analyze_business_result` | forecast; la cuenta se hace en la consulta, nunca bajando tablas al modelo |
 
 La matriz es un mapa de cobertura, no una afirmación de que todo el ERP ya
 puede operarse por chat. Hoy hay 22 primitivas efectivas para una autoridad con

@@ -7,6 +7,7 @@ import type {
   StrictJsonSchema,
 } from "./contracts.ts";
 import { CUT_BUSINESS_TOOL_NAME, cutDimensions, cutMeasures } from "./business_cut.ts";
+import { dataToolDefinitions } from "./data_tools.ts";
 import { validatePublicResearchArguments } from "./public_research.ts";
 
 const operationalRead = "ai.read.operational";
@@ -1485,6 +1486,7 @@ const prepareProblemReportSchema: StrictJsonSchema = {
 
 export function createDefaultAgentToolRegistry(options: { publicResearch?: boolean } = {}) {
   return new AgentToolRegistry([
+    ...dataToolDefinitions,
     readTool(
       inventorySchemaToolName,
       "Descubre el árbol real de categorías, familias técnicas y campos operativos/técnicos filtrables, con tipos, unidades, operadores y cobertura de datos. No adivines claves desde la frase del operador: llama primero a esta herramienta y usa exactamente su contrato.",

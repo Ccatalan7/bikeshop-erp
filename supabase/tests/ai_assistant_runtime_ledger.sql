@@ -56,7 +56,7 @@ select is((select count(*)::text
   join pg_namespace namespace on namespace.oid = function.pronamespace
   where namespace.nspname = 'assistant_runtime'
     and has_function_privilege('authenticated', function.oid, 'EXECUTE')),
-  '4', 'caller JWT receives exactly four attested mutator grants');
+  '6', 'caller JWT receives the four attested mutators and the attested data query with its opener (R-137)');
 select ok(has_function_privilege('authenticated',
   'public.assistant_begin_run_v1(uuid,text,text,text,uuid,integer,integer,integer,text,integer)',
   'EXECUTE'), 'caller JWT alone admits or replays a run');

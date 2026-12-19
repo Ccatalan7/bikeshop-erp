@@ -16,6 +16,12 @@ import {
   cutResult,
 } from "./business_cut.ts";
 import {
+  executeExploreData,
+  executeQueryData,
+  EXPLORE_DATA_TOOL_NAME,
+  QUERY_DATA_TOOL_NAME,
+} from "./data_tools.ts";
+import {
   type AgentClientToolBridge,
   SUPPLIER_ACCOUNT_SESSION_CAPABILITY,
   SUPPLIER_STORE_BROWSER_TOOL,
@@ -860,6 +866,8 @@ export interface AgentToolExecutionContext {
   /// Por dónde pedirle algo a la app (leer un portal en el navegador del
   /// ERP). Falta cuando la app no lo sabe hacer o no hay respuesta por partes.
   clientTools?: AgentClientToolBridge;
+  /// Con qué corrida se firma una consulta a la base.
+  lease?: { leaseToken: string; fenceToken: number };
   /// Hasta cuándo puede durar la respuesta entera (reloj, en milisegundos).
   deadlineAt?: number;
 }
@@ -895,6 +903,8 @@ export function createSupabaseAgentToolExecutor(
   options: {
     publicResearch?: AgentPublicResearchClient;
     supplierStore?: SupplierStoreReader;
+    /// El cliente que firma: la base no corre una consulta del modelo sin la firma del servidor.
+    signedClient?: AgentRpcClient;
     clock?: AgentToolClock;
   } = {},
 ): AgentToolExecutor {
@@ -910,6 +920,12 @@ export function createSupabaseAgentToolExecutor(
           context,
           options.clock ?? systemToolClock,
         );
+      }
+      if (call.name === EXPLORE_DATA_TOOL_NAME) {
+        return await executeExploreData(call, authority, client, signal);
+      }
+      if (call.name === QUERY_DATA_TOOL_NAME) {
+        return await executeQueryData(call, authority, options.signedClient, signal, context);
       }
       if (call.name === "research_public_web") {
         return await executePublicResearch(
@@ -4563,8 +4579,8 @@ function unavailableBecause(
   const outputText = JSON.stringify({
     status: "refused",
     retryable: false,
-    message: `La fuente rechazó la solicitud: ${detail}. Dilo con palabras del taller ` +
-      `y ofrece seguir sin esa parte, en vez de declarar que falta una herramienta.`,
+    message: `La fuente rechazó la solicitud: ${detail}. Corrígela o averígualo por otro camino ` +
+      `con las herramientas que tienes; si no hay otro, dilo con palabras del taller.`,
   });
   return {
     ...execution,
@@ -4596,7 +4612,8 @@ function unavailable(tenantId: string, failureCode: string): AgentToolExecution 
       }
       : {
         status: "unavailable",
-        message: "La fuente autorizada no estuvo disponible.",
+        message: "La fuente autorizada no estuvo disponible. Prueba otro camino antes de decir " +
+          "que no se puede.",
       },
   );
   return {

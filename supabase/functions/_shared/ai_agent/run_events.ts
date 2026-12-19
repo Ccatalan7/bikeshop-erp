@@ -1,3 +1,6 @@
+import type { JsonObject } from "./contracts.ts";
+import { dataQueryLabel, QUERY_DATA_TOOL_NAME } from "./data_tools.ts";
+
 /// Lo que la respuesta va contando mientras se arma (2026-12-05).
 ///
 /// El dueño: «no se siente como usar cualquier agente de IA». Hasta ese día la
@@ -29,8 +32,8 @@ export interface AgentClientToolRequest {
 export const THINKING_STATUS = "Pensando…";
 const DEFAULT_TOOL_STATUS = "Revisando el ERP…";
 
-/// Qué decir mientras corre cada herramienta. Lo escribe el servidor, nunca
-/// el modelo: es texto fijo, sin datos de nadie.
+/// Qué decir mientras corre cada herramienta. Lo escribe el servidor: es texto
+/// fijo, sin datos de nadie.
 const TOOL_STATUS: Readonly<Record<string, string>> = Object.freeze({
   research_public_web: "Buscando en internet…",
   search_inventory: "Revisando el inventario…",
@@ -66,10 +69,15 @@ const TOOL_STATUS: Readonly<Record<string, string>> = Object.freeze({
   prepare_workshop_item: "Preparando el trabajo…",
   prepare_diagnosis_update: "Preparando el diagnóstico…",
   prepare_problem_report: "Preparando el reporte…",
+  explore_data: "Viendo qué hay guardado…",
+  query_data: "Buscando en los datos…",
 });
 
-export function agentToolStatusLabel(toolName: string): string {
-  return TOOL_STATUS[toolName] ?? DEFAULT_TOOL_STATUS;
+/// Al averiguar en la base se dice qué se está averiguando, con las palabras del modelo: es lo que
+/// deja seguirle el hilo.
+export function agentToolStatusLabel(toolName: string, args?: JsonObject): string {
+  return (toolName === QUERY_DATA_TOOL_NAME ? dataQueryLabel(args?.purpose) : undefined) ??
+    TOOL_STATUS[toolName] ?? DEFAULT_TOOL_STATUS;
 }
 
 /// Un aviso nunca puede romper la respuesta: si quien escucha falla, se deja

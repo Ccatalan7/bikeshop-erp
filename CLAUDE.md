@@ -69,12 +69,16 @@ existente dice cómo se ve el ERP; lo que todavía cite esas guías es historia.
   2026-12-06: «que al final algo que pretenda ayudar termine siendo lo
   suficientemente complejo para que no lo ocupen»). Va una franja o una
   acción en el lugar justo, no un tablero; lo que no se va a usar no se
-  agrega. En tablas densas donde una columna vecina ya usa tarjetas con color
-  (como `Estado` junto a `Etapa`, 2026-12-15), evitar líneas de progreso
-  sueltas que rompan la alineación vertical («no es muy armónico y genera
-  desorden»): usar un único riel segmentado uniforme por fila con sólo los tres
-  pasos de la fase actual, elevando únicamente el paso activo como ficha y
-  reservando el color para acentos sutiles, pausas y horas estancadas.
+  agrega.
+- **La columna «Etapa» con su riel de tres pasos, rechazada** (dueño,
+  2026-12-19: «está horrible… no se entiende como que es la etapa siguiente y
+  no invita a usarla. Pareciera que la que está highlighted es la etapa en la
+  que está… es muy ancha, es muy invasiva. Eso de que en hover abra ese
+  recuadro también es súper invasivo»). Corrige la regla del riel segmentado
+  del 2026-12-15. Lo que pidió: la etapa en que está y la que sigue, «que
+  invite a usarla, que sea al final el control más usado para avanzar en los
+  trabajos». Nada se abre sólo con pasar el mouse por una lista. La propuesta
+  está en el lienzo, página 26; todavía no la aprueba.
 - **En una lista, una sola cosa a la derecha y todos los botones iguales**
   (dueño, 2026-12-16: «el tema de los botones está super desordenado bro», por
   botones de ancho distinto, flechas que empujaban a algunos y montos en

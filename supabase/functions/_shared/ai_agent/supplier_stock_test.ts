@@ -1029,9 +1029,13 @@ Deno.test("a site out of reach from here does not rest: the other device may rea
 });
 
 Deno.test("from a device without the ERP browser the answer says where that supplier is read", async () => {
-  const { executor, reads } = setup([
-    portalItem({ lastStatus: "unreachable", browserMethod: "page_cards" }),
-  ]);
+  const { executor, reads } = setup(
+    [
+      portalItem({ lastStatus: "unreachable", browserMethod: "page_cards" }),
+    ],
+    tenantId,
+    { clock: fakeClock().clock },
+  );
   const output = JSON.parse(
     (await run(executor, { query: "motor sellado 118", suppliers: null })).outputText,
   );
@@ -1081,11 +1085,12 @@ Deno.test("another taller's browser readings are never used", async () => {
 
 Deno.test("an app that cannot read portals is never asked to", async () => {
   const link = fakeBridge(["otra_cosa"]);
-  const { executor } = setup([portalItem()]);
+  const time = fakeClock();
+  const { executor } = setup([portalItem()], tenantId, { clock: time.clock });
   const output = JSON.parse(
     (await run(executor, { query: "motor sellado 118", suppliers: null }, {
       clientTools: link.bridge,
-      deadlineAt: Date.now() + 80_000,
+      deadlineAt: time.start + 80_000,
     })).outputText,
   );
   assertEquals(link.requests.length, 0);

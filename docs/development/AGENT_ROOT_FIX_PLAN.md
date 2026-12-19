@@ -2672,6 +2672,58 @@ de Inicio costaba 753 ms en la base, y 651 eran 25.731 llamadas a `user_tenant_i
   lleva la lista y sólo puede achicarse. Retirar las cinco lecturas contables y las tres
   versiones viejas que nadie llama.
 
+**R-135 · «Hoy» compilaba de nuevo cada expresión regular (2026-12-19).** Leer un pedido de 49
+letras costaba 9,8 ms, y 13 pedidos eran 171 de los 655 ms de la pantalla. La función prueba más de
+70 expresiones por trozo y PostgreSQL guarda compiladas sólo las últimas 32 de cada conexión: al
+recorrerlas en ronda siempre llegaba a una recién botada.
+- → `20261219052000_the_request_compiles_only_what_it_needs.sql`: cada expresión corre sólo si el
+  trozo trae alguna de las raíces que exige. Una regla nueva lleva una raíz por cada alternativa.
+  22.100 frases generadas y 2.627 textos reales, iguales.
+
+**R-136 · Una búsqueda de inventario preguntaba la ficha de 1.815 productos, planificada cada vez
+(2026-12-19).** El asistente buscó «consumible de taller», la búsqueda se cortó a los 4,5 s y el
+dueño leyó «el inventario no respondió».
+- Con palabras que no son de ningún producto, la búsqueda deduce filtros técnicos y los prueba en
+  todas las fichas activas: 3.718 preguntas de qué definición usa cada producto, a 1,9 ms. 6,9 de
+  los 7,8 segundos. Es la causa de R-132 a R-134, pagada por producto.
+- → `20261219053000_the_search_keeps_its_sheet_plan.sql`: las dos preguntas, palabra por palabra,
+  en plpgsql. 7.754 → 1.255 ms. Comparadas seis búsquedas y 10.400 preguntas: iguales.
+
+**R-137 · El asistente sólo podía contestar lo que alguien había previsto (2026-12-19).** No supo
+cuál era el consumible más comprado, cuántos diagnósticos faltaban ni cuántos presupuestos. La base
+tenía las tres.
+- **Causa:** una decisión del plan de agosto. Cada lectura era una herramienta con su pregunta
+  adentro (unas 35), con cinco vueltas por respuesta, y cada rechazo le mandaba seguir «sin esa
+  parte». Cada falla se arreglaba agregando otra herramienta, y las instrucciones llegaron a
+  34.600 tokens sin cubrir la pregunta siguiente.
+- → `20261219054000_the_assistant_reads_the_shop.sql` y `_shared/ai_agent/data_query.ts`: mira qué
+  hay y escribe su propia consulta, sobre 386 tablas y 172 cálculos que salen del catálogo. Cómo
+  queda cerrado: `docs/architecture/AI_ASSISTANT_AGENT_RUNTIME_PLAN_2026-08-04.md`, «Averiguar en
+  la base».
+- **Dos diseños.** El primero era un rol aparte con una vista por tabla y las reglas copiadas. GPT
+  mostró que una vista copiada puede dar más que su tabla, y que filtrar por el nombre de la columna
+  no ve una clave guardada en `value`: había una. El segundo corre como la persona que pregunta, con
+  la RLS de siempre, y no copia nada. Es la mitad del código.
+- **Un interruptor no es un permiso.** La primera pregunta en la app falló: la capacidad nueva
+  entraba en la huella de permisos, y cada conversación queda atada a la huella con que partió.
+  Prenderlo cerraba las 59 abiertas. Las pruebas firmaban una consulta suelta y no seguían una
+  conversación. → `20261219055000_the_switch_is_not_a_permission.sql`: va después de la huella.
+- **Queda:** retirar las herramientas angostas que ya no hagan falta y achicar las instrucciones.
+
+**R-138 · Los datos no decían qué eran (2026-12-19).** Con la consulta libre, a «¿cuántos
+presupuestos faltan?» contestó mal con las consultas bien escritas: contó dos trabajos de prueba y
+tomó por enviados los que nadie había mandado.
+- La regla de qué trabajo es de prueba vivía en la app y en una función interna. 24 de las 28 tablas
+  principales no tenían explicación, y en toda la base sólo 266 de casi 7.000 columnas.
+- → `20261219056000_the_data_says_what_it_is.sql`: `workshop_board_v1()` es la tabla de trabajos como
+  dato, con la misma regla de la pantalla y lo que le falta a cada uno; `workshop_test_jobs_v1()`,
+  los de prueba; y 50 explicaciones comprobadas con los datos (el signo de una salida de bodega
+  cambió de época, `stock_quantity` repite `inventory_qty`, `total_cost` no es un costo).
+- Una prueba cuenta las tablas sin explicación: el número sólo puede bajar. Una tabla nueva llega
+  con su `comment on table`.
+- **Queda:** explicar las demás. Cuál sigue lo dice `assistant_runtime.data_queries`: donde el
+  asistente consultó a tientas.
+
 ### Cerrado
 
 - 2026-12-18 · **Un cambio subía sin su registro de versión y frenaba la siguiente

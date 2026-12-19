@@ -67,6 +67,8 @@ const runtimeStoreRpcs = new Set([
   "assistant_record_provider_attempt_v2",
   "assistant_record_tool_receipt_v2",
   "assistant_complete_run_v2",
+  // La consulta que escribe el modelo: la base sólo la corre firmada (R-137).
+  "assistant_query_data_v2",
 ]);
 
 export function createSupabaseRuntimeStoreClient(
@@ -280,7 +282,9 @@ export function createSupabaseUserDataClient(config: SupabaseUserDataConfig): Ag
       if (!/^[a-z][a-z0-9_]{2,63}$/.test(name)) {
         throw new SupabaseUserDataError("rpc_invalid_response", false, undefined, name);
       }
-      if (signal.aborted) throw new SupabaseUserDataError("request_aborted", false, undefined, name);
+      if (signal.aborted) {
+        throw new SupabaseUserDataError("request_aborted", false, undefined, name);
+      }
       let response: Response;
       try {
         const headers = new Headers({
@@ -300,7 +304,9 @@ export function createSupabaseUserDataClient(config: SupabaseUserDataConfig): Ag
           signal,
         });
       } catch (_) {
-        if (signal.aborted) throw new SupabaseUserDataError("request_aborted", false, undefined, name);
+        if (signal.aborted) {
+          throw new SupabaseUserDataError("request_aborted", false, undefined, name);
+        }
         throw new SupabaseUserDataError("rpc_unavailable", true, undefined, name);
       }
       if (!response.ok) {
@@ -327,9 +333,7 @@ async function sanitizedRpcFailure(
         // texto corto sin dígitos ni identificadores: cualquier cosa que
         // parezca un valor se descarta en vez de arriesgar una filtración.
         const detail = typeof value.message === "string" ? value.message : "";
-        const safe = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ,.:;'()-]{1,120}$/.test(detail)
-          ? detail
-          : undefined;
+        const safe = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ_ ,.:;'()-]{1,120}$/.test(detail) ? detail : undefined;
         return new SupabaseUserDataError(
           "rpc_invalid_response",
           false,
@@ -372,7 +376,9 @@ async function readBoundedJson(
   let total = 0;
   try {
     while (true) {
-      if (signal.aborted) throw new SupabaseUserDataError("request_aborted", false, undefined, name);
+      if (signal.aborted) {
+        throw new SupabaseUserDataError("request_aborted", false, undefined, name);
+      }
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;

@@ -36,7 +36,7 @@ select is((select count(*)::text
   join pg_namespace namespace on namespace.oid = function.pronamespace
   where namespace.nspname = 'assistant_runtime'
     and has_function_privilege('authenticated', function.oid, 'EXECUTE')),
-  '4', 'forward migration does not broaden caller runtime authority');
+  '6', 'forward migration does not broaden caller runtime authority (the last two are the attested data query, R-137)');
 
 -- Exercise the table invariant directly without retaining fixture rows. A
 -- partial external tuple must not exploit SQL three-valued CHECK semantics.

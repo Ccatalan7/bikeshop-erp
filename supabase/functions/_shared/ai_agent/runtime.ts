@@ -45,6 +45,7 @@ import type {
   AgentToolExecutor,
   ShopClock,
 } from "./tool_executor.ts";
+import { DATA_READ_CAPABILITY, INVESTIGATE_RULE, QUERY_DATA_TOOL_NAME } from "./data_tools.ts";
 import { AgentToolRegistry, ToolRegistryError } from "./tool_registry.ts";
 import { ERP_USAGE_GUIDE } from "./erp_usage_guide.ts";
 import {
@@ -86,6 +87,9 @@ const MAX_TOOL_CALLS = 8;
 /// vive en el guard de `assistant_begin_run_v1`: si los dos dejan de decir lo
 /// mismo, uno de ellos mata corridas que el otro autorizó.
 const MAX_PURCHASING_TOOL_CALLS = 18;
+/// Averiguar en la base es mirar qué hay, consultar, corregir y contrastar: cinco vueltas se
+/// acababan antes de la respuesta (R-137). La base acepta 12 intentos y estos dos topes de llamadas.
+const MAX_INVESTIGATION_ROUNDS = 9;
 const MAX_TOOL_OUTPUT_BYTES_PER_RUN = 96 * 1024;
 const MAX_TOOL_RECEIPT_OUTPUT_BYTES = 48 * 1024;
 const MAX_VISIBLE_HISTORY_BYTES = 64 * 1024;
@@ -250,7 +254,8 @@ export async function executeAgentRun(
       // El presupuesto se decide antes de conocer el borrador, así que se ata
       // a la superficie: el Asistente de compras es donde el taller escribe
       // varias necesidades de una vez.
-      multiLinePurchasing: request.viewContext.kind === "intelligent_purchasing",
+      wideToolBudget: request.viewContext.kind === "intelligent_purchasing" ||
+        authority.capabilities.includes(DATA_READ_CAPABILITY),
     }, signal);
 
     if (lease.runDisposition === "terminal") {
@@ -296,6 +301,12 @@ export async function executeAgentRun(
     ]);
     const advertisedTools = options.toolRegistry.advertisedFor(authority);
     const purchasingDraftMode = request.viewContext.kind === "intelligent_purchasing";
+    const investigates = !purchasingDraftMode &&
+      advertisedTools.some((tool) => tool.name === QUERY_DATA_TOOL_NAME);
+    const maxToolRounds = investigates ? MAX_INVESTIGATION_ROUNDS : MAX_TOOL_ROUNDS;
+    const maxToolCalls = purchasingDraftMode || investigates
+      ? MAX_PURCHASING_TOOL_CALLS
+      : MAX_TOOL_CALLS;
     const reportContext = request.viewContext.kind === "problem_report"
       ? request.viewContext.report
       : undefined;
@@ -348,7 +359,8 @@ export async function executeAgentRun(
       // El Asistente de compras dibuja su respuesta en otra parte, sin tablas.
       options.supportsTables === true && !purchasingDraftMode,
       pieces,
-    ) + (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "") +
+    ) + (investigates ? INVESTIGATE_RULE : "") +
+      (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "") +
       (hasImages || reportContext ? SCREENSHOTS_INSTRUCTION : "");
     let continuationToken: string | undefined;
     let cards: readonly AgentActionCard[] = [];
@@ -796,9 +808,8 @@ export async function executeAgentRun(
         turn.toolCalls[0].name === PREPARE_SUPPLY_REQUEST_TOOL_NAME &&
         !rejectedToolCallIds.has(turn.toolCalls[0].id);
       if (
-        (toolRounds > MAX_TOOL_ROUNDS && !terminalSupplyDraftOverflow) ||
-        toolCalls >
-          (purchasingDraftMode ? MAX_PURCHASING_TOOL_CALLS : MAX_TOOL_CALLS) ||
+        (toolRounds > maxToolRounds && !terminalSupplyDraftOverflow) ||
+        toolCalls > maxToolCalls ||
         !turn.continuationToken ||
         new TextEncoder().encode(turn.continuationToken).byteLength >
           MAX_CONTINUATION_BYTES
@@ -849,7 +860,7 @@ export async function executeAgentRun(
       for (const call of turnCalls) {
         throwIfAborted(signal);
         if (!rejectedToolCallIds.has(call.id)) {
-          events?.status(agentToolStatusLabel(call.name));
+          events?.status(agentToolStatusLabel(call.name, call.arguments));
         }
         const startedAt = new Date().toISOString();
         const providerCallHash = await hasher.hashText(call.id);
@@ -1091,6 +1102,9 @@ export async function executeAgentRun(
                 currentUserMessage: request.message,
                 ...(reportContext ? { reportContext } : {}),
                 ...(clientTools ? { clientTools } : {}),
+                ...(lease.leaseToken && lease.fenceToken !== null
+                  ? { lease: { leaseToken: lease.leaseToken, fenceToken: lease.fenceToken } }
+                  : {}),
                 ...(options.deadlineAt !== undefined ? { deadlineAt: options.deadlineAt } : {}),
               },
             );

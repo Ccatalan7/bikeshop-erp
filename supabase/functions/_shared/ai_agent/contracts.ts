@@ -15,6 +15,8 @@ export const agentCapabilities = [
   "ai.read.purchases",
   "ai.read.accounting",
   "ai.write.workshop",
+  /// Averiguar en la base con una consulta propia (R-137).
+  "ai.read.data",
 ] as const;
 
 export type AgentCapability = (typeof agentCapabilities)[number];

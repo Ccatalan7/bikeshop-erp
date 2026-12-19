@@ -413,7 +413,7 @@ Deno.test("el Asistente de compras pide más lecturas que una línea suelta", as
     modelRole: "fast",
     threadId: null,
     maxOutputTokens: 1024,
-    multiLinePurchasing: true,
+    wideToolBudget: true,
   }, new AbortController().signal);
   assertEquals(
     seen[0].p_tool_call_budget,
