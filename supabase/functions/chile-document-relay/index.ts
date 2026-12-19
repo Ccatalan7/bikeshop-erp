@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { isWorkshopSession } from "../_shared/workshop_session.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -46,16 +47,11 @@ function parseAllowedUrl(rawUrl: string): URL {
   return parsed;
 }
 
-function isAuthorized(req: Request): boolean {
+/// Las versiones de la app que todavía mandan la clave propia del servicio.
+function hasRelayToken(req: Request): boolean {
   const expected = (Deno.env.get("DOCUMENT_RELAY_SHARED_TOKEN") ?? "").trim();
   if (!expected) return false;
-
-  const relayToken = (req.headers.get("X-Vinabike-Relay-Token") ?? "").trim();
-  const bearer = (req.headers.get("Authorization") ?? "")
-    .replace(/^Bearer\s+/i, "")
-    .trim();
-
-  return relayToken === expected || bearer === expected;
+  return (req.headers.get("X-Vinabike-Relay-Token") ?? "").trim() === expected;
 }
 
 async function fetchWithRedirects(
@@ -99,7 +95,9 @@ async function fetchWithRedirects(
   throw new Error("Demasiados redirects.");
 }
 
-async function responseBytes(response: Response): Promise<Uint8Array> {
+async function responseBytes(
+  response: Response,
+): Promise<Uint8Array<ArrayBuffer>> {
   const maxBytes = Number(
     Deno.env.get("DOCUMENT_RELAY_MAX_BYTES") ?? String(25 * 1024 * 1024),
   );
@@ -164,8 +162,11 @@ serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ error: "Method not allowed" }, 405);
     }
 
-    if (!isAuthorized(req)) {
-      return jsonResponse({ error: "Token de relay invalido." }, 401);
+    if (
+      !hasRelayToken(req) &&
+      !await isWorkshopSession(req.headers.get("Authorization"))
+    ) {
+      return jsonResponse({ error: "Inicia sesión en el taller." }, 401);
     }
 
     const body = await req.json() as { url?: string; tenantId?: string };

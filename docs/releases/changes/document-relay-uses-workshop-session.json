@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "document-relay-uses-workshop-session",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/document_relay_service.dart",
+      "sha256": "9f8b5b66e7813dbce10b7e2c8111fc324023070a30821b1a5d61555e8699387c"
+    },
+    {
+      "path": "supabase/functions/chile-document-relay/index.ts",
+      "sha256": "d77c811d32321f780fb48546e80db4d2a2218f718fc106993eca482ea5c36ef3"
+    },
+    {
+      "path": "supabase/functions/_shared/workshop_session.ts",
+      "sha256": "2ac89c9acb71b4f50ec46510af5b86065bbf8e057c4e91f28073c9378722e0d8"
+    },
+    {
+      "path": "supabase/functions/_shared/workshop_session_test.ts",
+      "sha256": "e4eeb388fe946ca8eca10bffa2a6ccc0529ed933f5f3ea2fdbfe02582aab69b9"
+    }
+  ]
+}

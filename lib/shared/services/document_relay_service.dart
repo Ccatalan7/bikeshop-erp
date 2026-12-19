@@ -11,12 +11,10 @@ import 'tenant_service.dart';
 class DocumentRelayConfig {
   final bool enabled;
   final String endpointUrl;
-  final String sharedToken;
 
   const DocumentRelayConfig({
     required this.enabled,
     required this.endpointUrl,
-    this.sharedToken = '',
   });
 
   bool get isConfigured => enabled && endpointUrl.trim().isNotEmpty;
@@ -24,12 +22,10 @@ class DocumentRelayConfig {
   DocumentRelayConfig copyWith({
     bool? enabled,
     String? endpointUrl,
-    String? sharedToken,
   }) {
     return DocumentRelayConfig(
       enabled: enabled ?? this.enabled,
       endpointUrl: endpointUrl ?? this.endpointUrl,
-      sharedToken: sharedToken ?? this.sharedToken,
     );
   }
 }
@@ -77,11 +73,8 @@ class DocumentRelayService {
 
   static const relayEnabledKey = 'document_relay_enabled';
   static const relayEndpointKey = 'document_relay_url';
-  static const relayTokenKey = 'document_relay_token';
   static const _compileTimeEndpoint =
       String.fromEnvironment('VINABIKE_DOCUMENT_RELAY_URL');
-  static const _compileTimeToken =
-      String.fromEnvironment('VINABIKE_DOCUMENT_RELAY_TOKEN');
   static const _requestTimeout = Duration(seconds: 80);
   static const _maxPreviewBytes = 25 * 1024 * 1024;
 
@@ -111,7 +104,6 @@ class DocumentRelayService {
         .inFilter('key', [
       relayEnabledKey,
       relayEndpointKey,
-      relayTokenKey,
     ]);
 
     final values = <String, String>{};
@@ -125,9 +117,6 @@ class DocumentRelayService {
     final endpoint = (values[relayEndpointKey]?.trim().isNotEmpty == true)
         ? values[relayEndpointKey]!.trim()
         : _compileTimeEndpoint.trim();
-    final token = (values[relayTokenKey]?.trim().isNotEmpty == true)
-        ? values[relayTokenKey]!.trim()
-        : _compileTimeToken.trim();
     final enabled = values.containsKey(relayEnabledKey)
         ? _parseBool(values[relayEnabledKey])
         : endpoint.isNotEmpty;
@@ -135,7 +124,6 @@ class DocumentRelayService {
     return DocumentRelayConfig(
       enabled: enabled,
       endpointUrl: endpoint,
-      sharedToken: token,
     );
   }
 
@@ -150,11 +138,6 @@ class DocumentRelayService {
       tenantId: tenantId,
       key: relayEndpointKey,
       value: config.endpointUrl.trim(),
-    );
-    await _upsertSetting(
-      tenantId: tenantId,
-      key: relayTokenKey,
-      value: config.sharedToken.trim(),
     );
   }
 
@@ -179,14 +162,13 @@ class DocumentRelayService {
       );
     }
 
+    // El servicio reconoce a la persona por su sesión del taller.
     final session = _supabase.auth.currentSession;
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/pdf, application/octet-stream, application/json',
       if (session?.accessToken.trim().isNotEmpty == true)
         'Authorization': 'Bearer ${session!.accessToken}',
-      if (config.sharedToken.trim().isNotEmpty)
-        'X-Vinabike-Relay-Token': config.sharedToken.trim(),
     };
 
     final response = await _httpClient
