@@ -50,7 +50,7 @@ select ok(
     'public.save_bank_statement_import_v1(text,text,text,uuid,jsonb,jsonb)',
     'EXECUTE'
   )
-  and has_function_privilege(
+  and not has_function_privilege(
     'authenticated',
     'public.apply_bank_reconciliation_v1(uuid,bigint,text,jsonb,jsonb)',
     'EXECUTE'

@@ -23,7 +23,7 @@ class BancoChileMailedStatement {
     List<String> pages, {
     required int statementYear,
   }) {
-    final period = _Period.find(pages);
+    final period = BankStatementPeriod.find(pages);
     final rows = <PayrollStatementRow>[];
     final warnings = <PayrollStatementParseWarning>[];
     int? opening;
@@ -47,12 +47,24 @@ class BancoChileMailedStatement {
         final words = normalizePayrollReconciliationText(cells.description);
         if (words.startsWith('saldo inicial')) {
           // A statement of several pages repeats it on each.
-          opening ??= cells.balance ?? 0;
+          if (cells.balance == null) {
+            warnings.add(const PayrollStatementParseWarning(
+              code: 'missing_balance',
+              message: 'Saldo inicial ilegible.',
+            ));
+          }
+          opening ??= cells.balance;
           balance ??= opening;
           continue;
         }
         if (words.startsWith('saldo final')) {
-          closing = cells.balance ?? 0;
+          if (cells.balance == null) {
+            warnings.add(const PayrollStatementParseWarning(
+              code: 'missing_balance',
+              message: 'Saldo final ilegible.',
+            ));
+          }
+          closing = cells.balance;
           columns = null;
           continue;
         }
@@ -84,7 +96,7 @@ class BancoChileMailedStatement {
         }
         if (balance != null) balance += (credit ?? 0) - (debit ?? 0);
         final printed = cells.balance;
-        if (printed != null) {
+        if (printed != null && printed != 0) {
           if (balance != null && balance != printed) {
             codes.add('balance_mismatch');
           }
@@ -141,7 +153,7 @@ class BancoChileMailedStatement {
   static PayrollCivilDate? _date(
     int day,
     int month, {
-    required _Period? period,
+    required BankStatementPeriod? period,
     required int statementYear,
   }) {
     final years = period == null
@@ -167,8 +179,8 @@ class BancoChileMailedStatement {
 }
 
 /// «DESDE : 15/09/2026   HASTA : 30/09/2026».
-class _Period {
-  const _Period(this.from, this.to);
+class BankStatementPeriod {
+  const BankStatementPeriod(this.from, this.to);
 
   final PayrollCivilDate from;
   final PayrollCivilDate to;
@@ -182,7 +194,7 @@ class _Period {
     caseSensitive: false,
   );
 
-  static _Period? find(List<String> pages) {
+  static BankStatementPeriod? find(List<String> pages) {
     for (final page in pages) {
       final match = _pattern.firstMatch(page);
       if (match == null) continue;
@@ -197,7 +209,7 @@ class _Period {
 
       final from = read(1);
       final to = read(4);
-      if (from != null && to != null) return _Period(from, to);
+      if (from != null && to != null) return BankStatementPeriod(from, to);
     }
     return null;
   }
@@ -286,7 +298,9 @@ class _Columns {
       } else if (token.end <= balance) {
         creditAmount = amount == 0 ? null : amount;
       } else {
-        balanceAmount ??= amount == 0 ? null : amount;
+        // Zero can be the printed opening or closing balance. It only
+        // means "not printed" on the intermediate movements of a day.
+        balanceAmount ??= amount;
       }
     }
     return _Cells(

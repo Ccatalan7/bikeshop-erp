@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models/bank_reconciliation_models.dart';
+import 'bank_autopilot.dart';
 import 'bank_business_calendar.dart';
 import 'bank_counterparty_identity.dart';
 
@@ -37,13 +38,13 @@ class BankReconciliationMatchResult {
 /// ranks its options by amount, the name the bank prints, the date and any
 /// bank row another module already tied to the operation, and the most
 /// certain pair is fixed first so it stops competing for the rest. Only a
-/// pair with a clear margin over every alternative starts selected.
+/// pair with a clear margin over every alternative ranks first.
 ///
 /// Acquirer deposits (Transbank) are explained by the card sales they pay:
 /// each sale nets its commission and VAT with the rate the statement itself
 /// proves (learned from deposits that match one sale to the peso), within its
 /// configured banking-day window. A deposit that one combination explains to
-/// the peso starts selected; anything looser stays a reviewable estimate.
+/// the peso ranks first. Only the autopilot decides what starts selected.
 class BankReconciliationMatcher {
   const BankReconciliationMatcher({
     this.directDateWindowDays = 5,
@@ -78,11 +79,31 @@ class BankReconciliationMatcher {
     required List<BankReconciliationCandidate> candidates,
     List<BankTerminalMatchPolicy> terminalPolicies = const [],
   }) {
-    return analyze(
+    final ranked = analyze(
       movements: movements,
       candidates: candidates,
       terminalPolicies: terminalPolicies,
     ).proposals;
+    // The standalone helper returns proposals for a draft. Review callers
+    // use analyze() and provide the full account's facts to the autopilot.
+    final decisions = BankAutopilot(matcher: this).decide(
+      movements: movements,
+      context: BankReconciliationContext(candidates: candidates),
+      terminals: terminalPolicies,
+      clearing: const {},
+    );
+    return ranked.map((id, proposals) {
+      final picked = decisions[id]?.proposal;
+      return MapEntry(id, [
+        for (final proposal in proposals)
+          if (picked != null &&
+              BankReconciliationRowDraft.proposalIdentity(picked) ==
+                  BankReconciliationRowDraft.proposalIdentity(proposal))
+            proposal.selected()
+          else
+            proposal,
+      ]);
+    });
   }
 
   BankReconciliationMatchResult analyze({
@@ -437,7 +458,10 @@ class BankReconciliationMatcher {
     }
     // Shift so every allowed pair is worth more than leaving the row empty.
     final big = maximum + 1000;
-    const forbidden = 1 << 40;
+    // JS bit shifts truncate to 32 bits. A zero sentinel would keep the
+    // augmenting path at column zero forever, even for a single match.
+    const forbidden = 1099511627776;
+    const infinity = 9007199254740991;
     final m = realColumns + n;
     int cost(int row, int column) {
       if (column >= realColumns) return big;
@@ -452,12 +476,12 @@ class BankReconciliationMatcher {
     for (var i = 1; i <= n; i++) {
       p[0] = i;
       var j0 = 0;
-      final minv = List<int>.filled(m + 1, 1 << 62);
+      final minv = List<int>.filled(m + 1, infinity);
       final used = List<bool>.filled(m + 1, false);
       do {
         used[j0] = true;
         final i0 = p[j0];
-        var delta = 1 << 62;
+        var delta = infinity;
         var j1 = 0;
         for (var j = 1; j <= m; j++) {
           if (used[j]) continue;
@@ -851,7 +875,7 @@ class BankReconciliationMatcher {
         ...option.reasons,
         if (contested && !selected) 'Hay más de una operación posible',
       ],
-      isSelectedByDefault: selected,
+      rankedFirst: selected,
       instrument: option.candidates.first.instrument,
     );
   }
@@ -1412,7 +1436,7 @@ class BankReconciliationMatcher {
         if (!selected && alternatives > 0)
           'Otra combinación de ventas también cuadra: elige la correcta',
       ],
-      isSelectedByDefault: selected,
+      rankedFirst: selected,
       estimatedGrossClp: gross,
       estimatedDifferenceClp: gross - amount,
       instrument: instruments.length == 1
@@ -1734,7 +1758,6 @@ class BankReconciliationMatcher {
               '\$${_group(difference)} estimados en comisiones, IVA y ajustes',
           'Instrumento aún no separado: débito, crédito o prepago',
         ],
-        isSelectedByDefault: false,
         estimatedGrossClp: gross,
         estimatedDifferenceClp: difference,
         instrument: BankPaymentInstrument.unknown,

@@ -327,6 +327,9 @@ resolver un reclamo o una garantía, borrar.
   (`20261218014700`, `stock-count-contract.md`), y cerrada la falla que inventaba
   stock al corregir una factura de compra (`20261218014500`). Falta lo que viene
   después de contar: precios, fotos y lo que lleva meses quieto.
+- 2026-12-20 · El banco se concilia solo: el servidor lee la cartola del correo, cierra lo
+  que tiene una única respuesta y pregunta lo demás en «Hoy». Todo lo que cierra dice con
+  qué dato y se deshace (`bank-reconciliation-contract.md`, «The bank reconciles itself»).
 - 2026-12-17 · Cuentas (módulo 3), las cuatro partes. La cartola llega sola por
   correo y un año quedó conciliado: el libro calza con el banco al peso
   (`bank-reconciliation-contract.md`). La caja se cuenta en el ERP, propone qué
