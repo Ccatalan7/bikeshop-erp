@@ -308,7 +308,7 @@ resolver un reclamo o una garantía, borrar.
 - 2026-12-16 · «Hoy» (`20261216150000`, Master Schema «Hoy»): la lista del día
   con su botón, en la primera pestaña del Asistente IA; se abre sola cuando
   alguien marca su entrada. Claude anota quién quedó de venir y a qué hora.
-  Falta el cierre del día.
+  El cierre del día llegó el 2026-12-19, más abajo.
 - 2026-12-16 · Los pedidos a proveedores existen en la base desde que se hacen,
   leídos del correo y del portal (`20261216104123`), y el asistente sabe qué
   viene en camino (`20261216110000`). Falta leer los que nacen en una cotización
@@ -430,3 +430,13 @@ resolver un reclamo o una garantía, borrar.
   lista» aceptan también otra pantalla; lo desconocido no cuenta. Una tarea no se cierra
   con un mensaje sólo encolado. Diseñado y revisado con GPT en tres vueltas; las dos
   primeras encontraron fallas que las pruebas no veían.
+- 2026-12-19 · El cierre del día (`20261220020000`, Master Schema «El cierre del día»,
+  construido con GPT). Media hora antes de cerrar, «Hoy» junta lo que no puede quedar en
+  el aire: los clientes que esperan respuesta («Responder» o «Dejar para el lunes») y lo
+  prometido para ese día. Cuando sale el último, a quien manda le llega un aviso con lo
+  cobrado y lo que quedó abierto; al tocarlo ve el detalle. No va a la hora de cierre
+  porque en 18 de 51 días entró un pago después: cierra con la última marca de salida, o a
+  los 60 minutos si alguien olvidó marcar. La página vuelve a contar la plata al abrirse
+  (en 5 de 24 cierres se anotó un pago más tarde); de la foto sólo sale lo que quedó
+  abierto. `company_settings.day_close_mode`: `off`, `shadow` (guarda sin avisar) u `on`.
+  De paso, un mensaje que rebotó dejó de contar como respuesta y aparece en «Hoy».

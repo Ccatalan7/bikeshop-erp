@@ -2888,23 +2888,35 @@ esa tarde; falta un día hábil.
   propuestas al abrirse. Para medirlas en uso, leer las estadísticas de las llamadas
   de la app y evitar provocar lecturas adicionales.
 
-**R-143 · Caja y el asiento de un pago pueden cambiar de día a distinta hora (2026-12-19).**
-Con la sesión en UTC a las 21:50 de Chile, los dos pagos de prueba en efectivo de
-`the_cash_is_counted.sql` quedaron contabilizados el día siguiente. La cuenta era la
-correcta pero `cash_book_balance_internal` suma hasta el día local. Fallaron 10 de
-53 pruebas, exactamente las mismas con y sin `20261220020000`. Con la sesión en
-`America/Santiago` pasaron las 53. Sólo comprobado en la copia local con datos
-sintéticos. `create_sales_payment_journal_entry` entrega el instante a una columna
-de fecha y deja la conversión a la sesión. Revisar los demás asientos del ciclo y
-resolver la fecha con el huso del taller en origen. Probar el mismo pago a ambos
-lados de medianoche UTC y local, incluida su reversa. Cambiar el huso de la prueba
-ocultaría el desacuerdo. El cobrado del cierre usa el intervalo local de la semana.
-Medido en producción el mismo día: 23 asientos quedaron con la fecha del día
-siguiente (15 pagos de gastos, 4 ventas, 3 cobros y una conversión), ninguno en
-otro mes.
+**R-144 · Otros días que todavía salen de la sesión de la base (2026-12-19).** Cerrado
+R-143, quedan usos de `current_date`, `now()::date` y comparaciones de una fecha contra un
+instante que de noche se corren un día. Lo que más se nota: los balances y resultados que
+filtran el libro con límites con hora (`get_trial_balance`, `get_income_statement_data`,
+`get_expense_period_details`, `get_balance_sheet_data`), los números de pedido y de factura
+web que toman el año de UTC, el vencimiento de una liquidación, la reposición (540 días) y
+las tareas cuyo plazo es un día escrito como medianoche UTC. En la app, los formularios que
+mandan un día como medianoche UTC. Arreglo: un día elegido viaja como fecha, un instante
+conserva su zona, y el día se saca con `tenant_business_date` o `accounting_day_internal`.
+El inventario por función y línea lo hizo GPT (fuera del repositorio, en la carpeta del plan
+del taller, `fechas-de-sesion/`). Cada lectura se cambia junto con quien le manda los límites.
 
 ### Cerrado
 
+- 2026-12-19 · **De noche, un asiento quedaba con la fecha de mañana (R-143).** La base
+  trabaja en UTC y `entry_date` es una fecha: al recibir un instante tomaba el día de
+  UTC. Después de las 21:00 de Chile (20:00 en invierno) la Caja de esa noche no veía lo
+  recién anotado, y el último día del mes podía pasar al siguiente. Lo destapó la prueba
+  de Caja al correr de noche (10 de 53). En producción eran 23 asientos en el año, ninguno
+  en otro mes. Al revés, 40 gastos de nómina estaban un día **antes** que su documento,
+  porque esas funciones sí fijan la hora del taller y el día venía escrito como medianoche
+  UTC. → `accounting_day_internal` es el único dueño: medianoche UTC exacta es un día
+  elegido en un formulario; lo demás es un instante y su día es el del taller. Las 31
+  funciones que asientan la usan (migración `20261220040000`). Convertir todo a la hora del
+  taller habría corrido al día anterior la mitad de los gastos (174 de 344) y 76 de 96
+  pagos de compras. Los asientos que ya existen no se tocaron: los de nómina que caen en
+  otro mes (3) corresponden a trabajo de ese mes. La guardia de
+  `an_entry_takes_the_shop_day.sql` falla si nace una función que asienta sin la regla.
+  Lo demás que saca un día de la sesión sigue en R-144.
 - 2026-12-19 · **Una cita perdida seguía vigente al lado de la nueva (R-142).** Lo
   destapó el ensayo del cierre del día: un cliente que no llegó a las dos avisó a los
   17 minutos que venía el lunes, y «Hoy» siguió con la cita de las dos (el cierre iba a
