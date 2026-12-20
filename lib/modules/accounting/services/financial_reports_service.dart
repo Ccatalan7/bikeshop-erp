@@ -36,14 +36,20 @@ class FinancialReportsService extends ChangeNotifier {
       // timestamptz); devengado compara `journal_entries.entry_date`, una
       // fecha, donde el límite sin zona es el correcto. Igual que el detalle
       // del período (getIncomePeriodDetails / getExpensePeriodDetails).
+      // El reporte cubre días enteros: en caja el último termina con el día,
+      // aunque el rango lo traiga como fecha («Año a la Fecha» dejaba fuera
+      // lo cobrado y pagado hoy).
       final result = await _databaseService.rpc(
         'get_income_statement_data',
         params: {
           'p_start_date': isCashFlow
               ? _instantParam(startDate)
               : startDate.toIso8601String(),
-          'p_end_date':
-              isCashFlow ? _instantParam(endDate) : endDate.toIso8601String(),
+          'p_end_date': isCashFlow
+              ? _instantParam(
+                  DateTime(endDate.year, endDate.month, endDate.day + 1)
+                      .subtract(const Duration(microseconds: 1)))
+              : endDate.toIso8601String(),
           'p_is_cash_flow': isCashFlow,
         },
       );

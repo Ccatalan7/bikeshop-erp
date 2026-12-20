@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "year-to-date-counts-today",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "El acumulado del año incluye el día de hoy",
+  "summary": "En el Estado de Resultados en Efectivo, «Año a la Fecha» suma también lo cobrado y pagado hoy. Antes terminaba al comenzar el día.",
+  "items": [
+    "«Año a la Fecha» en Efectivo cuenta también lo cobrado y pagado hoy."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/services/financial_reports_service.dart",
+      "sha256": "3deb411650621bd4420bfbbbb9baee2443b2a9311bfca115323bd866aaa4a592"
+    }
+  ]
+}

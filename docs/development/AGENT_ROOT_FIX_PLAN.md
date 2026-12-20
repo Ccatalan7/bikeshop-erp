@@ -2899,6 +2899,15 @@ mandan un día como medianoche UTC. Arreglo: un día elegido viaja como fecha, u
 conserva su zona, y el día se saca con `tenant_business_date` o `accounting_day_internal`.
 El inventario por función y línea lo hizo GPT (fuera del repositorio, en la carpeta del plan
 del taller, `fechas-de-sesion/`). Cada lectura se cambia junto con quien le manda los límites.
+Medido el mismo día, pesa menos de lo que parece en el código:
+- Los reportes devengados mandan el día sin zona y calzan con `entry_date`: ninguno pierde ni
+  suma un día. El que sí fallaba era el Estado de Resultados en Efectivo con «Año a la Fecha»,
+  que terminaba a las 00:00 de hoy y dejaba fuera todo lo del día. Corregido: en caja el último
+  día cuenta entero (`test/unit/income_statement_whole_days_test.dart`).
+- Las tareas nuevas guardan su plazo a las 18:00 del taller. Con medianoche UTC quedan sólo
+  cinco abiertas, de agosto.
+- Siguen: el mes del número de pedido a proveedor (`PED-`) y el año de los pedidos web, que
+  cambian tres horas antes la última noche.
 
 ### Cerrado
 
