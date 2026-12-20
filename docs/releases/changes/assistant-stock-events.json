@@ -11,7 +11,7 @@
     "ios"
   ],
   "module": "inventory",
-  "title": "El asistente revisa lo que falta",
+  "title": "El asistente de compras",
   "summary": "Hoy y el asistente priorizan las necesidades del taller. Puedes revisar las fechas de un evento y confirmar antes de anotarlo en Compras.",
   "items": [
     "Al preguntar por un repuesto ves sólo su sugerencia de compra. El asistente puede consultar la guía de compatibilidad del taller."

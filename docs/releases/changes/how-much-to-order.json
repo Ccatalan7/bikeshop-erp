@@ -11,7 +11,7 @@
     "ios"
   ],
   "module": "purchases",
-  "title": "Cuánto pedir y hasta dónde alcanza",
+  "title": "Cuánto pedir",
   "summary": "La lista ordena los faltantes por el margen que puedes recuperar por cada peso. La cantidad considera cuánto falta para el próximo pedido, la demora del proveedor y lo que viene en camino.",
   "items": [
     "Al abrir una fila ves ventas por semana, medidas comunes y opciones. Puedes separar las ventas de un evento y preparar el próximo.",
