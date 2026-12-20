@@ -9,7 +9,21 @@
 -- Transactional: a probe table and its triggers, rolled back at the end.
 begin;
 
+-- R-129. Las copias anteriores a la migración y la vuelta atrás siguen
+-- comprobando los efectos. La suite del contrato exige además su instalación.
+select to_regprocedure('public.workshop_backup_policy_issues_internal()') is not null as classified \gset
+\if :classified
+select plan(15);
+select is(
+  (select string_agg(table_name || ' (' || issue || ')', ', ' order by table_name)
+     from public.workshop_backup_policy_issues_internal()),
+  null::text,
+  'Toda tabla de public con tenant_id necesita una decisión. Actualiza workshop_backup_policy_internal() '
+  || 'en la misma migración con la razón para recuperar, conservar o excluir cada tabla indicada.'
+);
+\else
 select plan(14);
+\endif
 
 -- 1. The standing contract.
 select is(

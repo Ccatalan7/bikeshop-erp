@@ -2513,10 +2513,37 @@ consulta previa sin `execute` para la app, `restore_backup_internal` tampoco par
 `service_role`; la prueba de proveedores prueba la mezcla y la negativa de la en sitio, y
 la #38 nombra los cinco disparadores que no escriben efectos derivados, cada uno con su
 razón. Desplegado el mismo día a las 19:42; la prueba de proveedores pasó de 347 a 360 de
-360. **Queda:** que cada tabla del taller esté clasificada para el respaldo
-(recuperable, guardada pero conservada como está, excluida a propósito) con una prueba que
-falle cuando nace una sin clasificar, y que la pantalla de respaldos diga qué recupera y
-qué no antes de ofrecer restaurar (compras, contabilidad e inventario se conservan).
+360.
+
+**Alcance del respaldo, 2026-12-20.** `20261220080000` reemplaza las dos listas de captura y mezcla por una decisión con motivo en
+`workshop_backup_policy_internal()`. De 488 tablas con taller, 46 se recuperan,
+32 se guardan y se mantienen como están y 410 quedan fuera. La prueba fija de
+R-31 falla al agregar una tabla con `tenant_id` sin decidir qué hacer con ella.
+La prueba con `smart_task_future_probe` falló por nombre, aun siendo una tabla
+vacía de una familia conocida. La migración mantiene los 75 filtros anteriores.
+
+Al borrar un trabajo se perdía la fecha de repuesto escrita por una persona.
+Una vez recuperado, el ERP podía volver a ofrecer avisar de lo ya dicho.
+Ahora se recupera `job_part_tells` con su trabajo si existe el chat. La fecha
+sólo cuenta cuando el mensaje la confirma. Se revisó también la decisión de
+R-32 sobre `wheel_builds`. Si se perdió el armado vuelven sus medidas y notas.
+Si sólo se borró el trabajo, la rueda sigue viva sin enlace. La mezcla no
+puede distinguir ese enlace borrado de un cambio posterior de la persona y
+no sobrescribe la rueda. Los recordatorios de mantención se excluyen porque
+un permiso antiguo puede haberse revocado.
+
+Lo construyó GPT y lo revisó Claude cruzando cada exclusión con las llaves foráneas de
+producción: qué borra la base en cadena junto a su cliente, su bici o su trabajo. Salió una
+mal clasificada: los puntos (`loyalty`) estaban con «métricas y campañas», pero son el saldo
+del cliente, se suman y canjean desde su ficha y se borran con él. Hoy nadie tiene (0 de
+163), así que no se perdió nada; ahora vuelven con su cliente. Las direcciones de despacho
+(2) quedan fuera con su razón de verdad: cada pedido web guarda la suya. El ensayo en
+producción que capturaba el taller entero tumbó la base: ver R-146.
+
+**Queda la pantalla.** Antes de confirmar, mostrar qué falta y qué se mantiene
+con los datos de la consulta previa, incluido que las copias anteriores no
+traen las tablas nuevas. Compras, contabilidad e inventario se conservan.
+
 `restore_backup_missing_images` (#27–#29) fallaba por esta raíz: la restauración en sitio
 ya no restauraba su escenario. Su escenario pasó el mismo día a la restauración que usa la
 app, `restore_merge_missing_files` (9/9 al primer intento): un trabajo y su bici borrados
@@ -2984,6 +3011,29 @@ Medido el mismo día, pesa menos de lo que parece en el código:
   `numbers_take_the_shop_year.sql` para la próxima función que numere.
 - Siguen el vencimiento de una liquidación y la reposición (540 días), donde un día más o
   menos no cambia lo que se hace.
+
+**R-146 · Capturar el taller entero en un solo dato no cabe en la base (2026-12-20).** El
+ensayo de R-129 llamó dos veces a `capture_workshop_backup_internal` y la base se reinició a
+los 37 segundos (domingo 01:45 de Chile): unos seis segundos sin responder, seis pedidos de
+la tienda con error, nada perdido. La máquina tiene 904 MB. La función arma las 75 tablas,
+60.689 filas, en un `jsonb` en memoria, y `create_backup_internal` lo pasa además a texto dos
+veces. El último respaldo hecho desde el ERP es del 2025-12-09 y pesaba 620 kB guardado: el
+taller creció y nadie volvió a apretar el botón.
+- No está probado que el botón solo la tumbe. Se mide en la copia local con un taller
+  inventado del mismo tamaño, **nunca en producción**.
+- Arreglo: guardar el respaldo por partes, una fila por tabla, para que en memoria haya una a
+  la vez; y que la consulta previa y la mezcla lean por partes. Cambia el formato guardado:
+  los respaldos viejos se siguen leyendo.
+- Los respaldos diarios de la base (`docs/runbooks/DATABASE_BACKUP_AND_RESTORE.md`) no pasan
+  por acá.
+
+**R-147 · El papel de un trabajo con dos bicis nombra una sola (2026-12-20).** El presupuesto
+toma el nombre de la bici del encabezado: salió «para tu Scoop» con los trabajos de la
+Bianchi. Dos días después el taller sacó la Bianchi del trabajo para mandar el de la otra, y
+así quedó suelta (R-125). Son 19 de 709 trabajos, 3 de cada 100. Arreglo: el documento
+(`job_delivery_document_*` y la versión del presupuesto) agrupa sus líneas por bici y nombra
+cada una, en el PDF, en el mensaje y en «Mi cuenta»; con una sola queda igual. Lo que ve el
+cliente pasa primero por un lienzo.
 
 ### Cerrado
 

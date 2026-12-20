@@ -46,6 +46,20 @@ afirmaciones sueltas, `products` quedaba ~8 s sin tienda ni caja. Así se hizo
 El ensayo es la prueba con la migración pegada en el marcador, sin su
 `begin`/`commit`; `products` quedó tomada ~1 s.
 
+**Nunca se ensaya en producción lo que junta el taller entero en memoria
+(2026-12-20).** `capture_workshop_backup_internal` (la de `create_backup`) arma
+75 tablas en un `jsonb`. Llamarla dos veces en un ensayo con `rollback` reinició
+la base: la máquina tiene 904 MB y un `rollback` no devuelve la memoria. Fue un
+domingo a la 1:45 y volvió sola en segundos (R-146).
+- Antes de ensayar una función que junta filas, se mira cuánto junta con el
+  catálogo (`pg_table_size`, `reltuples`), que no lee las tablas.
+- Que una lista de tablas cambió bien se prueba comparando las listas y contando
+  filas, no capturando.
+- Un ensayo que no vuelve no se repite. Primero se lee
+  `pg_postmaster_start_time()`: si la base partió hace poco, la tumbó el ensayo, y
+  la conexión local se queda esperando para siempre. Después se revisan las
+  tareas programadas y las colas de `net`, que se vacían.
+
 **Medir una función en producción sin dejar rastro (2026-09-03):** un archivo
 `begin; set local track_functions = 'all'; …; select * from
 pg_stat_xact_user_functions order by total_time desc; rollback;` corrido con
@@ -1266,6 +1280,21 @@ prueba `workshop_recovery_reviews_every_effect` corre en cada copia de
 `test_production_shape.sh` y falla antes de producción si un disparador de
 INSERT nuevo no la lleva. Lo confirmó el 2026-12-18 `20261218200000`: tres
 disparadores con la cláusula sola y la prueba en 14/14, sin tocar el registro.
+
+## Una tabla del taller requiere una decisión de respaldo (R-129, 2026-12-20)
+
+Al crear o renombrar una tabla de `public` con `tenant_id`, o agregarle esa
+columna, actualizar `workshop_backup_policy_internal()` en la misma migración.
+Cada nombre va explícito, con el motivo para recuperarlo, conservar las filas
+vivas sin escribirlas o excluirlo. Para recuperar, indicar el orden respecto de
+sus padres y si sólo vuelve con su raíz. Revisar los efectos de INSERT (R-31)
+y probar la pérdida real, la consulta previa y la mezcla. Al retirar una tabla,
+considerar también cómo leer las claves de copias ya guardadas.
+
+La prueba fija de la copia local nombra cada tabla sin clase. Ni el prefijo ni
+la presencia de una llave foránea bastan para decidir. Una fila que se borra
+con el trabajo puede ser una fecha que hay que recordar o un permiso que no se
+debe reactivar. La captura y la mezcla salen de esta clasificación.
 
 ## Borrar un cliente borra sus bicis y sus trabajos (2026-10-03)
 

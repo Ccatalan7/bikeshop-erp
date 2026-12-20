@@ -855,6 +855,25 @@ cumplidos.
    43 y 44: la aprobación antes de la línea que la nombra, el comprobante
    después de su entrega). Antes, un trabajo recuperado volvía sin su
    aprobación, con sus líneas «por aprobar» y sin el comprobante de entrega.
+   **Qué entra y qué vuelve (R-129, 2026-12-20, `20261220080000`).** La decisión por tabla vive en `workshop_backup_policy_internal`.
+   De ahí salen `workshop_backup_scope_internal` y `workshop_restore_tables_internal`,
+   incluidos el orden de inserción y los vínculos a las raíces. De las 78 tablas
+   capturadas hay 3 raíces, 34 miembros, 9 independientes y 32 que se cuentan
+   pero no se escriben. `mechanic_job_line_gate_deferrals` sigue reconocida sólo
+   como clave transitoria de lectura. La interfaz histórica de 38 tablas aporta
+   los predicados de sus filas hijas y conserva su contrato anterior.
+   - `job_part_tells` vuelve con el trabajo recuperado y requiere su conversación
+     en el mismo taller. Sin conversación se informa la omisión. Sin mensaje
+     saliente que confirme la fecha, `job_part_told_internal` no la da por dicha.
+   - `wheel_builds` es independiente porque admite armados sin trabajo. Sólo
+     vuelve la identidad ausente. Borrar un trabajo suelta su enlace en un
+     armado existente (`ON DELETE SET NULL`) y la mezcla respeta esa fila.
+   - `loyalty` (los puntos del cliente) se borra en cadena con él y vuelve con él.
+     El saldo de un cliente vivo no se toca.
+   - La vuelta atrás deja de capturar las tres tablas pero acepta esas claves
+     como `preserve` en respaldos hechos mientras estuvo vigente el cambio.
+     Prueba de pérdida por cascada, consulta previa, rechazo cruzado y segunda
+     recuperación en `supabase/tests/every_workshop_table_has_a_backup_policy.sql`.
    **Ajuste tras la revisión de Codex (2026-09-30, instalado y comprobado):**
    el WHEN suprimía enteras cuatro guardas de tareas que mezclan relaciones
    con reescrituras (`smart_tasks_guard_primary_context`,
