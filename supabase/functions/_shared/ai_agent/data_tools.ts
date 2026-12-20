@@ -134,7 +134,8 @@ export class InvestigationEvidence {
   }
 
   record(call: AgentToolCall, execution: AgentToolExecution): void {
-    if (!execution.succeeded) return;
+    // La guía no actualiza cifras del taller ni completa una consulta parcial.
+    if (!execution.succeeded || call.name === "read_fitment_guide") return;
     if (call.name === EXPLORE_DATA_TOOL_NAME) {
       this.#discovered = true;
     } else if (

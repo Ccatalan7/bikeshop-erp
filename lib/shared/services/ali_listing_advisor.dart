@@ -24,18 +24,24 @@ class AliListingAdvice {
     required this.verdict,
     required this.reason,
     this.unitsPerPack,
+    this.assortment = false,
+    this.choices = const [],
     this.facts = const [],
     this.packEvidence,
     this.needEvidence,
+    this.groupEvidence,
   });
 
   final String? needKey;
   final String verdict;
   final String reason;
   final int? unitsPerPack;
+  final bool assortment;
+  final List<({String description, String? confirm})> choices;
   final List<Map<String, dynamic>> facts;
   final Map<String, dynamic>? packEvidence;
   final Map<String, dynamic>? needEvidence;
+  final Map<String, dynamic>? groupEvidence;
 
   String get label => switch (verdict) {
         'match' => 'Calza',
@@ -46,10 +52,12 @@ class AliListingAdvice {
   Map<String, dynamic> toJson() => {
         if (needKey != null) 'need_key': needKey,
         'verdict': verdict,
+        if (assortment) 'assortment': true,
         'reason': reason,
         if (unitsPerPack != null) 'units_per_pack': unitsPerPack,
         if (packEvidence != null) 'pack_evidence': packEvidence,
         if (needEvidence != null) 'need_evidence': needEvidence,
+        if (groupEvidence != null) 'group_evidence': groupEvidence,
         'facts': facts,
       };
 }
@@ -100,10 +108,12 @@ class AliListingAdvisor {
     required List<StockNeed> needs,
     required Future<StockForecast> Function(String key) detail,
     String? needKey,
+    String? fallbackNeedKey,
+    Map? group,
   }) async {
     final sources = <String, String>{
       'title': _bounded(title, 600),
-      'variant': _bounded(variant, 260),
+      'variant': _bounded(variant, 400),
       for (final (i, p) in properties.entries.take(60).indexed)
         'property:${i + 1}':
             '${_bounded(p.key, 100)}: ${_bounded(p.value, 300)}',
@@ -114,7 +124,9 @@ class AliListingAdvisor {
         .toList();
     var evidence = sources;
     Map<String, dynamic>? needEvidence;
-    // El llamador ya intentó la identidad anterior y la familia por título.
+    // Sólo el carro, una compra o la búsqueda fijan la necesidad de antemano.
+    // Una alternativa en el título no identifica la variante elegida.
+    final measurement = _listingGroup(group, sources);
     // Enviamos sólo etiquetas técnicas, sin stock, proveedores ni presupuesto.
     if (needKey == null && needs.isNotEmpty) {
       final choice = await _ask(
@@ -134,9 +146,16 @@ class AliListingAdvisor {
       if (withPhotos.length == sources.length + pictures.length) {
         evidence = withPhotos;
       }
-      if (index is int && index >= 0 && index < needs.length && cited != null) {
+      if (index is int &&
+          index >= 0 &&
+          index < needs.length &&
+          cited != null &&
+          _supportsChoice(needs[index].key, cited, measurement)) {
         needKey = needs[index].key;
         needEvidence = cited;
+      } else if (measurement?['ambiguous'] != true &&
+          needs.any((n) => n.key == fallbackNeedKey)) {
+        needKey = fallbackNeedKey;
       }
     }
     StockFit? fit;
@@ -148,6 +167,7 @@ class AliListingAdvisor {
       }
     }
     final fields = fit?.facts ?? const <StockFitFact>[];
+    final differs = fit?.differs ?? const <StockFitDifference>[];
     final remaining =
         evidence.length == sources.length ? pictures : const <Uint8List>[];
     final result = await _ask(
@@ -155,7 +175,7 @@ class AliListingAdvisor {
         {
           'sources': evidence,
           'fields': [
-            for (final f in fields)
+            for (final f in [...fields, ...differs.map((d) => d.options.first)])
               {
                 'key': f.key,
                 'label': f.label,
@@ -167,7 +187,10 @@ class AliListingAdvisor {
     return _judge(
       needKey: needKey,
       needEvidence: needEvidence,
+      group: measurement,
+      hasDetail: fit != null,
       fields: fields,
+      differs: differs,
       sources: _withPhotos(evidence, result, remaining.length),
       claims: result['facts'],
     );
@@ -177,12 +200,20 @@ class AliListingAdvisor {
   Future<String> search(
       {required StockNeed need, required StockFit fit}) async {
     final decisive = fit.facts.where((f) => f.decisive).toList();
-    final terms = [for (final f in decisive) _searchTerm(f)];
+    // En estas familias el aro puede existir sólo en la clave. No enviar
+    // el identificador ni un nombre libre como palabras de búsqueda.
+    final rim = RegExp(r'^(?:camara|neumatico):(\d+(?:\.\d+)?)(?::|$)')
+        .firstMatch(need.key)?[1];
+    final terms = [
+      for (final f in decisive) _searchTerm(f),
+      if (rim != null) rim
+    ];
     final result = await _ask(_search, {
       'family': need.family,
       'specs': [
         for (final (i, f) in decisive.indexed)
-          {'field': f.label, 'value': terms[i]}
+          {'field': f.label, 'value': terms[i]},
+        if (rim != null) {'field': 'Aro', 'value': rim}
       ],
     });
     final query = result['query'];
@@ -290,6 +321,7 @@ AliListingReader proxyAliListingReader({GeminiProxyService? service}) =>
 
 const _choose = '''
 Elige la necesidad de bicicleta que describe la variante. Cada opción es [índice, familia, necesidad].
+La variante elegida manda. No elijas por una alternativa del título. Un código puede identificar la pieza aunque falte el nombre de la familia, respeta la marca y el sufijo.
 Sólo si la publicación lo respalda, copia una cita textual y su fuente.
 Devuelve {"index":0,"source":"variant","quote":"...","photos":{"photo:1":"texto literal visible"}}.
 Usa null para el índice si no hay una opción clara. Para una foto cita photo:N. Transcribe todo el texto visible de cada foto recibida.''';

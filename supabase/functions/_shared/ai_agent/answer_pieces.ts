@@ -18,7 +18,9 @@ import { drawing, drawingAsWritten, type Drawn, drawnCut, simulator } from "./dr
 ///   cifra inventada en un gráfico se cree más que en una lista.
 /// - `mensaje`: lo que el cliente va a leer. El servidor le pone de quién es el
 ///   chat; la app lo deja escrito ahí y lo manda una persona.
-/// - `pedido`, `hoy` y `disponible`: las pone el servidor. No llevan cifras: la
+/// - `pedido`: el modelo indica el alcance. Sólo el pedido entero abre el
+///   panel editable. Para una selección, el servidor arma la tabla de lo leído.
+/// - `hoy` y `disponible`: las pone el servidor. No llevan cifras: la
 ///   app las lee en vivo y las dibuja como en su pantalla. `disponible` lleva el
 ///   monto por el que preguntaron, si preguntaron por uno.
 export const answerPieces = [
@@ -123,9 +125,10 @@ export function answerPiecesRule(pieces: ReadonlySet<AnswerPiece>): string {
       " botones: no la copies, di en una o dos frases qué va primero y por qué.";
   }
   if (pieces.has("pedido")) {
-    rule += " Con list_stock_needs y scope=to_order la app muestra debajo el pedido por" +
-      " proveedor, con sus cantidades y botones: no lo copies, di cuánto es y qué es lo más" +
-      " urgente.";
+    rule += " Al recomendar compras con list_stock_needs, pon un bloque ```pedido con los" +
+      " `need` exactos que responden la pregunta, uno por línea. El servidor pone la tabla." +
+      " Sólo si piden el pedido completo usa scope=to_order sin filtro y escribe dentro del" +
+      " bloque únicamente `todo` para abrirlo por proveedor.";
   }
   if (pieces.has("disponible")) {
     rule += " Con check_available_funds la app muestra debajo cuánto queda para comprar, lo que" +
@@ -153,7 +156,9 @@ export class AnswerPieceEvidence {
   readonly #cuts = new Map<string, BusinessCut>();
   readonly #numbers = new Set<number>();
   #contacts: readonly { readonly name: string; readonly conversationId: string }[] = [];
-  #order = false;
+  #wholeOrder = false;
+  #focusedNeeds?: Set<string>;
+  readonly #orderRows = new Map<string, string | null>();
   #today = false;
   #funds: { readonly spend: number | null } | undefined;
 
@@ -166,6 +171,7 @@ export class AnswerPieceEvidence {
   ): void {
     this.#see(outputText);
     if (cut) this.#cuts.set(cutName(cut), cut);
+    if (toolName === "list_stock_needs") this.#readOrder(result, args);
     if (result.status !== "success" && result.status !== "partial") return;
     if (toolName === "analyze_sales_period") {
       const series = salesSeries(result.items[0]);
@@ -173,9 +179,6 @@ export class AnswerPieceEvidence {
     }
     if (toolName === "analyze_business_result") {
       for (const one of resultCuts(result.items)) this.#cuts.set(cutName(one), one);
-    }
-    if (toolName === "list_stock_needs" && args.scope === "to_order" && args.query === null) {
-      this.#order = true;
     }
     if (toolName === "list_today") this.#today = true;
     if (toolName === "check_available_funds") {
@@ -215,17 +218,54 @@ export class AnswerPieceEvidence {
     for (const number of numbersIn(text)) this.#numbers.add(number).add(Math.abs(number));
   }
 
+  // Consultar el conjunto como contexto no pide dibujarlo. Una consulta
+  // puntual acota la selección en ambos órdenes, incluso si no encontró nada.
+  #readOrder(result: AgentToolResultEnvelope, args: JsonObject): void {
+    const whole = args.scope === "to_order" && args.query === null;
+    if (!whole) this.#focusedNeeds ??= new Set();
+    if (result.status !== "success" && result.status !== "partial") return;
+    if (whole && result.items.length) this.#wholeOrder = true;
+    const cell = (text: string) => text.replaceAll("|", "/").replace(/\s+/g, " ").trim();
+    for (const item of result.items) {
+      if (typeof item.need !== "string") continue;
+      const name = item.need.trim();
+      if (!whole) this.#focusedNeeds!.add(name);
+      const supplier = typeof item.supplierName === "string" ? cell(item.supplierName) : "—";
+      const row = typeof item.orderUnits === "number" && item.orderUnits > 0 &&
+          typeof item.group === "string"
+        ? `| ${cell(name)} | ${supplier} | ${item.orderUnits} · ${cell(item.group)} |`
+        : null;
+      // No elegir entre homónimos ni cifras que cambiaron durante la respuesta.
+      const prior = this.#orderRows.get(name);
+      this.#orderRows.set(name, prior === undefined || prior === row ? row : null);
+    }
+  }
+
+  orderPart(body: string): string {
+    if (body === "todo") {
+      return this.#wholeOrder && !this.#focusedNeeds ? fenced("pedido") : "";
+    }
+    const rows: string[] = [];
+    for (const name of new Set(body.split("\n").map((s) => s.trim()))) {
+      if (this.#focusedNeeds && !this.#focusedNeeds.has(name)) continue;
+      const row = this.#orderRows.get(name);
+      if (row) rows.push(row);
+    }
+    return rows.length
+      ? ["| Necesidad | Proveedor | Sugerencia |", "| --- | --- | --- |", ...rows].join("\n")
+      : "";
+  }
+
   /// A quién va el mensaje: sólo cuando no hay dos posibles.
   get contact(): { readonly name: string; readonly conversationId: string } | undefined {
     return this.#contacts.length === 1 ? this.#contacts[0] : undefined;
   }
 
   get shows(): {
-    readonly order: boolean;
     readonly today: boolean;
     readonly funds: { readonly spend: number | null } | undefined;
   } {
-    return { order: this.#order, today: this.#today, funds: this.#funds };
+    return { today: this.#today, funds: this.#funds };
   }
 
   series(name: string): ChartSeries | undefined {
@@ -270,7 +310,8 @@ export function finishAnswerPieces(
   const message = blocks.filter((block) => block.piece === "mensaje").at(-1);
   if (message) parts.push(messagePart(message.body, pieces, evidence));
   if (pieces.has("hoy") && evidence.shows.today) parts.push(fenced("hoy"));
-  if (pieces.has("pedido") && evidence.shows.order) parts.push(fenced("pedido"));
+  const order = blocks.filter((block) => block.piece === "pedido");
+  if (pieces.has("pedido") && order.length === 1) parts.push(evidence.orderPart(order[0].body));
   const funds = evidence.shows.funds;
   if (pieces.has("disponible") && funds) {
     parts.push(fenced("disponible", funds.spend === null ? "" : String(funds.spend)));

@@ -3885,7 +3885,7 @@ Deno.test("an answer carries its chart, its order and its options to the app tha
         return Promise.resolve<AgentProviderTurn>(
           seen.length > 1
             ? finalTurn(
-              "Falta pedir $18.900. Tarea pendiente «Llamar».\n```opciones\nPedir todo\nSólo lo urgente\n```",
+              "Falta pedir $18.900. Tarea pendiente «Llamar».\n```pedido\ntodo\n```\n```opciones\nPedir todo\nSólo lo urgente\n```",
             )
             : {
               text: "",
@@ -6940,6 +6940,10 @@ Deno.test("una ronda de aclaración llega al modelo en prosa, no como JSON crudo
     new AbortController().signal,
   );
 
+  assert(
+    seen[0].tools.some((tool) => tool.name === "read_fitment_guide"),
+    "el asistente de compras también puede contrastar la ficha con la guía",
+  );
   const text = seen[0].messages.map((message) => message.text).join("\n");
   assertEquals(
     text.includes("supply_need_clarification_answers"),

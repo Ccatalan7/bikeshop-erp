@@ -7,10 +7,10 @@
     "android"
   ],
   "module": "general",
-  "title": "De AliExpress al navegador del ERP",
-  "summary": "La opción Compartir de Android ahora reconoce enlaces de publicaciones de AliExpress, incluidos los enlaces cortos.",
+  "title": "De AliExpress al taller",
+  "summary": "Desde Android puedes compartir una publicación con el navegador del taller, también con un enlace corto.",
   "items": [
-    "Al compartir un enlace con Viñabike ERP, la publicación se abre en el navegador del taller para revisar la variante."
+    "Con «Compartir» en Android puedes abrir un enlace de AliExpress en Viñabike ERP para revisar la variante."
   ],
   "evidence": [
     {

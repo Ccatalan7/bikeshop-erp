@@ -26,7 +26,7 @@ casi no nombraban partes: la evidencia está en el taller.
 | Parte | Se dice en Chile | Pedido por clientes | Otras palabras (pedidos) |
 |---|---|---|---|
 | Pedalier | **motor** («motor sellado») | 21 | pedalier 1, eje de centro 0 |
-| Cambio trasero | **cambio** | 48 (de 160 «cambio»: 112 son «cambio de…», reemplazar) | desviador 14, descarrilador 0 |
+| Cambio trasero | **cambio**, **pata de cambio** | 48 (de 160 «cambio»: 112 son «cambio de…», reemplazar) | desviador 14, descarrilador 0 |
 | Patilla del cambio | **postiza**, pata postiza | 6 | «pata de cambio» es el cambio trasero (ver abajo) |
 | Cable | **piola** | 14 | cable 0 |
 | Funda | **funda** | 2 | forro 0 |

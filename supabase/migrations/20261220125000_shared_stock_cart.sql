@@ -92,6 +92,22 @@ returns jsonb language sql stable security definer set search_path=pg_catalog,pu
     from public.suppliers s where s.tenant_id=p_tenant and s.is_active
 $$;
 
+-- El dominio de EE. UU. suma 2^51 al número de la publicación. Limitar
+-- esta equivalencia a los originales de 16 dígitos 1005… observados.
+-- La URL se conserva para abrir la tienda y el historial no se reescribe.
+create function public.stock_cart_item_internal(p_id text)
+returns text language plpgsql immutable strict set search_path=pg_catalog as $$
+declare
+  original text;
+begin
+  if p_id ~ '^[0-9]{16}$' then
+    original := (p_id::bigint - 2251799813685248)::text;
+    if original ~ '^1005[0-9]{12}$' then return original; end if;
+  end if;
+  return p_id;
+end
+$$;
+
 -- Clave de la intención, independiente de la descripción y del precio.
 -- Una sustitución de la ficha elegida sigue siendo la misma necesidad.
 create function public.stock_cart_key_internal(l jsonb)
@@ -100,7 +116,7 @@ returns text language sql immutable set search_path=pg_catalog as $$
     when 'need' then 'need:'||(l->>'need_key')
     when 'product' then 'product:'||(l->>'supplier_id')::uuid||':'||(l->>'product_id')::uuid
     when 'job' then 'job:'||(l->>'job_part_id')::uuid
-    when 'listing' then 'listing:'||(l->>'supplier_id')::uuid||':'||(l#>>'{listing,item_id}')||':'||lower(l#>>'{listing,variant_key}')
+    when 'listing' then 'listing:'||(l->>'supplier_id')::uuid||':'||public.stock_cart_item_internal(l#>>'{listing,item_id}')||':'||lower(l#>>'{listing,variant_key}')
   end
 $$;
 
@@ -158,6 +174,9 @@ declare
   member text;
   saved uuid;
 begin
+  if kind_in='listing' and listing_in->>'item_id' is not null then
+    listing_in := jsonb_set(listing_in,'{item_id}',to_jsonb(public.stock_cart_item_internal(listing_in->>'item_id')));
+  end if;
   if k is null or length(k) > 600 or p_revision is null or p_revision < 0
      or qty is null or qty not between 0 and (case when kind_in='listing' then 100000 else 500 end)
      or (kind_in='listing') <> (listing_in is not null) or (kind_in='job') <> (part is not null)
@@ -333,54 +352,134 @@ begin
 end
 $$;
 
--- Se reconoce una ficha sólo cuando la resolución de la variante sigue
--- activa, tuvo una compra válida y tiene un único producto de destino.
-create function public.stock_cart_identify_v1(p_item_id text,p_variant_key text,p_title text)
-returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public,pg_temp as $$
+-- La identidad histórica y la medida ofrecida son hechos independientes.
+-- Separa las opciones ANTES de clasificar. Los cortes de ancho, los nombres
+-- y los códigos de forma pertenecen únicamente a stock_need_internal.
+create function public.stock_cart_group_internal(p_title text,p_variant text)
+returns jsonb language plpgsql immutable set search_path=pg_catalog,public,pg_temp as $$
 declare
-  t uuid := public.stock_team_tenant_internal();
-  supplier uuid;
-  product uuid;
-  n text;
-  matched text;
-  offers jsonb := public.stock_cart_suppliers_internal(t);
+  fam text := coalesce(public.stock_need_text_family_internal(p_variant),
+                       public.stock_need_text_family_internal(p_title));
+  both_text text := public.stock_need_fold_internal(concat_ws(' ',p_variant,p_title));
+  origin text;
+  literal text;
+  txt text;
+  wheel_pattern constant text := '\m((?:700|\d{2}(?:\.\d+)?)\s*c?(?:\s*x\s*\d+(?:\.\d+)?(?:\s*[/a-]\s*\d+(?:\.\d+)?)?\s*c?)?)(?=$|[^a-z0-9.])';
+  options text[];
+  measure text;
+  valve_origin text;
+  valve text;
+  french boolean;
+  schrader boolean;
+  missing text;
+  k text;
+  name text;
+  category text;
+  evidence jsonb;
 begin
-  if length(p_title)>2000 or length(p_item_id)>160 or length(p_variant_key)>240 then
-    raise exception 'stock_cart_invalid' using errcode='22023';
+  -- La variante frecuentemente sólo dice la medida. Estos son indicios de
+  -- familia, nunca equivalencias entre marcas ni claves de necesidad.
+  if fam is null then
+    fam := case
+      when both_text ~ '\minner tubes?\M' then 'Cámaras'
+      when both_text ~ '\m(tires?|tyres?|cubiertas?)\M' then 'Neumáticos'
+      when both_text ~ '\mbrake pads?\M|\m(ds|m[sj])-?\d{2}[a-z]?\M' then 'Pastillas'
+      when both_text ~ '\m(presta|schrader|av|fv)\M' and both_text ~ '\d\s*[x×]\s*\d' then 'Cámaras'
+    end;
   end if;
-  select min(r.supplier_id::text)::uuid,min(p.id::text)::uuid,min(m.need_key)
-    into supplier,product,n
-    from public.supplier_variant_resolution_revisions r
-    join public.supplier_variant_resolution_edges e on e.tenant_id=t and e.revision_id=r.id
-    join public.suppliers s on s.tenant_id=t and s.id=r.supplier_id and s.is_active
-      and public.stock_cart_ali_internal(s.website,s.name)
-    join public.products p on p.id=e.product_id and p.tenant_id=t and p.is_active and p.merged_into_product_id is null
-    left join public.stock_need_products m on m.tenant_id=t and m.product_id=p.id
-   where r.tenant_id=t and r.state='active' and r.resolution_kind in ('single','homogeneous') and r.listing_id=lower(p_item_id)
-     and r.variant_key=lower(p_variant_key) and r.variant_key ~ '^(sku|props):'
-     and exists (select from public.purchase_invoice_source_resolutions src
-                   join public.purchase_invoices i on i.id=src.purchase_invoice_id and i.tenant_id=t
-                  where src.tenant_id=t and src.supplier_resolution_revision_id=r.id
-                    and i.supplier_id=r.supplier_id and i.status in ('received','paid'))
-  having count(*)=1;
-  if product is not null then matched := 'purchase'; end if;
-  if supplier is null then
-    select min(value->>'id')::uuid into supplier from jsonb_array_elements(offers)
-     where (value->>'ali')::boolean having count(*)=1;
-  end if;
-  if product is null then
-    select g.need_key into n from public.stock_need_internal(
-      public.stock_need_text_family_internal(p_title),p_title,null) g
-      join public.stock_needs sn on sn.tenant_id=t and sn.need_key=g.need_key;
-    if n is not null then matched := 'title'; end if;
-  end if;
-  return jsonb_strip_nulls(jsonb_build_object('supplier_id',supplier,'product_id',product,
-           'need_key',n,'match',matched,'suppliers',offers));
+  if fam is null then return null; end if;
+
+  foreach origin in array array['variant','title'] loop
+    literal := case origin when 'variant' then p_variant else p_title end;
+    continue when nullif(btrim(literal),'') is null;
+    evidence := jsonb_build_object('source',origin,'quote',literal);
+    txt := translate(public.stock_need_fold_internal(literal),'×–—','x--');
+    measure := txt;
+    if fam in ('Cámaras','Neumáticos') then
+      -- Un rango 700x23/28 es UNA medida. No tomar el 28 de ancho por aro,
+      -- ni el 48 mm de una válvula. Una lista de aros tampoco es elección.
+      select array_agg(distinct m[1]) into options
+        from regexp_matches(txt,wheel_pattern,'g') m
+       where m[1] ~ 'x' or exists(select from public.stock_need_internal(fam,m[1],null));
+      if cardinality(options)>1 then return evidence || jsonb_build_object('family',fam,'ambiguous',true); end if;
+      measure := options[1];
+      continue when measure is null;
+      if fam='Cámaras' then
+        -- El clasificador del catálogo supone auto si no dice francesa. En
+        -- una publicación externa la ausencia de válvula no es evidencia.
+        foreach valve_origin in array array['variant','title'] loop
+          valve := case valve_origin when 'variant' then p_variant else p_title end;
+          valve := translate(public.stock_need_fold_internal(valve),'×–—','x--');
+          -- No tomar de otra opción su válvula. «26 x 1.95 Presta» no
+          -- prueba nada de la válvula de la opción elegida «29 x 2.20».
+          exit when valve_origin='title' and origin='variant' and exists(
+            select from regexp_matches(valve,wheel_pattern,'g') m
+             where (m[1] ~ 'x' or exists(select from public.stock_need_internal(fam,m[1],null)))
+               and translate(m[1],' c','')<>translate(measure,' c',''));
+          french := valve ~ '(?:^|[^a-z])(frances[ao]|presta|v/?f|f/?v|sv)(\M|\d)';
+          schrader := valve ~ '(?:^|[^a-z])(auto|schrader|v/?a|a/?v)(\M|\d)';
+          if french or schrader then
+            if french<>schrader and origin<>valve_origin then
+              evidence := evidence || jsonb_build_object('valve_source',valve_origin,
+                'valve_quote',case valve_origin when 'variant' then p_variant else p_title end);
+            end if;
+            exit;
+          end if;
+        end loop;
+        if french=schrader then missing := 'Válvula';
+        else measure := measure || case when french then ' presta' else ' auto' end; end if;
+      end if;
+    elsif fam='Rotores' then
+      select array_agg(distinct m[1]) into options
+        from regexp_matches(txt,'\m([12]\d{2})(?:\s*mm)?\M','g') m;
+      if cardinality(options)>1 then return evidence || jsonb_build_object('family',fam,'ambiguous',true); end if;
+      measure := options[1];
+      continue when measure is null;
+    elsif fam='Luces' then
+      txt := replace(replace(txt,'front','delantera'),'rear','trasera');
+      if txt ~ 'delanter' and txt ~ 'traser' then return evidence || jsonb_build_object('family',fam,'ambiguous',true); end if;
+      -- Los lúmenes no dicen dónde se instala.
+      continue when txt !~ 'delanter|traser';
+      measure := txt;
+    elsif fam='Pastillas' then
+      if regexp_count(txt,'\m(ds|m[sj])-?\d{2}[a-z]?\M')>1 then
+        return evidence || jsonb_build_object('family',fam,'ambiguous',true);
+      end if;
+    else
+      -- Variantes de color, cantidad, etc. no activan los valores por
+      -- omisión de una familia sin una medida que interpretar.
+      continue when origin='variant' and txt !~ '\d' and public.stock_need_text_family_internal(txt) is null;
+      if regexp_count(txt,'\m\d{1,2}\s*(velocidades|veloc|vel|v|speed|s)\M')>1
+         or txt ~ '\m\d{1,2}\s*[/ -]\s*\d{1,2}\s*(velocidades|veloc|vel|v|speed|s)\M' then
+        return evidence || jsonb_build_object('family',fam,'ambiguous',true);
+      end if;
+    end if;
+    select g.need_key,g.label,g.family into k,name,category
+      from public.stock_need_internal(fam,measure,null) g;
+    if k is null then
+      -- Una medida explícita fuera del catálogo tampoco autoriza sustituirla
+      -- por la primera del título.
+      if fam in ('Cámaras','Neumáticos','Rotores') then return evidence || '{"missing":"Medida"}'::jsonb; end if;
+      continue;
+    end if;
+    if fam in ('Cámaras','Neumáticos') and measure !~ 'x' and
+       (k ~ '^camara:(700|26|24|20):' or k ~ '^neumatico:(700|26):') then
+      k := split_part(k,':',1)||':'||split_part(k,':',2);
+      name := split_part(name,' ',1)||' '||split_part(k,':',2);
+      missing := 'Ancho';
+    elsif missing='Válvula' then
+      k := regexp_replace(k,':[^:]+$','');
+      name := split_part(name,',',1);
+    end if;
+    return evidence || jsonb_strip_nulls(jsonb_build_object(
+      'key',k,'label',name,'family',category,'missing',missing));
+  end loop;
+  return null;
 end
 $$;
 
--- Nunca cruzar dos claves del mismo tipo que se contradicen. La etiqueta
--- literal sólo apoya la conciliación de la compra, no una identidad de ficha.
+-- Dos claves del mismo tipo que se contradicen no se rescatan por el
+-- nombre. Entre sku y props exigir la misma etiqueta completa, no vacía.
 create function public.stock_cart_variant_internal(listing jsonb,p_key text,p_variant text)
 returns boolean language sql immutable set search_path=pg_catalog as $$
   select case
@@ -389,7 +488,70 @@ returns boolean language sql immutable set search_path=pg_catalog as $$
       lower(listing->>'variant_key')=lower(p_key) and coalesce(listing->>'variant','')='' and coalesce(p_variant,'')=''
     when lower(listing->>'variant_key') ~ '^(sku|props):' and lower(p_key) ~ '^(sku|props):'
       and split_part(lower(listing->>'variant_key'),':',1)=split_part(lower(p_key),':',1) then false
-    else nullif(lower(btrim(listing->>'variant')),'')=lower(btrim(p_variant)) end
+    else public.normalize_supplier_identity_text(listing->>'variant') =
+         public.normalize_supplier_identity_text(p_variant) end
+$$;
+
+-- Se reconoce una ficha sólo cuando la resolución de la variante sigue
+-- activa, tuvo una compra válida y tiene un único producto de destino.
+create function public.stock_cart_identify_v1(p_item_id text,p_variant_key text,p_title text,p_variant text default '')
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public,pg_temp as $$
+declare
+  t uuid := public.stock_team_tenant_internal();
+  supplier uuid;
+  product uuid;
+  n text;
+  matched text;
+  reading jsonb;
+  offers jsonb := public.stock_cart_suppliers_internal(t);
+begin
+  if length(p_title)>2000 or length(p_variant)>2000 or length(p_item_id)>160 or length(p_variant_key)>240 then
+    raise exception 'stock_cart_invalid' using errcode='22023';
+  end if;
+  -- Una clave exacta prima sobre una etiqueta histórica. No descartar
+  -- combos o destinos inactivos antes de comprobar la unicidad: una sola
+  -- arista visible de un juego tampoco identifica la ficha.
+  with candidates as (
+    select r.id,r.supplier_id,r.resolution_kind,r.variant_key=lower(p_variant_key) as exact
+      from public.supplier_variant_resolution_revisions r
+      join public.suppliers s on s.tenant_id=t and s.id=r.supplier_id and s.is_active
+        and public.stock_cart_ali_internal(s.website,s.name)
+     where r.tenant_id=t and r.state='active'
+       and public.stock_cart_item_internal(r.listing_id)=public.stock_cart_item_internal(lower(p_item_id))
+       and r.variant_key ~ '^(sku|props):' and lower(p_variant_key) ~ '^(sku|props):.+'
+       and exists (
+         select from public.purchase_invoice_source_resolutions src
+           join public.purchase_invoices i on i.id=src.purchase_invoice_id and i.tenant_id=t
+          where src.tenant_id=t and src.supplier_resolution_revision_id=r.id
+            and i.supplier_id=r.supplier_id and i.status in ('received','paid')
+            and src.supplier_variant_key=r.variant_key
+            and public.stock_cart_item_internal(src.supplier_listing_id)=public.stock_cart_item_internal(r.listing_id)
+            and public.stock_cart_variant_internal(jsonb_build_object(
+              'variant_key',r.variant_key,'variant',src.selected_option),p_variant_key,p_variant))
+  )
+  select min(r.supplier_id::text)::uuid,min(p.id::text)::uuid,min(m.need_key)
+    into supplier,product,n
+    from candidates r
+    left join public.supplier_variant_resolution_edges e on e.tenant_id=t and e.revision_id=r.id
+    left join public.products p on p.id=e.product_id and p.tenant_id=t and p.is_active and p.merged_into_product_id is null
+    left join public.stock_need_products m on m.tenant_id=t and m.product_id=p.id
+   where r.exact or not exists(select from candidates where exact)
+  having bool_and(r.resolution_kind in ('single','homogeneous') and p.id is not null)
+     and count(distinct (r.supplier_id,p.id))=1;
+  if product is not null then matched := 'purchase'; end if;
+  if supplier is null then
+    select min(value->>'id')::uuid into supplier from jsonb_array_elements(offers)
+     where (value->>'ali')::boolean having count(*)=1;
+  end if;
+  reading := public.stock_cart_group_internal(p_title,p_variant);
+  if product is null and reading ? 'key' and not (reading ? 'missing') then
+    select sn.need_key into n from public.stock_needs sn
+     where sn.tenant_id=t and sn.need_key=reading->>'key';
+    if n is not null then matched := reading->>'source'; end if;
+  end if;
+  return jsonb_strip_nulls(jsonb_build_object('supplier_id',supplier,'product_id',product,
+           'need_key',n,'match',matched,'suppliers',offers,'group',reading));
+end
 $$;
 
 -- Compras del día conserva la referencia y las cantidades por pedido antes de
@@ -410,13 +572,13 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended('stock-cart:'||t,0));
   for sold in
-    select o.ref,o.day,l.item_id,lower(l.variant_key) as variant_key,min(l.variant) as variant,
+    select o.ref,o.day,public.stock_cart_item_internal(l.item_id) as item_id,lower(l.variant_key) as variant_key,min(l.variant) as variant,
            sum(l.packs) as packs
       from jsonb_to_recordset(p_orders) o(ref text,day date,paid boolean,items jsonb)
       cross join lateral jsonb_to_recordset(o.items) l(item_id text,variant_key text,variant text,packs int)
      where o.paid and o.ref ~ '^[0-9]{5,60}$' and o.day <= public.tenant_business_date(t,statement_timestamp())
        and l.item_id is not null and nullif(l.variant_key,'') is not null and l.packs between 1 and 100000
-     group by o.ref,o.day,l.item_id,lower(l.variant_key)
+     group by o.ref,o.day,public.stock_cart_item_internal(l.item_id),lower(l.variant_key)
      having count(distinct l.variant)<=1
      order by o.day,o.ref
   loop
@@ -470,9 +632,10 @@ begin
         'facts',h.facts,'variant',c.listing->>'variant','verdict',c.listing->>'verdict',
         'photos',coalesce(c.listing#>'{evidence,images}',c.listing->'photos'),'url',c.listing->>'url')),'[]'::jsonb)
       from jsonb_to_recordset(p_items) i(product_id uuid,item_id text,variant_key text,variant text,refs text[],box_line uuid)
+      cross join lateral (select public.stock_cart_item_internal(i.item_id) as item_id) item
       join public.products p on p.id=i.product_id and p.tenant_id=t and p.is_active
       join public.stock_cart_lines c on c.tenant_id=t and c.supplier_id=p_supplier_id
-       and c.paid_order_ref=any(i.refs) and c.listing->>'item_id'=i.item_id
+       and c.paid_order_ref=any(i.refs) and c.listing->>'item_id'=item.item_id
        and (c.product_id is null or c.product_id=p.id)
        and ((i.box_line is null and public.stock_cart_variant_internal(c.listing,i.variant_key,i.variant))
             or (i.box_line is not null and exists (
@@ -481,12 +644,12 @@ begin
               select from public.supplier_orders so
                 join public.supplier_order_lines l on l.tenant_id=t and l.order_id=so.id
                where so.tenant_id=t and so.supplier_id=p_supplier_id and so.order_ref=c.paid_order_ref
-                 and l.id=i.box_line and l.supplier_code=i.item_id
+                 and l.id=i.box_line and public.stock_cart_item_internal(l.supplier_code)=item.item_id
                  and not exists (select from public.supplier_order_lines l2 where l2.tenant_id=t
-                       and l2.order_id=so.id and l2.supplier_code=l.supplier_code and l2.id<>l.id)
+                       and l2.order_id=so.id and public.stock_cart_item_internal(l2.supplier_code)=item.item_id and l2.id<>l.id)
                  and not exists (select from public.stock_cart_lines c2 where c2.tenant_id=t
                        and c2.paid_order_ref=c.paid_order_ref and c2.supplier_id=c.supplier_id and c2.id<>c.id
-                       and c2.listing->>'item_id'=i.item_id))))
+                       and c2.listing->>'item_id'=item.item_id))))
       cross join lateral (
         select jsonb_agg(f) as facts from jsonb_array_elements(
           case when jsonb_typeof(c.listing#>'{evidence,facts}')='array'
@@ -544,17 +707,17 @@ AS $function$
        select from public.supplier_orders so join public.supplier_order_lines l on l.order_id=so.id and l.tenant_id=so.tenant_id
         where so.tenant_id=a.tenant_id and so.supplier_id=a.supplier_id
           and so.order_ref=a.paid_order_ref and so.lines_state='ok'
-          and (l.product_id=a.product_id or (a.product_id is null and l.supplier_code=c.listing->>'item_id')))
+          and (l.product_id=a.product_id or (a.product_id is null and public.stock_cart_item_internal(l.supplier_code)=c.listing->>'item_id')))
      and not exists (
        select from public.purchase_invoice_source_resolutions r
          join public.purchase_invoices i on i.id=r.purchase_invoice_id and i.tenant_id=r.tenant_id
         where r.tenant_id=a.tenant_id and i.supplier_id=a.supplier_id and i.status in ('paid','received')
-          and a.paid_order_ref=any(r.source_order_numbers) and r.supplier_listing_id=c.listing->>'item_id'
+          and a.paid_order_ref=any(r.source_order_numbers) and public.stock_cart_item_internal(r.supplier_listing_id)=c.listing->>'item_id'
           and public.stock_cart_variant_internal(c.listing,r.supplier_variant_key,r.selected_option))
      and not exists (
        select from public.purchase_invoice_lines l join public.purchase_invoices i on i.id=l.purchase_invoice_id and i.tenant_id=l.tenant_id
         where l.tenant_id=a.tenant_id and i.supplier_id=a.supplier_id and i.status in ('paid','received')
-          and l.source_item->>'supplier_listing_id'=c.listing->>'item_id'
+          and public.stock_cart_item_internal(l.source_item->>'supplier_listing_id')=c.listing->>'item_id'
           and l.source_item->'source_order_numbers' ? a.paid_order_ref
           and public.stock_cart_variant_internal(c.listing,l.source_item->>'supplier_variant_key',l.source_item->>'selected_option'))
 $function$;
@@ -734,13 +897,14 @@ revoke all on function
   public.stock_cart_ali_internal(text,text),public.stock_cart_suppliers_internal(uuid),
   public.stock_cart_key_internal(jsonb),public.stock_cart_open_internal(uuid),
   public.stock_cart_rows_internal(uuid),public.stock_cart_variant_internal(jsonb,text,text),
+  public.stock_cart_group_internal(text,text),public.stock_cart_item_internal(text),
   public.stock_cart_save_v1(jsonb,integer),public.stock_cart_remove_v1(jsonb),
   public.stock_cart_ask_v1(uuid,jsonb,uuid),public.stock_cart_paid_v1(jsonb),
-  public.stock_cart_identify_v1(text,text,text),public.stock_cart_proposals_v1(uuid,jsonb)
+  public.stock_cart_identify_v1(text,text,text,text),public.stock_cart_proposals_v1(uuid,jsonb)
 from public, anon, authenticated, service_role;
 grant execute on function
   public.stock_cart_save_v1(jsonb,integer),public.stock_cart_remove_v1(jsonb),
   public.stock_cart_ask_v1(uuid,jsonb,uuid),public.stock_cart_paid_v1(jsonb),
-  public.stock_cart_identify_v1(text,text,text),public.stock_cart_proposals_v1(uuid,jsonb)
+  public.stock_cart_identify_v1(text,text,text,text),public.stock_cart_proposals_v1(uuid,jsonb)
 to authenticated;
 commit;

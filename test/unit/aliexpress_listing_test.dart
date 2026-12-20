@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:vinabike_erp/shared/services/aliexpress_listing.dart';
+import 'package:vinabike_erp/shared/services/aliexpress_daily_invoice_service.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
 import 'package:vinabike_erp/shared/services/incoming_share_service.dart';
 
 void main() {
@@ -116,6 +118,35 @@ void main() {
     expect(aliDelivery('Jan 2 - 6', now)?.from, DateTime(2027, 1, 2));
     expect(aliDelivery('Entrega en 4 a 5 días', now), isNull);
     expect(aliDelivery('31 feb - 2 mar', now), isNull);
+  });
+
+  test('un número global, una URL local y la opción que se ve', () {
+    const global = '1005000000000123';
+    const local = '3256799813685371';
+    final us =
+        Uri.parse('https://www.aliexpress.us/item/$local.html?sku_id=222');
+    final cl = Uri.parse('https://es.aliexpress.com/item/$global.html');
+    expect(aliItemId(us), aliItemId(cl));
+    expect(canonicalAliItemId('3250000000000123'), '3250000000000123');
+    expect(canonicalAliItemId(global), global);
+    expect(StockCartLine.listingKey('demo', local, 'props:14:20'),
+        StockCartLine.listingKey('demo', global, 'props:14:20'));
+    final page = AliExpressListing.parse(
+        us,
+        {
+          ...raw,
+          'item_id': local,
+          'variant_key': 'props:14:20',
+          'delivery': 'Delivery: Dec. 27 - Jan. 04 (81% ≤ 10 days)'
+        },
+        now: now)!;
+    expect(page.itemId, global);
+    expect(page.toLine()['item_id'], global);
+    expect(page.toLine()['url'], 'https://www.aliexpress.us/item/$local.html');
+    expect(page.toLine()['arrives_to'], '2027-01-04');
+    expect(page.variantKey, 'props:14:20');
+    expect(aliDelivery('Envío: 30 de DIC. - 07 de ENE.', now)?.to,
+        DateTime(2027, 1, 7));
   });
 
   test('Sólo imágenes anónimas de la CDN, sin redirección, hasta 2 MiB',

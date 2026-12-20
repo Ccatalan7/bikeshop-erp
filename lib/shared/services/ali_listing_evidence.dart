@@ -170,17 +170,42 @@ _Observation? _pad(Map<String, String> sources, _Observation? brand) {
 }
 
 _Observation? _pack(Map<String, String> sources) {
-  final reads = <_Observation>[];
+  const units =
+      r'(?:pcs?|pieces?|piezas?|unidades?|uds?|units?|pares|pairs?)\b';
   final pattern = RegExp(
-      r'\b(\d{1,4})\s*(?:pcs?|pieces?|piezas?|unidades?|units?|pares|pairs?)\b|\b(?:pack of|paquete de)\s*(\d{1,4})\b',
+      r'\b(\d{1,4})\s*' + units + r'|\b(?:pack of|paquete de)\s*(\d{1,4})\b',
       caseSensitive: false);
-  for (final row in sources.entries) {
-    for (final match in pattern.allMatches(row.value)) {
-      final size = int.parse(match[1] ?? match[2]!);
-      if (size > 0) reads.add((value: size, source: row.key, quote: match[0]!));
+  final menu =
+      RegExp(r'\b\d+\s*[/,|–—~-]\s*\d+\s*' + units, caseSensitive: false);
+  // Un menú en la fuente más específica no se rescata con una cantidad
+  // genérica del título. Una selección explícita sí prevalece sobre él.
+  for (final rank in [0, 1, 2, 3]) {
+    final reads = <_Observation>[];
+    for (final row in sources.entries.where((r) => _priority(r.key) == rank)) {
+      if (menu.hasMatch(row.value)) return null;
+      for (final match in pattern.allMatches(row.value)) {
+        final size = int.parse(match[1] ?? match[2]!);
+        if (size > 0) {
+          reads.add((value: size, source: row.key, quote: match[0]!));
+        }
+      }
+    }
+    if (reads.isNotEmpty) return _best(reads);
+    if (rank == 0) {
+      final title = sources['title']!;
+      final variant = sources['variant']!;
+      final pair =
+          RegExp(r'\b(\d{3})\s*[-×x]\s*\1\s*mm\b', caseSensitive: false)
+              .firstMatch(variant);
+      if (pair != null &&
+          RegExp(r'\b(?:rotors?|discos?)\b', caseSensitive: false)
+              .hasMatch(title) &&
+          _rotorSizes(title).contains(pair[1])) {
+        return (value: 2, source: 'variant', quote: pair[0]!);
+      }
     }
   }
-  return _best(reads);
+  return null;
 }
 
 String? _mount(String raw) {
@@ -354,6 +379,22 @@ _Observation? _fact(
   _Observation? brand,
 ) {
   if (f.key == 'pad_shape_code') return _pad(sources, brand);
+  if (f.key == 'valve_length_mm' || f.key == 'valve_length_mm_value') {
+    // «FV 80 mm» en la opción tiene prioridad sobre una propiedad genérica.
+    // No tomar por largo el último número del rango de ancho de la cámara.
+    final option = sources['variant']!;
+    final length = RegExp(
+            r'\b(?:presta|schrader|fv|av|sv|valve|válvula|valvula)\s*[-:]?\s*(\d{2,3})\s*mm\b',
+            caseSensitive: false)
+        .firstMatch(option);
+    if (length != null && !_alternatives(option, 'mm')) {
+      return (
+        source: 'variant',
+        quote: length[0]!,
+        value: int.parse(length[1]!)
+      );
+    }
+  }
   // Una medida alternativa del título no se vuelve una medida comprobada
   // porque el lector haya citado sólo una parte de la frase.
   if (const {
@@ -410,14 +451,90 @@ SupplierNeedMatchState _compare(StockFitFact field, _Observation? reading) {
       : state;
 }
 
+// La clave viene sólo del agrupador de compras. Nunca se acepta una clave
+// inventada por el lector ni se guarda como propuesta de ficha de producto.
+Map<String, dynamic>? _listingGroup(Map? raw, Map<String, String> sources) {
+  if (raw == null) return null;
+  if (raw['ambiguous'] == true) {
+    return {'ambiguous': true, 'family': raw['family']};
+  }
+  final quote = raw['quote'];
+  final source = raw['source'];
+  if (raw['key'] is! String ||
+      raw['label'] is! String ||
+      quote is! String ||
+      quote.trim().isEmpty ||
+      !(sources[source]?.contains(quote) ?? false)) {
+    return null;
+  }
+  return Map<String, dynamic>.from(raw);
+}
+
+bool _wheel(String? key) =>
+    key?.startsWith('camara:') == true || key?.startsWith('neumatico:') == true;
+
+// La gama de precio del neumático no es una medida. En un disco se comprueba
+// el montaje en su campo, independiente del diámetro que agrupa la compra.
+String _sizeKey(String key) {
+  if (key.startsWith('neumatico:')) {
+    return key.replaceFirst(RegExp(r':economico$'), '');
+  }
+  if (key.startsWith('disco:')) return key.split(':').take(2).join(':');
+  return key;
+}
+
+bool _agrees(String wanted, String actual, Map group) =>
+    switch (group['missing']) {
+      'Válvula' => wanted.startsWith('camara:') &&
+          wanted.substring(0, wanted.lastIndexOf(':')) == actual,
+      'Ancho' => wanted.startsWith('$actual:'),
+      _ => wanted == actual,
+    };
+
+bool _supportsChoice(String key, Map citation, Map? group) {
+  if (group == null) return true;
+  if (group['ambiguous'] == true) {
+    return citation['source'] != 'title' ||
+        !(_wheel(key) || key.startsWith('disco:'));
+  }
+  // Citar otra opción que efectivamente está en el título no prueba que
+  // sea la elegida. La búsqueda manual sí puede pedir contrastar esas dos.
+  if (group['source'] != 'variant') return true;
+  final actual = _sizeKey(group['key'] as String);
+  final wanted = _sizeKey(key);
+  if (!_wheel(actual) && !actual.startsWith('disco:')) return true;
+  return _agrees(wanted, actual, group);
+}
+
 AliListingAdvice _judge({
   required String? needKey,
   required Map<String, dynamic>? needEvidence,
   required List<StockFitFact> fields,
+  required List<StockFitDifference> differs,
+  required Map<String, dynamic>? group,
+  required bool hasDetail,
   required Map<String, String> sources,
   required Object? claims,
 }) {
   final brand = _brand(sources);
+  final variant = _fold(sources['variant']!);
+  // Un juego de dos posiciones es una unidad comercial. Sus dos fichas
+  // se separan al ingresar la caja, nunca se copian los datos de una a otra.
+  if (RegExp(r'\b(?:calipers?|pinzas?)\b')
+          .hasMatch('$variant ${_fold(sources['title']!)}') &&
+      RegExp(r'\b(?:front\s*(?:[+&]|and)?\s*rear|delanter[ao]\s*(?:[+&]|y)?\s*traser[ao])\b')
+          .hasMatch(variant)) {
+    return AliListingAdvice(
+      needKey: needKey,
+      needEvidence: needEvidence,
+      verdict: 'unknown',
+      reason: '1 delantera + 1 trasera · dos fichas',
+      assortment: true,
+      unitsPerPack: 1,
+      packEvidence: {'source': 'variant', 'quote': sources['variant']!},
+    );
+  }
+  final choices = <({String description, String? confirm})>[];
   final pack = _pack(sources);
   final rows = claims is List
       ? claims.whereType<Map>().take(60).toList()
@@ -426,8 +543,45 @@ AliListingAdvice _judge({
   final conflicts = <String>[];
   final unknown = <String>[];
   final matches = <String>[];
+  final grouped = _wheel(needKey) || needKey?.startsWith('disco:') == true;
+  final actualKey = group?['key'] as String?;
+  if (grouped && needKey != null) {
+    final wheel = _wheel(needKey);
+    if (actualKey == null ||
+        (wheel ? !_wheel(actualKey) : !actualKey.startsWith('disco:'))) {
+      if (group?['ambiguous'] == true) {
+        unknown.add('Medida de la variante');
+      } else if (wheel) {
+        unknown.add('Aro y ancho');
+      }
+    } else {
+      final wanted = _sizeKey(needKey);
+      final actual = _sizeKey(actualKey);
+      final label = group!['label'] as String;
+      final missing = group['missing'] as String?;
+      if (!_agrees(wanted, actual, group)) {
+        conflicts.add(label);
+      } else if (missing != null) {
+        unknown.add(missing);
+      } else if (wheel) {
+        matches.add(label);
+      }
+    }
+  } else if (actualKey != null &&
+      needKey != null &&
+      actualKey != needKey &&
+      actualKey.split(':').first == needKey.split(':').first &&
+      (group?['source'] == 'variant' || !actualKey.startsWith('luz:')) &&
+      const {'cadena', 'cassette', 'missinglink', 'luz'}
+          .contains(actualKey.split(':').first)) {
+    // Aquí la clave separa velocidades o posición explícitas. Otras familias
+    // incluyen valores por defecto o rangos de precio que no prueban un choque.
+    conflicts.add(group!['label'] as String);
+  }
   for (final f in fields) {
-    final reading = _fact(f, sources, rows, brand);
+    final unrelatedValve = group?['missing'] == 'Válvula' &&
+        (f.key == 'valve_standard' || f.key == 'valve_type');
+    final reading = unrelatedValve ? null : _fact(f, sources, rows, brand);
     final state = _compare(f, reading);
     final unit = f.unit ?? '';
     final actual = '${reading?.value ?? ''}${unit.isEmpty ? '' : ' $unit'}';
@@ -462,6 +616,38 @@ AliListingAdvice _judge({
       });
     }
   }
+  for (final difference in differs) {
+    final field = difference.options.first;
+    // Sólo una lectura de la opción elegida se marca por confirmar.
+    // El catálogo devuelve hasta cinco valores. Ni siquiera fuera de esos
+    // cinco se puede deducir una incompatibilidad.
+    final variant = sources['variant']!;
+    final reading =
+        _fact(field, {'title': '', 'variant': variant}, rows, brand);
+    String? confirm;
+    if (reading != null) {
+      final known = difference.options.any((option) =>
+          _compare(option, reading) == SupplierNeedMatchState.exact ||
+          _fold(option.value) == _fold(reading.value.toString()));
+      if (!known) {
+        confirm = [
+          reading.value,
+          if (field.unit?.isNotEmpty == true) field.unit
+        ].join(' ');
+      }
+      facts.add({
+        'key': field.key,
+        'label': field.label,
+        'value': reading.value,
+        if (field.unit != null) 'unit': field.unit,
+        'source': reading.source,
+        'quote': reading.quote,
+        'state': 'unknown',
+        if (!known) 'confirm': true,
+      });
+    }
+    choices.add((description: difference.description, confirm: confirm));
+  }
   // Las observaciones libres sirven en la caja incluso para una ficha
   // completamente vacía. Nunca intervienen en la decisión de calce.
   for (final entry in _extra.entries) {
@@ -493,7 +679,8 @@ AliListingAdvice _judge({
 
   if (needKey == null) {
     unknown.add('Necesidad');
-  } else if (!fields.any((f) => f.decisive)) {
+  } else if (!hasDetail ||
+      (!fields.any((f) => f.decisive) && matches.isEmpty && unknown.isEmpty)) {
     unknown.add('Sin ficha decisiva');
   }
   final verdict = conflicts.isNotEmpty
@@ -509,11 +696,13 @@ AliListingAdvice _judge({
   return AliListingAdvice(
     needKey: needKey,
     needEvidence: needEvidence,
+    groupEvidence: actualKey == null ? null : group,
     verdict: verdict,
-    reason: reasons.take(2).join(' · '),
+    reason: reasons.toSet().take(2).join(' · '),
     unitsPerPack: pack?.value as int?,
     packEvidence:
         pack == null ? null : {'source': pack.source, 'quote': pack.quote},
     facts: facts,
+    choices: choices,
   );
 }

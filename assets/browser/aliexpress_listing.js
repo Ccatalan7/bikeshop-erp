@@ -8,7 +8,7 @@
   if (!id) return null;
 
   const text = (s, max = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-  const visible = e => e && !e.closest('[hidden],[aria-hidden="true"]') &&
+  const visible = e => e && !e.closest('[hidden],[aria-hidden="true"],.slider-card-item') &&
     getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
   const all = (selectors, root = document) => Array.from(root.querySelectorAll(selectors)).filter(visible);
   const first = (selectors, root) => all(selectors, root)[0];
@@ -93,9 +93,10 @@
     return { variant, sku, key, pictures, incomplete: !key || key.length > 240 };
   };
 
+  const priceCurrency = /\b(?:USD|CLP|EUR|GBP|MXN|BRL|CAD|AUD|CNY|PEN|COP|ARS|JPY|RUB|INR)(?![a-z])|US\s*\$|CL\s*\$|MX\s*\$|R\$|€|£/i;
   function amount(input, fallbackCurrency) {
     const source = text(input);
-    const unit = source.toUpperCase().match(/(?:USD|CLP|EUR|GBP|MXN|BRL|CAD|AUD|CNY|PEN|COP|ARS|JPY|RUB|INR|US\s*\$|CL\s*\$|MX\s*\$|R\$|€|£)/)?.[0];
+    const unit = source.toUpperCase().match(priceCurrency)?.[0];
     const currency = ({'US$':'USD','CL$':'CLP','MX$':'MXN','R$':'BRL','€':'EUR','£':'GBP'})[unit?.replace(/\s/g,'')] ||
        unit || fallbackCurrency;
     const numbers = source.match(/\d[\d.,\s]*/g) || [];
@@ -110,30 +111,89 @@
     return Number.isFinite(value) && value >= 0 ? {value,currency} : null;
   }
 
+  // Una lista de selectores devuelve los nodos en orden del documento.
+  // El h1 del encabezado puede ser el logo y medir cero.
+  function productTitle(p) {
+    for (const selector of ['h1[data-pl="product-title"]', '[data-pl="product-title"] h1', 'h1[class*="title"]','h1']) {
+      for (const node of all(selector)) {
+        const title = content(node,400);
+        if (title && !/^aliexpress$/i.test(title) && node.getBoundingClientRect?.().height !== 0) return title;
+      }
+    }
+    return text(p.name,400);
+  }
+
+  function specifications(p) {
+    const properties = Object.create(null);
+    function add(key, raw) {
+      const name = text(key,80), value = text(raw,240);
+      if (name && value && !Object.prototype.hasOwnProperty.call(properties,name)) properties[name] = value;
+    }
+    for (const li of all('[class*="specification"] li, li[class*="specification--line"]').slice(0,50)) {
+      // Una fila contiene varios pares. El texto de la lista puede estar cortado.
+      const pairs = all(':scope > div[class*="specification--prop"]',li);
+      if (pairs.length) {
+        for (const pair of pairs) {
+          const key = first('[class*="specification--title"]',pair);
+          const value = first('[class*="specification--desc"]',pair);
+          add(content(key), text(value?.getAttribute('title'),240) || content(value,240));
+        }
+      } else {
+        const children = Array.from(li.children).map(c => content(c,240)).filter(Boolean);
+        const parts = children.length >= 2 ? children : content(li,320).split(/\s*[:：]\s*/);
+        add(parts.shift(), parts.join(' '));
+      }
+    }
+    if (p.brand?.name && !properties.Brand) properties.Brand = text(p.brand.name,80);
+    return properties;
+  }
+
+  function pricing(offer, chosen, offers) {
+    const current = first('[class*="price--current"], [class*="price-default--current"], [data-pl="product-price"] [class*="current"], .product-price-value, [class*="price--priceText"]');
+    // El descuento de bienvenida y el de una sola unidad no son repetibles.
+    // Tampoco la oferta genérica de JSON-LD demuestra el precio normal.
+    const notices = all('[data-pl="product-price"], [class*="price-default--"], [class*="quantity--info"], [class*="price--"]');
+    const restricted = [current?.parentElement, ...notices].some(e =>
+      /nuev[oa]s? (?:comprador(?:es)?|usuarios?)\b|new (?:shoppers?|users?|buyers?)\b|welcome deal|oferta de bienvenida|m[aá]x\.?\s*1\b.*(?:a este precio|at this price)/i.test(content(e,600)));
+    const price = restricted ? first('[class*="price-default--original"], [class*="price--original"]') : current;
+    const display = content(price);
+    // La moneda puede estar en la oferta general aun si el precio varía
+    // por opción. El signo $ solo no distingue CLP de USD.
+    const meta = document.querySelector('meta[itemprop="priceCurrency"], meta[property="product:price:currency"]');
+    const units = new Set(offers.map(o => o?.priceCurrency));
+    const known = offer?.priceCurrency || (units.size === 1 ? offers[0]?.priceCurrency : '');
+    const currency = (restricted && amount(content(current))?.currency) ||
+      text((!meta?.closest?.('.slider-card-item') && meta?.content) || known,10).toUpperCase();
+    const money = chosen.incomplete ? null : amount(display,currency) ||
+      (!restricted && !display && offer ? amount(offer.price,offer.priceCurrency) : null);
+    return {money,display};
+  }
+
+  function shipment(money) {
+    // El rótulo «Envío» introduce tanto una tarifa como una fecha.
+    const lines = all('.dynamic-shipping .dynamic-shipping-line').map(e => content(e));
+    const free = /^(?:free shipping|shipping free|env[ií]o gratis|env[ií]o gratuito|frete gr[aá]tis)\b/i;
+    const hasMoney = s => s.includes('$') || priceCurrency.test(s);
+    const ship = lines.find(s => free.test(s) || (hasMoney(s) && /^(?:shipping|env[ií]o|frete)\b/i.test(s))) ||
+      content(first('[class*="shipping--price"], [class*="shipping--shippingPrice"], [class*="delivery--shippingPrice"], [data-pl="shipping-fee"], [class*="shipping--freight"]'));
+    const shippingMoney = amount(ship, money?.currency);
+    const shipping = free.test(ship) ? (/\d/.test(ship) ? null : 0)
+      : shippingMoney && shippingMoney.currency === money?.currency ? shippingMoney.value : null;
+    const delivery = lines.find(s => !hasMoney(s) && /^(?:delivery|entrega|env[ií]o)\b.*\d/i.test(s)) ||
+      content(first('[class*="delivery--date"], [class*="delivery--deliveryDate"], [class*="shipping--delivery"], [class*="shipping--time"], [data-pl="delivery-date"]'));
+    return {shipping,delivery};
+  }
+
   const read = () => {
     const p = product();
     const chosen = variants();
-    const properties = Object.create(null);
-    for (const li of all('[class*="specification"] li').slice(0, 50)) {
-      const children = Array.from(li.children).map(c => content(c,240)).filter(Boolean);
-      const parts = children.length >= 2 ? children : content(li,320).split(/\s*[:：]\s*/);
-      const name = text(parts.shift(),80), value = text(parts.join(' '),240);
-      if (name && value && !Object.prototype.hasOwnProperty.call(properties,name)) properties[name] = value;
-    }
-    if (p.brand?.name && !properties.Brand) properties.Brand = text(p.brand.name,80);
-    const title = content(first('[data-pl="product-title"] h1, h1[class*="title"], h1'),400) || text(p.name,400);
+    const title = productTitle(p);
+    const properties = specifications(p);
     const offers = [].concat(p.offers || []);
     const matching = chosen.sku && offers.find(o => String(o?.sku) === chosen.sku);
     const offer = matching || (!chosen.variant && offers.length === 1 && offers[0]?.['@type'] === 'Offer' ? offers[0] : null);
-    const display = content(first('[class*="price--current"], [class*="price-default--current"], [data-pl="product-price"] [class*="current"], .product-price-value, [class*="price--priceText"]'));
-    const known = text(document.querySelector('meta[itemprop="priceCurrency"]')?.content || offer?.priceCurrency,3).toUpperCase();
-    const money = chosen.incomplete ? null : amount(display, known) ||
-      (!display && offer ? amount(offer.price,offer.priceCurrency) : null);
-    const ship = content(first('[class*="shipping--price"], [class*="shipping--shippingPrice"], [class*="delivery--shippingPrice"], [data-pl="shipping-fee"], [class*="shipping--freight"]'));
-    const shippingMoney = amount(ship, money?.currency);
-    const shipping = /(?:free shipping|shipping free|env[ií]o gratis|env[ií]o gratuito|frete gr[aá]tis)/i.test(ship)
-      ? 0 : shippingMoney && shippingMoney.currency === money?.currency ? shippingMoney.value : null;
-    const delivery = content(first('[class*="delivery--date"], [class*="delivery--deliveryDate"], [class*="shipping--delivery"], [class*="shipping--time"], [data-pl="delivery-date"]'));
+    const {money,display} = pricing(offer,chosen,offers);
+    const {shipping,delivery} = shipment(money);
     const rating = Number(p.aggregateRating?.ratingValue);
     return {
       item_id:id, title, properties, variant:chosen.variant || '', variant_key:chosen.key || '',
@@ -151,14 +211,14 @@
   if (!window[observerKey] && typeof MutationObserver !== 'undefined') {
     let pending;
     const observer = new MutationObserver(records => {
-      const useful = '[data-sku-col], [class*="sku-item--"], [class*="price"], [class*="specification"], [class*="delivery--"], [class*="shipping--"], h1, [data-pl="product-gallery"]';
+      const useful = '[data-sku-col], [class*="sku-item--"], [class*="price"], [class*="specification"], [class*="delivery--"], [class*="shipping--"], .dynamic-shipping, [class*="quantity--info"], h1, [data-pl="product-gallery"]';
       if (!records.some(r => r.target.parentElement?.closest(useful) ||
           r.target.closest?.(useful) || Array.from(r.addedNodes).some(e => e.matches?.(useful) || e.querySelector?.(useful)))) return;
       clearTimeout(pending);
       pending = setTimeout(() => window.flutter_inappwebview?.callHandler(notify),250);
     });
     observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,
-      attributeFilter:['class','src','title','aria-selected','aria-checked','aria-pressed','data-selected','data-sku-id']});
+      attributeFilter:['class','src','title','aria-selected','aria-checked','aria-pressed','data-selected','data-sku-id','data-sku-col','aria-hidden','hidden']});
     window[observerKey] = observer;
   }
   return JSON.stringify(read());

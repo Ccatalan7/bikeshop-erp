@@ -208,7 +208,7 @@ Deno.test("the day and the order are shown by the server, only when they were re
     query: null,
   }]);
   assertEquals(
-    finishAnswerPieces("Falta pedir $30.\n```opciones\nSí\n```", all, order),
+    finishAnswerPieces("Falta pedir $30.\n```pedido\ntodo\n```\n```opciones\nSí\n```", all, order),
     "Falta pedir $30.\n\n```pedido\n```\n\n```opciones\nSí\n```",
   );
   const some = evidence(["list_stock_needs", [{ need: "Cámara" }], {
@@ -231,6 +231,58 @@ Deno.test("the day and the order are shown by the server, only when they were re
   assertEquals(
     finishAnswerPieces("Primero, pagar.", all, evidence(["list_today", [{ what: "Transferir" }]])),
     "Primero, pagar.\n\n```hoy\n```",
+  );
+});
+
+Deno.test("un pedido puntual no abre el carro de otros proveedores, se lea antes o después", () => {
+  const pads = {
+    need: "Pastillas A",
+    supplierName: "Tienda A",
+    orderUnits: 3,
+    group: "falta pedir",
+  };
+  const chain = { need: "Cadena", supplierName: "Tienda B", orderUnits: 2, group: "falta pedir" };
+  const tool = "list_stock_needs";
+  const general = { scope: "to_order", query: null };
+  const focused = { scope: "all", query: "pastillas" };
+  const intro = "Pide las pastillas.";
+  const order = (lines: string) => intro + "\n```pedido\n" + lines + "\n```";
+  const table = intro + "\n\n| Necesidad | Proveedor | Sugerencia |\n| --- | --- | --- |\n" +
+    "| Pastillas A | Tienda A | 3 · falta pedir |";
+  for (
+    const found of [
+      evidence([tool, [pads, chain], general], [tool, [pads], focused]),
+      evidence([tool, [pads], focused], [tool, [pads, chain], general]),
+    ]
+  ) {
+    assertEquals(finishAnswerPieces(intro, all, found), intro);
+    assertEquals(finishAnswerPieces(order("todo"), all, found), intro);
+    assertEquals(
+      finishAnswerPieces(order("Pastillas A\nCadena\nPastillas A\nOtra"), all, found),
+      table,
+    );
+    assertEquals(finishAnswerPieces(order("Pastillas A"), new Set(), found), intro);
+  }
+  const onlyGeneral = evidence([tool, [pads, chain], general]);
+  assertEquals(finishAnswerPieces(intro, all, onlyGeneral), intro);
+  assertEquals(finishAnswerPieces(order("Pastillas A"), all, onlyGeneral), table);
+  assertEquals(finishAnswerPieces(order("Pastillas A\n99"), all, onlyGeneral), table);
+  onlyGeneral.record(tool, read([], "verifiedEmpty"), focused, "{}");
+  assertEquals(finishAnswerPieces(order("todo"), all, onlyGeneral), intro);
+  assertEquals(finishAnswerPieces(order("Cadena"), all, onlyGeneral), intro);
+});
+
+Deno.test("la selección conserva los complementos y no inventa cantidades para homónimos", () => {
+  const need = { need: "Cable", orderUnits: 2, group: "justo, para sumar de paso" };
+  const other = { ...need, need: "Funda" };
+  const found = evidence(["list_stock_needs", [need, other, { ...other, orderUnits: 1 }], {
+    scope: "to_order",
+    query: "cambio",
+  }]);
+  assertEquals(
+    finishAnswerPieces("De paso.\n```pedido\nFunda\nCable\n```", all, found),
+    "De paso.\n\n| Necesidad | Proveedor | Sugerencia |\n| --- | --- | --- |\n" +
+      "| Cable | — | 2 · justo, para sumar de paso |",
   );
 });
 

@@ -127,6 +127,11 @@ Si falta un dato decisivo, dice «Falta saber». El modelo no vota.
 Para las [pastillas](frenos-de-disco.md), los códigos se interpretan
 junto con la marca de la pastilla y la forma completa. La marca del freno
 anunciado como compatible no identifica al fabricante de la pastilla.
+En cámaras y neumáticos se contrasta además la clave del grupo con
+el aro y la clase de ancho que lee `stock_need_internal`. No basta con
+que coincida la válvula. Una opción aún sin elegir queda pendiente.
+`differs` presenta hasta cinco valores por campo y permite señalar
+medidas por confirmar sin descartar la pieza.
 Ver `test/unit/ali_listing_advisor_test.dart`.
 
 ## Huecos conocidos (2026-10-02)

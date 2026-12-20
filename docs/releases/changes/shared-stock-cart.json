@@ -11,11 +11,10 @@
     "ios"
   ],
   "module": "inventory",
-  "title": "Un solo pedido por proveedor para todo el taller",
-  "summary": "El pedido se conserva al salir de Compras. Cada integrante puede cambiar el total, sacar una línea o sumar un producto por su cuenta.",
+  "title": "Un carro por proveedor",
+  "summary": "El pedido del taller queda guardado. Se puede armar entre varias personas y revisar lo que ya alcanza para más de un año.",
   "items": [
-    "En «Lo que no puede faltar» puedes abrir el carro de cada proveedor y ver quién puso cada cantidad. Si dos personas la cambian, se pide confirmar el total.",
-    "Puedes sacar de una vez lo que ya alcanza para más de un año o dejarlo en el pedido."
+    "En el carro ves quién cambió cada cantidad. Si dos personas editan la misma línea, puedes revisar y confirmar el total."
   ],
   "evidence": [
     {
@@ -28,7 +27,7 @@
     },
     {
       "path": "lib/modules/purchases/models/stock_cart.dart",
-      "sha256": "1edbbb4651b051325d1efa74f47ba7aecf01cda248c649fb2218a35b5d221d68"
+      "sha256": "215480fa51ef0a8da476a9a7386bcd74e1f3fbb828a14fbf893e88eb30dc3f92"
     },
     {
       "path": "lib/modules/purchases/models/stock_need.dart",
@@ -60,7 +59,7 @@
     },
     {
       "path": "lib/modules/purchases/widgets/stock_forecast_view.dart",
-      "sha256": "9851a61fc1c823db5f19714a112b16d845609e5b1cb0811ca76d21869bbd5021"
+      "sha256": "6580370b9c92c042af5c2dd200bca31df40c0d410239d4a27163b5b271b85267"
     },
     {
       "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
@@ -92,7 +91,7 @@
     },
     {
       "path": "supabase/migrations/20261220125000_shared_stock_cart.sql",
-      "sha256": "c18f973b6f154d6f4661f80b953e06eb9746779dc0720dc966f11599311890fc"
+      "sha256": "2388afbb1bdf121a29c9191bd794a140195c1b316a80ca000a111c4fa6736e26"
     }
   ]
 }

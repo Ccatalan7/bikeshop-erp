@@ -46,9 +46,8 @@ revisado: 2026-12-20
   ([K05]): SRAM no aprueba una cadena T-Type en un grupo Eagle ([K54]).
 - LINKGLIDE: cadena LINKGLIDE con cassette y cambio LINKGLIDE ([K04]).
 - La **KMC HV408** (½" × 3/32", la caja dice «6 speed») va en 6, 7 y 8 piñones:
-  el taller la pone hace años en todas, sin problemas [Taller]. Medido el
-  2026-12-14: 100 trabajos en un año y 2 volvieron dentro de 90 días por algo de
-  cambios o cadena. Algunas tiendas la anuncian «no sincro», KMC no publica su
+  el taller la pone hace años en todas, sin problemas [Taller].
+  Algunas tiendas la anuncian «no sincro», KMC no publica su
   ficha y en foros hay un solo relato directo, de 2017 y en 8 velocidades: no es
   index y cambió peor. A lo más cambia algo más tosca; no es motivo para objetarla.
 
@@ -77,6 +76,9 @@ revisado: 2026-12-20
 - Tratar 11/128" como universal de 9 a 11 ([K03]).
 
 ## En Vinabike
+
+- KMC HV408, medición del 2026-12-14. De 100 trabajos en un año, 2 volvieron
+  dentro de 90 días por algo de cambios o cadena.
 
 - **Bici:** `drivetrainConfig` (`3x7`, `1x10`, `singlespeed`) y `drivetrainSpeeds`.
   **Ojo:** `drivetrainSpeeds` guarda las marchas **totales** (21 en una 3×7, en

@@ -49,7 +49,12 @@ bool _trusted(Uri? uri) =>
     uri.port == 443 &&
     AliExpressDailyInvoiceService.isTrustedUri(uri);
 
-String? aliItemId(Uri? uri) => !_trusted(uri)
+String? aliItemId(Uri? uri) {
+  final local = _localItemId(uri);
+  return local == null ? null : canonicalAliItemId(local);
+}
+
+String? _localItemId(Uri? uri) => !_trusted(uri)
     ? null
     : RegExp(r'^/(?:item|i)/(\d{5,24})(?:\.html)?/?$', caseSensitive: false)
         .firstMatch(uri!.path)
@@ -238,8 +243,9 @@ class AliExpressListing {
 
   static AliExpressListing? parse(Uri? uri, Object? raw,
       {required DateTime now}) {
-    final id = aliItemId(uri);
-    if (id == null || raw == null) return null;
+    final local = _localItemId(uri);
+    if (local == null || raw == null) return null;
+    final id = canonicalAliItemId(local);
     Object? decoded = raw;
     for (var i = 0; i < 2 && decoded is String; i++) {
       if (decoded.length > 64000) return null;
@@ -249,7 +255,7 @@ class AliExpressListing {
         return null;
       }
     }
-    if (decoded is! Map || decoded['item_id'] != id) return null;
+    if (decoded is! Map || decoded['item_id'] != local) return null;
     final data = decoded;
     String text(String key, int limit) {
       final s = data[key];
@@ -276,7 +282,7 @@ class AliExpressListing {
     final arrival = aliDelivery(delivery, now);
     final sku = RegExp(r'^sku:(\d+)$').firstMatch(key)?.group(1);
     final url = Uri.https(
-        uri!.host, '/item/$id.html', sku == null ? null : {'sku_id': sku});
+        uri!.host, '/item/$local.html', sku == null ? null : {'sku_id': sku});
     return AliExpressListing._(
         id,
         title,

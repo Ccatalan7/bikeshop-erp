@@ -8,6 +8,7 @@ import type {
 } from "./contracts.ts";
 import { CUT_BUSINESS_TOOL_NAME, cutDimensions, cutMeasures } from "./business_cut.ts";
 import { dataToolDefinitions } from "./data_tools.ts";
+import { fitmentGuide } from "./fitment_guide_data.ts";
 import { publicSearchCorrection, validatePublicResearchArguments } from "./public_research.ts";
 
 const operationalRead = "ai.read.operational";
@@ -1508,6 +1509,24 @@ const prepareProblemReportSchema: StrictJsonSchema = {
 export function createDefaultAgentToolRegistry(options: { publicResearch?: boolean } = {}) {
   return new AgentToolRegistry([
     ...dataToolDefinitions,
+    readTool(
+      "read_fitment_guide",
+      "Consulta la guía del taller antes de afirmar qué calza o se puede mezclar, qué núcleo, eje, montaje o separador lleva una pieza o cualquier regla técnica que no salga de la ficha exacta. La ficha del modelo y versión manda. Si falta un dato, di cuál falta para confirmar.",
+      {
+        type: "object",
+        properties: {
+          topics: {
+            type: "array",
+            minItems: 1,
+            maxItems: 3,
+            items: { type: "string", enum: Object.keys(fitmentGuide) },
+          },
+        },
+        additionalProperties: false,
+        required: ["topics"],
+      },
+      operationalRead,
+    ),
     readTool(
       inventorySchemaToolName,
       "Devuelve categorías y campos técnicos disponibles con tipos, unidades, operadores y cobertura. Úsala para construir filtros explícitos.",

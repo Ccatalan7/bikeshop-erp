@@ -116,3 +116,8 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   y el XS-1270 van en HG de 8 a 10; GX y superiores, en XD; T-Type sólo con T-Type
   ([núcleos y cassettes](paginas/nucleos-y-cassettes.md), [K54]). El asistente del ERP
   contestó que todos los SRAM de 12 iban en HG: no tenía cómo leer este wiki.
+- 2026-12-20 — El asistente puede consultar los capítulos técnicos desde
+  `read_fitment_guide`. El vocabulario se publica sin recuentos internos.
+  El [lector de publicaciones](paginas/modelo-vinabike.md) contrasta la
+  medida elegida además de la ficha común. Una válvula igual en una cámara
+  de otro aro había bastado para decir «Calza».

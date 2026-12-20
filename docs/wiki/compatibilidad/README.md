@@ -112,6 +112,25 @@ olvidada». Hay cuatro capas, de la más suave a la que no se puede saltar:
 El lint con `--db production` revisa además que las claves de ficha citadas sigan
 existiendo en la base.
 
+## Lo que llega al asistente (2026-12-20)
+
+`read_fitment_guide` consulta hasta tres capítulos completos del wiki por vez.
+La ficha del modelo exacto y su revisión tiene prioridad. Las notas de
+implementación y los recuentos propios van en «En Vinabike». El generador
+termina al llegar a esa sección o a «Fuentes». Omite las dos páginas de
+arquitectura. De «Palabras del taller» usa sólo la parte y sus sinónimos
+destacados en negrita en la segunda columna de la tabla.
+
+Tras cambiar un capítulo, desde `supabase/functions` ejecutar
+
+```sh
+deno run --allow-read=../../docs/wiki/compatibilidad/paginas --allow-write=_shared/ai_agent/fitment_guide_data.ts _shared/ai_agent/fitment_guide_source.ts
+deno test --cached-only --allow-read _shared/ai_agent/fitment_guide_test.ts
+```
+
+La prueba compara lo que se despliega con el mismo generador y verifica
+que los tres capítulos más largos quepan en un resultado.
+
 ## Las tres operaciones
 
 **Consultar.** Leer [index.md](index.md), abrir las páginas del tema, seguir

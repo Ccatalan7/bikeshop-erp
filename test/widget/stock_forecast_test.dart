@@ -112,14 +112,24 @@ void main() {
               'decisive': true
             },
             {
-              'key': 'length',
-              'label': 'Largo',
-              'value': '48',
-              'unit': 'mm',
+              'key': 'material',
+              'label': 'Material',
+              'value': 'Butilo',
               'matches': 2,
               'written': 2,
               'decisive': false
             },
+          ],
+          'differs': [
+            {
+              'key': 'valve_length_mm',
+              'label': 'Largo de la válvula',
+              'unit': 'mm',
+              'readings': [
+                {'value': '60', 'matches': 2},
+                {'value': '48', 'matches': 1}
+              ]
+            }
           ],
           'missing': [],
         },
@@ -194,6 +204,8 @@ void main() {
         expect(find.text('Llevar'), findsOneWidget);
         expect(find.text('Pedir 9 · hasta 18 ene 2027'), findsOneWidget);
         expect(find.text('Tiene que calzar'), findsOneWidget);
+        expect(find.text('Largo de la válvula: 60 mm (2), 48 mm (1)'),
+            findsOneWidget);
         expect(find.textContaining('sin dato 1', findRichText: true),
             findsNWidgets(2));
         expect(find.text('Sirven para lo mismo'), findsOneWidget);

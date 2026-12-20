@@ -4,6 +4,7 @@ import { inventoryCoverageForModel } from "./inventory_coverage.ts";
 import { tubeFitForModel } from "./tube_fit.ts";
 import { SearchPrivacy } from "./search_privacy.ts";
 import { readScope } from "./read_scope.ts";
+import { fitmentGuide } from "./fitment_guide_data.ts";
 import type {
   AgentAuthority,
   AgentReportContext,
@@ -979,6 +980,46 @@ export function createSupabaseAgentToolExecutor(
           context,
           options.clock ?? systemToolClock,
         );
+      }
+      if (call.name === "read_fitment_guide") {
+        throwIfAborted(signal);
+        const { topics } = call.arguments;
+        if (!Array.isArray(topics) || topics.length < 1 || topics.length > 3) {
+          return unavailable(authority.tenantId, "tool_arguments_invalid");
+        }
+        const items: JsonObject[] = [];
+        for (const topic of new Set(topics)) {
+          if (typeof topic !== "string" || !Object.hasOwn(fitmentGuide, topic)) {
+            return unavailable(authority.tenantId, "tool_arguments_invalid");
+          }
+          items.push({ topic, guide: fitmentGuide[topic as keyof typeof fitmentGuide] });
+        }
+        const content = {
+          status: "success" as const,
+          items,
+          resultCount: items.length,
+          totalMatches: items.length,
+          hasMore: false,
+        };
+        const outputText = JSON.stringify({
+          ...content,
+          scope:
+            "Guía general de compatibilidad. La ficha exacta tiene prioridad. La falta de datos no demuestra incompatibilidad.",
+        });
+        const outputBytes = new TextEncoder().encode(outputText).byteLength;
+        if (outputBytes > MAX_TOOL_OUTPUT_BYTES) {
+          return unavailable(authority.tenantId, "tool_output_too_large");
+        }
+        return {
+          result: {
+            ...content,
+            authorityTenantId: authority.tenantId,
+            asOf: new Date().toISOString(),
+          },
+          outputText,
+          outputBytes,
+          succeeded: true,
+        };
       }
       if (call.name === EXPLORE_DATA_TOOL_NAME) {
         return await executeExploreData(call, authority, client, signal);

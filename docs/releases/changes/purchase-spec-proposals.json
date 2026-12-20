@@ -10,11 +10,11 @@
     "web",
     "ios"
   ],
-  "module": "purchases",
-  "title": "La ficha vacía aprovecha lo que se leyó al comprar",
-  "summary": "Al revisar una caja o su factura puedes ver los datos de la publicación que coinciden con esa compra y de dónde salió cada uno.",
+  "module": "inventory",
+  "title": "Medidas para la ficha",
+  "summary": "Al recibir una compra, el taller puede aprovechar los datos de la publicación para completar una ficha vacía.",
   "items": [
-    "Puedes revisar el dato junto con su cita y aceptarlo en la ficha antes de guardarla."
+    "Al ingresar la compra puedes revisar cada medida junto con su cita y decidir si la guardas en la ficha del producto."
   ],
   "evidence": [
     {

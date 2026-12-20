@@ -42,6 +42,7 @@ Future<AliListingAdvice> examine({
   Map<String, String> properties = const {},
   List<Uint8List> photos = const [],
   List<Map> fields = const [disc],
+  List<Map> differs = const [],
   String? needKey = 'privado',
   AliListingReader? reader,
   Map<String, dynamic> result = const {},
@@ -55,11 +56,305 @@ Future<AliListingAdvice> examine({
       needKey: needKey,
       detail: (key) async => StockForecast.fromMap({
         'key': key,
-        'fit': {'facts': fields}
+        'fit': {'facts': fields, 'differs': differs}
+      }),
+    );
+
+Future<AliListingAdvice> checkGroup({
+  required String title,
+  String variant = '',
+  String? target,
+  String? actual,
+  String? missing,
+  String? label,
+  String? fallback,
+  bool multiple = false,
+  Map<String, dynamic> choice = const {},
+  List<Map> fields = const [],
+  List<Map> differs = const [],
+}) =>
+    AliListingAdvisor(
+        reader: (_, input, __) async =>
+            input.containsKey('needs') ? choice : {}).read(
+      title: title,
+      variant: variant,
+      properties: const {},
+      photos: const [],
+      needs: [
+        for (final k in {
+          'luz:delantera',
+          'luz:trasera',
+          'disco:160',
+          if (target != null) target,
+          if (fallback != null) fallback
+        })
+          StockNeed.fromMap({'key': k, 'label': k, 'family': 'Prueba'})!,
+      ],
+      needKey: target,
+      fallbackNeedKey: fallback,
+      group: multiple
+          ? {'ambiguous': true}
+          : actual == null
+              ? null
+              : {
+                  'key': actual,
+                  'label': label ?? actual,
+                  if (missing != null) 'missing': missing,
+                  'source': variant.isEmpty ? 'title' : 'variant',
+                  'quote': variant.isEmpty ? title : variant
+                },
+      detail: (key) async => StockForecast.fromMap({
+        'key': key,
+        'fit': {'facts': fields, 'differs': differs}
       }),
     );
 
 void main() {
+  test('no hereda la válvula de la otra medida del título', () async {
+    final a = await checkGroup(
+        title: 'Cámara 26x2.10 Presta',
+        variant: '29x2.10',
+        target: 'camara:29:auto',
+        actual: 'camara:29',
+        missing: 'Válvula',
+        fields: [
+          {
+            'key': 'valve_standard',
+            'label': 'Válvula',
+            'value': 'Auto',
+            'decisive': true
+          }
+        ]);
+    expect(a.label, 'Falta saber');
+    expect(a.reason, 'Válvula');
+    expect(a.facts, isEmpty);
+  });
+  test('la búsqueda conserva el aro aunque no venga en los campos', () async {
+    final n = StockNeed.fromMap({
+      'key': 'camara:700:ruta:francesa',
+      'label': 'dato privado',
+      'family': 'Cámaras'
+    })!;
+    final a = AliListingAdvisor(reader: (_, input, __) async {
+      expect(input.toString(), isNot(contains('privado')));
+      expect(input.toString(), contains('700'));
+      return {'query': 'inner tube'};
+    });
+    final query = await a.search(need: n, fit: StockFit.fromMap(const {}));
+    expect(query, contains('700'));
+    expect(query, isNot(contains('privado')));
+  });
+  test('una diferencia explícita en el grupo contradice una ficha sólo parcial',
+      () async {
+    final a = await checkGroup(
+        title: 'Cadena 10 v',
+        target: 'cadena:11',
+        actual: 'cadena:10',
+        label: 'Cadena de 10 v');
+    expect(a.label, 'No calza');
+    expect(a.reason, 'Cadena de 10 v');
+  });
+  test(
+      'las opciones se eligen y las medidas nuevas se confirman sin cambiar el veredicto',
+      () async {
+    const key = 'valve_length_mm';
+    const choices = [
+      {
+        'key': key,
+        'label': 'Largo de la válvula',
+        'unit': 'mm',
+        'readings': [
+          {'value': '60', 'matches': 3},
+          {'value': '48', 'matches': 2}
+        ]
+      },
+    ];
+    for (final (size, source, expected) in [
+      ('48', 'variant', null),
+      ('80', 'variant', '80 mm'),
+      ('80', 'title', null)
+    ]) {
+      final a = await examine(
+          title: 'Válvula de 80 mm',
+          variant: source == 'title' ? 'Presta' : 'Presta $size mm',
+          fields: const [
+            {
+              'key': 'valve_type',
+              'label': 'Válvula',
+              'value': 'Presta',
+              'decisive': true
+            }
+          ],
+          differs: choices,
+          reader: (_, input, __) async {
+            expect(input.toString(), contains(key));
+            expect(input.toString(), isNot(contains('matches')));
+            return {
+              'facts': [
+                {
+                  'source': source,
+                  'key': key,
+                  'value': size,
+                  'quote': '$size mm'
+                }
+              ]
+            };
+          });
+      expect(a.label, 'Calza');
+      expect(a.choices.single.description,
+          'Largo de la válvula: 60 mm (3), 48 mm (2)');
+      expect(a.choices.single.confirm, expected);
+    }
+    final explicit = await examine(
+        variant: '700x35-43 FV 80 mm', fields: [], differs: choices);
+    expect(explicit.choices.single.confirm, '80 mm');
+    final undecided =
+        await examine(title: 'Sin ficha', fields: [], differs: choices);
+    expect(undecided.label, 'Falta saber');
+    expect(undecided.choices.single.confirm, isNull);
+  });
+
+  test('las unidades del paquete no se leen del menú de alternativas',
+      () async {
+    for (final (title, variant, units) in [
+      ('6 pares de pastillas cerámicas', 'MS-01B', 6),
+      ('Pastillas', 'Resin 4Pairs', 4),
+      ('Rotor 140MM 180MM 203MM', 'R7-180-180MM', 2),
+      ('Rotor 140MM 180MM 203MM', 'R7-180MM', null),
+      ('Adaptadores 3/8/40 Uds', 'cable B-8pcs', 8),
+      ('Adaptadores 3/8/40 Uds', 'verde', null),
+      ('Adaptadores 3/8/40 pcs', 'verde', null),
+      ('Adaptadores 3 uds', 'verde', 3),
+      ('Adaptadores 3 uds', '8-20 piezas', null)
+    ]) {
+      final a = await examine(title: title, variant: variant);
+      expect(a.unitsPerPack, units, reason: variant);
+      if (units != null) expect(a.packEvidence, isNotNull);
+    }
+    final kit =
+        await examine(title: 'Pinzas 160 mm', variant: 'Front-Rear Calipers');
+    expect(kit.verdict, 'unknown');
+    expect(kit.assortment, isTrue);
+    expect(kit.facts, isEmpty);
+    expect(kit.unitsPerPack, 1);
+    expect(kit.reason, contains('dos fichas'));
+  });
+
+  test('el aro y el ancho no se sustituyen por una válvula correcta', () async {
+    const valve = {
+      'key': 'valve_standard',
+      'label': 'Válvula',
+      'value': 'Presta',
+      'decisive': true
+    };
+    const target = 'camara:700:ancha:francesa';
+    for (final (text, key, verdict) in [
+      ('26x1.95 Presta', 'camara:26:francesa', 'conflict'),
+      ('700x23/28C FV', 'camara:700:ruta:francesa', 'conflict'),
+      ('700x36/42C Presta', target, 'match'),
+      ('Presta', null, 'unknown'),
+    ]) {
+      final a = await checkGroup(
+          title: 'Cámara 26 y 700 Presta',
+          variant: text,
+          target: target,
+          actual: key,
+          label: text,
+          fields: [valve]);
+      expect(a.verdict, verdict, reason: '$text · ${a.reason}');
+      if (key != null) {
+        expect(a.reason, contains(text));
+        expect(a.toJson()['group_evidence']['quote'], text);
+      }
+      expect(a.facts.single['key'], 'valve_standard');
+    }
+    final other = await checkGroup(
+        title: 'Cámara 29 AV',
+        variant: '27.5×1.9-2.25 AV',
+        target: 'camara:29:auto',
+        actual: 'camara:27.5:auto',
+        label: 'Cámara 27.5',
+        fields: [
+          {...valve, 'value': 'Auto'}
+        ]);
+    expect(other.reason, contains('27.5'));
+    expect(other.label, 'No calza');
+    expect(
+        (await checkGroup(
+                title: 'Cámara 700x36 Presta o 700x23 Presta',
+                variant: 'FV',
+                multiple: true,
+                target: target,
+                fields: [valve]))
+            .label,
+        'Falta saber');
+  });
+
+  test('un ancho ausente no es un ancho normal y la gama no es medida',
+      () async {
+    for (final (target, actual, missing, verdict) in [
+      ('camara:26:ancha:francesa', 'camara:26', 'Válvula', 'conflict'),
+      ('camara:26:ancha:francesa', 'camara:26', 'Ancho', 'unknown'),
+      ('camara:29:auto', 'camara:29', 'Válvula', 'unknown'),
+      ('neumatico:700:ruta', 'neumatico:700:gravel', null, 'conflict'),
+      ('neumatico:26:mtb:economico', 'neumatico:26:mtb', null, 'match'),
+      ('neumatico:26:mtb', 'neumatico:700', 'Ancho', 'conflict'),
+    ]) {
+      expect(
+          (await checkGroup(
+                  title: actual,
+                  target: target,
+                  actual: actual,
+                  missing: missing))
+              .verdict,
+          verdict,
+          reason: target);
+    }
+  });
+
+  test(
+      'cita válida antes que el título, alternativa literal no sustituye variante',
+      () async {
+    const title = 'Luz delantera urbana o luz trasera de carga rápida';
+    for (final (quote, expected) in [
+      ('delantera', 'luz:delantera'),
+      ('sin cita', 'luz:trasera')
+    ]) {
+      final a = await checkGroup(
+          title: title,
+          fallback: 'luz:trasera',
+          actual: 'luz:trasera',
+          choice: {'index': 0, 'source': 'title', 'quote': quote});
+      expect(a.needKey, expected);
+    }
+    const options = 'Rotor 160mm 180mm 203mm';
+    const choice = {'index': 2, 'source': 'title', 'quote': '160mm'};
+    expect(
+        (await checkGroup(
+                title: options,
+                variant: '180 mm',
+                actual: 'disco:180',
+                fallback: 'disco:180',
+                choice: choice))
+            .needKey,
+        'disco:180');
+    expect(
+        (await checkGroup(
+                title: options,
+                variant: 'negro',
+                multiple: true,
+                choice: choice))
+            .needKey,
+        isNull);
+    expect(
+        (await checkGroup(
+                title: 'Juego liviano',
+                variant: 'MS-01B',
+                fallback: 'pastillas:b01'))
+            .needKey,
+        'pastillas:b01');
+  });
+
   test('alternativas y veredicto del modelo no prueban una medida', () async {
     final answer = await examine(result: {
       'verdict': 'match',

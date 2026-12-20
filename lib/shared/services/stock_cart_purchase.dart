@@ -1,3 +1,5 @@
+import 'aliexpress_daily_invoice_service.dart';
+
 /// Proyección mínima de «Compras del día». El PDF puede consolidar dos pedidos
 /// en una fila. Para descontar del carro se conserva el origen por separado.
 abstract final class StockCartPurchase {
@@ -63,9 +65,17 @@ abstract final class StockCartPurchase {
           continue;
         }
         items.add({
-          'item_id': id,
+          'item_id': canonicalAliItemId(id),
           'variant_key': key,
-          'variant': item['variant']?.toString() ?? '',
+          'variant': [
+                item['selectedVariant'],
+                item['variant'],
+                item['variantLabel']
+              ]
+                  .whereType<String>()
+                  .where((v) => v.trim().isNotEmpty)
+                  .firstOrNull ??
+              '',
           'packs': packs.toInt(),
         });
       }

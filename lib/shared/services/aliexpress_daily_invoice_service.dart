@@ -22,6 +22,15 @@ class _RawPackEvidence {
   bool get hasEvidence => count != null && unitToken != null;
 }
 
+/// Sólo el par observado de identificadores de publicación. Un SKU, una
+/// orden o cualquier otro rango se conservan literalmente, incluso en .us.
+String canonicalAliItemId(String raw) {
+  final value = raw.trim();
+  if (!RegExp(r'^325[0-9]{13}$').hasMatch(value)) return value;
+  final original = (int.parse(value) - 2251799813685248).toString();
+  return RegExp(r'^1005[0-9]{12}$').hasMatch(original) ? original : value;
+}
+
 class AliExpressDailyInvoiceService {
   const AliExpressDailyInvoiceService._();
 
@@ -335,7 +344,7 @@ class AliExpressDailyInvoiceService {
       'unitPrice': sourceUnitPrice,
       'total': sourceTotal,
       'productUrl': _text(item['productUrl']),
-      'itemId': _text(item['itemId']),
+      'itemId': _supplierProductId(item),
       'imageUrl': _text(item['imageUrl']),
     };
   }
@@ -732,12 +741,12 @@ class AliExpressDailyInvoiceService {
 
   static String _supplierProductId(Map<String, dynamic> item) {
     final itemId = _text(item['itemId']);
-    if (itemId.isNotEmpty) return itemId;
+    if (itemId.isNotEmpty) return canonicalAliItemId(itemId);
     final url = _text(item['productUrl']);
     final urlId = RegExp(r'(?:/item/|itemId=|productId=)(\d{8,})')
         .firstMatch(url)
         ?.group(1);
-    return urlId ?? '';
+    return canonicalAliItemId(urlId ?? '');
   }
 
   static String _identityText(dynamic value) => _text(value)
@@ -787,7 +796,7 @@ class AliExpressDailyInvoiceService {
   static _RawPackEvidence _parseRawPackEvidence(String text) {
     if (text.isEmpty) return const _RawPackEvidence.none();
     const units =
-        r'(?:pairs?|pares?|pcs?|pieces?|piezas?|pzs?|unidades?|units?|sets?|packs?)';
+        r'(?:pairs?|pares?|pcs?|pieces?|piezas?|pzs?|uds?|unidades?|units?|sets?|packs?)';
     final mentionsUnit = RegExp(units, caseSensitive: false).hasMatch(text);
     if (!mentionsUnit) return const _RawPackEvidence.none();
 

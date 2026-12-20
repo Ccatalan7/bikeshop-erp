@@ -28,7 +28,7 @@ revisado: 2026-10-02
   convierten una en otra ([K07], [K36], [K44]).
 - **Posible no es aprobado.** Muchas cosas funcionan «a martillazos». Bike
   Matrix lo dice así: no recomiendan una combinación salvo que nueve de cada
-  diez mecánicos la respalden [BM]. Vinabike igual: lo que sólo funciona con
+  diez mecánicos la respalden [BM]. Lo que sólo funciona con
   trucos no se ofrece como compatible ([K07], [K31]).
 
 ## Los cinco veredictos
@@ -40,11 +40,6 @@ revisado: 2026-10-02
 | **Incompatible** | una contradicción demostrada para ese montaje | cassette Microspline en núcleo HG |
 | **Sin confirmar** | falta un dato; no hay contradicción | la bici no tiene registrado el núcleo |
 | **En conflicto** | dos fuentes aplicables se contradicen | ficha del proveedor vs tabla del fabricante |
-
-Es el contrato de fichas (§8). El motor de la app hoy lo resume en tres niveles:
-*Compatible*, *Revisar* y *No compatible* (`ProductCompatibilityAssessment`).
-Bike Matrix usa cuatro estados en su etiqueta: `compatible`, `warning`,
-`incompatible` y `unavailable` [BM].
 
 ## Reglas que se repiten en todo el wiki
 
@@ -73,6 +68,11 @@ Bike Matrix usa cuatro estados en su etiqueta: `compatible`, `warning`,
   bici de 24 compatible con cosas de 24 ([K01]).
 
 ## En Vinabike
+
+Es el contrato de fichas (§8). El motor de la app hoy lo resume en tres niveles:
+*Compatible*, *Revisar* y *No compatible* (`ProductCompatibilityAssessment`).
+Bike Matrix usa cuatro estados en su etiqueta: `compatible`, `warning`,
+`incompatible` y `unavailable` [BM].
 
 - El veredicto que ve el mecánico sale de `BikeProductCompatibilityService`
   (`lib/modules/bikeshop/services/bike_product_compatibility_service.dart`),

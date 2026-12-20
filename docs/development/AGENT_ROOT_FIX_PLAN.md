@@ -3077,6 +3077,16 @@ cliente pasa primero por un lienzo.
   primero. La señal privada del carro actualiza las cantidades y conserva
   el detalle del pronóstico si sigue vigente. Al recargarlo por cada aviso
   una fila abierta pasaba de una a dos lecturas en las pruebas.
+  **Identidad y medida (2026-12-20).** En 15 publicaciones ya compradas
+  el título acertó tres veces, eligió mal una y dejó once sin identificar.
+  Un dato común como la válvula tampoco prueba el aro. Se comprueba la
+  variante contra el grupo además de los campos comunes, y se separan
+  las elecciones de las contradicciones. El historial requiere un destino
+  único. El número regional y una etiqueta visible no son dos productos.
+  En la página, un selector compuesto elegía por orden del documento,
+  incluso el logo. Se verifica el encabezado y cada par de propiedades
+  y se excluyen sugerencias y precios de bienvenida. Casos sintéticos en
+  `test/browser/aliexpress_listing_test.cjs` y `ali_listing_advisor_test.dart`.
   Ver `stock_cart.sql`, `fixtures/stock_cart_concurrent.sql` con el reloj
   local aislado y `stock_forecast_test.dart`.
 

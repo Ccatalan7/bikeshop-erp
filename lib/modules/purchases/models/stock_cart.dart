@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../shared/services/aliexpress_daily_invoice_service.dart'
+    show canonicalAliItemId;
 import 'stock_need.dart';
 
 /// Una decisión de una persona. El cálculo sigue en StockNeed.suggest.
@@ -47,7 +49,12 @@ class StockCartLine {
 
   static String listingKey(
           String supplierId, String itemId, String variantKey) =>
-      jsonEncode(['listing', supplierId, itemId, variantKey.toLowerCase()]);
+      jsonEncode([
+        'listing',
+        supplierId,
+        canonicalAliItemId(itemId),
+        variantKey.toLowerCase()
+      ]);
 
   String get title => listing?['title']?.toString() ?? buy?.name ?? 'Sin ficha';
   String? get variant => listing?['variant']?.toString();

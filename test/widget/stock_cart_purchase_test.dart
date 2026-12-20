@@ -4,6 +4,7 @@ import 'package:vinabike_erp/modules/inventory/models/product_spec_proposal.dart
 import 'package:vinabike_erp/modules/purchases/models/purchase_invoice.dart';
 import 'package:vinabike_erp/modules/purchases/widgets/stock_cart_proposals.dart';
 import 'package:vinabike_erp/shared/services/stock_cart_purchase.dart';
+import 'package:vinabike_erp/shared/services/aliexpress_daily_invoice_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
@@ -64,6 +65,28 @@ void main() {
       },
     ]);
   });
+  test('la factura y la conciliación usan la misma publicación de ambos países',
+      () {
+    final purchase = order('Paid')
+      ..['items'] = [
+        {
+          'itemId': '3256799813685371',
+          'variantKey': 'sku:10001',
+          'selectedVariant': 'R7',
+          'quantity': 1,
+          'unitPrice': 1200,
+          'description': 'Pieza de prueba'
+        }
+      ];
+    final p =
+        StockCartPurchase.payments([purchase], day).single['items'].single;
+    expect(p['item_id'], '1005000000000123');
+    expect(p['variant'], 'R7');
+    final invoice = AliExpressDailyInvoiceService.buildDailyInvoice(
+        date: day, orders: [purchase]);
+    expect(invoice['items'].single['itemId'], p['item_id']);
+  });
+
   test('sin evidencia de pago o al anular, el pedido no se cierra', () {
     for (final label in [
       '',

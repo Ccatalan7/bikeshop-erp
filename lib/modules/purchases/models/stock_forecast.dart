@@ -70,6 +70,36 @@ class StockForecast {
   final StockFit fit;
 }
 
+/// Una elección entre fichas. No participa en el veredicto de toda la familia.
+@immutable
+class StockFitDifference {
+  const StockFitDifference(this.options);
+  final List<StockFitFact> options;
+
+  String get description => '${options.first.label}: ${options.map((f) => [
+        f.value,
+        if (f.unit?.isNotEmpty == true) f.unit,
+        '(${f.matches})'
+      ].join(' ')).join(', ')}';
+
+  static StockFitDifference? parse(Map field) {
+    final options = [
+      for (final row in _rows(field['readings']))
+        if (row['value'] != null && _int(row['matches']) > 0)
+          (
+            key: field['key'] as String,
+            label: field['label'] as String,
+            value: row['value'].toString(),
+            unit: field['unit'] as String?,
+            matches: _int(row['matches']),
+            written: 0,
+            decisive: false,
+          ),
+    ];
+    return options.length < 2 ? null : StockFitDifference(options);
+  }
+}
+
 @immutable
 class StockFit {
   StockFit.fromMap(Map raw)
@@ -86,6 +116,10 @@ class StockFit {
               decisive: f['decisive'] == true
             ),
         ],
+        differs = [
+          for (final field in _rows(raw['differs']))
+            if (StockFitDifference.parse(field) case final choice?) choice,
+        ],
         missing = [
           for (final f in _rows(raw['missing']))
             (id: f['product_id'] as String, name: f['name'] as String),
@@ -93,6 +127,7 @@ class StockFit {
 
   final int products;
   final List<StockFitFact> facts;
+  final List<StockFitDifference> differs;
   final List<({String id, String name})> missing;
 }
 

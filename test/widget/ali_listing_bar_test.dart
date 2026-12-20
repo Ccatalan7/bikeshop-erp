@@ -80,6 +80,9 @@ void main() {
     AliListingAdvice advice = opinion,
     bool same = true,
     List<String?>? requested,
+    String match = 'purchase',
+    String? hint,
+    String? desired,
     double scale = 1,
   }) async {
     tester.view
@@ -106,10 +109,11 @@ void main() {
             key: ValueKey(listing.descriptionKey),
             listing: listing,
             controller: cart,
+            intent: (itemId: listing.itemId, variant: desired, needKey: hint),
             identify: (_) async => {
               'supplier_id': 'ali',
               'need_key': 'rotor',
-              'match': 'purchase',
+              'match': match,
               'product_id': 'ficha'
             },
             advise: (key) async {
@@ -125,6 +129,50 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
+  testWidgets(
+      'la compra y la búsqueda mandan, el título deja proponer al lector',
+      (tester) async {
+    final keys = <String?>[];
+    for (final (type, hint) in [
+      ('purchase', 'otro'),
+      ('title', 'otro'),
+      ('title', null)
+    ]) {
+      await pump(tester, match: type, hint: hint, requested: keys);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    expect(keys, ['rotor', 'otro', null]);
+  });
+
+  testWidgets('distingue la variante buscada de la elegida en teléfono oscuro',
+      (tester) async {
+    await pump(tester,
+        phone: true, brightness: Brightness.dark, desired: '180 mm · 1 pieza');
+    expect(find.text('Buscas 180 mm · 1 pieza'), findsOneWidget);
+    expect(find.text('Elegida · 160 mm · 2 piezas'), findsOneWidget);
+    await captureFrame('variante-distinta');
+  });
+
+  for (final phone in [true, false]) {
+    testWidgets('muestra diferencias sin cambiar el calce · teléfono $phone',
+        (tester) async {
+      const detail = 'Espesor: 1,8 mm (3), 2 mm (2)';
+      await pump(tester,
+          phone: phone,
+          brightness: phone ? Brightness.dark : Brightness.light,
+          advice: const AliListingAdvice(
+              needKey: 'rotor',
+              verdict: 'match',
+              reason: '160 mm',
+              unitsPerPack: 2,
+              choices: [(description: detail, confirm: '2,3 mm')]));
+      expect(find.text('Calza'), findsOneWidget);
+      expect(find.textContaining(detail, findRichText: true), findsOneWidget);
+      expect(find.textContaining('2,3 mm por confirmar', findRichText: true),
+          findsOneWidget);
+      await captureFrame(phone ? 'medidas-telefono' : 'medidas-escritorio');
+    });
+  }
   for (final phone in [true, false]) {
     for (final mode in Brightness.values) {
       final name = 'lector-${phone ? 'telefono' : 'escritorio'}-${mode.name}';

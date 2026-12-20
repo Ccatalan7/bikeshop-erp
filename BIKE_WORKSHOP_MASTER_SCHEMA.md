@@ -6281,6 +6281,10 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   compra siguiente y la demora del proveedor y, al buscar algo, las fichas del
   grupo con lo que queda de cada una. Con el nombre solo confundió la pastilla de
   un freno con la de otro y subió la cantidad por una demora que ya estaba contada.
+  En un pedido parcial el servidor sólo dibuja las necesidades citadas y
+  verificadas. El panel editable requiere una petición del conjunto.
+  `read_fitment_guide` trae de uno a tres capítulos locales del wiki. No
+  actualiza cantidades ni reemplaza la ficha del modelo y la revisión.
 - **Retorno** · En `company_settings`, `stock_forecast_mode=off` recupera
   el mayor ritmo mensual entre año y trimestre y la compra a dos meses bajo
   1,25 meses. Al faltar la opción, o con `on`, rige el pronóstico desde el
@@ -6301,9 +6305,19 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   grupo entero. Los cambios salen por el canal privado de tablas. La espera
   por un texto de pedido se acota a los chats con borrador.
 - **Publicación y compra** · El lector de la pestaña pide a
-  `stock_cart_identify_v1` el destino ya comprado de la misma variante
-  o la necesidad del título. El modelo puede proponer una necesidad y
-  transcribir fotos. El código coteja las citas con la ficha compartida.
+  `stock_cart_identify_v1` dos datos independientes, el destino comprado
+  y el grupo de la medida ofrecida. Se respeta primero el carro, la compra
+  anterior y la búsqueda. Sin ellas, se pide una propuesta con cita antes
+  de usar la clasificación de la variante o del título. La medida elegida
+  manda sobre el surtido. `stock_cart_group_internal` usa `stock_need_internal`
+  incluso si el taller carece de esa medida. Un aro o ancho contradictorio
+  descarta el calce aunque coincida la válvula. Las alternativas de
+  `differs` orientan la elección sin decidir el calce.
+  La dirección conserva su número local. El carro y las compras traducen
+  el alias estadounidense al identificador 1005… de 16 cifras sólo si la
+  diferencia es 2^51. Entre claves de tipo distinto (`sku`, `props`) la
+  compra anterior requiere la etiqueta completa y un destino inequívoco.
+  Un juego delantero y trasero sigue como juego hasta resolver sus fichas.
   Sólo al importar las compras del día, `stock_cart_paid_v1` recibe números
   de pedidos con pago reconocido, fecha del taller, artículos, variantes y
   paquetes, antes de consolidarlos. Una lectura repetida no descuenta dos

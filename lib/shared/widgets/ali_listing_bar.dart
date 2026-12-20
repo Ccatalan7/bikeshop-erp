@@ -86,6 +86,7 @@ class _AliListingBarState extends State<AliListingBar> {
       'p_item_id': page.itemId,
       'p_variant_key': page.variantKey,
       'p_title': page.title,
+      'p_variant': page.variant,
     });
     return Map<String, dynamic>.from(raw as Map);
   }
@@ -114,9 +115,12 @@ class _AliListingBarState extends State<AliListingBar> {
           : null;
       final purchase =
           found['match'] == 'purchase' ? found['need_key'] as String? : null;
-      _needKey =
-          _line?.needKey ?? purchase ?? hint ?? found['need_key'] as String?;
-      if (_need == null) _needKey = null;
+      final line = _line;
+      _needKey = [
+        if (line != null && line.quantity > 0) line.needKey,
+        purchase,
+        hint,
+      ].map(_cart.needFor).nonNulls.firstOrNull?.key;
       setState(() {});
       final urls = _page.photos;
       final photos =
@@ -158,6 +162,10 @@ class _AliListingBarState extends State<AliListingBar> {
             needs: _cart.needs ?? const [],
             detail: _cart.detail,
             needKey: key,
+            group: _match['group'] as Map?,
+            fallbackNeedKey: _match['match'] == 'purchase'
+                ? null
+                : _match['need_key'] as String?,
           ));
       if (!mounted || id != _request) return;
       _advice = advice;
@@ -249,11 +257,12 @@ class _AliListingBarState extends State<AliListingBar> {
         listing: listing,
         quantity: quantity,
         revision: revision,
-        needKey: _needKey,
-        productId:
-            _needKey == _match['need_key'] && supplier == _match['supplier_id']
-                ? _match['product_id'] as String?
-                : null,
+        needKey: _advice?.assortment == true ? null : _needKey,
+        productId: _advice?.assortment != true &&
+                _needKey == _match['need_key'] &&
+                supplier == _match['supplier_id']
+            ? _match['product_id'] as String?
+            : null,
       );
       if (!mounted) return;
       _baseRevision = current == null ? null : revision;
@@ -311,6 +320,7 @@ class _AliListingBarState extends State<AliListingBar> {
                 if (advice != null) ...[
                   const Divider(),
                   Text(advice.reason, style: theme.textTheme.titleSmall),
+                  for (final choice in advice.choices) Text(choice.description),
                   for (final fact in advice.facts)
                     ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -328,6 +338,14 @@ class _AliListingBarState extends State<AliListingBar> {
                               case final Map<String, dynamic> brand)
                             'Marca · ${citation(brand)}',
                         ].join('\n'))),
+                  if (advice.groupEvidence case final group?)
+                    Text("${group['label']} · ${citation(group)}"),
+                  if (advice.groupEvidence?['valve_quote']
+                      case final String quote)
+                    Text("Válvula · ${citation({
+                          'source': advice.groupEvidence!['valve_source'],
+                          'quote': quote
+                        })}"),
                   if (advice.packEvidence case final pack?)
                     Text('Paquete · ${citation(pack)}'),
                   if (advice.needEvidence case final need?)
@@ -424,15 +442,29 @@ class _AliListingBarState extends State<AliListingBar> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                     if (selected.isNotEmpty)
-                      Text(selected,
+                      Text(different ? 'Elegida · $selected' : selected,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall),
                     if (_page.incomplete)
                       const Text('Elige la variante en AliExpress'),
                     if (different)
-                      Text('Buscas $requested',
-                          style: TextStyle(color: roles.warning.accent)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                              color: roles.warning.container,
+                              borderRadius: BorderRadius.circular(6)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            child: Text('Buscas $requested',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                    color: roles.warning.onContainer,
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ),
                     if (_failure != null) Text(_failure!),
                   ])),
               if (_failure != null)
@@ -482,13 +514,17 @@ class _AliListingBarState extends State<AliListingBar> {
                       ? null
                       : (anchor) => _choose(anchor, supplier: true)),
               button(
-                  _pack == null
-                      ? '¿Cuántas por paquete?'
-                      : '$_pack por paquete',
+                  advice?.assortment == true
+                      ? '1 juego por paquete'
+                      : _pack == null
+                          ? '¿Cuántas por paquete?'
+                          : '$_pack por paquete',
                   Icons.inventory_2_outlined,
-                  _saving || _reading ? null : _changePack),
+                  _saving || _reading || advice?.assortment == true
+                      ? null
+                      : _changePack),
             ]);
-            final fit = Builder(
+            final verdict = Builder(
                 builder: (anchor) => InkWell(
                     onTap: _reading ? null : () => _details(anchor),
                     child: Container(
@@ -531,6 +567,29 @@ class _AliListingBarState extends State<AliListingBar> {
                         ],
                       ]),
                     )));
+            final fit = advice == null || advice.choices.isEmpty
+                ? verdict
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      verdict,
+                      for (final choice in advice.choices)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text.rich(
+                              TextSpan(children: [
+                                TextSpan(text: choice.description),
+                                if (choice.confirm case final value?)
+                                  TextSpan(
+                                      text: '  ·  $value por confirmar',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: roles.warning.accent)),
+                              ]),
+                              style: theme.textTheme.bodySmall),
+                        )
+                    ],
+                  );
             final previous = Text(
                 [
                   if (existing) 'Ya está · ${line.quantity} · ${line.actor}',

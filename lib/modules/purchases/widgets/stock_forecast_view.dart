@@ -428,6 +428,10 @@ class _Fit extends StatelessWidget {
                             text: ' · sin dato ${fit.products - fact.written}'),
                     ]),
                     style: small),
+              for (final field in fit.differs)
+                Text(field.description,
+                    style: small.copyWith(
+                        color: scheme.onSurface, fontWeight: FontWeight.w600)),
               for (final item in fit.missing)
                 Text('Sin ficha técnica · ${stockProductName(item.name)}',
                     style: small),
