@@ -517,6 +517,18 @@ select is((select (event_history->0->>'qualifies')::boolean from historia where 
   'ni un evento con nombre atribuye diez unidades en una sola boleta');
 select is((select (event_history->0->>'receipts')::int from historia where need_key='camara:29:auto'),4,'boletas distintas en la ventana exacta');
 select is(jsonb_array_length(public.stock_events_v1()->'candidates'),0,'el evento ya explica la semana');
+-- El asistente lee por qué no se pide lo que se vendió en una fecha (20261220121000).
+select ok(exists (select from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
+  where i->>'detail' like '%sólo se vende en Vuelta de prueba%'),'lo que se vende sólo en el evento lo dice');
+set local session_replication_role = replica;
+update public.stock_needs set weekly_mean=0.2,raw_weekly_mean=0.5 where tenant_id=pg_temp.shop() and need_key='camara:29:auto';
+update public.products set stock_quantity=3,inventory_qty=3 where id in ('5e7e0000-0000-4000-8000-000000000101','5e7e0000-0000-4000-8000-000000000102');
+select ok(exists (select from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
+  where i->>'detail' like 'quedan 6 entre 2 modelos%se van 0,87 al mes (2,17 contando Vuelta de prueba)%'),'el total entre modelos y el ritmo con y sin el evento');
+update public.products set stock_quantity=1,inventory_qty=1 where id='5e7e0000-0000-4000-8000-000000000101';
+update public.products set stock_quantity=-2,inventory_qty=-2 where id='5e7e0000-0000-4000-8000-000000000102';
+set local session_replication_role = origin;
+select public.refresh_stock_needs_internal(pg_temp.shop());
 select ok((public.stock_need_detail_v1('camara:29:auto')->>'raw_per_month')::numeric > 0,
           'sigue visible el ritmo si se incluye el evento');
 select results_eq($$select need_key,units,due from public.stock_event_orders_internal(pg_temp.shop())$$,
