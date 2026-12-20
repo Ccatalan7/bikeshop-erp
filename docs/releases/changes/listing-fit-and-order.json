@@ -66,7 +66,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "80e4c04fac635c5d3844cb81a9d79a3980883cea4d25c207cce10821c8545f1a"
+      "sha256": "2d26af1f5d8cf8095fbf5e508a3ece7c2615458531803feb8535a7472ddb1521"
     },
     {
       "path": "lib/shared/widgets/ali_listing_details.dart",
