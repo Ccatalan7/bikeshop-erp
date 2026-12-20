@@ -12,11 +12,9 @@
   ],
   "module": "general",
   "title": "El pedido en Hoy y en el asistente",
-  "summary": "Hoy y el asistente muestran primero lo que más conviene pedir. El asistente también puede revisar las próximas fechas y las semanas con ventas fuera de lo habitual.",
+  "summary": "Hoy y el asistente muestran primero lo que más conviene pedir. Si le cuentas de un evento, el asistente prepara las fechas y las anota en Compras cuando confirmas.",
   "items": [
-    "Antes de decir si algo falta cuenta todos los modelos que sirven para lo mismo, y separa lo que se vendió en un evento.",
-    "Si le cuentas al asistente de un evento, puedes revisar las fechas y confirmar antes de que lo anote en Compras.",
-    "Encuentra lo que pides aunque lo digas en plural: «luces», «ejes» o «motores»."
+    "Para decir si algo falta cuenta todos los modelos que sirven para lo mismo, aparta lo vendido en un evento y entiende «luces», «ejes» o «motores»."
   ],
   "evidence": [
     {
