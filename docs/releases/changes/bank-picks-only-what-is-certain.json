@@ -44,7 +44,7 @@
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/widgets/bank_question_panel.dart",
-      "sha256": "a71d7b9942e8327ed178fa16e883b6c0c8dfe106d94e59dd20f360b987f64a60"
+      "sha256": "1cae75baae7993bb959e0ec5883ebe88bcf5418c6e3852cb6ac6d3b15dcdbaa6"
     },
     {
       "path": "lib/modules/accounting/pages/bank_reconciliation_page.dart",
@@ -80,7 +80,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_row_button.dart",
-      "sha256": "5a5b4b0b694930ce112cab50291a69021e3b987bb7c6b216ccb2bd94665aa79a"
+      "sha256": "c08841f958e3067425fc84ef9bdd89c601a58a9c60d8624f4b63048ab07dd3e2"
     },
     {
       "path": "lib/shared/routes/app_router.dart",

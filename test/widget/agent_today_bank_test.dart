@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/widgets/bank_question_panel.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
+import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
@@ -370,8 +371,7 @@ void main() {
     expect(service.marks, isEmpty);
   });
 
-  testWidgets(
-      'Una venta con nombre largo se lee entera y se aplica con un toque',
+  testWidgets('Una venta con nombre largo se elige leyéndola entera',
       (tester) async {
     const label = 'FV-301 · Cliente del Taller Central · 15/12';
     await mount(
@@ -382,13 +382,46 @@ void main() {
         width: 360,
         panel: 360,
         scale: 1.4);
-    final text = find.text(label);
-    expect(tester.getSize(text).height, greaterThan(40));
-    expect(tester.getSize(text).width, lessThan(160));
-    await tester.tap(text);
+    // It does not fit in the column of buttons, so nothing is taken unread.
+    expect(find.text(label), findsNothing);
+    await tester.tap(find.text('Elegir'));
+    await tester.pumpAndSettle();
+    expect(answers, isEmpty);
+    await tester.tap(find.text(label));
     await tester.pumpAndSettle();
     expect(answers.single['p_option'], 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('El botón de la columna dice lo mismo en una línea',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await mount(
+        tester,
+        [
+          _question('r1', labels: ['Esperar (7 días)']),
+          _question('r2', labels: ['Venta sin registrar']),
+          _question('r3'),
+        ],
+        width: 360,
+        panel: 360);
+    final buttons = find.byType(AIRowButton);
+    final sizes = [
+      for (final element in buttons.evaluate())
+        tester.getSize(find.byWidget(element.widget)),
+    ];
+    expect(sizes, hasLength(3));
+    expect(sizes.toSet(), hasLength(1));
+    expect(find.bySemanticsLabel(RegExp('^Venta sin registrar · ')),
+        findsOneWidget);
+    await tester.tap(find.text('Esperar'));
+    await tester.pumpAndSettle();
+    expect(answers.single['p_row_id'], 'r1');
+    await tester.tap(find.text('Anotar venta'));
+    await tester.pumpAndSettle();
+    expect(answers.last['p_row_id'], 'r2');
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
   });
 
   testWidgets(

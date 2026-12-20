@@ -24,7 +24,6 @@ class AIRowButton extends StatelessWidget {
     required this.semanticLabel,
     required this.onPressed,
     this.width,
-    this.wrapLabel = false,
     this.background,
     this.foreground,
   });
@@ -48,9 +47,6 @@ class AIRowButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final double? width;
 
-  /// Permite leer una referencia de documento completa en la misma columna.
-  final bool wrapLabel;
-
   /// Sobre una superficie que no es la de la página.
   final Color? background;
   final Color? foreground;
@@ -65,8 +61,7 @@ class AIRowButton extends StatelessWidget {
     final column = width == null
         ? null
         : MediaQuery.textScalerOf(context).scale(width!).clamp(width!, 168.0);
-    final body = AIButtonBody(
-        label: label, busy: busy, color: ink, wrapLabel: wrapLabel);
+    final body = AIButtonBody(label: label, busy: busy, color: ink);
     return Semantics(
       container: true,
       button: true,
@@ -112,7 +107,7 @@ class AIRowButton extends StatelessWidget {
                 : null,
           ),
         ),
-        child: column == null || wrapLabel
+        child: column == null
             ? body
             : FittedBox(fit: BoxFit.scaleDown, child: body),
       ),
@@ -127,25 +122,18 @@ class AIButtonBody extends StatelessWidget {
     required this.label,
     required this.busy,
     required this.color,
-    this.wrapLabel = false,
   });
 
   final String label;
   final bool busy;
   final Color color;
-  final bool wrapLabel;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       alignment: Alignment.center,
       children: [
-        Opacity(
-          opacity: busy ? 0 : 1,
-          child: Text(label,
-              textAlign: wrapLabel ? TextAlign.center : null,
-              maxLines: wrapLabel ? null : 1),
-        ),
+        Opacity(opacity: busy ? 0 : 1, child: Text(label, maxLines: 1)),
         if (busy)
           SizedBox.square(
             dimension: 15,

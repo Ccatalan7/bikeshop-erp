@@ -96,6 +96,16 @@ Future<bool> confirmBankUndo(
   return result == true;
 }
 
+/// What the column of buttons shows of an option, on one line. Null when it
+/// only reads in full, like a sale with its name and date: then the button
+/// opens the options instead of taking one that cannot be read.
+String? bankOptionButton(String label) {
+  final short = label == 'Venta sin registrar'
+      ? 'Anotar venta'
+      : label.replaceFirst(RegExp(r'\s*\([^)]*\)$'), '');
+  return short.length <= 14 ? short : null;
+}
+
 /// A question is answered by index, never by reconstructing its accounting
 /// action in the UI. Both screens keep the old row until the RPC returns.
 class BankQuestionPanel extends StatefulWidget {
@@ -182,7 +192,7 @@ class _BankQuestionPanelState extends State<BankQuestionPanel> {
   void _toggle() {
     if (_busy || _waiting || _done) return;
     setState(() => _open = !_open);
-    if (_open && _options.length > 1) {
+    if (_open) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _open && _first.context != null) _first.requestFocus();
       });
@@ -325,12 +335,10 @@ class _BankQuestionPanelState extends State<BankQuestionPanel> {
         direction: widget.commission ? null : data['direction']?.toString());
     final waiting = _waiting || _done;
     final disabled = _busy || waiting;
-    final several = options.length > 1;
-    final label = several
-        ? 'Elegir'
-        : options.isEmpty
-            ? 'Abrir'
-            : options.first['label'] as String;
+    final full = options.isEmpty ? null : options.first['label'] as String;
+    final short = full == null ? null : bankOptionButton(full);
+    final several = options.length > 1 || full != null && short == null;
+    final label = several ? 'Elegir' : short ?? 'Abrir';
     final pinned = widget.pinned;
     final expandable = !pinned &&
         !waiting &&
@@ -403,11 +411,12 @@ class _BankQuestionPanelState extends State<BankQuestionPanel> {
                               (options.isNotEmpty || widget.onOpen != null))
                             AIRowButton(
                               label: label,
-                              wrapLabel: options.length == 1,
                               busy: _busy,
                               touch: touch,
                               width: AIRowButton.columnWidth,
-                              semanticLabel: '$label · $title · $amount',
+                              semanticLabel:
+                                  '${several ? label : full ?? label}'
+                                  ' · $title · $amount',
                               onPressed: () {
                                 if (disabled) return;
                                 if (several) {
