@@ -621,7 +621,10 @@ twenty minutes pauses the account.
 missing), `shadow` or `on`. In `shadow` the whole path runs, import and entries
 included, inside a subtransaction that is rolled back, and `bank_autopilot_looks`
 keeps what the writer would have accepted. `bank_autopilot_runtime.enabled`
-stops everything at once, work already started included.
+stops everything at once, work already started included. Turning it on asks for no look:
+the next one is the scheduled one or the next event, and
+`bank_request_look_internal(tenant, account, 'switch')` asks for one now. It is on
+since 2026-12-20.
 
 **Reading check.** `check_bank_statement_v1(import)` has the server read that mail
 again and compare the ordered fingerprints without writing;
