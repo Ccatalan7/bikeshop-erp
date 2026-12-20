@@ -4,8 +4,8 @@ resumen: montajes IS, post mount y flat mount, tamaño de rotor y adaptadores, 6
 fuentes: [park-tool]
 k: [K09, K24, K25, K47]
 claves_bici: [brakeType, frontRotorSizeMm, rearRotorSizeMm]
-claves_producto: [caliper_mount, caliper_mount_interface, brake_mount_front, brake_mount_rear, rotor_diameter_mm, rotor_mount_type, rotor_thickness_mm, rotor_nominal_thickness_mm, rotor_adapter_fitments, rotor_from_mm, rotor_to_mm, brake_adapter_fitments, hub_brake_attachment_interfaces, max_rotor_mm, max_rotor_rear_mm, brake_pad_retainer_model]
-revisado: 2026-10-02
+claves_producto: [pad_shape_code, caliper_mount, caliper_mount_interface, brake_mount_front, brake_mount_rear, rotor_diameter_mm, rotor_mount_type, rotor_thickness_mm, rotor_nominal_thickness_mm, rotor_adapter_fitments, rotor_from_mm, rotor_to_mm, brake_adapter_fitments, hub_brake_attachment_interfaces, max_rotor_mm, max_rotor_rear_mm, brake_pad_retainer_model]
+revisado: 2026-12-20
 ---
 
 # Frenos de disco, rotores y adaptadores
@@ -69,6 +69,24 @@ Centerlock **no** se monta en una maza de 6 pernos [PT].
   - Consecuencia: 1,6 mm está bien en un Shimano y es para cambiar en un HS2.
     Una medida sola no dice si el disco está gastado.
 
+## La forma de la pastilla
+
+La pastilla calza por su forma, no por la marca ni por «2 pistones» ([K25]). La
+guía de SRAM separa [Fab]:
+
+| Forma | Cálipers |
+|---|---|
+| Chica | Level de 2 pistones (T, TL, TLM, Ultimate) y los de ruta de dos piezas (RED, Force, Rival, Apex). Los fabricantes de repuesto venden la misma para DB1, DB3, DB5 y Avid Elixir |
+| Chica asimétrica | monobloque de ruta (RED, Force), Level TLM y Ultimate monobloque, HydroR |
+| Mediana | Guide, G2, Trail, Level Stealth de 4 pistones |
+| Grande | Code (2011 en adelante), DB4, DB6, DB8, Guide RE, G2 RE |
+| Extra grande | Maven |
+| Avid antiguas | BB7 y Juicy comparten una; BB5 tiene la suya |
+
+- Un Level puede llevar tres formas distintas según el cáliper: el nombre de la
+  línea no alcanza. «DB» tampoco: DB5 va con la chica y DB8 con la grande.
+- Cambiar de compuesto (orgánico a metálico o al revés) pide rotor nuevo, según SRAM.
+
 ## Trampas frecuentes
 
 - Vender un adaptador «+20» sin saber si el montaje es PM160 o PM180.
@@ -86,7 +104,8 @@ Centerlock **no** se monta en una maza de 6 pernos [PT].
   `rotor_thickness_mm`, `rotor_nominal_thickness_mm`; en adaptadores
   `rotor_adapter_fitments`, `rotor_from_mm`, `rotor_to_mm`,
   `brake_adapter_fitments`; en mazas `hub_brake_attachment_interfaces`; en
-  pastillas `brake_pad_retainer_model`.
+  pastillas `pad_shape_code` (la forma, que desde el 2026-12-20 es lo que agrupa
+  «Lo que no puede faltar», `20261220090000`) y `brake_pad_retainer_model`.
 - **Motor:** `_assessRotorFamilyCompatibility`, `_assessDiscBrakeFamilyCompatibility`,
   `_assessHydraulicDiscFamilyCompatibility`,
   `_assessMechanicalDiscFamilyCompatibility` y
@@ -104,6 +123,10 @@ Centerlock **no** se monta en una maza de 6 pernos [PT].
 
 ## Fuentes
 
+- SRAM, «Disc Brake Pad Identification», GEN.0000000006519 Rev J, 2025 (el PDF que
+  enlaza sram.com/en/learn/brake-welcome-guide/brake-pads), leído el 2026-12-20: las
+  formas y sus cálipers. Elixir y DB1/DB3/DB5 ya no salen en esa revisión; que usan la
+  chica lo dicen las publicaciones de dos fabricantes de repuesto, vistas ese día.
 - SRAM, «Brake Service Guide» (sram.com/en/learn/brake-welcome-guide/brake-service-guide),
   leído el 2026-12-18: mínimos de 1,55 y 1,7 mm según el grosor nuevo.
 - Shimano, «Service tips» y «Tune-up guide — MTB disc brakes» (bike.shimano.com),

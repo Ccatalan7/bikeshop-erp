@@ -101,3 +101,7 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   cobrado en los trabajos que la pidieron (10 de 13 llevaron un cambio trasero) y
   corregido en el buscador (`20261218191000`, R-123)
   ([palabras del taller](paginas/palabras-del-taller.md)).
+- 2026-12-20 — La forma de la pastilla según el cáliper, con la guía de SRAM (Rev J), y
+  «Lo que no puede faltar» agrupa por ella y no por la marca: juntaba Level, Guide y
+  BB7 ([frenos de disco](paginas/frenos-de-disco.md)). Se completaron las fichas casi
+  vacías de lo que se repone siempre.

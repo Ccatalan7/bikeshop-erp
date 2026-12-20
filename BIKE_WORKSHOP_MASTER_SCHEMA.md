@@ -6216,6 +6216,9 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
 - **Qué sirve para lo mismo** lo decide `stock_need_internal(familia, nombre,
   ficha)`: la familia y las medidas de `spec_facts` que hacen que calce; el
   nombre sólo si la ficha no lo dice. Sin necesidad clara, el producto no entra.
+  Una pastilla de disco se agrupa por su forma (`pad_shape_code`, K25), nunca por
+  la marca del freno: «Avid y SRAM» juntaba tres formas que no se intercambian
+  (`20261220090000`). Lo que va entre paréntesis en ese dato es explicación.
   El neumático 26 de cerro va en dos gamas, por precio (decisión del dueño).
 - **Cuánto se va** sale de las ventas de un año, que incluyen lo que se puso en
   los trabajos al facturarlos. Lo vendido de una ficha unida cuenta para la que
