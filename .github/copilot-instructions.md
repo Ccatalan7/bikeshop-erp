@@ -6236,7 +6236,7 @@ changing or reusing it.
 - `pegas_list_page.dart` - Shows cached jobs instantly
 - `pegas_table_page.dart` - Shows cached jobs instantly
 - `customer_list_page.dart` - Shows cached customers instantly
-- `product_list_page.dart` - Shows cached products instantly
+- `product_list_page.dart` (R-78, 2026-12-19) requests the current page on open and on table changes. Keep the last page visible during search. Never use a partial page as a full catalog cache.
 - `category_list_page.dart` - Shows cached categories instantly
 - `brand_list_page.dart` - Shows cached brands instantly
 - `invoice_list_page.dart` - Uses Provider.watch pattern with cached data

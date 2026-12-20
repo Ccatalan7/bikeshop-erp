@@ -144,6 +144,19 @@ void main() {
     listened
       ..putIfAbsent('sales_invoices', () => {})
       ..putIfAbsent('sales_payments', () => {});
+    // La lista de inventario escucha también cambios de perfil y composición
+    // que no necesitan modificar la fila del producto.
+    final catalog =
+        sources['lib/modules/inventory/services/inventory_service.dart']!;
+    final group = catalog
+        .split('static const catalogTables = <String>{')
+        .last
+        .split('};')
+        .first;
+    expect(catalog, contains('in catalogTables)'));
+    for (final match in RegExp(r"'([a-z_]+)'").allMatches(group)) {
+      listened.putIfAbsent(match[1]!, () => {}).add('inventory_service.dart');
+    }
     // El correo se escucha desde una lista (`MailWatch.tables`).
     final mailWatch = sources['lib/modules/mail/work/mail_watch.dart']!;
     for (final table in const [

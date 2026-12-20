@@ -3,10 +3,14 @@ import 'package:flutter/foundation.dart';
 import '../utils/product_row_search.dart';
 import '../../../shared/utils/row_search.dart';
 import '../../../shared/models/stock_adjustment_origin.dart';
+import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/models/product.dart' show PurchaseTreatment;
+import '../models/catalog_page.dart';
 import '../models/inventory_models.dart';
+import '../utils/product_set_inventory_projection.dart';
 import '../models/product_removal.dart';
 import '../models/product_spec_member_profile.dart';
 import '../models/stock_adjustment.dart';
@@ -25,12 +29,21 @@ enum InventoryExternalStockFilter {
   final int productListIndex;
 }
 
+typedef _FullCatalog = ({
+  List<Product> rows,
+  Map<String, int> quantities,
+});
+
 class InventoryService extends ChangeNotifier {
   static final RegExp _aliExpressSkuPattern =
       RegExp(r'^AE(\d+)$', caseSensitive: false);
 
   final DatabaseService _db;
   final TenantService _tenantService;
+  final TenantTableChanges _tableChanges;
+  final _catalogWatches = <StreamController<String>>{};
+  final _catalogScope = AuthorityCacheScope();
+  late final _listLoad = AuthorityScopedLoad<_FullCatalog>(_catalogScope);
 
   // ============================================================
   // CACHING - Avoid refetching on every page navigation
@@ -41,7 +54,8 @@ class InventoryService extends ChangeNotifier {
   DateTime? _listProductsCacheTime;
   static const Duration _cacheMaxAge = Duration(minutes: 5);
   bool _isLoadingProducts = false;
-  bool _isLoadingListProducts = false;
+  Map<String, int> _cachedListQuantities = const {};
+  Map<String, int> get cachedListQuantities => _cachedListQuantities;
 
   // Public getters for cached data (instant access)
   List<Product> get cachedProducts => _cachedProducts ?? [];
@@ -62,7 +76,12 @@ class InventoryService extends ChangeNotifier {
   double savedScrollOffset = 0;
   String? savedCategoryId;
   String? savedSupplierId;
-  int? savedProductTypeIndex; // Store index for ProductType enum
+  String? savedBrandId;
+  bool savedMissingProfile = false;
+  List<String>? savedMatchedIds;
+  Set<String> savedSelectedIds = const {};
+  bool savedCards = false;
+  int? savedCatalogScopeIndex;
   int savedStockFilterIndex = 0; // Store index for StockFilter enum
   bool savedFilterWebPublished = false;
   bool savedFilterGoogleMerchant = false;
@@ -103,6 +122,7 @@ class InventoryService extends ChangeNotifier {
     saveListState(
       searchTerm: term,
       stockFilterIndex: stockFilter.productListIndex,
+      matchedIds: aiMatchedProductIds,
     );
     _externalSearchController.add(term);
   }
@@ -113,6 +133,10 @@ class InventoryService extends ChangeNotifier {
     ProductSetConversionService.changes.removeListener(invalidateProductsCache);
     ServicePricesService.changes.removeListener(invalidateProductsCache);
     _externalSearchController.close();
+    _listLoad.detach();
+    for (final watch in _catalogWatches.toList()) {
+      unawaited(watch.close());
+    }
     super.dispose();
   }
 
@@ -122,7 +146,12 @@ class InventoryService extends ChangeNotifier {
     double? scrollOffset,
     String? categoryId,
     String? supplierId,
-    int? productTypeIndex,
+    String? brandId,
+    bool missingProfile = false,
+    List<String>? matchedIds,
+    Set<String> selectedIds = const {},
+    bool cards = false,
+    int? catalogScopeIndex,
     int? stockFilterIndex,
     bool? filterWebPublished,
     bool? filterGoogleMerchant,
@@ -136,7 +165,12 @@ class InventoryService extends ChangeNotifier {
     savedScrollOffset = scrollOffset ?? 0;
     savedCategoryId = categoryId;
     savedSupplierId = supplierId;
-    savedProductTypeIndex = productTypeIndex;
+    savedBrandId = brandId;
+    savedMissingProfile = missingProfile;
+    savedMatchedIds = matchedIds == null ? null : List.unmodifiable(matchedIds);
+    savedSelectedIds = Set.unmodifiable(selectedIds);
+    savedCards = cards;
+    savedCatalogScopeIndex = catalogScopeIndex;
     savedStockFilterIndex = stockFilterIndex ?? 0;
     savedFilterWebPublished = filterWebPublished ?? false;
     savedFilterGoogleMerchant = filterGoogleMerchant ?? false;
@@ -159,7 +193,12 @@ class InventoryService extends ChangeNotifier {
     savedScrollOffset = 0;
     savedCategoryId = null;
     savedSupplierId = null;
-    savedProductTypeIndex = null;
+    savedBrandId = null;
+    savedMissingProfile = false;
+    savedMatchedIds = null;
+    savedSelectedIds = const {};
+    savedCards = false;
+    savedCatalogScopeIndex = null;
     savedStockFilterIndex = 0;
     savedFilterWebPublished = false;
     savedFilterGoogleMerchant = false;
@@ -177,7 +216,9 @@ class InventoryService extends ChangeNotifier {
   void invalidateProductsCache() {
     _cachedProducts = null;
     _productsCacheTime = null;
+    _listLoad.detach();
     _cachedListProducts = null;
+    _cachedListQuantities = const {};
     _listProductsCacheTime = null;
   }
 
@@ -233,7 +274,9 @@ class InventoryService extends ChangeNotifier {
     }
   }
 
-  InventoryService(this._db, this._tenantService) {
+  InventoryService(this._db, this._tenantService,
+      {TenantTableChanges? tableChanges})
+      : _tableChanges = tableChanges ?? TenantTableChanges.instance {
     // «Unir» y «Convertir en juego» cambian el stock, el costo y el estado
     // de varias fichas en un comando que no pasa por este servicio: la
     // copia de la lista deja de servir en ese momento (2026-12-12: el TX50
@@ -377,59 +420,220 @@ class InventoryService extends ChangeNotifier {
     return _filterProducts(products, search, limit);
   }
 
+  /// The RPC resolves its own workshop. A response may arrive after the
+  /// operator changed, even for a request that only asked for identifiers.
+  Future<ErpAuthorityScopeKey> _catalogAuthority() async {
+    final user = _tenantService.currentAuthUserId;
+    final tenant = await _tenantService.getTenantId();
+    if (user != _tenantService.currentAuthUserId) {
+      throw const AuthorityScopeChangedException();
+    }
+    final resolution = _catalogScope.resolve(userId: user, tenantId: tenant);
+    if (resolution.didChange) invalidateProductsCache();
+    final scope = _catalogScope.key;
+    if (!resolution.isAccepted || scope == null) {
+      throw const AuthorityScopeChangedException();
+    }
+    return scope;
+  }
+
+  Future<Map<String, dynamic>> _catalogResponse(
+      Map<String, dynamic> query) async {
+    final scope = await _catalogAuthority();
+    final raw =
+        await _db.rpc('inventory_catalog_page_v1', params: {'p_query': query});
+    if (scope != await _catalogAuthority()) {
+      throw const AuthorityScopeChangedException();
+    }
+    final response = _rpcJsonMap(raw);
+    if (response['tenant_id'] != scope.tenantId) {
+      throw const AuthorityScopeChangedException();
+    }
+    for (final key in const ['rows', 'components']) {
+      final rows = response[key] as List?;
+      if (rows != null &&
+          rows.any((row) => row['tenant_id'] != scope.tenantId)) {
+        throw const AuthorityScopeChangedException();
+      }
+    }
+    return response;
+  }
+
+  Future<CatalogPage> getCatalogPage(CatalogQuery query,
+          {required int page}) async =>
+      CatalogPage.fromJson(await _catalogResponse(query.toJson(page: page)));
+
+  Future<Set<String>> getCatalogIds(CatalogQuery query) async {
+    final response = await _catalogResponse(query.toJson(idsOnly: true));
+    return Set<String>.from(response['ids'] as List);
+  }
+
+  /// Full filtered scopes for bulk edit or for an older database. The
+  /// ordinary page request already includes the counts and matching rows.
+  Future<Set<String>> getCatalogMappedServices() async {
+    final scope = await _catalogAuthority();
+    final rows = await _db.select(
+      'service_product_profile_mappings',
+      selectColumns: 'tenant_id,product_id,status',
+      where: 'tenant_id=${scope.tenantId}',
+      orderBy: 'product_id',
+      fetchAll: true,
+    );
+    if (scope != await _catalogAuthority() ||
+        rows.any((row) => row['tenant_id'] != scope.tenantId)) {
+      throw const AuthorityScopeChangedException();
+    }
+    return {
+      for (final row in rows)
+        if (row['status'] == 'active') row['product_id'] as String,
+    };
+  }
+
+  /// The scanner searches all records, including hidden set components.
+  Future<Product?> findCatalogBarcode(String barcode) async {
+    if (barcode.trim().isEmpty) return null;
+    try {
+      final response =
+          await _catalogResponse({'barcode': barcode, 'page_size': 1});
+      final rows = response['rows'] as List;
+      return rows.isEmpty ? null : Product.fromJson(_rpcJsonMap(rows.single));
+    } on AuthorityScopeChangedException {
+      rethrow;
+    } catch (_) {
+      final code = barcode.toLowerCase();
+      for (final product in await getProductsForList(forceRefresh: true)) {
+        if (product.sku.toLowerCase() == code ||
+            product.barcode?.toLowerCase() == code) {
+          return product;
+        }
+      }
+      return null;
+    }
+  }
+
+  static const catalogTables = <String>{
+    'products',
+    'product_set_components',
+    'product_categories',
+    'product_brands',
+    'service_product_profile_mappings',
+  };
+
+  /// Re-query the active page, not the changed row. An edit outside the page
+  /// can change its membership, its order or the total shown in the header.
+  Stream<String> watchCatalog() {
+    final subscriptions = <TenantTableChangeSubscription>[];
+    late final StreamController<String> controller;
+    bool active() => controller.hasListener && !controller.isClosed;
+    Future<void> listen() async {
+      try {
+        final scope = await _catalogAuthority();
+        for (final table in catalogTables) {
+          if (!active()) return;
+          void changed() {
+            if (!active() ||
+                scope != _catalogScope.key ||
+                scope.userId != _tenantService.currentAuthUserId) {
+              return;
+            }
+            invalidateProductsCache();
+            controller.add(table);
+          }
+
+          final subscription = await _tableChanges.listen(
+            client: _db.supabase,
+            tenantId: scope.tenantId,
+            table: table,
+            readRows: false,
+            onChange: (_) => changed(),
+            onReload: changed,
+          );
+          if (!active()) {
+            await subscription.unsubscribe();
+            return;
+          }
+          subscriptions.add(subscription);
+        }
+      } catch (error) {
+        if (active() && kDebugMode) debugPrint('Catalog watch: $error');
+      }
+    }
+
+    controller = StreamController<String>(
+      onListen: () {
+        _catalogWatches.add(controller);
+        unawaited(listen());
+      },
+      onCancel: () async {
+        _catalogWatches.remove(controller);
+        await Future.wait(subscriptions.map((s) => s.unsubscribe()));
+      },
+    );
+    return controller.stream;
+  }
+
+  /// Only explicit whole-catalog actions and the compatibility path use this
+  /// cache. Never publish a single page as a complete catalog.
   Future<List<Product>> getProductsForList({
     bool forceRefresh = false,
   }) async {
-    try {
-      if (!forceRefresh &&
-          _isCacheValid(_listProductsCacheTime) &&
-          _cachedListProducts != null) {
-        debugPrint(
-            '📦 [InventoryService] Using cached product list preview (${_cachedListProducts!.length} items)');
-        return _cachedListProducts!;
-      }
-
-      if (_isLoadingListProducts) {
-        debugPrint(
-            '⏳ [InventoryService] Already loading product list preview, waiting...');
-        while (_isLoadingListProducts) {
-          await Future.delayed(const Duration(milliseconds: 50));
-        }
-        if (_cachedListProducts != null) {
-          return _cachedListProducts!;
-        }
-      }
-
-      _isLoadingListProducts = true;
-
-      final data = await _db.select(
-        'products',
-        selectColumns: Product.listPreviewSelect,
-        fetchAll: true,
-      );
-
-      final products = await _hydrateSetAvailability(
-        data.map((json) => Product.fromJson(json)).toList(),
-      )
-        ..sort((a, b) => a.name.compareTo(b.name));
-
-      _cachedListProducts = products;
-      _listProductsCacheTime = DateTime.now();
-
-      if (!kReleaseMode) {
-        debugPrint(
-            '✅ [InventoryService] Cached ${products.length} product list preview rows');
-      }
-
-      return products;
-    } catch (e) {
-      if (!kReleaseMode) {
-        debugPrint('Error fetching product list preview: $e');
-      }
-      rethrow;
-    } finally {
-      _isLoadingListProducts = false;
+    await _catalogAuthority();
+    if (!forceRefresh &&
+        _isCacheValid(_listProductsCacheTime) &&
+        _cachedListProducts != null) {
+      return _cachedListProducts!;
     }
+    final catalog = await _listLoad.run(
+      load: _readFullCatalog,
+      publish: (result, _) {
+        _cachedListProducts = result.rows;
+        _cachedListQuantities = result.quantities;
+        _listProductsCacheTime = DateTime.now();
+      },
+    );
+    return catalog.rows;
+  }
+
+  Future<_FullCatalog> _readFullCatalog(AuthorityCacheLease lease) async {
+    final data = await _db.select(
+      'products',
+      selectColumns: Product.listPreviewSelect,
+      where: 'tenant_id=${lease.scope.tenantId}',
+      orderBy: 'id',
+      fetchAll: true,
+    );
+    if (data.any((row) => row['tenant_id'] != lease.scope.tenantId)) {
+      throw const AuthorityScopeChangedException();
+    }
+    final rows = data.map(Product.fromJson).toList();
+    final children = <String, List<Product>>{};
+    for (final row in rows) {
+      if (row.isSetComponent) {
+        (children[row.parentSetId!] ??= []).add(row);
+      }
+    }
+    final quantities = children.isEmpty
+        ? const <String, int>{}
+        : await _componentQuantities(lease.scope.tenantId);
+    if (lease.scope != await _catalogAuthority()) {
+      throw const AuthorityScopeChangedException();
+    }
+    for (var i = 0; i < rows.length; i++) {
+      final parent = rows[i];
+      if (!parent.isSet) continue;
+      final projection = projectProductSetAvailability(
+        setProduct: parent,
+        allProducts: children[parent.id] ?? const [],
+        quantityInSetByComponentId: quantities,
+      );
+      rows[i] =
+          parent.copyWith(fullSetsAvailable: projection.completeSetsAvailable);
+    }
+    rows.sort((a, b) {
+      final byName = a.name.compareTo(b.name);
+      return byName != 0 ? byName : a.id!.compareTo(b.id!);
+    });
+    return (rows: rows, quantities: Map<String, int>.unmodifiable(quantities));
   }
 
   Future<Product?> getProductById(String id) async {
@@ -760,14 +964,19 @@ class InventoryService extends ChangeNotifier {
     return ProductSetCompositionSnapshot.fromJson(_rpcJsonMap(response));
   }
 
-  Future<Map<String, int>> getProductSetComponentQuantities() async {
+  Future<Map<String, int>> _componentQuantities(String tenant) async {
     final rows = await _db.select(
       'product_set_components',
-      selectColumns: 'component_product_id,quantity_in_set',
+      selectColumns: 'tenant_id,component_product_id,quantity_in_set',
+      where: 'tenant_id=$tenant',
+      orderBy: 'component_product_id',
       fetchAll: true,
     );
     final quantities = <String, int>{};
     for (final row in rows) {
+      if (row['tenant_id'] != tenant) {
+        throw const AuthorityScopeChangedException();
+      }
       final componentId = row['component_product_id']?.toString() ?? '';
       final quantity = (row['quantity_in_set'] as num?)?.round() ?? 1;
       if (componentId.isEmpty || quantity < 1) continue;

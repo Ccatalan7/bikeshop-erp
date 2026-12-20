@@ -10849,6 +10849,23 @@ La búsqueda sigue respetando el estado y los demás filtros de la vista. Ningú
 campo requiere otra lectura de la base. Esta regla de texto local tampoco
 decide compatibilidad de repuestos.
 
+### Productos y Servicios por página (2026-12-19)
+
+`ProductListPage` envía los filtros y términos de `CatalogQuery` a
+`inventory_catalog_page_v1(jsonb)`. La función usa la sesión y las políticas
+de lectura del taller. En una misma lectura devuelve la página, sus piezas,
+el total filtrado y los contadores. El orden se desempata por identificador.
+Sólo «Marcar todo» pide todos los identificadores del filtro.
+
+El stock de un juego se filtra y se ordena por juegos completos. Para costo
+y alertas cada pieza física cuenta una vez en lugar de su juego. El contador
+de servicios sin perfil abarca también los inactivos antes de filtrar.
+La página escucha los avisos de productos, composición, categorías, marcas
+del taller y asignaciones de perfiles. Una carga masiva agrupa los avisos
+y la pestaña oculta espera a que se vuelva a abrir. La edición masiva pide
+el catálogo al abrirse. Si falta la función, `CatalogQuery.filter` conserva la lectura local
+con las cantidades de todas las piezas en una sola consulta adicional.
+
 ### El buscador traduce la frase del operador (2026-08-21)
 
 El operador no escribe predicados: escribe «motores de caja BSA con ancho de

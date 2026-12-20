@@ -8,7 +8,9 @@ import 'package:uuid/uuid.dart';
 
 import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/models/product_tax_treatment.dart';
+import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/image_service.dart';
 
 typedef MissingProductSupplierCreator = Future<String> Function(String name);
@@ -17,7 +19,11 @@ class ProductImportService {
   ProductImportService(
     this._db, {
     required MissingProductSupplierCreator createMissingSupplier,
-  }) : _createMissingSupplier = createMissingSupplier;
+    TenantService? tenantService,
+  })  : _createMissingSupplier = createMissingSupplier,
+        _tenantService = tenantService;
+
+  final TenantService? _tenantService;
 
   final DatabaseService _db;
   final MissingProductSupplierCreator _createMissingSupplier;
@@ -1192,7 +1198,22 @@ class ProductImportService {
             .toList(growable: false);
     final headers = fields.map((field) => field.label).toList(growable: false);
 
-    final products = await _db.select('products');
+    // Export is explicitly the complete catalog, independently of the
+    // current list page. Page by the unique id before sorting for display.
+    final session = _tenantService ?? TenantService();
+    final user = session.currentAuthUserId;
+    final tenant = await session.getTenantId();
+    if (tenant == null ||
+        tenant.isEmpty ||
+        user == null ||
+        user != session.currentAuthUserId) {
+      throw const AuthorityScopeChangedException();
+    }
+    final products = await _db.select('products',
+        where: 'tenant_id=$tenant', orderBy: 'id', fetchAll: true);
+    if (products.any((row) => row['tenant_id'] != tenant)) {
+      throw const AuthorityScopeChangedException();
+    }
     if (products.isEmpty) {
       return _ExportDataset(headers: headers, rows: const []);
     }
@@ -1200,10 +1221,17 @@ class ProductImportService {
     products.sort((a, b) {
       final nameA = (a['name']?.toString() ?? '').toLowerCase();
       final nameB = (b['name']?.toString() ?? '').toLowerCase();
-      return nameA.compareTo(nameB);
+      final byName = nameA.compareTo(nameB);
+      return byName != 0
+          ? byName
+          : a['id'].toString().compareTo(b['id'].toString());
     });
 
-    final supplierNames = await _loadSupplierNames(products);
+    final supplierNames = await _loadSupplierNames(products, tenant);
+    if (tenant != await session.getTenantId() ||
+        user != session.currentAuthUserId) {
+      throw const AuthorityScopeChangedException();
+    }
     final rows = <List<String>>[];
 
     for (final product in products) {
@@ -1225,6 +1253,7 @@ class ProductImportService {
 
   Future<Map<String, String>> _loadSupplierNames(
     List<Map<String, dynamic>> products,
+    String tenant,
   ) async {
     final ids = products
         .map((product) => product['supplier_id']?.toString())
@@ -1238,12 +1267,13 @@ class ProductImportService {
     try {
       final rows = await _db.select(
         'suppliers',
-        selectColumns: 'id,name',
+        selectColumns: 'id,tenant_id,name',
         where: 'id',
         whereIn: ids.toList(),
       );
       final map = <String, String>{};
       for (final row in rows) {
+        if (row['tenant_id'] != tenant) continue;
         final id = row['id']?.toString();
         final name = row['name']?.toString();
         if (id != null && name != null) {

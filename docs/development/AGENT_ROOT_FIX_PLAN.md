@@ -1549,9 +1549,28 @@ venza; sólo la vence lo que escribe por el mismo servicio. Después de unir la
 ficha vieja del TX50 a su juego, la lista siguió mostrando la ficha con 4
 unidades y el juego en 0. «Unir» y «Convertir en juego» ya la vencen al
 terminar, y la lista abierta se relee
-(`product_list_copy_after_catalog_command_test.dart`). Queda la raíz, la
-misma de R-03: que la lista busque y pagine en el servidor y se entere de un
-cambio por el aviso de la base, no por reloj ni por quién escribió.
+(`product_list_copy_after_catalog_command_test.dart`).
+
+**Cerrada el 2026-12-19** (`20261219120000`). En producción, con el catálogo
+real, la primera página pesa 267 kB y tarda 23 ms (50 con búsqueda), contra
+4.530 kB cada vez que se abría la lista; las cifras calzan una a una con las
+de la lista anterior. De paso: exportar el catálogo dejaba fuera lo que pasaba
+de 1.000 fichas, porque pedía la tabla sin paginar.
+`inventory_catalog_page_v1` filtra, ordena y cuenta en el servidor. Los avisos
+de fichas, composición de juegos, categorías, marcas del taller y perfiles
+vuelven a pedir la página visible. El primer aviso se atiende enseguida. Una
+ráfaga deja una lectura pendiente hasta que transcurren dos segundos sin
+avisos y la lectura anterior termina. El `IndexedStack` mantiene animaciones
+activas en las pestañas ocultas. `Visibility.of` detecta la pestaña oculta y
+aplaza el refresco hasta volver. La copia de cinco minutos sólo sirve para
+operaciones de catálogo completo y respaldo. La lista no la pinta al abrir.
+Con 5.000 fichas inventadas, la primera página por nombre (100 fichas y 10
+piezas) pesó 225.707 bytes frente a 10.142.244 del catálogo, ambos en
+`jsonb::text`. Mediana de la función 16,70 ms, p95 17,57 ms, sin red.
+`catalog_page_parity_test.dart` y `test/fixtures/catalog_page_parity.sql`
+comparan el filtro Dart con SQL. El ensayo local dio cero diferencias en
+61.594 casos. Repetir con `benchmark_inventory_catalog_page.sql` para medir
+el peso de ambas lecturas con los mismos datos.
 
 **R-80 · Anular una recepción de compra exige el stock en la ficha original
 (2026-12-12).** `void_purchase_goods_receipt` frena con «Insufficient current

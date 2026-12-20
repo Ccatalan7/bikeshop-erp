@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "inventory-catalog-page",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "inventory",
+  "title": "Productos y Servicios cargan la página que estás viendo",
+  "summary": "Al abrir la lista se carga la primera página con los totales del filtro. Si cambia el stock mientras trabajas, la lista se actualiza sin perder la búsqueda ni las fichas marcadas.",
+  "items": [
+    "Al escribir, los resultados anteriores quedan a la vista hasta que llega la última búsqueda.",
+    "Una pestaña oculta espera hasta que vuelvas para mostrar los cambios.",
+    "Al exportar a Excel o CSV se incluyen también las fichas que antes quedaban fuera por el tamaño del catálogo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "540d9be7be92362b69508530eb0e7b774949984cac1cd387c76c1dbd510a00a3"
+    },
+    {
+      "path": "lib/modules/inventory/services/catalog_pager.dart",
+      "sha256": "f344f490df733c3ae6bde115262dabc9032fa6352ab07025fee48a2b59defd1e"
+    },
+    {
+      "path": "lib/modules/inventory/models/catalog_page.dart",
+      "sha256": "30b0ad3de5d70de31e77c9a1268ca4719700b7f10bf21670b029c0cd72c29d1d"
+    },
+    {
+      "path": "lib/modules/inventory/services/inventory_service.dart",
+      "sha256": "11f1050092fe565f03d683546879058e4247ad2b02276118b54e80445585bb26"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_import_service.dart",
+      "sha256": "fb6b8f781a1cbc2e58a1fab47599cd402fa4371a191fa0f61c4397e38f4c5c4a"
+    }
+  ]
+}

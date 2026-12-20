@@ -9,7 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import 'package:vinabike_erp/shared/widgets/dropdown_row_search.dart';
-import '../utils/product_row_search.dart';
+import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/models/supplier.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/supplier_availability_service.dart';
@@ -34,7 +34,8 @@ import '../services/category_service.dart';
 import '../services/inventory_service.dart' as inventory_services;
 import '../services/product_merge_service.dart';
 import '../services/product_set_conversion_service.dart';
-import '../utils/category_subtree.dart';
+import '../models/catalog_page.dart';
+import '../services/catalog_pager.dart';
 import '../utils/product_margin.dart';
 import '../utils/product_store_page.dart';
 import '../utils/product_set_inventory_projection.dart';
@@ -47,6 +48,15 @@ import '../widgets/product_cost_tab.dart';
 import 'product_duplicates_page.dart';
 import 'service_prices_page.dart';
 import '../widgets/product_movements_tab.dart';
+
+export '../models/catalog_page.dart' show StockFilter;
+
+typedef _WholeCatalog = ({
+  List<Product> all,
+  List<Product> filtered,
+  Set<String> mapped,
+  Map<String, int> quantities,
+});
 
 enum ProductViewMode { table, cards }
 
@@ -67,8 +77,6 @@ extension InventoryCatalogScopeX on InventoryCatalogScope {
   String get baseRoute =>
       isServices ? '/inventory/services' : '/inventory/products';
 }
-
-enum StockFilter { all, inStock, lowStock, outOfStock }
 
 extension StockFilterX on StockFilter {
   String get label {
@@ -169,8 +177,21 @@ class _ProductListPageState extends State<ProductListPage> {
   late BrandService _brandService;
   late PurchaseService _purchaseService;
 
-  List<Product> _products = [];
-  List<Product> _filteredProducts = [];
+  late final _pager = CatalogPager(
+      fetch: _fetchPage,
+      changed: _received,
+      failed: _failed,
+      idle: _flushCatalogChanges);
+  StreamSubscription<String>? _catalogChanges;
+  final _changedTables = <String>{};
+  Timer? _reloadTimer;
+  bool _listVisible = false;
+  late Future<void> _choices;
+  List<Product> _components = const [];
+  Set<String>? _markedIds;
+  int _detailRevision = 0;
+  ProductSetAvailabilityProjection? _detailSet;
+  Map<String, int> _detailQuantities = const {};
   List<Category> _categories = [];
   List<Supplier> _suppliers = [];
   List<ProductBrand> _brands = [];
@@ -197,12 +218,6 @@ class _ProductListPageState extends State<ProductListPage> {
   bool _showInactive =
       false; // when true, show ALL products (including inactive)
   bool _filterMissingServiceStructuredProfile = false;
-  DateTime? _serviceStructuredProfileMappingsFetchedAt;
-  Set<String> _serviceStructuredProfileMappedProductIds = {};
-  bool _isLoadingServiceStructuredProfileMappings = false;
-  static const Duration _serviceStructuredProfileMappingsMaxAge =
-      Duration(minutes: 5);
-
   // 🔽 Sorting State
   ProductSortOption _sortOption = ProductSortOption.nameAsc;
 
@@ -246,16 +261,14 @@ class _ProductListPageState extends State<ProductListPage> {
   ];
 
   // Pagination
-  int _currentPage = 1;
-  final int _itemsPerPage = 100; // Reduced for better performance
-  double? _savedScrollOffset; // Preserve scroll position when navigating
-  int get _totalPages => (_filteredProducts.length / _itemsPerPage).ceil();
-  List<Product> get _paginatedProducts {
-    final startIndex = (_currentPage - 1) * _itemsPerPage;
-    final endIndex =
-        (startIndex + _itemsPerPage).clamp(0, _filteredProducts.length);
-    return _filteredProducts.sublist(startIndex, endIndex);
-  }
+  int? _restoredPage;
+  int get _currentPage => _pager.current?.page ?? 1;
+  double? _savedScrollOffset;
+  bool _startAtTop = false;
+  final _sheetTotal = ValueNotifier<int>(0);
+  int get _total => _pager.current?.total ?? 0;
+  int get _totalPages => (_total / CatalogQuery.size).ceil();
+  List<Product> get _paginatedProducts => _pager.current?.rows ?? const [];
 
   bool get _hasActiveFilters =>
       _selectedCategoryId != null ||
@@ -269,30 +282,11 @@ class _ProductListPageState extends State<ProductListPage> {
       _searchTerm.isNotEmpty;
 
   String get _missingServiceStructuredProfileChipLabel {
-    // Keep the label stable while we don't have data yet.
-    if (_serviceStructuredProfileMappingsFetchedAt == null) {
+    final result = _pager.current;
+    if (result == null || result.servicesTotal == 0) {
       return 'Sin perfil estructurado';
     }
-
-    final services = _products
-        .where((p) => !p.isSetComponent && p.productType == ProductType.service)
-        .toList(growable: false);
-    if (services.isEmpty) {
-      return 'Sin perfil estructurado';
-    }
-
-    var mappedCount = 0;
-    for (final service in services) {
-      final id = service.id;
-      if (id == null || id.isEmpty) continue;
-      if (_serviceStructuredProfileMappedProductIds.contains(id)) {
-        mappedCount += 1;
-      }
-    }
-
-    var missingCount = services.length - mappedCount;
-    if (missingCount < 0) missingCount = 0;
-    return 'Sin perfil estructurado ($missingCount)';
+    return 'Sin perfil estructurado (${result.servicesMissing})';
   }
 
   StreamSubscription? _scanSubscription;
@@ -346,23 +340,12 @@ class _ProductListPageState extends State<ProductListPage> {
     if (_shouldRestoreState) {
       _restoreSavedState();
     }
-    // The link's own filters, before the first filtering pass: the cached
-    // render below filters right away.
     if (widget.initialCategoryId != null) {
       _selectedCategoryId = widget.initialCategoryId;
     }
     if (widget.initialSupplierId != null && !_isServicesScope) {
       _selectedSupplierId = widget.initialSupplierId;
     }
-    // The tree that filter walks, from the preloaded cache: without it the
-    // first pass would match the bare id, and «Ruedas», with no products of
-    // its own, would show empty until the categories arrive.
-    _categories = <Category>[
-      for (final category in _categoryService.cachedCategories)
-        if (category.isActive) category,
-    ];
-    // Note: Don't clear state here - it's cleared when user navigates away from inventory
-
     // Listen to external search commands (e.g., from the AI Assistant panel)
     _externalSearchSub = _inventoryService.externalSearchStream.listen((term) {
       if (mounted) {
@@ -380,44 +363,12 @@ class _ProductListPageState extends State<ProductListPage> {
       }
     });
 
-    // Initial load sequence - SMART: skip full reload if we have cached data
-    if (_shouldRestoreState && _inventoryService.hasListProductsCache) {
-      // Use cached data directly - no network fetch needed!
-      debugPrint(
-          '⚡ [ProductListPage] Using cached products for restore (skip reload)');
-      _products = _inventoryService.cachedListProducts;
-      _loadCategories(); // Still need filter options
-      _loadSuppliers();
-      _loadBrands();
-      _applyFilters(resetPagination: false);
-      if (!_isServicesScope) {
-        unawaited(_loadSetCompositionQuantities());
-      }
-      if (_isServicesScope) {
-        unawaited(
-          _loadServiceStructuredProfileMappings(forceRefresh: false),
-        );
-      }
-      _isLoading = false;
-      // Schedule scroll restore after the frame renders
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _scheduleScrollRestore();
-          // Mark state as restored so next navigation to another module starts fresh
-          _inventoryService.markStateRestored();
-        }
-      });
-    } else {
-      // Fresh load - no state to restore or cache is empty
-      _loadData();
-    }
-
     _loadColumnPreferences();
 
     // Listen for barcode scans from remote/phone scanner
     _scanSubscription =
         context.read<BarcodeScannerService>().barcodeStream.listen((barcode) {
-      if (mounted && _isScannerEnabled) {
+      if (mounted && _listVisible && _isScannerEnabled) {
         _handleBarcodeScan(barcode);
       }
     });
@@ -428,17 +379,39 @@ class _ProductListPageState extends State<ProductListPage> {
     HardwareKeyboard.instance.addHandler(_hardwareKeyHandler);
   }
 
-  // There is no «been away for 30 s» reset in didChangeDependencies anymore
-  // (2026-11-02). That callback fires on any inherited change, not when the
-  // page comes back into view: measured in the app, toggling the theme or
-  // narrowing the window by 34 px more than 30 s after opening the list wiped
-  // the category, every other filter and the search of a page that never
-  // left. Leaving the inventory for another module disposes this page, and
-  // initState decides with the service's grace window.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // IndexedStack keeps its children mounted and animating. Visibility
+    // follows that stack and TickerMode covers an opaque route above us.
+    // Theme and window-size changes must never reset filters or scroll.
+    final visible = Visibility.of(context) && TickerMode.of(context);
+    if (visible == _listVisible) return;
+    _listVisible = visible;
+    if (!visible) {
+      _reloadTimer?.cancel();
+      _reloadTimer = null;
+      if (_pager.deferScheduled()) _changedTables.add('products');
+      return;
+    }
+    if (_catalogChanges == null) {
+      _catalogChanges =
+          _inventoryService.watchCatalog().listen(_catalogChanged);
+      _choices =
+          Future.wait([_loadCategories(), _loadSuppliers(), _loadBrands()])
+              .then((_) {});
+      _changedTables.clear();
+      unawaited(_loadProducts(preserveState: _shouldRestoreState));
+    } else {
+      _flushCatalogChanges();
+    }
+  }
 
   /// A link (`?category=`, `?supplier=`) that names another list than the
   /// one whose state was saved.
   bool get _linkNamesAnotherList {
+    final scope = _inventoryService.savedCatalogScopeIndex;
+    if (scope != null && scope != widget.catalogScope.index) return true;
     final category = widget.initialCategoryId;
     final supplier = widget.initialSupplierId;
     return (category != null &&
@@ -471,15 +444,6 @@ class _ProductListPageState extends State<ProductListPage> {
     );
   }
 
-  Future<void> _loadData() async {
-    await Future.wait([
-      _loadCategories(),
-      _loadSuppliers(),
-      _loadBrands(),
-      _loadProducts(preserveState: _shouldRestoreState),
-    ]);
-  }
-
   // ============================================================
   // STATE PRESERVATION - Only when returning from product edit
   // ============================================================
@@ -487,8 +451,17 @@ class _ProductListPageState extends State<ProductListPage> {
     // Restore state from service
     _searchTerm = _inventoryService.savedSearchTerm ?? '';
     _searchController.text = _searchTerm;
-    _aiMatchedProductIds = _inventoryService.aiMatchedProductIds;
-    _currentPage = _inventoryService.savedCurrentPage;
+    _aiMatchedProductIds = _inventoryService.savedMatchedIds;
+    _selectedBrandId = _inventoryService.savedBrandId;
+    _filterMissingServiceStructuredProfile =
+        _isServicesScope && _inventoryService.savedMissingProfile;
+    _selectedProductIds
+      ..clear()
+      ..addAll(_inventoryService.savedSelectedIds);
+    _viewMode = _inventoryService.savedCards
+        ? ProductViewMode.cards
+        : ProductViewMode.table;
+    _restoredPage = _inventoryService.savedCurrentPage;
     _savedScrollOffset = _inventoryService.savedScrollOffset > 0
         ? _inventoryService.savedScrollOffset
         : null;
@@ -514,39 +487,35 @@ class _ProductListPageState extends State<ProductListPage> {
         ProductSortOption.values[_inventoryService.savedSortOptionIndex];
   }
 
-  /// Schedules a scroll position restoration after the current frame.
-  /// Uses a double-delayed approach to handle rapid rebuilds.
   void _scheduleScrollRestore() {
-    final scrollOffset = _savedScrollOffset ??
-        (_inventoryService.savedScrollOffset > 0
-            ? _inventoryService.savedScrollOffset
-            : null);
-    if (scrollOffset == null || scrollOffset <= 0) return;
-
+    final offset = _savedScrollOffset;
+    if (offset == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      // Double-schedule to handle rapid rebuilds and ensure layout is complete
-      Future.delayed(const Duration(milliseconds: 50), () {
-        if (_tableScrollController.hasClients && mounted) {
-          final maxScroll = _tableScrollController.position.maxScrollExtent;
-          final targetOffset = scrollOffset.clamp(0.0, maxScroll);
-          _tableScrollController.jumpTo(targetOffset);
-          // Only clear after successful jump
-          _savedScrollOffset = null;
-        }
-      });
+      if (!mounted ||
+          _savedScrollOffset != offset ||
+          !_tableScrollController.hasClients) {
+        return;
+      }
+      final max = _tableScrollController.position.maxScrollExtent;
+      setState(() => _savedScrollOffset = null);
+      _tableScrollController.jumpTo(offset.clamp(0.0, max));
     });
   }
 
   void _saveCurrentState() {
     _inventoryService.saveListState(
       searchTerm: _searchTerm,
-      currentPage: _currentPage,
+      currentPage: _pager.target,
+      brandId: _selectedBrandId,
+      matchedIds: _aiMatchedProductIds,
+      missingProfile: _filterMissingServiceStructuredProfile,
+      selectedIds: _selectedProductIds,
+      cards: _viewMode == ProductViewMode.cards,
       scrollOffset:
           _tableScrollController.hasClients ? _tableScrollController.offset : 0,
       categoryId: _selectedCategoryId,
       supplierId: _isServicesScope ? null : _selectedSupplierId,
-      productTypeIndex: null,
+      catalogScopeIndex: widget.catalogScope.index,
       stockFilterIndex:
           _isServicesScope ? StockFilter.all.index : _stockFilter.index,
       filterWebPublished: _filterWebPublished,
@@ -588,16 +557,17 @@ class _ProductListPageState extends State<ProductListPage> {
   /// «Unir» y «Convertir en juego» mueven unidades entre fichas con su propio
   /// comando: la lista abierta se relee del servidor, sin perder la búsqueda
   /// ni la posición.
-  void _reloadAfterCatalogCommand() {
-    if (!mounted) return;
-    unawaited(_loadProducts(forceRefresh: true, preserveState: true));
-  }
+  void _reloadAfterCatalogCommand() => _catalogChanged('products');
 
   @override
   void dispose() {
     ProductMergeService.changes.removeListener(_reloadAfterCatalogCommand);
     ProductSetConversionService.changes
         .removeListener(_reloadAfterCatalogCommand);
+    _catalogChanges?.cancel();
+    _reloadTimer?.cancel();
+    _pager.dispose();
+    _sheetTotal.dispose();
     _searchController.dispose();
     _tableScrollController.dispose();
     _scanSubscription?.cancel();
@@ -610,7 +580,7 @@ class _ProductListPageState extends State<ProductListPage> {
   /// Hardware keyboard handler for USB/Bluetooth barcode scanners.
   /// Returns false so key events still reach focused widgets (e.g. search bar).
   bool _hardwareKeyHandler(KeyEvent event) {
-    if (!_isScannerEnabled || !mounted) return false;
+    if (!_isScannerEnabled || !mounted || !_listVisible) return false;
     if (!ModalRoute.of(context)!.isCurrent) return false;
     if (event is! KeyDownEvent) return false;
 
@@ -682,18 +652,21 @@ class _ProductListPageState extends State<ProductListPage> {
 
   Future<void> _handleBarcodeScan(String barcode) async {
     // Only handle scans if scanner is enabled and page is visible
-    if (!_isScannerEnabled || !mounted || !ModalRoute.of(context)!.isCurrent) {
+    if (!_isScannerEnabled ||
+        !mounted ||
+        !_listVisible ||
+        !ModalRoute.of(context)!.isCurrent) {
       return;
     }
 
-    // Search for product by SKU or barcode field
-    final product = _products.cast<Product?>().firstWhere(
-          (p) =>
-              p!.sku.toLowerCase() == barcode.toLowerCase() ||
-              (p.barcode?.toLowerCase() == barcode.toLowerCase()),
-          orElse: () => null,
-        );
-
+    Product? product;
+    try {
+      product = await _inventoryService.findCatalogBarcode(barcode);
+    } catch (error) {
+      _failed(error);
+      return;
+    }
+    if (!mounted || !_listVisible) return;
     if (product != null) {
       // Navigate to product edit page
       if (mounted) {
@@ -749,20 +722,28 @@ class _ProductListPageState extends State<ProductListPage> {
   }
 
   Future<void> _openBulkEditWorkspace({bool useSelection = false}) async {
-    final hasSelection = _selectedProductIds.isNotEmpty;
-    final initialSource = useSelection && hasSelection
+    final query = _query;
+    final selection = Set<String>.of(_selectedProductIds);
+    final hasSelection = selection.isNotEmpty;
+    final initialSource = hasSelection
         ? BulkProductScopeSource.selected
-        : (hasSelection
-            ? BulkProductScopeSource.selected
-            : BulkProductScopeSource.filtered);
+        : BulkProductScopeSource.filtered;
+    final _WholeCatalog data;
+    try {
+      data = await _readWhole(query, refresh: true);
+    } catch (error) {
+      _failed(error);
+      return;
+    }
+    if (!mounted) return;
 
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => BulkProductEditDialog(
-        allProducts: _products,
-        filteredProducts: _filteredProducts,
-        selectedProductIds: _selectedProductIds,
+        allProducts: data.all,
+        filteredProducts: data.filtered,
+        selectedProductIds: selection,
         categories: _categories,
         brands: _brands,
         suppliers: _suppliers,
@@ -783,11 +764,6 @@ class _ProductListPageState extends State<ProductListPage> {
       if (mounted) {
         setState(() {
           _categories = categories;
-          // The category filter reaches subcategories through this tree. When
-          // products arrived first, the list was filtered by the bare id.
-          if (_selectedCategoryId != null) {
-            _applyFilters(resetPagination: false);
-          }
         });
       }
     } catch (_) {
@@ -821,361 +797,306 @@ class _ProductListPageState extends State<ProductListPage> {
     }
   }
 
-  Future<void> _loadSetCompositionQuantities() async {
-    try {
-      final quantities =
-          await _inventoryService.getProductSetComponentQuantities();
-      if (!mounted) return;
-      setState(() {
-        _quantityInSetByComponentId = quantities;
-        _applyFilters(resetPagination: false);
-      });
-    } catch (error) {
-      debugPrint(
-        '[SET] Canonical component quantities unavailable; using 1:1 '
-        'compatibility projection: $error',
+  CatalogQuery get _query => CatalogQuery(
+        services: _isServicesScope,
+        categoryId: _selectedCategoryId,
+        supplierId: _selectedSupplierId,
+        brandId: _selectedBrandId,
+        stock: _stockFilter,
+        missingProfile: _filterMissingServiceStructuredProfile,
+        published: _filterWebPublished,
+        merchant: _filterGoogleMerchant,
+        includeInactive: _showInactive,
+        search: _searchTerm,
+        ids: _aiMatchedProductIds,
+        sort: _sortOption,
       );
-    }
-  }
 
-  bool _isServiceStructuredProfileMappingsCacheValid() {
-    final fetchedAt = _serviceStructuredProfileMappingsFetchedAt;
-    if (fetchedAt == null) return false;
-    return DateTime.now().difference(fetchedAt) <
-        _serviceStructuredProfileMappingsMaxAge;
-  }
-
-  Future<void> _loadServiceStructuredProfileMappings({
-    bool forceRefresh = false,
-  }) async {
-    if (_isLoadingServiceStructuredProfileMappings) return;
-    if (!forceRefresh && _isServiceStructuredProfileMappingsCacheValid()) {
-      return;
-    }
-
-    _isLoadingServiceStructuredProfileMappings = true;
-    try {
-      final rows = await Supabase.instance.client
-          .from('service_product_profile_mappings')
-          .select('product_id')
-          .eq('status', 'active');
-
-      final mapped = <String>{};
-      for (final raw in (rows as List)) {
-        final row = Map<String, dynamic>.from(raw as Map);
-        final productId = row['product_id']?.toString();
-        if (productId == null || productId.isEmpty) continue;
-        mapped.add(productId);
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _serviceStructuredProfileMappingsFetchedAt = DateTime.now();
-        _serviceStructuredProfileMappedProductIds = mapped;
-        if (_filterMissingServiceStructuredProfile) {
-          _applyFilters(resetPagination: false);
-        }
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _serviceStructuredProfileMappingsFetchedAt = DateTime.now();
-        _serviceStructuredProfileMappedProductIds = {};
-        if (_filterMissingServiceStructuredProfile) {
-          _filterMissingServiceStructuredProfile = false;
-          _applyFilters(resetPagination: false);
-        }
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-                'No se pudo cargar el Perfil estructurado de servicio (revisa la conexion).'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-      }
-    } finally {
-      _isLoadingServiceStructuredProfileMappings = false;
-    }
-  }
-
-  Future<void> _setMissingServiceStructuredProfileFilter(bool value) async {
-    if (!mounted) return;
-
+  void _setMissingServiceStructuredProfileFilter(bool value) {
     setState(() {
       _filterMissingServiceStructuredProfile = value;
+      _applyFilters();
     });
+  }
 
-    if (value) {
-      await _loadServiceStructuredProfileMappings(forceRefresh: false);
+  // Categories, brands and suppliers populate the controls. A successful
+  // page needs none of them to filter, sort or count the matches.
+  Future<_WholeCatalog> _readWhole(CatalogQuery query,
+      {bool refresh = false}) async {
+    final all =
+        await _inventoryService.getProductsForList(forceRefresh: refresh);
+    final quantities = _inventoryService.cachedListQuantities;
+    final mapped = query.services
+        ? await _inventoryService.getCatalogMappedServices()
+        : const <String>{};
+    await _choices;
+    return (
+      all: all,
+      mapped: mapped,
+      quantities: quantities,
+      filtered: query.filter(
+        all,
+        categoryParents: {
+          for (final c in _categories)
+            if (c.id != null) c.id!: c.parentId
+        },
+        categoryNames: {
+          for (final c in _categories)
+            if (c.id != null) c.id!: c.name
+        },
+        brandNames: {
+          for (final b in _brands)
+            if (b.id != null) b.id!: b.name
+        },
+        mapped: mapped,
+        quantities: quantities,
+      ),
+    );
+  }
+
+  Future<CatalogPage> _fetchPage(CatalogQuery query, int page) async {
+    try {
+      return await _inventoryService.getCatalogPage(query, page: page);
+    } on AuthorityScopeChangedException {
+      rethrow;
+    } catch (error) {
+      // An older installation or a failed RPC can still use the list read.
+      // Never publish the complete fallback as a paged response in the service.
+      if (!mounted || !_listVisible) rethrow;
+      debugPrint('Catalog page unavailable: ${error.runtimeType}');
     }
+    final data = await _readWhole(query);
+    final all = data.all;
+    final filtered = data.filtered;
+    final current =
+        page.clamp(1, (filtered.length - 1) ~/ CatalogQuery.size + 1);
+    final rows = filtered
+        .skip((current - 1) * CatalogQuery.size)
+        .take(CatalogQuery.size)
+        .toList();
+    final parents = rows.where((p) => p.isSet).map((p) => p.id).toSet();
+    final summary =
+        summarizePhysicalInventory(visibleProducts: filtered, allProducts: all);
+    final services =
+        all.where((p) => query.services && !p.isSetComponent && p.isService);
+    bool missing(Product p) => p.isService && !data.mapped.contains(p.id);
+    return CatalogPage(
+      page: current,
+      total: filtered.length,
+      rows: rows,
+      components: all
+          .where((p) => p.isSetComponent && parents.contains(p.parentSetId))
+          .toList(),
+      quantities: data.quantities,
+      published: filtered.where((p) => p.isPublished).length,
+      missingProfile: filtered.where(missing).length,
+      servicesTotal: services.length,
+      servicesMissing: services.where(missing).length,
+      inventoryCost: summary.inventoryCost,
+      lowStock: summary.lowStockCount,
+      outOfStock: summary.outOfStockCount,
+    );
+  }
 
+  void _failed(Object error) {
     if (!mounted) return;
-    setState(() => _applyFilters(resetPagination: true));
+    if (!_listVisible && error is! AuthorityScopeChangedException) {
+      _changedTables.add('products');
+      return;
+    }
+    setState(() => _isLoading = false);
+    if (error is AuthorityScopeChangedException) {
+      _pager.clear();
+      _sheetTotal.value = 0;
+      _inventoryService.clearListState();
+      _selectedProductIds.clear();
+      _markedIds = null;
+      _selectedProduct = null;
+      _detailRevision++;
+      _fullProductById.clear();
+      _fullProductLoading.clear();
+      _detailSet = null;
+      _components = const [];
+      _quantityInSetByComponentId = const {};
+      return;
+    }
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text('No se pudo actualizar la lista de $_catalogPlural.'),
+    ));
+  }
+
+  void _received() {
+    if (!mounted) return;
+    final page = _pager.current!;
+    final selectedId = _selectedProduct?.id;
+    setState(() {
+      _isLoading = false;
+      _components = _pager.components;
+      _quantityInSetByComponentId = _pager.quantities;
+      if (selectedId != null) {
+        for (final p in _pager.rows) {
+          if (p.id == selectedId) {
+            _selectedProduct = p;
+            _rememberSet(p);
+            break;
+          }
+        }
+      }
+    });
+    _sheetTotal.value = page.total;
+    if (_startAtTop) {
+      _startAtTop = false;
+      if (_tableScrollController.hasClients) _tableScrollController.jumpTo(0);
+    }
+    if (_savedScrollOffset != null) _scheduleScrollRestore();
+    if (_shouldRestoreState) {
+      _shouldRestoreState = false;
+      _inventoryService.markStateRestored();
+    }
+  }
+
+  void _applyFilters(
+      {bool resetPagination = true, Duration delay = Duration.zero}) {
+    if (resetPagination) {
+      _startAtTop = true;
+      _savedScrollOffset = null;
+      _markedIds = null;
+    }
+    if (!_listVisible) {
+      if (resetPagination) _restoredPage = 1;
+      _changedTables.add('products');
+      return;
+    }
+    unawaited(_pager.request(_query, resetPagination ? 1 : _pager.target,
+        delay: delay));
   }
 
   Future<void> _loadProducts(
       {bool forceRefresh = false, bool preserveState = false}) async {
-    if (!mounted) return;
-
-    // 🚀 INSTANT RENDER: Show cached data immediately if available
-    if (_inventoryService.hasListProductsCache &&
-        _products.isEmpty &&
-        !forceRefresh) {
-      setState(() {
-        _products = _inventoryService.cachedListProducts;
-        _applyFilters(resetPagination: !preserveState);
-        _isLoading = false;
-      });
-
-      // Also restore scroll position on instant render
-      if (preserveState) {
-        _scheduleScrollRestore();
-      }
-    } else if (_products.isEmpty) {
-      // Only show loading spinner if we have no products
-      setState(() => _isLoading = true);
+    if (!_listVisible) {
+      if (!preserveState) _restoredPage = 1;
+      _changedTables.add('products');
+      return;
     }
-
-    try {
-      final products = await _inventoryService.getProductsForList(
-        forceRefresh: forceRefresh,
-      );
-
-      if (!mounted) return;
-
-      // Update data
-      setState(() {
-        _products = products;
-        if (forceRefresh) _fullProductById.clear();
-        _refreshSelectedProduct(products);
-        _applyFilters(resetPagination: !preserveState);
-        _isLoading = false;
-      });
-      final selected = _selectedProduct;
-      if (selected != null) {
-        unawaited(_ensureFullProduct(selected));
-        _ensureStoreSettings(selected);
-        _ensureSupplierProbe(selected);
-      }
-
-      if (!_isServicesScope) {
-        unawaited(_loadSetCompositionQuantities());
-      }
-
-      if (_isServicesScope || _filterMissingServiceStructuredProfile) {
-        unawaited(
-          _loadServiceStructuredProfileMappings(forceRefresh: forceRefresh),
-        );
-      }
-
-      // Restore scroll position after data loads
-      if (preserveState) {
-        _scheduleScrollRestore();
-        // Note: We intentionally do NOT clear the pending restore flag here.
-        // The router can rebuild the page multiple times during navigation.
-      }
-
-      // OPTIMIZATION: Disabled redundant sync - shared inventory has its own cache
-      // and is preloaded on app start. Syncing on every list load caused double fetches.
-      // _syncSharedInventorySilently();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error cargando $_catalogPlural: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+    if (forceRefresh) {
+      _detailRevision++;
+      _fullProductById.clear();
+      _fullProductLoading.clear();
+      _inventoryService.invalidateProductsCache();
+    }
+    final page = preserveState ? _restoredPage ?? _pager.target : 1;
+    _restoredPage = null;
+    final load = _pager.request(_query, page);
+    final ticket = _pager.generation;
+    await load;
+    if (!mounted ||
+        !_listVisible ||
+        !forceRefresh ||
+        ticket != _pager.generation) {
+      return;
+    }
+    final selected = _selectedProduct;
+    if (selected != null) {
+      unawaited(_ensureFullProduct(selected));
+      _ensureStoreSettings(selected);
+      _ensureSupplierProbe(selected);
     }
   }
 
-  void _applyFilters({bool resetPagination = true}) {
-    List<Product> filtered = List<Product>.from(_products);
-
-    // 1. Scope the module first: Productos never shows services, Servicios never
-    // shows physical stock products.
-    filtered = filtered.where((product) {
-      if (_isServicesScope) {
-        return product.productType == ProductType.service;
-      }
-      return product.productType != ProductType.service;
-    }).toList();
-
-    // 2. Hide set components from main list
-    filtered = filtered.where((product) => !product.isSetComponent).toList();
-
-    // 3. Category Filter — the category and every subcategory under it.
-    if (_selectedCategoryId != null && _selectedCategoryId!.isNotEmpty) {
-      final categoryIds = categorySubtreeIds(
-        _selectedCategoryId!,
-        parentById: <String, String?>{
-          for (final category in _categories)
-            if (category.id != null) category.id!: category.parentId,
-        },
-      );
-      filtered = filtered
-          .where((product) => categoryIds.contains(product.categoryId))
-          .toList();
-    }
-
-    // 4. Supplier Filter
-    if (_selectedSupplierId != null && _selectedSupplierId!.isNotEmpty) {
-      filtered = filtered
-          .where((product) => product.supplierId == _selectedSupplierId)
-          .toList();
-    }
-
-    // 5. Service structured profile filter
-    if (_filterMissingServiceStructuredProfile) {
-      filtered = filtered.where((product) {
-        if (product.productType != ProductType.service) return false;
-        final productId = product.id;
-        if (productId == null || productId.isEmpty) return true;
-        return !_serviceStructuredProfileMappedProductIds.contains(productId);
-      }).toList();
-    }
-
-    // 6. Stock Filters (physical products only)
-    if (!_isServicesScope) {
-      switch (_stockFilter) {
-        case StockFilter.all:
-          // No filtration
-          break;
-        case StockFilter.inStock:
-          filtered = filtered
-              .where((product) =>
-                  product.tracksInventory &&
-                  _effectiveInventoryQty(product) > 0)
-              .toList();
-          break;
-        case StockFilter.lowStock:
-          filtered = filtered.where((product) {
-            final stock = _effectiveInventoryQty(product);
-            return product.tracksInventory &&
-                stock > 0 &&
-                stock <= product.minStockLevel;
-          }).toList();
-          break;
-        case StockFilter.outOfStock:
-          filtered = filtered
-              .where((product) =>
-                  product.tracksInventory &&
-                  _effectiveInventoryQty(product) <= 0)
-              .toList();
-          break;
-      }
-    }
-
-    if (_filterWebPublished) {
-      filtered = filtered.where((product) => product.isPublished).toList();
-    }
-
-    if (!_isServicesScope && _filterGoogleMerchant) {
-      filtered = filtered.where((product) => product.isGoogleMerchant).toList();
-    }
-
-    if (!_isServicesScope && _selectedBrandId != null) {
-      final brand = _brands.firstWhere(
-        (b) => b.id == _selectedBrandId,
-        orElse: () => _brands.first,
-      );
-      final brandNameLower = brand.name.toLowerCase();
-      filtered = filtered
-          .where((product) =>
-              (product.brand ?? '').toLowerCase() == brandNameLower ||
-              product.brandId == _selectedBrandId)
-          .toList();
-    }
-
-    if (!_showInactive) {
-      filtered = filtered.where((product) => product.isActive).toList();
-    }
-
-    // 5. Search — use an exact complete assistant result when available.
-    // An empty ID set is meaningful: it keeps a verified-empty search empty
-    // instead of falling back to a broader local keyword match.
-    if (_aiMatchedProductIds != null) {
-      final idSet = _aiMatchedProductIds!.toSet();
-      filtered = filtered
-          .where((product) => product.id != null && idSet.contains(product.id))
-          .toList();
-    } else if (_searchTerm.isNotEmpty) {
-      final search = RowSearch.terms(productSearchTerms(_searchTerm));
-      filtered = filtered
-          .where((product) => search.matches([
-                product.name,
-                product.sku,
-                product.supplierCode,
-                product.brand,
-                product.model,
-                _resolveCategoryName(product),
-                product.barcode,
-                ...product.alternateCodes,
-              ]))
-          .toList();
-    }
-
-    // 6. Sorting
-    switch (_sortOption) {
-      case ProductSortOption.createdAtDesc:
-        filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        break;
-      case ProductSortOption.createdAtAsc:
-        filtered.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-        break;
-      case ProductSortOption.nameAsc:
-        filtered.sort((a, b) => a.name.compareTo(b.name));
-        break;
-      case ProductSortOption.nameDesc:
-        filtered.sort((a, b) => b.name.compareTo(a.name));
-        break;
-      case ProductSortOption.skuAsc:
-        filtered.sort((a, b) => a.sku.compareTo(b.sku));
-        break;
-      case ProductSortOption.skuDesc:
-        filtered.sort((a, b) => b.sku.compareTo(a.sku));
-        break;
-      case ProductSortOption.priceDesc:
-        filtered.sort((a, b) => b.price.compareTo(a.price));
-        break;
-      case ProductSortOption.priceAsc:
-        filtered.sort((a, b) => a.price.compareTo(b.price));
-        break;
-      case ProductSortOption.stockDesc:
-        filtered.sort(
-          (a, b) =>
-              _effectiveInventoryQty(b).compareTo(_effectiveInventoryQty(a)),
-        );
-        break;
-      case ProductSortOption.stockAsc:
-        filtered.sort(
-          (a, b) =>
-              _effectiveInventoryQty(a).compareTo(_effectiveInventoryQty(b)),
-        );
-        break;
-    }
-
-    _filteredProducts = filtered;
-
-    // Only reset pagination when filters/search change, not on reload
-    if (resetPagination) {
-      _currentPage = 1;
+  void _catalogChanged(String table) {
+    if (!mounted) return;
+    _changedTables.add(table);
+    if (!_listVisible) return;
+    if (_reloadTimer != null) {
+      _waitForQuiet();
     } else {
-      // Ensure current page is still valid after filtering
-      if (_currentPage > _totalPages && _totalPages > 0) {
-        _currentPage = _totalPages;
-      }
+      _flushCatalogChanges();
     }
+  }
+
+  // First notice immediately, then a single trailing read for a burst.
+  // A slow read, a hidden tab and a typing delay each retain the dirty set.
+  void _waitForQuiet() {
+    _reloadTimer?.cancel();
+    _reloadTimer = Timer(const Duration(seconds: 2), () {
+      _reloadTimer = null;
+      _flushCatalogChanges();
+    });
+  }
+
+  void _flushCatalogChanges() {
+    if (!mounted ||
+        !_listVisible ||
+        _changedTables.isEmpty ||
+        _reloadTimer != null ||
+        _pager.busy) {
+      return;
+    }
+    _waitForQuiet();
+    final controls = <Future<void>>[];
+    if (_changedTables.contains('product_categories')) {
+      _categoryService.invalidateCategoriesCache();
+      controls.add(_loadCategories());
+    }
+    if (_changedTables.contains('product_brands')) {
+      _brandService.invalidateBrandsCache();
+      controls.add(_loadBrands());
+    }
+    if (controls.isNotEmpty) {
+      _choices = Future.wait([_choices, ...controls]).then((_) {});
+    }
+    _changedTables.clear();
+    unawaited(_loadProducts(forceRefresh: true, preserveState: true));
+  }
+
+  Future<void> _markAll(bool? mark) async {
+    if (mark != true) {
+      setState(() {
+        _markedIds = null;
+        _selectedProductIds.clear();
+      });
+      return;
+    }
+    final query = _query;
+    final ticket = _pager.generation;
+    try {
+      Set<String> ids;
+      try {
+        ids = await _inventoryService.getCatalogIds(query);
+      } on AuthorityScopeChangedException {
+        rethrow;
+      } catch (_) {
+        final data = await _readWhole(query);
+        ids = data.filtered.map((p) => p.id).whereType<String>().toSet();
+      }
+      if (!mounted || ticket != _pager.generation) return;
+      setState(() {
+        _markedIds = ids;
+        _selectedProductIds.addAll(ids);
+      });
+    } catch (error) {
+      _failed(error);
+    }
+  }
+
+  void _rememberSet(Product p, {CatalogPage? separate}) {
+    _detailQuantities = separate?.quantities ?? _quantityInSetByComponentId;
+    _detailSet = p.isSet
+        ? projectProductSetAvailability(
+            setProduct: p,
+            allProducts: separate?.components ?? _components,
+            quantityInSetByComponentId: _detailQuantities,
+          )
+        : null;
   }
 
   ProductSetAvailabilityProjection _setAvailability(Product product) {
+    if (_selectedProduct?.id == product.id && _detailSet != null) {
+      return _detailSet!;
+    }
     return projectProductSetAvailability(
       setProduct: product,
-      allProducts: _products,
+      allProducts: _components,
       quantityInSetByComponentId: _quantityInSetByComponentId,
     );
   }
@@ -1188,8 +1109,8 @@ class _ProductListPageState extends State<ProductListPage> {
   void _onSearchChanged(String value) {
     setState(() {
       _searchTerm = value.trim();
-      _aiMatchedProductIds = null; // Manual input owns the next local search
-      _applyFilters();
+      _aiMatchedProductIds = null;
+      _applyFilters(delay: const Duration(milliseconds: 220));
     });
   }
 
@@ -1238,7 +1159,7 @@ class _ProductListPageState extends State<ProductListPage> {
             builder: (context, constraints) {
               final isCompactWidth =
                   constraints.maxWidth < ResponsiveViewport.desktopMin;
-              if (_filteredProducts.isEmpty) {
+              if (_total == 0) {
                 return _buildEmptyState(theme);
               }
               if (isCompactWidth) {
@@ -1324,11 +1245,11 @@ class _ProductListPageState extends State<ProductListPage> {
                         ),
                       ],
                     ),
-                    if (_filteredProducts.isNotEmpty)
+                    if (_total != 0)
                       Padding(
                         padding: const EdgeInsets.only(left: 14),
                         child: Text(
-                          '${_filteredProducts.length} $_catalogPlural',
+                          '$_total $_catalogPlural',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
@@ -1512,7 +1433,8 @@ class _ProductListPageState extends State<ProductListPage> {
               colors: [
                 theme.colorScheme.primary,
                 theme.colorScheme.primary.withBlue(
-                    (theme.colorScheme.primary.blue + 20).clamp(0, 255)),
+                    ((theme.colorScheme.primary.b * 255).round() + 20)
+                        .clamp(0, 255)),
               ],
             ),
             borderRadius: BorderRadius.circular(10),
@@ -1559,7 +1481,7 @@ class _ProductListPageState extends State<ProductListPage> {
       ),
       child: CompactInventoryCommandHeader(
         title: _catalogTitle,
-        countLabel: '${_filteredProducts.length} $_catalogPlural',
+        countLabel: '$_total $_catalogPlural',
         onMore: _isServicesScope ? null : () => _showMobileActions(theme),
         onNew: _openNewProduct,
       ),
@@ -2254,55 +2176,61 @@ class _ProductListPageState extends State<ProductListPage> {
     }
   }
 
+  Widget _filterChoices<T extends Object>(
+    BuildContext context, {
+    String? title,
+    required T current,
+    required Map<T, String> labels,
+    required ValueChanged<T> choose,
+  }) {
+    void select(T? value) {
+      if (value == null) return;
+      choose(value);
+      Navigator.pop(context);
+    }
+
+    final group = RadioGroup<T>(
+      groupValue: current,
+      onChanged: select,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: title == null
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          if (title != null) ...[
+            Text(title,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+          ],
+          for (final entry in labels.entries)
+            ListTile(
+              title: Text(entry.value),
+              leading: Radio<T>(value: entry.key),
+              onTap: () => select(entry.key),
+            ),
+        ],
+      ),
+    );
+    return title == null
+        ? group
+        : Padding(padding: const EdgeInsets.all(16), child: group);
+  }
+
   void _showServiceProfileLinkMenu(
       BuildContext context, LayerLink link, ThemeData theme) {
     final isDesktop =
         ResponsiveViewport.widthOf(context) >= ResponsiveViewport.desktopMin;
 
-    unawaited(_loadServiceStructuredProfileMappings(forceRefresh: false));
-
-    Widget buildMenuContent(BuildContext ctx) => Container(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Perfil estructurado',
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              ListTile(
-                title: const Text('Todos'),
-                leading: Radio<bool>(
-                  value: false,
-                  groupValue: _filterMissingServiceStructuredProfile,
-                  onChanged: (_) {
-                    unawaited(_setMissingServiceStructuredProfileFilter(false));
-                    Navigator.pop(ctx);
-                  },
-                ),
-                onTap: () {
-                  unawaited(_setMissingServiceStructuredProfileFilter(false));
-                  Navigator.pop(ctx);
-                },
-              ),
-              ListTile(
-                title: const Text('Solo sin perfil estructurado'),
-                leading: Radio<bool>(
-                  value: true,
-                  groupValue: _filterMissingServiceStructuredProfile,
-                  onChanged: (_) {
-                    unawaited(_setMissingServiceStructuredProfileFilter(true));
-                    Navigator.pop(ctx);
-                  },
-                ),
-                onTap: () {
-                  unawaited(_setMissingServiceStructuredProfileFilter(true));
-                  Navigator.pop(ctx);
-                },
-              ),
-            ],
-          ),
+    Widget buildMenuContent(BuildContext ctx) => _filterChoices(
+          ctx,
+          title: 'Perfil estructurado',
+          current: _filterMissingServiceStructuredProfile,
+          labels: const {false: 'Todos', true: 'Solo sin perfil estructurado'},
+          choose: _setMissingServiceStructuredProfileFilter,
         );
 
     if (isDesktop) {
@@ -2360,38 +2288,17 @@ class _ProductListPageState extends State<ProductListPage> {
     final isDesktop =
         ResponsiveViewport.widthOf(context) >= ResponsiveViewport.desktopMin;
 
-    Widget buildMenuContent(BuildContext ctx) => Container(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Inventario',
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              ...StockFilter.values.map((filter) => ListTile(
-                    title: Text(filter.label),
-                    leading: Radio<StockFilter>(
-                        value: filter,
-                        groupValue: _stockFilter,
-                        onChanged: (_) {
-                          setState(() {
-                            _stockFilter = filter;
-                            _applyFilters();
-                          });
-                          Navigator.pop(ctx);
-                        }),
-                    onTap: () {
-                      setState(() {
-                        _stockFilter = filter;
-                        _applyFilters();
-                      });
-                      Navigator.pop(ctx);
-                    },
-                  )),
-            ],
-          ),
+    Widget buildMenuContent(BuildContext ctx) => _filterChoices(
+          ctx,
+          title: 'Inventario',
+          current: _stockFilter,
+          labels: {
+            for (final filter in StockFilter.values) filter: filter.label
+          },
+          choose: (value) => setState(() {
+            _stockFilter = value;
+            _applyFilters();
+          }),
         );
 
     if (isDesktop) {
@@ -2548,54 +2455,14 @@ class _ProductListPageState extends State<ProductListPage> {
     final isDesktop =
         ResponsiveViewport.widthOf(context) >= ResponsiveViewport.desktopMin;
 
-    Widget buildMenuContent(BuildContext ctx) => Container(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: const Text('Solo activos'),
-                leading: Radio<bool>(
-                  value: false,
-                  groupValue: _showInactive,
-                  onChanged: (_) {
-                    setState(() {
-                      _showInactive = false;
-                      _applyFilters();
-                    });
-                    Navigator.pop(ctx);
-                  },
-                ),
-                onTap: () {
-                  setState(() {
-                    _showInactive = false;
-                    _applyFilters();
-                  });
-                  Navigator.pop(ctx);
-                },
-              ),
-              ListTile(
-                title: const Text('Incluir inactivos'),
-                leading: Radio<bool>(
-                  value: true,
-                  groupValue: _showInactive,
-                  onChanged: (_) {
-                    setState(() {
-                      _showInactive = true;
-                      _applyFilters();
-                    });
-                    Navigator.pop(ctx);
-                  },
-                ),
-                onTap: () {
-                  setState(() {
-                    _showInactive = true;
-                    _applyFilters();
-                  });
-                  Navigator.pop(ctx);
-                },
-              ),
-            ],
-          ),
+    Widget buildMenuContent(BuildContext ctx) => _filterChoices(
+          ctx,
+          current: _showInactive,
+          labels: const {false: 'Solo activos', true: 'Incluir inactivos'},
+          choose: (value) => setState(() {
+            _showInactive = value;
+            _applyFilters();
+          }),
         );
 
     if (isDesktop) {
@@ -2650,22 +2517,16 @@ class _ProductListPageState extends State<ProductListPage> {
 
   // Compact inline stats - minimal height
   Widget _buildSlimStatsBar(ThemeData theme) {
-    if (_filteredProducts.isEmpty) return const SizedBox.shrink();
+    if (_total == 0) return const SizedBox.shrink();
 
     if (_isServicesScope) {
-      final published = _filteredProducts.where((p) => p.isPublished).length;
-      final missingProfile = _filteredProducts.where((p) {
-        final productId = p.id;
-        return productId == null ||
-            productId.isEmpty ||
-            !_serviceStructuredProfileMappedProductIds.contains(productId);
-      }).length;
-
+      final published = _pager.current!.published;
+      final missingProfile = _pager.current!.missingProfile;
       return _buildStatsSurface(
         theme,
         [
           _buildCompactStat(theme, Icons.design_services_outlined, 'Servicios:',
-              '${_filteredProducts.length}', theme.colorScheme.primary),
+              '$_total', theme.colorScheme.primary),
           _buildCompactStat(theme, Icons.language_outlined, 'Publicados:',
               '$published', theme.colorScheme.secondary),
           _buildCompactStat(theme, Icons.schema_outlined, 'Sin perfil:',
@@ -2674,11 +2535,7 @@ class _ProductListPageState extends State<ProductListPage> {
       );
     }
 
-    final summary = summarizePhysicalInventory(
-      visibleProducts: _filteredProducts,
-      allProducts: _products,
-    );
-
+    final summary = _pager.current!;
     return _buildStatsSurface(
       theme,
       [
@@ -2689,13 +2546,9 @@ class _ProductListPageState extends State<ProductListPage> {
             ChileanUtils.formatCurrency(summary.inventoryCost),
             theme.colorScheme.primary),
         _buildCompactStat(theme, Icons.warning_amber_rounded, 'Bajo stock:',
-            '${summary.lowStockCount}', const Color(0xFFE67E22)),
-        _buildCompactStat(
-            theme,
-            Icons.remove_shopping_cart_outlined,
-            'Sin stock:',
-            '${summary.outOfStockCount}',
-            const Color(0xFFE74C3C)),
+            '${summary.lowStock}', const Color(0xFFE67E22)),
+        _buildCompactStat(theme, Icons.remove_shopping_cart_outlined,
+            'Sin stock:', '${summary.outOfStock}', const Color(0xFFE74C3C)),
       ],
     );
   }
@@ -3547,17 +3400,37 @@ class _ProductListPageState extends State<ProductListPage> {
     });
   }
 
+  // A jump in a variable-height list can lay out and discard hundreds of
+  // rows in one frame. Only the children still mounted at the destination
+  // should request data. Returning from the editor first restores the offset.
+  Widget _continuousItem(int index, ThemeData theme, {required bool card}) {
+    final ticket = _pager.generation;
+    return Builder(builder: (rowContext) {
+      if (_savedScrollOffset == null && !_pager.pending) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (rowContext.mounted &&
+              _listVisible &&
+              ticket == _pager.generation) {
+            _pager.visit(index);
+          }
+        });
+      }
+      final product = _pager.row(index);
+      if (product == null) return const SizedBox(height: 104);
+      return card
+          ? _buildProductCard(product, theme)
+          : _buildMobileProductRow(product, theme);
+    });
+  }
+
   /// Mobile-optimized compact list view with proper rows
   Widget _buildMobileListView(ThemeData theme) {
     return ListView.builder(
       key: const PageStorageKey<String>('inventory-compact-product-list'),
       controller: _tableScrollController,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      itemCount: _filteredProducts.length,
-      itemBuilder: (context, index) {
-        final product = _filteredProducts[index];
-        return _buildMobileProductRow(product, theme);
-      },
+      itemCount: _total,
+      itemBuilder: (_, index) => _continuousItem(index, theme, card: false),
     );
   }
 
@@ -3628,6 +3501,7 @@ class _ProductListPageState extends State<ProductListPage> {
 
   Widget _buildCardGridView(ThemeData theme) {
     return GridView.builder(
+      controller: _tableScrollController,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 280,
@@ -3635,10 +3509,8 @@ class _ProductListPageState extends State<ProductListPage> {
         crossAxisSpacing: 20,
         mainAxisSpacing: 20,
       ),
-      itemCount: _filteredProducts.length,
-      itemBuilder: (context, index) {
-        return _buildProductCard(_filteredProducts[index], theme);
-      },
+      itemCount: _total,
+      itemBuilder: (_, index) => _continuousItem(index, theme, card: true),
     );
   }
 
@@ -3656,20 +3528,15 @@ class _ProductListPageState extends State<ProductListPage> {
           SizedBox(
             width: 40,
             child: Checkbox(
-              value: _filteredProducts.isNotEmpty &&
-                  _selectedProductIds.length == _filteredProducts.length,
+              value: _total > 0 &&
+                  _selectedProductIds.length >= _total &&
+                  _paginatedProducts
+                      .every((p) => _selectedProductIds.contains(p.id)) &&
+                  (_total == _paginatedProducts.length ||
+                      _markedIds?.length == _total &&
+                          _selectedProductIds.containsAll(_markedIds!)),
               tristate: true,
-              onChanged: (bool? value) {
-                setState(() {
-                  if (value == true) {
-                    _selectedProductIds.addAll(_filteredProducts
-                        .where((p) => p.id != null)
-                        .map((p) => p.id!));
-                  } else {
-                    _selectedProductIds.clear();
-                  }
-                });
-              },
+              onChanged: _markAll,
             ),
           ),
           _buildHeaderCell(
@@ -3804,6 +3671,7 @@ class _ProductListPageState extends State<ProductListPage> {
           onTap: () {
             setState(() {
               _selectedProduct = isSelected ? null : product;
+              if (!isSelected) _rememberSet(product);
               if (isProductSet && product.id != null) {
                 if (_expandedSets.contains(product.id!)) {
                   _expandedSets.remove(product.id!);
@@ -4183,7 +4051,7 @@ class _ProductListPageState extends State<ProductListPage> {
   }
 
   Widget _buildComponentsList(Product product, ThemeData theme) {
-    final components = _products
+    final components = _components
         .where((p) => p.parentSetId == product.id)
         .toList()
       ..sort((a, b) =>
@@ -4632,7 +4500,7 @@ class _ProductListPageState extends State<ProductListPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            '${_paginatedProducts.length} de ${_filteredProducts.length} resultados',
+            '${_paginatedProducts.length} de $_total resultados',
             style: theme.textTheme.bodySmall,
           ),
           Row(
@@ -4640,7 +4508,7 @@ class _ProductListPageState extends State<ProductListPage> {
               IconButton(
                 icon: const Icon(Icons.chevron_left),
                 onPressed: _currentPage > 1
-                    ? () => setState(() => _currentPage--)
+                    ? () => _pager.request(_query, _currentPage - 1)
                     : null,
               ),
               Text(
@@ -4650,7 +4518,7 @@ class _ProductListPageState extends State<ProductListPage> {
               IconButton(
                 icon: const Icon(Icons.chevron_right),
                 onPressed: _currentPage < _totalPages
-                    ? () => setState(() => _currentPage++)
+                    ? () => _pager.request(_query, _currentPage + 1)
                     : null,
               ),
             ],
@@ -4913,7 +4781,7 @@ class _ProductListPageState extends State<ProductListPage> {
       isServicesScope: _isServicesScope,
       effectiveStock: _effectiveInventoryQty(product),
       setAvailability: product.isSet ? _setAvailability(product) : null,
-      quantityInSetByComponentId: _quantityInSetByComponentId,
+      quantityInSetByComponentId: _detailQuantities,
       storeProductUri: storeProductUri,
       // Todo HTTP(S) se abre en el navegador del ERP, nunca en el externo.
       onOpenUri: (uri) => _openInErpBrowser(uri, title: 'Tienda web'),
@@ -5025,18 +4893,6 @@ class _ProductListPageState extends State<ProductListPage> {
     }
   }
 
-  /// Tras recargar la lista, la selección sigue apuntando a la fila nueva.
-  void _refreshSelectedProduct(List<Product> products) {
-    final selectedId = _selectedProduct?.id;
-    if (selectedId == null) return;
-    for (final product in products) {
-      if (product.id == selectedId) {
-        _selectedProduct = product;
-        return;
-      }
-    }
-  }
-
   /// La lista trae una proyección corta; el panel de detalle necesita la fila
   /// completa (especificaciones, etiquetas, atributos, imágenes adicionales).
   /// Se pide una vez por producto y se conserva hasta la siguiente recarga
@@ -5047,16 +4903,44 @@ class _ProductListPageState extends State<ProductListPage> {
     if (_fullProductById.containsKey(id) || _fullProductLoading.contains(id)) {
       return;
     }
+    final revision = _detailRevision;
     setState(() => _fullProductLoading.add(id));
     try {
       final full = await _inventoryService.getProductById(id);
-      if (!mounted) return;
+      if (!mounted || revision != _detailRevision) return;
+      if (full != null && full.tenantId != product.tenantId) {
+        throw const AuthorityScopeChangedException();
+      }
+      // A stock change can move the open set outside the current filter.
+      // Keep the pane and its component quantities live without fetching
+      // the intervening pages or replacing the list with the detail.
+      CatalogPage? separate;
+      if (_listVisible &&
+          full != null &&
+          full.isSet &&
+          _selectedProduct?.id == id &&
+          !_pager.rows.any((p) => p.id == id)) {
+        separate = await _fetchPage(
+            CatalogQuery(
+              ids: [id],
+              includeInactive: true,
+              services: full.isService,
+            ),
+            1);
+        if (!mounted || revision != _detailRevision) return;
+      }
       setState(() {
         if (full != null) _fullProductById[id] = full;
+        if (_selectedProduct?.id == id && !_pager.rows.any((p) => p.id == id)) {
+          _selectedProduct = full;
+          if (full != null) _rememberSet(full, separate: separate);
+        }
         _fullProductLoading.remove(id);
       });
+    } on AuthorityScopeChangedException catch (error) {
+      if (mounted && revision == _detailRevision) _failed(error);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || revision != _detailRevision) return;
       // Sin la fila completa el panel muestra lo que la lista ya trae.
       setState(() => _fullProductLoading.remove(id));
     }
@@ -5186,10 +5070,8 @@ class _ProductListPageState extends State<ProductListPage> {
                                   setModalState(() =>
                                       _filterMissingServiceStructuredProfile =
                                           val);
-                                  unawaited(
-                                    _setMissingServiceStructuredProfileFilter(
-                                        val),
-                                  );
+                                  _setMissingServiceStructuredProfileFilter(
+                                      val);
                                 },
                               ),
                             ],
@@ -5218,6 +5100,7 @@ class _ProductListPageState extends State<ProductListPage> {
                                   borderRadius: BorderRadius.circular(8),
                                   constraints: BoxConstraints(
                                     minWidth: (constraints.maxWidth - 6) / 4,
+                                    maxWidth: (constraints.maxWidth - 6) / 4,
                                     minHeight: 40,
                                   ),
                                   children: const [
@@ -5282,8 +5165,11 @@ class _ProductListPageState extends State<ProductListPage> {
                         width: double.infinity,
                         child: FilledButton(
                           onPressed: () => Navigator.pop(context),
-                          child: Text(
-                              'Ver ${_filteredProducts.length} $_catalogPlural'),
+                          child: ValueListenableBuilder<int>(
+                            valueListenable: _sheetTotal,
+                            builder: (_, total, __) =>
+                                Text('Ver $total $_catalogPlural'),
+                          ),
                         ),
                       ),
                     ),
