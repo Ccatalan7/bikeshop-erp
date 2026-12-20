@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "bank-phone-count-keeps-apart",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/pages/bank_reconciliation_page.dart",
+      "sha256": "78bcd22c663809f2b18d6aafb907ada475b7c4012c3e4764cb31b279be280a10"
+    }
+  ]
+}

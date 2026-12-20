@@ -555,7 +555,10 @@ the Edge Function `bank-autopilot` runs the same ones compiled to JavaScript
 `test/unit/bank_engine_test.dart` fails on the manifest). Two traps: a shift of
 32 bits or more is zero in JavaScript and stalled the assignment loop, so costs
 stay inside the exact integer range; and the function may use two seconds of
-processor, so it looks at the open rows of the last 120 days.
+processor, so it looks at the open rows of the last 120 days. The open ones of
+the 57 days before still come along, held: they are not closed or asked, they
+only compete. Without them, the younger of two equal amounts became the only one
+possible on its last day and took the other's sale (`20261220163000`).
 
 **What closes by itself.** Never a mistake is worth more than closing more.
 
@@ -626,11 +629,15 @@ again and compare the ordered fingerprints without writing;
 statements came out equal.
 
 **How it was proven**, and how to prove a change of the criterion. The exam
-replays every decided movement knowing only what was registered at each moment,
-and compares with what a person decided: no wrong closing over fourteen months.
-Two harder ones find what that one cannot: hide the true operation of each
-movement and see that no other takes its place, and drop 20 to 60 % of the
-operations at random. The first version passed the replay and failed both. The
+(`tool/bank_engine/exam.dart`, with its facts in `exam_facts.sql`) replays every
+decided movement knowing only what was registered at each moment, and compares
+with what a person decided: no wrong closing over fourteen months. Two harder
+ones find what that one cannot: hide the true operation of each movement and see
+that no other takes its place, and drop 20 to 60 % of the operations at random.
+The first version passed the replay and failed both. All three run in a couple of
+minutes; the facts are the real books and stay in a private folder. Read every
+`different` one until its cause is known: two that had been taken for granted
+were the edge of the 120 days. The
 last step is production inside `begin … rollback`: reopen the rows of some weeks,
 let the engine close them, and the balance of every account may differ only by
 what stayed open.

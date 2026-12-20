@@ -254,6 +254,14 @@ final _scenarios = <String, Json>{
       second: {..._second, 'booking_date': '2026-05-15'},
       candidates: [_payment]),
   'sameDay': _facts(second: _second, candidates: [_payment]),
+  // The server hands over the open movements older than its window as held.
+  'rivalPastTheWindow': _facts(second: {
+    ..._second,
+    'booking_date': '2026-04-27',
+    'held_by_person': true,
+  }, candidates: [
+    _payment
+  ]),
   'supplier': _facts(catalog: {
     'parties': [
       {
@@ -682,6 +690,17 @@ void main() {
     expect(out['questions'], hasLength(2));
     expect(_result('severalPossible')['questions'].single['options'],
         hasLength(2));
+  });
+  test('A rival older than the window is never closed, asked or forgotten', () {
+    final out = _result('rivalPastTheWindow');
+    expect(out['decisions'], isEmpty);
+    expect(out['questions'].single['row_id'], 'row');
+    expect(out['questions'].single['reason'], 'twinMovements');
+    final sql = File('supabase/migrations/'
+            '20261220163000_a_rival_past_the_window_still_counts.sql')
+        .readAsStringSync();
+    // 45: the catalog's first day before the window.
+    expect(sql, contains('v_start-45-${BankAutopilot.twinDays} and today'));
   });
   test('Questions carry complete actions and only Siempre teaches', () {
     Json question(String name) => _result(name)['questions'].single as Json;
