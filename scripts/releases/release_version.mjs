@@ -43,6 +43,10 @@ export function planReleaseVersion({ currentVersion, publications, headCommit, d
   return { version: `${major}.${minor}.${patch + 1}`, retry: false, changed: true };
 }
 
+function sha256(text) {
+  return createHash("sha256").update(text).digest("hex");
+}
+
 function command(repoDir, bin, args) {
   return execFileSync(bin, args, { cwd: repoDir, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }).trim();
 }
@@ -101,7 +105,8 @@ export async function prepareReleaseVersion({ repoDir = process.cwd(), desktop =
   if (write && plan.changed) {
     const next = content.slice(0, match.index) + `version: ${plan.version}${match[2] ?? "+1"}` + content.slice(match.index + match[0].length);
     // The automatic version change is metadata, not an invented user benefit.
-    const directory = path.join(repoDir, "docs/releases/changes");
+    const changes = "docs/releases/changes";
+    const directory = path.join(repoDir, changes);
     await mkdir(directory, { recursive: true });
     const recordPath = path.join(directory, `version-${plan.version}.json`);
     try {
@@ -110,11 +115,23 @@ export async function prepareReleaseVersion({ repoDir = process.cwd(), desktop =
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
+    // An unpublished record that cites pubspec.yaml reviewed everything but the
+    // line changed here: left alone its hash goes stale and the preparation
+    // stops (2026-12-12 and 2026-12-20). Only the hash of the exact content
+    // being replaced moves forward; any other one still needs a person.
+    const unpublished = [["diff", "--name-only", "--diff-filter=A", notesBase], ["ls-files", "--others", "--exclude-standard"]]
+      .flatMap((args) => command(repoDir, "git", [...args, "--", changes]).split("\n")).filter(Boolean);
+    for (const name of unpublished) {
+      const citing = path.join(repoDir, name);
+      const text = await readFile(citing, "utf8");
+      const cited = JSON.parse(text).evidence?.find((item) => item.path === "pubspec.yaml");
+      if (cited?.sha256 === sha256(content)) await writeFile(citing, text.replace(cited.sha256, sha256(next)));
+    }
     await writeFile(recordPath, JSON.stringify({
       schema_version: 1, id: `version-${plan.version.replaceAll(".", "-")}`, source: "ai", scope: "internal",
       platforms: ["macos", "windows", "android", "web", "ios"], module: "general",
       title: "", summary: "", items: [],
-      evidence: [{ path: "pubspec.yaml", sha256: createHash("sha256").update(next).digest("hex") }],
+      evidence: [{ path: "pubspec.yaml", sha256: sha256(next) }],
     }, null, 2) + "\n", { flag: "wx" });
     await writeFile(file, next);
   }

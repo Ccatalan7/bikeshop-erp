@@ -3138,6 +3138,18 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
   se escriben. Ahora de ésas sólo mira la identidad. En producción, con `rollback`: crear
   3,8 s, consultar 2,1 s, y los informes de las 41 tablas son iguales a los del motor
   anterior. Un respaldo de antes se lee como siempre.
+- 2026-12-20 · **Dos suites a la vez botaron el Mac, y la falla llegó a `main` (R-155).** La
+  regla mandaba correr la suite completa en el Mac antes de preparar, y cada sesión la
+  seguía sin saber de la otra. Con 16 GB, dos suites, la app de prueba, Colima, Gradle y
+  cinco servidores de desarrollo olvidados llevaron el intercambio a 21 GB y el disco a
+  110 MB. La corrida murió, se empujó sin su resultado y una línea frenó en `main` la web,
+  la tienda, Mac y Windows.
+  → `gate_candidate.sh` prueba el commit en GitHub antes de mover `main`: 7 minutos contra
+  12 y sin cargar el equipo. El servidor local de la tienda se cierra solo a las 8 horas.
+  La idea de una etiqueta que no despliega es de GPT. Se descartó un turno entre sesiones:
+  sólo sirve si todos los proyectos lo respetan, y sin suites locales casi no hay qué
+  turnar. De paso, la preparación refresca sola la huella de `pubspec.yaml` en un registro
+  sin publicar, que la había detenido dos veces.
 - 2026-12-20 · **Un texto más largo dejaba al asistente sin la lectura entera (R-154).**
   El asistente acepta 512 bytes por campo. El detalle de una necesidad sumó la
   medida que manda y las fichas, llegó a 865 y cada pregunta puntual de compras

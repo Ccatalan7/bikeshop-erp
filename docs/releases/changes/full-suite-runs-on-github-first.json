@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "full-suite-runs-on-github-first",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/full_suite_receipt.sh",
+      "sha256": "3d2cecb6d602ada33bf0e805d0e260e4958f944b416cc3814d8fedf14a0df603"
+    },
+    {
+      "path": "scripts/releases/full_suite_receipt.test.mjs",
+      "sha256": "8556e487c669153fd2ca0a404739ada614df42c9703d13adedeb406f86a996a0"
+    },
+    {
+      "path": "scripts/releases/gate_candidate.sh",
+      "sha256": "fcdf38ab655adf1e485a8d7171c66df1d17f8515874184286c8e66d59e9a3256"
+    },
+    {
+      "path": "scripts/releases/gate_candidate.test.mjs",
+      "sha256": "c37ac2b625123a4311f04fa1cf8277f1bb0d1a025936843bd9927e90b48b4e08"
+    },
+    {
+      "path": "scripts/releases/release_version.mjs",
+      "sha256": "1e2e4d12596cb6744ae756028d5a280e68ba1822d114967bfc8efc139567c592"
+    },
+    {
+      "path": "scripts/releases/release_version.test.mjs",
+      "sha256": "8b25d5d614fb3be0132608fa6ea136563a341a24cef3f621dcbdc746367cfb2f"
+    },
+    {
+      "path": "scripts/run_flutter_test_gate.sh",
+      "sha256": "f8c29c33c5b6f1347fb2ec598178df5a734136bc44964b306b71590bd6b6fe6a"
+    },
+    {
+      "path": "services/storefront_html/run_local.sh",
+      "sha256": "8e0615fcd3622ec6939b383b66f73fb4fd30c50409cbbee777b9c00c05aa1945"
+    }
+  ]
+}

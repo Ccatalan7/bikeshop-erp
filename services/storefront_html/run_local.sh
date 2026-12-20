@@ -13,5 +13,11 @@ fi
 KEY="${SUPABASE_PUBLISHABLE_KEY:-$(security find-generic-password -w -s 'Vinabike ERP Supabase publishable key' -a supabase)}"
 cd "$REPO/services/storefront_html"
 "$DART" pub get --offline >/dev/null 2>&1 || "$DART" pub get >/dev/null
+# It ends by itself after a working day. On 2026-12-20 five of these were still
+# alive, the oldest nine days old and 550 MB each, when the Mac ran out of
+# memory. The alarm survives exec, so no second process waits beside it.
 SUPABASE_PUBLISHABLE_KEY="$KEY" STOREFRONT_ASSETS_DIR="$REPO" PORT="${PORT:-4325}" \
-  exec "$DART" run bin/server.dart
+  exec python3 -c 'import os, signal, sys
+signal.alarm(int(sys.argv[1]))
+os.execv(sys.argv[2], sys.argv[2:])' \
+  "${STOREFRONT_LOCAL_SECONDS:-28800}" "$DART" run bin/server.dart

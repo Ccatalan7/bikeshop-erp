@@ -581,11 +581,31 @@ ya estaba subida sin publicar, la preparación no deja commit nuevo
 («Everything up-to-date») y nada rearma la tienda: hay que despachar su
 publicación.
 
-Antes de preparar se corre la suite completa en local, no sólo las pruebas de
-lo tocado: `FLUTTER_TEST_SHARD_INDEX=0 FLUTTER_TEST_SHARD_TOTAL=1 bash
-scripts/run_flutter_test_gate.sh .fvm/flutter_sdk/bin/flutter` (~12 min en el
-Mac). El 2026-10-14 la 1.0.36 cayó en el gate por un contrato que las pruebas
-puntuales no incluían (`public_tenant_directory_client_contract_test`: sólo
+**Antes de preparar, la suite completa corre en GitHub (2026-12-20).** Con el
+trabajo en un commit y antes de empujar `main`:
+
+```bash
+bash scripts/releases/gate_candidate.sh
+```
+
+Prueba ese commit exacto con una etiqueta temporal, que no despliega nada, y
+nombra la prueba que falla. Son unos 7 minutos contra 12 en el Mac, y
+`prepare_erp_update.sh` acepta el resultado. Corrige «se corre en local».
+
+- Ese día dos sesiones corrieron la suya a la vez en el Mac, con la app de
+  prueba, Colima y Gradle abiertos. El intercambio llegó a 21 GB, el disco quedó
+  en 110 MB, la corrida murió con «No space left on device» y hubo que reiniciar.
+- Sin ese resultado se empujó igual a `main`. Una comparación de texto hecha a
+  mano (`row_search_contract_test`) frenó la web, la tienda, Mac y Windows:
+  unos 40 minutos.
+- En el Mac van las pruebas de lo tocado y las que leen el código entero, que
+  caen por un cambio que no las nombra. Son 29 archivos y menos de un minuto:
+  `grep -rlE "Directory\('(lib|\.)" test --include='*_test.dart' | xargs .fvm/flutter_sdk/bin/flutter test --no-pub`.
+- La suite completa en el Mac queda para cuando GitHub no esté, sin nadie más
+  compilando: `bash scripts/run_flutter_test_gate.sh .fvm/flutter_sdk/bin/flutter`.
+
+Las pruebas de lo tocado no bastan. El 2026-10-14 la 1.0.36 cayó en el gate por
+un contrato que las pruebas puntuales no incluían (`public_tenant_directory_client_contract_test`: sólo
 seis archivos pueden leer `tenants`, y el inicio de Sitio web había empezado a
 leerlo); macOS, Android, la web del ERP y la tienda se negaron a publicar y la
 ronda perdida costó ~35 min.
@@ -843,6 +863,12 @@ nada: el `pubspec.yaml` ya subido queda en el árbol, se pone su huella en el
 registro y se vuelve a correr la preparación, que conserva la versión (un
 reintento del mismo commit no la sube otra vez). Costó una corrida de unos dos
 minutos.
+
+Volvió a pasar el 2026-12-20 con la 1.0.145. **Desde ese día la preparación pone
+sola esa huella** (`release_version.mjs`), si el registro todavía no sale en una
+versión y su huella era exactamente la del `pubspec.yaml` que reemplaza. Repetir
+una preparación rechazada tampoco pide la suite otra vez: el comprobante no
+cuenta la versión ni los registros que ella misma escribió.
 
 **No hace falta citarlo (2026-12-13).** La preparación escribe el registro
 de la versión (`version-<x>.json`), que cita `pubspec.yaml` con su huella ya

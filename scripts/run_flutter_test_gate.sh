@@ -104,6 +104,9 @@ on_cancel() {
 trap on_cancel INT TERM
 
 printf '\n[flutter-test-gate] Corriendo %s de pruebas Flutter\n' "$shard_label"
+if [[ -z "${GITHUB_ACTIONS:-}" && -z "$shard_total" ]]; then
+  echo '[flutter-test-gate] En GitHub tarda menos y no carga este equipo: bash scripts/releases/gate_candidate.sh'
+fi
 
 set +e
 "$flutter_bin" test --machine "${shard_files[@]+"${shard_files[@]}"}" >"$test_log" 2>&1 &

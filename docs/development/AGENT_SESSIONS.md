@@ -157,6 +157,16 @@ El árbol, el índice y `main` local son compartidos:
   supabase_migrations.schema_migrations` antes de elegirlo y otra vez justo antes
   de aplicar. De paso: cada migración ajena obliga a rehacer la copia con la forma
   de producción, unos diez minutos.
+- **El Mac es uno solo: 16 GB para todas las sesiones y todos los proyectos**
+  (2026-12-20). La suite completa va en GitHub (`gate_candidate.sh`, en
+  `RELEASES.md`). Antes de compilar o de correr algo largo se mira quién más
+  está en eso, también de otro proyecto: `pgrep -fl
+  'frontend_server|xcodebuild|GradleDaemon'` y `memory_pressure | tail -1`. Ese
+  día se juntaron dos suites con la app de prueba abierta y hubo que reiniciar.
+- **Lo que queda corriendo se cierra al terminar.** Esa noche había cinco
+  servidores de `services/storefront_html/run_local.sh`, de hasta nueve días y
+  550 MB cada uno. Ahora se cierran solos a las 8 horas
+  (`STOREFRONT_LOCAL_SECONDS`).
 - **Nunca se matan procesos por patrón** (Flutter, Dart, navegador, preview).
   Se usa el dueño canónico de cada proceso y su identidad verificada.
 - **`dart format` sólo con los archivos que editaste** (2026-12-07). Sobre una

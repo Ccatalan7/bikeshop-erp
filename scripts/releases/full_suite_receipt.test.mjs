@@ -101,6 +101,14 @@ test("vale la que ya pasó en GitHub, sólo con el árbol limpio", async (t) => 
   assert.equal(receipt("--check").status, 1);
 });
 
+test("repetir una preparación rechazada no pide la suite otra vez", async (t) => {
+  const { root, write, receipt } = await repository(t, { gate: "1" });
+  await write("pubspec.yaml", "version: 1.0.1\n");
+  await mkdir(path.join(root, "docs/releases/changes"), { recursive: true });
+  await write("docs/releases/changes/version-1.0.1.json", "{}\n");
+  assert.equal(receipt("--check").status, 0);
+});
+
 test("se puede seguir diciendo por qué", async (t) => {
   const { receipt } = await repository(t);
   const result = receipt("--check", {

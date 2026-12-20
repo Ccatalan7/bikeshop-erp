@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -62,6 +62,35 @@ test("preparation writes the next source version and bound metadata once; a retr
   const before = await readFile(recordPath, "utf8");
   assert.equal((await prepareReleaseVersion(options)).changed, false);
   assert.equal(await readFile(recordPath, "utf8"), before);
+});
+
+test("an unpublished record that cites pubspec.yaml follows the version line, and only that", async (t) => {
+  const repoDir = await mkdtemp(path.join(os.tmpdir(), "release-version-evidence-"));
+  t.after(() => rm(repoDir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: repoDir, encoding: "utf8" }).trim();
+  const hash = (text) => createHash("sha256").update(text).digest("hex");
+  const directory = path.join(repoDir, "docs/releases/changes");
+  const cite = (name, sha256) => writeFile(path.join(directory, name),
+    JSON.stringify({ evidence: [{ path: "lib/a.dart", sha256: hash("a") }, { path: "pubspec.yaml", sha256 }] }, null, 2) + "\n");
+  const cited = async (name) => JSON.parse(await readFile(path.join(directory, name), "utf8")).evidence[1].sha256;
+  const pubspec = "name: fixture\nversion: 1.0.3+61\n";
+  git("init", "-q"); git("config", "user.name", "Release test"); git("config", "user.email", "release-test@example.invalid");
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(repoDir, "pubspec.yaml"), pubspec);
+  await cite("version-1.0.3.json", hash(pubspec));
+  git("add", "-A"); git("commit", "-qm", "Published source"); const published = git("rev-parse", "HEAD");
+  await cite("new-asset.json", hash(pubspec));
+  await cite("unreviewed.json", hash("other content"));
+  git("add", "-A"); git("commit", "-qm", "New source");
+  await cite("not-committed.json", hash(pubspec));
+  await prepareReleaseVersion({ repoDir, write: true, readDesktopPublication: async () => ({ version: "1.0.3", commit: published }),
+    readAndroidPublication: async () => ({ version_name: "1.0.3", build_number: 78, commit: published }) });
+  const advanced = hash(await readFile(path.join(repoDir, "pubspec.yaml"), "utf8"));
+  assert.notEqual(advanced, hash(pubspec));
+  assert.equal(await cited("new-asset.json"), advanced);
+  assert.equal(await cited("not-committed.json"), advanced);
+  assert.equal(await cited("version-1.0.3.json"), hash(pubspec), "a published record never changes");
+  assert.equal(await cited("unreviewed.json"), hash("other content"), "a hash of other content still needs a person");
 });
 
 test("a named branch reads the plan from a detached worktree and never writes", async (t) => {
