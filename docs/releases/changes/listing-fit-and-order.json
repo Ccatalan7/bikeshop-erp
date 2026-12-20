@@ -10,10 +10,10 @@
     "ios"
   ],
   "module": "purchases",
-  "title": "La variante antes de comprar",
-  "summary": "El navegador del taller compara la opción seleccionada en AliExpress con las medidas de la necesidad. Si falta un dato puedes revisarlo antes de agregarla.",
+  "title": "Buscar la pieza justa y revisar la variante antes de comprar",
+  "summary": "La búsqueda en AliExpress parte con la pieza y la medida que hace falta, no con la familia. El navegador del taller compara la opción elegida con esas medidas y muestra, dato por dato, qué calza y qué falta saber.",
   "items": [
-    "En AliExpress ves qué calza y qué falta confirmar. Al importar «Compras del día», las variantes pagadas que se identifican salen del carro."
+    "«Buscar en AliExpress» propone las palabras en inglés. En el aviso, «Calza» o «No calza» abre la comparación con su cita. Lo ya pagado sale del carro."
   ],
   "evidence": [
     {
@@ -26,11 +26,11 @@
     },
     {
       "path": "lib/shared/services/ali_listing_advisor.dart",
-      "sha256": "921a7d82c6ac9400846156626b9c834425070991dc1f5030faaa961ce0579b1c"
+      "sha256": "c4d0adc0089371fe353546af3a05025d1356256c9e80ed5fa4f48867543c581d"
     },
     {
       "path": "lib/shared/services/ali_listing_evidence.dart",
-      "sha256": "4bdbb4113b3db745cc4678ec24cdb6a09a9736061a50ba18845aa97131e85dc4"
+      "sha256": "d5aff18bad46e267897592f3f45f42abb74e529c0e371e4ca55494abfa00bde0"
     },
     {
       "path": "lib/shared/services/aliexpress_daily_invoice_service.dart",
@@ -50,7 +50,7 @@
     },
     {
       "path": "lib/shared/widgets/ali_listing_bar.dart",
-      "sha256": "4e474887920b55d3dc264cebca7d0b5ec1ca34f301ce3495c218c322b85f361d"
+      "sha256": "13d661a27c8b308be3a6c30cb96b3f4c226146551af5474c0447316855b2b307"
     },
     {
       "path": "lib/shared/widgets/ali_listing_bridge.dart",
@@ -67,6 +67,18 @@
     {
       "path": "pubspec.yaml",
       "sha256": "80e4c04fac635c5d3844cb81a9d79a3980883cea4d25c207cce10821c8545f1a"
+    },
+    {
+      "path": "lib/shared/widgets/ali_listing_details.dart",
+      "sha256": "5ec16bbc6473b5f4a9cc036b87dec4e9a5ad977cca585c5a7f1e122ac743cee0"
+    },
+    {
+      "path": "test/widget/ali_listing_bar_test.dart",
+      "sha256": "4cd18e024a28632ddb059685663cf2e9cb3655cd7e1f3a98b2bfc1741f89582a"
+    },
+    {
+      "path": "test/unit/ali_listing_advisor_test.dart",
+      "sha256": "0cd8315d28283eec652d012a7e56e2f1623956fcf8e1579b7f588355554d6bcc"
     }
   ]
 }

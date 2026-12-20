@@ -283,6 +283,7 @@ const List<MenuSubItem> _purchasesMenuItems = [
     icon: Icons.fact_check_outlined,
     title: 'Lo que no puede faltar',
     route: '/purchases/needs',
+    opens: ['/purchases/cart'],
   ),
   MenuSubItem(
     icon: Icons.auto_awesome_outlined,

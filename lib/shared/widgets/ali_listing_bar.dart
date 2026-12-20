@@ -13,6 +13,8 @@ import '../services/ali_listing_advisor.dart';
 import '../services/aliexpress_listing.dart';
 import '../themes/vinabike_theme_roles.dart';
 import '../utils/row_search.dart';
+import 'ali_listing_details.dart';
+import 'vb_button.dart';
 import 'vb_overlay_surfaces.dart';
 
 /// La página del vendedor no recibe el taller, las cantidades ni las decisiones.
@@ -185,7 +187,7 @@ class _AliListingBarState extends State<AliListingBar> {
           ];
     final selected = await showVbSurface<String>(
       anchorContext: anchor,
-      title: supplier ? 'Proveedor' : 'Qué necesitas',
+      title: supplier ? 'Proveedor' : 'Necesidad',
       builder: (_) => _ListingChoices(choices),
     );
     if (!mounted || selected == null) return;
@@ -279,92 +281,11 @@ class _AliListingBarState extends State<AliListingBar> {
     }
   }
 
-  Future<void> _details(BuildContext anchor) async {
-    final line = _page.toLine();
-    final advice = _advice;
-    String citation(Map<String, dynamic> fact) {
-      final tag = fact['source']?.toString() ?? '';
-      final label = switch (tag) {
-        'variant' => 'Variante',
-        'title' => 'Título',
-        _ when tag.startsWith('photo:') => 'Foto ${tag.split(':').last}',
-        _ when tag.startsWith('property:') =>
-          'Propiedad ${tag.split(':').last}',
-        _ => 'Sin leer',
-      };
-      return [label, if (fact['quote'] != null) '«${fact['quote']}»']
-          .join(' · ');
-    }
-
-    await showVbSurface<void>(
-        anchorContext: anchor,
-        title: advice?.label ?? 'Ficha',
-        builder: (context) {
-          final theme = Theme.of(context);
-          return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_page.title, style: theme.textTheme.titleSmall),
-                if (_page.variant.isNotEmpty) Text(_page.variant),
-                if (_photos.isNotEmpty)
-                  Wrap(spacing: 8, children: [
-                    for (final (index, photo) in _photos.indexed)
-                      Image.memory(photo,
-                          width: 84,
-                          height: 84,
-                          semanticLabel: 'Foto ${index + 1}',
-                          cacheWidth: 256,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink())
-                  ]),
-                if (advice != null) ...[
-                  const Divider(),
-                  Text(advice.reason, style: theme.textTheme.titleSmall),
-                  for (final choice in advice.choices) Text(choice.description),
-                  for (final fact in advice.facts)
-                    ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        leading: Icon(switch (fact['state']) {
-                          'match' => Icons.check_circle_outline,
-                          'conflict' => Icons.cancel_outlined,
-                          _ => Icons.help_outline
-                        }),
-                        title: Text(
-                            '${fact['label']} · ${fact['value'] ?? 'Sin leer'} ${fact['unit'] ?? ''}'),
-                        subtitle: Text([
-                          citation(fact),
-                          if (fact['brand_evidence']
-                              case final Map<String, dynamic> brand)
-                            'Marca · ${citation(brand)}',
-                        ].join('\n'))),
-                  if (advice.groupEvidence case final group?)
-                    Text("${group['label']} · ${citation(group)}"),
-                  if (advice.groupEvidence?['valve_quote']
-                      case final String quote)
-                    Text("Válvula · ${citation({
-                          'source': advice.groupEvidence!['valve_source'],
-                          'quote': quote
-                        })}"),
-                  if (advice.packEvidence case final pack?)
-                    Text('Paquete · ${citation(pack)}'),
-                  if (advice.needEvidence case final need?)
-                    Text('Necesidad · ${citation(need)}'),
-                ],
-                const Divider(),
-                Text([
-                  'Paquete ${_money(_page.price)}',
-                  'Envío ${_money(_page.shipping)}'
-                ].join(' · ')),
-                if (line['delivery'] != null) Text(line['delivery']),
-                Text([
-                  line['store'] ?? 'Tienda sin leer',
-                  if (line['rating'] != null) '★ ${line['rating']}',
-                  if (line['sold'] != null) line['sold']
-                ].join(' · ')),
-              ]);
-        });
-  }
+  Future<void> _details(BuildContext anchor) => showVbSurface<void>(
+      anchorContext: anchor,
+      title: _advice?.label ?? 'Ficha',
+      builder: (_) => AliListingDetails(
+          listing: _page, advice: _advice, photos: List.of(_photos)));
 
   String _money(num? amount) {
     if (amount == null || _page.currency == null) return '—';
@@ -458,7 +379,7 @@ class _AliListingBarState extends State<AliListingBar> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 4),
-                            child: Text('Buscas $requested',
+                            child: Text('En el carro · $requested',
                                 style: theme.textTheme.labelLarge?.copyWith(
                                     color: roles.warning.onContainer,
                                     fontWeight: FontWeight.w700)),
@@ -517,7 +438,7 @@ class _AliListingBarState extends State<AliListingBar> {
                   advice?.assortment == true
                       ? '1 juego por paquete'
                       : _pack == null
-                          ? '¿Cuántas por paquete?'
+                          ? 'Unidades por paquete'
                           : '$_pack por paquete',
                   Icons.inventory_2_outlined,
                   _saving || _reading || advice?.assortment == true
@@ -732,14 +653,19 @@ class _ListingChoicesState extends State<_ListingChoices> {
   @override
   Widget build(BuildContext context) =>
       Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(
-            decoration: const InputDecoration(
-                labelText: 'Buscar', prefixIcon: Icon(Icons.search)),
-            onChanged: (s) => setState(() => query = RowSearch(s))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          child: TextField(
+              decoration: const InputDecoration(
+                  labelText: 'Buscar', prefixIcon: Icon(Icons.search)),
+              onChanged: (s) => setState(() => query = RowSearch(s))),
+        ),
         for (final option in widget.options.where((o) => query.matches([o.$2])))
           ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14),
               title: Text(option.$2),
               onTap: () => Navigator.pop(context, option.$1)),
+        const SizedBox(height: 6),
       ]);
 }
 
@@ -753,18 +679,27 @@ class _PackEditor extends StatefulWidget {
 class _PackEditorState extends State<_PackEditor> {
   late int? _size = widget.size;
   @override
-  Widget build(BuildContext context) =>
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        TextFormField(
-            initialValue: _size?.toString(),
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Unidades'),
-            onChanged: (v) => setState(() => _size = int.tryParse(v.trim()))),
-        const SizedBox(height: 10),
-        FilledButton(
-            onPressed: _size != null && _size! > 0 && _size! <= 10000
-                ? () => Navigator.pop(context, _size)
-                : null,
-            child: const Text('Usar cantidad')),
-      ]);
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                  initialValue: _size?.toString(),
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Unidades'),
+                  onFieldSubmitted: (_) => _accept(),
+                  onChanged: (v) =>
+                      setState(() => _size = int.tryParse(v.trim()))),
+              const SizedBox(height: 8),
+              VbButton(label: 'Usar', onPressed: _valid ? _accept : null),
+            ]),
+      );
+
+  bool get _valid => _size != null && _size! > 0 && _size! <= 10000;
+  void _accept() {
+    if (_valid) Navigator.pop(context, _size);
+  }
 }

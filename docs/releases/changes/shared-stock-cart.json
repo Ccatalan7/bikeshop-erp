@@ -92,6 +92,18 @@
     {
       "path": "supabase/migrations/20261220142000_shared_stock_cart.sql",
       "sha256": "2388afbb1bdf121a29c9191bd794a140195c1b316a80ca000a111c4fa6736e26"
+    },
+    {
+      "path": "lib/shared/widgets/expandable_menu_item.dart",
+      "sha256": "16d4fe881bff739d9d192ccc2662827670e5e83965620a5336aa273ad39970f6"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "fc72774508e34a34d79211804fe04a5286ae1cb9109f7e5006f03aa990dd10cd"
+    },
+    {
+      "path": "test/widget/menu_marks_where_you_came_from_test.dart",
+      "sha256": "10f0e7505ecee67fc39babb913db44fa1a865d43eb60403e9190e07dbc507354"
     }
   ]
 }

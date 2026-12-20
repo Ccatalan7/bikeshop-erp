@@ -69,13 +69,14 @@ class ExpandableMenuItem extends StatelessWidget {
     }
 
     MenuSubItem? bestMatch;
+    var bestLength = -1;
     for (final subItem in subItems) {
-      final routePath = _routePath(subItem.route);
-      final prefix = '$routePath/';
-      if (locationPath.startsWith(prefix)) {
-        if (bestMatch == null ||
-            routePath.length > _routePath(bestMatch.route).length) {
+      for (final route in [subItem.route, ...subItem.opens]) {
+        final routePath = _routePath(route);
+        if (routePath.length > bestLength &&
+            locationPath.startsWith('$routePath/')) {
           bestMatch = subItem;
+          bestLength = routePath.length;
         }
       }
     }
@@ -460,10 +461,15 @@ class MenuSubItem {
   final String route;
   final bool isHeader; // For visual grouping
 
+  /// Pantallas sin entrada propia que se abren desde ésta: mientras se está en
+  /// ellas, el menú sigue marcando por dónde se entró.
+  final List<String> opens;
+
   const MenuSubItem({
     required this.icon,
     required this.title,
     required this.route,
     this.isHeader = false,
+    this.opens = const [],
   });
 }

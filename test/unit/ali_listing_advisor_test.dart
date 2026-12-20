@@ -566,6 +566,13 @@ void main() {
         }
       ]
     });
+    final need = StockNeed.fromMap({
+      'key': 'pastillas:a01s',
+      'label': 'Nombre del taller',
+      'family': 'Frenos',
+      'note': 'Interno',
+      'have': 4321
+    })!;
     for (final query in [
       'A01S brake pads',
       '180mm pads',
@@ -579,10 +586,144 @@ void main() {
         return {'query': query};
       });
       final text = await advisor.search(need: need, fit: fit);
-      expect(text, query.startsWith('A01S') ? query : 'Frenos A01S');
+      expect(
+          text, query.startsWith('A01S') ? query : 'pastillas a01s bicicleta');
       expect(sent.toString(), isNot(contains(need.label)));
       expect(sent.toString(), isNot(contains('pernos')));
     }
+  });
+  group('la búsqueda dice qué pieza es y la medida que la separa', () {
+    Future<(String, List<Map<String, Object?>>)> search(
+        String key, List<String> answers,
+        [List<Map> facts = const []]) async {
+      final sent = <Map<String, Object?>>[];
+      final text = await AliListingAdvisor(reader: (_, input, __) async {
+        sent.add(input);
+        return answers.length < sent.length
+            ? const {}
+            : {'query': answers[sent.length - 1]};
+      }).search(
+          need: StockNeed.fromMap(
+              {'key': key, 'label': 'Escrito a mano', 'family': 'Cambios'})!,
+          fit: StockFit.fromMap({'facts': facts}));
+      return (text, sent);
+    }
+
+    const clamp = {
+      'key': 'handlebar_clamp_mm',
+      'label': 'Abrazadera',
+      'value': 22.2,
+      'unit': 'mm',
+      'decisive': true
+    };
+    test('la familia sola no distingue una manilla de un cambio', () async {
+      const spare = 'manilla cambio 11 bicicleta';
+      for (final (answer, expected) in const [
+        ('11 speed shifter lever 22.2mm', '11 speed shifter lever 22.2mm'),
+        ('11 speed shifter', '11 speed shifter'),
+        ('shifter lever 22.2mm', spare),
+        ('11 speed shifter 31.8mm', spare),
+      ]) {
+        final (text, sent) =
+            await search('manilla-cambio:11', [answer, answer], [clamp]);
+        expect(text, expected);
+        expect(sent.first['part'], 'manilla cambio 11');
+        expect(sent.toString(), isNot(contains('Escrito a mano')));
+      }
+    });
+    test('un rango, una palabra y una pulgada dicen la misma medida', () async {
+      const tube = [
+        {
+          'key': 'tube_fit_rows',
+          'label': 'Medida',
+          'value': 'Ancho mínimo: 58.4 mm · Ancho máximo: 63.5 mm',
+          'decisive': true
+        },
+        {
+          'key': 'valve_standard',
+          'label': 'Válvula',
+          'value': 'Auto (Schrader / americana)',
+          'decisive': true
+        }
+      ];
+      for (final (key, answer, good, facts) in [
+        ('cadena:6-8', '6 7 8 speed chain', true, const <Map>[]),
+        ('cadena:6-8', '6 speed chain', false, const <Map>[]),
+        ('cadena:6-8', '6 8 9 speed chain', false, const <Map>[]),
+        ('volante:3', 'triple crankset', true, const <Map>[]),
+        ('camara:26:ancha:auto', '26x2.3/2.5 schrader tube', true, tube),
+        ('camara:26:ancha:auto', '26x4.0 schrader tube', false, tube),
+        ('camara:26:ancha:auto', '26x2.3/2.5 presta tube', false, tube),
+      ]) {
+        final (text, _) = await search(key, [answer, answer], facts);
+        expect(text == answer, good, reason: '$key · $answer → $text');
+      }
+    });
+    test('una respuesta descartada se pide otra vez, sin red no', () async {
+      final (text, sent) =
+          await search('cadena:9', ['bike chain', '9 speed bike chain']);
+      expect(text, '9 speed bike chain');
+      expect(sent.length, 2);
+      final (offline, tries) = await search('cadena:9', const []);
+      expect(offline, 'cadena 9 bicicleta');
+      expect(tries.length, 1);
+    });
+    test('ni el identificador de una ficha ni el nivel de precio se buscan',
+        () async {
+      final (_, sent) = await search(
+          'pieza:0b7c1d2e-1111-4222-8333-444455556666:economico', ['part']);
+      expect(sent.first['part'], 'pieza');
+    });
+  });
+  test('la comparación dice lo que hace falta, lo que trae y de dónde sale',
+      () async {
+    final a = await examine(
+        title: 'Brake rotor 160mm 180mm 203mm',
+        variant: 'HS1-180MM',
+        fields: [
+          disc,
+          {
+            'key': 'rotor_mount_type',
+            'label': 'Fijación',
+            'value': '6 pernos',
+            'decisive': true
+          }
+        ]);
+    expect(a.verdict, 'conflict');
+    expect([
+      for (final r in a.rows) (r.label, r.wanted, r.found, r.state)
+    ], [
+      (disc['label'], '160 mm', '180 mm', 'conflict'),
+      ('Fijación', '6 pernos', null, 'unknown'),
+    ]);
+    expect(a.rows.first.quote, contains('180'));
+    // Lo que se guarda en el carro no cambia: la tabla es sólo para mirar.
+    expect(a.toJson().containsKey('rows'), isFalse);
+  });
+  test('el motivo no repite la medida que ya dice el grupo', () async {
+    final a = await checkGroup(
+        title: 'Rotor 180mm',
+        target: 'disco:160',
+        actual: 'disco:180',
+        label: 'Disco de 180 mm',
+        fields: [disc]);
+    expect(a.reason, 'Disco de 180 mm');
+  });
+  test('«six nail» y «6 lug bolts» son el montaje de 6 pernos', () async {
+    const mount = {
+      'key': 'rotor_mount_type',
+      'label': 'Montaje',
+      'value': '6 pernos',
+      'decisive': true
+    };
+    for (final text in ['six nail', '6 lug bolts', 'seis clavos', '6 screws']) {
+      final a = await examine(
+          title: 'Brake rotor 160mm $text', fields: [disc, mount]);
+      expect(a.verdict, 'match', reason: text);
+    }
+    final other = await examine(
+        title: 'Brake rotor 160mm center lock', fields: [disc, mount]);
+    expect(other.verdict, 'conflict');
   });
   test(
       'una unidad común al final de la lista no selecciona automáticamente el último diámetro',

@@ -3155,6 +3155,13 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
   incluso el logo. Se verifica el encabezado y cada par de propiedades
   y se excluyen sugerencias y precios de bienvenida. Casos sintéticos en
   `test/browser/aliexpress_listing_test.cjs` y `ali_listing_advisor_test.dart`.
+  **Qué se busca (2026-12-20).** La búsqueda mandaba la familia y los datos
+  que deciden el calce. «Cambios 22,2 mm» era una manilla de 11 velocidades:
+  la familia no nombra la pieza y la medida que la separa vive en la clave del
+  agrupador. Con las 148 necesidades reales: ahora viaja la clave en palabras,
+  el filtro exige esa medida y rechaza cualquiera que no venga de la ficha, y
+  ninguna cayó al texto de respaldo. El lector inventaba el ancho si la
+  instrucción decía que iba en pulgadas sin decir «sólo si viene».
   Ver `stock_cart.sql`, `fixtures/stock_cart_concurrent.sql` con el reloj
   local aislado y `stock_forecast_test.dart`.
 

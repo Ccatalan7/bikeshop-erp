@@ -53,6 +53,56 @@ void main() {
         'quote': '160 mm'
       }
     ],
+    rows: [
+      (
+        label: 'Diámetro',
+        wanted: '160 mm',
+        found: '160 mm',
+        state: 'match',
+        source: 'variant',
+        quote: '160 mm'
+      ),
+      (
+        label: 'Fijación',
+        wanted: '6 pernos',
+        found: '6 pernos',
+        state: 'match',
+        source: 'photo:1',
+        quote: '6 BOLTS'
+      ),
+      (
+        label: 'Espesor',
+        wanted: null,
+        found: '1,8 mm',
+        state: 'info',
+        source: 'property:3',
+        quote: 'Thickness: 1.8 mm'
+      ),
+    ],
+    packEvidence: {'source': 'variant', 'quote': '2 piezas'},
+  );
+  const clash = AliListingAdvice(
+    needKey: 'rotor',
+    verdict: 'conflict',
+    reason: 'Disco de 180 mm',
+    rows: [
+      (
+        label: 'Diámetro',
+        wanted: '160 mm',
+        found: '180 mm',
+        state: 'conflict',
+        source: 'variant',
+        quote: 'HS1-180MM'
+      ),
+      (
+        label: 'Fijación',
+        wanted: '6 pernos',
+        found: null,
+        state: 'unknown',
+        source: null,
+        quote: null
+      ),
+    ],
   );
   late FakeStockNeedsService service;
   late StockNeedsController cart;
@@ -148,7 +198,7 @@ void main() {
       (tester) async {
     await pump(tester,
         phone: true, brightness: Brightness.dark, desired: '180 mm · 1 pieza');
-    expect(find.text('Buscas 180 mm · 1 pieza'), findsOneWidget);
+    expect(find.text('En el carro · 180 mm · 1 pieza'), findsOneWidget);
     expect(find.text('Elegida · 160 mm · 2 piezas'), findsOneWidget);
     await captureFrame('variante-distinta');
   });
@@ -185,9 +235,51 @@ void main() {
         await tester.tap(find.text('Calza'));
         await tester.pumpAndSettle();
         expect(find.text('Variante · «160 mm»'), findsOneWidget);
+        expect(find.text('Hace falta'), findsOneWidget);
+        // «Propiedad 3» no le dice nada a nadie.
+        expect(
+            find.text('Ficha del aviso · «Thickness: 1.8 mm»'), findsOneWidget);
+        expect(find.text('28 dic – 4 ene 2027'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await captureFrame('detalle-$name');
       });
     }
   }
+
+  for (final phone in [true, false]) {
+    testWidgets('un aviso que no calza dice qué falta y qué trae · $phone',
+        (tester) async {
+      await pump(tester,
+          phone: phone,
+          brightness: phone ? Brightness.light : Brightness.dark,
+          advice: clash);
+      await tester.tap(find.text('No calza'));
+      await tester.pumpAndSettle();
+      expect(find.text('160 mm'), findsOneWidget);
+      expect(find.text('180 mm'), findsOneWidget);
+      expect(find.text('Variante · «HS1-180MM»'), findsOneWidget);
+      expect(find.text('No lo dice'), findsOneWidget);
+      await captureFrame('detalle-choque-${phone ? 'telefono' : 'escritorio'}');
+    });
+  }
+
+  testWidgets('las unidades por paquete se escriben una vez', (tester) async {
+    await pump(tester,
+        phone: true,
+        advice: const AliListingAdvice(verdict: 'unknown', reason: 'Montaje'));
+    await tester.tap(find.text('Unidades por paquete'));
+    await tester.pumpAndSettle();
+    await captureFrame('paquete-telefono');
+    await tester.enterText(find.byType(TextFormField), '0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '4');
+    await tester.pump();
+    await tester.tap(find.text('Usar'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 por paquete'), findsOneWidget);
+  });
 
   testWidgets(
       'Dos personas, el segundo ve el total y confirma antes de reemplazarlo',

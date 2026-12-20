@@ -212,7 +212,7 @@ String? _mount(String raw) {
   final text = _fold(raw);
   final center = RegExp(r'\bcenter ?lock\b').hasMatch(text);
   final six = RegExp(
-          r'\b(?:6|six|seis) (?:bolts?|pernos?|tornillos?|holes?|agujeros?)\b')
+          r'\b(?:6|six|seis) (?:lug )?(?:bolts?|nails?|screws?|holes?|pernos?|tornillos?|clavos?|agujeros?|orificios?)\b')
       .hasMatch(text);
   if (center == six) return null;
   return center ? 'Centerlock' : '6 pernos';
@@ -508,6 +508,7 @@ bool _supportsChoice(String key, Map citation, Map? group) {
 
 AliListingAdvice _judge({
   required String? needKey,
+  required String? needLabel,
   required Map<String, dynamic>? needEvidence,
   required List<StockFitFact> fields,
   required List<StockFitDifference> differs,
@@ -543,6 +544,8 @@ AliListingAdvice _judge({
   final conflicts = <String>[];
   final unknown = <String>[];
   final matches = <String>[];
+  final table = <AliFitRow>[];
+  String plain(String s) => _fold(s).replaceAll(' ', '');
   final grouped = _wheel(needKey) || needKey?.startsWith('disco:') == true;
   final actualKey = group?['key'] as String?;
   if (grouped && needKey != null) {
@@ -590,13 +593,34 @@ AliListingAdvice _judge({
         case SupplierNeedMatchState.exact:
           matches.add(actual);
         case SupplierNeedMatchState.conflict:
-          conflicts.add('${f.label} · $actual');
+          // «Disco de 180 mm» ya dice que el diámetro es 180 mm.
+          if (!conflicts.any((c) => plain(c).contains(plain(actual)))) {
+            conflicts.add('${f.label} · $actual');
+          }
         case SupplierNeedMatchState.possible:
           final missingBrand = f.key == 'pad_shape_code' &&
               brand == null &&
               sources.values.any(_padCode.hasMatch);
           unknown.add(missingBrand ? 'Marca' : f.label);
       }
+    }
+    if (f.decisive || reading != null) {
+      table.add((
+        label: f.label,
+        wanted: f.decisive
+            ? [f.value.split(' (').first, if (unit.isNotEmpty) unit].join(' ')
+            : null,
+        found: reading == null ? null : actual,
+        state: !f.decisive
+            ? 'info'
+            : switch (state) {
+                SupplierNeedMatchState.exact => 'match',
+                SupplierNeedMatchState.possible => 'unknown',
+                SupplierNeedMatchState.conflict => 'conflict',
+              },
+        source: reading?.source,
+        quote: reading?.quote,
+      ));
     }
     if (reading != null) {
       facts.add({
@@ -647,6 +671,36 @@ AliListingAdvice _judge({
       });
     }
     choices.add((description: difference.description, confirm: confirm));
+    table.add((
+      label: field.label,
+      wanted: difference.description.substring(field.label.length + 2),
+      found: reading == null
+          ? null
+          : [reading.value, if (field.unit?.isNotEmpty == true) field.unit]
+              .join(' '),
+      state: confirm == null ? 'info' : 'unknown',
+      source: reading?.source,
+      quote: reading?.quote,
+    ));
+  }
+  // El aro, el ancho y la válvula los agrupa el ERP y no siempre hay un campo
+  // de la ficha que los muestre.
+  if (actualKey != null &&
+      needLabel != null &&
+      (_wheel(needKey) || conflicts.contains(group!['label'])) &&
+      !table.any((r) => r.state == 'conflict' && r.quote == group!['quote'])) {
+    table.insert(0, (
+      label: 'Medida',
+      wanted: needLabel,
+      found: group!['label'] as String,
+      state: conflicts.contains(group['label'])
+          ? 'conflict'
+          : group['missing'] == null
+              ? 'match'
+              : 'unknown',
+      source: group['source'] as String?,
+      quote: group['quote'] as String?,
+    ));
   }
   // Las observaciones libres sirven en la caja incluso para una ficha
   // completamente vacía. Nunca intervienen en la decisión de calce.
@@ -703,6 +757,7 @@ AliListingAdvice _judge({
     packEvidence:
         pack == null ? null : {'source': pack.source, 'quote': pack.quote},
     facts: facts,
+    rows: table,
     choices: choices,
   );
 }

@@ -18,6 +18,17 @@ typedef AliListingReader = Future<Map<String, dynamic>> Function(
   List<Uint8List> photos,
 );
 
+/// Lo que hace falta contra lo que dice el aviso. [state] es `match`,
+/// `conflict`, `unknown`, o `info` cuando no decide el calce.
+typedef AliFitRow = ({
+  String label,
+  String? wanted,
+  String? found,
+  String state,
+  String? source,
+  String? quote,
+});
+
 class AliListingAdvice {
   const AliListingAdvice({
     this.needKey,
@@ -27,6 +38,7 @@ class AliListingAdvice {
     this.assortment = false,
     this.choices = const [],
     this.facts = const [],
+    this.rows = const [],
     this.packEvidence,
     this.needEvidence,
     this.groupEvidence,
@@ -39,6 +51,7 @@ class AliListingAdvice {
   final bool assortment;
   final List<({String description, String? confirm})> choices;
   final List<Map<String, dynamic>> facts;
+  final List<AliFitRow> rows;
   final Map<String, dynamic>? packEvidence;
   final Map<String, dynamic>? needEvidence;
   final Map<String, dynamic>? groupEvidence;
@@ -186,6 +199,7 @@ class AliListingAdvisor {
         remaining);
     return _judge(
       needKey: needKey,
+      needLabel: needs.where((n) => n.key == needKey).firstOrNull?.label,
       needEvidence: needEvidence,
       group: measurement,
       hasDetail: fit != null,
@@ -200,36 +214,55 @@ class AliListingAdvisor {
   Future<String> search(
       {required StockNeed need, required StockFit fit}) async {
     final decisive = fit.facts.where((f) => f.decisive).toList();
-    // En estas familias el aro puede existir sólo en la clave. No enviar
-    // el identificador ni un nombre libre como palabras de búsqueda.
-    final rim = RegExp(r'^(?:camara|neumatico):(\d+(?:\.\d+)?)(?::|$)')
-        .firstMatch(need.key)?[1];
-    final terms = [
-      for (final f in decisive) _searchTerm(f),
-      if (rim != null) rim
-    ];
-    final result = await _ask(_search, {
+    final terms = [for (final f in decisive) _searchTerm(f)];
+    // La familia sola no dice qué buscar: «Cambios» es la manilla y también el
+    // cambio. La clave sí, y la escribe el agrupador. El nombre no se manda
+    // porque puede tener algo escrito a mano.
+    final part = _partWords(need.key);
+    final input = {
+      'part': part,
       'family': need.family,
       'specs': [
         for (final (i, f) in decisive.indexed)
           {'field': f.label, 'value': terms[i]},
-        if (rim != null) {'field': 'Aro', 'value': rim}
       ],
-    });
-    final query = result['query'];
-    if (query is String &&
-        query.trim().isNotEmpty &&
-        query.length <= 160 &&
-        RegExp(r"^[a-zA-Z0-9 .,+/()'×_-]+$").hasMatch(query) &&
-        !RegExp(r'[A-Za-z]\.[A-Za-z]').hasMatch(query) &&
-        _keepsMeasures(query, terms.join(' ')) &&
-        decisive.every((f) => _keepsInterface(query, f))) {
-      return query.trim();
+    };
+    // Una respuesta descartada se pide otra vez. Sin conexión no hay segunda.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final result = await _ask(_search, input);
+      if (result.isEmpty) break;
+      final query = result['query'];
+      if (query is String &&
+          query.trim().isNotEmpty &&
+          query.length <= 160 &&
+          RegExp(r"^[a-zA-Z0-9 .,+/()'×_-]+$").hasMatch(query) &&
+          !RegExp(r'[A-Za-z]\.[A-Za-z]').hasMatch(query) &&
+          _keepsMeasures(query, part, terms) &&
+          decisive.every((f) => _keepsInterface(query, f))) {
+        return query.trim();
+      }
     }
-    // Sin modelo la persona sigue pudiendo editar los datos técnicos.
-    return _bounded([need.family, ...terms].join(' '), 160);
+    // Sin modelo queda la pieza con su medida y lo que cambia el calce.
+    final known = _fold(part).replaceAll(' ', '');
+    return _bounded(
+        {
+          part,
+          for (final f in decisive)
+            if (_interface(f)?.call(f.value) case final term?)
+              if (!known.contains(_fold(term).replaceAll(' ', ''))) term,
+          'bicicleta',
+        }.join(' '),
+        160);
   }
 }
+
+/// «manilla-cambio:par:7» se busca como «manilla cambio par 7». El nivel de
+/// precio no es parte de la pieza y un identificador no es una palabra.
+String _partWords(String key) => key
+    .split(':')
+    .where((p) => p != 'economico' && !RegExp(r'^[0-9a-f-]{20,}$').hasMatch(p))
+    .join(' ')
+    .replaceAll(RegExp(r'(?<!\d)-|-(?!\d)'), ' ');
 
 String _searchTerm(StockFitFact f) {
   if (f.key == 'pad_shape_code') {
@@ -239,26 +272,45 @@ String _searchTerm(StockFitFact f) {
   return '${f.value}${f.unit ?? ''}';
 }
 
+/// Lo que cambia el calce aunque la medida sea la misma.
+String? Function(String)? _interface(StockFitFact field) => switch (field.key) {
+      'pad_shape_code' => _referenceShape,
+      'rotor_mount_type' => _mount,
+      'valve_type' || 'valve_standard' => _valve,
+      _ => null,
+    };
+
 bool _keepsInterface(String query, StockFitFact field) {
-  final read = switch (field.key) {
-    'pad_shape_code' => _referenceShape,
-    'rotor_mount_type' => _mount,
-    'valve_type' || 'valve_standard' => _valve,
-    _ => null,
-  };
-  if (read == null) return true;
-  final expected = read(field.value);
-  return expected == null || expected == read(query);
+  final read = _interface(field);
+  final expected = read?.call(field.value);
+  return expected == null || expected == read!(query);
 }
 
-bool _keepsMeasures(String query, String terms) {
-  Set<String> figures(String s) => RegExp(r'\d+(?:[.,]\d+)?')
-      .allMatches(s.replaceAll(',', '.'))
-      .map((m) => m.group(0)!)
+Set<double> _figures(String s) {
+  const words = {'single': '1', 'double': '2', 'triple': '3', 'six': '6'};
+  return RegExp(r'\d+(?:\.\d+)?')
+      .allMatches(words.entries.fold(_fold(s),
+          (text, w) => text.replaceAll(RegExp('\\b${w.key}\\b'), w.value)))
+      .map((m) => double.parse(m[0]!))
       .toSet();
-  final expected = figures(terms);
-  final actual = figures(query);
-  return expected.length == actual.length && expected.containsAll(actual);
+}
+
+/// La medida que separa la pieza tiene que estar, y ninguna puede aparecer sin
+/// venir de la ficha. Entre 6 y 8 velocidades cabe el 7, y un ancho que la
+/// ficha tiene en milímetros se publica en pulgadas.
+bool _keepsMeasures(String query, String part, List<String> terms) {
+  final wanted =
+      part.startsWith('pastillas') ? const <double>{} : _figures(part);
+  final found = _figures(query);
+  if (!found.containsAll(wanted)) return false;
+  final range = RegExp(r'(\d+)-(\d+)').firstMatch(part);
+  final known = {..._figures(part), for (final t in terms) ..._figures(t)};
+  return found.every((n) =>
+      known.contains(n) ||
+      (range != null &&
+          n > double.parse(range[1]!) &&
+          n < double.parse(range[2]!)) ||
+      known.any((mm) => mm > 12 && (mm / 25.4 - n).abs() < 0.03));
 }
 
 String _bounded(String s, int limit) =>
@@ -334,6 +386,14 @@ Usa el identificador de la fuente y copia el tramo literal donde está escrito e
 En opciones, copia en el idioma original. No mezcles alternativas de otras variantes ni completes datos ausentes.
 Si sources ya incluye photo:N usa su transcripción literal. Sólo transcribe fotos que te hayan llegado. No infieras medidas a partir de proporciones o siluetas.''';
 const _search = '''
-Escribe una consulta corta en inglés para encontrar este tipo de repuesto en AliExpress. Usa sólo la familia y los datos técnicos
-decisivos entregados, sin inventar códigos, marcas o medidas. Conserva dimensiones, unidades, forma y válvula.
-Devuelve {"query":"..."} con palabras de búsqueda, sin URL ni instrucciones.''';
+Escribe en inglés la búsqueda que haría en AliExpress quien compra repuestos para un taller de bicicletas.
+"part" es la pieza en palabras del taller chileno, con la medida que la separa de las demás. disco: brake rotor. motor: bottom bracket,
+con ancho de caja y largo de eje en mm. volante: crankset, con su número de platos. maza: hub. piñón: threaded freewheel. piola: inner
+cable. funda: cable housing. patines: brake shoes. herraduras: V-brake arms. manilla de cambio: shifter. caliper: mechanical disc brake
+caliper. freno hidráulico: hydraulic disc brake set. collerín: seatpost clamp. dirección: headset. pata de apoyo: kickstand.
+missinglink: chain quick link. postiza: derailleur hanger. vaina: chainstay. ancha: wide, nunca fat. En cadena, cassette, piñón, cambio, manilla y missinglink
+el número son velocidades.
+Parte por el nombre con que se vende y nombra una sola pieza. Conserva siempre la medida de "part", la forma de la pastilla, la válvula
+y el montaje, con su término habitual: 6 bolt, center lock, presta, schrader. De "specs" agrega sólo lo que se escribe en el título de
+un aviso. El diámetro de asiento no va. El ancho de un neumático o de una cámara va en pulgadas sólo si viene en "specs", y si no viene
+no se pone ninguno. No inventes códigos, marcas ni medidas. De tres a ocho palabras. Devuelve {"query":"..."} sin URL ni instrucciones.''';
