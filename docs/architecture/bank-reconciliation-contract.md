@@ -23,6 +23,8 @@ assignment, acquirer calibration and suggestions for unregistered rows. On the
 owner's real June–September 2026 statements (229 movements) v1 preselected 2;
 v2 preselects 125, offers a one-tap suggestion for 15 more and ties 5 transfers
 to salaries Nómina still owes. v1 stays deployed, unchanged, for older builds.
+What starts selected is no longer the ranking's: see «The bank reconciles
+itself».
 
 ## Product boundary
 
@@ -539,6 +541,90 @@ or classify such a row (`bank_reconciliation_row_settled_elsewhere`), the
 catalog stops offering operations a row already explains and returns
 `reconciled_rows` for the statement's dates, and settled-elsewhere dismissals
 never teach the advisor to dismiss.
+
+## The bank reconciles itself (2026-12-20, `20261220130000`)
+
+Until here somebody had to open Conciliación and apply. Now a mailed statement
+is read, decided and written by the server, and what is not certain is asked in
+«Hoy». The person's path stays and takes the same decisions.
+
+**One engine.** `BankReconciliationEngine` assembles the review from the
+account's facts and `BankAutopilot` decides. The app runs those Dart sources;
+the Edge Function `bank-autopilot` runs the same ones compiled to JavaScript
+(`scripts/dev/build_bank_engine.sh` after changing any of them, or
+`test/unit/bank_engine_test.dart` fails on the manifest). Two traps: a shift of
+32 bits or more is zero in JavaScript and stalled the assignment loop, so costs
+stay inside the exact integer range; and the function may use two seconds of
+processor, so it looks at the open rows of the last 120 days.
+
+**What closes by itself.** Never a mistake is worth more than closing more.
+
+1. A registered operation, exact to the peso, when it is the only one possible.
+   The name of the bank line says whose it is, or else no other operation and no
+   other open movement of that amount exists twelve days around, whoever it
+   belongs to: people do pay for somebody else. With the name it may be dated up
+   to three days after the bank; without it, from the same day to three before.
+   A worker, or anybody paid the same amount again, has to be within three days,
+   or last week's salary would take this week's transfer.
+2. A card deposit, against the account its sales wait in, while that account
+   holds enough of them. Which sales it pays is not printed and several groups
+   add up by chance, so no group is claimed. Reversed entries and their
+   reversals do not count there.
+3. A saved company rule, up to one and a half times the largest charge it has
+   taken. A registered operation goes first: a charge somebody already wrote
+   down must not become a second expense.
+
+Near a missing statement nothing closes. Nothing is guessed without a rule: no
+expense, withdrawal or contribution. A salary is never paid by the engine; it is
+asked. Each closing keeps its evidence, kind, rule and look, and has no author:
+`automatic = true` is the only way a decision, import, session or allocation may
+have a null one. The engine writes books and has no way to move money.
+
+**What it asks.** `bank_questions` holds one question per row with up to four
+options, each the same action the screen would send. The app receives labels and
+indices, never actions. A one-tap answer never leaves a difference. The version
+covers title, detail and options, so an unrelated sale does not invalidate it.
+If that amount was registered after the last look, answering creates nothing and
+looks again. «Siempre» saves the rule and closes in one transaction. «Esperar»
+hides the question seven days while new evidence can still close the row. The
+commission of the terminal is asked once a month, from the month of the first
+look in `on` and once every day of it has been read. A weekend in which nothing
+moved is in no statement: it counts as read when the balance one statement ends
+with opens the next (`20261220140000`).
+
+**Undoing** (`undo_bank_reconciliation_v1`). An association is released, an entry
+is reversed with the original's date, an expense is voided with its reversals.
+Nothing is deleted. The row returns as a question and only a person may close it
+again, also if the same movement arrives in another file. Paid salaries, splits
+and dismissals are refused by name. What a person changed is never touched.
+
+**When it looks.** On the mail's arrival, an import, a rule or an answer, at
+08:30 and 20:30 of the shop, and when an operation of an open amount is
+registered (`bank_clock_internal`, every five minutes). Facts are digested and
+compared again under the reconciliation lock; if they changed, the batch is
+dropped and it looks again. A draft protects its rows, and an edit of the last
+twenty minutes pauses the account.
+
+**The switch** is the tenant setting `bank_autopilot_mode`: `off` (also when it is
+missing), `shadow` or `on`. In `shadow` the whole path runs, import and entries
+included, inside a subtransaction that is rolled back, and `bank_autopilot_looks`
+keeps what the writer would have accepted. `bank_autopilot_runtime.enabled`
+stops everything at once, work already started included.
+
+**Reading check.** `check_bank_statement_v1(import)` has the server read that mail
+again and compare the ordered fingerprints without writing;
+`get_bank_statement_check_v1(job)` answers. On the first day the 34 mailed
+statements came out equal.
+
+**How it was proven**, and how to prove a change of the criterion. The exam
+replays every decided movement knowing only what was registered at each moment,
+and compares with what a person decided: no wrong closing over fourteen months.
+Two harder ones find what that one cannot: hide the true operation of each
+movement and see that no other takes its place, and drop 20 to 60 % of the
+operations at random. The first version passed the replay and failed both. The
+last step is production inside `begin … rollback`: reopen the rows of some weeks,
+let the engine close them, and the balance of every account may differ only by
+what stayed open.
 
 ## Statements that come by mail (2026-12-17)
 

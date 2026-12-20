@@ -340,11 +340,11 @@ create function pg_temp.dice(p_query text, p_scope text) returns text language s
     from jsonb_array_elements(public.assistant_list_stock_needs_v1(p_query, p_scope, 20)->'items') with ordinality t(i, n) $$;
 select is(pg_temp.dice(null, 'to_order'),
 $pedir$Cámara 20, válvula auto | falta pedir | no queda, sólo a pedido, el equipo puso un mínimo de 3 | 3 | 0 | 2 | 18900
-Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte
+Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte
 Cámara 26, válvula auto | justo, para sumar de paso | quedan 5, se van 3 al mes, alcanza para 7 semanas | 1 | 1900 | Cámara 26 X 1.50/2.20 V/AUTO | Distribuidora Sur$pedir$,
   'lo que falta pedir, con el total en la primera');
 select is(pg_temp.dice('cámaras 29', 'all'),
-  'Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana. Fichas del grupo: Cámara Uno 29x1.75/2.40 A/V (1); Cámara Dos 29x1.90/2.35 V/Auto (-2) | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte | 1 | 18900',
+  'Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir. Fichas del grupo: Cámara Uno 29x1.75/2.40 A/V (1); Cámara Dos 29x1.90/2.35 V/Auto (-2) | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte | 1 | 18900',
   'se busca como se pregunta');
 select is(pg_temp.dice('piolas de freno', 'all'), 'Piola de freno | bien | visto: harto, se van 0,5 al mes | 0 | 0 | 0 | 0',
   'una piola se mira, no se cuenta');
@@ -702,6 +702,9 @@ select is((select count(*) from jsonb_array_elements(public.assistant_list_stock
 select ok((select i->>'detail' ~ 'Fichas del grupo: [^;]+ \(-?[0-9]+\); [^;]+ \(-?[0-9]+\)$'
              from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
             where i->>'need' = 'Cámara 29, válvula auto'), 'al buscar algo nombra las fichas que lo cubren, con lo que queda de cada una');
+select ok((select i->>'detail' like '%. Una ficha está bajo cero en el ERP: conviene contar el estante antes de pedir.%'
+             from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
+            where i->>'need' = 'Cámara 29, válvula auto'), 'con una ficha bajo cero propone contar antes de pedir (20261220141000)');
 select is((select jsonb_agg(i->>'key' order by ord)
              from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001',null,now()) t
             cross join lateral jsonb_array_elements(t.data->'needs') with ordinality x(i,ord) where t.kind = 'stock_buy'),

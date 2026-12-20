@@ -435,12 +435,16 @@ class BankReconciliationProposal {
     required this.confidence,
     required List<BankReconciliationAllocationDraft> allocations,
     required List<String> reasons,
-    this.isSelectedByDefault = false,
+    bool rankedFirst = false,
+    bool isSelectedByDefault = false,
+    this.selectedForReview = false,
     this.estimatedGrossClp,
     this.estimatedDifferenceClp,
     this.instrument = BankPaymentInstrument.unknown,
   })  : assert(sourceRowId != ''),
         assert(allocations.isNotEmpty),
+        isSelectedByDefault = rankedFirst || isSelectedByDefault,
+        _legacyChoice = isSelectedByDefault,
         allocations = List.unmodifiable(allocations),
         reasons = List.unmodifiable(reasons);
 
@@ -449,7 +453,30 @@ class BankReconciliationProposal {
   final BankReconciliationConfidence confidence;
   final List<BankReconciliationAllocationDraft> allocations;
   final List<String> reasons;
+
+  /// Ranking signal used by the assignment algorithm.
   final bool isSelectedByDefault;
+
+  /// Set on the decision's proposal, independently of the ranking.
+  final bool selectedForReview;
+
+  // Only legacy callers constructing a complete draft by hand supplied
+  // this choice. The matcher reports rankedFirst instead.
+  final bool _legacyChoice;
+
+  BankReconciliationProposal selected({String? sourceRowId}) =>
+      BankReconciliationProposal(
+        sourceRowId: sourceRowId ?? this.sourceRowId,
+        matchKind: matchKind,
+        confidence: confidence,
+        allocations: allocations,
+        reasons: reasons,
+        rankedFirst: isSelectedByDefault,
+        selectedForReview: true,
+        estimatedGrossClp: estimatedGrossClp,
+        estimatedDifferenceClp: estimatedDifferenceClp,
+        instrument: instrument,
+      );
   final int? estimatedGrossClp;
   final int? estimatedDifferenceClp;
   final BankPaymentInstrument instrument;
@@ -591,10 +618,18 @@ class BankReconciliationRowDraft {
     this.settled,
     this.aiAnalysis,
   })  : proposals = List.unmodifiable(proposals),
+        _legacyChoice = selectDefault &&
+                resolution == null &&
+                selectedProposalId == null &&
+                settled == null &&
+                proposals.length == 1 &&
+                proposals.single._legacyChoice
+            ? proposalIdentity(proposals.single)
+            : null,
         selectedProposalId = selectedProposalId ??
             (selectDefault
                 ? proposals
-                    .where((proposal) => proposal.isSelectedByDefault)
+                    .where((proposal) => proposal.selectedForReview)
                     .map(proposalIdentity)
                     .firstOrNull
                 : null),
@@ -603,8 +638,8 @@ class BankReconciliationRowDraft {
               action: (selectedProposalId ??
                           (selectDefault
                               ? proposals
-                                  .where((proposal) =>
-                                      proposal.isSelectedByDefault)
+                                  .where(
+                                      (proposal) => proposal.selectedForReview)
                                   .map(proposalIdentity)
                                   .firstOrNull
                               : null)) !=
@@ -614,6 +649,7 @@ class BankReconciliationRowDraft {
             );
 
   final BankStatementMovement movement;
+  final String? _legacyChoice;
   final List<BankReconciliationProposal> proposals;
   final String? selectedProposalId;
   final BankReconciliationDisposition disposition;
@@ -927,6 +963,9 @@ class BankStatementSource {
     this.mailMessageId,
     this.openingBalanceClp,
     this.closingBalanceClp,
+    this.periodFrom,
+    this.periodTo,
+    this.repeated = const <String, BankStatementMovement>{},
   });
 
   final String fileSha256;
@@ -946,6 +985,12 @@ class BankStatementSource {
   /// The balances the statement prints at its ends, when it does.
   final int? openingBalanceClp;
   final int? closingBalanceClp;
+  final BankCivilDate? periodFrom;
+  final BankCivilDate? periodTo;
+
+  /// Other printings of rows already shown in this review. Keyed by the
+  /// displayed movement. Persist the file's own evidence, including its ids.
+  final Map<String, BankStatementMovement> repeated;
 }
 
 class BankReconciliationPreparedDraft {
@@ -963,7 +1008,20 @@ class BankReconciliationPreparedDraft {
     List<BankReconciliationInsight> insights =
         const <BankReconciliationInsight>[],
     this.context,
-  })  : rows = List.unmodifiable(rows),
+  })  : rows = List.unmodifiable([
+          for (final row in rows)
+            // Preserve an explicit choice in an old, manually assembled
+            // draft without an account context. A standalone row, any
+            // matcher result, or a real review cannot opt in by rank.
+            if (sources == null && context == null && row._legacyChoice != null)
+              row.copyWith(
+                selectedProposalId: row._legacyChoice,
+                resolution: const BankReconciliationResolutionDraft(
+                    action: BankReconciliationActionKind.associateExisting),
+              )
+            else
+              row,
+        ]),
         candidateCatalog = List.unmodifiable(candidateCatalog),
         extractionWarnings = List.unmodifiable(extractionWarnings),
         insights = List.unmodifiable(insights),
@@ -1105,9 +1163,28 @@ class BankReconciliationPreparedDraft {
       accountFingerprint: source.accountFingerprint,
       parserName: parserName,
       parserVersion: parserVersion,
-      rows: rows
-          .where((row) => row.sourceFileSha256 == source.fileSha256)
-          .toList(growable: false),
+      rows: [
+        for (final row in rows)
+          if (row.sourceFileSha256 == source.fileSha256)
+            row
+          else if (source.repeated[row.movement.sourceRowId]
+              case final printed?)
+            // Sources are applied in order. Until the first printing is
+            // decided the second stays open. The kernel independently
+            // proves settled_elsewhere before accepting a dismissal.
+            BankReconciliationRowDraft(
+              movement: printed,
+              sourceFileSha256: source.fileSha256,
+              proposals: const [],
+              selectDefault: false,
+              settled: row.isResolved || row.isSettled
+                  ? const BankSettledMovement(
+                      sameStatement: false,
+                      summary: 'Mismo movimiento',
+                      disposition: BankReconciliationDisposition.reconciled)
+                  : null,
+            ),
+      ]..sort((a, b) => a.movement.ordinal.compareTo(b.movement.ordinal)),
       candidateCatalog: candidateCatalog,
       extractionWarnings: extractionWarnings,
       sources: <BankStatementSource>[source],
@@ -1276,7 +1353,11 @@ class BankReconciliationSuggestion {
     this.proposalId,
     this.ruleId,
     this.proposal,
+    this.salaryAfterClose,
   }) : reasons = List.unmodifiable(reasons);
+
+  /// The employee of a salary that cannot yet be paid in this week.
+  final String? salaryAfterClose;
 
   final BankSuggestionKind kind;
   final BankReconciliationConfidence confidence;

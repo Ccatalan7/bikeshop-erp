@@ -269,6 +269,25 @@ select is(
 select is(
   (select string_agg(g.label, ' | ' order by g.place) from public.stock_count_groups_internal('e0170000-0000-4000-8000-000000000001', now() + interval '61 days') g),
   'Cadena de 6 a 8 v | Cámara 26', 'a los dos meses lo de uso diario vuelve a tocar');
+-- Lo que se compró por paquete y entró como una unidad (20261220141000).
+set local session_replication_role = replica;
+insert into public.purchase_invoices (id, tenant_id, invoice_number, date, status) values
+  ('e0170000-0000-4000-8000-0000000000f1', 'e0170000-0000-4000-8000-000000000001', 'PAQ-1', now(), 'paid'),
+  ('e0170000-0000-4000-8000-0000000000f2', 'e0170000-0000-4000-8000-000000000001', 'PAQ-2', now(), 'draft');
+insert into public.purchase_invoice_lines (tenant_id, purchase_invoice_id, line_number, product_id, description, quantity, unit_cost, net_amount, source_item, created_at) values
+  ('e0170000-0000-4000-8000-000000000001', 'e0170000-0000-4000-8000-0000000000f1', 1, pg_temp.p('32'), 'Tee, 4 piezas', 1, 4000, 4000, '{"raw_pack_count":4,"catalog_units_per_purchase":1}', now() + interval '1 hour'),
+  ('e0170000-0000-4000-8000-000000000001', 'e0170000-0000-4000-8000-0000000000f1', 2, pg_temp.p('46'), 'Tee, 2 piezas', 2, 4000, 8000, '{"raw_pack_count":2,"catalog_units_per_purchase":2}', now() + interval '1 hour'),
+  ('e0170000-0000-4000-8000-000000000001', 'e0170000-0000-4000-8000-0000000000f2', 1, pg_temp.p('31'), 'Horquilla, 2 piezas', 1, 4000, 4000, '{"raw_pack_count":2,"catalog_units_per_purchase":1}', now() + interval '1 hour');
+set local session_replication_role = origin;
+select is(
+  (select string_agg(g.label || ' ' || g.doubtful, ' | ' order by g.place) from public.stock_count_groups_internal('e0170000-0000-4000-8000-000000000001', now()) g),
+  'Tee 1 | Cadena de 6 a 8 v 0', 'decía 4 y entró 1: se cuenta. Lo que entró entero y un borrador no son duda');
+set local session_replication_role = replica;
+update public.purchase_invoice_lines set created_at = now() - interval '1 hour' where purchase_invoice_id = 'e0170000-0000-4000-8000-0000000000f1';
+set local session_replication_role = origin;
+select is(
+  (select string_agg(g.label, ' | ' order by g.place) from public.stock_count_groups_internal('e0170000-0000-4000-8000-000000000001', now()) g),
+  'Cadena de 6 a 8 v', 'contado después de esa compra, ya no hay duda');
 
 -- ---------------------------------------------------------------------------
 -- Quién la puede leer
