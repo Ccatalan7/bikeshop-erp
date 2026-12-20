@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "agent-today-loose-bike",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "«Hoy» avisa la bicicleta sin trabajo",
+  "summary": "Una bicicleta que sale de un trabajo con algo pedido y no entra a otro aparece en «Hoy», con lo que se le había ofrecido, en cuánto y de qué trabajo salió.",
+  "items": [
+    "Con «Recibir» se abre un trabajo nuevo con el cliente y la bicicleta ya puestos. La fila se va sola cuando la bicicleta vuelve a tener un trabajo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "81e6dcac470e62e045632678482c87215d7e97b9a69c21001006eb8c995ded25"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "bcbea07d67a64a242685566dcf97d38f85415328c0bfb93fe7153fcff7bc87b8"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "45c8fdc55aaff15db6b20d3c172bebfac9b1b9b087cd0962754af422bdbcc9e2"
+    }
+  ]
+}

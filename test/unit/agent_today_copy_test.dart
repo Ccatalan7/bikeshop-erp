@@ -1158,6 +1158,76 @@ void main() {
     });
   });
 
+  group('la bici que quedó sin trabajo', () {
+    Map<String, Object?> loose([Map<String, Object?> extra = const {}]) => {
+          'kind': 'ask',
+          'customer': {'id': 'c1', 'name': 'Camila Rojas'},
+          'job': {'id': 'j1', 'number': 'PG-00100'},
+          'ask': {
+            'id': 'jb1',
+            'title': 'Marca Uno sin trabajo',
+            'detail': 'Salió de PG-00100 el 14-12',
+          },
+          'loose': {
+            'bike_id': 'b1',
+            'bike': 'Marca Uno',
+            'left_at': '2026-12-14T15:00:00Z',
+            'asks': ['Mantención de maza', 'Regulación de frenos'],
+            'total': 15000,
+            ...extra,
+          },
+        };
+
+    test('dice de quién es, qué quedó pendiente y de dónde salió', () {
+      final line = _line(loose());
+      expect(line.title, 'Camila · Marca Uno');
+      expect(line.label, 'Sin trabajo');
+      expect(
+        _facts(line),
+        '!sin trabajo · \$15.000 · mantención de maza, regulación de frenos · '
+        'salió de PG-00100 el lunes',
+      );
+      expect(line.money, 15000);
+    });
+
+    test('«Recibir» va con su cliente y su bici', () {
+      final line = _line(loose());
+      expect(line.primary?.label, 'Recibir');
+      expect(line.primary?.action, AgentTodayAction.receiveBike);
+      expect(line.secondary?.label, 'Abrir');
+      final item = _item(loose());
+      expect(item.customerId, 'c1');
+      expect(item.loose?.bikeId, 'b1');
+    });
+
+    test('con chat, se le puede escribir', () {
+      final item = _item(loose({'conversation_id': 'conv'}));
+      expect(item.conversationId, 'conv');
+      expect(agentTodayLine(item, now: _now).secondary?.label, 'Escribirle');
+    });
+
+    test('sin precio ni líneas, sólo lo que pidió', () {
+      final line = _line(loose({
+        'asks': ['Cámara'],
+        'total': null,
+      }));
+      expect(line.money, isNull);
+      expect(
+          _facts(line), '!sin trabajo · cámara · salió de PG-00100 el lunes');
+    });
+
+    test('debajo del trabajo que dejó no repite a la persona', () {
+      final line = agentTodayLine(_item(loose()), now: _now, inCard: true);
+      expect(line.title, 'Marca Uno');
+    });
+
+    test('una fila incompleta se dibuja como siempre', () {
+      final line = _line(loose({'bike_id': null}));
+      expect(line.title, 'Marca Uno sin trabajo');
+      expect(line.primary?.label, 'Abrir');
+    });
+  });
+
   test('si la frase ya nombra a la persona, no se repite debajo', () {
     AgentTodayLine ask(String title) => _line({
           'kind': 'ask',

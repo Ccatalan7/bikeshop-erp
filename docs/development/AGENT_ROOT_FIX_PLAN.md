@@ -2363,6 +2363,39 @@ qué traía. GPT y Claude llegaron a lo mismo por separado.
 - El examen suma 20 casos: el real, sus variantes (`source = 'variant'`, el mismo chat
   con un hecho cambiado) y lo que estaba abierto ese día.
 
+**Lo que pedía de más y lo que no veía (2026-12-20, `20261220081507` y
+`20261220083311`).** Se armó «Hoy» con los datos reales y la hora del lunes, a las
+10:35 y a las 18:35, y se contrastó cada fila con su pantalla.
+- **Un pedido escrito una vez para dos bicis se comparaba con una.** «Pide» vive en la
+  primera pestaña, y cada bici sin el suyo usa ese texto; pero la regla miraba sólo las
+  líneas de esa bici, y pedía la maza de la otra. De 277 pedidos sin línea en toda la
+  historia, 10 eran falsos por esto y ninguno nuevo aparece. `job_request_scope_internal`
+  dice de quién es cada texto: el compartido se revisa una vez contra todas las que lo
+  llevan, y contra lo que se sacó con una que ya no está.
+- **Una bici sacada de un trabajo desaparecía.** El taller sacó una de las dos para mandar
+  el presupuesto de la otra (R-147), y la bici siguió en el local sin trabajo, sin fila en
+  «Hoy» y sin lo que se le había ofrecido en su historia; eso salió, en cambio, como «para
+  después» en el papel de la otra. En los 80 días con recibos de guardado (488), salieron
+  cuatro bicis: una volvió sola, dos no tenían nada pendiente y ésa. Ahora «Hoy» la muestra
+  (`agent_today_bikes_internal`) hasta que esté en un trabajo o alguien diga «No
+  corresponde», y lo pendiente se va con ella (`bike_pending_work_internal`).
+- **Una despedida contaba como pregunta.** «slds» no estaba en la lista. De 606 mensajes de
+  clientes que cuentan como pregunta, agregar las despedidas cambia sólo ése. Las llegadas
+  («voy», «llego», «aquí») se midieron y quedaron afuera: las mismas palabras están en un
+  reclamo.
+- **Una cotización web pedida con la cuenta del propio taller** salía como cliente desde
+  noviembre. Es una prueba y ya no sale.
+- Lo demás calza con su pantalla: lo que hay que pedir, los precios por aprobar, las bicis
+  sin retirar y las cajas. La semana que termina se recalcula cada mañana a las 7:03; leída
+  un sábado antes de abrir, le falta ese día.
+
+**La raíz de los chats: Claude lee WhatsApp y no Instagram.** `dispatch_chat_reviews` parte
+de `whatsapp_conversation_bindings`: 181 lecturas, ninguna de Instagram. Ahí decide sólo la
+regla de palabras: de 31 turnos de clientes, 18 nunca tuvieron respuesta de una persona, y
+cerca de la mitad eran preguntas de verdad. Falta que la lectura parta también de
+`meta_conversation_bindings`, sin cliente enlazado, en las nueve funciones que hoy buscan el
+cliente por WhatsApp, y que la instrucción no diga sólo WhatsApp. Va con su examen.
+
 **Lo que sigue**, revisado con GPT antes de construir:
 1. **Que la prueba sea un dato con referencia.**
    - Claude recibe los hechos con referencias cortas y contesta con ellas, no

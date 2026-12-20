@@ -59,7 +59,7 @@ enum AgentTodayAction {
   /// Servicios › Precios, con los propuestos listos para aprobar.
   openServicePrices,
 
-  /// Un trabajo nuevo con el cliente ya puesto.
+  /// Un trabajo nuevo con el cliente ya puesto, y su bici si se sabe cuál es.
   receiveBike,
 
   /// Una tarea para quien está en ese equipo: sólo ahí se puede apretar.
@@ -218,6 +218,10 @@ AgentTodayLine agentTodayLine(
       return AgentTodayFact(_lower(_deadline(deadline, now)), urgent: true);
     }
     return null;
+  }
+
+  if (item.loose case final loose?) {
+    return _looseLine(item, loose: loose, now: now, inCard: inCard);
   }
 
   // Le pareció caro: ajustarlo es contestarle. Una cotización que ya salió de
@@ -1043,6 +1047,7 @@ AgentTodayLine agentTodayLine(
         icon: Icons.cloud_off_outlined,
         title: switch (item.source) {
           'work' => 'Trabajos y chats no cargaron',
+          'bikes' => 'Las bicis sin trabajo no cargaron',
           'orders' => 'Pedidos y compras no cargaron',
           'tasks' => 'Las tareas no cargaron',
           'stock' => 'El stock no cargó',
@@ -1112,6 +1117,45 @@ AgentTodayLine _saidLine(
     secondary: item.conversationId == null
         ? _openJob
         : const AgentTodayButton('Ver el chat', AgentTodayAction.reply),
+  );
+}
+
+/// La bici que salió de un trabajo y no está en ninguno. «Recibir» abre uno
+/// nuevo con ella y su cliente puestos; lo que se le había ofrecido la espera ahí.
+AgentTodayLine _looseLine(
+  AgentTodayItem item, {
+  required AgentTodayLooseBike loose,
+  required DateTime now,
+  required bool inCard,
+}) {
+  final number = item.job?.number;
+  final left = loose.leftAt;
+  return AgentTodayLine(
+    icon: Icons.pedal_bike_outlined,
+    title: _join([if (!inCard) item.customerFirstName, loose.bike]),
+    label: 'Sin trabajo',
+    facts: [
+      const AgentTodayFact('sin trabajo', urgent: true),
+      if (loose.total case final total?)
+        AgentTodayFact(jobStepMoney(total), money: true),
+      if (loose.asks.isNotEmpty)
+        AgentTodayFact(loose.asks.map(_lower).join(', '), inBody: true),
+      if (number != null)
+        AgentTodayFact(
+          _join([
+            'salió de $number',
+            if (left != null) agentTodayWhen(left, now: now, clock: false),
+          ], gap: ' '),
+          inBody: true,
+        ),
+    ],
+    money: loose.total,
+    primary: const AgentTodayButton('Recibir', AgentTodayAction.receiveBike),
+    secondary: item.conversationId != null
+        ? _write
+        : item.job == null
+            ? null
+            : _openJob,
   );
 }
 

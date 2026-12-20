@@ -5579,6 +5579,25 @@ devuelve a `pending`.
     `request_gaps` = `off` (`job_request_gaps_on_internal`).
   - Pruebas: `supabase/tests/what_was_asked_and_no_line_has.sql` y
     `supabase/tests/what_was_asked_shows_up.sql`.
+- **Dos bicis en un trabajo, y la que sale (20261220081507).** El formulario guarda en
+  `mechanic_jobs.client_request` el texto de la primera pestaña, y una bici sin
+  `work_requested` usa ése.
+  - **De quién es cada pedido** lo dice `job_request_scope_internal`: el mismo texto en
+    varias bicis es uno solo. Se revisa una vez, contra las líneas y las hojas de todas las
+    que lo llevan y contra lo que se sacó con una que ya no está en el trabajo. En «Hoy» y
+    en la historia sale una vez; en el formulario, en cada pestaña que lo lleva, y «No hace
+    falta» vale para todas. Con un texto distinto cada una, se comparan por separado.
+  - **Lo pendiente se va con la bici.** `bike_pending_work_internal` la encuentra por las
+    líneas que se sacaron con ella aunque ya no esté en ese trabajo, y deja de contarla
+    como «para después» en los papeles de la que se quedó.
+  - **La bici sin trabajo** (`bikes_without_a_job_internal`): salió en un guardado
+    (`mechanic_job_line_saves`: qué bicis quedaron y cuántas salieron), el trabajo siguió
+    con otra, es del mismo cliente y no está en ninguno desde entonces. Cambiar una por
+    otra, o dejar el trabajo sin bici, es corregir cuál era. `agent_today_bikes_internal`
+    la muestra en «Hoy» un mes si tenía algo: lo que se le ofreció con su total, o lo que
+    pidió el cliente y el trabajo no tiene. «Recibir» abre un trabajo con ella puesta. La
+    base no crea el trabajo ni devuelve la bici.
+  - Prueba: `supabase/tests/a_bike_that_leaves_its_job.sql`.
 - **El presupuesto en sombra: el instrumento (20261218200000).** Antes de que el ERP
   proponga un presupuesto se mide qué podía saber y cuándo. Para cada bici recibida desde
   el 18-dic guarda lo que habría propuesto en tres momentos, con las entradas congeladas
