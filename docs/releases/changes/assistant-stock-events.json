@@ -95,7 +95,7 @@
     },
     {
       "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
-      "sha256": "27dc112642a4c5f6bf60a2c7f537f2a69d5a0e77ea0cba916967e998fba42157"
+      "sha256": "77f0f03b90957b656ed1dc8e4c64dc9f4c1240d9594f5fbcebb031c8b37b9125"
     },
     {
       "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
@@ -108,6 +108,10 @@
     {
       "path": "supabase/migrations/20261220143000_read_fitment_guide.sql",
       "sha256": "9737c628d4d95d294d6112cdda87c02fdde78880a0acb3371b9480b755ba38b7"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/stock_needs_read_test.ts",
+      "sha256": "c84abbcca99c7a7c73aff53ebac2b0af6aecd0cc33d87782f97baf078e9a07eb"
     }
   ]
 }

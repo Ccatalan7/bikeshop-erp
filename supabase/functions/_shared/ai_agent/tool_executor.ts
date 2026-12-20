@@ -1104,6 +1104,7 @@ export function createSupabaseAgentToolExecutor(
             maxItems,
             call.name === "inspect_inventory_schema",
             stringListFields[call.name] ?? {},
+            longTextFields[call.name] ?? {},
           );
         const normalized = inventory
           ? inventorySearchWithoutDroppedFilter(result, call.arguments)
@@ -3354,6 +3355,25 @@ function boundedInteger(value: JsonValue, minimum: number, maximum: number): boo
 /// Los campos que son una lista de textos, por herramienta: la evidencia de un
 /// reporte, lo que trae cada pedido en camino, el texto del manual y los puntos
 /// de un gráfico.
+// El detalle de una necesidad junta el ritmo, lo que viene, la demora, la medida
+// que manda y las fichas. El 2026-12-20 pasó de 512 bytes al sumar las medidas
+// y toda pregunta por una pieza se quedó sin respuesta.
+const longTextFields: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  list_stock_needs: { detail: 1536 },
+};
+
+/// Hasta donde quepa en frases completas. Media medida confunde más que ninguna.
+function wholeSentences(text: string, maxBytes: number): string {
+  if (new TextEncoder().encode(text).byteLength <= maxBytes) return text;
+  let kept = "";
+  for (const sentence of text.split(/(?<=\.)\s+/)) {
+    const next = kept ? kept + " " + sentence : sentence;
+    if (new TextEncoder().encode(next).byteLength > maxBytes - 4) break;
+    kept = next;
+  }
+  return (kept + " …").trim();
+}
+
 const stringListFields: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   prepare_problem_report: { evidence: 8 },
   list_incoming_orders: { lines: 40 },
@@ -3375,6 +3395,9 @@ function validateEnvelope(
   /// Campos que son una lista corta de textos, con su tope de textos.
   /// Cualquier otro campo sigue siendo un valor simple.
   textListFields: Readonly<Record<string, number>> = {},
+  /// Textos que se arman de varias partes, con su propio tope en bytes. Uno
+  /// más largo se corta, no bota las demás filas.
+  longTextFields: Readonly<Record<string, number>> = {},
 ): AgentToolResultEnvelope {
   // `totalMatches` es opcional a propósito: la base y la función se despliegan
   // por separado, así que el sobre tiene que ser válido con y sin la clave. Sin
@@ -3415,7 +3438,8 @@ function validateEnvelope(
     throw new Error("invalid verified empty result");
   }
   const allowed = new Set(allowedFields);
-  const items = value.items.map((item) => {
+  const items = value.items.map((row) => {
+    const item = isRecord(row) ? { ...row } : row;
     if (
       !isRecord(item) || !hasExactKeys(item, allowedFields) ||
       Object.keys(item).some((key) => !allowed.has(key))
@@ -3434,6 +3458,10 @@ function validateEnvelope(
       }
       if (field !== null && !["string", "number", "boolean"].includes(typeof field)) {
         throw new Error("invalid tool field");
+      }
+      if (typeof field === "string" && Object.hasOwn(longTextFields, key)) {
+        item[key] = wholeSentences(field, longTextFields[key]);
+        continue;
       }
       if (typeof field === "string" && new TextEncoder().encode(field).byteLength > 512) {
         throw new Error("tool field too long");

@@ -3138,6 +3138,16 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
   se escriben. Ahora de ésas sólo mira la identidad. En producción, con `rollback`: crear
   3,8 s, consultar 2,1 s, y los informes de las 41 tablas son iguales a los del motor
   anterior. Un respaldo de antes se lee como siempre.
+- 2026-12-20 · **Un texto más largo dejaba al asistente sin la lectura entera (R-154).**
+  El asistente acepta 512 bytes por campo. El detalle de una necesidad sumó la
+  medida que manda y las fichas, llegó a 865 y cada pregunta puntual de compras
+  (pastillas, frenos, cámaras) terminó en «la herramienta falló», cuatro veces
+  en una hora. La base tenía su prueba y el asistente la suya, y ninguna pasaba
+  lo que entrega una por la otra. → El detalle tiene su propio tope y uno
+  desmedido se corta en una frase completa (`stock_needs_read_test.ts`). Se
+  encontró pasando once respuestas reales por el mismo validador. Al agregar
+  texto a una lectura del asistente se prueba así antes de desplegar, y
+  `assistant_tool_receipts` con `status='failed'` dice si algo quedó mudo.
 - 2026-12-20 · **El pedido se perdía al salir de la pantalla (R-153).**
   Las cantidades vivían en cada controlador. Dos personas no podían ver
   la misma decisión. `20261220142000` separa la propuesta viva del total
