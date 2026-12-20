@@ -6273,6 +6273,14 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   configuraciones se comparan completas. La plantilla marca lo decisivo, con
   la definición como respaldo. Las fichas sin información se distinguen de
   las discrepancias. Esto orienta la compra sin certificar el montaje.
+  `differs` trae lo que decide y no coincide, con sus valores y cuántas fichas
+  tiene cada uno: un grupo puede juntar cámaras de válvula de 48 y de 60 mm, o
+  cassettes de 12 v con núcleos distintos, y quien compra elige (`20261220123000`).
+- **Lo que lee el asistente** · `assistant_list_stock_needs_v1` escribe todo eso
+  en `detail`: qué medida manda, en qué no coinciden, que la cantidad ya cuenta la
+  compra siguiente y la demora del proveedor y, al buscar algo, las fichas del
+  grupo con lo que queda de cada una. Con el nombre solo confundió la pastilla de
+  un freno con la de otro y subió la cantidad por una demora que ya estaba contada.
 - **Retorno** · En `company_settings`, `stock_forecast_mode=off` recupera
   el mayor ritmo mensual entre año y trimestre y la compra a dos meses bajo
   1,25 meses. Al faltar la opción, o con `on`, rige el pronóstico desde el

@@ -2556,7 +2556,8 @@ function longTodayIntroduction(text: string): boolean {
 /// La primera regla también se aplica cuando la instalación aporta su propia
 /// instrucción. La lista del día y el resto de las tarjetas viven bajo el texto.
 export const OWNER_VOICE_RULE =
-  "Habla con las palabras de un taller de bicicletas en Chile. Primero el dato pedido o la" +
+  "Habla con las palabras de un taller de bicicletas en Chile. Trata de tú a quien pregunta; de" +
+  " usted sólo lo que va a leer un cliente. Primero el dato pedido o la" +
   " acción concreta. Al priorizar, di qué hacer ahora en un máximo de tres" +
   " líneas cortas. Deja el detalle a las tarjetas. Para una pregunta simple basta una frase." +
   " Reserva la negrita para el dato clave. Entrega la respuesta final sin narrar búsquedas," +
