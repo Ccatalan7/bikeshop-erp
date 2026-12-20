@@ -25,6 +25,7 @@ nombre pueden decir cosas distintas ([K02]).
 | Shimano repuestos (`bike.shimano.com`, «Service & Upgrade Parts») | pastillas: letra de la forma, pistones y cálipers. Bloquea a los lectores automáticos (403); se abre en el navegador | [frenos de disco](../paginas/frenos-de-disco.md) |
 | KMC (`kmcchain.eu`, `kmcchain.us`) | cadenas y uniones | [K02], [K03], [K04] |
 | SRAM | Eagle, Flattop, T-Type, UDH, DB8; hoja de armado de mazas 2018 (716, 746) | [K05], [K53] |
+| SRAM soporte (`support.sram.com`) | qué núcleo usa cada cassette de 12 y qué se mezcla con T-Type. Bloquea a los lectores automáticos (403); se abre en el navegador | [K54] |
 | e*thirteen (`ethirteen.com`) | mazas Race: medidas por variante y peso | [K53] |
 | NECO, VP | pedaliers roscados (rosca y anchos) | tablas `bb_shell_ports`, `bb_installation_claims` |
 

@@ -3070,7 +3070,7 @@ cliente pasa primero por un lienzo.
   se escriben. Ahora de ésas sólo mira la identidad. En producción, con `rollback`: crear
   3,8 s, consultar 2,1 s, y los informes de las 41 tablas son iguales a los del motor
   anterior. Un respaldo de antes se lee como siempre.
-- 2026-12-20 · **El pedido se perdía al salir de la pantalla (R-150).**
+- 2026-12-20 · **El pedido se perdía al salir de la pantalla (R-151).**
   Las cantidades vivían en cada controlador. Dos personas no podían ver
   la misma decisión. `20261220125000` separa la propuesta viva del total
   elegido. Una revisión por línea evita que un segundo guardado pise el
@@ -3080,6 +3080,14 @@ cliente pasa primero por un lienzo.
   Ver `stock_cart.sql`, `fixtures/stock_cart_concurrent.sql` con el reloj
   local aislado y `stock_forecast_test.dart`.
 
+- 2026-12-20 · **Un plural no encontraba su singular en las búsquedas de la base (R-149).**
+  El asistente recomendó comprar luces que sobraban porque no las vio: buscó «luces», la
+  función cortó «es» y la ficha dice «luz». Había cinco copias de la regla, cada una con su
+  propio corte, además de la buena de la tienda. En las búsquedas de catálogo del chat con
+  clientes «motores» encontraba 4 productos de 70 y «ejes» 26 de 72, medido con las
+  palabras de las propias categorías. → `20261220122000`: `search_word_pattern_internal`,
+  sobre la regla de la tienda, y las siete funciones la usan. La guardia es
+  `a_plural_finds_its_singular.sql`: falla si una función vuelve a cortar el plural a mano.
 - 2026-12-20 · **Un pico de ventas hacía pedir como si se repitiera cada mes (R-148).**
   Tomar el mayor ritmo de trimestre y año también confundía semanas sin stock con
   falta de demanda. En la simulación del taller con iguales existencias iniciales y

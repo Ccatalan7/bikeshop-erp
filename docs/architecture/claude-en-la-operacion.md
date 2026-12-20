@@ -46,11 +46,31 @@ proveedor se compra».
   cuatro equivalentes en el estante. La plata perdida por quiebres, contada así,
   salía cinco veces más grande que la real.
 - **Cómo quedó** (`20261216190000`, Master Schema «Lo que no puede faltar»): la
-  necesidad sale de la familia y la ficha; lo que se va al mes, del año y de los
-  últimos tres meses, lo que sea mayor. Es «siempre» si se usó en seis meses
-  distintos o doce veces en el año; «a veces» o «a pedido» si no. Se pide cuando
-  lo que hay y lo que viene no alcanza para cinco semanas, hasta completar dos
-  meses. Una persona puede corregir las dos cosas y su decisión manda.
+  necesidad sale de la familia y la ficha. Es «siempre» si se usó en seis meses
+  distintos o doce veces en el año; «a veces» o «a pedido» si no. Una persona
+  puede corregirlo y poner su mínimo, y su decisión manda.
+- **Cuánto pedir** (`20261220120000`, dueño, 2026-12-20: «tiene que ser un experto
+  en forecasting, considerando estacionalidades, eventos… técnicas oficiales»).
+  Reemplaza a «cinco semanas, hasta completar dos meses», que pedía parejo lo
+  barato y lo caro, lo que rota y lo que no:
+  - se cubre el tiempo entre un pedido y el siguiente **más lo que demora en
+    llegar**, que es dato de cada proveedor;
+  - la venta de 52 semanas se lee con sus ceros, sin las semanas de un evento ni
+    las que estuvo agotado con prueba;
+  - cada unidad se compra si la probabilidad de venderla por su margen alcanza a
+    pagar la plata parada: **la primera unidad vale más que la quinta**;
+  - un evento (Lo Vásquez) va aparte, con su fecha y con cuándo hay que haber
+    pedido; lo que no alcanza a llegar antes del día no se pide por él;
+  - lo que no cabe en el presupuesto de la semana queda debajo de la línea, en
+    orden de margen que salva por peso.
+- **Cómo se midió** (2026-12-20): la regla vieja y la nueva, repetidas semana a
+  semana sobre un año de ventas reales con el mismo presupuesto. La nueva atiende
+  más pedidos y pierde menos margen comprando algo menos. Con la regla vieja el
+  asistente proponía luces delanteras que sobraban para más de un año.
+- **Una pieza se compara por lo que calza, no por su nombre.** Las pastillas se
+  juntan por la forma de la placa (`20261220095000`): un código sólo vale con su
+  marca, porque DUST y ZTTO usan el mismo número para placas distintas
+  (`docs/wiki/compatibilidad/paginas/frenos-de-disco.md`).
 
 ## Presupuestos: lo indispensable, cuando el cliente duda
 
@@ -281,6 +301,14 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
+- 2026-12-20 · El comprador, segunda parte: cuánto pedir (`20261220120000`, Master
+  Schema «Lo que no puede faltar»). La cantidad sale de la venta, del tiempo que
+  demora cada proveedor y del margen; los eventos van aparte y se anotan en la lista o
+  preguntándole al asistente, que los deja para confirmar. Ya rige en la base, en «Hoy»
+  y en el asistente; la pantalla nueva llega a los equipos con la versión siguiente. En
+  construcción: el pedido compartido, donde dos personas agregan a la vez, y leer
+  AliExpress con un veredicto por ficha: calza, falta saber o no calza. Se apaga por
+  taller con `stock_forecast_mode=off`.
 - 2026-12-18 · El repuesto de cada trabajo (`20261218030000`,
   `job-parts-contract.md`). La tarjeta de estado dice en qué va («6 días sin pedir»,
   «llega el vie 27», «ya llegó») y al tocarla se ve el recorrido con sus fechas, se pide

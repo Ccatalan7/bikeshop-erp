@@ -339,12 +339,12 @@ create function pg_temp.dice(p_query text, p_scope text) returns text language s
                               i->>'mustOrderCount', i->>'mustOrderNet'), E'\n' order by n)
     from jsonb_array_elements(public.assistant_list_stock_needs_v1(p_query, p_scope, 20)->'items') with ordinality t(i, n) $$;
 select is(pg_temp.dice(null, 'to_order'),
-$pedir$Cámara 20, válvula auto | falta pedir | no queda, sólo a pedido | 3 | 0 | 2 | 18900
+$pedir$Cámara 20, válvula auto | falta pedir | no queda, sólo a pedido, el equipo puso un mínimo de 3 | 3 | 0 | 2 | 18900
 Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte
 Cámara 26, válvula auto | justo, para sumar de paso | quedan 5, se van 3 al mes, alcanza para 7 semanas | 1 | 1900 | Cámara 26 X 1.50/2.20 V/AUTO | Distribuidora Sur$pedir$,
   'lo que falta pedir, con el total en la primera');
 select is(pg_temp.dice('cámaras 29', 'all'),
-  'Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte | 1 | 18900',
+  'Cámara 29, válvula auto | falta pedir | queda 1, se van 4 al mes, alcanza para una semana. Fichas del grupo: Cámara Uno 29x1.75/2.40 A/V (1); Cámara Dos 29x1.90/2.35 V/Auto (-2) | 7 | 18900 | Cámara Uno 29x1.75/2.40 A/V | Distribuidora Norte | 1 | 18900',
   'se busca como se pregunta');
 select is(pg_temp.dice('piolas de freno', 'all'), 'Piola de freno | bien | visto: harto, se van 0,5 al mes | 0 | 0 | 0 | 0',
   'una piola se mira, no se cuenta');
@@ -517,6 +517,18 @@ select is((select (event_history->0->>'qualifies')::boolean from historia where 
   'ni un evento con nombre atribuye diez unidades en una sola boleta');
 select is((select (event_history->0->>'receipts')::int from historia where need_key='camara:29:auto'),4,'boletas distintas en la ventana exacta');
 select is(jsonb_array_length(public.stock_events_v1()->'candidates'),0,'el evento ya explica la semana');
+-- El asistente lee por qué no se pide lo que se vendió en una fecha (20261220121000).
+select ok(exists (select from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
+  where i->>'detail' like '%sólo se vende en Vuelta de prueba%'),'lo que se vende sólo en el evento lo dice');
+set local session_replication_role = replica;
+update public.stock_needs set weekly_mean=0.2,raw_weekly_mean=0.5 where tenant_id=pg_temp.shop() and need_key='camara:29:auto';
+update public.products set stock_quantity=3,inventory_qty=3 where id in ('5e7e0000-0000-4000-8000-000000000101','5e7e0000-0000-4000-8000-000000000102');
+select ok(exists (select from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
+  where i->>'detail' like 'quedan 6 entre 2 modelos%se van 0,87 al mes (2,17 contando Vuelta de prueba)%'),'el total entre modelos y el ritmo con y sin el evento');
+update public.products set stock_quantity=1,inventory_qty=1 where id='5e7e0000-0000-4000-8000-000000000101';
+update public.products set stock_quantity=-2,inventory_qty=-2 where id='5e7e0000-0000-4000-8000-000000000102';
+set local session_replication_role = origin;
+select public.refresh_stock_needs_internal(pg_temp.shop());
 select ok((public.stock_need_detail_v1('camara:29:auto')->>'raw_per_month')::numeric > 0,
           'sigue visible el ritmo si se incluye el evento');
 select results_eq($$select need_key,units,due from public.stock_event_orders_internal(pg_temp.shop())$$,
@@ -679,6 +691,17 @@ with expected as (
 )
 select is(actual.rows, expected.rows, 'el asistente muestra el valor y pide primero la unidad que más conviene')
 from expected, actual;
+-- Subía la cantidad «porque demora», y ya estaba contado (20261220123000).
+select is((select count(*) from jsonb_array_elements(public.assistant_list_stock_needs_v1(null,'to_order',20)->'items') i
+             join public.stock_need_position_internal(pg_temp.shop()) p on p.label = i->>'need'
+            where not p.by_eye and i->>'detail' not like '%. Pedir ' || (i->>'orderUnits') || ' ya cuenta ' || p.every_days
+                  || ' días hasta la compra siguiente y ' || p.lead_days || ' de demora%'), 0::bigint,
+  'la cantidad dice que ya cuenta la compra siguiente y la demora de su proveedor');
+select is((select count(*) from jsonb_array_elements(public.assistant_list_stock_needs_v1(null,'all',20)->'items') i
+            where i->>'detail' like '%Fichas del grupo%'), 0::bigint, 'la lista entera no repite cada ficha');
+select ok((select i->>'detail' ~ 'Fichas del grupo: [^;]+ \(-?[0-9]+\); [^;]+ \(-?[0-9]+\)$'
+             from jsonb_array_elements(public.assistant_list_stock_needs_v1('cámara 29','all',20)->'items') i
+            where i->>'need' = 'Cámara 29, válvula auto'), 'al buscar algo nombra las fichas que lo cubren, con lo que queda de cada una');
 select is((select jsonb_agg(i->>'key' order by ord)
              from public.agent_today_stock_internal('5e7e0000-0000-4000-8000-000000000001',null,now()) t
             cross join lateral jsonb_array_elements(t.data->'needs') with ordinality x(i,ord) where t.kind = 'stock_buy'),
@@ -719,7 +742,8 @@ select pg_temp.fit_id(n), pg_temp.fit_id(1), k, l, kind, u, decisive, n
     (605, 'fit_poco', 'Largo', 'number', 'mm', true),
     (606, 'fit_filas', 'Montaje', 'json', null, false),
     (607, 'fit_fuente', 'Fuente', 'text', null, false),
-    (608, 'fit_antiguo', 'Dato antiguo', 'text', null, true)
+    (608, 'fit_antiguo', 'Dato antiguo', 'text', null, true),
+    (609, 'fit_corte', 'Corte', 'number', 'mm', true)
   ) defs(n, k, l, kind, u, decisive);
 update public.spec_definitions set validation_rules =
   '{"rows_schema":{"columns":[{"key":"ancho","label":"Ancho","type":"number","unit":"mm"}]}}'
@@ -732,7 +756,7 @@ insert into public.spec_templates (id, tenant_id, key, name, technical_family, f
 values (pg_temp.fit_id(600), pg_temp.fit_id(1), 'fit_prueba', 'Prueba de ajuste', 'tube',
   '{"roles":{"fit_antiguo":"legacy"},"semantic_roles":{"fit_espesor":"compatibility","fit_fuente":"evidence"}}');
 insert into public.spec_template_fields (template_id, spec_definition_id, section_key, sort_order)
-select pg_temp.fit_id(600), pg_temp.fit_id(n), 'measurement', n from generate_series(601, 608) n;
+select pg_temp.fit_id(600), pg_temp.fit_id(n), 'measurement', n from generate_series(601, 609) n;
 insert into public.product_categories (id, tenant_id, name, full_path, level)
 values (pg_temp.fit_id(599), pg_temp.fit_id(2), 'Prueba de ajuste', 'Prueba de ajuste', 1);
 insert into public.products (id, tenant_id, name, sku, category_id, spec_template_id,
@@ -751,14 +775,14 @@ insert into public.spec_facts (id, tenant_id, subject_type, subject_id, spec_def
                                value_number, value_boolean, value_text, value_json)
 select pg_temp.fit_id(700+10*n+k), pg_temp.fit_id(1), 'product', pg_temp.fit_id(500+n), pg_temp.fit_id(600+k),
        case when k=1 then case n when 1 then 1.80 when 2 then 1.8 when 3 then 1.80 else 2 end
-            when k=5 then 12 end, case when k=3 then false end,
+            when k=5 then 12 when k=9 then case when n<=4 then 60 else 48.50 end end, case when k=3 then false end,
        case when k=4 then case when n<=4 then 'A' else 'B' end
             when k in (7,8) then 'Prueba' end,
        case when k=6 then jsonb_build_object('schema_version', 1, 'rows',
          jsonb_build_array(jsonb_build_object('id', 'r-'||n, 'values', jsonb_build_object('ancho', '28')))) end
-  from generate_series(1,9) n cross join generate_series(1,8) k
+  from generate_series(1,9) n cross join generate_series(1,9) k
  where (k in (1,2,3,6) and n<=4) or (k=1 and n=9) or (k=2 and n=7)
-    or (k=4 and n between 3 and 6) or (k=5 and n<=3) or (k in (7,8) and n<=7);
+    or (k=4 and n between 3 and 6) or (k=5 and n<=3) or (k in (7,8) and n<=7) or (k=9 and n<=6);
 insert into public.spec_fact_values (fact_id, value_id, position)
 select pg_temp.fit_id(702+10*n), pg_temp.fit_id(v), pos
   from (values (1,611,0), (1,612,1), (2,612,0), (2,611,1), (3,611,0), (3,612,1),
@@ -777,16 +801,26 @@ select is((select fit#>>'{facts,2,value}' from ajuste_compra), 'No', 'el falso e
 select is((select fit#>>'{facts,3,value}' from ajuste_compra), 'Ancho: 28 mm', 'la configuración se lee sin ids locales');
 select is((select jsonb_array_length(fit->'facts') from ajuste_compra), 4,
   'ni el empate, ni tres fichas de ocho, ni la fuente ni los campos antiguos deciden la compra');
+select is((select fit->'differs' from ajuste_compra),
+  '[{"key":"fit_corte","label":"Corte","unit":"mm","readings":[{"value":"60","matches":4},{"value":"48,5","matches":2}]}]'::jsonb,
+  'lo que decide y no coincide se dice con sus valores, sin lo que no decide ni lo que ya tiene mayoría');
+-- El asistente lee la misma ficha en frases (20261220123000).
+select is((select public.stock_need_fit_text_internal(fit) from ajuste_compra),
+  'Medida que manda: espesor 1,8 mm; material Resina o metálica. También: con pernos No; montaje Ancho: 28 mm. No coinciden en corte: 60 mm (4), 48,5 mm (2)',
+  'qué manda, qué comparten y en qué no coinciden');
+select is(public.stock_need_fit_text_internal('{"products":2,"facts":[],"differs":[],"missing":[]}'), null, 'sin medidas no hay frase');
+select ok(not exists (select from unnest(array['anon', 'authenticated', 'service_role']) r
+   where has_function_privilege(r, 'public.stock_need_fit_text_internal(jsonb)', 'execute')), 'la frase sólo la arma la base');
 select is((select fit->'missing' from ajuste_compra), jsonb_build_array(
   jsonb_build_object('product_id',pg_temp.fit_id(507),'name','Pieza 7'),
   jsonb_build_object('product_id',pg_temp.fit_id(508),'name','Pieza 8')),
   'una ficha parcial conserva su dato aunque no haya consenso, las vacías y las desconocidas se identifican');
 select is(public.stock_need_fit_internal(pg_temp.fit_id(2), 'fit:prueba'), jsonb_build_object(
-  'products',1,'facts','[]'::jsonb,'missing',jsonb_build_array(
+  'products',1,'facts','[]'::jsonb,'differs','[]'::jsonb,'missing',jsonb_build_array(
     jsonb_build_object('product_id',pg_temp.fit_id(510),'name','Pieza 10'))),
   'la misma necesidad en otro taller sólo tiene su ficha vacía');
 select is(public.stock_need_fit_internal(pg_temp.fit_id(1), 'fit:otra'),
-          '{"products":0,"facts":[],"missing":[]}'::jsonb, 'sin productos no se presume ninguna medida');
+          '{"products":0,"facts":[],"differs":[],"missing":[]}'::jsonb, 'sin productos no se presume ninguna medida');
 
 select * from finish();
 rollback;
