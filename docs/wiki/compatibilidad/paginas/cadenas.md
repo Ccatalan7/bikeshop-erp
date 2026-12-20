@@ -2,10 +2,10 @@
 titulo: Cadenas y uniones
 resumen: anchos por velocidad, qué cadena sirve en qué transmisión, uniones rápidas y desgaste
 fuentes: [sheldon-brown, park-tool, bike-matrix]
-k: [K01, K02, K03, K04, K05, K06]
+k: [K01, K02, K03, K04, K05, K06, K54]
 claves_bici: [drivetrainSpeeds, drivetrainConfig, chainWidthFamily, drivetrainPlatform]
 claves_producto: [chain_speeds, chain_width_family, chain_outer_width_mm, chain_pitch_mm, chain_profile_family, chain_directional, quick_link_included, chain_quick_links_supplied, chain_application_declarations, chain_connector_type, chain_connector_target, chain_link_reusable, link_count, chain_ebike_rated]
-revisado: 2026-12-14
+revisado: 2026-12-20
 ---
 
 # Cadenas y uniones
@@ -43,7 +43,7 @@ revisado: 2026-12-14
 - **12 velocidades no es una familia.** SRAM Flattop (AXS de ruta) es propietaria
   y no se cruza con otras de 12 [PT]; Shimano 12 con cadena SRAM 12 no es lo que
   aprueban los fabricantes [BM]; SRAM Eagle, Flattop y T-Type se distinguen
-  ([K05]).
+  ([K05]): SRAM no aprueba una cadena T-Type en un grupo Eagle ([K54]).
 - LINKGLIDE: cadena LINKGLIDE con cassette y cambio LINKGLIDE ([K04]).
 - La **KMC HV408** (½" × 3/32", la caja dice «6 speed») va en 6, 7 y 8 piñones:
   el taller la pone hace años en todas, sin problemas [Taller]. Medido el

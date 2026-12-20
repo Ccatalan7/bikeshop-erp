@@ -111,3 +111,7 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   faltar» juntaba la 11 de una marca con la 11 de la otra y ahora manda la forma de la
   ficha ([frenos de disco](paginas/frenos-de-disco.md)). 21 fichas completadas desde la
   foto de cada producto.
+- 2026-12-20 — Qué núcleo lleva cada cassette de 12 de MTB, con el soporte de SRAM: NX, SX
+  y el XS-1270 van en HG de 8 a 10; GX y superiores, en XD; T-Type sólo con T-Type
+  ([núcleos y cassettes](paginas/nucleos-y-cassettes.md), [K54]). El asistente del ERP
+  contestó que todos los SRAM de 12 iban en HG: no tenía cómo leer este wiki.

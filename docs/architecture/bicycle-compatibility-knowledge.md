@@ -814,3 +814,23 @@ La e*thirteen Race de 12 × 157 trae sus medidas impresas en la pestaña: 39 y
 [el fabricante](https://www.ethirteen.com/products/race-alloy-rear-hub); los
 329 g que repiten distribuidores son los de la versión de 148. Un peso o una
 medida se toma de la fila de la variante exacta, no del nombre del modelo.
+
+## K54 — Qué núcleo usa cada cassette SRAM de 12 velocidades de MTB (2026-12-20)
+
+«SRAM de 12» no dice el núcleo. Según el soporte de SRAM:
+
+- el [XS-1270](https://support.sram.com/hc/en-us/articles/26988415305243) (T-Type, parte
+  en 10 dientes) usa un núcleo estriado tipo HG de 8, 9 o 10 velocidades, o uno HG de 11
+  con un separador de 1,85 mm;
+- el [PG-1230](https://support.sram.com/hc/en-us/articles/5928521836443) (NX Eagle)
+  también va en un núcleo de 10 velocidades y trabaja con cualquier componente Eagle;
+- el [XG-1275](https://www.sram.com/en/sram/models/cs-xg-1275-b1) (GX Eagle, parte en 10)
+  usa XD;
+- un [cassette T-Type](https://support.sram.com/hc/en-us/articles/22387919584411) sólo
+  trabaja con componentes T-Type: con un cambio Eagle choca y daña el cuadro. Una
+  [cadena T-Type](https://support.sram.com/hc/en-us/articles/22387529286427) tampoco va en
+  un grupo Eagle.
+
+El piñón chico de 10 no prueba XD: el XS-1270 parte en 10 y va en HG. Lo que decide es el
+código del modelo. Los cassettes alternativos de 12 salen en versión HG, XD y Microspline
+con el mismo nombre, así que sin el núcleo escrito queda *sin confirmar*.
