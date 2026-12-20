@@ -874,6 +874,12 @@ cumplidos.
      como `preserve` en respaldos hechos mientras estuvo vigente el cambio.
      Prueba de pérdida por cascada, consulta previa, rechazo cruzado y segunda
      recuperación en `supabase/tests/every_workshop_table_has_a_backup_policy.sql`.
+   **Dónde vive un respaldo (R-146, 2026-12-20, `20261220092417` y `20261220094105`).**
+   El contenido está en `database_backup_parts`, una fila por tabla, y se borra con su
+   respaldo; `database_backups.backup_data` sólo lleva una marca. Uno anterior a esa fecha
+   sigue entero en `backup_data`. El motor lee de a una tabla
+   (`database_backup_rows_internal`): de todas las filas revisa forma, campos, identidad y
+   taller, y arma entera sólo la que falta.
    **Ajuste tras la revisión de Codex (2026-09-30, instalado y comprobado):**
    el WHEN suprimía enteras cuatro guardas de tareas que mezclan relaciones
    con reescrituras (`smart_tasks_guard_primary_context`,

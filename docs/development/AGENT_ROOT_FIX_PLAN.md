@@ -2571,7 +2571,7 @@ mal clasificada: los puntos (`loyalty`) estaban con «métricas y campañas», p
 del cliente, se suman y canjean desde su ficha y se borran con él. Hoy nadie tiene (0 de
 163), así que no se perdió nada; ahora vuelven con su cliente. Las direcciones de despacho
 (2) quedan fuera con su razón de verdad: cada pedido web guarda la suya. El ensayo en
-producción que capturaba el taller entero tumbó la base: ver R-146.
+producción que capturaba el taller entero tumbó la base: R-146, cerrado el mismo día.
 
 **Queda la pantalla.** Antes de confirmar, mostrar qué falta y qué se mantiene
 con los datos de la consulta previa, incluido que las copias anteriores no
@@ -3045,23 +3045,6 @@ Medido el mismo día, pesa menos de lo que parece en el código:
 - Siguen el vencimiento de una liquidación y la reposición (540 días), donde un día más o
   menos no cambia lo que se hace.
 
-**R-146 · Capturar el taller entero en un solo dato no cabe en la base (2026-12-20).** El
-ensayo de R-129 llamó dos veces a `capture_workshop_backup_internal` y la base se reinició a
-los 37 segundos (domingo 01:45 de Chile): unos seis segundos sin responder, seis pedidos de
-la tienda con error, nada perdido. La máquina tiene 904 MB. La función arma las 75 tablas,
-60.689 filas, en un `jsonb` en memoria, y `create_backup_internal` lo pasa además a texto dos
-veces. El último respaldo hecho desde el ERP es del 2025-12-09 y pesaba 620 kB guardado: el
-taller creció y nadie volvió a apretar el botón.
-- **El botón solo la tumba.** Medido en la copia local con un taller inventado de las mismas
-  filas, columnas y peso (43 MB en tablas, 67 MB en JSON): un `create_backup` llega a 953 MB
-  en su proceso, 840 de ellos propios, y la máquina entera tiene 904. No se mide en
-  producción.
-- Arreglo: guardar el respaldo por partes, una fila por tabla, para que en memoria haya una a
-  la vez; y que la consulta previa y la mezcla lean por partes. Cambia el formato guardado:
-  los respaldos viejos se siguen leyendo.
-- Los respaldos diarios de la base (`docs/runbooks/DATABASE_BACKUP_AND_RESTORE.md`) no pasan
-  por acá.
-
 **R-147 · El papel de un trabajo con dos bicis nombra una sola (2026-12-20).** El presupuesto
 toma el nombre de la bici del encabezado: salió «para tu Scoop» con los trabajos de la
 Bianchi. Dos días después el taller sacó la Bianchi del trabajo para mandar el de la otra, y
@@ -3072,6 +3055,21 @@ cliente pasa primero por un lienzo.
 
 ### Cerrado
 
+- 2026-12-20 · **Un respaldo hecho desde el ERP no cabía en la base, y recuperar tampoco
+  alcanzaba (R-146).** Lo destapó un ensayo mío de R-129: llamó dos veces a la captura y la
+  base se reinició (domingo 01:45, unos seis segundos, seis pedidos de la tienda con error,
+  nada perdido). `create_backup` armaba 75 tablas en un solo `jsonb`. Medido en la copia
+  local con un taller inventado del mismo tamaño (43 MB en tablas, 67 en JSON), pedía 953 MB
+  y la máquina tiene 904: el botón solo la botaba. El último respaldo es del 2025-12-09 y
+  nadie lo había vuelto a apretar; ése ya no se puede recuperar, porque le faltan columnas.
+  → `20261220092417`: cada tabla va en su fila de `database_backup_parts`, todas en una
+  sentencia y desde la misma foto: 245 MB en total, 116 propios. La lista de respaldos traía
+  además el contenido de todos para dibujarse; ahora no, y «Descargar» baja de a una tabla.
+  → `20261220094105`: la consulta previa tardaba 15 segundos y la app corta a los 8. El motor
+  convertía y volvía a armar en cada llave foránea las 31.266 filas que ya existían, que nunca
+  se escriben. Ahora de ésas sólo mira la identidad. En producción, con `rollback`: crear
+  3,8 s, consultar 2,1 s, y los informes de las 41 tablas son iguales a los del motor
+  anterior. Un respaldo de antes se lee como siempre.
 - 2026-12-19 · **De noche, un asiento quedaba con la fecha de mañana (R-143).** La base
   trabaja en UTC y `entry_date` es una fecha: al recibir un instante tomaba el día de
   UTC. Después de las 21:00 de Chile (20:00 en invierno) la Caja de esa noche no veía lo

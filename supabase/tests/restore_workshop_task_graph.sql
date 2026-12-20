@@ -110,8 +110,8 @@ insert into tg_results(label, result) select 'backup',
   public.create_backup(pg_temp.tg('01'), 'Tareas del taller', 'manual', null);
 reset role;
 create temporary table tg_snapshot as
-  select backup_data as data from public.database_backups
-   where id = (select (result ->> 'backup_id')::uuid from tg_results where label = 'backup');
+  select jsonb_object_agg(table_name, content) as data from public.database_backup_parts
+   where backup_id = (select (result ->> 'backup_id')::uuid from tg_results where label = 'backup');
 select ok((select jsonb_array_length(data -> 'smart_task_job_items') = 3
       and jsonb_array_length(data -> 'smart_task_job_item_notes') = 3
       and jsonb_array_length(data -> 'smart_tasks') = 3 from tg_snapshot),

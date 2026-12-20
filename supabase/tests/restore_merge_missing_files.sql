@@ -135,8 +135,8 @@ select is(
   'the answer names each record, field and file that was left out');
 
 select ok(
-  (select backup_data::text like '%perdida.pdf%' and backup_data::text like '%principal.jpg%'
-     from public.database_backups where id = pg_temp.mf_backup()),
+  (select string_agg(content::text, ' ') like '%perdida.pdf%' and string_agg(content::text, ' ') like '%principal.jpg%'
+     from public.database_backup_parts where backup_id = pg_temp.mf_backup()),
   'the backup itself does not change: if the file comes back, restoring brings it');
 
 select * from finish();

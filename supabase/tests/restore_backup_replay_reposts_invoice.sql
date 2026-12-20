@@ -137,10 +137,20 @@ language sql
 as $$ select (result ->> 'backup_id')::uuid from results where label = p_label $$;
 
 create temporary table backup_01 as
-  select backup.backup_data as d
-    from public.database_backups backup
-   where backup.id = pg_temp.backup_id('respaldo-01')
-     and backup.tenant_id = pg_temp.id('01');
+  select jsonb_object_agg(part.table_name, part.content) as d
+    from public.database_backup_parts part
+   where part.backup_id = pg_temp.backup_id('respaldo-01')
+     and part.tenant_id = pg_temp.id('01');
+
+-- La restauración en sitio es de los respaldos que guardaban todo en `backup_data` (hasta
+-- 20261220092417), con nulo en las tablas vacías: se prueba con uno de ésos. Ante uno por
+-- partes se niega.
+update public.database_backups backup
+   set backup_data = (select jsonb_object_agg(part.table_name, nullif(part.content, '[]'))
+                        from public.database_backup_parts part where part.backup_id = backup.id)
+ where backup.id in (pg_temp.backup_id('respaldo-01'), pg_temp.backup_id('respaldo-02'));
+delete from public.database_backup_parts
+ where backup_id in (pg_temp.backup_id('respaldo-01'), pg_temp.backup_id('respaldo-02'));
 
 select ok(
   (select (result ->> 'success')::boolean from results where label = 'respaldo-01')

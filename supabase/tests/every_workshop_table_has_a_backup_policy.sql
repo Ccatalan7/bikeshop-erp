@@ -92,7 +92,7 @@ set local role authenticated;
 insert into answers values ('backup',public.create_backup(pg_temp.k(1),'Prueba de alcance','manual',null));
 reset role;
 select ok((pg_temp.answer('backup')->>'success')::boolean, 'El administrador genera el respaldo');
-create temp table original as select backup_data as data from public.database_backups where id=pg_temp.saved();
+create temp table original as select jsonb_object_agg(table_name,content) as data from public.database_backup_parts where backup_id=pg_temp.saved();
 select ok((select jsonb_array_length(data->'job_part_tells')=2
   and jsonb_array_length(data->'wheel_builds')=2
   and jsonb_array_length(data->'loyalty')=2
