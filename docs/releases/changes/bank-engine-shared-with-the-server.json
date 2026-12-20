@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "bank-engine-shared-with-the-server",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_autopilot_questions.dart",
+      "sha256": "ca8eed60548b44e051a6aeb946b28acde3c00fccfeb8672586b24b12e960c5a4"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_advisor.dart",
+      "sha256": "0492d75a4d1dc76ea89adba11ceecff2030fb01e757f3135d4435fd60cb619be"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_review_facts.dart",
+      "sha256": "dba31489d777a00e743e0be5ff63b4138cc59b3b4dbf62b653b78afa4789839f"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_codec.dart",
+      "sha256": "770f0d980d8e03d5baaef2762d468e82d40307b5d203966694b7879e64fa4c9c"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_reader.dart",
+      "sha256": "69666e42333e975d3498702de95211decedc43a73011931ba76ff519c90c2770"
+    },
+    {
+      "path": "lib/modules/hr/services/banco_chile_mailed_statement.dart",
+      "sha256": "fba9c2c76a506e045fb7895c7a2ce41f79b64a81f86798412bdee459f3b3554f"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_statement_extraction_service.dart",
+      "sha256": "30810ab72ce3af62f8739c955d4037aa403cbaa5e845143bddc1b090009b694f"
+    },
+    {
+      "path": "lib/modules/hr/services/statement_text_layout.dart",
+      "sha256": "99c351b89a7bf1565676f83b73ecb17bfe4aee3cd4e5633eafbb12f9bea4abd5"
+    },
+    {
+      "path": "scripts/dev/build_bank_engine.sh",
+      "sha256": "17c7779f2c251308d3d25a5db69e24e99005da223f93ec945d699bf8233fc8cd"
+    }
+  ]
+}

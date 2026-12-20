@@ -198,6 +198,7 @@ class BankReconciliationAdvisor {
             match.partial && payment != null ? payment.owedAfterClp : 0;
         return BankReconciliationSuggestion(
           kind: BankSuggestionKind.payroll,
+          salaryAfterClose: beforeClose ? line.employeeName : null,
           confidence: match.partial
               ? BankReconciliationConfidence.medium
               : BankReconciliationConfidence.high,
@@ -265,7 +266,7 @@ class BankReconciliationAdvisor {
     // 3. What this company decided for lines with these words.
     final rule = BankStatementRuleText.ruleFor(movement, context.rules);
     if (rule != null) {
-      final ruled = _ruleSuggestion(movement, rule, options);
+      final ruled = ruleSuggestion(movement, rule, options);
       if (ruled != null) return ruled;
     }
 
@@ -547,7 +548,7 @@ class BankReconciliationAdvisor {
             .firstOrNull;
   }
 
-  BankReconciliationSuggestion? _ruleSuggestion(
+  BankReconciliationSuggestion? ruleSuggestion(
     BankStatementMovement movement,
     BankReconciliationRule rule,
     BankReconciliationWorkspaceOptions? options,

@@ -3055,6 +3055,28 @@ cliente pasa primero por un lienzo.
 
 ### Cerrado
 
+- 2026-12-20 · **El banco se conciliaba sólo si alguien abría la app (R-150).** La cartola
+  llega al correo, pero leerla, decidir y aplicar vivían en la pantalla: 1.096 movimientos en
+  14 meses, todos a mano. Debajo había cuatro cosas mal hechas:
+  - elegir dependía del orden de la lista de candidatos, sin decir nunca «hay otra posible»;
+  - nada se podía deshacer: un cierre malo se arreglaba escribiendo en la base;
+  - con varios archivos a la vez, un movimiento repetido se guardaba en uno solo y la otra
+    cartola quedaba incompleta;
+  - la primera función de aplicar (`apply_bank_reconciliation_v1`) seguía abierta a la app,
+    sin ningún llamador, y borraba decisiones.
+  → `20261220130000` y la función `bank-autopilot`: un solo motor en Dart, el mismo para la
+  app y el servidor, que cierra lo que tiene una única respuesta, pregunta lo demás en «Hoy»
+  y se deshace con reversos. Se probó repasando los 1.096 movimientos con lo que se sabía en
+  cada momento: ningún cierre equivocado. Ese repaso solo no bastaba: la primera versión lo
+  pasó y fallaba al esconderle la operación verdadera (8 de 1.468) o un 40 % al azar. En
+  producción, con `rollback`, reabrir 120 movimientos y dejarlo cerrar dejó cada cuenta igual
+  al peso, salvo lo que preguntó. Contrato: `bank-reconciliation-contract.md`.
+- 2026-12-20 · **Una cuenta con `1 << 40` vale cero en JavaScript (R-151).** Los pesos del
+  emparejador del banco y sus topes (`1 << 62`) se escribieron para la app nativa. En la
+  versión web del ERP, y en cualquier Dart compilado a JavaScript, un corrimiento de 32 o más
+  da cero y el bucle podía no terminar. Lo destapó compilar el motor para el servidor. → Los
+  pesos son constantes dentro del entero exacto que comparten los dos, y `bank_engine_test`
+  falla si una fuente del motor vuelve a correr 31 bits o más, o usa un entero mayor.
 - 2026-12-20 · **Un respaldo hecho desde el ERP no cabía en la base, y recuperar tampoco
   alcanzaba (R-146).** Lo destapó un ensayo mío de R-129: llamó dos veces a la captura y la
   base se reinició (domingo 01:45, unos seis segundos, seis pedidos de la tienda con error,

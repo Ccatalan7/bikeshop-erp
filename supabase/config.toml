@@ -594,6 +594,11 @@ verify_jwt = false
 # copy comes from that redeem and never from the request.
 verify_jwt = false
 
+[functions.bank-autopilot]
+# pg_cron supplies a hashed, single-use ticket. The service-only claim RPC
+# resolves the tenant, message, attachment and lease before any work starts.
+verify_jwt = false
+
 [functions.message-transcribe]
 # Started by the database when a customer's audio is stored (20261218187000),
 # which cannot attach a Supabase JWT. Its DB-generated, hashed, single-use

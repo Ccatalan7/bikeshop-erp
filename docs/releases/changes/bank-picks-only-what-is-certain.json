@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "bank-picks-only-what-is-certain",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "accounting",
+  "title": "Conciliación elige sólo lo seguro",
+  "summary": "Al abrir una cartola, queda elegido sólo el movimiento que tiene una única venta, compra o gasto posible. Si hay dos por el mismo monto, o está a otro nombre, queda por decidir.",
+  "items": [
+    "Al traer varias cartolas juntas, cada una guarda todos sus movimientos, también los que aparecen repetidos en otra."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_autopilot.dart",
+      "sha256": "e587966c56d2c32ac20ac1c3032394ae12ce4c4e3e6bbe668281fa39820e9b7b"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_engine.dart",
+      "sha256": "bb4d8283929fce9609277cbf28ca78b3cbb783d438068d3caa1570b1b8b9f64d"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_matcher.dart",
+      "sha256": "ec06446d19d758481df32d474e92c932a912e302704206e3cb8f04211a9cb795"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_service.dart",
+      "sha256": "efd549fd4757dbe71723c191838911ff302d6a20cfc6a1dd637111dfcad78760"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
+      "sha256": "079f7d7ead5a66b1435c464bf1c013511760a7716293a6295eab43eda89fce7b"
+    }
+  ]
+}

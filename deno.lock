@@ -4,7 +4,8 @@
     "jsr:@std/assert@*": "1.0.19",
     "jsr:@std/assert@1": "1.0.19",
     "jsr:@std/internal@^1.0.12": "1.0.14",
-    "npm:@anthropic-ai/sdk@1.16.0": "1.16.0"
+    "npm:@anthropic-ai/sdk@1.16.0": "1.16.0",
+    "npm:unpdf@1.4.0": "1.4.0"
   },
   "jsr": {
     "@std/assert@1.0.19": {
@@ -94,6 +95,9 @@
     },
     "ts-algebra@2.0.0": {
       "integrity": "sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw=="
+    },
+    "unpdf@1.4.0": {
+      "integrity": "sha512-TahIk0xdH/4jh/MxfclzU79g40OyxtP00VnEUZdEkJoYtXAHWLiir6t3FC6z3vDqQTzc2ZHcla6uEiVTNjejuA=="
     }
   },
   "redirects": {

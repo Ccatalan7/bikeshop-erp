@@ -1,0 +1,147 @@
+{
+  "dart_sdk": "3.10.4",
+  "engine_version": "6787dabfb0ae2d10454008e0187a6f25f67b6e99752cfc21838daacffc6c38e2",
+  "js_sha256": "231b7fa51ba80c32b15e7e31e88fafa38eb4b5a33669c8d47cc2a20f560ddf03",
+  "sources": [
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
+      "sha256": "079f7d7ead5a66b1435c464bf1c013511760a7716293a6295eab43eda89fce7b"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_autopilot.dart",
+      "sha256": "e587966c56d2c32ac20ac1c3032394ae12ce4c4e3e6bbe668281fa39820e9b7b"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_autopilot_questions.dart",
+      "sha256": "ca8eed60548b44e051a6aeb946b28acde3c00fccfeb8672586b24b12e960c5a4"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_business_calendar.dart",
+      "sha256": "e00d3845b914afabe6972ed5d75298bd40d761871a585fcffd4b9184605e3ae7"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_counterparty_identity.dart",
+      "sha256": "b4a75085e27bf6e811134df5d3e89d95b82a0d951860ccd561e18dbb395a0904"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_advisor.dart",
+      "sha256": "0492d75a4d1dc76ea89adba11ceecff2030fb01e757f3135d4435fd60cb619be"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_catalog_codec.dart",
+      "sha256": "4c81853ddc98c57a9417d74aa3d4b72c673191acb61fa8deb601c4d35c7d1424"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_engine.dart",
+      "sha256": "bb4d8283929fce9609277cbf28ca78b3cbb783d438068d3caa1570b1b8b9f64d"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_matcher.dart",
+      "sha256": "ec06446d19d758481df32d474e92c932a912e302704206e3cb8f04211a9cb795"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_third_party.dart",
+      "sha256": "5e0abcd78051cdf91bc70f1f2d8a37ec957d81879ba2bb645b5ab448b043fc11"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_review_facts.dart",
+      "sha256": "dba31489d777a00e743e0be5ff63b4138cc59b3b4dbf62b653b78afa4789839f"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_account.dart",
+      "sha256": "6532a9547f0d70850fcecbde3e49614898efa7e66e918bd5ac040fbf91cebd0c"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_codec.dart",
+      "sha256": "770f0d980d8e03d5baaef2762d468e82d40307b5d203966694b7879e64fa4c9c"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_keys.dart",
+      "sha256": "83b02080368a03aaf23087676fcd0dc51aed6c0f6e9fe48c9538634b419eac52"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_reader.dart",
+      "sha256": "69666e42333e975d3498702de95211decedc43a73011931ba76ff519c90c2770"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_repeats.dart",
+      "sha256": "a2be3c74441040aea936721474923382f8d26d1b7c35ba7edcc7037c99efb7ec"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_statement_rule_text.dart",
+      "sha256": "6e062df961557febf947f152df8ff2f274307c0d845ae6c944f98ef281cefe1a"
+    },
+    {
+      "path": "lib/modules/hr/models/payroll_statement_reconciliation.dart",
+      "sha256": "7f36cbfa41ff50d246d9b16f71225ffc312535bd6a039112fe5ac51060742955"
+    },
+    {
+      "path": "lib/modules/hr/services/banco_chile_mailed_statement.dart",
+      "sha256": "fba9c2c76a506e045fb7895c7a2ce41f79b64a81f86798412bdee459f3b3554f"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_bank_statement_parser.dart",
+      "sha256": "3d35aee20fb0d5024c630ad7921f1a9d9a61aaa8e7ac1350feed792e7750250b"
+    },
+    {
+      "path": "lib/modules/hr/services/statement_text_layout.dart",
+      "sha256": "99c351b89a7bf1565676f83b73ecb17bfe4aee3cd4e5633eafbb12f9bea4abd5"
+    },
+    {
+      "path": "package:crypto/crypto.dart",
+      "sha256": "b40a054df79c99691aeca18db7a0c4bda1d99793538015841e858a59149b6935"
+    },
+    {
+      "path": "package:crypto/src/digest.dart",
+      "sha256": "0aa3fc33d3f17661ba26881463ae30e63bef2dc3a70089a3b9369b79c574349d"
+    },
+    {
+      "path": "package:crypto/src/digest_sink.dart",
+      "sha256": "9912d304a55d1b9eb534ad49e9983eed9acf914e13444e1c51c7d3b71be40ca2"
+    },
+    {
+      "path": "package:crypto/src/hash.dart",
+      "sha256": "6a896dc98a5de35ebf6a71deb41cd0af940e3468fec1912c24c17a5a65fdd45a"
+    },
+    {
+      "path": "package:crypto/src/hash_sink.dart",
+      "sha256": "2b0642541390cd748d257d0a7f774f4854cd737639ca4e0d7a1ec910c9e603c3"
+    },
+    {
+      "path": "package:crypto/src/hmac.dart",
+      "sha256": "5f7dd7c618144cc8c2dbdc7d2596922287214a7b25d17c9f89aaa0b41a43f6cd"
+    },
+    {
+      "path": "package:crypto/src/md5.dart",
+      "sha256": "64897cf616c0a1aacfd28ec28136676e6beac4ff34bb129a4a1a05b06cadcd2c"
+    },
+    {
+      "path": "package:crypto/src/sha1.dart",
+      "sha256": "a89f8a4cf77824ec2926636940b59be09ea3068702bc01be970a8fa584363e70"
+    },
+    {
+      "path": "package:crypto/src/sha256.dart",
+      "sha256": "64b2b537d597a8306c0ad77e69e8b2b2e3b97adef46c622fab681333813a3797"
+    },
+    {
+      "path": "package:crypto/src/sha512.dart",
+      "sha256": "3b7cb5dc57605acca7eec81e355ec93f652abf0f08fdcbb7c081108e7d1383ab"
+    },
+    {
+      "path": "package:crypto/src/sha512_slowsinks.dart",
+      "sha256": "8e7fe0aee8613520b9b193fb5f8ce3b679685cdf34149a875d817cd86eb1ce8c"
+    },
+    {
+      "path": "package:crypto/src/utils.dart",
+      "sha256": "6894378a65f58f75948e070797584c326571c806500fc6f83d390a3a1b127c71"
+    },
+    {
+      "path": "tool/bank_engine/main.dart",
+      "sha256": "f9ffd4d0f59cd29b0f15b9548b45c4b9645a75b7402d764714e45727112186d8"
+    },
+    {
+      "path": "tool/bank_engine/wire.dart",
+      "sha256": "87e7691c3c775d2623e9d47b762fe5ef9698c4386c56cf06d5c611e3bae6e4fb"
+    }
+  ]
+}

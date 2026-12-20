@@ -4,6 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:printing/printing.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
+import 'statement_text_layout.dart';
+
 typedef PayrollStatementImageTextExtractor = Future<String> Function({
   required Uint8List bytes,
   required String filename,
@@ -207,7 +209,7 @@ class PayrollStatementExtractionService {
 
       final extractor = PdfTextExtractor(document);
       final pages = <PayrollStatementPageText>[];
-      final pageBands = <List<_PositionedTextBand>>[];
+      final pageBands = <List<StatementTextBand>>[];
       for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
         onProgress?.call(
           PayrollStatementPreparationProgress(
@@ -221,15 +223,12 @@ class PayrollStatementExtractionService {
         await Future<void>.delayed(Duration.zero);
         pageBands.add(_extractPositionedPageBands(extractor, pageIndex));
       }
-      final repairedPageBreakRows = _repairCrossPageRows(pageBands);
+      final repairedPageBreakRows = repairStatementRows(pageBands);
       var usefulCharacters = 0;
       final usefulCharactersByPage = <int>[];
 
       for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-        final text = pageBands[pageIndex]
-            .map((band) => band.render())
-            .where((line) => line.trim().isNotEmpty)
-            .join('\n');
+        final text = renderStatementPage(pageBands[pageIndex]);
         final pageUsefulCharacters = text.replaceAll(RegExp(r'\s'), '').length;
         usefulCharacters += pageUsefulCharacters;
         usefulCharactersByPage.add(pageUsefulCharacters);
@@ -599,158 +598,27 @@ class PayrollStatementExtractionService {
     return isJpeg || isPng || isWebp;
   }
 
-  List<_PositionedTextBand> _extractPositionedPageBands(
+  List<StatementTextBand> _extractPositionedPageBands(
     PdfTextExtractor extractor,
     int pageIndex,
   ) {
-    final textLines = extractor
-        .extractTextLines(
-          startPageIndex: pageIndex,
-          endPageIndex: pageIndex,
-        )
-        .toList()
-      ..sort((left, right) {
-        final topComparison = left.bounds.top.compareTo(right.bounds.top);
-        return topComparison != 0
-            ? topComparison
-            : left.bounds.left.compareTo(right.bounds.left);
-      });
-
-    final bands = <_PositionedTextBand>[];
-    for (final line in textLines) {
+    final bands = <StatementTextBand>[];
+    for (final line in extractor.extractTextLines(
+        startPageIndex: pageIndex, endPageIndex: pageIndex)) {
       if (line.text.trim().isEmpty) continue;
       final tokens = line.wordCollection
           .where((word) => word.text.trim().isNotEmpty)
           .map(
-            (word) => _PositionedTextToken(
+            (word) => StatementTextToken(
               text: word.text.trim(),
               left: word.bounds.left,
             ),
           )
           .toList(growable: false);
       if (tokens.isEmpty) continue;
-
-      final canJoinLast = bands.isNotEmpty &&
-          line.bounds.top < bands.last.bottom - 0.5 &&
-          line.bounds.bottom > bands.last.top + 0.5;
-      if (canJoinLast) {
-        bands.last.add(
-          top: line.bounds.top,
-          bottom: line.bounds.bottom,
-          tokens: tokens,
-        );
-      } else {
-        bands.add(
-          _PositionedTextBand(
-            top: line.bounds.top,
-            bottom: line.bounds.bottom,
-            tokens: tokens,
-          ),
-        );
-      }
+      bands.add(StatementTextBand(
+          top: line.bounds.top, bottom: line.bounds.bottom, tokens: tokens));
     }
-
-    return bands;
+    return statementTextBands(bands);
   }
-
-  int _repairCrossPageRows(List<List<_PositionedTextBand>> pages) {
-    var repaired = 0;
-    for (var pageIndex = 0; pageIndex + 1 < pages.length; pageIndex++) {
-      final current = pages[pageIndex];
-      final next = pages[pageIndex + 1];
-      final orphanIndex = current.lastIndexWhere(
-        (band) => band.isNumericOnlyMovementTail,
-      );
-      final nextRowIndex = next.indexWhere((band) => band.hasLeadingDate);
-      if (orphanIndex < 0 || nextRowIndex < 0) continue;
-
-      final nextRow = next[nextRowIndex];
-      if (nextRow.hasMovementAmount) continue;
-
-      final orphan = current.removeAt(orphanIndex);
-      nextRow.absorbTokens(orphan.tokens);
-      repaired += 1;
-    }
-    return repaired;
-  }
-}
-
-class _PositionedTextToken {
-  const _PositionedTextToken({
-    required this.text,
-    required this.left,
-  });
-
-  final String text;
-  final double left;
-}
-
-class _PositionedTextBand {
-  _PositionedTextBand({
-    required this.top,
-    required this.bottom,
-    required List<_PositionedTextToken> tokens,
-  }) : tokens = List<_PositionedTextToken>.from(tokens);
-
-  double top;
-  double bottom;
-  final List<_PositionedTextToken> tokens;
-
-  bool get hasLeadingDate {
-    return RegExp(r'^\s*\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{2,4}')
-        .hasMatch(render());
-  }
-
-  bool get hasMovementAmount {
-    return tokens.any(
-      (token) => token.left >= 350 && _looksLikePositionedAmount(token.text),
-    );
-  }
-
-  bool get isNumericOnlyMovementTail {
-    final visible = tokens.where((token) => token.text.trim().isNotEmpty);
-    return visible.length >= 2 &&
-        visible.every(
-          (token) =>
-              token.left >= 350 && _looksLikePositionedAmount(token.text),
-        );
-  }
-
-  void add({
-    required double top,
-    required double bottom,
-    required List<_PositionedTextToken> tokens,
-  }) {
-    if (top < this.top) this.top = top;
-    if (bottom > this.bottom) this.bottom = bottom;
-    this.tokens.addAll(tokens);
-  }
-
-  void absorbTokens(Iterable<_PositionedTextToken> other) {
-    tokens.addAll(other);
-  }
-
-  String render() {
-    tokens.sort((left, right) => left.left.compareTo(right.left));
-    const pointsPerColumn = 2.0;
-    final characters = <String>[];
-    var occupiedThrough = -1;
-
-    for (final token in tokens) {
-      var start = (token.left / pointsPerColumn).round();
-      if (start <= occupiedThrough) start = occupiedThrough + 1;
-      while (characters.length < start) {
-        characters.add(' ');
-      }
-      for (final character in token.text.runes) {
-        characters.add(String.fromCharCode(character));
-      }
-      occupiedThrough = characters.length - 1;
-    }
-    return characters.join().trimRight();
-  }
-}
-
-bool _looksLikePositionedAmount(String value) {
-  return RegExp(r'^(?:-|\d{1,3}(?:\.\d{3})*|\d+)$').hasMatch(value.trim());
 }
