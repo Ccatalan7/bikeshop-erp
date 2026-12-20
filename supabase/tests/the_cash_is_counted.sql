@@ -259,6 +259,14 @@ select is((select count(*)::integer from (
 
 -- 7. En «Hoy» -------------------------------------------------------------------------------
 
+-- Hoy, mañana y pasado tienen turno hasta las 19. La semana configurada
+-- arriba no basta si la fecha de la corrida deja un feriado entre conteos.
+update public.workshop_calendar_days
+   set closed = false
+ where tenant_id = 'ca5a0000-0000-4000-8000-000000000001' and origin = 'holiday'
+   and day between (now() at time zone 'America/Santiago')::date
+               and (now() at time zone 'America/Santiago')::date + 2;
+
 create function pg_temp.hoy(p_hora text) returns jsonb language sql as $$
   select (select jsonb_build_object('g', row.grp, 'desde', row.fresh_at is not null)
             from public.agent_today_cash_internal('ca5a0000-0000-4000-8000-000000000001', 'ca5a0000-0000-4000-8000-000000000091',
@@ -271,6 +279,17 @@ update public.cash_counts
    set counted_at = (((now() at time zone 'America/Santiago')::date + 1)::text || ' 18:50')::timestamp at time zone 'America/Santiago'
  where tenant_id = 'ca5a0000-0000-4000-8000-000000000001' and replaced_by is null;
 select is(pg_temp.hoy('12:00'), null, 'contada ayer al cerrar: nada que hacer en la mañana');
+
+-- Si el día intermedio no hubo turno, tampoco hubo un cierre que contar.
+insert into public.workshop_calendar_days (tenant_id, day, closed, name, origin)
+values ('ca5a0000-0000-4000-8000-000000000001', (now() at time zone 'America/Santiago')::date + 1,
+        true, 'Sin turno', 'workshop')
+on conflict (tenant_id, day) do update set closed = true;
+update public.cash_counts
+   set counted_at = ((now() at time zone 'America/Santiago')::date + time '18:50') at time zone 'America/Santiago'
+ where tenant_id = 'ca5a0000-0000-4000-8000-000000000001' and replaced_by is null;
+select is(pg_temp.hoy('12:00'), null, 'contada antes de un día cerrado: el último cierre sigue contado');
+
 select is(
   (select jsonb_agg(row.data->'freight'->>'order') from public.agent_today_cash_internal(
      'ca5a0000-0000-4000-8000-000000000001', 'ca5a0000-0000-4000-8000-000000000091', now()) row where row.kind = 'freight_pay'),

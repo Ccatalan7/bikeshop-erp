@@ -130,38 +130,23 @@ volvió a correrlos (R-126):
 - otro llevaba rojo desde agosto, porque probaba una firma que ya era sólo un
   aviso para la app vieja.
 
-Se corre la suite entera en la copia de producción, que tiene la estructura sin
-filas:
+Con la plantilla local al día se corre la suite entera antes de revisar el
+área. El procedimiento está en `AGENT_DATABASE_CONTRACT.md`, «Todas las pruebas
+de la base en la copia local».
 
 ```bash
-bash scripts/db/test_production_shape.sh --reuse supabase/tests/*.sql > <scratchpad>/suite.out 2>&1
+bash scripts/db/test_production_shape.sh --offline --all
 ```
 
-- **Tiempo.** Con la plantilla al día, 3 minutos (501 archivos, 2026-12-18 a
-  las 20:00). Si producción cambió desde la última corrida, antes la rehace:
-  de 6 a 11 minutos más ese día. De producción sólo lee la estructura; mientras
-  corre, se lee el área.
-- **Resultado.** Cada archivo deja una línea `… .. ok (n/n)` o
-  `… .. FAILED (…)`; los rojos salen con `grep -E '\.\. FAILED' <salida>`.
-- **Rojos conocidos (2026-12-18)**, cada uno con su dueño:
-  - `google_oauth_tenant_scope`: prueba
-    `20260728200000_tenant_scope_google_integrations`, que nunca se desplegó
-    (R-37);
-  - `restore_backup_legacy_columns` (#4): su ejemplo de columna obligatoria es
-    `products.tenant_id`, que en producción acepta nulo (R-130). Pasa cuando el
-    taller sea obligatorio (el 2026-12-26, si la sombra queda limpia).
-- **Un rojo fuera de esa lista es nuevo y se mira esa noche.**
-  - Si la prueba describe una regla que cambió a propósito, se corrige la
-    prueba con un comentario fechado que diga qué cambió y cuándo.
-  - Si encontró una falla real, va a `AGENT_ROOT_FIX_PLAN.md` con su
-    reproducción y se arregla si cabe.
-- **Una prueba roja no se borra para dejar la suite verde.** Sólo se retira la
-  que reproduce un defecto ya arreglado y cubierto por otra prueba, y se dice
-  en el registro.
-- **Una prueba de una migración que todavía no está en producción** queda roja
-  en la copia. Se corre aparte con `--apply <migración>`.
-- **Se anota en el registro de la noche:** archivos, verdes, rojos y cuáles son
-  nuevos. Un rojo conocido que pasa a verde sale de la lista de arriba.
+- Se anota la salida final por reloj, duración, fallas y candidatas aisladas.
+  Si el comando falló, se abre el registro completo que indica. No hay una
+  lista de rojos aceptados.
+- Se mira cada rojo esa noche. Si la regla cambió a propósito, se corrige la
+  prueba conservando la protección y anotando qué cambió y cuándo. Si encontró
+  una falla real, se registra con su reproducción en `AGENT_ROOT_FIX_PLAN.md`
+  y se arregla si cabe.
+- La prueba de una migración en evaluación se corre en una copia aparte
+  del mismo comando. Su falla también deja la suite roja.
 
 ## Orden de las áreas
 

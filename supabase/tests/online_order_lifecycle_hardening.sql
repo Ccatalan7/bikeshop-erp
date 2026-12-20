@@ -21,10 +21,10 @@ create temp table online_lifecycle_results (
   message text
 ) on commit drop;
 
-insert into public.tenants (id, shop_name)
+insert into public.tenants (id, shop_name, timezone)
 values
-  ('97000000-0000-4000-8000-000000000001', 'Online Lifecycle Tenant'),
-  ('97000000-0000-4000-8000-000000000002', 'Online Lifecycle Other');
+  ('97000000-0000-4000-8000-000000000001', 'Online Lifecycle Tenant', 'America/Santiago'),
+  ('97000000-0000-4000-8000-000000000002', 'Online Lifecycle Other', 'America/Santiago');
 
 -- These lifecycle scenarios predate paid shipping and intentionally assert
 -- item-only totals. Explicit zero-cost tiers preserve those totals while still
@@ -207,8 +207,11 @@ select is(
   'creation receipt stores the trusted server total'
 );
 
+-- R-144 (20261220050000). El 31 de diciembre a las 21:30 en el taller
+-- la sesión UTC ya está en enero. El folio usa el año local del pedido.
 select ok(
-  (select order_number ~ ('^WEB-' || to_char(current_date, 'YY') || '-[0-9]{5}$')
+  (select order_number ~ ('^WEB-' ||
+            to_char(created_at at time zone 'America/Santiago', 'YY') || '-[0-9]{5}$')
      from public.online_orders
     where id = (select id from online_lifecycle_ids where name = 'mp_order')),
   'checkout assigns the canonical tenant/year WEB number'

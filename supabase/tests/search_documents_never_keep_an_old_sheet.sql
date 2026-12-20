@@ -54,7 +54,29 @@ insert into public.spec_facts (tenant_id, subject_type, subject_id, spec_definit
   ('13214400-0000-4000-8000-000000000001', 'product', '13214400-0000-4000-8000-000000000013', '13214400-0000-4000-8000-000000000301', 40);
 select is(pg_temp.notes('13'), 0, 'la ficha de lo que la tienda no muestra no anota nada');
 
--- 2. Una definición cambia: todos los documentos se borran, y lo que no tenía uno se anota igual.
+-- 2026-12-19. Desde 20261219044500 el cambio de definición toma el mismo
+-- candado hasta rollback. Ejercer antes la contención real y comprobar que
+-- la segunda sesión sí lo tomó, sin dejar dos sesiones esperándose.
+-- 2. Un constructor a la vez. Otra sesión tiene el candado: la pasada de cada minuto no arma
+-- nada y deja sus notas para la próxima.
+select inet_server_addr() is not null as two_sessions \gset
+\if :two_sessions
+create extension if not exists dblink;
+select public.dblink_connect('r144', format('hostaddr=%s port=%s dbname=%s user=%s password=%s',
+  inet_server_addr(), inet_server_port(), current_database(), current_user,
+  coalesce(nullif(current_setting('app.pgtap_database_password', true), ''), 'postgres')));
+select public.dblink_exec('r144', 'begin');
+select ok(held, 'la segunda sesión tomó el candado del constructor')
+  from public.dblink('r144', $$select pg_try_advisory_xact_lock(hashtextextended('catalog_search_documents_build', 0))$$) probe(held boolean);
+select is(public.catalog_search_documents_refresh_v1(), 0, 'con otro constructor trabajando, la pasada no arma nada');
+select ok(pg_temp.notes('11') >= 1, 'y no pierde sus notas');
+select public.dblink_exec('r144', 'rollback');
+select public.dblink_disconnect('r144');
+\else
+select skip('el candado requiere dos conexiones TCP en la copia local', 3);
+\endif
+
+-- 3. Una definición cambia: todos los documentos se borran, y lo que no tenía uno se anota igual.
 delete from public.catalog_search_documents_pending;
 set local session_replication_role = replica;
 insert into public.catalog_search_documents (tenant_id, product_id, version, source_md5, name_n) values
@@ -65,23 +87,6 @@ select ok(pg_temp.notes('11') >= 1, 'una definición distinta anota también lo 
 select ok(pg_temp.notes('12') >= 1, 'y lo que sí tenía');
 select is(pg_temp.notes('13'), 0, 'lo que la tienda no muestra no lleva documento ni nota');
 
--- 3. Un constructor a la vez. Otra sesión tiene el candado: la pasada de cada minuto no arma
--- nada y deja sus notas para la próxima.
-select inet_server_addr() is not null as two_sessions \gset
-\if :two_sessions
-create extension if not exists dblink;
-select public.dblink_connect('r144', format('hostaddr=%s port=%s dbname=%s user=%s password=%s',
-  inet_server_addr(), inet_server_port(), current_database(), current_user,
-  coalesce(nullif(current_setting('app.pgtap_database_password', true), ''), 'postgres')));
-select public.dblink_exec('r144', 'begin');
-select * from public.dblink('r144', $$select pg_advisory_xact_lock(hashtextextended('catalog_search_documents_build', 0))::text$$) held(x text);
-select is(public.catalog_search_documents_refresh_v1(), 0, 'con otro constructor trabajando, la pasada no arma nada');
-select ok(pg_temp.notes('11') >= 1, 'y no pierde sus notas');
-select public.dblink_exec('r144', 'rollback');
-select public.dblink_disconnect('r144');
-\else
-select skip('la copia no tiene dirección TCP: el candado se prueba con dos conexiones a producción', 2);
-\endif
 select ok(
   (select bool_and(position('pg_try_advisory_xact_lock(hashtextextended(''catalog_search_documents_build'', 0))' in prosrc) between 1 and position('delete from public.catalog_search_documents_pending' in prosrc))
      from pg_proc where oid = 'public.catalog_search_documents_refresh_v1(integer)'::regprocedure),

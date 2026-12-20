@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "database-full-suite",
+  "source": "ai",
+  "module": "general",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/deploy_migration.sh",
+      "sha256": "31e708f7e2429d8050f990a67ac5c04a79025540e41fae51420ec7ce7dab2163"
+    },
+    {
+      "path": "scripts/db/shape_clock.c",
+      "sha256": "84d4cc121c307af38d0b5ba8d36ccca70744da2b35b9aacd92191026a8f8cb95"
+    },
+    {
+      "path": "scripts/db/shape_clock.py",
+      "sha256": "71a5558eb2fd5785377bdde614c20b63133da7b547ac6dc31fe8c1371c4ec95f"
+    },
+    {
+      "path": "scripts/db/shape_receipt.py",
+      "sha256": "d719bb96ceb88c2af08e09f5c6c3b4e532cb8246607a56db105a70994bf795e7"
+    },
+    {
+      "path": "scripts/db/shape_suite.py",
+      "sha256": "0dc81c233b94ace18479a5888c30238893c3af1cdaad71954468f56f65f3164f"
+    },
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "b9c1f7f0f9c7793a1dc7aee4f21bfd4167733f59afe71f78380eeb22bf9ae368"
+    }
+  ]
+}

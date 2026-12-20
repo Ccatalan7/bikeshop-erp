@@ -112,6 +112,12 @@ before_status="$(history_status)"
 [[ "$before_status" == NOT_APPLIED ]] ||
   die "$migration_filename is already stamped APPLIED in production; immutable migrations are never rerun or edited"
 
+# Local evidence only. No missing or stale receipt can interrupt a deploy.
+if ! python3 -B "$DB_ROOT/scripts/db/shape_receipt.py" --check "$migration_relative"; then
+  echo "AVISO: $migration_filename no tiene una suite completa vigente. El despliegue continúa." >&2
+  echo "  bash scripts/db/test_production_shape.sh --offline --all" >&2
+fi
+
 migration_applied=false
 deployment_complete=false
 report_partial_deployment() {

@@ -890,8 +890,7 @@ que hoy los rechaza (compras sin proveedor, un perfil sacado de metadatos),
 algo que la copia no trae (filas de Storage), o una marca de sesión que dejó
 de valer. Arreglo: por familias, en bloques sin horario (sólo pruebas),
 cada uno con su causa en el mensaje; la tanda completa se vuelve a medir al
-cerrar cada bloque con `scripts/db/test_production_shape.sh --reuse
-supabase/tests/*.sql`.
+cerrar cada bloque con `bash scripts/db/test_production_shape.sh --offline --all`.
 
 Segunda tanda del mismo día, gastos, nómina y pedidos web (pasan enteras):
 - `expense_accounting_operation_trace` (31),
@@ -2436,13 +2435,34 @@ Suite entera el mismo día, de 19:28 a 19:43 en la copia: 499 archivos en 15 min
   en cascada. El plan de restauración se negaba a mirar un esquema que no conocía. Ahora
   los cuenta: un motor que borre productos para restaurarlos tiene que saber que se
   lleva las copias de sus fotos (R-129).
-- Quedan tres archivos, con dos dueños: `google_oauth_tenant_scope` (R-37, la migración
-  nunca desplegada) y `restore_backup_legacy_columns` y `restore_backup_missing_images`
-  (R-129, la restauración en sitio).
+- Quedaban tres archivos de Google y restauración. En R-129 se reemplazó
+  `restore_backup_missing_images` por `restore_merge_missing_files` (9/9).
 
-La suite entera pasa a correr cada noche, antes del área de la inspección
-(`INSPECCION_DEL_ERP.md`, «las pruebas de la base, enteras»), con la lista de rojos
-conocidos: uno fuera de ella es nuevo y se mira esa noche.
+**Cierre del 2026-12-20.** La inspección nocturna corre `--offline --all`
+(`AGENT_DATABASE_CONTRACT.md`). Cuenta planes, asertos y archivos en los
+tres relojes, sin admitir saltos. Dos pruebas de concurrencia pasaban por un
+socket sin dirección y omitían la segunda sesión. Ahora usan TCP local en un
+servidor sin red exterior. La de búsqueda prueba la contención antes de que
+el cambio de definición tome el mismo candado hasta el fin de la transacción.
+
+- `restore_backup_legacy_columns` suponía obligatorio el taller del producto
+  (R-130). Prueba la columna obligatoria con `name`, comprueba la definición
+  vigente de `tenant_id` y verifica que la recuperación rechace la fila sin
+  taller o de otro taller.
+- Al cierre de diciembre el folio del pedido web sigue en el año chileno
+  (R-144), el 1 de enero no deja una caja sin contar si no hubo turno y el
+  aviso de repuesto se redacta el día del envío. Los tres ejemplos confundían
+  fechas distintas. Se prueban también el día sin turno y el límite entre
+  seis y siete días al mostrar la fecha.
+- Google (R-37) y el flujo de Trabajos del espejo se prueban en copias
+  independientes con su migración. El recibo guarda esa distinción. Si
+  una falla o no corre, también falla la vuelta completa.
+
+En el espejo la corrida completa tardó 469,7 s con tres bases a la vez.
+Por reloj pasaron 540 archivos en la base común (19.177 asertos), Google
+(85) y el flujo (140) en sus copias. En `main` aún no está el archivo del
+flujo. Un plan de dos cortado tras el primer aserto dio salida 1 incluso
+cuando los otros dos archivos terminaron verdes.
 
 **R-129 · La restauración en sitio quedó viva sin pantalla que la use (2026-12-18).**
 Lo mostró `supplier_relationship_foundation` (R-126). La app restaura con

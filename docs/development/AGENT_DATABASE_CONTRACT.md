@@ -2966,6 +2966,29 @@ diciembre es hábil». Se vuelve a pasar la migración que siembra con otro
 `--apply` antes de la nueva (`--apply …030000.sql --apply …040000.sql`); una
 migración idempotente lo soporta.
 
+## Todas las pruebas de la base en la copia local (R-126, 2026-12-20)
+
+```bash
+bash scripts/db/test_production_shape.sh --offline --all
+```
+
+Requiere la plantilla local de `--reuse`. Aplica en orden lo pendiente, revisa
+`deploy_invariants.sql` y corre cada pgTAP a la hora real, a las 21:30 de Chile
+y a esa hora el último día del mes. Usa tres bases en paralelo (`--jobs 1` a
+`4`). Sin red. La salida muestra fallas, totales y la ruta del detalle.
+
+Un sello antiguo sólo conoce el máximo. Al renovar la plantilla, `--reuse`
+guarda las versiones para detectar también números intermedios desde que se
+sella cada despliegue (R-37). Las migraciones aún en evaluación van en
+`DEFERRED` de `shape_suite.py` con su prueba y motivo. Cada una se ensaya en
+su propia copia, fuera de la base común y del aval para desplegarla.
+
+Si falta un archivo, un plan o un aserto, hay un salto o falla una prueba,
+la corrida falla. Sólo la vuelta completa deja un recibo verde en
+`.tmp/db/shape-suite.json`. Al desplegar se avisa si falta, cambió lo probado
+o la migración no se aplicó en la base común. Para investigar se puede sumar
+`--clock actual`, `--clock noche` o `--clock fin-de-mes`, sin generar recibo.
+
 ## Una corrida que no dice nada no pasó: contar los archivos (2026-12-18)
 
 En zsh, una lista de archivos guardada en una variable llega como **un solo

@@ -84,6 +84,14 @@ begin
   perform public.workshop_notice_dispatch_whatsapp_internal(v_notice.id, v_notice.available_at, true);
   return (select message.content from public.workshop_customer_notices notice join public.messages message on message.id = notice.message_id where notice.id = v_notice.id);
 end $$;
+-- 2026-12-19. La promesa se cuenta desde el pedido, pero el texto se arma
+-- al salir. Si el taller está cerrado, sale el siguiente día de apertura.
+create function pg_temp.fecha_aviso(n text, p_kind text, p_promesa date)
+returns text language sql stable as $$
+  select public.customer_day_internal(p_promesa, (available_at at time zone 'America/Santiago')::date)
+    from public.workshop_customer_notices
+   where tenant_id = pg_temp.t() and job_id = pg_temp.i('02' || n) and kind = p_kind
+$$;
 
 -- 1. Cuándo hay algo que decir ----------------------------------------------------------
 
@@ -114,12 +122,12 @@ select ok((select bool_and(available_at >= now() + interval '30 minutes' and (av
 -- 3. Lo que le llega ------------------------------------------------------------------------
 
 select is(pg_temp.sale('1'), format('Hola Ana, para seguir con tu Oxford Capital estamos esperando el volante. Ya hicimos el pedido y llega a más tardar el %s. Apenas terminemos te avisamos por aquí.',
-  public.customer_day_internal(pg_temp.hoy() + 3, pg_temp.hoy())), 'la pieza, la fecha y qué sigue');
+  pg_temp.fecha_aviso('1', 'part_ordered', pg_temp.hoy() + 3)), 'la pieza, la fecha y qué sigue');
 select is((select template_name || ' ' || (details->>'promised_on') from public.workshop_customer_notices where job_id = pg_temp.i('021')),
   'taller_repuesto_pedido_v1 ' || (pg_temp.hoy() + 3), 'queda para cuándo se le dijo');
 select is((select string_agg(parameter->>'text', ' | ') from public.workshop_customer_notices notice join public.whatsapp_outbox outbox on outbox.message_id = notice.message_id,
                   jsonb_array_elements(outbox.request#>'{templateComponents,0,parameters}') parameter where notice.job_id = pg_temp.i('021')),
-  'Ana | Oxford Capital | el volante | ' || public.customer_day_internal(pg_temp.hoy() + 3, pg_temp.hoy()), 'y la plantilla lleva lo mismo');
+  'Ana | Oxford Capital | el volante | ' || pg_temp.fecha_aviso('1', 'part_ordered', pg_temp.hoy() + 3), 'y la plantilla lleva lo mismo');
 select is(public.job_parts_v1(array[pg_temp.i('021')])#>>'{jobs,0,told,on}', (pg_temp.hoy() + 3)::text, 'la pantalla lo sabe');
 select is(pg_temp.toca('1'), null, 'y no hay más que decirle');
 select is(public.customer_day_internal('2026-11-30', '2026-11-26') || ' / ' || public.customer_day_internal('2026-12-10', '2026-11-26'), 'lunes 30 / jueves 10 de diciembre', 'el día, con su mes si está lejos');
@@ -132,10 +140,12 @@ update public.workshop_customer_notices set details = details || jsonb_build_obj
 select is(pg_temp.toca('1'), 'part_late 8 el volante', 'lo que se le dijo vence mañana y ya no se cumple');
 select is(public.job_parts_tell_internal(pg_temp.t(), now()), 1, 'se arma el segundo aviso');
 select is(pg_temp.sale('1'), format('Hola Ana, tenemos un atraso con tu Oxford Capital: seguimos esperando el volante. La nueva fecha es a más tardar el %s. Disculpa la espera; apenas terminemos te avisamos por aquí.',
-  public.customer_day_internal(pg_temp.hoy() + 8, pg_temp.hoy())), 'con la fecha nueva');
+  pg_temp.fecha_aviso('1', 'part_late', pg_temp.hoy() + 8)), 'con la fecha nueva');
 select is(pg_temp.toca('1'), null, 'dicho');
 select is((select public.chat_review_job_card_internal(job)#>>'{repuestos_por_conseguir,0,se_le_dijo_a_mas_tardar}' from public.mechanic_jobs job where job.id = pg_temp.i('021')),
   (pg_temp.hoy() + 8)::text, 'Claude, en el chat, sabe qué día se le dijo');
+select is(public.customer_day_internal('2027-01-08', '2027-01-01'), 'viernes 8 de enero', 'a siete días del despacho incluye el mes');
+select is(public.customer_day_internal('2027-01-08', '2027-01-02'), 'viernes 8', 'si el aviso sale un día después, quedan seis días y omite el mes');
 
 -- 5. Lo que cambia antes de salir --------------------------------------------------------------
 

@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # pgTAP against the shape of production, without its data.
 #
-# Usage: test_production_shape.sh [--reuse | --offline] [--apply <migration.sql>]... <test.sql>...
+# Usage: test_production_shape.sh --all [--jobs 1..4] [--clock actual|noche|fin-de-mes]
+#        test_production_shape.sh [--reuse | --offline] [--apply <migration.sql>]... <test.sql>...
+#
+# --all defaults to --offline. On the prepared shape it discovers missing
+# forward migrations and runs every top-level pgTAP on three clocks. Only a
+# complete success issues a receipt. --clock limits a diagnostic run.
 #
 # The local database is not production: on 2026-11-02 it lacked 530 functions,
 # 863 columns and 113 triggers that production has (`just db-drift`), so a
@@ -34,15 +39,30 @@
 # needs its run with --reuse, which does compare with production.
 
 set -euo pipefail
+started=$(date +%s)
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 applies=()
 tests=()
+all=false
+suite=()
 reuse=false
 offline=false
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
+    --all)
+      all=true
+      suite+=(--all)
+      shift
+      ;;
+    --jobs|--clock)
+      [[ "$reuse" == true ]] || offline=true
+      reuse=true
+      [[ -n "${2:-}" ]] || die "$1 needs a value"
+      suite+=("$1" "$2")
+      shift 2
+      ;;
     --reuse)
       reuse=true
       shift
@@ -68,21 +88,15 @@ while [[ "$#" -gt 0 ]]; do
       ;;
   esac
 done
-[[ "${#tests[@]}" -gt 0 ]] || die "Usage: test_production_shape.sh [--reuse | --offline] [--apply <migration.sql>]... <test.sql>..."
-
-# Contracts every copy checks, whatever it was asked for. They are cheap and
-# guard what no single suite owns: an INSERT trigger added to a table the
-# workshop recovery writes made that recovery refuse in production for three
-# days, unseen, because only its own suite looked (R-31, 2026-12-07).
-readonly STANDING_TESTS=(supabase/tests/workshop_recovery_reviews_every_effect.sql)
-for standing in "${STANDING_TESTS[@]}"; do
-  standing_path="$DB_ROOT/$standing"
-  already=false
-  for requested in "${tests[@]}"; do
-    [[ "$(cd "$(dirname "$requested")" && pwd)/$(basename "$requested")" == "$standing_path" ]] && already=true
-  done
-  [[ "$already" == true ]] || tests+=("$standing_path")
-done
+if [[ "$all" == true ]]; then
+  [[ "${#tests[@]}" == 0 ]] || die "--all does not take individual test paths"
+  [[ "${#applies[@]}" == 0 ]] || die "--all discovers its migrations. Use --apply for focused runs"
+  [[ "$reuse" == true ]] || offline=true
+  reuse=true
+elif [[ "${#tests[@]}" == 0 ]]; then
+  die "Specify a test file or --all"
+fi
+require_command python3
 require_command docker
 [[ "$offline" == true ]] || require_command psql
 
@@ -477,15 +491,20 @@ if [[ "$reuse" == true ]]; then
   if [[ "$offline" == true ]]; then
     [[ -n "$template_stamp" ]] ||
       die "There is no finished template to use offline: one run with --reuse leaves it, where production answers"
-    echo "Offline, production was not asked. $TEMPLATE_DB as it is: $template_stamp"
+    [[ "$all" == true ]] || echo "Offline, production was not asked. $TEMPLATE_DB as it is: ${template_stamp%% versions=*}"
   else
     # The stamp is the last migration, how many there are and a fingerprint of all of
     # them: a migration applied after one with a higher number (R-121's four went in
     # after 20261218222000, 2026-12-18) leaves the maximum where it was, and a stamp of
     # only the maximum reused a copy without them.
-    production_stamp="$(bash "$DB_ROOT/scripts/db/query.sh" production --format csv --max-rows 0 \
-      --sql "select coalesce(max(version)::text, 'none') || '.' || count(*) || '.' || left(md5(coalesce(string_agg(version::text, ',' order by version), '')), 8) as stamp from supabase_migrations.schema_migrations" |
+    # In the same read, keep the exact list of stamped 14-digit versions.
+    # The maximum cannot tell us about a migration numbered out of order.
+    stamp_and_versions="$(bash "$DB_ROOT/scripts/db/query.sh" production --format csv --max-rows 0 \
+      --sql "select coalesce(max(version)::text, 'none') || '.' || count(*) || '.' || left(md5(coalesce(string_agg(version::text, ',' order by version), '')), 8) || ':' || coalesce(string_agg(version::text, ':' order by version) filter (where version::text ~ '^[0-9]{14}$'), '') as stamp from supabase_migrations.schema_migrations" |
       tail -n 1 | tr -d '\r"')"
+    production_stamp="${stamp_and_versions%%:*}"
+    versions="${stamp_and_versions#*:}"
+    [[ "$versions" =~ ^[0-9]{14}(:[0-9]{14})*$ ]] || die "Could not read the set of stamped migrations"
     [[ "$production_stamp" =~ ^[0-9]+\.[0-9]+\.[0-9a-f]{8}$ ]] || die "Could not read production's migrations (got '$production_stamp')"
     # What the template brings besides production's structure (reference rows,
     # pg_cron, realtime policies) is written in this script: a template built
@@ -499,16 +518,19 @@ if [[ "$reuse" == true ]]; then
     [[ "$template_builder" == *'build_structure_into() {'* ]] || die "Could not read the code that builds the template"
     runner_digest="$(sha256_text "$template_builder" | cut -c1-16)"
     wanted_stamp="production=$production_stamp runner=$runner_digest"
-    if [[ "$template_stamp" == "$wanted_stamp" ]]; then
+    if [[ "${template_stamp%% versions=*}" == "$wanted_stamp" ]]; then
       echo "Reusing the structure dumped at production migration $production_stamp ($TEMPLATE_DB)"
     else
-      [[ -z "$template_stamp" ]] || echo "Rebuilding $TEMPLATE_DB: it was built as '$template_stamp', this run wants '$wanted_stamp'"
+      [[ -z "$template_stamp" ]] || echo "Rebuilding $TEMPLATE_DB: it was built as '${template_stamp%% versions=*}', this run wants '$wanted_stamp'"
       docker exec "$container" dropdb -U postgres --if-exists --force "$TEMPLATE_DB" >/dev/null
       build_structure_into "$TEMPLATE_DB"
-      # Stamped last: a dump that stopped half way leaves no stamp and is
-      # rebuilt by the next run.
+    fi
+    # Stamped last. Upgrade an equally fresh local copy without dumping again.
+    wanted_stamp="$wanted_stamp versions=$versions"
+    if [[ "$template_stamp" != "$wanted_stamp" ]]; then
       in_database postgres -q -v ON_ERROR_STOP=1 -c \
         "comment on database $TEMPLATE_DB is '$wanted_stamp'" >/dev/null
+      template_stamp="$wanted_stamp"
     fi
   fi
   docker exec "$container" createdb -U postgres -T "$TEMPLATE_DB" "$scratch"
@@ -520,74 +542,11 @@ fi
 # A database's own settings are not copied from its template.
 in_database postgres -q -v ON_ERROR_STOP=1 -c \
   "alter database \"$scratch\" set search_path = public, extensions" >/dev/null
-apply_stubs "$scratch"
+apply_stubs "$scratch" >>"$log" 2>&1 || { tail -20 "$log" >&2; die "Local stubs failed"; }
 
-# macOS bash 3.2 treats an empty array as unbound under set -u.
-for migration in ${applies[@]+"${applies[@]}"}; do
-  echo "Applying ${migration#"$DB_ROOT/"}"
-  in_scratch -q -v ON_ERROR_STOP=1 -f - <"$migration" >>"$log" 2>&1 ||
-    { tail -20 "$log" >&2; die "Migration failed in the production-shaped database: $migration"; }
-done
-
-# A suite read from stdin inside the container cannot reach the files its
-# `\ir` lines name, so they are inlined here, resolved against the suite's own
-# folder as psql does. Before, every include failed with psql's lowercase
-# «error:», which no count saw, and 21 spec suites fell over later for a
-# reason production does not have (2026-12-07, R-34).
-expand_includes() {
-  local file="$1" dir line target
-  dir="$(cd "$(dirname "$file")" && pwd)"
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    if [[ "$line" =~ ^\\ir[[:space:]]+([^[:space:]]+)[[:space:]]*$ ]]; then
-      target="${BASH_REMATCH[1]}"
-      [[ "$target" == /* ]] || target="$dir/$target"
-      [[ -f "$target" ]] || die "Include not found: $line (in ${file#"$DB_ROOT/"})"
-      expand_includes "$target"
-    else
-      printf '%s\n' "$line"
-    fi
-  done <"$file"
-}
-
-failed=0
-
-# deploy_migration.sh runs these once the SQL is already in production, and
-# then refuses to stamp it. A list that decided on its own which invoices
-# count as a sale got that far with every suite green here (2026-12-19).
-output="$(in_scratch -q -At -v ON_ERROR_STOP=0 -f - <"$DB_ROOT/scripts/db/deploy_invariants.sql" 2>&1 || true)"
-printf '%s\n' "$output" >>"$log"
-if printf '%s\n' "$output" | grep -qE '(^|: )(ERROR|FATAL):|: error:'; then
-  failed=1
-  echo "scripts/db/deploy_invariants.sql .. FAILED"
-  printf '%s\n' "$output" | grep -vxE '1?' | sed -n '1,40p' || true
-else
-  echo "scripts/db/deploy_invariants.sql .. ok"
-fi
-
-for test_file in "${tests[@]}"; do
-  output="$(expand_includes "$test_file" | in_scratch -q -At -v ON_ERROR_STOP=0 -f - 2>&1 || true)"
-  printf '%s\n' "$output" >>"$log"
-  planned="$(printf '%s\n' "$output" | sed -nE 's/^1\.\.([0-9]+)$/\1/p' | head -1)"
-  # psql escribe «psql:<stdin>:» y el aviso por separado: un «ok» puede caer en
-  # medio y quedar con ese prefijo. Sin contarlo, 79 aciertos salían «FAILED
-  # (ok 78, not ok 0)» (2026-12-19).
-  passed="$(printf '%s\n' "$output" | grep -cE '^(psql:<stdin>:)?ok [0-9]+' || true)"
-  not_ok="$(printf '%s\n' "$output" | grep -cE '^(psql:<stdin>:)?not ok [0-9]+' || true)"
-  errors="$(printf '%s\n' "$output" | grep -cE '^(psql:.*)?ERROR:|^psql:[^ ]*: error:' || true)"
-  if [[ -n "$planned" && "$passed" == "$planned" && "$not_ok" == 0 && "$errors" == 0 ]]; then
-    echo "${test_file#"$DB_ROOT/"} .. ok ($passed/$planned)"
-  else
-    failed=1
-    echo "${test_file#"$DB_ROOT/"} .. FAILED (ok $passed, not ok $not_ok, errors $errors, plan ${planned:-?})"
-    # Warnings and notices are left out: the stub's broadcasts warn once per
-    # change and used to fill the 40 lines before the first `not ok`. `sed`
-    # reads to the end, where `head` closed the pipe early and, under
-    # pipefail, ended the whole run after the first long failure without
-    # running the rest (2026-12-07).
-    printf '%s\n' "$output" |
-      grep -E '^(not ok|#|psql:[^ ]*: (ERROR|FATAL|error):|ERROR:|DETAIL:|CONTEXT:|HINT:)' |
-      sed -n '1,40p' || true
-  fi
-done
-echo "Full output: ${log#"$DB_ROOT/"}"
-exit "$failed"
+# Both individual checks and the full run use the same includes, invariants
+# and strict TAP accounting. Bash still owns the copy and its EXIT trap.
+for migration in ${applies[@]+"${applies[@]}"}; do suite+=(--apply "$migration"); done
+for test_file in ${tests[@]+"${tests[@]}"}; do suite+=(--test "$test_file"); done
+python3 -B "$DB_ROOT/scripts/db/shape_suite.py" --container "$container" --db "$scratch" \
+  --log "$log" --stamp "${template_stamp:-}" --start "$started" "${suite[@]}"
