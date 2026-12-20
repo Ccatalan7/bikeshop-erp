@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "agent-reads-the-embedded-browser",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "723a4fade64ec36af7fb0a90170ded12a392ca14153bb30f1b5202c221bd9bb6"
+    }
+  ]
+}
