@@ -4,8 +4,8 @@ resumen: montajes IS, post mount y flat mount, tamaño de rotor y adaptadores, 6
 fuentes: [park-tool]
 k: [K09, K24, K25, K47]
 claves_bici: [brakeType, frontRotorSizeMm, rearRotorSizeMm]
-claves_producto: [caliper_mount, caliper_mount_interface, brake_mount_front, brake_mount_rear, rotor_diameter_mm, rotor_mount_type, rotor_thickness_mm, rotor_nominal_thickness_mm, rotor_adapter_fitments, rotor_from_mm, rotor_to_mm, brake_adapter_fitments, hub_brake_attachment_interfaces, max_rotor_mm, max_rotor_rear_mm, brake_pad_retainer_model]
-revisado: 2026-10-02
+claves_producto: [pad_shape_code, caliper_mount, caliper_mount_interface, brake_mount_front, brake_mount_rear, rotor_diameter_mm, rotor_mount_type, rotor_thickness_mm, rotor_nominal_thickness_mm, rotor_adapter_fitments, rotor_from_mm, rotor_to_mm, brake_adapter_fitments, hub_brake_attachment_interfaces, max_rotor_mm, max_rotor_rear_mm, brake_pad_retainer_model]
+revisado: 2026-12-20
 ---
 
 # Frenos de disco, rotores y adaptadores
@@ -69,6 +69,57 @@ Centerlock **no** se monta en una maza de 6 pernos [PT].
   - Consecuencia: 1,6 mm está bien en un Shimano y es para cambiar en un HS2.
     Una medida sola no dice si el disco está gastado.
 
+## La forma de la pastilla
+
+La pastilla calza por su forma, no por la marca ni por «2 pistones» ([K25]). La
+guía de SRAM separa [Fab]:
+
+| Forma | Cálipers |
+|---|---|
+| Chica | Level de 2 pistones (T, TL, TLM, Ultimate) y los de ruta de dos piezas (RED, Force, Rival, Apex). Los fabricantes de repuesto venden la misma para DB1, DB3, DB5 y Avid Elixir |
+| Chica asimétrica | monobloque de ruta (RED, Force), Level TLM y Ultimate monobloque, HydroR |
+| Mediana | Guide, G2, Trail, Level Stealth de 4 pistones |
+| Grande | Code (2011 en adelante), DB4, DB6, DB8, Guide RE, G2 RE |
+| Extra grande | Maven |
+| Avid antiguas | BB7 y Juicy comparten una; BB5 tiene la suya |
+
+- Un Level puede llevar tres formas distintas según el cáliper: el nombre de la
+  línea no alcanza. «DB» tampoco: DB5 va con la chica y DB8 con la grande.
+- Cambiar de compuesto (orgánico a metálico o al revés) pide rotor nuevo, según SRAM.
+
+Shimano nombra la forma con la primera letra del código, y la misma silueta con
+disipador lleva otra letra [Fab]:
+
+| Letra | Con disipador | Pistones | Cálipers |
+|---|---|---|---|
+| B (B01S, B03S, B05S) | | 2 | M315 a M575 (la mayoría), MT200, MT400, MT410, MT500, T615, T675 |
+| G (G03S, G05S) | J (J04C) | 2 | M615, M666, M675, M785, M985, M987, M6000 a M8100, M9000, S700, R785 |
+| D (D01S, D03S) | H (H03C) | 4 | M640, M810, M820, M8020, M6120, M7120, M8120, MT420, MT520, MT620 |
+| N (N03A) | | 4 | M7120, M8120, M9120 |
+| A (A01S) | | 2 | antiguos: M535, M545, M585, M665, M765, M775, M800, M965 a M975 |
+
+Las marcas de repuesto tienen numeración propia, y **el mismo número no es la misma
+pastilla**: la DS-02S de DUST es la A01S y la MS-02D de ZTTO es la de Elixir. La
+letra final del código de ZTTO es la que separa formas.
+
+| Forma | DUST | ZTTO (MS semimetálica, MJ metálica) |
+|---|---|---|
+| Shimano B | DS-01S | 01B |
+| Shimano A | DS-02S | 01D |
+| Shimano G | DS-03S | 01F |
+| Shimano D | | 01E |
+| Avid BB7 y Juicy | DS-05S | 02A |
+| Avid BB5 | | 02B |
+| Elixir, DB1, DB3, DB5 y Level | DS-06S | 02D |
+| SRAM Guide, G2 y Trail | DS-15S | 02F |
+| Magura MT2, MT4, MT6 y MT8 | DS-09S | 03F |
+| Zoom de piola (redonda de 18 mm con lengüeta) | DS-11S | 11C |
+| Redonda de 23,5 mm (JAK-5, B777) | DS-19S | |
+
+La columna de DUST sale de su publicación (01 a 03) y de la foto de cada código; la
+de ZTTO, de comparar la silueta de cada código. La MJ-944 (26 × 16 mm) sigue sin cáliper
+confirmado.
+
 ## Trampas frecuentes
 
 - Vender un adaptador «+20» sin saber si el montaje es PM160 o PM180.
@@ -86,7 +137,9 @@ Centerlock **no** se monta en una maza de 6 pernos [PT].
   `rotor_thickness_mm`, `rotor_nominal_thickness_mm`; en adaptadores
   `rotor_adapter_fitments`, `rotor_from_mm`, `rotor_to_mm`,
   `brake_adapter_fitments`; en mazas `hub_brake_attachment_interfaces`; en
-  pastillas `brake_pad_retainer_model`.
+  pastillas `pad_shape_code` (la forma, que desde el 2026-12-20 es lo que agrupa
+  «Lo que no puede faltar», `20261220090000`; manda sobre el código del nombre desde
+  `20261220095000`) y `brake_pad_retainer_model`.
 - **Motor:** `_assessRotorFamilyCompatibility`, `_assessDiscBrakeFamilyCompatibility`,
   `_assessHydraulicDiscFamilyCompatibility`,
   `_assessMechanicalDiscFamilyCompatibility` y
@@ -104,6 +157,15 @@ Centerlock **no** se monta en una maza de 6 pernos [PT].
 
 ## Fuentes
 
+- SRAM, «Disc Brake Pad Identification», GEN.0000000006519 Rev J, 2025 (el PDF que
+  enlaza sram.com/en/learn/brake-welcome-guide/brake-pads), leído el 2026-12-20: las
+  formas y sus cálipers. Elixir y DB1/DB3/DB5 ya no salen en esa revisión; que usan la
+  chica lo dicen las publicaciones de dos fabricantes de repuesto, vistas ese día.
+- Shimano, fichas de BP-B05S-RX, BP-G05S-RX, BP-J04C-MF, BP-D03S-RX, BP-H03C-MF y
+  BP-N03A-RF (bike.shimano.com, «Service & Upgrade Parts»), leídas el 2026-12-20: letra,
+  pistones y lista de cálipers. La A sale de las publicaciones de DUST y ZTTO.
+- DUST y ZTTO, publicaciones en waybiker.com y fotos del catálogo, vistas el 2026-12-20:
+  códigos DS, MS y MJ.
 - SRAM, «Brake Service Guide» (sram.com/en/learn/brake-welcome-guide/brake-service-guide),
   leído el 2026-12-18: mínimos de 1,55 y 1,7 mm según el grosor nuevo.
 - Shimano, «Service tips» y «Tune-up guide — MTB disc brakes» (bike.shimano.com),

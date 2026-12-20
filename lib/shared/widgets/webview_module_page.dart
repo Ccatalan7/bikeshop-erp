@@ -27,6 +27,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../dev/agent_web_views.dart';
 import '../../modules/purchases/services/purchase_service.dart';
 import '../../modules/purchases/services/supplier_credential_service.dart';
 import '../../modules/storage/models/app_stored_file.dart';
@@ -120,6 +121,9 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       UnmodifiableListView<UserScript>(_browserInitialUserScriptEntries);
 
   InAppWebViewController? _controller;
+
+  /// In debug, lets an agent ask the page on this tab and take its picture.
+  AgentWebView? _agentView;
   WebViewEnvironment? _webViewEnvironment;
   final GlobalKey _browserViewportKey =
       GlobalKey(debugLabel: 'browser viewport');
@@ -373,8 +377,20 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     _registerScreenshotContext();
   }
 
+  void _nameForAgent(InAppWebViewController controller) {
+    if (!kDebugMode || kIsWeb) return;
+    final view = AgentWebView(
+      evaluate: (source) => controller.evaluateJavascript(source: source),
+      snapshot: () => controller.takeScreenshot(),
+    );
+    _agentView = view;
+    registerAgentWebView('browser', view);
+  }
+
   @override
   void dispose() {
+    final agentView = _agentView;
+    if (agentView != null) unregisterAgentWebView('browser', agentView);
     _unregisterScreenshotContext();
     _suggestionTimer?.cancel();
     _hideSuggestionsTimer?.cancel();
@@ -5266,6 +5282,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
               ),
               onWebViewCreated: (controller) {
                 _controller = controller;
+                _nameForAgent(controller);
                 controller.addJavaScriptHandler(
                   handlerName: _pageInteractionHandlerName,
                   callback: (_) {

@@ -138,7 +138,10 @@ Future<void> runAgentTodayAction(
           path: '/taller/pegas/nueva',
           queryParameters: item.customerId == null
               ? null
-              : {'customer_id': item.customerId!},
+              : {
+                  'customer_id': item.customerId!,
+                  if (item.loose case final loose?) 'bike_id': loose.bikeId,
+                },
         ).toString());
       case AgentTodayAction.openStockNeeds:
         open('/purchases/needs');

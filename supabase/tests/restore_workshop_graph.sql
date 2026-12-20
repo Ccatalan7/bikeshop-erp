@@ -208,7 +208,7 @@ select ok((select (result ->> 'success')::boolean from wg_results where label = 
            from public.database_backups where id = pg_temp.wg_backup()),
   'create_backup captures the workshop graph contract');
 create temporary table wg_snapshot as
-  select backup_data as data from public.database_backups where id = pg_temp.wg_backup();
+  select jsonb_object_agg(table_name, content) as data from public.database_backup_parts where backup_id = pg_temp.wg_backup();
 
 -- Later: a contact corrected, a line removed from a job that still exists,
 -- a new job. All of it must survive the recovery.
@@ -354,7 +354,7 @@ select ok((select count(*) from public.erp_notifications where tenant_id = pg_te
           where tenant_id = pg_temp.wg('01')) = (select products from wg_effects_before)
     and (select count(*) from public.messages) = (select messages from wg_effects_before),
   'no notification, delivery, journal, stock, invoice, product or message was produced');
-select ok((select backup_data from public.database_backups where id = pg_temp.wg_backup())
+select ok((select jsonb_object_agg(table_name, content) from public.database_backup_parts where backup_id = pg_temp.wg_backup())
       = (select data from wg_snapshot)
     and (select restore_report ->> 'recovery_mode' from public.database_backups where id = pg_temp.wg_backup())
       = 'restore_missing_keep_live',
@@ -440,7 +440,7 @@ select throws_ok(format('select public.restore_backup_merge_preflight(%L, %L)', 
   '42501', null, 'another workshop''s administrator cannot read the plan');
 select throws_ok(format('select public.restore_backup_merge(%L, %L)', pg_temp.wg_backup(), pg_temp.wg('01')),
   '42501', null, 'another workshop''s administrator cannot recover');
-select ok(not has_function_privilege('public.workshop_restore_run_internal(jsonb,uuid)', 'EXECUTE')
+select ok(not has_function_privilege('public.workshop_restore_run_internal(uuid,uuid)', 'EXECUTE')
     and not has_function_privilege('public.workshop_restore_suppress_internal(uuid,regclass)', 'EXECUTE')
     and not has_table_privilege('public.workshop_restore_effect_packets', 'INSERT')
     and not public.workshop_restore_effect_suppressed('public.mechanic_jobs'::regclass, 'trg_mechanic_jobs_change'),

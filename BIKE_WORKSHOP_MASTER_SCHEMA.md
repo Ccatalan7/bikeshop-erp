@@ -855,6 +855,31 @@ cumplidos.
    43 y 44: la aprobación antes de la línea que la nombra, el comprobante
    después de su entrega). Antes, un trabajo recuperado volvía sin su
    aprobación, con sus líneas «por aprobar» y sin el comprobante de entrega.
+   **Qué entra y qué vuelve (R-129, 2026-12-20, `20261220080000`).** La decisión por tabla vive en `workshop_backup_policy_internal`.
+   De ahí salen `workshop_backup_scope_internal` y `workshop_restore_tables_internal`,
+   incluidos el orden de inserción y los vínculos a las raíces. De las 78 tablas
+   capturadas hay 3 raíces, 34 miembros, 9 independientes y 32 que se cuentan
+   pero no se escriben. `mechanic_job_line_gate_deferrals` sigue reconocida sólo
+   como clave transitoria de lectura. La interfaz histórica de 38 tablas aporta
+   los predicados de sus filas hijas y conserva su contrato anterior.
+   - `job_part_tells` vuelve con el trabajo recuperado y requiere su conversación
+     en el mismo taller. Sin conversación se informa la omisión. Sin mensaje
+     saliente que confirme la fecha, `job_part_told_internal` no la da por dicha.
+   - `wheel_builds` es independiente porque admite armados sin trabajo. Sólo
+     vuelve la identidad ausente. Borrar un trabajo suelta su enlace en un
+     armado existente (`ON DELETE SET NULL`) y la mezcla respeta esa fila.
+   - `loyalty` (los puntos del cliente) se borra en cadena con él y vuelve con él.
+     El saldo de un cliente vivo no se toca.
+   - La vuelta atrás deja de capturar las tres tablas pero acepta esas claves
+     como `preserve` en respaldos hechos mientras estuvo vigente el cambio.
+     Prueba de pérdida por cascada, consulta previa, rechazo cruzado y segunda
+     recuperación en `supabase/tests/every_workshop_table_has_a_backup_policy.sql`.
+   **Dónde vive un respaldo (R-146, 2026-12-20, `20261220092417` y `20261220094105`).**
+   El contenido está en `database_backup_parts`, una fila por tabla, y se borra con su
+   respaldo; `database_backups.backup_data` sólo lleva una marca. Uno anterior a esa fecha
+   sigue entero en `backup_data`. El motor lee de a una tabla
+   (`database_backup_rows_internal`): de todas las filas revisa forma, campos, identidad y
+   taller, y arma entera sólo la que falta.
    **Ajuste tras la revisión de Codex (2026-09-30, instalado y comprobado):**
    el WHEN suprimía enteras cuatro guardas de tareas que mezclan relaciones
    con reescrituras (`smart_tasks_guard_primary_context`,
@@ -5560,6 +5585,25 @@ devuelve a `pending`.
     `request_gaps` = `off` (`job_request_gaps_on_internal`).
   - Pruebas: `supabase/tests/what_was_asked_and_no_line_has.sql` y
     `supabase/tests/what_was_asked_shows_up.sql`.
+- **Dos bicis en un trabajo, y la que sale (20261220081507).** El formulario guarda en
+  `mechanic_jobs.client_request` el texto de la primera pestaña, y una bici sin
+  `work_requested` usa ése.
+  - **De quién es cada pedido** lo dice `job_request_scope_internal`: el mismo texto en
+    varias bicis es uno solo. Se revisa una vez, contra las líneas y las hojas de todas las
+    que lo llevan y contra lo que se sacó con una que ya no está en el trabajo. En «Hoy» y
+    en la historia sale una vez; en el formulario, en cada pestaña que lo lleva, y «No hace
+    falta» vale para todas. Con un texto distinto cada una, se comparan por separado.
+  - **Lo pendiente se va con la bici.** `bike_pending_work_internal` la encuentra por las
+    líneas que se sacaron con ella aunque ya no esté en ese trabajo, y deja de contarla
+    como «para después» en los papeles de la que se quedó.
+  - **La bici sin trabajo** (`bikes_without_a_job_internal`): salió en un guardado
+    (`mechanic_job_line_saves`: qué bicis quedaron y cuántas salieron), el trabajo siguió
+    con otra, es del mismo cliente y no está en ninguno desde entonces. Cambiar una por
+    otra, o dejar el trabajo sin bici, es corregir cuál era. `agent_today_bikes_internal`
+    la muestra en «Hoy» un mes si tenía algo: lo que se le ofreció con su total, o lo que
+    pidió el cliente y el trabajo no tiene. «Recibir» abre un trabajo con ella puesta. La
+    base no crea el trabajo ni devuelve la bici.
+  - Prueba: `supabase/tests/a_bike_that_leaves_its_job.sql`.
 - **El presupuesto en sombra: el instrumento (20261218200000).** Antes de que el ERP
   proponga un presupuesto se mide qué podía saber y cuándo. Para cada bici recibida desde
   el 18-dic guarda lo que habría propuesto en tres momentos, con las entradas congeladas
@@ -6178,6 +6222,12 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
 - **Qué sirve para lo mismo** lo decide `stock_need_internal(familia, nombre,
   ficha)`: la familia y las medidas de `spec_facts` que hacen que calce; el
   nombre sólo si la ficha no lo dice. Sin necesidad clara, el producto no entra.
+  Una pastilla de disco se agrupa por su forma (`pad_shape_code`, K25), nunca por
+  la marca del freno: «Avid y SRAM» juntaba tres formas que no se intercambian
+  (`20261220090000`). Lo que va entre paréntesis en ese dato es explicación. Esa
+  forma manda sobre el código del nombre: DUST y ZTTO numeran distinto y el «11» de
+  una no es el de la otra (`20261220095000`). Sin ficha, el código vale sólo dentro
+  de su marca.
   El neumático 26 de cerro va en dos gamas, por precio (decisión del dueño).
 - **Desde 2026-12-20** · `20261220120000`. El recálculo de cada taller
   guarda 56 semanas móviles de siete días hasta hoy, en su huso. Para el

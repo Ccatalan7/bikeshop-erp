@@ -224,9 +224,11 @@ declare
   v_row jsonb;
   v_equal boolean;
 begin
-  select backup_data into v_data from public.database_backups
-   where tenant_id = 'e2898000-0000-4000-8000-000000000041'
-     and backup_name = 'Antes de perder el trabajo';
+  select jsonb_object_agg(part.table_name, part.content) into v_data
+    from public.database_backup_parts part
+    join public.database_backups backup on backup.id = part.backup_id
+   where backup.tenant_id = 'e2898000-0000-4000-8000-000000000041'
+     and backup.backup_name = 'Antes de perder el trabajo';
   for v_table in
     select t.table_name, coalesce(t.root_column, 'id') as key_column
       from public.workshop_restore_tables_internal() t

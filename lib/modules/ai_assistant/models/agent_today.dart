@@ -458,6 +458,53 @@ class AgentTodaySaid {
   }
 }
 
+/// Una bici que salió de un trabajo con algo pedido y no está en ninguno: sigue en
+/// el taller y la tabla no la muestra (20261220081507).
+@immutable
+class AgentTodayLooseBike {
+  const AgentTodayLooseBike({
+    required this.bikeId,
+    required this.bike,
+    this.leftAt,
+    this.asks = const [],
+    this.total,
+    this.conversationId,
+  });
+
+  final String bikeId;
+  final String bike;
+
+  /// Cuándo salió del trabajo.
+  final DateTime? leftAt;
+
+  /// Lo que se le había ofrecido, o lo que pidió el cliente.
+  final List<String> asks;
+
+  /// Cuánto suma lo ofrecido. Nulo si nadie le puso precio.
+  final double? total;
+  final String? conversationId;
+
+  static AgentTodayLooseBike? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final bikeId = _text(raw['bike_id']);
+    final bike = _text(raw['bike']);
+    if (bikeId == null || bike == null) return null;
+    final total = _number(raw['total']);
+    return AgentTodayLooseBike(
+      bikeId: bikeId,
+      bike: bike,
+      leftAt: _instant(raw['left_at']),
+      asks: [
+        if (raw['asks'] case final List list)
+          for (final entry in list)
+            if (_text(entry) case final name?) name,
+      ],
+      total: total != null && total > 0 ? total : null,
+      conversationId: _text(raw['conversation_id']),
+    );
+  }
+}
+
 /// Algo que le falta a la bicicleta.
 @immutable
 class AgentTodayPendingLine {
@@ -898,6 +945,7 @@ class AgentTodayItem {
     this.ask,
     this.pending,
     this.missing,
+    this.loose,
     this.part,
     this.order,
     this.web,
@@ -943,6 +991,9 @@ class AgentTodayItem {
 
   /// Lo que pide el diagnóstico de un trabajo en curso y nadie puso.
   final AgentTodayPending? missing;
+
+  /// La bici que quedó sin trabajo. [job] es el que dejó.
+  final AgentTodayLooseBike? loose;
 
   /// El repuesto que hay que pedir.
   final JobPart? part;
@@ -1003,6 +1054,7 @@ class AgentTodayItem {
     final customer = raw['customer'];
     final count = _number(raw['count'])?.toInt() ?? 0;
     final isManual = kind == AgentTodayKind.questions;
+    final loose = AgentTodayLooseBike.fromMap(raw['loose']);
     List<String> keys(Object? value) => [
           if (value is List)
             for (final entry in value)
@@ -1017,7 +1069,7 @@ class AgentTodayItem {
       job: AgentTodayJob.fromMap(raw['job']),
       customerId: customer is Map ? _text(customer['id']) : null,
       customerName: customer is Map ? _text(customer['name']) : null,
-      conversationId: _text(raw['conversation_id']),
+      conversationId: _text(raw['conversation_id']) ?? loose?.conversationId,
       visit: AgentTodayVisit.fromMap(raw['visit']),
       chat: AgentTodayChat.fromMap(raw['chat']),
       delivery: AgentTodayDelivery.fromMap(raw['delivery']),
@@ -1025,6 +1077,7 @@ class AgentTodayItem {
       ask: isManual ? null : AgentTodayAsk.fromMap(raw['ask']),
       pending: AgentTodayPending.fromMap(raw['pending']),
       missing: AgentTodayPending.fromMap(raw['missing']),
+      loose: loose,
       part: JobPart.fromMap(raw['part']),
       order: AgentTodayOrder.fromMap(raw['order']),
       web: AgentTodayWeb.fromMap(raw['web']),

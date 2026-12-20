@@ -2363,6 +2363,39 @@ qué traía. GPT y Claude llegaron a lo mismo por separado.
 - El examen suma 20 casos: el real, sus variantes (`source = 'variant'`, el mismo chat
   con un hecho cambiado) y lo que estaba abierto ese día.
 
+**Lo que pedía de más y lo que no veía (2026-12-20, `20261220081507` y
+`20261220083311`).** Se armó «Hoy» con los datos reales y la hora del lunes, a las
+10:35 y a las 18:35, y se contrastó cada fila con su pantalla.
+- **Un pedido escrito una vez para dos bicis se comparaba con una.** «Pide» vive en la
+  primera pestaña, y cada bici sin el suyo usa ese texto; pero la regla miraba sólo las
+  líneas de esa bici, y pedía la maza de la otra. De 277 pedidos sin línea en toda la
+  historia, 10 eran falsos por esto y ninguno nuevo aparece. `job_request_scope_internal`
+  dice de quién es cada texto: el compartido se revisa una vez contra todas las que lo
+  llevan, y contra lo que se sacó con una que ya no está.
+- **Una bici sacada de un trabajo desaparecía.** El taller sacó una de las dos para mandar
+  el presupuesto de la otra (R-147), y la bici siguió en el local sin trabajo, sin fila en
+  «Hoy» y sin lo que se le había ofrecido en su historia; eso salió, en cambio, como «para
+  después» en el papel de la otra. En los 80 días con recibos de guardado (488), salieron
+  cuatro bicis: una volvió sola, dos no tenían nada pendiente y ésa. Ahora «Hoy» la muestra
+  (`agent_today_bikes_internal`) hasta que esté en un trabajo o alguien diga «No
+  corresponde», y lo pendiente se va con ella (`bike_pending_work_internal`).
+- **Una despedida contaba como pregunta.** «slds» no estaba en la lista. De 606 mensajes de
+  clientes que cuentan como pregunta, agregar las despedidas cambia sólo ése. Las llegadas
+  («voy», «llego», «aquí») se midieron y quedaron afuera: las mismas palabras están en un
+  reclamo.
+- **Una cotización web pedida con la cuenta del propio taller** salía como cliente desde
+  noviembre. Es una prueba y ya no sale.
+- Lo demás calza con su pantalla: lo que hay que pedir, los precios por aprobar, las bicis
+  sin retirar y las cajas. La semana que termina se recalcula cada mañana a las 7:03; leída
+  un sábado antes de abrir, le falta ese día.
+
+**La raíz de los chats: Claude lee WhatsApp y no Instagram.** `dispatch_chat_reviews` parte
+de `whatsapp_conversation_bindings`: 181 lecturas, ninguna de Instagram. Ahí decide sólo la
+regla de palabras: de 31 turnos de clientes, 18 nunca tuvieron respuesta de una persona, y
+cerca de la mitad eran preguntas de verdad. Falta que la lectura parta también de
+`meta_conversation_bindings`, sin cliente enlazado, en las nueve funciones que hoy buscan el
+cliente por WhatsApp, y que la instrucción no diga sólo WhatsApp. Va con su examen.
+
 **Lo que sigue**, revisado con GPT antes de construir:
 1. **Que la prueba sea un dato con referencia.**
    - Claude recibe los hechos con referencias cortas y contesta con ellas, no
@@ -2513,10 +2546,37 @@ consulta previa sin `execute` para la app, `restore_backup_internal` tampoco par
 `service_role`; la prueba de proveedores prueba la mezcla y la negativa de la en sitio, y
 la #38 nombra los cinco disparadores que no escriben efectos derivados, cada uno con su
 razón. Desplegado el mismo día a las 19:42; la prueba de proveedores pasó de 347 a 360 de
-360. **Queda:** que cada tabla del taller esté clasificada para el respaldo
-(recuperable, guardada pero conservada como está, excluida a propósito) con una prueba que
-falle cuando nace una sin clasificar, y que la pantalla de respaldos diga qué recupera y
-qué no antes de ofrecer restaurar (compras, contabilidad e inventario se conservan).
+360.
+
+**Alcance del respaldo, 2026-12-20.** `20261220080000` reemplaza las dos listas de captura y mezcla por una decisión con motivo en
+`workshop_backup_policy_internal()`. De 488 tablas con taller, 46 se recuperan,
+32 se guardan y se mantienen como están y 410 quedan fuera. La prueba fija de
+R-31 falla al agregar una tabla con `tenant_id` sin decidir qué hacer con ella.
+La prueba con `smart_task_future_probe` falló por nombre, aun siendo una tabla
+vacía de una familia conocida. La migración mantiene los 75 filtros anteriores.
+
+Al borrar un trabajo se perdía la fecha de repuesto escrita por una persona.
+Una vez recuperado, el ERP podía volver a ofrecer avisar de lo ya dicho.
+Ahora se recupera `job_part_tells` con su trabajo si existe el chat. La fecha
+sólo cuenta cuando el mensaje la confirma. Se revisó también la decisión de
+R-32 sobre `wheel_builds`. Si se perdió el armado vuelven sus medidas y notas.
+Si sólo se borró el trabajo, la rueda sigue viva sin enlace. La mezcla no
+puede distinguir ese enlace borrado de un cambio posterior de la persona y
+no sobrescribe la rueda. Los recordatorios de mantención se excluyen porque
+un permiso antiguo puede haberse revocado.
+
+Lo construyó GPT y lo revisó Claude cruzando cada exclusión con las llaves foráneas de
+producción: qué borra la base en cadena junto a su cliente, su bici o su trabajo. Salió una
+mal clasificada: los puntos (`loyalty`) estaban con «métricas y campañas», pero son el saldo
+del cliente, se suman y canjean desde su ficha y se borran con él. Hoy nadie tiene (0 de
+163), así que no se perdió nada; ahora vuelven con su cliente. Las direcciones de despacho
+(2) quedan fuera con su razón de verdad: cada pedido web guarda la suya. El ensayo en
+producción que capturaba el taller entero tumbó la base: R-146, cerrado el mismo día.
+
+**Queda la pantalla.** Antes de confirmar, mostrar qué falta y qué se mantiene
+con los datos de la consulta previa, incluido que las copias anteriores no
+traen las tablas nuevas. Compras, contabilidad e inventario se conservan.
+
 `restore_backup_missing_images` (#27–#29) fallaba por esta raíz: la restauración en sitio
 ya no restauraba su escenario. Su escenario pasó el mismo día a la restauración que usa la
 app, `restore_merge_missing_files` (9/9 al primer intento): un trabajo y su bici borrados
@@ -2985,8 +3045,31 @@ Medido el mismo día, pesa menos de lo que parece en el código:
 - Siguen el vencimiento de una liquidación y la reposición (540 días), donde un día más o
   menos no cambia lo que se hace.
 
+**R-147 · El papel de un trabajo con dos bicis nombra una sola (2026-12-20).** El presupuesto
+toma el nombre de la bici del encabezado: salió «para tu Scoop» con los trabajos de la
+Bianchi. Dos días después el taller sacó la Bianchi del trabajo para mandar el de la otra, y
+así quedó suelta (R-125). Son 19 de 709 trabajos, 3 de cada 100. Arreglo: el documento
+(`job_delivery_document_*` y la versión del presupuesto) agrupa sus líneas por bici y nombra
+cada una, en el PDF, en el mensaje y en «Mi cuenta»; con una sola queda igual. Lo que ve el
+cliente pasa primero por un lienzo.
+
 ### Cerrado
 
+- 2026-12-20 · **Un respaldo hecho desde el ERP no cabía en la base, y recuperar tampoco
+  alcanzaba (R-146).** Lo destapó un ensayo mío de R-129: llamó dos veces a la captura y la
+  base se reinició (domingo 01:45, unos seis segundos, seis pedidos de la tienda con error,
+  nada perdido). `create_backup` armaba 75 tablas en un solo `jsonb`. Medido en la copia
+  local con un taller inventado del mismo tamaño (43 MB en tablas, 67 en JSON), pedía 953 MB
+  y la máquina tiene 904: el botón solo la botaba. El último respaldo es del 2025-12-09 y
+  nadie lo había vuelto a apretar; ése ya no se puede recuperar, porque le faltan columnas.
+  → `20261220092417`: cada tabla va en su fila de `database_backup_parts`, todas en una
+  sentencia y desde la misma foto: 245 MB en total, 116 propios. La lista de respaldos traía
+  además el contenido de todos para dibujarse; ahora no, y «Descargar» baja de a una tabla.
+  → `20261220094105`: la consulta previa tardaba 15 segundos y la app corta a los 8. El motor
+  convertía y volvía a armar en cada llave foránea las 31.266 filas que ya existían, que nunca
+  se escriben. Ahora de ésas sólo mira la identidad. En producción, con `rollback`: crear
+  3,8 s, consultar 2,1 s, y los informes de las 41 tablas son iguales a los del motor
+  anterior. Un respaldo de antes se lee como siempre.
 - 2026-12-20 · **Un pico de ventas hacía pedir como si se repitiera cada mes (R-148).**
   Tomar el mayor ritmo de trimestre y año también confundía semanas sin stock con
   falta de demanda. En la simulación del taller con iguales existencias iniciales y

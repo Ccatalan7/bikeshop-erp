@@ -4766,20 +4766,18 @@ select ok(
   (
     -- El tamaño es en bytes (`octet_length`), no en caracteres: una letra con tilde
     -- pesa dos (R-126, 2026-12-18).
-    select backup.backup_size_bytes = octet_length(backup.backup_data::text)
+    select backup.backup_size_bytes = (select sum(octet_length(part.content::text))
+        from public.database_backup_parts part where part.backup_id = backup.id)
       and result.payload->>'size_mb' = round(
         (backup.backup_size_bytes / 1024.0 / 1024.0)::numeric,
         2
       )::text
       and not exists (
         select 1
-        from jsonb_array_elements(
-          case when jsonb_typeof(backup.backup_data->'suppliers') = 'array'
-            then backup.backup_data->'suppliers'
-            else '[]'::jsonb
-          end
-        ) supplier_item
-        where supplier_item ?| array['portal_username', 'portal_password']
+        from public.database_backup_parts part
+        cross join lateral jsonb_array_elements(part.content) supplier_item
+        where part.backup_id = backup.id and part.table_name = 'suppliers'
+          and supplier_item ?| array['portal_username', 'portal_password']
       )
     from restore_c_backup result
     join public.database_backups backup
@@ -4787,11 +4785,8 @@ select ok(
   ),
   'new backup wrapper returns the persisted sanitized size and no credential keys'
 );
-update public.database_backups backup
-set backup_data = jsonb_set(
-  backup.backup_data,
-  '{suppliers}',
-  (
+update public.database_backup_parts part
+set content = (
     select jsonb_agg(
       item || jsonb_build_object(
         'name', 'Proveedor Historico C',
@@ -4799,11 +4794,9 @@ set backup_data = jsonb_set(
         'rut', '66.666.666-6'
       )
     )
-    from jsonb_array_elements(backup.backup_data->'suppliers') item
-  ),
-  false
-)
-where backup.id = ((
+    from jsonb_array_elements(part.content) item
+  )
+where part.table_name = 'suppliers' and part.backup_id = ((
   select payload->>'backup_id' from restore_c_backup
 ))::uuid;
 
@@ -4958,7 +4951,17 @@ select ok(
   ),
   'the merge preserves Vault credential and foundation classification history'
 );
--- La en sitio sigue para el servicio, y con lo que el respaldo no guarda se niega.
+-- La en sitio sigue para el servicio, y con lo que el respaldo no guarda se niega. Es de los
+-- respaldos que guardaban todo en `backup_data` (hasta 20261220092417): se prueba con uno así.
+update public.database_backups backup
+set backup_data = (
+    select jsonb_object_agg(part.table_name, nullif(part.content, '[]'))
+    from public.database_backup_parts part
+    where part.backup_id = backup.id
+  )
+where backup.id = ((select payload->>'backup_id' from restore_c_backup))::uuid;
+delete from public.database_backup_parts
+where backup_id = ((select payload->>'backup_id' from restore_c_backup))::uuid;
 create temporary table restore_c_old (payload jsonb);
 insert into restore_c_old
 select public.restore_backup(

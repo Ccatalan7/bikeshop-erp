@@ -663,6 +663,49 @@ void main() {
     expect(find.text('Contar cámara 26'), findsNothing);
   });
 
+  for (final (name, panel, brightness, textScale) in [
+    ('claro', 380.0, Brightness.light, 1.0),
+    ('oscuro', 380.0, Brightness.dark, 1.0),
+    ('angosto', 360.0, Brightness.light, 1.3),
+  ]) {
+    testWidgets(
+        '«Recibir» la bici sin trabajo abre uno con su cliente y ella ($name)',
+        (tester) async {
+      service.items = [
+        ...FakeAgentTodayService.defaultItems(),
+        {
+          'key': 'bike:jb1:loose',
+          'kind': 'ask',
+          'group': 'first',
+          'customer': {'id': 'c9', 'name': 'Camila Rojas'},
+          'job': {'id': 'job-9', 'number': 'PG-00109', 'bike': 'Marca Dos'},
+          'ask': {
+            'id': 'jb1',
+            'title': 'Marca Uno Montaña 29 sin trabajo',
+            'detail': 'Salió de PG-00109 el 14-12',
+          },
+          'loose': {
+            'bike_id': 'b9',
+            'bike': 'Marca Uno Montaña 29',
+            'left_at': '2026-12-14T15:00:00Z',
+            'asks': ['Mantención de maza', 'Regulación de frenos'],
+            'total': 15000,
+            'conversation_id': 'conv-9',
+          },
+        },
+      ];
+      await pump(tester,
+          panel: panel, brightness: brightness, textScale: textScale);
+      expect(find.text('Camila · Marca Uno Montaña 29'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await capture(tester, 'suelta-$name');
+      await tester.tap(run('bike:jb1:loose'));
+      await tester.pumpAndSettle();
+      expect(
+          workspaces.opened, ['/taller/pegas/nueva?customer_id=c9&bike_id=b9']);
+    });
+  }
+
   testWidgets('un pago abre la cuenta con ese pago listo', (tester) async {
     service.items = [
       {
