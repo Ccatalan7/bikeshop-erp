@@ -522,6 +522,37 @@ void main() {
     }
   });
   test(
+      'un dato de texto calza con o sin tilde, y un signo suelto no es un dato',
+      () async {
+    for (final (stated, verdict) in [
+      ('Cerámico', 'match'),
+      ('CERAMICO', 'match'),
+      ('Metálico', 'unknown'),
+      ('-', 'unknown'),
+    ]) {
+      final a = await examine(title: 'Brake pads', fields: [
+        {
+          'key': 'pad_compound',
+          'value': 'Cerámico',
+          'label': 'Compuesto',
+          'decisive': true
+        }
+      ], properties: {
+        'Material': 'Ceramico'
+      }, result: {
+        'facts': [
+          {
+            'key': 'pad_compound',
+            'value': stated,
+            'source': 'property:1',
+            'quote': 'Ceramico'
+          }
+        ]
+      });
+      expect(a.verdict, verdict, reason: stated);
+    }
+  });
+  test(
       'propone una de las necesidades sólo si la cita existe, respeta la elección directa',
       () async {
     for (final (key, quote, expected, count) in [

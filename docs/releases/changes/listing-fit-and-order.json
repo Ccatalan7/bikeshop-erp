@@ -30,7 +30,7 @@
     },
     {
       "path": "lib/shared/services/ali_listing_evidence.dart",
-      "sha256": "d5aff18bad46e267897592f3f45f42abb74e529c0e371e4ca55494abfa00bde0"
+      "sha256": "d70167de197bf52bbff647c31af6e476b9f61fa496e6d416a9800d2bea18ac55"
     },
     {
       "path": "lib/shared/services/aliexpress_daily_invoice_service.dart",
@@ -78,7 +78,7 @@
     },
     {
       "path": "test/unit/ali_listing_advisor_test.dart",
-      "sha256": "0cd8315d28283eec652d012a7e56e2f1623956fcf8e1579b7f588355554d6bcc"
+      "sha256": "e4a728f168283bb022b9f2de4b75fb969a94cf1681d4bab95577df7184bc8736"
     }
   ]
 }

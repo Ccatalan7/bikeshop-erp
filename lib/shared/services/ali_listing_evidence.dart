@@ -362,8 +362,12 @@ Iterable<_Observation> _claimsFor(
         continue;
       }
       yield (source: id, quote: quote, value: measured);
-    } else if (quote.toLowerCase().contains(raw.toString().toLowerCase())) {
-      final concept = canonicalSupplierSpecConcept(_fold(raw.toString()));
+    } else {
+      // Un valor hecho sólo de signos («-») queda vacío al normalizar, y el
+      // vacío está dentro de cualquier cita.
+      final stated = _fold(raw.toString());
+      if (stated.isEmpty || !_fold(quote).contains(stated)) continue;
+      final concept = canonicalSupplierSpecConcept(stated);
       if (concept != null && RegExp(r'\b(?:or|o)\b|/').hasMatch(source)) {
         continue;
       }
