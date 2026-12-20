@@ -75,8 +75,10 @@ insert into public.journal_lines(tenant_id,entry_id,account_id,debit_amount,cred
  values(pg_temp.k(1),pg_temp.k(91),pg_temp.k(13),24000,0),(pg_temp.k(1),pg_temp.k(91),pg_temp.k(11),0,24000);
 set local session_replication_role = origin;
 
--- Sólo la cola local. Ningún envío HTTP.
-update public.bank_autopilot_runtime set endpoint=null;
+-- Sólo la cola local. Ningún envío HTTP. La fila la pone la migración y una
+-- copia que trae sólo la estructura de producción no la tiene.
+insert into public.bank_autopilot_runtime(endpoint,enabled) values(null,true)
+ on conflict(singleton) do update set endpoint=null,enabled=true;
 create function pg_temp.mode(m text) returns void language sql as $$
   insert into public.company_settings(tenant_id,key,value) values(pg_temp.k(1),'bank_autopilot_mode',m)
    on conflict(tenant_id,key) do update set value=excluded.value
