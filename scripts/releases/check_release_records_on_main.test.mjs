@@ -34,6 +34,9 @@ test("it runs the preparation's checks from the publishers' base, read-only", as
   assert.match(script, /--check-index --from-commit "\$notes_base"/u);
   assert.match(script, /for platform in macos android; do/u);
   assert.match(script, /--from-commit "\$notes_base" --to-commit "\$head_sha"/u);
+  // The exit that asks for nothing comes before the review, and preparation has none.
+  assert.ok(script.indexOf("rangeShipsInAnApp") > 0 && script.indexOf("rangeShipsInAnApp") < script.indexOf("--check-index"));
   const prepare = await read("scripts/releases/prepare_erp_update.sh");
+  assert.doesNotMatch(prepare, /rangeShipsInAnApp/u, "a version still needs a reviewed change");
   assert.match(prepare, /for platform in macos android; do/u, "the same targets preparation assembles");
 });

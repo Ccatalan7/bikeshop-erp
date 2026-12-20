@@ -968,6 +968,10 @@ or tests alone cannot establish a shipped behavior», aunque no sea
 documentación. Sí hay que refrescar la huella de un registro abierto que cite
 uno de esos archivos. Pasó con el aviso de pedidos web al teléfono
 (`20261009020000` + `push-notification`).
+Si desde la última versión sólo hay de eso, el control de cada push lo dice y
+queda en verde (2026-12-19): antes se ponía en rojo con «No reviewed release
+changes exist in this range», y la única salida era inventar un registro. La
+preparación de una versión sigue exigiendo al menos uno.
 
 `--check-index` valida lo que está **en el índice de git**, no el árbol de
 trabajo: hay que hacer `git add` del registro y de sus fuentes antes de

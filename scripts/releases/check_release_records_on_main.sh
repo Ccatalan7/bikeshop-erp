@@ -39,6 +39,18 @@ notes_base="$(jq -er '.notes_base' <<<"$plan")" ||
   fail 'The release plan has no notes base.'
 printf 'Reviewed records for %s..%s\n' "$notes_base" "$head_sha"
 
+# Right after a version, a push that only carries a migration or documents
+# takes no record (the same section says so) and used to turn this red with
+# «No reviewed release changes exist in this range» (2026-12-19).
+ships="$(node --input-type=module -e '
+  import { rangeShipsInAnApp } from "./scripts/releases/reviewed_release_changes.mjs";
+  process.stdout.write(String(rangeShipsInAnApp({ fromCommit: process.argv[1] })));
+' "$notes_base")" || fail 'Could not read what changed since the last version.'
+if [[ "$ships" == 'false' ]]; then
+  echo 'Nothing since the last version ships in an app: no record is due.'
+  exit 0
+fi
+
 check node scripts/releases/generate_release_notes.mjs \
   --check-index --from-commit "$notes_base"
 for platform in macos android; do

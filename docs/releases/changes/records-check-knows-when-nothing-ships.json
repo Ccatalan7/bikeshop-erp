@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "records-check-knows-when-nothing-ships",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "android"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/check_release_records_on_main.sh",
+      "sha256": "5270a520a18f48d992ee1139783d1bfdc40938af2a089040999e31876acd214f"
+    },
+    {
+      "path": "scripts/releases/reviewed_release_changes.mjs",
+      "sha256": "0a2cefa0333c5fa1cea10a9543295c203809a0c4a2c41ea74677138164b488e1"
+    }
+  ]
+}

@@ -7,7 +7,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { collectReviewedReleaseChanges, generateReviewedReleaseNotes, requiresReviewedChange } from "./reviewed_release_changes.mjs";
+import {
+  collectReviewedReleaseChanges,
+  generateReviewedReleaseNotes,
+  rangeShipsInAnApp,
+  requiresReviewedChange,
+} from "./reviewed_release_changes.mjs";
 
 const CLI = fileURLToPath(new URL("./generate_release_notes.mjs", import.meta.url));
 const SOURCE = "lib/shared/search.dart";
@@ -135,4 +140,22 @@ test("the shared public core and the HTML storefront need their own review, not 
   assert.equal(requiresReviewedChange("packages/vinabike_public_core/test/core_runs_without_flutter_test.dart"), false);
   assert.equal(requiresReviewedChange("services/storefront_html/test/storefront_handler_test.dart"), false);
   assert.equal(requiresReviewedChange("packages/excel_localized/lib/excel.dart"), false);
+});
+
+test("a range with only a migration and documents is due no record, and is still no version", async (t) => {
+  const f = await fixture(t);
+  const base = f.commit();
+  await f.put("supabase/migrations/20990101000000_entry_day.sql", "select 1;\n");
+  await f.put("docs/development/plan.md", "Cerrado.\n");
+  const databaseOnly = f.commit();
+  assert.equal(rangeShipsInAnApp({ repoDir: f.repoDir, fromCommit: base }), false);
+  assert.throws(() => collectReviewedReleaseChanges({ repoDir: f.repoDir, fromCommit: base, toCommit: databaseOnly }),
+    /No reviewed release changes exist/u);
+  // App code, or a record on its own, brings the whole review back.
+  await f.put("lib/shared/other.dart", "void other() {}\n"); f.commit();
+  assert.equal(rangeShipsInAnApp({ repoDir: f.repoDir, fromCommit: base }), true);
+  const second = f.git("rev-parse", "HEAD");
+  await f.save(); f.commit();
+  assert.equal(rangeShipsInAnApp({ repoDir: f.repoDir, fromCommit: second }), true);
+  assert.throws(() => rangeShipsInAnApp({ repoDir: f.repoDir, fromCommit: base.slice(0, 9) }), /exact release baseline/u);
 });

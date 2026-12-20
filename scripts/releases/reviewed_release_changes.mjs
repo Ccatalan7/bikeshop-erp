@@ -56,6 +56,15 @@ function indexedChanges(repoDir, fromCommit) {
   return changes;
 }
 
+// A range that only touches the database or documents ships in no app, so no
+// record is due and there is nothing to review. Publication still refuses it
+// (the last assertion below): a version needs a reviewed change.
+export function rangeShipsInAnApp({ repoDir = process.cwd(), fromCommit }) {
+  assert(/^[a-f0-9]{40}$/u.test(fromCommit ?? ""), "An exact release baseline is required.");
+  return indexedChanges(repoDir, fromCommit).some((entry) =>
+    entry.path.startsWith(PREFIX) || requiresReviewedChange(entry.path));
+}
+
 function sourceBlob(repoDir, file, fromCommit, toCommit, index, deleted) {
   const revision = deleted ? fromCommit : toCommit;
   const listing = index && !deleted ? git(repoDir, ["ls-files", "--stage", "--", file]) :
