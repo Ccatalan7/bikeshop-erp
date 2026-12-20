@@ -2,7 +2,7 @@
 titulo: Fabricantes (tablas y fichas oficiales)
 resumen: cuándo manda la tabla del fabricante y dónde están las que ya se usaron
 tipo: fabricante
-revisado: 2026-10-02
+revisado: 2026-12-20
 ---
 
 # Fabricantes (tablas y fichas oficiales)
@@ -22,6 +22,7 @@ nombre pueden decir cosas distintas ([K02]).
 |---|---|---|
 | Shimano productinfo (`productinfo.shimano.com`) | cassettes, núcleos, bielas y pedalier recomendado, mandos | registro K y tablas de fichas (`freehub_bodies_accepted`, `bottom_bracket_required`) |
 | Shimano catálogos PDF (`si.shimano.com`) | LINKGLIDE, e-bike | [K04] |
+| Shimano repuestos (`bike.shimano.com`, «Service & Upgrade Parts») | pastillas: letra de la forma, pistones y cálipers. Bloquea a los lectores automáticos (403); se abre en el navegador | [frenos de disco](../paginas/frenos-de-disco.md) |
 | KMC (`kmcchain.eu`, `kmcchain.us`) | cadenas y uniones | [K02], [K03], [K04] |
 | SRAM | Eagle, Flattop, T-Type, UDH, DB8; hoja de armado de mazas 2018 (716, 746) | [K05], [K53] |
 | e*thirteen (`ethirteen.com`) | mazas Race: medidas por variante y peso | [K53] |

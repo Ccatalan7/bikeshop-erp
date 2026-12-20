@@ -6218,7 +6218,10 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   nombre sólo si la ficha no lo dice. Sin necesidad clara, el producto no entra.
   Una pastilla de disco se agrupa por su forma (`pad_shape_code`, K25), nunca por
   la marca del freno: «Avid y SRAM» juntaba tres formas que no se intercambian
-  (`20261220090000`). Lo que va entre paréntesis en ese dato es explicación.
+  (`20261220090000`). Lo que va entre paréntesis en ese dato es explicación. Esa
+  forma manda sobre el código del nombre: DUST y ZTTO numeran distinto y el «11» de
+  una no es el de la otra (`20261220095000`). Sin ficha, el código vale sólo dentro
+  de su marca.
   El neumático 26 de cerro va en dos gamas, por precio (decisión del dueño).
 - **Cuánto se va** sale de las ventas de un año, que incluyen lo que se puso en
   los trabajos al facturarlos. Lo vendido de una ficha unida cuenta para la que

@@ -105,3 +105,8 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   «Lo que no puede faltar» agrupa por ella y no por la marca: juntaba Level, Guide y
   BB7 ([frenos de disco](paginas/frenos-de-disco.md)). Se completaron las fichas casi
   vacías de lo que se repone siempre.
+- 2026-12-20 — Las letras de las pastillas Shimano con sus cálipers y la equivalencia de
+  los códigos de DUST y ZTTO. El mismo número no es la misma pastilla: «Lo que no puede
+  faltar» juntaba la 11 de una marca con la 11 de la otra y ahora manda la forma de la
+  ficha ([frenos de disco](paginas/frenos-de-disco.md)). 21 fichas completadas desde la
+  foto de cada producto.

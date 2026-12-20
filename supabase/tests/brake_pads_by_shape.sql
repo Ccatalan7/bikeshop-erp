@@ -1,7 +1,8 @@
 begin;
 select no_plan();
 
--- Una pastilla de disco se agrupa por su forma (20261220090000). Todo inventado.
+-- Una pastilla de disco se agrupa por su forma (20261220090000), y el código del
+-- nombre vale sólo dentro de su marca (20261220095000). Todo inventado.
 
 create temp table pastillas (nombre text, forma text, espera text) on commit drop;
 insert into pastillas values
@@ -13,10 +14,21 @@ insert into pastillas values
   ('Pastilla Seis para Avid y SRAM', null, null),
   ('Pastilla Siete para SRAM', '  ', null),
   ('Pastilla Ocho para SRAM', '(2 pistones)', null),
-  -- Lo que ya era una forma no cambia, tenga o no el dato.
+  -- B01 y BB5 conservan su clave, tengan o no el dato.
   ('Pastillas Freno Disco MS01B/DS01', null, 'Pastillas de disco B01'),
   ('Pastillas Nueve B01S Resina', 'B01S (Shimano de 2 pistones)', 'Pastillas de disco B01'),
-  ('Pastillas Freno Disco Par DS02S', 'Avid BB7 y Juicy', 'Pastillas de disco DS02'),
+  ('Pastilla Doce resina', 'B01S (Shimano de 2 pistones)', 'Pastillas de disco B01'),
+  ('Pastilla Trece resina', 'Avid BB5 / otra', 'Pastillas de disco BB5'),
+  -- La ficha manda sobre el código del nombre.
+  ('Pastillas Freno Disco Par DS02S', 'Avid BB7 y Juicy', 'Pastillas de disco Avid BB7 y Juicy'),
+  ('Pastillas Catorce MS-11C', 'Zoom (redonda)', 'Pastillas de disco Zoom'),
+  -- Sin ficha, el 02 de una marca no es el 02 de la otra.
+  ('Pastillas Quince Par DS02S', null, 'Pastillas de disco DS02'),
+  ('Pastillas Dieciséis DS-02S metálica', null, 'Pastillas de disco DS02'),
+  ('Pastillas Diecisiete MS-02D', null, 'Pastillas de disco MS-02D'),
+  ('Pastillas Dieciocho MJ02D metálica', null, 'Pastillas de disco MS-02D'),
+  ('Pastillas Diecinueve MS-02F', null, 'Pastillas de disco MS-02F'),
+  ('Pastillas Veinte MS-01D', null, 'Pastillas de disco MS-01D'),
   ('Pastilla Diez Avid Bb5 W/spring', 'Avid BB5', 'Pastillas de disco BB5'),
   ('Pastillas Once Zoom mecánico', null, 'Pastillas de disco Zoom');
 select is((select string_agg(p.nombre || ' → ' || coalesce(x.label, 'nada') || ' (esperaba ' || coalesce(p.espera, 'nada') || ')', E'\n')
