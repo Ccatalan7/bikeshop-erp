@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/right_toolbar_service.dart';
@@ -70,6 +71,8 @@ Future<void> runAgentTodayAction(
         if (moved) unawaited(today.mark(item, AgentTodayDecision.acted));
       case AgentTodayAction.openJob:
         openJob();
+      case AgentTodayAction.openCustomer:
+        if (item.customerId case final id?) open('/clientes/$id');
       case AgentTodayAction.addLines:
         openJob({
           'tab': 'products',
@@ -77,6 +80,15 @@ Future<void> runAgentTodayAction(
         });
       case AgentTodayAction.addPending:
         openJob({'tab': 'pending'});
+      case AgentTodayAction.call:
+        if (item.delivery?.phone case final phone?) {
+          try {
+            if (await launchUrl(Uri(scheme: 'tel', path: phone))) return;
+          } catch (_) {
+            // Un equipo de escritorio puede no tener marcador.
+          }
+          if (context.mounted) _toast(context, 'Llamar al $phone');
+        }
       case AgentTodayAction.reply:
         if (item.conversationId case final String chat) toolbar.openChat(chat);
       case AgentTodayAction.openSupplierChat:
@@ -287,14 +299,22 @@ Future<void> markAgentTodayCard(
       decision,
     );
 
+Future<void> deferAgentTodayReplies(
+  BuildContext context,
+  AgentTodayClosing closing,
+) =>
+    _mark(context, closing.waiting, AgentTodayDecision.later,
+        until: closing.nextOpensAt);
+
 Future<void> _mark(
   BuildContext context,
   List<AgentTodayItem> items,
-  AgentTodayDecision decision,
-) async {
+  AgentTodayDecision decision, {
+  DateTime? until,
+}) async {
   final today = context.read<AgentTodayController>();
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final error = await today.markAll(items, decision);
+  final error = await today.markAll(items, decision, until: until);
   messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(
     error != null

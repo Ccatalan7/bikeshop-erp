@@ -220,9 +220,11 @@ class AgentTodayController extends ChangeNotifier {
   /// La misma decisión para todo lo de una tarjeta.
   Future<Object?> markAll(
     List<AgentTodayItem> items,
-    AgentTodayDecision decision,
-  ) async {
-    final before = _today;
+    AgentTodayDecision decision, {
+    DateTime? until,
+  }) async {
+    final before = today;
+    final actor = scope?.call();
     if (decision.hidesItem) {
       _revision++;
       for (final item in items) {
@@ -232,7 +234,10 @@ class AgentTodayController extends ChangeNotifier {
     }
     try {
       for (final item in items) {
-        await _service.mark(item, decision);
+        if (actor != scope?.call()) {
+          throw const AuthorityScopeChangedException();
+        }
+        await _service.mark(item, decision, until: until);
       }
       _revision++;
       if (decision != AgentTodayDecision.acted) {
@@ -242,7 +247,7 @@ class AgentTodayController extends ChangeNotifier {
     } catch (error) {
       debugPrint('[AgentToday] mark failed: $error');
       _revision++;
-      if (!_disposed && decision.hidesItem) {
+      if (!_disposed && decision.hidesItem && actor == scope?.call()) {
         _today = before;
         notifyListeners();
         refreshSoon();

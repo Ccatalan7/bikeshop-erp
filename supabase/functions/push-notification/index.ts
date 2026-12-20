@@ -75,6 +75,11 @@ import {
 } from "./cash_counted_push.ts";
 import type { CashCountedNoticeRow } from "./cash_counted_push.ts";
 
+import {
+  buildDayClosedPush,
+  DAY_CLOSED_NOTICE_TYPE,
+} from "./day_closed_push.ts";
+
 interface NotificationPayload {
   type: "INSERT";
   table: "messages";
@@ -1304,6 +1309,21 @@ async function handleErpNotice(payload: ErpNoticePayload) {
       recipientIds: [notice.recipient_user_id],
     });
   }
+  if (notice.type === DAY_CLOSED_NOTICE_TYPE) {
+    const close = buildDayClosedPush(notice, new Date());
+    if (close == null || !notice.recipient_user_id) {
+      return jsonResponse({
+        message: "Ignored day close that is not news",
+        notice_id: notice.id,
+      });
+    }
+    return await deliverStaffAlert(supabase, notice.tenant_id, close, {
+      subject: "Day closed",
+      ids: { notice_id: notice.id },
+      recipientIds: [notice.recipient_user_id],
+      priority: "normal",
+    });
+  }
   // El taller contó la caja: suena en el teléfono de quien manda.
   if (notice.type === CASH_COUNTED_NOTICE_TYPE) {
     const counted = cashCountedNoticeIsNews(notice, new Date())
@@ -1362,7 +1382,8 @@ async function deliverStaffAlert(
       | "Database"
       | "Report"
       | "Claude stopped"
-      | "Cash count";
+      | "Cash count"
+      | "Day closed";
     ids: Record<string, string>;
     roles?: string[];
     recipientIds?: string[];

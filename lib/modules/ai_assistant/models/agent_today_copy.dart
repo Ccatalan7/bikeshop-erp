@@ -10,6 +10,7 @@ import '../../bikeshop/models/job_next_step.dart';
 import '../../bikeshop/models/job_parts_copy.dart'
     show jobPartBuyDays, jobPartDay, jobPartDays;
 import '../../bikeshop/models/job_quote_adjust.dart' show jobQuoteWithout;
+import '../../messaging/models/message_delivery_state.dart';
 import '../../purchases/models/stock_need.dart' show StockNeedState;
 import 'agent_today.dart';
 import 'week_review.dart';
@@ -24,6 +25,7 @@ enum AgentTodayAction {
   /// El paso del trabajo, por su comando de siempre.
   jobStep,
   openJob,
+  openCustomer,
 
   /// Las líneas que Claude leyó en el chat, listas para confirmar.
   addLines,
@@ -31,6 +33,7 @@ enum AgentTodayAction {
   /// Lo que quedó sin hacer, en el trabajo, listo para agregar.
   addPending,
   reply,
+  call,
 
   /// El chat con el proveedor: ahí están sus datos para transferir.
   openSupplierChat,
@@ -195,6 +198,7 @@ AgentTodayLine agentTodayLine(
   AgentTodayItem item, {
   required DateTime now,
   bool inCard = false,
+  bool closing = false,
 }) {
   final job = item.job;
   final who = item.customerFirstName;
@@ -202,6 +206,19 @@ AgentTodayLine agentTodayLine(
   final person = _join([who, bike], fallback: job?.number ?? 'Trabajo');
   final canReply = item.conversationId != null;
   final said = item.said;
+
+  // La promesa del chat es un día sin hora. Si el cierre trajo el trabajo
+  // por su propio plazo, sí importa la hora del compromiso.
+  AgentTodayFact? dueFact() {
+    if (item.ask?.due case final due?) {
+      return AgentTodayFact(_dueDay(due, now), urgent: true);
+    }
+    final deadline = job?.deadline;
+    if (closing && deadline != null) {
+      return AgentTodayFact(_lower(_deadline(deadline, now)), urgent: true);
+    }
+    return null;
+  }
 
   // Le pareció caro: ajustarlo es contestarle. Una cotización que ya salió de
   // la tabla llega sólo con lo que leyó Claude, sin `said`.
@@ -264,6 +281,8 @@ AgentTodayLine agentTodayLine(
           if (visit != null && _isToday(visit, now))
             AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
                 urgent: true),
+          if (closing)
+            if (dueFact() case final due?) due,
           AgentTodayFact(person),
           if (total > 0)
             AgentTodayFact('${jobStepMoney(total)}\u00A0más', money: true),
@@ -285,6 +304,43 @@ AgentTodayLine agentTodayLine(
         secondary: canReply
             ? const AgentTodayButton('Ver el chat', AgentTodayAction.reply)
             : null,
+      );
+
+    case AgentTodayKind.notDelivered:
+      final failure = item.delivery;
+      final issue = MessageDeliveryState.whatsAppError(failure?.code);
+      final call = issue?.call == true && failure?.phone != null;
+      final at = failure?.at ?? item.since;
+      final what = switch (failure?.what) {
+        'ready' => 'Bici lista',
+        'quote' => 'Presupuesto',
+        _ => 'Mensaje',
+      };
+      final object = failure?.what == 'ready' ? 'aviso' : what.toLowerCase();
+      return AgentTodayLine(
+        icon: Icons.sms_failed_outlined,
+        title: who == null
+            ? 'No llegó el $object'
+            : 'A $who no le llegó el $object',
+        label: 'No llegó',
+        facts: [
+          AgentTodayFact(at == null
+              ? what
+              : '$what desde ${agentTodayWhen(at, now: now, clock: false)}'),
+          if (issue != null) AgentTodayFact(issue.label),
+        ],
+        primary: call
+            ? const AgentTodayButton('Llamar', AgentTodayAction.call)
+            : canReply
+                ? _write
+                : job != null
+                    ? _openJob
+                    : null,
+        secondary: call && canReply
+            ? _write
+            : job != null && canReply
+                ? _openJob
+                : null,
       );
 
     case AgentTodayKind.jobReply:
@@ -316,7 +372,6 @@ AgentTodayLine agentTodayLine(
       final step = job?.step;
       final sends =
           step == JobStepCode.sendQuote || step == JobStepCode.resendQuote;
-      final due = item.ask?.due;
       // Ya salió, sin algo que pide el diagnóstico.
       final sentAt = item.missing?.sentAt;
       return AgentTodayLine(
@@ -337,7 +392,7 @@ AgentTodayLine agentTodayLine(
             AgentTodayFact(jobStepMoney(job!.total), money: true),
           if (sentAt != null)
             AgentTodayFact('enviado ${agentTodayWhen(sentAt, now: now)}'),
-          if (due != null) AgentTodayFact(_dueDay(due, now), urgent: true),
+          if (dueFact() case final due?) due,
         ],
         money: (job?.total ?? 0) > 0 ? job!.total : null,
         primary: sentAt != null
@@ -346,12 +401,22 @@ AgentTodayLine agentTodayLine(
         secondary: sentAt != null && canReply ? _write : _openJob,
       );
 
+    case AgentTodayKind.visit
+        when closing &&
+            item.visit?.purpose == AgentTodayVisitPurpose.pickup &&
+            job?.stage == 'para_retirar':
     case AgentTodayKind.jobPickup:
       final visit = item.visit;
       final owes = (job?.balance ?? 0) > 0;
+      final missed = closing && visit != null && !now.isBefore(visit.to);
+      final handoff = owes
+          ? const AgentTodayButton('Cobrar', AgentTodayAction.jobStep,
+              step: JobStepCode.collect)
+          : const AgentTodayButton('Entregar', AgentTodayAction.jobStep,
+              step: JobStepCode.deliver);
       return AgentTodayLine(
         icon: Icons.pedal_bike_outlined,
-        title: person,
+        title: missed ? '${who ?? 'Un cliente'} no vino por su bici' : person,
         heading: _join([who, 'retira su ${bike ?? 'bicicleta'}'],
             gap: ' ', fallback: person),
         label: visit == null
@@ -359,8 +424,9 @@ AgentTodayLine agentTodayLine(
             : agentTodayVisitLabel(visit, now: now),
         facts: [
           if (visit != null)
-            AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
-                urgent: _visitIsNow(visit, now)),
+            AgentTodayFact(
+                _lower(agentTodayVisitLabel(visit, now: now, missed: missed)),
+                urgent: missed || _visitIsNow(visit, now)),
           if (owes) AgentTodayFact(jobStepMoney(job!.balance), money: true),
           // Antes que «lista desde ayer»: en el teléfono el final se corta.
           if (item.pending case final pending?)
@@ -371,35 +437,50 @@ AgentTodayLine agentTodayLine(
             const AgentTodayFact('para retirar'),
         ],
         money: owes ? job!.balance : null,
-        primary: owes
-            ? const AgentTodayButton('Cobrar', AgentTodayAction.jobStep,
-                step: JobStepCode.collect)
-            : const AgentTodayButton('Entregar', AgentTodayAction.jobStep,
-                step: JobStepCode.deliver),
-        secondary: canReply ? _write : _openJob,
+        primary: missed && canReply ? _write : handoff,
+        secondary: missed && canReply
+            ? handoff
+            : canReply
+                ? _write
+                : _openJob,
       );
 
     case AgentTodayKind.visit:
       final visit = item.visit;
       final drops = visit?.purpose == AgentTodayVisitPurpose.dropoff;
+      final missed = closing && visit != null && !now.isBefore(visit.to);
+      final contact = switch (item) {
+        _ when canReply => _write,
+        _ when !closing => null,
+        _ when job != null => _openJob,
+        _ when item.customerId != null =>
+          const AgentTodayButton('Ficha', AgentTodayAction.openCustomer),
+        _ => null,
+      };
       return AgentTodayLine(
         icon: drops ? Icons.move_to_inbox_outlined : Icons.storefront_outlined,
-        title: drops
-            ? '${who ?? 'Un cliente'} trae su bicicleta'
-            : 'Viene ${who ?? 'un cliente'}',
+        title: missed
+            ? '${who ?? 'Un cliente'} no vino${visit.purpose == AgentTodayVisitPurpose.pickup ? ' por su bici' : ''}'
+            : drops
+                ? '${who ?? 'Un cliente'} trae su bicicleta'
+                : 'Viene ${who ?? 'un cliente'}',
         label:
             visit == null ? 'Viene hoy' : agentTodayVisitLabel(visit, now: now),
         facts: [
           if (visit != null)
-            AgentTodayFact(_lower(agentTodayVisitLabel(visit, now: now)),
-                urgent: _visitIsNow(visit, now)),
+            AgentTodayFact(
+                _lower(agentTodayVisitLabel(visit, now: now, missed: missed)),
+                urgent: missed || _visitIsNow(visit, now)),
         ],
-        primary: drops
+        primary: drops && (!missed || !canReply)
             ? const AgentTodayButton('Recibir', AgentTodayAction.receiveBike)
-            : canReply
-                ? _write
-                : null,
-        secondary: drops && canReply ? _write : null,
+            : contact,
+        secondary: drops
+            ? missed && canReply
+                ? const AgentTodayButton(
+                    'Recibir', AgentTodayAction.receiveBike)
+                : contact
+            : null,
       );
 
     case AgentTodayKind.jobWorkshop:
@@ -513,8 +594,7 @@ AgentTodayLine agentTodayLine(
         facts: [
           if (who != null && !inCard && !_names(title, who))
             AgentTodayFact(who),
-          if (item.ask?.due != null)
-            AgentTodayFact(_dueDay(item.ask!.due!, now), urgent: true),
+          if (dueFact() case final due?) due,
         ],
         primary: canReply ? _write : (job == null ? null : _openJob),
         secondary: canReply && job != null ? _openJob : null,
@@ -1427,7 +1507,8 @@ String agentTodaySince(DateTime at, {required DateTime now}) {
 /// `Quedó de venir a las 17:00` cuando la hora ya pasó. Con «voy en camino» la
 /// franja parte cuando lo escribió, que no es una hora que haya dicho: `Viene
 /// antes de las 19:00`.
-String agentTodayVisitLabel(AgentTodayVisit visit, {required DateTime now}) {
+String agentTodayVisitLabel(AgentTodayVisit visit,
+    {required DateTime now, bool missed = false}) {
   final from = shopTime(visit.from);
   final to = shopTime(visit.to);
   final days = -_daysBetween(from, shopTime(now));
@@ -1459,6 +1540,7 @@ String agentTodayVisitLabel(AgentTodayVisit visit, {required DateTime now}) {
     part =
         'entre ${agentTodayClock(visit.from)} y ${agentTodayClock(visit.to)}';
   }
+  if (missed) return _join(['Quedó', part], gap: ' ');
   final passed = now.isAfter(visit.to.add(const Duration(minutes: 15)));
   return _join([passed ? 'Quedó de venir' : 'Viene', day, part], gap: ' ');
 }
@@ -1466,6 +1548,17 @@ String agentTodayVisitLabel(AgentTodayVisit visit, {required DateTime now}) {
 String agentTodayClock(DateTime at) {
   final local = shopTime(at);
   return '${local.hour}:${local.minute.toString().padLeft(2, '0')}';
+}
+
+/// El día de apertura es una fecha civil del taller, no del dispositivo.
+String agentTodayDeferLabel(DateTime day, DateTime? nextDay) {
+  if (nextDay == null) return 'Dejar para después';
+  final days = _daysBetween(day, nextDay);
+  if (days == 1) return 'Dejar para mañana';
+  if (days > 1 && days < 7) {
+    return 'Dejar para el ${_weekdays[nextDay.weekday - 1]}';
+  }
+  return 'Dejar para el ${nextDay.day} ${_months[nextDay.month - 1]}';
 }
 
 /// `miércoles 16 de diciembre`.

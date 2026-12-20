@@ -58,6 +58,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         CustomerQuoteDetailPage,
         CustomerQuotesPage,
         DashboardScreen,
+        DayClosePage,
         EmployeeChatPage,
         EmployeeDetailPage,
         EmployeeListPage,
@@ -1645,6 +1646,14 @@ class AppRouter {
             context,
             state,
             () => erp.CashCountPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/accounting/cash/day-close',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.DayClosePage(day: state.uri.queryParameters['day']),
           ),
         ),
         GoRoute(

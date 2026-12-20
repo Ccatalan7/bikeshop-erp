@@ -24,6 +24,116 @@ Map<String, Object?> _visit(String from, String to,
     {'from': from, 'to': to, 'purpose': purpose, 'said': 'paso a buscarla'};
 
 void main() {
+  group('Antes de cerrar', () {
+    test('sin bloque o con una fila desconocida conserva las demás', () {
+      final today = AgentToday.fromMap({
+        'day': '2026-12-16',
+        'now': _now.toIso8601String(),
+        'items': [
+          {'key': 'unknown', 'kind': 'future_kind', 'group': 'first'},
+          {'key': 'regular', 'kind': 'chat_reply', 'group': 'first'},
+        ],
+      })!;
+      expect(today.closing, isNull);
+      expect(today.afterClosingCards.single.key, 'regular');
+    });
+
+    test('las tareas se reparten por clave sin mover todo el trabajo', () {
+      final today = AgentToday.fromMap({
+        'day': '2026-12-16',
+        'now': _now.toIso8601String(),
+        'closing': {
+          'closes_at': '2026-12-16T14:00:00Z',
+          'waiting_keys': ['answer', 'unknown'],
+          'other_keys': ['task', 'answer', 'visit', 'task'],
+          'extras': [
+            {'key': 'visit', 'kind': 'visit', 'group': 'first'},
+          ],
+        },
+        'items': [
+          {
+            'key': 'job',
+            'kind': 'job_workshop',
+            'group': 'workshop',
+            'tasks': [
+              {'key': 'task'}
+            ]
+          },
+          {'key': 'task', 'kind': 'task', 'group': 'first'},
+          {
+            'key': 'answer',
+            'kind': 'job_reply',
+            'group': 'first',
+            'conversation_id': 'chat',
+            'asks': [
+              {'key': 'another'}
+            ]
+          },
+          {'key': 'another', 'kind': 'ask', 'group': 'first'},
+        ],
+      })!;
+      expect(today.items, hasLength(4));
+      expect(today.remaining, 5);
+      expect(today.closing!.waiting.single.key, 'answer');
+      expect(today.closing!.other.map((item) => item.key), ['task', 'visit']);
+      expect(today.afterClosingCards.map((c) => c.key), ['job', 'another']);
+      expect(today.afterClosingCards.first.before, isEmpty);
+      expect(today.without('visit').closing!.other.single.key, 'task');
+      expect(today.without('answer').closing!.waiting, isEmpty);
+    });
+
+    test('mañana, lunes o la fecha si queda más de una semana', () {
+      final day = DateTime(2026, 12, 19);
+      expect(agentTodayDeferLabel(day, DateTime(2026, 12, 20)),
+          'Dejar para mañana');
+      expect(agentTodayDeferLabel(day, DateTime(2026, 12, 21)),
+          'Dejar para el lunes');
+      expect(agentTodayDeferLabel(day, DateTime(2027, 1, 2)),
+          startsWith('Dejar para el 2 '));
+    });
+
+    test('sin promesa de chat se ve la hora del plazo del trabajo', () {
+      for (final kind in ['job_quote', 'job_lines', 'ask']) {
+        final item = _item({
+          'kind': kind,
+          'job': {'id': 'j', 'deadline': '2026-12-16T16:00:00Z'},
+        });
+        expect(_facts(agentTodayLine(item, now: _now, closing: true)),
+            contains('!para hoy 13:00'));
+        expect(
+            _facts(agentTodayLine(item, now: _now)), isNot(contains('13:00')));
+      }
+    });
+
+    test('lo que rebotó nombra el motivo y elige una acción posible', () {
+      AgentTodayLine failed(String what, int code, {String? phone}) => _line({
+            'kind': 'not_delivered',
+            'conversation_id': 'chat',
+            'customer': {'name': 'Luz'},
+            'delivery': {
+              'what': what,
+              'code': code,
+              'at': '2026-12-15T13:00:00Z',
+              'phone': phone
+            },
+          });
+      final missing = failed('ready', 131026, phone: '+00 000 000 000');
+      expect(missing.title, 'A Luz no le llegó el aviso');
+      expect(_facts(missing),
+          contains('Bici lista desde ayer · número sin WhatsApp'));
+      expect(missing.primary!.label, 'Llamar');
+      expect(missing.primary!.action, AgentTodayAction.call);
+      expect(missing.secondary!.action, AgentTodayAction.reply);
+      expect(failed('chat', 131026, phone: '*00#').primary!.action,
+          AgentTodayAction.reply);
+      final quote = failed('quote', 131047);
+      expect(quote.title, 'A Luz no le llegó el presupuesto');
+      expect(_facts(quote), contains('falta una plantilla'));
+      expect(quote.primary!.label, 'Escribirle');
+      expect(failed('chat', 999).title, 'A Luz no le llegó el mensaje');
+    });
+  });
+
   group('cuándo viene', () {
     String label(String from, String to, {DateTime? now}) =>
         agentTodayVisitLabel(

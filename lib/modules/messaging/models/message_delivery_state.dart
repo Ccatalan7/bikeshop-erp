@@ -170,22 +170,46 @@ class MessageDeliveryState {
   /// la burbuja sólo decía «no pudo entregar este mensaje». El 2026-10-08 dos
   /// mensajes a MKR fallaron con 131026: ese número no tenía WhatsApp, y el
   /// dueño lo descubrió creando otro chat con el número correcto.
-  static String? whatsAppErrorExplanation(int? code) => switch (code) {
-        131026 => 'el número no tiene WhatsApp o no recibe mensajes de '
-            'empresas. Revisa el número del contacto.',
-        131047 => 'pasaron más de 24 horas desde su último mensaje; hace '
-            'falta una plantilla.',
-        131049 => 'Meta lo retuvo para no saturar al contacto con mensajes '
-            'de empresas. Inténtalo más tarde.',
-        131050 => 'el contacto pidió no recibir mensajes de marketing.',
-        131051 => 'WhatsApp no admite ese tipo de mensaje.',
-        131052 || 131053 => 'el archivo no se pudo subir a WhatsApp.',
-        131021 => 'no se puede enviar al mismo número del negocio.',
-        131048 => 'Meta limitó los envíos de este número por calidad.',
-        130429 || 131056 => 'se enviaron demasiados mensajes seguidos; '
-            'espera un momento.',
-        _ => null,
-      };
+  static String? whatsAppErrorExplanation(int? code) =>
+      whatsAppError(code)?.explanation;
+
+  /// La burbuja y la fila de «Hoy» leen el mismo motivo. El 131026 también
+  /// puede ser un bloqueo a empresas: llamar evita reintentar por esa vía.
+  static ({String explanation, String label, bool call})? whatsAppError(
+      int? code) {
+    ({String explanation, String label, bool call}) issue(
+            String label, String explanation,
+            {bool call = false}) =>
+        (explanation: explanation, label: label, call: call);
+    return switch (code) {
+      131026 => issue(
+          'número sin WhatsApp o restringido',
+          'el número no tiene WhatsApp o no recibe mensajes de '
+              'empresas. Revisa el número del contacto.',
+          call: true),
+      131047 => issue(
+          'falta una plantilla',
+          'pasaron más de 24 horas desde su último mensaje; hace '
+              'falta una plantilla.'),
+      131049 => issue(
+          'reintentar más tarde',
+          'Meta lo retuvo para no saturar al contacto con mensajes '
+              'de empresas. Inténtalo más tarde.'),
+      131050 => issue('no acepta publicidad',
+          'el contacto pidió no recibir mensajes de marketing.'),
+      131051 =>
+        issue('formato no admitido', 'WhatsApp no admite ese tipo de mensaje.'),
+      131052 || 131053 => issue('falló la carga del archivo',
+          'el archivo no se pudo subir a WhatsApp.'),
+      131021 => issue('número del taller',
+          'no se puede enviar al mismo número del negocio.'),
+      131048 => issue('envíos limitados',
+          'Meta limitó los envíos de este número por calidad.'),
+      130429 || 131056 => issue('demasiados envíos',
+          'se enviaron demasiados mensajes seguidos; espera un momento.'),
+      _ => null,
+    };
+  }
 
   static String _failureMessage(
     Map<String, dynamic> metadata, {

@@ -17,6 +17,7 @@ import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
 import 'agent_today_card.dart';
+import 'agent_today_closing.dart';
 import 'agent_today_manual.dart';
 import 'agent_today_runner.dart';
 import 'ai_assistant_surfaces.dart';
@@ -142,7 +143,10 @@ class _AgentTodayViewState extends State<AgentTodayView>
   ) {
     final now = widget.clock().toUtc();
     final handlers = _handlers(controller, now: now);
-    final lead = agentTodayLead(today, now: now);
+    final closing = today.closing;
+    final hasClosing = closing != null && !closing.isEmpty;
+    final lead = hasClosing ? null : agentTodayLead(today, now: now);
+    final remaining = today.afterClosingCards;
 
     final sections = <Widget>[];
     for (final group in AgentTodayGroup.values) {
@@ -151,8 +155,8 @@ class _AgentTodayViewState extends State<AgentTodayView>
         sections.addAll(_manual(today, touch: handlers.touch));
       }
       final cards = [
-        for (final card in today.cardsOf(group))
-          if (card.key != lead?.key) card,
+        for (final card in remaining)
+          if (card.group == group && card.key != lead?.key) card,
       ];
       if (cards.isEmpty) continue;
       final shown =
@@ -191,6 +195,12 @@ class _AgentTodayViewState extends State<AgentTodayView>
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
         children: [
           _Header(today: today, now: now, name: _name(controller, today)),
+          if (hasClosing)
+            AgentTodayClosingBlock(
+              closing: closing,
+              day: today.day,
+              handlers: handlers,
+            ),
           if (lead != null)
             AgentTodayLeadCard(
               key: ValueKey('agent-today-lead-${lead.key}'),
@@ -415,14 +425,16 @@ class _Header extends StatelessWidget {
     final done = today.doneCount;
     final total = remaining + done;
     final opens = today.opensAt;
-    final closes = today.closesAt;
+    final closes = today.closing?.closesAt ?? today.closesAt;
     final hours = opens == null || closes == null
         ? 'cerrado'
         : now.isBefore(opens)
             ? 'abre ${agentTodayClock(opens)}'
             : now.isBefore(closes)
                 ? 'cierra ${agentTodayClock(closes)}'
-                : 'cerrado';
+                : today.closing != null
+                    ? 'cierre ${agentTodayClock(closes)}'
+                    : 'cerrado';
     final greeting = agentTodayGreeting(now);
     final title = remaining == 0 && done > 0
         ? 'Día al día'

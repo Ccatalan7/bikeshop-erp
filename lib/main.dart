@@ -1699,7 +1699,11 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
               : isMail
                   ? '/mail'
                   : null,
-      showSystemNotification: !_isWorkspaceForeground && !kIsWeb,
+      // En Android e iOS el cierre ya trae una alerta nativa de FCM. Si
+      // Broadcast seguía conectado en segundo plano, no duplicarla.
+      showSystemNotification: !_isWorkspaceForeground &&
+          !kIsWeb &&
+          (type != 'day_closed' || _usesDesktopLocalNotifications),
       notificationId: 'erp:$id'.hashCode,
     );
   }
@@ -1733,6 +1737,8 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
         return Icons.remove_shopping_cart_outlined;
       case 'whatsapp_catalog_approved':
         return Icons.verified_outlined;
+      case 'day_closed':
+        return Icons.event_available_outlined;
       case 'mail':
         return Icons.email_outlined;
       default:
@@ -1747,6 +1753,12 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
         data['route'] == '/mail';
     if (isMailNotification) {
       _handleMailPush(message);
+      return;
+    }
+
+    if (data['kind'] == 'day_closed') {
+      final row = ErpNotificationGate.shared.claimDayClosePush(data);
+      if (row != null) _presentErpNotification(row);
       return;
     }
 
@@ -1920,12 +1932,12 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
       ),
       category: NotificationCategory.email,
       suppressRoutePrefix: '/mail',
-      showSystemNotification: _usesDesktopLocalMailNotifications,
+      showSystemNotification: _usesDesktopLocalNotifications,
       notificationId: '${email.providerId}:${email.id}'.hashCode,
     );
   }
 
-  bool get _usesDesktopLocalMailNotifications {
+  bool get _usesDesktopLocalNotifications {
     if (kIsWeb) return false;
     return defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS;
@@ -2019,6 +2031,9 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
                           },
                         ),
                       );
+                    } else if (isDayCloseRoute(route)) {
+                      unawaited(
+                          _workspaceManager.pushActiveWorkspace<void>(route));
                     } else {
                       _workspaceManager.navigateActiveWorkspace(route);
                     }
@@ -2400,6 +2415,11 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
     debugPrint(
         '🔔 [WorkspaceRouterView] Notification tap → navigating to: $route');
     try {
+      if (isDayCloseRoute(route)) {
+        unawaited(
+            context.read<WorkspaceManager>().pushActiveWorkspace<void>(route));
+        return;
+      }
       if (_openChatNotificationInToolbar(route)) return;
       context.read<WorkspaceManager>().uncoverWorkspace?.call();
       _router.go(route);

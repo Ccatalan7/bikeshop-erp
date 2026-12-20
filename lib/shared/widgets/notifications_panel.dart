@@ -4944,6 +4944,13 @@ void _navigateToRoute(BuildContext context, String route) {
     return;
   }
 
+  if (isDayCloseRoute(route)) {
+    final workspace = context.read<WorkspaceManager?>();
+    unawaited(workspace?.pushActiveWorkspace<void>(route) ??
+        context.push<void>(route));
+    return;
+  }
+
   final requestedRoute = withNotificationOpenRequest(route);
   try {
     context.read<WorkspaceManager>().navigateActiveWorkspaceFromSharedLink(
@@ -4983,6 +4990,8 @@ IconData _iconForNotificationType(String type) {
       return Icons.remove_shopping_cart_outlined;
     case 'whatsapp_catalog_approved':
       return Icons.verified_outlined;
+    case 'day_closed':
+      return Icons.event_available_outlined;
     case 'cash_counted':
       return Icons.payments_outlined;
     default:
@@ -5042,6 +5051,7 @@ Color _accentForNotificationType(String type) {
     case 'online_order_cancelled':
       return _warningAccent;
     case 'whatsapp_catalog_approved':
+    case 'day_closed':
     case 'cash_counted':
       return _paymentsAccent;
     default:

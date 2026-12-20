@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "workshop-day-close",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "El cierre del taller en un aviso",
+  "summary": "Antes de cerrar, Hoy reúne los clientes que esperan respuesta y los compromisos del día. Al salir la última persona, el dueño recibe un aviso con lo cobrado y lo pendiente.",
+  "items": [
+    "En Hoy puedes responder al cliente que lleva más tiempo esperando o dejar las respuestas para la próxima apertura.",
+    "Si un mensaje no llegó, Hoy te ofrece llamar o escribirle al cliente.",
+    "Al abrir el aviso puedes revisar la caja y los pendientes del cierre. Los cobros y las entregas incluyen lo que se anotó después."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "4bdb0369f990bee9fa1758569aa1d6d65cc2f19176e45dc2dd44e27cee26f3fa"
+    },
+    {
+      "path": "lib/modules/accounting/models/day_close.dart",
+      "sha256": "7b7ebb07f52a6b3328dc60705ec6f7dd49319eea2d2b6aa15ef20351121dd6a6"
+    },
+    {
+      "path": "lib/modules/accounting/pages/day_close_page.dart",
+      "sha256": "e80363641ac7b23a5e95292eaedbef33bab3d966f957c6140c79c03aa2d919df"
+    },
+    {
+      "path": "lib/modules/accounting/services/day_close_service.dart",
+      "sha256": "3bd989ba7d49a639a505201ae0f18f18c8dcb9cdb763cd76c2ce6e5169d46e5c"
+    },
+    {
+      "path": "lib/modules/accounting/widgets/day_close_view.dart",
+      "sha256": "f047183caaf753be72fbd4268d146b8624de9da4a19581b250fdab184422d95a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "923d8d93e824561c774751cf010a4a8c3d232ba38b3f6db7812f9beafbead9dd"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "e819286285b5e1b095538bea1128189daf9c94e1e67f5ed2afadcfcdf7b2b3b5"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "e8a7b7e7f2925344161983375f67e7f3ad8fa0fac843d8574d0a653bfa675f8f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "c534145f529fc97e23f0e8caf83764e2f10365305315812588ce6808634d3313"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_closing.dart",
+      "sha256": "ded9d93c251cad3c5e24bcd8dfef0bfbfc5b692f8f8a4f66a9888b9730c3717d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "5ac02ea37abe33e92150a6d02404dfa4262a39be1978fdb5f3461827a51be364"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "2e3bb38af20512af97115105c70aa1ab3705a459a1294c9df71e9a6e8eee7aff"
+    },
+    {
+      "path": "lib/modules/messaging/models/message_delivery_state.dart",
+      "sha256": "96768e8a55b5f6573ba366aa2f8ec69aa38b9a5dfeda270896f0679112ec9ecc"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "7ea85c390c18e1be83e3166ba70e8876b45b5eeda6aa5343de03e9382b353064"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "5b30ec6fff10541d3bb6441a2ea55ced87485b5c7ab0ec43a91696c322d0769a"
+    },
+    {
+      "path": "lib/shared/services/erp_notification_gate.dart",
+      "sha256": "c9d5cd352ce896da011ea613e677afc379469f274d28eb0d41c86716bc9687e9"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "b5ea06b705b95e1f43f58138c211c03c831f477a9a3ef975e390336488d84637"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "512be7472ccbacc0629d43f6daa27689ed3608dc71de4a35f7012b2b7f4c9e94"
+    },
+    {
+      "path": "lib/shared/utils/notification_deep_link.dart",
+      "sha256": "c7e9bbb5d013d9a68143744722808de097e5d040df8002bfa50f4c8666b31348"
+    },
+    {
+      "path": "lib/shared/widgets/notifications_panel.dart",
+      "sha256": "634152c29fa90b2be230499b83d3d41bfe6a222001a5814a3bc46fa56a87d691"
+    }
+  ]
+}

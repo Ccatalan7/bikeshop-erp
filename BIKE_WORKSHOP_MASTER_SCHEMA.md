@@ -10838,6 +10838,33 @@ antes y un después.
   conviene dejar la copia viva un tiempo antes de borrar la tabla.
 
 
+### El cierre del día (espejo, 2026-12-19)
+
+`20261220020000_day_close.sql` suma `day_close` al reloj de `run_due_work_v1`.
+`company_settings.day_close_mode` vale `off` por omisión. `shadow` registra
+en silencio. `on` habilita la franja de «Hoy» y el aviso al responsable de
+`agent_today_owner_internal`. El rechazo de una respuesta importa en «Hoy»
+también con el cierre apagado.
+
+- Se usa el último turno del día local. Tras su fin se espera la última salida
+  válida, como máximo una hora. Sin marcas se requiere un pago o una entrega.
+  Una jornada cerrada por calendario queda fuera. Horario, calendario, marcas,
+  ajustes, pagos y entregas despiertan el mismo reloj.
+- Sólo quien inserta la fila única de `day_closes` por taller y fecha puede
+  generar `day_closed`. El aviso conserva las cifras originales. El ajuste de una
+  marca no lo repite. La vuelta atrás conserva el historial privado si lo hay.
+- `day_close_v1(date)` usa la autorización de Caja y el taller de la sesión.
+  Con fecha nula abre el último cierre. La página y el asistente vuelven a leer
+  `sales_payments.date` y los hitos de la semana para incluir anotaciones
+  tardías. Lo habitual es la mediana de las ocho jornadas abiertas anteriores
+  del mismo día semanal, incluidos los días sin cobros.
+- La foto conserva caja, respuestas pendientes o aplazadas y compromisos de
+  la próxima apertura. Una pregunta corresponde a una conversación aunque
+  incluya varias bicis. Se excluyen tareas privadas, cuerpos de mensajes y
+  teléfonos. `closing` ordena las claves de «Hoy» en la última media hora y
+  hasta el cierre. Las citas que salieron de la agenda y los plazos sin tarjeta
+  se agregan sólo en ese bloque. Un mensaje nuevo deja sin efecto «Después».
+
 ### Buscar en los trabajos cargados (2026-12-19)
 
 La tabla y la lista usan `JobRowSearch.matchesJob` sobre los campos disponibles

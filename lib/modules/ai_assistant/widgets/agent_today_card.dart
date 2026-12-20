@@ -61,10 +61,12 @@ class AgentTodayCardRows extends StatelessWidget {
     super.key,
     required this.card,
     required this.handlers,
+    this.closing = false,
   });
 
   final AgentTodayCard card;
   final AgentTodayHandlers handlers;
+  final bool closing;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +79,9 @@ class AgentTodayCardRows extends StatelessWidget {
           _Row(
             key: ValueKey('agent-today-${item.key}'),
             item: item,
-            line: agentTodayLine(item, now: handlers.now, inCard: index > 0),
+            line: agentTodayLine(item,
+                now: handlers.now, inCard: index > 0, closing: closing),
+            showAllText: closing || item.kind == AgentTodayKind.notDelivered,
             handlers: handlers,
             first: index == 0,
             onMark: (decision) => item.key == card.key
@@ -97,6 +101,7 @@ class _Row extends StatelessWidget {
     required this.line,
     required this.handlers,
     required this.first,
+    required this.showAllText,
     required this.onMark,
   });
 
@@ -104,6 +109,7 @@ class _Row extends StatelessWidget {
   final AgentTodayLine line;
   final AgentTodayHandlers handlers;
   final bool first;
+  final bool showAllText;
   final ValueChanged<AgentTodayDecision> onMark;
 
   static const double _icon = 19;
@@ -124,67 +130,95 @@ class _Row extends StatelessWidget {
       for (final fact in line.facts)
         if (!open || !fact.inBody) fact,
     ];
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          line.title,
+          maxLines: showAllText
+              ? null
+              : open
+                  ? 6
+                  : 3,
+          overflow: showAllText ? TextOverflow.visible : TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: touch ? 15 : 14.5,
+            height: 1.25,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.1,
+            color: scheme.onSurface,
+          ),
+        ),
+        if (facts.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          AgentTodayFacts(
+            facts: facts,
+            urgentFirst: showAllText,
+            maxLines: showAllText
+                ? null
+                : open
+                    ? 4
+                    : facts.any((fact) => fact.step)
+                        ? 3
+                        : 2,
+          ),
+        ],
+      ],
+    );
+    final button = primary == null
+        ? null
+        : Builder(
+            builder: (anchor) => AIRowButton(
+              key: ValueKey('agent-today-run-${item.key}'),
+              label: primary.label,
+              busy: handlers.isBusy(item.key),
+              touch: touch,
+              width: AIRowButton.columnWidth,
+              semanticLabel: '${primary.label}: ${line.title}',
+              onPressed: () => handlers.onRun(item, primary, anchor),
+            ),
+          );
+    Widget row({bool stack = false}) => Row(
+          children: [
+            SizedBox(
+              width: _icon,
+              child: first
+                  ? Icon(line.icon, size: _icon, color: scheme.onSurfaceVariant)
+                  : null,
+            ),
+            const SizedBox(width: agentTodayTextIndent - _icon),
+            Expanded(child: label),
+            if (button != null && !stack) ...[
+              const SizedBox(width: 12),
+              button,
+            ],
+          ],
+        );
     final content = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: AISurface.inset,
-        // El botón de dedo ya trae aire arriba y abajo.
         vertical: touch ? 8 : 11,
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: _icon,
-            child: first
-                ? Icon(line.icon, size: _icon, color: scheme.onSurfaceVariant)
-                : null,
-          ),
-          const SizedBox(width: agentTodayTextIndent - _icon),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  line.title,
-                  maxLines: open ? 6 : 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: touch ? 15 : 14.5,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.1,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                if (facts.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  AgentTodayFacts(
-                    facts: facts,
-                    maxLines: open
-                        ? 4
-                        : facts.any((fact) => fact.step)
-                            ? 3
-                            : 2,
-                  ),
-                ],
-              ],
+      child: !showAllText || button == null
+          ? row()
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                // Con letra grande el botón baja antes de angostar el texto.
+                final minimum = agentTodayTextIndent +
+                    12 +
+                    MediaQuery.textScalerOf(context)
+                        .scale(AIRowButton.columnWidth + 148);
+                if (constraints.maxWidth >= minimum) return row();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    row(stack: true),
+                    const SizedBox(height: 6),
+                    button,
+                  ],
+                );
+              },
             ),
-          ),
-          if (primary != null) ...[
-            const SizedBox(width: 12),
-            Builder(
-              builder: (anchor) => AIRowButton(
-                key: ValueKey('agent-today-run-${item.key}'),
-                label: primary.label,
-                busy: handlers.isBusy(item.key),
-                touch: touch,
-                width: AIRowButton.columnWidth,
-                semanticLabel: '${primary.label}: ${line.title}',
-                onPressed: () => handlers.onRun(item, primary, anchor),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -318,10 +352,12 @@ class AgentTodayFacts extends StatelessWidget {
     super.key,
     required this.facts,
     required this.maxLines,
+    this.urgentFirst = false,
   });
 
   final List<AgentTodayFact> facts;
-  final int maxLines;
+  final int? maxLines;
+  final bool urgentFirst;
 
   @override
   Widget build(BuildContext context) {
@@ -333,10 +369,14 @@ class AgentTodayFacts extends StatelessWidget {
     final ordered = [
       for (final fact in facts)
         if (fact.step) fact,
+      if (urgentFirst)
+        for (final fact in facts)
+          if (fact.urgent && !fact.money && !fact.step) fact,
       for (final fact in facts)
         if (fact.money) fact,
-      for (final fact in facts)
-        if (fact.urgent && !fact.money) fact,
+      if (!urgentFirst)
+        for (final fact in facts)
+          if (fact.urgent && !fact.money && !fact.step) fact,
       for (final fact in facts)
         if (!fact.urgent && !fact.money && !fact.step) fact,
     ];
@@ -363,7 +403,7 @@ class AgentTodayFacts extends StatelessWidget {
         ],
       ),
       maxLines: maxLines,
-      overflow: TextOverflow.ellipsis,
+      overflow: maxLines == null ? TextOverflow.visible : TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: 12.8,
         height: 1.4,

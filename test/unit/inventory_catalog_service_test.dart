@@ -9,6 +9,7 @@ import 'package:vinabike_erp/modules/inventory/services/inventory_service.dart';
 import 'package:vinabike_erp/modules/inventory/services/product_import_service.dart';
 import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
+import 'package:vinabike_erp/shared/services/network/request_safety.dart';
 import 'package:vinabike_erp/shared/services/tenant_broadcast_channel.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_table_changes.dart';
@@ -153,6 +154,14 @@ class _Changes extends Fake implements TenantTableChanges {
 }
 
 void main() {
+  test('pedir la página es una lectura incluso si se corta la conexión', () {
+    final safety = classifyRequest(
+        'POST',
+        Uri.parse(
+            'https://example.invalid/rest/v1/rpc/inventory_catalog_page_v1'));
+    expect(safety.effect, RequestEffect.read);
+  });
+
   late _Tenant tenant;
   late _Database db;
   late _Changes changes;

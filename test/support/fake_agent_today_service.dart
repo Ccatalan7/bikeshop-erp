@@ -19,6 +19,9 @@ class FakeAgentTodayService implements AgentTodayService {
   List<Map<String, Object?>> done = [];
   List<Map<String, Object?>> events = [];
   bool isOwner = false;
+  Map<String, Object?>? closing;
+  DateTime? scheduledDay;
+  final untilByKey = <String, DateTime?>{};
   int loads = 0;
 
   /// `decisión llave`, en orden.
@@ -137,12 +140,13 @@ class FakeAgentTodayService implements AgentTodayService {
       ];
 
   Map<String, Object?> get json => {
-        'day': '2026-12-16',
+        'day': scheduledDay?.toIso8601String().split('T').first ?? '2026-12-16',
         'now': now.toIso8601String(),
         'is_owner': isOwner,
+        if (closing != null) 'closing': closing,
         'hours': {
           'opens_at': '2026-12-16T13:30:00Z',
-          'closes_at': '2026-12-16T22:00:00Z',
+          'closes_at': closing?['closes_at'] ?? '2026-12-16T22:00:00Z',
         },
         'rhythm': {'quiet_until': 11, 'busiest': 18},
         'items': [
@@ -175,6 +179,7 @@ class FakeAgentTodayService implements AgentTodayService {
   }) async {
     if (markError case final error?) throw error;
     marks.add('${decision.code} ${item.key}');
+    if (decision == AgentTodayDecision.later) untilByKey[item.key] = until;
     if (decision.hidesItem) _hidden.add(item.key);
     if (decision == AgentTodayDecision.back) _hidden.remove(item.key);
   }

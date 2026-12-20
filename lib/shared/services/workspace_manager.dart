@@ -331,6 +331,7 @@ String getRouteTitle(String path) {
     '/accounting/months': 'Resultado del mes',
     '/accounting/cash': 'Caja',
     '/accounting/cash/count': 'Contar la caja',
+    '/accounting/cash/day-close': 'Cierre del día',
 
     // Tax Reports
     '/tax-reports/f29': 'Formulario F29',

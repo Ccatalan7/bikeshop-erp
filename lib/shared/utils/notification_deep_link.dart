@@ -55,6 +55,13 @@ String? taskIdFromToolRoute(String route) {
   return Uri.tryParse(route)?.queryParameters['taskId'];
 }
 
+const dayCloseRoute = '/accounting/cash/day-close';
+
+/// The push, the foreground alert and the bell open this dated detail over
+/// the active workspace. Returning must restore the page beneath it.
+bool isDayCloseRoute(String route) =>
+    route == dayCloseRoute || route.startsWith('$dayCloseRoute?');
+
 String resolveErpNotificationRoute(Map<String, dynamic> row) {
   final type = _text(row['type']);
   final entityType = _text(row['entity_type']);
@@ -62,6 +69,14 @@ String resolveErpNotificationRoute(Map<String, dynamic> row) {
       ? Map<String, dynamic>.from(row['data'] as Map)
       : const <String, dynamic>{};
   final storedRoute = _text(row['route']);
+
+  if (type == 'day_closed') {
+    final day = _text(data['day']);
+    if (day.isNotEmpty) {
+      return Uri(path: dayCloseRoute, queryParameters: {'day': day}).toString();
+    }
+    return isDayCloseRoute(storedRoute) ? storedRoute : dayCloseRoute;
+  }
 
   if (entityType == 'smart_task') {
     final taskId = _firstText([row['entity_id'], data['task_id']]);

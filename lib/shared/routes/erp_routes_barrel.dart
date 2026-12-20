@@ -23,6 +23,7 @@ export '../../modules/accounting/pages/expense_categories_page.dart';
 export '../../modules/accounting/pages/bank_reconciliation_page.dart';
 export '../../modules/accounting/pages/cash_ahead_page.dart';
 export '../../modules/accounting/pages/cash_count_page.dart';
+export '../../modules/accounting/pages/day_close_page.dart';
 export '../../modules/accounting/pages/cash_page.dart';
 export '../../modules/accounting/pages/month_review_page.dart';
 export '../../modules/tax_reports/pages/f29_dashboard_page.dart';

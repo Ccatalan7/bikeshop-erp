@@ -52,6 +52,7 @@ enum AgentTodayKind {
   jobLines('job_lines'),
   jobReply('job_reply'),
   chatReply('chat_reply'),
+  notDelivered('not_delivered'),
   jobQuote('job_quote'),
   jobPickup('job_pickup'),
 
@@ -854,6 +855,30 @@ class AgentTodayNeed {
   }
 }
 
+/// Un intento de contacto que todavía hay que resolver.
+@immutable
+class AgentTodayDelivery {
+  const AgentTodayDelivery({this.at, this.what, this.code, this.phone});
+
+  final DateTime? at;
+  final String? what;
+  final int? code;
+  final String? phone;
+
+  static AgentTodayDelivery? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final phone = _text(raw['phone'])?.replaceAll(RegExp(r'[ ().-]'), '');
+    return AgentTodayDelivery(
+      at: _instant(raw['at']),
+      what: _text(raw['what']),
+      code: _number(raw['code'])?.toInt(),
+      phone: phone != null && RegExp(r'^\+?[0-9]{7,15}$').hasMatch(phone)
+          ? phone
+          : null,
+    );
+  }
+}
+
 /// Una cosa por hacer.
 @immutable
 class AgentTodayItem {
@@ -868,6 +893,7 @@ class AgentTodayItem {
     this.conversationId,
     this.visit,
     this.chat,
+    this.delivery,
     this.said,
     this.ask,
     this.pending,
@@ -908,6 +934,7 @@ class AgentTodayItem {
   final String? conversationId;
   final AgentTodayVisit? visit;
   final AgentTodayChat? chat;
+  final AgentTodayDelivery? delivery;
   final AgentTodaySaid? said;
   final AgentTodayAsk? ask;
 
@@ -993,6 +1020,7 @@ class AgentTodayItem {
       conversationId: _text(raw['conversation_id']),
       visit: AgentTodayVisit.fromMap(raw['visit']),
       chat: AgentTodayChat.fromMap(raw['chat']),
+      delivery: AgentTodayDelivery.fromMap(raw['delivery']),
       said: AgentTodaySaid.fromMap(raw['said']),
       ask: isManual ? null : AgentTodayAsk.fromMap(raw['ask']),
       pending: AgentTodayPending.fromMap(raw['pending']),
@@ -1143,6 +1171,84 @@ class AgentTodayEvent {
   }
 }
 
+/// Las claves las elige la base. Dos trabajos pueden apuntar a la misma
+/// conversación: se responde una sola vez y se aplazan todas sus claves.
+@immutable
+class AgentTodayClosing {
+  const AgentTodayClosing({
+    required this.closesAt,
+    required this.nextDay,
+    required this.nextOpensAt,
+    required this.waiting,
+    required this.other,
+  });
+
+  final DateTime closesAt;
+  final DateTime? nextDay;
+  final DateTime? nextOpensAt;
+  final List<AgentTodayItem> waiting;
+  final List<AgentTodayItem> other;
+
+  bool get isEmpty => waiting.isEmpty && other.isEmpty;
+
+  /// Una fila por chat, en orden de espera.
+  List<AgentTodayItem> get conversations {
+    final seen = <String>{};
+    return [
+      for (final row in waiting)
+        if (seen.add(row.conversationId!)) row,
+    ];
+  }
+
+  AgentTodayClosing without(String key) => AgentTodayClosing(
+        closesAt: closesAt,
+        nextDay: nextDay,
+        nextOpensAt: nextOpensAt,
+        waiting: [
+          for (final item in waiting)
+            if (item.key != key) item
+        ],
+        other: [
+          for (final item in other)
+            if (item.key != key) item
+        ],
+      );
+
+  static AgentTodayClosing? fromMap(Object? raw, List<AgentTodayItem> items) {
+    if (raw is! Map) return null;
+    final closes = _instant(raw['closes_at']);
+    if (closes == null) return null;
+    final rows = {
+      if (raw['extras'] case final List extras)
+        for (final extra in extras)
+          if (AgentTodayItem.fromMap(extra) case final item?) item.key: item,
+      for (final item in items) item.key: item,
+    };
+    List<AgentTodayItem> read(String key) => [
+          if (raw[key] case final List keys)
+            for (final k in keys.toSet())
+              if (rows[k] case final item?) item,
+        ];
+    final waiting = read('waiting_keys')
+      ..removeWhere((r) => r.conversationId == null);
+    DateTime stamp(AgentTodayItem row) => row.chat?.at ?? row.since ?? closes;
+    waiting.sort((a, b) {
+      final order = stamp(a).compareTo(stamp(b));
+      return order != 0 ? order : a.key.compareTo(b.key);
+    });
+    final waitingKeys = waiting.map((r) => r.key).toSet();
+    final next = _instant(raw['next_opens_at']);
+    return AgentTodayClosing(
+      closesAt: closes,
+      nextDay: _day(raw['next_day']),
+      nextOpensAt: next,
+      waiting: waiting,
+      other: read('other_keys')
+        ..removeWhere((r) => waitingKeys.contains(r.key)),
+    );
+  }
+}
+
 /// El día, como lo leyó la base.
 @immutable
 class AgentToday {
@@ -1152,6 +1258,7 @@ class AgentToday {
     this.isOwner = false,
     this.opensAt,
     this.closesAt,
+    this.closing,
     this.quietUntil,
     this.busiest,
     this.items = const [],
@@ -1168,6 +1275,7 @@ class AgentToday {
   /// Nulos si hoy no abre.
   final DateTime? opensAt;
   final DateTime? closesAt;
+  final AgentTodayClosing? closing;
 
   /// Hasta qué hora casi no llega nadie, medido en las entregas del taller.
   final int? quietUntil;
@@ -1194,10 +1302,34 @@ class AgentToday {
     return null;
   }
 
+  // Las visitas cuya hora ya pasó pueden haber salido de la lista normal.
+  // Una clave de cierre nueva participa también en el progreso y el número.
+  Iterable<AgentTodayItem> get _visibleItems {
+    final block = closing;
+    if (block == null) return items;
+    return {
+      for (final row in [...items, ...block.waiting, ...block.other])
+        row.key: row,
+    }.values;
+  }
+
   /// La lista como se dibuja. Una fila va dentro de la de su trabajo sólo si
   /// las dos están: al sacar una, lo que queda sigue a la vista. El manual no
   /// es algo por hacer: va aparte.
-  List<AgentTodayCard> get cards {
+  List<AgentTodayCard> get cards => cardsFor(_visibleItems);
+
+  /// Al separar una tarea para el cierre, su trabajo sigue en su lugar.
+  /// Si se separa el trabajo sus otras tareas siguen como filas sueltas.
+  List<AgentTodayCard> get afterClosingCards {
+    final block = closing;
+    if (block == null) return cards;
+    final moved = {
+      for (final row in [...block.waiting, ...block.other]) row.key
+    };
+    return cardsFor(items.where((row) => !moved.contains(row.key)));
+  }
+
+  static List<AgentTodayCard> cardsFor(Iterable<AgentTodayItem> items) {
     final byKey = {for (final item in items) item.key: item};
     final inside = {
       for (final item in items) ...item.beforeKeys,
@@ -1230,7 +1362,8 @@ class AgentToday {
 
   /// Lo que queda del día. Lo «Con calma» y lo que viene en camino no cuentan:
   /// no terminarlos no deja el día a medias.
-  int get remaining => items.where((item) => _counts(item.group)).length;
+  int get remaining =>
+      _visibleItems.where((item) => _counts(item.group)).length;
 
   int get doneCount => done.where((item) => _counts(item.group)).length;
 
@@ -1243,6 +1376,7 @@ class AgentToday {
         isOwner: isOwner,
         opensAt: opensAt,
         closesAt: closesAt,
+        closing: closing?.without(key),
         quietUntil: quietUntil,
         busiest: busiest,
         items: [
@@ -1266,6 +1400,7 @@ class AgentToday {
             for (final entry in value)
               if (parse(entry) case final T parsed) parsed,
         ];
+    final items = list(raw['items'], AgentTodayItem.fromMap);
     return AgentToday(
       day: day,
       readAt: readAt,
@@ -1275,7 +1410,8 @@ class AgentToday {
       quietUntil:
           rhythm is Map ? _number(rhythm['quiet_until'])?.toInt() : null,
       busiest: rhythm is Map ? _number(rhythm['busiest'])?.toInt() : null,
-      items: list(raw['items'], AgentTodayItem.fromMap),
+      items: items,
+      closing: AgentTodayClosing.fromMap(raw['closing'], items),
       later: _number(raw['later'])?.toInt() ?? 0,
       done: list(raw['done'], AgentTodayDone.fromMap),
       events: list(raw['claude'], AgentTodayEvent.fromMap),

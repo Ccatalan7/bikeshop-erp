@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'dart:ui' show ImageByteFormat;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,7 +90,10 @@ void main() {
                 alignment: Alignment.centerRight,
                 child: SizedBox(
                   width: panel,
-                  child: AgentTodayView(clock: () => now),
+                  child: RepaintBoundary(
+                    key: const ValueKey('today-test-panel'),
+                    child: AgentTodayView(clock: () => now),
+                  ),
                 ),
               ),
             ),
@@ -98,6 +106,266 @@ void main() {
   }
 
   Finder run(String key) => find.byKey(ValueKey('agent-today-run-$key'));
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    const directory = String.fromEnvironment('CLOSING_CAPTURE_DIR');
+    if (directory.isEmpty) return;
+    final frame = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('today-test-panel')),
+    );
+    await tester.runAsync(() async {
+      final image = await frame.toImage();
+      try {
+        final bytes = await image.toByteData(format: ImageByteFormat.png);
+        await File('$directory/$name.png')
+            .writeAsBytes(bytes!.buffer.asUint8List());
+      } finally {
+        image.dispose();
+      }
+    });
+  }
+
+  void closing(int count, {bool others = false}) {
+    now = DateTime.utc(2026, 12, 19, 18);
+    service.scheduledDay = now;
+    service.items = [
+      for (var i = count; i >= 1; i--)
+        {
+          'key': 'reply-$i',
+          'group': 'first',
+          'kind': 'chat_reply',
+          'conversation_id': 'chat-$i',
+          'customer': {'name': 'Cliente-$i'},
+          'chat': {
+            'at': now
+                .subtract(Duration(hours: 24 * (count - i) + 2))
+                .toIso8601String(),
+            'channel': i.isEven ? 'whatsapp' : 'instagram',
+            'text': 'cámara aro 29',
+            'from_customer': true,
+          },
+        },
+      if (others) ...[
+        {
+          'key': 'promise',
+          'group': 'first',
+          'kind': 'ask',
+          'conversation_id': 'chat-ask',
+          'ask': {
+            'id': 'a',
+            'title': 'Enviar el diagnóstico',
+            'due': '2026-12-18'
+          }
+        },
+        {
+          'key': 'cash',
+          'group': 'first',
+          'kind': 'cash_count',
+          'cash': {'last_at': '2026-12-09T20:00:00Z', 'last': 42000}
+        },
+      ],
+    ];
+    service.closing = {
+      'closes_at': '2026-12-19T18:30:00Z',
+      'next_day': '2026-12-21',
+      'next_opens_at': '2026-12-21T13:30:00Z',
+      'waiting_keys': [for (var i = count; i >= 1; i--) 'reply-$i'],
+      'other_keys': [
+        if (others) ...['promise', 'pickup', 'cash']
+      ],
+      'extras': [
+        if (others)
+          {
+            'key': 'pickup',
+            'kind': 'visit',
+            'group': 'pickup',
+            'conversation_id': 'pickup-chat',
+            'customer': {'name': 'Visita'},
+            'job': {
+              'id': 'bike',
+              'number': 'PG-1',
+              'balance': 12000,
+              'stage': 'para_retirar'
+            },
+            'visit': {
+              'purpose': 'pickup',
+              'from': '2026-12-19T17:00:00Z',
+              'to': '2026-12-19T17:00:00Z'
+            },
+          },
+      ],
+    };
+  }
+
+  for (final count in [1, 5, 8]) {
+    testWidgets('antes de cerrar con $count clientes, el más antiguo primero',
+        (tester) async {
+      closing(count);
+      await pump(tester, width: 360, panel: 360, textScale: 1.3);
+      expect(
+          find.text(count == 1
+              ? '1 cliente espera respuesta'
+              : '$count clientes esperan respuesta'),
+          findsOneWidget);
+      expect(find.text('30 min'), findsOneWidget);
+      expect(find.text('También antes de irse'), findsNothing);
+      expect(find.text('Lo primero'), findsNothing);
+      expect(find.text('Cliente-1'), findsOneWidget);
+      expect(find.text('Cliente-6'), findsNothing);
+      expect(find.text('y 3 más'), count > 5 ? findsOneWidget : findsNothing);
+      expect(find.text('Dejar para el lunes'), findsOneWidget);
+      expect(
+          tester
+              .getSize(find.byKey(const ValueKey('agent-today-closing-reply')))
+              .height,
+          greaterThanOrEqualTo(48));
+      toolbar.openAssistant(tab: AssistantTab.today);
+      await tester.tap(find.text('Responder'));
+      await tester.pump();
+      final opened = toolbar.takePendingConversation(ToolbarTool.messages);
+      expect(opened?.conversationId, 'chat-1');
+      expect(opened?.returnTo, ToolbarTool.aiAssistant);
+      expect(workspaces.opened, isEmpty);
+      if (count > 5) {
+        await tester.tap(find.text('y 3 más'));
+        await tester.pump();
+        expect(run('reply-8'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('dejar hasta la apertura y deshacer incluyen cada clave del chat',
+      (tester) async {
+    closing(2, others: true);
+    service.items.add({...service.items.first, 'key': 'second-bike'});
+    (service.closing!['waiting_keys'] as List).add('second-bike');
+    await pump(tester);
+    expect(find.text('2 clientes esperan respuesta'), findsOneWidget);
+    await tester.tap(find.text('Dejar para el lunes'));
+    await tester.pumpAndSettle();
+    expect(service.untilByKey.keys,
+        unorderedEquals(['reply-1', 'reply-2', 'second-bike']));
+    expect(service.untilByKey.values,
+        everyElement(DateTime.utc(2026, 12, 21, 13, 30)));
+    expect(find.text('Responder'), findsNothing);
+    expect(find.text('Contar la caja'), findsOneWidget);
+    await tester.tap(find.text('Deshacer'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.text('2 clientes esperan respuesta'), findsOneWidget);
+  });
+
+  testWidgets(
+      'sin chats ni caja y con la lista abierta entra y sale al actualizar',
+      (tester) async {
+    closing(0);
+    await pump(tester);
+    expect(find.text('Antes de cerrar'), findsNothing);
+    expect(find.text('Nada pendiente'), findsOneWidget);
+    closing(1);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(find.text('Antes de cerrar'), findsOneWidget);
+    service.closing = null;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(find.text('Antes de cerrar'), findsNothing);
+    expect(run('reply-1'), findsOneWidget);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'el cierre en ${brightness.name} no repite las filas y conserva acciones',
+        (tester) async {
+      closing(4, others: true);
+      await pump(tester, panel: 404, brightness: brightness);
+      await tester.pumpAndSettle();
+      await capture(tester, 'antes-${brightness.name}');
+      expect(find.text('También antes de irse'), findsOneWidget);
+      expect(find.text('Contar la caja'), findsOneWidget);
+      expect(find.text('Visita no vino por su bici'), findsOneWidget);
+      expect(find.text(r'Quedó a las 14:00 · $12.000', findRichText: true),
+          findsOneWidget);
+      expect(
+          find.descendant(of: run('pickup'), matching: find.text('Escribirle')),
+          findsOneWidget);
+      expect(find.text('Lo primero'), findsNothing);
+      await tester.tap(find.text('Visita no vino por su bici'));
+      await tester.pump();
+      expect(find.text('Cobrar'), findsOneWidget);
+      await tester.tap(run('cash'));
+      await tester.pumpAndSettle();
+      expect(workspaces.opened, ['/accounting/cash/count']);
+    });
+  }
+
+  testWidgets('una visita sin chat ni trabajo lleva a la ficha del cliente',
+      (tester) async {
+    closing(0);
+    service.closing!['other_keys'] = ['visit'];
+    service.closing!['extras'] = [
+      {
+        'key': 'visit',
+        'kind': 'visit',
+        'group': 'pickup',
+        'customer': {'name': 'Visita', 'id': 'c1'},
+        'visit': {
+          'purpose': 'other',
+          'from': '2026-12-19T17:00:00Z',
+          'to': '2026-12-19T17:00:00Z'
+        }
+      },
+    ];
+    await pump(tester);
+    expect(find.text('Visita no vino'), findsOneWidget);
+    expect(find.text('Ficha'), findsOneWidget);
+    await tester.tap(run('visit'));
+    await tester.pumpAndSettle();
+    expect(workspaces.opened, ['/clientes/c1']);
+  });
+
+  testWidgets('a 1,3 caben las alertas, la acción conserva el chat del cliente',
+      (tester) async {
+    closing(1);
+    service.items.add({
+      'key': 'failure',
+      'kind': 'not_delivered',
+      'group': 'first',
+      'customer': {'name': 'Luz'},
+      'conversation_id': 'chat-1',
+      'delivery': {
+        'what': 'quote',
+        'code': 131047,
+        'at': '2026-12-17T12:00:00Z'
+      },
+    });
+    service.closing!['other_keys'] = ['failure'];
+    service.closing!['next_day'] = '2026-12-20';
+    service.closing!['next_opens_at'] = '2026-12-20T13:30:00Z';
+    await pump(tester,
+        width: 360, panel: 360, textScale: 1.3, brightness: Brightness.dark);
+    expect(find.text('A Luz no le llegó el presupuesto'), findsOneWidget);
+    expect(find.text('1 cliente espera respuesta'), findsOneWidget);
+    expect(find.text('Dejar para mañana'), findsOneWidget);
+    expect(find.textContaining('falta una plantilla', findRichText: true),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+    for (final text in ['A Luz no le llegó', 'falta una plantilla']) {
+      final rich = find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().contains(text));
+      expect(tester.renderObject<RenderParagraph>(rich).didExceedMaxLines,
+          isFalse);
+    }
+    expect(tester.getSize(run('failure')).height, greaterThanOrEqualTo(48));
+    await capture(tester, 'antes-phone-1-3');
+    await tester.tap(run('failure'));
+    await tester.pump();
+    expect(
+        toolbar.takePendingConversation(ToolbarTool.messages)?.conversationId,
+        'chat-1');
+  });
 
   for (final phone in [false, true]) {
     testWidgets(

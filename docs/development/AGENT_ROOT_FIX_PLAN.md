@@ -1861,6 +1861,13 @@ el receptor de Meta y el de Resend, leído por la pantalla, la lista
 WhatsApp. El 2026-12-14 sólo se corrigió la cuenta de la pantalla
 (`20261214060000`). Liviano; la parte visible va con lienzo.
 
+Avance del 2026-12-19 en el espejo, `20261220020000` (también R-105).
+«Hoy» consulta la entrega del mensaje enlazado al aviso de retiro o
+presupuesto. Una recepción o entrega antigua no requiere llamar. El 131026
+también admite restricciones del destinatario, así que se ofrece llamar
+sin dar por seguro que el número no tiene WhatsApp. Sigue abierto el
+resultado propio de cada aviso, incluidos los correos y sus otras pantallas.
+
 **R-88 · Veintinueve fichas activas con stock negativo (2026-12-14).** Una venta
 puede salir sin que su compra esté ingresada, y la ficha queda bajo cero:
 −37 unidades, −$170.648 a costo. Ninguna tiene una compra esperando (25 nunca
@@ -2034,6 +2041,13 @@ tres casos no hubo otro que sí llegara. El chat pinta el error, pero quien lo
 mandó ya salió de ahí. Arreglo: cuenta como «sin responder» (la tarea de
 Claude ya lo trata así desde `20261216080000`) y aparece en el trabajo y en el
 chat hasta que otro llegue.
+
+Avance del 2026-12-19 en el espejo. Un envío fallido deja pendiente la
+pregunta en `agent_today_chats_internal`, incluso si ya había una revisión.
+`agent_today_undelivered_internal` conserva hasta diez días lo que aún se
+puede resolver. Una entrega posterior acreditada o un mensaje del cliente
+retiran la alerta. El cierre cuenta una vez la conversación aunque haya
+varias bicicletas. Falta llevar el resultado a la ficha del trabajo (R-87).
 
 **R-106 · No se sabe quién hizo cada cosa (2026-12-16).** El taller entero entra
 con una sola cuenta: el actor de casi todo lo que guarda la base es el mismo.
@@ -2873,6 +2887,21 @@ esa tarde; falta un día hábil.
   búsqueda de correo vacía siguieron cerca de 11 ms. Las revisiones pueden cerrar
   propuestas al abrirse. Para medirlas en uso, leer las estadísticas de las llamadas
   de la app y evitar provocar lecturas adicionales.
+
+**R-143 · Caja y el asiento de un pago pueden cambiar de día a distinta hora (2026-12-19).**
+Con la sesión en UTC a las 21:50 de Chile, los dos pagos de prueba en efectivo de
+`the_cash_is_counted.sql` quedaron contabilizados el día siguiente. La cuenta era la
+correcta pero `cash_book_balance_internal` suma hasta el día local. Fallaron 10 de
+53 pruebas, exactamente las mismas con y sin `20261220020000`. Con la sesión en
+`America/Santiago` pasaron las 53. Sólo comprobado en la copia local con datos
+sintéticos. `create_sales_payment_journal_entry` entrega el instante a una columna
+de fecha y deja la conversión a la sesión. Revisar los demás asientos del ciclo y
+resolver la fecha con el huso del taller en origen. Probar el mismo pago a ambos
+lados de medianoche UTC y local, incluida su reversa. Cambiar el huso de la prueba
+ocultaría el desacuerdo. El cobrado del cierre usa el intervalo local de la semana.
+Medido en producción el mismo día: 23 asientos quedaron con la fecha del día
+siguiente (15 pagos de gastos, 4 ventas, 3 cobros y una conversión), ninguno en
+otro mes.
 
 ### Cerrado
 

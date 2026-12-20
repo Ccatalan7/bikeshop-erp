@@ -1,5 +1,7 @@
 import 'dart:collection';
 
+import '../utils/notification_deep_link.dart';
+
 /// Process-wide discovery/presentation gate for rows in `erp_notifications`.
 ///
 /// The gate is deliberately scoped to the authenticated user and tenant. A
@@ -41,6 +43,40 @@ class ErpNotificationGate {
   bool claimPresentation(String eventKey) {
     if (_scopeKey == null) return false;
     return _remember(eventKey);
+  }
+
+  /// En primer plano FCM puede llegar antes del aviso de la campana. Ambos
+  /// reservan la misma fila. Un push atrasado de otra sesión no se presenta.
+  Map<String, dynamic>? claimDayClosePush(Map<String, dynamic> data) {
+    if (_scopeKey == null ||
+        data['scope'] != _scopeKey ||
+        data['kind'] != 'day_closed') {
+      return null;
+    }
+    final id = data['notice_id'];
+    final day = data['day'];
+    final title = data['title'];
+    final body = data['body'];
+    if (id is! String ||
+        id.isEmpty ||
+        day is! String ||
+        !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day) ||
+        data['route'] != '$dayCloseRoute?day=$day' ||
+        title is! String ||
+        title.trim().isEmpty ||
+        body is! String ||
+        body.trim().isEmpty ||
+        !claimPresentation('erp:$id')) {
+      return null;
+    }
+
+    return {
+      'type': 'day_closed',
+      'id': id,
+      'title': title,
+      'body': body,
+      'data': {'day': day},
+    };
   }
 
   void clearScope() {

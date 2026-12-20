@@ -211,6 +211,7 @@ const Set<String> _readsWithoutReadName = {
   'customer_quote_detail_v1',
   'customer_quote_offer_document_v1',
   'customer_quote_settings_v1',
+  'day_close_v1',
   'job_part_change_writers_v1',
   'job_stage_rules_mode_v1',
   'load_editor_page_with_blocks',

@@ -33,6 +33,29 @@ void main() {
     NotificationService().notificationsFeed.value = const [];
   });
 
+  testWidgets('la campana abre el cierre de su fecha conservando el regreso',
+      (tester) async {
+    final workspace = _RecordingWorkspaceManager();
+    addTearDown(workspace.dispose);
+    const title = 'Cerró el sábado · sin cobros';
+    const body = 'Todo contestado.';
+    await _pumpBriefing(tester,
+        rows: [
+          _row(
+              id: 'cierre',
+              type: 'day_closed',
+              title: title,
+              body: body,
+              data: {'day': '2026-12-19'}),
+        ],
+        workspace: workspace);
+    expect(find.text(body), findsOneWidget);
+    await tester.tap(find.text(title));
+    await _settle(tester);
+    expect(workspace.routes, isEmpty);
+    expect(workspace.pushed, ['/accounting/cash/day-close?day=2026-12-19']);
+  });
+
   group('collapsed second line', () {
     testWidgets('a job merges number, customer and bicycle', (tester) async {
       await _pumpBriefing(tester, rows: [_jobRow()]);
@@ -1373,6 +1396,14 @@ Conversation _notice(String id, String name, String purpose, int minutesAgo) {
 // ---------------------------------------------------------------------------
 
 class _RecordingWorkspaceManager extends WorkspaceManager {
+  final pushed = <String>[];
+
+  @override
+  Future<T?> pushActiveWorkspace<T>(String route) async {
+    pushed.add(route);
+    return null;
+  }
+
   final List<String> routes = <String>[];
 
   @override
