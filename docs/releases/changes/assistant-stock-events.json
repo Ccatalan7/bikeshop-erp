@@ -14,7 +14,7 @@
   "title": "El pedido en Hoy y en el asistente",
   "summary": "Hoy y el asistente muestran primero lo que más conviene pedir. Si le cuentas de un evento, el asistente prepara las fechas y las anota en Compras cuando confirmas.",
   "items": [
-    "Para decir si algo falta cuenta todos los modelos que sirven para lo mismo, aparta lo vendido en un evento y entiende «luces», «ejes» o «motores»."
+    "El asistente dice qué medida tiene que traer la pieza para calzar, cuenta todos los modelos que sirven para lo mismo y aparta lo vendido en un evento."
   ],
   "evidence": [
     {
@@ -67,7 +67,7 @@
     },
     {
       "path": "supabase/functions/_shared/ai_agent/runtime.ts",
-      "sha256": "a1324afeae89432b84d07b90206ce9105ed5a451eb552fe5a9da981fea427caf"
+      "sha256": "e26304c96f555c73003ffb96ef302acff82a4ce0ccc15b2bad8499e094868c91"
     },
     {
       "path": "supabase/functions/_shared/ai_agent/stock_events.ts",
@@ -83,7 +83,11 @@
     },
     {
       "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
-      "sha256": "1d6a9a16281992a90cdd77a832e9dde188db1772760c19b7f07f0d8740b82f42"
+      "sha256": "2e6383da77e36894524db1501aa2f249f22415bdbfc0b43e5f4089fe5c052269"
+    },
+    {
+      "path": "supabase/migrations/20261220123000_the_assistant_reads_what_fits.sql",
+      "sha256": "90bfdfbcb418bcc6c8b3321007900d9df3a42ad57cf7c94000a7720242721c67"
     }
   ]
 }
