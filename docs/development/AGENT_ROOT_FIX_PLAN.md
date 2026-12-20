@@ -3052,8 +3052,10 @@ la tienda con error, nada perdido. La máquina tiene 904 MB. La función arma la
 60.689 filas, en un `jsonb` en memoria, y `create_backup_internal` lo pasa además a texto dos
 veces. El último respaldo hecho desde el ERP es del 2025-12-09 y pesaba 620 kB guardado: el
 taller creció y nadie volvió a apretar el botón.
-- No está probado que el botón solo la tumbe. Se mide en la copia local con un taller
-  inventado del mismo tamaño, **nunca en producción**.
+- **El botón solo la tumba.** Medido en la copia local con un taller inventado de las mismas
+  filas, columnas y peso (43 MB en tablas, 67 MB en JSON): un `create_backup` llega a 953 MB
+  en su proceso, 840 de ellos propios, y la máquina entera tiene 904. No se mide en
+  producción.
 - Arreglo: guardar el respaldo por partes, una fila por tabla, para que en memoria haya una a
   la vez; y que la consulta previa y la mezcla lean por partes. Cambia el formato guardado:
   los respaldos viejos se siguen leyendo.
