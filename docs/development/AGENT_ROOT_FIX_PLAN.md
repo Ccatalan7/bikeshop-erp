@@ -177,6 +177,9 @@ historia antes del tope de 1.000 (683 trabajos el 2026-12-06 y unos 78 nuevos
 al mes: llega hacia abril de 2027).
 Revisión del 2026-12-13: 694 trabajos, 10 nuevos en siete días.
 
+Revisión del 2026-12-20: 710 trabajos, 16 nuevos en siete días; al ritmo de
+esa semana el tope de 1.000 llega a mediados de 2027.
+
 **R-04 · Los acompañantes del tablero se releen para todos los trabajos.**
 Cada carga pide la atención de insumos de los 664 trabajos (7 pedidos) y las
 líneas compactas; y un equipo que sólo mira no los actualiza con un aviso,
@@ -539,6 +542,14 @@ contra los 9.000 pedidos del 12-11.
 Falta aplicar la migración antes de distribuir la app, comprobar un aviso
 real y una reconexión en dos equipos, y medir de nuevo el tráfico del día.
 El 54 % incluía también lecturas necesarias del chat abierto.
+
+Revisión del 2026-12-20: el viernes 12-18 en horario del taller (antes de la
+1.0.140) fueron 9.278 pedidos, ninguno rechazado: `messages` 2.330, último
+mensaje 858, bandeja 585, contadores 584 (47 %). El sábado 12-19 por la tarde,
+ya con la 1.0.140 y el taller cerrado (3 h 20 min): `messages` 191, último
+mensaje 106, bandeja 81. No se compara con un día hábil: **falta medir el lunes
+12-21** y, si la bandeja sigue pesando, mirar qué equipo quedó en la versión
+anterior.
 
 **R-21 · Una venta se guarda en varios pedidos sin transacción
 (2026-12-06).** La venta rápida (`quick_sale_panel.dart`) guarda la factura,
@@ -1855,6 +1866,12 @@ después de los mensajes. Sin entrada hasta hoy. Falta medir qué lo gatilla
 (`notification_service.dart` tiene nueve lecturas de esa tabla); lo probable
 es una relectura de la lista por cada aviso, el vicio de R-20.
 
+Revisión del 2026-12-20: 1.014 el viernes 12-18 en horario del taller
+(10,9 %), 551 el sábado por la mañana y 432 entre las 17:30 y las 20:50 del
+sábado, donde ya es **el pedido más frecuente** (29 %) con el taller cerrado. No
+depende de que haya trabajo: sigue siendo lo primero que falta medir de esta
+entrada.
+
 **R-84 · El pago de la tienda pide el costo de despacho antes de saber la
 región (2026-12-13).** Visto en el navegador, escritorio y teléfono: al abrir
 `/checkout` con un producto, `quote_public_online_shipping` responde 400 y
@@ -1913,6 +1930,9 @@ en Inventario › «Contar» (`20261218014700`,
 `docs/architecture/stock-count-contract.md`): casi todas son de lo que más se
 usa, porque se vende una marca y se anota otra. Contar el grupo completo arregla
 las dos fichas a la vez; un filtro «Bajo cero» sólo habría mostrado una.
+
+Revisión del 2026-12-20: 34 fichas activas bajo cero (eran 29 el 12-14). La
+pantalla «Contar» está desde el 12-17; crecieron igual.
 
 **R-93 · La app trataba como guardados 69 lecturas porque las reconocía por
 el nombre (2026-12-14).** `request_safety.dart` decide si un pedido lee o escribe
@@ -3052,6 +3072,32 @@ así quedó suelta (R-125). Son 19 de 709 trabajos, 3 de cada 100. Arreglo: el d
 (`job_delivery_document_*` y la versión del presupuesto) agrupa sus líneas por bici y nombra
 cada una, en el PDF, en el mensaje y en «Mi cuenta»; con una sola queda igual. Lo que ve el
 cliente pasa primero por un lienzo.
+
+**R-152 · «Hoy» se relee con reloj, de día y de noche (2026-12-20).**
+`AgentTodayController` lee `agent_today_v1` cada minuto con la lista a la vista
+y cada cinco mientras sólo se ve el número, y sólo calla si la app queda oculta
+o en pausa; un computador con la ventana abierta sigue leyendo toda la noche.
+Entre las 10:00 del 12-19 y las 04:00 del 12-20 en Chile: 23 a 70 pedidos por
+hora, también de madrugada, con mediana de 811 ms desde el taller (percentil 90:
+1,5 s) y 747 ms de media dentro de la base: es lo que más tiempo suma en
+`pg_stat_statements` (reiniciadas esa madrugada, así que la proporción no sirve
+todavía). La base tiene 904 MB y la mayor parte de lo que lee del disco es
+intercambio. Arreglo: releer cuando llega el aviso del taller de lo que la mueve
+(trabajo, pedido, mensaje) y dejar el reloj sólo como red, largo y sin correr
+con la ventana sin uso; y medir por dentro por qué cuesta casi un segundo
+(R-135 ya le sacó las expresiones). Dónde:
+`lib/modules/ai_assistant/services/agent_today_controller.dart` y
+`agent_today_v1`. Mediano; sólo lecturas, no brusco.
+
+**Salud en la revisión del 2026-12-20 (domingo, 04:05 en Chile).** Cuadre
+contable: cero descuadres. Tareas de fondo de siete días: cero errores. Los 5xx
+del día son el reinicio de las 01:45 (el ensayo del respaldo, ya en el contrato
+de la base) y tres sueltos. Tienda de punta a punta hasta antes de pagar, en
+teléfono y escritorio: sin fallas nuevas; sigue el 400 de R-84. El asistente
+falló 1 de 154 veces en la semana (`maximum call stack size exceeded`, 12-16,
+modelo grande, sin detalle en los registros): **falta medir** si se repite. El
+disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
+`.claude/worktrees` de sesiones en curso o ya terminadas.
 
 ### Cerrado
 
@@ -4241,6 +4287,11 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
    Aprobación del 12-12, el trabajo que no se dejaba facturar (cerrado ese
    día): el motivo tiene sentido. Sigue en sombra: antes de encenderla, la
    cancelación desde «Retiro sin servicio» deja de pedir motivo.
+   Revisión del 2026-12-20 (siete días): 6 de 9 presupuestos entraron al taller
+   sin aprobación registrada. En sombra, cinco cambios de 85 habrían pedido
+   motivo, los cinco razonables (cuatro vueltas atrás desde terminado o en
+   curso y una cancelación desde «Esperando aprobación»). La excepción de
+   «Retiro sin servicio» sigue pendiente antes de encenderla.
 5. **El registro (§4):** lo que cambió de tamaño, lo que ya se puede cerrar,
    lo que falta medir.
 6. **La plata:** `just db-accounting` (`scripts/db/accounting_integrity.sql`).
