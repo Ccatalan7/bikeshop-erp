@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "catalog-page-is-a-read",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "a86621a8c6cda6646f233e5c2399822fa054d1c47ec17fd1ab883ded0e554f44"
+    }
+  ]
+}
