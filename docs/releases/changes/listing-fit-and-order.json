@@ -10,7 +10,7 @@
     "ios"
   ],
   "module": "purchases",
-  "title": "Buscar la pieza justa y revisar la variante antes de comprar",
+  "title": "La pieza justa en AliExpress",
   "summary": "La búsqueda en AliExpress parte con la pieza y la medida que hace falta, no con la familia. El navegador del taller compara la opción elegida con esas medidas y muestra, dato por dato, qué calza y qué falta saber.",
   "items": [
     "«Buscar en AliExpress» propone las palabras en inglés. En el aviso, «Calza» o «No calza» abre la comparación con su cita. Lo ya pagado sale del carro."
