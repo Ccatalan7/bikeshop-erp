@@ -178,8 +178,9 @@ def recover_receipt(state, origin, anon, admin, state_path):
     state["backup_id"] = backup_id
     state_path.write_text(json.dumps(state, indent=2) + "\n")
     state_path.chmod(0o600)
-    snapshot = c3.query("local", "select backup_data from public.database_backups where id = "
-                        + quote(backup_id))[0]["backup_data"]
+    snapshot = c3.query("local", "select jsonb_object_agg(table_name, content) as content "
+                        "from public.database_backup_parts where backup_id = "
+                        + quote(backup_id))[0]["content"]
     jobs = [row for row in snapshot["mechanic_jobs"] if row["id"] == ids["job"]]
     copies = snapshot.get("workshop_legacy_asset_copies") or []
     if len(jobs) != 1 or len(copies) != 1 or copies[0]["job_id"] != ids["job"]:

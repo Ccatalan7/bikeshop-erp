@@ -39,6 +39,20 @@ void main() {
         contains("'restore_backup_merge'"));
   });
 
+  test('la lista no trae el contenido, y la descarga va de a una tabla', () {
+    final list = body(service, 'Future<void> loadBackups(');
+    expect(list, contains('.select(_listed)'));
+    final listed = service.substring(service.indexOf('_listed ='),
+        service.indexOf(';', service.indexOf('_listed =')));
+    expect(listed, isNot(contains('backup_data')));
+
+    final download = body(service, 'getBackupData(');
+    expect(download, contains(".from('database_backup_parts')"));
+    expect(download, contains(".eq('table_name', table)"));
+    expect(download, contains("response['backup_data']"),
+        reason: 'un respaldo anterior a las partes se sigue descargando');
+  });
+
   test('una restauración hecha no se informa como fallida', () {
     final restore = body(service, 'Future<BackupResult> restoreBackup(');
     final success = restore.indexOf('if (result.success) {');

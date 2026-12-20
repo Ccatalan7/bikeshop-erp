@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "backup-in-parts",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Los respaldos vuelven a funcionar",
+  "summary": "Con el tamaño que tiene hoy el taller, crear un respaldo o revisar qué falta no alcanzaba a terminar. Ahora cada tabla se guarda por separado y las dos cosas tardan segundos.",
+  "items": [
+    "La lista de respaldos abre sin bajar el contenido de cada uno, y «Descargar» lo trae de a una tabla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/services/backup_service.dart",
+      "sha256": "e5596dd7741dde11cc8c614eb9f15775fd1e934b4173ab069778930445579a94"
+    },
+    {
+      "path": "scripts/e2e/backup_journey_local_fixture.sql",
+      "sha256": "5af631278c2c5fad152f7f262b52223d9a1353226dac142c228538b1474b19dc"
+    },
+    {
+      "path": "scripts/e2e/run_workshop_private_files_local.py",
+      "sha256": "016083db5554f3d539513016e863d670ea041213198de72f92f665afba947d9f"
+    }
+  ]
+}

@@ -17,6 +17,12 @@ class BackupService extends ChangeNotifier {
   BackupSchedule? get schedule => _schedule;
   bool get isLoading => _isLoading;
 
+  /// Lo que muestra la lista. El contenido pesa decenas de MB y no va aquí
+  /// (R-146): se baja de a una tabla, sólo al descargar.
+  static const _listed = 'id, tenant_id, backup_name, backup_type, status, '
+      'summary, created_at, created_by, restored_at, restored_by, '
+      'backup_size_bytes, notes, error_message, restore_report';
+
   /// Load all backups for current tenant
   Future<void> loadBackups() async {
     _isLoading = true;
@@ -28,7 +34,7 @@ class BackupService extends ChangeNotifier {
 
       final response = await _client
           .from('database_backups')
-          .select()
+          .select(_listed)
           .eq('tenant_id', tenantId)
           .order('created_at', ascending: false);
 
@@ -186,18 +192,40 @@ class BackupService extends ChangeNotifier {
       final tenantId = await _tenantService.getTenantId();
       if (tenantId == null) throw Exception('No tenant ID found');
 
+      final parts = await _client
+          .from('database_backup_parts')
+          .select('table_name')
+          .eq('backup_id', backupId)
+          .eq('tenant_id', tenantId)
+          .order('table_name');
+      // Un respaldo anterior al 2026-12-20 guarda todo en `backup_data`.
       final response = await _client
           .from('database_backups')
-          .select('backup_data, backup_name, created_at, summary')
+          .select(parts.isEmpty
+              ? 'backup_data, backup_name, created_at, summary'
+              : 'backup_name, created_at, summary')
           .eq('id', backupId)
           .eq('tenant_id', tenantId)
           .single();
+
+      final data = <String, dynamic>{};
+      for (final part in parts) {
+        final table = part['table_name'] as String;
+        final row = await _client
+            .from('database_backup_parts')
+            .select('content')
+            .eq('backup_id', backupId)
+            .eq('tenant_id', tenantId)
+            .eq('table_name', table)
+            .single();
+        data[table] = row['content'];
+      }
 
       return {
         'backup_name': response['backup_name'],
         'created_at': response['created_at'],
         'summary': response['summary'],
-        'data': response['backup_data'],
+        'data': parts.isEmpty ? response['backup_data'] : data,
       };
     } catch (e) {
       debugPrint('❌ Error getting backup data: $e');

@@ -47,10 +47,15 @@ El ensayo es la prueba con la migración pegada en el marcador, sin su
 `begin`/`commit`; `products` quedó tomada ~1 s.
 
 **Nunca se ensaya en producción lo que junta el taller entero en memoria
-(2026-12-20).** `capture_workshop_backup_internal` (la de `create_backup`) arma
-75 tablas en un `jsonb`. Llamarla dos veces en un ensayo con `rollback` reinició
-la base: la máquina tiene 904 MB y un `rollback` no devuelve la memoria. Fue un
-domingo a la 1:45 y volvió sola en segundos (R-146).
+(2026-12-20).** La captura de `create_backup` armaba 75 tablas en un `jsonb`.
+Llamarla dos veces en un ensayo con `rollback` reinició la base: la máquina
+tiene 904 MB y un `rollback` no devuelve la memoria. Fue un domingo a la 1:45 y
+volvió sola en segundos. Esa captura ya no existe (R-146).
+- Un `jsonb` armado con `jsonb_agg` pide en memoria más de diez veces lo que pesa
+  guardado. Lo que junta muchas tablas va por partes: una fila por tabla, en una
+  sola sentencia (`insert … select`), con una función `stable` que arma cada una.
+- La memoria de algo así se mide en la copia local con filas inventadas del mismo
+  tamaño, leyendo `VmHWM` del proceso en `/proc/<pid>/status` del contenedor.
 - Antes de ensayar una función que junta filas, se mira cuánto junta con el
   catálogo (`pg_table_size`, `reltuples`), que no lee las tablas.
 - Que una lista de tablas cambió bien se prueba comparando las listas y contando
