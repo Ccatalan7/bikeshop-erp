@@ -43,8 +43,8 @@ StockNeedGroup stockGroupOf(StockNeed need) {
   return StockNeedGroup.fine;
 }
 
-/// Los grupos con algo, en orden, y dentro de cada uno lo que más se mueve
-/// primero.
+/// En «Falta» manda el margen esperado por peso. A igual valor, y con la
+/// regla anterior, primero lo agotado y luego lo que más se mueve.
 List<(StockNeedGroup, List<StockNeed>)> stockGroups(Iterable<StockNeed> needs) {
   final byGroup = <StockNeedGroup, List<StockNeed>>{};
   for (final need in needs) {
@@ -63,9 +63,13 @@ List<(StockNeedGroup, List<StockNeed>)> stockGroups(Iterable<StockNeed> needs) {
           members
             ..sort(switch (group) {
               StockNeedGroup.missing => (a, b) {
+                  final worth = (b.worth ?? -1).compareTo(a.worth ?? -1);
+                  if (worth != 0) return worth;
                   final empty = (a.state == StockNeedState.none ? 0 : 1)
                       .compareTo(b.state == StockNeedState.none ? 0 : 1);
-                  return empty != 0 ? empty : byUse(a, b);
+                  if (empty != 0) return empty;
+                  final use = byUse(a, b);
+                  return use != 0 ? use : a.key.compareTo(b.key);
                 },
               StockNeedGroup.over => (a, b) =>
                   (b.months ?? 999).compareTo(a.months ?? 999),
@@ -135,6 +139,8 @@ String stockProductName(String name) {
 const _particles = {
   'A', 'AL', 'CON', 'DE', 'DEL', 'EN', 'LA', 'O', 'PARA', 'POR', 'SIN', 'Y', //
 };
+
+String stockMonth(DateTime day) => _months[day.month - 1];
 
 const _months = [
   'ene', 'feb', 'mar', 'abr', 'may', 'jun', //

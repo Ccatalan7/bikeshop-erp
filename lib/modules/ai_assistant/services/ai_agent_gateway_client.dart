@@ -226,7 +226,10 @@ class SupabaseAIAgentGatewayTransport
         'x-vinabike-ai-tables': '1',
         // Y las piezas que sabe poner dentro de la respuesta: opciones para
         // tocar, un gráfico, un mensaje listo, el pedido y «Hoy» (2026-12-16).
-        'x-vinabike-ai-pieces': aiAssistantAnswerPieces.join(','),
+        // La tarjeta para confirmar un evento sólo se envía si la app
+        // reconoce también su destino en Compras.
+        'x-vinabike-ai-pieces':
+            [...aiAssistantAnswerPieces, 'stock_event'].join(','),
         if (onProgress != null) 'x-vinabike-ai-stream': '1',
         // Lo que esta app sabe hacer por su cuenta (leer el portal de un
         // proveedor en el navegador del ERP). Sólo vale con la respuesta por

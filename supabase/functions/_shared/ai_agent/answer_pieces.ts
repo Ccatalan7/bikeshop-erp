@@ -30,6 +30,7 @@ export const answerPieces = [
   "pedido",
   "hoy",
   "disponible",
+  "stock_event", // Tarjeta de confirmación, no un bloque de texto.
 ] as const;
 export type AnswerPiece = (typeof answerPieces)[number];
 

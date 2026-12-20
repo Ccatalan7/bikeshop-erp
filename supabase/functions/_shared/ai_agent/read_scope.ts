@@ -47,7 +47,7 @@ const coverage = {
   build_purchase_scenarios:
     "Hasta cinco candidatos por línea, doce proveedores candidatos y tres escenarios. Usa existencias primero salvo external_only.",
   list_stock_needs:
-    "Grupos de reposición. to_order incluye sugerencias y complementos. mustOrderCount y mustOrderNet sólo sugerencias positivas. running_out exige consumo habitual y stock bajo o agotado. shelf es revisión visual. surplus es exceso.",
+    "Grupos de reposición. to_order incluye sugerencias y complementos. mustOrderCount y mustOrderNet sólo sugerencias positivas. running_out exige consumo habitual y stock bajo o agotado. shelf es revisión visual. surplus es exceso. stockCalendar es del taller entero, sin el filtro. Hasta 10 eventos activos o próximos en el año, 10 pedidos por evento en total y 10 semanas atípicas. due=true ya entra en la sugerencia.",
   list_today:
     "Agenda visible por prioridad. Omite lo postergado, lo reservado a otra persona y avisos de fuentes caídas. Cuenta entradas de agenda, no todos los pendientes del taller.",
   search_shop_manual:

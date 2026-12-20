@@ -1,3 +1,4 @@
+import 'package:vinabike_erp/modules/purchases/models/stock_forecast.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_service.dart';
 
@@ -8,6 +9,33 @@ class FakeStockNeedsService implements StockNeedsService {
       : needs = needs ?? defaultNeeds();
 
   List<Map<String, Object?>> needs;
+  bool forecastEnabled = false;
+  int detailLoads = 0;
+  Map<String, Object?> forecast = const {};
+  Map<String, Object?> calendar = const {'events': []};
+
+  @override
+  Future<StockForecast> detail(String key) async {
+    detailLoads++;
+    if (loadError case final error?) throw error;
+    return StockForecast.fromMap({'key': key, ...forecast});
+  }
+
+  @override
+  Future<StockEvents> events() async => StockEvents.fromMap(calendar);
+
+  @override
+  Future<void> saveEvent(StockEvent event) async =>
+      _write('save ${event.params}');
+
+  @override
+  Future<void> dismissEvent(String id) async => _write('dismiss $id');
+
+  @override
+  Future<void> saveCycle(
+          String supplierId, int everyDays, int leadDays) async =>
+      _write('cycle $supplierId $everyDays $leadDays');
+
   Object? loadError;
   Object? writeError;
   int loads = 0;
@@ -188,7 +216,11 @@ class FakeStockNeedsService implements StockNeedsService {
   Future<StockNeeds> load() async {
     loads++;
     if (loadError case final error?) throw error;
-    return StockNeeds.fromMap({'needs': needs, 'suppliers': suppliers})!;
+    return StockNeeds.fromMap({
+      'needs': needs,
+      'suppliers': suppliers,
+      'forecast_enabled': forecastEnabled
+    })!;
   }
 
   Map<String, Object?> _need(String key) =>

@@ -86,6 +86,7 @@ enum AIAssistantApprovalAction {
 
   /// «Sí, ese es el problema»: crea el reporte acordado (20261205003000).
   createProblemReport,
+  createStockEvent,
 }
 
 /// Dónde estaba quien reporta un problema (modo «Reportar un problema»,

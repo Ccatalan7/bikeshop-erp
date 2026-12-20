@@ -2987,6 +2987,16 @@ Medido el mismo día, pesa menos de lo que parece en el código:
 
 ### Cerrado
 
+- 2026-12-20 · **Un pico de ventas hacía pedir como si se repitiera cada mes (R-148).**
+  Tomar el mayor ritmo de trimestre y año también confundía semanas sin stock con
+  falta de demanda. En la simulación del taller con iguales existencias iniciales y
+  caja, priorizar cada unidad por margen esperado por peso ganó en todos los topes
+  ensayados. `20261220120000` separa eventos, respeta el ciclo del proveedor y
+  ordena las filas por el valor de la primera unidad. El corte compara el acumulado
+  con IVA contra la misma proyección del panel. La asignación unidad por unidad
+  del ensayo y el orden de filas son distintos. Ver «Lo que no puede faltar» en
+  el Master Schema y `supabase/tests/stock_needs.sql`.
+
 - 2026-12-19 · **De noche, un asiento quedaba con la fecha de mañana (R-143).** La base
   trabaja en UTC y `entry_date` es una fecha: al recibir un instante tomaba el día de
   UTC. Después de las 21:00 de Chile (20:00 en invierno) la Caja de esa noche no veía lo

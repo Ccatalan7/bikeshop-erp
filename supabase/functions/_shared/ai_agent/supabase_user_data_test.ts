@@ -272,3 +272,20 @@ Deno.test("unknown, malformed and oversized PostgREST errors stay generic", asyn
     throw new Error("unknown error unexpectedly succeeded");
   }
 });
+
+Deno.test("sólo la lista de reposición pide el calendario en PostgREST", async () => {
+  const sent: (string | null)[] = [];
+  const client = createSupabaseUserDataClient({
+    supabaseUrl: "https://project.supabase.co",
+    publishableKey: "sb_publishable_test",
+    authorization: "Bearer caller.jwt.value",
+    fetchImpl: (_input, init) => {
+      sent.push(new Headers(init?.headers).get("x-vinabike-stock-calendar"));
+      return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    },
+  });
+  const { signal } = new AbortController();
+  await client.rpc("assistant_list_stock_needs_v1", {}, signal);
+  await client.rpc("assistant_list_today_v2", {}, signal);
+  assertEquals(sent, ["1", null], "la capacidad no afecta otras lecturas");
+});

@@ -27,6 +27,7 @@ const kindsByDestination: Readonly<Record<AgentActionCard["destination"], readon
   expenses: ["expense"],
   conversations: ["conversation", "customer_contact"],
   problem_reports: ["problem_report", "problem_report_preview"],
+  stock_needs: ["stock_event", "stock_event_preview"],
 };
 const entityKindByCardKind: Readonly<Record<string, AgentEntityKind | undefined>> = {
   customer: "customer",
@@ -46,6 +47,8 @@ const entityKindByCardKind: Readonly<Record<string, AgentEntityKind | undefined>
   customer_contact: "customer",
   problem_report: "problemReport",
   problem_report_preview: undefined,
+  stock_event: undefined,
+  stock_event_preview: undefined,
 };
 
 export function cardsForToolResult(
@@ -164,6 +167,8 @@ export function cardsForToolResult(
       return items.map(preparedDiagnosisCard);
     case "prepare_workshop_item":
       return items.map(preparedWorkshopItemCard);
+    case "prepare_stock_event":
+      return items.map((item) => stockEventCard(item, true));
     case "prepare_problem_report":
       return items.map(preparedProblemReportCard);
     case "prepare_supply_request":
@@ -1205,6 +1210,20 @@ function preparedTaskCard(item: JsonObject): AgentActionCard {
   });
 }
 
+export function stockEventCard(item: JsonObject, preview = false): AgentActionCard {
+  const date = (value: unknown) => String(value).split("-").reverse().join("/");
+  return card({
+    kind: preview ? "stock_event_preview" : "stock_event",
+    eyebrow: preview ? "Evento de compras por confirmar" : "Evento guardado",
+    title: text(item, "name", "Evento"),
+    subtitle: date(item.day) + " · Ventas del " + date(item.startsOn) + " al " + date(item.endsOn),
+    description: optionalText(item, "source"),
+    chips: [item.annual ? "Cada año" : "Una vez"],
+    destination: "stock_needs",
+    approvalRef: preview ? approvalRef(item, "stock_event_preview") : undefined,
+  });
+}
+
 /// «El problema, como lo entendimos» (20261205003000): el problema acordado
 /// en `description`, la evidencia como chips y la aprobación que lo crea.
 function preparedProblemReportCard(item: JsonObject): AgentActionCard {
@@ -1771,6 +1790,8 @@ function validateApprovalRef(
     ? "update_diagnosis"
     : cardKind === "workshop_item_preview"
     ? "add_workshop_item"
+    : cardKind === "stock_event_preview"
+    ? "create_stock_event"
     : cardKind === "problem_report_preview"
     ? "create_problem_report"
     : null;

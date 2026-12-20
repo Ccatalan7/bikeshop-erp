@@ -18,6 +18,7 @@ class PurchaseBudget extends StatefulWidget {
     required this.onOpen,
     this.service,
     this.padding = EdgeInsets.zero,
+    this.builder,
   });
 
   /// Lo que suma el pedido, con IVA.
@@ -26,6 +27,12 @@ class PurchaseBudget extends StatefulWidget {
   final CashAheadService? service;
   final EdgeInsetsGeometry padding;
 
+  /// El panel y el corte en la lista comparten una sola lectura y permisos.
+  /// Sólo si el pedido da «No alcanza», la lista recibe la misma prueba
+  /// para ubicar la primera línea que ya no se puede pagar.
+  final Widget Function(BuildContext, Widget card, bool Function(int)? isShort)?
+      builder;
+
   @override
   State<PurchaseBudget> createState() => _PurchaseBudgetState();
 }
@@ -33,6 +40,7 @@ class PurchaseBudget extends StatefulWidget {
 class _PurchaseBudgetState extends State<PurchaseBudget> {
   late final CashAheadService _service = widget.service ?? CashAheadService();
   CashAhead? _ahead;
+  int _request = 0;
 
   @override
   void initState() {
@@ -50,10 +58,12 @@ class _PurchaseBudgetState extends State<PurchaseBudget> {
   void _load() => unawaited(_read());
 
   Future<void> _read() async {
+    final request = ++_request;
     try {
       final ahead = await _service.load();
-      if (mounted) setState(() => _ahead = ahead);
+      if (mounted && request == _request) setState(() => _ahead = ahead);
     } catch (error) {
+      if (mounted && request == _request) setState(() => _ahead = null);
       if (!CashAheadService.isForbidden(error)) {
         debugPrint('[Ahead] budget not loaded: $error');
       }
@@ -64,9 +74,10 @@ class _PurchaseBudgetState extends State<PurchaseBudget> {
   Widget build(BuildContext context) {
     final ahead = _ahead;
     if (ahead == null || ahead.isEmpty || ahead.weeks.isEmpty) {
-      return const SizedBox.shrink();
+      const empty = SizedBox.shrink();
+      return widget.builder?.call(context, empty, null) ?? empty;
     }
-    return Padding(
+    final card = Padding(
       padding: widget.padding,
       child: AISurface(
         child: Semantics(
@@ -86,6 +97,11 @@ class _PurchaseBudgetState extends State<PurchaseBudget> {
         ),
       ),
     );
+    bool isShort(int amount) =>
+        ahead.spendOutcome(amount)?.state == SpendState.short;
+    return widget.builder
+            ?.call(context, card, isShort(widget.amount) ? isShort : null) ??
+        card;
   }
 }
 

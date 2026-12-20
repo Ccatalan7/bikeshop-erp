@@ -371,7 +371,7 @@ void main() {
     // servidor contesta como a las de antes.
     expect(
       captured.headers['x-vinabike-ai-pieces'],
-      'opciones,grafico,dibujo,simulador,mensaje,pedido,hoy,disponible',
+      'opciones,grafico,dibujo,simulador,mensaje,pedido,hoy,disponible,stock_event',
     );
     expect(captured.headers.values, isNot(contains('service-role')));
     expect(jsonDecode(captured.body), <String, Object?>{'version': 1});
@@ -1397,6 +1397,47 @@ void main() {
     expect(selected, same(gateway));
     expect(gatewayBuilds, 1);
     expect(legacyBuilds, 0);
+  });
+
+  test('un evento de compras tiene su propia confirmación y su resultado', () {
+    const event = <String, Object?>{
+      'title': 'Paseo del barrio',
+      'destination': 'stock_needs',
+      'chips': <String>['Cada año'],
+    };
+    final preview = <String, Object?>{
+      ...event,
+      'kind': 'stock_event_preview',
+      'approvalRef': <String, Object?>{
+        'id': _approvalA,
+        'action': 'create_stock_event',
+        'expiresAt': _approvalExpiryWire,
+        'state': 'pending',
+      },
+    };
+    final card = AIAgentGatewayResponse.fromJson(
+      _response(cards: <Object?>[preview]),
+    ).cards.single;
+    expect(
+        card.approvalRef?.action, AIAssistantApprovalAction.createStockEvent);
+    expect(card.destination, AIAssistantDestination.stockNeeds);
+    final resolution = AIAgentGatewayApprovalResponse.fromJson(
+      _approvalResponse(cards: <Object?>[
+        <String, Object?>{...event, 'kind': 'stock_event'},
+      ]),
+    ).toResolution();
+    expect(resolution.state, AIAssistantApprovalState.approved);
+    expect(resolution.cards.single.kind, 'stock_event');
+    for (final wrong in <Map<String, Object?>>[
+      {...preview, 'destination': 'purchases'},
+      {...preview, 'kind': 'stock_event'},
+      {...preview, 'kind': 'task_preview', 'destination': 'tasks'},
+    ]) {
+      expect(
+        () => AIAgentGatewayResponse.fromJson(_response(cards: [wrong])),
+        throwsA(isA<AIAgentGatewayContractException>()),
+      );
+    }
   });
 
   group('Reportar un problema', () {

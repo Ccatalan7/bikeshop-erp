@@ -106,6 +106,17 @@ La bici y el producto comparten **conceptos y posiciones, no nombres de campo**:
 `spoke_hole_count` de una llanta trasera corresponde a `rearSpokeHoles` (visión
 del dueño, 2026-09-27, «matriz de compatibilidad unificada»).
 
+## Qué medidas buscar al reponer (2026-12-20)
+
+En Compras, `stock_need_fit_internal` resume los datos escritos en las fichas
+vigentes de la misma necesidad. Cada ficha vota una vez por campo, con sus
+opciones y configuraciones completas. Debe haber dato en la mitad de las
+fichas y coincidencia en tres de cada cuatro respuestas. Si falta, queda
+sin confirmar. El rol `compatibility` de `form_contract.semantic_roles`
+marca los datos decisivos. Sin rol manda `is_compatibility_relevant`.
+El resumen orienta la reposición. No juzga una publicación ni el montaje
+en una bici y deja apagado el motor del taller.
+
 ## Huecos conocidos (2026-10-02)
 
 - La bici no guarda: patilla del cuadro, neumático más ancho que admite el

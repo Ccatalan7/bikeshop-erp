@@ -308,7 +308,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await Supabase.initialize(
       url: 'http://127.0.0.1:54321',
-      anonKey: 'test-anon-key',
+      publishableKey: 'test-anon-key',
     );
   });
 
@@ -1069,6 +1069,64 @@ void main() {
     expect(find.text('Tarea creada correctamente.'), findsNothing);
     expect(recorded.workspace.routes, isEmpty);
     expect(recorded.toolbar.opened, isEmpty);
+  });
+
+  testWidgets('guardar el evento abre Lo que no puede faltar', (tester) async {
+    final response = AIAssistantResponse(
+      text: '¿Lo guardo?',
+      cards: [
+        AIAssistantActionCard(
+          kind: 'stock_event_preview',
+          title: 'Paseo del barrio',
+          subtitle: '12/03/2027 · Ventas del 10/03/2027 al 12/03/2027',
+          destination: AIAssistantDestination.stockNeeds,
+          chips: const ['Cada año'],
+          approvalRef: AIAssistantApprovalRef(
+            id: _approvalId,
+            action: AIAssistantApprovalAction.createStockEvent,
+            expiresAt: _approvalExpiry,
+            state: AIAssistantApprovalState.pending,
+          ),
+        ),
+      ],
+    );
+    final engine = _CardsEngine(
+      response,
+      approvalResolution: const AIAssistantApprovalResolution(
+        approvalId: _approvalId,
+        clientActionId: _actionId,
+        state: AIAssistantApprovalState.approved,
+        text: 'Evento guardado.',
+        cards: [
+          AIAssistantActionCard(
+            kind: 'stock_event',
+            title: 'Paseo del barrio',
+            destination: AIAssistantDestination.stockNeeds,
+          ),
+        ],
+      ),
+    );
+    final recorded = await pump(
+      tester,
+      brightness: Brightness.light,
+      response: response,
+      engine: engine,
+    );
+    expect(find.textContaining('Cada año'), findsOneWidget);
+    final approve = find.text('Guardar evento');
+    await tester.ensureVisible(approve);
+    await tester.pumpAndSettle();
+    await tester.tap(approve);
+    await tester.pumpAndSettle();
+    expect(engine.approvalDecisions, [AIAssistantApprovalDecision.approve]);
+    expect(recorded.workspace.routes, isEmpty);
+    final card = find.byKey(
+      const ValueKey('ai-action-card-stock_event-stockNeeds'),
+    );
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pump();
+    expect(recorded.workspace.routes, ['/purchases/needs']);
   });
 
   testWidgets('a report preview shows the agreed problem and report decisions',

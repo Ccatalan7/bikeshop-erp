@@ -300,6 +300,11 @@ export function createSupabaseUserDataClient(config: SupabaseUserDataConfig): Ag
           Accept: "application/json",
           "Content-Type": "application/json",
         });
+        // La migración con los recibos va primero. Un gateway sin esta
+        // cabecera todavía valida el sobre anterior de la lista.
+        if (name === "assistant_list_stock_needs_v1") {
+          headers.set("x-vinabike-stock-calendar", "1");
+        }
         if (config.profile) {
           headers.set("Accept-Profile", config.profile);
           headers.set("Content-Profile", config.profile);

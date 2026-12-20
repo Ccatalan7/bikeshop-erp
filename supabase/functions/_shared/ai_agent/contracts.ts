@@ -211,6 +211,7 @@ export const agentCardDestinations = [
   "expenses",
   "conversations",
   "problem_reports",
+  "stock_needs",
 ] as const;
 
 export type AgentCardDestination = (typeof agentCardDestinations)[number];
@@ -355,6 +356,7 @@ export type AgentApprovalAction =
   | "create_task"
   | "update_diagnosis"
   | "add_workshop_item"
+  | "create_stock_event"
   | "create_problem_report";
 
 export interface AgentApprovalRef {

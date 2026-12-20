@@ -6179,19 +6179,54 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   ficha)`: la familia y las medidas de `spec_facts` que hacen que calce; el
   nombre sólo si la ficha no lo dice. Sin necesidad clara, el producto no entra.
   El neumático 26 de cerro va en dos gamas, por precio (decisión del dueño).
-- **Cuánto se va** sale de las ventas de un año, que incluyen lo que se puso en
-  los trabajos al facturarlos. Lo vendido de una ficha unida cuenta para la que
-  quedó. Al mes se toma lo mayor entre el año y los últimos tres meses.
-- **El ritmo:** `always` si se usó en seis meses distintos o doce veces en el
-  año; `sometimes` si en tres; si no, `order`: se compra cuando alguien lo pide
-  y nunca se propone.
-- **Cuánto falta:** si lo que hay, lo que está por ingresar y lo que viene no
-  alcanza para 1,25 meses, se propone completar dos (`suggest`). `topup` es lo
-  que conviene sumar de paso al mismo proveedor. Lo apartado para un trabajo o
-  un pedido web no cuenta como disponible.
-- **Los insumos** (`by_eye`: piolas, fundas, terminales, parches) se gastan sin
-  que nada los descuente. Su stock no se usa para nada: manda lo que alguien vio
-  en el estante (`stock_need_checks`), que vale 30 días.
+- **Desde 2026-12-20** · `20261220120000`. El recálculo de cada taller
+  guarda 56 semanas móviles de siete días hasta hoy, en su huso. Para el
+  pronóstico cuentan las últimas 52, desde la primera venta del ERP y la
+  primera ficha vigente de la necesidad. Las fichas unidas aportan sus ventas
+  a la que quedó. Se conservan los ceros y un piso de ocho semanas en el divisor.
+  Se excluyen las semanas tocadas por eventos y hasta la mitad de las demás por
+  agotamiento. Esto último exige siete días sin venta y saldos de movimientos
+  que acrediten que no quedaba ninguna alternativa. Antes del primer saldo se
+  conserva la semana. La tasa mensual es la media semanal por 4,345.
+- **Ritmo** · `always` si se usó en seis meses distintos o doce unidades en el
+  año, `sometimes` si en tres meses. El resto es `order`. Lo que eligió una
+  persona manda. A pedido no se propone, salvo para completar el mínimo que puso
+  una persona.
+- **Cuánto pedir** · `stock_needs_now_internal` vuelve a descontar las reservas
+  y las necesidades de trabajos. Suma lo libre en el estante, en cajas y en
+  camino. Cubre el ciclo de compra más la demora, por defecto 14 y 7 días.
+  La demanda de ese período usa la media y la varianza muestral semanales
+  multiplicadas por el número de semanas. Poisson cuando la varianza no supera
+  la media, binomial negativa en otro caso.
+- Cada unidad adicional vale la probabilidad de venderla por el margen neto
+  dividido por el costo. El margen es precio / 1,19 menos costo, con piso cero.
+  Sin precio o costo se usa la mediana de las necesidades de su familia, o uno
+  si falta. Se toman hasta 60 unidades con valor de al menos 0,05. El de la
+  primera (`worth`) ordena «Falta». Desde 0,10 se propone pedir, por debajo
+  se suma de paso. Un mínimo descubierto o evento que vence antes de la próxima
+  compra se propone por el mayor de los objetivos, sin sumar dos veces.
+- **A ojo** · Si todas las fichas tienen `track_stock = false`, se usa la
+  misma revisión del estante que en insumos. Lo visto vale 30 días. Con poco
+  o nada y sin reposición pendiente se sugieren tres meses para los habituales.
+- **Eventos** · Se separa la semana completa del ritmo. Sólo se atribuye el
+  pico de la ventana exacta con tres boletas distintas y al menos tres veces
+  lo habitual. En la siguiente edición se suma el exceso de la última a lo
+  normal para los días nuevos, menos lo que quedará al inicio. Fecha límite
+  de compra siete días más la demora antes de empezar a vender. Si con esa demora
+  ya no llega antes del día, el evento no suma al pedido. Una fila del
+  mismo nombre y año reemplaza la anual, incluso si se descartó. Con cuatro
+  boletas y probabilidad inferior a 1/100.000 frente a las demás semanas
+  se muestra una pregunta. Hasta que el equipo la explique sigue en el ritmo.
+- **Detalle técnico** · `stock_need_fit_internal` toma las fichas de la
+  necesidad y cuenta un voto por campo y producto. Al menos la mitad tiene
+  dato y tres cuartas partes de quienes lo tienen coinciden. Opciones y
+  configuraciones se comparan completas. La plantilla marca lo decisivo, con
+  la definición como respaldo. Las fichas sin información se distinguen de
+  las discrepancias. Esto orienta la compra sin certificar el montaje.
+- **Retorno** · En `company_settings`, `stock_forecast_mode=off` recupera
+  el mayor ritmo mensual entre año y trimestre y la compra a dos meses bajo
+  1,25 meses. Al faltar la opción, o con `on`, rige el pronóstico desde el
+  primer recálculo completo. El cron vuelve a calcular al cambiar el día local.
 - **Qué pedir** es el producto que más se vendió entre los comprados en el
   último año y medio, a su último proveedor y a ese costo.
 - **Lo que viene** tiene un solo dueño, `supplier_incoming_lines_internal`: los
@@ -6204,6 +6239,8 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
 |---|---|
 | `stock_needs`, `stock_need_products` | El cálculo: cada necesidad con su uso, y qué productos la cubren. Se rehacen cada hora si algo cambió (`vinabike_stock_needs`) |
 | `stock_need_choices` | Lo que una persona decidió: siempre, a veces o a pedido, y un mínimo. Manda sobre el cálculo |
+| `stock_supplier_cycles` | Ciclo, demora, quién y cuándo por taller y proveedor |
+| `stock_events` | Día, ventana de ventas, repetición anual, fuente, responsable y descarte. El equipo anota, corrige y descarta. El asistente sólo prepara una propuesta que se guarda con confirmación y relectura |
 | `stock_need_checks` | Lo que alguien vio en el estante |
 | `stock_need_asks` | Lo que se pidió desde la lista |
 

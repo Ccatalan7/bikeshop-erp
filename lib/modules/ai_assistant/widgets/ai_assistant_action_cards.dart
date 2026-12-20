@@ -329,6 +329,7 @@ class _RecordRow extends StatelessWidget {
         'task' => Icons.check_circle_outline,
         'supplier' => Icons.local_shipping_outlined,
         'expense' => Icons.receipt_outlined,
+        'stock_event' => Icons.event_outlined,
         'problem_report' => Icons.flag_outlined,
         _ => Icons.link,
       };
@@ -571,6 +572,10 @@ class _DecisionCard extends StatelessWidget {
           'Agregar al trabajo',
           'Agregando…',
         ),
+      AIAssistantApprovalAction.createStockEvent => (
+          'Guardar evento',
+          'Guardando…',
+        ),
       AIAssistantApprovalAction.createProblemReport => (
           'Sí, ese es el problema',
           'Creando el reporte…',
@@ -620,6 +625,7 @@ class _ApprovalState extends StatelessWidget {
           AIAssistantApprovalAction.updateDiagnosis =>
             'Diagnóstico actualizado',
           AIAssistantApprovalAction.addWorkshopItem => 'Línea agregada',
+          AIAssistantApprovalAction.createStockEvent => 'Evento guardado',
           AIAssistantApprovalAction.createProblemReport => 'Reporte creado',
         },
       AIAssistantApprovalState.discarded =>

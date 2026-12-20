@@ -1,3 +1,4 @@
+import { cardsForToolResult } from "./cards.ts";
 import { businessSnapshotItems, workshopBoardFixture } from "./workshop_board_fixture.ts";
 import type { AgentAuthority, AgentToolCall, JsonObject } from "./contracts.ts";
 import { type AgentRpcClient, SupabaseUserDataError } from "./supabase_user_data.ts";
@@ -3780,4 +3781,165 @@ Deno.test("the snapshot names the table's money with the table's words", () => {
   for (const words of ["Trabajos activos", "Total, Pagado y Por cobrar", "no son ventas"]) {
     assertEquals(description.includes(words), true, `the description says «${words}»`);
   }
+});
+
+Deno.test("la lista lleva la prioridad y el calendario aunque no haya nada que pedir", async () => {
+  const stockCalendar = {
+    priority: "worth_desc",
+    upcomingCount: 1,
+    upcoming: [{
+      event: "Paseo",
+      day: "2027-02-03",
+      startsOn: "2027-02-01",
+      endsOn: "2027-02-03",
+      annual: false,
+    }],
+    orderCount: 1,
+    orders: [{
+      event: "Paseo",
+      day: "2027-02-03",
+      need: "Cámaras",
+      orderBy: "2027-01-10",
+      units: 8,
+      due: false,
+    }],
+    unexplainedCount: 1,
+    unexplained: [{ need: "Piolas", startsOn: "2026-08-10", units: 9, receipts: 7 }],
+  };
+  const run = (items: JsonObject[], calendar: JsonObject = stockCalendar) =>
+    createSupabaseAgentToolExecutor({
+      rpc: () => Promise.resolve({ ...envelope(items), stockCalendar: calendar }),
+    }).execute(
+      {
+        name: "list_stock_needs",
+        id: "stock",
+        arguments: { query: null, scope: "to_order", limit: 5 },
+      },
+      authority,
+      new AbortController().signal,
+    );
+  const row = {
+    need: "Piolas",
+    group: "falta pedir",
+    detail: "no queda",
+    orderUnits: 7,
+    orderNet: 0,
+    product: null,
+    supplierName: null,
+    mustOrderCount: 1,
+    mustOrderNet: 0,
+    worth: 1.23,
+  };
+  const page = await run([row]);
+  assertEquals(page.succeeded, true, "la proyección de la base se acepta");
+  assertEquals(JSON.parse(page.outputText).items[0].worth, row.worth, "valor de la primera unidad");
+  const empty = await run([]);
+  assertEquals(empty.result.resultCount, 0, "el calendario no cuenta como compra");
+  assertEquals(
+    JSON.parse(empty.outputText).itemsStatus,
+    "verifiedEmpty",
+    "sólo la lista está vacía",
+  );
+  assertEquals(JSON.parse(empty.outputText).stockCalendar, stockCalendar, "conserva la evidencia");
+  assertEquals(
+    (await run([], { ...stockCalendar, tenant: tenantId })).succeeded,
+    false,
+    "contrato cerrado",
+  );
+  assertEquals((await run([{ ...row, worth: -1 }])).succeeded, false, "valor inválido");
+});
+
+Deno.test("preparar un evento congela los días, la repetición y la fuente hasta la aprobación", async () => {
+  const binding = {
+    runId: "88888888-8888-4888-8888-888888888888",
+    providerAttemptNo: 1,
+    providerCallHash: "b".repeat(64),
+    argumentsHash: "c".repeat(64),
+    currentUserMessage: "Anota el paseo del barrio",
+  };
+  const approvalId = "9b9b9b9b-9b9b-49b9-89b9-9b9b9b9b9b9b";
+  const event = {
+    name: "Paseo del barrio",
+    day: "2027-03-12",
+    startsOn: "2027-03-10",
+    endsOn: "2027-03-12",
+    annual: true,
+    source: "Equipo del taller",
+  };
+  const call = { name: "prepare_stock_event", id: "event", arguments: event };
+  const registry = createDefaultAgentToolRegistry();
+  registry.validateProviderCalls([call], authority);
+  assertThrows(() =>
+    registry.validateProviderCalls([{
+      ...call,
+      arguments: { ...event, tenantId },
+    }], authority), ToolRegistryError);
+  const requests: JsonObject[] = [];
+  const executor = createSupabaseAgentToolExecutor({
+    rpc(name, parameters) {
+      requests.push({ name, ...parameters });
+      return Promise.resolve(envelope([{
+        ...event,
+        approvalId,
+        action: "create_stock_event",
+        state: "pending",
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      }]));
+    },
+  });
+  const run = (args: JsonObject) =>
+    executor.execute(
+      { ...call, arguments: args },
+      authority,
+      new AbortController().signal,
+      binding,
+    );
+  for (
+    const changes of [
+      { day: "2027-02-29" },
+      { startsOn: "2027-03-13" },
+      { startsOn: "2026-12-01" },
+      { name: "  " },
+      { annual: null },
+      { source: "🚲".repeat(150) },
+    ]
+  ) {
+    assertEquals(
+      JSON.parse((await run({ ...event, ...changes })).outputText).status,
+      "refused",
+      "el modelo recibe un motivo para corregir la fecha o el texto",
+    );
+  }
+  assertEquals(requests.length, 0, "no prepara propuestas inválidas");
+  const result = await run(event);
+  assertEquals(result.succeeded, true, "preparación");
+  assertEquals(requests, [{
+    name: "assistant_prepare_stock_event_v1",
+    p_name: event.name,
+    p_day: event.day,
+    p_starts_on: event.startsOn,
+    p_ends_on: event.endsOn,
+    p_annual: true,
+    p_source: event.source,
+    p_run_id: binding.runId,
+    p_provider_attempt_no: 1,
+    p_provider_call_hash: binding.providerCallHash,
+    p_arguments_hash: binding.argumentsHash,
+  }], "la preparación está ligada al intento");
+  assertEquals(result.outputText.includes(approvalId), false, "el modelo no recibe la aprobación");
+  const [card] = cardsForToolResult(call.name, result.result);
+  assertEquals(card.kind, "stock_event_preview", "tarjeta");
+  assertEquals(card.approvalRef?.id, approvalId, "id sólo en la tarjeta");
+  assertEquals(
+    card.subtitle,
+    "12/03/2027 · Ventas del 10/03/2027 al 12/03/2027",
+    "sin cambiar de zona",
+  );
+  assertEquals(card.chips, ["Cada año"], "la repetición se ve antes de confirmar");
+  assertEquals(card.description, event.source, "fuente visible");
+  assertEquals(
+    (await run({ ...event, annual: false })).succeeded,
+    false,
+    "no acepta otro borrador",
+  );
 });

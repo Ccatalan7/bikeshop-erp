@@ -38,6 +38,7 @@ void main() {
           '/taller/pegas',
           '/sales/invoices',
           '/purchases',
+          '/purchases/needs',
           '/inventory/products',
           '/accounting/expenses',
           '/chat',

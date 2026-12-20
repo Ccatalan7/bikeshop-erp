@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "assistant-stock-events",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "El pedido en Hoy y en el asistente",
+  "summary": "Hoy y el asistente muestran primero lo que más conviene pedir. El asistente también puede revisar las próximas fechas y las semanas con ventas fuera de lo habitual.",
+  "items": [
+    "Si le cuentas al asistente de un evento, puedes revisar las fechas y confirmar antes de que lo anote en Compras."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_agent_gateway_contracts.dart",
+      "sha256": "fafbd6021d4a567e6ccda9fd5392447f900726d4c719eaa91d85ff9b5179fb30"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_destination.dart",
+      "sha256": "551bfe599c6cbdb34b7eb701ed1d43a6b74d842b7cf51c061118278c0fcffba4"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_turn_contracts.dart",
+      "sha256": "6ed7a40cffd87188076fee27bf151e7627967a302312d371b90a22228166b8ae"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_agent_gateway_client.dart",
+      "sha256": "7fc13ba5881f37356952c029ddd5a1c04a82fed98f1f3de85adf8a5953fe3a5d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "4d8e4440ff997e2951b95bbc22bc6ac3fb82c3b9e44bd08daf33f4d62c551c0d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_action_cards.dart",
+      "sha256": "7a22e6372bb24170a74b77f4d891c2368034d5e40d8c81102287a028ec172900"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/action_endpoint.ts",
+      "sha256": "d84ad78d6018dd6f1530cc460f9b274094f8d19e9759d61230cee52e3db38b2f"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/answer_pieces.ts",
+      "sha256": "b74865d0bc31933bbcb44e8164eca2d737b561961fc2c2538cb0f600f3ad3bb0"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/cards.ts",
+      "sha256": "966bd5f8b6ff2ba4160fad55f8278750fb4d0e0a4a1fd6e873bcb75fbc1c27a9"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/contracts.ts",
+      "sha256": "087ea3542d0bc3ec107d08ba770835b181f0ca88c10ed8ff0187f6334716ad0f"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/read_scope.ts",
+      "sha256": "bfe8416b890ce8311c3e9b74035ca8bdc25db977396fa5c222ec47ce3701c68a"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/run_events.ts",
+      "sha256": "4786bf934d5bd62b05db9b56cd8c647bd4ac2bd5194fff895605a6a85f0325a7"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "a1324afeae89432b84d07b90206ce9105ed5a451eb552fe5a9da981fea427caf"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/stock_events.ts",
+      "sha256": "7af0082a5d2e84ba4b089b483abacc35e7a0b00e7f22f7e1d00160520395f72b"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/supabase_user_data.ts",
+      "sha256": "a29807b872efc3fff15d70d662c862b834530fd9abffa8315c0e51c86d7e58fd"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "27dbef3423c3dd142223c0106693a950a737c1a26c1be2613b287d388dd9669f"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
+      "sha256": "c7c056b27158307db84a24052efff234a8bede6d16eeba7d04156cbfd40e4055"
+    }
+  ]
+}

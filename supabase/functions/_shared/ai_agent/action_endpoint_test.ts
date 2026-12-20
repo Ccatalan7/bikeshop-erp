@@ -346,3 +346,36 @@ Deno.test("an approved report opens the report and a discarded one keeps talking
   }
   assertEquals(rejected, true, "a read-back that is not a fresh agreed report is refused");
 });
+
+Deno.test("la confirmación de un evento devuelve su tarjeta y el descarte ninguna", async () => {
+  for (const approve of [true, false]) {
+    const response = await createSupabaseAgentApprovalActionExecutor({
+      rpc: () =>
+        Promise.resolve({
+          authorityTenantId: tenantId,
+          actorUserId: userId,
+          approvalId,
+          clientActionId,
+          action: "create_stock_event",
+          approvalState: approve ? "approved" : "discarded",
+          result: approve
+            ? {
+              entityId: taskId,
+              name: "Paseo",
+              day: "2027-02-03",
+              startsOn: "2027-02-01",
+              endsOn: "2027-02-03",
+              annual: false,
+              source: "Equipo del taller",
+            }
+            : null,
+        }),
+    }).apply(request(approve ? "approve" : "discard"), authority, new AbortController().signal);
+    assertEquals(response.cards.length, approve ? 1 : 0, "tarjetas");
+    if (approve) {
+      assertEquals(response.cards[0].kind, "stock_event", "confirmado");
+      assertEquals(response.cards[0].destination, "stock_needs", "abre la lista");
+      assertEquals(response.cards[0].approvalRef, undefined, "sin nuevo botón de confirmación");
+    }
+  }
+});

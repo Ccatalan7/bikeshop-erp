@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_forecast.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need_copy.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
@@ -16,7 +17,9 @@ void main() {
 
   setUp(() async {
     service = FakeStockNeedsService();
-    stock = StockNeedsController(service: service);
+    final parts = JobPartsService(gateway: FakeJobPartsGateway());
+    addTearDown(parts.dispose);
+    stock = StockNeedsController(service: service, parts: parts);
     addTearDown(stock.dispose);
     await stock.load();
   });
@@ -43,6 +46,96 @@ void main() {
     );
     expect(stockGroupOf(need('cadena:12')), StockNeedGroup.gone,
         reason: 'lo que se compra a pedido no falta: no queda');
+  });
+
+  test('en Falta manda el margen esperado aunque otra se haya agotado',
+      () async {
+    expect(stock.forecastEnabled, isFalse);
+    service.forecastEnabled = true;
+    service.needs[0]['worth'] = '0.18';
+    service.needs[1]['worth'] = 0.95;
+    service.needs[2]['worth'] = 0.18;
+    await stock.load();
+    expect(stock.forecastEnabled, isTrue);
+    final ranked = stockGroups(stock.needs!).first.$2;
+    expect(ranked.map((n) => n.key),
+        ['camara:29:francesa', 'camara:27.5:auto', 'adaptador-valvula']);
+    final result = StockNeeds(needs: ranked, forecastEnabled: true)
+        .withNeed(ranked.last.copyWith(seen: StockSeen.low));
+    expect(result.needs.last.worth, 0.18);
+    expect(result.forecastEnabled, isTrue);
+  });
+
+  test('hasta dónde alcanza con IVA y compras elegidas fuera de Falta', () {
+    final ranked = stockGroups(stock.needs!).first.$2;
+    String? cut(int budget) => StockNeedsController.firstOverBudget(
+        stock.orders, ranked, (total) => total > budget);
+    expect(cut(23799), 'camara:27.5:auto');
+    expect(cut(23800), 'adaptador-valvula');
+    expect(cut(34510), isNull);
+    stock.toggle(need('cadena:6-8'));
+    expect(cut(34510), 'camara:27.5:auto');
+    stock.toggle(ranked.first);
+    expect(cut(34510), isNull);
+  });
+
+  test('un costo desconocido no equivale a cero pesos', () async {
+    (service.needs.first['buy'] as Map).remove('cost');
+    await stock.load();
+    expect(
+        StockNeedsController.firstOverBudget(stock.orders,
+            stockGroups(stock.needs!).first.$2, (total) => total > 1),
+        isNull);
+  });
+
+  test('detalle: distingue la semana en cero, el evento y la ficha sin dato',
+      () {
+    final data = StockForecast.fromMap(const {
+      'key': 'need',
+      'every_days': 9,
+      'lead_days': 3,
+      'per_month': '0.75',
+      'raw_per_month': 2.3,
+      'weeks': [
+        {'from': '2026-12-10', 'units': 0, 'stockout': true},
+        {'from': '2026-12-17', 'units': 5, 'event': 'Cicletada'},
+      ],
+      'fit': {
+        'products': 4,
+        'facts': [
+          {
+            'key': 'diameter',
+            'label': 'Diámetro',
+            'value': '180',
+            'unit': 'mm',
+            'matches': 3,
+            'written': 3,
+            'decisive': true,
+          }
+        ],
+        'missing': [
+          {'product_id': 'p', 'name': 'Disco'}
+        ]
+      },
+      'events': [
+        {
+          'name': 'Cicletada',
+          'day': '2027-12-19',
+          'order_by': '2027-12-03',
+          'units': 3
+        }
+      ],
+    });
+    expect(data.weeks.first.stockout, isTrue);
+    expect(data.weeks.first.event, isNull);
+    expect(data.weeks.last.event, 'Cicletada');
+    expect(data.fit.facts.single.written, 3);
+    expect(data.fit.facts.single.decisive, isTrue);
+    expect(data.fit.missing.single.id, 'p');
+    expect(data.events.single.orderBy, DateTime(2027, 12, 3));
+    expect(data.perMonth, .75);
+    expect(data.rawPerMonth, 2.3);
+    expect(data.everyDays + data.leadDays, 12);
   });
 
   test('cuánto alcanza se dice en semanas, meses o años', () {
@@ -185,6 +278,11 @@ void main() {
     addTearDown(stock.dispose);
     await stock.load();
     final order = stock.orders.first;
+    expect(
+        StockNeedsController.firstOverBudget(stock.orders,
+            stockGroups(stock.needs!).first.$2, (total) => total > 34510),
+        'camara:27.5:auto',
+        reason: 'primero los repuestos apartados para trabajos');
     expect(order.supplier, 'Distribuidora Norte');
     expect(
         [for (final line in order.jobs) line.part.id], ['volante', 'camara']);

@@ -8047,6 +8047,7 @@ Deno.test("report mode reads and prepares only the report, with the context the 
               "prepare_diagnosis_update",
               "prepare_workshop_item",
               "prepare_customer_contact",
+              "prepare_stock_event",
               "prepare_supply_request",
               "report_capability_gap",
               "research_public_web",
@@ -8133,6 +8134,27 @@ Deno.test("report mode reads and prepares only the report, with the context the 
     JSON.stringify(["16 de 19 trabajos abiertos sin fecha"]),
     "the evidence travels as chips",
   );
+});
+
+Deno.test("sólo ofrece confirmar un evento a una app que entiende la tarjeta", async () => {
+  for (const accepts of [false, true]) {
+    await executeAgentRun(request(), authority, {
+      pieces: accepts ? new Set(["stock_event"]) : undefined,
+      providerRouter: providerRouter((input) => {
+        assertEquals(
+          input.tools.some((tool) => tool.name === "prepare_stock_event"),
+          accepts,
+          "negociación",
+        );
+        return Promise.resolve(finalTurn());
+      }),
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: unexpectedExecutor(),
+      runStore: new TestRunStore(),
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+    }, new AbortController().signal);
+  }
 });
 
 Deno.test("outside report mode the report tool is never offered", async () => {

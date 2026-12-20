@@ -483,7 +483,11 @@ class AIAgentGatewayApprovalResponse {
       final isCommittedProblemReport = card.kind == 'problem_report' &&
           card.destination == AIAssistantDestination.problemReports &&
           card.entityRef?.kind == AIAssistantEntityKind.problemReport;
+      final isCommittedStockEvent = card.kind == 'stock_event' &&
+          card.destination == AIAssistantDestination.stockNeeds &&
+          card.entityRef == null;
       if (!isCommittedTask &&
+          !isCommittedStockEvent &&
           !isCommittedWorkshopAction &&
           !isCommittedProblemReport) {
         throw const AIAgentGatewayContractException();
@@ -534,6 +538,7 @@ const Map<String, AIAssistantDestination> _destinationFromWire =
   'expenses': AIAssistantDestination.expenses,
   'conversations': AIAssistantDestination.conversations,
   'tasks': AIAssistantDestination.tasks,
+  'stock_needs': AIAssistantDestination.stockNeeds,
   'problem_reports': AIAssistantDestination.problemReports,
 };
 
@@ -548,6 +553,7 @@ const Map<AIAssistantDestination, String> _kindForDestination =
   AIAssistantDestination.expenses: 'expense',
   AIAssistantDestination.conversations: 'conversation',
   AIAssistantDestination.tasks: 'task',
+  AIAssistantDestination.stockNeeds: 'stock_event',
   AIAssistantDestination.problemReports: 'problem_report',
 };
 
@@ -619,6 +625,8 @@ AIAssistantActionCard _decodeCard(Map<String, Object?> json) {
       AIAssistantApprovalAction.updateDiagnosis,
     (AIAssistantDestination.workshopJobs, 'workshop_item_preview') =>
       AIAssistantApprovalAction.addWorkshopItem,
+    (AIAssistantDestination.stockNeeds, 'stock_event_preview') =>
+      AIAssistantApprovalAction.createStockEvent,
     (AIAssistantDestination.problemReports, 'problem_report_preview') =>
       AIAssistantApprovalAction.createProblemReport,
     _ => null,
@@ -694,6 +702,7 @@ AIAssistantActionCard _decodeCard(Map<String, Object?> json) {
       'create_task' => AIAssistantApprovalAction.createTask,
       'update_diagnosis' => AIAssistantApprovalAction.updateDiagnosis,
       'add_workshop_item' => AIAssistantApprovalAction.addWorkshopItem,
+      'create_stock_event' => AIAssistantApprovalAction.createStockEvent,
       'create_problem_report' => AIAssistantApprovalAction.createProblemReport,
       _ => null,
     };

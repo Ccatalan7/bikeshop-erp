@@ -2,6 +2,7 @@ import {
   committedProblemReportCard,
   committedTaskCard,
   committedWorkshopActionCard,
+  stockEventCard,
 } from "./cards.ts";
 import type {
   AgentApprovalAction,
@@ -13,6 +14,7 @@ import type {
 } from "./contracts.ts";
 import type { AgentRpcClient } from "./supabase_user_data.ts";
 import { SupabaseUserDataError } from "./supabase_user_data.ts";
+import { validStockEvent } from "./stock_events.ts";
 
 export class AgentApprovalActionError extends Error {
   constructor(
@@ -129,7 +131,13 @@ function responseFromRpc(
     value.approvalId !== request.approvalId ||
     value.clientActionId !== request.clientActionId ||
     !["approved", "discarded", "expired"].includes(String(value.approvalState)) ||
-    !["create_task", "update_diagnosis", "add_workshop_item", "create_problem_report"].includes(
+    ![
+      "create_task",
+      "update_diagnosis",
+      "add_workshop_item",
+      "create_problem_report",
+      "create_stock_event",
+    ].includes(
       String(value.action),
     )
   ) throw unavailableApproval();
@@ -146,12 +154,20 @@ function responseFromRpc(
     ? [committedTaskCard(validatedResult)]
     : action === "create_problem_report"
     ? [committedProblemReportCard(validatedResult)]
+    : action === "create_stock_event"
+    ? [stockEventCard(validatedResult)]
     : [committedWorkshopActionCard(action, validatedResult)];
   const actionCopy = action === "create_problem_report"
     ? {
       approved: "Listo, quedó reportado. Claude lo revisa y te responde aquí.",
       discarded: "Bien, sigamos: ¿qué falta o qué no está bien dicho?",
       expired: "La confirmación venció. Si sigue siendo el problema, lo preparo de nuevo.",
+    }
+    : action === "create_stock_event"
+    ? {
+      approved: "Evento guardado.",
+      discarded: "No se guardó el evento.",
+      expired: "La confirmación venció. No se guardó el evento.",
     }
     : action === "create_task"
     ? {
@@ -186,6 +202,13 @@ function validateApprovalResult(
   action: AgentApprovalAction,
   value: Record<string, JsonValue>,
 ): JsonObject {
+  if (action === "create_stock_event") {
+    if (
+      !hasExactKeys(value, ["entityId", "name", "day", "startsOn", "endsOn", "annual", "source"]) ||
+      typeof value.entityId !== "string" || !validUuid(value.entityId) || !validStockEvent(value)
+    ) throw unavailableApproval();
+    return Object.freeze({ ...value });
+  }
   if (action === "create_task") return validateTask(value);
   if (action === "create_problem_report") return validateProblemReport(value);
   return action === "update_diagnosis"

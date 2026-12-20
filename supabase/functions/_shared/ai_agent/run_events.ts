@@ -69,6 +69,7 @@ const TOOL_STATUS: Readonly<Record<string, string>> = Object.freeze({
   prepare_workshop_item: "Preparando el trabajo…",
   prepare_diagnosis_update: "Preparando el diagnóstico…",
   prepare_problem_report: "Preparando el reporte…",
+  prepare_stock_event: "Preparando el evento…",
   explore_data: "Viendo qué hay guardado…",
   query_data: "Buscando en los datos…",
 });

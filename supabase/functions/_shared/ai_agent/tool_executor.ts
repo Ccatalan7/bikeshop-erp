@@ -1,3 +1,4 @@
+import { stockCalendarForModel, validStockEvent } from "./stock_events.ts";
 import { workshopBoardResult } from "./workshop_board.ts";
 import { inventoryCoverageForModel } from "./inventory_coverage.ts";
 import { tubeFitForModel } from "./tube_fit.ts";
@@ -110,6 +111,7 @@ const businessResultBookFields = [
 export type RpcRead = Exclude<
   keyof typeof toolContracts,
   | "prepare_task"
+  | "prepare_stock_event"
   | "prepare_problem_report"
   | "prepare_diagnosis_update"
   | "prepare_workshop_item"
@@ -725,6 +727,41 @@ const toolContracts = {
     ],
     maxItems: 1,
   },
+  prepare_stock_event: {
+    rpc: "assistant_prepare_stock_event_v1",
+    parameters: (args: JsonObject, context?: AgentToolExecutionContext) => {
+      if (!context || !validStockEvent(args)) {
+        throw new InvalidToolArguments(
+          "El evento requiere nombre y fuente breves, annual y tres fechas AAAA-MM-DD: startsOn ≤ endsOn y las tres fechas dentro de 90 días.",
+        );
+      }
+      return {
+        p_name: String(args.name).trim(),
+        p_day: args.day,
+        p_starts_on: args.startsOn,
+        p_ends_on: args.endsOn,
+        p_annual: args.annual,
+        p_source: String(args.source).trim(),
+        p_run_id: context.runId,
+        p_provider_attempt_no: context.providerAttemptNo,
+        p_provider_call_hash: context.providerCallHash,
+        p_arguments_hash: context.argumentsHash,
+      };
+    },
+    fields: [
+      "approvalId",
+      "action",
+      "state",
+      "name",
+      "day",
+      "startsOn",
+      "endsOn",
+      "annual",
+      "source",
+      "expiresAt",
+    ],
+    maxItems: 1,
+  },
   prepare_problem_report: {
     rpc: "assistant_prepare_problem_report_v1",
     parameters: (args: JsonObject, context?: AgentToolExecutionContext) => {
@@ -988,9 +1025,13 @@ export function createSupabaseAgentToolExecutor(
         const inventory = call.name === "search_inventory";
         const { inventoryCoverage: coverage, tubeFit: measured, ...rest } =
           inventory && isRecord(raw) ? raw : {};
+        // El calendario pertenece al taller entero, incluso sin filas en esta página.
+        const stock = call.name === "list_stock_needs" && isRecord(raw) && "stockCalendar" in raw;
+        const { stockCalendar: calendar, ...stockRows } = stock ? raw : {};
+        const stockCalendar = stock ? stockCalendarForModel(calendar) : undefined;
         const { envelope: value, workshopBoard } = workshopBoardResult(
           call.name,
-          inventory ? rest : raw,
+          inventory ? rest : stock ? stockRows : raw,
           authority,
         );
         const requestedLimit = typeof call.arguments.limit === "number"
@@ -1018,7 +1059,7 @@ export function createSupabaseAgentToolExecutor(
           : validateEnvelope(
             value,
             authority,
-            contract.fields,
+            stock ? [...contract.fields, "worth"] : contract.fields,
             maxItems,
             call.name === "inspect_inventory_schema",
             stringListFields[call.name] ?? {},
@@ -1048,7 +1089,10 @@ export function createSupabaseAgentToolExecutor(
         // detalle vacío no implica que el tablero o el stock estén vacíos.
         if (normalized.status === "verifiedEmpty") {
           if (inventoryCoverage?.canRuleOut === false) projection.value.status = "partial";
-          if (workshopBoard?.activeCount) {
+          if (
+            workshopBoard?.activeCount || stockCalendar?.upcomingCount ||
+            stockCalendar?.orderCount || stockCalendar?.unexplainedCount
+          ) {
             projection.value.itemsStatus = normalized.status;
             projection.value.status = "success";
           }
@@ -1056,6 +1100,7 @@ export function createSupabaseAgentToolExecutor(
         const outputText = JSON.stringify({
           ...projection.value,
           workshopBoard,
+          stockCalendar,
           tubeFit,
           inventoryCoverage,
           scope,
@@ -2894,6 +2939,10 @@ function validateRpcParameters(toolName: string, parameters: JsonObject): void {
     ) throw new InvalidToolArguments();
     return;
   }
+  if (toolName === "prepare_stock_event") {
+    if (!validPreparationBinding(parameters)) throw new InvalidToolArguments();
+    return;
+  }
   if (toolName === "prepare_problem_report") {
     // Bytes, no caracteres: los límites son los de la tarjeta y la tabla.
     const evidence = parameters.p_evidence;
@@ -3801,6 +3850,18 @@ function validateSpecializedResult(
     validatePreparedDiagnosisUpdate(result, args);
   }
   if (toolName === "prepare_workshop_item") validatePreparedWorkshopItem(result, args);
+  if (toolName === "prepare_stock_event") {
+    const item = result.items[0];
+    if (
+      result.status !== "success" || result.resultCount !== 1 || result.hasMore ||
+      typeof item.approvalId !== "string" || !validUuid(item.approvalId) ||
+      item.action !== "create_stock_event" || item.state !== "pending" ||
+      item.name !== String(args.name).trim() || item.source !== String(args.source).trim() ||
+      item.day !== args.day || item.startsOn !== args.startsOn || item.endsOn !== args.endsOn ||
+      item.annual !== args.annual || typeof item.expiresAt !== "string" ||
+      !isoInstant(item.expiresAt) || Date.parse(item.expiresAt) <= Date.now()
+    ) throw new Error("invalid prepared stock event");
+  }
   if (toolName === "prepare_problem_report") validatePreparedProblemReport(result, args);
 }
 
@@ -4187,6 +4248,7 @@ function validateStockNeeds(result: AgentToolResultEnvelope): void {
   for (const [index, item] of result.items.entries()) {
     if (
       typeof item.need !== "string" || !item.need.trim() ||
+      (item.worth != null && (!finiteNumber(item.worth) || (item.worth as number) < 0)) ||
       typeof item.group !== "string" || typeof item.detail !== "string" ||
       !boundedInteger(item.orderUnits, 0, 100_000) || !finiteNumber(item.orderNet) ||
       (item.orderNet as number) < 0 ||

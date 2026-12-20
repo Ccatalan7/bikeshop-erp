@@ -128,6 +128,7 @@ const REPORT_MODE_EXCLUDED_TOOL_NAMES = Object.freeze(
   new Set([
     "prepare_supply_request",
     "prepare_task",
+    "prepare_stock_event",
     "prepare_diagnosis_update",
     "prepare_workshop_item",
     "prepare_customer_contact",
@@ -258,6 +259,7 @@ export async function executeAgentRun(
       ? advertisedTools.filter((tool) => !REPORT_MODE_EXCLUDED_TOOL_NAMES.has(tool.name))
       : advertisedTools.filter((tool) =>
         tool.name !== "prepare_supply_request" &&
+        (tool.name !== "prepare_stock_event" || options.pieces?.has("stock_event")) &&
         tool.name !== PREPARE_PROBLEM_REPORT_TOOL_NAME
       );
     const advertisedToolNames = new Set(tools.map((tool) => tool.name));
@@ -3397,6 +3399,7 @@ export function toolPolicyDecision(toolName: string): "allowed" | "approval_requ
 function isPreparationTool(toolName: string): boolean {
   return [
     "prepare_task",
+    "prepare_stock_event",
     "prepare_diagnosis_update",
     "prepare_workshop_item",
     PREPARE_PROBLEM_REPORT_TOOL_NAME,

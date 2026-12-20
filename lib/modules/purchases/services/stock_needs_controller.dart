@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../bikeshop/models/job_parts.dart';
 import '../../bikeshop/services/job_parts_service.dart';
+import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
 import 'stock_needs_service.dart';
 
@@ -151,6 +152,26 @@ class StockNeedsController extends ChangeNotifier {
 
   List<StockNeed>? get needs => _needs?.needs;
 
+  bool get forecastEnabled => _needs?.forecastEnabled ?? false;
+
+  Future<StockForecast> detail(String key) => _service.detail(key);
+  Future<StockEvents> events() => _service.events();
+
+  Future<void> saveEvent(StockEvent event) async {
+    await _service.saveEvent(event);
+    await _read();
+  }
+
+  Future<void> dismissEvent(String id) async {
+    await _service.dismissEvent(id);
+    await _read();
+  }
+
+  Future<void> saveCycle(String supplierId, int everyDays, int leadDays) async {
+    await _service.saveCycle(supplierId, everyDays, leadDays);
+    await _read();
+  }
+
   /// Por qué no hay nada que mostrar.
   Object? get error => _needs == null ? _error : null;
 
@@ -294,6 +315,41 @@ class StockNeedsController extends ChangeNotifier {
     });
     return orders;
   }
+
+  /// Primera fila en que la misma cuenta del panel da «No alcanza», con IVA.
+  /// Los repuestos de trabajos y lo elegido fuera de la lista ya cuentan.
+  /// Sin costo conocido no hay un corte fiable.
+  static String? firstOverBudget(
+    List<StockOrder> orders,
+    List<StockNeed> ranked,
+    bool Function(int totalWithTax) isShort,
+  ) {
+    final costs = <String, double>{};
+    var committed = 0.0;
+    for (final order in orders) {
+      for (final job in order._included) {
+        if (job.net <= 0) return null;
+        committed += job.net;
+      }
+      for (final line in order.lines) {
+        if (line.net <= 0) return null;
+        costs[line.need.key] = line.net;
+      }
+    }
+    final keys = ranked.map((n) => n.key).toSet();
+    for (final line in costs.entries) {
+      if (!keys.contains(line.key)) committed += line.value;
+    }
+    for (final need in ranked) {
+      final cost = costs[need.key];
+      if (cost == null) continue;
+      committed += cost;
+      if (isShort(withTax(committed))) return need.key;
+    }
+    return null;
+  }
+
+  static int withTax(double net) => (net * 1.19).round();
 
   /// Siempre, a veces o a pedido, y su mínimo. Devuelve el error si no se
   /// guardó.

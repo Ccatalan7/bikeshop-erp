@@ -1448,6 +1448,25 @@ const prepareTaskSchema: StrictJsonSchema = {
   additionalProperties: false,
 };
 
+const prepareStockEventSchema: StrictJsonSchema = {
+  type: "object",
+  properties: {
+    name: { type: "string", minLength: 1, maxLength: 80 },
+    day: { type: "string", description: "Día del evento (AAAA-MM-DD)." },
+    startsOn: { type: "string", description: "Primer día de ventas afectado (AAAA-MM-DD)." },
+    endsOn: { type: "string", description: "Último día incluido (AAAA-MM-DD)." },
+    annual: { type: "boolean", description: "Se repite cada año." },
+    source: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      description: "De dónde se supo. Si lo contó quien pregunta, «Equipo del taller».",
+    },
+  },
+  required: ["name", "day", "startsOn", "endsOn", "annual", "source"],
+  additionalProperties: false,
+};
+
 /// El problema que quien reporta y el asistente acordaron. Los largos caben
 /// en la tarjeta («title» ≤ 160 bytes, «statement» ≤ 500, cada evidencia ≤ 64):
 /// el ejecutor mide bytes, porque una tilde son dos.
@@ -1541,7 +1560,7 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
     },
     readTool(
       "list_stock_needs",
-      "Lo que no puede faltar en el taller, por para qué sirve y no por código: cuatro cámaras de marcas distintas que sirven para lo mismo son una sola cosa. Úsala para «qué me falta», «qué hay que pedir o reponer», «qué se está acabando», «qué sobra» y «quedan cámaras 29». Ya descuenta lo que viene en camino y lo que está en una caja sin ingresar, así que no hace falta list_incoming_orders. `group`: falta pedir; justo, para sumar de paso (sólo si igual se le pide a ese proveedor); por mirar en el estante; se acaba; sobra; bien. `orderUnits` es lo que conviene pedir, `orderNet` su costo neto, y `mustOrderCount` con `mustOrderNet` (en la primera fila) el total de lo que de verdad falta. No cubre cascos, accesorios ni bicicletas: para eso, search_inventory.",
+      "Lo que no puede faltar en el taller, por para qué sirve y no por código: cuatro cámaras de marcas distintas que sirven para lo mismo son una sola cosa. Úsala para «qué me falta», «qué hay que pedir o reponer», «qué se está acabando», «qué sobra» y «quedan cámaras 29». Ya descuenta lo que viene en camino y lo que está en una caja sin ingresar, así que no hace falta list_incoming_orders. `group`: falta pedir; justo, para sumar de paso (sólo si igual se le pide a ese proveedor); por mirar en el estante; se acaba; sobra; bien. `orderUnits` es lo que conviene pedir, `orderNet` su costo neto, y `mustOrderCount` con `mustOrderNet` (en la primera fila) el total de lo que de verdad falta. Con priority=worth_desc primero va lo que más conviene pedir: worth es el margen esperado por peso de costo de la próxima unidad. stockCalendar trae eventos próximos y sus pedidos. Las semanas inusuales en unexplained son pistas para preguntar al equipo, nunca eventos confirmados. No cubre cascos, accesorios ni bicicletas: para eso, search_inventory.",
       stockNeedsSchema,
       operationalRead,
     ),
@@ -1682,6 +1701,12 @@ export function createDefaultAgentToolRegistry(options: { publicResearch?: boole
       "Prepara agregar un producto o servicio de catálogo a un trabajo exacto y, cuando corresponde, a su factura vinculada. El servidor toma nombre, tipo y precio del catálogo, revalida bloqueos financieros y sólo escribe tras confirmación explícita. El taller nombra los servicios a su manera: «revisión de frenos» existe en el catálogo como «Regulación de frenos» o «Mantención de Freno». Busca UNA vez el servicio y quédate con lo que esa búsqueda devolvió; si hay un candidato claramente equivalente, propónlo con esta herramienta nombrando el término exacto del catálogo, y si hay varios plausibles pregúntale al operador cuál. Repetir la búsqueda con sinónimos agota el presupuesto del turno y termina sin respuesta, que es peor que proponer el candidato más cercano.",
       prepareWorkshopItemSchema,
       workshopWrite,
+    ),
+    readTool(
+      "prepare_stock_event",
+      "Prepara un evento de compras que te contó una persona. Sólo la confirmación de la tarjeta lo guarda y separa esas ventas del ritmo normal. Pregunta lo que falte. Las ventas pueden ser previas. Las tres fechas caben en 90 días. Una semana inusual por sí sola no acredita un evento.",
+      prepareStockEventSchema,
+      operationalRead,
     ),
     readTool(
       prepareProblemReportToolName,
@@ -2209,6 +2234,7 @@ const toolsThatWriteOnApproval = new Set([
   "prepare_diagnosis_update",
   "prepare_workshop_item",
   "prepare_problem_report",
+  "prepare_stock_event",
 ]);
 
 /// Sólo lecturas y borradores. Una herramienta que escribe tras aprobación no

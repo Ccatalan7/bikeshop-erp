@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "how-much-to-order",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Qué pedir primero y cuánto llevar",
+  "summary": "Compras ordena lo que falta por el margen que se espera recuperar por cada peso. La cantidad sugerida toma en cuenta cuándo vuelves a pedir, cuánto tarda en llegar y lo que ya viene.",
+  "items": [
+    "Al abrir una fila ves las ventas por semana, las medidas que comparten las fichas y qué datos faltan por confirmar.",
+    "Puedes anotar un evento para separar esas ventas del ritmo habitual y anticipar el próximo pedido.",
+    "Si el pedido completo supera lo disponible, la lista marca hasta dónde alcanza con IVA usando la misma cuenta del panel."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/widgets/purchase_budget.dart",
+      "sha256": "4299afe75c460effaff547323682bad8e733a26f801d822d33f020384360d1d3"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_forecast.dart",
+      "sha256": "5e9dc1f7bb5f0c308ce7ecf37bf818a0dcfdc83c943489bcf3d1509e621885f1"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "c5d7a498b13e04360255e14e323654a98b436695cdb1bb430f05c26b9b4a6ddd"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need_copy.dart",
+      "sha256": "a8583b6870f736ccc462f1953a3635d1ae1be68c306431b660512215a620f26e"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "4c2ede5537ed10923ed83b9b42984da2661e9578df604ae204d412455bfa7e14"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_service.dart",
+      "sha256": "a1966cfee5377ea5b01238eee6f598327be02c11fbfaeb48922eec51f229eccb"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_events.dart",
+      "sha256": "9747479d60cb9f3e212e71dc05d63887792fe64f55bb7619c54bb50494840f17"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_forecast_view.dart",
+      "sha256": "0a4314baf4bd7eddaa6ab34569a58aca95155a9f0b9736f369aaa068a3537612"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_need_row.dart",
+      "sha256": "153cf27d5ebcf543045b4ac50d50a246dd7ea0fae72d711791fa8aadbb606bd8"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "ce046e4c5db9e05b9f9dfd7f0af41ca93388818bdeb8390db8f9a11cb9380d15"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "325fc20a874ab44c54540d88595f7cb1f95a98edc2fca9c2b29e7ec2bdc8f8c6"
+    },
+    {
+      "path": "supabase/migrations/20261220120000_how_much_to_order.sql",
+      "sha256": "781989506656d86d125a2890e42c588e5627d7d746d1664fb6d4e01f0e28410f"
+    }
+  ]
+}

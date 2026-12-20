@@ -48,6 +48,7 @@ class StockNeedRow extends StatelessWidget {
     super.key,
     required this.need,
     required this.actions,
+    this.forecast,
     required this.open,
     required this.onToggle,
     required this.wide,
@@ -55,6 +56,7 @@ class StockNeedRow extends StatelessWidget {
 
   final StockNeed need;
   final StockNeedActions actions;
+  final Widget? forecast;
   final bool open;
   final VoidCallback onToggle;
   final bool wide;
@@ -94,7 +96,8 @@ class StockNeedRow extends StatelessWidget {
             ],
           ),
           if (open)
-            StockNeedDetail(need: need, actions: actions, wide: wide)
+            StockNeedDetail(
+                need: need, actions: actions, wide: wide, forecast: forecast)
           else
             Container(
               height: 1,
@@ -329,10 +332,12 @@ class StockNeedDetail extends StatelessWidget {
     required this.need,
     required this.actions,
     required this.wide,
+    this.forecast,
   });
 
   final StockNeed need;
   final StockNeedActions actions;
+  final Widget? forecast;
   final bool wide;
 
   @override
@@ -354,6 +359,7 @@ class StockNeedDetail extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (forecast != null) forecast!,
           if (need.asks.isNotEmpty || need.onSite > 0) ...[
             for (final ask in need.asks)
               _Fact(

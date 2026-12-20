@@ -4,9 +4,13 @@ import 'package:vinabike_erp/shared/utils/row_search.dart';
 /// Lo que no puede faltar, como lo leyó la base (`stock_needs_v1`).
 @immutable
 class StockNeeds {
-  const StockNeeds({required this.needs, this.suppliers = const []});
+  const StockNeeds(
+      {required this.needs,
+      this.suppliers = const [],
+      this.forecastEnabled = false});
 
   final List<StockNeed> needs;
+  final bool forecastEnabled;
   final List<StockSupplier> suppliers;
 
   StockSupplier? supplier(String? id) {
@@ -18,6 +22,7 @@ class StockNeeds {
 
   StockNeeds withNeed(StockNeed updated) => StockNeeds(
         suppliers: suppliers,
+        forecastEnabled: forecastEnabled,
         needs: [
           for (final need in needs) need.key == updated.key ? updated : need,
         ],
@@ -26,6 +31,7 @@ class StockNeeds {
   static StockNeeds? fromMap(Object? raw) {
     if (raw is! Map || raw['needs'] is! List) return null;
     return StockNeeds(
+      forecastEnabled: raw['forecast_enabled'] == true,
       needs: [
         for (final entry in raw['needs'] as List)
           if (StockNeed.fromMap(entry) case final need?) need,
@@ -109,6 +115,7 @@ class StockNeed {
     required this.suggest,
     required this.topup,
     this.negatives = 0,
+    this.worth,
     this.minUnits,
     this.note,
     this.months,
@@ -155,6 +162,9 @@ class StockNeed {
   /// Lo que falta pedir.
   final int suggest;
 
+  /// Margen esperado de la primera unidad por peso de costo.
+  final double? worth;
+
   /// Lo que conviene sumar si a ese proveedor ya se le pide algo.
   final int topup;
   final StockNeedBuy? buy;
@@ -195,6 +205,7 @@ class StockNeed {
         months: months,
         state: state ?? this.state,
         suggest: suggest,
+        worth: worth,
         topup: topup,
         buy: buy,
         products: products,
@@ -227,6 +238,7 @@ class StockNeed {
       months: _double(raw['months']),
       state: StockNeedState.fromCode(raw['state']),
       suggest: _int(raw['suggest']) ?? 0,
+      worth: _double(raw['worth']),
       topup: _int(raw['topup']) ?? 0,
       buy: StockNeedBuy.fromMap(raw['buy']),
       products: [

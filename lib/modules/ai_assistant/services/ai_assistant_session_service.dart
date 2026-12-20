@@ -337,6 +337,9 @@ class AIAssistantSessionService extends ChangeNotifier {
         AIAssistantApprovalAction.addWorkshopItem =>
           card.kind == 'workshop_item_preview' &&
               card.destination == AIAssistantDestination.workshopJobs,
+        AIAssistantApprovalAction.createStockEvent =>
+          card.kind == 'stock_event_preview' &&
+              card.destination == AIAssistantDestination.stockNeeds,
         AIAssistantApprovalAction.createProblemReport =>
           card.kind == 'problem_report_preview' &&
               card.destination == AIAssistantDestination.problemReports,
@@ -1061,6 +1064,10 @@ class AIAssistantSessionService extends ChangeNotifier {
           result.kind == 'job' &&
               result.destination == AIAssistantDestination.workshopJobs &&
               result.entityRef?.kind == AIAssistantEntityKind.workshopJob,
+        AIAssistantApprovalAction.createStockEvent =>
+          result.kind == 'stock_event' &&
+              result.destination == AIAssistantDestination.stockNeeds &&
+              result.entityRef == null,
         AIAssistantApprovalAction.createProblemReport =>
           result.kind == 'problem_report' &&
               result.destination == AIAssistantDestination.problemReports &&
