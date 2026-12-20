@@ -52,6 +52,10 @@
       "sha256": "5ead1d7322553159ed95d2bd45fc4350ad67c92121502ba3acb38352e1fe1abf"
     },
     {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "c4a0f4481fdf0567ddea9b1ff74e82ad6f5010a8b31ac053409a364011b77bed"
+    },
+    {
       "path": "lib/modules/inventory/services/catalog_pager.dart",
       "sha256": "2f9ea08cd3eec38e629262115419e025bcf400cb46c1a6621d74ac8443344ce5"
     },
@@ -81,7 +85,7 @@
     },
     {
       "path": "lib/modules/pos/pages/pos_dashboard_page.dart",
-      "sha256": "e780011731722430e530d27f6e846567b9693d7152b9f1424f6d4650ea5e1211"
+      "sha256": "6c315e580217781d298d0078ad28656f5446aaac8e589469d81577e747fc28e5"
     },
     {
       "path": "lib/modules/pos/pages/pos_payment_page.dart",
@@ -97,7 +101,7 @@
     },
     {
       "path": "lib/modules/sales/pages/invoice_list_page.dart",
-      "sha256": "6a581a74a4ef97fa613283e016c675e76b5257eaf189a94c15e2130859230c9f"
+      "sha256": "dc0b6b8a30d0858d1f356cda735eb092a5a03464459b7b7041f320dfc57c67bf"
     },
     {
       "path": "lib/modules/sales/pages/payment_form_page.dart",
@@ -141,7 +145,7 @@
     },
     {
       "path": "lib/shared/services/list_pager.dart",
-      "sha256": "85c08c348e0d2a8216a7133b6728a0bdbb30b943b173ea9771f700313592d68d"
+      "sha256": "25f8c89b707f7222c6eae64ad1a174863edf201edb808e7540561057872524e1"
     },
     {
       "path": "lib/shared/services/list_reader.dart",

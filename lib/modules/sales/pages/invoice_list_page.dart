@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart';
@@ -32,6 +33,8 @@ import '../services/invoice_list_reader.dart';
 import '../services/sales_service.dart';
 import '../widgets/payment_form.dart' show PaymentForm;
 import '../widgets/sales_corrections_menu.dart';
+
+final NumberFormat _count = NumberFormat.decimalPattern('es_CL');
 
 class InvoiceListPage extends StatefulWidget {
   const InvoiceListPage({
@@ -589,7 +592,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '$count',
+                    _count.format(count),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -1119,7 +1122,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
           Row(
             children: [
               const SizedBox(width: 12),
-              Expanded(child: Text('$total facturas')),
+              Expanded(child: Text('${_count.format(total)} facturas')),
               IconButton(
                 tooltip: 'Página anterior',
                 onPressed: current > 1

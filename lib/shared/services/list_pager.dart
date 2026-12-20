@@ -183,7 +183,7 @@ class ListRefresh {
   final bool Function() _busy;
   final bool Function()? _defer;
   final void Function() refresh;
-  bool _dirty = true;
+  bool _stale = true;
   bool _closed = false;
   bool _visible = false;
   bool get visible => _visible;
@@ -197,13 +197,13 @@ class ListRefresh {
     } else {
       _quiet?.cancel();
       _quiet = null;
-      if (_defer?.call() == true) _dirty = true;
+      if (_defer?.call() == true) _stale = true;
     }
   }
 
   void notice() {
     if (_closed) return;
-    _dirty = true;
+    _stale = true;
     if (!_visible) return;
     final first = _quiet == null;
     _quiet?.cancel();
@@ -218,16 +218,16 @@ class ListRefresh {
   void local() {
     _quiet?.cancel();
     _quiet = null;
-    _dirty = true;
+    _stale = true;
     idle();
   }
 
   void idle() {
-    if (!_closed && _visible && _dirty && _quiet == null && !_busy()) _run();
+    if (!_closed && _visible && _stale && _quiet == null && !_busy()) _run();
   }
 
   void _run() {
-    _dirty = false;
+    _stale = false;
     refresh();
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -57,6 +58,8 @@ typedef _WholeCatalog = ({
   Set<String> mapped,
   Map<String, int> quantities,
 });
+
+final NumberFormat _count = NumberFormat.decimalPattern('es_CL');
 
 enum ProductViewMode { table, cards }
 
@@ -1249,7 +1252,7 @@ class _ProductListPageState extends State<ProductListPage> {
                       Padding(
                         padding: const EdgeInsets.only(left: 14),
                         child: Text(
-                          '$_total $_catalogPlural',
+                          '${_count.format(_total)} $_catalogPlural',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
@@ -1481,7 +1484,7 @@ class _ProductListPageState extends State<ProductListPage> {
       ),
       child: CompactInventoryCommandHeader(
         title: _catalogTitle,
-        countLabel: '$_total $_catalogPlural',
+        countLabel: '${_count.format(_total)} $_catalogPlural',
         onMore: _isServicesScope ? null : () => _showMobileActions(theme),
         onNew: _openNewProduct,
       ),
@@ -4500,7 +4503,7 @@ class _ProductListPageState extends State<ProductListPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            '${_paginatedProducts.length} de $_total resultados',
+            '${_paginatedProducts.length} de ${_count.format(_total)} resultados',
             style: theme.textTheme.bodySmall,
           ),
           Row(

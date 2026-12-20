@@ -2453,7 +2453,7 @@ class _CashierPanelState extends State<_CashierPanel> {
                 ],
               ),
               const SizedBox(height: 8),
-              _CustomerSearchField(
+              PosCustomerField(
                 key: ValueKey(_selectedCustomer?.id ?? 'none'),
                 value: _selectedCustomer,
                 onChanged: (customer) async {
@@ -3684,21 +3684,21 @@ class _POSHeaderBar extends StatelessWidget {
   }
 }
 
-class _CustomerSearchField extends StatefulWidget {
+class PosCustomerField extends StatefulWidget {
   final Customer? value;
   final Future<void> Function(Customer?) onChanged;
 
-  const _CustomerSearchField({
+  const PosCustomerField({
     super.key,
     required this.value,
     required this.onChanged,
   });
 
   @override
-  State<_CustomerSearchField> createState() => _CustomerSearchFieldState();
+  State<PosCustomerField> createState() => _PosCustomerFieldState();
 }
 
-class _CustomerSearchFieldState extends State<_CustomerSearchField> {
+class _PosCustomerFieldState extends State<PosCustomerField> {
   late TextEditingController _textController;
   final FocusNode _focusNode = FocusNode();
 
@@ -3739,9 +3739,10 @@ class _CustomerSearchFieldState extends State<_CustomerSearchField> {
         if (widget.value != null && text == _labelFor(widget.value!)) {
           return const <Customer>[];
         }
-        if (text.isNotEmpty) {
-          await Future<void>.delayed(const Duration(milliseconds: 250));
-        }
+        // Al tocar el campo, el cursor se mueve antes de que llegue el foco:
+        // sin este turno, el campo vacío se abría sin los primeros nombres.
+        await Future<void>.delayed(
+            text.isEmpty ? Duration.zero : const Duration(milliseconds: 250));
         if (!context.mounted ||
             text != _textController.text ||
             !_focusNode.hasFocus) {
