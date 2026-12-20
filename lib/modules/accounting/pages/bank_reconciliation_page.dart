@@ -3058,7 +3058,7 @@ class _ReviewToolbar extends StatelessWidget {
                       if (extras.isNotEmpty)
                         SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
-                            child: Row(children: extras)),
+                            child: Row(spacing: 8, children: extras)),
                     ])
               : Align(
                   alignment: AlignmentDirectional.centerStart,

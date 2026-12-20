@@ -19,6 +19,7 @@ import 'package:vinabike_erp/shared/services/navigation_service.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/vb_status_badge.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1186,7 +1187,36 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Ya se aplicó en esta cartola'), findsOneWidget);
-    expect(find.text('¿Qué corresponde hacer?'), findsNothing);
+    expect(find.text('Acción'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on the phone the settled count and the button keep apart',
+      (tester) async {
+    final harness = _Harness();
+    harness.analyze = ({
+      required draft,
+      required options,
+      Map<String, String> answers = const {},
+      Set<String>? rowIds,
+      BankAiBatchCallback? onBatch,
+    }) async =>
+        throw StateError('Unexpected analysis');
+    addTearDown(harness.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(harness.app(initialDraft: _repaidDraft()));
+    await tester.pumpAndSettle();
+
+    final settled = tester.getRect(find.ancestor(
+        of: find.text('1 ya conciliados'),
+        matching: find.byType(VbStatusBadge)));
+    final button = tester
+        .getRect(find.byKey(const ValueKey('bank-reconciliation-analyze-ai')));
+    expect(button.left - settled.right, greaterThanOrEqualTo(8));
     expect(tester.takeException(), isNull);
   });
 }

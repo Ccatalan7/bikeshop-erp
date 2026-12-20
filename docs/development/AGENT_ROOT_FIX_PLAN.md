@@ -3123,6 +3123,16 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
   da cero y el bucle podía no terminar. Lo destapó compilar el motor para el servidor. → Los
   pesos son constantes dentro del entero exacto que comparten los dos, y `bank_engine_test`
   falla si una fuente del motor vuelve a correr 31 bits o más, o usa un entero mayor.
+- 2026-12-20 · **El último día de la ventana, el banco cerraba con la venta de otro
+  (R-156).** Dos movimientos del mismo monto en días seguidos se frenan entre sí. La mirada
+  ve 120 días: al cumplirlos, el más antiguo salía un día antes y el otro quedaba como el
+  único posible. Estuvo a la vista en el primer examen («2 distintos, conocidos») y se dio
+  por bueno; lo destapó rehacerlo con la herramienta ya ordenada y mirar la fecha de cada
+  cierre. Nunca llegó a los libros: el banco estaba en sombra. → `20261220163000`: los
+  abiertos de los 57 días anteriores siguen compitiendo, retenidos. Son 57 y no 12 porque
+  la distancia entre rivales se mide desde la operación, que puede ser 45 días anterior al
+  movimiento. El examen quedó en `tool/bank_engine/exam.dart`, con 0 operaciones
+  equivocadas en sus tres pruebas.
 - 2026-12-20 · **Un respaldo hecho desde el ERP no cabía en la base, y recuperar tampoco
   alcanzaba (R-146).** Lo destapó un ensayo mío de R-129: llamó dos veces a la captura y la
   base se reinició (domingo 01:45, unos seis segundos, seis pedidos de la tienda con error,
