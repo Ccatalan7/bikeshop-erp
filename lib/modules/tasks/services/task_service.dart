@@ -14,6 +14,9 @@ import 'package:vinabike_erp/modules/tasks/models/task_assignment_principal.dart
 import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
 import 'package:vinabike_erp/modules/tasks/services/task_upload_cleanup_journal.dart';
 import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
+import 'package:vinabike_erp/shared/services/database_service.dart';
+import 'package:vinabike_erp/shared/services/list_reader.dart';
+import 'package:vinabike_erp/shared/utils/row_search.dart';
 import 'package:vinabike_erp/shared/services/tenant_broadcast_channel.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_table_changes.dart';
@@ -40,6 +43,11 @@ class TaskVersionConflictException implements Exception {
 @visibleForTesting
 const taskLinkableJobCustomerEmbed =
     'customers!mechanic_jobs_customer_id_fkey(name)';
+
+extension TaskLinkSearch on TaskContextKind {
+  bool get searchesDirectory =>
+      this == TaskContextKind.customer || this == TaskContextKind.salesInvoice;
+}
 
 class TaskService extends ChangeNotifier {
   static const maxAttachmentBytes = 20 * 1024 * 1024;
@@ -1724,8 +1732,10 @@ class TaskService extends ChangeNotifier {
   /// elegir el tipo de vínculo; abrir una tarea neutral no consulta catálogos
   /// completos ni muestra controles de otro flujo.
   Future<List<TaskContextTarget>> fetchLinkTargets(
-    TaskContextKind kind,
-  ) async {
+    TaskContextKind kind, {
+    String query = '',
+    String? selectedId,
+  }) async {
     if (kind == TaskContextKind.none || kind == TaskContextKind.workshopJob) {
       return const [];
     }
@@ -1764,13 +1774,8 @@ class TaskService extends ChangeNotifier {
 
     switch (kind) {
       case TaskContextKind.customer:
-        final rows = await collect((from, to) async => _supabase
-            .from('customers')
-            .select('id, tenant_id, name, phone, email')
-            .eq('tenant_id', lease.scope.tenantId)
-            .eq('is_active', true)
-            .order('name')
-            .range(from, to));
+        final rows =
+            await _directoryRows(kind, lease, RowSearch(query), selectedId);
         return rows
             .map((row) => TaskContextTarget(
                   kind: kind,
@@ -1809,13 +1814,8 @@ class TaskService extends ChangeNotifier {
                 ))
             .toList(growable: false);
       case TaskContextKind.salesInvoice:
-        final rows = await collect((from, to) async => _supabase
-            .from('sales_invoices')
-            .select(
-                'id, tenant_id, invoice_number, customer_name, status, date')
-            .eq('tenant_id', lease.scope.tenantId)
-            .order('updated_at', ascending: false)
-            .range(from, to));
+        final rows =
+            await _directoryRows(kind, lease, RowSearch(query), selectedId);
         return rows.map((row) {
           final number = row['invoice_number']?.toString().trim();
           final customer = row['customer_name']?.toString().trim();
@@ -1867,6 +1867,102 @@ class TaskService extends ChangeNotifier {
       case TaskContextKind.workshopJob:
         return const [];
     }
+  }
+
+  /// Both composers search these large directories at the source. A restored
+  /// draft may point outside the first page. Resolve only that missing id,
+  /// under the same authority and active-customer rule as the suggestions.
+  Future<List<Map<String, dynamic>>> _directoryRows(TaskContextKind kind,
+      AuthorityCacheLease lease, RowSearch search, String? selectedId) async {
+    const limit = 60;
+    final customer = kind == TaskContextKind.customer;
+    final table = customer ? 'customers' : 'sales_invoices';
+    final columns = customer
+        ? 'id, tenant_id, name, phone, email'
+        : 'id, tenant_id, invoice_number, customer_name, status, date';
+    final db =
+        DatabaseService(client: _supabase, tenantService: _tenantService);
+    final shop = lease.scope.tenantId;
+    void check(List<Map<String, dynamic>> rows) {
+      _assertOwnedLease(lease);
+      if (rows.any((row) => row['tenant_id'] != shop)) {
+        throw const AuthorityScopeChangedException();
+      }
+    }
+
+    Future<List<Map<String, dynamic>>> matches() async {
+      if (customer) {
+        if (search.isEmpty) {
+          return _supabase
+              .from(table)
+              .select(columns)
+              .eq('tenant_id', shop)
+              .eq('is_active', true)
+              .order('name')
+              .order('id')
+              .limit(limit);
+        }
+        return db.searchRows(table, search,
+            orderBy: 'name',
+            limit: limit,
+            selectColumns: columns,
+            equals: const {'is_active': true});
+      }
+      final response = await db.rpc('sales_invoice_page_v1', params: {
+        'p_query': {
+          'scope': 'task',
+          'patterns': search.patterns,
+          'page_size': limit
+        },
+      });
+      if (response['tenant_id'] != shop) {
+        throw const AuthorityScopeChangedException();
+      }
+      return List<Map<String, dynamic>>.from(response['rows'] as List);
+    }
+
+    List<Map<String, dynamic>> rows;
+    try {
+      rows = await matches();
+    } on PostgrestException catch (error) {
+      if (customer || !ListReader.missing(error)) rethrow;
+      _assertOwnedLease(lease);
+      // A previous server has no invoice search. Only this compatibility
+      // path reads beyond the first batch, and only for a nonempty search.
+      final all = await db.select(table,
+          selectColumns: columns,
+          where: 'tenant_id=$shop',
+          orderBy: 'updated_at',
+          descending: true,
+          limit: search.isEmpty ? limit : null,
+          fetchAll: search.isNotEmpty);
+      check(all);
+      rows = all
+          .where((row) => search.matches([
+                row['invoice_number'],
+                row['customer_name'],
+                row['status'],
+                row['date'],
+              ]))
+          .take(limit)
+          .toList();
+    }
+    check(rows);
+    if (selectedId == null ||
+        selectedId.isEmpty ||
+        search.isNotEmpty ||
+        rows.any((row) => row['id'] == selectedId)) {
+      return rows;
+    }
+    final byId = _supabase
+        .from(table)
+        .select(columns)
+        .eq('tenant_id', shop)
+        .eq('id', selectedId);
+    final selected =
+        await (customer ? byId.eq('is_active', true) : byId).limit(1);
+    check(selected);
+    return [...selected, ...rows];
   }
 
   /// Trabajos vinculables para el compositor: exactamente el alcance Activos

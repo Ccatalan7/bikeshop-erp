@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../shared/widgets/main_layout.dart';
-import '../../services/sales_service.dart';
+import 'sales_report_invoices.dart';
 import '../../models/sales_models.dart';
 
 class SalesByProductDetailPage extends StatelessWidget {
@@ -22,16 +21,21 @@ class SalesByProductDetailPage extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SalesReportInvoices(
+        title: productName ?? 'Detalle de Producto',
+        withItems: true,
+        builder: _report,
+      );
+
+  Widget _report(BuildContext context, List<Invoice> invoices) {
     final theme = Theme.of(context);
-    final salesService = context.watch<SalesService>();
     final currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
     final dateFormat = DateFormat('dd/MM/yyyy');
 
     // Filter logic
     final transactions = <_TransactionItem>[];
 
-    for (final invoice in salesService.invoices) {
+    for (final invoice in invoices) {
       if (invoice.status == InvoiceStatus.cancelled ||
           invoice.status == InvoiceStatus.draft) {
         continue;

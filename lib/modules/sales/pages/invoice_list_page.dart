@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,8 +12,12 @@ import 'package:printing/printing.dart';
 // Conditional import for web-only features
 // import 'dart:html' as html; // Removed - causes issues on native platforms
 import 'package:file_picker/file_picker.dart';
-import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../../../shared/services/authority_scoped_cache.dart';
+import '../../../shared/services/database_service.dart';
+import '../../../shared/services/list_pager.dart';
+import '../../../shared/services/list_reader.dart';
+import '../../../shared/services/tenant_service.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/document_accounting_preview.dart';
@@ -20,7 +26,9 @@ import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../settings/services/appearance_service.dart';
+import '../models/invoice_list_block.dart';
 import '../models/sales_models.dart';
+import '../services/invoice_list_reader.dart';
 import '../services/sales_service.dart';
 import '../widgets/payment_form.dart' show PaymentForm;
 import '../widgets/sales_corrections_menu.dart';
@@ -78,9 +86,26 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     'balance': true,
   };
 
+  late final SalesService _sales;
+  late final InvoiceListReader _reader;
+  late final _pager = ListPager<InvoiceListQuery, InvoiceListBlock, Invoice>(
+    pageSize: InvoiceListQuery.size,
+    fetch: (query, page) =>
+        _reader.page(query, page, visible: () => _refresh.visible),
+    changed: () => setState(() => _failed = false),
+    failed: _readFailed,
+    idle: () => _refresh.idle(),
+  );
+  late final ListRefresh _refresh;
+  StreamSubscription<String>? _changes;
+  bool _visible = false;
+  bool _compact = false;
+  bool _failed = false;
+  bool _initialPending = true;
+  int _selection = 0;
+  int _filterVersion = 0;
   String _sortColumn = 'date';
   bool _sortAscending = false;
-  String? _lastAppliedInitialInvoiceLookupKey;
 
   // Mobile state
   bool _isSearchExpanded = false;
@@ -89,27 +114,58 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   @override
   void initState() {
     super.initState();
+    _sales = context.read<SalesService>();
+    _sales.invoiceRevision.addListener(_localChange);
+    _reader = InvoiceListReader(ListReader(
+        context.read<DatabaseService>(), context.read<TenantService>()));
+    _refresh = ListRefresh(pager: _pager, refresh: _reload);
+    _searchController.addListener(_searchChanged);
     _loadPreferences();
 
     // Sync scroll positions
     _headerScrollController.addListener(() {
-      if (_bodyScrollController.offset != _headerScrollController.offset) {
+      if (_bodyScrollController.hasClients &&
+          _bodyScrollController.offset != _headerScrollController.offset) {
         _bodyScrollController.jumpTo(_headerScrollController.offset);
       }
     });
 
     _bodyScrollController.addListener(() {
-      if (_headerScrollController.offset != _bodyScrollController.offset) {
+      if (_headerScrollController.hasClients &&
+          _headerScrollController.offset != _bodyScrollController.offset) {
         _headerScrollController.jumpTo(_bodyScrollController.offset);
       }
     });
+  }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final salesService = context.read<SalesService>();
-      await salesService.loadInvoices();
-      if (!mounted) return;
-      await _selectInitialInvoiceIfNeeded(salesService);
-    });
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _compact = ResponsiveViewport.usesCompactShell(context);
+    _visible = Visibility.of(context) && TickerMode.of(context);
+    _syncVisibility();
+  }
+
+  void _syncVisibility() {
+    if (_visible && _initialPending) {
+      _initialPending = false;
+      final id = widget.initialInvoiceId?.trim() ?? '';
+      final number = widget.initialInvoiceNumber?.trim() ?? '';
+      if (id.isNotEmpty || number.isNotEmpty) {
+        _isHydratingSelectedInvoice = true;
+        unawaited(_openInvoice(id: id, number: number));
+      }
+    }
+    // A phone link opens just the document. Its list can wait until Back.
+    final showList = _visible &&
+        !(_compact &&
+            (_selectedInvoice != null || _isHydratingSelectedInvoice));
+    if (showList) {
+      _changes ??= _reader.watch().listen(
+            (_) => _refresh.notice(),
+          );
+    }
+    _refresh.setVisible(showList);
   }
 
   @override
@@ -120,17 +176,19 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       return;
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await _selectInitialInvoiceIfNeeded(
-        context.read<SalesService>(),
-        force: true,
-      );
-    });
+    _selection++;
+    _initialPending = true;
+    _selectedInvoice = null;
+    _isHydratingSelectedInvoice = false;
+    _syncVisibility();
   }
 
   @override
   void dispose() {
+    _sales.invoiceRevision.removeListener(_localChange);
+    _changes?.cancel();
+    _refresh.dispose();
+    _pager.dispose();
     _searchController.dispose();
     _headerScrollController.dispose();
     _bodyScrollController.dispose();
@@ -139,6 +197,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
 
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _listPaneWidth = prefs.getDouble('invoice_list_pane_width') ?? 600.0;
 
@@ -164,59 +223,45 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     await prefs.setDouble('invoice_col_$column', width);
   }
 
-  List<Invoice> _getFilteredAndSortedInvoices(List<Invoice> invoices) {
-    List<Invoice> filtered = List.from(invoices);
+  InvoiceListQuery get _query => InvoiceListQuery(
+        now: DateTime.now(),
+        search: _searchTerm,
+        status: _filterStatus,
+        sort: _sortColumn,
+        ascending: _sortAscending,
+      );
 
-    final search = RowSearch(_searchTerm);
-    if (search.isNotEmpty) {
-      filtered = filtered
-          .where((invoice) => search.matches([
-                invoice.invoiceNumber,
-                invoice.customerName,
-                invoice.customerRut,
-              ]))
-          .toList();
+  void _searchChanged() {
+    if (_searchTerm == _searchController.text) return;
+    setState(() => _searchTerm = _searchController.text);
+    _filterChanged(delay: const Duration(milliseconds: 180));
+  }
+
+  void _filterChanged({Duration delay = Duration.zero}) {
+    _filterVersion++;
+    unawaited(_pager.request(_query, 1, delay: delay));
+  }
+
+  void _localChange() {
+    _refresh.local();
+  }
+
+  Future<void> _reload() {
+    _reader.invalidate();
+    return _pager.request(_query, _pager.target);
+  }
+
+  void _readFailed(Object error) {
+    if (error is AuthorityScopeChangedException) {
+      _pager.clear();
+      _closeSelectedInvoice();
+      return;
     }
-
-    if (_filterStatus != null) {
-      filtered =
-          filtered.where((invoice) => invoice.status == _filterStatus).toList();
-    } else {
-      // Cancelled invoices remain available as audit evidence under the
-      // explicit Anuladas filter, without cluttering day-to-day operations.
-      filtered = filtered
-          .where((invoice) => invoice.status != InvoiceStatus.cancelled)
-          .toList();
+    if (!_refresh.visible) {
+      _refresh.notice();
+      return;
     }
-
-    filtered.sort((a, b) {
-      int comparison = 0;
-
-      switch (_sortColumn) {
-        case 'date':
-          comparison = a.date.compareTo(b.date);
-          break;
-        case 'invoice_number':
-          comparison = a.invoiceNumber.compareTo(b.invoiceNumber);
-          break;
-        case 'customer':
-          comparison = (a.customerName ?? '').compareTo(b.customerName ?? '');
-          break;
-        case 'status':
-          comparison = a.status.name.compareTo(b.status.name);
-          break;
-        case 'total':
-          comparison = a.total.compareTo(b.total);
-          break;
-        case 'balance':
-          comparison = a.balance.compareTo(b.balance);
-          break;
-      }
-
-      return _sortAscending ? comparison : -comparison;
-    });
-
-    return filtered;
+    setState(() => _failed = true);
   }
 
   void _onSort(String column) {
@@ -228,82 +273,62 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
         _sortAscending = true;
       }
     });
+    _filterChanged();
   }
 
-  Future<void> _selectInitialInvoiceIfNeeded(
-    SalesService salesService, {
-    bool force = false,
-  }) async {
-    final invoiceId = widget.initialInvoiceId?.trim();
-    final invoiceNumber = widget.initialInvoiceNumber?.trim();
-    if ((invoiceId == null || invoiceId.isEmpty) &&
-        (invoiceNumber == null || invoiceNumber.isEmpty)) {
+  Future<void> _openInvoice({required String id, String number = ''}) async {
+    final ticket = ++_selection;
+    Invoice? document;
+    try {
+      document = id.isNotEmpty
+          ? await _sales.fetchInvoice(id, refresh: true)
+          : await _sales.fetchInvoiceByNumber(number);
+    } on AuthorityScopeChangedException {
+      if (mounted && ticket == _selection) _closeSelectedInvoice();
       return;
+    } catch (_) {
+      // A failed number lookup has the same visible result as a failed id.
     }
-
-    final lookupKey = [
-      if (invoiceId != null && invoiceId.isNotEmpty) 'id:$invoiceId',
-      if (invoiceNumber != null && invoiceNumber.isNotEmpty)
-        'number:$invoiceNumber',
-    ].join('|');
-    if (!force && _lastAppliedInitialInvoiceLookupKey == lookupKey) return;
-
-    _lastAppliedInitialInvoiceLookupKey = lookupKey;
-
-    Invoice? cachedInvoice;
-    for (final invoice in salesService.invoices) {
-      if ((invoiceId != null &&
-              invoiceId.isNotEmpty &&
-              invoice.id == invoiceId) ||
-          (invoiceNumber != null &&
-              invoiceNumber.isNotEmpty &&
-              invoice.invoiceNumber == invoiceNumber)) {
-        cachedInvoice = invoice;
-        break;
+    if (!mounted || ticket != _selection) return;
+    if (document == null) {
+      _closeSelectedInvoice();
+      if (_visible) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir la factura.')),
+        );
       }
-    }
-
-    if (mounted && cachedInvoice != null) {
-      setState(() {
-        _selectedInvoice = cachedInvoice;
-        _showPaymentTerminal = false;
-        _isHydratingSelectedInvoice = true;
-        _accountingContextInvoiceId = null;
-        _accountingContextFuture = null;
-      });
-    }
-
-    final fullInvoice = invoiceId == null || invoiceId.isEmpty
-        ? null
-        : await salesService.fetchInvoice(invoiceId);
-    if (!mounted) return;
-    if (widget.initialInvoiceId?.trim() != invoiceId ||
-        widget.initialInvoiceNumber?.trim() != invoiceNumber) {
       return;
     }
-
-    final selectedInvoice = fullInvoice ?? cachedInvoice;
-    if (selectedInvoice == null) {
-      setState(() => _isHydratingSelectedInvoice = false);
-      return;
-    }
-
+    final full = document;
     setState(() {
-      _selectedInvoice = selectedInvoice;
+      _selectedInvoice = full;
       _showPaymentTerminal = false;
       _isHydratingSelectedInvoice = false;
-      _primeAccountingContext(selectedInvoice);
+      _primeAccountingContext(full);
     });
+    _syncVisibility();
+  }
+
+  Future<void> _edit(Invoice invoice, {bool editMode = false}) async {
+    final revision = _sales.invoiceRevision.value;
+    final path = '/sales/invoices/${invoice.id}';
+    await context.push(editMode ? '$path/edit' : path);
+    if (mounted &&
+        _selectedInvoice?.id == invoice.id &&
+        revision != _sales.invoiceRevision.value) {
+      await _refreshSelectedInvoiceAfterCorrection(invoice);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final salesService = context.watch<SalesService>();
-    final invoices = _getFilteredAndSortedInvoices(salesService.invoices);
-
     final usesCompactLayout = ResponsiveViewport.usesCompactShell(context);
     final selectedInvoice = _selectedInvoice;
 
+    if (usesCompactLayout && _isHydratingSelectedInvoice) {
+      return const MainLayout(
+          title: 'Ventas', child: Center(child: BrandedLoading()));
+    }
     if (usesCompactLayout && selectedInvoice != null) {
       return MainLayout(
         title: selectedInvoice.invoiceNumber,
@@ -321,28 +346,27 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
             _buildCompactPreviewActions(selectedInvoice),
           ],
         ),
-        body: _isHydratingSelectedInvoice
-            ? const Center(child: BrandedLoading())
-            : _buildCompactInvoicePreview(selectedInvoice),
+        body: _buildCompactInvoicePreview(selectedInvoice),
       );
     }
 
     return MainLayout(
       title: usesCompactLayout ? 'Ventas' : 'Facturas',
       onBackPressed: context.canPop() ? () => context.pop() : null,
-      child: usesCompactLayout
-          ? _buildMobileLayout(invoices)
-          : _buildDesktopLayout(invoices, salesService),
+      child: usesCompactLayout ? _buildMobileLayout() : _buildDesktopLayout(),
     );
   }
 
   void _closeSelectedInvoice() {
     setState(() {
+      _selection++;
       _selectedInvoice = null;
+      _isHydratingSelectedInvoice = false;
       _showPaymentTerminal = false;
       _accountingContextInvoiceId = null;
       _accountingContextFuture = null;
     });
+    _syncVisibility();
   }
 
   Widget _buildCompactPreviewActions(Invoice invoice) {
@@ -355,7 +379,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       onSelected: (value) {
         switch (value) {
           case 'edit':
-            context.push('/sales/invoices/${invoice.id}/edit');
+            _edit(invoice, editMode: true);
             break;
           case 'share':
             _shareInvoice(invoice);
@@ -510,37 +534,26 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   // ============================================================
   // MOBILE LAYOUT
   // ============================================================
-  Widget _buildMobileLayout(List<Invoice> invoices) {
+  Widget _buildMobileLayout() {
     final theme = Theme.of(context);
-
-    // If viewing details, show detail view (simulated for now by context.go, but for split pane logic...)
-    // Note: Invoice list currently uses context.push for mobile details, so we just show list here.
-
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: Column(
         children: [
           // Compact Header
-          _buildMobileHeader(theme, invoices.length),
+          _buildMobileHeader(theme, _pager.current?.total ?? 0),
 
           // Filter Tabs
           _buildMobileFilterTabs(theme),
 
           // Content
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async {
-                await context.read<SalesService>().loadInvoices(
-                      forceRefresh: true,
-                    );
-              },
-              child: _buildInvoiceCardsList(invoices),
-            ),
+            child: _listContent(continuous: true, cards: true),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => context.go('/sales/invoices/new'),
+        onPressed: () => context.push('/sales/invoices/new'),
         backgroundColor: theme.colorScheme.primary,
         child: Icon(Icons.add, color: theme.colorScheme.onPrimary),
       ),
@@ -595,7 +608,6 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
               setState(() {
                 _isSearchExpanded = !_isSearchExpanded;
                 if (!_isSearchExpanded) {
-                  _searchTerm = '';
                   _searchController.clear();
                 }
               });
@@ -607,9 +619,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
             icon: const Icon(Icons.more_vert),
             onSelected: (value) {
               if (value == 'refresh') {
-                context.read<SalesService>().loadInvoices(
-                      forceRefresh: true,
-                    );
+                _reload();
               }
             },
             itemBuilder: (context) => [
@@ -646,12 +656,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                 suffixIcon: _searchTerm.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          setState(() {
-                            _searchTerm = '';
-                            _searchController.clear();
-                          });
-                        },
+                        onPressed: _searchController.clear,
                       )
                     : null,
                 border: OutlineInputBorder(
@@ -666,11 +671,6 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 isDense: true,
               ),
-              onChanged: (value) {
-                setState(() {
-                  _searchTerm = value;
-                });
-              },
             ),
           ),
 
@@ -734,9 +734,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       padding: const EdgeInsets.only(right: 6),
       child: GestureDetector(
         onTap: () {
-          setState(() {
-            _filterStatus = status;
-          });
+          setState(() => _filterStatus = status);
+          _filterChanged();
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -764,8 +763,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
   // ============================================================
   // DESKTOP LAYOUT
   // ============================================================
-  Widget _buildDesktopLayout(
-      List<Invoice> invoices, SalesService salesService) {
+  Widget _buildDesktopLayout() {
     return Column(
       children: [
         // Header with New button
@@ -788,7 +786,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
               const Spacer(),
               ElevatedButton.icon(
                 onPressed: () {
-                  context.go('/sales/invoices/new');
+                  context.push('/sales/invoices/new');
                 },
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Nuevo'),
@@ -804,30 +802,22 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
         // Main content
         Expanded(
           child: _selectedInvoice == null
-              ? _buildDesktopFullList(invoices, salesService)
-              : _buildSplitView(invoices, salesService),
+              ? _buildDesktopFullList()
+              : _buildSplitView(),
         ),
       ],
     );
   }
 
-  Widget _buildDesktopFullList(
-      List<Invoice> invoices, SalesService salesService) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Column(
-          children: [
-            _buildSummaryCards(invoices),
-            const SizedBox(height: 16),
-            _buildSearchBar(false),
-            const SizedBox(height: 8),
-            Expanded(
-              child:
-                  _buildInvoiceTable(invoices, salesService, isFullWidth: true),
-            ),
-          ],
-        );
-      },
+  Widget _buildDesktopFullList() {
+    return Column(
+      children: [
+        _buildSummaryCards(),
+        const SizedBox(height: 16),
+        _buildSearchBar(false),
+        const SizedBox(height: 8),
+        Expanded(child: _listContent(cards: false)),
+      ],
     );
   }
 
@@ -836,37 +826,19 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     required bool isSelected,
   }) async {
     if (isSelected) {
-      if (!mounted) return;
-      setState(() {
-        _selectedInvoice = null;
-        _isHydratingSelectedInvoice = false;
-        _accountingContextInvoiceId = null;
-        _accountingContextFuture = null;
-      });
+      _closeSelectedInvoice();
       return;
     }
 
     setState(() {
       _selectedInvoice = invoice;
       _isHydratingSelectedInvoice = true;
+      _showPaymentTerminal = false;
       _accountingContextInvoiceId = null;
       _accountingContextFuture = null;
     });
-
-    final fullInvoice = await context.read<SalesService>().fetchInvoice(
-          invoice.id!,
-        );
-
-    if (!mounted || _selectedInvoice?.id != invoice.id) {
-      return;
-    }
-
-    setState(() {
-      final hydratedInvoice = fullInvoice ?? invoice;
-      _selectedInvoice = hydratedInvoice;
-      _isHydratingSelectedInvoice = false;
-      _primeAccountingContext(hydratedInvoice);
-    });
+    _syncVisibility();
+    await _openInvoice(id: invoice.id!);
   }
 
   void _primeAccountingContext(Invoice invoice) {
@@ -913,7 +885,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     );
   }
 
-  Widget _buildSplitView(List<Invoice> invoices, SalesService salesService) {
+  Widget _buildSplitView() {
     final theme = Theme.of(context);
     return Row(
       children: [
@@ -941,7 +913,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
               ),
               // Invoice cards list
               Expanded(
-                child: _buildInvoiceCardsList(invoices),
+                child: _listContent(cards: true),
               ),
             ],
           ),
@@ -975,55 +947,26 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     );
   }
 
-  Widget _buildSummaryCards(List<Invoice> invoices) {
-    if (invoices.isEmpty) return const SizedBox.shrink();
-
-    // Drafts are not posted receivables and cancelled invoices retain their
-    // historical balance only as evidence. Neither may affect operational
-    // collection KPIs.
-    final collectibleInvoices = invoices.where(
-      (invoice) =>
-          invoice.status != InvoiceStatus.draft &&
-          invoice.status != InvoiceStatus.cancelled,
-    );
-
-    final totalReceivable = collectibleInvoices
-        .where((inv) => inv.balance > 0)
-        .fold(0.0, (sum, inv) => sum + inv.balance);
-
-    final overdue = collectibleInvoices.where((inv) {
-      if (inv.dueDate == null || inv.balance <= 0) return false;
-      return inv.dueDate!.isBefore(DateTime.now());
-    }).fold(0.0, (sum, inv) => sum + inv.balance);
-
-    final dueIn30Days = collectibleInvoices.where((inv) {
-      if (inv.dueDate == null || inv.balance <= 0) return false;
-      final now = DateTime.now();
-      return inv.dueDate!.isAfter(now) &&
-          inv.dueDate!.isBefore(now.add(const Duration(days: 30)));
-    }).fold(0.0, (sum, inv) => sum + inv.balance);
-
-    final overdueCount = collectibleInvoices.where((inv) {
-      if (inv.dueDate == null || inv.balance <= 0) return false;
-      return inv.dueDate!.isBefore(DateTime.now());
-    }).length;
-
+  Widget _buildSummaryCards() {
+    final page = _pager.current;
+    if (page == null || page.total == 0) return const SizedBox.shrink();
+    final overdueCount = page.overdueCount;
     final cards = [
       _buildSummaryCard(
         'Por cobrar',
-        ChileanUtils.formatCurrency(totalReceivable),
+        ChileanUtils.formatCurrency(page.receivable),
         Icons.account_balance_wallet_outlined,
         Colors.orange,
       ),
       _buildSummaryCard(
         'Vencidos hoy',
-        ChileanUtils.formatCurrency(overdue),
+        ChileanUtils.formatCurrency(page.overdue),
         Icons.warning_amber_outlined,
         Colors.red,
       ),
       _buildSummaryCard(
         'Próximos 30 días',
-        ChileanUtils.formatCurrency(dueIn30Days),
+        ChileanUtils.formatCurrency(page.dueIn30Days),
         Icons.schedule_outlined,
         Colors.blue,
       ),
@@ -1142,9 +1085,66 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     );
   }
 
-  Widget _buildInvoiceCardsList(List<Invoice> invoices) {
+  Widget _listContent({required bool cards, bool continuous = false}) {
+    final page = _pager.current;
+    if (page == null && !_failed) {
+      return _refresh.visible
+          ? const Center(child: BrandedLoading())
+          : const SizedBox.shrink();
+    }
+    final total = page?.total ?? 0;
+    final current = page?.page ?? 1;
+    final pages = (total + InvoiceListQuery.size - 1) ~/ InvoiceListQuery.size;
+    return Column(
+      children: [
+        if (_failed)
+          Row(
+            children: [
+              const Expanded(
+                  child: Text('No se pudieron actualizar las facturas.')),
+              TextButton(onPressed: _reload, child: const Text('Reintentar')),
+            ],
+          ),
+        if (page != null)
+          Expanded(
+            child: continuous
+                ? RefreshIndicator(
+                    onRefresh: _reload,
+                    child: _buildInvoiceCardsList(page, continuous: true))
+                : cards
+                    ? _buildInvoiceCardsList(page)
+                    : _buildInvoiceTable(page.rows, isFullWidth: true),
+          ),
+        if (!continuous && pages > 1)
+          Row(
+            children: [
+              const SizedBox(width: 12),
+              Expanded(child: Text('$total facturas')),
+              IconButton(
+                tooltip: 'Página anterior',
+                onPressed: current > 1
+                    ? () => _pager.request(_query, current - 1)
+                    : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text('$current / $pages'),
+              IconButton(
+                tooltip: 'Página siguiente',
+                onPressed: current < pages
+                    ? () => _pager.request(_query, current + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildInvoiceCardsList(InvoiceListBlock page,
+      {bool continuous = false}) {
     final theme = Theme.of(context);
-    if (invoices.isEmpty) {
+    if (page.total == 0) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1160,11 +1160,18 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       );
     }
 
+    final version = _pager.generation;
     return ListView.builder(
+      key:
+          PageStorageKey(('cards', _filterVersion, continuous ? 0 : page.page)),
       padding: const EdgeInsets.only(bottom: 80), // Add padding for FAB
-      itemCount: invoices.length,
+      itemCount: continuous ? page.total : page.rows.length,
       itemBuilder: (context, index) {
-        final invoice = invoices[index];
+        if (continuous && _refresh.visible && version == _pager.generation) {
+          _pager.visit(index);
+        }
+        final invoice = continuous ? _pager.row(index) : page.rows[index];
+        if (invoice == null) return const SizedBox(height: 112);
         final isSelected = _selectedInvoice?.id == invoice.id;
         final isDark = theme.brightness == Brightness.dark;
 
@@ -1270,12 +1277,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                 suffixIcon: _searchTerm.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear, size: 20),
-                        onPressed: () {
-                          setState(() {
-                            _searchController.clear();
-                            _searchTerm = '';
-                          });
-                        },
+                        onPressed: _searchController.clear,
                       )
                     : null,
                 border: OutlineInputBorder(
@@ -1285,7 +1287,6 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 isDense: true,
               ),
-              onChanged: (value) => setState(() => _searchTerm = value),
             ),
           ),
           const SizedBox(width: 12),
@@ -1297,6 +1298,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                   _filterStatus =
                       value == 'active' ? null : InvoiceStatusX.fromName(value);
                 });
+                _filterChanged();
               },
               itemBuilder: (context) => const [
                 PopupMenuItem(value: 'active', child: Text('Activas')),
@@ -1341,9 +1343,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Actualizar',
-            onPressed: () => context.read<SalesService>().loadInvoices(
-                  forceRefresh: true,
-                ),
+            onPressed: _reload,
           ),
         ],
       ),
@@ -1369,12 +1369,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     }
   }
 
-  Widget _buildInvoiceTable(List<Invoice> invoices, SalesService salesService,
+  Widget _buildInvoiceTable(List<Invoice> invoices,
       {required bool isFullWidth}) {
-    if (salesService.isLoadingInvoices) {
-      return const Center(child: BrandedLoading());
-    }
-
     if (invoices.isEmpty) {
       return Center(
         child: Column(
@@ -1425,6 +1421,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
               child: SizedBox(
                 width: tableWidth,
                 child: ListView.builder(
+                  key: PageStorageKey(
+                      ('table', _filterVersion, _pager.current!.page)),
                   itemCount: invoices.length,
                   itemBuilder: (context, index) {
                     final invoice = invoices[index];
@@ -1617,7 +1615,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                 ],
                 onSelected: (value) {
                   if (value == 'edit') {
-                    context.go('/sales/invoices/${invoice.id}');
+                    _edit(invoice);
                   } else if (value == 'delete') {
                     _confirmDeleteInvoice(invoice);
                   }
@@ -2058,12 +2056,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
               // Close button
               IconButton(
                 icon: const Icon(Icons.close, size: 20),
-                onPressed: () => setState(() {
-                  _selectedInvoice = null;
-                  _showPaymentTerminal = false;
-                  _accountingContextInvoiceId = null;
-                  _accountingContextFuture = null;
-                }),
+                onPressed: _closeSelectedInvoice,
                 tooltip: 'Cerrar',
                 color: Colors.grey[600],
                 padding: const EdgeInsets.all(8),
@@ -2089,7 +2082,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                 // Editar button
                 TextButton.icon(
                   onPressed: () {
-                    context.go('/sales/invoices/${invoice.id}');
+                    _edit(invoice);
                   },
                   icon: const Icon(Icons.edit_outlined, size: 16),
                   label: const Text('Editar'),
@@ -2323,9 +2316,9 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     setState(() => _isGeneratingPdf = true);
     try {
       final salesService = context.read<SalesService>();
-      await salesService.fetchInvoice(invoice.id!, refresh: true);
-      final freshInvoice = salesService.invoices
-          .firstWhere((i) => i.id == invoice.id, orElse: () => invoice);
+      final freshInvoice =
+          await salesService.fetchInvoice(invoice.id!, refresh: true) ??
+              invoice;
       if (!mounted) return;
       final resolvedBikeNames = await _resolveBikeNames(freshInvoice);
       if (!mounted) return;
@@ -2406,9 +2399,9 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
     setState(() => _isGeneratingPdf = true);
     try {
       final salesService = context.read<SalesService>();
-      await salesService.fetchInvoice(invoice.id!, refresh: true);
-      final freshInvoice = salesService.invoices
-          .firstWhere((i) => i.id == invoice.id, orElse: () => invoice);
+      final freshInvoice =
+          await salesService.fetchInvoice(invoice.id!, refresh: true) ??
+              invoice;
       if (!mounted) return;
       final resolvedBikeNames = await _resolveBikeNames(freshInvoice);
       if (!mounted) return;
@@ -2514,15 +2507,7 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
                 final salesService = context.read<SalesService>();
 
                 await salesService.deleteInvoice(invoice.id!);
-                setState(() {
-                  _selectedInvoice = null;
-                  _isHydratingSelectedInvoice = false;
-                  _accountingContextInvoiceId = null;
-                  _accountingContextFuture = null;
-                });
-                await salesService.loadInvoices(
-                  forceRefresh: true,
-                );
+                if (mounted) _closeSelectedInvoice();
 
                 if (mounted) {
                   messenger.showSnackBar(

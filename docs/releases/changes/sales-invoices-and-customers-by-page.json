@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "id": "sales-invoices-and-customers-by-page",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "Facturas de venta y Clientes cargan por página",
+  "summary": "Al abrir una lista se carga el primer grupo de resultados junto con los totales. Puedes abrir una ficha y volver al mismo lugar aunque la lista se haya actualizado.",
+  "items": [
+    "Al crear una factura o registrar un pago, las listas se actualizan sin esperar a que vuelvas a abrirlas.",
+    "Al elegir un cliente para una venta, aparecen los primeros nombres y puedes buscar por nombre, teléfono, correo o RUT.",
+    "El detalle de ventas por producto incluye todas las facturas del período aunque antes hayas abierto una sola."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/task_link_dialog.dart",
+      "sha256": "2ca291cb973b61f3b61c00d3040ba067b8281110cfe5c7aa4fdf6c3f9ef5a284"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_list_page.dart",
+      "sha256": "1cab2a229d5121c614c20ca45de7cc69d9fadbc8a9a9eb3e56402d64d1d0b945"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_directory.dart",
+      "sha256": "57dc5384813211cc36e5a78bee1de20206793caf43ec8fcea2a12633133a1290"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_directory_page.dart",
+      "sha256": "644836d4230065b70aac0191aca415d7f271e6bdfc928d05f9151ca160ecd3cf"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_service.dart",
+      "sha256": "d2b3d25a5aba8f87ab92def2619796511311d81f96100115b07c57d6cadf6c2c"
+    },
+    {
+      "path": "lib/modules/crm/widgets/customer_picker.dart",
+      "sha256": "09d30dacf200a7a2ea84975b3bb19629587ba8cfd374d89ea590fe7c6aaa1be9"
+    },
+    {
+      "path": "lib/modules/inventory/models/catalog_page.dart",
+      "sha256": "8bc98ace9b2462a8cadc5356c2e45d2b9e79afde6c72014299184113b437a442"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "5ead1d7322553159ed95d2bd45fc4350ad67c92121502ba3acb38352e1fe1abf"
+    },
+    {
+      "path": "lib/modules/inventory/services/catalog_pager.dart",
+      "sha256": "2f9ea08cd3eec38e629262115419e025bcf400cb46c1a6621d74ac8443344ce5"
+    },
+    {
+      "path": "lib/modules/messaging/utils/share_destinations.dart",
+      "sha256": "7ee701512a70f69a69f37f344fda77c0232f29a526928148229a4ba62d0e4a92"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/assign_context_dialog.dart",
+      "sha256": "92fb993ca7358f713cf52fc1f65119ca23f1cd2ccd65f8366ccf91eb25aa19eb"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/context_side_panel.dart",
+      "sha256": "a7a7b4c1c2a7c9424ec8832660b3aced434ff7ab4922fd9505821545f70d1c7d"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/new_chat_dialog.dart",
+      "sha256": "ac02642e5e83b8859ae049e657b346bda35fdd273407e79925fbaf6664ea717e"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/quick_actions/invoice_preview_dialog.dart",
+      "sha256": "56327b48672806392376f77a65dc33dbabb9aa1c58fb551140a70e6545486dc9"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/share_destination_sliver.dart",
+      "sha256": "a5400a83f51f1b2f5c7f75a6409355a18df0bede680779cb3e24123e97c763df"
+    },
+    {
+      "path": "lib/modules/pos/pages/pos_dashboard_page.dart",
+      "sha256": "e780011731722430e530d27f6e846567b9693d7152b9f1424f6d4650ea5e1211"
+    },
+    {
+      "path": "lib/modules/pos/pages/pos_payment_page.dart",
+      "sha256": "70884b9d1db09c20da5288b74f68f48cb35a953d04821b5288574f6c132e414a"
+    },
+    {
+      "path": "lib/modules/sales/models/invoice_list_block.dart",
+      "sha256": "5da018d25a2e99a4e8d3321e461a36d0f16fbc5b5b8fe5211e26fc899f482ddb"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_form_page.dart",
+      "sha256": "7d94b3e89fb33dcbfe433535fbc28506b0c9f51cef2b7a9b4e4d9facfd2dbab3"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "6a581a74a4ef97fa613283e016c675e76b5257eaf189a94c15e2130859230c9f"
+    },
+    {
+      "path": "lib/modules/sales/pages/payment_form_page.dart",
+      "sha256": "8294a14c19f6286933807061270c77541e683c3a585dc532359637dac33f6101"
+    },
+    {
+      "path": "lib/modules/sales/pages/reports/sales_by_customer_page.dart",
+      "sha256": "1aa0e3900a67552765eeda3b717a00f968d351514a65044befe3d8ad91a2a214"
+    },
+    {
+      "path": "lib/modules/sales/pages/reports/sales_by_product_detail_page.dart",
+      "sha256": "65ad29f8bb797fded42bb19bb6b4ff98c1bfef82cd4d01a103eb34ca93bbb0aa"
+    },
+    {
+      "path": "lib/modules/sales/pages/reports/sales_by_product_page.dart",
+      "sha256": "257630d0d715a0284c2577dc3fa8377af4342402df8711e05362e6e4b2dd6b85"
+    },
+    {
+      "path": "lib/modules/sales/pages/reports/sales_report_invoices.dart",
+      "sha256": "2922a5432536871f7280d15f23680f680f30ea6694a9474c5d1f33d545b70b81"
+    },
+    {
+      "path": "lib/modules/sales/services/invoice_list_reader.dart",
+      "sha256": "848e7cc9152fd087b7d7ecd4e822064f78ba132bc6fae21b7057a5adc95e2dfc"
+    },
+    {
+      "path": "lib/modules/sales/services/sales_service.dart",
+      "sha256": "4e694930fb5f3b43974b56102efc8b2ce00c2c3a01c999b50af1df16c28ca200"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_editor.dart",
+      "sha256": "5929238a2d938da5fdbd0b9c7fa7b2ea40f7a9253c720ca5701a89080c4ab064"
+    },
+    {
+      "path": "lib/modules/tasks/services/task_service.dart",
+      "sha256": "4ed0e2ea7ba7758b5dc4cd511fb0a36fd3b129e7458757911f5a8fdd6148d28f"
+    },
+    {
+      "path": "lib/shared/services/database_service.dart",
+      "sha256": "f2c32315449ff0f62f2c860975df80df2342e0b446d7f1502766e9152daaaf03"
+    },
+    {
+      "path": "lib/shared/services/list_pager.dart",
+      "sha256": "85c08c348e0d2a8216a7133b6728a0bdbb30b943b173ea9771f700313592d68d"
+    },
+    {
+      "path": "lib/shared/services/list_reader.dart",
+      "sha256": "18a18b2be6a16af6a0549263e31241ce9d6bd965797b02007e08312b48abe88a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "a7de8e00fca48a3d4bba1e885f9d80debe0afb71923f9d9cb72a94586afb9808"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/quick_task_flow.dart",
+      "sha256": "eebb9040e9dbe716d636a7d62faf9b173e819c4032c3fdafa5919216316c453a"
+    },
+    {
+      "path": "lib/shared/widgets/quick_messages_panel.dart",
+      "sha256": "05b2e8e92f6e9478b93eed81581e17511751701fa53e20a55133e25cd024e683"
+    },
+    {
+      "path": "lib/shared/widgets/quick_task_panel.dart",
+      "sha256": "ff4ed85a610de7ff6610bad81a17b78a1b64136b4f5bfb2ea03fe4386d6f01b9"
+    },
+    {
+      "path": "lib/shared/widgets/vb_searchable_select.dart",
+      "sha256": "156dd7a4420be9d335355cf6b36452f520f609e7ba8b56cc3a8251f0759e7114"
+    }
+  ]
+}

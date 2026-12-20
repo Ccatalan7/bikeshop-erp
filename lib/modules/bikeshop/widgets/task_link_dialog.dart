@@ -66,8 +66,7 @@ class _TaskLinkDialogState extends State<TaskLinkDialog>
       final recentJobs = jobs.take(50).toList();
 
       // Load recent sales invoices
-      await salesService.loadInvoices();
-      final recentSalesInvoices = salesService.cachedInvoices.take(50).toList();
+      final recentSalesInvoices = await salesService.recentInvoices();
 
       // Load recent purchase invoices
       final purchaseInvoicesReq = await purchaseService.getPurchaseInvoices();

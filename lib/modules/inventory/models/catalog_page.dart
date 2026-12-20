@@ -1,3 +1,4 @@
+import '../../../shared/services/list_pager.dart';
 import '../../../shared/utils/row_search.dart';
 import '../utils/category_subtree.dart';
 import '../utils/product_row_search.dart';
@@ -147,7 +148,7 @@ class CatalogQuery {
 
 /// The totals belong to the entire filter. Components support expansion and
 /// the stock badges, and never occupy a slot in the requested page.
-class CatalogPage {
+class CatalogPage implements ListBlock<Product> {
   const CatalogPage({
     required this.page,
     required this.total,
@@ -163,15 +164,14 @@ class CatalogPage {
     this.outOfStock = 0,
   });
 
-  final int page,
-      total,
-      published,
-      missingProfile,
-      servicesTotal,
-      servicesMissing;
+  @override
+  final int page, total;
+  final int published, missingProfile, servicesTotal, servicesMissing;
   final int lowStock, outOfStock;
   final double inventoryCost;
-  final List<Product> rows, components;
+  @override
+  final List<Product> rows;
+  final List<Product> components;
   final Map<String, int> quantities;
 
   factory CatalogPage.fromJson(Map<String, dynamic> json) {

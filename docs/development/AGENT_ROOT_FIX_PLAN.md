@@ -280,6 +280,38 @@ mientras una carga venía en camino (`async-data-loading-contract.md`);
 clientes, facturas e inventario usan el mismo patrón sin esa regla. Primero
 medir.
 
+**2026-12-19 · Facturas de venta y Clientes, probado en copia local.**
+El recuento por tabla que trajo el operador desde el 4 de diciembre dio 75
+descargas completas diarias de facturas y 105 de clientes. No permite
+asignarlas a una pantalla. El primer tramo ahora se pide junto a las cifras
+del filtro en Facturas y las globales en Clientes. La página visible escucha
+avisos y escrituras locales. Los selectores buscan al escribir. Los informes
+que necesitan todas las filas las leen por lotes con desempate por id. El
+detalle por producto antes podía sumar sólo lo que hubiera en memoria.
+Trabajos sigue usando una copia completa para la columna Factura. Tras una
+desconexión sólo se relee esa copia si estaba cargada, incluso vacía. La
+tabla y su flujo, el directorio de bicicletas y el motor local antiguo del
+asistente quedan fuera de la paginación. Ver R-78 para Productos.
+
+Con 10.000 registros sintéticos de cada tipo, la primera página pasó de una
+lectura de 13.092.894 a 33.870 bytes para facturas y de 3.832.080 a 19.676
+para clientes (sólo las fichas en la base de comparación). Medianas de las
+funciones de 27,75 y 73,51 ms sin red. La búsqueda aproximada por modelo
+costaba 796,14 ms aun devolviendo sólo 50 filas. Antes de comparar palabra
+por palabra se descartan campos a los que les faltan más letras de las que
+admite la búsqueda. Dio 472,69 ms. Los dos cruces Dart y SQL dieron cero
+diferencias en 4.100 consultas. Repetir en la copia con
+`benchmark_sales_invoice_and_customer_pages.sql`. Falta medir el tráfico
+tras la publicación.
+
+Antes de aplicarla se comparó en producción con vuelta atrás, contra lo que
+hoy calcula la app con los mismos datos: las cuatro cifras de Facturas, los
+conteos de Clientes, sus cuatro vistas y 760 búsquedas reales (nombres con una
+letra mal puesta, celulares, RUT, bicicletas, folios) dieron lo mismo. Sólo 14
+traen filas de más, las que calzan letra por letra y la app no encontraba. Una
+página de facturas pesa 36 kB y tarda 10 ms; una de clientes, 30 kB y 40 ms;
+una búsqueda de clientes, 99 ms de mediana y 290 la peor.
+
 **R-11 · Mediciones que quedaron pendientes.** El chat era el 42 % de los
 pedidos, medido con el error de la 1.0.71: repetir con la 1.0.72 instalada.
 `work_runs`: mirar errores y `unannounced` unos días antes de espaciar la

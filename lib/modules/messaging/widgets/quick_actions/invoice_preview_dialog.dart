@@ -10,19 +10,25 @@ class InvoicePreviewDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Invoice>>(
-      future: _fetchInvoice(context),
+    return FutureBuilder<Invoice?>(
+      future: context
+          .read<SalesService>()
+          .fetchInvoiceByNumber(invoiceNumber, allowShort: true),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const AlertDialog(content: LinearProgressIndicator());
         }
 
-        final invoice = snapshot.data?.firstOrNull;
+        final invoice = snapshot.data;
 
         if (invoice == null) {
           return AlertDialog(
-            title: const Text('Comprobante no encontrado'),
-            content: Text('No se encontró el comprobante #$invoiceNumber'),
+            title: Text(snapshot.hasError
+                ? 'No se pudo consultar el comprobante'
+                : 'Comprobante no encontrado'),
+            content: snapshot.hasError
+                ? null
+                : Text('No se encontró el comprobante #$invoiceNumber'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -66,15 +72,6 @@ class InvoicePreviewDialog extends StatelessWidget {
         );
       },
     );
-  }
-
-  Future<List<Invoice>> _fetchInvoice(BuildContext context) async {
-    final service = context.read<SalesService>();
-    // Ensure we have data
-    if (service.invoices.isEmpty) {
-      await service.loadInvoices();
-    }
-    return service.searchInvoices(invoiceNumber);
   }
 
   Widget _buildRow(String label, String value) {

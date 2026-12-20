@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../shared/widgets/main_layout.dart';
-import '../../services/sales_service.dart';
+import 'sales_report_invoices.dart';
 import '../../models/sales_models.dart';
 
 class SalesByProductPage extends StatefulWidget {
@@ -30,21 +29,21 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
       start: DateTime(now.year, 1, 1),
       end: DateTime(now.year, 12, 31),
     );
-
-    // Ensure data is loaded
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<SalesService>().loadInvoices();
-    });
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SalesReportInvoices(
+        title: 'Ventas por artículo',
+        withItems: true,
+        builder: _report,
+      );
+
+  Widget _report(BuildContext context, List<Invoice> invoices) {
     final theme = Theme.of(context);
-    final salesService = context.watch<SalesService>();
     final currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
 
     // 1. Filter Invoices by Date and Status
-    final filteredInvoices = salesService.invoices.where((invoice) {
+    final filteredInvoices = invoices.where((invoice) {
       if (invoice.status == InvoiceStatus.cancelled ||
           invoice.status == InvoiceStatus.draft) {
         return false;
@@ -213,201 +212,192 @@ class _SalesByProductPageState extends State<SalesByProductPage> {
 
           // Data Table
           Expanded(
-            child: salesService.isLoadingInvoices
-                ? const Center(child: CircularProgressIndicator())
-                : sortedList.isEmpty
-                    ? const Center(
-                        child:
-                            Text('No hay datos para el periodo seleccionado'))
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          if (constraints.maxWidth < 800) {
-                            return ListView.builder(
-                              itemCount: sortedList.length,
-                              padding: const EdgeInsets.all(16),
-                              itemBuilder: (context, index) {
-                                final data = sortedList[index];
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  child: InkWell(
-                                    onTap: data.id != null
-                                        ? () => _navigateToDetail(context, data)
-                                        : null,
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+            child: sortedList.isEmpty
+                ? const Center(
+                    child: Text('No hay datos para el periodo seleccionado'))
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 800) {
+                        return ListView.builder(
+                          itemCount: sortedList.length,
+                          padding: const EdgeInsets.all(16),
+                          itemBuilder: (context, index) {
+                            final data = sortedList[index];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              child: InkWell(
+                                onTap: data.id != null
+                                    ? () => _navigateToDetail(context, data)
+                                    : null,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
                                         children: [
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  data.name,
-                                                  style: theme
-                                                      .textTheme.titleMedium
-                                                      ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    color: theme
-                                                        .colorScheme.primary,
-                                                  ),
-                                                ),
+                                          Expanded(
+                                            child: Text(
+                                              data.name,
+                                              style: theme.textTheme.titleMedium
+                                                  ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                                color:
+                                                    theme.colorScheme.primary,
                                               ),
-                                              if (data.sku.isNotEmpty)
-                                                Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
+                                            ),
+                                          ),
+                                          if (data.sku.isNotEmpty)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
                                                       horizontal: 8,
                                                       vertical: 2),
-                                                  decoration: BoxDecoration(
-                                                    color: theme.colorScheme
-                                                        .surfaceContainerHighest,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            4),
-                                                  ),
-                                                  child: Text(
-                                                    data.sku,
-                                                    style: theme
-                                                        .textTheme.labelSmall,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                          const Divider(),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    'Cantidad',
-                                                    style: theme
-                                                        .textTheme.labelSmall,
-                                                  ),
-                                                  Text(
-                                                    data.quantity
-                                                        .toStringAsFixed(2),
-                                                    style: theme
-                                                        .textTheme.bodyLarge,
-                                                  ),
-                                                ],
+                                              decoration: BoxDecoration(
+                                                color: theme.colorScheme
+                                                    .surfaceContainerHighest,
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
                                               ),
-                                              Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.end,
-                                                children: [
-                                                  Text(
-                                                    'Importe',
-                                                    style: theme
-                                                        .textTheme.labelSmall,
-                                                  ),
-                                                  Text(
-                                                    currencyFormat.format(
-                                                        data.totalAmount),
-                                                    style: theme
-                                                        .textTheme.titleMedium
-                                                        ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                ],
+                                              child: Text(
+                                                data.sku,
+                                                style:
+                                                    theme.textTheme.labelSmall,
                                               ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
+                                            ),
+                                        ],
+                                      ),
+                                      const Divider(),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                'Precio promedio:',
+                                                'Cantidad',
+                                                style:
+                                                    theme.textTheme.labelSmall,
+                                              ),
+                                              Text(
+                                                data.quantity
+                                                    .toStringAsFixed(2),
+                                                style:
+                                                    theme.textTheme.bodyLarge,
+                                              ),
+                                            ],
+                                          ),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                              Text(
+                                                'Importe',
                                                 style:
                                                     theme.textTheme.labelSmall,
                                               ),
                                               Text(
                                                 currencyFormat
-                                                    .format(data.averagePrice),
-                                                style:
-                                                    theme.textTheme.bodyMedium,
+                                                    .format(data.totalAmount),
+                                                style: theme
+                                                    .textTheme.titleMedium
+                                                    ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                               ),
                                             ],
                                           ),
                                         ],
                                       ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            );
-                          }
-
-                          return SingleChildScrollView(
-                            scrollDirection: Axis.vertical,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: DataTable(
-                                sortColumnIndex: _sortColumnIndex,
-                                sortAscending: _sortAscending,
-                                columns: [
-                                  DataColumn(
-                                    label: const Text('Nombre del artículo'),
-                                    onSort: (idx, asc) => _updateSort(idx, asc),
-                                  ),
-                                  DataColumn(
-                                    label: const Text('SKU'),
-                                    onSort: (idx, asc) => _updateSort(idx, asc),
-                                  ),
-                                  DataColumn(
-                                    label: const Text('Cantidad vendida'),
-                                    onSort: (idx, asc) => _updateSort(idx, asc),
-                                    numeric: true,
-                                  ),
-                                  DataColumn(
-                                    label: const Text('Importe'),
-                                    onSort: (idx, asc) => _updateSort(idx, asc),
-                                    numeric: true,
-                                  ),
-                                  DataColumn(
-                                    label: const Text('Precio promedio'),
-                                    onSort: (idx, asc) => _updateSort(idx, asc),
-                                    numeric: true,
-                                  ),
-                                ],
-                                rows: sortedList.map((data) {
-                                  return DataRow(
-                                    cells: [
-                                      DataCell(
-                                        Text(data.name,
-                                            style: TextStyle(
-                                              color: theme.colorScheme.primary,
-                                              fontWeight: FontWeight.w500,
-                                            )),
-                                        onTap: data.id != null
-                                            ? () =>
-                                                _navigateToDetail(context, data)
-                                            : null,
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Precio promedio:',
+                                            style: theme.textTheme.labelSmall,
+                                          ),
+                                          Text(
+                                            currencyFormat
+                                                .format(data.averagePrice),
+                                            style: theme.textTheme.bodyMedium,
+                                          ),
+                                        ],
                                       ),
-                                      DataCell(Text(data.sku)),
-                                      DataCell(Text(
-                                          data.quantity.toStringAsFixed(2))),
-                                      DataCell(Text(currencyFormat
-                                          .format(data.totalAmount))),
-                                      DataCell(Text(currencyFormat
-                                          .format(data.averagePrice))),
                                     ],
-                                  );
-                                }).toList(),
+                                  ),
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            );
+                          },
+                        );
+                      }
+
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.vertical,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: DataTable(
+                            sortColumnIndex: _sortColumnIndex,
+                            sortAscending: _sortAscending,
+                            columns: [
+                              DataColumn(
+                                label: const Text('Nombre del artículo'),
+                                onSort: (idx, asc) => _updateSort(idx, asc),
+                              ),
+                              DataColumn(
+                                label: const Text('SKU'),
+                                onSort: (idx, asc) => _updateSort(idx, asc),
+                              ),
+                              DataColumn(
+                                label: const Text('Cantidad vendida'),
+                                onSort: (idx, asc) => _updateSort(idx, asc),
+                                numeric: true,
+                              ),
+                              DataColumn(
+                                label: const Text('Importe'),
+                                onSort: (idx, asc) => _updateSort(idx, asc),
+                                numeric: true,
+                              ),
+                              DataColumn(
+                                label: const Text('Precio promedio'),
+                                onSort: (idx, asc) => _updateSort(idx, asc),
+                                numeric: true,
+                              ),
+                            ],
+                            rows: sortedList.map((data) {
+                              return DataRow(
+                                cells: [
+                                  DataCell(
+                                    Text(data.name,
+                                        style: TextStyle(
+                                          color: theme.colorScheme.primary,
+                                          fontWeight: FontWeight.w500,
+                                        )),
+                                    onTap: data.id != null
+                                        ? () => _navigateToDetail(context, data)
+                                        : null,
+                                  ),
+                                  DataCell(Text(data.sku)),
+                                  DataCell(
+                                      Text(data.quantity.toStringAsFixed(2))),
+                                  DataCell(Text(
+                                      currencyFormat.format(data.totalAmount))),
+                                  DataCell(Text(currencyFormat
+                                      .format(data.averagePrice))),
+                                ],
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

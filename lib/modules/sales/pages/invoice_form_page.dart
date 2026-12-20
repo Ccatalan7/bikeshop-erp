@@ -28,6 +28,7 @@ import '../../../shared/widgets/smart_product_field.dart';
 import '../../../shared/widgets/line_row_wrapper.dart';
 import '../../crm/models/crm_models.dart';
 import '../../crm/services/customer_service.dart';
+import '../../crm/widgets/customer_picker.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../inventory/widgets/product_detail_sheet.dart';
@@ -461,12 +462,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
     _inventoryService = context.read<shared_inventory.InventoryService>();
 
     try {
-      if (_customerService.hasListCustomersCache) {
-        _cachedCustomers
-          ..clear()
-          ..addAll(_customerService.cachedListCustomers);
-      }
-
+      _cachedCustomers.clear();
       if (_inventoryService.products.isNotEmpty) {
         _cachedProducts
           ..clear()
@@ -474,7 +470,6 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       }
 
       final futures = <Future<dynamic>>[
-        _customerService.getCustomersForList(),
         _inventoryService.products.isNotEmpty
             ? Future<List<Product>>.value(_inventoryService.products)
             : _inventoryService.loadProductPreviewPage(page: 0, pageSize: 80),
@@ -487,16 +482,13 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
 
       final results = await Future.wait(futures);
 
-      _cachedCustomers
-        ..clear()
-        ..addAll(results[0] as List<Customer>);
       _cachedProducts
         ..clear()
-        ..addAll(results[1] as List<Product>);
+        ..addAll(results[0] as List<Product>);
 
       // Handle preview number if loaded
-      if (widget.invoiceId == null && results.length > 2) {
-        _invoiceNumberController.text = results[2] as String;
+      if (widget.invoiceId == null && results.length > 1) {
+        _invoiceNumberController.text = results[1] as String;
       }
 
       if (widget.invoiceId != null) {
@@ -509,7 +501,11 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
           debugPrint(
             '✅ [InvoiceFormPage] _initialize fetched invoice | id=${invoice.id} | itemCount=${invoice.items.length} | subtotal=${invoice.subtotal} | total=${invoice.total}',
           );
-          await _hydrateMissingInvoiceProducts(invoice);
+          await Future.wait([
+            _hydrateMissingInvoiceProducts(invoice),
+            _loadInvoiceCustomer(invoice.customerId),
+          ]);
+          if (!mounted) return;
           _loadedInvoice = invoice;
           _applyInvoice(invoice);
         } else {
@@ -529,10 +525,13 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
         if (widget.preselectedJobId != null) {
           await _loadJobAndPreselectCustomer(widget.preselectedJobId!);
         } else if (widget.preselectedCustomerId != null) {
+          await _loadInvoiceCustomer(widget.preselectedCustomerId);
+          if (!mounted) return;
           _preselectCustomer(widget.preselectedCustomerId!);
         }
       }
 
+      if (!mounted) return;
       // Check if this invoice is linked to a job, to load bikes
       // This MUST run outside the above blocks to catch existing invoices too!
       final db = Provider.of<DatabaseService>(context, listen: false);
@@ -590,6 +589,7 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
             }
           }
         } else if (widget.preselectedJobId != null) {
+          if (!mounted) return;
           _linkedJobId = widget.preselectedJobId;
           try {
             final linkedJob = await context
@@ -758,7 +758,10 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
         return;
       }
     }
-    await _hydrateMissingInvoiceProducts(invoice);
+    await Future.wait([
+      _hydrateMissingInvoiceProducts(invoice),
+      _loadInvoiceCustomer(invoice.customerId),
+    ]);
     if (!mounted) return;
     // El número: el que ya se le asignó a esta venta en un «Guardar» que no
     // terminó, o el que este formulario acaba de pedir (el del borrador sin
@@ -1046,6 +1049,8 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       if (jobData != null) {
         final customerId = jobData['customer_id'] as String?;
         if (customerId != null) {
+          await _loadInvoiceCustomer(customerId);
+          if (!mounted) return;
           _preselectCustomer(customerId);
 
           // Set reference to job number
@@ -1115,6 +1120,15 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
         });
       }
     }
+  }
+
+  // Basta la ficha vinculada, aunque su nombre quede en la última página.
+  Future<void> _loadInvoiceCustomer(String? id) async {
+    if (id == null || id.isEmpty || _cachedCustomers.any((c) => c.id == id)) {
+      return;
+    }
+    final customer = await _customerService.getCustomerById(id);
+    if (mounted && customer != null) _cachedCustomers.add(customer);
   }
 
   void _preselectCustomer(String customerId) {
@@ -1434,38 +1448,8 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
   double get _total => _subtotal;
 
   Future<void> _openCustomerSelector() async {
-    if (_cachedCustomers.isEmpty) {
-      try {
-        final customers = await _customerService.getCustomersForList();
-        _cachedCustomers
-          ..clear()
-          ..addAll(customers);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('No se pudieron cargar los clientes: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-        return;
-      }
-    }
-
-    if (!mounted) return;
-
-    final selected = await showModalBottomSheet<Customer>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) {
-        return _CustomerSelector(
-          initialCustomers: List<Customer>.from(_cachedCustomers),
-          customerService: _customerService,
-          onCreateCustomer: _createQuickCustomer,
-        );
-      },
-    );
+    final selected =
+        await showCustomerPicker(context, onCreate: _createQuickCustomer);
 
     if (selected != null && mounted) {
       setState(() => _selectedCustomer = selected);
@@ -4397,7 +4381,7 @@ class _InvoiceLineEntry {
   /// what was sold at the time — the card shows the product as it now is.
   Future<void> _editCatalogProduct(Product catalogProduct) async {
     final context = _hostContext;
-    final id = catalogProduct.id?.trim() ?? '';
+    final id = catalogProduct.id.trim();
     if (context == null || id.isEmpty) return;
     final inventory = context.read<shared_inventory.InventoryService>();
     final saved = await showProductEditorDialog(
@@ -4414,178 +4398,12 @@ class _InvoiceLineEntry {
 
   Future<void> _showProductDetails(Product catalogProduct) async {
     final context = _hostContext;
-    final id = catalogProduct.id?.trim() ?? '';
+    final id = catalogProduct.id.trim();
     if (context == null || id.isEmpty) return;
     await showProductDetailSheet(
       context: context,
       productId: id,
       onEdit: () => _editCatalogProduct(catalogProduct),
-    );
-  }
-}
-
-class _CustomerSelector extends StatefulWidget {
-  final List<Customer> initialCustomers;
-  final CustomerService customerService;
-  final Future<Customer?> Function(String name) onCreateCustomer;
-
-  const _CustomerSelector({
-    required this.initialCustomers,
-    required this.customerService,
-    required this.onCreateCustomer,
-  });
-
-  @override
-  State<_CustomerSelector> createState() => _CustomerSelectorState();
-}
-
-class _CustomerSelectorState extends State<_CustomerSelector> {
-  late List<Customer> _customers = widget.initialCustomers;
-  final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _newCustomerController = TextEditingController();
-  Timer? _debounce;
-  bool _isSearching = false;
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _searchController.dispose();
-    _newCustomerController.dispose();
-    super.dispose();
-  }
-
-  void _onSearchChanged(String term) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () async {
-      setState(() => _isSearching = true);
-      try {
-        final results = term.trim().isEmpty
-            ? widget.initialCustomers
-            : await widget.customerService.getCustomers(searchTerm: term);
-        if (mounted) {
-          setState(() => _customers = results);
-        }
-      } catch (_) {
-        if (mounted) {
-          setState(() => _customers = widget.initialCustomers);
-        }
-      } finally {
-        if (mounted) {
-          setState(() => _isSearching = false);
-        }
-      }
-    });
-  }
-
-  Future<void> _handleCreateCustomer() async {
-    final name = _newCustomerController.text.trim();
-    if (name.isEmpty) return;
-    final customer = await widget.onCreateCustomer(name);
-    if (customer != null && mounted) {
-      Navigator.of(context).pop(customer);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 16,
-          right: 16,
-          top: 16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 48,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: Colors.grey[400],
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            TextField(
-              controller: _searchController,
-              decoration: const InputDecoration(
-                labelText: 'Buscar cliente',
-                prefixIcon: Icon(Icons.search),
-              ),
-              onChanged: _onSearchChanged,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _newCustomerController,
-              style: TextStyle(
-                color: isDark ? Colors.white : Colors.black,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Crear cliente rápido',
-                hintText: 'Nombre del cliente',
-                labelStyle: TextStyle(
-                  color: isDark ? Colors.grey[400] : Colors.grey[700],
-                ),
-                hintStyle: TextStyle(
-                  color: isDark ? Colors.grey[500] : Colors.grey[500],
-                ),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    Icons.check,
-                    color: isDark ? Colors.white : Colors.black,
-                  ),
-                  onPressed: _handleCreateCustomer,
-                ),
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(
-                    color: isDark ? Colors.grey[700]! : Colors.grey[400]!,
-                  ),
-                ),
-                focusedBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ),
-              onSubmitted: (_) => _handleCreateCustomer(),
-            ),
-            const SizedBox(height: 16),
-            if (_isSearching) const LinearProgressIndicator(minHeight: 2),
-            SizedBox(
-              height: MediaQuery.of(context).size.height * 0.5,
-              child: _customers.isEmpty
-                  ? const Center(child: Text('No se encontraron clientes'))
-                  : ListView.separated(
-                      itemCount: _customers.length,
-                      separatorBuilder: (_, __) => const Divider(),
-                      itemBuilder: (context, index) {
-                        final customer = _customers[index];
-                        return ListTile(
-                          title: Text(customer.name),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (customer.rut.isNotEmpty)
-                                Text('RUT: ${customer.rut}'),
-                              if ((customer.email ?? '').isNotEmpty)
-                                Text(customer.email!),
-                              if ((customer.phone ?? '').isNotEmpty)
-                                Text(customer.phone!),
-                            ],
-                          ),
-                          onTap: () => Navigator.of(context).pop(customer),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

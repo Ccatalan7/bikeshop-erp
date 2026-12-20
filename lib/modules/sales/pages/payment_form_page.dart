@@ -69,6 +69,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
   String _selectedMethodId = _allFilterValue;
   String _selectedSource = _allFilterValue;
   String? _selectedPaymentId;
+  Map<String, Invoice> _invoiceHeaders = const {};
   String? _draggingColumnId;
   bool _isLoading = true;
   bool _isRefreshing = false;
@@ -130,9 +131,12 @@ class _PaymentsPageState extends State<PaymentsPage> {
     final paymentMethodService = context.read<PaymentMethodService>();
 
     try {
+      late Map<String, Invoice> headers;
       await Future.wait([
         salesService.loadPayments(forceRefresh: forceRefresh),
-        salesService.loadInvoices(forceRefresh: forceRefresh),
+        salesService.paymentInvoiceHeaders().then<void>((rows) {
+          headers = rows;
+        }),
         paymentMethodService.loadPaymentMethods(forceRefresh: forceRefresh),
       ]);
       await paymentMethodService.loadReferencedPaymentMethods(
@@ -141,12 +145,12 @@ class _PaymentsPageState extends State<PaymentsPage> {
 
       final errors = <String>{
         if (salesService.paymentError != null) salesService.paymentError!,
-        if (salesService.invoiceError != null) salesService.invoiceError!,
         if (paymentMethodService.error != null) paymentMethodService.error!,
       };
 
       if (!mounted) return;
       setState(() {
+        _invoiceHeaders = headers;
         _loadError = errors.isEmpty ? null : errors.join(' ');
         _isLoading = false;
         _isRefreshing = false;
@@ -288,10 +292,14 @@ class _PaymentsPageState extends State<PaymentsPage> {
     SalesService salesService,
     PaymentMethodService paymentMethodService,
   ) {
-    final invoicesById = <String, Invoice>{
-      for (final invoice in salesService.invoices)
-        if (invoice.id != null) invoice.id!: invoice,
-    };
+    final invoicesById = Map.of(_invoiceHeaders);
+    for (final invoice in salesService.invoices) {
+      final header = invoicesById[invoice.id];
+      if (invoice.id != null &&
+          (header == null || invoice.updatedAt.isAfter(header.updatedAt))) {
+        invoicesById[invoice.id!] = invoice;
+      }
+    }
     return salesService.payments.map((payment) {
       final invoice = invoicesById[payment.invoiceId];
       final method =

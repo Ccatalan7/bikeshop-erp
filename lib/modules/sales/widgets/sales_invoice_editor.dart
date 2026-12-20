@@ -23,6 +23,7 @@ import '../../../shared/widgets/smart_product_field.dart';
 import '../../../shared/widgets/line_row_wrapper.dart';
 import '../../crm/models/crm_models.dart';
 import '../../crm/services/customer_service.dart';
+import '../../crm/widgets/customer_picker.dart';
 import '../../bikeshop/widgets/task_form_dialog.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
@@ -113,6 +114,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
   final List<Product> _cachedProducts = [];
 
   bool _isLoading = true;
+  int _readTicket = 0;
   String? _loadError;
   bool _isSaving = false;
   bool _isEditing = false;
@@ -409,12 +411,15 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
   }
 
   Future<void> _initialize() async {
-    if (mounted) {
-      setState(() {
-        _isLoading = true;
-        _loadError = null;
-      });
-    }
+    if (!mounted) return;
+    // El mismo panel puede estar mostrando otra factura cuando llegue la
+    // respuesta del cliente. Sólo el último pedido manda, también al fallar.
+    final ticket = ++_readTicket;
+    bool active() => mounted && ticket == _readTicket;
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
     _salesService = Provider.of<SalesService>(context, listen: false);
     _customerService = Provider.of<CustomerService>(context, listen: false);
     _inventoryService =
@@ -422,12 +427,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
     _bikeshopService = Provider.of<BikeshopService>(context, listen: false);
 
     try {
-      if (_customerService.hasListCustomersCache) {
-        _cachedCustomers
-          ..clear()
-          ..addAll(_customerService.cachedListCustomers);
-      }
-
+      _cachedCustomers.clear();
       if (_inventoryService.products.isNotEmpty) {
         _cachedProducts
           ..clear()
@@ -435,7 +435,6 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       }
 
       final futures = <Future<dynamic>>[
-        _customerService.getCustomersForList(),
         _inventoryService.products.isNotEmpty
             ? Future<List<Product>>.value(_inventoryService.products)
             : _inventoryService.loadProductPreviewPage(page: 0, pageSize: 80),
@@ -446,16 +445,14 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       }
 
       final results = await Future.wait(futures);
+      if (!active()) return;
 
-      _cachedCustomers
-        ..clear()
-        ..addAll(results[0] as List<Customer>);
       _cachedProducts
         ..clear()
-        ..addAll(results[1] as List<Product>);
+        ..addAll(results[0] as List<Product>);
 
-      if (widget.invoiceId == null && results.length > 2) {
-        _invoiceNumberController.text = results[2] as String;
+      if (widget.invoiceId == null && results.length > 1) {
+        _invoiceNumberController.text = results[1] as String;
       }
 
       if (widget.invoiceId != null) {
@@ -463,8 +460,13 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
         if (_loadedInvoice?.id != widget.invoiceId) {
           final invoice = await _salesService.fetchInvoice(widget.invoiceId!,
               refresh: true);
+          if (!active()) return;
           if (invoice != null) {
-            await _hydrateMissingInvoiceProducts(invoice);
+            await Future.wait([
+              _hydrateMissingInvoiceProducts(invoice),
+              _loadInvoiceCustomer(invoice.customerId),
+            ]);
+            if (!active()) return;
             _loadedInvoice = invoice;
             _applyInvoice(invoice);
           } else {
@@ -486,6 +488,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
               .eq('invoice_id', widget.invoiceId as Object)
               .limit(1);
 
+          if (!active()) return;
           if (jobDataList.isNotEmpty) {
             final jobId = jobDataList.first['id'] as String;
             _debugBikeMessage =
@@ -506,6 +509,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
                     .eq('id', item.jobBikeId as Object)
                     .eq('tenant_id', invoiceTenantId)
                     .maybeSingle();
+                if (!active()) return;
                 if (bikeData != null && bikeData['job_id'] != null) {
                   final jobId = bikeData['job_id'] as String;
                   _debugBikeMessage =
@@ -527,20 +531,25 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
         }
       } else {
         if (_invoiceNumberController.text.isEmpty) {
-          _invoiceNumberController.text = await _previewInvoiceNumber();
+          final preview = await _previewInvoiceNumber();
+          if (active()) _invoiceNumberController.text = preview;
         }
 
+        if (!active()) return;
         if (widget.preselectedJobId != null) {
           _debugBikeMessage =
               'DEBUG: Editor new invoice from job ${widget.preselectedJobId}, loading bikes...';
           await _loadJobAndPreselectCustomer(widget.preselectedJobId!);
+          if (!active()) return;
           await _loadJobBikes(widget.preselectedJobId!);
         } else if (widget.preselectedCustomerId != null) {
+          await _loadInvoiceCustomer(widget.preselectedCustomerId);
+          if (!active()) return;
           _preselectCustomer(widget.preselectedCustomerId!);
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && ticket == _readTicket) {
         _loadError = 'No se pudo cargar esta factura. '
             'Tus datos no fueron reemplazados; reintenta la carga.';
         ScaffoldMessenger.of(context).showSnackBar(
@@ -550,11 +559,12 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
           ),
         );
         if (widget.invoiceId == null) {
-          _invoiceNumberController.text = await _previewInvoiceNumber();
+          final preview = await _previewInvoiceNumber();
+          if (active()) _invoiceNumberController.text = preview;
         }
       }
     } finally {
-      if (mounted) {
+      if (active()) {
         setState(() => _isLoading = false);
       }
     }
@@ -728,10 +738,11 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
   }
 
   Future<void> _loadJobBikes(String jobId) async {
+    final ticket = _readTicket;
     try {
       _debugBikeMessage = 'DEBUG: Editor fetching bikes for $jobId';
       final bikes = await _bikeshopService.getJobBikes(jobId);
-      if (mounted) {
+      if (mounted && ticket == _readTicket) {
         setState(() {
           _debugBikeMessage =
               'DEBUG: Editor loaded ${bikes.length} bikes from getJobBikes';
@@ -744,7 +755,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       }
     } catch (e) {
       debugPrint('Error loading bikes for job: $e');
-      if (mounted) {
+      if (mounted && ticket == _readTicket) {
         setState(() {
           _debugBikeMessage = 'DEBUG: Editor catch getJobBikes $e';
         });
@@ -784,13 +795,17 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
   }
 
   Future<void> _loadJobAndPreselectCustomer(String jobId) async {
+    final ticket = _readTicket;
     try {
       final db = Provider.of<DatabaseService>(context, listen: false);
       final jobData = await db.selectById('mechanic_jobs', jobId);
+      if (!mounted || ticket != _readTicket) return;
 
       if (jobData != null) {
         final customerId = jobData['customer_id'] as String?;
         if (customerId != null) {
+          await _loadInvoiceCustomer(customerId);
+          if (!mounted || ticket != _readTicket) return;
           _preselectCustomer(customerId);
 
           final jobNumber = jobData['job_number'] as String?;
@@ -801,6 +816,18 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       }
     } catch (e) {
       debugPrint('Error loading job for invoice: $e');
+    }
+  }
+
+  // Basta la ficha vinculada, aunque su nombre quede en la última página.
+  Future<void> _loadInvoiceCustomer(String? id) async {
+    if (id == null || id.isEmpty || _cachedCustomers.any((c) => c.id == id)) {
+      return;
+    }
+    final ticket = _readTicket;
+    final customer = await _customerService.getCustomerById(id);
+    if (mounted && ticket == _readTicket && customer != null) {
+      _cachedCustomers.add(customer);
     }
   }
 
@@ -1024,38 +1051,7 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
   double get _total => _subtotal;
 
   Future<void> _openCustomerSelector() async {
-    if (_cachedCustomers.isEmpty) {
-      try {
-        final customers = await _customerService.getCustomersForList();
-        _cachedCustomers
-          ..clear()
-          ..addAll(customers);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('No se pudieron cargar los clientes: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-        return;
-      }
-    }
-
-    if (!mounted) return;
-
-    final selected = await showModalBottomSheet<Customer>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) {
-        return _CustomerSelector(
-          initialCustomers: List<Customer>.from(_cachedCustomers),
-          customerService: _customerService,
-          onCreateCustomer: _createQuickCustomer,
-        );
-      },
-    );
+    final selected = await showCustomerPicker(context);
 
     if (selected != null && mounted) {
       final customerChanged = selected.id != _selectedCustomer?.id;
@@ -1068,35 +1064,6 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       if (!exists) {
         _cachedCustomers.add(selected);
       }
-    }
-  }
-
-  Future<Customer?> _createQuickCustomer(String name) async {
-    if (name.trim().isEmpty) return null;
-    try {
-      final tenantId = await TenantService().getTenantId();
-      if (tenantId == null) {
-        throw Exception('No se pudo obtener el tenant_id del usuario');
-      }
-
-      final customer = Customer(
-        tenantId: tenantId,
-        name: name.trim(),
-        rut: '',
-      );
-
-      final created = await _customerService.createCustomer(customer);
-      _cachedCustomers.add(created);
-      return created;
-    } catch (e) {
-      if (!mounted) return null;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error al crear cliente: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return null;
     }
   }
 
@@ -3743,99 +3710,5 @@ class _InvoiceLineEntry {
         }
       },
     );
-  }
-}
-
-// _CustomerSelector class (copied)
-class _CustomerSelector extends StatefulWidget {
-  final List<Customer> initialCustomers;
-  final CustomerService customerService;
-  final Future<Customer?> Function(String name) onCreateCustomer;
-
-  const _CustomerSelector({
-    required this.initialCustomers,
-    required this.customerService,
-    required this.onCreateCustomer,
-  });
-
-  @override
-  State<_CustomerSelector> createState() => _CustomerSelectorState();
-}
-
-class _CustomerSelectorState extends State<_CustomerSelector> {
-  late List<Customer> _customers = widget.initialCustomers;
-  final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _newCustomerController = TextEditingController();
-  Timer? _debounce;
-  // bool _isSearching = false; // Unused for now
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _searchController.dispose();
-    _newCustomerController.dispose();
-    super.dispose();
-  }
-
-  void _onSearchChanged(String term) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () async {
-      try {
-        final results = term.trim().isEmpty
-            ? widget.initialCustomers
-            : await widget.customerService.getCustomers(searchTerm: term);
-        if (mounted) {
-          setState(() => _customers = results);
-        }
-      } catch (_) {
-        if (mounted) {
-          setState(() => _customers = widget.initialCustomers);
-        }
-      } finally {
-        if (mounted) {
-          // _isSearching = false;
-        }
-      }
-    });
-  }
-
-  // Future<void> _handleCreateCustomer() async {
-  //   final name = _newCustomerController.text.trim();
-  //   if (name.isEmpty) return;
-  //   final customer = await widget.onCreateCustomer(name);
-  //   if (customer != null && mounted) {
-  //     Navigator.of(context).pop(customer);
-  //   }
-  // }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 16,
-          right: 16,
-          top: 16,
-        ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: _searchController,
-            decoration: const InputDecoration(labelText: 'Buscar cliente'),
-            onChanged: _onSearchChanged,
-          ),
-          SizedBox(
-            height: 300,
-            child: ListView.builder(
-                itemCount: _customers.length,
-                itemBuilder: (context, index) {
-                  final c = _customers[index];
-                  return ListTile(
-                    title: Text(c.name),
-                    subtitle: Text(c.rut),
-                    onTap: () => Navigator.of(context).pop(c),
-                  );
-                }),
-          )
-        ]));
   }
 }

@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../shared/utils/row_search.dart';
+import '../../../shared/services/database_service.dart';
+import '../../../shared/services/list_pager.dart';
+import '../../../shared/services/list_reader.dart';
+import '../../../shared/services/tenant_service.dart';
+import '../../sales/models/invoice_list_block.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
@@ -36,7 +41,68 @@ class _AssignContextDialogState extends State<AssignContextDialog>
   final TextEditingController _searchController = TextEditingController();
 
   List<MechanicJob> _jobs = [];
-  List<Invoice> _invoices = [];
+  late final _reader = ListReader(
+      context.read<DatabaseService>(), context.read<TenantService>());
+  late final _bills = ListPager<String, InvoiceListBlock, Invoice>(
+    pageSize: InvoiceListQuery.size,
+    fetch: _billPage,
+    changed: () => setState(() => _invoiceFailed = false),
+    failed: (_) => setState(() => _invoiceFailed = true),
+  );
+  String? _billQuery;
+  bool _invoiceFailed = false;
+
+  void _syncBills() {
+    if (_tabController.index != 1) {
+      if (_bills.deferScheduled()) _billQuery = null;
+      return;
+    }
+    final query = _searchController.text.trim();
+    if (_billQuery == query) return;
+    _billQuery = query;
+    _bills.clear();
+    setState(() => _invoiceFailed = false);
+    unawaited(_bills.request(query, 1,
+        delay:
+            query.isEmpty ? Duration.zero : const Duration(milliseconds: 250)));
+  }
+
+  Future<InvoiceListBlock> _billPage(String query, int page) async {
+    final search = RowSearch(query);
+    const size = InvoiceListQuery.size;
+    try {
+      return InvoiceListBlock.fromJson(
+          await _reader.read('sales_invoice_page_v1', {
+        'scope': 'link',
+        'page': page,
+        'page_size': size,
+        'patterns': search.patterns,
+      }));
+    } catch (error) {
+      if (!ListReader.missing(error) || !mounted || _tabController.index != 1) {
+        rethrow;
+      }
+    }
+    final rows = await _reader.readAll('sales_invoices',
+        columns:
+            'id,tenant_id,invoice_number,customer_name,status,date,reference,job_number,total,balance');
+    final hits = rows
+        .map(Invoice.fromJson)
+        .where((i) => search.matches(_invoiceSearchFields(i)))
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final last = hits.isEmpty ? 1 : (hits.length + size - 1) ~/ size;
+    final current = page.clamp(1, last);
+    return InvoiceListBlock(
+        page: current,
+        total: hits.length,
+        rows: hits.skip((current - 1) * size).take(size).toList(),
+        receivable: 0,
+        overdue: 0,
+        dueIn30Days: 0,
+        overdueCount: 0);
+  }
+
   Map<String, Customer> _customersById = {};
   Map<String, Bike> _bikesById = {};
   Map<String, List<MechanicJobBike>> _jobBikesByJobId = {};
@@ -58,17 +124,28 @@ class _AssignContextDialogState extends State<AssignContextDialog>
     if (_selectedType == 'invoice') {
       _tabController.index = 1;
     }
+    _tabController.addListener(() {
+      // The tab may have rebuilt while hidden. Restore its cached page even
+      // when the text is unchanged, without querying it a second time.
+      setState(() {});
+      _syncBills();
+    });
+    _searchController.addListener(_syncBills);
     _loadEntities();
   }
 
   @override
   void dispose() {
+    _bills.dispose();
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _loadEntities() async {
+    _reader.invalidate();
+    _billQuery = null;
+    _syncBills();
     try {
       final bikeshopService =
           Provider.of<BikeshopService>(context, listen: false);
@@ -79,7 +156,6 @@ class _AssignContextDialogState extends State<AssignContextDialog>
       var jobs = <MechanicJob>[];
       var jobBikes = <String, List<MechanicJobBike>>{};
       var bikes = <Bike>[];
-      var customers = <Customer>[];
 
       await Future.wait<void>([
         () async {
@@ -91,13 +167,14 @@ class _AssignContextDialogState extends State<AssignContextDialog>
         () async {
           bikes = await bikeshopService.getBikes();
         }(),
-        () async {
-          customers = await customerService.getCustomersForList();
-        }(),
-        () async {
-          await salesService.loadInvoices();
-        }(),
       ]);
+      if (!mounted) return;
+      final (customers, linked) = await (
+        customerService
+            .getCustomerNamesByIds(jobs.map((job) => job.customerId)),
+        salesService.invoiceStatuses(
+            jobs.map((job) => job.invoiceId).whereType<String>()),
+      ).wait;
 
       final customersById = <String, Customer>{
         for (final customer in customers)
@@ -108,14 +185,13 @@ class _AssignContextDialogState extends State<AssignContextDialog>
           if (bike.id != null) bike.id!: bike,
       };
       final invoicesById = <String, Invoice>{
-        for (final invoice in salesService.cachedInvoices)
+        for (final invoice in linked)
           if (invoice.id != null) invoice.id!: invoice,
       };
 
       if (mounted) {
         setState(() {
           _jobs = jobs;
-          _invoices = salesService.cachedInvoices;
           _customersById = customersById;
           _bikesById = bikesById;
           _jobBikesByJobId = jobBikes;
@@ -282,7 +358,9 @@ class _AssignContextDialogState extends State<AssignContextDialog>
                     ),
                     Tab(
                       icon: const Icon(Icons.receipt_long_outlined),
-                      text: 'Facturas (${_invoices.length})',
+                      text: _bills.current == null
+                          ? 'Facturas'
+                          : 'Facturas (${_bills.current!.total})',
                     ),
                   ],
                 ),
@@ -527,9 +605,19 @@ class _AssignContextDialogState extends State<AssignContextDialog>
   }
 
   Widget _buildInvoicesList(String query) {
-    final filtered = _filterInvoices(query);
-
-    if (filtered.isEmpty) {
+    if (_tabController.index != 1) return const SizedBox.shrink();
+    if (_invoiceFailed) {
+      return Center(
+          child: TextButton(
+              onPressed: () {
+                _billQuery = null;
+                _syncBills();
+              },
+              child: const Text('Reintentar facturas')));
+    }
+    final block = _bills.current;
+    if (block == null) return const Center(child: CircularProgressIndicator());
+    if (block.total == 0) {
       return _buildEmptyState(
         icon: Icons.receipt_long_outlined,
         title: query.isEmpty ? 'No hay facturas cargadas' : 'Sin facturas',
@@ -541,9 +629,12 @@ class _AssignContextDialogState extends State<AssignContextDialog>
 
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-      itemCount: filtered.length,
+      key: ValueKey(query),
+      itemCount: block.total,
       itemBuilder: (context, index) {
-        final invoice = filtered[index];
+        _bills.visit(index);
+        final invoice = _bills.row(index);
+        if (invoice == null) return const SizedBox(height: 90);
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: _buildInvoiceCard(invoice),
@@ -1017,14 +1108,6 @@ class _AssignContextDialogState extends State<AssignContextDialog>
     }
   }
 
-  List<Invoice> _filterInvoices(String query) {
-    final search = RowSearch(query);
-    if (search.isEmpty) return _invoices;
-    return _invoices
-        .where((invoice) => search.matches(_invoiceSearchFields(invoice)))
-        .toList();
-  }
-
   List<String> _jobSearchFields(MechanicJob job) {
     final bikes = _bikesForJob(job);
     final parts = <String>[
@@ -1077,7 +1160,7 @@ class _AssignContextDialogState extends State<AssignContextDialog>
     }
 
     if (_selectedType == 'invoice') {
-      for (final invoice in _invoices) {
+      for (final invoice in _bills.rows) {
         if (invoice.id == _selectedId) {
           _selectedLabel = _invoiceSelectionLabel(invoice);
           return;

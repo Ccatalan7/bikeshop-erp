@@ -29,6 +29,8 @@ import '../../../shared/models/supplier.dart';
 import '../../../public_store/models/public_commerce_product_projection.dart';
 import '../../../public_store/models/public_product_seo_copy.dart';
 import '../../purchases/services/purchase_service.dart';
+import '../../crm/widgets/customer_picker.dart';
+import '../../crm/models/crm_models.dart' as crm;
 import '../../website/models/website_seo_settings_aliases.dart';
 import '../../website/services/website_service.dart';
 import '../../website/catalog/catalog_hide_band.dart';
@@ -194,16 +196,6 @@ class _ServiceWorkflowProfile {
   final String? mechanicSummaryTemplate;
   final String? targetFamily;
   final String? targetPositionMode;
-}
-
-class _WizardPreviewCustomerOption {
-  const _WizardPreviewCustomerOption({
-    required this.id,
-    required this.name,
-  });
-
-  final String id;
-  final String name;
 }
 
 class _ServiceWizardPreviewConfig {
@@ -507,14 +499,14 @@ class _ProductFormPageState extends State<ProductFormPage>
   ServiceWizardProfile? _selectedServiceWizardProfile;
   bool _isLoadingSelectedServiceWizardProfile = false;
 
-  List<_WizardPreviewCustomerOption> _wizardPreviewCustomers = [];
+  crm.Customer? _selectedWizardPreviewCustomer;
   List<Bike> _wizardPreviewBikes = [];
-  String? _selectedWizardPreviewCustomerId;
+  String? get _selectedWizardPreviewCustomerId =>
+      _selectedWizardPreviewCustomer?.id;
   String? _selectedWizardPreviewBikeId;
   BikeProfile? _selectedWizardPreviewBikeProfile;
   BikeMemoryLocation _selectedWizardPreviewLocation = BikeMemoryLocation.none;
   ServiceWizardResult? _lastServiceWizardPreviewResult;
-  bool _isLoadingWizardPreviewCustomers = false;
   bool _isLoadingWizardPreviewBikes = false;
   bool _isLoadingWizardPreviewBikeProfile = false;
 
@@ -2065,73 +2057,10 @@ class _ProductFormPageState extends State<ProductFormPage>
   }
 
   Future<void> _ensureServiceWizardPreviewSeedData() async {
-    if (_wizardPreviewCustomers.isEmpty && !_isLoadingWizardPreviewCustomers) {
-      await _loadWizardPreviewCustomers();
-    }
-
     if (_selectedServiceProfile != null &&
         _selectedServiceWizardProfile == null &&
         !_isLoadingSelectedServiceWizardProfile) {
       await _loadSelectedServiceWizardProfile();
-    }
-  }
-
-  Future<void> _loadWizardPreviewCustomers() async {
-    final tenantId = await TenantService().getTenantId();
-    if (tenantId == null) {
-      return;
-    }
-
-    if (mounted) {
-      setState(() => _isLoadingWizardPreviewCustomers = true);
-    }
-
-    try {
-      final rawCustomers = await Supabase.instance.client
-          .from('customers')
-          .select('id, name')
-          .eq('tenant_id', tenantId)
-          .eq('is_active', true)
-          .order('name');
-
-      final customers = (rawCustomers as List)
-          .map(
-            (raw) => Map<String, dynamic>.from(raw as Map),
-          )
-          .map(
-            (row) => _WizardPreviewCustomerOption(
-              id: row['id']?.toString() ?? '',
-              name: row['name']?.toString() ?? 'Cliente sin nombre',
-            ),
-          )
-          .where((customer) => customer.id.isNotEmpty)
-          .toList(growable: false);
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _wizardPreviewCustomers = customers;
-        if (_selectedWizardPreviewCustomerId != null &&
-            !_wizardPreviewCustomers.any(
-              (customer) => customer.id == _selectedWizardPreviewCustomerId,
-            )) {
-          _selectedWizardPreviewCustomerId = null;
-          _wizardPreviewBikes = [];
-          _selectedWizardPreviewBikeId = null;
-          _selectedWizardPreviewBikeProfile = null;
-          _resetServiceWizardPreviewResult();
-        }
-      });
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error cargando clientes para el tester del wizard: $e');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingWizardPreviewCustomers = false);
-      }
     }
   }
 
@@ -2237,11 +2166,9 @@ class _ProductFormPageState extends State<ProductFormPage>
     }
   }
 
-  void _handleWizardPreviewCustomerChanged(String? customerId) {
-    final normalizedId = customerId?.trim();
+  void _handleWizardPreviewCustomerChanged(crm.Customer? customer) {
     setState(() {
-      _selectedWizardPreviewCustomerId =
-          normalizedId == null || normalizedId.isEmpty ? null : normalizedId;
+      _selectedWizardPreviewCustomer = customer;
       _wizardPreviewBikes = [];
       _selectedWizardPreviewBikeId = null;
       _selectedWizardPreviewBikeProfile = null;
@@ -4253,21 +4180,6 @@ class _ProductFormPageState extends State<ProductFormPage>
     setState(() {
       _websiteDescriptionController.text = suggestion;
     });
-  }
-
-  _WizardPreviewCustomerOption? get _selectedWizardPreviewCustomer {
-    final selectedId = _selectedWizardPreviewCustomerId;
-    if (selectedId == null || selectedId.isEmpty) {
-      return null;
-    }
-
-    for (final customer in _wizardPreviewCustomers) {
-      if (customer.id == selectedId) {
-        return customer;
-      }
-    }
-
-    return null;
   }
 
   Bike? get _selectedWizardPreviewBike {
@@ -6708,8 +6620,7 @@ class _ProductFormPageState extends State<ProductFormPage>
         ),
       ),
       const SizedBox(height: 16),
-      if (_isLoadingWizardPreviewCustomers ||
-          _isLoadingWizardPreviewBikes ||
+      if (_isLoadingWizardPreviewBikes ||
           _isLoadingWizardPreviewBikeProfile ||
           _isLoadingSelectedServiceWizardProfile)
         const Padding(
@@ -6722,20 +6633,11 @@ class _ProductFormPageState extends State<ProductFormPage>
         children: [
           SizedBox(
             width: 280,
-            child: DropdownButtonFormField<String>(
-              initialValue: _selectedWizardPreviewCustomerId,
-              decoration: const InputDecoration(
-                labelText: 'Cliente para la simulación',
-                helperText: 'Opcional. Filtra las bicicletas del tester.',
-              ),
-              items: _wizardPreviewCustomers
-                  .map(
-                    (customer) => DropdownMenuItem<String>(
-                      value: customer.id,
-                      child: Text(customer.name),
-                    ),
-                  )
-                  .toList(growable: false),
+            child: CustomerPickerField(
+              label: 'Cliente para la simulación',
+              helper: 'Opcional. Filtra las bicicletas del tester.',
+              value: _selectedWizardPreviewCustomer?.name,
+              activeOnly: true,
               onChanged: _handleWizardPreviewCustomerChanged,
             ),
           ),
@@ -6829,7 +6731,7 @@ class _ProductFormPageState extends State<ProductFormPage>
                 ? null
                 : () {
                     setState(() {
-                      _selectedWizardPreviewCustomerId = null;
+                      _selectedWizardPreviewCustomer = null;
                       _selectedWizardPreviewBikeId = null;
                       _wizardPreviewBikes = [];
                       _selectedWizardPreviewBikeProfile = null;

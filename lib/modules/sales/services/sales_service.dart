@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/list_reader.dart';
+import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/models/product.dart' show PurchaseTreatment;
@@ -65,8 +67,12 @@ class SalesService extends ChangeNotifier {
     this._accountingService,
     this._tenantService, {
     FinancialProjectionRefreshCoordinator? financialProjectionRefresh,
-  }) : _financialProjectionRefresh = financialProjectionRefresh ??
+    TenantTableChanges? changes,
+  })  : _changes = changes ?? TenantTableChanges.instance,
+        _financialProjectionRefresh = financialProjectionRefresh ??
             FinancialProjectionRefreshCoordinator.fallback;
+
+  final TenantTableChanges _changes;
 
   DatabaseService _databaseService;
   AccountingService _accountingService;
@@ -82,6 +88,10 @@ class SalesService extends ChangeNotifier {
   /// used to tear both channels down and rebuild them; loads in flight left
   /// one set orphaned and the events of the gap were lost.
   String? _realtimeTenantId;
+
+  /// Commits on this device can move a row before the broadcast arrives.
+  /// Looking up a document (or receiving an echo) is not a new commit.
+  final invoiceRevision = ValueNotifier<int>(0);
 
   final List<Invoice> _invoices = [];
   final List<Payment> _payments = [];
@@ -117,6 +127,7 @@ class SalesService extends ChangeNotifier {
     String? entityId,
     String? tenantId,
   }) {
+    if (!_isDisposed) invoiceRevision.value++;
     _financialProjectionRefresh.recordCommitted(
       FinancialProjectionChange(
         kind: kind,
@@ -329,6 +340,95 @@ class SalesService extends ChangeNotifier {
       _isLoadingInvoices = false;
       notifyListeners();
     }
+  }
+
+  Future<Invoice?> fetchInvoiceByNumber(String number,
+      {bool allowShort = false}) async {
+    final term = number.trim();
+    if (term.isEmpty) return null;
+    if (allowShort &&
+        RegExp(r'^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$',
+                caseSensitive: false)
+            .hasMatch(term)) {
+      return fetchInvoice(term, refresh: true);
+    }
+    final user = _tenantService.currentAuthUserId;
+    final shop = await _tenantService.getTenantId();
+    if (user == null || shop == null || shop.isEmpty) {
+      throw const AuthorityScopeChangedException();
+    }
+    final db = _databaseService.supabase;
+    final exact = await db
+        .from(_invoicesCollection)
+        .select()
+        .eq('tenant_id', shop)
+        .eq('invoice_number', term)
+        .limit(1);
+    // A chat reference may contain just the digits following #INV-.
+    // Keep that lookup confined to the invoice number.
+    final results = exact.isNotEmpty || !allowShort
+        ? exact
+        : await db
+            .from(_invoicesCollection)
+            .select()
+            .eq('tenant_id', shop)
+            .imatchRegex('invoice_number', RowSearch(term).patterns.single)
+            .order('date', ascending: false)
+            .order('id')
+            .limit(1);
+    if (user != _tenantService.currentAuthUserId ||
+        shop != await _tenantService.getTenantId() ||
+        results.any((row) => row['tenant_id'] != shop)) {
+      throw const AuthorityScopeChangedException();
+    }
+    return results.isEmpty ? null : Invoice.fromJson(results.first);
+  }
+
+  /// These short rows must never enter the full-document cache.
+  Future<List<Invoice>> invoiceStatuses(Iterable<String> ids) async {
+    final keys = ids.where((id) => id.isNotEmpty).toSet().toList();
+    final invoices = <Invoice>[];
+    for (var offset = 0; offset < keys.length; offset += 80) {
+      final rows = await _databaseService.select(_invoicesCollection,
+          where: 'id',
+          whereIn: keys.skip(offset).take(80).toList(),
+          selectColumns: 'id,tenant_id,status,total,paid_amount');
+      invoices.addAll(rows.map(Invoice.fromJson));
+    }
+    return invoices;
+  }
+
+  Future<List<Invoice>> recentInvoices({int limit = 50}) async {
+    final rows = await _databaseService.selectWithPagination(
+        _invoicesCollection,
+        selectColumns: 'id,tenant_id,invoice_number,customer_name,date',
+        orderBy: 'date',
+        descending: true,
+        from: 0,
+        to: limit - 1);
+    return rows.map(Invoice.fromJson).toList();
+  }
+
+  /// Only the invoices linked to payments. The receipt needs the paid and
+  /// remaining totals, but never the invoice items or internal notes.
+  Future<Map<String, Invoice>> paymentInvoiceHeaders() async {
+    final rows = await ListReader(_databaseService, _tenantService).readAll(
+        _paymentsCollection,
+        columns:
+            'id,tenant_id,invoice:sales_invoices!sales_payments_invoice_id_fkey('
+            'id,tenant_id,invoice_number,customer_name,customer_rut,source,date,'
+            'balance,paid_amount,total,updated_at)');
+    final headers = <String, Invoice>{};
+    for (final row in rows) {
+      final data = row['invoice'];
+      if (data == null) continue;
+      if (data['tenant_id'] != row['tenant_id']) {
+        throw const AuthorityScopeChangedException();
+      }
+      headers[data['id'] as String] =
+          Invoice.fromJson(Map<String, dynamic>.from(data as Map));
+    }
+    return headers;
   }
 
   Future<Invoice?> fetchInvoice(String id, {bool refresh = false}) async {
@@ -1074,22 +1174,33 @@ class SalesService extends ChangeNotifier {
 
     // Una lectura fallida se lanza: la página del cliente la dice como
     // error con «Reintentar», nunca como «no tiene facturas» ni «no debe».
+    final user = _tenantService.currentAuthUserId;
     final tenantId = await _tenantService.getTenantId();
-    if (tenantId == null || tenantId.isEmpty) {
+    if (user == null || tenantId == null || tenantId.isEmpty) {
       throw StateError('No se pudo resolver la empresa activa.');
     }
 
-    final response = await Supabase.instance.client
-        .from(_invoicesCollection)
-        .select()
-        .eq('tenant_id', tenantId)
-        .eq('customer_id', customerId)
-        .order('date', ascending: false);
-
-    return (response as List)
-        .map((data) => Invoice.fromJson(Map<String, dynamic>.from(data as Map)))
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    // The customer detail totals the entire history for this customer.
+    const size = 500;
+    final invoices = <Invoice>[];
+    for (var offset = 0;; offset += size) {
+      final rows = await _databaseService.supabase
+          .from(_invoicesCollection)
+          .select()
+          .eq('tenant_id', tenantId)
+          .eq('customer_id', customerId)
+          .order('date', ascending: false)
+          .order('id', ascending: true)
+          .range(offset, offset + size - 1);
+      if (tenantId != await _tenantService.getTenantId() ||
+          user != _tenantService.currentAuthUserId ||
+          rows.any((r) =>
+              r['tenant_id'] != tenantId || r['customer_id'] != customerId)) {
+        throw const AuthorityScopeChangedException();
+      }
+      invoices.addAll(rows.map(Invoice.fromJson));
+      if (rows.length < size) return invoices;
+    }
   }
 
   /// Get pending invoices for a specific customer
@@ -1231,7 +1342,7 @@ class SalesService extends ChangeNotifier {
       _realtimeTenantId = tenantId;
       _realtimeSetupInFlight = true;
 
-      final client = Supabase.instance.client;
+      final client = _databaseService.supabase;
 
       // Unsubscribe existing channels first
       await _invoiceChannel?.unsubscribe();
@@ -1242,18 +1353,20 @@ class SalesService extends ChangeNotifier {
       // La base avisa qué fila cambió por el tema privado de la tienda
       // (`tenant_table_changes.dart`). Los dos manejadores releen la suya
       // por id, así que sólo necesitan saber cuál fue.
-      final invoices = await TenantTableChanges.instance.listen(
+      final invoices = await _changes.listen(
         client: client,
         tenantId: tenantId,
         table: _invoicesCollection,
         readRows: false,
         onChange: _handleInvoiceChange,
         onReload: () {
-          if (_isDisposed) return;
+          // Trabajos observes the complete snapshot, even an empty one.
+          // Opening an individual document never establishes that snapshot.
+          if (_isDisposed || _invoicesCacheTime == null) return;
           unawaited(loadInvoices(forceRefresh: true));
         },
       );
-      final payments = await TenantTableChanges.instance.listen(
+      final payments = await _changes.listen(
         client: client,
         tenantId: tenantId,
         table: _paymentsCollection,
@@ -1290,10 +1403,13 @@ class SalesService extends ChangeNotifier {
           if (rawNew is Map) {
             final id = rawNew['id']?.toString();
             if (id != null) {
-              // Fetch full invoice with all fields (especially items JSONB)
-
-              // GUARD: Skip if this invoice was just saved locally (within 5 seconds)
-              // to avoid partial updates overwriting cache with missing data
+              // Page notices don't need the document. Keep the legacy
+              // complete snapshot and any already opened documents current.
+              if (_invoicesCacheTime == null &&
+                  _cachedInvoice(id) == null &&
+                  !_payments.any((p) => p.invoiceId == id)) {
+                return;
+              }
 
               // GUARD: Skip if this invoice was just saved locally (within 5 seconds)
               final lastSaved = _justSavedInvoiceIds[id];
@@ -1360,6 +1476,7 @@ class SalesService extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    invoiceRevision.dispose();
     _realtimeNotifyDebounce?.cancel();
     _invoiceChannel?.unsubscribe();
     _paymentChannel?.unsubscribe();
@@ -1368,6 +1485,8 @@ class SalesService extends ChangeNotifier {
   }
 
   void clearCache() {
+    _invoicesCacheTime = null;
+    _paymentsCacheTime = null;
     _invoices.clear();
     _payments.clear();
     notifyListeners();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -49,77 +51,119 @@ class CustomerService extends ChangeNotifier {
     _customersListCacheTime = null;
   }
 
-  CustomerService(this._db, this._tenantService) {
-    // Don't await - fire and forget to avoid blocking constructor
-    _setupCustomersRealtime();
+  CustomerService(this._db, this._tenantService);
+
+  // Sólo la copia completa necesita releer la ficha tras cada aviso.
+  // La lista paginada escucha los ids en su propio lector.
+  bool _startingChannel = false;
+
+  /// Sólo los cambios hechos aquí. La lista escucha aparte los avisos de la base.
+  final customerRevision = ValueNotifier<int>(0);
+
+  void _customerChanged() {
+    invalidateCustomersCache();
+    if (_isDisposed) return;
+    customerRevision.value++;
+    notifyListeners();
+  }
+
+  /// Los selectores no comparten la copia completa de Trabajos. Tanto los
+  /// primeros como cada búsqueda se limitan después de filtrar por taller.
+  Future<List<Customer>> searchCustomers(
+    String term, {
+    bool activeOnly = false,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final search = RowSearch(term);
+    final rows = search.isEmpty
+        ? await _db.selectWithPagination(
+            'customers',
+            from: offset,
+            to: offset + limit - 1,
+            orderBy: 'name',
+            where: activeOnly ? 'is_active=true' : null,
+            selectColumns: Customer.listPreviewSelect,
+          )
+        : await _db.searchRows(
+            'customers',
+            search,
+            orderBy: 'name',
+            limit: limit,
+            offset: offset,
+            equals: {if (activeOnly) 'is_active': true},
+            selectColumns: Customer.listPreviewSelect,
+          );
+    return rows.map(Customer.fromJson).toList();
+  }
+
+  /// IDs distintos en grupos que caben en una URL de PostgREST.
+  Future<List<Customer>> getCustomerNamesByIds(Iterable<String> ids) async {
+    final keys = ids.where((id) => id.isNotEmpty).toSet().toList();
+    final customers = <Customer>[];
+    for (var i = 0; i < keys.length; i += 80) {
+      final rows = await _db.select(
+        'customers',
+        where: 'id',
+        whereIn: keys.skip(i).take(80).toList(),
+        selectColumns: 'id,tenant_id,name',
+      );
+      customers.addAll(rows.map(Customer.fromJson));
+    }
+    return customers;
+  }
+
+  /// Compartir descuenta los contactos que ya tienen chat. Sólo hacen
+  /// falta estos dos datos para el conteo y para reconocer números conocidos.
+  Future<Map<String, String>> activeCustomerPhones(String tenantId) async {
+    final phones = <String, String>{};
+    const size = 1000;
+    for (var start = 0;; start += size) {
+      final rows = await _db.selectWithPagination('customers',
+          from: start,
+          to: start + size - 1,
+          where: 'is_active=true',
+          orderBy: 'id',
+          selectColumns: 'id,tenant_id,phone');
+      for (final row in rows) {
+        if (row['tenant_id'] == tenantId && row['phone'] is String) {
+          phones[row['id'].toString()] = row['phone'] as String;
+        }
+      }
+      if (rows.length < size) return phones;
+    }
   }
 
   // Customer operations
   Future<List<Customer>> getCustomers(
       {String? searchTerm, bool forceRefresh = false, int limit = 50}) async {
+    if (searchTerm != null && searchTerm.isNotEmpty) {
+      return searchCustomers(searchTerm, limit: limit);
+    }
+    unawaited(_setupCustomersRealtime());
+    if (!forceRefresh && isCustomersCacheFresh) return _cachedCustomers!;
+    if (_isLoadingCustomers) {
+      while (_isLoadingCustomers) {
+        await Future.delayed(const Duration(milliseconds: 50));
+      }
+      if (_cachedCustomers != null) return _cachedCustomers!;
+    }
+    _isLoadingCustomers = true;
     try {
-      // Check if this is a filtered query
-      final isFilteredQuery = searchTerm != null && searchTerm.isNotEmpty;
-
-      // Return cached data if valid and not a filtered query
-      if (!forceRefresh &&
-          !isFilteredQuery &&
-          _isCacheValid(_customersCacheTime) &&
-          _cachedCustomers != null) {
-        debugPrint(
-            '📦 [CustomerService] Using cached customers (${_cachedCustomers!.length} items)');
-        return _cachedCustomers!;
-      }
-
-      // Prevent concurrent fetches
-      if (_isLoadingCustomers && !isFilteredQuery) {
-        debugPrint('⏳ [CustomerService] Already loading customers, waiting...');
-        while (_isLoadingCustomers) {
-          await Future.delayed(const Duration(milliseconds: 50));
-        }
-        if (_cachedCustomers != null && !isFilteredQuery) {
-          return _cachedCustomers!;
-        }
-      }
-
-      if (!isFilteredQuery) _isLoadingCustomers = true;
-
-      List<Map<String, dynamic>> data;
-
-      if (searchTerm != null && searchTerm.isNotEmpty) {
-        data = await _db.searchRows(
-          'customers',
-          RowSearch(searchTerm),
-          orderBy: 'name',
-          limit: limit,
-          selectColumns: Customer.listPreviewSelect,
-        );
-      } else {
-        // Fetch ALL customers (uses pagination internally to bypass 1000 row limit)
-        // If no searchTerm, we might want to respect the limit too, but the cache logic usually wants "all"
-        data = await _db.select('customers', fetchAll: true, orderBy: 'name');
-      }
-
-      final customers = data.map((json) => Customer.fromJson(json)).toList();
-
-      // Cache only unfiltered results
-      if (!isFilteredQuery) {
-        _cachedCustomers = customers;
-        _customersCacheTime = DateTime.now();
-        debugPrint('✅ [CustomerService] Cached ${customers.length} customers');
-        _isLoadingCustomers = false;
-      }
-
+      final data =
+          await _db.select('customers', fetchAll: true, orderBy: 'name');
+      final customers = data.map(Customer.fromJson).toList();
+      _cachedCustomers = customers;
+      _customersCacheTime = DateTime.now();
       return customers;
-    } catch (e) {
+    } finally {
       _isLoadingCustomers = false;
-      if (kDebugMode) print('Error fetching customers: $e');
-      rethrow;
     }
   }
 
   Future<List<Customer>> getCustomersForList(
       {bool forceRefresh = false}) async {
+    unawaited(_setupCustomersRealtime());
     try {
       if (!forceRefresh &&
           _isCacheValid(_customersListCacheTime) &&
@@ -320,8 +364,7 @@ class CustomerService extends ChangeNotifier {
         final existing =
             existingId == null ? null : await getCustomerById(existingId);
         if (existing == null) rethrow;
-        invalidateCustomersCache();
-        notifyListeners();
+        _customerChanged();
         return existing;
       }
       var data = outcome.row;
@@ -336,8 +379,7 @@ class CustomerService extends ChangeNotifier {
         await _createInitialLoyalty(customerId);
       }
 
-      invalidateCustomersCache();
-      notifyListeners();
+      _customerChanged();
       return Customer.fromJson(data);
     } catch (e) {
       if (kDebugMode) print('Error creating customer: $e');
@@ -380,8 +422,7 @@ class CustomerService extends ChangeNotifier {
 
       final data =
           await _db.update('customers', customer.id!, customerToSave.toJson());
-      invalidateCustomersCache();
-      notifyListeners();
+      _customerChanged();
       return Customer.fromJson(data);
     } catch (e) {
       if (kDebugMode) print('Error updating customer: $e');
@@ -467,8 +508,7 @@ class CustomerService extends ChangeNotifier {
       rethrow;
     }
     if (rows.isEmpty) throw const ClientDataStaleException();
-    invalidateCustomersCache();
-    notifyListeners();
+    _customerChanged();
     return ClientRecord.fromRow(Map<String, dynamic>.from(rows.first as Map));
   }
 
@@ -531,8 +571,7 @@ class CustomerService extends ChangeNotifier {
     if (deleted.isEmpty) {
       throw Exception('El cliente ya no existe en este taller.');
     }
-    invalidateCustomersCache();
-    notifyListeners();
+    _customerChanged();
   }
 
   // Loyalty operations
@@ -740,6 +779,8 @@ class CustomerService extends ChangeNotifier {
 
   // Realtime subscription for customers
   Future<void> _setupCustomersRealtime() async {
+    if (_isDisposed || _startingChannel || _customersChannel != null) return;
+    _startingChannel = true;
     try {
       final tenantId = await _tenantService.getTenantId();
       if (tenantId == null) {
@@ -747,8 +788,7 @@ class CustomerService extends ChangeNotifier {
         return;
       }
 
-      await _customersChannel?.unsubscribe();
-      _customersChannel = null;
+      if (_isDisposed) return;
 
       // La base avisa qué cliente cambió por el tema privado de la tienda y
       // la fila se vuelve a leer con la sesión de quien mira
@@ -823,12 +863,15 @@ class CustomerService extends ChangeNotifier {
       if (!kReleaseMode) {
         debugPrint('❌ [CustomerService] Failed to setup realtime: $e');
       }
+    } finally {
+      _startingChannel = false;
     }
   }
 
   @override
   void dispose() {
     _isDisposed = true;
+    customerRevision.dispose();
     _customersChannel?.unsubscribe();
     super.dispose();
   }

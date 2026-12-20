@@ -188,6 +188,50 @@ void main() {
   );
 
   testWidgets(
+      'el cliente de una factura anterior no puede reemplazar la abierta',
+      (tester) async {
+    final db = DatabaseService();
+    final accounting = AccountingService(db);
+    final first = _invoiceWithBalance();
+    final next = first.copyWith(
+        id: 'segunda',
+        invoiceNumber: 'FV-SEGUNDA',
+        customerId: 'segunda-ficha');
+    final sales = _InvoiceEditorSalesService(db, accounting, first);
+    final customers = _InvoiceEditorCustomerService(db);
+    final pending = customers.delayed = Completer<Customer?>();
+    final inventory = _InvoiceEditorInventoryService();
+    final bikeshop = BikeshopService(db);
+    addTearDown(sales.dispose);
+    addTearDown(customers.dispose);
+    addTearDown(inventory.dispose);
+    addTearDown(bikeshop.dispose);
+    addTearDown(accounting.dispose);
+    addTearDown(db.dispose);
+
+    Widget panel() => _loadedInvoiceHarness(
+          database: db,
+          sales: sales,
+          customers: customers,
+          inventory: inventory,
+          bikeshop: bikeshop,
+          invoice: sales.invoice,
+          onRegisterPaymentRequested: (_) async {},
+        );
+    await tester.pumpWidget(panel());
+    await tester.pump();
+    expect(customers.asked, [first.customerId]);
+    sales.invoice = next;
+    await tester.pumpWidget(panel());
+    await tester.pumpAndSettle();
+    expect(customers.asked, [first.customerId, next.customerId]);
+    pending.complete(_customer);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('FV-SEGUNDA'), findsWidgets);
+    expect(find.textContaining(first.invoiceNumber), findsNothing);
+  });
+
+  testWidgets(
     'loaded compact invoice exposes one semantic payment action at every boundary',
     (tester) async {
       tester.view.physicalSize = const Size(384, 824);
@@ -368,11 +412,14 @@ class _InvoiceEditorCustomerService extends CustomerService {
   _InvoiceEditorCustomerService(DatabaseService database)
       : super(database, TenantService());
 
+  final asked = <String>[];
+  Completer<Customer?>? delayed;
+
   @override
-  Future<List<Customer>> getCustomersForList({
-    bool forceRefresh = false,
-  }) async {
-    return [_customer];
+  Future<Customer?> getCustomerById(String id) async {
+    asked.add(id);
+    if (id == _customer.id && delayed != null) return delayed!.future;
+    return _customer.copyWith(id: id);
   }
 }
 

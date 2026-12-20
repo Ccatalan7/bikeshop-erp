@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../shared/utils/bike_finder_search.dart';
+import '../../../shared/utils/row_search.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bike_directory_entries.dart';
 import '../../bikeshop/services/mechanic_job_visibility_policy.dart';
@@ -183,11 +184,15 @@ CustomerDirectoryEntry _entryFor(
       lastVisit = invoice.date;
     }
   }
-  owed.sort((a, b) => a.date.compareTo(b.date));
+  owed.sort((a, b) {
+    final byDate = a.date.compareTo(b.date);
+    return byDate != 0 ? byDate : (a.id ?? '').compareTo(b.id ?? '');
+  });
 
   final sortedBikes = [...bikes]..sort((a, b) {
       if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
-      return b.createdAt.compareTo(a.createdAt);
+      final byDate = b.createdAt.compareTo(a.createdAt);
+      return byDate != 0 ? byDate : (a.id ?? '').compareTo(b.id ?? '');
     });
   Bike? mainBike;
   final shown = workshop ?? latest;
@@ -230,8 +235,14 @@ List<CustomerDirectoryEntry> customerDirectoryView(
       rows.where((row) => row.owedInvoices.isNotEmpty).toList(),
     CustomerListView.all => rows.toList(),
   };
-  int byName(CustomerDirectoryEntry a, CustomerDirectoryEntry b) =>
-      a.customer.name.toLowerCase().compareTo(b.customer.name.toLowerCase());
+  int byId(CustomerDirectoryEntry a, CustomerDirectoryEntry b) =>
+      a.customer.id!.compareTo(b.customer.id!);
+  int byName(CustomerDirectoryEntry a, CustomerDirectoryEntry b) {
+    final result =
+        a.customer.name.toLowerCase().compareTo(b.customer.name.toLowerCase());
+    return result != 0 ? result : byId(a, b);
+  }
+
   switch (view) {
     case CustomerListView.active:
       list.sort((a, b) {
@@ -248,8 +259,11 @@ List<CustomerDirectoryEntry> customerDirectoryView(
         return byName(a, b);
       });
     case CustomerListView.workshop:
-      list.sort((a, b) =>
-          a.workshopJob!.arrivalDate.compareTo(b.workshopJob!.arrivalDate));
+      list.sort((a, b) {
+        final byDate =
+            a.workshopJob!.arrivalDate.compareTo(b.workshopJob!.arrivalDate);
+        return byDate != 0 ? byDate : byId(a, b);
+      });
     case CustomerListView.owed:
       list.sort((a, b) {
         final byOwed = b.owed.compareTo(a.owed);
@@ -263,25 +277,30 @@ List<CustomerDirectoryEntry> customerDirectoryView(
 
 /// La búsqueda de la lista: nombre, teléfono (también sólo los dígitos),
 /// correo, RUT y sus bicis, con las palabras en cualquier orden.
-int customerDirectorySearchScore(CustomerDirectoryEntry row, String query) {
+int customerDirectorySearchScore(CustomerDirectoryEntry row, String query,
+    {RowSearch? literal}) {
   final customer = row.customer;
   final phone = customer.phone;
-  return bikeFinderRelationalSearchScore(
-    query: query,
-    fields: [
-      BikeFinderSearchField(customer.name, weight: 130),
-      BikeFinderSearchField(phone, weight: 125),
-      BikeFinderSearchField(phone?.replaceAll(RegExp(r'\D'), ''), weight: 125),
-      BikeFinderSearchField(customer.email, weight: 115),
-      BikeFinderSearchField(customer.rut, weight: 120),
-      BikeFinderSearchField(row.workshopJob?.jobNumber, weight: 110),
-      for (final bike in row.bikes) ...[
-        BikeFinderSearchField(bike.brand, weight: 95),
-        BikeFinderSearchField(bike.model, weight: 95),
-        BikeFinderSearchField(bike.serialNumber, weight: 110),
-      ],
-      for (final invoice in row.owedInvoices)
-        BikeFinderSearchField(invoice.invoiceNumber, weight: 105),
+  final fields = [
+    BikeFinderSearchField(customer.name, weight: 130),
+    BikeFinderSearchField(phone, weight: 125),
+    BikeFinderSearchField(phone?.replaceAll(RegExp(r'\D'), ''), weight: 125),
+    BikeFinderSearchField(customer.email, weight: 115),
+    BikeFinderSearchField(customer.rut, weight: 120),
+    BikeFinderSearchField(row.workshopJob?.jobNumber, weight: 110),
+    for (final bike in row.bikes) ...[
+      BikeFinderSearchField(bike.brand, weight: 95),
+      BikeFinderSearchField(bike.model, weight: 95),
+      BikeFinderSearchField(bike.serialNumber, weight: 110),
     ],
-  );
+    for (final invoice in row.owedInvoices)
+      BikeFinderSearchField(invoice.invoiceNumber, weight: 105),
+  ];
+  final score = bikeFinderRelationalSearchScore(query: query, fields: fields);
+  if (score > 0) return score;
+  // El dígito de control solo puede haber quedado unido al resto del RUT.
+  final search = literal ?? RowSearch(query);
+  return search.isNotEmpty && search.matches(fields.map((field) => field.value))
+      ? 1
+      : 0;
 }

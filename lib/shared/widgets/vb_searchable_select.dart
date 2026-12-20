@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -66,6 +68,9 @@ class VbSearchableSelectOption<T> {
   final bool onlyWhenSearched;
 }
 
+typedef VbOptionSearch<T> = Future<List<VbSearchableSelectOption<T>>> Function(
+    String text);
+
 class VbSearchableSelect<T> extends StatefulWidget {
   const VbSearchableSelect({
     super.key,
@@ -88,10 +93,15 @@ class VbSearchableSelect<T> extends StatefulWidget {
     this.showSearch = true,
     this.onCreate,
     this.createLabel,
-  });
+    this.search,
+  }) : assert(search == null || onCreate == null);
 
   final T? value;
   final List<VbSearchableSelectOption<T>> options;
+
+  /// Optional for large directories. [options] is the first page to show
+  /// when the input is blank. The server has already filtered search hits.
+  final VbOptionSearch<T>? search;
   final ValueChanged<T?>? onChanged;
 
   /// Title of the compact bottom sheet. Required for the same reason S-05
@@ -207,6 +217,7 @@ class _VbSearchableSelectState<T> extends State<VbSearchableSelect<T>> {
       minWidth: 260,
       builder: (_) => _VbSearchableMenu<T>(
         options: widget.options,
+        search: widget.search,
         value: widget.value,
         searchHint: widget.searchHint,
         emptyLabel: widget.emptyLabel,
@@ -230,6 +241,7 @@ class _VbSearchableSelectState<T> extends State<VbSearchableSelect<T>> {
       builder: (_) => _VbSearchableSheet<T>(
         title: widget.sheetTitle,
         options: widget.options,
+        search: widget.search,
         value: widget.value,
         searchHint: widget.searchHint,
         emptyLabel: widget.emptyLabel,
@@ -417,6 +429,67 @@ List<VbSearchableSelectOption<T>> _filter<T>(
       .toList(growable: false);
 }
 
+// The keyboard menu and touch sheet share cancellation, empty and retry
+// behavior. A previous hit must not be selectable while a new query runs.
+mixin _SearchOptions<T, W extends StatefulWidget> on State<W> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  int _request = 0;
+  bool _pending = false;
+  bool _failed = false;
+  List<VbSearchableSelectOption<T>>? _remote;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  List<VbSearchableSelectOption<T>> _matches(
+          List<VbSearchableSelectOption<T>> initial) =>
+      _remote ?? _filter(initial, _query.text);
+
+  void _changed(VbOptionSearch<T>? search) {
+    final request = ++_request;
+    final text = _query.text.trim();
+    _debounce?.cancel();
+    setState(() {
+      _pending = search != null && text.isNotEmpty;
+      _failed = false;
+      _remote = _pending ? [] : null;
+    });
+    if (search == null || text.isEmpty) return;
+    _debounce = Timer(const Duration(milliseconds: 180), () async {
+      try {
+        final rows = await search(text);
+        if (!mounted || request != _request) return;
+        setState(() {
+          _remote = rows;
+          _pending = false;
+        });
+      } catch (_) {
+        if (!mounted || request != _request) return;
+        setState(() {
+          _failed = true;
+          _pending = false;
+        });
+      }
+    });
+  }
+
+  Widget _empty(VbOptionSearch<T>? search, Widget label) {
+    if (_pending) return const LinearProgressIndicator();
+    if (_failed) {
+      return TextButton(
+        onPressed: () => _changed(search),
+        child: const Text('No se pudo buscar. Reintentar'),
+      );
+    }
+    return label;
+  }
+}
+
 class _VbSearchableMenu<T> extends StatefulWidget {
   const _VbSearchableMenu({
     required this.options,
@@ -428,9 +501,11 @@ class _VbSearchableMenu<T> extends StatefulWidget {
     this.showSearch = true,
     this.comfortable = false,
     this.createLabel,
+    this.search,
   });
 
   final List<VbSearchableSelectOption<T>> options;
+  final VbOptionSearch<T>? search;
   final T? value;
   final String searchHint;
   final String emptyLabel;
@@ -444,8 +519,8 @@ class _VbSearchableMenu<T> extends StatefulWidget {
   State<_VbSearchableMenu<T>> createState() => _VbSearchableMenuState<T>();
 }
 
-class _VbSearchableMenuState<T> extends State<_VbSearchableMenu<T>> {
-  final TextEditingController _query = TextEditingController();
+class _VbSearchableMenuState<T> extends State<_VbSearchableMenu<T>>
+    with _SearchOptions<T, _VbSearchableMenu<T>> {
   final FocusNode _searchFocus = FocusNode();
   final ScrollController _scroll = ScrollController();
   late int _highlighted = _initialHighlight();
@@ -469,14 +544,12 @@ class _VbSearchableMenuState<T> extends State<_VbSearchableMenu<T>> {
 
   @override
   void dispose() {
-    _query.dispose();
     _searchFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  List<VbSearchableSelectOption<T>> get _results =>
-      _filter(widget.options, _query.text);
+  List<VbSearchableSelectOption<T>> get _results => _matches(widget.options);
 
   String? get _creatableText => widget.createLabel == null
       ? null
@@ -555,19 +628,24 @@ class _VbSearchableMenuState<T> extends State<_VbSearchableMenu<T>> {
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 8),
                     ),
-                    onChanged: (_) => setState(() => _highlighted = 0),
+                    onChanged: (_) {
+                      _highlighted = 0;
+                      _changed(widget.search);
+                    },
                   ),
                 ),
               Flexible(
                 child: results.isEmpty && created == null
                     ? Padding(
                         padding: const EdgeInsets.all(14),
-                        child: Text(
-                          widget.emptyLabel,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                        child: _empty(
+                            widget.search,
+                            Text(
+                              widget.emptyLabel,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            )),
                       )
                     : ListView.builder(
                         controller: _scroll,
@@ -636,10 +714,12 @@ class _VbSearchableSheet<T> extends StatefulWidget {
     this.clearLabel = 'Sin especificar',
     this.showSearch = true,
     this.createLabel,
+    this.search,
   });
 
   final String title;
   final List<VbSearchableSelectOption<T>> options;
+  final VbOptionSearch<T>? search;
   final T? value;
   final String searchHint;
   final String emptyLabel;
@@ -652,20 +732,13 @@ class _VbSearchableSheet<T> extends StatefulWidget {
   State<_VbSearchableSheet<T>> createState() => _VbSearchableSheetState<T>();
 }
 
-class _VbSearchableSheetState<T> extends State<_VbSearchableSheet<T>> {
-  final TextEditingController _query = TextEditingController();
-
-  @override
-  void dispose() {
-    _query.dispose();
-    super.dispose();
-  }
-
+class _VbSearchableSheetState<T> extends State<_VbSearchableSheet<T>>
+    with _SearchOptions<T, _VbSearchableSheet<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final results = _filter(widget.options, _query.text);
+    final results = _matches(widget.options);
     final created = widget.createLabel == null
         ? null
         : _creatable(widget.options, _query.text);
@@ -721,7 +794,7 @@ class _VbSearchableSheetState<T> extends State<_VbSearchableSheet<T>> {
                       prefixIcon: const Icon(Icons.search),
                       isDense: true,
                     ),
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => _changed(widget.search),
                   ),
                 ),
               const SizedBox(height: 8),
@@ -729,12 +802,14 @@ class _VbSearchableSheetState<T> extends State<_VbSearchableSheet<T>> {
                 child: results.isEmpty && created == null
                     ? Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(
-                          widget.emptyLabel,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
+                        child: _empty(
+                            widget.search,
+                            Text(
+                              widget.emptyLabel,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            )),
                       )
                     : ListView.separated(
                         shrinkWrap: true,

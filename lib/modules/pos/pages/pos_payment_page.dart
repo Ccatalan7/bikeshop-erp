@@ -8,7 +8,7 @@ import '../models/payment_method.dart';
 import '../models/pos_transaction.dart';
 import '../widgets/payment_method_selector.dart';
 import '../../crm/models/crm_models.dart' as crm_models;
-import '../../crm/services/customer_service.dart';
+import '../../crm/widgets/customer_picker.dart';
 import '../../../shared/models/customer.dart' as shared_customer;
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/models/payment_method.dart' as shared_payment;
@@ -29,24 +29,19 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
   final TextEditingController _amountController = TextEditingController();
 
   shared_customer.Customer? _selectedCustomer;
-  List<shared_customer.Customer> _customers = [];
-  bool _isLoadingCustomers = true;
-  final TextEditingController _customerSearchController =
-      TextEditingController();
+
+  String? get _selectedCustomerLabel {
+    final customer = _selectedCustomer;
+    if (customer == null) return null;
+    final identifier = (customer.rut?.isNotEmpty ?? false)
+        ? customer.rut!
+        : customer.email ?? 'Sin RUT';
+    return '${customer.name} - $identifier';
+  }
 
   @override
   void initState() {
     super.initState();
-    final customerService = context.read<CustomerService>();
-    if (customerService.hasListCustomersCache) {
-      _customers = customerService.cachedListCustomers
-          .where((customer) => (customer.id ?? '').isNotEmpty)
-          .map(_mapCrmCustomer)
-          .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
-      _isLoadingCustomers = false;
-    }
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final posService = context.read<POSService>();
       setState(() {
@@ -55,8 +50,6 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
       });
       _loadPaymentMethods();
     });
-
-    _loadCustomers();
   }
 
   Future<void> _loadPaymentMethods() async {
@@ -71,33 +64,8 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
 
   @override
   void dispose() {
-    _customerSearchController.dispose();
     _amountController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadCustomers() async {
-    try {
-      final customerService =
-          Provider.of<CustomerService>(context, listen: false);
-      final crmCustomers = await customerService.getCustomersForList();
-      final mappedCustomers = crmCustomers
-          .where((customer) => (customer.id ?? '').isNotEmpty)
-          .map(_mapCrmCustomer)
-          .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
-
-      if (!mounted) return;
-      setState(() {
-        _customers = mappedCustomers;
-        _isLoadingCustomers = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoadingCustomers = false;
-      });
-    }
   }
 
   Future<void> _processPayment() async {
@@ -291,43 +259,17 @@ class _POSPaymentPageState extends State<POSPaymentPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    if (_isLoadingCustomers)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: LinearProgressIndicator(),
-                      )
-                    else
-                      DropdownButtonFormField<shared_customer.Customer?>(
-                        initialValue: _selectedCustomer,
-                        decoration: const InputDecoration(
-                          labelText: 'Seleccionar Cliente (Opcional)',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.person),
-                        ),
-                        isExpanded: true,
-                        items: [
-                          const DropdownMenuItem<shared_customer.Customer?>(
-                            value: null,
-                            child: Text('Cliente Genérico'),
-                          ),
-                          ..._customers.map((customer) {
-                            final identifier =
-                                (customer.rut?.isNotEmpty ?? false)
-                                    ? customer.rut!
-                                    : (customer.email ?? 'Sin RUT');
-                            return DropdownMenuItem<shared_customer.Customer?>(
-                              value: customer,
-                              child: Text('${customer.name} - $identifier'),
-                            );
-                          }),
-                        ],
-                        onChanged: (customer) {
-                          setState(() {
-                            _selectedCustomer = customer;
-                          });
-                          context.read<POSService>().setCustomer(customer);
-                        },
-                      ),
+                    CustomerPickerField(
+                      label: 'Seleccionar Cliente (Opcional)',
+                      placeholder: 'Cliente Genérico',
+                      value: _selectedCustomerLabel,
+                      onChanged: (value) {
+                        final customer =
+                            value == null ? null : _mapCrmCustomer(value);
+                        setState(() => _selectedCustomer = customer);
+                        context.read<POSService>().setCustomer(customer);
+                      },
+                    ),
                     const SizedBox(height: 24),
                     Text(
                       'Método de Pago',

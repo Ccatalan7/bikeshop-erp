@@ -68,6 +68,10 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
   Set<String> _pinnedConversationIds = {};
   List<Customer> _whatsAppContacts = [];
   bool _isLoadingWhatsAppContacts = false;
+  Timer? _customerSearchDelay;
+  String? _requestedTerm;
+  int _customerTicket = 0;
+  bool _customerSearchFailed = false;
 
   @override
   void onConversationVisibilityChanged(bool visible) {
@@ -89,11 +93,9 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
   void initState() {
     super.initState();
     initInboxHost();
+    searchController.addListener(_searchContacts);
   }
 
-  /// Los contactos de WhatsApp sin conversación son datos propios de esta
-  /// bandeja: el común los recarga junto a las conversaciones, igual que
-  /// Proveedores recarga los suyos.
   @override
   Future<void> loadInboxData() => _loadWhatsAppContacts();
 
@@ -105,34 +107,72 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
 
   @override
   void dispose() {
+    _customerSearchDelay?.cancel();
+    searchController.removeListener(_searchContacts);
     disposeInboxHost();
     super.dispose();
   }
 
-  Future<void> _loadWhatsAppContacts() async {
-    if (_isLoadingWhatsAppContacts) return;
-    setState(() => _isLoadingWhatsAppContacts = true);
-    try {
-      final customers =
-          await context.read<CustomerService>().getCustomersForList();
-      final contacts = customers
-          .where((customer) =>
-              customer.id != null &&
-              customer.isActive &&
-              _hasWhatsAppPhone(customer.phone))
-          .toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  void _setFilter(_MessageFilter filter) {
+    setState(() => _filter = filter);
+    _searchContacts();
+  }
 
-      if (!mounted) return;
+  String get _contactTerm => _filterAllowsWhatsAppContacts ? searchTerm : '';
+
+  void _searchContacts() {
+    if (_contactTerm == _requestedTerm) return;
+    ++_customerTicket;
+    _customerSearchDelay?.cancel();
+    setState(() {
+      _requestedTerm = _contactTerm;
+      _whatsAppContacts = [];
+      _customerSearchFailed = false;
+      _isLoadingWhatsAppContacts = _contactTerm.isNotEmpty;
+    });
+    if (_contactTerm.isNotEmpty) {
+      _customerSearchDelay =
+          Timer(const Duration(milliseconds: 250), _loadWhatsAppContacts);
+    }
+  }
+
+  // Los contactos sólo se muestran con una búsqueda. Una página entera
+  // puede estar ya en los chats, por lo que el tope se aplica al final.
+  Future<void> _loadWhatsAppContacts() async {
+    _customerSearchDelay?.cancel();
+    final term = _contactTerm;
+    if (term.isEmpty) return;
+    final ticket = ++_customerTicket;
+    _requestedTerm = term;
+    setState(() {
+      _isLoadingWhatsAppContacts = true;
+      _customerSearchFailed = false;
+    });
+    try {
+      final service = context.read<CustomerService>();
+      final provider = context.read<ChatProvider>();
+      final contacts = <Customer>[];
+      for (var offset = 0;; offset += 50) {
+        final rows = await service.searchCustomers(term,
+            activeOnly: true, offset: offset);
+        if (!mounted || ticket != _customerTicket) return;
+        contacts.addAll(
+            rows.where((c) => c.id != null && _hasWhatsAppPhone(c.phone)));
+        if (rows.length < 50 ||
+            _matchingWhatsAppContacts(provider, contacts).length >= 10) {
+          break;
+        }
+      }
       setState(() {
         _whatsAppContacts = contacts;
         _isLoadingWhatsAppContacts = false;
       });
-    } catch (error) {
-      debugPrint('Error loading WhatsApp contact search candidates: $error');
-      if (mounted) {
-        setState(() => _isLoadingWhatsAppContacts = false);
-      }
+    } catch (_) {
+      if (!mounted || ticket != _customerTicket) return;
+      setState(() {
+        _isLoadingWhatsAppContacts = false;
+        _customerSearchFailed = true;
+      });
     }
   }
 
@@ -534,7 +574,7 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
                 initialValue: _filter,
                 tooltip: 'Filtrar conversaciones',
                 padding: EdgeInsets.zero,
-                onSelected: (filter) => setState(() => _filter = filter),
+                onSelected: _setFilter,
                 itemBuilder: (context) => _MessageFilter.values
                     .map(
                       (filter) => PopupMenuItem<_MessageFilter>(
@@ -751,9 +791,7 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
             child: InkWell(
               key: key,
               borderRadius: BorderRadius.circular(7),
-              onTap: () => setState(
-                () => _filter = selected ? _MessageFilter.all : filter,
-              ),
+              onTap: () => _setFilter(selected ? _MessageFilter.all : filter),
               child: Center(
                 child: FaIcon(
                   icon,
@@ -858,7 +896,8 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
 
     if (conversations.isEmpty &&
         contactMatches.isEmpty &&
-        !(isSearching && _isLoadingWhatsAppContacts)) {
+        !(isSearching &&
+            (_isLoadingWhatsAppContacts || _customerSearchFailed))) {
       return _buildEmptyState(
         !hasClientConversations,
         activeModeEmpty: showOnlyActiveChats &&
@@ -902,6 +941,13 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
                 icon: Icons.phone_in_talk_outlined,
                 title: 'Clientes con WhatsApp',
                 count: contactMatches.length,
+              ),
+            ),
+          if (isSearching && _customerSearchFailed)
+            SliverToBoxAdapter(
+              child: TextButton(
+                onPressed: _loadWhatsAppContacts,
+                child: const Text('Reintentar la búsqueda de clientes'),
               ),
             ),
           if (isSearching &&
@@ -965,14 +1011,17 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
         children: [
           Icon(icon, size: 15, color: theme.colorScheme.onSurfaceVariant),
           const SizedBox(width: 7),
-          Text(
+          Flexible(
+              child: Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.w800,
               color: theme.colorScheme.onSurfaceVariant,
               letterSpacing: 0,
             ),
-          ),
+          )),
           const SizedBox(width: 6),
           Text(
             '$count',
@@ -1137,7 +1186,8 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
     ]);
   }
 
-  List<Customer> _matchingWhatsAppContacts(ChatProvider provider) {
+  List<Customer> _matchingWhatsAppContacts(ChatProvider provider,
+      [List<Customer>? candidates]) {
     final existingCustomerIds = <String>{};
     final existingPhones = <String>{};
     final existingNames = <String>{};
@@ -1154,7 +1204,7 @@ class _QuickMessagesPanelState extends State<QuickMessagesPanel>
       if (phone.isNotEmpty) existingPhones.add(phone);
     }
 
-    return _whatsAppContacts.where((customer) {
+    return (candidates ?? _whatsAppContacts).where((customer) {
       final customerId = customer.id;
       final phone = _normalizedPhone(customer.phone);
       final name = ConversationSearch.normalize(customer.name);

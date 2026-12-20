@@ -1447,9 +1447,6 @@ class _CashierPanel extends StatefulWidget {
 
 class _CashierPanelState extends State<_CashierPanel> {
   Customer? _selectedCustomer;
-  List<Customer> _customers = [];
-  bool _isLoadingCustomers = true;
-
   // Pending invoices state
   List<Invoice> _pendingInvoices = [];
   bool _showPendingInvoices = false;
@@ -1483,30 +1480,6 @@ class _CashierPanelState extends State<_CashierPanel> {
   @override
   void initState() {
     super.initState();
-    final customerService = context.read<CustomerService>();
-    if (customerService.hasListCustomersCache) {
-      _customers = customerService.cachedListCustomers.map((crmCustomer) {
-        final fallbackId = crmCustomer.id?.toString() ??
-            (crmCustomer.rut.isNotEmpty ? crmCustomer.rut : crmCustomer.name);
-        return Customer(
-          id: fallbackId,
-          name: crmCustomer.name,
-          email: crmCustomer.email,
-          phone: crmCustomer.phone,
-          rut: crmCustomer.rut,
-          address: crmCustomer.address,
-          city: null,
-          region: crmCustomer.region,
-          comuna: null,
-          type: CustomerType.individual,
-          notes: null,
-          isActive: crmCustomer.isActive,
-          createdAt: crmCustomer.createdAt,
-          updatedAt: crmCustomer.updatedAt,
-        );
-      }).toList(growable: false);
-      _isLoadingCustomers = false;
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final posService = context.read<POSService>();
       final paymentMethodService = context.read<PaymentMethodService>();
@@ -1515,7 +1488,6 @@ class _CashierPanelState extends State<_CashierPanel> {
         _selectedCustomer = posService.selectedCustomer;
       });
     });
-    unawaited(_loadCustomers());
   }
 
   @override
@@ -1525,46 +1497,6 @@ class _CashierPanelState extends State<_CashierPanel> {
     _adHocPriceController.dispose();
     _adHocQuantityController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadCustomers() async {
-    try {
-      final customerService =
-          Provider.of<CustomerService>(context, listen: false);
-      final crmCustomers = await customerService.getCustomersForList();
-      final customers = crmCustomers.map((crmCustomer) {
-        final fallbackId = crmCustomer.id?.toString() ??
-            (crmCustomer.rut.isNotEmpty ? crmCustomer.rut : crmCustomer.name);
-        return Customer(
-          id: fallbackId,
-          name: crmCustomer.name,
-          email: crmCustomer.email,
-          phone: crmCustomer.phone,
-          rut: crmCustomer.rut,
-          address: crmCustomer.address,
-          city: null,
-          region: crmCustomer.region,
-          comuna: null,
-          type: CustomerType.individual,
-          notes: null,
-          isActive: crmCustomer.isActive,
-          createdAt: crmCustomer.createdAt,
-          updatedAt: crmCustomer.updatedAt,
-        );
-      }).toList();
-      if (mounted) {
-        setState(() {
-          _customers = customers;
-          _isLoadingCustomers = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoadingCustomers = false;
-        });
-      }
-    }
   }
 
   void _toggleAdHocForm() {
@@ -2521,21 +2453,17 @@ class _CashierPanelState extends State<_CashierPanel> {
                 ],
               ),
               const SizedBox(height: 8),
-              if (_isLoadingCustomers)
-                const SizedBox(height: 36, child: LinearProgressIndicator())
-              else
-                _CustomerSearchField(
-                  key: ValueKey(_selectedCustomer?.id ?? 'none'),
-                  value: _selectedCustomer,
-                  customers: _customers,
-                  onChanged: (customer) async {
-                    setState(() => _selectedCustomer = customer);
-                    context.read<POSService>().setCustomer(customer);
-                    if (customer != null) {
-                      await _checkPendingInvoices(customer);
-                    }
-                  },
-                ),
+              _CustomerSearchField(
+                key: ValueKey(_selectedCustomer?.id ?? 'none'),
+                value: _selectedCustomer,
+                onChanged: (customer) async {
+                  setState(() => _selectedCustomer = customer);
+                  context.read<POSService>().setCustomer(customer);
+                  if (customer != null) {
+                    await _checkPendingInvoices(customer);
+                  }
+                },
+              ),
             ],
           ),
         ),
@@ -3758,13 +3686,11 @@ class _POSHeaderBar extends StatelessWidget {
 
 class _CustomerSearchField extends StatefulWidget {
   final Customer? value;
-  final List<Customer> customers;
   final Future<void> Function(Customer?) onChanged;
 
   const _CustomerSearchField({
     super.key,
     required this.value,
-    required this.customers,
     required this.onChanged,
   });
 
@@ -3808,13 +3734,45 @@ class _CustomerSearchFieldState extends State<_CustomerSearchField> {
       textEditingController: _textController,
       focusNode: _focusNode,
       displayStringForOption: _labelFor,
-      optionsBuilder: (textEditingValue) {
-        final query = RowSearch(textEditingValue.text);
-        final active = widget.customers.where((c) => c.isActive);
-        if (query.isEmpty) return active.take(50);
-        return active
-            .where((c) => query.matches([c.name, c.rut, c.email, c.phone]))
-            .take(50);
+      optionsBuilder: (value) async {
+        final text = value.text;
+        if (widget.value != null && text == _labelFor(widget.value!)) {
+          return const <Customer>[];
+        }
+        if (text.isNotEmpty) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        if (!context.mounted ||
+            text != _textController.text ||
+            !_focusNode.hasFocus) {
+          return const <Customer>[];
+        }
+        try {
+          final results = await context
+              .read<CustomerService>()
+              .searchCustomers(text, activeOnly: true);
+          return results.where((c) => c.id != null).map((c) => Customer(
+                id: c.id!,
+                name: c.name,
+                email: c.email,
+                phone: c.phone,
+                rut: c.rut,
+                address: c.address,
+                region: c.region,
+                type: CustomerType.individual,
+                isActive: c.isActive,
+                createdAt: c.createdAt,
+                updatedAt: c.updatedAt,
+              ));
+        } catch (_) {
+          if (context.mounted && text == _textController.text) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text('No se pudieron buscar los clientes.')),
+            );
+          }
+          return const <Customer>[];
+        }
       },
       fieldViewBuilder:
           (context, textEditingController, focusNode, onFieldSubmitted) {

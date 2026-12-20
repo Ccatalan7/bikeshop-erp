@@ -5,6 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/services/authority_scoped_cache.dart';
+import '../../../shared/services/database_service.dart';
+import '../../../shared/services/list_pager.dart';
+import '../../../shared/services/list_reader.dart';
+import '../../../shared/services/tenant_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
@@ -15,12 +20,10 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bike_directory_entries.dart';
-import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/widgets/bike_module_style.dart';
 import '../../bikeshop/widgets/bike_silhouette.dart';
 import '../../sales/services/sales_service.dart';
-import '../../sales/models/sales_models.dart';
-import '../models/crm_models.dart';
+import '../services/customer_directory_page.dart';
 import '../services/customer_directory.dart';
 import '../services/customer_service.dart';
 
@@ -44,106 +47,126 @@ class CustomerListPage extends StatefulWidget {
 }
 
 class _CustomerListPageState extends State<CustomerListPage> {
-  static const int _pageSize = 50;
+  static const int _pageSize = CustomerDirectoryQuery.size;
 
-  final TextEditingController _searchController = TextEditingController();
-
-  List<CustomerDirectoryEntry> _rows = const [];
-  bool _loading = true;
+  final _searchController = TextEditingController();
+  final _scroll = ScrollController();
+  late final _reader = CustomerDirectoryReader(
+    ListReader(context.read<DatabaseService>(), context.read<TenantService>()),
+  );
+  late final _pager = ListPager<CustomerDirectoryQuery, CustomerDirectoryPage,
+      CustomerDirectoryEntry>(
+    pageSize: _pageSize,
+    fetch: (query, page) => _reader.fetch(query, page, visible: _isVisible),
+    changed: _received,
+    failed: _failed,
+    idle: _idle,
+  );
+  late final _refresh = ListRefresh(pager: _pager, refresh: _load);
+  StreamSubscription<String>? _subscription;
+  Listenable? _localChanges;
   String? _error;
-
-  /// Las facturas no se pudieron leer: lo pagado y lo que se debe no se
-  /// muestran como cero.
-  bool _invoicesFailed = false;
-
-  /// Lo que se debe en facturas sin cliente (3 el 2026-10-03): no es de
-  /// ninguna fila, pero sí del total por cobrar.
-  List<Invoice> _unassignedOwed = const [];
-  int _generation = 0;
-
-  CustomerListView _view = CustomerListView.active;
-  String _query = '';
+  // Keep the rows, headings and totals of the same response together until
+  // the new filter succeeds. A failed request can be retried on page one.
+  CustomerListView _requestedView = CustomerListView.active;
+  String _typed = '';
+  bool _resetOnReceive = false;
+  CustomerListView get _view => _pager.shown?.view ?? _requestedView;
+  String get _query => _pager.shown?.search ?? _typed;
   int _visible = _pageSize;
 
+  CustomerDirectoryPage? get _page => _pager.current;
+  bool get _invoicesFailed => _page?.invoicesFailed ?? false;
   DateTime get _today => DateTime.now();
 
   @override
-  void initState() {
-    super.initState();
-    // Después del primer frame: leer facturas avisa a SalesService, y avisar
-    // mientras se construye la página es un error de Flutter.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _load();
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = Visibility.of(context) && TickerMode.of(context);
+    if (visible && _subscription == null) {
+      _subscription = _reader.watch().listen((_) => _refresh.notice());
+      _localChanges = Listenable.merge([
+        context.read<CustomerService>().customerRevision,
+        context.read<SalesService>().invoiceRevision,
+      ])
+        ..addListener(_localChange);
+    }
+    _refresh.setVisible(visible);
   }
+
+  void _localChange() {
+    _reader.invalidate();
+    _refresh.local();
+  }
+
+  bool _isVisible() => mounted && _refresh.visible;
+  void _idle() => _refresh.idle();
 
   @override
   void dispose() {
+    _localChanges?.removeListener(_localChange);
+    _subscription?.cancel();
+    _refresh.dispose();
+    _pager.dispose();
     _searchController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _load({bool forceRefresh = false}) async {
-    final generation = ++_generation;
-    final customers = context.read<CustomerService>();
-    final bikeshop = context.read<BikeshopService>();
-    final sales = context.read<SalesService>();
+  void _received() {
+    if (_resetOnReceive) {
+      _resetOnReceive = false;
+      _visible = _pageSize;
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    }
     setState(() {
       _error = null;
-      if (_rows.isEmpty) _loading = true;
     });
-    try {
-      final results = await Future.wait<Object?>([
-        customers.getCustomersForList(forceRefresh: forceRefresh),
-        bikeshop.getBikes(forceRefresh: forceRefresh),
-        bikeshop.getJobs(forceRefresh: forceRefresh),
-        bikeshop.getAllJobBikes(
-          forceRefresh: forceRefresh,
-          rethrowErrors: true,
-        ),
-        sales.loadInvoices(forceRefresh: forceRefresh),
-      ]);
-      if (!mounted || generation != _generation) return;
-      final invoicesFailed = sales.invoiceError != null;
-      final customerList = results[0] as List<Customer>;
-      final customerIds = {
-        for (final customer in customerList)
-          if (customer.id != null) customer.id!,
-      };
+  }
+
+  void _failed(Object error) {
+    if (error is AuthorityScopeChangedException) {
       setState(() {
-        _unassignedOwed = invoicesFailed
-            ? const []
-            : [
-                for (final invoice in sales.cachedInvoices)
-                  if (invoiceIsOwed(invoice) &&
-                      !customerIds.contains(invoice.customerId))
-                    invoice,
-              ];
-        _rows = buildCustomerDirectory(
-          customers: customerList,
-          bikes: results[1] as List<Bike>,
-          jobs: results[2] as List<MechanicJob>,
-          jobBikesByJobId: results[3] as Map<String, List<MechanicJobBike>>,
-          invoices: invoicesFailed ? const [] : sales.cachedInvoices,
-        );
-        _invoicesFailed = invoicesFailed;
-        _loading = false;
+        _pager.clear();
+        _error = null;
       });
-    } catch (error) {
-      debugPrint('Customer list load failed: $error');
-      if (!mounted || generation != _generation) return;
-      setState(() {
-        _error = 'No pudimos actualizar los clientes.';
-        _loading = false;
-      });
+      return;
     }
+    if (!_refresh.visible) {
+      _refresh.notice();
+      return;
+    }
+    setState(() {
+      _error = 'No pudimos actualizar los clientes.';
+    });
+  }
+
+  Future<void> _load(
+      {bool forceRefresh = false, Duration delay = Duration.zero}) {
+    if (forceRefresh) _reader.invalidate();
+    if (!_refresh.visible) {
+      _refresh.local();
+      return Future.value();
+    }
+    return _pager.request(
+        CustomerDirectoryQuery(view: _requestedView, search: _typed),
+        _resetOnReceive ? 1 : _pager.target,
+        delay: delay);
+  }
+
+  void _resetFilter({bool typing = false}) {
+    setState(() {
+      _resetOnReceive = true;
+      _error = null;
+    });
+    unawaited(_load(
+        delay: typing ? const Duration(milliseconds: 250) : Duration.zero));
   }
 
   void _setQuery(String value) {
-    setState(() {
-      _query = value.trim();
-      _visible = _pageSize;
-    });
+    if (_typed == value.trim()) return;
+    _typed = value.trim();
+    _resetFilter(typing: _typed.isNotEmpty);
   }
 
   void _clearQuery() {
@@ -152,70 +175,31 @@ class _CustomerListPageState extends State<CustomerListPage> {
   }
 
   void _setView(CustomerListView view) {
-    setState(() {
-      _view = view;
-      _visible = _pageSize;
-    });
+    if (view == _requestedView && _error == null) return;
+    _requestedView = view;
+    _resetFilter();
   }
 
   void _openCustomer(CustomerDirectoryEntry row) {
     final id = row.customer.id;
-    if (id == null || id.isEmpty) return;
-    context.push('/clientes/$id').then((_) {
-      if (mounted) _load();
-    });
+    if (id != null && id.isNotEmpty) context.push('/clientes/$id');
   }
 
-  void _openInvoices() {
-    context.push('/sales/invoices').then((_) {
-      if (mounted) _load(forceRefresh: true);
-    });
-  }
+  void _openInvoices() => context.push('/sales/invoices');
+  void _newCustomer() => context.push('/clientes/nuevo');
 
-  void _newCustomer() {
-    context.push('/clientes/nuevo').then((_) {
-      if (mounted) _load(forceRefresh: true);
-    });
-  }
-
-  // ── Lo que se cuenta ─────────────────────────────────────────────────────
-
-  int get _activeCount => _rows.where((row) => row.hasActivity).length;
-  int get _workshopCount => _rows.where((row) => row.inWorkshop).length;
-  List<CustomerDirectoryEntry> get _owedRows =>
-      _rows.where((row) => row.owedInvoices.isNotEmpty).toList();
-
-  int _countOf(CustomerListView view) => switch (view) {
-        CustomerListView.active => _activeCount,
-        CustomerListView.workshop => _workshopCount,
-        CustomerListView.owed => _owedRows.length,
-        CustomerListView.all => _rows.length,
+  int? _countOf(CustomerListView view) => switch (view) {
+        CustomerListView.active => _page?.activeCount,
+        CustomerListView.workshop => _page?.workshopCount,
+        CustomerListView.owed => _page?.owedCount,
+        CustomerListView.all => _page?.allCount,
       };
 
-  /// Las filas de la vista, o lo que coincide con la búsqueda dentro de ella
-  /// y cuántas más coinciden fuera.
-  ({List<CustomerDirectoryEntry> rows, int elsewhere}) _shown() {
-    final base = customerDirectoryView(_rows, _view);
-    if (_query.isEmpty) return (rows: base, elsewhere: 0);
-    List<CustomerDirectoryEntry> search(Iterable<CustomerDirectoryEntry> rows) {
-      final scored = [
-        for (final row in rows)
-          (row: row, score: customerDirectorySearchScore(row, _query)),
-      ].where((entry) => entry.score > 0).toList()
-        ..sort((a, b) => b.score.compareTo(a.score));
-      return [for (final entry in scored) entry.row];
-    }
-
-    final found = search(base);
-    final everywhere =
-        _view == CustomerListView.all ? found.length : search(_rows).length;
-    return (rows: found, elsewhere: everywhere - found.length);
-  }
-
   String get _summary {
-    if (_loading && _rows.isEmpty) return 'Cargando…';
-    return '${_count.format(_rows.length)} registrados · '
-        '${_count.format(_activeCount)} con actividad';
+    final page = _page;
+    if (page == null) return _error == null ? 'Cargando…' : 'Sin actualizar';
+    return '${_count.format(page.allCount)} registrados · '
+        '${_count.format(page.activeCount)} con actividad';
   }
 
   String _ago(DateTime date) {
@@ -268,9 +252,7 @@ class _CustomerListPageState extends State<CustomerListPage> {
 
   Widget _buildWide(BuildContext context) {
     final theme = Theme.of(context);
-    final owedRows = _owedRows;
-    final owedTotal = owedRows.fold(0.0, (sum, row) => sum + row.owed) +
-        _unassignedOwed.fold(0.0, (sum, invoice) => sum + invoice.balance);
+    final page = _page;
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 20),
       child: Column(
@@ -299,7 +281,7 @@ class _CustomerListPageState extends State<CustomerListPage> {
                 ),
               ),
               _CountTile(
-                count: _workshopCount,
+                count: page?.workshopCount,
                 title: 'En el taller',
                 detail: 'con trabajo abierto',
                 selected: _view == CustomerListView.workshop,
@@ -307,10 +289,12 @@ class _CustomerListPageState extends State<CustomerListPage> {
               ),
               const SizedBox(width: 12),
               _CountTile(
-                count: _invoicesFailed ? null : owedRows.length,
+                count: _invoicesFailed ? null : page?.owedCount,
                 title: 'Por cobrar',
-                detail: _invoicesFailed ? 'sin leer' : jobStepMoney(owedTotal),
-                warn: !_invoicesFailed && owedRows.isNotEmpty,
+                detail: _invoicesFailed || page == null
+                    ? 'sin leer'
+                    : jobStepMoney(page.owedTotal),
+                warn: !_invoicesFailed && (page?.owedCount ?? 0) > 0,
                 selected: _view == CustomerListView.owed,
                 onTap: () => _setView(CustomerListView.owed),
               ),
@@ -364,7 +348,7 @@ class _CustomerListPageState extends State<CustomerListPage> {
         fillColor: theme.colorScheme.surface,
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        suffixIcon: _query.isEmpty
+        suffixIcon: _typed.isEmpty
             ? null
             : IconButton(
                 tooltip: 'Limpiar búsqueda',
@@ -377,9 +361,11 @@ class _CustomerListPageState extends State<CustomerListPage> {
 
   Widget _buildViewSelector({required bool short}) {
     String label(CustomerListView view) {
-      final count = view == CustomerListView.owed && _invoicesFailed
-          ? '—'
-          : _count.format(_countOf(view));
+      final number = _countOf(view);
+      final count =
+          number == null || (view == CustomerListView.owed && _invoicesFailed)
+              ? '—'
+              : _count.format(number);
       final name = switch (view) {
         CustomerListView.active => short ? 'Activos' : 'Con actividad',
         CustomerListView.workshop => short ? 'Taller' : 'En el taller',
@@ -404,7 +390,7 @@ class _CustomerListPageState extends State<CustomerListPage> {
   Widget _buildErrorBanner(BuildContext context) {
     final roles = VinabikeThemeRoles.of(context);
     final message = _error != null
-        ? (_rows.isEmpty
+        ? (_page == null
             ? _error!
             : '${_error!} Lo que ves puede estar desactualizado.')
         : 'No pudimos leer las facturas: lo pagado y lo que se debe no se '
@@ -443,47 +429,15 @@ class _CustomerListPageState extends State<CustomerListPage> {
 
   Widget _buildWideList(BuildContext context) {
     final theme = Theme.of(context);
-    if (_loading && _rows.isEmpty) {
-      return const Center(child: BrandedLoading());
+    final page = _page;
+    if (page == null) {
+      return _error == null && _refresh.visible
+          ? const Center(child: BrandedLoading())
+          : const SizedBox.shrink();
     }
     final owedView = _view == CustomerListView.owed;
-    final shown = _shown();
-    final rows = shown.rows;
-    final children = <Widget>[];
-    final unassigned =
-        owedView && _query.isEmpty ? _unassignedOwed : const <Invoice>[];
-    if (rows.isEmpty && unassigned.isEmpty) {
-      children.add(_buildEmpty(context, elsewhere: shown.elsewhere));
-    } else {
-      for (final row in rows.take(_visible)) {
-        children.add(owedView
-            ? _OwedWideRow(
-                row: row,
-                today: _today,
-                ago: _ago,
-                onOpen: () => _openCustomer(row),
-              )
-            : _ActivityWideRow(
-                row: row,
-                today: _today,
-                ago: _ago,
-                invoicesKnown: !_invoicesFailed,
-                onOpen: () => _openCustomer(row),
-              ));
-      }
-      if (unassigned.isNotEmpty) {
-        children.add(_UnassignedOwedRow(
-          invoices: unassigned,
-          today: _today,
-          ago: _ago,
-          compact: false,
-          onOpen: _openInvoices,
-        ));
-      }
-      children.add(_buildFooter(context,
-          shown: rows.length, elsewhere: shown.elsewhere));
-    }
-
+    final unassigned = owedView && _query.isEmpty && page.unassignedCount > 0;
+    final visible = _visible.clamp(0, page.total);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -496,12 +450,31 @@ class _CustomerListPageState extends State<CustomerListPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (owedView && _query.isEmpty && !_invoicesFailed)
-              _OwedSummary(
-                  rows: _owedRows, unassigned: _unassignedOwed, today: _today),
-            if (rows.isNotEmpty || unassigned.isNotEmpty)
+              _OwedSummary(page: page, today: _today),
+            if (visible > 0 || unassigned)
               owedView ? const _OwedHeaderRow() : const _ActivityHeaderRow(),
             Expanded(
-              child: ListView(padding: EdgeInsets.zero, children: children),
+              child: ListView.builder(
+                controller: _scroll,
+                padding: EdgeInsets.zero,
+                itemCount: visible + (unassigned ? 1 : 0) + 1,
+                itemBuilder: (context, index) {
+                  if (visible == 0 && !unassigned) {
+                    return _buildEmpty(context, elsewhere: page.elsewhere);
+                  }
+                  if (index < visible) return _row(index, compact: false);
+                  if (index == visible && unassigned) {
+                    return _UnassignedOwedRow(
+                        page: page,
+                        today: _today,
+                        ago: _ago,
+                        compact: false,
+                        onOpen: _openInvoices);
+                  }
+                  return _buildFooter(context,
+                      shown: page.total, elsewhere: page.elsewhere);
+                },
+              ),
             ),
           ],
         ),
@@ -529,8 +502,8 @@ class _CustomerListPageState extends State<CustomerListPage> {
           : '${_count.format(visible)} de ${_count.format(shown)} que coinciden',
       if (_query.isEmpty &&
           _view == CustomerListView.active &&
-          _rows.length > _activeCount)
-        'Los ${_count.format(_rows.length - _activeCount)} sin bicis, '
+          _page!.allCount > _page!.activeCount)
+        'Los ${_count.format(_page!.allCount - _page!.activeCount)} sin bicis, '
             'trabajos ni facturas están en «Todos».',
     ];
     return Container(
@@ -619,99 +592,123 @@ class _CustomerListPageState extends State<CustomerListPage> {
     );
   }
 
-  // ── Teléfono ─────────────────────────────────────────────────────────────
+  Widget _row(int index, {required bool compact}) {
+    if (_refresh.visible && !_resetOnReceive) _pager.visit(index);
+    final row = _pager.row(index);
+    if (row == null) return SizedBox(height: compact ? 64 : 66);
+    final owed = _view == CustomerListView.owed;
+    if (compact) {
+      return _CompactRow(
+          row: row,
+          owedView: owed,
+          divider: index > 0,
+          today: _today,
+          ago: _ago,
+          onOpen: () => _openCustomer(row));
+    }
+    return owed
+        ? _OwedWideRow(
+            row: row,
+            today: _today,
+            ago: _ago,
+            onOpen: () => _openCustomer(row))
+        : _ActivityWideRow(
+            row: row,
+            today: _today,
+            ago: _ago,
+            invoicesKnown: !_invoicesFailed,
+            onOpen: () => _openCustomer(row));
+  }
 
   Widget _buildCompact(BuildContext context) {
     final theme = Theme.of(context);
-    if (_loading && _rows.isEmpty) {
-      return const Center(child: BrandedLoading());
+    final page = _page;
+    if (page == null && _error == null) {
+      return _refresh.visible
+          ? const Center(child: BrandedLoading())
+          : const SizedBox.shrink();
     }
-    final owedView = _view == CustomerListView.owed;
-    final shown = _shown();
-    final rows = shown.rows;
-    final visible = rows.take(_visible).toList();
-    final unassigned =
-        owedView && _query.isEmpty ? _unassignedOwed : const <Invoice>[];
+    final owedView =
+        _view == CustomerListView.owed && _query.isEmpty && !_invoicesFailed;
+    final visible = _visible.clamp(0, page?.total ?? 0);
+    final unassigned = owedView && (page?.unassignedCount ?? 0) > 0;
     return RefreshIndicator(
       onRefresh: () => _load(forceRefresh: true),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        children: [
-          _buildViewSelector(short: true),
-          if (_error != null || _invoicesFailed) ...[
-            const SizedBox(height: 12),
-            _buildErrorBanner(context),
-          ],
-          if (owedView &&
-              _query.isEmpty &&
-              !_invoicesFailed &&
-              (rows.isNotEmpty || unassigned.isNotEmpty))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 14, 4, 2),
-              child: _OwedSummaryText(
-                  rows: _owedRows, unassigned: _unassignedOwed, today: _today),
-            ),
-          const SizedBox(height: 12),
-          if (rows.isEmpty && unassigned.isEmpty)
-            _buildEmpty(context, elsewhere: shown.elsewhere)
-          else
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: theme.colorScheme.outlineVariant),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(13),
+      child: CustomScrollView(
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              sliver: SliverToBoxAdapter(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var index = 0; index < visible.length; index++)
-                      _CompactRow(
-                        row: visible[index],
-                        owedView: owedView,
-                        divider: index > 0,
-                        today: _today,
-                        ago: _ago,
-                        onOpen: () => _openCustomer(visible[index]),
-                      ),
-                    if (unassigned.isNotEmpty)
-                      _UnassignedOwedRow(
-                        invoices: unassigned,
-                        today: _today,
-                        ago: _ago,
-                        compact: true,
-                        onOpen: _openInvoices,
-                      ),
-                    if (_visible < rows.length || shown.elsewhere > 0)
-                      Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_visible < rows.length)
-                              VbButton(
-                                label: 'Ver más',
-                                variant: VbButtonVariant.secondary,
-                                expand: true,
-                                onPressed: () =>
-                                    setState(() => _visible += _pageSize),
-                              ),
-                            if (shown.elsewhere > 0)
-                              VbButton(
-                                label:
-                                    '${_count.format(shown.elsewhere)} más en «Todos»',
-                                variant: VbButtonVariant.text,
-                                expand: true,
-                                onPressed: () => _setView(CustomerListView.all),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildViewSelector(short: true),
+                      if (_error != null || _invoicesFailed) ...[
+                        const SizedBox(height: 12),
+                        _buildErrorBanner(context),
+                      ],
+                      if (page != null &&
+                          owedView &&
+                          (visible > 0 || unassigned))
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 14, 4, 2),
+                            child: _OwedSummaryText(page: page, today: _today)),
+                    ]),
+              )),
+          if (page != null)
+            if (visible == 0 && !unassigned)
+              SliverToBoxAdapter(
+                  child: _buildEmpty(context, elsewhere: page.elsewhere))
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                sliver: DecoratedSliver(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                  ),
+                  sliver: SliverList.builder(
+                      itemCount: visible + (unassigned ? 1 : 0) + 1,
+                      itemBuilder: (context, index) {
+                        if (index < visible) return _row(index, compact: true);
+                        if (index == visible && unassigned) {
+                          return _UnassignedOwedRow(
+                              page: page,
+                              today: _today,
+                              ago: _ago,
+                              compact: true,
+                              onOpen: _openInvoices);
+                        }
+                        if (_visible >= page.total && page.elsewhere == 0) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (_visible < page.total)
+                                    VbButton(
+                                        label: 'Ver más',
+                                        variant: VbButtonVariant.secondary,
+                                        expand: true,
+                                        onPressed: () => setState(
+                                            () => _visible += _pageSize)),
+                                  if (page.elsewhere > 0)
+                                    VbButton(
+                                        label:
+                                            '${_count.format(page.elsewhere)} más en «Todos»',
+                                        variant: VbButtonVariant.text,
+                                        expand: true,
+                                        onPressed: () =>
+                                            _setView(CustomerListView.all)),
+                                ]));
+                      }),
                 ),
               ),
-            ),
         ],
       ),
     );
@@ -1186,49 +1183,38 @@ class _BikeName extends StatelessWidget {
 
 // ── Por cobrar ─────────────────────────────────────────────────────────────
 
-/// «$436.550 en 19 facturas de 11 clientes · la más antigua, hace 224 días».
 ({String total, String detail}) _owedSummary(
-  List<CustomerDirectoryEntry> rows,
-  List<Invoice> unassigned,
-  DateTime today,
-) {
-  final assigned = rows.expand((row) => row.owedInvoices).toList();
-  final invoices = [...assigned, ...unassigned];
-  final total = invoices.fold(0.0, (sum, invoice) => sum + invoice.balance);
-  final oldest = invoices.isEmpty
-      ? null
-      : invoices.map((invoice) => invoice.date).reduce(
-            (a, b) => a.isBefore(b) ? a : b,
-          );
-  final facturas =
-      invoices.length == 1 ? '1 factura' : '${invoices.length} facturas';
-  final clientes = rows.length == 1 ? '1 cliente' : '${rows.length} clientes';
+    CustomerDirectoryPage page, DateTime today) {
+  final oldest = page.oldestOwed;
+  final facturas = page.owedInvoiceCount == 1
+      ? '1 factura'
+      : '${page.owedInvoiceCount} facturas';
+  final clientes =
+      page.owedCount == 1 ? '1 cliente' : '${page.owedCount} clientes';
   final age = oldest == null
       ? ''
       : ' · la más antigua, hace ${calendarDaysBetween(oldest, today)} días';
-  final detail = unassigned.isEmpty
+  final detail = page.unassignedCount == 0
       ? 'en $facturas de $clientes'
-      : 'en $facturas: ${assigned.length} de $clientes y '
-          '${unassigned.length} sin cliente';
-  return (total: jobStepMoney(total), detail: '$detail$age');
+      : 'en $facturas: ${page.owedInvoiceCount - page.unassignedCount} de $clientes y '
+          '${page.unassignedCount} sin cliente';
+  return (total: jobStepMoney(page.owedTotal), detail: '$detail$age');
 }
 
 class _OwedSummary extends StatelessWidget {
   const _OwedSummary({
-    required this.rows,
-    required this.unassigned,
+    required this.page,
     required this.today,
   });
 
-  final List<CustomerDirectoryEntry> rows;
-  final List<Invoice> unassigned;
+  final CustomerDirectoryPage page;
   final DateTime today;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
-    final summary = _owedSummary(rows, unassigned, today);
+    final summary = _owedSummary(page, today);
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 14),
       decoration: BoxDecoration(
@@ -1259,20 +1245,18 @@ class _OwedSummary extends StatelessWidget {
 
 class _OwedSummaryText extends StatelessWidget {
   const _OwedSummaryText({
-    required this.rows,
-    required this.unassigned,
+    required this.page,
     required this.today,
   });
 
-  final List<CustomerDirectoryEntry> rows;
-  final List<Invoice> unassigned;
+  final CustomerDirectoryPage page;
   final DateTime today;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
-    final summary = _owedSummary(rows, unassigned, today);
+    final summary = _owedSummary(page, today);
     return Text.rich(
       TextSpan(children: [
         TextSpan(
@@ -1629,14 +1613,14 @@ class _CompactRow extends StatelessWidget {
 /// facturas, para asignarlas o cobrarlas allá.
 class _UnassignedOwedRow extends StatelessWidget {
   const _UnassignedOwedRow({
-    required this.invoices,
+    required this.page,
     required this.today,
     required this.ago,
     required this.compact,
     required this.onOpen,
   });
 
-  final List<Invoice> invoices;
+  final CustomerDirectoryPage page;
   final DateTime today;
   final String Function(DateTime) ago;
   final bool compact;
@@ -1646,15 +1630,12 @@ class _UnassignedOwedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
-    final total = invoices.fold(0.0, (sum, invoice) => sum + invoice.balance);
-    final oldest = invoices
-        .map((invoice) => invoice.date)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
-    final numbers =
-        invoices.map((invoice) => invoice.invoiceNumber).join(' · ');
-    final title = invoices.length == 1
+    final total = page.unassignedTotal;
+    final oldest = page.unassignedOldest!;
+    final numbers = page.unassignedNumbers;
+    final title = page.unassignedCount == 1
         ? '1 factura sin cliente'
-        : '${invoices.length} facturas sin cliente';
+        : '${page.unassignedCount} facturas sin cliente';
     final icon = ExcludeSemantics(
       child: Container(
         width: 40,

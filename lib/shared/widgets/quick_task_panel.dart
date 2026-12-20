@@ -704,6 +704,7 @@ class _TaskComposerSurfaceState extends State<TaskComposerSurface> {
   Object? _workshopJobsError;
   List<TaskContextTarget> _contextTargets = const [];
   bool _contextTargetsLoading = false;
+  int _targetRequest = 0;
   Object? _contextTargetsError;
   List<TaskJobWorkItem> _jobItems = const [];
   bool _jobItemsLoading = false;
@@ -787,6 +788,7 @@ class _TaskComposerSurfaceState extends State<TaskComposerSurface> {
     TaskContextKind kind, {
     bool preserveSelection = false,
   }) async {
+    final request = ++_targetRequest;
     if (kind == TaskContextKind.none || kind == TaskContextKind.workshopJob) {
       return;
     }
@@ -796,8 +798,11 @@ class _TaskComposerSurfaceState extends State<TaskComposerSurface> {
       _contextTargets = const [];
     });
     try {
-      final targets = await widget.taskService.fetchLinkTargets(kind);
-      if (!mounted || _draft.contextKind != kind) return;
+      final targets = await widget.taskService.fetchLinkTargets(kind,
+          selectedId: preserveSelection ? _draft.contextTarget?.id : null);
+      if (!mounted || request != _targetRequest || _draft.contextKind != kind) {
+        return;
+      }
       _mutate(() {
         _contextTargets = targets;
         _contextTargetsLoading = false;
@@ -810,7 +815,9 @@ class _TaskComposerSurfaceState extends State<TaskComposerSurface> {
         }
       });
     } catch (error) {
-      if (!mounted || _draft.contextKind != kind) return;
+      if (!mounted || request != _targetRequest || _draft.contextKind != kind) {
+        return;
+      }
       setState(() {
         _contextTargetsLoading = false;
         _contextTargetsError = error;
@@ -1347,27 +1354,41 @@ class _TaskComposerSurfaceState extends State<TaskComposerSurface> {
             ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
       );
     }
-    return VbSearchableSelect<String>(
-      value: _draft.contextTarget?.id,
+    VbSearchableSelectOption<TaskContextTarget> option(
+            TaskContextTarget target) =>
+        VbSearchableSelectOption(
+          value: target,
+          label: target.label,
+          context: target.context,
+          searchText: target.searchText,
+        );
+    return VbSearchableSelect<TaskContextTarget>(
+      key: ValueKey(kind),
+      value: _draft.contextTarget,
       label: _contextSingular(kind),
       semanticLabel: _contextSingular(kind),
       sheetTitle: 'Seleccionar ${_contextSingular(kind).toLowerCase()}',
       placeholder: 'Selecciona ${_contextSingular(kind).toLowerCase()}',
       allowClear: true,
       clearLabel: 'Sin selección',
-      options: [
-        for (final target in _contextTargets)
-          VbSearchableSelectOption(
-            value: target.id,
-            label: target.label,
-            context: target.context,
-            searchText: target.searchText,
-          ),
-      ],
+      options: [for (final target in _contextTargets) option(target)],
+      search: kind.searchesDirectory
+          ? (text) async {
+              final hits =
+                  await widget.taskService.fetchLinkTargets(kind, query: text);
+              return hits.map(option).toList();
+            }
+          : null,
       onChanged: (value) => _mutate(() {
-        _draft.contextTarget = value == null
-            ? null
-            : _contextTargets.where((target) => target.id == value).firstOrNull;
+        _draft.contextTarget = value;
+        // Keep the label if the chosen result came from a later search.
+        if (value != null && kind.searchesDirectory) {
+          _contextTargets = [
+            value,
+            for (final t in _contextTargets)
+              if (t.id != value.id) t,
+          ];
+        }
       }),
     );
   }

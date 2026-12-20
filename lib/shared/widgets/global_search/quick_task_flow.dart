@@ -156,6 +156,7 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
 
   @override
   void dispose() {
+    _targetSearch?.cancel();
     _query.dispose();
     _queryFocus.dispose();
     _scroll.dispose();
@@ -205,6 +206,8 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
   // vínculo lanza otra, y la respuesta vieja no puede pisar a la nueva ni la
   // selección que se hizo mientras tanto.
   int _targetsRequest = 0;
+  Timer? _targetSearch;
+  String _targetText = '';
   int _jobItemsRequest = 0;
 
   Future<void> _loadTargets(TaskContextKind kind) async {
@@ -214,7 +217,8 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
       _targetsError = null;
     });
     try {
-      final targets = await _service.fetchLinkTargets(kind);
+      final targets = await _service.fetchLinkTargets(kind,
+          query: _targetText, selectedId: _target?.id);
       if (!mounted || request != _targetsRequest) return;
       setState(() => _targets = targets);
     } catch (error) {
@@ -249,6 +253,9 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
   // ── Navegación entre preguntas ───────────────────────────────────────────
 
   void _goTo(_Step step, {bool forward = true, String query = ''}) {
+    _targetSearch?.cancel();
+    _targetsRequest++;
+    _targetText = query;
     setState(() {
       _forward = forward;
       _step = step;
@@ -260,6 +267,7 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
       text: query,
       selection: TextSelection.collapsed(offset: query.length),
     );
+    if (step == _Step.contextTarget) unawaited(_loadTargets(_contextKind));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // El campo que se va se lleva el foco: si nadie lo pide, Esc y ⌘↵ ya no
@@ -359,7 +367,6 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
       _goTo(_Step.details);
       return;
     }
-    unawaited(_loadTargets(kind));
     _goTo(_Step.contextTarget);
   }
 
@@ -438,11 +445,18 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
   }
 
   void _onQueryChanged() {
-    if (_highlight != 0) {
-      setState(() => _highlight = 0);
-    } else {
-      setState(() {});
+    if (_step == _Step.contextTarget &&
+        _contextKind.searchesDirectory &&
+        _targetText != _query.text) {
+      _targetText = _query.text;
+      _targetsRequest++;
+      _targets = null;
+      _targetsError = null;
+      _targetSearch?.cancel();
+      _targetSearch = Timer(const Duration(milliseconds: 180),
+          () => unawaited(_loadTargets(_contextKind)));
     }
+    setState(() => _highlight = 0);
   }
 
   // ── Guardar ──────────────────────────────────────────────────────────────
@@ -905,8 +919,9 @@ class _QuickTaskFlowState extends State<QuickTaskFlow> {
         final targets = _targets;
         if (targets == null) return const [];
         return [
-          for (final target
-              in filterQuickTaskTargets(targets, _query.text).take(60))
+          for (final target in _contextKind.searchesDirectory
+              ? targets
+              : filterQuickTaskTargets(targets, _query.text).take(60))
             _Choice(
               key: 'target-${target.id}',
               title: target.label,

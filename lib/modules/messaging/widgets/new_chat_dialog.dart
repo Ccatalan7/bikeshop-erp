@@ -9,6 +9,7 @@ import '../../../shared/services/erp_employee_directory_service.dart';
 import '../../../shared/services/erp_chat_principal_directory_service.dart';
 import '../../crm/models/crm_models.dart';
 import '../../crm/services/customer_service.dart';
+import '../../crm/widgets/customer_picker.dart';
 import '../providers/chat_provider.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../sales/services/sales_service.dart';
@@ -36,7 +37,6 @@ class _NewChatDialogState extends State<NewChatDialog> {
 
   // Data State
   List<ChatCandidate> _internalCandidates = [];
-  List<ChatCandidate> _customerCandidates = [];
   bool _isLoading = true;
   bool _hasLoadError = false;
 
@@ -66,14 +66,12 @@ class _NewChatDialogState extends State<NewChatDialog> {
         _isLoading = true;
         _hasLoadError = false;
         _internalCandidates = const [];
-        _customerCandidates = const [];
         _selectedGroupUsers.clear();
       });
     }
 
     try {
       final currentUserId = Supabase.instance.client.auth.currentUser?.id;
-      final customerService = context.read<CustomerService>();
       final currentProfileService = context.read<CurrentUserProfileService>();
       final currentProfile = currentProfileService.profile;
       if (currentProfile == null ||
@@ -90,11 +88,9 @@ class _NewChatDialogState extends State<NewChatDialog> {
         _chatPrincipalDirectoryService.getEntries(
           authorityTenantId: currentProfile.tenantId,
         ),
-        customerService.getCustomersForList(),
       ]);
       final employees = results[0] as List<ErpEmployeeDirectoryEntry>;
       final principals = results[1] as List<ErpChatPrincipalDirectoryEntry>;
-      final customers = results[2] as List<Customer>;
 
       final candidates = <ChatCandidate>[];
       final representedUserIds = <String>{};
@@ -141,40 +137,10 @@ class _NewChatDialogState extends State<NewChatDialog> {
         );
       }
 
-      // Process Customers
-      final customerCandidates = customers.where((c) => c.id != null).map((c) {
-        final hasAuth = c.authUserId != null;
-        final phone = c.phone?.trim();
-        final hasPhone = phone != null && phone.isNotEmpty;
-        final canChat = c.isActive && (hasPhone || hasAuth);
-        return ChatCandidate(
-          id: c.id!,
-          authUserId: c.authUserId,
-          customerId: c.id,
-          phoneNumber: phone,
-          displayName: c.name,
-          subtitle: hasPhone
-              ? 'WhatsApp • $phone'
-              : hasAuth
-                  ? (c.email ?? 'Chat web')
-                  : 'Sin canal disponible',
-          initials: c.initials,
-          isActive: c.isActive,
-          canChat: canChat,
-          type: CandidateType.customer,
-          errorMessage: canChat
-              ? null
-              : c.isActive
-                  ? 'Sin teléfono ni cuenta App'
-                  : 'Cliente inactivo',
-        );
-      }).toList();
-
       if (!mounted) return;
 
       setState(() {
         _internalCandidates = candidates;
-        _customerCandidates = customerCandidates;
         _isLoading = false;
         _hasLoadError = false;
       });
@@ -184,7 +150,6 @@ class _NewChatDialogState extends State<NewChatDialog> {
           _isLoading = false;
           _hasLoadError = true;
           _internalCandidates = const [];
-          _customerCandidates = const [];
           _selectedGroupUsers.clear();
         });
         debugPrint(
@@ -213,9 +178,40 @@ class _NewChatDialogState extends State<NewChatDialog> {
     }
   }
 
-  void _createCustomerChat(String customerId) async {
-    // Find candidate for display name
-    final candidate = _customerCandidates.firstWhere((c) => c.id == customerId);
+  Widget _customerList(List<Customer> customers) {
+    final customerCandidates = customers.where((c) => c.id != null).map((c) {
+      final hasAuth = c.authUserId != null;
+      final phone = c.phone?.trim();
+      final hasPhone = phone != null && phone.isNotEmpty;
+      final canChat = c.isActive && (hasPhone || hasAuth);
+      return ChatCandidate(
+        id: c.id!,
+        authUserId: c.authUserId,
+        customerId: c.id,
+        phoneNumber: phone,
+        displayName: c.name,
+        subtitle: hasPhone
+            ? 'WhatsApp • $phone'
+            : hasAuth
+                ? (c.email ?? 'Chat web')
+                : 'Sin canal disponible',
+        initials: c.initials,
+        isActive: c.isActive,
+        canChat: canChat,
+        type: CandidateType.customer,
+        errorMessage: canChat
+            ? null
+            : c.isActive
+                ? 'Sin teléfono ni cuenta App'
+                : 'Cliente inactivo',
+      );
+    }).toList();
+
+    return _buildList(customerCandidates, _createCustomerChat,
+        type: CandidateType.customer);
+  }
+
+  void _createCustomerChat(ChatCandidate candidate) {
     final navigator = Navigator.of(context);
 
     // Show specialized dialog
@@ -317,10 +313,10 @@ class _NewChatDialogState extends State<NewChatDialog> {
                                   (c) => _createInternalChat(c.id)),
 
                               // Clientes Tab
-                              _buildList(
-                                _customerCandidates,
-                                (c) => _createCustomerChat(c.id),
-                                type: CandidateType.customer,
+                              CustomerMatches(
+                                service: context.read<CustomerService>(),
+                                term: _searchQuery,
+                                builder: _customerList,
                               ),
 
                               // Grupo Tab
@@ -380,9 +376,11 @@ class _NewChatDialogState extends State<NewChatDialog> {
   Widget _buildList(List<ChatCandidate> source, Function(ChatCandidate) onTap,
       {CandidateType? type}) {
     final query = RowSearch(_searchQuery);
-    final filtered = source.where((c) {
-      return query.matches([c.displayName, c.subtitle]);
-    }).toList();
+    final filtered = type == CandidateType.customer
+        ? source
+        : source.where((c) {
+            return query.matches([c.displayName, c.subtitle]);
+          }).toList();
 
     if (filtered.isEmpty) {
       return const Center(child: Text('No se encontraron resultados'));

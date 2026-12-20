@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ Future<List<String>> _pump(
   WidgetTester tester, {
   required Size size,
   required List<String> chosen,
+  VbOptionSearch<String>? search,
   List<VbSearchableSelectOption<String>> options = const [
     VbSearchableSelectOption(value: 'trek', label: 'Trek'),
     VbSearchableSelectOption(value: 'giant', label: 'Giant'),
@@ -33,7 +36,8 @@ Future<List<String>> _pump(
             value: null,
             options: options,
             onChanged: (value) => chosen.add(value ?? 'null'),
-            onCreate: created.add,
+            onCreate: search == null ? created.add : null,
+            search: search,
             sheetTitle: 'Marca',
             label: 'Marca',
           ),
@@ -62,6 +66,35 @@ void main() {
   });
 
   for (final width in [412.0, 1440.0]) {
+    testWidgets('a $width un resultado anterior no tapa la búsqueda nueva',
+        (tester) async {
+      final chosen = <String>[];
+      final first = Completer<List<VbSearchableSelectOption<String>>>();
+      await _pump(
+        tester,
+        size: Size(width, 900),
+        chosen: chosen,
+        search: (query) async {
+          if (query == 'ana') return first.future;
+          return const [
+            VbSearchableSelectOption(value: 'found', label: 'Órbita')
+          ];
+        },
+      );
+      await tester.tap(find.bySemanticsLabel('Marca').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'ana');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Trek'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'orbita');
+      await tester.pump(const Duration(milliseconds: 200));
+      first.complete(const []);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Órbita'));
+      await tester.pumpAndSettle();
+      expect(chosen, ['found']);
+    });
+
     testWidgets('selector a $width cruza campos y reconoce el nombre con tilde',
         (tester) async {
       await _pump(tester, size: Size(width, 900), chosen: [], options: const [

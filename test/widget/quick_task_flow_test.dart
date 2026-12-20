@@ -114,10 +114,22 @@ class _FakeTaskService extends ChangeNotifier implements TaskService {
             ]
           : const [];
 
+  final linkQueries = <String>[];
+
   @override
-  Future<List<TaskContextTarget>> fetchLinkTargets(
-          TaskContextKind kind) async =>
-      const [];
+  Future<List<TaskContextTarget>> fetchLinkTargets(TaskContextKind kind,
+      {String query = '', String? selectedId}) async {
+    linkQueries.add(query);
+    return [
+      if (query == 'fv9900')
+        const TaskContextTarget(
+          kind: TaskContextKind.salesInvoice,
+          id: 'invoice-remote',
+          label: '#FV-9900',
+          route: '/sales/invoices/invoice-remote',
+        ),
+    ];
+  }
 
   @override
   Future<TaskModel> createTrayTask({
@@ -150,6 +162,7 @@ class _FakeTaskService extends ChangeNotifier implements TaskService {
       'jobItemIds': jobItemIds,
       'jobItemNotes': jobItemNotes,
       'linkedCustomerId': linkedCustomerId,
+      'linkedSalesInvoiceId': linkedSalesInvoiceId,
     });
     return TaskModel(
       id: 'task-new',
@@ -207,6 +220,34 @@ Future<({_FakeTaskService service, List<String> calls})> _pump(
 }
 
 void main() {
+  testWidgets('una factura fuera de la primera página se busca al escribir',
+      (tester) async {
+    final harness = await _pump(tester);
+    await tester.tap(find.text('Para mí'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Otra cosa'));
+    await tester.pumpAndSettle();
+    expect(harness.service.linkQueries, isEmpty);
+    await tester.tap(find.text('Una venta'));
+    await tester.pumpAndSettle();
+    expect(harness.service.linkQueries, ['']);
+    final input = find.byKey(const ValueKey('quick-task-query'));
+    await tester.enterText(input, 'fv99');
+    await tester.enterText(input, 'fv9900');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(harness.service.linkQueries, ['', 'fv9900']);
+    await tester.tap(find.text('#FV-9900'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('quick-task-title')), 'Revisar');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('quick-task-create')));
+    await tester.pumpAndSettle();
+    expect(harness.service.created.single['linkedSalesInvoiceId'],
+        'invoice-remote');
+  });
+
   testWidgets('con teclado: Tomas, la Trek, hacer el trabajo, crear',
       (tester) async {
     final harness = await _pump(tester);

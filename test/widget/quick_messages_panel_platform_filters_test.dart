@@ -233,8 +233,10 @@ class _EmptyCustomerService extends CustomerService {
   _EmptyCustomerService() : super(DatabaseService(), TenantService());
 
   @override
-  Future<List<Customer>> getCustomersForList(
-      {bool forceRefresh = false}) async {
+  Future<List<Customer>> searchCustomers(String term,
+      {bool activeOnly = false, int limit = 50, int offset = 0}) async {
+    expect(activeOnly, isTrue);
+    expect(term, isNotEmpty);
     return const [];
   }
 }

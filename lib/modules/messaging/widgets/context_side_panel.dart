@@ -151,27 +151,23 @@ class _InvoicePanel extends StatelessWidget {
 
   const _InvoicePanel({required this.invoiceNumber});
 
-  Future<List<Invoice>> _fetchInvoice(BuildContext context) async {
-    final service = context.read<SalesService>();
-    if (service.invoices.isEmpty) {
-      await service.loadInvoices();
-    }
-    return service.searchInvoices(invoiceNumber);
-  }
-
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Invoice>>(
-      future: _fetchInvoice(context),
+    return FutureBuilder<Invoice?>(
+      future: context
+          .read<SalesService>()
+          .fetchInvoiceByNumber(invoiceNumber, allowShort: true),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final invoice = snapshot.data?.firstOrNull;
+        final invoice = snapshot.data;
 
         if (invoice == null) {
-          return _buildErrorState('Comprobante #$invoiceNumber no encontrado');
+          return _buildErrorState(snapshot.hasError
+              ? 'No se pudo consultar el comprobante'
+              : 'Comprobante #$invoiceNumber no encontrado');
         }
 
         final invoiceId = invoice.id;

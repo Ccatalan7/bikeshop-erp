@@ -11,6 +11,7 @@ import '../../crm/services/customer_service.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../providers/chat_provider.dart';
 import '../utils/conversation_channel_presentation.dart';
+import '../utils/conversation_search.dart';
 import '../utils/share_destinations.dart';
 import 'counterparty_avatar_image.dart';
 
@@ -57,81 +58,37 @@ void openShareConversation(
   toolbar.openChat(conversationId, supplier: destination.isSupplier);
 }
 
-/// Los clientes y proveedores de las fichas con un celular chileno, sólo del
-/// taller con sesión.
-///
-/// **El filtro de taller va acá a propósito.** La caché de
-/// `CustomerService.getCustomersForList` sobrevive un cambio de cuenta y su
-/// consulta confía sólo en RLS (2026-09-29): sin este filtro, otra cuenta
-/// que entrara en el mismo proceso podía ver los clientes de la anterior en
-/// el buscador.
-Future<List<ShareDirectoryContact>> loadShareDirectory(
-  BuildContext context,
+Future<List<ShareDirectoryContact>> _supplierDirectory(
+  PurchaseService? purchaseService,
+  String tenantId,
 ) async {
-  final customerService = _maybeRead<CustomerService>(context);
-  final purchaseService = _maybeRead<PurchaseService>(context);
-  if (customerService == null && purchaseService == null) return const [];
-  final tenantId = await TenantService().getTenantId();
-  if (tenantId == null || tenantId.isEmpty) return const [];
-  final results = await Future.wait<List<ShareDirectoryContact>>([
-    (() async {
-      if (customerService == null) return <ShareDirectoryContact>[];
-      var customers = await customerService.getCustomersForList();
-      if (customers.isEmpty ||
-          customers.any((customer) => customer.tenantId != tenantId)) {
-        // La caché puede ser de la cuenta anterior —con sus filas, o vacía—:
-        // se pide la de este taller.
-        customers = await customerService.getCustomersForList(
-          forceRefresh: true,
-        );
-      }
-      return [
-        for (final customer in customers)
-          if (customer.id != null &&
-              customer.tenantId == tenantId &&
-              customer.isActive &&
-              ShareDestinations.chileanMobile(customer.phone) != null)
-            ShareDirectoryContact(
-              isSupplier: false,
-              id: customer.id!,
-              name: customer.name,
-              phone: customer.phone!.trim(),
-              imageUrl: customer.imageUrl,
-              searchTerms: [customer.rut, customer.email ?? ''],
-            ),
-      ];
-    })(),
-    (() async {
-      if (purchaseService == null) return <ShareDirectoryContact>[];
-      final suppliers = await purchaseService.getSuppliers(activeOnly: true);
-      return [
-        for (final supplier in suppliers)
-          if (supplier.isActive && supplier.tenantId == tenantId)
-            if (supplierWhatsAppPhone(
-              phone: supplier.phone,
-              salesRepPhone: supplier.salesRepPhone,
-            )
-                case final phone?
-                when ShareDestinations.chileanMobile(phone) != null)
-              ShareDirectoryContact(
-                isSupplier: true,
-                id: supplier.id,
-                name: supplier.name,
-                phone: phone,
-                detail: _nonEmpty(supplier.salesRepName) ??
-                    _nonEmpty(supplier.contactPerson),
-                imageUrl: supplier.imageUrl,
-                searchTerms: [
-                  supplier.rut ?? '',
-                  supplier.legalName ?? '',
-                  supplier.tradeName ?? '',
-                  ...supplier.aliases,
-                ],
-              ),
-      ];
-    })(),
-  ]);
-  return [...results[0], ...results[1]];
+  if (purchaseService == null) return [];
+  final suppliers = await purchaseService.getSuppliers(activeOnly: true);
+  return [
+    for (final supplier in suppliers)
+      if (supplier.isActive && supplier.tenantId == tenantId)
+        if (supplierWhatsAppPhone(
+          phone: supplier.phone,
+          salesRepPhone: supplier.salesRepPhone,
+        )
+            case final phone?
+            when ShareDestinations.chileanMobile(phone) != null)
+          ShareDirectoryContact(
+            isSupplier: true,
+            id: supplier.id,
+            name: supplier.name,
+            phone: phone,
+            detail: _nonEmpty(supplier.salesRepName) ??
+                _nonEmpty(supplier.contactPerson),
+            imageUrl: supplier.imageUrl,
+            searchTerms: [
+              supplier.rut ?? '',
+              supplier.legalName ?? '',
+              supplier.tradeName ?? '',
+              ...supplier.aliases,
+            ],
+          ),
+  ];
 }
 
 T? _maybeRead<T>(BuildContext context) {
@@ -183,6 +140,15 @@ class _ShareDestinationSliverState extends State<ShareDestinationSliver> {
   ShareAudience _audience = ShareAudience.all;
   List<ShareDirectoryContact> _directory = const [];
   bool _directoryLoading = true;
+  bool _directoryFailed = false;
+  Map<String, String>? _customerMobiles;
+  String? _tenant;
+  List<ShareDirectoryContact> _customers = const [];
+  bool _searching = false;
+  bool _searchFailed = false;
+  int _ticket = 0;
+  Timer? _delay;
+  String? _lastTerm;
   Map<String, DateTime> _lastInbound = const {};
   Map<String, String> _threadPhones = const {};
   final Set<String> _windowRequested = {};
@@ -192,7 +158,7 @@ class _ShareDestinationSliverState extends State<ShareDestinationSliver> {
   @override
   void initState() {
     super.initState();
-    _search.addListener(() => setState(() {}));
+    _search.addListener(_onSearch);
     final chat = context.read<ChatProvider>();
     // Si la app se abrió desde el menú Compartir, la bandeja puede no haber
     // cargado —ni tener la sesión lista— todavía. La lista aparece apenas
@@ -208,19 +174,113 @@ class _ShareDestinationSliverState extends State<ShareDestinationSliver> {
   }
 
   Future<void> _loadDirectory() async {
-    List<ShareDirectoryContact> contacts = const [];
     try {
-      contacts =
-          await (widget.directoryLoader ?? loadShareDirectory).call(context);
-    } catch (error) {
-      debugPrint('📤 [ShareDestinations] Directorio no disponible: $error');
+      final loader = widget.directoryLoader;
+      if (loader != null) {
+        final contacts = await loader(context);
+        if (!mounted) return;
+        _directory = contacts;
+      } else {
+        final customers = _maybeRead<CustomerService>(context);
+        final suppliers = _maybeRead<PurchaseService>(context);
+        final tenant = await TenantService().getTenantId();
+        if (tenant == null || tenant.isEmpty || !mounted) return;
+        final (phones, contacts) = await (
+          customers?.activeCustomerPhones(tenant) ??
+              Future.value(<String, String>{}),
+          _supplierDirectory(suppliers, tenant),
+        ).wait;
+        if (!mounted || tenant != await TenantService().getTenantId()) return;
+        _tenant = tenant;
+        _directory = contacts;
+        _customerMobiles = {
+          for (final entry in phones.entries)
+            if (ShareDestinations.chileanMobile(entry.value) case final phone?)
+              entry.key: phone,
+        };
+      }
+    } catch (_) {
+      _directoryFailed = true;
+    } finally {
+      if (mounted) {
+        _directoryLoading = false;
+        _onSearch();
+      }
     }
-    if (!mounted) return;
-    setState(() {
-      _directory = contacts;
-      _directoryLoading = false;
+  }
+
+  void _onSearch() {
+    setState(() {});
+    final tenant = _tenant;
+    if (tenant == null) return;
+    final term =
+        _audience == ShareAudience.customers || _audience == ShareAudience.all
+            ? ConversationSearch.normalize(_search.text)
+            : '';
+    if (_lastTerm == term) return;
+    _lastTerm = term;
+    _delay?.cancel();
+    final ticket = ++_ticket;
+    _customers = const [];
+    _searchFailed = false;
+    _searching = term.isNotEmpty;
+    if (!_searching) return;
+    _delay = Timer(const Duration(milliseconds: 250), () async {
+      final service = _maybeRead<CustomerService>(context);
+      final chat = context.read<ChatProvider>();
+      final contacts = <ShareDirectoryContact>[];
+      try {
+        if (service == null) return;
+        for (var offset = 0;; offset += 50) {
+          final page = await service.searchCustomers(term,
+              activeOnly: true, offset: offset);
+          if (!mounted || ticket != _ticket) return;
+          contacts.addAll([
+            for (final customer in page)
+              if (customer.id != null &&
+                  customer.tenantId == tenant &&
+                  ShareDestinations.chileanMobile(customer.phone) != null)
+                ShareDirectoryContact(
+                  isSupplier: false,
+                  id: customer.id!,
+                  name: customer.name,
+                  phone: customer.phone!.trim(),
+                  imageUrl: customer.imageUrl,
+                  searchTerms: [customer.rut, customer.email ?? ''],
+                ),
+          ]);
+          if (page.length < 50 ||
+              _sections(chat, contacts).customers.length >=
+                  ShareDestinations.maxDirectoryMatches) {
+            break;
+          }
+        }
+        if (tenant == await TenantService().getTenantId() &&
+            mounted &&
+            ticket == _ticket) {
+          _customers = contacts;
+        }
+      } catch (_) {
+        if (ticket == _ticket) _searchFailed = true;
+      } finally {
+        if (mounted && ticket == _ticket) setState(() => _searching = false);
+      }
     });
   }
+
+  ShareDestinationSections _sections(
+          ChatProvider chat, List<ShareDirectoryContact> directory) =>
+      ShareDestinations.build(
+        conversations: chat.conversations,
+        directory: directory,
+        customerMobiles: _customerMobiles,
+        query: _search.text,
+        audience: _audience,
+        titleFor: chat.getChatTitle,
+        lastInboundAt: _lastInbound,
+        threadPhones: _threadPhones,
+        excludeConversationId: widget.excludeConversationId,
+      );
 
   /// El número del hilo y la ventana de 24 h de los chats de WhatsApp a la
   /// vista, una sola lectura por chat.
@@ -258,6 +318,7 @@ class _ShareDestinationSliverState extends State<ShareDestinationSliver> {
 
   @override
   void dispose() {
+    _delay?.cancel();
     _warmup?.cancel();
     _search.dispose();
     _searchFocus.dispose();
@@ -279,16 +340,7 @@ class _ShareDestinationSliverState extends State<ShareDestinationSliver> {
       });
     }
     final query = _search.text;
-    final sections = ShareDestinations.build(
-      conversations: chat.conversations,
-      directory: _directory,
-      query: query,
-      audience: _audience,
-      titleFor: chat.getChatTitle,
-      lastInboundAt: _lastInbound,
-      threadPhones: _threadPhones,
-      excludeConversationId: widget.excludeConversationId,
-    );
+    final sections = _sections(chat, [..._directory, ..._customers]);
     final hasTeam = chat.conversations.any(
       (c) =>
           c.isInternal &&
@@ -378,7 +430,10 @@ class _ShareDestinationSliverState extends State<ShareDestinationSliver> {
                       visualDensity: VisualDensity.compact,
                       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                       onSelected: widget.enabled
-                          ? (_) => setState(() => _audience = audience)
+                          ? (_) {
+                              _audience = audience;
+                              _onSearch();
+                            }
                           : null,
                     ),
                   ),
@@ -434,9 +489,28 @@ class _ShareDestinationSliverState extends State<ShareDestinationSliver> {
           SliverToBoxAdapter(child: header('Proveedores sin chat')),
           SliverList.list(children: tiles(sections.suppliers)),
         ],
-        if (sections.phone case final phone?) ...[
+        if (_searchFailed || _directoryFailed)
+          SliverToBoxAdapter(
+            child: TextButton(
+                onPressed: () {
+                  if (_directoryFailed) {
+                    setState(() {
+                      _directoryFailed = false;
+                      _directoryLoading = true;
+                    });
+                    unawaited(_loadDirectory());
+                  } else {
+                    _lastTerm = null;
+                    _onSearch();
+                  }
+                },
+                child: const Text('Reintentar la búsqueda de contactos')),
+          )
+        else if (!_directoryLoading &&
+            !_searching &&
+            sections.phone != null) ...[
           SliverToBoxAdapter(child: header('Otro número')),
-          SliverList.list(children: tiles([phone])),
+          SliverList.list(children: tiles([sections.phone!])),
         ],
         if (sections.hiddenCustomers > 0)
           SliverToBoxAdapter(
@@ -457,12 +531,16 @@ class _ShareDestinationSliverState extends State<ShareDestinationSliver> {
               ),
             ),
           ),
-        if (!loadingChats && sections.isEmpty && sections.hiddenCustomers == 0)
+        if (!loadingChats &&
+            !_searchFailed &&
+            !_directoryFailed &&
+            sections.isEmpty &&
+            sections.hiddenCustomers == 0)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
-                _directoryLoading && trimmed.isNotEmpty
+                (_directoryLoading || _searching) && trimmed.isNotEmpty
                     ? 'Buscando…'
                     : trimmed.isEmpty
                         ? 'No hay chats abiertos.'

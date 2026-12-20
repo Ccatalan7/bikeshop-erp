@@ -243,6 +243,9 @@ class DatabaseService extends ChangeNotifier {
       if (orderBy != null) {
         query = query.order(orderBy, ascending: !descending);
       }
+      if (_needsIdOrder(table, orderBy)) {
+        query = query.order('id', ascending: true);
+      }
 
       // Apply pagination
       query = query.range(offset, offset + batchSize - 1);
@@ -291,6 +294,11 @@ class DatabaseService extends ChangeNotifier {
     return allRecords;
   }
 
+  // Dos filas con el mismo nombre o fecha pueden cambiar de posición
+  // entre solicitudes y caer dos veces en la misma lectura por lotes.
+  static bool _needsIdOrder(String table, String? orderBy) =>
+      (table == 'customers' || table == 'sales_invoices') && orderBy != 'id';
+
   /// Select records with specific pagination range (for UI pagination)
   Future<List<Map<String, dynamic>>> selectWithPagination(
     String table, {
@@ -323,6 +331,9 @@ class DatabaseService extends ChangeNotifier {
       // Apply ordering
       if (orderBy != null) {
         query = query.order(orderBy, ascending: !descending);
+      }
+      if (_needsIdOrder(table, orderBy)) {
+        query = query.order('id', ascending: true);
       }
 
       // Apply range
@@ -663,6 +674,7 @@ class DatabaseService extends ChangeNotifier {
     RowSearch search, {
     required String orderBy,
     int limit = 50,
+    int offset = 0,
     String? selectColumns,
     Map<String, Object> equals = const {},
   }) async {
@@ -680,7 +692,13 @@ class DatabaseService extends ChangeNotifier {
       for (final pattern in search.patterns) {
         query = query.matchRegex('search_text', pattern);
       }
-      final data = await query.order(orderBy, ascending: true).limit(limit);
+      query = query.order(orderBy, ascending: true);
+      if (_needsIdOrder(table, orderBy)) {
+        query = query.order('id', ascending: true);
+      }
+      final data = offset == 0
+          ? await query.limit(limit)
+          : await query.range(offset, offset + limit - 1);
       final rows = List<Map<String, dynamic>>.from(data);
       stopwatch.stop();
       _recordReadMetric(

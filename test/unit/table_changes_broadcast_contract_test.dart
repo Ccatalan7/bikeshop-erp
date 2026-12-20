@@ -157,6 +157,20 @@ void main() {
     for (final match in RegExp(r"'([a-z_]+)'").allMatches(group)) {
       listened.putIfAbsent(match[1]!, () => {}).add('inventory_service.dart');
     }
+    // A list subscribes through ListReader with a set of table names.
+    final reader = sources['lib/shared/services/list_reader.dart']!;
+    expect(reader, contains('for (final table in tables)'));
+    expect(reader, contains('table: table,'));
+    final watched = RegExp(r"\b_?reader\.watch\((?:const )?\{([^}]+)\}\)");
+    for (final entry in sources.entries) {
+      for (final group in watched.allMatches(entry.value)) {
+        for (final name in RegExp(r"'([a-z_]+)'").allMatches(group[1]!)) {
+          listened.putIfAbsent(name[1]!, () => {}).add(entry.key);
+        }
+      }
+    }
+    expect(listened['bikes'],
+        contains('lib/modules/crm/services/customer_directory_page.dart'));
     // El correo se escucha desde una lista (`MailWatch.tables`).
     final mailWatch = sources['lib/modules/mail/work/mail_watch.dart']!;
     for (final table in const [

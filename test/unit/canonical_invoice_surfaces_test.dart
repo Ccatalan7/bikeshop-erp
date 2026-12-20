@@ -39,8 +39,10 @@ void main() {
     expect(correctionsMenu, contains("value: 'void'"));
     expect(correctionsMenu, contains('Descartar factura'));
     expect(voidService, contains("'void_sales_invoice'"));
+    final listFilter = File('lib/modules/sales/models/invoice_list_block.dart')
+        .readAsStringSync();
     expect(
-      listPreview,
+      listFilter,
       contains('invoice.status != InvoiceStatus.cancelled'),
       reason:
           'The normal invoice list must hide cancelled audit evidence by default.',
@@ -51,17 +53,17 @@ void main() {
       reason:
           'Cancelled invoices must remain reachable through an explicit filter.',
     );
-    final collectibleStart = listPreview.indexOf(
+    final collectibleStart = listFilter.indexOf(
       'final collectibleInvoices = invoices.where(',
     );
-    final collectibleEnd = listPreview.indexOf(
+    final collectibleEnd = listFilter.indexOf(
       'final totalReceivable =',
       collectibleStart,
     );
     expect(collectibleStart, greaterThanOrEqualTo(0));
     expect(collectibleEnd, greaterThan(collectibleStart));
     final collectibleFlow =
-        listPreview.substring(collectibleStart, collectibleEnd);
+        listFilter.substring(collectibleStart, collectibleEnd);
     expect(collectibleFlow, contains('invoice.status != InvoiceStatus.draft'));
     expect(
       collectibleFlow,

@@ -94,9 +94,17 @@ class _FakeTaskService extends ChangeNotifier implements TaskService {
   }
 
   @override
-  Future<List<TaskContextTarget>> fetchLinkTargets(
-          TaskContextKind kind) async =>
-      _contextTargetsByKind[kind] ?? const [];
+  Future<List<TaskContextTarget>> fetchLinkTargets(TaskContextKind kind,
+          {String query = '', String? selectedId}) async =>
+      query == 'orbita'
+          ? const [
+              TaskContextTarget(
+                  kind: TaskContextKind.customer,
+                  id: 'remote',
+                  label: 'Órbita de prueba',
+                  route: '/clientes/remote'),
+            ]
+          : _contextTargetsByKind[kind] ?? const [];
 
   @override
   Future<List<TaskJobWorkItem>> fetchJobWorkItems(String jobId) async =>
@@ -675,6 +683,14 @@ void main() {
       (widget) => widget is Semantics && widget.properties.label == 'Cliente',
     );
     expect(customerField, findsOneWidget);
+    await tester.tap(customerField);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'orbita');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Órbita de prueba'));
+    await tester.pumpAndSettle();
+    expect(find.text('Órbita de prueba'), findsOneWidget);
     await tester.tap(customerField);
     await tester.pumpAndSettle();
     await tester.tap(find.text('María González'));

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../shared/widgets/main_layout.dart';
-import '../../services/sales_service.dart';
+import 'sales_report_invoices.dart';
 import '../../models/sales_models.dart';
 
 class SalesByCustomerPage extends StatefulWidget {
@@ -28,20 +27,21 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
       start: DateTime(now.year, 1, 1),
       end: DateTime(now.year, 12, 31),
     );
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<SalesService>().loadInvoices();
-    });
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SalesReportInvoices(
+        title: 'Ventas por cliente',
+        withItems: false,
+        builder: _report,
+      );
+
+  Widget _report(BuildContext context, List<Invoice> invoices) {
     final theme = Theme.of(context);
-    final salesService = context.watch<SalesService>();
     final currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
 
     // 1. Filter Invoices
-    final filteredInvoices = salesService.invoices.where((invoice) {
+    final filteredInvoices = invoices.where((invoice) {
       if (invoice.status == InvoiceStatus.cancelled ||
           invoice.status == InvoiceStatus.draft) {
         return false;
@@ -176,137 +176,128 @@ class _SalesByCustomerPageState extends State<SalesByCustomerPage> {
 
           // Data Table
           Expanded(
-            child: salesService.isLoadingInvoices
-                ? const Center(child: CircularProgressIndicator())
-                : sortedList.isEmpty
-                    ? const Center(
-                        child:
-                            Text('No hay datos para el periodo seleccionado'))
-                    : LayoutBuilder(builder: (context, constraints) {
-                        if (constraints.maxWidth < 600) {
-                          return ListView.builder(
-                            itemCount: sortedList.length,
-                            padding: const EdgeInsets.all(16),
-                            itemBuilder: (context, index) {
-                              final data = sortedList[index];
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                child: InkWell(
-                                  // TODO: Add drill-down
-                                  onTap: () {},
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(16),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+            child: sortedList.isEmpty
+                ? const Center(
+                    child: Text('No hay datos para el periodo seleccionado'))
+                : LayoutBuilder(builder: (context, constraints) {
+                    if (constraints.maxWidth < 600) {
+                      return ListView.builder(
+                        itemCount: sortedList.length,
+                        padding: const EdgeInsets.all(16),
+                        itemBuilder: (context, index) {
+                          final data = sortedList[index];
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: InkWell(
+                              // TODO: Add drill-down
+                              onTap: () {},
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      data.customerName,
+                                      style:
+                                          theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                    const Divider(),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(
-                                          data.customerName,
-                                          style: theme.textTheme.titleMedium
-                                              ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: theme.colorScheme.primary,
-                                          ),
-                                        ),
-                                        const Divider(),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
-                                            Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Facturas',
-                                                  style: theme
-                                                      .textTheme.labelSmall,
-                                                ),
-                                                Text(
-                                                  data.invoiceCount.toString(),
-                                                  style:
-                                                      theme.textTheme.bodyLarge,
-                                                ),
-                                              ],
+                                            Text(
+                                              'Facturas',
+                                              style: theme.textTheme.labelSmall,
                                             ),
-                                            Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.end,
-                                              children: [
-                                                Text(
-                                                  'Ventas Totales',
-                                                  style: theme
-                                                      .textTheme.labelSmall,
-                                                ),
-                                                Text(
-                                                  currencyFormat
-                                                      .format(data.totalSales),
-                                                  style: theme
-                                                      .textTheme.titleMedium
-                                                      ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ],
+                                            Text(
+                                              data.invoiceCount.toString(),
+                                              style: theme.textTheme.bodyLarge,
+                                            ),
+                                          ],
+                                        ),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              'Ventas Totales',
+                                              style: theme.textTheme.labelSmall,
+                                            ),
+                                            Text(
+                                              currencyFormat
+                                                  .format(data.totalSales),
+                                              style: theme.textTheme.titleMedium
+                                                  ?.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                             ),
                                           ],
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                        }
-
-                        return SingleChildScrollView(
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: DataTable(
-                              sortColumnIndex: _sortColumnIndex,
-                              sortAscending: _sortAscending,
-                              columns: [
-                                DataColumn(
-                                  label: const Text('Nombre del cliente'),
-                                  onSort: (idx, asc) => _updateSort(idx, asc),
-                                ),
-                                DataColumn(
-                                  label: const Text('Recuento de facturas'),
-                                  onSort: (idx, asc) => _updateSort(idx, asc),
-                                  numeric: true,
-                                ),
-                                DataColumn(
-                                  label: const Text('Ventas totales'),
-                                  onSort: (idx, asc) => _updateSort(idx, asc),
-                                  numeric: true,
-                                ),
-                              ],
-                              rows: sortedList.map((data) {
-                                return DataRow(
-                                  cells: [
-                                    DataCell(
-                                      Text(
-                                        data.customerName,
-                                        style: TextStyle(
-                                          color: theme.colorScheme.primary,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      // TODO: Add drill-down to customer details/history if needed
-                                      onTap: () {},
-                                    ),
-                                    DataCell(
-                                        Text(data.invoiceCount.toString())),
-                                    DataCell(Text(currencyFormat
-                                        .format(data.totalSales))),
                                   ],
-                                );
-                              }).toList(),
+                                ),
+                              ),
                             ),
-                          ),
-                        );
-                      }),
+                          );
+                        },
+                      );
+                    }
+
+                    return SingleChildScrollView(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: DataTable(
+                          sortColumnIndex: _sortColumnIndex,
+                          sortAscending: _sortAscending,
+                          columns: [
+                            DataColumn(
+                              label: const Text('Nombre del cliente'),
+                              onSort: (idx, asc) => _updateSort(idx, asc),
+                            ),
+                            DataColumn(
+                              label: const Text('Recuento de facturas'),
+                              onSort: (idx, asc) => _updateSort(idx, asc),
+                              numeric: true,
+                            ),
+                            DataColumn(
+                              label: const Text('Ventas totales'),
+                              onSort: (idx, asc) => _updateSort(idx, asc),
+                              numeric: true,
+                            ),
+                          ],
+                          rows: sortedList.map((data) {
+                            return DataRow(
+                              cells: [
+                                DataCell(
+                                  Text(
+                                    data.customerName,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  // TODO: Add drill-down to customer details/history if needed
+                                  onTap: () {},
+                                ),
+                                DataCell(Text(data.invoiceCount.toString())),
+                                DataCell(Text(
+                                    currencyFormat.format(data.totalSales))),
+                              ],
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    );
+                  }),
           ),
         ],
       ),

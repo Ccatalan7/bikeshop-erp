@@ -182,6 +182,24 @@ void main() {
     expect(build('1234').phone, isNull, reason: 'No es un teléfono todavía.');
   });
 
+  test('el conteo y los números conocidos no dependen de la página cargada',
+      () {
+    ShareDestinationSections withPhones(String query) =>
+        ShareDestinations.build(
+          conversations: [
+            chat('hilo', hint: const ConversationContextHint(customerId: 'c1'))
+          ],
+          directory: const [],
+          customerMobiles: const {'c1': '56900000000', 'c2': '56900000001'},
+          query: query,
+          audience: ShareAudience.customers,
+          titleFor: (chat) => chat.title ?? '',
+        );
+    expect(withPhones('').hiddenCustomers, 1);
+    expect(withPhones('900000001').phone, isNull);
+    expect(withPhones('900000002').phone, isNotNull);
+  });
+
   test('la ventana de 24 h marca quién recibe archivos ahora', () {
     final sections = build('', inbound: {
       'reciente': DateTime.utc(2026, 9, 29, 10),

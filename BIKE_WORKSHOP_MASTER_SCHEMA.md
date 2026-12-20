@@ -10893,6 +10893,24 @@ y la pestaña oculta espera a que se vuelva a abrir. La edición masiva pide
 el catálogo al abrirse. Si falta la función, `CatalogQuery.filter` conserva la lectura local
 con las cantidades de todas las piezas en una sola consulta adicional.
 
+### Facturas de venta y Clientes por página (2026-12-19)
+
+`sales_invoice_page_v1(jsonb)` entrega encabezados y cuatro cifras sobre
+todo el filtro. Al abrir una factura se pide el documento con sus líneas.
+Activas excluye anuladas. El filtro Vencidas usa el estado guardado. La
+tarjeta «Vencidos hoy» acumula saldos vencidos antes del instante de la
+consulta, incluso los de días anteriores. Los próximos 30 días abarcan
+720 horas y excluyen ambos extremos.
+
+`customer_directory_page_v1(jsonb)` devuelve la página del directorio, las
+coincidencias en otras vistas y las cifras globales, incluida la deuda sin
+cliente. Una prueba da actividad. Para visitas y trabajos abiertos rige
+`mechanic_job_is_test_fixture_internal`. Ambas lecturas respetan la sesión,
+el taller y RLS. El auxiliar con privilegios de propietario sólo clasifica
+los textos que recibe. Clientes escucha cambios de fichas, bicicletas,
+trabajos, sus bicicletas, estados y facturas. La migración 20261220030000
+añade únicamente los avisos que faltaban en `bikes`.
+
 ### El buscador traduce la frase del operador (2026-08-21)
 
 El operador no escribe predicados: escribe «motores de caja BSA con ancho de

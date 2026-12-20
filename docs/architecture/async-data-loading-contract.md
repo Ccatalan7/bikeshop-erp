@@ -718,6 +718,30 @@ de cero se decide en `initState`. Si una pantalla de verdad necesita saber que
 volvió a la vista, usa una señal de visibilidad —`RouteAware`, el ciclo de vida
 de la app—, nunca el reloj entre dos `didChangeDependencies`.
 
+### Una página de resultados no acredita una colección completa (2026-12-19)
+
+`ListPager` separa el tramo visible del documento completo y descarta las
+respuestas de una búsqueda anterior. Productos, Facturas de venta y Clientes
+lo comparten. En las dos últimas, `ListRefresh` aplaza la lectura mientras
+la pestaña esté oculta o la ruta cubierta. Agrupa avisos por id, espera la
+lectura en curso y da prioridad al cambio local. `ListReader` verifica
+operador y taller incluso para una página vacía. Sólo la ausencia de la
+función admite el filtro Dart con lotes completos. Una falla de conexión o
+permisos se muestra como tal y permite reintentar.
+
+El detalle de ventas por producto podía abrirse con una sola factura en
+memoria. Un informe que agrega todas las líneas debe esperar una carga
+completa compartida aunque ya tenga uno o varios documentos. Los informes
+que sólo suman encabezados piden esa proyección. Ningún encabezado ni
+página se publica en la caché de documentos completos.
+
+Clientes conserva las filas, el orden, el título y los conteos de la última
+respuesta hasta recibir el nuevo filtro. Sólo entonces vuelve arriba. Al
+reconectar, el servicio de ventas relee y avisa a Trabajos si ya tenía una
+copia completa, aunque estuviera vacía. Abrir un documento suelto o una
+página no crea esa obligación. Cubren ambos casos
+`customer_directory_page_test.dart` y `list_reader_test.dart`.
+
 ### Lo que se monta en el cromo o en una ficha ajena no arranca nada hasta tener sesión (2026-11-06)
 
 El correo nuevo sumó tres piezas a pantallas que no eran suyas: el número de

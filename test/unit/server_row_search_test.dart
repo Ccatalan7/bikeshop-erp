@@ -32,6 +32,7 @@ class _Tenant extends TenantService {
 void main() {
   final requests = <http.Request>[];
   late Object? answer;
+  Object? Function(http.Request)? page;
   late DatabaseService db;
 
   setUpAll(() async {
@@ -45,6 +46,7 @@ void main() {
 
   setUp(() {
     requests.clear();
+    page = null;
     answer = const <Object>[];
     db = DatabaseService(
       client: SupabaseClient(
@@ -53,7 +55,7 @@ void main() {
         httpClient: MockClient((request) async {
           requests.add(request);
           return http.Response(
-            jsonEncode(answer),
+            jsonEncode(page?.call(request) ?? answer),
             200,
             headers: const {'content-type': 'application/json; charset=utf-8'},
             request: request,
@@ -103,6 +105,79 @@ void main() {
           .hasMatch('+56 9 8765 4321'),
       isTrue,
     );
+  });
+
+  test(
+      'primeros clientes y páginas de búsqueda acotadas, sin llenar la copia de Trabajos',
+      () async {
+    final service = CustomerService(db, _Tenant(null));
+    addTearDown(service.dispose);
+    await service.searchCustomers('   ', activeOnly: true);
+    expect(asked()['tenant_id'], ['eq.tenant-1']);
+    expect(asked()['is_active'], ['eq.true']);
+    expect(asked()['order'], ['name.asc.nullslast,id.asc.nullslast']);
+    expect(asked()['limit'], ['50']);
+    expect(asked()['search_text'], isNull);
+    requests.clear();
+    await service.searchCustomers('óvalo', offset: 50);
+    expect(asked()['order'], ['name.asc.nullslast,id.asc.nullslast']);
+    expect(asked()['is_active'], isNull);
+    expect(asked()['search_text'], ['match.ovalo']);
+    expect(asked()['offset'], ['50']);
+    expect(asked()['limit'], ['50']);
+    expect(service.hasCustomersCache, isFalse);
+    expect(service.hasListCustomersCache, isFalse);
+  });
+
+  test('los clientes de trabajos se agrupan por id y taller, nunca un IN vacío',
+      () async {
+    final service = CustomerService(db, _Tenant(null));
+    addTearDown(service.dispose);
+    await service.getCustomerNamesByIds(['']);
+    expect(requests, isEmpty);
+    await service
+        .getCustomerNamesByIds(['c0', for (int i = 0; i < 81; ++i) 'c$i']);
+    expect(requests, hasLength(2));
+    for (final request in requests) {
+      expect(request.url.queryParameters['tenant_id'], 'eq.tenant-1');
+      expect(request.url.queryParameters['id'], startsWith('in.'));
+      expect(request.url.queryParameters['select'], 'id,tenant_id,name');
+    }
+    expect(requests.last.url.queryParameters['id'], 'in.("c80")');
+  });
+
+  test('Compartir cuenta con datos mínimos más allá del primer millar',
+      () async {
+    final service = CustomerService(db, _Tenant(null));
+    addTearDown(service.dispose);
+    page = (request) {
+      final params = request.url.queryParameters;
+      expect(params['order'], 'id.asc.nullslast');
+      expect(params['select'], 'id,tenant_id,phone');
+      expect(params['is_active'], 'eq.true');
+      final from = int.parse(params['offset']!);
+      return [
+        for (int i = from; i < from + 1000 && i <= 1000; i++)
+          {
+            'id': 'c$i',
+            'tenant_id': 'tenant-1',
+            'phone': i == 0 ? null : 'tel-$i'
+          },
+        if (from > 0) {'id': 'ajeno', 'tenant_id': 'otro', 'phone': 'otro'},
+      ];
+    };
+    final phones = await service.activeCustomerPhones('tenant-1');
+    expect(requests, hasLength(2));
+    expect(phones.length, 1000);
+    expect(phones['c1000'], 'tel-1000');
+    expect(phones.containsKey('ajeno'), isFalse);
+  });
+
+  test('al traer todas las filas los empates de fecha se resuelven por id',
+      () async {
+    await db.select('sales_invoices',
+        orderBy: 'date', descending: true, fetchAll: true);
+    expect(asked()['order'], ['date.desc.nullslast,id.asc.nullslast']);
   });
 
   test('un repuesto que no existe no baja el catálogo entero', () async {

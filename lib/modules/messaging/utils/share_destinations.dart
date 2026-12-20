@@ -150,6 +150,9 @@ abstract final class ShareDestinations {
   static ShareDestinationSections build({
     required List<Conversation> conversations,
     required List<ShareDirectoryContact> directory,
+    // Al consultar por página, el conteo y los números ya conocidos
+    // vienen de la proyección mínima de todos los clientes activos.
+    Map<String, String>? customerMobiles,
     required String query,
     required ShareAudience audience,
     required String Function(Conversation) titleFor,
@@ -260,6 +263,7 @@ abstract final class ShareDestinations {
     final mobile = chileanMobile(queryDigits);
     final known = mobile != null &&
         (chatPhones.contains(mobile) ||
+            (customerMobiles?.containsValue(mobile) ?? false) ||
             directory.any((contact) => phoneKey(contact.phone) == mobile));
     final phone = looksLikePhone && mobile != null && !known
         ? ShareDestination.phone(query.trim())
@@ -272,7 +276,12 @@ abstract final class ShareDestinations {
       phone: phone,
       phoneRejected: looksLikePhone && mobile == null,
       hiddenCustomers: showCustomers && normalized.isEmpty
-          ? withoutChat.where((contact) => !contact.isSupplier).length
+          ? customerMobiles?.entries
+                  .where((entry) =>
+                      !chatCustomerIds.contains(entry.key) &&
+                      !chatPhones.contains(entry.value))
+                  .length ??
+              withoutChat.where((contact) => !contact.isSupplier).length
           : 0,
     );
   }
