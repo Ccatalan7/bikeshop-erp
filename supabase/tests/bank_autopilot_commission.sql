@@ -97,6 +97,17 @@ select is(pg_temp.ask('2025-01-01'),null::jsonb,'el mes anterior a la primera mi
 select pg_temp.cover(1,'2025-02-01','2025-02-10');
 select pg_temp.cover(2,'2025-02-12','2025-02-28');
 select is(pg_temp.ask('2025-02-01'),null::jsonb,'un día sin cartola impide proponer la comisión');
+create function pg_temp.balances(n integer,opens integer,closes integer) returns void language sql as $$
+  update public.bank_statement_imports
+     set source_metadata=source_metadata||jsonb_build_object('opening_balance',opens,'closing_balance',closes)
+   where tenant_id=pg_temp.k(1) and file_sha256=lpad(n::text,64,'0')
+$$;
+select pg_temp.balances(1,100,300);
+select pg_temp.balances(2,250,400);
+select is(pg_temp.ask('2025-02-01'),null::jsonb,'si los saldos no calzan, al día sin cartola le falta la suya');
+select pg_temp.balances(2,300,400);
+select isnt(pg_temp.ask('2025-02-01'),null::jsonb,'si calzan, ese día no se movió nada y el mes está completo');
+select pg_temp.balances(2,250,400);
 select pg_temp.cover(3,'2025-02-10','2025-02-12');
 create temp table first_q on commit drop as select pg_temp.ask('2025-02-01') as q;
 select is((select q->>'title' from first_q),'Comisión de tarjetas · febrero','la primera pregunta usa el mes local');

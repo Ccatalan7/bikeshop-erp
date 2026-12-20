@@ -588,7 +588,9 @@ If that amount was registered after the last look, answering creates nothing and
 looks again. «Siempre» saves the rule and closes in one transaction. «Esperar»
 hides the question seven days while new evidence can still close the row. The
 commission of the terminal is asked once a month, from the month of the first
-look in `on`.
+look in `on` and once every day of it has been read. A weekend in which nothing
+moved is in no statement: it counts as read when the balance one statement ends
+with opens the next (`20261220140000`).
 
 **Undoing** (`undo_bank_reconciliation_v1`). An association is released, an entry
 is reversed with the original's date, an expense is voided with its reversals.
