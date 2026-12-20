@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/services/current_user_profile_service.dart';
+import '../../../shared/services/database_service.dart';
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../accounting/bank_reconciliation/widgets/bank_question_panel.dart';
 import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
@@ -23,6 +25,8 @@ import 'agent_today_runner.dart';
 import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
 
+part 'agent_today_bank.dart';
+
 /// «Hoy»: lo que toca hacer en el taller, en orden y con su botón listo
 /// (dueño, 2026-12-16: «una sección activa, que no que se le tenga que estar
 /// preguntando… con las acciones listas para simplemente aprobarlas»).
@@ -33,7 +37,9 @@ import 'ai_row_button.dart';
 /// puede hacer. Las filas salen de `agent_today_v1`; los textos, de
 /// [agentTodayLine]; los botones, de [runAgentTodayAction].
 class AgentTodayView extends StatefulWidget {
-  const AgentTodayView({super.key, this.clock = DateTime.now});
+  const AgentTodayView({super.key, this.clock = DateTime.now, this.bankClient});
+
+  final BankReviewClient? bankClient;
 
   final DateTime Function() clock;
 
@@ -46,6 +52,9 @@ class AgentTodayView extends StatefulWidget {
 mixin _TodayRows<T extends StatefulWidget> on State<T> {
   late final AgentTodayController _today = context.read<AgentTodayController>();
   late final AppLifecycleListener _lifecycle;
+  // Una sola instancia durante la vista, también al recargar la lista.
+  late final _bankClient =
+      BankReviewClient(database: context.read<DatabaseService>());
 
   /// La fila abierta, una a la vez.
   String? _openKey;
@@ -145,11 +154,26 @@ class _AgentTodayViewState extends State<AgentTodayView>
     final handlers = _handlers(controller, now: now);
     final closing = today.closing;
     final hasClosing = closing != null && !closing.isEmpty;
-    final lead = hasClosing ? null : agentTodayLead(today, now: now);
+    final first = hasClosing ? null : agentTodayLead(today, now: now);
+    final bank = today.of(AgentTodayGroup.bank);
+    final lead =
+        bank.isEmpty || first?.group == AgentTodayGroup.first ? first : null;
     final remaining = today.afterClosingCards;
 
     final sections = <Widget>[];
     for (final group in AgentTodayGroup.values) {
+      if (group == AgentTodayGroup.bank) {
+        if (bank.isNotEmpty) {
+          sections.add(_TodayBank(
+            key: const ValueKey('agent-today-bank'),
+            items: bank,
+            compact: hasClosing || lead != null,
+            client: widget.bankClient ?? _bankClient,
+            handlers: handlers,
+          ));
+        }
+        continue;
+      }
       // Cómo se hace aquí va después de lo del día y antes de lo sin apuro.
       if (group == AgentTodayGroup.calm) {
         sections.addAll(_manual(today, touch: handlers.touch));
@@ -323,11 +347,13 @@ class AgentTodayPeek extends StatefulWidget {
   const AgentTodayPeek({
     super.key,
     required this.onSeeAll,
+    this.bankClient,
     this.count = 5,
     this.clock = DateTime.now,
   });
 
   final VoidCallback onSeeAll;
+  final BankReviewClient? bankClient;
   final int count;
   final DateTime Function() clock;
 
@@ -388,14 +414,22 @@ class _AgentTodayPeekState extends State<AgentTodayPeek>
         child: Text('Nada pendiente', style: quiet),
       );
     }
-    final total =
-        cards.where((card) => card.group != AgentTodayGroup.calm).length;
+    final total = cards
+        .where((card) =>
+            card.group != AgentTodayGroup.calm &&
+            card.group != AgentTodayGroup.bank)
+        .length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (index, card) in cards.take(widget.count).indexed) ...[
           if (index > 0) const AISurfaceRule(),
-          AgentTodayCardRows(card: card, handlers: handlers),
+          if (card.item.kind.isBank)
+            _bankRow(
+                context, card.item, handlers, widget.bankClient ?? _bankClient,
+                clarify: widget.onSeeAll)
+          else
+            AgentTodayCardRows(card: card, handlers: handlers),
         ],
         if (cards.length > widget.count) ...[
           const AISurfaceRule(),

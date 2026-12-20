@@ -10,10 +10,12 @@
     "web"
   ],
   "module": "accounting",
-  "title": "Conciliación elige sólo lo seguro",
-  "summary": "Al abrir una cartola, queda elegido sólo el movimiento que tiene una única venta, compra o gasto posible. Si hay dos por el mismo monto, o está a otro nombre, queda por decidir.",
+  "title": "El banco se concilia solo",
+  "summary": "La cartola que llega por correo se lee sola y se concilia lo que tiene una única respuesta: un pago ya registrado, un abono de tarjetas o un cargo con regla. Antes había que abrir Conciliación y aplicar cada una.",
   "items": [
-    "Al traer varias cartolas juntas, cada una guarda todos sus movimientos, también los que aparecen repetidos en otra."
+    "Lo dudoso aparece en «Hoy», a quien lleva la contabilidad, con sus opciones a un toque. «Siempre» deja la regla guardada para la próxima vez.",
+    "Conciliación muestra con qué dato cerró cada movimiento y quién lo deshizo, con «Deshacer» al lado. Las reglas guardadas se ven y se quitan ahí mismo.",
+    "Al abrir una cartola queda elegido sólo lo que tiene una única venta, compra o gasto posible. Si hay dos, o está a otro nombre, queda por aclarar."
   ],
   "evidence": [
     {
@@ -30,11 +32,59 @@
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_service.dart",
-      "sha256": "efd549fd4757dbe71723c191838911ff302d6a20cfc6a1dd637111dfcad78760"
+      "sha256": "8c385764c17cee52f55b25a2a6ed97e4a04f9d32d9e33d05faf14cd6bb4676e2"
     },
     {
       "path": "lib/modules/accounting/bank_reconciliation/models/bank_reconciliation_models.dart",
       "sha256": "079f7d7ead5a66b1435c464bf1c013511760a7716293a6295eab43eda89fce7b"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_review_client.dart",
+      "sha256": "9040edc87c19d4acb98746a0f5ce20bb0e3d933abe0e2f158147b9d432009fb0"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/widgets/bank_question_panel.dart",
+      "sha256": "a71d7b9942e8327ed178fa16e883b6c0c8dfe106d94e59dd20f360b987f64a60"
+    },
+    {
+      "path": "lib/modules/accounting/pages/bank_reconciliation_page.dart",
+      "sha256": "a05a400f81db2189d46680b003771a81c12bf09a9588730e2062cdef5741e102"
+    },
+    {
+      "path": "lib/modules/accounting/pages/bank_reconciliation_review.dart",
+      "sha256": "4bdc8b5add1040519487137b1ddeebfaaa8e3b3d88564f8313a4379fc5dc2293"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "886d20387c1a9108fcb7d42cb87c1f979b949b0ab16e59c6d3483e667fe87bac"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "e9c687d0f43ad7b631e1a9f4030e78a4493bfeb7a8c5f29cf59e55218001194e"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "b325d51f017113d51220a131f2a021e6c9514f989d6967e7dcb2d908e8f3e15f"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_bank.dart",
+      "sha256": "e6fac9e5c5895d78e3c9f397388038501a708f953ee641e3db85691515b5e94a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "376ddcdca62268f0a3d938f7e48a6ece652ddf93af17a3cba19f839ba8a296ea"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "a73034f200776b4634fdb9bea247eb5e24d16ceb4dc554f312f73f8dc6555d8c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_row_button.dart",
+      "sha256": "5a5b4b0b694930ce112cab50291a69021e3b987bb7c6b216ccb2bd94665aa79a"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "e89beca66a3a2d63a18c04dac7c9f0b9f10683cc8df379aa41fbbd36d14cfe9b"
     }
   ]
 }

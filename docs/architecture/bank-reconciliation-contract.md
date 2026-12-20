@@ -596,7 +596,16 @@ with opens the next (`20261220140000`).
 is reversed with the original's date, an expense is voided with its reversals.
 Nothing is deleted. The row returns as a question and only a person may close it
 again, also if the same movement arrives in another file. Paid salaries, splits
-and dismissals are refused by name. What a person changed is never touched.
+and dismissals are refused by name. What a person changed is never touched. Each
+row says who undid it and when (`20261220150700`).
+
+**On screen.** Conciliación and «Hoy» read the server's rows and questions
+(`get_bank_autopilot_v1`, `agent_today_v1`) and share one panel to answer them, so
+neither can decide differently. An open row with a question, undone or held by a
+person arrives with nothing chosen; only a row the server has not looked at takes
+the local engine's proposal. If that read fails, nothing is chosen either. The
+list of saved conciliations brings its own count of what closed alone: the first
+version of the screen downloaded every row of every statement to count them.
 
 **When it looks.** On the mail's arrival, an import, a rule or an answer, at
 08:30 and 20:30 of the shop, and when an operation of an open amount is

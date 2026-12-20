@@ -34,6 +34,32 @@ class BankReconciliationDraftConflict implements Exception {
 }
 
 /// One statement file picked by the operator.
+/// A saved conciliation and what the server closed in it. It lives here and
+/// not with the models because those are compiled into the server's engine.
+class BankReconciliationSavedSession extends BankReconciliationSessionSummary {
+  const BankReconciliationSavedSession({
+    required super.sessionId,
+    required super.statementCount,
+    required super.movementCount,
+    required super.decidedCount,
+    required super.draftRows,
+    required super.updatedAt,
+    super.draftDecisions,
+    super.draftAnalyses,
+    super.firstDate,
+    super.lastDate,
+    super.lastAppliedAt,
+    this.automaticCount = 0,
+    this.automatic = false,
+  });
+
+  /// Movements closed without a person.
+  final int automaticCount;
+
+  /// Every statement came from the mail; nobody uploaded it.
+  final bool automatic;
+}
+
 class BankStatementFileInput {
   const BankStatementFileInput({
     required this.bytes,
@@ -837,9 +863,9 @@ class BankReconciliationService {
       <String, dynamic>{'p_erp_account_id': erpAccountId},
     );
     final items = raw is List ? raw : const <Object?>[];
-    return <BankReconciliationSessionSummary>[
+    return <BankReconciliationSavedSession>[
       for (final item in items.whereType<Map>())
-        BankReconciliationSessionSummary(
+        BankReconciliationSavedSession(
           sessionId: item['session_id'].toString(),
           statementCount: _intOf(item['statement_count']) ?? 0,
           movementCount: _intOf(item['movement_count']) ?? 0,
@@ -847,6 +873,8 @@ class BankReconciliationService {
           draftRows: _intOf(item['draft_rows']) ?? 0,
           draftDecisions: _intOf(item['draft_decisions']) ?? 0,
           draftAnalyses: _intOf(item['draft_analyses']) ?? 0,
+          automaticCount: _intOf(item['automatic_count']) ?? 0,
+          automatic: item['automatic'] == true,
           updatedAt: DateTime.tryParse(item['updated_at']?.toString() ?? '')
                   ?.toLocal() ??
               DateTime.now(),

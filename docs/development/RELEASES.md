@@ -140,6 +140,13 @@ medido en vivo. Una página guardada en la memoria del servidor puede tardar
 hasta 30 minutos en mostrar lo que su estampa no vigila
 (`PageCopies.keptFor`), como esas copias.
 
+**Una prueba que lanza un programa del Mac cae en las máquinas de GitHub
+(2026-12-20).** El gate de `f4e6a41ad` quedó rojo porque dos pruebas del motor
+del banco abrían `deno`, que está en el Mac y no en el corredor. Node sí está:
+la comparación entre Dart y JavaScript corre con él, y lo que sólo Deno puede
+hacer se salta cuando falta. Una prueba que necesita un programa externo se
+corre también sin él en el `PATH` antes de empujar.
+
 **Storefront correction, 2026-10-01:** when a storefront push fails its gate,
 a subsequent fix confined to tests/docs does not trigger its `paths` filter.
 Read the live version before reporting delivery; the daily rebuild is pending

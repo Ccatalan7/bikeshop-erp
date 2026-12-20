@@ -51,6 +51,9 @@ set local session_replication_role = origin;
 select pg_temp.act_as(2);
 
 insert into public.company_settings(tenant_id,key,value) values (pg_temp.k(1),'bank_autopilot_mode','on');
+-- La copia que trae sólo la estructura de producción no tiene esta fila.
+insert into public.bank_autopilot_runtime(endpoint,enabled) values(null,true)
+ on conflict(singleton) do update set endpoint=null,enabled=true;
 insert into public.payment_terminal_terms(tenant_id,terminal_profile_id,payment_method_id,instrument,
     commission_rate_bps,commission_vat_bps,settlement_business_days,effective_from) values
   (pg_temp.k(1),pg_temp.k(20),pg_temp.k(22),'debit',100,1900,2,'2024-10-01'),

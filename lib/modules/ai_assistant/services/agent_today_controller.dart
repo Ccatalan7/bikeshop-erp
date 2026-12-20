@@ -46,6 +46,10 @@ class AgentTodayController extends ChangeNotifier {
   /// Sube con cada marca: una lectura que partió antes ya es vieja y no puede
   /// devolver lo que se acaba de sacar.
   int _revision = 0;
+  int _reads = 0;
+
+  /// Una recarga real permite volver a preguntar después de un dato obsoleto.
+  int get reads => _reads;
   int _viewers = 0;
   int _watchers = 0;
   Timer? _timer;
@@ -178,6 +182,7 @@ class AgentTodayController extends ChangeNotifier {
       final after = scope?.call();
       if (_disposed || (before != null && after != before)) return;
       _today = read;
+      _reads++;
       _owner = after;
       _loadError = null;
       notifyListeners();
@@ -190,6 +195,34 @@ class AgentTodayController extends ChangeNotifier {
       _loadError = error;
       notifyListeners();
     }
+  }
+
+  /// El comando de banco ya dejó el comprobante. No se anota una segunda
+  /// decisión en Hoy ni se quita otra versión que llegó mientras se respondía.
+  Future<void> bankAnswered(
+      AgentTodayItem item, Map<String, dynamic> receipt) async {
+    final current = today;
+    if (_disposed ||
+        current == null ||
+        !current.items.any((i) => i.key == item.key)) {
+      return;
+    }
+    _revision++;
+    _today = current.without(item.key,
+        reconciledImport: item.kind == AgentTodayKind.bankQuestion &&
+                receipt['until'] == null &&
+                item.bank['reason'] != 'target_changed'
+            ? item.bank['import_id']?.toString()
+            : null);
+    notifyListeners();
+    refreshSoon();
+  }
+
+  /// Si había una lectura en curso, su resultado también debe ser posterior
+  /// al reverso del banco.
+  Future<void> bankUndone() {
+    _revision++;
+    return refresh(quiet: true);
   }
 
   /// Corre lo que hace un botón, uno a la vez por fila, y lee de nuevo.
