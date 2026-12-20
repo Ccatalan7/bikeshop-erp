@@ -7,28 +7,46 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_statement_codec.dart';
 import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_statement_keys.dart';
+import 'package:vinabike_erp/modules/hr/models/payroll_statement_reconciliation.dart';
 import 'package:vinabike_erp/modules/hr/services/payroll_bank_statement_parser.dart';
 import 'package:vinabike_erp/modules/hr/services/payroll_statement_extraction_service.dart';
 
 const _company = '00000073-0';
 
+// Las máquinas de GitHub no tienen Deno, y el lector del servidor baja su
+// librería de npm. Una caída de la red no puede frenar una publicación: allá
+// se comprueba la app, y la comparación corre donde haya Deno.
+final Object _withoutDeno =
+    Process.runSync('which', ['deno']).exitCode == 0 ? false : 'Sin Deno';
+
 void main() {
-  test('cartola cifrada ficticia, mismos movimientos en la app y la función',
-      () async {
-    final bytes = _statement();
+  final bytes = _statement();
+  Future<(PayrollStatementExtractionResult, PayrollBankStatementParseResult)>
+      read() async {
     final app = await PayrollStatementExtractionService().extract(
       bytes: bytes,
       filename: 'prueba.pdf',
       keys: bankStatementKeysFor(_company),
     );
-    final parsed = const PayrollBankStatementParser().parsePages(
-      app.pages.map((page) => page.text).toList(),
-      statementYear: 2026,
+    return (
+      app,
+      const PayrollBankStatementParser().parsePages(
+        app.pages.map((page) => page.text).toList(),
+        statementYear: 2026,
+      )
     );
+  }
+
+  test('la app lee una cartola cifrada ficticia', () async {
+    final (_, parsed) = await read();
     expect(parsed.rows, hasLength(3));
     expect(parsed.warnings, isEmpty);
     expect(parsed.openingBalanceClp, 100000);
     expect(parsed.closingBalanceClp, 118950);
+  });
+
+  test('la función lee los mismos movimientos que la app', () async {
+    final (app, parsed) = await read();
     final expected = BankStatementCodec.mapMovements(parsed.rows)
         .map(BankStatementCodec.rowPayload)
         .toList();
@@ -45,14 +63,14 @@ void main() {
       'ok': false,
       'code': 'pdf_key_required',
     });
-  });
+  }, skip: _withoutDeno);
 
   test('una diferencia de un peso deja la cartola fuera', () async {
     expect(await _edge(_statement(mismatch: true)), {
       'ok': false,
       'code': 'reader_balance_mismatch',
     });
-  });
+  }, skip: _withoutDeno);
 }
 
 // El PDF viaja por stdin. Nada de archivos temporales, claves en argumentos

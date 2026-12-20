@@ -487,20 +487,22 @@ void main() {
     expect(manifest['engine_version'], build.engineHash(sources));
     expect(manifest['js_sha256'], build.hashFile(File('$path/bank_engine.js')));
   });
-  test('Dart VM and compiled JS in Deno return byte-identical JSON', () async {
+  test('Dart VM and the compiled JS return byte-identical JSON', () async {
     final inputs = [
       for (final facts in _scenarios.values) ['decide', jsonEncode(facts)],
       for (final page in _reading.values) ['read', jsonEncode(page)],
       ['decide', '{}'],
       ['read', '{'],
     ];
-    final p = await Process.start('deno', [
-      'eval',
-      '--no-lock',
-      '--node-modules-dir=false',
+    // Node, because GitHub's runners have no Deno. It is the same V8.
+    final p = await Process.start('node', [
+      '--input-type=module',
+      '-e',
       r'''
-      import {decide,readStatement} from "./supabase/functions/bank-autopilot/bank_engine.js";
-      const inputs=await new Response(Deno.stdin.readable).json();
+      import {readFileSync} from "node:fs";
+      const source=readFileSync("./supabase/functions/bank-autopilot/bank_engine.js");
+      const {decide,readStatement}=await import("data:text/javascript;base64,"+source.toString("base64"));
+      const inputs=JSON.parse(readFileSync(0,"utf8"));
       console.log(JSON.stringify(inputs.map(([fn,s])=>(fn==="read"?readStatement:decide)(s))));
     '''
     ]);
@@ -512,7 +514,7 @@ void main() {
     final status =
         await p.exitCode.timeout(const Duration(seconds: 12), onTimeout: () {
       p.kill();
-      throw TimeoutException('Deno bank engine did not finish');
+      throw TimeoutException('The bank engine did not finish');
     });
     expect(status, 0, reason: await stderr);
     final actual = jsonDecode(await output) as List;
