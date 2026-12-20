@@ -14,7 +14,9 @@
   "title": "El pedido en Hoy y en el asistente",
   "summary": "Hoy y el asistente muestran primero lo que más conviene pedir. El asistente también puede revisar las próximas fechas y las semanas con ventas fuera de lo habitual.",
   "items": [
-    "Si le cuentas al asistente de un evento, puedes revisar las fechas y confirmar antes de que lo anote en Compras."
+    "Antes de decir si algo falta cuenta todos los modelos que sirven para lo mismo, y separa lo que se vendió en un evento.",
+    "Si le cuentas al asistente de un evento, puedes revisar las fechas y confirmar antes de que lo anote en Compras.",
+    "Encuentra lo que pides aunque lo digas en plural: «luces», «ejes» o «motores»."
   ],
   "evidence": [
     {
@@ -83,7 +85,7 @@
     },
     {
       "path": "supabase/functions/_shared/ai_agent/tool_registry.ts",
-      "sha256": "c7c056b27158307db84a24052efff234a8bede6d16eeba7d04156cbfd40e4055"
+      "sha256": "1d6a9a16281992a90cdd77a832e9dde188db1772760c19b7f07f0d8740b82f42"
     }
   ]
 }
