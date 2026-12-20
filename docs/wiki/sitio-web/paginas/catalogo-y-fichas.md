@@ -1548,7 +1548,9 @@ medidas a medio escribir, marcas, servicios) encontró, y se arregló en la base
   el respaldo por trigramas, que traía roldanas para «lentes».
 - **Un plural encuentra su singular y un adjetivo su otro género**
   (`catalog_search_alt_v1`: «guantes largos» → «Guante … Largo», «eje
-  cuadrado» → «punta cuadrada», «pedales» → «Pedal»).
+  cuadrado» → «punta cuadrada», «pedales» → «Pedal»). Desde `20261220122000` no corta
+  «es» tras c, p ni t («postes» ya no busca «post») y acorta «ejes» a «eje». La usan
+  también el asistente y las búsquedas del chat, por `search_word_pattern_internal`.
 - **El lado es del producto, no del grupo**: todo cambio decía «delantero»
   por las frases de su grupo y «cambio delantero» listaba traseros.
 - **Una búsqueda de servicio** no lista productos que sólo la nombran en la

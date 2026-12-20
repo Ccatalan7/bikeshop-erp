@@ -1286,6 +1286,14 @@ prueba `workshop_recovery_reviews_every_effect` corre en cada copia de
 INSERT nuevo no la lleva. Lo confirmó el 2026-12-18 `20261218200000`: tres
 disparadores con la cláusula sola y la prueba en 14/14, sin tocar el registro.
 
+## Una búsqueda por palabras usa la regla de plurales (R-149, 2026-12-20)
+
+Una función que busca lo que dijo una persona en nombres de productos arma cada palabra con
+`search_word_pattern_internal(palabra)` y compara con `~`, sobre el texto sin tildes ni
+mayúsculas. No se corta la «s» a mano: «luces» es «luz», «ejes» es «eje» y «topes» no es
+«Topeak». `a_plural_finds_its_singular.sql` falla si aparece otra copia. Se prueba con las
+palabras de las categorías, no con el ejemplo que la motivó.
+
 ## Una tabla del taller requiere una decisión de respaldo (R-129, 2026-12-20)
 
 Al crear o renombrar una tabla de `public` con `tenant_id`, o agregarle esa
