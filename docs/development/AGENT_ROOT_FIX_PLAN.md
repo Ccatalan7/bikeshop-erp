@@ -3138,9 +3138,9 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
   se escriben. Ahora de ésas sólo mira la identidad. En producción, con `rollback`: crear
   3,8 s, consultar 2,1 s, y los informes de las 41 tablas son iguales a los del motor
   anterior. Un respaldo de antes se lee como siempre.
-- 2026-12-20 · **El pedido se perdía al salir de la pantalla (R-151).**
+- 2026-12-20 · **El pedido se perdía al salir de la pantalla (R-153).**
   Las cantidades vivían en cada controlador. Dos personas no podían ver
-  la misma decisión. `20261220125000` separa la propuesta viva del total
+  la misma decisión. `20261220142000` separa la propuesta viva del total
   elegido. Una revisión por línea evita que un segundo guardado pise el
   primero. La señal privada del carro actualiza las cantidades y conserva
   el detalle del pronóstico si sigue vigente. Al recargarlo por cada aviso

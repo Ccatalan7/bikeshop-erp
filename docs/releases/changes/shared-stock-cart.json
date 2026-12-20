@@ -90,7 +90,7 @@
       "sha256": "e7377dfa3232e67877484dcca2588c48461f4b6495aefc8f40e816264b86fc8c"
     },
     {
-      "path": "supabase/migrations/20261220125000_shared_stock_cart.sql",
+      "path": "supabase/migrations/20261220142000_shared_stock_cart.sql",
       "sha256": "2388afbb1bdf121a29c9191bd794a140195c1b316a80ca000a111c4fa6736e26"
     }
   ]

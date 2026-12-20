@@ -6291,7 +6291,7 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   primer recálculo completo. El cron vuelve a calcular al cambiar el día local.
 - **Qué pedir** es el producto que más se vendió entre los comprados en el
   último año y medio, a su último proveedor y a ese costo.
-- **Pedido compartido (2026-12-20)** · `20261220125000` mantiene las cantidades
+- **Pedido compartido (2026-12-20)** · `20261220142000` mantiene las cantidades
   elegidas, las exclusiones (cero), las variantes y las fichas agregadas junto
   al cálculo de `stock_needs_v1`. Una necesidad tiene una decisión aunque
   cambie de producto. Un repuesto se identifica por su `supply_need`, una
