@@ -75,7 +75,7 @@
     },
     {
       "path": "lib/shared/routes/app_router.dart",
-      "sha256": "8516f118ba5f3c02dc3af860bb9cd00c414813f7e8b0b72585cbc474a65b45ac"
+      "sha256": "55179893c65e7c410bc90ce157cf1a755ed44f01cf7bc4b073925f1917a1aca3"
     },
     {
       "path": "lib/shared/routes/erp_routes_barrel.dart",
