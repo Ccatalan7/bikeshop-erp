@@ -1609,7 +1609,13 @@ class AppRouter {
           pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
             context,
             state,
-            () => erp.BankReconciliationPage(),
+            () => erp.BankReconciliationPage(
+              rowId: state.uri.queryParameters['row'],
+              sessionId: state.uri.queryParameters['session'],
+              importId: state.uri.queryParameters['import'],
+              messageId: state.uri.queryParameters['message'],
+              view: state.uri.queryParameters['view'],
+            ),
           ),
         ),
         GoRoute(

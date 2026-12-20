@@ -20,6 +20,10 @@ enum AgentTodayGroup {
   /// Lo que no espera.
   first('first'),
 
+  /// Contabilidad tiene su propio grupo debajo de lo urgente. El servidor
+  /// lo entrega como «calm» para que no intervenga en el cierre del día.
+  bank('bank'),
+
   /// Quién viene, o puede venir, a buscar lo suyo.
   pickup('pickup'),
 
@@ -121,12 +125,23 @@ enum AgentTodayKind {
   /// El mes que cerró: cuánto quedó.
   monthReview('month_review'),
 
+  bankClosed('bank_closed'),
+  bankQuestion('bank_question'),
+  bankUnread('bank_unread'),
+  bankCommission('bank_commission'),
+
   /// Una parte de la lista que no se pudo leer.
   sourceDown('source_down');
 
   const AgentTodayKind(this.code);
 
   final String code;
+
+  bool get isBank =>
+      this == bankClosed ||
+      this == bankQuestion ||
+      this == bankUnread ||
+      this == bankCommission;
 
   static AgentTodayKind? fromCode(Object? code) {
     for (final kind in values) {
@@ -963,6 +978,7 @@ class AgentTodayItem {
     this.bill,
     this.month,
     this.shelf,
+    this.bank = const {},
     this.count = 0,
     this.since,
     this.source,
@@ -1032,6 +1048,10 @@ class AgentTodayItem {
   /// Lo que toca contar en la bodega.
   final StockCountGroup? shelf;
 
+  /// Los campos públicos de la pregunta, con su versión y sus opciones.
+  /// Se entregan intactos al mismo control que usa Conciliación.
+  final Map<String, dynamic> bank;
+
   /// Cuántas junta la fila (tareas viejas).
   final int count;
   final DateTime? since;
@@ -1064,7 +1084,8 @@ class AgentTodayItem {
     return AgentTodayItem(
       key: key,
       kind: kind,
-      group: group,
+      group: kind.isBank ? AgentTodayGroup.bank : group,
+      bank: kind.isBank ? Map<String, dynamic>.unmodifiable(raw) : const {},
       forOwner: raw['audience'] == 'owner',
       job: AgentTodayJob.fromMap(raw['job']),
       customerId: customer is Map ? _text(customer['id']) : null,
@@ -1423,7 +1444,7 @@ class AgentToday {
   /// El número del ícono: lo que no espera, con cada trabajo una sola vez.
   int get urgent => cardsOf(AgentTodayGroup.first).length;
 
-  AgentToday without(String key) => AgentToday(
+  AgentToday without(String key, {String? reconciledImport}) => AgentToday(
         day: day,
         readAt: readAt,
         isOwner: isOwner,
@@ -1434,12 +1455,38 @@ class AgentToday {
         busiest: busiest,
         items: [
           for (final item in items)
-            if (item.key != key) item
+            if (item.key != key)
+              if (reconciledImport != null &&
+                  item.kind == AgentTodayKind.bankClosed &&
+                  item.bank['import_id'] == reconciledImport)
+                _oneReconciled(item)
+              else
+                item,
         ],
         later: later,
         done: done,
         events: events,
       );
+
+  /// Sólo se adelanta el contador tras recibir el comprobante. Esperar una
+  /// compra o una semana de Nómina no concilia el movimiento.
+  static AgentTodayItem _oneReconciled(AgentTodayItem item) {
+    final pending = _number(item.bank['pending'])?.toInt() ?? 0;
+    if (pending <= 0) return item;
+    final closed = item.bank['closed'];
+    final people = closed is Map ? _number(closed['person'])?.toInt() ?? 0 : 0;
+    return AgentTodayItem(
+      key: item.key,
+      kind: item.kind,
+      group: item.group,
+      forOwner: item.forOwner,
+      bank: {
+        ...item.bank,
+        'pending': pending - 1,
+        'closed': {if (closed is Map) ...closed, 'person': people + 1},
+      },
+    );
+  }
 
   static AgentToday? fromMap(Object? raw) {
     if (raw is! Map) return null;

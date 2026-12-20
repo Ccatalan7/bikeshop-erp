@@ -351,3 +351,26 @@ Future<void> reopenAgentTodayItem(
 void _toast(BuildContext context, String message) =>
     ScaffoldMessenger.maybeOf(context)
         ?.showSnackBar(SnackBar(content: Text(message)));
+
+/// Abrir la evidencia no responde la pregunta ni la marca como hecha.
+void openBankFromToday(BuildContext context, AgentTodayItem item,
+    {bool solos = false}) {
+  final today = context.read<AgentTodayController>();
+  final data = item.bank;
+  final route = Uri(
+    path: '/accounting/bank-reconciliation',
+    queryParameters: <String, String>{
+      if (item.kind == AgentTodayKind.bankQuestion && data['row_id'] != null)
+        'row': data['row_id'].toString(),
+      if (item.kind == AgentTodayKind.bankUnread && data['message_id'] != null)
+        'message': data['message_id'].toString(),
+      if (item.kind == AgentTodayKind.bankClosed && data['import_id'] != null)
+        'import': data['import_id'].toString(),
+      if (solos) 'view': 'solos',
+    },
+  );
+  unawaited(context
+      .read<WorkspaceManager>()
+      .pushActiveWorkspace<void>(route.toString())
+      .whenComplete(today.refreshSoon));
+}

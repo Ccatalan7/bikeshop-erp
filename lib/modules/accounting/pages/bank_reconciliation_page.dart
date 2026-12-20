@@ -7,7 +7,9 @@ import 'package:provider/provider.dart';
 
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/ocr_file_handoff_service.dart';
+import '../../../shared/services/return_navigation.dart';
 import '../../../shared/utils/responsive_breakpoints.dart';
+import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_money_text.dart';
@@ -15,11 +17,15 @@ import '../../../shared/widgets/vb_notice.dart';
 import '../../../shared/widgets/vb_searchable_select.dart';
 import '../../../shared/widgets/vb_short_select.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
+import '../../ai_assistant/widgets/ai_row_button.dart';
 import '../bank_reconciliation/models/bank_reconciliation_models.dart';
 import '../bank_reconciliation/services/bank_reconciliation_draft_codec.dart';
 import '../bank_reconciliation/services/bank_reconciliation_service.dart';
 import '../bank_reconciliation/services/bank_statement_rule_text.dart';
 import '../bank_reconciliation/services/mailed_bank_statements.dart';
+import '../bank_reconciliation/widgets/bank_question_panel.dart';
+
+part 'bank_reconciliation_review.dart';
 
 typedef BankStatementPrepareAction = Future<BankReconciliationPreparedDraft>
     Function({
@@ -112,6 +118,7 @@ class BankReconciliationActions {
 }
 
 enum _MovementFilter {
+  solos,
   all,
   open,
   ai,
@@ -134,7 +141,20 @@ class BankReconciliationPage extends StatefulWidget {
     super.key,
     this.actions,
     this.initialDraft,
+    this.reviewClient,
+    this.rowId,
+    this.sessionId,
+    this.importId,
+    this.messageId,
+    this.view,
   });
+
+  final BankReviewClient? reviewClient;
+  final String? rowId;
+  final String? sessionId;
+  final String? importId;
+  final String? messageId;
+  final String? view;
 
   final BankReconciliationActions? actions;
   final BankReconciliationPreparedDraft? initialDraft;
@@ -143,7 +163,39 @@ class BankReconciliationPage extends StatefulWidget {
   State<BankReconciliationPage> createState() => _BankReconciliationPageState();
 }
 
-class _BankReconciliationPageState extends State<BankReconciliationPage> {
+class _BankReconciliationPageState extends State<BankReconciliationPage>
+    with WidgetsBindingObserver {
+  BankReviewClient? _reviewClient;
+  BankReviewClient? get _client =>
+      widget.reviewClient ??
+      (widget.actions == null
+          ? _reviewClient ??=
+              BankReviewClient(database: context.read<DatabaseService>())
+          : null);
+
+  bool get _linked =>
+      widget.rowId != null ||
+      widget.sessionId != null ||
+      widget.importId != null ||
+      widget.messageId != null;
+
+  Map<String, BankRowStatus> _statuses = const {};
+  Timer? _poll;
+  bool _polling = false;
+  bool _onScreen = true;
+  Object _questionToken = Object();
+  bool _undoing = false;
+  bool _answering = false;
+  final _editorKey = GlobalKey();
+  final _staleQuestions = <String, Map<String, dynamic>?>{};
+  bool _targetedMail = false;
+
+  /// The movement a link opened. Going back from it leaves the page.
+  String? _linkedSourceRowId;
+  String? _changedNote;
+  Completer<void>? _savingDone;
+  bool _reviewUnavailable = false;
+
   BankReconciliationActions? _resolvedActions;
   List<BankReconciliationAccountOption> _accounts = const [];
   String? _selectedAccountId;
@@ -176,6 +228,8 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
   // the operator touched are saved a moment after each change.
   BankReconciliationSession? _session;
   final Set<String> _touched = {};
+  // Only unsaved edits can override another screen's newer session draft.
+  final Set<String> _edited = {};
   _DraftSave _draftSave = _DraftSave.none;
   Timer? _saveTimer;
   bool _saving = false;
@@ -202,9 +256,17 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
 
   @override
   void dispose() {
-    // Whatever was waiting to be saved goes out now.
-    if (_saveTimer?.isActive ?? false) {
-      _saveTimer!.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _poll?.cancel();
+    // A refresh cancels the debounce before it awaits the new session.
+    // Closing during that read must still flush the outstanding edits.
+    final pending = _saveTimer?.isActive ?? false;
+    _saveTimer?.cancel();
+    if (_session != null &&
+        _draftSave != _DraftSave.conflict &&
+        (pending ||
+            _draftSave == _DraftSave.pending ||
+            (!_saving && _edited.isNotEmpty))) {
       unawaited(_saveDraftNow(quiet: true));
     }
     super.dispose();
@@ -258,8 +320,17 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _draft = widget.initialDraft;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadAccounts());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_loadAccounts());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _onScreen = state == AppLifecycleState.resumed;
+    if (_onScreen) unawaited(_checkForChanges());
   }
 
   Future<void> _loadAccounts() async {
@@ -272,19 +343,56 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
             accounts.length == 1 ? accounts.single.accountId : null;
         _loadingAccounts = false;
       });
+      if (_linked && widget.messageId == null && _client != null) {
+        await _openDestination();
+        return;
+      }
       if (_selectedAccountId != null && _draft != null) {
         await _loadWorkspaceOptions(_selectedAccountId!);
       } else if (_selectedAccountId != null) {
         await _loadSessions();
       }
+      if (!mounted) return;
       if (_draft == null) unawaited(_loadMailed());
-      if (mounted) _takeMailedStatement();
+      if (widget.messageId == null) _takeMailedStatement();
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loadingAccounts = false;
         _error = 'No pudimos cargar las cuentas bancarias de Contabilidad.';
       });
+    }
+  }
+
+  Future<void> _openDestination() async {
+    setState(() => _loadingAccounts = true);
+    try {
+      final destination = await _client!.resolve(
+        rowId: widget.rowId,
+        sessionId: widget.sessionId,
+        importId: widget.importId,
+      );
+      if (!mounted) return;
+      if (destination == null ||
+          !_accounts.any((a) => a.accountId == destination.accountId)) {
+        setState(() => _error = 'Conciliación no disponible.');
+        return;
+      }
+      setState(() => _selectedAccountId = destination.accountId);
+      await _resumeSession(destination.sessionId, linked: true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo abrir esta conciliación.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loadingAccounts = false);
+        // A link that no longer opens still leaves the saved ones at hand.
+        if (_session == null) {
+          unawaited(_loadSessions());
+          unawaited(_loadMailed());
+        }
+      }
     }
   }
 
@@ -382,14 +490,34 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
     if (load == null) return;
     try {
       final mailed = await load();
-      if (mounted) setState(() => _mailed = mailed);
+      if (!mounted) return;
+      setState(() => _mailed = mailed);
+      await _takeTargetedMail();
     } catch (error) {
       debugPrint('[BankReconciliation] mailed statements failed: $error');
     }
   }
 
+  Future<void> _takeTargetedMail() async {
+    if (widget.messageId == null ||
+        _targetedMail ||
+        _busy ||
+        _draft != null ||
+        _selectedAccountId == null) {
+      return;
+    }
+    final incoming =
+        _mailed.where((mail) => mail.messageId == widget.messageId).firstOrNull;
+    if (incoming == null) {
+      setState(() => _error = 'La cartola ya no está pendiente en el correo.');
+      return;
+    }
+    _targetedMail = true;
+    await _bringMailed(only: incoming);
+  }
+
   /// Every statement the bank mailed, read together.
-  Future<void> _bringMailed() async {
+  Future<void> _bringMailed({MailedBankStatement? only}) async {
     final fetch = _actions.fetchMailedStatement;
     final accountId = _selectedAccountId;
     if (fetch == null || accountId == null || _busy || _mailed.isEmpty) return;
@@ -399,7 +527,7 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
     });
     final files = <BankStatementFileInput>[];
     try {
-      for (final statement in _mailed) {
+      for (final statement in only == null ? _mailed : [only]) {
         files.add(await fetch(statement));
       }
     } catch (error) {
@@ -499,6 +627,12 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
   }
 
   void _clearPersistence() {
+    _poll?.cancel();
+    _statuses = const {};
+    _reviewUnavailable = false;
+    _changedNote = null;
+    _questionToken = Object();
+    _staleQuestions.clear();
     _importReceipts.clear();
     _applyReceipts.clear();
     _createOperationKeys.clear();
@@ -506,6 +640,7 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
     _saveTimer?.cancel();
     _session = null;
     _touched.clear();
+    _edited.clear();
     _aiAnswers.clear();
     _draftSave = _DraftSave.none;
     _registryNote = null;
@@ -542,7 +677,9 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       );
       await _ensureWorkspaceOptions(accountId);
       if (!mounted) return;
-      _adoptSession(session);
+      final statuses = await _fetchStatuses(_importReceipts);
+      if (!mounted) return;
+      _adoptSession(session, statuses: statuses);
     } catch (error) {
       debugPrint('[BankReconciliation] registry failed: $error');
       if (!mounted) return;
@@ -555,16 +692,84 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
     }
   }
 
-  /// Takes the conciliation as this review's home and brings back what its
-  /// draft still allows.
-  void _adoptSession(BankReconciliationSession session) {
+  /// An absent row has no server decision. A failed query says nothing about
+  /// the row, so we keep the proposals available but never choose one.
+  Future<Map<String, BankRowStatus>?> _fetchStatuses(
+      Map<String, BankStatementImportReceipt> receipts) async {
+    final client = _client;
+    if (client == null) return const {};
+    try {
+      return await client.status([for (final r in receipts.values) r.importId]);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _rowId(
+      BankReconciliationPreparedDraft draft, BankReconciliationRowDraft row) {
+    final receipt = _importReceipts[row.sourceFileSha256 ?? draft.fileSha256];
+    return receipt?.rowIdsBySourceRowId[row.movement.sourceRowId] ??
+        receipt?.rowIdsBySourceRowId[row.movement.persistedRowId];
+  }
+
+  /// The service already used the shared Dart engine on unseen rows. Override
+  /// those defaults only with facts the server actually saved, then restore
+  /// the person's draft. Never demote a human choice to a suggestion.
+  void _adoptSession(
+    BankReconciliationSession session, {
+    required Map<String, BankRowStatus>? statuses,
+    Map<String, dynamic>? saved,
+  }) {
     final draft = _draft;
     if (draft == null) return;
-    final restore =
-        _codec.restore(draft, session.draft, options: _workspaceOptions);
+    final bySource = <String, BankRowStatus>{};
+    final replacements = <BankReconciliationRowDraft>[];
+    for (final row in draft.rows) {
+      final status = statuses?[_rowId(draft, row)];
+      if (status != null) bySource[row.movement.sourceRowId] = status;
+      final closed = status != null &&
+          (status.automatic || status.canUndo || status.settledElsewhere);
+      if (closed && !row.isSettled) {
+        replacements.add(BankReconciliationRowDraft(
+          movement: row.movement,
+          sourceFileSha256: row.sourceFileSha256,
+          proposals: const [],
+          selectDefault: false,
+          settled: BankSettledMovement(
+            sameStatement: status.automatic || status.canUndo,
+            summary: status.evidence ?? 'Conciliado',
+            disposition: BankReconciliationDisposition.reconciled,
+          ),
+        ));
+      } else if (!row.isSettled &&
+          (statuses == null ||
+              status?.question != null ||
+              status?.heldByPerson == true ||
+              status?.undone == true)) {
+        replacements.add(row.copyWith(
+            clearSelection: true,
+            disposition: BankReconciliationDisposition.pending,
+            resolution: const BankReconciliationResolutionDraft(
+              action: BankReconciliationActionKind.pending,
+            )));
+      }
+    }
+    final restore = _codec.restore(
+      replacements.isEmpty ? draft : draft.replaceRows(replacements),
+      saved ?? session.draft,
+      options: _workspaceOptions,
+    );
+    _poll?.cancel();
+    if (_client != null && _actions.resumeSession != null) {
+      _poll = Timer.periodic(const Duration(seconds: 30), (_) {
+        unawaited(_checkForChanges());
+      });
+    }
     setState(() {
       _session = session;
       _draft = restore.draft;
+      _statuses = bySource;
+      _reviewUnavailable = statuses == null;
       _touched
         ..clear()
         ..addAll(restore.restoredRowIds);
@@ -608,7 +813,7 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
 
   /// Opens a saved conciliation from what its imports kept, reviewed against
   /// today's ERP.
-  Future<void> _resumeSession(String sessionId) async {
+  Future<void> _resumeSession(String sessionId, {bool linked = false}) async {
     final resume = _actions.resumeSession;
     final accountId = _selectedAccountId;
     if (resume == null || accountId == null || _busy) return;
@@ -626,6 +831,8 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
         erpAccountId: accountId,
       );
       if (!mounted) return;
+      final statuses = await _fetchStatuses(resumed.importReceipts);
+      if (!mounted) return;
       setState(() {
         _clearPersistence();
         _applyReceipt = null;
@@ -636,7 +843,35 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       });
       await _ensureWorkspaceOptions(accountId);
       if (!mounted) return;
-      _adoptSession(resumed.session);
+      _adoptSession(resumed.session, statuses: statuses);
+      if (linked) {
+        final target = widget.rowId;
+        final draft = _draft!;
+        final match = target == null
+            ? null
+            : draft.rows
+                .where((row) =>
+                    _rowId(draft, row) == target ||
+                    draft.sources.any((s) {
+                      final repeated = s.repeated[row.movement.sourceRowId];
+                      if (repeated == null) return false;
+                      final ids =
+                          _importReceipts[s.fileSha256]?.rowIdsBySourceRowId;
+                      return ids?[repeated.sourceRowId] == target ||
+                          ids?[repeated.persistedRowId] == target;
+                    }))
+                .firstOrNull;
+        setState(() {
+          _filter = widget.view == 'solos' && target == null
+              ? _MovementFilter.solos
+              : _MovementFilter.all;
+          _selectedSourceRowId = match?.movement.sourceRowId;
+          _linkedSourceRowId = _selectedSourceRowId;
+          if (target != null && match == null) {
+            _error = 'Movimiento no disponible.';
+          }
+        });
+      }
     } on BankReconciliationServiceException catch (error) {
       if (!mounted) return;
       setState(() => _error = error.message);
@@ -648,6 +883,253 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _checkForChanges() async {
+    final client = _client;
+    final session = _session;
+    if (!mounted ||
+        !_onScreen ||
+        _busy ||
+        _polling ||
+        _undoing ||
+        _teaching ||
+        _analyzing ||
+        _applyReceipt != null ||
+        client == null ||
+        session == null ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        _answering) {
+      return;
+    }
+    _polling = true;
+    try {
+      final changed = await client.changed({
+        for (final receipt in _importReceipts.values)
+          receipt.importId: receipt.revision,
+      });
+      if (mounted &&
+          changed &&
+          identical(_session, session) &&
+          !_busy &&
+          !_answering &&
+          !_undoing) {
+        await _reload();
+      }
+    } catch (_) {
+      // A temporary outage leaves the review and its pending edits untouched.
+    } finally {
+      _polling = false;
+    }
+  }
+
+  /// Preserve the local draft by file and printed row, including incomplete
+  /// text fields. Never reapply it to a movement just answered or undone.
+  Future<void> _reload({String? answeredId, bool afterUndo = false}) async {
+    final resume = _actions.resumeSession;
+    final sessionId = _session?.sessionId;
+    final account = _selectedAccountId;
+    if (!mounted ||
+        _busy ||
+        sessionId == null ||
+        account == null ||
+        resume == null) {
+      return;
+    }
+    final old = _draft!;
+    final selected = old.rowsBySourceId[_selectedSourceRowId];
+    final selection = selected == null
+        ? null
+        : BankReconciliationDraftCodec.rowKey(old, selected);
+    final pending = _saveTimer?.isActive ?? false;
+    _saveTimer?.cancel();
+    setState(() {
+      _busy = true;
+      _error = null;
+      _changedNote = null;
+    });
+    var saveAgain = pending || _draftSave == _DraftSave.failed;
+    try {
+      while (_savingDone != null) {
+        await _savingDone!.future;
+      }
+      if (!mounted) return;
+      saveAgain = saveAgain || _draftSave == _DraftSave.failed;
+      final resumed = await resume(sessionId: sessionId, erpAccountId: account);
+      if (!mounted) return;
+      final statuses = await _fetchStatuses(resumed.importReceipts);
+      if (!mounted) return;
+      if (statuses == null) {
+        setState(() => _error = 'No se pudo actualizar la conciliación.');
+        return;
+      }
+      final autoBefore = {
+        for (final s in _statuses.values)
+          if (s.automatic) s.rowId
+      };
+      final newCount = statuses.values
+          .where((s) => s.automatic && !autoBefore.contains(s.rowId))
+          .length;
+      final saved = resumed.session.draft;
+      final newerDraft = resumed.session.revision != _session?.revision;
+      final localIds = Set<String>.of(newerDraft ? _edited : _touched)
+        ..remove(answeredId);
+      final local = _codec.encode(old, localIds);
+      final remoteRows = saved['rows'];
+      final localRows = local['rows'] as Map<String, dynamic>;
+      final removed = old.rowsBySourceId[answeredId];
+      final merged = <String, dynamic>{
+        if (remoteRows is Map) ...Map<String, dynamic>.from(remoteRows),
+        ...localRows,
+      };
+      if (removed != null) {
+        merged.remove(BankReconciliationDraftCodec.rowKey(old, removed));
+      }
+      final previousRows = _session?.draft['rows'];
+      final ownUndo = afterUndo &&
+          removed != null &&
+          previousRows is Map &&
+          previousRows
+              .containsKey(BankReconciliationDraftCodec.rowKey(old, removed)) &&
+          resumed.session.revision == _session!.revision + 1;
+      final conflict = _draftSave == _DraftSave.conflict ||
+          (saveAgain && newerDraft && !ownUndo);
+      final next = resumed.draft;
+      final nextSelection = next.rows
+          .where(
+              (r) => BankReconciliationDraftCodec.rowKey(next, r) == selection)
+          .firstOrNull;
+      _draft = next;
+      _importReceipts
+        ..clear()
+        ..addAll(resumed.importReceipts);
+      _applyReceipts.clear();
+      _applyOperationKeys.clear();
+      _applyReceipt = null;
+      _adoptSession(resumed.session, statuses: statuses, saved: {
+        'version': BankReconciliationDraftCodec.version,
+        'rows': merged
+      });
+      _edited
+        ..remove(answeredId)
+        ..retainAll(_touched);
+      setState(() {
+        _selectedSourceRowId = nextSelection?.movement.sourceRowId;
+        _questionToken = Object();
+        _staleQuestions.clear();
+        if (conflict) _draftSave = _DraftSave.conflict;
+        if (newCount > 0) {
+          _changedNote = newCount == 1
+              ? 'El banco concilió 1 movimiento'
+              : 'El banco concilió $newCount movimientos';
+        }
+        if (afterUndo) {
+          _filter = _MovementFilter.open;
+          _selectedSourceRowId = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo actualizar la conciliación.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        if (saveAgain) _scheduleSave();
+      }
+    }
+  }
+
+  Future<void> _undo(BankReconciliationRowDraft row) async {
+    final id = row.movement.sourceRowId;
+    final status = _statuses[id];
+    final client = _client;
+    if (_busy ||
+        _undoing ||
+        status == null ||
+        !status.canUndo ||
+        client == null ||
+        _answering) {
+      return;
+    }
+    setState(() => _undoing = true);
+    try {
+      final action = _draft?.context?.reconciledRows
+          .where((item) =>
+              item.fileSha256 == (row.sourceFileSha256 ?? _draft?.fileSha256) &&
+              item.sourceRowId == row.movement.persistedRowId)
+          .firstOrNull
+          ?.action;
+      final done = await confirmBankUndo(context,
+          client: client,
+          status: status,
+          actionKind: status.actionKind ?? action,
+          amount: row.movement.amountClp ?? 0);
+      if (done && mounted) await _reload(answeredId: id, afterUndo: true);
+    } finally {
+      if (mounted) setState(() => _undoing = false);
+    }
+  }
+
+  Widget? _question(BankReconciliationRowDraft row) {
+    final id = row.movement.sourceRowId;
+    final status = _statuses[id];
+    final question = _staleQuestions[id] ?? status?.question;
+    final client = _client;
+    if (question == null || status == null || client == null) return null;
+    final key = ValueKey('bank-reconciliation-question-$id');
+    if (_staleQuestions.containsKey(id) && _staleQuestions[id] == null) {
+      return Text('Se está mirando de nuevo', key: key);
+    }
+    final sessionId = _session?.sessionId;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_staleQuestions[id] != null)
+        Semantics(liveRegion: true, child: const Text('La pregunta cambió')),
+      AbsorbPointer(
+        absorbing: _busy || _undoing || _applyReceipt != null,
+        child: BankQuestionPanel(
+          key: key,
+          data: {
+            ...question,
+            'row_id': status.rowId,
+            'import_id': status.importId,
+            'amount': row.movement.amountClp,
+            'direction': row.movement.direction.name,
+          },
+          client: client,
+          pinned: true,
+          refreshToken: _questionToken,
+          onBusyChanged: (value) {
+            if (mounted) setState(() => _answering = value);
+          },
+          onStale: (fresh) {
+            if (mounted) setState(() => _staleQuestions[id] = fresh);
+          },
+          onAnswered: (_) async {
+            if (mounted && _session?.sessionId == sessionId) {
+              await _reload(answeredId: id);
+            }
+          },
+          onUndone: () async {
+            if (mounted && _session?.sessionId == sessionId) {
+              await _reload(answeredId: id, afterUndo: true);
+            }
+          },
+        ),
+      )
+    ]);
+  }
+
+  Future<void> _showRules() async {
+    final client = _client;
+    if (client == null) return;
+    await showDialog<void>(
+        context: context,
+        builder: (_) => _SavedRules(
+            client: client,
+            onRemoved: () {
+              if (mounted && _session != null) unawaited(_reload());
+            }));
   }
 
   void _scheduleSave() {
@@ -670,15 +1152,25 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       return;
     }
     _saving = true;
+    final done = _savingDone = Completer<void>();
     if (!quiet && mounted) setState(() => _draftSave = _DraftSave.saving);
     try {
+      final encoded = _codec.encode(draft, _touched, saved: session.draft);
       final revision = await save(
         sessionId: session.sessionId,
         revision: session.revision,
-        draft: _codec.encode(draft, _touched, saved: session.draft),
+        draft: encoded,
       );
       if (_session?.sessionId == session.sessionId) {
-        _session = session.withRevision(revision);
+        final then = draft.rowsBySourceId;
+        final now = _draft?.rowsBySourceId;
+        _edited.removeWhere((id) => identical(then[id], now?[id]));
+        _session = BankReconciliationSession(
+          sessionId: session.sessionId,
+          revision: revision,
+          draft: encoded,
+          created: session.created,
+        );
       }
       if (mounted) {
         setState(() =>
@@ -692,6 +1184,8 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       if (mounted) setState(() => _draftSave = _DraftSave.failed);
     } finally {
       _saving = false;
+      done.complete();
+      _savingDone = null;
       if (_saveAgain) {
         _saveAgain = false;
         unawaited(_saveDraftNow());
@@ -722,6 +1216,7 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
         (sha, _) => !_applyReceipts.containsKey(sha),
       );
       _touched.addAll(editable.map((row) => row.movement.sourceRowId));
+      _edited.addAll(editable.map((row) => row.movement.sourceRowId));
     });
     _scheduleSave();
   }
@@ -1178,13 +1673,34 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
         return;
       }
       setState(() => _applyReceipt = _combinedReceipt());
-    } on BankReconciliationServiceException catch (error) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _error =
-          'No pudimos guardar la revisión. Puedes reintentar sin duplicar asociaciones.');
+      final client = _client;
+      if (client != null && _session != null) {
+        var changed = false;
+        try {
+          changed = await client.changed({
+            for (final entry in _importReceipts.entries)
+              entry.value.importId:
+                  _applyReceipts[entry.key]?.revision ?? entry.value.revision,
+          });
+        } catch (_) {
+          // Preserve the original command's error on a network failure.
+        }
+        if (!mounted) return;
+        if (changed) {
+          setState(() => _busy = false);
+          await _reload();
+          if (mounted && _changedNote == null && _error == null) {
+            setState(() =>
+                _changedNote = 'La cartola cambió. Revisión actualizada.');
+          }
+          return;
+        }
+      }
+      setState(() => _error = error is BankReconciliationServiceException
+          ? error.message
+          : 'No se pudo guardar la revisión. Se puede reintentar sin duplicar asociaciones.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1212,9 +1728,12 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
   List<BankReconciliationRowDraft> get _visibleRows {
     final rows = _draft?.rows ?? const <BankReconciliationRowDraft>[];
     return rows.where((row) {
+      if (_filter == _MovementFilter.solos) {
+        return _statuses[row.movement.sourceRowId]?.automatic == true;
+      }
       if (_filter != _MovementFilter.all && row.isSettled) return false;
       return switch (_filter) {
-        _MovementFilter.all => true,
+        _MovementFilter.all || _MovementFilter.solos => true,
         _MovementFilter.open => !row.isResolved,
         _MovementFilter.ai => row.aiAnalysis != null,
         _MovementFilter.proposed => row.proposals.isNotEmpty,
@@ -1229,46 +1748,172 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final activeReview = _client != null && _session != null;
     return MainLayout(
       title: 'Conciliación bancaria',
-      compactHeader: const MainLayoutCompactHeader(
-        title: 'Conciliación bancaria',
-        contextLine: 'Contabilidad',
-      ),
-      body: Scaffold(
-        body: Column(
-          children: [
-            _Header(
-              accounts: _accounts,
-              selectedAccountId: _selectedAccountId,
-              loadingAccounts: _loadingAccounts,
-              busy: _busy,
-              hasDraft: _draft != null,
-              onAccountChanged: (value) {
-                if (_draft != null || value == null) return;
-                setState(() => _selectedAccountId = value);
-                unawaited(_loadSessions());
-                _takeMailedStatement();
-              },
-              onPick: _selectedAccountId == null ? null : _pickStatement,
-            ),
-            Expanded(child: _buildBody()),
-            if (_draft != null)
-              _Footer(
-                draft: _draft!,
-                busy: _busy,
-                applied: _applyReceipt != null,
-                onSave: _saveReview,
-                onReplace: _busy ? null : _reset,
-                draftSave: _draftSave,
-              ),
-          ],
+      compactHeader: activeReview
+          ? const MainLayoutCompactHeader(title: 'Banco')
+          : const MainLayoutCompactHeader(
+              title: 'Conciliación bancaria', contextLine: 'Contabilidad'),
+      body: LayoutBuilder(
+        builder: (context, constraints) => _workspace(
+          activeReview: activeReview,
+          compactEditor: activeReview &&
+              _selectedSourceRowId != null &&
+              constraints.maxWidth < ResponsiveBreakpoints.desktopMin,
         ),
       ),
     );
   }
 
-  Widget _buildBody() {
+  Widget _workspace({required bool activeReview, required bool compactEditor}) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final busy = _busy || _undoing || _answering;
+    final draft = _draft;
+    final suppressFooter = activeReview &&
+        draft?.resolvedCount == 0 &&
+        _applyReceipt == null &&
+        _draftSave != _DraftSave.failed &&
+        _draftSave != _DraftSave.conflict;
+    // One arrow, one step: from the movement to its list, from the list to
+    // the saved ones, and out of the page when it was opened from a link.
+    final toList = compactEditor && _selectedSourceRowId != _linkedSourceRowId;
+    final Widget? back = toList
+        ? IconButton(
+            key: const ValueKey('bank-reconciliation-resolution-back'),
+            tooltip: 'Volver a movimientos',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: busy ? null : _showMovements,
+          )
+        : _linked
+            ? IconButton(
+                key: const ValueKey('bank-reconciliation-back'),
+                tooltip: 'Volver',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => ReturnNavigation.close(context,
+                    fallbackRoute: '/accounting/bank-reconciliation'),
+              )
+            : activeReview
+                ? IconButton(
+                    key: const ValueKey('bank-reconciliation-all'),
+                    tooltip: 'Todas las conciliaciones',
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: busy ? null : _reset,
+                  )
+                : null;
+    final actions = <Widget>[
+      if (compactEditor && !toList)
+        TextButton.icon(
+          key: const ValueKey('bank-reconciliation-resolution-back'),
+          onPressed: busy ? null : _showMovements,
+          icon: const Icon(Icons.list_alt_outlined),
+          label: const Text('Movimientos'),
+        ),
+      if (activeReview)
+        IconButton(
+          key: const ValueKey('bank-reconciliation-refresh'),
+          tooltip: 'Actualizar conciliación',
+          icon: const Icon(Icons.refresh),
+          onPressed: busy ? null : _reload,
+        ),
+      if (_linked && draft != null && !compactEditor)
+        IconButton(
+          key: const ValueKey('bank-reconciliation-all'),
+          tooltip: 'Todas las conciliaciones',
+          icon: const Icon(Icons.folder_open_outlined),
+          onPressed: busy ? null : _reset,
+        ),
+      if (_client != null)
+        IconButton(
+          key: const ValueKey('bank-reconciliation-rules'),
+          tooltip: 'Reglas guardadas',
+          icon: const Icon(Icons.rule_outlined),
+          onPressed: busy ? null : _showRules,
+        ),
+    ];
+    return Scaffold(
+      body: Column(
+        children: [
+          if (!keyboard && draft != null)
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final summary = _StatementSummary(
+                    draft: draft,
+                    automatic: _statuses.isNotEmpty &&
+                        _statuses.values.every((s) => s.automaticStatement),
+                    remaining: _applyReceipt == null
+                        ? draft.openCount
+                        : draft.pendingCount,
+                  );
+                  final controls = Row(children: [
+                    if (back != null) back,
+                    const Spacer(),
+                    ...actions,
+                  ]);
+                  if (compactEditor) return controls;
+                  if (constraints.maxWidth < 520 &&
+                      (back != null || actions.isNotEmpty)) {
+                    return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [controls, summary]);
+                  }
+                  return Row(children: [
+                    if (back != null) ...[back, const SizedBox(width: 8)],
+                    Expanded(child: summary),
+                    if (actions.isNotEmpty) ...[
+                      const SizedBox(width: 16),
+                      ...actions,
+                    ],
+                  ]);
+                }),
+              ),
+            )
+          else if (!keyboard)
+            _Header(
+              back: back,
+              actions: actions,
+              accounts: _accounts,
+              selectedAccountId: _selectedAccountId,
+              loadingAccounts: _loadingAccounts,
+              busy: busy,
+              onAccountChanged: (value) {
+                if (_draft != null || value == null) return;
+                setState(() {
+                  _selectedAccountId = value;
+                  _sessions = const [];
+                });
+                unawaited(_loadSessions());
+                if (widget.messageId != null) {
+                  unawaited(_takeTargetedMail());
+                } else {
+                  _takeMailedStatement();
+                }
+              },
+              onPick: _selectedAccountId == null ? null : _pickStatement,
+            ),
+          Expanded(
+              key: const ValueKey('bank-review-body'),
+              child: _buildBody(compactEditor: compactEditor)),
+          if (draft != null && !keyboard && !suppressFooter)
+            _Footer(
+              draft: draft,
+              busy: busy,
+              applied: _applyReceipt != null,
+              onSave: _saveReview,
+              // The arrow already leaves a saved review.
+              replaces: !activeReview,
+              onReplace: busy ? null : _reset,
+              draftSave: _draftSave,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody({required bool compactEditor}) {
     if (_loadingAccounts) {
       return const Center(
         child: BrandedLoading(size: 72, message: 'Cargando cuentas…'),
@@ -1302,86 +1947,123 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
         onResume: _actions.resumeSession == null ? null : _resumeSession,
       );
     }
+    if (_busy && _session == null && _client != null && _actions.keepsDrafts) {
+      return const Center(
+          child: BrandedLoading(size: 72, message: 'Cargando conciliación…'));
+    }
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final enabled = !_busy && !_undoing && !_answering && _applyReceipt == null;
+    final notices = <Widget>[
+      if (_changedNote != null || _reviewUnavailable)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Semantics(
+              liveRegion: true,
+              child: VbNotice(
+                title: _reviewUnavailable
+                    ? 'Decisiones del banco no disponibles'
+                    : _changedNote!,
+                tone: _reviewUnavailable
+                    ? VbNoticeTone.warning
+                    : VbNoticeTone.info,
+              )),
+        ),
+      if (_error != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: VbNotice(
+            title: 'Revisa la conciliación',
+            body: _error,
+            tone: VbNoticeTone.danger,
+          ),
+        ),
+      if (_draftSave == _DraftSave.conflict)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: VbNotice(
+            title: 'Esta conciliación se guardó desde otra pantalla',
+            body: 'Lo que cambies aquí ya no se guarda en el borrador. '
+                'Vuelve a abrirla desde la lista para ver lo último.',
+            tone: VbNoticeTone.warning,
+          ),
+        )
+      else if (_registryNote != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: VbNotice(
+            key: const ValueKey('bank-reconciliation-registry-note'),
+            title: _session == null
+                ? 'Sin borrador guardado'
+                : 'Retomaste una conciliación guardada',
+            body: _registryNote,
+            tone: VbNoticeTone.warning,
+          ),
+        ),
+      if (_ruleNote != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: VbNotice(
+            key: const ValueKey('bank-reconciliation-rule-note'),
+            title: 'Regla guardada',
+            body: _ruleNote,
+            tone: VbNoticeTone.success,
+          ),
+        ),
+      if (_applyReceipt != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: VbNotice(
+            title: 'Conciliación guardada',
+            body: _successMessage(_applyReceipt!),
+            tone: VbNoticeTone.success,
+            action: _session != null &&
+                    _actions.resumeSession != null &&
+                    draft.pendingCount > 0
+                ? TextButton(
+                    key: const ValueKey('bank-reconciliation-continue'),
+                    onPressed: _busy
+                        ? null
+                        : () => _resumeSession(_session!.sessionId),
+                    child: Text(
+                      draft.pendingCount == 1
+                          ? 'Seguir con el pendiente'
+                          : 'Seguir con los ${draft.pendingCount} pendientes',
+                    ),
+                  )
+                : null,
+          ),
+        ),
+    ];
     return Column(
       children: [
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: VbNotice(
-              title: 'Revisa la conciliación',
-              body: _error,
-              tone: VbNoticeTone.danger,
-            ),
+        if (notices.isNotEmpty && !keyboard)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .22),
+            child: SingleChildScrollView(child: Column(children: notices)),
           ),
-        if (_draftSave == _DraftSave.conflict)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: VbNotice(
-              title: 'Esta conciliación se guardó desde otra pantalla',
-              body: 'Lo que cambies aquí ya no se guarda en el borrador. '
-                  'Vuelve a abrirla desde la lista para ver lo último.',
-              tone: VbNoticeTone.warning,
-            ),
-          )
-        else if (_registryNote != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: VbNotice(
-              key: const ValueKey('bank-reconciliation-registry-note'),
-              title: _session == null
-                  ? 'Sin borrador guardado'
-                  : 'Retomaste una conciliación guardada',
-              body: _registryNote,
-              tone: VbNoticeTone.warning,
-            ),
+        if (!keyboard && !compactEditor)
+          _ReviewToolbar(
+            draft: draft,
+            automaticCount: _statuses.values.where((s) => s.automatic).length,
+            filter: _filter,
+            enabled: enabled,
+            onFilterChanged: (value) {
+              if (_answering || _busy || _undoing) return;
+              setState(() {
+                _filter = value;
+                _selectedSourceRowId = null;
+              });
+            },
+            onApplySuggestions: _applySafeSuggestions,
+            analyzing: _analyzing && _analyzingRowId == null,
+            analyzed: _aiAnalyzed,
+            requested: _aiRequested,
+            onAnalyze:
+                _actions.analyzeWithAi == null ? null : () => _analyzeWithAi(),
           ),
-        if (_ruleNote != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: VbNotice(
-              key: const ValueKey('bank-reconciliation-rule-note'),
-              title: 'Regla guardada',
-              body: _ruleNote,
-              tone: VbNoticeTone.success,
-            ),
-          ),
-        if (_applyReceipt != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: VbNotice(
-              title: 'Conciliación guardada',
-              body: _successMessage(_applyReceipt!),
-              tone: VbNoticeTone.success,
-              action: _session != null &&
-                      _actions.resumeSession != null &&
-                      draft.pendingCount > 0
-                  ? TextButton(
-                      key: const ValueKey('bank-reconciliation-continue'),
-                      onPressed: _busy
-                          ? null
-                          : () => _resumeSession(_session!.sessionId),
-                      child: Text(
-                        draft.pendingCount == 1
-                            ? 'Seguir con el pendiente'
-                            : 'Seguir con los ${draft.pendingCount} pendientes',
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-        _ReviewToolbar(
-          draft: draft,
-          filter: _filter,
-          enabled: !_busy && _applyReceipt == null,
-          onFilterChanged: (value) => setState(() => _filter = value),
-          onApplySuggestions: _applySafeSuggestions,
-          analyzing: _analyzing && _analyzingRowId == null,
-          analyzed: _aiAnalyzed,
-          requested: _aiRequested,
-          onAnalyze:
-              _actions.analyzeWithAi == null ? null : () => _analyzeWithAi(),
-        ),
         Expanded(
+          key: const ValueKey('bank-review-content'),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final desktop =
@@ -1392,165 +2074,124 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
               final list = _MovementList(
                 // Findings scroll with the rows instead of taking the height
                 // the operator needs to review movements.
-                leading: <Widget>[
-                  if (draft.extractionWarnings.isNotEmpty)
-                    VbNotice(
-                      title: 'La lectura tiene observaciones',
-                      body: draft.extractionWarnings.join(' '),
-                      tone: VbNoticeTone.warning,
-                      bodyMaxLines: 3,
-                    ),
-                  if (_applyReceipt == null)
-                    _UnexplainedErpNotice(
-                      operations: draft.unexplainedErpOperations(),
-                    ),
-                  if (_applyReceipt == null)
-                    for (final insight in draft.insights)
-                      VbNotice(
-                        title: insight.title,
-                        body: insight.body,
-                        tone: insight.tone == BankInsightTone.warning
-                            ? VbNoticeTone.warning
-                            : VbNoticeTone.info,
-                        bodyMaxLines: 3,
-                      ),
-                ],
+                leading: _filter == _MovementFilter.solos
+                    ? const []
+                    : <Widget>[
+                        if (draft.extractionWarnings.isNotEmpty)
+                          VbNotice(
+                            title: 'La lectura tiene observaciones',
+                            body: draft.extractionWarnings.join(' '),
+                            tone: VbNoticeTone.warning,
+                            bodyMaxLines: 3,
+                          ),
+                        if (_applyReceipt == null)
+                          _UnexplainedErpNotice(
+                            operations: draft.unexplainedErpOperations(),
+                          ),
+                        if (_applyReceipt == null)
+                          for (final insight in draft.insights)
+                            VbNotice(
+                              title: insight.title,
+                              body: insight.body,
+                              tone: insight.tone == BankInsightTone.warning
+                                  ? VbNoticeTone.warning
+                                  : VbNoticeTone.info,
+                              bodyMaxLines: 3,
+                            ),
+                      ],
                 rows: _visibleRows,
+                stale: _staleQuestions,
+                showHeaders: _statuses.isEmpty,
+                statuses: _statuses,
+                onUndo: _undo,
                 desktop: desktop,
-                enabled: !_busy && _applyReceipt == null,
+                enabled: enabled,
                 selectedSourceRowId: _selectedSourceRowId,
                 onResolve: (sourceRowId) {
-                  setState(() => _selectedSourceRowId = sourceRowId);
+                  if (_answering || _busy || _undoing) return;
+                  setState(() {
+                    _selectedSourceRowId = sourceRowId;
+                    _linkedSourceRowId = null;
+                  });
                 },
               );
-              if (!desktop) {
-                if (selected == null) return list;
-                return _ResolutionPanel(
-                  key: ValueKey(
-                    'bank-reconciliation-resolution-${selected.movement.sourceRowId}',
-                  ),
-                  row: selected,
-                  draft: draft,
-                  options: _workspaceOptions,
-                  loadingOptions: _loadingWorkspaceOptions,
-                  enabled: !_busy && _applyReceipt == null,
-                  compact: true,
-                  onBack: () => setState(() => _selectedSourceRowId = null),
-                  onAction: (action) =>
-                      _setAction(selected.movement.sourceRowId, action),
-                  onResolutionChanged: (resolution) => _updateResolution(
-                    selected.movement.sourceRowId,
-                    resolution,
-                  ),
-                  onProposalSelected: (proposalId) => _selectProposal(
-                    selected.movement.sourceRowId,
-                    proposalId,
-                  ),
-                  onCandidateSelected: (candidate) => _selectManualCandidate(
-                    selected.movement.sourceRowId,
-                    candidate,
-                  ),
-                  onCandidateRemoved: (identity) => _removeManualCandidate(
-                    selected.movement.sourceRowId,
-                    identity,
-                  ),
-                  onApplySuggestion: () =>
-                      _applySuggestion(selected.movement.sourceRowId),
-                  aiBusy: _analyzing &&
-                      _analyzingRowId == selected.movement.sourceRowId,
-                  onUseAi: () => _useAiProposal(selected.movement.sourceRowId),
-                  aiRunning: _analyzing,
-                  onAnalyzeAi: _actions.analyzeWithAi == null
-                      ? null
-                      : () => _analyzeWithAi(
-                            sourceRowId: selected.movement.sourceRowId,
-                          ),
-                  teaching: _teaching,
-                  onTeach: _actions.saveRule == null
-                      ? null
-                      : () => _teachRule(selected.movement.sourceRowId),
-                  onAnswerAi: _actions.analyzeWithAi == null
-                      ? null
-                      : (answer) => _analyzeWithAi(
-                            sourceRowId: selected.movement.sourceRowId,
-                            answer: answer,
-                          ),
-                );
-              }
+              if (selected == null && _statuses.isNotEmpty) return list;
+              // The same editor survives the split-pane breakpoint, including
+              // an option in flight, the focus and partially typed fields.
+              final editor = selected == null
+                  ? const _ResolutionEmptyState()
+                  : KeyedSubtree(
+                      key: _editorKey,
+                      child: _ResolutionPanel(
+                        key: ValueKey(
+                          'bank-reconciliation-resolution-${selected.movement.sourceRowId}',
+                        ),
+                        row: selected,
+                        question: _question(selected),
+                        review: _statuses[selected.movement.sourceRowId],
+                        onUndo: () => _undo(selected),
+                        draft: draft,
+                        options: _workspaceOptions,
+                        loadingOptions: _loadingWorkspaceOptions,
+                        enabled: enabled,
+                        compact: !desktop,
+                        onBack: desktop ||
+                                compactEditor ||
+                                _answering ||
+                                _busy ||
+                                _undoing
+                            ? null
+                            : _showMovements,
+                        onAction: (action) =>
+                            _setAction(selected.movement.sourceRowId, action),
+                        onResolutionChanged: (resolution) => _updateResolution(
+                          selected.movement.sourceRowId,
+                          resolution,
+                        ),
+                        onProposalSelected: (proposalId) => _selectProposal(
+                          selected.movement.sourceRowId,
+                          proposalId,
+                        ),
+                        onCandidateSelected: (candidate) =>
+                            _selectManualCandidate(
+                          selected.movement.sourceRowId,
+                          candidate,
+                        ),
+                        onCandidateRemoved: (identity) =>
+                            _removeManualCandidate(
+                          selected.movement.sourceRowId,
+                          identity,
+                        ),
+                        onApplySuggestion: () =>
+                            _applySuggestion(selected.movement.sourceRowId),
+                        aiBusy: _analyzing &&
+                            _analyzingRowId == selected.movement.sourceRowId,
+                        onUseAi: () =>
+                            _useAiProposal(selected.movement.sourceRowId),
+                        aiRunning: _analyzing,
+                        onAnalyzeAi: _actions.analyzeWithAi == null
+                            ? null
+                            : () => _analyzeWithAi(
+                                  sourceRowId: selected.movement.sourceRowId,
+                                ),
+                        teaching: _teaching,
+                        onTeach: _actions.saveRule == null
+                            ? null
+                            : () => _teachRule(selected.movement.sourceRowId),
+                        onAnswerAi: _actions.analyzeWithAi == null
+                            ? null
+                            : (answer) => _analyzeWithAi(
+                                  sourceRowId: selected.movement.sourceRowId,
+                                  answer: answer,
+                                ),
+                      ));
+              if (!desktop) return selected == null ? list : editor;
               return Row(
-                // The resolver starts at the top, level with the list.
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(flex: 3, child: list),
                   const VerticalDivider(width: 1),
-                  Expanded(
-                    flex: 2,
-                    child: selected == null
-                        ? const _ResolutionEmptyState()
-                        : _ResolutionPanel(
-                            key: ValueKey(
-                              'bank-reconciliation-resolution-${selected.movement.sourceRowId}',
-                            ),
-                            row: selected,
-                            draft: draft,
-                            options: _workspaceOptions,
-                            loadingOptions: _loadingWorkspaceOptions,
-                            enabled: !_busy && _applyReceipt == null,
-                            compact: false,
-                            onBack: null,
-                            onAction: (action) => _setAction(
-                              selected.movement.sourceRowId,
-                              action,
-                            ),
-                            onResolutionChanged: (resolution) =>
-                                _updateResolution(
-                              selected.movement.sourceRowId,
-                              resolution,
-                            ),
-                            onProposalSelected: (proposalId) => _selectProposal(
-                              selected.movement.sourceRowId,
-                              proposalId,
-                            ),
-                            onCandidateSelected: (candidate) =>
-                                _selectManualCandidate(
-                              selected.movement.sourceRowId,
-                              candidate,
-                            ),
-                            onCandidateRemoved: (identity) =>
-                                _removeManualCandidate(
-                              selected.movement.sourceRowId,
-                              identity,
-                            ),
-                            onApplySuggestion: () => _applySuggestion(
-                              selected.movement.sourceRowId,
-                            ),
-                            aiBusy: _analyzing &&
-                                _analyzingRowId ==
-                                    selected.movement.sourceRowId,
-                            onUseAi: () =>
-                                _useAiProposal(selected.movement.sourceRowId),
-                            aiRunning: _analyzing,
-                            onAnalyzeAi: _actions.analyzeWithAi == null
-                                ? null
-                                : () => _analyzeWithAi(
-                                      sourceRowId:
-                                          selected.movement.sourceRowId,
-                                    ),
-                            teaching: _teaching,
-                            onTeach: _actions.saveRule == null
-                                ? null
-                                : () => _teachRule(
-                                      selected.movement.sourceRowId,
-                                    ),
-                            onAnswerAi: _actions.analyzeWithAi == null
-                                ? null
-                                : (answer) => _analyzeWithAi(
-                                      sourceRowId:
-                                          selected.movement.sourceRowId,
-                                      answer: answer,
-                                    ),
-                          ),
-                  ),
+                  Expanded(flex: 2, child: editor),
                 ],
               );
             },
@@ -1559,6 +2200,11 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       ],
     );
   }
+
+  void _showMovements() => setState(() {
+        _selectedSourceRowId = null;
+        _linkedSourceRowId = null;
+      });
 
   void _reset() {
     if (_saveTimer?.isActive ?? false) {
@@ -1576,6 +2222,7 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
       _workspaceOptions = null;
       _workspaceOptionsAccountId = null;
       _selectedSourceRowId = null;
+      _linkedSourceRowId = null;
     });
   }
 
@@ -1788,7 +2435,8 @@ class _Header extends StatelessWidget {
     required this.selectedAccountId,
     required this.loadingAccounts,
     required this.busy,
-    required this.hasDraft,
+    required this.back,
+    required this.actions,
     required this.onAccountChanged,
     required this.onPick,
   });
@@ -1797,7 +2445,8 @@ class _Header extends StatelessWidget {
   final String? selectedAccountId;
   final bool loadingAccounts;
   final bool busy;
-  final bool hasDraft;
+  final Widget? back;
+  final List<Widget> actions;
   final ValueChanged<String?> onAccountChanged;
   final VoidCallback? onPick;
 
@@ -1813,18 +2462,14 @@ class _Header extends StatelessWidget {
             final compact =
                 constraints.maxWidth < ResponsiveBreakpoints.desktopMin;
             final phone = constraints.maxWidth < 600;
-            final title = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Conciliación bancaria inteligente',
-                    style: theme.textTheme.titleLarge),
-                const SizedBox(height: 4),
-                Text(
-                  'La cartola propone vínculos; tú decides qué evidencia conservar.',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-            );
+            final title = Row(children: [
+              if (back != null) ...[back!, const SizedBox(width: 8)],
+              Expanded(
+                  child: Text('Conciliación bancaria',
+                      style: theme.textTheme.titleLarge)),
+              ...actions,
+              if (!compact && actions.isNotEmpty) const SizedBox(width: 8),
+            ]);
             final accountSelect = SizedBox(
               width: phone ? double.infinity : (compact ? 220 : 300),
               child: VbSearchableSelect<String>(
@@ -1836,16 +2481,14 @@ class _Header extends StatelessWidget {
                       label: account.label,
                     ),
                 ],
-                onChanged: loadingAccounts || busy || hasDraft
-                    ? null
-                    : onAccountChanged,
+                onChanged: loadingAccounts || busy ? null : onAccountChanged,
                 sheetTitle: 'Elegir cuenta bancaria',
                 placeholder: loadingAccounts ? 'Cargando…' : 'Elegir cuenta',
                 showLabel: false,
               ),
             );
             final importButton = FilledButton.icon(
-              onPressed: busy || hasDraft ? null : onPick,
+              onPressed: busy ? null : onPick,
               icon: const Icon(Icons.upload_file_outlined),
               label: Text(busy ? 'Leyendo…' : 'Importar cartolas'),
             );
@@ -1913,100 +2556,103 @@ class _EmptyImportState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Column(
-            children: [
-              if (error != null) ...[
-                VbNotice(
-                  title: 'No pudimos leer la cartola',
-                  body: error,
-                  tone: VbNoticeTone.danger,
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (withoutMovements.isNotEmpty) ...[
-                VbNotice(
-                  key: const ValueKey('bank-reconciliation-without-movements'),
-                  title: 'Sin movimientos',
-                  body: withoutMovements.join(', '),
-                  tone: VbNoticeTone.info,
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (protectedFile case final name?) ...[
-                _StatementKeyField(
-                  key: ValueKey('bank-reconciliation-key-$name'),
-                  fileName: name,
+    final theme = Theme.of(context);
+    final saved = accountSelected &&
+        onResume != null &&
+        (sessions.isNotEmpty || loadingSessions);
+    final waiting = accountSelected && mailed.isNotEmpty;
+    final body = SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (error != null) ...[
+            VbNotice(
+              title: 'No pudimos leer la cartola',
+              body: error,
+              tone: VbNoticeTone.danger,
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (withoutMovements.isNotEmpty) ...[
+            VbNotice(
+              key: const ValueKey('bank-reconciliation-without-movements'),
+              title: 'Sin movimientos',
+              body: withoutMovements.join(', '),
+              tone: VbNoticeTone.info,
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (protectedFile case final name?) ...[
+            _StatementKeyField(
+              key: ValueKey('bank-reconciliation-key-$name'),
+              fileName: name,
+              busy: busy,
+              onSubmit: onKey,
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (waiting) ...[
+            _MailedStatements(
+              statements: mailed,
+              busy: busy,
+              onBring: onBringMailed,
+              onPick: onPick,
+            ),
+            const SizedBox(height: 24),
+          ] else if (!saved) ...[
+            Icon(
+              Icons.account_balance_outlined,
+              size: 48,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              accountSelected
+                  ? 'Sin cartolas en esta cuenta'
+                  : 'Cuenta bancaria sin elegir',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'PDF o imagen · varios meses a la vez',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: FilledButton.icon(
+                onPressed: busy ? null : onPick,
+                icon: const Icon(Icons.upload_file_outlined),
+                label: Text(busy ? 'Leyendo cartolas…' : 'Elegir archivos'),
+              ),
+            ),
+          ],
+          if (saved) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
+              child: Text('Conciliaciones guardadas',
+                  style: theme.textTheme.titleSmall),
+            ),
+            if (loadingSessions && sessions.isEmpty)
+              const LinearProgressIndicator()
+            else
+              for (final (i, session) in sessions.indexed)
+                _SavedSessionCard(
+                  session: session,
                   busy: busy,
-                  onSubmit: onKey,
+                  first: i == 0,
+                  last: i == sessions.length - 1,
+                  onResume: () => onResume!(session.sessionId),
                 ),
-                const SizedBox(height: 16),
-              ],
-              if (accountSelected && mailed.isNotEmpty)
-                _MailedStatements(
-                  statements: mailed,
-                  busy: busy,
-                  onBring: onBringMailed,
-                  onPick: onPick,
-                )
-              else ...[
-                Icon(
-                  Icons.account_balance_outlined,
-                  size: 48,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  accountSelected
-                      ? 'Sube las cartolas de esta cuenta'
-                      : 'Primero elige la cuenta bancaria',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Puedes elegir varios meses a la vez: se revisan juntos, así '
-                  'un pago que cruza de un mes al otro también calza. Guardamos '
-                  'los movimientos, nunca el archivo.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: busy ? null : onPick,
-                  icon: const Icon(Icons.upload_file_outlined),
-                  label: Text(busy ? 'Leyendo cartolas…' : 'Elegir archivos'),
-                ),
-              ],
-              if (accountSelected &&
-                  onResume != null &&
-                  (sessions.isNotEmpty || loadingSessions)) ...[
-                const SizedBox(height: 32),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Conciliaciones guardadas',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (loadingSessions && sessions.isEmpty)
-                  const LinearProgressIndicator()
-                else
-                  for (final session in sessions)
-                    _SavedSessionCard(
-                      session: session,
-                      busy: busy,
-                      onResume: () => onResume!(session.sessionId),
-                    ),
-              ],
-            ],
-          ),
-        ),
+          ],
+        ],
       ),
     );
+    // A list starts at the top; a lone invitation sits in the middle.
+    return saved || waiting ? body : Center(child: body);
   }
 }
 
@@ -2168,11 +2814,15 @@ class _SavedSessionCard extends StatelessWidget {
   const _SavedSessionCard({
     required this.session,
     required this.busy,
+    required this.first,
+    required this.last,
     required this.onResume,
   });
 
   final BankReconciliationSessionSummary session;
   final bool busy;
+  final bool first;
+  final bool last;
   final VoidCallback onResume;
 
   static String _day(BankCivilDate? date) => date == null
@@ -2189,80 +2839,69 @@ class _SavedSessionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final quiet = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final (automatic, alone) = switch (session) {
+      BankReconciliationSavedSession(:final automatic, :final automaticCount) =>
+        (automatic, automaticCount),
+      _ => (false, 0),
+    };
     final statements = session.statementCount == 1
         ? '1 cartola'
         : '${session.statementCount} cartolas';
+    final closedAlone = switch (alone) {
+      0 => '',
+      1 => ' (1 solo)',
+      _ => ' ($alone solos)',
+    };
     final progress = session.isComplete
-        ? 'Todo conciliado'
-        : '${session.decidedCount} aplicados · '
+        ? 'Todo conciliado$closedAlone'
+        : '${session.decidedCount} aplicados$closedAlone · '
             '${session.pendingCount} pendientes';
-    final draft = <String>[
+    final saved = <String>[
+      if (automatic) 'Automático',
       if (session.draftDecisions == 1)
         '1 decisión sin aplicar'
       else if (session.draftDecisions > 1)
         '${session.draftDecisions} decisiones sin aplicar',
       if (session.draftAnalyses > 0) '${session.draftAnalyses} con análisis IA',
+      'guardada el ${_moment(session.updatedAt)}',
     ].join(' · ');
-    return Card(
+    final period = '${_day(session.firstDate)} – ${_day(session.lastDate)}';
+    final action = session.isComplete ? 'Ver' : 'Retomar';
+    return _BankLine(
       key: ValueKey('bank-reconciliation-session-${session.sessionId}'),
-      margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
+      icon: automatic ? Icons.mail_outline : Icons.description_outlined,
+      first: first,
+      last: last,
+      onTap: busy ? null : onResume,
+      content: (_) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(period,
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          Text('$statements · ${session.movementCount} movimientos · '
+              '$progress'),
+          const SizedBox(height: 2),
+          Text(saved, style: quiet),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${_day(session.firstDate)} – ${_day(session.lastDate)}',
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$statements · ${session.movementCount} movimientos · '
-                  '$progress',
-                ),
-                Text(
-                  '${draft.isEmpty ? '' : '$draft · '}'
-                  'guardada el ${_moment(session.updatedAt)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                VbStatusBadge(
-                  label: session.isComplete ? 'Conciliada' : 'En curso',
-                  tone: session.isComplete
-                      ? VbStatusTone.success
-                      : VbStatusTone.warning,
-                  dense: true,
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  key: ValueKey(
-                    'bank-reconciliation-resume-${session.sessionId}',
-                  ),
-                  onPressed: busy ? null : onResume,
-                  child: Text(session.isComplete ? 'Ver' : 'Retomar'),
-                ),
-              ],
-            ),
-          ],
-        ),
+      button: (touch) => AIRowButton(
+        key: ValueKey('bank-reconciliation-resume-${session.sessionId}'),
+        label: action,
+        busy: false,
+        touch: touch,
+        width: AIRowButton.columnWidth,
+        semanticLabel: '$action · $period',
+        onPressed: busy ? null : onResume,
+      ),
+      footer: VbStatusBadge(
+        label: session.isComplete ? 'Conciliada' : 'En curso',
+        tone: session.isComplete ? VbStatusTone.success : VbStatusTone.warning,
+        dense: true,
       ),
     );
   }
@@ -2272,6 +2911,7 @@ class _ReviewToolbar extends StatelessWidget {
   const _ReviewToolbar({
     required this.draft,
     required this.filter,
+    required this.automaticCount,
     required this.enabled,
     required this.onFilterChanged,
     required this.onApplySuggestions,
@@ -2283,6 +2923,7 @@ class _ReviewToolbar extends StatelessWidget {
 
   final BankReconciliationPreparedDraft draft;
   final _MovementFilter filter;
+  final int automaticCount;
   final bool enabled;
   final ValueChanged<_MovementFilter> onFilterChanged;
   final VoidCallback onApplySuggestions;
@@ -2297,99 +2938,135 @@ class _ReviewToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 600;
-        final summary = Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text('${draft.movementCount} movimientos',
-                style: Theme.of(context).textTheme.titleSmall),
+        final compact = constraints.maxWidth < ResponsiveBreakpoints.desktopMin;
+        final extras = <Widget>[
+          if (filter == _MovementFilter.all &&
+              draft.settledCount > automaticCount)
             VbStatusBadge(
-              label: '${draft.resolvedCount} decisiones listas',
-              tone: VbStatusTone.success,
+              label: '${draft.settledCount} ya conciliados',
+              tone: VbStatusTone.neutral,
             ),
-            VbStatusBadge(
-              label: '${draft.pendingCount} pendientes',
-              tone: VbStatusTone.info,
+          if (filter != _MovementFilter.solos &&
+              draft.acceptableSuggestionRows.isNotEmpty)
+            FilledButton.tonalIcon(
+              key: const ValueKey('bank-reconciliation-accept-suggestions'),
+              onPressed: enabled ? onApplySuggestions : null,
+              icon: const Icon(Icons.done_all),
+              label: Text(
+                draft.acceptableSuggestionRows.length == 1
+                    ? 'Usar 1 sugerencia segura'
+                    : 'Usar ${draft.acceptableSuggestionRows.length} '
+                        'sugerencias seguras',
+              ),
             ),
-            if (draft.settledCount > 0)
-              VbStatusBadge(
-                label: '${draft.settledCount} ya conciliados',
-                tone: VbStatusTone.neutral,
+          if (filter != _MovementFilter.solos &&
+              onAnalyze != null &&
+              (analyzing || draft.rowsAwaitingAiAnalysis.isNotEmpty))
+            OutlinedButton.icon(
+              key: const ValueKey('bank-reconciliation-analyze-ai'),
+              onPressed: enabled && !analyzing ? onAnalyze : null,
+              icon: const Icon(Icons.auto_awesome),
+              label: Text(
+                analyzing
+                    ? 'Analizando con IA… $analyzed de $requested'
+                    : draft.rowsAwaitingAiAnalysis.length == 1
+                        ? 'Analizar 1 pendiente con IA'
+                        : 'Analizar ${draft.rowsAwaitingAiAnalysis.length} '
+                            'pendientes con IA',
               ),
-            if (draft.acceptableSuggestionRows.isNotEmpty)
-              FilledButton.tonalIcon(
-                key: const ValueKey('bank-reconciliation-accept-suggestions'),
-                onPressed: enabled ? onApplySuggestions : null,
-                icon: const Icon(Icons.done_all),
-                label: Text(
-                  draft.acceptableSuggestionRows.length == 1
-                      ? 'Usar 1 sugerencia segura'
-                      : 'Usar ${draft.acceptableSuggestionRows.length} '
-                          'sugerencias seguras',
-                ),
-              ),
-            if (onAnalyze != null &&
-                (analyzing || draft.rowsAwaitingAiAnalysis.isNotEmpty))
-              OutlinedButton.icon(
-                key: const ValueKey('bank-reconciliation-analyze-ai'),
-                onPressed: enabled && !analyzing ? onAnalyze : null,
-                icon: const Icon(Icons.auto_awesome),
-                label: Text(
-                  analyzing
-                      ? 'Analizando con IA… $analyzed de $requested'
-                      : draft.rowsAwaitingAiAnalysis.length == 1
-                          ? 'Analizar 1 pendiente con IA'
-                          : 'Analizar ${draft.rowsAwaitingAiAnalysis.length} '
-                              'pendientes con IA',
-                ),
-              ),
-          ],
-        );
+            ),
+        ];
+        const moreFilters = <VbShortSelectOption<_MovementFilter>>[
+          VbShortSelectOption(
+              value: _MovementFilter.ai, label: 'Con análisis IA'),
+          VbShortSelectOption(
+              value: _MovementFilter.proposed, label: 'Con propuesta'),
+          VbShortSelectOption(
+              value: _MovementFilter.suggested, label: 'Con sugerencia'),
+          VbShortSelectOption(
+              value: _MovementFilter.processor, label: 'Recaudadores'),
+          VbShortSelectOption(
+              value: _MovementFilter.unmatched, label: 'Sin asociación'),
+        ];
         final filterSelect = SizedBox(
-          width: 190,
+          width: 174,
           child: VbShortSelect<_MovementFilter>(
             value: filter,
-            options: const [
-              VbShortSelectOption(value: _MovementFilter.all, label: 'Todos'),
-              VbShortSelectOption(
-                  value: _MovementFilter.open, label: 'Por resolver'),
-              VbShortSelectOption(
-                  value: _MovementFilter.ai, label: 'Con análisis IA'),
-              VbShortSelectOption(
-                  value: _MovementFilter.proposed, label: 'Con propuesta'),
-              VbShortSelectOption(
-                  value: _MovementFilter.suggested, label: 'Con sugerencia'),
-              VbShortSelectOption(
-                  value: _MovementFilter.processor, label: 'Recaudadores'),
-              VbShortSelectOption(
-                  value: _MovementFilter.unmatched, label: 'Sin asociación'),
-            ],
+            placeholder: 'Más filtros',
+            options: moreFilters,
             onChanged: onFilterChanged,
             sheetTitle: 'Filtrar movimientos',
           ),
         );
+        Widget tab(_MovementFilter value, String label) {
+          final active = filter == value;
+          final key = ValueKey('bank-reconciliation-filter-${value.name}');
+          final style = TextButton.styleFrom(
+            minimumSize: Size(0, compact ? 48 : 44),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10),
+            backgroundColor:
+                active ? Theme.of(context).colorScheme.primary : null,
+            foregroundColor:
+                active ? Theme.of(context).colorScheme.onPrimary : null,
+          );
+          return Semantics(
+              selected: active,
+              child: TextButton(
+                key: key,
+                style: style,
+                onPressed: () => onFilterChanged(value),
+                child: Text(label),
+              ));
+        }
+
+        final filters = Row(mainAxisSize: MainAxisSize.min, children: [
+          tab(_MovementFilter.solos, 'Solos $automaticCount'),
+          tab(_MovementFilter.open, 'Por aclarar ${draft.pendingCount}'),
+          tab(_MovementFilter.all, 'Todos ${draft.movementCount}'),
+          if (!compact) ...[const SizedBox(width: 8), filterSelect],
+        ]);
+        final extraFilter =
+            moreFilters.where((f) => f.value == filter).firstOrNull;
+        final lane = SingleChildScrollView(
+            scrollDirection: Axis.horizontal, child: filters);
         return Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
           child: compact
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    summary,
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: filterSelect,
-                    ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: summary),
-                    filterSelect,
-                  ],
-                ),
+                      Row(children: [
+                        Expanded(child: lane),
+                        PopupMenuButton<_MovementFilter>(
+                          tooltip: 'Más filtros',
+                          icon: Icon(extraFilter == null
+                              ? Icons.filter_list
+                              : Icons.filter_list_alt),
+                          onSelected: onFilterChanged,
+                          initialValue: extraFilter?.value,
+                          itemBuilder: (_) => [
+                            for (final option in moreFilters)
+                              PopupMenuItem(
+                                  value: option.value,
+                                  child: Text(option.label)),
+                          ],
+                        ),
+                      ]),
+                      if (extraFilter != null)
+                        Text(extraFilter.label,
+                            style: Theme.of(context).textTheme.labelMedium),
+                      if (extras.isNotEmpty)
+                        SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(children: extras)),
+                    ])
+              : Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [lane, ...extras])),
         );
       },
     );
@@ -2400,6 +3077,10 @@ class _MovementList extends StatelessWidget {
   const _MovementList({
     this.leading = const <Widget>[],
     required this.rows,
+    required this.statuses,
+    required this.stale,
+    required this.showHeaders,
+    required this.onUndo,
     required this.desktop,
     required this.enabled,
     required this.selectedSourceRowId,
@@ -2408,6 +3089,10 @@ class _MovementList extends StatelessWidget {
 
   final List<Widget> leading;
   final List<BankReconciliationRowDraft> rows;
+  final Map<String, BankRowStatus> statuses;
+  final Map<String, Map<String, dynamic>?> stale;
+  final bool showHeaders;
+  final ValueChanged<BankReconciliationRowDraft> onUndo;
   final bool desktop;
   final bool enabled;
   final String? selectedSourceRowId;
@@ -2415,7 +3100,7 @@ class _MovementList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final header = desktop ? 1 : 0;
+    final header = desktop && showHeaders ? 1 : 0;
     return ListView.builder(
       key: const PageStorageKey('bank-reconciliation-rows'),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -2428,8 +3113,24 @@ class _MovementList extends StatelessWidget {
           );
         }
         final position = index - leading.length;
-        if (desktop && position == 0) return const _ColumnHeader();
+        if (header == 1 && position == 0) return const _ColumnHeader();
         final row = rows[position - header];
+        final id = row.movement.sourceRowId;
+        final status = statuses[id];
+        if (status != null) {
+          return _ReviewLine(
+            key: ValueKey('bank-reconciliation-row-$id'),
+            row: row,
+            status: status,
+            first: position == header,
+            last: position - header == rows.length - 1,
+            selected: selectedSourceRowId == id,
+            question: stale.containsKey(id) ? stale[id] : status.question,
+            waiting: stale.containsKey(id) && stale[id] == null,
+            onResolve: () => onResolve(id),
+            onUndo: enabled && status.canUndo ? () => onUndo(row) : null,
+          );
+        }
         return _MovementRow(
           key: ValueKey(
             'bank-reconciliation-row-${row.movement.sourceRowId}',
@@ -2508,6 +3209,7 @@ class _MovementRow extends StatelessWidget {
               : 'Resolver'),
     );
     final status = _ResolutionStatus(row: row);
+    final explanation = _ProposalSummary(proposal: proposal, row: row);
     final content = desktop
         ? Row(
             children: [
@@ -2517,7 +3219,7 @@ class _MovementRow extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 flex: 3,
-                child: _ProposalSummary(proposal: proposal, row: row),
+                child: explanation,
               ),
               SizedBox(
                 width: 142,
@@ -2542,7 +3244,7 @@ class _MovementRow extends StatelessWidget {
               const SizedBox(height: 8),
               _MovementIdentity(movement: movement),
               const SizedBox(height: 12),
-              _ProposalSummary(proposal: proposal, row: row),
+              explanation,
               const SizedBox(height: 12),
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
@@ -2631,7 +3333,7 @@ class _MovementIdentity extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(movement.description,
+        Text(bankDisplayTitle(movement.description),
             maxLines: 2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 4),
         Wrap(
@@ -2833,6 +3535,9 @@ class _ResolutionPanel extends StatelessWidget {
     required this.onCandidateSelected,
     required this.onCandidateRemoved,
     required this.onApplySuggestion,
+    this.question,
+    this.review,
+    this.onUndo,
     this.aiBusy = false,
     this.aiRunning = false,
     this.onUseAi,
@@ -2871,6 +3576,9 @@ class _ResolutionPanel extends StatelessWidget {
   final ValueChanged<BankReconciliationCandidate> onCandidateSelected;
   final ValueChanged<String> onCandidateRemoved;
   final VoidCallback onApplySuggestion;
+  final Widget? question;
+  final BankRowStatus? review;
+  final VoidCallback? onUndo;
 
   /// A line a company rule decided, still the way the rule says.
   static bool _decidedByRule(BankReconciliationRowDraft row) {
@@ -2894,7 +3602,7 @@ class _ResolutionPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (compact)
+            if (compact && onBack != null)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -2904,38 +3612,55 @@ class _ResolutionPanel extends StatelessWidget {
                   label: const Text('Volver a movimientos'),
                 ),
               ),
-            Text(
-              'Resolver movimiento',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              movement.description,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                VbStatusBadge(
-                  label: movement.direction == BankMovementDirection.credit
-                      ? 'Abono'
-                      : 'Cargo',
-                  tone: VbStatusTone.neutral,
+            if (question != null) ...[
+              question!,
+              const Divider(height: 24),
+            ] else ...[
+              Text(
+                'Resolver movimiento',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                bankDisplayTitle(movement.description),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  VbStatusBadge(
+                    label: movement.direction == BankMovementDirection.credit
+                        ? 'Abono'
+                        : 'Cargo',
+                    tone: VbStatusTone.neutral,
+                  ),
+                  const Spacer(),
+                  VbMoneyText(movement.amountClp),
+                ],
+              ),
+              const Divider(height: 32),
+            ],
+            if (review != null && (review!.undone || review!.automatic)) ...[
+              _ReviewEvidence(status: review!),
+              const SizedBox(height: 12),
+            ],
+            if (review?.canUndo == true && compact)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: FilledButton.tonal(
+                  key: ValueKey(
+                      'bank-reconciliation-undo-${movement.sourceRowId}'),
+                  onPressed: enabled ? onUndo : null,
+                  child: const Text('Deshacer'),
                 ),
-                const Spacer(),
-                VbMoneyText(movement.amountClp),
-              ],
-            ),
-            const Divider(height: 32),
+              ),
             if (settled != null)
               VbNotice(
                 title: settled.sameStatement
                     ? 'Ya se aplicó en esta cartola'
                     : 'Ya está conciliado en otra cartola',
                 body: '${settled.summary}.'
-                    '${settled.decidedOn == null ? '' : ' Aplicado el ${_dayMonth(settled.decidedOn!)}.'}'
-                    ' No se vuelve a tocar: '
-                    '${settled.sameStatement ? 'lo que ya se aplicó queda firme.' : 'al aplicar ésta queda registrado como conciliado allá.'}',
+                    '${settled.decidedOn == null ? '' : ' Aplicado el ${_dayMonth(settled.decidedOn!)}.'}',
                 tone: VbNoticeTone.info,
               )
             else ...[
@@ -2982,11 +3707,16 @@ class _ResolutionPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-              Text('¿Qué corresponde hacer?',
+              Text(question == null ? 'Acción' : 'Resolver a mano',
                   style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
               _ActionChooser(
-                value: row.effectiveResolution.action,
+                // The question waits for an answer: nothing is chosen yet.
+                value: question != null &&
+                        row.effectiveResolution.action ==
+                            BankReconciliationActionKind.pending
+                    ? null
+                    : row.effectiveResolution.action,
                 movement: movement,
                 payrollAvailable: row.suggestion?.resolution?.action ==
                     BankReconciliationActionKind.payPayroll,
@@ -3041,10 +3771,12 @@ class _ResolutionPanel extends StatelessWidget {
                       payroll: row.effectiveResolution.payroll,
                       movement: movement,
                     ),
+                  BankReconciliationActionKind.pending when question != null =>
+                    const SizedBox.shrink(),
                   BankReconciliationActionKind.pending => const VbNotice(
                       title: 'Quedará pendiente',
                       body:
-                          'No se crea ningún asiento ni se marca como conciliado. Puedes resolverlo en otra revisión.',
+                          'Sin asiento ni conciliación hasta la próxima revisión.',
                       tone: VbNoticeTone.info,
                     ),
                 },
@@ -3150,7 +3882,7 @@ class _ActionChooser extends StatelessWidget {
     required this.onChanged,
   });
 
-  final BankReconciliationActionKind value;
+  final BankReconciliationActionKind? value;
   final BankStatementMovement movement;
 
   /// Nómina owes a salary this transfer pays.
@@ -4114,6 +4846,7 @@ class _Footer extends StatelessWidget {
     required this.applied,
     required this.onSave,
     required this.onReplace,
+    this.replaces = true,
     this.draftSave = _DraftSave.none,
   });
 
@@ -4122,6 +4855,7 @@ class _Footer extends StatelessWidget {
   final bool applied;
   final VoidCallback onSave;
   final VoidCallback? onReplace;
+  final bool replaces;
   final _DraftSave draftSave;
 
   /// What the operator needs to know about his undecided work.
@@ -4196,16 +4930,20 @@ class _Footer extends StatelessWidget {
                         summary,
                         const SizedBox(height: 8),
                         saveButton,
-                        const SizedBox(height: 8),
-                        replaceButton,
+                        if (replaces) ...[
+                          const SizedBox(height: 8),
+                          replaceButton,
+                        ],
                       ],
                     )
                   : Row(
                       children: [
                         Expanded(child: summary),
                         const SizedBox(width: 8),
-                        replaceButton,
-                        const SizedBox(width: 8),
+                        if (replaces) ...[
+                          replaceButton,
+                          const SizedBox(width: 8),
+                        ],
                         saveButton,
                       ],
                     ),

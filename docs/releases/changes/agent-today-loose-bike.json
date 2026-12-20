@@ -18,15 +18,15 @@
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/models/agent_today.dart",
-      "sha256": "81e6dcac470e62e045632678482c87215d7e97b9a69c21001006eb8c995ded25"
+      "sha256": "886d20387c1a9108fcb7d42cb87c1f979b949b0ab16e59c6d3483e667fe87bac"
     },
     {
       "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
-      "sha256": "bcbea07d67a64a242685566dcf97d38f85415328c0bfb93fe7153fcff7bc87b8"
+      "sha256": "e9c687d0f43ad7b631e1a9f4030e78a4493bfeb7a8c5f29cf59e55218001194e"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
-      "sha256": "45c8fdc55aaff15db6b20d3c172bebfac9b1b9b087cd0962754af422bdbcc9e2"
+      "sha256": "376ddcdca62268f0a3d938f7e48a6ece652ddf93af17a3cba19f839ba8a296ea"
     }
   ]
 }

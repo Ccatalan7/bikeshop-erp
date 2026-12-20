@@ -225,6 +225,24 @@ $$;
 select is(jsonb_array_length(public.get_bank_autopilot_v1(array[pg_temp.imp()])->'rows'),5,'información de pantalla por fila');
 select is(public.get_bank_autopilot_v1(array[pg_temp.imp()])#>>'{rows,0,can_undo}','true','muestra deshacer');
 select is(public.get_bank_autopilot_v1(array[pg_temp.imp()])#>>'{rows,4,question,reason}','nothingRegistered','muestra la pregunta');
+select is(public.get_bank_autopilot_v1(array[pg_temp.imp()])->'automatic_imports',jsonb_build_array(pg_temp.imp()),
+ 'dice que la cartola la trajo el correo');
+select is(public.get_bank_autopilot_v1(array[(select id from public.bank_statement_imports where file_sha256=repeat('9',64))])->'automatic_imports',
+ '[]'::jsonb,'una cartola subida por una persona no es automática');
+select is(public.get_bank_autopilot_v1(array[pg_temp.imp()])#>'{rows,0}'->>'undone_by_name',null,'nadie la ha deshecho');
+create temp table alone as
+ select count(*) filter (where d.automatic and d.disposition='reconciled') as n,count(*) as moves
+  from public.bank_statement_rows r left join public.bank_reconciliation_row_decisions d on d.row_id=r.id
+  where r.import_id=pg_temp.imp();
+select cmp_ok((select n from alone),'>',0::bigint,'la cartola cerró algo sola');
+select is((select (x->>'automatic_count')::bigint from jsonb_array_elements(
+   public.list_bank_reconciliation_sessions_v1(pg_temp.k(10))) x
+  where x->>'session_id'=(select session_id::text from public.bank_statement_imports where id=pg_temp.imp())),
+ (select n from alone),'la lista dice cuántos cerró solo');
+select is((select x->>'automatic' from jsonb_array_elements(
+   public.list_bank_reconciliation_sessions_v1(pg_temp.k(10))) x
+  where x->>'session_id'=(select session_id::text from public.bank_statement_imports where id=pg_temp.imp())),
+ 'true','y que nadie la subió');
 create temp table comparison as select public.check_bank_statement_v1(pg_temp.imp()) as id;
 update public.bank_autopilot_jobs set state='sent',attempts=1,token_hash=encode(extensions.digest(repeat('1',64),'sha256'),'hex'),
  lease_until=clock_timestamp()+interval '3 minutes' where id=(select id from comparison);
@@ -344,6 +362,16 @@ update public.bank_statement_rows set booking_date=pg_temp.day() where id=pg_tem
 set local session_replication_role = origin;
 select public.undo_bank_reconciliation_v1(pg_temp.rid(1),'Cambió el pago','deshacer-1');
 select is(public.get_bank_autopilot_v1(array[pg_temp.imp()])#>>'{rows,0,undone}','true','se muestra la anulación del cierre automático');
+select is(public.get_bank_autopilot_v1(array[pg_temp.imp()])#>>'{rows,0,undone_by_name}',
+ public.erp_actor_display_name(pg_temp.k(2),pg_temp.k(1)),'con el nombre de quien la hizo');
+select is((public.get_bank_autopilot_v1(array[pg_temp.imp()])#>>'{rows,0,undone_at}')::timestamptz,
+ (select max(created_at) from public.bank_reconciliation_undos where tenant_id=pg_temp.k(1) and row_id=pg_temp.rid(1)),
+ 'y cuándo fue');
+select is((select (x->>'automatic_count')::bigint from jsonb_array_elements(
+   public.list_bank_reconciliation_sessions_v1(pg_temp.k(10))) x
+  where x->>'session_id'=(select session_id::text from public.bank_statement_imports where id=pg_temp.imp())),
+ (select count(*) from public.bank_statement_rows r join public.bank_reconciliation_row_decisions d on d.row_id=r.id
+   where r.import_id=pg_temp.imp() and d.automatic and d.disposition='reconciled'),'lo deshecho deja de contarse');
 select is(public.get_bank_autopilot_facts_v1(pg_temp.k(10))#>>'{rows,0,held_by_person}','true','el motor respeta lo deshecho');
 
 -- El reloj no necesita ni simula una sesión.

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/utils/shop_time.dart';
+import '../../accounting/bank_reconciliation/services/bank_review_client.dart'
+    show bankDisplayTitle, bankPeriod;
 import '../../accounting/models/cash_ahead.dart' show CashBillKind;
 import '../../accounting/models/cash_ahead_copy.dart'
     show aheadDay, aheadMonth, aheadWhen;
@@ -1042,6 +1044,25 @@ AgentTodayLine agentTodayLine(
         primary: const AgentTodayButton('Ver', AgentTodayAction.openMonth),
       );
 
+    case AgentTodayKind.bankQuestion ||
+          AgentTodayKind.bankClosed ||
+          AgentTodayKind.bankCommission ||
+          AgentTodayKind.bankUnread:
+      final data = item.bank;
+      final period =
+          bankPeriod(data['from']?.toString(), data['to']?.toString());
+      return AgentTodayLine(
+        icon: item.kind == AgentTodayKind.bankUnread
+            ? Icons.picture_as_pdf_outlined
+            : Icons.account_balance_outlined,
+        title: switch (item.kind) {
+          AgentTodayKind.bankUnread => 'Cartola sin leer',
+          AgentTodayKind.bankClosed =>
+            period.isEmpty ? 'Banco' : 'Banco · $period',
+          _ => bankDisplayTitle(data['title']?.toString() ?? 'Banco'),
+        },
+        label: data['detail']?.toString() ?? 'Banco',
+      );
     case AgentTodayKind.sourceDown:
       return AgentTodayLine(
         icon: Icons.cloud_off_outlined,
@@ -1057,6 +1078,7 @@ AgentTodayLine agentTodayLine(
           'cash' => 'La caja no cargó',
           'bills' => 'Los pagos no cargaron',
           'month' => 'El mes no cargó',
+          'bank' => 'El banco no cargó',
           _ => 'Una parte no cargó',
         },
         label: 'Sin datos',
@@ -1483,6 +1505,8 @@ String agentTodayGroupTitle(
       return today.closesAt != null && now.isBefore(today.closesAt!) && sameDay
           ? 'En el taller, antes de cerrar'
           : 'En el taller';
+    case AgentTodayGroup.bank:
+      return 'Banco';
     case AgentTodayGroup.calm:
       return 'Con calma';
     case AgentTodayGroup.coming:
