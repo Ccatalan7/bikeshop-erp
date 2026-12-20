@@ -2876,6 +2876,15 @@ esa tarde; falta un día hábil.
 
 ### Cerrado
 
+- 2026-12-19 · **Una cita perdida seguía vigente al lado de la nueva (R-142).** Lo
+  destapó el ensayo del cierre del día: un cliente que no llegó a las dos avisó a los
+  17 minutos que venía el lunes, y «Hoy» siguió con la cita de las dos (el cierre iba a
+  decir «no retiró su bici», dos veces). `save_chat_review_visits` sólo reemplazaba las
+  citas cuya hora no había pasado, y al releer el chat pasada la hora guardaba la misma
+  otra vez. → cada cita que se guarda deja sin efecto las que esa conversación dio
+  antes, o en el mismo mensaje, para lo mismo; una bici distinta conserva la suya
+  (migración `20261220005500`, que repara las tres que quedaron dobles; prueba
+  `a_new_date_replaces_the_one_before.sql`).
 - 2026-12-19 · **Buscar exigía la tilde y la frase seguida (R-141).** Cada lista
   comparaba la frase completa contra cada dato (226 comparaciones sueltas en `lib/`):
   «jose» no encontraba a «José» y «jose oxford» no encontraba nada, con 181 de 692
