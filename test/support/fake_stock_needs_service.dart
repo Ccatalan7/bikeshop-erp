@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_forecast.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 import 'package:vinabike_erp/modules/purchases/services/stock_needs_service.dart';
@@ -39,6 +41,78 @@ class FakeStockNeedsService implements StockNeedsService {
   Object? loadError;
   Object? writeError;
   int loads = 0;
+
+  String actor = 'Leo';
+  String tenant = 'taller';
+  final cart = <String, StockCartLine>{};
+  final subscribers = <VoidCallback>{};
+  final saves = <StockCartLine>[];
+
+  @override
+  Future<AsyncCallback> watchCart(String tenantId, VoidCallback refresh) async {
+    if (tenantId != tenant) throw StateError('Otro taller');
+    subscribers.add(refresh);
+    return () async {
+      subscribers.remove(refresh);
+    };
+  }
+
+  final chats = <ValueChanged<String?>>{};
+  @override
+  Future<AsyncCallback> watchDrafts(
+      String tenantId, ValueChanged<String?> sent) async {
+    if (tenantId != tenant) throw StateError('Otro taller');
+    chats.add(sent);
+    return () async {
+      chats.remove(sent);
+    };
+  }
+
+  void notifyCart() {
+    for (final fn in subscribers.toList()) {
+      fn();
+    }
+  }
+
+  @override
+  Future<StockCartSave> saveCart(StockCartLine line) async {
+    if (writeError case final error?) throw error;
+    final previous = cart[line.key];
+    if (line.revision != (previous?.revision ?? 0)) {
+      return (ok: false, line: previous);
+    }
+    final saved = StockCartLine(
+        kind: line.kind,
+        quantity: line.quantity,
+        buy: line.buy,
+        jobPartId: line.jobPartId,
+        actor: actor,
+        actorId: actor,
+        revision: line.revision + 1,
+        supplierId: line.supplierId,
+        supplier: line.supplier,
+        productId: line.productId,
+        needKey: line.needKey,
+        listing: line.listing,
+        id: line.key,
+        updatedAt: DateTime.utc(2026, 12, 20, 15));
+    cart[line.key] = saved;
+    saves.add(saved);
+    notifyCart();
+    return (ok: true, line: saved);
+  }
+
+  @override
+  Future<void> removeCart(List<StockCartLine> lines) async {
+    for (final l in lines) {
+      if (l.revision != (cart[l.key]?.revision ?? 0)) {
+        throw StateError('Cambió');
+      }
+    }
+    for (final l in lines) {
+      await saveCart(l.edit(units: 0));
+    }
+  }
 
   /// Cada comando, en orden: `decide clave ritmo mínimo`, `check clave visto`,
   /// `ask proveedor producto×cantidad chat`, `cancel id`.
@@ -216,11 +290,21 @@ class FakeStockNeedsService implements StockNeedsService {
   Future<StockNeeds> load() async {
     loads++;
     if (loadError case final error?) throw error;
-    return StockNeeds.fromMap({
+    final response = StockNeeds.fromMap({
       'needs': needs,
       'suppliers': suppliers,
       'forecast_enabled': forecastEnabled
     })!;
+    return StockNeeds(
+        needs: response.needs,
+        suppliers: response.suppliers,
+        forecastEnabled: forecastEnabled,
+        tenantId: tenant,
+        cart: cart.values.toList(),
+        cartSuppliers: [
+          ...response.suppliers,
+          const StockSupplier(id: 'ali', name: 'AliExpress', ali: true)
+        ]);
   }
 
   Map<String, Object?> _need(String key) =>
@@ -258,9 +342,14 @@ class FakeStockNeedsService implements StockNeedsService {
   @override
   Future<List<String>> ask(
     String supplierId,
-    Map<String, int> quantities, {
+    List<StockCartLine> cartLines, {
     String? conversationId,
   }) async {
+    final quantities = <String, int>{};
+    for (final l in cartLines) {
+      final id = l.productId ?? l.needKey!;
+      quantities[id] = (quantities[id] ?? 0) + l.quantity;
+    }
     final lines = [
       for (final MapEntry(:key, :value) in quantities.entries) '$key×$value',
     ].join(' ');
@@ -271,6 +360,7 @@ class FakeStockNeedsService implements StockNeedsService {
 
   /// Lo pedido ya cuenta como «viene».
   void arrive(Map<String, int> quantities) {
+    cart.removeWhere((_, line) => quantities.containsKey(line.productId));
     for (final need in needs) {
       final buy = need['buy']! as Map;
       final quantity = quantities[buy['product_id']];

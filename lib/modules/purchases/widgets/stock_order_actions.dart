@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+import '../../../shared/services/workspace_manager.dart';
 
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../messaging/providers/chat_provider.dart';
@@ -14,12 +16,39 @@ import '../services/stock_needs_controller.dart';
 mixin StockOrderActions<T extends StatefulWidget> on State<T> {
   StockNeedsController get stockNeeds;
 
+  @override
+  void initState() {
+    super.initState();
+    stockNeeds.addListener(_stockNotice);
+  }
+
+  void _stockNotice() {
+    final message = stockNeeds.takeNotice();
+    if (message != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        stockToast(message);
+      });
+    }
+  }
+
+  Future<void> openStockCart(String id) async {
+    final route = '/purchases/cart/${Uri.encodeComponent(id)}';
+    final spaces = context.read<WorkspaceManager?>();
+    if (spaces != null) {
+      await spaces.pushActiveWorkspace<void>(route);
+    } else {
+      await context.push<void>(route);
+    }
+    if (mounted) unawaited(stockNeeds.load());
+  }
+
   /// El chat donde quedó escrito un pedido: cuando sale, la lista cambia.
   ChatProvider? _chats;
   String? _writtenIn;
 
   @override
   void dispose() {
+    stockNeeds.removeListener(_stockNotice);
     _chats?.removeListener(_chatChanged);
     super.dispose();
   }

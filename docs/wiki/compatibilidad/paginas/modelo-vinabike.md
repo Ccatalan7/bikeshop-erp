@@ -117,6 +117,18 @@ marca los datos decisivos. Sin rol manda `is_compatibility_relevant`.
 El resumen orienta la reposición. No juzga una publicación ni el montaje
 en una bici y deja apagado el motor del taller.
 
+### La publicación que se está mirando (2026-12-20)
+
+`AliListingAdvisor` compara contra esos campos decisivos con el comparador de
+portales. Lee hasta tres fotos de la opción, título y propiedades. La fuente
+es obligatoria y se guarda con la línea. Una lista de diámetros en un título
+no identifica el seleccionado. Una contradicción explícita da «No calza».
+Si falta un dato decisivo, dice «Falta saber». El modelo no vota.
+Para las [pastillas](frenos-de-disco.md), los códigos se interpretan
+junto con la marca de la pastilla y la forma completa. La marca del freno
+anunciado como compatible no identifica al fabricante de la pastilla.
+Ver `test/unit/ali_listing_advisor_test.dart`.
+
 ## Huecos conocidos (2026-10-02)
 
 - La bici no guarda: patilla del cuadro, neumático más ancho que admite el

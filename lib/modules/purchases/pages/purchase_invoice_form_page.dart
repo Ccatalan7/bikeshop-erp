@@ -50,6 +50,7 @@ import '../services/purchase_receipt_resolution_service.dart';
 import '../services/purchase_supplier_return_service.dart';
 import '../services/purchase_service.dart';
 import '../widgets/purchase_receipt_history_panel.dart';
+import '../widgets/stock_cart_proposals.dart';
 import '../widgets/purchase_receipt_resolution_register.dart';
 import 'purchase_receiving_page.dart';
 import 'purchase_credit_note_page.dart';
@@ -3906,7 +3907,10 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
                           theme,
                           icon: Icons.shopping_basket_outlined,
                           title: 'Productos y servicios',
-                          children: [_buildLineItemsSection(theme)],
+                          children: [
+                            _buildCartProposals(),
+                            _buildLineItemsSection(theme),
+                          ],
                         ),
                         if (_professionalReceivingEnabled &&
                             widget.invoiceId != null) ...[
@@ -3987,7 +3991,10 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
                   theme,
                   icon: Icons.shopping_basket_outlined,
                   title: 'Productos y servicios',
-                  children: [_buildLineItemsSection(theme)],
+                  children: [
+                    _buildCartProposals(),
+                    _buildLineItemsSection(theme),
+                  ],
                 ),
                 if (_professionalReceivingEnabled &&
                     widget.invoiceId != null) ...[
@@ -4352,6 +4359,11 @@ class _PurchaseInvoiceFormPageState extends State<PurchaseInvoiceFormPage>
       child: chip,
     );
   }
+
+  Widget _buildCartProposals() => StockCartProposals(
+        supplierId: _selectedSupplier?.id,
+        items: _lineEntries.map((entry) => entry.line),
+      );
 
   Widget _buildLineItemsSection(ThemeData theme) {
     return LayoutBuilder(

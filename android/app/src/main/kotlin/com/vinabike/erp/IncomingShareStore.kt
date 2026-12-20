@@ -34,10 +34,12 @@ data class IncomingShareBatch(
     val skipped: List<IncomingShareSkip>,
     /** Qué entrada del menú Compartir eligió el operador. */
     val target: String,
+    val sharedText: String = "",
 ) {
     fun toChannelMap(): Map<String, Any> = mapOf(
         "id" to id,
         "target" to target,
+        "text" to sharedText,
         "files" to files.map {
             mapOf(
                 "path" to it.path,

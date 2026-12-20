@@ -1,0 +1,138 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../services/aliexpress_daily_invoice_service.dart';
+import '../services/aliexpress_listing.dart';
+import 'ali_listing_bar.dart';
+
+/// Un puente por WebView real. Android puede mostrar una publicación en la
+/// ventana hija que transportó el sitio. No recrear esa navegación ni perder
+/// el opener que requiere la autenticación.
+class AliListingBridge extends ChangeNotifier {
+  static const _handler = 'VinabikeAliListingChanged';
+  InAppWebViewController? _controller;
+  AliExpressListing? _listing;
+  Timer? _timer;
+  String? _source, _item;
+  int _version = 0;
+  bool _failed = false, _closed = false;
+
+  void attach(InAppWebViewController controller) {
+    if (_closed) return;
+    _controller = controller;
+    controller.addJavaScriptHandler(
+      handlerName: _handler,
+      callback: (_) {
+        if (identical(controller, _controller)) _schedule();
+        return null;
+      },
+    );
+  }
+
+  void clear() {
+    if (_closed) return;
+    _version++;
+    _timer?.cancel();
+    _item = null;
+    if (_listing == null && !_failed) return;
+    _listing = null;
+    _failed = false;
+    notifyListeners();
+  }
+
+  void loaded(Uri? uri) {
+    if (_closed) return;
+    final item = aliItemId(uri);
+    if (item != _item) clear();
+    _item = item;
+    _schedule();
+  }
+
+  // El mensaje de la página sólo avisa. La dirección y la lectura vienen
+  // siempre del documento principal, también al compartir un enlace corto.
+  Future<AliExpressListing?> _read() async {
+    final controller = _controller;
+    final item = _item;
+    if (controller == null || item == null || _closed) return null;
+    _source ??=
+        await rootBundle.loadString('assets/browser/aliexpress_listing.js');
+    final before = await controller.getUrl();
+    if (_closed || aliItemId(before) != item) return null;
+    final allowed =
+        jsonEncode(AliExpressDailyInvoiceService.trustedRegistrableDomains);
+    final raw = await controller.evaluateJavascript(
+      source: "$_source($allowed,'$_handler')",
+    );
+    final after = await controller.getUrl();
+    if (_closed ||
+        before.toString() != after.toString() ||
+        _item != item ||
+        !identical(_controller, controller)) {
+      return null;
+    }
+    return AliExpressListing.parse(after, raw, now: DateTime.now());
+  }
+
+  void _schedule() {
+    if (_closed || _item == null) return;
+    _timer?.cancel();
+    final version = ++_version;
+    _timer = Timer(const Duration(milliseconds: 200), () async {
+      AliExpressListing? next;
+      try {
+        next = await _read();
+      } catch (_) {
+        // La navegación puede interrumpir una lectura.
+      }
+      if (_closed || version != _version) return;
+      if (_listing?.offerKey == next?.offerKey && next != null) return;
+      _listing = next;
+      _failed = next == null;
+      notifyListeners();
+    });
+  }
+
+  Future<bool> _verify(AliExpressListing expected) async {
+    try {
+      if ((await _read())?.offerKey == expected.offerKey) return true;
+    } catch (_) {
+      // Nunca guardar la oferta anterior si no se pudo verificar.
+    }
+    _schedule();
+    return false;
+  }
+
+  Widget bar(AliListingIntent? intent) => ListenableBuilder(
+        listenable: this,
+        builder: (context, _) {
+          if (_listing case final listing?) {
+            return AliListingBar(
+              key: ValueKey(listing.descriptionKey),
+              listing: listing,
+              intent: intent,
+              verify: _verify,
+            );
+          }
+          if (_failed) {
+            return TextButton.icon(
+              onPressed: _schedule,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Publicación sin leer'),
+            );
+          }
+          return const SizedBox.shrink();
+        },
+      );
+
+  @override
+  void dispose() {
+    _closed = true;
+    _timer?.cancel();
+    _controller = null;
+    super.dispose();
+  }
+}

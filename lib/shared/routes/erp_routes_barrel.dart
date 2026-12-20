@@ -85,6 +85,7 @@ export '../../modules/purchases/pages/purchase_payment_edit_page.dart';
 export '../../modules/purchases/pages/purchase_payment_form_page.dart';
 export '../../modules/purchases/pages/purchase_payments_list_page.dart';
 export '../../modules/purchases/pages/purchase_receipt_detail_page.dart';
+export '../../modules/purchases/pages/stock_cart_page.dart';
 export '../../modules/purchases/pages/stock_needs_page.dart';
 export '../../modules/purchases/pages/supplier_box_page.dart';
 export '../../modules/purchases/pages/intelligent_purchasing_workspace_page.dart';

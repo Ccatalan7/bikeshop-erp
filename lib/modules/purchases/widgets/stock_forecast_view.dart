@@ -8,10 +8,11 @@ import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
 import '../services/stock_needs_controller.dart';
+import 'ali_need_search.dart';
 import 'stock_events.dart';
 
-/// Se monta sólo para la fila abierta. Una lectura nueva de la lista cambia
-/// ObjectKey(need); sumar al pedido o sacarlo no vuelve a pedir el detalle.
+/// Sólo para la fila abierta. Los cambios del carro mantienen la curva
+/// mientras no cambien los datos del pronóstico.
 class StockForecastView extends StatefulWidget {
   const StockForecastView({
     super.key,
@@ -142,6 +143,11 @@ class _StockForecastViewState extends State<StockForecastView> {
                 ]),
               ),
             _Fit(fit: data.fit),
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: AliNeedSearch(need: widget.need, fit: data.fit))),
           ]),
         );
       },

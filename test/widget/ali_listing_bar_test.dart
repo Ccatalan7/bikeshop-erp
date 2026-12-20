@@ -1,0 +1,227 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
+import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
+import 'package:vinabike_erp/shared/services/ali_listing_advisor.dart';
+import 'package:vinabike_erp/shared/services/aliexpress_listing.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/ali_listing_bar.dart';
+
+import '../support/fake_job_parts_gateway.dart';
+import '../support/fake_stock_needs_service.dart';
+import '../support/frame_capture.dart';
+import '../support/real_fonts.dart';
+
+void main() {
+  setUpAll(() async {
+    await loadRealFonts();
+    await prepareFrameCapture();
+  });
+
+  final now = DateTime.utc(2026, 12, 20, 15);
+  final uri = Uri.parse('https://es.aliexpress.com/item/123456789.html');
+  const data = {
+    'item_id': '123456789',
+    'title': 'Disco de freno · 160 o 180 mm',
+    'variant': '160 mm · 2 piezas',
+    'variant_key': 'sku:12345',
+    'incomplete': false,
+    'price': 4600,
+    'currency': 'CLP',
+    'shipping': 400,
+    'store': 'Tienda de prueba',
+    'rating': 4.7,
+    'sold': '425 vendidos',
+    'delivery': '28 dic - 4 ene',
+  };
+  final page = AliExpressListing.parse(uri, data, now: now)!;
+  const opinion = AliListingAdvice(
+    needKey: 'rotor',
+    verdict: 'match',
+    reason: '160 mm · 6 pernos',
+    unitsPerPack: 2,
+    facts: [
+      {
+        'key': 'rotor_diameter_mm',
+        'label': 'Diámetro',
+        'value': 160,
+        'unit': 'mm',
+        'state': 'match',
+        'source': 'variant',
+        'quote': '160 mm'
+      }
+    ],
+  );
+  late FakeStockNeedsService service;
+  late StockNeedsController cart;
+  late JobPartsService parts;
+  setUp(() {
+    parts = JobPartsService(gateway: FakeJobPartsGateway());
+    service = FakeStockNeedsService(needs: [
+      FakeStockNeedsService.need('rotor', 'Disco de freno 160 mm',
+          family: 'Frenos', have: 4, perMonth: 2),
+      FakeStockNeedsService.need('otro', 'Disco de freno 180 mm',
+          family: 'Frenos'),
+    ]);
+    cart = StockNeedsController(service: service, parts: parts);
+  });
+  tearDown(() {
+    cart.dispose();
+    parts.dispose();
+  });
+
+  Future<void> pump(
+    WidgetTester tester, {
+    bool phone = false,
+    Brightness brightness = Brightness.light,
+    AliExpressListing? use,
+    AliListingAdvice advice = opinion,
+    bool same = true,
+    List<String?>? requested,
+    double scale = 1,
+  }) async {
+    tester.view
+      ..physicalSize = phone ? const Size(412, 915) : const Size(1440, 560)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final listing = use ?? page;
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.resolve(
+          preset: AppearancePresets.pacific, brightness: brightness),
+      home: Scaffold(
+          body: MediaQuery.withClampedTextScaling(
+        minScaleFactor: scale,
+        maxScaleFactor: scale,
+        child: Column(children: [
+          Expanded(
+              child: ColoredBox(
+                  color: brightness == Brightness.light
+                      ? const Color(0xffe4ebf3)
+                      : const Color(0xff131a22),
+                  child: Center(child: Text(listing.title)))),
+          AliListingBar(
+            key: ValueKey(listing.descriptionKey),
+            listing: listing,
+            controller: cart,
+            identify: (_) async => {
+              'supplier_id': 'ali',
+              'need_key': 'rotor',
+              'match': 'purchase',
+              'product_id': 'ficha'
+            },
+            advise: (key) async {
+              requested?.add(key);
+              return advice;
+            },
+            verify: (_) async => same,
+          ),
+        ]),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }
+
+  for (final phone in [true, false]) {
+    for (final mode in Brightness.values) {
+      final name = 'lector-${phone ? 'telefono' : 'escritorio'}-${mode.name}';
+      testWidgets(name, (tester) async {
+        await pump(tester, phone: phone, brightness: mode);
+        expect(find.text('Calza'), findsOneWidget);
+        expect(find.text('Al carro'), findsOneWidget);
+        expect(find.textContaining('2.500 c/u'), findsOneWidget);
+        await captureFrame(name);
+        await tester.tap(find.text('Calza'));
+        await tester.pumpAndSettle();
+        expect(find.text('Variante · «160 mm»'), findsOneWidget);
+      });
+    }
+  }
+
+  testWidgets(
+      'Dos personas, el segundo ve el total y confirma antes de reemplazarlo',
+      (tester) async {
+    await pump(tester, phone: true);
+    await tester.tap(find.byTooltip('Sumar uno'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paquetes · 4 u.'), findsOneWidget);
+    expect(find.textContaining('2.400 c/u'), findsOneWidget);
+    service.actor = 'Sol';
+    await service.saveCart(StockCartLine(
+        kind: 'listing',
+        quantity: 6,
+        supplierId: 'ali',
+        needKey: 'rotor',
+        listing: {...page.toLine(), 'pack_size': 2}));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ya está · 6 · Sol'), findsOneWidget);
+    expect(service.saves, hasLength(1));
+    await tester.tap(find.text('Confirmar total'));
+    await tester.pumpAndSettle();
+    expect(service.saves.last.quantity, 4);
+    expect(service.saves.last.productId, 'ficha');
+    final line = service.saves.last.listing!;
+    expect(line['pack_size'], 2);
+    expect(line['evidence']['facts'].single['quote'], '160 mm');
+  });
+
+  testWidgets(
+      'No calza se guarda. Cambiar de necesidad no hereda la ficha anterior',
+      (tester) async {
+    final keys = <String?>[];
+    await pump(tester,
+        phone: true,
+        requested: keys,
+        advice: const AliListingAdvice(
+            verdict: 'conflict', reason: 'Otro anclaje'));
+    await tester.tap(find.text('Cambiar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disco de freno 180 mm'));
+    await tester.pumpAndSettle();
+    expect(keys, ['rotor', 'otro']);
+    expect(find.text('No calza'), findsOneWidget);
+    await tester.tap(find.text('Al carro'));
+    await tester.pumpAndSettle();
+    final line = service.saves.single;
+    expect(line.needKey, 'otro');
+    expect(line.productId, isNull);
+    expect(line.packSize, isNull);
+    expect(line.listedTotal, isNull);
+    expect(line.listing!['verdict'], 'conflict');
+  });
+
+  testWidgets('Cambió la variante o el precio. No guarda datos obsoletos',
+      (tester) async {
+    await pump(tester, phone: true, same: false);
+    await tester.tap(find.text('Al carro'));
+    await tester.pumpAndSettle();
+    expect(service.saves, isEmpty);
+    expect(find.textContaining('Cambió la publicación'), findsOneWidget);
+  });
+
+  testWidgets('Sin selección completa no hay lectura ni escritura',
+      (tester) async {
+    await pump(tester,
+        phone: true,
+        use: AliExpressListing.parse(uri, {...data, 'incomplete': true},
+            now: now));
+    expect(service.loads, 0);
+    expect(find.text('Elige la variante en AliExpress'), findsOneWidget);
+    expect(find.text('Al carro'), findsNothing);
+  });
+
+  testWidgets('Sin red permite reintentar sin crear otra línea',
+      (tester) async {
+    service.loadError = StateError('Sin red');
+    await pump(tester, phone: true, scale: 1.4);
+    expect(find.text('Carro sin conexión'), findsOneWidget);
+    service.loadError = null;
+    await tester.tap(find.byTooltip('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Al carro'), findsOneWidget);
+    expect(service.saves, isEmpty);
+  });
+}

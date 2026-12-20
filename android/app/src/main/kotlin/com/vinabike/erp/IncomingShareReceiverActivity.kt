@@ -28,11 +28,6 @@ class IncomingShareReceiverActivity : Activity() {
         }
 
         val uris = sharedUris(intent)
-        if (uris.isEmpty()) {
-            finish()
-            return
-        }
-
         val declaredType = intent.type
         val appContext = applicationContext
         // El alias «Viñabike ERP» llega con su propio nombre de componente.
@@ -41,9 +36,23 @@ class IncomingShareReceiverActivity : Activity() {
         } else {
             IncomingShareStore.TARGET_WHATSAPP
         }
+        // Sólo la entrada general acepta enlaces. El texto queda en memoria
+        // hasta que el shell autenticado pueda validar el destino por HTTPS.
+        val text = if (uris.isEmpty() && target == IncomingShareStore.TARGET_HUB &&
+            intent.action == Intent.ACTION_SEND && declaredType == "text/plain"
+        ) {
+            (intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+                ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text)
+                ?.takeIf { it.length <= 8192 }?.toString().orEmpty()
+        } else ""
+        if (uris.isEmpty() && text.isBlank()) {
+            finish()
+            return
+        }
         thread(name = "incoming-share-copy") {
             IncomingShareStore.sweepStale(appContext)
             val batch = IncomingShareStore.copyBatch(appContext, uris, declaredType, target)
+                .copy(sharedText = text)
             runOnUiThread {
                 // Volver atrás mientras copiaba es cancelar: no se abre el ERP
                 // ni queda un lote esperando para aparecer después.

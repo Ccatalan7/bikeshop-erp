@@ -6279,6 +6279,29 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
   primer recálculo completo. El cron vuelve a calcular al cambiar el día local.
 - **Qué pedir** es el producto que más se vendió entre los comprados en el
   último año y medio, a su último proveedor y a ese costo.
+- **Pedido compartido (2026-12-20)** · `20261220125000` mantiene las cantidades
+  elegidas, las exclusiones (cero), las variantes y las fichas agregadas junto
+  al cálculo de `stock_needs_v1`. Una necesidad tiene una decisión aunque
+  cambie de producto. Un repuesto se identifica por su `supply_need`, una
+  adición por proveedor y producto y una publicación por proveedor, artículo y
+  variante. La propuesta sigue viva. Una adición cuenta una vez a su favor
+  si corresponde a la misma necesidad. En publicaciones exige calce y envase
+  conocidos. Dos decisiones explícitas se muestran por separado.
+  `stock_cart_save_v1` compara la revisión dentro del cerrojo del taller.
+  La segunda pantalla ve el total y quién lo eligió antes de reemplazarlo.
+  `stock_cart_remove_v1` y `stock_cart_ask_v1` aplican esta condición al
+  grupo entero. Los cambios salen por el canal privado de tablas. La espera
+  por un texto de pedido se acota a los chats con borrador.
+- **Publicación y compra** · El lector de la pestaña pide a
+  `stock_cart_identify_v1` el destino ya comprado de la misma variante
+  o la necesidad del título. El modelo puede proponer una necesidad y
+  transcribir fotos. El código coteja las citas con la ficha compartida.
+  Sólo al importar las compras del día, `stock_cart_paid_v1` recibe números
+  de pedidos con pago reconocido, fecha del taller, artículos, variantes y
+  paquetes, antes de consolidarlos. Una lectura repetida no descuenta dos
+  veces. Un pago parcial deja el resto del pedido abierto. Con envase
+  desconocido o varias candidatas se espera revisión. La factura sigue
+  siendo la que ingresa la compra y el inventario.
 - **Lo que viene** tiene un solo dueño, `supplier_incoming_lines_internal`: los
   pedidos leídos del correo y del portal, y lo que se pidió desde esta lista
   (`stock_need_asks`). Lo pedido por chat cuenta cuando sale el mensaje con su
@@ -6292,7 +6315,8 @@ dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
 | `stock_supplier_cycles` | Ciclo, demora, quién y cuándo por taller y proveedor |
 | `stock_events` | Día, ventana de ventas, repetición anual, fuente, responsable y descarte. El equipo anota, corrige y descarta. El asistente sólo prepara una propuesta que se guarda con confirmación y relectura |
 | `stock_need_checks` | Lo que alguien vio en el estante |
-| `stock_need_asks` | Lo que se pidió desde la lista |
+| `stock_need_asks` | Solicitudes, incluida una necesidad sin producto. Una compra pagada se sustituye por su pedido o su factura correspondiente |
+| `stock_cart_lines` | Decisiones por taller con autor, momento, revisión y evidencia. Acceso sólo por las funciones del equipo. Restaurar el historial de taller deja intacto el pedido actual |
 
 Ninguna mueve stock ni plata: contar es el ajuste de Inventario y comprar sigue
 siendo la factura. `smart_purchase_list`, la lista que se llenaba por código con

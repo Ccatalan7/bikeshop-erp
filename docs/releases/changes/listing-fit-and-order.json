@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "listing-fit-and-order",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "Revisa la variante antes de agregarla al carro",
+  "summary": "Desde una necesidad puedes buscar en AliExpress por sus medidas y revisar la variante elegida, las fotos y el precio por unidad con envío.",
+  "items": [
+    "En el navegador del ERP puedes ver si la variante calza, qué dato falta o cuál difiere. Tú decides si la agregas.",
+    "Al importar «Compras del día», lo que ya se pagó y se pudo identificar sale del carro y cuenta como pedido."
+  ],
+  "evidence": [
+    {
+      "path": "assets/browser/aliexpress_listing.js",
+      "sha256": "cbb7d717f724a710fb263dba3d0ad739c6c1d6336889a977bfccb5897aacc820"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/ali_need_search.dart",
+      "sha256": "b05aa2cde64e5a26a67c68a83c4e5bad8e78aedeafca4c7ca538c7fc9c063eef"
+    },
+    {
+      "path": "lib/shared/services/ali_listing_advisor.dart",
+      "sha256": "bfe335ca6ce83fa8ec6b6181b4d099a95c3985ae3fcc51536f7b411ce88b0c6c"
+    },
+    {
+      "path": "lib/shared/services/ali_listing_evidence.dart",
+      "sha256": "23aa213653b97a271429099a874aee3c0a999a3e404771ab06ddc8fd408ed831"
+    },
+    {
+      "path": "lib/shared/services/aliexpress_listing.dart",
+      "sha256": "61405011804b454838487701f37034e0d418f436861bda62dbbe1ce0ec982ce4"
+    },
+    {
+      "path": "lib/shared/services/stock_cart_purchase.dart",
+      "sha256": "4e08eaa27f4a453c463750a462cc1a704aa3ff754cfd9f4b497bde5e25d055f5"
+    },
+    {
+      "path": "lib/shared/services/supplier_need_portal_search.dart",
+      "sha256": "9a5432db8f036e13c61219e6f5ae8aa507b0b256ff198e55093141211b63583b"
+    },
+    {
+      "path": "lib/shared/widgets/ali_listing_bar.dart",
+      "sha256": "9c29666adb755c2655d18b8e31daf244b36c6e223b9f79021af0db7149e729f2"
+    },
+    {
+      "path": "lib/shared/widgets/ali_listing_bridge.dart",
+      "sha256": "728bc7bbae121debdcb25ad8f07c3259f706ffeb9d8c71c8a0bbbd0ab40dcdd1"
+    },
+    {
+      "path": "lib/shared/widgets/browser_popup_window.dart",
+      "sha256": "50d114255191ab87b2a4f7ea81089b4a3311f666408779e99d57aba0438bf5ed"
+    },
+    {
+      "path": "lib/shared/widgets/webview_module_page.dart",
+      "sha256": "2ac9531c432fa3f76a6e3621d5144ee6b62bfeccbb743b00de462c8770a94419"
+    },
+    {
+      "path": "pubspec.yaml",
+      "sha256": "80e4c04fac635c5d3844cb81a9d79a3980883cea4d25c207cce10821c8545f1a"
+    }
+  ]
+}

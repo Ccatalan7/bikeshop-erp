@@ -32,10 +32,17 @@ Color stockUrgentInk(BuildContext context) {
 /// Para cuánto alcanza: lo que hay y, más claro, lo que viene. La raya marca
 /// cuándo hay que pedir.
 class StockGauge extends StatelessWidget {
-  const StockGauge({super.key, required this.need, this.width = 92});
+  const StockGauge(
+      {super.key,
+      required this.need,
+      this.width = 92,
+      this.extra = 0,
+      this.over = false});
 
   final StockNeed need;
   final double width;
+  final int extra;
+  final bool over;
 
   /// La barra llena son cuatro meses.
   static const double _full = 4;
@@ -49,9 +56,9 @@ class StockGauge extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     final rate = need.perMonth <= 0 ? 0.1 : need.perMonth;
     final have = (need.have + need.onSite) / rate;
-    final coming = need.coming / rate;
+    final coming = (need.coming + extra) / rate;
     final short = need.perMonth > 0 && have + coming < _reorder;
-    final ink = short ? roles.warning.accent : scheme.primary;
+    final ink = short || over ? roles.warning.accent : scheme.primary;
     return SizedBox(
       width: width,
       height: 16,
@@ -168,7 +175,7 @@ class StockOrderPill extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minWidth: touch ? 52 : 40,
-              minHeight: touch ? 44 : 30,
+              minHeight: touch ? 48 : 30,
             ),
             child: Center(
               widthFactor: 1,
@@ -201,10 +208,14 @@ class StockStepper extends StatelessWidget {
     required this.label,
     required this.onChanged,
     this.empty,
+    this.stepSize = 1,
+    this.limit,
     this.touch = false,
   });
 
   final int value;
+  final int stepSize;
+  final int? limit;
 
   /// De qué, para quien no ve la pantalla.
   final String label;
@@ -228,7 +239,7 @@ class StockStepper extends StatelessWidget {
             onTap:
                 onChanged == null || next < 0 ? null : () => onChanged!(next),
             child: SizedBox(
-              width: touch ? 46 : 30,
+              width: touch ? 48 : 30,
               height: height,
               child: Icon(
                 icon,
@@ -250,7 +261,7 @@ class StockStepper extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          step(Icons.remove, 'Menos', value - 1),
+          step(Icons.remove, 'Menos', value - stepSize),
           ConstrainedBox(
             constraints: BoxConstraints(minWidth: touch ? 28 : 22),
             child: Semantics(
@@ -267,7 +278,12 @@ class StockStepper extends StatelessWidget {
               ),
             ),
           ),
-          step(Icons.add, 'Más', value + 1),
+          step(
+              Icons.add,
+              'Más',
+              limit != null && value + stepSize > limit!
+                  ? -1
+                  : value + stepSize),
         ],
       ),
     );
@@ -310,7 +326,7 @@ class StockSeenControl extends StatelessWidget {
               if (index > 0)
                 Container(
                   width: 1,
-                  height: touch ? 46 : 30,
+                  height: touch ? 48 : 30,
                   color: scheme.outlineVariant,
                 ),
               Semantics(
@@ -323,7 +339,7 @@ class StockSeenControl extends StatelessWidget {
                   onTap: onChanged == null ? null : () => onChanged!(seen),
                   child: Ink(
                     color: value == seen ? scheme.onSurface : null,
-                    height: touch ? 46 : 30,
+                    height: touch ? 48 : 30,
                     width: touch ? 72 : 56,
                     child: Center(
                       child: Text(

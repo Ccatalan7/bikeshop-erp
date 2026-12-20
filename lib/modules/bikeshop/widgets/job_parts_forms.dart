@@ -160,7 +160,9 @@ class _JobPartsOrderState extends State<JobPartsOrder> with StockOrderActions {
     return SingleChildScrollView(
       child: StockSupplierOrder(
         order: current,
-        busy: _controller.isBusy(current.supplierId),
+        onOpen: () => openStockCart(current.supplierId),
+        onAdded: _controller.editLine,
+        busy: _controller.cartBusy || _controller.isBusy(current.supplierId),
         inset: _sideOf(widget.touch),
         titled: false,
         onQuantity: _controller.setQuantity,

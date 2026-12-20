@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "purchase-spec-proposals",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "purchases",
+  "title": "La ficha vacía aprovecha lo que se leyó al comprar",
+  "summary": "Al revisar una caja o su factura puedes ver los datos de la publicación que coinciden con esa compra y de dónde salió cada uno.",
+  "items": [
+    "Puedes revisar el dato junto con su cita y aceptarlo en la ficha antes de guardarla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/models/product_spec_proposal.dart",
+      "sha256": "c3fa64b33b01770133656a2c877c99334a7ce3a176e67f88a70c28c12c1c13d8"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "bf7a8664d1ba6c3a955c7a71fefd4d38dbc67c264065098b8755fccb963a41c4"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_editor_dialog.dart",
+      "sha256": "c93d2da05e3eed2a19ed6bcf3725f14ebfb8dee58970eb4583d5ff22bc079ffb"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_form_page.dart",
+      "sha256": "d6853f14c5d749b09b64c69de706414767071c9a15a39e9bf6e1cba05050c02e"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_proposals.dart",
+      "sha256": "60f1ffcedcecfbd3ebe4bf33128258cceec68aa2ad672742041266feb715332c"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/supplier_box_view.dart",
+      "sha256": "c2c003c820a5d1103c2760f9bc017ad27118e609d10c0cbcd43e73c12915a827"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../bikeshop/models/job_parts.dart' show JobParts;
 import '../../bikeshop/models/job_parts_copy.dart' show jobPartDay;
+import '../models/stock_cart.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
 import '../services/stock_needs_controller.dart';
@@ -21,7 +22,10 @@ class StockOrderPanel extends StatelessWidget {
     required this.onJob,
     required this.onWrite,
     required this.onOrdered,
+    this.onOpen,
+    this.onAdded,
     this.showTitle = true,
+    this.onChoose,
     this.budget,
   });
 
@@ -38,6 +42,9 @@ class StockOrderPanel extends StatelessWidget {
   /// Ya se pidió, en su portal o por otro lado.
   final ValueChanged<StockOrder> onOrdered;
   final bool showTitle;
+  final VoidCallback? onChoose;
+  final ValueChanged<String>? onOpen;
+  final void Function(StockCartLine, int)? onAdded;
 
   /// Si alcanza para este pedido, debajo del título.
   final Widget? budget;
@@ -72,7 +79,14 @@ class StockOrderPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (net > 0) StockNet(net, size: 16),
+                if (net > 0 && orders.every((o) => o.hasTotal))
+                  StockNet(net, size: 16),
+                if (onChoose != null)
+                  IconButton(
+                      tooltip: 'Abrir otro carro',
+                      onPressed: onChoose,
+                      icon: const Icon(Icons.add_shopping_cart_outlined,
+                          size: 20)),
               ],
             ),
           ),
@@ -90,6 +104,8 @@ class StockOrderPanel extends StatelessWidget {
             key: ValueKey('stock-order-${order.supplierId}'),
             order: order,
             busy: isBusy(order.supplierId),
+            onOpen: onOpen == null ? null : () => onOpen!(order.supplierId),
+            onAdded: onAdded,
             onQuantity: onQuantity,
             onJob: onJob,
             onWrite: () => onWrite(order),
@@ -140,6 +156,8 @@ class StockSupplierOrder extends StatelessWidget {
     required this.onJob,
     required this.onWrite,
     required this.onOrdered,
+    this.onOpen,
+    this.onAdded,
     this.inset = 22,
     this.showsExtras = true,
     this.titled = true,
@@ -151,6 +169,8 @@ class StockSupplierOrder extends StatelessWidget {
   final ValueChanged<StockOrderJobLine> onJob;
   final VoidCallback onWrite;
   final VoidCallback onOrdered;
+  final VoidCallback? onOpen;
+  final void Function(StockCartLine, int)? onAdded;
 
   /// El margen de los lados.
   final double inset;
@@ -182,14 +202,25 @@ class StockSupplierOrder extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    order.supplier,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface,
-                    ),
-                  ),
+                  child: InkWell(
+                      onTap: onOpen,
+                      child: ConstrainedBox(
+                          constraints:
+                              BoxConstraints(minHeight: touch ? 48 : 32),
+                          child: Row(children: [
+                            Flexible(
+                                child: Text(
+                              order.supplier,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.onSurface,
+                              ),
+                            )),
+                            if (onOpen != null)
+                              Icon(Icons.chevron_right,
+                                  size: 18, color: scheme.primary),
+                          ]))),
                 ),
                 if (order.isEmpty)
                   Text(
@@ -199,8 +230,10 @@ class StockSupplierOrder extends StatelessWidget {
                       color: scheme.onSurfaceVariant,
                     ),
                   )
+                else if (order.hasTotal)
+                  StockNet(order.net, size: 14)
                 else
-                  StockNet(order.net, size: 14),
+                  const Text('Faltan precios'),
               ],
             ),
             const SizedBox(height: 4),
@@ -227,14 +260,50 @@ class StockSupplierOrder extends StatelessWidget {
           for (final line in order.lines)
             _OrderLine(
               title: line.need.label,
-              detail: stockProductName(line.buy.name),
+              detail: [
+                if (line.decision?.actor.isNotEmpty == true)
+                  line.decision!.actor,
+                stockProductName(line.buy.name)
+              ].join(' · '),
               net: line.net,
               lead: StockStepper(
                 value: line.quantity,
                 label: line.need.label,
+                limit: 500,
                 touch: touch,
-                onChanged: (value) => onQuantity(line.need, value),
+                onChanged: (value) => onAdded != null
+                    ? onAdded!(line.edit, value)
+                    : onQuantity(line.need, value),
               ),
+            ),
+          if (!titled && onOpen != null)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: StockLink(
+                    label: 'Abrir carro', touch: touch, onPressed: onOpen)),
+          for (final item in order.added)
+            _OrderLine(
+              title: item.title,
+              detail: [
+                if (item.variant != null) item.variant!,
+                if (item.isListing)
+                  switch (item.listing?['verdict']) {
+                    'match' => 'Calza',
+                    'conflict' => 'No calza',
+                    _ => 'Falta saber'
+                  },
+                if (item.actor.isNotEmpty) item.actor
+              ].join(' · '),
+              net: item.net ?? 0,
+              lead: StockStepper(
+                  value: item.quantity,
+                  label: item.title,
+                  touch: touch,
+                  stepSize: item.packSize ?? 1,
+                  limit: item.isListing ? 100000 : 500,
+                  onChanged: onAdded == null || busy
+                      ? null
+                      : (v) => onAdded!(item, v)),
             ),
           if (extras.isNotEmpty && order.isNotEmpty)
             const _Part(title: 'Para sumar de paso'),
@@ -251,9 +320,9 @@ class StockSupplierOrder extends StatelessWidget {
                 onPressed: () => onQuantity(line.need, line.quantity),
               ),
             ),
-          if (order.isNotEmpty) ...[
+          if (order.canOrder) ...[
             const SizedBox(height: 14),
-            if (!titled)
+            if (!titled && order.hasTotal)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
@@ -284,7 +353,9 @@ class StockSupplierOrder extends StatelessWidget {
                     onPressed: onWrite,
                   ),
                 StockQuietButton(
-                  label: 'Ya lo pedí',
+                  label: order.hasListings
+                      ? 'Ya pedí lo del catálogo'
+                      : 'Ya lo pedí',
                   semanticLabel: 'Ya se pidió a ${order.supplier}',
                   touch: touch,
                   onPressed: busy ? null : onOrdered,

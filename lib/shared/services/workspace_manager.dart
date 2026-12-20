@@ -518,6 +518,7 @@ String getRouteTitle(String path) {
   if (RegExp(r'^/sales/quotes/[^/]+$').hasMatch(cleanPath)) {
     return 'Cotización';
   }
+  if (cleanPath.startsWith('/purchases/cart/')) return 'Carro de compras';
   if (cleanPath.startsWith('/purchases/box/')) return 'Llegó la caja';
   if (RegExp(r'^/purchases/invoices/[^/]+$').hasMatch(cleanPath)) {
     return 'Detalle Compra';

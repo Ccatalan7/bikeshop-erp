@@ -1,20 +1,28 @@
 import 'package:flutter/foundation.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import 'stock_cart.dart';
+
 /// Lo que no puede faltar, como lo leyó la base (`stock_needs_v1`).
 @immutable
 class StockNeeds {
   const StockNeeds(
       {required this.needs,
       this.suppliers = const [],
+      this.cart = const [],
+      this.tenantId,
+      this.cartSuppliers = const [],
       this.forecastEnabled = false});
 
   final List<StockNeed> needs;
   final bool forecastEnabled;
   final List<StockSupplier> suppliers;
+  final String? tenantId;
+  final List<StockSupplier> cartSuppliers;
+  final List<StockCartLine> cart;
 
   StockSupplier? supplier(String? id) {
-    for (final supplier in suppliers) {
+    for (final supplier in suppliers.followedBy(cartSuppliers)) {
       if (supplier.id == id) return supplier;
     }
     return null;
@@ -22,6 +30,9 @@ class StockNeeds {
 
   StockNeeds withNeed(StockNeed updated) => StockNeeds(
         suppliers: suppliers,
+        cart: cart,
+        tenantId: tenantId,
+        cartSuppliers: cartSuppliers,
         forecastEnabled: forecastEnabled,
         needs: [
           for (final need in needs) need.key == updated.key ? updated : need,
@@ -32,6 +43,16 @@ class StockNeeds {
     if (raw is! Map || raw['needs'] is! List) return null;
     return StockNeeds(
       forecastEnabled: raw['forecast_enabled'] == true,
+      tenantId: raw['tenant_id'] as String?,
+      cartSuppliers: [
+        if (raw['cart_suppliers'] case final List list)
+          for (final entry in list)
+            if (StockSupplier.fromMap(entry) case final supplier?) supplier,
+      ],
+      cart: [
+        if (raw['cart'] case final List list)
+          for (final entry in list) StockCartLine.fromMap(entry as Map),
+      ],
       needs: [
         for (final entry in raw['needs'] as List)
           if (StockNeed.fromMap(entry) case final need?) need,
@@ -48,11 +69,13 @@ class StockNeeds {
 /// A quién se le compra, y el chat donde se le pide.
 @immutable
 class StockSupplier {
-  const StockSupplier({required this.id, required this.name, this.chatId});
+  const StockSupplier(
+      {required this.id, required this.name, this.chatId, this.ali = false});
 
   final String id;
   final String name;
   final String? chatId;
+  final bool ali;
 
   static StockSupplier? fromMap(Object? raw) {
     if (raw is! Map || raw['id'] == null) return null;
@@ -60,6 +83,7 @@ class StockSupplier {
       id: raw['id'].toString(),
       name: _oneLine(raw['name']),
       chatId: raw['chat']?.toString(),
+      ali: raw['ali'] == true,
     );
   }
 }
@@ -317,6 +341,8 @@ class StockNeedBuy {
   const StockNeedBuy({
     required this.productId,
     required this.name,
+    this.imageUrl,
+    this.stock,
     this.sku,
     this.cost = 0,
     this.price = 0,
@@ -326,6 +352,8 @@ class StockNeedBuy {
   });
 
   final String productId;
+  final String? imageUrl;
+  final int? stock;
   final String name;
   final String? sku;
 
@@ -340,6 +368,8 @@ class StockNeedBuy {
     if (raw is! Map || raw['product_id'] == null) return null;
     return StockNeedBuy(
       productId: raw['product_id'].toString(),
+      imageUrl: raw['image_url']?.toString(),
+      stock: _int(raw['stock']),
       name: _oneLine(raw['name']),
       sku: raw['sku']?.toString(),
       cost: _double(raw['cost']) ?? 0,

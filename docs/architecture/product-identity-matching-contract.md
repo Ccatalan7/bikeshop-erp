@@ -1228,3 +1228,16 @@ y sin escritos en las dos fichas la descartan como otra variante. Con eso, de
 las 11 líneas la fila ofrece 8 fichas, las 8 correctas, y deja 3 para
 comparar. Una ficha que no dice si trae cubrecadena no se descarta: el modelo
 sigue mandando y la persona ve el nombre antes de tocar «Usar esa».
+
+## Publicación, variante y carrito (2026-12-20)
+
+`stock_cart_identify_v1` reconoce el destino de la compra anterior sólo con
+la clave inmutable de la opción, una resolución vigente de un único destino
+y su documento recibido o pagado. La inferencia sobre el título identifica
+una necesidad. El calce y la lectura del modelo no crean aliases de producto.
+
+Para imputar un pago a una línea abierta se conserva el número del pedido.
+Dos identificadores distintos del mismo tipo se contradicen. Si una vista
+sólo da la etiqueta literal, se exige la misma etiqueta y una sola línea
+candidata. Esta conciliación no da identidad de catálogo. El número de
+paquetes comprado se multiplica una sola vez por las unidades del paquete.

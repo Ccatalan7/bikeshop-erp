@@ -3070,6 +3070,16 @@ cliente pasa primero por un lienzo.
   se escriben. Ahora de ésas sólo mira la identidad. En producción, con `rollback`: crear
   3,8 s, consultar 2,1 s, y los informes de las 41 tablas son iguales a los del motor
   anterior. Un respaldo de antes se lee como siempre.
+- 2026-12-20 · **El pedido se perdía al salir de la pantalla (R-150).**
+  Las cantidades vivían en cada controlador. Dos personas no podían ver
+  la misma decisión. `20261220125000` separa la propuesta viva del total
+  elegido. Una revisión por línea evita que un segundo guardado pise el
+  primero. La señal privada del carro actualiza las cantidades y conserva
+  el detalle del pronóstico si sigue vigente. Al recargarlo por cada aviso
+  una fila abierta pasaba de una a dos lecturas en las pruebas.
+  Ver `stock_cart.sql`, `fixtures/stock_cart_concurrent.sql` con el reloj
+  local aislado y `stock_forecast_test.dart`.
+
 - 2026-12-20 · **Un pico de ventas hacía pedir como si se repitiera cada mes (R-148).**
   Tomar el mayor ritmo de trimestre y año también confundía semanas sin stock con
   falta de demanda. En la simulación del taller con iguales existencias iniciales y

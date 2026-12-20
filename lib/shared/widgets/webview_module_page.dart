@@ -34,6 +34,9 @@ import '../../modules/storage/models/app_stored_file.dart';
 import '../../modules/storage/services/app_file_storage_service.dart';
 import '../services/auth_service.dart';
 import '../services/aliexpress_daily_invoice_service.dart';
+import '../services/stock_cart_purchase.dart';
+import '../services/aliexpress_listing.dart';
+import 'ali_listing_bridge.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/supplier_availability_service.dart';
@@ -121,6 +124,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       UnmodifiableListView<UserScript>(_browserInitialUserScriptEntries);
 
   InAppWebViewController? _controller;
+  final _listing = AliListingBridge();
 
   /// In debug, lets an agent ask the page on this tab and take its picture.
   AgentWebView? _agentView;
@@ -393,6 +397,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     if (agentView != null) unregisterAgentWebView('browser', agentView);
     _unregisterScreenshotContext();
     _suggestionTimer?.cancel();
+    _listing.dispose();
     _hideSuggestionsTimer?.cancel();
     _windowsTrackpadScrollTimer?.cancel();
     final navigationCompleter = _aliExpressNavigationCompleter;
@@ -1642,8 +1647,12 @@ class _WebViewModulePageState extends State<WebViewModulePage>
     }
 
     try {
+      final client = Supabase.instance.client;
+      final operator = client.auth.currentUser?.id;
+      final payments = <Map<String, dynamic>>[];
       final invoice = await _collectAliExpressDailyInvoice(
         date,
+        payments: payments,
         onProgress: (message) => progress.value = message,
       );
       if (!mounted) return;
@@ -1671,6 +1680,19 @@ class _WebViewModulePageState extends State<WebViewModulePage>
         throw StateError(
           'No hay espacio para abrir la revisión OCR. Cierra una pestaña del ERP e inténtalo nuevamente.',
         );
+      }
+      // Una vista previa o una evaluación sin importación no cambia el carro.
+      // La lectura paga es idempotente y no condiciona el ingreso de la caja.
+      if (operator == null || client.auth.currentUser?.id != operator) return;
+      if (payments.isNotEmpty) {
+        try {
+          await client.rpc('stock_cart_paid_v1', params: {'p_orders': payments});
+        } catch (_) {
+          if (mounted) {
+            _showBrowserSnack('No se pudo actualizar el carro. Vuelve a leer las compras del día.');
+          }
+        }
+        if (!mounted || client.auth.currentUser?.id != operator) return;
       }
       workspaceManager.addWorkspace(
         title: 'Factura AliExpress · $dateText',
@@ -1850,6 +1872,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
   Future<Map<String, dynamic>> _collectAliExpressDailyInvoice(
     DateTime date, {
     required ValueChanged<String> onProgress,
+    required List<Map<String, dynamic>> payments,
   }) async {
     final controller = _controller;
     if (controller == null) {
@@ -1997,6 +2020,10 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       // debug and release builds; build mode is not a business permission.
       invoice['evaluationOnly'] = true;
       invoice['coverage'] = listCoverage;
+    } else {
+      // El estado, las variantes, la cantidad y el número salen juntos del
+      // listado. El detalle puede estar incompleto o pertenecer a otra fila.
+      payments.addAll(StockCartPurchase.payments(orders, date));
     }
     _aliExpressDebug('invoice.combined', <String, dynamic>{
       'inputOrderCount': enriched.length,
@@ -5182,6 +5209,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
       return hostBrowserPopupWindow(
         context: context,
         action: createWindowAction,
+        intent: aliListingIntent(context.read<Workspace?>()),
         settings: _browserSettings(
           _browserZoom(context),
           compact: ResponsiveViewport.usesCompactShell(context),
@@ -5203,7 +5231,13 @@ class _WebViewModulePageState extends State<WebViewModulePage>
             url.toString(),
             title: url.host,
           );
-      if (workspaceId == null) {
+      if (workspaceId != null) {
+        inheritAliSearch(
+          context.read<Workspace?>(),
+          context.read<WorkspaceManager>().workspaceById(workspaceId),
+          url,
+        );
+      } else {
         _showBrowserSnack(
           'No se pudo abrir otra pestaña. Cierra una pestaña e inténtalo de nuevo.',
         );
@@ -5283,6 +5317,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
               onWebViewCreated: (controller) {
                 _controller = controller;
                 _nameForAgent(controller);
+                _listing.attach(controller);
                 controller.addJavaScriptHandler(
                   handlerName: _pageInteractionHandlerName,
                   callback: (_) {
@@ -5339,6 +5374,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
               onLoadStart: (controller, url) {
                 if (!mounted) return;
                 final loadingUrl = url?.toString() ?? '';
+                _listing.clear();
                 setState(() {
                   _isLoading = true;
                   _loadingProgress = 0;
@@ -5376,6 +5412,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
                   _loadingProgress = 100;
                 });
                 _setCurrentUrl(url);
+                _listing.loaded(url);
                 _pageTitle = await controller.getTitle();
                 _publishBrowserWorkspaceState(
                   url: _currentUrl,
@@ -5423,6 +5460,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
               onUpdateVisitedHistory: (controller, url, isReload) {
                 if (!mounted) return;
                 _setCurrentUrl(url);
+                _listing.loaded(url);
                 unawaited(_refreshNavigationState());
               },
               onReceivedError: (controller, request, error) {
@@ -5897,6 +5935,7 @@ class _WebViewModulePageState extends State<WebViewModulePage>
         _buildTopBar(context),
         _buildErrorBannerSlot(context),
         Expanded(child: child),
+        _listing.bar(aliListingIntent(context.read<Workspace?>())),
       ],
     );
   }

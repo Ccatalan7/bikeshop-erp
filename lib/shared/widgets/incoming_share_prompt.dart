@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../modules/messaging/widgets/incoming_share_page.dart';
+import '../services/aliexpress_listing.dart';
 import '../services/incoming_share_service.dart';
 
 /// Host único de lo que llega desde el menú «Compartir» del teléfono.
@@ -54,6 +55,17 @@ class _IncomingSharePromptState extends State<IncomingSharePrompt> {
     final previous = _openRoute;
     if (previous != null && previous.isActive) {
       navigator.removeRoute(previous);
+    }
+    if (batch.listing case final listing?) {
+      unawaited(_service.release(batch));
+      unawaited(openAliExpressListing(context, listing).then((opened) {
+        if (mounted && !opened) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(content: Text('No hay pestañas libres')),
+          );
+        }
+      }));
+      return;
     }
     final route = MaterialPageRoute<void>(
       fullscreenDialog: true,

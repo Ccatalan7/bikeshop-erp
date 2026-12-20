@@ -63,6 +63,7 @@ import '../utils/product_store_page.dart';
 import '../../../shared/services/barcode_scanner_service.dart';
 import '../services/spec_engine_service.dart';
 import '../models/product_spec_contract.dart';
+import '../models/product_spec_proposal.dart';
 import '../models/product_spec_rows.dart';
 import '../models/product_spec_number.dart';
 import '../models/product_spec_member_draft.dart';
@@ -99,6 +100,7 @@ class ProductFormPage extends StatefulWidget {
   final ProductType initialProductType;
   final bool lockProductType;
   final ProductFormSection initialSection;
+  final List<ProductSpecProposal> specProposals;
 
   /// Seed for a product created from another document — a purchase line that
   /// only carries text. Ignored when [productId] is set.
@@ -123,6 +125,7 @@ class ProductFormPage extends StatefulWidget {
     this.initialProductType = ProductType.product,
     this.lockProductType = false,
     this.initialSection = ProductFormSection.general,
+    this.specProposals = const [],
     this.initialName,
     this.initialSku,
     this.initialSupplierCode,
@@ -8615,6 +8618,14 @@ class _ProductFormPageState extends State<ProductFormPage>
       noteTone = ProductSpecFieldNoteTone.neutral;
     }
 
+    final proposal = widget.specProposals.isEmpty || member != null ||
+            _specStoredValues.isNotEmpty || !isEnabled || isSource ||
+            hasKnownSpecValue(currentValue) || template.roleFor(def.key) == 'legacy'
+        ? null
+        : widget.specProposals.where((p) => p.key == def.key).firstOrNull;
+    final offered = proposal?.forControl(
+        def.dataType, def.unit, _specFieldOptions(field, behavior, values));
+
     Widget row(Widget child, {bool compact = true, String? rowNote}) =>
         ProductSpecFieldRow(
           key: ValueKey('product-spec-row-$scope${def.key}'),
@@ -8625,7 +8636,19 @@ class _ProductFormPageState extends State<ProductFormPage>
               rowNote != null ? ProductSpecFieldNoteTone.neutral : noteTone,
           compact: compact,
           dependent: dependent,
-          child: child,
+          child: offered == null
+              ? child
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  child,
+                  TextButton.icon(
+                    icon: const Icon(Icons.add, size: 16),
+                    onPressed: () {
+                      change(def.key, offered);
+                      setState(() => _specDisplayGeneration++);
+                    },
+                    label: Text('Usar $offered ${proposal!.unit} · ${proposal.citation}'),
+                  ),
+                ]),
         );
 
     if (template.roleFor(def.key) == 'legacy') {

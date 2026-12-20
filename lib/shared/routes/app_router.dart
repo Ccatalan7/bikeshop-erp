@@ -141,6 +141,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         SeoSettingsPage,
         SettingsPage,
         ShiftPlanningPage,
+        StockCartPage,
         StockNeedsPage,
         ShopManualPage,
         SpokeLengthCalculatorPage,
@@ -2601,6 +2602,15 @@ class AppRouter {
               initialSupplierId: state.uri.queryParameters['supplier'],
               initialOrderId: state.uri.queryParameters['order'],
             ),
+          ),
+        ),
+        GoRoute(
+          path: '/purchases/cart/:supplierId',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.StockCartPage(
+                supplierId: state.pathParameters['supplierId']!),
           ),
         ),
         GoRoute(

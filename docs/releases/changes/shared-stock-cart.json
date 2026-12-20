@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "id": "shared-stock-cart",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "inventory",
+  "title": "Un solo pedido por proveedor para todo el taller",
+  "summary": "El pedido se conserva al salir de Compras. Cada integrante puede cambiar el total, sacar una línea o sumar un producto por su cuenta.",
+  "items": [
+    "En «Lo que no puede faltar» puedes abrir el carro de cada proveedor y ver quién puso cada cantidad. Si dos personas la cambian, se pide confirmar el total.",
+    "Puedes sacar de una vez lo que ya alcanza para más de un año o dejarlo en el pedido."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_answer_pieces.dart",
+      "sha256": "7bb18c4cbd86d6b79facdc75774316c7acfc84d8ea7764350c0505a6c98458b5"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_parts_forms.dart",
+      "sha256": "d1ac69935007f85d0c9ec4a7659e98b12c99975b8187d581b4c8137d6d7ab016"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_cart.dart",
+      "sha256": "1edbbb4651b051325d1efa74f47ba7aecf01cda248c649fb2218a35b5d221d68"
+    },
+    {
+      "path": "lib/modules/purchases/models/stock_need.dart",
+      "sha256": "922c7c8b37c3358ed6255420d00dc42e01bb3501385093f2f742102d4fe47099"
+    },
+    {
+      "path": "lib/modules/purchases/pages/stock_cart_page.dart",
+      "sha256": "44abc719402e68d879d1b824296efbf2f4a0936fc94bb8d314f221cb5b154bc6"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_controller.dart",
+      "sha256": "7be14327230014dfb1101fe5d0257cf068bd09fa4c8493e3deb015e19c167a30"
+    },
+    {
+      "path": "lib/modules/purchases/services/stock_needs_service.dart",
+      "sha256": "30b06f99f4b6f0fc3f985c4e0eef5096a91098b915b3e359cbd0eea6b6396016"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_add.dart",
+      "sha256": "73cf447e701ac4079549d268edbb36224f4fe27ef1aa0f02f99a9301ec80dfb0"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_cart_view.dart",
+      "sha256": "c3f482228b7bb89ff85d23a6eeb8dda9b357557fe88dc1de1c6b195d322d8aa4"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_controls.dart",
+      "sha256": "24abb779073c9dfcc17e9890ca5694b4c6b08d2904461f4aedb19465a848a942"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_forecast_view.dart",
+      "sha256": "9851a61fc1c823db5f19714a112b16d845609e5b1cb0811ca76d21869bbd5021"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_needs_view.dart",
+      "sha256": "d73fd5832e240a8c20fc3a58eeeab5703fa9c581945cddff4473fb0e3447b9ff"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_actions.dart",
+      "sha256": "14f1cc378e82b577707b7550afa3d27eb4177f1aebc9cbd608fd4447cdeeacf7"
+    },
+    {
+      "path": "lib/modules/purchases/widgets/stock_order_panel.dart",
+      "sha256": "e0f938ef40a2431f914b67fcb73f20b3a43b20bccbccfed893d36c337eb8b0f0"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "8516f118ba5f3c02dc3af860bb9cd00c414813f7e8b0b72585cbc474a65b45ac"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "75460b85485e6e59278e3b25523f7c861a129986e7f91d897ffe3e2bac47a087"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "d3aad8528baed6ce7dcb300f01c9db7870c424481f7d1816f3b050987b49f5e3"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "e7377dfa3232e67877484dcca2588c48461f4b6495aefc8f40e816264b86fc8c"
+    },
+    {
+      "path": "supabase/migrations/20261220125000_shared_stock_cart.sql",
+      "sha256": "c18f973b6f154d6f4661f80b953e06eb9746779dc0720dc966f11599311890fc"
+    }
+  ]
+}

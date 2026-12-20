@@ -4,7 +4,9 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import '../services/aliexpress_listing.dart';
 import '../utils/browser_passkey_policy.dart';
+import 'ali_listing_bridge.dart';
 
 /// Calidad de las señales que entrega la plataforma para una ventana nueva.
 ///
@@ -266,6 +268,7 @@ bool hostBrowserPopupWindow({
   required InAppWebViewSettings settings,
   BrowserPopupDispositionSupport? dispositionSupport,
   WebUri? explicitInitialUrl,
+  AliListingIntent? intent,
 }) {
   final support = dispositionSupport ?? currentBrowserPopupDispositionSupport;
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -275,6 +278,7 @@ bool hostBrowserPopupWindow({
         fullscreenDialog: true,
         builder: (_) => BrowserPopupWindow(
           windowId: action.windowId,
+          intent: intent,
           settings: settings,
           explicitInitialUrl: explicitInitialUrl,
           initialHost: browserPopupInitialHost(
@@ -310,12 +314,14 @@ class BrowserPopupWindow extends StatefulWidget {
     required this.windowId,
     required this.settings,
     this.initialHost,
+    this.intent,
     this.explicitInitialUrl,
   });
 
   final int windowId;
   final InAppWebViewSettings settings;
   final String? initialHost;
+  final AliListingIntent? intent;
   final WebUri? explicitInitialUrl;
 
   @override
@@ -327,6 +333,14 @@ class _BrowserPopupWindowState extends State<BrowserPopupWindow> {
     browserPopupOpenCaptureUserScript(),
     browserPasskeyUnavailableUserScript(),
   ]);
+
+  final _listing = AliListingBridge();
+
+  @override
+  void dispose() {
+    _listing.dispose();
+    super.dispose();
+  }
 
   late String _host = widget.initialHost ?? '';
   bool _isLoading = true;
@@ -343,6 +357,7 @@ class _BrowserPopupWindowState extends State<BrowserPopupWindow> {
   }
 
   void _handleWebViewCreated(InAppWebViewController controller) {
+    _listing.attach(controller);
     final explicitInitialUrl = widget.explicitInitialUrl;
     if (explicitInitialUrl == null) return;
     unawaited(
@@ -397,6 +412,7 @@ class _BrowserPopupWindowState extends State<BrowserPopupWindow> {
     return hostBrowserPopupWindow(
       context: context,
       action: action,
+      intent: widget.intent,
       settings: widget.settings,
       dispositionSupport: support,
       explicitInitialUrl: explicitInitialUrl,
@@ -426,6 +442,7 @@ class _BrowserPopupWindowState extends State<BrowserPopupWindow> {
               )
             : null,
       ),
+      bottomNavigationBar: _listing.bar(widget.intent),
       body: InAppWebView(
         windowId: widget.windowId,
         initialSettings: widget.settings,
@@ -455,10 +472,13 @@ class _BrowserPopupWindowState extends State<BrowserPopupWindow> {
         // reached this state.
         shouldOverrideUrlLoading: (_, __) async => NavigationActionPolicy.ALLOW,
         onLoadStart: (_, url) {
+          _listing.clear();
           _adoptUrl(url);
           if (mounted && !_isLoading) setState(() => _isLoading = true);
         },
+        onUpdateVisitedHistory: (_, url, __) => _listing.loaded(url),
         onLoadStop: (_, url) {
+          _listing.loaded(url);
           _adoptUrl(url);
           if (mounted && _isLoading) setState(() => _isLoading = false);
         },

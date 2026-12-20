@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'aliexpress_listing.dart';
+
 /// Un archivo que otra app del teléfono compartió con el ERP, ya copiado a la
 /// caché de la app por el receptor nativo (`IncomingShareStore.kt`).
 class IncomingSharedFile {
@@ -79,6 +81,7 @@ class IncomingShareBatch {
     required this.files,
     required this.skipped,
     this.target = IncomingShareTarget.whatsApp,
+    this.listing,
   });
 
   final String id;
@@ -86,7 +89,9 @@ class IncomingShareBatch {
   final List<IncomingShareSkip> skipped;
   final IncomingShareTarget target;
 
-  bool get isEmpty => files.isEmpty && skipped.isEmpty;
+  final Uri? listing;
+
+  bool get isEmpty => files.isEmpty && skipped.isEmpty && listing == null;
 
   static IncomingShareBatch? fromChannel(Object? raw) {
     if (raw is! Map) return null;
@@ -104,6 +109,12 @@ class IncomingShareBatch {
       id: id,
       files: files,
       skipped: skipped,
+      listing: raw['target'] == 'hub' &&
+              files.isEmpty &&
+              skipped.isEmpty &&
+              raw['text'] is String
+          ? sharedAliExpressLink(raw['text'] as String)
+          : null,
       target: raw['target'] == 'hub'
           ? IncomingShareTarget.hub
           : IncomingShareTarget.whatsApp,

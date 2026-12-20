@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/inventory_models.dart';
+import '../models/product_spec_proposal.dart';
 import '../pages/product_form_page.dart';
 
 /// Presents the canonical product form without leaving the current workflow.
@@ -16,6 +17,7 @@ Future<bool?> showProductEditorDialog({
   String? productId,
   ProductType initialProductType = ProductType.product,
   ProductFormSection initialSection = ProductFormSection.general,
+  List<ProductSpecProposal> specProposals = const [],
   String? initialName,
   String? initialSku,
   String? initialSupplierCode,
@@ -64,6 +66,7 @@ Future<bool?> showProductEditorDialog({
                       initialProductType: initialProductType,
                       lockProductType: true,
                       initialSection: initialSection,
+                      specProposals: specProposals,
                       initialName: initialName,
                       initialSku: initialSku,
                       initialSupplierCode: initialSupplierCode,

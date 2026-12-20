@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_parts_service.dart';
+import 'package:vinabike_erp/modules/purchases/models/stock_cart.dart';
+import 'package:vinabike_erp/modules/purchases/pages/stock_cart_page.dart';
+import 'package:vinabike_erp/modules/purchases/services/stock_needs_controller.dart';
+import 'package:vinabike_erp/shared/themes/app_theme.dart';
+import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/fake_cash_ahead_service.dart';
+import '../support/fake_job_parts_gateway.dart';
+import '../support/fake_stock_needs_service.dart';
+import '../support/frame_capture.dart';
+import '../support/real_fonts.dart';
+
+void main() {
+  setUpAll(() async {
+    await loadRealFonts();
+    await prepareFrameCapture();
+  });
+  late StockNeedsController c;
+  late FakeStockNeedsService shop;
+  Future<void> pump(WidgetTester tester,
+      {bool phone = false,
+      Brightness brightness = Brightness.light,
+      String supplier = 'ali'}) async {
+    tester.view
+      ..physicalSize = phone ? const Size(412, 915) : const Size(1250, 760)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final parts = JobPartsService(gateway: FakeJobPartsGateway());
+    addTearDown(parts.dispose);
+    final sample = [
+      ('Pastillas orgánicas', 'B01S · Resina', 4.9, 9, 6, 1400, 'match'),
+      ('Disco de freno 160 mm', '160 mm · 6 pernos', 3.6, 7, 4, 3150, 'match'),
+      ('Pastillas de resina', 'Negro', 0.7, 0, 2, 5320, 'unknown'),
+      ('Adaptador de válvula', 'Presta a auto', 1.0, 4, 20, 280, 'match'),
+      ('Luz delantera 1.000 lm', 'Negra', 0.8, 11, 4, 4200, 'match'),
+      ('Sillín de paseo', 'Negro', 1.2, 16, 2, 5150, 'unknown'),
+      ('Válvula tubeless 44 mm', '60 mm', 0.4, 15, 2, 1950, 'conflict'),
+    ];
+    shop = FakeStockNeedsService(needs: [
+      for (final (i, s) in sample.indexed)
+        FakeStockNeedsService.need('n$i', s.$1,
+            have: s.$4, perMonth: s.$3, byEye: i == 3, product: s.$1),
+      FakeStockNeedsService.need('otra', 'Terminal de funda', byEye: true),
+    ]);
+    for (final (i, s) in sample.indexed) {
+      shop.actor = i % 2 == 0 ? 'Sol' : 'Vale';
+      await shop.saveCart(StockCartLine(
+          kind: 'listing',
+          supplierId: 'ali',
+          quantity: s.$5,
+          needKey: 'n$i',
+          listing: {
+            'item_id': '1000098$i',
+            'variant_key': 'sku:$i',
+            'title': s.$1,
+            'variant': s.$2,
+            'url': 'https://www.aliexpress.com/item/1000098$i.html',
+            'pack_size': i == 0 ? 2 : 1,
+            'price': s.$6 * (i == 0 ? 2 : 1),
+            'shipping': 200,
+            'currency': 'CLP',
+            'arrives_from': '2026-12-30',
+            'arrives_to': '2027-01-03',
+            'verdict': s.$7,
+            if (i == 2) 'reason': 'Qué cáliper',
+            if (i == 6) 'reason': 'Largo',
+          }));
+    }
+    c = StockNeedsController(service: shop, parts: parts);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.resolve(
+            preset: AppearancePresets.pacific, brightness: brightness),
+        home: StockCartPage(
+            supplierId: supplier,
+            controller: c,
+            cashService: FakeCashAheadService(),
+            includeWorkspaceShell: false)));
+    await tester.pumpAndSettle();
+  }
+
+  for (final phone in [false, true]) {
+    for (final brightness in Brightness.values) {
+      final name =
+          'carro-${phone ? 'telefono' : 'escritorio'}-${brightness.name}';
+      testWidgets(name, (tester) async {
+        await pump(tester, phone: phone, brightness: brightness);
+        expect(find.text('Carro de AliExpress'), findsOneWidget);
+        expect(find.text('Ya hay para más de un año'), findsOneWidget);
+        expect(find.text('Sacar los tres'), findsOneWidget);
+        expect(find.text('Ya lo pedí'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await captureFrame(name);
+        if (phone) {
+          await tester.tap(find.text('Este pedido'));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('Abrir en AliExpress'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets(
+      'un paquete se edita en unidades físicas y sacar los tres es conjunto',
+      (tester) async {
+    await pump(tester);
+    await tester.tap(find.bySemanticsLabel('Más: Pastillas orgánicas'));
+    await tester.pumpAndSettle();
+    expect(c.orders.first.added.first.quantity, 8);
+    await tester.tap(find.text('Sacar los tres'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ya hay para más de un año'), findsNothing);
+    expect(c.orders.first.count, 4);
+    expect(shop.cart.values.where((l) => l.quantity == 0), hasLength(3));
+    expect(shop.commands, isEmpty);
+  });
+
+  testWidgets(
+      'agregar una necesidad a un proveedor vacío y después cambiar el total',
+      (tester) async {
+    await pump(tester, phone: true, supplier: 'norte');
+    expect(find.text('Carro vacío'), findsOneWidget);
+    await tester.tap(find.text('Agregar al carro'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'terminal');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terminal de funda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Al carro'));
+    await tester.pumpAndSettle();
+    expect(shop.cart['need:otra']?.quantity, 1);
+    await tester.tap(find.byTooltip('Agregar al carro'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'terminal');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terminal de funda').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ya está en el carro · 1'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Más: Terminal de funda').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cambiar total'));
+    await tester.pumpAndSettle();
+    expect(shop.cart['need:otra']?.quantity, 2);
+  });
+}

@@ -253,6 +253,8 @@ const Set<String> _readsWithoutReadName = {
   'stock_count_v1',
   'stock_movement_detail_v1',
   'stock_needs_v1',
+  'stock_cart_identify_v1',
+  'stock_cart_proposals_v1',
   'stock_need_detail_v1',
   'stock_events_v1',
   'supplier_availability_targets_v1',

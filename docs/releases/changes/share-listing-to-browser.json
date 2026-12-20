@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "share-listing-to-browser",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "android"
+  ],
+  "module": "general",
+  "title": "De AliExpress al navegador del ERP",
+  "summary": "La opción Compartir de Android ahora reconoce enlaces de publicaciones de AliExpress, incluidos los enlaces cortos.",
+  "items": [
+    "Al compartir un enlace con Viñabike ERP, la publicación se abre en el navegador del taller para revisar la variante."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "e56c223db1e7ee3142d6dd57ca8d672a04cfd0dd7fdc5a998d4263721a7d2e4e"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/IncomingShareReceiverActivity.kt",
+      "sha256": "7de86e943ca348c83f5e352000c9cc849905107df6de4358b7642ef5c604fd3b"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/IncomingShareStore.kt",
+      "sha256": "791a872c79b39bce7213e6fd75ce3ba5c1deee8fdc8331de94378812c7d87fa3"
+    },
+    {
+      "path": "lib/shared/services/incoming_share_service.dart",
+      "sha256": "643a221f6ad41275fc2570ecdcdecd5145ed19b9b3a802b6ba78954091b0cbc6"
+    },
+    {
+      "path": "lib/shared/widgets/incoming_share_prompt.dart",
+      "sha256": "c76c7b0c05989da9abd6aed768b3490d388ee647e5aec232410481081016ca1e"
+    }
+  ]
+}

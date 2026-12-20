@@ -1,5 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:flutter/foundation.dart';
+import '../../../shared/services/tenant_table_changes.dart';
+import '../../../shared/services/tenant_broadcast_channel.dart';
+import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
 
@@ -68,26 +72,80 @@ class StockNeedsService {
         'p_seen': seen.code,
       });
 
-  /// Anota lo pedido. Con un chat cuenta desde que sale el mensaje; sin chat,
-  /// al tiro. Devuelve los ids, para deshacerlo con [cancelAsks].
+  /// El aviso del taller invalida los datos, no transporta la línea.
+  Future<AsyncCallback> watchCart(String tenantId, VoidCallback refresh) async {
+    final listener = await TenantTableChanges.instance.listen(
+      client: _supabase,
+      tenantId: tenantId,
+      table: 'stock_cart_lines',
+      readRows: false,
+      onChange: (_) => refresh(),
+      onReload: refresh,
+    );
+    return () async {
+      await listener.unsubscribe();
+    };
+  }
+
+  /// Sólo se escucha si un borrador todavía depende del envío. El tema ya
+  /// lo comparte la bandeja y el evento no trae el cuerpo del mensaje.
+  Future<AsyncCallback> watchDrafts(
+      String tenantId, ValueChanged<String?> sent) async {
+    final chat = await TenantBroadcastHub.instance.listen(
+      client: _supabase,
+      topic: messagingTopic(tenantId),
+      onEvent: (event) {
+        if (event['table'] == 'messages' &&
+            event['operation'] == 'insert' &&
+            event['conversation_id'] is String) {
+          sent(event['conversation_id'] as String);
+        }
+      },
+      onStatus: (status, _) {
+        if (status == TenantBroadcastStatus.subscribed) sent(null);
+      },
+    );
+    return chat.cancel;
+  }
+
+  Future<StockCartSave> saveCart(StockCartLine line) async {
+    final result = await _supabase.rpc('stock_cart_save_v1', params: {
+      'p_line': line.payload,
+      'p_revision': line.revision,
+    });
+    if (result is! Map || result['ok'] is! bool) {
+      throw const FormatException('stock_cart_save_v1 sin resultado');
+    }
+    final saved = result['line'];
+    return (
+      ok: result['ok'] as bool,
+      line: saved is Map ? StockCartLine.fromMap(saved) : null
+    );
+  }
+
+  Future<void> removeCart(List<StockCartLine> lines) =>
+      _supabase.rpc('stock_cart_remove_v1', params: {
+        'p_lines': [
+          for (final line in lines) line.edit(units: 0).checked,
+        ]
+      });
+
+  /// El servidor verifica la revisión de cada decisión. Una sugerencia
+  /// intacta llega con revisión cero y no se convierte en línea guardada.
   Future<List<String>> ask(
     String supplierId,
-    Map<String, int> quantities, {
+    List<StockCartLine> lines, {
     String? conversationId,
   }) async {
-    final ids = await _supabase.rpc('stock_need_ask_v1', params: {
+    final ids = await _supabase.rpc('stock_cart_ask_v1', params: {
       'p_supplier_id': supplierId,
-      'p_lines': [
-        for (final MapEntry(key: productId, value: quantity)
-            in quantities.entries)
-          {'product_id': productId, 'quantity': quantity},
-      ],
+      'p_lines': [for (final line in lines) line.checked],
       'p_conversation_id': conversationId,
     });
-    return [
-      if (ids is List)
-        for (final id in ids) id.toString()
-    ];
+    if (ids is! List || ids.isEmpty) {
+      throw const FormatException('Pedido sin respaldo');
+    }
+    return [for (final id in ids) id.toString()];
   }
 
   Future<void> cancelAsks(List<String> ids) =>

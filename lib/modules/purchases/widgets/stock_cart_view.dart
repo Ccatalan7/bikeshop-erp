@@ -1,0 +1,812 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../../shared/services/aliexpress_listing.dart';
+import '../../../shared/services/return_navigation.dart';
+import '../../../shared/services/workspace_manager.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/widgets/vb_button.dart';
+import '../../accounting/services/cash_ahead_service.dart';
+import '../../accounting/widgets/purchase_budget.dart';
+import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
+import '../models/stock_cart.dart';
+import '../models/stock_need.dart';
+import '../models/stock_need_copy.dart';
+import '../services/stock_needs_controller.dart';
+import 'stock_cart_add.dart';
+import 'stock_controls.dart';
+import 'stock_order_panel.dart';
+
+class StockCartView extends StatelessWidget {
+  const StockCartView(
+      {super.key,
+      required this.controller,
+      required this.order,
+      required this.write,
+      required this.ordered,
+      this.cashService});
+
+  final StockNeedsController controller;
+  final StockOrder order;
+  final ValueChanged<StockOrder> write, ordered;
+  final CashAheadService? cashService;
+  bool get _busy => controller.cartBusy || controller.isBusy(order.supplierId);
+
+  String get _total => order.hasTotal
+      ? jobStepMoney(StockNeedsController.withTax(order.net).toDouble())
+      : 'Faltan precios';
+
+  Future<void> _remove(BuildContext context, List<_Row> rows) async {
+    final changed =
+        await controller.removeLines(rows.map((r) => r.line).toList());
+    if (!changed && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('No se guardó el cambio · Revisa el carro')));
+    }
+  }
+
+  void _openBudget(BuildContext context) {
+    const route = '/accounting/available';
+    final spaces = context.read<WorkspaceManager?>();
+    if (spaces != null) {
+      unawaited(spaces.pushActiveWorkspace<void>(route));
+    } else {
+      unawaited(context.push<void>(route));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hair = VinabikeThemeRoles.of(context).hairline;
+    final all = [
+      for (final x in order.lines) _Row(x.edit, x.need),
+      for (final line in order.added)
+        _Row(line, controller.needFor(line.needKey)),
+    ];
+    final carry = all.where((r) => !r.over).toList();
+    final over = all.where((r) => r.over).toList();
+    final actors = <String, StockCartLine>{
+      for (final x in [
+        ...all.map((r) => r.line),
+        ...order.jobs.map((j) => j.edit)
+      ])
+        x.actorId ?? x.actor: x
+    };
+    return Material(
+        color: scheme.surface,
+        child: SafeArea(child: LayoutBuilder(builder: (context, box) {
+          final phone = box.maxWidth < 780;
+          final wide = box.maxWidth >= 1080;
+          final touch = MediaQuery.sizeOf(context).width < 900;
+          final edge = phone ? 12.0 : 24.0;
+          final pad = EdgeInsets.symmetric(horizontal: edge);
+          final summary = _summary(context, phone: phone);
+          return Column(children: [
+            Container(
+                padding: EdgeInsets.fromLTRB(
+                    phone ? 2 : 10, phone ? 3 : 10, edge, phone ? 3 : 10),
+                decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: hair))),
+                child: Row(children: [
+                  IconButton(
+                      tooltip: 'Volver',
+                      icon: const Icon(Icons.arrow_back_ios_new, size: 19),
+                      onPressed: () => ReturnNavigation.close(context,
+                          fallbackRoute: '/purchases/needs')),
+                  Expanded(
+                      child: Text('Carro de ${order.supplier}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: phone ? 19 : 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -.45))),
+                  if (!phone) ...[
+                    for (final actor in actors.values.take(5))
+                      Padding(
+                          padding: const EdgeInsets.only(right: 5),
+                          child: _Author(actor, size: 28)),
+                    const SizedBox(width: 14),
+                  ],
+                  if (phone)
+                    IconButton(
+                        tooltip: 'Agregar al carro',
+                        icon: const Icon(Icons.add),
+                        onPressed: () => addToStockCart(
+                            context, controller, order.supplierId))
+                  else
+                    VbButton(
+                        icon: Icons.add,
+                        label: 'Agregar',
+                        variant: VbButtonVariant.secondary,
+                        onPressed: () => addToStockCart(
+                            context, controller, order.supplierId)),
+                ])),
+            if (controller.isStale)
+              ListTile(
+                  leading: const Icon(Icons.cloud_off_outlined),
+                  title: const Text('Sin actualizar'),
+                  trailing: TextButton(
+                      onPressed: controller.load,
+                      child: const Text('Reintentar'))),
+            Expanded(
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                  Expanded(
+                      child: ListView(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          children: [
+                        if (!phone)
+                          Padding(
+                              padding: pad.add(const EdgeInsets.only(top: 16)),
+                              child: _Columns(wide: wide)),
+                        if (order.jobs.isNotEmpty) ...[
+                          Padding(
+                              padding: pad,
+                              child: _heading(context, 'Para trabajos',
+                                  order.jobs.where((l) => l.included).length)),
+                          for (final j in order.jobs)
+                            ListTile(
+                                contentPadding: pad,
+                                leading: StockOrderPill(
+                                    quantity: j.quantity,
+                                    selected: j.included,
+                                    label: j.part.name,
+                                    touch: touch,
+                                    onPressed: () => controller.toggleJob(j)),
+                                title: Text(j.part.name),
+                                subtitle: Text(
+                                    stockOrderJobDetail(j.job, j.part.since)),
+                                trailing: Text(j.included && j.net > 0
+                                    ? _money(j.net)
+                                    : '—')),
+                        ],
+                        for (final group in [carry, over])
+                          if (group.isNotEmpty) ...[
+                            if (group == over)
+                              Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: Divider(color: hair, height: 1)),
+                            Padding(
+                                padding: pad,
+                                child: _heading(
+                                    context,
+                                    group == over
+                                        ? 'Ya hay para más de un año'
+                                        : 'Para llevar',
+                                    group.length,
+                                    action: group != over
+                                        ? null
+                                        : StockLink(
+                                            label: switch (over.length) {
+                                              1 => 'Sacar',
+                                              2 => 'Sacar los dos',
+                                              3 => 'Sacar los tres',
+                                              _ => 'Sacar los ${over.length}'
+                                            },
+                                            touch: touch,
+                                            onPressed: _busy
+                                                ? null
+                                                : () => _remove(context, over)),
+                                    subtotal: phone ||
+                                            group.any((r) => r.line.net == null)
+                                        ? null
+                                        : group.fold<double>(
+                                            0, (sum, r) => sum + r.line.net!))),
+                            for (final r in group)
+                              Padding(
+                                  padding: pad,
+                                  child: _CartItem(
+                                      key: ValueKey('cart-${r.line.key}'),
+                                      row: r,
+                                      wide: wide,
+                                      phone: phone,
+                                      change: (v) =>
+                                          controller.editLine(r.line, v))),
+                          ],
+                        if (order.isEmpty)
+                          Padding(
+                              padding: const EdgeInsets.all(38),
+                              child: Column(children: [
+                                Icon(Icons.shopping_cart_outlined,
+                                    size: 32, color: scheme.onSurfaceVariant),
+                                const SizedBox(height: 10),
+                                const Text('Carro vacío'),
+                                const SizedBox(height: 12),
+                                StockQuietButton(
+                                    label: 'Agregar al carro',
+                                    touch: touch,
+                                    onPressed: () => addToStockCart(
+                                        context, controller, order.supplierId)),
+                              ])),
+                        if (phone) Padding(padding: pad, child: summary),
+                      ])),
+                  if (!phone)
+                    Container(
+                        width: wide ? 316 : 270,
+                        decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            border: Border(left: BorderSide(color: hair))),
+                        child: ListView(
+                            padding: const EdgeInsets.all(20),
+                            children: [summary])),
+                ])),
+            if (phone && order.isNotEmpty)
+              Container(
+                  decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: hair))),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Row(children: [
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(_total,
+                              style: const TextStyle(
+                                  fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text(
+                              '${order.units} ${order.units == 1 ? 'unidad' : 'unidades'}',
+                              style: TextStyle(color: scheme.onSurfaceVariant)),
+                        ])),
+                    VbButton(
+                        label: 'Este pedido',
+                        onPressed: () => showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            useSafeArea: true,
+                            builder: (_) => SingleChildScrollView(
+                                padding: const EdgeInsets.all(20),
+                                child: ListenableBuilder(
+                                    listenable: controller,
+                                    builder: (sheet, _) {
+                                      final fresh = controller.orders
+                                          .where((o) =>
+                                              o.supplierId == order.supplierId)
+                                          .firstOrNull;
+                                      if (fresh == null || fresh.isEmpty) {
+                                        return const Text('Carro vacío');
+                                      }
+                                      return StockCartView(
+                                          controller: controller,
+                                          order: fresh,
+                                          cashService: cashService,
+                                          write: (o) {
+                                            Navigator.pop(sheet);
+                                            write(o);
+                                          },
+                                          ordered: (o) {
+                                            Navigator.pop(sheet);
+                                            ordered(o);
+                                          })._summary(context, phone: false);
+                                    })))),
+                  ])),
+          ]);
+        })));
+  }
+
+  Widget _heading(BuildContext context, String title, int count,
+      {Widget? action, double? subtotal}) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          Expanded(
+              child: Wrap(
+                  spacing: 9,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w700)),
+                if (action == null || subtotal != null)
+                  Text('$count',
+                      style:
+                          TextStyle(color: muted, fontWeight: FontWeight.w600)),
+                if (action != null) action,
+              ])),
+          if (subtotal != null)
+            Padding(
+                padding: const EdgeInsets.only(right: 40),
+                child: Text(_money(subtotal),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color:
+                            action != null ? stockUrgentInk(context) : muted))),
+        ]));
+  }
+
+  Widget _summary(BuildContext context, {required bool phone}) {
+    final scheme = Theme.of(context).colorScheme;
+    final dates = [
+      for (final l in order.added)
+        if (l.isListing) l
+    ];
+    final from = [
+      for (final l in dates)
+        if (l.arrivesFrom != null) l.arrivesFrom!
+    ]..sort();
+    final to = [
+      for (final l in dates)
+        if (l.arrivesTo != null) l.arrivesTo!
+    ]..sort();
+    final now = DateTime.now();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!phone && order.isNotEmpty) ...[
+        Text('Este pedido',
+            style: TextStyle(
+                color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+        Text(_total,
+            style: TextStyle(
+                fontSize: order.hasTotal ? 32 : 21,
+                letterSpacing: -.75,
+                fontWeight: FontWeight.w800)),
+        Text(
+            '${order.count} ${order.count == 1 ? 'producto' : 'productos'} · ${order.units} ${order.units == 1 ? 'unidad' : 'unidades'}',
+            style: TextStyle(color: scheme.onSurfaceVariant)),
+        const SizedBox(height: 18),
+        if (order.hasTotal)
+          PurchaseBudget(
+              amount: StockNeedsController.withTax(order.net),
+              service: cashService,
+              onOpen: () => _openBudget(context)),
+        if (dates.isNotEmpty &&
+            from.length == dates.length &&
+            to.length == dates.length)
+          ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Llegada estimada'),
+              subtitle: Text(
+                  '${stockDay(from.first, now: now)} – ${stockDay(to.last, now: now)}')),
+      ],
+      if (order.extras.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        const Text('Falta poner',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        for (final e in order.extras)
+          Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(children: [
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text('${e.quantity} ${e.need.label}',
+                          style: const TextStyle(
+                              fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      Text(
+                          [
+                            if (!e.need.byEye) 'Hay ${e.need.have}',
+                            if (e.buy.cost > 0) '${_money(e.buy.cost)} c/u'
+                          ].join(' · '),
+                          style: TextStyle(
+                              fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                    ])),
+                StockLink(
+                    label: 'Agregar',
+                    touch: phone,
+                    onPressed: () =>
+                        controller.setQuantity(e.need, e.quantity)),
+              ])),
+      ],
+      if (!phone && order.canOrder) ...[
+        const SizedBox(height: 24),
+        if (order.hasListings)
+          const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text('Sólo lo del catálogo')),
+        if (order.chatId != null) ...[
+          VbButton(
+              label: 'Escribirle el pedido',
+              busy: _busy,
+              onPressed: () => write(order)),
+          const SizedBox(height: 8),
+        ],
+        StockQuietButton(
+            label: 'Ya lo pedí',
+            touch: MediaQuery.sizeOf(context).width < 900,
+            onPressed: _busy ? null : () => ordered(order)),
+      ],
+      if (!phone && dates.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        const Text('Abrir en AliExpress',
+            style: TextStyle(fontWeight: FontWeight.bold)),
+        for (final l in dates)
+          ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title:
+                  Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: l.variant == null
+                  ? null
+                  : Text(l.variant!,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.open_in_new, size: 16),
+              onTap: () => _open(context, l)),
+      ],
+    ]);
+  }
+}
+
+String _money(double net) =>
+    jobStepMoney(StockNeedsController.withTax(net).toDouble());
+
+Future<void> _open(BuildContext context, StockCartLine line) async {
+  final uri = Uri.tryParse(line.listing?['url']?.toString() ?? '');
+  final opened = uri != null &&
+      await openAliExpressListing(context, uri,
+          variant: line.variant, needKey: line.needKey);
+  if (!opened && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir la publicación')));
+  }
+}
+
+class _Row {
+  const _Row(this.line, this.need);
+  final StockCartLine line;
+  final StockNeed? need;
+  bool get over => need?.byEye == false && (need?.months ?? 0) > 12;
+  String get title => line.isListing || line.buy != null
+      ? line.title
+      : need?.label ?? line.title;
+  String get lasts {
+    final n = need;
+    if (n == null || n.byEye || n.perMonth <= 0) return 'Sin contar';
+    final months = ((n.have +
+                n.onSite +
+                n.coming +
+                (line.coversNeed ? line.quantity : 0)) /
+            n.perMonth)
+        .clamp(0.0, double.infinity);
+    if (months > 24) return 'Más de 2 años';
+    if (months < 1) return stockLasts(months) ?? '—';
+    if (months == 1) return '1 mes';
+    return '${stockNumber(months)} meses';
+  }
+}
+
+class _Columns extends StatelessWidget {
+  const _Columns({required this.wide});
+  final bool wide;
+  @override
+  Widget build(BuildContext context) {
+    Widget title(String text, double width) => SizedBox(
+        width: width,
+        child: Text(text,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600)));
+    return Row(children: [
+      const Spacer(),
+      if (wide) ...[title('Al mes', 58), title('Hay', 48)],
+      title('Alcanza', 78),
+      const SizedBox(width: wideSpace),
+      title('Llevar', 80),
+      title('Total', 104),
+      const SizedBox(width: 40),
+    ]);
+  }
+
+  static const double wideSpace = 84;
+}
+
+class _CartItem extends StatelessWidget {
+  const _CartItem(
+      {super.key,
+      required this.row,
+      required this.wide,
+      required this.phone,
+      required this.change});
+  final _Row row;
+  final bool wide, phone;
+  final ValueChanged<int> change;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final n = row.need, line = row.line;
+    final muted = scheme.onSurfaceVariant;
+    final warning = stockUrgentInk(context);
+    final view = line.listing;
+    final hasPhoto = line.photoUrl != null && line.photoUrl!.isNotEmpty;
+    final thumb = Icon(
+        view == null ? Icons.inventory_2_outlined : Icons.shopping_bag_outlined,
+        size: 22,
+        color: muted);
+    final color = switch (view?['verdict']) {
+      'match' => VinabikeThemeRoles.of(context).success.accent,
+      'conflict' => scheme.error,
+      _ => view == null ? muted : warning,
+    };
+    final label = switch (view?['verdict']) {
+      'match' => 'Calza',
+      'conflict' => 'No calza',
+      _ => 'Falta saber',
+    };
+    final detail = [
+      if (view == null && n != null) n.label,
+      if (view != null) label,
+      if (line.variant != null) line.variant!,
+      if (view != null && view['verdict'] != 'match' && view['reason'] != null)
+        view['reason'].toString(),
+      if (line.packSize != null && line.packSize! > 1)
+        '${line.packSize} por paquete',
+    ].join(' · ');
+    final cost = line.net != null
+        ? _money(line.net!)
+        : line.listedTotal != null
+            ? '${line.currency} ${line.listedTotal!.toStringAsFixed(2)}'
+            : 'Sin precio';
+    final step = StockStepper(
+        value: line.quantity,
+        label: row.title,
+        stepSize: line.packSize ?? 1,
+        limit: line.isListing ? 100000 : 500,
+        touch: phone,
+        onChanged: change);
+    final item = InkWell(
+        onTap: () => _details(context, detail, cost, color),
+        child: Row(children: [
+          Container(
+              width: 42,
+              height: 42,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                      color: VinabikeThemeRoles.of(context).hairline)),
+              child: hasPhoto
+                  ? line.isListing
+                      ? _AliThumbnail(
+                          key: ValueKey(line.photoUrl),
+                          url: line.photoUrl!,
+                          fallback: thumb)
+                      : Image.network(line.photoUrl!,
+                          fit: BoxFit.cover,
+                          cacheWidth: 120,
+                          errorBuilder: (_, __, ___) => thumb)
+                  : thumb),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(row.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 3),
+                Row(children: [
+                  _Author(line),
+                  const SizedBox(width: 6),
+                  Flexible(
+                      child: Text(phone ? '${row.lasts} · $cost' : detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color:
+                                  phone ? (row.over ? warning : muted) : color,
+                              fontWeight: FontWeight.w500))),
+                ]),
+                if (phone && view != null && view['verdict'] != 'match')
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: color,
+                          fontWeight: FontWeight.w600)),
+              ])),
+        ]));
+    if (phone) {
+      return Material(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(9),
+          child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 9, 8, 9),
+              child: Row(children: [
+                Expanded(child: item),
+                const SizedBox(width: 6),
+                step
+              ])));
+    }
+    Widget amount(String text, double width) => SizedBox(
+        width: width,
+        child: Text(text,
+            textAlign: TextAlign.right,
+            style: stockCell(context, color: muted)));
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          Expanded(child: item),
+          if (wide) ...[
+            amount(n == null ? '—' : stockNumber(n.perMonth), 58),
+            amount(
+                n == null
+                    ? line.buy?.stock?.toString() ?? '—'
+                    : n.byEye
+                        ? '—'
+                        : '${n.have}',
+                48),
+          ],
+          const SizedBox(width: 12),
+          if (n != null && !n.byEye && n.perMonth > 0)
+            StockGauge(
+                need: n,
+                width: 56,
+                over: row.over,
+                extra: line.coversNeed ? line.quantity : 0)
+          else
+            SizedBox(
+                width: 56,
+                child: Divider(thickness: 5, color: scheme.outlineVariant)),
+          const SizedBox(width: 8),
+          SizedBox(
+              width: 88,
+              child: Text(row.lasts,
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      color: row.over ? warning : muted,
+                      fontWeight:
+                          row.over ? FontWeight.w700 : FontWeight.w500))),
+          const SizedBox(width: 8),
+          step,
+          SizedBox(
+              width: 88,
+              child: Text(cost,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()]))),
+          IconButton(
+              tooltip: 'Sacar ${row.title}',
+              icon: const Icon(Icons.close, size: 16),
+              onPressed: () => change(0)),
+        ]));
+  }
+
+  void _details(BuildContext context, String detail, String cost, Color color) {
+    final line = row.line;
+    final view = line.listing;
+    final unit =
+        line.listedTotal == null ? null : line.listedTotal! / line.quantity;
+    showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(row.title),
+              content: SingleChildScrollView(
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(detail,
+                        style: TextStyle(
+                            color: color, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 10),
+                    if (view?['store'] != null) Text(view!['store'].toString()),
+                    if (row.need case final n?)
+                      Text([
+                        if (!n.byEye) 'Hay ${n.have}',
+                        '${stockNumber(n.perMonth)} al mes'
+                      ].join(' · ')),
+                    Text('${line.quantity} unidades · $cost'),
+                    if (view != null) ...[
+                      if (unit != null)
+                        Text(
+                            '${line.currency == 'CLP' ? jobStepMoney(unit) : '${line.currency} ${unit.toStringAsFixed(2)}'} c/u con envío'),
+                      if (line.packSize == null)
+                        const Text('Sin unidades por paquete'),
+                      if (view['shipping'] == null)
+                        const Text('Sin envío informado'),
+                      if (line.arrivesFrom != null && line.arrivesTo != null)
+                        Text(
+                            'Llega ${stockDay(line.arrivesFrom!, now: DateTime.now())} – ${stockDay(line.arrivesTo!, now: DateTime.now())}'),
+                    ],
+                    const SizedBox(height: 8),
+                    Text(_by(line)),
+                  ])),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialog),
+                    child: const Text('Cerrar')),
+                TextButton(
+                    onPressed: () {
+                      Navigator.pop(dialog);
+                      change(0);
+                    },
+                    child: const Text('Sacar')),
+                if (line.isListing)
+                  VbButton(
+                      label: 'Abrir en AliExpress',
+                      onPressed: () {
+                        Navigator.pop(dialog);
+                        unawaited(_open(context, line));
+                      }),
+              ],
+            ));
+  }
+}
+
+String _by(StockCartLine line) {
+  if (line.revision == 0) return 'Sugerido';
+  return [
+    line.actor,
+    if (line.updatedAt != null) stockDay(line.updatedAt!, now: DateTime.now())
+  ].join(' · ');
+}
+
+class _Author extends StatelessWidget {
+  const _Author(this.line, {this.size = 18});
+  final StockCartLine line;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final auto = line.revision == 0;
+    final secondary =
+        line.actor.runes.isNotEmpty && line.actor.runes.first.isOdd;
+    final background = auto
+        ? scheme.primary
+        : secondary
+            ? scheme.secondaryContainer
+            : scheme.tertiaryContainer;
+    final foreground = auto
+        ? scheme.onPrimary
+        : secondary
+            ? scheme.onSecondaryContainer
+            : scheme.onTertiaryContainer;
+    return Tooltip(
+        message: _by(line),
+        child: Container(
+            width: size,
+            height: size,
+            alignment: Alignment.center,
+            decoration:
+                BoxDecoration(shape: BoxShape.circle, color: background),
+            child: auto
+                ? Icon(Icons.auto_awesome, size: size * .56, color: foreground)
+                : Text(
+                    line.actor.isEmpty
+                        ? '·'
+                        : line.actor.characters.first.toUpperCase(),
+                    style: TextStyle(
+                        fontSize: size * .52,
+                        fontWeight: FontWeight.w800,
+                        color: foreground))));
+  }
+}
+
+/// La publicación pasa por el mismo lector de fotos que la franja del
+/// navegador, sin cookies, redirecciones ni descargas sin límite.
+class _AliThumbnail extends StatefulWidget {
+  const _AliThumbnail({super.key, required this.url, required this.fallback});
+  final String url;
+  final Widget fallback;
+  @override
+  State<_AliThumbnail> createState() => _AliThumbnailState();
+}
+
+class _AliThumbnailState extends State<_AliThumbnail> {
+  late final _image = aliProductPhoto(Uri.parse(widget.url));
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+      future: _image,
+      builder: (_, s) {
+        if (s.data == null) return widget.fallback;
+        return Image.memory(s.data!,
+            cacheWidth: 120,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => widget.fallback);
+      });
+}

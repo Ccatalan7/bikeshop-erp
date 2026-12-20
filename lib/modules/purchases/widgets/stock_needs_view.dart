@@ -19,6 +19,7 @@ import '../../inventory/services/inventory_service.dart';
 import '../models/stock_need.dart';
 import '../models/stock_need_copy.dart';
 import '../services/stock_needs_controller.dart';
+import 'stock_cart_add.dart';
 import 'stock_count_form.dart';
 import 'stock_events.dart';
 import 'stock_forecast_view.dart';
@@ -259,6 +260,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
     }
     final roles = VinabikeThemeRoles.of(context);
     final orders = _controller.orders;
+    final known = orders.every((o) => o.hasTotal);
     return PurchaseBudget(
       service: widget.cashService,
       padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
@@ -272,12 +274,16 @@ class _StockNeedsViewState extends State<StockNeedsView>
               : constraints.maxWidth;
           final panel = StockOrderPanel(
             orders: orders,
-            isBusy: _controller.isBusy,
+            onOpen: openStockCart,
+            onAdded: _controller.editLine,
+            onChoose: () => chooseStockSupplier(
+                context, _controller.suppliers, openStockCart),
+            isBusy: (id) => _controller.isBusy(id) || _controller.cartBusy,
             onQuantity: _controller.setQuantity,
             onJob: _controller.toggleJob,
             onWrite: writeStockOrder,
             onOrdered: markStockOrdered,
-            budget: budget,
+            budget: known && orders.any((o) => o.isNotEmpty) ? budget : null,
           );
           if (!beside && _showsOrder) {
             return Column(
@@ -429,7 +435,7 @@ class _StockNeedsViewState extends State<StockNeedsView>
           actions: this,
           forecast: _controller.forecastEnabled && _openKey == need.key
               ? StockForecastView(
-                  key: ObjectKey(need),
+                  key: ValueKey(_controller.forecastIdentity(need)),
                   controller: _controller,
                   need: need,
                   now: now,
@@ -775,7 +781,7 @@ class _OrderBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final filled = orders.where((order) => order.isNotEmpty).length;
-    if (orders.isEmpty) return const SizedBox.shrink();
+
     final scheme = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
@@ -795,7 +801,11 @@ class _OrderBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      jobStepMoney(StockOrderPanel.netOf(orders)),
+                      filled == 0
+                          ? 'Pedido'
+                          : orders.every((o) => o.hasTotal)
+                              ? jobStepMoney(StockOrderPanel.netOf(orders))
+                              : 'Faltan precios',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,

@@ -2338,6 +2338,35 @@ Map<String, Object?> _candidateFacts(
   return facts;
 }
 
+/// Compara una lectura ya respaldada por una cita con el dato solicitado.
+/// Comparte operadores y normalización de válvulas, anclajes y medidas con
+/// el recorrido del portal, sin inventar un producto ni una sesión del portal.
+SupplierNeedMatchState compareSupplierFact({
+  required SupplierNeedSearchField field,
+  required Object expected,
+  required Object? observed,
+}) {
+  // Un código no es una medida. El comparador numérico de los portales
+  // considera iguales A01S y B01S si se extrae el 01 de ambos.
+  if (observed == null) return SupplierNeedMatchState.possible;
+  if (field.dataType == 'text' &&
+      !_identityKindByField.containsKey(field.key)) {
+    return _normalize(expected.toString()) == _normalize(observed.toString())
+        ? SupplierNeedMatchState.exact
+        : SupplierNeedMatchState.conflict;
+  }
+  final predicate = SupplierNeedSearchPredicate(
+    field: field.key,
+    operator: 'eq',
+    values: [expected],
+  );
+  return switch (_predicateEvidence(observed, predicate, field)) {
+    _PredicateEvidence.proven => SupplierNeedMatchState.exact,
+    _PredicateEvidence.conflict => SupplierNeedMatchState.conflict,
+    _PredicateEvidence.unknown => SupplierNeedMatchState.possible,
+  };
+}
+
 enum _PredicateEvidence { proven, conflict, unknown }
 
 _PredicateEvidence _predicateEvidence(

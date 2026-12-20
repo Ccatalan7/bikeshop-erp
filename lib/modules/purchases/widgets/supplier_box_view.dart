@@ -14,6 +14,7 @@ import '../models/supplier_box.dart';
 import '../models/supplier_box_copy.dart';
 import '../services/supplier_box_controller.dart';
 import 'supplier_box_parts.dart';
+import 'stock_cart_proposals.dart';
 
 /// Llegó la caja (lienzo 5P3nShCQ9x4yBUCJeQ5afb, «Llegó la caja»).
 ///
@@ -286,6 +287,15 @@ class _SupplierBoxViewState extends State<SupplierBoxView> {
       AISurfaceTitle(
         title: supplierBoxOrdered(box, now: _controller.now),
         trailing: supplierBoxUnits(units),
+      ),
+      StockCartProposals.box(
+        supplierId: box.supplierId,
+        reference: box.ref,
+        entries: lines.map((l) => (
+              line: l.id,
+              code: l.code,
+              product: _controller.productOf(l)?.id,
+            )),
       ),
       AISurface.rows(children: [
         for (final (index, line) in lines.indexed) ...[

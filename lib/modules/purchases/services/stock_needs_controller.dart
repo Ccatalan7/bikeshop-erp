@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../bikeshop/models/job_parts.dart';
 import '../../bikeshop/services/job_parts_service.dart';
+import '../models/stock_cart.dart';
 import '../models/stock_forecast.dart';
 import '../models/stock_need.dart';
 import 'stock_needs_service.dart';
@@ -13,11 +14,22 @@ class StockOrderLine {
   const StockOrderLine({
     required this.need,
     required this.buy,
+    this.decision,
     required this.quantity,
   });
 
   final StockNeed need;
   final StockNeedBuy buy;
+  final StockCartLine? decision;
+  StockCartLine get edit =>
+      decision ??
+      StockCartLine(
+          kind: 'need',
+          quantity: quantity,
+          supplierId: buy.supplierId,
+          needKey: need.key,
+          productId: buy.productId,
+          buy: buy);
   final int quantity;
 
   double get net => buy.cost * quantity;
@@ -30,6 +42,7 @@ class StockOrderJobLine {
     required this.job,
     required this.part,
     required this.included,
+    this.decision,
   });
 
   final JobParts job;
@@ -37,6 +50,15 @@ class StockOrderJobLine {
 
   /// Va en este pedido. Se puede sacar: quizá se compra en otra parte.
   final bool included;
+  final StockCartLine? decision;
+  StockCartLine get edit =>
+      decision ??
+      StockCartLine(
+          kind: 'job',
+          quantity: quantity,
+          supplierId: part.buy?.supplierId,
+          jobPartId: part.id,
+          productId: part.productId);
 
   int get quantity => part.quantity.ceil();
   double get net => (part.buy?.cost ?? 0) * quantity;
@@ -51,6 +73,7 @@ class StockOrder {
     required this.lines,
     required this.extras,
     this.jobs = const [],
+    this.added = const [],
     this.chatId,
   });
 
@@ -68,22 +91,51 @@ class StockOrder {
   /// igual.
   final List<StockOrderLine> extras;
 
+  /// Una ficha añadida por su cuenta o una publicación no se funden
+  /// con otra línea que cubra la misma necesidad.
+  final List<StockCartLine> added;
+
+  bool get hasTotal =>
+      lines.every((l) => l.net > 0) &&
+      _included.every((l) => l.net > 0) &&
+      added.every((l) => l.net != null);
+  bool get hasListings => added.any((l) => l.isListing);
+  bool get canOrder =>
+      lines.isNotEmpty ||
+      _included.isNotEmpty ||
+      added.any((l) => !l.isListing);
+  Iterable<StockCartLine> get toOrder sync* {
+    for (final job in _included) {
+      yield job.edit;
+    }
+    for (final line in lines) {
+      yield line.edit;
+    }
+    yield* added.where((l) => !l.isListing);
+  }
+
   Iterable<StockOrderJobLine> get _included =>
       jobs.where((line) => line.included);
 
-  bool get isEmpty => lines.isEmpty && _included.isEmpty;
+  int get count => lines.length + _included.length + added.length;
+  int get units =>
+      lines.fold<int>(0, (sum, l) => sum + l.quantity) +
+      _included.fold<int>(0, (sum, l) => sum + l.quantity) +
+      added.fold<int>(0, (sum, l) => sum + l.quantity);
+  bool get isEmpty => lines.isEmpty && _included.isEmpty && added.isEmpty;
   bool get isNotEmpty => !isEmpty;
 
   double get net =>
       lines.fold(0.0, (sum, line) => sum + line.net) +
-      _included.fold(0.0, (sum, line) => sum + line.net);
+      _included.fold(0.0, (sum, line) => sum + line.net) +
+      added.fold(0.0, (sum, line) => sum + (line.net ?? 0));
 
   /// Cuántos de cada producto: lo de un trabajo y lo que es para tener se piden
   /// juntos.
   Map<String, int> get quantities {
     final units = <String, int>{};
     void add(String? productId, int quantity) {
-      if (productId == null) return;
+      if (productId == null || productId.isEmpty) return;
       units[productId] = (units[productId] ?? 0) + quantity;
     }
 
@@ -92,6 +144,9 @@ class StockOrder {
     }
     for (final line in lines) {
       add(line.buy.productId, line.quantity);
+    }
+    for (final line in added.where((l) => !l.isListing)) {
+      add(line.productId, line.quantity);
     }
     return units;
   }
@@ -118,7 +173,18 @@ class StockOrder {
       }
     }
     for (final line in lines) {
-      add(line.buy.productId, line.buy.name, line.buy.sku);
+      if (line.buy.productId.isEmpty) {
+        buffer.write('\n• ${line.quantity} × ${line.need.label}');
+      } else {
+        add(line.buy.productId, line.buy.name, line.buy.sku);
+      }
+    }
+    for (final line in added.where((l) => !l.isListing)) {
+      if (line.productId case final id?) {
+        add(id, line.title, line.buy?.sku);
+      } else {
+        buffer.write('\n• ${line.quantity} × ${line.title}');
+      }
     }
     buffer.write('\n\n¿Me confirma si lo tiene y el total? Gracias.');
     return buffer.toString();
@@ -126,7 +192,7 @@ class StockOrder {
 }
 
 /// Lo que no puede faltar: la lista, lo que se decide de cada cosa y el pedido
-/// que se va armando. Las cantidades viven en la pantalla: nada se compra solo.
+/// que se va armando. El equipo comparte sus decisiones por taller.
 class StockNeedsController extends ChangeNotifier {
   StockNeedsController({StockNeedsService? service, JobPartsService? parts})
       : _service = service ?? StockNeedsService(),
@@ -141,14 +207,222 @@ class StockNeedsController extends ChangeNotifier {
   Future<void>? _loading;
   final Set<String> _busy = {};
 
-  /// Cuánto pedir de cada cosa, cuando alguien lo cambió.
-  final Map<String, int> _quantities = {};
+  // Las propuestas se leen de la necesidad. Sólo las decisiones de equipo
+  // viven en _cart. Mientras se escribe se muestra el total recién elegido.
+  final Map<String, StockCartLine> _cart = {};
+  final Map<String, StockCartLine> _pending = {};
+  final Map<String, Future<bool>> _writing = {};
+  final List<String> _notices = [];
+  int _readId = 0;
+  int _forecastRevision = 0;
+  // Una señal del carro actualiza cantidades sin volver a pedir la curva
+  // de la fila abierta. El stock, la demanda o una lectura explícita sí.
+  Object forecastIdentity(StockNeed n) => (
+        _tenant,
+        _forecastRevision,
+        n.key,
+        n.have,
+        n.coming,
+        n.onSite,
+        n.perMonth,
+        n.suggest,
+        n.buy?.productId,
+        n.buy?.supplierId,
+      );
+  int _localVersion = 0;
+  String? _tenant;
+  AsyncCallback? _stopWatching;
+  bool _watching = false;
+  Future<AsyncCallback>? _draftWatch;
+  String? _draftTenant;
+  Set<String> _pendingChats = const {};
 
-  /// Qué producto pedir, cuando alguien eligió otro.
-  final Map<String, StockNeedBuy> _picked = {};
+  bool _refreshAgain = false;
 
-  /// Los repuestos de trabajos que alguien sacó del pedido.
-  final Set<String> _left = {};
+  String? takeNotice() => _notices.isEmpty ? null : _notices.removeAt(0);
+  bool get cartBusy => _writing.isNotEmpty;
+
+  List<StockSupplier> get suppliers {
+    final data = _needs;
+    if (data == null) return const [];
+    return data.cartSuppliers.isEmpty ? data.suppliers : data.cartSuppliers;
+  }
+
+  String? get aliSupplierId => suppliers.where((s) => s.ali).firstOrNull?.id;
+  StockSupplier? supplier(String supplierId) =>
+      suppliers.where((s) => s.id == supplierId).firstOrNull;
+  StockNeed? needFor(String? key) =>
+      needs?.where((n) => n.key == key).firstOrNull;
+  StockCartLine? _line(String key) => _pending[key] ?? _cart[key];
+
+  Iterable<StockCartLine> get _lines sync* {
+    for (final k in _cart.keys) {
+      yield _pending[k] ?? _cart[k]!;
+    }
+    for (final k in _pending.keys) {
+      if (!_cart.containsKey(k)) yield _pending[k]!;
+    }
+  }
+
+  StockCartLine? listingLine(
+          String supplierId, String itemId, String variantKey) =>
+      _line(StockCartLine.listingKey(supplierId, itemId, variantKey));
+
+  StockCartLine? productLine(String supplierId, String productId) =>
+      _line('product:$supplierId:$productId');
+
+  StockCartLine? needLine(StockNeed need) => _line('need:${need.key}');
+
+  /// Si otra persona se adelantó, primero se ve su cantidad y autor.
+  /// El nuevo total se envía sólo después de una segunda acción explícita.
+  Future<StockCartLine?> saveListing({
+    required String supplierId,
+    required Map<String, dynamic> listing,
+    required int quantity,
+    required int revision,
+    String? needKey,
+    String? productId,
+  }) =>
+      saveChoice(StockCartLine(
+          kind: 'listing',
+          supplierId: supplierId,
+          quantity: quantity,
+          revision: revision,
+          listing: listing,
+          needKey: needKey,
+          productId: productId));
+
+  Future<StockCartLine?> saveChoice(StockCartLine change) async {
+    if (_writing.containsKey(change.key)) throw StateError('Edición en curso');
+    final result = await _service.saveCart(change);
+    final line = result.line;
+    if (line == null) {
+      await load();
+      throw StateError('Esta línea ya cambió');
+    }
+    _localVersion++;
+    _cart[change.key] = line;
+    _notify();
+    return result.ok ? null : line;
+  }
+
+  /// Una escritura a la vez por identidad. Si se pulsa + varias veces, se
+  /// manda el último total con la revisión devuelta por la orden anterior.
+  Future<bool> editLine(StockCartLine line, int quantity) {
+    final key = line.key;
+    _pending[key] =
+        line.edit(units: quantity.clamp(0, line.isListing ? 100000 : 500));
+    final result = _writing.putIfAbsent(key, () => _flush(key));
+    _notify();
+    return result;
+  }
+
+  Future<bool> _flush(String key) async {
+    try {
+      var version = _pending[key]!.revision;
+      while (true) {
+        final choice = _pending[key]!;
+        final result = await _service.saveCart(choice.edit(expected: version));
+        final saved = result.line;
+        if (saved != null) {
+          _localVersion++;
+          _cart[key] = saved;
+        }
+        if (!result.ok || saved == null) {
+          _notices.add(saved == null || saved.quantity == 0
+              ? 'La línea ya cambió'
+              : 'Ya está en el carro · ${saved.quantity} · ${saved.actor}');
+          unawaited(load());
+          return false;
+        }
+        if (identical(_pending[key], choice)) break;
+        version = saved.revision;
+      }
+      return true;
+    } catch (error) {
+      debugPrint('[StockCart] save failed: $error');
+      _notices.add('No se guardó el cambio');
+      return false;
+    } finally {
+      _pending.remove(key);
+      _writing.remove(key);
+      _notify();
+    }
+  }
+
+  Future<bool> removeLines(List<StockCartLine> lines) async {
+    if (cartBusy || lines.isEmpty) return false;
+    try {
+      await _service.removeCart(lines);
+      await load();
+      return true;
+    } catch (error) {
+      debugPrint('[StockCart] remove failed: $error');
+      await load();
+      return false;
+    }
+  }
+
+  Future<void> _watch(String tenantId) async {
+    if (_watching || _stopWatching != null) return;
+    _watching = true;
+    try {
+      final stop = await _service.watchCart(tenantId, _invalidated);
+      if (_disposed || _tenant != tenantId) {
+        await stop();
+      } else {
+        _stopWatching = stop;
+      }
+    } catch (error) {
+      debugPrint('[StockCart] watch failed: $error');
+    } finally {
+      _watching = false;
+    }
+  }
+
+  void _syncDrafts() {
+    _pendingChats = {
+      for (final l in _cart.values)
+        if (l.pendingChatId != null) l.pendingChatId!
+    };
+    final tenant = _pendingChats.isEmpty ? null : _tenant;
+    if (_draftTenant == tenant) return;
+    _stopDrafts();
+    if (tenant == null) return;
+    _draftTenant = tenant;
+    _draftWatch = _startDrafts(tenant);
+  }
+
+  Future<AsyncCallback> _startDrafts(String tenant) async {
+    try {
+      return await _service.watchDrafts(tenant, (chatId) {
+        if (_draftTenant == tenant &&
+            (chatId == null || _pendingChats.contains(chatId))) {
+          _invalidated();
+        }
+      });
+    } catch (error) {
+      debugPrint('[StockCart] draft watch failed: $error');
+      if (_draftTenant == tenant) _draftTenant = null;
+      return () async {};
+    }
+  }
+
+  void _stopDrafts() {
+    _draftTenant = null;
+    final watching = _draftWatch;
+    _draftWatch = null;
+    if (watching != null) unawaited(watching.then((stop) => stop()));
+  }
+
+  void _invalidated() {
+    if (_disposed) return;
+    if (_loading != null) {
+      _refreshAgain = true;
+    } else {
+      unawaited(_load(cartSignal: true));
+    }
+  }
 
   List<StockNeed>? get needs => _needs?.needs;
 
@@ -181,47 +455,100 @@ class StockNeedsController extends ChangeNotifier {
   /// [key] es una necesidad o un proveedor.
   bool isBusy(String key) => _busy.contains(key);
 
-  Future<void> load() =>
-      _loading ??= _read().whenComplete(() => _loading = null);
-
-  Future<void> _read() async {
-    try {
-      // Lo que esperan los trabajos se lee junto; si no llega, el pedido es el de
-      // siempre.
-      final parts = _parts.load();
-      final needs = await _service.load();
-      await parts;
-      final before = {
-        for (final need in _needs?.needs ?? const <StockNeed>[])
-          need.key: need.asks.length,
-      };
-      for (final need in needs.needs) {
-        // Lo que ya se pidió sale del pedido que se estaba armando.
-        if (need.asks.length > (before[need.key] ?? need.asks.length)) {
-          _quantities.remove(need.key);
-          _picked.remove(need.key);
+  Future<void> load() => _load();
+  Future<void> _load({bool cartSignal = false}) =>
+      _loading ??= _read(cartSignal: cartSignal).whenComplete(() {
+        _loading = null;
+        if (_refreshAgain && !_disposed) {
+          _refreshAgain = false;
+          unawaited(_load(cartSignal: true));
         }
+      });
+
+  Future<void> _read({bool cartSignal = false}) async {
+    final read = ++_readId;
+    final version = _localVersion;
+    try {
+      final parts = _parts.load();
+      final data = await _service.load();
+      await parts;
+      if (_disposed || _readId != read) return;
+      final previousTenant = _tenant;
+      if (_tenant != data.tenantId) {
+        final old = _stopWatching;
+        _stopWatching = null;
+        if (old != null) unawaited(old());
+        _tenant = data.tenantId;
       }
-      _needs = needs;
+      if (_tenant case final tenant?) unawaited(_watch(tenant));
+      if (!cartSignal) _forecastRevision++;
+      _needs = data;
+      // No reemplazar una escritura ya confirmada con una foto más antigua.
+      if (version == _localVersion || data.tenantId != previousTenant) {
+        _cart
+          ..clear()
+          ..addEntries(data.cart.map((line) => MapEntry(line.key, line)));
+      } else {
+        _invalidated();
+      }
+      _syncDrafts();
       _error = null;
     } catch (error) {
+      if (read != _readId) return;
       debugPrint('[StockNeeds] load failed: $error');
       _error = error;
     }
     _notify();
   }
 
-  StockNeedBuy? buyOf(StockNeed need) => _picked[need.key] ?? need.buy;
+  StockNeedBuy? buyOf(StockNeed need) {
+    final line = needLine(need);
+    if (line == null) return need.buy;
+    if (line.buy != null) return line.buy;
+    if (line.supplierId == null) return need.buy;
+    return StockNeedBuy(
+        productId: line.productId ?? '',
+        name: need.label,
+        supplierId: line.supplierId,
+        supplier: line.supplier ?? supplier(line.supplierId!)?.name);
+  }
 
   void pick(StockNeed need, StockNeedProduct product) {
     final buy = product.asBuy;
     if (buy == null) return;
-    _picked[need.key] = buy;
-    if (quantityOf(need) <= 0) _quantities[need.key] = _proposed(need);
-    _notify();
+    final qty = quantityOf(need);
+    _changeNeed(need, buy, qty > 0 ? qty : _proposed(need));
   }
 
-  int quantityOf(StockNeed need) => _quantities[need.key] ?? need.suggest;
+  void _changeNeed(StockNeed need, StockNeedBuy? buy, int quantity) {
+    final change = StockCartLine(
+        kind: 'need',
+        quantity: quantity,
+        needKey: need.key,
+        supplierId: buy?.supplierId,
+        productId: buy?.productId == '' ? null : buy?.productId,
+        buy: buy,
+        revision: needLine(need)?.revision ?? 0);
+    unawaited(editLine(change, quantity));
+  }
+
+  /// Si ya se eligió una publicación o una ficha aparte, su cantidad
+  /// cubre la propuesta viva. Otra decisión explícita se conserva aparte.
+  int quantityOf(StockNeed need) {
+    final choice = needLine(need);
+    if (choice != null) return choice.quantity;
+    var proposed = need.suggest;
+    if (proposed <= 0) return 0;
+    for (final l in _lines) {
+      if (l.kind != 'product' && !l.isListing) continue;
+      if (!l.coversNeed) continue;
+      if (l.needKey == need.key ||
+          (l.productId != null && l.productId == need.buy?.productId)) {
+        proposed -= l.quantity;
+      }
+    }
+    return proposed.clamp(0, need.suggest);
+  }
 
   /// Cuánto conviene pedir, esté o no en el pedido.
   int _proposed(StockNeed need) => need.suggest > 0
@@ -230,10 +557,8 @@ class StockNeedsController extends ChangeNotifier {
           ? need.topup
           : 1;
 
-  void setQuantity(StockNeed need, int quantity) {
-    _quantities[need.key] = quantity.clamp(0, 500);
-    _notify();
-  }
+  void setQuantity(StockNeed need, int quantity) =>
+      _changeNeed(need, buyOf(need), quantity);
 
   /// Entra al pedido con lo que conviene, o sale.
   void toggle(StockNeed need) =>
@@ -241,8 +566,7 @@ class StockNeedsController extends ChangeNotifier {
 
   /// Saca del pedido un repuesto de un trabajo, o lo devuelve.
   void toggleJob(StockOrderJobLine line) {
-    if (!_left.remove(line.part.id)) _left.add(line.part.id);
-    _notify();
+    unawaited(editLine(line.edit, line.included ? 0 : line.quantity));
   }
 
   /// Lo que esperan los trabajos y nadie ha pedido, por proveedor.
@@ -259,7 +583,8 @@ class StockNeedsController extends ChangeNotifier {
         bySupplier.putIfAbsent(buy.supplierId, () => []).add(StockOrderJobLine(
               job: job,
               part: part,
-              included: !_left.contains(part.id),
+              included: _line('job:${part.id}')?.quantity != 0,
+              decision: _line('job:${part.id}'),
             ));
       }
     }
@@ -279,24 +604,49 @@ class StockNeedsController extends ChangeNotifier {
     for (final need in needs.needs) {
       final supplierId = buyOf(need)?.supplierId;
       if (supplierId == null) continue;
+      // No volver a ofrecer como extra algo ya cubierto por otra ficha
+      // o por una publicación confirmada.
+      if (quantityOf(need) <= 0 && needLine(need) == null && need.suggest > 0) {
+        continue;
+      }
       if (quantityOf(need) <= 0 && need.topup <= 0 && need.suggest <= 0) {
         continue;
       }
       bySupplier.putIfAbsent(supplierId, () => []).add(need);
     }
-    StockOrderLine line(StockNeed need, int quantity) =>
-        StockOrderLine(need: need, buy: buyOf(need)!, quantity: quantity);
+    StockOrderLine line(StockNeed need, int quantity) => StockOrderLine(
+        need: need,
+        buy: buyOf(need)!,
+        quantity: quantity,
+        decision: needLine(need));
     final jobLines = _jobLines;
+    final additions = <String, List<StockCartLine>>{};
+    for (final l in _lines) {
+      if (l.quantity == 0 || l.kind == 'job' || l.supplierId == null) continue;
+      if (l.kind == 'need' &&
+          bySupplier[l.supplierId]?.any((n) => n.key == l.needKey) == true) {
+        continue;
+      }
+      additions.putIfAbsent(l.supplierId!, () => []).add(l);
+    }
     final orders = [
-      for (final supplierId in {...jobLines.keys, ...bySupplier.keys})
+      for (final supplierId in {
+        ...jobLines.keys,
+        ...bySupplier.keys,
+        ...additions.keys
+      })
         StockOrder(
           supplierId: supplierId,
           supplier: needs.supplier(supplierId)?.name ??
               jobLines[supplierId]?.first.part.buy?.supplier ??
-              buyOf(bySupplier[supplierId]!.first)?.supplier ??
+              additions[supplierId]?.first.supplier ??
+              (bySupplier[supplierId] == null
+                  ? null
+                  : buyOf(bySupplier[supplierId]!.first)?.supplier) ??
               'Proveedor',
           chatId: needs.supplier(supplierId)?.chatId,
           jobs: jobLines[supplierId] ?? const [],
+          added: additions[supplierId] ?? const [],
           lines: [
             for (final need in bySupplier[supplierId] ?? const <StockNeed>[])
               if (quantityOf(need) > 0) line(need, quantityOf(need)),
@@ -327,6 +677,10 @@ class StockNeedsController extends ChangeNotifier {
     final costs = <String, double>{};
     var committed = 0.0;
     for (final order in orders) {
+      if (!order.hasTotal) return null;
+      for (final l in order.added) {
+        committed += l.net!;
+      }
       for (final job in order._included) {
         if (job.net <= 0) return null;
         committed += job.net;
@@ -394,19 +748,35 @@ class StockNeedsController extends ChangeNotifier {
   /// si no, al tiro. Devuelve los ids para deshacerlo, o nulo si no se guardó.
   Future<List<String>?> ask(StockOrder order, {required bool inChat}) async {
     List<String>? ids;
-    await _run(order.supplierId, () async {
+    final waiting = _writing.values.toList();
+    if (waiting.isNotEmpty && (await Future.wait(waiting)).contains(false)) {
+      return null;
+    }
+    final current =
+        orders.where((o) => o.supplierId == order.supplierId).firstOrNull;
+    if (current == null || !current.canOrder) return null;
+    final shown = order.toOrder.toList();
+    final lines = current.toOrder.toList();
+    if (shown.length != lines.length) return null;
+    final pendingKeys = {for (final l in shown) l.key: l};
+    for (final l in lines) {
+      final was = pendingKeys[l.key];
+      if (was == null ||
+          l.quantity != was.quantity ||
+          l.productId != was.productId ||
+          (waiting.isEmpty && was.revision != l.revision)) {
+        return null;
+      }
+    }
+    final failure = await _run(order.supplierId, () async {
       ids = await _service.ask(
         order.supplierId,
-        order.quantities,
+        lines,
         conversationId: inChat ? order.chatId : null,
       );
-      if (!inChat) {
-        for (final line in order.lines) {
-          _quantities.remove(line.need.key);
-        }
-        await _read();
-      }
+      await _read();
     });
+    if (failure != null) unawaited(load());
     return ids;
   }
 
@@ -438,6 +808,9 @@ class StockNeedsController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _stopDrafts();
+    final stop = _stopWatching;
+    if (stop != null) unawaited(stop());
     super.dispose();
   }
 }

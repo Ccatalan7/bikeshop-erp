@@ -294,7 +294,7 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
                   ),
                 ),
               ),
-              if (orders.isNotEmpty)
+              if (orders.isNotEmpty && orders.every((o) => o.hasTotal))
                 StockNet(StockOrderPanel.netOf(orders), size: 14.4),
             ],
           ),
@@ -305,7 +305,9 @@ class _AIAssistantOrderPieceState extends State<AIAssistantOrderPiece>
             order: order,
             inset: _inset,
             showsExtras: false,
-            busy: _controller.isBusy(order.supplierId),
+            onOpen: () => openStockCart(order.supplierId),
+            onAdded: _controller.editLine,
+            busy: _controller.cartBusy || _controller.isBusy(order.supplierId),
             onQuantity: _controller.setQuantity,
             onJob: _controller.toggleJob,
             onWrite: () => unawaited(writeStockOrder(order)),

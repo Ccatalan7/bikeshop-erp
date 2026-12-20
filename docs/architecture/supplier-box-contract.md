@@ -50,6 +50,20 @@ total del papel es el del pedido entero, o cuando eso fue lo que se pagó y nadi
 escribió otro total. Lo revisado queda en el equipo por persona y por pedido: una
 caja se puede seguir al otro día.
 
+## Ficha propuesta al recibir (2026-12-20)
+
+En la caja y en el documento de compra se consulta `stock_cart_proposals_v1`
+en grupo. Deben coincidir taller, proveedor, número del pedido pagado,
+publicación y variante. Si la caja sólo tiene el código del artículo, se
+exige que éste identifique una sola línea y una sola variante en ese pedido.
+Una línea de un kit con varios destinos queda fuera. La ficha debe estar
+vacía y la cita identifica su título, variante, propiedad o foto.
+
+La revisión abre el editor de Inventario. Sólo puede ofrecer valores de la
+plantilla activa, si coinciden unidades y opciones. Aceptar uno llena el
+borrador. El guardado sigue en Inventario y la recepción puede seguir
+aunque falle la lectura. Una entrega no completa especificaciones por sí sola.
+
 ## Ingresarla
 
 `supplier_order_receive_v1(p_order_id, p_lines, p_document)` la ingresa **entera o
