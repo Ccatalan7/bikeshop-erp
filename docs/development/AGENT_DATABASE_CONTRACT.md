@@ -1544,6 +1544,9 @@ ninguna entregó datos.
 - `deploy_migration.sh` lee `scripts/db/deploy_invariants.sql` después de las lecturas de
   cada migración y antes del sello: no sella si una función con privilegios quedó para
   `PUBLIC` o una de disparador para un usuario, y nombra cuál.
+  Desde el 2026-12-19 `test_production_shape.sh` corre el mismo archivo después de aplicar
+  y antes de las suites: una lista que decidía por su cuenta qué factura es una venta pasó
+  todas las pruebas y recién cayó con el SQL ya en producción, sin sellar.
 - Cerrar el default global (`alter default privileges for role postgres revoke execute on
   functions from public`) se midió en la copia y se descartó: 18 de 47 suites con funciones
   de ayuda que corren como usuario fallan con `permission denied for function`.

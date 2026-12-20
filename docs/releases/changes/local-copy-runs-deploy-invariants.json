@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "local-copy-runs-deploy-invariants",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "android"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/test_production_shape.sh",
+      "sha256": "ee3bea592ccbbfad68c72f2a2c1aecc4cf97ecb066d24cec7e3006815aa1eaaf"
+    }
+  ]
+}

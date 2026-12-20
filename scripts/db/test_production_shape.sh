@@ -550,6 +550,20 @@ expand_includes() {
 }
 
 failed=0
+
+# deploy_migration.sh runs these once the SQL is already in production, and
+# then refuses to stamp it. A list that decided on its own which invoices
+# count as a sale got that far with every suite green here (2026-12-19).
+output="$(in_scratch -q -At -v ON_ERROR_STOP=0 -f - <"$DB_ROOT/scripts/db/deploy_invariants.sql" 2>&1 || true)"
+printf '%s\n' "$output" >>"$log"
+if printf '%s\n' "$output" | grep -qE '(^|: )(ERROR|FATAL):|: error:'; then
+  failed=1
+  echo "scripts/db/deploy_invariants.sql .. FAILED"
+  printf '%s\n' "$output" | grep -vxE '1?' | sed -n '1,40p' || true
+else
+  echo "scripts/db/deploy_invariants.sql .. ok"
+fi
+
 for test_file in "${tests[@]}"; do
   output="$(expand_includes "$test_file" | in_scratch -q -At -v ON_ERROR_STOP=0 -f - 2>&1 || true)"
   printf '%s\n' "$output" >>"$log"
