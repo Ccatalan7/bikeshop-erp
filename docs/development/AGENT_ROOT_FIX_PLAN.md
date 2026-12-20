@@ -2906,8 +2906,12 @@ Medido el mismo día, pesa menos de lo que parece en el código:
   día cuenta entero (`test/unit/income_statement_whole_days_test.dart`).
 - Las tareas nuevas guardan su plazo a las 18:00 del taller. Con medianoche UTC quedan sólo
   cinco abiertas, de agosto.
-- Siguen: el mes del número de pedido a proveedor (`PED-`) y el año de los pedidos web, que
-  cambian tres horas antes la última noche.
+- Los números con año o mes (pedido web, su factura y el pedido a proveedor `PED-`) cambiaban
+  tres horas antes la última noche: un pedido web del 31 a las 21:30 habría salido `WEB-27`.
+  Corregido antes de que pasara (`20261220050000`), con una guardia en
+  `numbers_take_the_shop_year.sql` para la próxima función que numere.
+- Siguen el vencimiento de una liquidación y la reposición (540 días), donde un día más o
+  menos no cambia lo que se hace.
 
 ### Cerrado
 
