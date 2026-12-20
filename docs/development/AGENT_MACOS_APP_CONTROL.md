@@ -102,7 +102,7 @@ every widget.
 | Surface | Loop | Use it for |
 |---|---|---|
 | **macOS debug session** (`scripts/dev/native_session.sh`) | hot reload 2–5 s | Default for every desktop/tablet UI round. Real data, real services. |
-| **iOS Simulator** (`mcp__Claude_Code_iOS_Simulator__control`) | build once, then tap/screenshot | Phone layouts, touch targets, safe areas, keyboard insets. |
+| **iOS Simulator** (`mcp__Claude_Code_iOS_Simulator__control`) | build once, then tap/screenshot | Not installed since 2026-12-20: the owner approved removing it (13 GB, unused since 13 November). Phone layouts are checked by resizing the debug app to 384–412 px. Do not download it again (10 GB) unless he asks. |
 | **Web preview** (`scripts/dev/web_preview.sh`, see `WEB_PREVIEW.md`) | release build ~10 min | Only when the browser is the point. Not an iteration loop. |
 
 ## 1. macOS debug session — the main loop

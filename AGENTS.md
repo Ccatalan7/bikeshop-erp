@@ -50,7 +50,8 @@ en `docs/development/AGENT_SESSIONS.md`.
   the traps that otherwise cost a full round each (piping `flutter run` kills
   its key commands, `screen` needs `-p 0`, an installed old build steals the
   clicks, and the two Accessibility entries macOS requires). Phone layouts are
-  verified in the iOS Simulator through the same runbook.
+  verified by resizing that window to 384–412 px; the iOS Simulator is no longer
+  installed (2026-12-20, same runbook).
 - **Cada ronda limpia lo que generó, antes de cerrar.** El Mac del dueño se
   llena una y otra vez con basura de agentes (2026-09-18: 28 GB libres de 460).
   Capturas, PDFs, renders, descargas y archivos de prueba fuera del repo van a
