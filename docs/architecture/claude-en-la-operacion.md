@@ -240,6 +240,11 @@ ninguno se iba a ir solo. Desde ahí:
   sí cuenta.
 - **Nada se cierra sólo por viejo.** Diez mensajes sobre otra cosa no contestan
   la pregunta pendiente.
+- **El diagnóstico le llega al cliente como presupuesto** (2026-12-20,
+  20261220060000). La ficha que lee Claude dice qué presupuestos recibió el
+  cliente, cuándo, de qué bici y con qué trabajos. Mandar el diagnóstico está
+  hecho cuando salió uno de esa bici, después de prometerlo. Una pregunta, una
+  foto o un informe aparte siguen. Uno que falló o espera en la cola no llegó.
 
 **Los audios del cliente se transcriben (20261218187000).** Cuando el audio de un
 cliente queda guardado, se transcribe una vez, y lo que dijo lo ven la lectura del
@@ -253,7 +258,9 @@ Lo que falta para que esté al día sin gastar de más está en el registro de r
 
 Cada lectura tiene su examen, con casos reales y su respuesta correcta —la de lo
 pendiente (`agent_open_cases`) y la de los chats (`chat_review_cases`)—: no se cambia
-la instrucción ni el modelo sin correrlo.
+la instrucción ni el modelo sin correrlo. Con más de unas 15 preguntas a la vez la API
+contesta «limite» y faltan respuestas: se corre por tandas y se repite lo que falló. Se
+pasa tres veces, porque un cierre de más puede salir en una sola vuelta de varias.
 
 ## Reglas para no chocar
 

@@ -2343,6 +2343,26 @@ dejar la tarea. → `20261218186000`:
 - las compras salen de las líneas de la factura (`purchase_invoice_lines`);
 - un veredicto no se aplica si los hechos cambiaron mientras Claude contestaba.
 
+**Lo que no se veía, Claude no lo podía dar por hecho (2026-12-20,
+`20261220060000`).** El taller prometió mandar un diagnóstico, lo mandó dentro del
+presupuesto, y «Hoy» lo siguió mostrando atrasado: «sólo llegó el presupuesto». De
+14 respuestas «sigue» sobre un presupuesto o un diagnóstico, era la única con un
+envío posterior. La ficha decía «por decidir», pero no qué había salido, cuándo ni
+qué traía. GPT y Claude llegaron a lo mismo por separado.
+- La ficha lleva `presupuesto.enviados`: cada presupuesto que llegó, con su hora, su
+  bici, su total y sus trabajos como los leyó el cliente. Lo ven la lectura del
+  chat, sus consultas y esta revisión.
+- «¿Le llegó?» tiene un dueño, `quote_version_sends_internal`: el mensaje no falló ni
+  sigue en la cola. Lo usan la ficha, la huella y el cierre solo.
+- La huella incluye qué decía el presupuesto. Una mejora así alcanza a lo ya
+  contestado sin verlo, y sólo a eso: de 11 abiertos se volvió a mirar uno.
+- La instrucción explica qué es ese papel en este taller y qué no reemplaza. Tres
+  redacciones cerraron de más un caso en una de cada tres vueltas (el presupuesto
+  «contestaba» una pregunta, o un informe para el seguro): una sola vuelta limpia del
+  examen no prueba nada.
+- El examen suma 20 casos: el real, sus variantes (`source = 'variant'`, el mismo chat
+  con un hecho cambiado) y lo que estaba abierto ese día.
+
 **Lo que sigue**, revisado con GPT antes de construir:
 1. **Que la prueba sea un dato con referencia.**
    - Claude recibe los hechos con referencias cortas y contesta con ellas, no
