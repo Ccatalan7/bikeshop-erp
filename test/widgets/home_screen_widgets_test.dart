@@ -1,12 +1,13 @@
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import 'package:vinabike_erp/modules/accounting/services/financial_projection_refresh_coordinator.dart';
@@ -20,9 +21,12 @@ import 'package:vinabike_erp/shared/home/widgets/home_attention_band.dart';
 import 'package:vinabike_erp/shared/home/widgets/home_finance_view.dart';
 import 'package:vinabike_erp/shared/home/widgets/home_money_chart.dart';
 import 'package:vinabike_erp/shared/home/widgets/home_operations_view.dart';
+import 'package:vinabike_erp/shared/home/widgets/home_spending.dart';
+import 'package:vinabike_erp/shared/home/widgets/home_ui.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
+import 'package:vinabike_erp/shared/widgets/window_zoom_scope.dart';
 
 import '../support/home_fakes.dart';
 
@@ -178,6 +182,310 @@ void main() {
       expect(find.text('Terminada hoy'), findsOneWidget);
       expect(find.text('Terminada el 11 dic · 7 días'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('tiradores de Finanzas', () {
+    final split = find.byKey(const ValueKey('home-finance-split'));
+    final height = find.byKey(const ValueKey('home-finance-height'));
+    final bars = find.byType(HomePairedChart);
+    final categories = find.byType(HomeSpendingCard);
+    final ring = find.byWidgetPredicate((w) =>
+        w is Semantics &&
+        w.properties.label?.contains('de gastos de Diciembre') == true);
+
+    List<HomeMoneyPoint> months(int count) => [
+          for (var i = 0; i < count; i++)
+            HomeMoneyPoint(
+              from: DateTime(2023, i + 1),
+              to: DateTime(2023, i + 2, 0),
+              unit: HomeChartUnit.month,
+              income: 12345678,
+              expense: 10345678,
+              running: false,
+            ),
+        ];
+
+    late HomeFinanceController controller;
+
+    Future<void> open(WidgetTester tester,
+        {double width = 1320,
+        String user = 'ana',
+        Brightness brightness = Brightness.light}) async {
+      await pumpAt(
+        tester,
+        width,
+        HomeFinanceView(
+          controller: controller,
+          userId: user,
+          layout: width < 670 ? HomeLayout.phone : HomeLayout.wide,
+          viewportHeight: 900,
+        ),
+        brightness: brightness,
+      );
+    }
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      controller = HomeFinanceController(
+        loader: HomeMoneyLoader(FakeReports()),
+        loadPreferences: () async => const HomePreferences(),
+        saveRange: (_) async {},
+        saveBasis: (_) async {},
+        today: () => today,
+      );
+      addTearDown(controller.dispose);
+    });
+
+    testWidgets('ambas tarjetas se adaptan durante el arrastre',
+        (tester) async {
+      await tester.runAsync(controller.start);
+      await open(tester);
+      final original = tester.getSize(categories);
+      final plot = tester.getSize(bars);
+      final bar = tester.getSize(find.byType(HomeBar).first);
+      final diameter = tester.getSize(ring).width;
+      final drag = await tester.startGesture(tester.getCenter(split));
+      await drag.moveBy(const Offset(-80, 0));
+      await tester.pump();
+      final wider = tester.getSize(categories);
+      expect(wider.width, greaterThan(original.width));
+      expect(tester.getSize(ring).width, greaterThan(diameter));
+      expect(wider.height, original.height);
+      expect(tester.getSize(bars).width, lessThan(plot.width));
+      await drag.up();
+      await tester.pump();
+      final resize = await tester.startGesture(tester.getCenter(height));
+      await resize.moveBy(const Offset(0, 100));
+      await tester.pump();
+      expect(tester.getSize(categories).height, greaterThan(wider.height));
+      expect(tester.getSize(categories).width, wider.width);
+      expect(tester.getSize(bars).height, greaterThan(plot.height));
+      expect(tester.getSize(find.byType(HomeBar).first).height,
+          greaterThan(bar.height));
+      await resize.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('guarda por persona y cada doble clic restablece sólo su eje',
+        (tester) async {
+      await tester.runAsync(controller.start);
+      await open(tester);
+      final original = tester.getSize(categories);
+      await tester.drag(split, const Offset(-90, 0));
+      await tester.pumpAndSettle();
+      await tester.drag(height, const Offset(0, 95));
+      await tester.pumpAndSettle();
+      final changed = tester.getSize(categories);
+      expect(changed.width, greaterThan(original.width));
+      expect(changed.height, greaterThan(original.height));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      await open(tester, user: 'otra');
+      expect(tester.getSize(categories), original);
+      await open(tester);
+      expect(tester.getSize(categories), changed);
+
+      Future<void> doubleClick(Finder handle) async {
+        await tester.tap(handle);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tap(handle);
+        await tester.pumpAndSettle();
+      }
+
+      await doubleClick(split);
+      expect(tester.getSize(categories), Size(original.width, changed.height));
+      await doubleClick(height);
+      expect(tester.getSize(categories), original);
+      await prefs.reload();
+      await open(tester, user: 'otra');
+      await open(tester);
+      expect(tester.getSize(categories), original);
+    });
+
+    testWidgets('foco, flechas, etiqueta, ajustes accesibles y área táctil',
+        (tester) async {
+      await tester.runAsync(controller.start);
+      await open(tester);
+      expect(tester.getSize(split).width, 48);
+      expect(tester.getSize(height).height, 48);
+      for (final (handle, label, next, previous) in [
+        (
+          split,
+          'Repartir ancho de los gráficos',
+          LogicalKeyboardKey.arrowRight,
+          LogicalKeyboardKey.arrowLeft
+        ),
+        (
+          height,
+          'Altura de los gráficos',
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.arrowUp
+        ),
+      ]) {
+        final data = tester
+            .getSemantics(find.bySemanticsLabel(label))
+            .getSemanticsData();
+        expect(data.hasAction(SemanticsAction.increase), isTrue);
+        expect(data.hasAction(SemanticsAction.decrease), isTrue);
+        final before = tester.getCenter(handle);
+        await tester.tap(handle);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(next);
+        await tester.pumpAndSettle();
+        expect(
+            tester.getCenter(handle),
+            before +
+                (handle == split ? const Offset(16, 0) : const Offset(0, 16)));
+        await tester.sendKeyEvent(previous);
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(handle), before);
+      }
+    });
+
+    testWidgets('el zoom del ERP no encoge los 48 px del toque',
+        (tester) async {
+      await tester.runAsync(controller.start);
+      const scale = .8;
+      await pumpAt(
+        tester,
+        1320,
+        WindowViewportMetrics(
+          appliedScale: scale,
+          unzoomedViewportSize: const Size(1320, 900),
+          child: Transform.scale(
+            scale: scale,
+            child: HomeFinanceView(
+              controller: controller,
+              layout: HomeLayout.wide,
+              viewportHeight: 900,
+            ),
+          ),
+        ),
+      );
+      expect(tester.getRect(split).width, closeTo(48, .01));
+      expect(tester.getRect(height).height, closeTo(48, .01));
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+          'límites con ocho categorías, 48 meses y pantalla ancha en ${brightness.name}',
+          (tester) async {
+        await tester.runAsync(controller.start);
+        controller.spending = HomeSpending(
+          month: today,
+          total: 9876543210,
+          slices: [
+            for (var i = 0; i < 8; i++)
+              HomeSpendingSlice(
+                key: 'g$i',
+                label: 'Categoría de prueba $i',
+                amount: 123456789,
+                colorIndex: i,
+              ),
+          ],
+        );
+        controller.points = months(48);
+        await open(tester, width: 2048, brightness: brightness);
+        for (final dy in [-1500.0, 1500.0]) {
+          await tester.drag(height, Offset(0, dy));
+          await tester.pumpAndSettle();
+          expect(tester.getSize(categories).height, dy < 0 ? 424 : 800);
+          for (final dx in [3000.0, -3000.0]) {
+            await tester.drag(split, Offset(dx, 0));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            final cards = find.byType(HomeCard);
+            final left = tester.getRect(cards.first);
+            final right = tester.getRect(categories);
+            expect(left.height, right.height);
+            expect(right.right - left.left, 2048 - 24);
+            expect(dx > 0 ? right.width : left.width, dx > 0 ? 360 : 560);
+            final donut = tester.getRect(ring);
+            final first = tester.getRect(find.text('Categoría de prueba 0'));
+            final last = tester.getRect(find.text('Categoría de prueba 7'));
+            if (dx > 0) {
+              expect(first.top, greaterThan(donut.bottom));
+            } else {
+              expect(first.left, greaterThan(donut.right));
+            }
+            expect(right.contains(last.bottomRight), isTrue);
+            expect(right.contains(donut.topLeft), isTrue);
+            final columns = find.byType(HomeBar);
+            expect(columns, findsNWidgets(96));
+            expect(tester.getTopRight(columns.at(1)).dx,
+                lessThan(tester.getTopLeft(columns.at(2)).dx));
+          }
+        }
+      });
+    }
+
+    testWidgets('ancho mínimo y cambio de fila con tramo largo y montos altos',
+        (tester) async {
+      await tester.runAsync(controller.start);
+      controller
+        ..basis = HomeMoneyBasis.accrual
+        ..range = HomeChartRange.custom
+        ..customFrom = DateTime(2023, 9, 28)
+        ..customTo = today
+        ..months = [
+          HomeMonthTotals(
+              month: DateTime(2026, 12),
+              income: 1234567890,
+              expense: 123456780,
+              running: true)
+        ];
+      await open(tester, width: 1620);
+      await tester.drag(split, const Offset(-1400, 0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(
+        find.descendant(
+            of: find.byType(HomeCardHead).first,
+            matching: find.byType(RichText)),
+      )) {
+        expect(paragraph.didExceedMaxLines, isFalse,
+            reason: paragraph.text.toPlainText());
+      }
+      await tester.drag(split, const Offset(388, 0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'las fechas no comparten el área de toque al estrechar las barras',
+        (tester) async {
+      await tester.runAsync(controller.start);
+      controller.points = months(46);
+      await open(tester);
+      await tester.drag(split, const Offset(-1200, 0));
+      await tester.pumpAndSettle();
+      final labels = find.bySemanticsLabel(RegExp('^Mostrar cifras de '));
+      final count = labels.evaluate().length;
+      expect(count, greaterThan(1));
+      for (var i = 1; i < count; i++) {
+        expect(
+            tester.getTopLeft(labels.at(i)).dx,
+            greaterThanOrEqualTo(
+                tester.getTopRight(labels.at(i - 1)).dx - .01));
+      }
+      expect(tester.getTopRight(labels.last).dx,
+          lessThanOrEqualTo(tester.getTopRight(bars).dx + .01));
+    });
+
+    testWidgets('sin tiradores al apilar en teléfono y ventana angosta',
+        (tester) async {
+      await tester.runAsync(controller.start);
+      for (final width in [390.0, 960.0]) {
+        await open(tester, width: width);
+        expect(split, findsNothing);
+        expect(height, findsNothing);
+        expect(tester.getTopLeft(categories).dy,
+            greaterThan(tester.getBottomLeft(find.byType(HomeCard).first).dy));
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 
@@ -443,9 +751,8 @@ void main() {
       final missing = <String>[];
       void visit(SemanticsNode node) {
         final data = node.getSemanticsData();
-        final disabled = data.hasFlag(SemanticsFlag.hasEnabledState) &&
-            !data.hasFlag(SemanticsFlag.isEnabled);
-        if (data.hasFlag(SemanticsFlag.isButton) &&
+        final disabled = data.flagsCollection.isEnabled == Tristate.isFalse;
+        if (data.flagsCollection.isButton &&
             !disabled &&
             !data.hasAction(SemanticsAction.tap)) {
           missing.add(data.label);
@@ -456,7 +763,7 @@ void main() {
         });
       }
 
-      visit(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+      visit(tester.binding.renderViews.single.owner!.semanticsOwner!.rootSemanticsNode!);
       return missing;
     }
 

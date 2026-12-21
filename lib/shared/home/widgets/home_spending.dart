@@ -110,9 +110,6 @@ class HomeSpendingCard extends StatefulWidget {
 /// él, o en el teléfono con las tres más grandes.
 enum HomeSpendingLayout { column, row, phone }
 
-/// El alto que necesita la tarjeta junto al gráfico con sus ocho filas.
-const double homeSpendingCardMinHeight = 456;
-
 class _HomeSpendingCardState extends State<HomeSpendingCard> {
   int? _light;
 
@@ -209,14 +206,38 @@ class _HomeSpendingCardState extends State<HomeSpendingCard> {
         ],
       );
     } else {
-      // Como en el lienzo de Claude: la dona a la izquierda y la lista a su
-      // lado, con el monto y su parte uno sobre otro. A lo ancho, en dos
-      // columnas para que el monto no quede lejos de su nombre.
       body = LayoutBuilder(builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final donutSize = width >= 420 ? 158.0 : 132.0;
-        final listWidth = width - donutSize - 20;
+        final height = constraints.maxHeight;
         final rows = spending.slices;
+        // Al apilar, reserva primero las ocho posibles filas. En el mínimo
+        // quedan 288 px: 112 de anillo, 8 de aire y 8 × 21 para la lista.
+        final below = width < 400;
+        final double donutSize;
+        if (below) {
+          final room = height - 8 - rows.length * 21;
+          donutSize = math.min(room, math.min(width * .58, height * .52));
+        } else if (height.isFinite) {
+          // Con la lista al lado reservar 252 px para nombre, monto y %.
+          final room = math.min(height, width - 16 - 252);
+          donutSize = math.min(room, width * .22 + height * .20);
+        } else {
+          donutSize = 158;
+        }
+        final twoColumns =
+            !below && width - donutSize - 16 >= 536 && rows.length > 4;
+        final half = (rows.length / 2).ceil();
+        final count = math.max(1, twoColumns ? half : rows.length);
+        final listHeight = below ? height - donutSize - 8 : height;
+        final rowHeight = height.isFinite
+            ? math.min(below ? 36.0 : 56.0, listHeight / count)
+            : 40.0;
+        final donut = _Donut(
+          spending: spending,
+          light: _light,
+          size: donutSize,
+          onTap: () => widget.onOpen(null),
+        );
         final biggest = rows.isEmpty
             ? null
             : rows.reduce((a, b) => a.amount >= b.amount ? a : b);
@@ -227,6 +248,7 @@ class _HomeSpendingCardState extends State<HomeSpendingCard> {
                   ? slice == biggest
                   : _light == slice.colorIndex,
               divided: false,
+              compact: below,
               onHover: (on) =>
                   setState(() => _light = on ? slice.colorIndex : null),
               onTap: () => widget.onOpen(slice.key),
@@ -236,14 +258,16 @@ class _HomeSpendingCardState extends State<HomeSpendingCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final slice in part)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: row(slice),
-                  ),
+                  SizedBox(height: rowHeight, child: row(slice)),
               ],
             );
-        final half = (rows.length / 2).ceil();
-        final legend = listWidth >= 560 && rows.length > 4
+        if (below) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [donut, const SizedBox(height: 8), list(rows)],
+          );
+        }
+        final legend = twoColumns
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -256,13 +280,8 @@ class _HomeSpendingCardState extends State<HomeSpendingCard> {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            _Donut(
-              spending: spending,
-              light: _light,
-              size: donutSize,
-              onTap: () => widget.onOpen(null),
-            ),
-            const SizedBox(width: 20),
+            donut,
+            const SizedBox(width: 16),
             Expanded(child: legend),
           ],
         );
@@ -379,32 +398,40 @@ class _Donut extends StatelessWidget {
                     empty: empty,
                   ),
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      empty
-                          ? 'Sin gastos'
-                          : homeMoney(lit?.amount ?? spending.total),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: size > 185 ? 20 : (size > 140 ? 16.5 : 15),
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                        fontFeatures: homeTabular,
-                      ),
+                SizedBox(
+                  width: size * .66,
+                  height: size * .55,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          empty
+                              ? 'Sin gastos'
+                              : homeMoney(lit?.amount ?? spending.total),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontSize:
+                                size > 185 ? 20 : (size > 140 ? 16.5 : 15),
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            fontFeatures: homeTabular,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          lit == null
+                              ? month
+                              : homePercent(spending.shareOf(lit)),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            color: roles.faintForeground,
+                            fontFeatures: homeTabular,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      lit == null
-                          ? month
-                          : homePercent(spending.shareOf(lit)),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12,
-                        color: roles.faintForeground,
-                        fontFeatures: homeTabular,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -489,6 +516,7 @@ class _LegendRow extends StatelessWidget {
     required this.share,
     required this.lit,
     required this.divided,
+    this.compact = false,
     required this.onHover,
     required this.onTap,
   });
@@ -500,6 +528,7 @@ class _LegendRow extends StatelessWidget {
   /// En el teléfono: filas con línea y el porcentaje al lado. En escritorio:
   /// el monto y su parte uno sobre otro, la fila resaltada en gris.
   final bool divided;
+  final bool compact;
   final ValueChanged<bool> onHover;
   final VoidCallback onTap;
 
@@ -529,6 +558,17 @@ class _LegendRow extends StatelessWidget {
         fontFeatures: homeTabular,
       ),
     );
+    final label = Text(
+      slice.label,
+      maxLines: divided || compact ? 1 : null,
+      overflow: divided ? TextOverflow.ellipsis : null,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontSize: divided ? 14 : 13.4,
+        height: divided ? null : 1.15,
+        fontWeight: FontWeight.w500,
+        color: divided ? scheme.onSurfaceVariant : null,
+      ),
+    );
     return Semantics(
       button: true,
       label:
@@ -545,7 +585,7 @@ class _LegendRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             hoverColor: Colors.transparent,
             child: Container(
-              constraints: BoxConstraints(minHeight: divided ? 50 : 36),
+              constraints: BoxConstraints(minHeight: divided ? 50 : 0),
               decoration: BoxDecoration(
                 color: lit && !divided ? scheme.surfaceContainerLow : null,
                 borderRadius: divided ? null : BorderRadius.circular(8),
@@ -554,34 +594,39 @@ class _LegendRow extends StatelessWidget {
                     : null,
               ),
               padding: EdgeInsets.symmetric(
-                horizontal: divided ? 6 : 8,
-                vertical: divided ? 0 : 4,
+                horizontal: divided ? 6 : (compact ? 4 : 8),
               ),
               child: Row(
                 children: [
                   HomeSwatch(color: roles.chart.category(slice.colorIndex)),
                   SizedBox(width: divided ? 11 : 9),
                   Expanded(
-                    child: Text(
-                      slice.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontSize: divided ? 14 : 13.4,
-                        fontWeight: FontWeight.w500,
-                        color: divided ? scheme.onSurfaceVariant : null,
-                      ),
-                    ),
+                    child: divided
+                        ? label
+                        : LayoutBuilder(builder: (context, box) {
+                            // Si hay alto para dos líneas, aprovecharlo antes
+                            // de reducir la letra de los nombres largos.
+                            return FittedBox(
+                              alignment: Alignment.centerLeft,
+                              fit: BoxFit.scaleDown,
+                              child: compact
+                                  ? label
+                                  : SizedBox(width: box.maxWidth, child: label),
+                            );
+                          }),
                   ),
                   const SizedBox(width: 8),
-                  if (divided) ...[
+                  if (divided || compact) ...[
                     amount,
                     SizedBox(width: 58, child: part),
                   ] else
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [amount, part],
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [amount, part],
+                      ),
                     ),
                 ],
               ),

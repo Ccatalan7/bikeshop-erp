@@ -8,6 +8,7 @@ import '../home_finance_controller.dart';
 import '../home_range.dart';
 import 'home_choices.dart';
 import 'home_detail_sheet.dart';
+import 'home_finance_charts.dart';
 import 'home_money_chart.dart';
 import 'home_spending.dart';
 import 'home_ui.dart';
@@ -132,8 +133,10 @@ class HomeFinanceView extends StatelessWidget {
     required this.controller,
     required this.layout,
     required this.viewportHeight,
+    this.userId,
   });
 
+  final String? userId;
   final HomeFinanceController controller;
   final HomeLayout layout;
 
@@ -183,24 +186,11 @@ class HomeFinanceView extends StatelessWidget {
             return LayoutBuilder(builder: (context, constraints) {
               final width = constraints.maxWidth;
               if (layout == HomeLayout.wide && width >= 1040) {
-                // Como en el lienzo de Claude: el gráfico se queda con unos
-                // tres quintos y los gastos con el resto; lo que sobra de
-                // ancho va al gráfico.
-                final spendingWidth = (width * 0.38).clamp(440.0, 600.0);
-                final chartWidth = width - spendingWidth - 16;
-                return SizedBox(
-                  height: math.max(
-                    homeChartCardHeight(chartWidth),
-                    homeSpendingCardMinHeight,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: chartCard()),
-                      const SizedBox(width: 16),
-                      SizedBox(width: spendingWidth, child: spendingCard),
-                    ],
-                  ),
+                return HomeFinanceCharts(
+                  userId: userId,
+                  width: width,
+                  chart: chartCard(),
+                  spending: spendingCard,
                 );
               }
               return Column(
@@ -296,16 +286,6 @@ String homeWindowSpan(HomeChartWindow window) {
         : '$first ${from.year} – $last ${to.year}';
   }
   return '${homeDateSpan(from, to)} ${to.year}';
-}
-
-/// La altura fija de la tarjeta del gráfico en escritorio: la del lado (los
-/// gastos) se estira a la misma.
-double homeChartCardHeight(double cardWidth) {
-  final chart = (cardWidth * 0.3).clamp(250.0, 330.0);
-  // La franja va en una línea desde 880 por dentro (948 la tarjeta).
-  final strip = cardWidth >= 948 ? 46.0 : 74.0;
-  // Bordes 32 · encabezado 40 · 14 · franja · 8 · gráfico · pie 44.
-  return 32 + 40 + 14 + strip + 8 + chart + 44;
 }
 
 class _ChartCard extends StatelessWidget {
@@ -464,7 +444,8 @@ class _MonthStrip extends StatelessWidget {
           const SizedBox(width: 4),
           HomeLink(
             label: 'Ver',
-            semanticsLabel: '$text de ${homeMonthLong(month)}, $value. Ver detalle',
+            semanticsLabel:
+                '$text de ${homeMonthLong(month)}, $value. Ver detalle',
             onTap: () => onOpenMonth(income),
           ),
         ],
@@ -510,13 +491,27 @@ class _MonthStrip extends StatelessWidget {
               height: 34,
               child: Row(
                 children: [
-                  name,
-                  const SizedBox(width: 22),
-                  series(true),
-                  const SizedBox(width: 18),
-                  series(false),
-                  if (hourNote != null) ...[const SizedBox(width: 12), hourNote],
-                  const Spacer(),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          name,
+                          const SizedBox(width: 22),
+                          series(true),
+                          const SizedBox(width: 18),
+                          series(false),
+                          if (hourNote != null) ...[
+                            const SizedBox(width: 12),
+                            hourNote,
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   resultBlock,
                 ],
               ),
@@ -528,16 +523,31 @@ class _MonthStrip extends StatelessWidget {
               SizedBox(
                 height: 30,
                 child: Row(children: [
-                  Expanded(child: Align(alignment: Alignment.centerLeft, child: name)),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: name,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   resultBlock,
                 ]),
               ),
               SizedBox(
                 height: 32,
                 child: Row(children: [
-                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: series(true))),
+                  Flexible(
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: series(true))),
                   const SizedBox(width: 14),
-                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: series(false))),
+                  Flexible(
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: series(false))),
                 ]),
               ),
             ],

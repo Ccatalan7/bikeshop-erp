@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "home-finance-chart-resize",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "Gráficos ajustables en Finanzas",
+  "summary": "Cuando los dos gráficos de Inicio están lado a lado, puedes repartir el ancho y cambiar la altura de ambos. Cada persona conserva sus medidas en este dispositivo.",
+  "items": [
+    "Arrastra la línea entre los gráficos para repartir el ancho o la de abajo para cambiar la altura. También puedes usar las flechas.",
+    "Con menos espacio, la lista de categorías se acomoda debajo del anillo.",
+    "El doble clic en una línea recupera la medida original de ese eje."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/home/widgets/home_finance_charts.dart",
+      "sha256": "5351ab843769fc1463de5f4b3f5006eb9ca7634a753dad1fcbd00ae7adb0abaa"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_finance_view.dart",
+      "sha256": "a888021eb1cc912da592f1043fe3f7582d185f68615a0a0bba2f7380cec322a6"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_money_chart.dart",
+      "sha256": "33dd7c4ecdf8cffa5b6f4aa1caa6787e074e27cd0faaa112946b4ad1ee648258"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_spending.dart",
+      "sha256": "f3c053cfb0b45b86887fea0f83fece4eeb7bd572ac2f054eb9c986d6f6fb7374"
+    },
+    {
+      "path": "lib/shared/screens/dashboard_screen.dart",
+      "sha256": "7ba546c06b547f7296ae0dabd749a6f3088c27ba0a09b5a505816fa054a768a7"
+    }
+  ]
+}

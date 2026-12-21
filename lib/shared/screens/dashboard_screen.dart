@@ -223,6 +223,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         switch (view!) {
           case HomeView.finance:
             content = HomeFinanceView(
+              userId: profile?.userId,
               controller: financeController!,
               layout: layout,
               viewportHeight: MediaQuery.sizeOf(context).height,

@@ -85,24 +85,27 @@ class _HomePairedChartState extends State<HomePairedChart> {
 
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
-      final height = constraints.maxHeight.isFinite
-          ? constraints.maxHeight
-          : 260.0;
-      final axis = width < 560 ? 36.0 : (width < 760 ? 42.0 : 50.0);
+      final height =
+          constraints.maxHeight.isFinite ? constraints.maxHeight : 260.0;
+      const axis = 52.0;
       const xAxis = 38.0;
       final plotWidth = math.max(1.0, width - axis);
       final plotHeight = math.max(1.0, height - xAxis);
-      final slot = plotWidth / count;
-      final skipCaptions = count > 16 && slot < 29;
-      // Las medidas del lienzo de Claude: cada barra, tres décimos de su
-      // columna, y tres puntos entre la venta y el gasto.
-      final pairBar = (slot * 0.3).clamp(4.0, 30.0);
-      final soloBar = (slot * 0.42).clamp(6.0, 34.0);
+      // Reservar media etiqueta en cada extremo antes de repartir los
+      // centros. Correr sólo la última hacia adentro superpone dos toques.
+      final captionWidth = math.max(30.0, plotWidth / count);
+      final slot =
+          count == 1 ? plotWidth : (plotWidth - captionWidth) / (count - 1);
+      final origin = axis + (captionWidth - slot) / 2;
+      final captionStep = (30 / slot).ceil();
+      final gap = math.min(3.0, slot * .2);
+      final pairBar = math.min(slot * .3, 30.0);
+      final soloBar = math.min(slot * .42, 34.0);
       final years = points.isNotEmpty &&
           points.first.month.year != points.last.month.year &&
           points.first.unit == HomeChartUnit.month;
-      final dimOthers = points.isNotEmpty &&
-          points.first.unit == HomeChartUnit.month;
+      final dimOthers =
+          points.isNotEmpty && points.first.unit == HomeChartUnit.month;
       final axisStyle = theme.textTheme.bodySmall?.copyWith(
         fontSize: 12,
         color: roles.faintForeground,
@@ -130,12 +133,10 @@ class _HomePairedChartState extends State<HomePairedChart> {
             width: axis - 4,
             top: plotHeight * (1 - k / 4) - 8,
             child: ExcludeSemantics(
-              child: Text(
-                homeAxisMoney(model.top * k / 4),
-                maxLines: 1,
-                overflow: TextOverflow.visible,
-                softWrap: false,
-                style: axisStyle,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(homeAxisMoney(model.top * k / 4), style: axisStyle),
               ),
             ),
           ),
@@ -143,13 +144,13 @@ class _HomePairedChartState extends State<HomePairedChart> {
 
       for (var i = 0; i < points.length; i++) {
         final point = points[i];
-        final left = axis + slot * i;
+        final left = origin + slot * i;
         final highlighted = model.highlighted(point);
         final hovered = _hover == i;
         if (highlighted || hovered) {
           // El mes elegido, en su columna gris con borde; el que está bajo
           // el puntero, sólo en gris.
-          final inset = math.max(1.0, (slot - pairBar * 2 - 3) / 2 - 6);
+          final inset = math.max(1.0, (slot - pairBar * 2 - gap) / 2 - 6);
           children.add(Positioned(
             left: left + inset,
             width: slot - inset * 2,
@@ -240,22 +241,22 @@ class _HomePairedChartState extends State<HomePairedChart> {
               income: true,
               value: point.income,
               barWidth: pairBar,
-              barLeft: left + half - pairBar - 1.5,
+              barLeft: left + half - pairBar - gap / 2,
             ))
             ..add(bar(
               income: false,
               value: point.expense!,
               barWidth: pairBar,
-              barLeft: left + half + 1.5,
+              barLeft: left + half + gap / 2,
             ));
         }
 
-        if (!skipCaptions || i.isEven) {
-          final chosen = model.chosen(point) &&
-              point.unit == HomeChartUnit.month;
+        if (i % captionStep == 0) {
+          final chosen =
+              model.chosen(point) && point.unit == HomeChartUnit.month;
           children.add(Positioned(
-            left: left,
-            width: slot,
+            left: axis + slot * i,
+            width: captionWidth,
             top: plotHeight,
             height: xAxis,
             child: Semantics(
@@ -269,39 +270,46 @@ class _HomePairedChartState extends State<HomePairedChart> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => widget.onSelect(i),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 8),
-                      Text(
-                        point.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.visible,
-                        softWrap: false,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          fontWeight:
-                              chosen ? FontWeight.w700 : FontWeight.w500,
-                          color: chosen
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                          fontFeatures: homeTabular,
-                        ),
-                      ),
-                      // El año, bajo el primer mes y bajo cada enero.
-                      if (years && (i == 0 || point.month.month == 1))
+                  child: FittedBox(
+                    alignment: Alignment.topCenter,
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: 8),
                         Text(
-                          '${point.month.year}',
+                          point.label,
                           maxLines: 1,
+                          overflow: TextOverflow.visible,
                           softWrap: false,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 10.5,
-                            height: 1.2,
-                            color: roles.faintForeground,
+                            fontSize: 12,
+                            fontWeight:
+                                chosen ? FontWeight.w700 : FontWeight.w500,
+                            color: chosen
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
                             fontFeatures: homeTabular,
                           ),
                         ),
-                    ],
+                        // Primera etiqueta visible de cada año.
+                        if (years &&
+                            (i == 0 ||
+                                point.month.year !=
+                                    points[i - captionStep].month.year))
+                          Text(
+                            '${point.month.year}',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 10.5,
+                              height: 1.2,
+                              color: roles.faintForeground,
+                              fontFeatures: homeTabular,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -332,7 +340,7 @@ class _HomePairedChartState extends State<HomePairedChart> {
       final hover = _hover;
       if (hover != null && hover < points.length) {
         const tipWidth = 236.0;
-        final slotLeft = axis + slot * hover;
+        final slotLeft = origin + slot * hover;
         final right = slotLeft + slot + 6;
         final tipLeft = right + tipWidth < width
             ? right
