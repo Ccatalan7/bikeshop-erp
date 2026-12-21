@@ -5,7 +5,7 @@ with esperado(firma,huella,comando) as (values
   ('public.job_move_decisions_internal_v1(uuid,uuid,text,text,jsonb)',
    'b9924cb140793706e2c4313bc750ee09',false),
   ('public.job_move_restore_source_internal_v1(uuid,uuid,jsonb)',
-   '4092d5c77d9ae46717b7390c47e5da55',false),
+   '92e434cae0b8e239327c42c69e05a706',false),
   ('public.job_move_revert_internal_v1(uuid,uuid,uuid,uuid,uuid,text,text)',
    '2e8502a77b1d9f5fcbf15c6db0d5e639',false)
 )

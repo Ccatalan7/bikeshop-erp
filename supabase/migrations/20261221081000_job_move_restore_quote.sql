@@ -17,6 +17,8 @@ declare
   old_mode text := current_setting('app.mechanic_job_mode_rpc',true);
   old_sync text := current_setting('app.syncing_invoice_status_to_job',true);
   received_link uuid;
+  dependency record;
+  in_use boolean;
   rows_before jsonb := p_source->'items';
 begin
   select * into strict prior from jsonb_populate_record(null::public.mechanic_jobs,p_source->'job');
@@ -84,16 +86,24 @@ begin
   -- La oferta no tenía bici vinculada. Nunca dejar que una cascada
   -- borre una tarea o un diagnóstico creado después de la recepción.
   if received_link is not null then
-    if exists (select from public.mechanic_job_items where job_bike_id=received_link)
-      or exists (select from public.mechanic_job_tasks where job_bike_id=received_link)
-      or exists (select from public.job_diagnosis_snapshots where job_bike_id=received_link)
-      or exists (select from public.job_quote_proposals where job_bike_id=received_link)
-      or exists (select from public.supply_needs where job_bike_id=received_link)
-      or exists (select from public.bike_interventions where job_bike_id=received_link)
-      or exists (select from public.bike_component_lifecycles where job_bike_id=received_link)
-      or exists (select from public.bike_observations where job_bike_id=received_link)
-      or exists (select from public.bike_system_states where job_bike_id=received_link)
-    then raise exception 'job_status_undo_expired'; end if;
+    -- El vínculo sigue bloqueado FOR UPDATE. Revisar también las claves
+    -- compuestas (taller, vínculo) de módulos instalados con posterioridad.
+    for dependency in
+      select ns.nspname, rel.relname, col.attname
+        from pg_constraint fk
+        join pg_class rel on rel.oid=fk.conrelid
+        join pg_namespace ns on ns.oid=rel.relnamespace
+        cross join lateral unnest(fk.conkey,fk.confkey) k(child_no,parent_no)
+        join pg_attribute col on col.attrelid=fk.conrelid and col.attnum=k.child_no
+        join pg_attribute parent on parent.attrelid=fk.confrelid and parent.attnum=k.parent_no
+       where fk.contype='f' and fk.confrelid='public.mechanic_job_bikes'::regclass
+         and parent.attname='id'
+    loop
+      if dependency.nspname<>'public' then raise exception 'job_status_undo_expired'; end if;
+      execute format('select exists (select from public.%I where %I = $1)',
+                     dependency.relname,dependency.attname) into in_use using received_link;
+      if in_use then raise exception 'job_status_undo_expired'; end if;
+    end loop;
     delete from public.mechanic_job_bikes where id=received_link and tenant_id=p_tenant_id and job_id=p_job_id;
   end if;
   if not exists (select from public.mechanic_jobs j where j.tenant_id=p_tenant_id and j.id=p_job_id

@@ -4,7 +4,7 @@
 begin;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(155);
+select plan(156);
 
 create function pg_temp.id(n int) returns uuid language sql immutable strict as $$
   select ('ba200100-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
@@ -855,6 +855,23 @@ exception when sqlstate 'P0001' then
   return sqlerrm='job_status_undo_expired';
 end $$;
 select ok(pg_temp.probar_tarea(), 'un vínculo usado por otra tarea impide Deshacer');
+-- Las nuevas pantallas pueden guardar una referencia de dos columnas.
+-- Probarlo sin exigir que la próxima migración del taller ya esté instalada.
+create table public.job_move_test_revision (
+  tenant_id uuid not null, vinculo uuid primary key,
+  foreign key (tenant_id,vinculo) references public.mechanic_job_bikes(tenant_id,id) on delete cascade
+);
+create function pg_temp.probar_revision() returns boolean language plpgsql as $$
+begin
+  insert into public.job_move_test_revision
+    select tenant_id,id from public.mechanic_job_bikes where job_id=pg_temp.id(210);
+  perform pg_temp.mover(210,'PRESUPUESTO','flujo:con-revision',null,deshace=>pg_temp.cambio('recibir'));
+  raise exception 'Se retiró una bici con revisión';
+exception when sqlstate 'P0001' then
+  return sqlerrm='job_status_undo_expired';
+end $$;
+select ok(pg_temp.probar_revision(), 'Deshacer conserva también las referencias compuestas de una pantalla nueva');
+
 insert into recibos select 'volver-bici',pg_temp.mover(210,'PRESUPUESTO','flujo:volver-bici',null,
   deshace=>pg_temp.cambio('recibir')) where pg_temp.cambio('recibir') is not null;
 select ok((select j.workflow_kind='quotation' and j.quotation_status='approved'
