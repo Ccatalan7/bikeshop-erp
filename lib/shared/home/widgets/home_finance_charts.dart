@@ -210,8 +210,12 @@ class _HandleState extends State<_Handle> {
 
   @override
   Widget build(BuildContext context) {
-    final active = _hover || _focus.hasFocus || _drag != null;
-    final thickness = _focus.hasFocus ? 4.0 : (active ? 3.0 : 2.0);
+    // El foco que deja un arrastre con el mouse no lo mantiene a la vista:
+    // sólo el foco de teclado lo muestra, además del mouse y el arrastre.
+    final keyboard = _focus.hasFocus &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    final active = _hover || keyboard || _drag != null;
+    final thickness = keyboard ? 4.0 : (active ? 3.0 : 2.0);
     final less = _limit(widget.value - 16);
     final more = _limit(widget.value + 16);
     final decrease =
