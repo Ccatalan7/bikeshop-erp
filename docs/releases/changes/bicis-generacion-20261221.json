@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "bicis-generacion-20261221",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/gpt_cut_out.mjs",
+      "sha256": "0717fbe9f6efd985ee28929138d28bb8904f003a8ed0d9a26376d93af2f56068"
+    }
+  ]
+}

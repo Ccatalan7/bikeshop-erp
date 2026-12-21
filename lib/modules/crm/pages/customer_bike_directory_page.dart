@@ -16,7 +16,7 @@ import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../bikeshop/services/bike_directory_entries.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/widgets/bike_module_style.dart';
-import '../../bikeshop/widgets/bike_silhouette.dart';
+import '../../bikeshop/widgets/bike_portrait.dart';
 import '../models/crm_models.dart';
 import '../services/customer_service.dart';
 
@@ -41,7 +41,6 @@ enum _DirectoryView { all, workshop }
 
 /// Más de dos semanas esperando se marca.
 const int _longWaitDays = 14;
-const int _pageSize = 40;
 
 String _shortDate(DateTime date, DateTime today) =>
     bikeShortDate(date, today: today);
@@ -68,7 +67,6 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
   int _loadGeneration = 0;
   String _query = '';
   _DirectoryView _view = _DirectoryView.all;
-  int _visibleCount = _pageSize;
 
   DateTime get _today => widget.today ?? DateTime.now();
 
@@ -142,7 +140,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       debugPrint('Bike directory load failed: $error');
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
-        _error = 'No pudimos actualizar las bicicletas.';
+        _error = 'Sin conexión al directorio';
         _isLoading = false;
       });
     }
@@ -151,7 +149,6 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
   void _setQuery(String value) {
     setState(() {
       _query = value.trim();
-      _visibleCount = _pageSize;
     });
   }
 
@@ -175,142 +172,232 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
   int get _activeCount => _rows.where((row) => row.bike.isActive).length;
   int get _workshopCount => _rows.where((row) => row.inWorkshop).length;
 
-  List<BikeDirectoryEntry> _searchResults(Iterable<BikeDirectoryEntry> rows) {
-    final scored = <({BikeDirectoryEntry row, int score})>[];
-    for (final row in rows) {
-      final score = bikeDirectorySearchScore(row, _query);
-      if (score > 0) scored.add((row: row, score: score));
-    }
-    scored.sort((a, b) {
-      final byScore = b.score.compareTo(a.score);
-      if (byScore != 0) return byScore;
-      return (b.row.lastVisitAt ?? DateTime(0))
-          .compareTo(a.row.lastVisitAt ?? DateTime(0));
+  BikeType? _type;
+  BikeWorkshopStage? _stage;
+  bool get _inShop => _view == _DirectoryView.workshop;
+
+  void _setView(_DirectoryView view) => setState(() {
+        _view = view;
+        _stage = null;
+      });
+
+  void _setStage(BikeWorkshopStage? stage) => setState(() {
+        _view = _DirectoryView.workshop;
+        _stage = stage;
+      });
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _stage = null;
+      _type = null;
     });
-    return [for (final entry in scored) entry.row];
   }
+
+  static const _searchKey = ValueKey('bike-directory-search');
 
   @override
   Widget build(BuildContext context) {
     final compact = ResponsiveViewport.usesCompactShell(context);
-    final summary = _isLoading && _rows.isEmpty
-        ? 'Cargando…'
+    final found = selectDirectoryRows(_rows,
+        query: _query, type: _type, workshop: _inShop, stage: _stage);
+    final filtering = _query.isNotEmpty || _stage != null || _type != null;
+    final summary = filtering
+        ? '${found.length} resultados'
         : '$_activeCount registradas · $_workshopCount en el taller';
     return MainLayout(
-      title: 'Bicicletas',
+      title: 'Bicicletas registradas',
       compactHeader: compact
           ? MainLayoutCompactHeader(
               title: 'Bicicletas',
               contextLine: summary,
               search: MainLayoutCompactSearch(
+                fieldKey: _searchKey,
                 controller: _searchController,
                 onChanged: _setQuery,
                 onClear: _clearQuery,
-                hintText: 'Marca, modelo, dueño o color',
+                hintText: 'Marca, modelo, dueño, color o serie',
               ),
             )
           : null,
-      body: BikeModuleTheme(
+      body: BikeImageScope(
+        tenantId: _bikes.firstOrNull?.tenantId,
+        refresh: _loadGeneration,
         child: ColoredBox(
           color: Theme.of(context).colorScheme.surfaceContainer,
-          child:
-              compact ? _buildCompact(context) : _buildWide(context, summary),
+          child: LayoutBuilder(builder: (context, box) {
+            final gutter = box.maxWidth < 600 ? 12.0 : 24.0;
+            final width = box.maxWidth - gutter * 2;
+            final board = width >= 1000 &&
+                _inShop &&
+                _stage == null &&
+                _query.isEmpty &&
+                found.isNotEmpty;
+            final table = width >= 960 &&
+                MediaQuery.textScalerOf(context).scale(14) <= 17;
+            final header =
+                _controls(context, width, compact, filtering, summary);
+            final results = BikeDirectoryResults(
+              rows: found,
+              workshop: _inShop,
+              today: _today,
+              table: table,
+              board: board,
+              showGroups: _inShop && _stage == null && _query.isEmpty,
+              filtering: filtering,
+              loading: _isLoading && _rows.isEmpty,
+              onOpen: _openBike,
+              onOwner: _openOwner,
+              onClear: _clearFilters,
+              onRefresh: () => _load(forceRefresh: true),
+              scrollHeader: compact || box.maxHeight < 430 ? header : null,
+              selection: (_query, _type, _stage, _view),
+            );
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (results.scrollHeader == null) header,
+                    Expanded(child: results),
+                  ]),
+            );
+          }),
         ),
       ),
     );
   }
 
-  Widget _buildWide(BuildContext context, String summary) {
-    final theme = Theme.of(context);
-    final groups = groupInWorkshop(_rows);
-    // Ocupa todo el ancho de la página (dueño, 2026-10-02: «no me gustan esas
-    // tablas en desktop que no cubren todo el ancho»).
+  Widget _controls(BuildContext context, double width, bool compact,
+      bool filtering, String summary) {
+    final scheme = Theme.of(context).colorScheme;
+    final roomy =
+        width >= 1030 && MediaQuery.textScalerOf(context).scale(14) <= 17;
+    final selector = VbSegmented<_DirectoryView>(
+      groupLabel: 'Mostrar',
+      density: VbDensity.touch,
+      value: _view,
+      onChanged: _setView,
+      options: [
+        VbSegmentedOption(
+            value: _DirectoryView.all, label: 'Todas $_activeCount'),
+        VbSegmentedOption(
+            value: _DirectoryView.workshop,
+            label: 'En el taller $_workshopCount'),
+      ],
+    );
+    final types = {
+      for (final row in _rows)
+        if (row.bike.bikeType case final type?) type
+    };
+    final filters = Row(children: [
+      Expanded(
+          child: _FilterMenu<BikeType>(
+        title: 'Tipo',
+        value: _type,
+        options: {
+          for (final type in BikeType.values)
+            if (types.contains(type)) type: type.displayName
+        },
+        onSelect: (value) => setState(() => _type = value),
+      )),
+      const SizedBox(width: 8),
+      Expanded(
+          child: _FilterMenu<BikeWorkshopStage>(
+        title: 'Etapa',
+        value: _stage,
+        options: {
+          for (final stage in BikeWorkshopStage.values) stage: stage.label
+        },
+        onSelect: _setStage,
+      )),
+      if (filtering)
+        IconButton(
+            tooltip: 'Limpiar filtros',
+            onPressed: _clearFilters,
+            style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+            icon: const Icon(Icons.filter_alt_off_outlined)),
+    ]);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 22, 28, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
+        padding: EdgeInsets.only(top: compact ? 10 : 18, bottom: 14),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (!compact) ...[
+            Row(children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                     Semantics(
-                      header: true,
-                      child: Text('Bicicletas',
-                          style: BikeModuleText.title(context)),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      summary,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              for (final stage in BikeWorkshopStage.values) ...[
-                const SizedBox(width: 10),
-                _StageCounter(
-                  stage: stage,
-                  rows: [
-                    for (final group in groups)
-                      if (group.stage == stage) ...group.rows,
-                  ],
-                  today: _today,
-                  selected: _view == _DirectoryView.workshop,
-                  onTap: () => setState(() {
-                    _view = _DirectoryView.workshop;
-                    _visibleCount = _pageSize;
-                  }),
-                ),
-              ],
-              const SizedBox(width: 10),
+                        header: true,
+                        child: const Text('Bicicletas registradas',
+                            style: TextStyle(
+                                fontFamily: 'Manrope',
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.8))),
+                    Text(summary,
+                        style: TextStyle(
+                            color: scheme.onSurfaceVariant, fontSize: 14)),
+                  ])),
+              if (roomy)
+                for (final stage in BikeWorkshopStage.values) ...[
+                  const SizedBox(width: 10),
+                  _StageCounter(
+                      stage: stage,
+                      rows: _rows.where((e) => e.stage == stage).toList(),
+                      today: _today,
+                      selected: _stage == stage,
+                      onTap: () => _setStage(_stage == stage ? null : stage)),
+                ],
               IconButton(
-                tooltip: 'Actualizar',
-                onPressed: () => _load(forceRefresh: true),
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
+                  tooltip: 'Actualizar',
+                  icon: const Icon(Icons.refresh),
+                  onPressed: () => _load(forceRefresh: true),
+                  style:
+                      IconButton.styleFrom(minimumSize: const Size.square(48))),
+            ]),
+            const SizedBox(height: 16),
+          ],
+          if (roomy && !compact)
+            Row(children: [
               Expanded(child: _buildSearchField(context)),
               const SizedBox(width: 12),
-              // VbSegmented reparte el ancho entre sus segmentos.
-              SizedBox(width: 340, child: _buildViewSelector()),
+              SizedBox(width: 340, child: filters),
+              const SizedBox(width: 12),
+              SizedBox(width: 302, child: selector)
+            ])
+          else ...[
+            if (!compact) ...[
+              _buildSearchField(context),
+              const SizedBox(height: 10)
             ],
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            _buildErrorBanner(context),
+            if (width >= 680)
+              Row(children: [
+                Expanded(child: selector),
+                const SizedBox(width: 12),
+                Expanded(child: filters)
+              ])
+            else ...[selector, const SizedBox(height: 8), filters],
           ],
-          const SizedBox(height: 16),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) =>
-                  _buildWideList(context, width: constraints.maxWidth),
-            ),
-          ),
-        ],
-      ),
-    );
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            _buildErrorBanner(context)
+          ],
+        ]));
   }
 
   Widget _buildSearchField(BuildContext context) {
     final theme = Theme.of(context);
     return TextField(
+      key: _searchKey,
       controller: _searchController,
       onChanged: _setQuery,
       textInputAction: TextInputAction.search,
       style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
-        isDense: true,
+        constraints: const BoxConstraints(minHeight: 48),
         prefixIcon: const Icon(Icons.search, size: 20),
         hintText: 'Marca, modelo, dueño, color o N° de serie',
         filled: true,
@@ -325,30 +412,6 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
                 icon: const Icon(Icons.close, size: 18),
               ),
       ),
-    );
-  }
-
-  Widget _buildViewSelector() {
-    return VbSegmented<_DirectoryView>(
-      groupLabel: 'Mostrar',
-      density: ResponsiveViewport.usesCompactShell(context)
-          ? null
-          : VbDensity.comfortable,
-      value: _view,
-      onChanged: (view) => setState(() {
-        _view = view;
-        _visibleCount = _pageSize;
-      }),
-      options: [
-        VbSegmentedOption(
-          value: _DirectoryView.all,
-          label: 'Todas $_activeCount',
-        ),
-        VbSegmentedOption(
-          value: _DirectoryView.workshop,
-          label: 'En el taller $_workshopCount',
-        ),
-      ],
     );
   }
 
@@ -370,9 +433,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _rows.isEmpty
-                    ? _error!
-                    : '${_error!} Lo que ves puede estar desactualizado.',
+                _rows.isEmpty ? _error! : 'Actualización pendiente',
                 style: TextStyle(color: roles.warning.onContainer),
               ),
             ),
@@ -387,262 +448,210 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       ),
     );
   }
+}
 
-  // ── Escritorio ─────────────────────────────────────────────────────────
+class _FilterMenu<T extends Object> extends StatelessWidget {
+  const _FilterMenu(
+      {required this.title,
+      required this.options,
+      required this.value,
+      required this.onSelect});
+  final String title;
+  final T? value;
+  final Map<T, String> options;
+  final ValueChanged<T?> onSelect;
 
-  Widget _buildWideList(BuildContext context, {required double width}) {
-    final theme = Theme.of(context);
-    if (_isLoading && _rows.isEmpty) {
-      return const Center(child: BrandedLoading());
-    }
-    _WideRow rowFor(BikeDirectoryEntry row, {required bool workshopView}) =>
-        _WideRow(
-          row: row,
-          workshopView: workshopView,
-          today: _today,
-          onOpen: () => _openBike(row.bike),
-          onOpenOwner: row.owner == null ? null : () => _openOwner(row.owner!),
-        );
-    final children = <Widget>[];
-    if (_query.isNotEmpty) {
-      final base = _view == _DirectoryView.workshop
-          ? _rows.where((row) => row.inWorkshop)
-          : _rows;
-      final found = _searchResults(base);
-      if (found.isEmpty) return _buildNoMatches(context);
-      children.addAll(found.take(80).map((row) =>
-          rowFor(row, workshopView: _view == _DirectoryView.workshop)));
-    } else if (_view == _DirectoryView.workshop) {
-      final groups = groupInWorkshop(_rows);
-      if (groups.isEmpty) {
-        return _buildEmpty(context, 'No hay bicis en el taller ahora.');
-      }
-      // Con ancho, cada etapa es una columna: el taller se ve de un vistazo.
-      if (width >= 1000) {
-        return _WorkshopBoard(
-          groups: groups,
-          today: _today,
-          onOpen: _openBike,
-        );
-      }
-      for (final group in groups) {
-        children.add(_GroupHeader(
-          title: group.stage.label,
-          count: group.rows.length,
-          hint: group.stage.hint,
-        ));
-        children
-            .addAll(group.rows.map((row) => rowFor(row, workshopView: true)));
-      }
-    } else {
-      final all = sortByRecentVisit(_rows.where((row) => row.bike.isActive));
-      if (all.isEmpty) {
-        return _buildEmpty(context, 'Todavía no hay bicicletas registradas.');
-      }
-      children.addAll(all
-          .take(_visibleCount)
-          .map((row) => rowFor(row, workshopView: false)));
-      children.add(
-          _buildMoreFooter(context, shown: _visibleCount, total: all.length));
-    }
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
-        child: Column(
-          children: [
-            _WideHeaderRow(workshopView: _view == _DirectoryView.workshop),
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final active = value != null;
+    return Material(
+      color: active ? colors.secondaryContainer : colors.surface,
+      shape: RoundedRectangleBorder(
+          side: BorderSide(
+              color: active ? colors.primary : colors.outlineVariant),
+          borderRadius: BorderRadius.circular(12)),
+      clipBehavior: Clip.antiAlias,
+      child: PopupMenuButton<int>(
+        key: ValueKey('bike-filter-$title'),
+        tooltip: 'Filtrar por ${title.toLowerCase()}',
+        position: PopupMenuPosition.under,
+        onSelected: (i) =>
+            onSelect(i == 0 ? null : options.keys.elementAt(i - 1)),
+        itemBuilder: (_) => [
+          CheckedPopupMenuItem(
+              value: 0,
+              checked: !active,
+              height: 48,
+              child: Text(
+                  title == 'Tipo' ? 'Todos los tipos' : 'Todas las etapas')),
+          for (final (i, entry) in options.entries.indexed)
+            CheckedPopupMenuItem(
+                value: i + 1,
+                checked: value == entry.key,
+                height: 48,
+                child: Text(entry.value)),
+        ],
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: children,
-              ),
-            ),
-          ],
+                child: Text(options[value] ?? title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: active
+                            ? colors.onSecondaryContainer
+                            : colors.onSurface))),
+            Icon(Icons.expand_more,
+                size: 20,
+                color: active
+                    ? colors.onSecondaryContainer
+                    : colors.onSurfaceVariant),
+          ]),
         ),
       ),
     );
   }
+}
 
-  Widget _buildMoreFooter(
-    BuildContext context, {
-    required int shown,
-    required int total,
-  }) {
-    final theme = Theme.of(context);
-    final visible = shown < total ? shown : total;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        border: Border(
-            top: BorderSide(color: VinabikeThemeRoles.of(context).hairline)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '$visible de $total · las más recientes primero',
-              style: TextStyle(
-                  fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ),
-          if (shown < total)
-            VbButton(
-              label: 'Ver más',
-              variant: VbButtonVariant.secondary,
-              onPressed: () => setState(() => _visibleCount += _pageSize),
-            ),
-        ],
-      ),
-    );
-  }
+/// The same rows and actions at all widths. Build only the visible cards.
+class BikeDirectoryResults extends StatelessWidget {
+  const BikeDirectoryResults(
+      {super.key,
+      required this.rows,
+      required this.today,
+      required this.workshop,
+      required this.table,
+      required this.board,
+      required this.showGroups,
+      required this.filtering,
+      required this.loading,
+      required this.onOpen,
+      required this.onOwner,
+      required this.onClear,
+      required this.onRefresh,
+      this.scrollHeader,
+      required this.selection});
+  final List<BikeDirectoryEntry> rows;
+  final DateTime today;
+  final bool workshop, table, board, showGroups, filtering, loading;
+  final void Function(Bike) onOpen;
+  final void Function(Customer) onOwner;
+  final VoidCallback onClear;
+  final Future<void> Function() onRefresh;
+  final Widget? scrollHeader;
+  final Object selection;
 
-  Widget _buildNoMatches(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Ninguna bici coincide con «$_query».',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 16, color: theme.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 12),
-          VbButton(
-            label: 'Limpiar búsqueda',
-            variant: VbButtonVariant.secondary,
-            onPressed: _clearQuery,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmpty(BuildContext context, String message) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style:
-            TextStyle(fontSize: 16, color: theme.colorScheme.onSurfaceVariant),
-      ),
-    );
-  }
-
-  // ── Teléfono ───────────────────────────────────────────────────────────
-
-  Widget _buildCompact(BuildContext context) {
-    if (_isLoading && _rows.isEmpty) {
-      return const Center(child: BrandedLoading());
+  @override
+  Widget build(BuildContext context) {
+    if (board && scrollHeader == null) {
+      return _WorkshopBoard(
+          groups: groupInWorkshop(rows), today: today, onOpen: onOpen);
     }
-    final sections = <Widget>[];
-    if (_query.isNotEmpty) {
-      final base = _view == _DirectoryView.workshop
-          ? _rows.where((row) => row.inWorkshop)
-          : _rows;
-      final found = _searchResults(base);
-      if (found.isEmpty) {
-        sections.add(Padding(
-          padding: const EdgeInsets.only(top: 40),
-          child: _buildNoMatches(context),
-        ));
-      } else {
-        sections.add(_CompactCard(
-          rows: found.take(60).toList(),
-          workshopView: _view == _DirectoryView.workshop,
-          today: _today,
-          onOpen: _openBike,
-        ));
-      }
-    } else if (_view == _DirectoryView.workshop) {
-      final groups = groupInWorkshop(_rows);
-      if (groups.isEmpty) {
-        sections.add(Padding(
-          padding: const EdgeInsets.only(top: 40),
-          child: _buildEmpty(context, 'No hay bicis en el taller ahora.'),
-        ));
-      }
-      for (final group in groups) {
-        sections.add(Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-          child: Semantics(
-            header: true,
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                  text: group.stage.label,
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-                TextSpan(
-                  text: '  ${group.rows.length}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ));
-        sections.add(_CompactCard(
-          rows: group.rows,
-          workshopView: true,
-          today: _today,
-          onOpen: _openBike,
-        ));
-        sections.add(const SizedBox(height: 12));
-      }
-    } else {
-      final all = sortByRecentVisit(_rows.where((row) => row.bike.isActive));
-      if (all.isEmpty) {
-        sections.add(Padding(
-          padding: const EdgeInsets.only(top: 40),
-          child: _buildEmpty(context, 'Todavía no hay bicicletas registradas.'),
-        ));
-      } else {
-        sections.add(_CompactCard(
-          rows: all.take(_visibleCount).toList(),
-          workshopView: false,
-          today: _today,
-          onOpen: _openBike,
-          footer: _visibleCount < all.length
-              ? Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: VbButton(
-                    label: 'Ver más',
-                    variant: VbButtonVariant.secondary,
-                    expand: true,
-                    onPressed: () => setState(() => _visibleCount += _pageSize),
-                  ),
-                )
-              : null,
-        ));
+    final counts = <BikeWorkshopStage, int>{};
+    if (showGroups) {
+      for (final row in rows) {
+        if (row.stage case final stage?) {
+          counts[stage] = (counts[stage] ?? 0) + 1;
+        }
       }
     }
-
     return RefreshIndicator(
-      onRefresh: () => _load(forceRefresh: true),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        children: [
-          _buildViewSelector(),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            _buildErrorBanner(context),
+      onRefresh: onRefresh,
+      child: CustomScrollView(
+        key: ValueKey(selection),
+        physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          if (scrollHeader != null) SliverToBoxAdapter(child: scrollHeader),
+          if (loading)
+            const SliverFillRemaining(
+                hasScrollBody: false, child: Center(child: BrandedLoading()))
+          else if (rows.isEmpty)
+            SliverFillRemaining(
+                hasScrollBody: false,
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.pedal_bike,
+                          size: 40,
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
+                      const SizedBox(height: 12),
+                      Text(
+                          filtering
+                              ? 'Sin coincidencias'
+                              : workshop
+                                  ? 'Taller vacío'
+                                  : 'Sin bicicletas',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      if (filtering) ...[
+                        const SizedBox(height: 12),
+                        VbButton(
+                            label: 'Limpiar filtros',
+                            onPressed: onClear,
+                            density: VbDensity.touch)
+                      ],
+                    ]))
+          else ...[
+            if (table)
+              SliverToBoxAdapter(child: _WideHeaderRow(workshopView: workshop)),
+            SliverList.builder(
+                itemCount: rows.length,
+                itemBuilder: (context, index) {
+                  final row = rows[index];
+                  final stage = row.stage;
+                  final group = showGroups &&
+                      stage != null &&
+                      (index == 0 || rows[index - 1].stage != stage);
+                  return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (group)
+                            Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
+                                child: Semantics(
+                                    header: true,
+                                    child: Text(
+                                        '${stage.label}  ·  ${counts[stage]}',
+                                        style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800)))),
+                          Material(
+                            key: ValueKey('bike-row-${row.bike.id}'),
+                            color: Theme.of(context).colorScheme.surface,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: BorderSide(
+                                    color: VinabikeThemeRoles.of(context)
+                                        .hairline)),
+                            clipBehavior: Clip.antiAlias,
+                            child: table
+                                ? _WideRow(
+                                    row: row,
+                                    workshopView: workshop,
+                                    today: today,
+                                    onOpen: () => onOpen(row.bike),
+                                    onOpenOwner: row.owner == null
+                                        ? null
+                                        : () => onOwner(row.owner!))
+                                : _CompactRow(
+                                    row: row,
+                                    workshopView: workshop,
+                                    today: today,
+                                    onOpen: () => onOpen(row.bike)),
+                          )
+                        ],
+                      ));
+                }),
           ],
-          const SizedBox(height: 12),
-          ...sections,
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
     );
@@ -701,93 +710,20 @@ class _WideGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        SizedBox(width: 96, child: tile),
+        SizedBox(width: 154, child: tile),
         const SizedBox(width: 20),
-        Expanded(flex: 20, child: bike),
+        Expanded(flex: 23, child: bike),
         const SizedBox(width: 20),
-        Expanded(flex: 15, child: owner),
+        Expanded(flex: 19, child: owner),
         const SizedBox(width: 20),
-        Expanded(flex: 30, child: job),
+        Expanded(flex: 24, child: job),
         const SizedBox(width: 20),
-        SizedBox(width: 128, child: when),
+        SizedBox(width: 106, child: when),
         const SizedBox(width: 16),
         SizedBox(width: 84, child: last),
         const SizedBox(width: 12),
         SizedBox(width: 20, child: trailing),
       ],
-    );
-  }
-}
-
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader({
-    required this.title,
-    required this.count,
-    required this.hint,
-  });
-
-  final String title;
-  final int count;
-  final String hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        border: Border(top: BorderSide(color: roles.hairline)),
-      ),
-      child: Semantics(
-        header: true,
-        child: Text.rich(
-          TextSpan(children: [
-            TextSpan(
-              text: title,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-            ),
-            TextSpan(
-              text: '  $count',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            TextSpan(
-              text: '   $hint',
-              style: TextStyle(fontSize: 13, color: roles.faintForeground),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// El dibujo de la bici en su recuadro.
-class _BikeTile extends StatelessWidget {
-  const _BikeTile(
-      {required this.bike, required this.width, required this.height});
-
-  final Bike bike;
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      padding: EdgeInsets.symmetric(horizontal: width * 0.07),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      alignment: Alignment.center,
-      child: BikeSilhouette(bikeType: bike.bikeType, colorText: bike.color),
     );
   }
 }
@@ -798,7 +734,7 @@ String _bikeSubtitle(Bike bike) {
     if (wheelSizeLabel(bike.wheelSize) case final wheel?) wheel,
     if (!bike.isActive) 'Archivada',
   ];
-  if (parts.isEmpty && bike.bikeType != null) {
+  if (bike.bikeType != null) {
     parts.add(bike.bikeType!.displayName);
   }
   return parts.join(' · ');
@@ -807,36 +743,37 @@ String _bikeSubtitle(Bike bike) {
 String _capitalize(String value) =>
     value.isEmpty ? value : value[0].toUpperCase() + value.substring(1);
 
-Widget _bikeName(BuildContext context, Bike bike, {double size = 15}) {
-  final theme = Theme.of(context);
+Widget _bikeName(BuildContext context, Bike bike, {double size = 17}) {
   final brand = bike.brand?.trim() ?? '';
   final model = bike.model?.trim() ?? '';
-  if (brand.isEmpty && model.isEmpty) {
-    return Text('Bicicleta sin nombre',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: size, fontWeight: FontWeight.w600));
-  }
-  return Text.rich(
-    TextSpan(children: [
-      if (brand.isNotEmpty)
-        TextSpan(
-          text: model.isEmpty ? brand : '$brand ',
-          style: TextStyle(
-            fontWeight: model.isEmpty ? FontWeight.w600 : FontWeight.w500,
-            color: model.isEmpty
-                ? theme.colorScheme.onSurface
-                : theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      if (model.isNotEmpty)
-        TextSpan(
-            text: model, style: const TextStyle(fontWeight: FontWeight.w600)),
-    ]),
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    style: TextStyle(fontSize: size, color: theme.colorScheme.onSurface),
-  );
+  return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (brand.isNotEmpty && model.isNotEmpty)
+          Text(brand.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 11,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w800)),
+        Text(
+            model.isNotEmpty
+                ? model
+                : brand.isNotEmpty
+                    ? brand
+                    : 'Sin modelo',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontFamily: 'Manrope',
+                fontWeight: FontWeight.w800,
+                fontSize: size,
+                height: 1.2,
+                letterSpacing: -.35)),
+      ]);
 }
 
 bool _isClosed(MechanicJob job) =>
@@ -956,16 +893,13 @@ class _WideRow extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 78),
           padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: roles.hairline)),
-          ),
           child: _WideGrid(
-            tile: _BikeTile(bike: row.bike, width: 96, height: 60),
+            tile: SizedBox(height: 118, child: BikePortrait(bike: row.bike)),
             bike: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _bikeName(context, row.bike, size: 16),
+                _bikeName(context, row.bike, size: 19),
                 if (_bikeSubtitle(row.bike) case final sub when sub.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
@@ -1076,9 +1010,14 @@ class _StageCounter extends StatelessWidget {
       label: '${stage.label}: ${rows.length}'
           '${lateCount > 0 ? ', $lateCount con $_longWaitDays días o más' : ''}',
       excludeSemantics: true,
+      selected: selected,
       onTap: onTap,
       child: Material(
-        color: theme.colorScheme.surface,
+        color: switch (stage) {
+          BikeWorkshopStage.toStart => roles.warning.container,
+          BikeWorkshopStage.inProgress => roles.info.container,
+          BikeWorkshopStage.readyForPickup => roles.success.container,
+        },
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
@@ -1098,7 +1037,16 @@ class _StageCounter extends StatelessWidget {
               children: [
                 Text(
                   '${rows.length}',
-                  style: BikeModuleText.figure(context, size: 30),
+                  style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: switch (stage) {
+                        BikeWorkshopStage.toStart => roles.warning.onContainer,
+                        BikeWorkshopStage.inProgress => roles.info.onContainer,
+                        BikeWorkshopStage.readyForPickup =>
+                          roles.success.onContainer,
+                      }),
                 ),
                 const SizedBox(width: 12),
                 Column(
@@ -1189,18 +1137,6 @@ class _WorkshopBoard extends StatelessWidget {
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                stage.hint,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.end,
-                                style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: roles.faintForeground),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -1209,7 +1145,7 @@ class _WorkshopBoard extends StatelessWidget {
                       child: rows.isEmpty
                           ? Padding(
                               padding: const EdgeInsets.all(16),
-                              child: Text('Ninguna por ahora.',
+                              child: Text('Sin bicicletas',
                                   style: TextStyle(
                                       fontSize: 14,
                                       color: roles.faintForeground)),
@@ -1275,7 +1211,10 @@ class _BoardCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _BikeTile(bike: row.bike, width: 84, height: 54),
+                  SizedBox(
+                      width: 124,
+                      height: 100,
+                      child: BikePortrait(bike: row.bike)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -1370,7 +1309,7 @@ class _OwnerLink extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
           child: Text(
             name.trim().isEmpty ? 'Cliente sin nombre' : name.trim(),
             maxLines: 1,
@@ -1383,158 +1322,97 @@ class _OwnerLink extends StatelessWidget {
   }
 }
 
-class _CompactCard extends StatelessWidget {
-  const _CompactCard({
-    required this.rows,
-    required this.workshopView,
-    required this.today,
-    required this.onOpen,
-    this.footer,
-  });
-
-  final List<BikeDirectoryEntry> rows;
-  final bool workshopView;
-  final DateTime today;
-  final void Function(Bike bike) onOpen;
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(13),
-        child: Column(
-          children: [
-            for (var index = 0; index < rows.length; index++)
-              _CompactRow(
-                row: rows[index],
-                workshopView: workshopView,
-                today: today,
-                divider: index > 0,
-                onOpen: () => onOpen(rows[index].bike),
-                hairline: roles.hairline,
-              ),
-            if (footer != null)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: roles.hairline)),
-                ),
-                child: footer,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _CompactRow extends StatelessWidget {
-  const _CompactRow({
-    required this.row,
-    required this.workshopView,
-    required this.today,
-    required this.divider,
-    required this.onOpen,
-    required this.hairline,
-  });
-
+  const _CompactRow(
+      {required this.row,
+      required this.workshopView,
+      required this.today,
+      required this.onOpen});
   final BikeDirectoryEntry row;
   final bool workshopView;
   final DateTime today;
-  final bool divider;
   final VoidCallback onOpen;
-  final Color hairline;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final job = workshopView ? row.workshopJob : row.latestJob;
     final days = row.waitingDays(today);
     final late = workshopView && (days ?? 0) >= _longWaitDays;
-    final String detail;
-    if (workshopView && days != null) {
-      detail = _waitLabel(days);
-    } else if (row.lastVisitAt case final last?) {
-      detail = _shortDate(last, today);
-    } else {
-      detail = 'Sin visitas';
-    }
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    final last = row.lastVisitAt;
+    final detail = workshopView && days != null
+        ? _waitLabel(days)
+        : last == null
+            ? 'Sin visitas'
+            : _shortDate(last, today);
+    final muted = TextStyle(
+        fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return InkWell(
         onTap: onOpen,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 68),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: BoxDecoration(
-            border: divider ? Border(top: BorderSide(color: hairline)) : null,
-          ),
-          child: Row(
-            children: [
-              _BikeTile(bike: row.bike, width: 56, height: 40),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _bikeName(context, row.bike),
-                    const SizedBox(height: 2),
-                    Text(
-                      row.owner?.name.trim().isNotEmpty == true
-                          ? row.owner!.name.trim()
-                          : 'Sin dueño',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 13,
-                          color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 124),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      detail,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: late ? FontWeight.w700 : FontWeight.w500,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: late
-                            ? roles.warning.accent
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (job != null) ...[
-                      const SizedBox(height: 3),
-                      BikeJobStatusDot(
-                        label: jobStatusLabel(job),
-                        color: jobStatusColor(job),
-                        muted: _isClosed(job),
-                        fontSize: 12.5,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+        child: LayoutBuilder(builder: (context, box) {
+          final tablet = box.maxWidth >= 560;
+          final w = tablet ? 156.0 : (box.maxWidth * .33).clamp(94.0, 132.0);
+          return Padding(
+              padding: EdgeInsets.all(tablet ? 16 : 12),
+              child: Row(children: [
+                SizedBox(
+                    width: w,
+                    height: w * 2 / 3 + 18,
+                    child: BikePortrait(bike: row.bike)),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      _bikeName(context, row.bike, size: tablet ? 20 : 17),
+                      if (_bikeSubtitle(row.bike) case final sub
+                          when sub.isNotEmpty)
+                        Text(sub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: muted),
+                      const SizedBox(height: 6),
+                      Text(row.owner?.name ?? 'Sin dueño',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        if (job != null) ...[
+                          Flexible(
+                              child: BikeJobStatusDot(
+                                  label: jobStatusLabel(job),
+                                  color: jobStatusColor(job),
+                                  muted: _isClosed(job),
+                                  fontSize: 12)),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(detail,
+                            style: late
+                                ? muted.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: roles.warning.accent)
+                                : muted),
+                      ]),
+                    ])),
+                if (tablet) ...[
+                  const SizedBox(width: 16),
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text(job?.jobNumber ?? 'Sin trabajos',
+                            style: BikeModuleText.code(context)),
+                        if (job?.clientRequest?.trim().isNotEmpty == true)
+                          Text(bikeRequestAsSentence(job!.clientRequest!),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: muted),
+                      ])),
+                  Icon(Icons.chevron_right, color: roles.faintForeground),
+                ],
+              ]));
+        }));
   }
 }

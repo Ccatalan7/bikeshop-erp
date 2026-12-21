@@ -310,3 +310,36 @@ String? wheelSizeLabel(String? raw) {
   if (RegExp(r'^\d+(\.\d+)?$').hasMatch(cleaned)) return 'Aro $cleaned';
   return cleaned;
 }
+
+/// One selection for every viewport. Only building widgets is lazy: ranking
+/// and filters see every row, including a serial beyond the old 60/80 cuts.
+List<BikeDirectoryEntry> selectDirectoryRows(
+  List<BikeDirectoryEntry> rows, {
+  String query = '',
+  bool workshop = false,
+  BikeWorkshopStage? stage,
+  BikeType? type,
+}) {
+  final text = query.trim();
+  final candidates = rows.where((row) =>
+      (type == null || row.bike.bikeType == type) &&
+      (stage == null || row.stage == stage) &&
+      (workshop || stage != null
+          ? row.inWorkshop
+          : row.bike.isActive || text.isNotEmpty));
+  if (text.isEmpty) {
+    if (!workshop && stage == null) return sortByRecentVisit(candidates);
+    return [for (final group in groupInWorkshop(candidates)) ...group.rows];
+  }
+  final scores = <BikeDirectoryEntry, int>{
+    for (final row in candidates) row: bikeDirectorySearchScore(row, text),
+  };
+  return scores.keys.where((row) => scores[row]! > 0).toList()
+    ..sort((a, b) {
+      final order = scores[b]!.compareTo(scores[a]!);
+      return order != 0
+          ? order
+          : (b.lastVisitAt ?? DateTime(0))
+              .compareTo(a.lastVisitAt ?? DateTime(0));
+    });
+}

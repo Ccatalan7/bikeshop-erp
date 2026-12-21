@@ -2975,10 +2975,38 @@ class BikeshopService extends ChangeNotifier {
   // BIKE BRAND OPERATIONS
   // ============================================================
 
+  Future<List<Map<String, dynamic>>> _readBikeCatalog(String table,
+      {required bool activeOnly, String? brandId}) async {
+    if (!await _ensureAuthorityScope()) {
+      throw const AuthorityScopeChangedException();
+    }
+    final lease = _cacheScope.capture();
+    if (lease == null) throw const AuthorityScopeChangedException();
+    final rows = <Map<String, dynamic>>[];
+    const page = 500;
+    while (true) {
+      var query = Supabase.instance.client
+          .from(table)
+          .select()
+          .eq('tenant_id', lease.scope.tenantId);
+      if (activeOnly) query = query.eq('is_active', true);
+      if (brandId != null && brandId.isNotEmpty) {
+        query = query.eq('brand_id', brandId);
+      }
+      final batch =
+          await query.order('id').range(rows.length, rows.length + page - 1);
+      if (!_cacheScope.owns(lease)) {
+        throw const AuthorityScopeChangedException();
+      }
+      rows.addAll(batch);
+      if (batch.length < page) return rows;
+    }
+  }
+
   Future<List<BikeBrand>> getBikeBrands({bool activeOnly = true}) async {
     try {
-      final query = activeOnly ? 'is_active=true' : null;
-      final data = await _db.select('bike_brands', where: query);
+      final data =
+          await _readBikeCatalog('bike_brands', activeOnly: activeOnly);
       return data.map((json) => BikeBrand.fromJson(json)).toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     } catch (e) {
@@ -3043,21 +3071,9 @@ class BikeshopService extends ChangeNotifier {
     bool activeOnly = true,
   }) async {
     try {
-      final client = Supabase.instance.client;
-      dynamic query = client.from('bike_models').select();
-
-      if (brandId != null && brandId.isNotEmpty) {
-        query = query.eq('brand_id', brandId);
-      }
-
-      if (activeOnly) {
-        query = query.eq('is_active', true);
-      }
-
-      final data = await query as List;
-      return data
-          .map((json) => BikeModel.fromJson(json as Map<String, dynamic>))
-          .toList()
+      final data = await _readBikeCatalog('bike_models',
+          activeOnly: activeOnly, brandId: brandId);
+      return data.map(BikeModel.fromJson).toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     } catch (e) {
       if (kDebugMode) print('Error fetching bike models: $e');

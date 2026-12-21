@@ -43,6 +43,7 @@ import 'bike_module_style.dart';
 import 'bike_maintenance_reminder_row.dart';
 import 'bike_pending_work_block.dart';
 import 'bike_silhouette.dart';
+import 'bike_portrait.dart';
 import 'bike_system_controller.dart';
 import 'job_visit_card.dart';
 
@@ -1296,6 +1297,16 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         child: const Center(child: CircularProgressIndicator()),
       );
     }
+    return BikeImageScope(
+      tenantId: widget.snapshot.bike.tenantId,
+      modelId: _bikeDraft == null
+          ? widget.snapshot.bike.modelId
+          : _bikeDraft!.model?.id,
+      child: _recordContent(context, theme),
+    );
+  }
+
+  Widget _recordContent(BuildContext context, ThemeData theme) {
     return PopScope(
       // Un regreso del sistema no se lleva la ficha a medio editar.
       canPop: !_dirty,
@@ -1332,10 +1343,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                       history: history,
                     );
                   }
-                  final narrow = constraints.maxWidth < 680;
-                  final gutter = narrow ? 16.0 : 28.0;
-                  final contentWidth =
-                      (constraints.maxWidth - gutter * 2).clamp(0.0, 1180.0);
+                  final gutter = constraints.maxWidth < 680 ? 16.0 : 28.0;
+                  final contentWidth = constraints.maxWidth - gutter * 2;
+                  final narrow = contentWidth < 680;
                   // Algunos anfitriones dan un alto holgado: la ficha igual
                   // ocupa todo el alto, para que su fondo no termine a media
                   // pantalla (se notaba en oscuro).
@@ -1429,7 +1439,6 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   /// izquierda y el historial usa el resto (dueño, 2026-10-02: «no me gustan
   /// esas tablas en desktop que no cubren todo el ancho de la página»).
   static const double _studioMinWidth = 1180;
-  static const double _identityWidth = 380;
 
   Widget _buildTabs(_RecordHistory? history) {
     return VbSubTabs<_RecordTab>(
@@ -1459,10 +1468,14 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final workshopVisit = history?.workshopVisit;
+    // Let the photo grow once there is room for the history and its system
+    // filter together. The rail needs 960 logical pixels after padding.
     const pad = 28.0;
-    final contentWidth = constraints.maxWidth - _identityWidth - pad * 2 - 1;
+    final identityWidth =
+        (constraints.maxWidth - 2 * pad - 1 - 960).clamp(380.0, 560.0);
+    final contentWidth = constraints.maxWidth - identityWidth - pad * 2 - 1;
     final identity = Container(
-      width: _identityWidth,
+      width: identityWidth,
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         border: Border(right: BorderSide(color: roles.hairline)),
@@ -1479,8 +1492,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               const SizedBox(height: 16),
             _bikeDrawing(
               context,
-              width: _identityWidth - 48,
-              height: (_identityWidth - 48) * 0.62,
+              width: identityWidth - 48,
+              height: (identityWidth - 48) * 2 / 3 + 18,
               markers: _tab == _RecordTab.technical
                   ? _specMarkers(_specGroups())
                   : const [],
@@ -1612,7 +1625,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           label: 'Editar',
           icon: Icons.edit_outlined,
           variant: VbButtonVariant.secondary,
-          density: VbDensity.comfortable,
+          density: VbDensity.touch,
           semanticLabel: 'Editar bicicleta',
           expand: expand,
           onPressed: _editBusy ? null : _startBikeEdit,
@@ -1621,7 +1634,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           VbButton(
             label: 'Reactivar',
             icon: Icons.unarchive_outlined,
-            density: VbDensity.comfortable,
+            density: VbDensity.touch,
             semanticLabel: 'Reactivar bicicleta',
             expand: expand,
             busy: _editBusy && !_editing,
@@ -1631,7 +1644,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           VbButton(
             label: 'Nuevo trabajo',
             icon: Icons.add,
-            density: VbDensity.comfortable,
+            density: VbDensity.touch,
             expand: expand,
             onPressed: widget.onNewJob,
           ),
@@ -1650,7 +1663,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       ),
       style: TextButton.styleFrom(
         foregroundColor: theme.colorScheme.primary,
-        minimumSize: const Size(44, 44),
+        minimumSize: const Size(48, 48),
         padding: const EdgeInsets.only(left: 2, right: 10),
       ),
     );
@@ -1665,7 +1678,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           tooltip: 'Editar bicicleta',
           onPressed: _editBusy || _editing ? null : _startBikeEdit,
           icon: const Icon(Icons.edit_outlined, size: 20),
-          style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
         ),
       ],
     );
@@ -1679,67 +1692,18 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     return parts.isEmpty ? 'Bicicleta sin nombre' : parts.join(' ');
   }
 
-  String _drawingLabel(String? colorText) {
-    final bike = widget.snapshot.bike;
-    final type = bike.bikeType?.displayName ?? 'bicicleta';
-    final color = colorText?.trim();
-    return color == null || color.isEmpty
-        ? 'Dibujo de $type'
-        : 'Dibujo de $type, ${color.toLowerCase()}';
-  }
-
   Widget _bikeDrawing(
     BuildContext context, {
     required double width,
     required double height,
     List<BikeSilhouetteMarker> markers = const [],
-  }) {
-    final bike = widget.snapshot.bike;
-    // En edición el dibujo sigue lo que se escribe: el color nuevo, la foto
-    // que se agrega o la que se quita.
-    final draft = _bikeDraft;
-    final colorText =
-        draft != null ? draft.text(BikeIdentityField.color) : bike.color;
-    final photo = draft != null
-        ? draft.photos.firstOrNull
-        : BikeIdentityDraft.photosOf(bike).firstOrNull;
-    final newPhoto =
-        draft != null && photo == null ? draft.newPhotos.firstOrNull : null;
-    final drawing = BikeSilhouette(
-      bikeType: bike.bikeType,
-      colorText: colorText,
-      markers: markers,
-      semanticLabel: _drawingLabel(colorText),
-    );
-    return Container(
-      width: width,
-      height: height,
-      padding: EdgeInsets.symmetric(
-          horizontal: width * 0.06, vertical: height * 0.07),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.center,
-      child: markers.isNotEmpty
-          ? drawing
-          : photo != null
-              ? Image.network(
-                  photo,
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Foto de $_bikeLabel',
-                  errorBuilder: (_, __, ___) => drawing,
-                )
-              : newPhoto != null
-                  ? Image.memory(
-                      newPhoto.bytes,
-                      fit: BoxFit.contain,
-                      semanticLabel: 'Foto nueva de $_bikeLabel',
-                    )
-                  : drawing,
-    );
-  }
+  }) =>
+      SizedBox(
+        width: width,
+        height: height,
+        child: BikePortrait(
+            bike: widget.snapshot.bike, draft: _bikeDraft, markers: markers),
+      );
 
   Widget _buildTitle(BuildContext context, {required bool narrow}) {
     return Column(
@@ -1751,7 +1715,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             _brand.toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: BikeModuleText.eyebrow(context, size: narrow ? 13 : 15),
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                letterSpacing: 1.4,
+                fontWeight: FontWeight.w800,
+                fontSize: 13),
           ),
         Semantics(
           header: true,
@@ -1763,7 +1731,12 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                 : (_brand.isNotEmpty ? _brand : 'Bicicleta sin nombre'),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: BikeModuleText.title(context, size: narrow ? 32 : 44),
+            style: TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: narrow ? 26 : 32,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.8,
+                height: 1.15),
           ),
         ),
         if (_archived)
@@ -1871,7 +1844,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         onTap: open,
         borderRadius: BorderRadius.circular(8),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Align(alignment: Alignment.centerLeft, child: label),
@@ -1942,7 +1915,6 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   }) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
-    final roomy = width >= 900;
     final facts = _facts(history);
     final workshopVisit = history?.workshopVisit;
     final columns = width >= 980 ? facts.length : 4;
@@ -1963,8 +1935,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             children: [
               _bikeDrawing(
                 context,
-                width: roomy ? 236 : 176,
-                height: roomy ? 150 : 112,
+                width: width * .36,
+                height: width * .24 + 18,
               ),
               const SizedBox(width: 28),
               Expanded(child: _buildIdentityEditor(context, draft)),
@@ -1984,8 +1956,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               children: [
                 _bikeDrawing(
                   context,
-                  width: roomy ? 236 : 176,
-                  height: roomy ? 150 : 112,
+                  width: width * .36,
+                  height: width * .24 + 18,
                   markers: _tab == _RecordTab.technical
                       ? _specMarkers(_specGroups())
                       : const [],
@@ -1999,15 +1971,13 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                       _buildTitle(context, narrow: false),
                       const SizedBox(height: 4),
                       _buildOwner(context, narrow: false),
+                      const SizedBox(height: 12),
+                      Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: _recordActionButtons()),
                     ],
                   ),
-                ),
-                const SizedBox(width: 16),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.end,
-                  children: _recordActionButtons(),
                 ),
               ],
             ),
@@ -2074,13 +2044,17 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            _bikeDrawing(context, width: 132, height: 88),
-            const SizedBox(width: 16),
-            Expanded(child: _buildTitle(context, narrow: true)),
-          ],
-        ),
+        if (_tab != _RecordTab.technical) ...[
+          LayoutBuilder(
+              builder: (context, constraints) => _bikeDrawing(
+                    context,
+                    width: constraints.maxWidth,
+                    height:
+                        (constraints.maxWidth * 2 / 3 + 18).clamp(160.0, 310.0),
+                  )),
+          const SizedBox(height: 14),
+        ],
+        _buildTitle(context, narrow: true),
         const SizedBox(height: 16),
         _buildOwner(context, narrow: true),
         const SizedBox(height: 12),
@@ -2148,9 +2122,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final roles = VinabikeThemeRoles.of(context);
     final job = visit.job;
     final days = calendarDaysBetween(job.arrivalDate, _today);
-    final since = days == 0
-        ? 'En el taller desde hoy'
-        : 'En el taller hace ${days == 1 ? '1 día' : '$days días'}';
+    final since =
+        'En el taller · ${days == 0 ? 'Hoy' : days == 1 ? '1 día' : '$days días'}';
     final details = Wrap(
       spacing: 14,
       runSpacing: 6,
@@ -2186,7 +2159,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       label: 'Abrir trabajo',
       icon: Icons.arrow_forward,
       variant: VbButtonVariant.secondary,
-      density: narrow ? null : VbDensity.comfortable,
+      density: VbDensity.touch,
       expand: narrow,
       onPressed: job.id == null ? null : () => _openJob(job.id),
       disabledReason:
@@ -2195,7 +2168,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     return Semantics(
       container: true,
       child: Container(
-        padding: EdgeInsets.fromLTRB(16, 12, 12, narrow ? 12 : 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
         decoration: BoxDecoration(
           color: roles.selectionContainer,
           borderRadius: BorderRadius.circular(12),
@@ -2230,14 +2203,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             Icon(Icons.cloud_off_outlined,
                 size: 32, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(height: 16),
-            Text('No pudimos cargar el historial.',
+            Text('Historial no disponible',
                 style: theme.textTheme.titleMedium,
-                textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            Text('Revisa la conexión y vuelve a intentar.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
                 textAlign: TextAlign.center),
             const SizedBox(height: 16),
             VbButton(
@@ -2273,15 +2240,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         child: Column(
           children: [
             Text(
-              'Esta bici todavía no tiene trabajos.',
+              'Sin trabajos registrados',
               style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Cada trabajo del taller queda aquí, con lo que se le hizo.',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
           ],
@@ -2332,7 +2292,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Ningún trabajo tocó este sistema.',
+              'Sin trabajos en este sistema',
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
@@ -2450,7 +2410,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             onTap: onTap,
             borderRadius: BorderRadius.circular(10),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
+              constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               decoration: BoxDecoration(
                 border: divider && !selected
@@ -2609,7 +2569,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               onTap: onTap,
               customBorder: const StadiumBorder(),
               child: Container(
-                height: 44,
+                height: 48,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 alignment: Alignment.center,
                 child: Text(
@@ -3045,8 +3005,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                 Expanded(
                   child: Text(
                     confirmedAt != null
-                        ? 'Confirmada en el taller el ${bikeFullDate(confirmedAt)}'
-                        : 'Todavía nadie la confirma en el taller.',
+                        ? 'Confirmada · ${bikeFullDate(confirmedAt)}'
+                        : 'Sin confirmar',
                     style: TextStyle(
                         fontSize: 14,
                         color: theme.colorScheme.onSurfaceVariant),
@@ -3088,10 +3048,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: mapCard,
-        ),
+        mapCard,
         const SizedBox(height: 16),
         cards,
       ],
@@ -3128,7 +3085,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                 TextSpan(children: [
                   TextSpan(
                     text: confirmedAt != null
-                        ? 'Confirmada en el taller el ${bikeFullDate(confirmedAt)}'
+                        ? 'Confirmada · ${bikeFullDate(confirmedAt)}'
                         : 'Todavía nadie la confirma en el taller',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
@@ -3146,7 +3103,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               label: 'Editar ficha',
               icon: Icons.edit_outlined,
               variant: VbButtonVariant.secondary,
-              density: VbDensity.comfortable,
+              density: VbDensity.touch,
               busy: _editBusy,
               onPressed: _editBusy ? null : _startSpecEdit,
             ),
@@ -3239,7 +3196,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           children: [
             if (group.facts.isEmpty)
               Text(
-                'Sin datos todavía. El próximo servicio los pregunta.',
+                'Sin datos',
                 style: TextStyle(fontSize: 14, color: roles.faintForeground),
               )
             else
@@ -3860,13 +3817,13 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           placeholder: 'Sin dato',
           allowClear: true,
           clearLabel: 'Sin dato',
-          density: VbDensity.comfortable,
+          density: VbDensity.touch,
           showSearch: options.length > VbShortSelect.maxOptions,
         ),
         if (!touch)
           SizedBox(height: 24, child: caption)
         else if (changed || reviewed || confirmable || suggested != null)
-          SizedBox(height: 44, child: caption)
+          SizedBox(height: 48, child: caption)
         else if (origin != null)
           Padding(padding: const EdgeInsets.only(top: 2), child: caption)
         else
@@ -3960,7 +3917,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             const SizedBox(height: 10),
             if (group.facts.isEmpty)
               Text(
-                group.missingText ?? 'Sin datos todavía.',
+                group.missingText ?? 'Sin datos',
                 style: TextStyle(fontSize: 14, color: roles.faintForeground),
               )
             else ...[
@@ -4149,7 +4106,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         if (!touch)
           SizedBox(height: 24, child: caption)
         else if (caption != null)
-          SizedBox(height: 44, child: caption)
+          SizedBox(height: 48, child: caption)
         else
           const SizedBox(height: 6),
       ],
@@ -4342,7 +4299,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       helperText: _catalogFailed
           ? 'No se pudo leer el catálogo. Vuelve a abrir la edición.'
           : null,
-      density: VbDensity.comfortable,
+      density: VbDensity.touch,
     );
   }
 
@@ -4397,7 +4354,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       emptyLabel: 'Escribe el modelo para agregarlo',
       allowClear: current != null,
       clearLabel: 'Sin modelo',
-      density: VbDensity.comfortable,
+      density: VbDensity.touch,
     );
   }
 
@@ -4540,7 +4497,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                   label: const Text('Archivar bici'),
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurfaceVariant,
-                    minimumSize: const Size(44, 44),
+                    minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     textStyle: const TextStyle(
                       fontSize: 14,
@@ -4629,7 +4586,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           label: 'Agregar foto',
           icon: Icons.add_a_photo_outlined,
           variant: VbButtonVariant.secondary,
-          density: VbDensity.comfortable,
+          density: VbDensity.touch,
           onPressed: _editBusy ? null : _pickBikePhoto,
         ),
       ],
@@ -4777,7 +4734,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             label: sections.isEmpty ? 'Agregar notas' : 'Editar notas',
             icon: Icons.edit_outlined,
             variant: VbButtonVariant.secondary,
-            density: VbDensity.comfortable,
+            density: VbDensity.touch,
             onPressed: _editBusy ? null : () => _startBikeEdit(notes: true),
           )
         : null;

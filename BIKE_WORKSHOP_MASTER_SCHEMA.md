@@ -2161,6 +2161,20 @@ Canonical command/read contract:
   stale rejection re-reads the aggregate and re-applies the mechanic's
   changes for review. Section 6, «Dirección y cockpit», has its seven keys
   since 20261002170000 (see «Cambios de partes — dirección y cockpit»).
+- **Model image, 2026-12-21.** Marcas y modelos owns the image for a
+  catalog model and a specific paint variant. In the public `bike-images`
+  bucket only catalog pictures belong under
+  `<tenant>/models/<model_id>/<color_key>/<version>.webp` (or JPG/PNG).
+  A new version supersedes earlier objects without deleting them. Migration
+  `20261221225531` exposes the latest object per variant through the
+  read-only, security-invoker view `bike_model_reference_images` using
+  the caller's access to the catalog and Storage. No bicycle row changes.
+  `BikeModelImages` uses the tenant and model ID, or an exact, unambiguous
+  brand and model for legacy rows without an ID. Color keys preserve order
+  and finish. Missing color uses `sin-color` only. The directory and record
+  share `BikePortrait` and prefer the bike's own photo. A model image carries
+  «Imagen referencial». Unknown variants use a local profile by family.
+  Neither source supplies components, measurements or confirmation.
 - **Third editor: the bike itself, in place (2026-10-02).** «Editar» on the
   bike page no longer opens the floating bike form: brand, model, year,
   colour, serial and photos are edited in the identity column (the header on

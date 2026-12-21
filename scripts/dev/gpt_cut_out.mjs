@@ -258,6 +258,50 @@ async function post(form, timeoutMs) {
   return { status: res.status, body: await res.json() };
 }
 
+/** Catalog data only. Never pass a customer, serial number or workshop notes. */
+export function bikeReferencePrompt({ brand, model, kind, color }) {
+  if (![brand, model, kind].every(value => typeof value === 'string' && value.trim())) {
+    throw new Error('Missing brand, model or bike type');
+  }
+  const paint = color?.trim()
+    ? `Frame paint in Chilean Spanish: ${color.trim()}.`
+    : 'No color registered. Monochrome grayscale studio photograph, no color.';
+  return [
+    `A single photorealistic catalog product photograph of a ${brand.toUpperCase()} ${model.toUpperCase()}, ${kind}, Chile market.`,
+    'Capture its characteristic frame silhouette, brand wordmark and period styling faithfully.',
+    paint,
+    'Exact perpendicular lateral drive-side view, chainring and chain visible, front wheel at right.',
+    'Both wheels perfectly round, fully visible, on the same baseline, fill 90 percent of image width, equal white margins.',
+    'Center the complete bike vertically and horizontally in a landscape 3:2 frame.',
+    'Crisp studio softbox lighting, just a tiny soft contact shadow on seamless neutral white.',
+    'No perspective, rider, scenery, stand, callout, labels, overlays or captions.',
+    'No invented model year, specifications or component markings.',
+  ].join(' ');
+}
+
+/** Run once per missing catalog variant, outside the ERP. Review before upload. */
+export async function generateBikeReference(prompt, silhouette = false) {
+  const response = await fetch('https://api.openai.com/v1/images/generations', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${keychainKey()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: MODEL, size: '1536x1024', quality: 'medium', prompt,
+      background: silhouette ? 'transparent' : 'opaque',
+      output_format: silhouette ? 'png' : 'jpeg',
+    }),
+    signal: AbortSignal.timeout(240_000),
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(`API ${response.status}: ${body.error?.message}`);
+  const usage = body.usage ?? {};
+  return { image: Buffer.from(body.data[0].b64_json, 'base64'), usage, model: MODEL,
+    estimatedUSD: body.usage ? imageCost(usage) : null };
+}
+
+function imageCost(u) {
+  return ((u.output_tokens ?? 0) * 30 + (u.input_tokens_details?.image_tokens ?? 0) * 10 + (u.input_tokens_details?.text_tokens ?? 0) * 5) / 1e6;
+}
+
 async function main(argv) {
   if (argv[0] === '--check') {
     const form = new FormData();
@@ -305,7 +349,7 @@ async function main(argv) {
     const restore = redrawn ? 'redrawn pixels kept (--redrawn)' : describeRestore(restorePhoto(img, readPng(framed), img.box.slice(0, 2)));
     writePng(out, img);
     const u = body.usage ?? {};
-    const cost = ((u.output_tokens ?? 0) * 30 + (u.input_tokens_details?.image_tokens ?? 0) * 10 + (u.input_tokens_details?.text_tokens ?? 0) * 5) / 1e6;
+    const cost = imageCost(u);
     console.log(`${out}: ${img.w}x${img.h} (box ${img.box.join(' ')} of the API image), ${((Date.now() - started) / 1000).toFixed(0)} s, about US$${cost.toFixed(3)}; ${restore}`);
   } finally {
     fs.rmSync(dir, { recursive: true });

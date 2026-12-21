@@ -6,6 +6,9 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../models/bikeshop_models.dart';
 import '../services/bikeshop_service.dart';
+import '../widgets/bike_model_image_editor.dart';
+import '../../../shared/widgets/vb_button.dart';
+import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 
 class BikeBrandsPage extends StatefulWidget {
   const BikeBrandsPage({super.key});
@@ -22,9 +25,7 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _loadBrands();
-    });
+    _catalog = _readCatalog();
   }
 
   @override
@@ -33,10 +34,16 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
     super.dispose();
   }
 
-  Future<void> _loadBrands() async {
+  late Future<(List<BikeBrand>, List<BikeModel>)> _catalog;
+  Future<(List<BikeBrand>, List<BikeModel>)> _readCatalog() {
     final service = context.read<BikeshopService>();
-    await service.getBikeBrands(activeOnly: !_showInactive);
+    return (
+      service.getBikeBrands(activeOnly: false),
+      service.getBikeModels(activeOnly: false)
+    ).wait;
   }
+
+  void _loadBrands() => setState(() => _catalog = _readCatalog());
 
   void _showBrandDialog({BikeBrand? brand}) async {
     final result = await showDialog<BikeBrand>(
@@ -50,11 +57,11 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
           content: Text(brand == null
               ? 'Marca creada exitosamente'
               : 'Marca actualizada exitosamente'),
-          backgroundColor: Colors.green,
+          backgroundColor: Theme.of(context).colorScheme.inverseSurface,
         ),
       );
-      _loadBrands();
     }
+    if (mounted) _loadBrands();
   }
 
   void _showModelDialog(String brandId, {BikeModel? model}) async {
@@ -69,292 +76,225 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
           content: Text(model == null
               ? 'Modelo creado exitosamente'
               : 'Modelo actualizado exitosamente'),
-          backgroundColor: Colors.green,
+          backgroundColor: Theme.of(context).colorScheme.inverseSurface,
         ),
       );
-      _loadBrands();
     }
+    if (mounted) _loadBrands();
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return MainLayout(
-      title: 'Marcas y Modelos de Bicicletas',
-      child: Column(
-        children: [
-          // Action bar
-          Container(
+      title: 'Marcas y modelos',
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).dividerColor,
-                  width: 1,
+            child: LayoutBuilder(builder: (context, box) {
+              final search = TextField(
+                controller: _searchController,
+                key: const ValueKey('bike-model-search'),
+                decoration: InputDecoration(
+                  hintText: 'Buscar marca o modelo',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: colors.surface,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Buscar marcas o modelos...',
-                      prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                FilterChip(
-                  label: const Text('Mostrar inactivos'),
-                  selected: _showInactive,
-                  onSelected: (value) {
-                    setState(() => _showInactive = value);
-                    _loadBrands();
-                  },
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: const Text('Nueva Marca'),
-                  onPressed: () => _showBrandDialog(),
-                ),
-              ],
-            ),
-          ),
-          // Content
-          Expanded(
-            child: FutureBuilder<List<BikeBrand>>(
-              future: context
-                  .read<BikeshopService>()
-                  .getBikeBrands(activeOnly: !_showInactive),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: BrandedLoading());
-                }
-
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error_outline,
-                            size: 64, color: Colors.red),
-                        const SizedBox(height: 16),
-                        Text('Error: ${snapshot.error}'),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _loadBrands,
-                          child: const Text('Reintentar'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                final brands = snapshot.data ?? [];
-                final search = RowSearch(_searchController.text);
-                final filteredBrands = brands
-                    .where((brand) => search.matches([brand.name]))
-                    .toList();
-
-                if (filteredBrands.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.branding_watermark,
-                            size: 64, color: Colors.grey[400]),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No hay marcas registradas',
-                          style: TextStyle(color: Colors.grey[600]),
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          onPressed: () => _showBrandDialog(),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Crear Primera Marca'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filteredBrands.length,
-                  itemBuilder: (context, index) {
-                    final brand = filteredBrands[index];
-                    final isExpanded = _expandedBrandId == brand.id;
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: brand.isActive
-                                  ? Colors.blue.withValues(alpha: 0.2)
-                                  : Colors.grey.withValues(alpha: 0.2),
-                              child: Icon(
-                                Icons.pedal_bike,
-                                color:
-                                    brand.isActive ? Colors.blue : Colors.grey,
-                              ),
+                onChanged: (_) => setState(() => _expandedBrandId = null),
+              );
+              final controls = Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilterChip(
+                        label: const Text('Inactivos'),
+                        selected: _showInactive,
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        onSelected: (value) =>
+                            setState(() => _showInactive = value)),
+                    VbButton(
+                        icon: Icons.add,
+                        label: 'Nueva marca',
+                        density: VbDensity.touch,
+                        onPressed: () => _showBrandDialog()),
+                  ]);
+              return box.maxWidth >= 660
+                  ? Row(children: [
+                      Expanded(child: search),
+                      const SizedBox(width: 12),
+                      controls
+                    ])
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [search, const SizedBox(height: 8), controls]);
+            })),
+        Expanded(
+            child: FutureBuilder<(List<BikeBrand>, List<BikeModel>)>(
+                future: _catalog,
+                builder: (context, state) {
+                  if (state.hasError) {
+                    return Center(
+                        child: VbButton(
+                            label: 'Reintentar', onPressed: _loadBrands));
+                  }
+                  if (!state.hasData) {
+                    return const Center(child: BrandedLoading());
+                  }
+                  final (brands, models) = state.requireData;
+                  final search = RowSearch(_searchController.text);
+                  final byBrand = <String, List<BikeModel>>{};
+                  for (final model in models) {
+                    if (model.isActive || _showInactive) {
+                      (byBrand[model.brandId] ??= []).add(model);
+                    }
+                  }
+                  final results =
+                      <({BikeBrand brand, List<BikeModel> models})>[];
+                  for (final brand in brands) {
+                    if (!brand.isActive && !_showInactive) continue;
+                    final matches = (byBrand[brand.id] ?? const <BikeModel>[])
+                        .where(
+                            (m) => search.matches([brand.name, m.displayName]))
+                        .toList();
+                    if (matches.isNotEmpty || search.matches([brand.name])) {
+                      results.add((brand: brand, models: matches));
+                    }
+                  }
+                  if (results.isEmpty) {
+                    return const Center(child: Text('Sin marcas ni modelos'));
+                  }
+                  return ListView.builder(
+                      key: ValueKey((_searchController.text, _showInactive)),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                      itemCount: results.length,
+                      itemBuilder: (context, i) {
+                        final (:brand, :models) = results[i];
+                        final expanded = _expandedBrandId == brand.id ||
+                            (_expandedBrandId == null &&
+                                search.isNotEmpty &&
+                                results.length == 1);
+                        void toggle() => setState(
+                            () => _expandedBrandId = expanded ? '' : brand.id);
+                        return Card(
+                          color: colors.surface,
+                          elevation: 0,
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(color: colors.outlineVariant)),
+                          child: Column(children: [
+                            ListTile(
+                              onTap: toggle,
+                              title: Text(brand.name,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800)),
+                              subtitle: Text([
+                                if (!brand.isActive) 'Inactiva',
+                                if (brand.country != null) brand.country!,
+                                '${models.length} modelos'
+                              ].join(' · ')),
+                              trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                        tooltip: 'Editar marca',
+                                        onPressed: () =>
+                                            _showBrandDialog(brand: brand),
+                                        style: IconButton.styleFrom(
+                                            minimumSize: const Size.square(48)),
+                                        icon: const Icon(Icons.edit_outlined,
+                                            size: 20)),
+                                    IconButton(
+                                        tooltip: 'Ver modelos',
+                                        onPressed: toggle,
+                                        style: IconButton.styleFrom(
+                                            minimumSize: const Size.square(48)),
+                                        icon: Icon(expanded
+                                            ? Icons.expand_less
+                                            : Icons.expand_more)),
+                                  ]),
                             ),
-                            title: Text(
-                              brand.name,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: brand.isActive ? null : Colors.grey,
-                              ),
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (brand.country != null)
-                                  Text('País: ${brand.country}'),
-                                if (brand.description != null)
-                                  Text(
-                                    brand.description!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                              ],
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (!brand.isActive)
-                                  const Chip(
-                                    label: Text('Inactivo'),
-                                    backgroundColor: Colors.grey,
-                                  ),
-                                IconButton(
-                                  icon: const Icon(Icons.edit, size: 20),
-                                  onPressed: () =>
-                                      _showBrandDialog(brand: brand),
-                                  tooltip: 'Editar marca',
-                                ),
-                                IconButton(
-                                  icon: Icon(
-                                    isExpanded
-                                        ? Icons.expand_less
-                                        : Icons.expand_more,
-                                  ),
-                                  onPressed: () {
-                                    setState(() {
-                                      _expandedBrandId =
-                                          isExpanded ? null : brand.id;
-                                    });
-                                  },
-                                  tooltip: 'Ver modelos',
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (isExpanded && brand.id != null)
-                            _buildModelsSection(brand.id!),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+                            if (expanded && brand.id != null)
+                              Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        if (brand.description?.isNotEmpty ==
+                                            true)
+                                          Text(brand.description!,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis),
+                                        for (final model in models) ...[
+                                          const Divider(height: 12),
+                                          Row(children: [
+                                            Expanded(
+                                                child: TextButton(
+                                                    style: TextButton.styleFrom(
+                                                        alignment: Alignment
+                                                            .centerLeft,
+                                                        minimumSize:
+                                                            const Size(48, 48)),
+                                                    onPressed: () =>
+                                                        _showModelDialog(
+                                                            brand.id!,
+                                                            model: model),
+                                                    child: Text(
+                                                        '${model.displayName}${model.isActive ? "" : " · Inactivo"}',
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow
+                                                            .ellipsis))),
+                                            VbButton(
+                                                label: 'Imágenes',
+                                                icon: Icons.photo_outlined,
+                                                semanticLabel:
+                                                    'Imágenes de ${brand.name} ${model.name}',
+                                                density: VbDensity.touch,
+                                                variant:
+                                                    VbButtonVariant.secondary,
+                                                onPressed: model.id == null
+                                                    ? null
+                                                    : () => _openImages(
+                                                        brand, model)),
+                                          ]),
+                                        ],
+                                        const SizedBox(height: 10),
+                                        Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: VbButton(
+                                                label: 'Añadir modelo',
+                                                density: VbDensity.touch,
+                                                icon: Icons.add,
+                                                onPressed: () =>
+                                                    _showModelDialog(
+                                                        brand.id!))),
+                                      ])),
+                          ]),
+                        );
+                      });
+                })),
+      ]),
     );
   }
 
-  Widget _buildModelsSection(String brandId) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        border: Border(
-          top: BorderSide(color: Colors.grey[300]!),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Modelos',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Añadir Modelo'),
-                style: ElevatedButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                ),
-                onPressed: () => _showModelDialog(brandId),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          FutureBuilder<List<BikeModel>>(
-            future: context
-                .read<BikeshopService>()
-                .getBikeModels(brandId: brandId, activeOnly: !_showInactive),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(
-                    child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(),
-                ));
-              }
-
-              final models = snapshot.data ?? [];
-
-              if (models.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Text(
-                    'No hay modelos para esta marca',
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
-                );
-              }
-
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: models.map((model) {
-                  return ActionChip(
-                    avatar: model.isActive
-                        ? const Icon(Icons.bike_scooter, size: 18)
-                        : const Icon(Icons.block, size: 18),
-                    label: Text(model.displayName),
-                    backgroundColor:
-                        model.isActive ? Colors.blue[50] : Colors.grey[200],
-                    onPressed: () => _showModelDialog(brandId, model: model),
-                  );
-                }).toList(),
-              );
-            },
-          ),
-        ],
-      ),
+  Future<void> _openImages(BikeBrand brand, BikeModel model) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BikeModelImageEditor(model: model, brand: brand.name),
     );
+    if (mounted && saved == true) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Imagen guardada')));
+    }
   }
 }
-
 // ============================================================
 // BRAND DIALOG
 // ============================================================
@@ -438,12 +378,13 @@ class _BrandDialogState extends State<_BrandDialog> {
         Navigator.of(context).pop(savedBrand);
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isSaving = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -471,7 +412,7 @@ class _BrandDialogState extends State<_BrandDialog> {
       ),
     );
 
-    if (confirm == true && widget.brand?.id != null) {
+    if (mounted && confirm == true && widget.brand?.id != null) {
       setState(() => _isSaving = true);
 
       try {
@@ -481,19 +422,20 @@ class _BrandDialogState extends State<_BrandDialog> {
         if (mounted) {
           Navigator.of(context).pop();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Marca eliminada exitosamente'),
-              backgroundColor: Colors.green,
+            SnackBar(
+              content: const Text('Marca eliminada exitosamente'),
+              backgroundColor: Theme.of(context).colorScheme.inverseSurface,
             ),
           );
         }
       } catch (e) {
+        if (!mounted) return;
         setState(() => _isSaving = false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Error al eliminar: $e'),
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
@@ -568,7 +510,8 @@ class _BrandDialogState extends State<_BrandDialog> {
         if (isEditing)
           TextButton(
             onPressed: _isSaving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error),
             child: const Text('Eliminar'),
           ),
         TextButton(
@@ -668,12 +611,13 @@ class _ModelDialogState extends State<_ModelDialog> {
         Navigator.of(context).pop(savedModel);
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isSaving = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -701,7 +645,7 @@ class _ModelDialogState extends State<_ModelDialog> {
       ),
     );
 
-    if (confirm == true && widget.model?.id != null) {
+    if (mounted && confirm == true && widget.model?.id != null) {
       setState(() => _isSaving = true);
 
       try {
@@ -711,19 +655,20 @@ class _ModelDialogState extends State<_ModelDialog> {
         if (mounted) {
           Navigator.of(context).pop();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Modelo eliminado exitosamente'),
-              backgroundColor: Colors.green,
+            SnackBar(
+              content: const Text('Modelo eliminado exitosamente'),
+              backgroundColor: Theme.of(context).colorScheme.inverseSurface,
             ),
           );
         }
       } catch (e) {
+        if (!mounted) return;
         setState(() => _isSaving = false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Error al eliminar: $e'),
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
@@ -790,7 +735,8 @@ class _ModelDialogState extends State<_ModelDialog> {
         if (isEditing)
           TextButton(
             onPressed: _isSaving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error),
             child: const Text('Eliminar'),
           ),
         TextButton(

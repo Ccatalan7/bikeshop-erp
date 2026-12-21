@@ -1,78 +1,83 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/bikeshop_models.dart';
 
-/// La imagen de una bici que no tiene foto: un dibujo por tipo, con el cuadro
-/// pintado del color que el taller escribió.
-///
-/// Dueño, 2026-10-02, al aprobar el rediseño del módulo: ninguna de las 480
-/// bicis tiene foto, ningún modelo ni marca trae imagen y sólo 6 de 524
-/// trabajos tienen fotos. Una foto genérica igual para todas mentía; este
-/// dibujo sale de dos datos que ya existen (tipo y color) y nadie tiene que
-/// hacer nada para que aparezca. Si la bici sí tiene foto, la foto manda.
+/// Local, theme-tinted profile for unknown models and failed downloads.
 class BikeSilhouette extends StatelessWidget {
-  const BikeSilhouette({
-    super.key,
-    required this.bikeType,
-    this.colorText,
-    this.markers = const [],
-    this.semanticLabel,
-  });
-
+  const BikeSilhouette(
+      {super.key, required this.bikeType, this.colorText, this.semanticLabel});
   final BikeType? bikeType;
-
-  /// El color tal como está registrado («negra/verde», «plmomo con naranjo»).
   final String? colorText;
-
-  /// Números sobre los sistemas (ficha técnica). Vacío en listas.
-  final List<BikeSilhouetteMarker> markers;
-
-  /// Sin etiqueta el dibujo es decorativo: la fila ya dice qué bici es.
   final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
-    final read = bikePaintFromText(colorText);
-    // En oscuro un cuadro negro se pierde contra el recuadro y se confunde
-    // con el cuadro vacío de una bici sin color: se aclara un poco.
-    Color lift(Color color) =>
-        theme.brightness == Brightness.dark && color.computeLuminance() < 0.06
-            ? Color.lerp(color, Colors.white, 0.2)!
-            : color;
-    final paint = read == null
-        ? null
-        : BikePaint(
-            lift(read.primary),
-            read.secondary == null ? null : lift(read.secondary!),
-          );
-    final drawing = AspectRatio(
-      aspectRatio: _BikeShape.viewWidth / _BikeShape.viewHeight,
-      child: CustomPaint(
-        painter: _BikeSilhouettePainter(
-          shape: _BikeShape.forType(bikeType),
-          colors: paint,
-          markers: markers,
-          wheel: roles.faintForeground,
-          outline: Color.lerp(
-            theme.colorScheme.outlineVariant,
-            theme.colorScheme.outline,
-            0.55,
-          )!,
-          hollow: theme.colorScheme.surfaceContainerHigh,
-          detail: theme.colorScheme.onSurfaceVariant,
-          markerFill: theme.colorScheme.primary,
-          markerText: theme.colorScheme.onPrimary,
-          markerRing: theme.colorScheme.surfaceContainerHigh,
-          textDirection: Directionality.of(context),
-        ),
+    final family = switch (bikeType) {
+      BikeType.road || BikeType.gravel => 'road',
+      BikeType.cruiser ||
+      BikeType.paseo ||
+      BikeType.hybrid ||
+      BikeType.folding ||
+      BikeType.electric =>
+        'city',
+      _ => 'mtb',
+    };
+    final color = colorText?.trim().toLowerCase();
+    final label = semanticLabel == null || color == null || color.isEmpty
+        ? semanticLabel
+        : '$semanticLabel · Color registrado $color';
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Image.asset(
+        'assets/images/bike_profile_$family.webp',
+        fit: BoxFit.contain,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        excludeFromSemantics: label == null,
+        semanticLabel: label,
       ),
     );
-    final label = semanticLabel;
-    if (label == null) return ExcludeSemantics(child: drawing);
-    return Semantics(image: true, label: label, child: drawing);
+  }
+}
+
+/// A system number marks a region, never a component inferred from an image.
+class BikeSystemMarkers extends StatelessWidget {
+  const BikeSystemMarkers(
+      {super.key, required this.markers, required this.child});
+  final List<BikeSilhouetteMarker> markers;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (markers.isEmpty) return child;
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(fit: StackFit.expand, children: [
+      child,
+      for (final marker in markers)
+        Align(
+          alignment: switch (marker.anchor) {
+            BikeSilhouetteAnchor.frame => const Alignment(.04, -.55),
+            BikeSilhouetteAnchor.drivetrain => const Alignment(-.76, .18),
+            BikeSilhouetteAnchor.bottomBracket => const Alignment(-.15, .48),
+            BikeSilhouetteAnchor.brakes => const Alignment(.64, -.18),
+            BikeSilhouetteAnchor.wheels => const Alignment(.82, .56),
+            BikeSilhouetteAnchor.cockpit => const Alignment(.46, -.94),
+          },
+          child: Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: scheme.primary,
+                border: Border.all(color: scheme.surface, width: 2)),
+            child: Text(marker.label,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onPrimary)),
+          ),
+        ),
+    ]);
   }
 }
 
@@ -294,533 +299,3 @@ const _oneWordColors = <String, Color>{
   'jamaiquina': _green,
   'rasta': _green,
 };
-
-/// Geometría de cada tipo en un lienzo de 120 × 76.
-class _BikeShape {
-  const _BikeShape({
-    required this.rearWheel,
-    required this.frontWheel,
-    required this.wheelRadius,
-    required this.tire,
-    required this.frame,
-    required this.rear,
-    required this.fork,
-    required this.forkWidth,
-    required this.bars,
-    required this.saddle,
-    required this.bottomBracket,
-    this.extra = const [],
-    this.extraWidth = 1.6,
-    this.fenders = const [],
-    required this.anchors,
-  });
-
-  static const double viewWidth = 120;
-  static const double viewHeight = 76;
-
-  final Offset rearWheel;
-  final Offset frontWheel;
-  final double wheelRadius;
-  final double tire;
-  final List<List<Offset>> frame;
-  final List<List<Offset>> rear;
-  final List<Offset> fork;
-  final double forkWidth;
-  final List<List<Offset>> bars;
-  final List<Offset> saddle;
-  final Offset bottomBracket;
-  final List<List<Offset>> extra;
-  final double extraWidth;
-  final List<({Offset center, double startAngle, double sweep})> fenders;
-  final Map<BikeSilhouetteAnchor, Offset> anchors;
-
-  static _BikeShape forType(BikeType? type) => switch (type) {
-        BikeType.mountain => _fullSuspension,
-        BikeType.road => _road,
-        BikeType.gravel => _gravel,
-        BikeType.hybrid || BikeType.other || null => _hybrid,
-        BikeType.electric => _electric,
-        BikeType.bmx => _bmx,
-        BikeType.folding => _folding,
-        BikeType.cruiser => _cruiser,
-        BikeType.paseo => _paseo,
-        BikeType.mountainHardtail => _hardtail,
-      };
-}
-
-const _standardAnchors = <BikeSilhouetteAnchor, Offset>{
-  BikeSilhouetteAnchor.frame: Offset(66, 15),
-  BikeSilhouetteAnchor.drivetrain: Offset(27, 37),
-  BikeSilhouetteAnchor.bottomBracket: Offset(56, 64),
-  BikeSilhouetteAnchor.brakes: Offset(104, 43),
-  BikeSilhouetteAnchor.wheels: Offset(112, 64),
-  BikeSilhouetteAnchor.cockpit: Offset(91, 7),
-};
-
-const _hardtail = _BikeShape(
-  rearWheel: Offset(27, 51),
-  frontWheel: Offset(93, 51),
-  wheelRadius: 21,
-  tire: 2.6,
-  frame: [
-    [Offset(56, 53), Offset(83, 31)],
-    [Offset(50, 23), Offset(81, 22), Offset(83, 31)],
-    [Offset(56, 53), Offset(50, 23), Offset(49, 15)],
-  ],
-  rear: [
-    [Offset(27, 51), Offset(56, 53)],
-    [Offset(27, 51), Offset(50, 23)],
-  ],
-  fork: [Offset(83, 29), Offset(93, 51)],
-  forkWidth: 3.6,
-  bars: [
-    [Offset(81, 22), Offset(83, 15), Offset(90, 14)],
-    [Offset(86, 13), Offset(97, 15)],
-  ],
-  saddle: [Offset(42, 14), Offset(55, 14)],
-  bottomBracket: Offset(56, 53),
-  anchors: _standardAnchors,
-);
-
-const _fullSuspension = _BikeShape(
-  rearWheel: Offset(27, 51),
-  frontWheel: Offset(93, 51),
-  wheelRadius: 21,
-  tire: 2.8,
-  frame: [
-    [
-      Offset(57, 52),
-      Offset(83, 31),
-      Offset(81, 22),
-      Offset(53, 26),
-      Offset(57, 52)
-    ],
-    [Offset(53, 26), Offset(51, 15)],
-  ],
-  rear: [
-    [Offset(27, 51), Offset(57, 50)],
-    [Offset(27, 51), Offset(45, 34), Offset(53, 37)],
-  ],
-  fork: [Offset(83, 29), Offset(93, 51)],
-  forkWidth: 4,
-  bars: [
-    [Offset(81, 22), Offset(83, 15), Offset(90, 14)],
-    [Offset(86, 13), Offset(97, 15)],
-  ],
-  saddle: [Offset(44, 14), Offset(57, 14)],
-  bottomBracket: Offset(57, 52),
-  extra: [
-    [Offset(48, 35), Offset(60, 43)],
-  ],
-  extraWidth: 3.4,
-  anchors: _standardAnchors,
-);
-
-const _road = _BikeShape(
-  rearWheel: Offset(27, 51),
-  frontWheel: Offset(93, 51),
-  wheelRadius: 22,
-  tire: 1.6,
-  frame: [
-    [
-      Offset(56, 53),
-      Offset(84, 27),
-      Offset(83, 21),
-      Offset(50, 22),
-      Offset(56, 53)
-    ],
-    [Offset(50, 22), Offset(49, 15)],
-  ],
-  rear: [
-    [Offset(27, 51), Offset(56, 53)],
-    [Offset(27, 51), Offset(50, 22)],
-  ],
-  fork: [Offset(84, 26), Offset(93, 51)],
-  forkWidth: 2.2,
-  bars: [
-    [
-      Offset(83, 21),
-      Offset(85, 16),
-      Offset(92, 15),
-      Offset(97, 16),
-      Offset(98, 20),
-      Offset(97, 23),
-      Offset(94, 24)
-    ],
-  ],
-  saddle: [Offset(43, 14), Offset(55, 14)],
-  bottomBracket: Offset(56, 53),
-  anchors: _standardAnchors,
-);
-
-const _gravel = _BikeShape(
-  rearWheel: Offset(27, 51),
-  frontWheel: Offset(93, 51),
-  wheelRadius: 22,
-  tire: 2.8,
-  frame: [
-    [
-      Offset(56, 53),
-      Offset(84, 27),
-      Offset(83, 21),
-      Offset(50, 23),
-      Offset(56, 53)
-    ],
-    [Offset(50, 23), Offset(49, 15)],
-  ],
-  rear: [
-    [Offset(27, 51), Offset(56, 53)],
-    [Offset(27, 51), Offset(50, 23)],
-  ],
-  fork: [Offset(84, 26), Offset(93, 51)],
-  forkWidth: 2.6,
-  bars: [
-    [
-      Offset(83, 21),
-      Offset(85, 16),
-      Offset(92, 15),
-      Offset(98, 16),
-      Offset(99, 21),
-      Offset(98, 25),
-      Offset(96, 26)
-    ],
-  ],
-  saddle: [Offset(43, 14), Offset(55, 14)],
-  bottomBracket: Offset(56, 53),
-  anchors: _standardAnchors,
-);
-
-const _hybrid = _BikeShape(
-  rearWheel: Offset(27, 51),
-  frontWheel: Offset(93, 51),
-  wheelRadius: 22,
-  tire: 2,
-  frame: [
-    [
-      Offset(56, 53),
-      Offset(83, 29),
-      Offset(82, 22),
-      Offset(50, 23),
-      Offset(56, 53)
-    ],
-    [Offset(50, 23), Offset(49, 15)],
-  ],
-  rear: [
-    [Offset(27, 51), Offset(56, 53)],
-    [Offset(27, 51), Offset(50, 23)],
-  ],
-  fork: [Offset(83, 28), Offset(93, 51)],
-  forkWidth: 2.4,
-  bars: [
-    [Offset(82, 22), Offset(84, 15), Offset(90, 14)],
-    [Offset(87, 14), Offset(97, 14)],
-  ],
-  saddle: [Offset(42, 14), Offset(55, 14)],
-  bottomBracket: Offset(56, 53),
-  anchors: _standardAnchors,
-);
-
-const _electric = _BikeShape(
-  rearWheel: Offset(27, 51),
-  frontWheel: Offset(93, 51),
-  wheelRadius: 21,
-  tire: 2.8,
-  frame: [
-    [Offset(56, 53), Offset(83, 31)],
-    [Offset(50, 23), Offset(81, 22), Offset(83, 31)],
-    [Offset(56, 53), Offset(50, 23), Offset(49, 15)],
-  ],
-  rear: [
-    [Offset(27, 51), Offset(56, 53)],
-    [Offset(27, 51), Offset(50, 23)],
-  ],
-  fork: [Offset(83, 29), Offset(93, 51)],
-  forkWidth: 3.6,
-  bars: [
-    [Offset(81, 22), Offset(83, 15), Offset(90, 14)],
-    [Offset(86, 13), Offset(97, 15)],
-  ],
-  saddle: [Offset(42, 14), Offset(55, 14)],
-  bottomBracket: Offset(56, 53),
-  // La batería sobre el tubo diagonal y el motor central.
-  extra: [
-    [Offset(61, 46), Offset(75, 34)],
-    [Offset(52, 54), Offset(60, 54)],
-  ],
-  extraWidth: 6.5,
-  anchors: _standardAnchors,
-);
-
-const _bmx = _BikeShape(
-  rearWheel: Offset(32, 56),
-  frontWheel: Offset(86, 56),
-  wheelRadius: 15,
-  tire: 3,
-  frame: [
-    [
-      Offset(56, 55),
-      Offset(78, 38),
-      Offset(77, 33),
-      Offset(52, 36),
-      Offset(56, 55)
-    ],
-    [Offset(52, 36), Offset(51, 30)],
-  ],
-  rear: [
-    [Offset(32, 56), Offset(56, 55)],
-    [Offset(32, 56), Offset(52, 36)],
-  ],
-  fork: [Offset(78, 36), Offset(86, 56)],
-  forkWidth: 3,
-  bars: [
-    [Offset(77, 33), Offset(79, 23), Offset(86, 23)],
-    [Offset(80, 20), Offset(91, 21)],
-  ],
-  saddle: [Offset(45, 29), Offset(56, 29)],
-  bottomBracket: Offset(56, 55),
-  anchors: {
-    BikeSilhouetteAnchor.frame: Offset(64, 27),
-    BikeSilhouetteAnchor.drivetrain: Offset(32, 44),
-    BikeSilhouetteAnchor.bottomBracket: Offset(56, 66),
-    BikeSilhouetteAnchor.brakes: Offset(96, 47),
-    BikeSilhouetteAnchor.wheels: Offset(102, 64),
-    BikeSilhouetteAnchor.cockpit: Offset(89, 13),
-  },
-);
-
-const _folding = _BikeShape(
-  rearWheel: Offset(34, 57),
-  frontWheel: Offset(88, 57),
-  wheelRadius: 14,
-  tire: 2.4,
-  frame: [
-    [Offset(40, 55), Offset(62, 52), Offset(84, 41)],
-    [Offset(62, 52), Offset(57, 22)],
-  ],
-  rear: [
-    [Offset(34, 57), Offset(40, 55)],
-    [Offset(34, 57), Offset(46, 47)],
-  ],
-  fork: [Offset(85, 41), Offset(88, 57)],
-  forkWidth: 2.4,
-  bars: [
-    [Offset(85, 41), Offset(87, 13)],
-    [Offset(81, 13), Offset(93, 13)],
-  ],
-  saddle: [Offset(51, 21), Offset(63, 21)],
-  bottomBracket: Offset(60, 53),
-  anchors: {
-    BikeSilhouetteAnchor.frame: Offset(72, 38),
-    BikeSilhouetteAnchor.drivetrain: Offset(34, 45),
-    BikeSilhouetteAnchor.bottomBracket: Offset(60, 65),
-    BikeSilhouetteAnchor.brakes: Offset(99, 50),
-    BikeSilhouetteAnchor.wheels: Offset(103, 66),
-    BikeSilhouetteAnchor.cockpit: Offset(96, 9),
-  },
-);
-
-const _cruiser = _BikeShape(
-  rearWheel: Offset(27, 52),
-  frontWheel: Offset(95, 52),
-  wheelRadius: 21,
-  tire: 3.6,
-  frame: [
-    [Offset(56, 54), Offset(64, 47), Offset(74, 40), Offset(85, 33)],
-    [
-      Offset(50, 27),
-      Offset(62, 24),
-      Offset(74, 24),
-      Offset(83, 26),
-      Offset(85, 33)
-    ],
-    [Offset(56, 54), Offset(50, 27), Offset(49, 19)],
-  ],
-  rear: [
-    [Offset(27, 52), Offset(56, 54)],
-    [Offset(27, 52), Offset(50, 27)],
-  ],
-  fork: [Offset(85, 30), Offset(95, 52)],
-  forkWidth: 3,
-  bars: [
-    [
-      Offset(83, 26),
-      Offset(84, 18),
-      Offset(89, 15),
-      Offset(95, 16),
-      Offset(99, 19)
-    ],
-  ],
-  saddle: [Offset(41, 18), Offset(55, 18)],
-  bottomBracket: Offset(56, 54),
-  anchors: _standardAnchors,
-);
-
-const _paseo = _BikeShape(
-  rearWheel: Offset(27, 51),
-  frontWheel: Offset(93, 51),
-  wheelRadius: 21,
-  tire: 2.2,
-  frame: [
-    [
-      Offset(56, 53),
-      Offset(60, 44),
-      Offset(70, 35),
-      Offset(83, 29),
-      Offset(82, 21)
-    ],
-    [Offset(56, 53), Offset(51, 24), Offset(50, 16)],
-  ],
-  rear: [
-    [Offset(27, 51), Offset(56, 53)],
-    [Offset(27, 51), Offset(51, 25)],
-  ],
-  fork: [Offset(83, 28), Offset(93, 51)],
-  forkWidth: 2.4,
-  bars: [
-    [Offset(82, 21), Offset(83, 15), Offset(88, 12), Offset(95, 15)],
-  ],
-  saddle: [Offset(43, 15), Offset(56, 15)],
-  bottomBracket: Offset(56, 53),
-  // Canasto adelante.
-  extra: [
-    [
-      Offset(94, 16),
-      Offset(106, 16),
-      Offset(104, 25),
-      Offset(96, 25),
-      Offset(94, 16)
-    ],
-  ],
-  fenders: [
-    (center: Offset(27, 51), startAngle: 3.36, sweep: 1.5),
-    (center: Offset(93, 51), startAngle: 4.21, sweep: 1.5),
-  ],
-  anchors: _standardAnchors,
-);
-
-class _BikeSilhouettePainter extends CustomPainter {
-  _BikeSilhouettePainter({
-    required this.shape,
-    required this.colors,
-    required this.markers,
-    required this.wheel,
-    required this.outline,
-    required this.hollow,
-    required this.detail,
-    required this.markerFill,
-    required this.markerText,
-    required this.markerRing,
-    required this.textDirection,
-  });
-
-  final _BikeShape shape;
-  final BikePaint? colors;
-  final List<BikeSilhouetteMarker> markers;
-  final Color wheel;
-  final Color outline;
-  final Color hollow;
-  final Color detail;
-  final Color markerFill;
-  final Color markerText;
-  final Color markerRing;
-  final TextDirection textDirection;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / _BikeShape.viewWidth;
-    canvas.save();
-    canvas.scale(scale);
-    // Un dibujo chico necesita trazos más gruesos para leerse.
-    final weight = size.width < 90 ? 1.45 : (size.width < 160 ? 1.15 : 1.0);
-
-    Paint stroke(Color color, double width) => Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width * weight
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    void polyline(List<Offset> points, Paint brush) {
-      if (points.length < 2) return;
-      final path = Path()..moveTo(points.first.dx, points.first.dy);
-      for (final point in points.skip(1)) {
-        path.lineTo(point.dx, point.dy);
-      }
-      canvas.drawPath(path, brush);
-    }
-
-    for (final fender in shape.fenders) {
-      canvas.drawArc(
-        Rect.fromCircle(center: fender.center, radius: shape.wheelRadius + 2.4),
-        fender.startAngle,
-        fender.sweep,
-        false,
-        stroke(detail, 1.4),
-      );
-    }
-
-    final tire = stroke(wheel, shape.tire);
-    canvas.drawCircle(shape.rearWheel, shape.wheelRadius, tire);
-    canvas.drawCircle(shape.frontWheel, shape.wheelRadius, tire);
-
-    final frameOutline = stroke(outline, 4.6);
-    for (final segment in [...shape.frame, ...shape.rear]) {
-      polyline(segment, frameOutline);
-    }
-    final main = colors?.primary ?? hollow;
-    final rearColor = colors?.secondary ?? main;
-    for (final segment in shape.rear) {
-      polyline(segment, stroke(rearColor, 2.8));
-    }
-    for (final segment in shape.frame) {
-      polyline(segment, stroke(main, 2.8));
-    }
-
-    polyline(shape.fork, stroke(wheel, shape.forkWidth));
-    for (final segment in shape.extra) {
-      polyline(segment, stroke(detail, shape.extraWidth));
-    }
-    for (final segment in shape.bars) {
-      polyline(segment, stroke(detail, 1.8));
-    }
-    polyline(shape.saddle, stroke(detail, 2.8));
-    canvas.drawCircle(shape.bottomBracket, 3.4, stroke(wheel, 1.4));
-
-    for (final marker in markers) {
-      final center = shape.anchors[marker.anchor];
-      if (center == null) continue;
-      canvas.drawCircle(center, 5.4, Paint()..color = markerRing);
-      canvas.drawCircle(center, 4.6, Paint()..color = markerFill);
-      final text = TextPainter(
-        text: TextSpan(
-          text: marker.label,
-          style: TextStyle(
-            color: markerText,
-            fontSize: 5.4,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'Barlow',
-            height: 1,
-          ),
-        ),
-        textDirection: textDirection,
-      )..layout();
-      text.paint(
-        canvas,
-        center - Offset(text.width / 2, text.height / 2),
-      );
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _BikeSilhouettePainter old) =>
-      old.shape != shape ||
-      old.colors?.primary != colors?.primary ||
-      old.colors?.secondary != colors?.secondary ||
-      old.markers != markers ||
-      old.wheel != wheel ||
-      old.outline != outline ||
-      old.hollow != hollow ||
-      old.detail != detail ||
-      old.markerFill != markerFill;
-}

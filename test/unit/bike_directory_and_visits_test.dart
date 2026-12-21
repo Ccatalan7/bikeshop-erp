@@ -197,6 +197,43 @@ void main() {
         row.bike.id: row,
     };
 
+    test('Todas abre por visita reciente y cruza tipo, etapa y búsqueda', () {
+      final entries = rows.values.toList();
+      expect(selectDirectoryRows(entries).map((e) => e.bike.id),
+          sortByRecentVisit(entries).map((e) => e.bike.id));
+      expect(selectDirectoryRows(entries, workshop: true), hasLength(2));
+      expect(
+          selectDirectoryRows(entries,
+                  stage: BikeWorkshopStage.inProgress,
+                  type: BikeType.mountainHardtail,
+                  query: 'zamorano marlin')
+              .single
+              .bike
+              .id,
+          'b');
+      expect(
+          selectDirectoryRows(entries, stage: BikeWorkshopStage.readyForPickup),
+          isEmpty);
+      expect(
+          selectDirectoryRows(entries, type: BikeType.road, query: 'zamorano'),
+          isEmpty);
+    });
+
+    test(
+        'la búsqueda no recorta 105 coincidencias ni oculta una serie al final',
+        () {
+      final bikes = List.generate(
+          105, (i) => _bike('$i').copyWith(serialNumber: 'SN-1000-$i'));
+      final entries = buildBikeDirectoryEntries(
+          bikes: bikes,
+          customersById: const {},
+          jobs: const [],
+          jobBikesByJobId: const {});
+      expect(selectDirectoryRows(entries, query: 'Trek'), hasLength(105));
+      expect(selectDirectoryRows(entries, query: 'SN-1000-104').first.bike.id,
+          '104');
+    });
+
     test('a job reaches every bike in its rows, and legacy jobs their header',
         () {
       expect(rows['a']!.visits, 1, reason: 'the cancelled job is no visit');

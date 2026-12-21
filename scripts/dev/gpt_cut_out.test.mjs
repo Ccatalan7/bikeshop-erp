@@ -2,7 +2,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { centredAt, cutOutPrompt, insideDistance, pickSize, productMask, restorePhoto, stretchAndTrim } from './gpt_cut_out.mjs';
+import { bikeReferencePrompt, centredAt, cutOutPrompt, insideDistance, pickSize, productMask, restorePhoto, stretchAndTrim } from './gpt_cut_out.mjs';
+
+test('bike rendering uses catalog identity, consistent framing and no customer details', () => {
+  const bike = { brand: 'Trek', model: 'Marlin 5', kind: 'mountain bike', serial: 'PRIVATE', owner: 'PRIVATE' };
+  const prompt = bikeReferencePrompt({ ...bike, color: 'Negro con letras celestes' });
+  for (const part of ['TREK MARLIN 5', 'drive-side', 'front wheel at right', '3:2',
+    'neutral white', 'Negro con letras celestes', 'No invented model year']) {
+    assert.ok(prompt.includes(part));
+  }
+  assert.doesNotMatch(prompt, /PRIVATE/);
+  assert.match(bikeReferencePrompt(bike), /Monochrome grayscale/);
+  assert.throws(() => bikeReferencePrompt({ ...bike, model: ' ' }));
+});
 
 /** A transparent canvas with one block at alpha 253, as the image API returns it. */
 function cutOut(w, h, [x0, x1, y0, y1], alpha = 253) {

@@ -283,6 +283,16 @@ mientras una carga venía en camino (`async-data-loading-contract.md`);
 clientes, facturas e inventario usan el mismo patrón sin esa regla. Primero
 medir.
 
+**2026-12-21 · Bicicletas registradas y Marcas y modelos.**
+La búsqueda truncaba las coincidencias a 60 u 80 según el ancho. El
+directorio ahora construye las filas visibles y permite llegar hasta la
+última. Prueba con 105 coincidencias en tres anchos y ambos temas. El
+catálogo ya no vuelve a pedir las marcas y sus modelos al teclear. Lee
+ambas listas por lotes al abrir o actualizar y filtra en memoria. De 590
+bicicletas, 280 carecían de vínculo al modelo. Una sola consulta paginada
+de referencias por vista resuelve también esos nombres cuando son únicos.
+La carga de clientes y trabajos del directorio sigue siendo completa.
+
 **2026-12-19 · Facturas de venta y Clientes, probado en copia local.**
 El recuento por tabla que trajo el operador desde el 4 de diciembre dio 75
 descargas completas diarias de facturas y 105 de clientes. No permite

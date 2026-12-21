@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "bicis-registradas-20261221",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Bicicletas por modelo, color y etapa",
+  "summary": "La lista y la ficha muestran la foto de la bici o una referencia de su modelo y color. En Marcas y modelos puedes cambiar esa imagen para todas las bicis iguales.",
+  "items": [
+    "Las bicis sin foto ni referencia tienen una silueta de montaña, ruta o ciudad.",
+    "Puedes combinar la búsqueda con el tipo de bicicleta y la etapa del taller, y recorrer todas las coincidencias.",
+    "Desde Marcas y modelos puedes buscar un modelo y cambiar su imagen por color."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/bike_brands_page.dart",
+      "sha256": "7597dc69b953cf95af8b982e24209aa3b2640af1655712c690c20462ce20493b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_directory_entries.dart",
+      "sha256": "6ec4f291d406411bf2447cbdc8ff4befa993b7ef6bcfc86659da1a574d2cf895"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_model_images.dart",
+      "sha256": "9039bee68bffad0869d8efabe9c236d8fc42c9803da5a9bde7c8630db92f104f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "3da920c313bf66429bb36fd78bb5c4b00b6a935449983480aff23145b002f851"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_model_image_editor.dart",
+      "sha256": "607937e847e96f8bab5a5a348c73272c8d7c3c5b26a9c578ceeee058e669f4b8"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_portrait.dart",
+      "sha256": "1ae4c222b3fd1f583f2f4f9222f6f96bc81ea9791ecbb77d542a49ef5665fda5"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "48b22a8f7ad8e5559a56496bed0c45b6ef4f4439107877b41afc697ef90e6682"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_silhouette.dart",
+      "sha256": "60f8d3529b0a7dc2076782c5ccb258448a3df2ab8bfbb7fca2688eac3c24ff64"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_bike_directory_page.dart",
+      "sha256": "efdcf57cafb1b2012d6a5e1acdd71abebcadf0cfef3f11d180caea6ba4b07832"
+    }
+  ]
+}

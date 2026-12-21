@@ -257,8 +257,8 @@ void main() {
       await _pump(tester, service, _snapshot(), brightness);
       expect(tester.takeException(), isNull);
       // The record opens on its history.
-      expect(find.text('No pudimos cargar el historial.'), findsOneWidget);
-      expect(find.text('Esta bici todavía no tiene trabajos.'), findsNothing);
+      expect(find.text('Historial no disponible'), findsOneWidget);
+      expect(find.text('Sin trabajos registrados'), findsNothing);
       expect(find.textContaining('internal database exception'), findsNothing);
       service
         ..fail = false
@@ -267,7 +267,7 @@ void main() {
       await tester.tap(find.text('Reintentar historial'));
       await tester.pumpAndSettle();
       expect(service.requests, 2);
-      expect(find.text('No pudimos cargar el historial.'), findsNothing);
+      expect(find.text('Historial no disponible'), findsNothing);
       expect(find.text('Cadena KMC HV408'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -279,11 +279,11 @@ void main() {
     final service = _HistoryService();
     addTearDown(service.dispose);
     await _pump(tester, service, _snapshot(), Brightness.light);
-    expect(find.text('Esta bici todavía no tiene trabajos.'), findsOneWidget);
+    expect(find.text('Sin trabajos registrados'), findsOneWidget);
     service.hasJobs = true;
     await _pump(tester, service, _snapshot(), Brightness.light);
     expect(service.requests, 2);
-    expect(find.text('Esta bici todavía no tiene trabajos.'), findsNothing);
+    expect(find.text('Sin trabajos registrados'), findsNothing);
     expect(find.text('Cadena KMC HV408'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -297,7 +297,7 @@ void main() {
     await _pump(tester, service, _snapshot(), Brightness.light);
 
     expect(find.text('Historial · 2'), findsOneWidget);
-    expect(find.text('En el taller hace 7 días'), findsOneWidget);
+    expect(find.text('En el taller · 7 días'), findsOneWidget);
     expect(find.text('Repuestos'), findsWidgets,
         reason: 'the shop status in capitals reads as a phrase');
     expect(find.text('Abrir trabajo'), findsOneWidget);
@@ -375,7 +375,7 @@ void main() {
       ..failJobBikes = true;
     addTearDown(service.dispose);
     await _pump(tester, service, _snapshot(), Brightness.light);
-    expect(find.text('No pudimos cargar el historial.'), findsOneWidget);
+    expect(find.text('Historial no disponible'), findsOneWidget);
     expect(find.text('Cadena KMC HV408'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -424,7 +424,7 @@ void main() {
     await tester.tap(find.text('Ficha técnica'));
     await tester.pumpAndSettle();
     expect(find.textContaining('sistemas completos'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'^Dibujo de')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Silueta ·')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.textContaining('Historial'));
     await tester.pumpAndSettle();
