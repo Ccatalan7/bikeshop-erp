@@ -6015,13 +6015,23 @@ acciones listas para simplemente aprobarlas… gastando la menor cantidad de
 tokens posible». Migración `20261216150000`; pgTAP
 `supabase/tests/agent_today.sql`.
 
-**La lista se calcula al leerla, con reglas.** `agent_today_v1()` tarda unos
-0,3 s y no llama a ningún modelo: no hay un resumen guardado que quede viejo.
-Lo que aporta Claude es lo que ya leyó en los chats.
+**La lista se calcula al leerla, con reglas.** `agent_today_v1()` no llama a
+ningún modelo. Lo que aporta Claude es lo que ya leyó en los chats.
 
-- **Las fuentes van separadas** (`agent_today_work_internal`,
-  `agent_today_orders_internal`, `agent_today_tasks_internal` y
-  `agent_today_stock_internal`, unidas en `agent_today_list_internal`). Si una falla, las demás salen y la lista trae
+**Cuándo se lee (R-152, 2026-12-20).** El número y la lista comparten
+`AgentTodayController`. Las acciones locales de taller, caja, bodega,
+manual y banco se agrupan durante 900 ms. El primer aviso remoto fija un
+desfase de 0 a 10 s. Los siguientes no mueven el plazo. Dos lecturas por
+aviso remoto se separan al menos un minuto con lista o cinco con sólo el
+número. Cualquier lectura absorbe los avisos que ya llegaron. `nextAgentTodayRead` calcula el
+próximo cambio conocido, incluida la medianoche de Chile. Los minutos en
+pantalla se actualizan localmente. Para cambios sin aviso ni fecha visible
+queda una lectura de respaldo cada 15 minutos de uso. Tras cinco minutos sin
+actividad o en segundo plano se guarda el aviso para la vuelta.
+
+- **Las fuentes van separadas** en `agent_today_list_internal`, entre ellas
+  trabajos, bicicletas, pedidos, tareas, existencias y banco.
+  Si una falla, las demás salen y la lista trae
   una fila `source_down` que la nombra; ese día nada suyo se da por hecho.
 - **Un trabajo sale una sola vez**, con lo que le toca ahora. Su paso es el de
   `mechanic_job_next_steps_v1`: la misma regla de la tabla y del formulario. Si

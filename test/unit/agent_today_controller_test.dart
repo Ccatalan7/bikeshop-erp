@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/accounting/bank_reconciliation/services/bank_review_client.dart';
+import 'package:vinabike_erp/shared/services/app_activity.dart';
+import 'package:vinabike_erp/modules/accounting/services/cash_count_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
@@ -13,29 +17,459 @@ void main() {
   late FakeAgentTodayService service;
   setUp(() => service = FakeAgentTodayService());
 
-  test('se lee cada minuto a la vista, cada cinco con sólo el ícono', () {
+  const shop = ErpAuthorityScopeKey(userId: 'persona', tenantId: 'taller');
+
+  for (final list in [true, false]) {
+    test('avisos cada 5 s durante una hora con uso, lista $list', () {
+      fakeAsync((time) {
+        final now = time.getClock(FakeAgentTodayService.now).now;
+        final activity = AppActivity(now: now);
+        final remote = StreamController<void>.broadcast();
+        final today = AgentTodayController(
+          service: service,
+          activity: activity,
+          now: now,
+          scope: () => shop,
+          changes: (_) => remote.stream,
+        );
+        list ? today.attach() : today.watch();
+        time.flushMicrotasks();
+        expect(service.loads, 1);
+        for (var i = 0; i < 720; i++) {
+          activity.noteInput(pressed: false);
+          remote.add(null);
+          time.elapse(const Duration(seconds: 5));
+        }
+        expect(service.loads,
+            list ? inInclusiveRange(55, 61) : inInclusiveRange(11, 13));
+        today.dispose();
+      });
+    });
+  }
+
+  test('el primer aviso fija el desfase y los que siguen no corren la ventana',
+      () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final remote = StreamController<void>.broadcast();
+      final today = AgentTodayController(
+        service: service,
+        activity: AppActivity(now: now),
+        now: now,
+        scope: () => shop,
+        changes: (_) => remote.stream,
+        remoteJitter: () => const Duration(seconds: 10),
+      )..attach();
+      time.flushMicrotasks();
+      remote.add(null);
+      time.elapse(const Duration(seconds: 5));
+      remote.add(null);
+      time.elapse(const Duration(milliseconds: 5899));
+      expect(service.loads, 1);
+      time.elapse(const Duration(milliseconds: 1));
+      expect(service.loads, 2);
+      // Incluso más rápido que el debounce local.
+      for (var i = 0; i < 119; i++) {
+        remote.add(null);
+        time.elapse(const Duration(milliseconds: 500));
+      }
+      expect(service.loads, 2);
+      time.elapse(const Duration(milliseconds: 500));
+      expect(service.loads, 3);
+      today.dispose();
+    });
+  });
+
+  test('la caja local se ve en 900 ms justo después del aviso remoto', () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final remote = StreamController<void>.broadcast();
+      final today = AgentTodayController(
+        service: service,
+        activity: AppActivity(now: now),
+        now: now,
+        scope: () => shop,
+        changes: (_) => remote.stream,
+        remoteJitter: () => Duration.zero,
+      )..watch();
+      time.flushMicrotasks();
+      remote.add(null);
+      time.elapse(const Duration(milliseconds: 900));
+      expect(service.loads, 2);
+      CashCountService.changes.value++;
+      time.elapse(const Duration(milliseconds: 500));
+      remote.add(null);
+      time.elapse(const Duration(milliseconds: 400));
+      expect(service.loads, 3);
+      time.elapse(const Duration(minutes: 4));
+      expect(service.loads, 3);
+      today.dispose();
+    });
+  });
+
+  test(
+      'al cerrar la lista el aviso pendiente respeta los cinco minutos del número',
+      () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final activity = AppActivity(now: now);
+      final remote = StreamController<void>.broadcast();
+      final today = AgentTodayController(
+        service: service,
+        activity: activity,
+        now: now,
+        scope: () => shop,
+        changes: (_) => remote.stream,
+        remoteJitter: () => Duration.zero,
+      )
+        ..watch()
+        ..attach();
+      time.flushMicrotasks();
+      remote.add(null);
+      time.elapse(const Duration(milliseconds: 900));
+      expect(service.loads, 2);
+      remote.add(null);
+      time.elapse(const Duration(seconds: 2));
+      today.detach();
+      activity.noteInput(pressed: false);
+      time.elapse(const Duration(seconds: 297));
+      expect(service.loads, 2);
+      time.elapse(const Duration(seconds: 1));
+      expect(service.loads, 3);
+      today.dispose();
+    });
+  });
+
+  test('avisos en reposo no leen y el primer toque recupera una vez', () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final activity = AppActivity(now: now);
+      final remote = StreamController<void>.broadcast();
+      final today = AgentTodayController(
+        service: service,
+        activity: activity,
+        now: now,
+        scope: () => shop,
+        changes: (_) => remote.stream,
+      )..attach();
+      time.elapse(AppActivity.idleAfter);
+      for (var i = 0; i < 720; i++) {
+        remote.add(null);
+        time.elapse(const Duration(seconds: 5));
+      }
+      expect(service.loads, 1);
+      expect(time.nonPeriodicTimerCount, 0);
+      activity.noteInput(pressed: true);
+      time.flushMicrotasks();
+      expect(service.loads, 2);
+      time.elapse(const Duration(minutes: 2));
+      expect(service.loads, 2);
+      today.dispose();
+    });
+  });
+
+  for (final list in [true, false]) {
+    test('sin actividad no lee en toda la noche, lista $list', () {
+      fakeAsync((time) {
+        final now = time.getClock(FakeAgentTodayService.now).now;
+        final activity = AppActivity(now: now);
+        final today = AgentTodayController(
+          service: service,
+          activity: activity,
+          now: now,
+        );
+        list ? today.attach() : today.watch();
+        time.flushMicrotasks();
+        expect(service.loads, 1);
+        time.elapse(const Duration(hours: 8));
+        expect(service.loads, 1);
+        expect(time.nonPeriodicTimerCount, 0);
+        expect(time.periodicTimerCount, 0);
+        activity.noteInput(pressed: false);
+        time.flushMicrotasks();
+        expect(service.loads, 2, reason: 'basta mover el mouse');
+        today.dispose();
+      });
+    });
+  }
+
+  test('un aviso en reposo espera el primer toque y sólo se lee una vez', () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final activity = AppActivity(now: now);
+      final today = AgentTodayController(
+        service: service,
+        activity: activity,
+        now: now,
+      )..attach();
+      time.elapse(const Duration(minutes: 5));
+      today.refreshSoon();
+      time.elapse(const Duration(minutes: 1));
+      expect(service.loads, 1);
+      activity.noteInput(pressed: true);
+      time.flushMicrotasks();
+      expect(service.loads, 2);
+      activity.noteInput(pressed: true);
+      time.elapse(const Duration(seconds: 1));
+      expect(service.loads, 2);
+      today.dispose();
+    });
+  });
+
+  for (final (at, label) in [
+    (DateTime.utc(2026, 12, 16, 21, 15), 'caja'),
+    (DateTime.utc(2026, 12, 16, 21, 30), 'antes de cerrar'),
+    (DateTime.utc(2026, 12, 16, 22), 'cierre'),
+    (DateTime.utc(2026, 12, 16, 23), 'límite del cierre'),
+    (DateTime.utc(2026, 12, 17, 3), 'medianoche de Chile'),
+    (DateTime.utc(2026, 7, 17, 4), 'medianoche de invierno'),
+    (DateTime.utc(2026, 12, 16, 13, 30), 'apertura'),
+    (DateTime.utc(2026, 12, 16, 21), 'visita + una hora'),
+  ]) {
+    test('el número se relee justo al umbral de $label', () {
+      fakeAsync((time) {
+        final now = time.getClock(at.subtract(const Duration(seconds: 23))).now;
+        final today = AgentTodayController(
+          service: service,
+          activity: AppActivity(now: now),
+          now: now,
+        )..watch();
+        time.elapse(const Duration(seconds: 22));
+        expect(service.loads, 1);
+        time.elapse(const Duration(seconds: 1));
+        expect(service.loads, 2);
+        time.elapse(const Duration(minutes: 1));
+        expect(service.loads, 2);
+        today.dispose();
+      });
+    });
+  }
+
+  test('un aviso que falla no posterga el umbral del cierre', () {
+    fakeAsync((time) {
+      final now = time.getClock(DateTime.utc(2026, 12, 16, 21, 29)).now;
+      final today = AgentTodayController(
+        service: service,
+        activity: AppActivity(now: now),
+        now: now,
+      )..watch();
+      time.flushMicrotasks();
+      service.loadError = StateError('sin conexión');
+      today.refreshSoon();
+      time.elapse(const Duration(seconds: 1));
+      expect(service.loads, 2);
+      expect(today.today, isNotNull);
+      service.loadError = null;
+      time.elapse(const Duration(seconds: 59));
+      expect(service.loads, 3);
+      expect(today.reads, 2);
+      today.dispose();
+    });
+  });
+
+  test('el acuerdo del chat vence a los 21 días y el pedido sin señal a los 30',
+      () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      service.items = [
+        {
+          'kind': 'ask',
+          'key': 'ask:1',
+          'group': 'first',
+          'ask': {'id': '1', 'at': '2026-11-25T13:33:00Z'},
+        },
+        {
+          'kind': 'order_coming',
+          'key': 'order:1',
+          'group': 'coming',
+          'order': {
+            'id': '1',
+            'state': 'ordered',
+            'ordered_at': '2026-11-16T13:34:00Z'
+          },
+        }
+      ];
+      final today = AgentTodayController(
+        service: service,
+        activity: AppActivity(now: now),
+        now: now,
+      )..watch();
+      time.elapse(const Duration(seconds: 59));
+      expect(service.loads, 1);
+      time.elapse(const Duration(seconds: 1));
+      expect(service.loads, 2);
+      time.elapse(const Duration(minutes: 1));
+      expect(service.loads, 3);
+      today.dispose();
+    });
+  });
+
+  test('la tarea sube doce horas antes, sin otro aviso', () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      service.items = [
+        {
+          'kind': 'task',
+          'key': 'task:1',
+          'group': 'calm',
+          'task': {'id': '1', 'title': 'Llamar', 'due': '2026-12-17T01:34:15Z'},
+        }
+      ];
+      final today = AgentTodayController(
+        service: service,
+        activity: AppActivity(now: now),
+        now: now,
+      )..watch();
+      time.elapse(const Duration(minutes: 2, seconds: 14));
+      expect(service.loads, 1);
+      time.elapse(const Duration(seconds: 1));
+      expect(service.loads, 2);
+      today.dispose();
+    });
+  });
+
+  test('los minutos del cierre se dibujan sin RPC y la red es larga', () {
+    fakeAsync((time) {
+      final now = time.getClock(DateTime.utc(2026, 12, 16, 21, 31)).now;
+      final activity = AppActivity(now: now);
+      var paints = 0;
+      final today = AgentTodayController(
+        service: service,
+        activity: activity,
+        now: now,
+      )
+        ..addListener(() => paints++)
+        ..attach();
+      for (var i = 0; i < 14; i++) {
+        time.elapse(const Duration(minutes: 1));
+        activity.noteInput(pressed: true);
+      }
+      expect(paints, 15);
+      expect(service.loads, 1);
+      time.elapse(const Duration(minutes: 1));
+      expect(service.loads, 2);
+      today.dispose();
+    });
+  });
+
+  test('un aviso durante la lectura deja una sola sucesora', () {
+    fakeAsync((time) {
+      final gate = Completer<void>();
+      service.holdLoad = gate;
+      final today = AgentTodayController(service: service)..watch();
+      time.flushMicrotasks();
+      today.refreshSoon();
+      time.elapse(const Duration(seconds: 2));
+      expect(service.loads, 1);
+      service.holdLoad = null;
+      gate.complete();
+      time.flushMicrotasks();
+      expect(service.loads, 2);
+      today.dispose();
+    });
+  });
+
+  test('oculta no lee y al volver recupera el aviso incluso sin lista', () {
+    fakeAsync((time) {
+      final binding = WidgetsBinding.instance;
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final today = AgentTodayController(
+        service: service,
+        activity: AppActivity(now: now),
+        now: now,
+      )..watch();
+      time.flushMicrotasks();
+      today.refreshSoon();
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      time.elapse(const Duration(seconds: 2));
+      expect(service.loads, 1);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      time.flushMicrotasks();
+      expect(service.loads, 2);
+      today.dispose();
+    });
+  });
+
+  test('un cambio de cuenta cancela los avisos y descarta la lectura vieja',
+      () {
+    fakeAsync((time) {
+      const a = ErpAuthorityScopeKey(userId: 'a', tenantId: 't1');
+      const b = ErpAuthorityScopeKey(userId: 'b', tenantId: 't2');
+      final session = ValueNotifier<ErpAuthorityScopeKey?>(a);
+      final streams = {
+        a: StreamController<void>.broadcast(),
+        b: StreamController<void>.broadcast()
+      };
+      final gate = Completer<void>();
+      service.holdLoad = gate;
+      final today = AgentTodayController(
+        service: service,
+        scope: () => session.value,
+        now: time.getClock(FakeAgentTodayService.now).now,
+        remoteJitter: () => Duration.zero,
+        scopeChanges: session,
+        changes: (key) => streams[key]!.stream,
+      )
+        ..watch()
+        ..attach();
+      time.flushMicrotasks();
+      expect(streams[a]!.hasListener, isTrue);
+      session.value = b;
+      time.flushMicrotasks();
+      expect(streams[a]!.hasListener, isFalse);
+      expect(streams[b]!.hasListener, isTrue);
+      service.holdLoad = null;
+      gate.complete();
+      time.flushMicrotasks();
+      expect(service.loads, 2);
+      expect(today.reads, 1);
+      today.detach();
+      streams[b]!.add(null);
+      time.elapse(const Duration(seconds: 1));
+      expect(service.loads, 3);
+      session.value = null;
+      time.flushMicrotasks();
+      expect(today.today, isNull);
+      expect(streams[b]!.hasListener, isFalse);
+      session.value = a;
+      time.flushMicrotasks();
+      expect(service.loads, 4);
+      streams[a]!.add(null);
+      time.flushMicrotasks();
+      today.unwatch();
+      expect(streams[a]!.hasListener, isFalse);
+      time.elapse(const Duration(hours: 1));
+      expect(service.loads, 4);
+      today.dispose();
+      session.dispose();
+    });
+  });
+
+  test('una decisión de Conciliación relee el número de Hoy', () {
     fakeAsync((time) {
       final today = AgentTodayController(service: service)..watch();
       time.flushMicrotasks();
-      expect(service.loads, 1);
-      expect(today.urgentCount, 2);
-      time.elapse(const Duration(minutes: 4));
-      expect(service.loads, 1, reason: 'sólo el ícono');
-      time.elapse(const Duration(minutes: 1));
+      final bank = BankReviewClient(rpc: (_, __) async => {'ok': true});
+      unawaited(bank.undo('fila'));
+      time.elapse(const Duration(seconds: 1));
       expect(service.loads, 2);
+      today.dispose();
+    });
+  });
 
-      today.attach();
+  test('los avisos de caja se juntan aunque sólo se vea el número', () {
+    fakeAsync((time) {
+      final today = AgentTodayController(service: service)..watch();
       time.flushMicrotasks();
-      final opened = service.loads;
-      time.elapse(const Duration(minutes: 3));
-      expect(service.loads, opened + 3, reason: 'la lista a la vista');
-
-      today
-        ..detach()
-        ..unwatch();
-      final closed = service.loads;
-      time.elapse(const Duration(hours: 1));
-      expect(service.loads, closed, reason: 'nadie la mira');
+      CashCountService.changes.value++;
+      time.elapse(const Duration(milliseconds: 500));
+      CashCountService.changes.value++;
+      time.elapse(const Duration(milliseconds: 800));
+      expect(service.loads, 1);
+      time.elapse(const Duration(milliseconds: 100));
+      expect(service.loads, 2);
       today.dispose();
     });
   });

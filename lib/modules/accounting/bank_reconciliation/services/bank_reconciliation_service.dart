@@ -15,6 +15,7 @@ import 'bank_reconciliation_ai_analyst.dart';
 import 'bank_reconciliation_catalog_codec.dart';
 import 'bank_reconciliation_matcher.dart';
 import 'bank_reconciliation_engine.dart';
+import 'bank_review_client.dart' show BankReviewClient;
 import 'bank_review_facts.dart';
 import 'bank_statement_codec.dart';
 import 'bank_statement_account.dart';
@@ -797,12 +798,14 @@ class BankReconciliationService {
         'El servidor no confirmó todas las filas importadas.',
       );
     }
-    return BankStatementImportReceipt(
+    final confirmed = BankStatementImportReceipt(
       importId: _requiredText(receipt, 'import_id'),
       revision: _requiredInt(receipt, 'revision'),
       rowIdsBySourceRowId: rowMap,
       replayed: receipt['replayed'] == true,
     );
+    BankReviewClient.changes.value++;
+    return confirmed;
   }
 
   /// Registers the conciliation these imports belong to, or opens the one
@@ -1027,7 +1030,7 @@ class BankReconciliationService {
       throw BankReconciliationServiceException(message);
     }
     final receipt = _receiptMap(raw);
-    return BankReconciliationApplyReceipt(
+    final confirmed = BankReconciliationApplyReceipt(
       importId: _requiredText(receipt, 'import_id'),
       revision: _requiredInt(receipt, 'revision'),
       status: _requiredText(receipt, 'status'),
@@ -1037,6 +1040,8 @@ class BankReconciliationService {
       createdJournalCount: _intOf(receipt['created_journal_count']) ?? 0,
       payrollPaymentCount: _intOf(receipt['payroll_payment_count']) ?? 0,
     );
+    BankReviewClient.changes.value++;
+    return confirmed;
   }
 
   /// What the operator can do when Nómina refused to pay a salary. Nothing

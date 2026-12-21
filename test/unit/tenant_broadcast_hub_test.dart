@@ -5,11 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/accounting/services/financial_projection_refresh_coordinator.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_changes.dart';
+import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/messaging/services/messaging_service.dart';
+import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
 import 'package:vinabike_erp/shared/services/realtime_health.dart';
 import 'package:vinabike_erp/shared/services/tenant_broadcast_channel.dart';
 import 'package:vinabike_erp/shared/services/tenant_table_changes.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../support/fake_agent_today_service.dart';
 
 /// 2026-12-04: los oyentes del hub no leían ningún aviso.
 ///
@@ -251,6 +257,86 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 60));
 
     expect(reads, 3);
+  });
+
+  test('Hoy junta los avisos del taller y del chat sin descargar las filas',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final paths = <String>[];
+    answer = (request) async {
+      paths.add(request.url.path);
+      return http.Response(
+          jsonEncode({'as_of': DateTime.now().toUtc().toIso8601String()}), 200);
+    };
+    final finance = FinancialProjectionRefreshCoordinator();
+    addTearDown(finance.dispose);
+    await finance.synchronizeTenant('tienda');
+    final service = FakeAgentTodayService();
+    final elapsed = Stopwatch()..start();
+    var jump = Duration.zero;
+    const scope = ErpAuthorityScopeKey(tenantId: 'tienda', userId: 'persona');
+    final controller = AgentTodayController(
+      service: service,
+      now: () => FakeAgentTodayService.now.add(elapsed.elapsed + jump),
+      remoteJitter: () => Duration.zero,
+      scope: () => scope,
+      changes: AgentTodayChanges(client, finance).listen,
+    )
+      ..watch()
+      ..attach();
+    addTearDown(controller.dispose);
+    await server.joined('table-changes:tienda');
+    await server.joined('messaging:tienda');
+    await server.joined('erp-notifications:tienda:persona');
+    expect(service.loads, 1);
+    server.send('table-changes:tienda', {
+      'table': 'mechanic_jobs',
+      'operation': 'update',
+      'count': 1,
+      'rows': [
+        {'id': 'uno'}
+      ],
+    });
+    server.send('table-changes:tienda', {
+      'table': 'online_orders',
+      'operation': 'insert',
+      'count': 70,
+      'rows': null,
+    });
+    await _until(() => service.loads == 2);
+    controller.detach();
+    jump += const Duration(minutes: 5);
+    server.send('messaging:tienda', {
+      'table': 'messages',
+      'operation': 'insert',
+      'conversation_id': 'chat',
+    });
+    await _until(() => service.loads == 3);
+    jump += const Duration(minutes: 5);
+    server.send('erp-notifications:tienda:persona', {
+      'operation': 'insert',
+      'record': {'type': 'day_closed'},
+    });
+    await _until(() => service.loads == 4);
+    jump += const Duration(minutes: 5);
+    finance.recordCommitted(const FinancialProjectionChange(
+      kind: FinancialProjectionChangeKind.journalEntry,
+      origin: FinancialProjectionChangeOrigin.remoteRealtime,
+      tenantId: 'tienda',
+    ));
+    await _until(() => service.loads == 5);
+    finance.recordLifecycleResume();
+    server.send('table-changes:tienda', {
+      'table': 'email_push_subscriptions',
+      'operation': 'update',
+      'rows': null,
+    });
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(service.loads, 5);
+    expect(paths.every((path) => path.endsWith('/table_changes_since_v1')),
+        isTrue);
+    controller.unwatch();
+    await _until(() => TenantBroadcastHub.instance.openTopics == 0);
   });
 
   test('una lista en vivo se entera del cambio de su tabla', () async {

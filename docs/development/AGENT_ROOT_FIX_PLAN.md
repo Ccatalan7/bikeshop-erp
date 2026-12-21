@@ -3088,6 +3088,15 @@ con la ventana sin uso; y medir por dentro por qué cuesta casi un segundo
 (R-135 ya le sacó las expresiones). Dónde:
 `lib/modules/ai_assistant/services/agent_today_controller.dart` y
 `agent_today_v1`. Mediano; sólo lecturas, no brusco.
+**Avance 2026-12-20.** Con avisos agrupados, umbrales y respaldo sólo en uso,
+ocho horas simuladas con la lista abierta y sin tocar el equipo pasaron de
+481 lecturas a una, la inicial. Con un aviso cada 5 s, reiniciar siempre el
+plazo de 900 ms daba 721 lecturas por hora. Ahora el primer aviso fija el
+turno, separado del anterior por al menos 1 min con lista o 5 min con
+número. Las acciones locales conservan su respuesta rápida. Medido el
+20-12 con la cuenta del taller: 722 ms en `agent_today_rows_internal` y 30 recorridos completos de
+`mechanic_job_items` (63.510 filas). Falta contrastar el borrador de la base
+y comprobar las lecturas por hora en el taller después de publicar.
 
 **Salud en la revisión del 2026-12-20 (domingo, 04:05 en Chile).** Cuadre
 contable: cero descuadres. Tareas de fondo de siete días: cero errores. Los 5xx

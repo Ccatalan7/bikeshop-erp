@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "agent-today-refresh",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "«Hoy» se actualiza con los avisos del taller",
+  "summary": "Antes, «Hoy» pedía la lista cada minuto aunque nadie usara el equipo. Ahora agrupa los avisos de otros equipos y deja de consultar tras cinco minutos sin uso. Al volver, recupera lo pendiente.",
+  "items": [
+    "Los avisos de otros equipos se juntan: a lo más una lectura por minuto con la lista abierta, o cada cinco con sólo el número. Lo hecho aquí se ve de inmediato.",
+    "Los minutos de «Antes de cerrar» siguen avanzando en pantalla sin pedir la lista completa cada vez."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "c92359cdc5a3bada1ff8476c6a0c5ba4806447b3c99201145355f7a44db0b0b5"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_reconciliation_service.dart",
+      "sha256": "094432e90ddde162f0bc58f46e9fb602324ff91d78e9a98f84fed3b4ad889d23"
+    },
+    {
+      "path": "lib/modules/accounting/bank_reconciliation/services/bank_review_client.dart",
+      "sha256": "475e3232c6ee54fcc3f4348badaca7daa41a9eaa61250b3d6f548b8a10710b6c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "894af931a413535c82ce10da63162738c8a6a9197ad80158b8ee0a5ef0ee8136"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_changes.dart",
+      "sha256": "90c1a8f967e28de11f3960bf126eed7b369e092c7c498da976dd290b85e693ed"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "8920588b29e3e05b3a2cc32f1201fb70e914d291d34985a3aef178c72c647240"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_schedule.dart",
+      "sha256": "59ef79715a8efb3babf86c55bfac37f977dbdcd85710f04ba77cd732d77c2c80"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "70959d0d122b75b8618d7c880693e82c16d8417a3d43eab75a247f7a89988b79"
+    },
+    {
+      "path": "lib/shared/services/app_activity.dart",
+      "sha256": "4b56c76e1d4ff84542290506166416031576b8b301e541a4a3d7275b0ebedec4"
+    }
+  ]
+}

@@ -101,6 +101,7 @@ import 'shared/services/error_reporting_service.dart';
 import 'shared/services/tenant_detection_service.dart';
 import 'shared/services/backup_service.dart';
 import 'modules/spreadsheets/services/spreadsheet_service.dart';
+import 'modules/ai_assistant/services/agent_today_changes.dart';
 import 'modules/ai_assistant/services/agent_today_controller.dart';
 import 'modules/ai_assistant/services/ai_assistant_context_service.dart';
 import 'modules/ai_assistant/services/ai_assistant_session_service.dart';
@@ -537,7 +538,15 @@ class VinabikeApp extends StatelessWidget {
         // «Hoy», lo que toca hacer: la primera pestaña del Asistente IA y el
         // número de su ícono en la barra. Lo calcula la base, sin tokens.
         ChangeNotifierProvider(
-          create: (_) => AgentTodayController(
+          create: (context) => AgentTodayController(
+            changes: AgentTodayChanges(
+              Supabase.instance.client,
+              context.read<FinancialProjectionRefreshCoordinator>(),
+            ).listen,
+            scopeChanges: Listenable.merge([
+              context.read<TenantService>(),
+              context.read<CurrentUserProfileService>(),
+            ]),
             scope: () => ErpAuthorityScopeKey.from(
               userId: TenantService().currentAuthUserId,
               tenantId: TenantService().currentTenantId,

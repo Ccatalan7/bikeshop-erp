@@ -10,11 +10,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../accounting/bank_reconciliation/widgets/bank_question_panel.dart';
-import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
-import '../../bikeshop/services/job_next_step_service.dart';
-import '../../inventory/services/stock_count_service.dart';
-import '../../purchases/services/supplier_box_service.dart';
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
@@ -51,7 +47,6 @@ class AgentTodayView extends StatefulWidget {
 /// dentro del chat.
 mixin _TodayRows<T extends StatefulWidget> on State<T> {
   late final AgentTodayController _today = context.read<AgentTodayController>();
-  late final AppLifecycleListener _lifecycle;
   // Una sola instancia durante la vista, también al recargar la lista.
   late final _bankClient =
       BankReviewClient(database: context.read<DatabaseService>());
@@ -62,22 +57,11 @@ mixin _TodayRows<T extends StatefulWidget> on State<T> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _today.refreshSoon);
     _today.attach();
-    // Un paso dado en la tabla, en el trabajo o en el chat cambia la lista.
-    JobNextStepService.shared.addListener(_today.refreshSoon);
-    CashCountService.changes.addListener(_today.refreshSoon);
-    StockCountService.changes.addListener(_today.refreshSoon);
-    SupplierBoxService.changes.addListener(_today.refreshSoon);
   }
 
   @override
   void dispose() {
-    JobNextStepService.shared.removeListener(_today.refreshSoon);
-    CashCountService.changes.removeListener(_today.refreshSoon);
-    StockCountService.changes.removeListener(_today.refreshSoon);
-    SupplierBoxService.changes.removeListener(_today.refreshSoon);
-    _lifecycle.dispose();
     _today.detach();
     super.dispose();
   }

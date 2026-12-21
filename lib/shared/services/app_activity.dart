@@ -28,8 +28,15 @@ class AppActivity {
   /// Si alguien apretó o escribió algo desde que se abrió.
   bool get touched => _touched;
 
+  /// La ventana sigue visible, pero nadie la usa. No se emite un evento por
+  /// cada movimiento del mouse, sólo el primero después de esta pausa.
+  static const idleAfter = Duration(minutes: 5);
+  bool get isIdle => idleFor >= idleAfter;
+  Stream<Duration> get resumes => _returns.stream;
+
   /// El primer toque después de [longAbsence], con cuánto duró la ausencia.
-  Stream<Duration> get returns => _returns.stream;
+  Stream<Duration> get returns =>
+      resumes.where((absence) => absence >= longAbsence);
 
   /// Empieza a escuchar el mouse, el dedo y el teclado. Llamarlo otra vez no
   /// hace nada.
@@ -58,6 +65,6 @@ class AppActivity {
     final absence = idleFor;
     _lastInputAt = _now();
     if (pressed) _touched = true;
-    if (absence >= longAbsence) _returns.add(absence);
+    if (absence >= idleAfter) _returns.add(absence);
   }
 }

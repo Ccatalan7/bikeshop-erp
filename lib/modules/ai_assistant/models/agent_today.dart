@@ -344,6 +344,7 @@ class AgentTodayMessage {
 class AgentTodayAsk {
   const AgentTodayAsk({
     required this.id,
+    this.at,
     this.title,
     this.detail,
     this.type,
@@ -357,6 +358,9 @@ class AgentTodayAsk {
   });
 
   final String id;
+
+  /// Cuándo se detectó el acuerdo, independiente del día prometido.
+  final DateTime? at;
   final String? title;
   final String? detail;
 
@@ -415,6 +419,7 @@ class AgentTodayAsk {
         ];
     return AgentTodayAsk(
       id: id,
+      at: _instant(raw['at']),
       title: _text(raw['title']),
       detail: _text(raw['detail']),
       type: _text(raw['type']),

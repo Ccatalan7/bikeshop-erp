@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -89,6 +90,9 @@ class BankReviewClient {
         _rpc = rpc,
         _operationScope = operationScope;
 
+  /// También para «Hoy» cuando se responde desde Conciliación.
+  static final changes = ValueNotifier<int>(0);
+
   final DatabaseService? _db;
   final BankReviewRpc? _rpc;
   final String? _operationScope;
@@ -153,6 +157,7 @@ class BankReviewClient {
         await store.remove(key);
       } catch (_) {}
     }
+    changes.value++;
     return receipt;
   }
 

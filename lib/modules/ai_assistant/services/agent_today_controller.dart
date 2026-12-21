@@ -1,41 +1,68 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../../../shared/services/app_activity.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
+import '../../accounting/bank_reconciliation/services/bank_review_client.dart';
+import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
+import '../../bikeshop/services/job_next_step_service.dart';
 import '../../bikeshop/services/shop_manual_service.dart';
+import '../../inventory/services/stock_count_service.dart';
 import '../../purchases/models/stock_need.dart' show StockSeen;
+import '../../purchases/services/supplier_box_service.dart';
 import '../models/agent_today.dart';
+import 'agent_today_schedule.dart';
 import 'agent_today_service.dart';
 
 /// «Hoy», una sola vez para toda la app: el número del ícono en la barra y la
 /// lista del Asistente IA salen de la misma lectura.
 ///
-/// Se lee cada minuto mientras la lista está a la vista ([attach], [detach]) y
-/// cada cinco mientras sólo se ve el número ([watch], [unwatch]); con la app
-/// en segundo plano no lee. Nunca muestra lo de otra cuenta u otro taller
-/// ([scope]). Calcular la lista no gasta un solo token: son reglas en la base.
+/// Al abrir, al recibir un aviso o al cruzar un umbral del taller. El reloj
+/// de respaldo se detiene aunque la ventana esté a la vista si nadie la usa.
 class AgentTodayController extends ChangeNotifier {
   AgentTodayController({
     AgentTodayService? service,
     ShopManualService? manual,
     this.scope,
-    this.visibleEvery = const Duration(minutes: 1),
-    this.idleEvery = const Duration(minutes: 5),
+    this.scopeChanges,
+    this.changes,
+    AppActivity? activity,
+    Duration Function()? remoteJitter,
+    DateTime Function() now = DateTime.now,
   })  : _service = service ?? AgentTodayService(),
-        _manual = manual ?? ShopManualService() {
-    // Lo que se decide en la pantalla del manual también cambia lo de hoy.
-    ShopManualService.changes.addListener(refreshSoon);
-  }
+        _manual = manual ?? ShopManualService(),
+        _activity = activity ?? AppActivity.instance,
+        _remoteJitter = remoteJitter ?? _randomDelay,
+        _now = now;
 
   final AgentTodayService _service;
   final ShopManualService _manual;
-
-  /// La cuenta y el taller de la sesión.
+  final AppActivity _activity;
+  final DateTime Function() _now;
+  final Duration Function() _remoteJitter;
+  static final _random = Random();
+  static Duration _randomDelay() =>
+      Duration(milliseconds: _random.nextInt(10001));
   final ErpAuthorityScopeKey? Function()? scope;
-  final Duration visibleEvery;
-  final Duration idleEvery;
+  final Listenable? scopeChanges;
+  final Stream<void> Function(ErpAuthorityScopeKey)? changes;
+  final _local = Listenable.merge([
+    JobNextStepService.shared,
+    CashCountService.changes,
+    StockCountService.changes,
+    SupplierBoxService.changes,
+    ShopManualService.changes,
+    BankReviewClient.changes,
+  ]);
+
+  static const _safety = Duration(minutes: 15);
+  static const _iconAge = Duration(minutes: 5);
+  static const _listAge = Duration(seconds: 15);
+  static const _remoteList = Duration(minutes: 1);
+  static const _localDelay = Duration(milliseconds: 900);
 
   AgentToday? _today;
   ErpAuthorityScopeKey? _owner;
@@ -52,6 +79,14 @@ class AgentTodayController extends ChangeNotifier {
   int get reads => _reads;
   int _viewers = 0;
   int _watchers = 0;
+  StreamSubscription<Duration>? _returns;
+  StreamSubscription<void>? _signals;
+  AppLifecycleListener? _lifecycle;
+  DateTime? _due;
+  DateTime? _remoteReady;
+  DateTime? _lastRemote;
+  bool _refreshPending = false;
+  int _generation = 0;
   Timer? _timer;
   Timer? _soon;
   bool _disposed = false;
@@ -60,8 +95,7 @@ class AgentTodayController extends ChangeNotifier {
   DateTime? _welcomedAt;
 
   AgentToday? get today {
-    final current = scope?.call();
-    if (current != null && _owner != null && current != _owner) return null;
+    if (scope?.call() != _owner) return null;
     return _today;
   }
 
@@ -78,26 +112,31 @@ class AgentTodayController extends ChangeNotifier {
   String? get welcomeName {
     final at = _welcomedAt;
     if (at == null) return null;
-    return DateTime.now().difference(at) < const Duration(hours: 1)
+    return _now().difference(at) < const Duration(hours: 1)
         ? _welcomeName
         : null;
   }
 
   void welcome(String name) {
+    _bind();
     _welcomeName = name.trim().split(RegExp(r'\s+')).first;
-    _welcomedAt = DateTime.now();
+    _welcomedAt = _now();
     notifyListeners();
     unawaited(refresh(quiet: true));
   }
 
+  bool get _observed => !_disposed && (_viewers > 0 || _watchers > 0);
+
+  bool get _active =>
+      _observed &&
+      !_activity.isIdle &&
+      !_inBackground &&
+      (scope == null || scope!() != null);
+
   /// La lista está a la vista.
   void attach() {
     _viewers++;
-    _schedule();
-    if (!_fresh(const Duration(seconds: 15))) {
-      // Fuera del `build` que monta la lista.
-      scheduleMicrotask(() => unawaited(refresh(quiet: true)));
-    }
+    _open(_listAge);
   }
 
   void detach() {
@@ -108,10 +147,7 @@ class AgentTodayController extends ChangeNotifier {
   /// El ícono de la barra está a la vista.
   void watch() {
     _watchers++;
-    _schedule();
-    if (!_fresh(idleEvery)) {
-      scheduleMicrotask(() => unawaited(refresh(quiet: true)));
-    }
+    _open(_iconAge);
   }
 
   void unwatch() {
@@ -119,75 +155,231 @@ class AgentTodayController extends ChangeNotifier {
     _schedule();
   }
 
-  bool _fresh(Duration age) {
-    final readAt = today?.readAt;
-    return readAt != null && DateTime.now().difference(readAt) < age;
+  void _open(Duration age) {
+    if (_lifecycle == null) {
+      if (identical(_activity, AppActivity.instance)) _activity.attach();
+      _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
+      _returns = _activity.resumes.listen((_) => _resume());
+      _local.addListener(refreshSoon);
+      scopeChanges?.addListener(_onScope);
+      _bind();
+    }
+    // Fuera del build que monta la lista.
+    scheduleMicrotask(() => _resume(age));
   }
 
-  Duration? _period;
-
-  void _schedule() {
-    final period = _viewers > 0
-        ? visibleEvery
-        : _watchers > 0
-            ? idleEvery
-            : null;
-    if (period == _period) return;
-    _period = period;
+  void _stop() {
     _timer?.cancel();
-    // Ya no mira nadie: la lectura que quedó pedida tampoco corre. Al volver
-    // a mirar se lee de nuevo si hace falta.
-    if (period == null) _soon?.cancel();
-    _timer = period == null
-        ? null
-        : Timer.periodic(period, (_) {
-            if (_inBackground) return;
-            unawaited(refresh(quiet: true));
-          });
+    _soon?.cancel();
+    if (_lifecycle == null) return;
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    unawaited(_returns?.cancel());
+    _returns = null;
+    unawaited(_signals?.cancel());
+    _signals = null;
+    _local.removeListener(refreshSoon);
+    scopeChanges?.removeListener(_onScope);
   }
 
-  static bool get _inBackground {
+  void _onScope() {
+    if (!_observed || scope?.call() == _owner) return;
+    _bind();
+    scheduleMicrotask(() {
+      if (!_observed) return;
+      notifyListeners();
+      _resume();
+    });
+  }
+
+  void _bind() {
+    final current = scope?.call();
+    if (_owner != current) {
+      _generation++;
+      _owner = current;
+      _today = null;
+      _loadError = null;
+      _welcomeName = null;
+      _timer?.cancel();
+      _due = null;
+      _remoteReady = null;
+      _lastRemote = null;
+      _refreshPending = false;
+      _soon?.cancel();
+      unawaited(_signals?.cancel());
+      _signals = null;
+    }
+    if (current != null && _observed) {
+      _signals ??= changes?.call(current).listen((_) => _remoteChanged());
+    }
+  }
+
+  // El primer aviso fija el desfase. Los que siguen no corren el plazo.
+  // Con tráfico continuo se conserva la separación entre equipos sin sumar
+  // otros diez segundos en cada ventana.
+  void _remoteChanged() {
+    if (!_observed || _remoteReady != null) return;
+    _remoteReady = _now().add(_localDelay + _remoteJitter());
+    if (_loading == null) _schedule();
+  }
+
+  DateTime? get _remoteDue {
+    final ready = _remoteReady;
+    final last = _lastRemote;
+    if (ready == null || last == null) return ready;
+    final floor = last.add(_viewers > 0 ? _remoteList : _iconAge);
+    return ready.isAfter(floor) ? ready : floor;
+  }
+
+  void _onLifecycle(AppLifecycleState state) {
+    if (_inBackground) {
+      _timer?.cancel();
+      _soon?.cancel();
+    } else if (state == AppLifecycleState.resumed) {
+      _resume();
+    }
+  }
+
+  bool get _inBackground {
     final state = WidgetsBinding.instance.lifecycleState;
     return state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached;
   }
 
-  /// Algo cambió en otra pantalla (se terminó un trabajo, salió un mensaje):
-  /// se lee en un momento, una sola vez aunque cambien varias cosas.
-  void refreshSoon([Duration delay = const Duration(milliseconds: 900)]) {
-    if (_disposed || (_viewers <= 0 && _watchers <= 0)) return;
+  void _resume([Duration? age]) {
+    if (!_observed) return;
+    _bind();
+    if (!_active) return;
+    final readAt = today?.readAt;
+    final now = _now();
+    final stale = readAt == null ||
+        now.difference(readAt) >= (age ?? (_viewers > 0 ? _listAge : _iconAge));
+    if (_refreshPending || stale || (_due != null && !now.isBefore(_due!))) {
+      _request();
+    } else {
+      _schedule();
+    }
+  }
+
+  // Un solo despertador. La lista visible redibuja sus rótulos al cambiar
+  // el minuto (WhatsApp, visitas, «Antes de cerrar»). Eso no es una lectura.
+  void _schedule() {
+    _timer?.cancel();
+    if (!_observed) {
+      _stop();
+      return;
+    }
+    if (!_active || _due == null) return;
+    final now = _now().toUtc();
+    var delay = _due!.difference(now);
+    final remote = _remoteDue;
+    if (remote != null && remote.isBefore(_due!)) {
+      delay = remote.difference(now);
+    }
+    final untilIdle = AppActivity.idleAfter - _activity.idleFor;
+    if (untilIdle < delay) delay = untilIdle;
+    if (_viewers > 0) {
+      final minute =
+          DateTime.utc(now.year, now.month, now.day, now.hour, now.minute + 1);
+      final tick = minute.difference(now);
+      if (tick < delay) delay = tick;
+    }
+    _timer = Timer(delay, () {
+      if (!_active) return;
+      final at = _now();
+      if (!at.isBefore(_due!)) {
+        _request();
+      } else if (remote != null && !at.isBefore(remote)) {
+        if (_loading == null) {
+          _lastRemote = at;
+          _request();
+        }
+      } else {
+        if (_viewers > 0) notifyListeners();
+        _schedule();
+      }
+    });
+  }
+
+  /// Una acción de este equipo no espera el turno de los avisos remotos.
+  void refreshSoon([Duration delay = _localDelay]) {
+    if (!_observed) return;
+    _refreshPending = true;
     _soon?.cancel();
-    _soon = Timer(delay, () => unawaited(refresh(quiet: true)));
+    if (_active) _soon = Timer(delay, _request);
+  }
+
+  void _request() {
+    if (!_active) return;
+    if (_loading != null) {
+      // Si la señal venció durante una lectura, esa lectura pudo haber
+      // partido antes del cambio. Se le deja una sola sucesora.
+      return;
+    }
+    unawaited(refresh(quiet: true));
   }
 
   Future<void> refresh({bool quiet = false}) {
     if (_disposed) return Future.value();
+    _bind();
+    if (scope != null && _owner == null) return Future.value();
     if (!quiet && _loadError != null) {
       _loadError = null;
       notifyListeners();
     }
-    return _loading ??= _read().whenComplete(() => _loading = null);
+    if (_loading != null) return _loading!;
+    _timer?.cancel();
+    final generation = _generation;
+    return _loading = _read().whenComplete(() {
+      _loading = null;
+      if (_disposed) return;
+      _bind();
+      if ((_refreshPending && !(_soon?.isActive ?? false)) ||
+          generation != _generation) {
+        _request();
+      } else {
+        _schedule();
+      }
+    });
+  }
+
+  void _planRead(AgentToday? data, DateTime from) {
+    final safety = from.add(_safety);
+    final threshold = data == null ? safety : nextAgentTodayRead(data, from);
+    _due = threshold.isBefore(safety) ? threshold : safety;
   }
 
   Future<void> _read() async {
-    final before = scope?.call();
+    final generation = _generation;
     try {
       AgentToday read;
       int revision;
+      DateTime started;
       do {
+        // Una repetición por una decisión reciente ya incluye los avisos
+        // anteriores. Sólo lo que llegue durante ella queda pendiente.
+        _soon?.cancel();
+        _refreshPending = false;
+        _remoteReady = null;
+        started = _now();
         revision = _revision;
         read = await _service.load();
-      } while (revision != _revision && !_disposed);
-      final after = scope?.call();
-      if (_disposed || (before != null && after != before)) return;
+      } while (revision != _revision &&
+          !_disposed &&
+          generation == _generation &&
+          scope?.call() == _owner);
+      if (_disposed || generation != _generation || scope?.call() != _owner) {
+        return;
+      }
+      _planRead(read, started);
       _today = read;
       _reads++;
-      _owner = after;
       _loadError = null;
       notifyListeners();
     } catch (error) {
-      if (_disposed) return;
+      if (_disposed || generation != _generation) return;
+      _planRead(today, _now());
       // Con algo a la vista, una lectura que falla no lo borra: la próxima lo
       // pone al día.
       debugPrint('[AgentToday] read failed: $error');
@@ -373,9 +565,7 @@ class AgentTodayController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    ShopManualService.changes.removeListener(refreshSoon);
-    _timer?.cancel();
-    _soon?.cancel();
+    _stop();
     super.dispose();
   }
 }

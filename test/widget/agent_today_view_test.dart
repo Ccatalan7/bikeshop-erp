@@ -62,6 +62,7 @@ void main() {
     addTearDown(tester.view.reset);
     today = AgentTodayController(
       service: service,
+      now: () => now,
       manual: manual ?? FakeShopManualService(),
     );
     toolbar = RightToolbarService();
@@ -261,6 +262,7 @@ void main() {
       'sin chats ni caja y con la lista abierta entra y sale al actualizar',
       (tester) async {
     closing(0);
+    now = now.subtract(const Duration(minutes: 1));
     await pump(tester);
     expect(find.text('Antes de cerrar'), findsNothing);
     expect(find.text('Nada pendiente'), findsOneWidget);
@@ -268,8 +270,15 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     await tester.pump();
     expect(find.text('Antes de cerrar'), findsOneWidget);
-    service.closing = null;
+    expect(find.text('30 min'), findsOneWidget);
+    expect(service.loads, 2);
+    now = now.add(const Duration(minutes: 1));
     await tester.pump(const Duration(minutes: 1));
+    expect(find.text('29 min'), findsOneWidget);
+    expect(service.loads, 2);
+    service.closing = null;
+    today.refreshSoon();
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(find.text('Antes de cerrar'), findsNothing);
     expect(run('reply-1'), findsOneWidget);
