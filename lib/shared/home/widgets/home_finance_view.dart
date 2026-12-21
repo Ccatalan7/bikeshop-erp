@@ -325,7 +325,8 @@ class _ChartCard extends StatelessWidget {
             labels: labels,
             onOpenMonth: onOpenMonth,
           ),
-          const SizedBox(height: 8),
+          // Aire entre el resumen del mes y el tope del gráfico.
+          const SizedBox(height: 22),
           Expanded(
             child: points == null
                 ? _ChartPlaceholder(

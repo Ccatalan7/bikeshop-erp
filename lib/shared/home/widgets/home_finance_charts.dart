@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../themes/vinabike_theme_roles.dart';
 import '../../widgets/window_zoom_scope.dart';
 
 /// El alto de fábrica depende del ancho inicial, no de la posición del tirador.
@@ -119,6 +118,8 @@ class _HomeFinanceChartsState extends State<HomeFinanceCharts> {
               Positioned(
                 left: width + (gap - target) / 2,
                 width: target,
+                top: 0,
+                bottom: 0,
                 child: _Handle(
                   key: const ValueKey('home-finance-split'),
                   axis: Axis.horizontal,
@@ -210,7 +211,6 @@ class _HandleState extends State<_Handle> {
   @override
   Widget build(BuildContext context) {
     final active = _hover || _focus.hasFocus || _drag != null;
-    final roles = VinabikeThemeRoles.of(context);
     final thickness = _focus.hasFocus ? 4.0 : (active ? 3.0 : 2.0);
     final less = _limit(widget.value - 16);
     final more = _limit(widget.value + 16);
@@ -267,16 +267,19 @@ class _HandleState extends State<_Handle> {
             onVerticalDragUpdate: _horizontal ? null : _move,
             onVerticalDragEnd: _horizontal ? null : _end,
             child: SizedBox(
-              width: _horizontal ? null : 120,
-              height: _horizontal ? 120 : null,
+              // Toda la franja de separación o de abajo despierta el tirador.
+              width: _horizontal ? null : double.infinity,
+              height: _horizontal ? double.infinity : null,
               child: Center(
                 child: Container(
                   width: _horizontal ? thickness : 96,
                   height: _horizontal ? 96 : thickness,
                   decoration: BoxDecoration(
+                    // En reposo no se ve: aparece con el mouse en su franja,
+                    // con foco de teclado o mientras se arrastra.
                     color: active
                         ? Theme.of(context).colorScheme.primary
-                        : roles.faintForeground,
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
