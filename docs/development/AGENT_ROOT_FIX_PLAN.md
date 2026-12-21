@@ -752,6 +752,15 @@ la confirmación de «Sólo cobrar», la bandeja reenviaba la misma llave aun
 con el recibo visible. Ahora lo coteja antes de reintentar y recupera el
 plan y Deshacer del evento v3. Ver el Master Schema, «Flujo unificado».
 
+**Deshacer Sigue (2026-12-21, pendiente de ensayo real).** Abrir el
+cobro también puede convertir y sincronizar sin cambiar de estado. Volver a
+borrador deja otro tipo de trabajo y la factura puede normalizar el
+identificador de servicio, la descripción o el SKU. El ensayo debe comparar
+toda la línea salvo la fecha de edición. Corregir el texto antiguo del
+estado conservando su id es válido. Con `20261221081000` pasaron las 155
+comprobaciones locales de `job_move.sql`, incluidas las 10 que fallaban
+sobre la versión anterior.
+
 **R-26 · El estado del trabajo y su factura se escriben desde disparadores
 sueltos, no desde un comando por paso (2026-12-06).** Medido al preparar
 los estados por etapas del rediseño, con el código vivo de la base.

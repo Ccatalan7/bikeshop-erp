@@ -4,7 +4,7 @@
 begin;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(142);
+select plan(155);
 
 create function pg_temp.id(n int) returns uuid language sql immutable strict as $$
   select ('ba200100-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
@@ -324,11 +324,11 @@ select ok((select count(*) = 1 from public.sales_invoices where tenant_id = pg_t
   'no duplica aprobación, factura, movimiento de stock, pago ni aviso');
 insert into recibos values ('deshacer', pg_temp.mover(202,'PENDIENTE','flujo:deshacer',null,
   deshace => pg_temp.cambio('terminar')));
-select ok((select estado = 'PENDIENTE' and status = 'draft' from facturas where n = 202)
+select ok((select estado = 'PENDIENTE' and id is null from facturas where n = 202)
   and (select inventory_qty = 8 and stock_quantity = 8 from public.products where id = pg_temp.id(51))
   and not exists (select from public.mechanic_job_approvals where job_id = pg_temp.id(202) and undone_at is null)
   and pg_temp.plan_de(202)->'skipped' = '[]'::jsonb,
-  'Deshacer devuelve el estado, los saltos y el stock, revierte la aprobación y reabre el documento');
+  'Deshacer devuelve el estado, los saltos y el stock, revierte la aprobación y desvincula el documento');
 select is(pg_temp.mover(202,'PENDIENTE','flujo:deshacer',null,deshace => pg_temp.cambio('terminar'))->>'id',
           (select r->>'id' from recibos where clave = 'deshacer'),
           'el propio Deshacer también admite un reintento');
@@ -392,10 +392,10 @@ select ok(pg_temp.cambio('tardia') is not null and (select estado = 'ENTREGADO' 
   'una aprobación posterior que no mueve el trabajo también tiene Deshacer');
 insert into recibos values ('undo-tardia',pg_temp.mover(204,'ENTREGADO','flujo:undo-tardia',null,
   deshace => pg_temp.cambio('tardia')));
-select ok((select estado = 'ENTREGADO' and status = 'draft' from facturas where n = 204)
+select ok((select estado = 'ENTREGADO' and id is null from facturas where n = 204)
   and not exists (select from public.mechanic_job_approvals where job_id = pg_temp.id(204) and undone_at is null)
   and pg_temp.faltas(204) ? 'approval',
-  'deshacer el sí tardío conserva la entrega, reabre el documento y vuelve a faltar la autorización');
+  'deshacer el sí tardío conserva la entrega, desvincula el documento y vuelve a faltar la autorización');
 select pg_temp.abonar(203,6000,'flujo:abono');
 select throws_ok($$select pg_temp.mover(203,'ENTREGADO','flujo:undo-cobro',null,
   deshace => pg_temp.cambio('cobrar'))$$, 'P0001','job_status_undo_expired',
@@ -721,6 +721,15 @@ select throws_ok($$select public.job_move_check_internal_v1(
   pg_temp.plan_de(214) || '{"warranty_eligibility":"unknown"}',
   'COMENZAR','COMENZAR',null,'{"warranty":"covered","reason":"error"}')$$,
   'P0001','job_warranty_reason_required','el motivo de un salto no justifica cubrir una garantía sin fecha');
+insert into public.products (id, tenant_id, name, sku, price, cost, product_type, is_service, track_stock)
+values (pg_temp.id(52), pg_temp.id(1), 'Centrado', 'FLUJO-CEN', 8000, 0, 'service', true, false);
+create function pg_temp.lineas(n int) returns jsonb language sql stable as $$
+  select jsonb_agg(to_jsonb(l) - 'updated_at' order by l.id)
+  from public.mechanic_job_items l where l.job_id=pg_temp.id(n) and l.tenant_id=pg_temp.id(1)
+$$;
+update public.mechanic_job_items set product_id=pg_temp.id(52),service_product_id=pg_temp.id(52),
+  notes='Centrado',job_bike_id=pg_temp.id(314) where job_id=pg_temp.id(214);
+create temp table garantia_antes as select pg_temp.lineas(214) as items;
 insert into recibos values ('cubierta',pg_temp.mover(214,'COMENZAR','flujo:cubierta','GARANTA',
   '{"warranty":"covered"}'));
 select ok(pg_temp.plan_de(214)#>>'{documents,warranty_source_job_id}' = pg_temp.id(213)::text
@@ -736,6 +745,17 @@ select is((select reason from public.mechanic_job_warranty_claim_events
             where tenant_id = pg_temp.id(1) and warranty_job_id = pg_temp.id(215)
               and event_type = 'decision'), 'Daño posterior', 'el motivo se conserva en la decisión real');
 
+insert into recibos values ('undo-cubierta',pg_temp.mover(214,'GARANTA','flujo:undo-cubierta',null,
+  deshace=>pg_temp.cambio('cubierta')));
+select ok((select workflow_kind='warranty' and warranty_outcome='pending' and status_id=pg_temp.estado('GARANTA')
+    from public.mechanic_jobs where id=pg_temp.id(214)), 'Deshacer la cobertura vuelve a dejar la garantía pendiente');
+select is(pg_temp.lineas(214),(select items from garantia_antes),
+  'la garantía cubierta devuelve la línea original al deshacer la decisión');
+insert into recibos values ('undo-rechazo',pg_temp.mover(215,'GARANTA','flujo:undo-rechazo',null,
+  deshace=>pg_temp.cambio('rechazo')));
+select ok((select workflow_kind='warranty' and warranty_outcome='pending' and status_id=pg_temp.estado('GARANTA')
+    from public.mechanic_jobs where id=pg_temp.id(215)), 'Deshacer el rechazo recupera la garantía sin evaluar');
+
 -- Cotizaciones sin objeto. El folio no cambia al recibir y la venta no inventa una bici.
 select throws_ok($$select pg_temp.mover(210,'COMENZAR','flujo:sin-recibir','PRESUPUESTO',
   '{"approval":"none"}')$$,'P0001','job_move_intake_required',
@@ -744,6 +764,11 @@ insert into recibos values ('cotizar',pg_temp.mover(210,'PRESUPUESTO','flujo:cot
   '{"approval":"phone"}','approve',5000));
 select is(pg_temp.pasos(210), '["receive"]'::jsonb,
   'la oferta aprobada sin objeto y sólo con servicios no propone una venta de productos');
+-- La recepción convierte una oferta en servicio sin pasar por factura.
+-- La aprobación que ya existía antes de recibir no es parte de la inversa.
+create temp table oferta_antes as select intake_kind,bike_id,arrival_date,subject_notes,
+  (select jsonb_agg(to_jsonb(l)-'updated_at' order by l.id) from public.mechanic_job_items l
+    where l.job_id=j.id) items from public.mechanic_jobs j where id=pg_temp.id(210);
 insert into recibos values ('recibir',pg_temp.mover(210,'PRESUPUESTO','flujo:recibir','PRESUPUESTO',
   jsonb_build_object('intake',jsonb_build_object('kind','bike','bike_id',pg_temp.id(42))),'receive'));
 select ok((select status = 'COMENZAR' and bike_id = pg_temp.id(42) and job_number = 'FL-210'
@@ -766,8 +791,6 @@ select ok((select workflow_kind = 'sale' and intake_kind = 'none' and bike_id is
 -- La aprobación fuera de v3 usa la misma foto de líneas que el botón y el portal.
 -- Un servicio antiguo puede traer el id del catálogo en ambos campos. La factura
 -- lo concentra en uno y al sincronizar devuelve también la nota a description.
-insert into public.products (id, tenant_id, name, sku, price, cost, product_type, is_service, track_stock)
-values (pg_temp.id(52), pg_temp.id(1), 'Centrado', 'FLUJO-CEN', 8000, 0, 'service', true, false);
 insert into public.mechanic_jobs (id, tenant_id, customer_id, bike_id, job_number, job_type,
   quotation_status, quotation_valid_until, status, status_id, priority, client_request, created_by)
 values (pg_temp.id(235), pg_temp.id(1), pg_temp.id(32), pg_temp.id(42), 'FL-235', 'quotation',
@@ -819,6 +842,41 @@ select ok((select state = 'approved' and approved_product_id = pg_temp.id(52)
              from public.mechanic_job_line_approvals_v1(pg_temp.id(235))
             where item_id = pg_temp.id(735)), 'la línea de la ficha conserva el mismo sí al convertirse');
 reset role;
+
+-- Una tarea agregada desde otra pantalla no forma parte de la huella
+-- del trabajo. No debe borrarse en cascada al deshacer la recepción.
+create function pg_temp.probar_tarea() returns boolean language plpgsql as $$
+begin
+  insert into public.mechanic_job_tasks(tenant_id,job_id,job_bike_id,task_name,is_standalone)
+    select tenant_id,job_id,id,'Revisar rueda',true from public.mechanic_job_bikes where job_id=pg_temp.id(210);
+  perform pg_temp.mover(210,'PRESUPUESTO','flujo:con-tarea',null,deshace=>pg_temp.cambio('recibir'));
+  raise exception 'Se retiró una bici con tarea';
+exception when sqlstate 'P0001' then
+  return sqlerrm='job_status_undo_expired';
+end $$;
+select ok(pg_temp.probar_tarea(), 'un vínculo usado por otra tarea impide Deshacer');
+insert into recibos select 'volver-bici',pg_temp.mover(210,'PRESUPUESTO','flujo:volver-bici',null,
+  deshace=>pg_temp.cambio('recibir')) where pg_temp.cambio('recibir') is not null;
+select ok((select j.workflow_kind='quotation' and j.quotation_status='approved'
+    and j.intake_kind=a.intake_kind and j.bike_id is not distinct from a.bike_id
+    and j.arrival_date is not distinct from a.arrival_date
+    and a.items=(select jsonb_agg(to_jsonb(l)-'updated_at' order by l.id)
+      from public.mechanic_job_items l where l.job_id=j.id)
+    from public.mechanic_jobs j cross join oferta_antes a where j.id=pg_temp.id(210))
+  and not exists (select from public.mechanic_job_bikes where job_id=pg_temp.id(210))
+  and pg_temp.pasos(210)='["receive"]'::jsonb,
+  'Deshacer Recibir retira sólo el vínculo nuevo y conserva las líneas y el sí anterior');
+
+insert into recibos select 'componente',pg_temp.mover(210,'PRESUPUESTO','flujo:recibir-componente','PRESUPUESTO',
+  '{"intake":{"kind":"component","description":"Rueda delantera"}}','receive')
+  where pg_temp.cambio('recibir') is not null;
+insert into recibos select 'volver-componente',pg_temp.mover(210,'PRESUPUESTO','flujo:volver-componente',null,
+  deshace=>pg_temp.cambio('componente')) where pg_temp.cambio('componente') is not null;
+select ok(pg_temp.cambio('componente') is not null and exists (
+  select from public.mechanic_jobs j cross join oferta_antes a where j.id=pg_temp.id(210)
+   and j.workflow_kind='quotation' and j.quotation_status='approved' and j.intake_kind=a.intake_kind
+   and j.arrival_date is not distinct from a.arrival_date and j.subject_notes is not distinct from a.subject_notes),
+   'recibir y deshacer un componente también devuelve el presupuesto sin ingreso');
 
 -- También se puede aprobar la oferta en v3 y recibirla desde la ficha antigua.
 insert into public.mechanic_jobs (id, tenant_id, customer_id, job_number, job_type, quotation_status,
@@ -888,6 +946,77 @@ select ok(pg_temp.faltas(220) = '[]'::jsonb and pg_temp.pasos(220) = '[]'::jsonb
 select ok(not exists (select from public.workshop_board_v1()
                         where job_id in (pg_temp.id(225),pg_temp.id(220)) and needs_quote),
           'el asistente no cuenta trabajos cerrados sin saldo entre los presupuestos pendientes');
+
+-- Una cotización entregada antes del cobro conserva la decisión y la línea
+-- original, incluso si la factura normaliza el servicio y copia la nota.
+select public.job_accounting_gates_set_mode_v1('off');
+insert into public.mechanic_jobs (id, tenant_id, customer_id, bike_id, job_number, job_type,
+  quotation_status, quotation_valid_until, warranty_outcome, status, status_id, priority, client_request, created_by)
+values (pg_temp.id(237), pg_temp.id(1), pg_temp.id(32), pg_temp.id(42), 'FL-237', 'quotation',
+  'pending', now() + interval '10 days', 'pending','ENTREGADO', pg_temp.estado('ENTREGADO'), 'NORMAL', 'Rueda', pg_temp.id(11));
+insert into public.mechanic_job_bikes (id, tenant_id, job_id, bike_id, order_index)
+values (pg_temp.id(337), pg_temp.id(1), pg_temp.id(237), pg_temp.id(42), 0);
+insert into public.mechanic_job_items (id, tenant_id, job_id, job_bike_id, product_id, service_product_id,
+  product_name, item_type, quantity, unit_price, total_price, notes, description, location_key)
+values (pg_temp.id(737), pg_temp.id(1), pg_temp.id(237), pg_temp.id(337), pg_temp.id(52), pg_temp.id(52),
+  'Centrado', 'service', 1, 8000, 8000, 'Trasera', null, 'none');
+insert into recibos values ('autorizado',public.register_mechanic_job_approval_v1(
+  pg_temp.id(237), 'in_person', null, 'flujo:autorizado'));
+select public.job_accounting_gates_set_mode_v1('on');
+create temp table original as
+select j.id, pg_temp.lineas(237) lineas, j.approved_at, j.quotation_valid_until
+from public.mechanic_jobs j where j.id=pg_temp.id(237);
+select ok((select workflow_kind='quotation' and quotation_status='approved' and invoice_id is null
+  and warranty_outcome='pending' from public.mechanic_jobs where id=pg_temp.id(237))
+  and pg_temp.pasos(237)='["collect"]'::jsonb, 'presupuesto entregado y aprobado, sin cobrar');
+grant select,insert on recibos to authenticated;
+set local role authenticated;
+insert into recibos values ('abrir-cobro',pg_temp.mover(237,'ENTREGADO','flujo:abrir-cobro','ENTREGADO',
+  '{"payment":"collect"}','collect',8000));
+reset role;
+create temp table documento as select invoice_id from public.mechanic_jobs where id=pg_temp.id(237);
+select ok((select workflow_kind='service' and invoice_id is not null
+  from public.mechanic_jobs where id=pg_temp.id(237)) and pg_temp.cambio('abrir-cobro') is not null
+  and pg_temp.lineas(237) is distinct from (select lineas from original),
+  'abrir el cobro convierte el trabajo y normaliza la línea');
+set local role authenticated;
+insert into recibos values ('volver-cobro',pg_temp.mover(237,'ENTREGADO','flujo:volver-cobro',null,
+  deshace=>pg_temp.cambio('abrir-cobro')));
+reset role;
+select ok((select workflow_kind='quotation' and quotation_status='approved' and warranty_outcome='pending'
+  and j.approved_at is not distinct from a.approved_at and j.quotation_valid_until=a.quotation_valid_until
+  and invoice_id is null and not is_paid and status_id=pg_temp.estado('ENTREGADO')
+  from public.mechanic_jobs j join original a using(id)),
+  'Deshacer Cobrar recupera el presupuesto aprobado y su garantía pendiente');
+select is(pg_temp.lineas(237),(select lineas from original),
+  'Deshacer Cobrar devuelve ambos identificadores, la bici, la nota y el resto de la línea');
+select ok((select status='cancelled' and coalesce(paid_amount,0)=0 from public.sales_invoices
+    where id=(select invoice_id from documento)) and not exists (
+    select from public.journal_entries where source_document_id=(select invoice_id from documento)
+      and lower(status)='posted') and pg_temp.pasos(237)='["collect"]'::jsonb,
+  'no queda deuda ni borrador huérfano y se puede volver a cobrar');
+insert into recibos values ('repetir-cobro',pg_temp.mover(237,'ENTREGADO','flujo:repetir-cobro','ENTREGADO',
+  '{"payment":"collect"}','collect',8000));
+select ok((select j.workflow_kind='service' and i.status='confirmed' and i.id<>d.invoice_id
+    from public.mechanic_jobs j join public.sales_invoices i on i.id=j.invoice_id
+    cross join documento d where j.id=pg_temp.id(237)),
+  'volver a cobrar conserva el sí y emite una única factura vigente');
+
+-- El regreso de la factura rellena el SKU incluso para un servicio
+-- que no era presupuesto. Tampoco debe dejar ese cambio en la línea.
+insert into public.mechanic_jobs (id, tenant_id, customer_id, bike_id, job_number, job_type,
+  status, status_id, priority, client_request, created_by)
+values (pg_temp.id(238), pg_temp.id(1), pg_temp.id(32), pg_temp.id(42), 'FL-238', 'service',
+  'EN_CURSO', pg_temp.estado('EN_CURSO'), 'NORMAL', 'Cadena', pg_temp.id(11));
+insert into public.mechanic_job_items (id, tenant_id, job_id, product_id, product_name, item_type,
+  quantity, unit_price, total_price, location_key)
+values (pg_temp.id(738),pg_temp.id(1),pg_temp.id(238),pg_temp.id(51),'Cadena','product',1,6000,6000,'none');
+create temp table antes_servicio as select pg_temp.lineas(238) items;
+insert into recibos values ('cerrar-servicio',pg_temp.mover(238,'FINALIZADO','flujo:cerrar-servicio','EN_CURSO',
+  '{}','finish'));
+insert into recibos values ('volver-servicio',pg_temp.mover(238,'EN_CURSO','flujo:volver-servicio',null,
+  deshace=>pg_temp.cambio('cerrar-servicio')));
+select is(pg_temp.lineas(238),(select items from antes_servicio),'Deshacer no rellena el SKU desde la factura');
 
 -- La regla también se aplica fuera de la ficha. Al apagarla se recupera la
 -- lectura anterior, incluso cuando ya se guardaron decisiones de v3.

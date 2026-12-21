@@ -5230,7 +5230,7 @@ cambian.
   las fases y sus demás acciones. La ficha y el chat conservan su riel.
   Detalle y casos sin paso en §3 de `docs/architecture/flujo-del-trabajo.md`.
 
-- **Flujo unificado de Trabajos (2026-12-21, probado en local, pendiente de aplicar).** La migración `20261221070000_job_move.sql` mantiene la
+- **Flujo unificado de Trabajos (2026-12-21, instalado, apagado por defecto).** La migración `20261221070000_job_move.sql` mantiene la
   lectura anterior mientras `company_settings.job_move_mode` no sea `on`
   en el taller. Con los pasos activos, `mechanic_job_next_steps_v1` trae
   `missing` y comparte la lectura por lote con Hoy y la tabla. Sigue ofrece
@@ -5262,9 +5262,18 @@ cambian.
   Deshacer sólo se ofrece durante diez minutos para la última orden reversible
   intacta. `job_move_undo_internal` conserva como máximo una inversa privada
   por trabajo y compara los hechos antes de aplicarla. Un pago posterior la
-  invalida. Si el primer cierre convirtió la cotización en servicio,
-  Deshacer vuelve al estado anterior y retira la aprobación. Se conserva
-  la conversión y la factura vuelve a borrador.
+  invalida. La versión inicial sólo devolvía la factura a borrador y
+  conservaba la conversión a servicio.
+
+  **Corrección 20261221081000 (pendiente de aplicar).** La inversa lleva la
+  cabecera comercial y las líneas previas en `decisions.source_before` cuando
+  el movimiento convierte la oferta, decide la garantía o la factura cambia
+  líneas del servicio. Deshacer recupera el sí anterior y los identificadores
+  originales. Si la conversión creó una factura, primero se revierten sus
+  efectos, se anula el borrador sin pagos y se desvincula al volver a
+  cotización. Una recepción retira sólo el vínculo recién creado si sigue
+  sin referencias. No se revierte una venta. Los recibos privados anteriores
+  sin versión de inversa caducan. Los eventos históricos se conservan.
 
   **Integración del 2026-12-21.** La política de respaldo excluye la inversa
   transitoria y conserva el historial. Para un plazo sin tarjeta de Hoy,
