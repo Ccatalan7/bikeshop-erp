@@ -63,3 +63,46 @@ class JobTotalSummary {
     );
   }
 }
+
+/// Suma la columna Total de los trabajos visibles, sin contar otra vez los
+/// subtotales por bicicleta. Un abono cambia la etiqueta, no el monto de la fila.
+class JobListTotals {
+  JobListTotals._(this.byCaption);
+
+  final Map<String, double> byCaption;
+
+  double get total => byCaption.values.fold(0.0, (sum, value) => sum + value);
+
+  factory JobListTotals.fromRows(Iterable<JobTotalSummary?> rows) {
+    final amounts = <String, double>{};
+    for (final row in rows.nonNulls) {
+      // Un cancelado puede mostrar un monto sin etiqueta. Sigue siendo
+      // parte del total visible y no es una deuda.
+      final label = row.caption ?? 'Sin etiqueta';
+      amounts[label] = (amounts[label] ?? 0) + row.amount.round();
+    }
+    amounts.removeWhere((_, value) => value <= 0);
+    // El orden de cobro no depende del orden de las filas. Cada «Saldo»
+    // conserva su cifra y cualquier etiqueta nueva también se muestra.
+    final labels = amounts.keys.toList()
+      ..sort((a, b) {
+        final order = _orderOf(a).compareTo(_orderOf(b));
+        return order != 0 ? order : a.compareTo(b);
+      });
+    return JobListTotals._(Map.unmodifiable({
+      for (final label in labels) label: amounts[label]!,
+    }));
+  }
+
+  static int _orderOf(String label) => switch (label) {
+        'Pagado' => 0,
+        _ when label.startsWith('Saldo ') => 1,
+        'Por cobrar' => 2,
+        'Aprobado' => 3,
+        'Presupuesto' => 4,
+        'Cotizado' => 5,
+        'Sin evaluar' => 6,
+        'Garantía' => 7,
+        _ => 8,
+      };
+}

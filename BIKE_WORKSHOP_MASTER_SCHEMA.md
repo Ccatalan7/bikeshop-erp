@@ -5165,6 +5165,13 @@ cambian.
   de la fase en que va el trabajo. Las reglas (motivo al volver, esperas,
   puertas contables) siguen sobre las etapas.
 
+- **Total de Trabajos (2026-12-21).** La tabla y el resumen del teléfono
+  agrupan por la etiqueta de `JobTotalSummary` de cada trabajo filtrado.
+  `JobListTotals` suma los pesos visibles una vez por trabajo, sin volver a
+  sumar sus bicicletas. Una fila con abono conserva su monto y su etiqueta
+  «Saldo $…». Un monto sin etiqueta queda aparte. El total de la lista incluye
+  las propuestas y no representa deuda ni ventas contabilizadas.
+
 - **La tabla y el teléfono (2026-12-19).** «Sigue» presenta el primer paso
   de la lectura vigente de `mechanic_job_next_steps_v1` y llama a
   `runJobNextStep`. Sólo ofrece elegir entre cobrar y entregar sin cobrar

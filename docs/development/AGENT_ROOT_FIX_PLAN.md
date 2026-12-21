@@ -3147,6 +3147,12 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 
 ### Cerrado
 
+- 2026-12-21 · **Trabajos clasificaba el encabezado por documento y las filas
+  por fase y aprobación.** Con nueve trabajos, el encabezado sumaba $187.000
+  de $327.000 y ocultaba «Por cobrar» si no había pagos. El teléfono incluía
+  un borrador aprobado en los $187.000 por cobrar. Ambos leen ahora las mismas
+  filas de `JobTotalSummary` con `JobListTotals`. La prueba de los nueve casos
+  separa $169.000 por cobrar, $148.000 aprobados y $10.000 de presupuesto.
 - 2026-12-21 · **El stock parado se decidía en dos lugares, y las listas volvieron a contar las
   facturas enviadas.** La inspección de Inventario encontró 256 fichas paradas en el resultado
   del negocio y 249 en la memoria del negocio, que daba por venta una devolución al proveedor o

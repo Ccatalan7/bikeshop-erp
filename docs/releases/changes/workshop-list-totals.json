@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "workshop-list-totals",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Las cifras de Trabajos cuadran con la lista",
+  "summary": "El encabezado y el resumen de carga del teléfono suman cada trabajo según la etiqueta de su fila. El total incluye toda la lista filtrada.",
+  "items": [
+    "«Por cobrar» aparece aunque todavía no haya pagos. Los trabajos aprobados se suman aparte de los presupuestos pendientes.",
+    "Al filtrar la lista, ves sólo las etiquetas con monto. Cada trabajo aporta una sola vez al total, incluso si tiene abonos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_total_summary.dart",
+      "sha256": "a382a6741ca5e4292bf319dbadb22151da4518086a49793fcef90a58ba3c0cfb"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "111ffc733009c61b147b5f37dd33dca4f663702b5848c2590290833acdd97ebb"
+    }
+  ]
+}

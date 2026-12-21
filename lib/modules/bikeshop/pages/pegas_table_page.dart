@@ -3389,14 +3389,12 @@ class _PegasTablePageState extends State<PegasTablePage>
                   ),
                 ),
             ],
-            if (finances.total > 0 ||
-                finances.budgets > 0 ||
-                finances.quotations > 0) ...[
+            if (finances.byCaption.isNotEmpty) ...[
               const Divider(height: 24),
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
                 child: Text(
-                  'FINANZAS DEL ALCANCE',
+                  'MONTOS DE LA LISTA',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -3404,16 +3402,9 @@ class _PegasTablePageState extends State<PegasTablePage>
                   ),
                 ),
               ),
-              if (finances.total > 0)
-                countRow('Total facturable', jobStepMoney(finances.total)),
-              if (finances.paid > 0)
-                countRow('Pagado', jobStepMoney(finances.paid)),
-              if (finances.outstanding > 0)
-                countRow('Por cobrar', jobStepMoney(finances.outstanding)),
-              if (finances.budgets > 0)
-                countRow('Presupuestado', jobStepMoney(finances.budgets)),
-              if (finances.quotations > 0)
-                countRow('Cotizado', jobStepMoney(finances.quotations)),
+              for (final entry in finances.byCaption.entries)
+                countRow(entry.key, jobStepMoney(entry.value)),
+              countRow('Total', jobStepMoney(finances.total)),
             ],
           ],
         );
@@ -4905,110 +4896,42 @@ class _PegasTablePageState extends State<PegasTablePage>
                                 const SizedBox(width: 16),
                               ],
                             ),
-                            // Total, pagado y por cobrar de lo que se ve.
                             Builder(builder: (context) {
                               final summary =
                                   _financialSummaryForJobs(_filteredJobs);
-                              final totalSum = summary.total;
-                              final paidSum = summary.paid;
-                              final outstandingSum = summary.outstanding;
-                              final budgetSum = summary.budgets;
-                              final quotationSum = summary.quotations;
+                              final theme = Theme.of(context);
+                              final roles = VinabikeThemeRoles.of(context);
+                              final style = theme.textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600);
                               return Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    'Total: ${jobStepMoney(totalSum)}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                  if (paidSum > 0) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8),
-                                      child: Text('·',
-                                          style: TextStyle(
-                                              color: Colors.grey.shade400,
-                                              fontSize: 16)),
-                                    ),
+                                  for (final entry
+                                      in summary.byCaption.entries) ...[
                                     Text(
-                                      'Pagado: ${jobStepMoney(paidSum)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                            color:
-                                                VinabikeThemeRoles.of(context)
-                                                    .success
-                                                    .accent,
-                                          ),
+                                      '${entry.key}: ${jobStepMoney(entry.value)}',
+                                      style: style?.copyWith(
+                                        color: switch (entry.key) {
+                                          'Pagado' => roles.success.accent,
+                                          'Por cobrar' => roles.warning.accent,
+                                          _ => theme.colorScheme.onSurface,
+                                        },
+                                      ),
                                     ),
                                     Padding(
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8),
                                       child: Text('·',
                                           style: TextStyle(
-                                              color: Colors.grey.shade400,
-                                              fontSize: 16)),
-                                    ),
-                                    Text(
-                                      'Por cobrar: ${jobStepMoney(outstandingSum)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                            color: outstandingSum > 0
-                                                ? Colors.orange.shade700
-                                                : VinabikeThemeRoles.of(context)
-                                                    .success
-                                                    .accent,
-                                          ),
+                                            color: theme
+                                                .colorScheme.onSurfaceVariant,
+                                          )),
                                     ),
                                   ],
-                                  if (budgetSum > 0) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8),
-                                      child: Text('·',
-                                          style: TextStyle(
-                                              color: Colors.grey.shade400,
-                                              fontSize: 16)),
-                                    ),
+                                  if (summary.byCaption.isNotEmpty)
                                     Text(
-                                      'Presupuestado: ${jobStepMoney(budgetSum)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.orange.shade700,
-                                          ),
-                                    ),
-                                  ],
-                                  if (quotationSum > 0) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8),
-                                      child: Text('·',
-                                          style: TextStyle(
-                                              color: Colors.grey.shade400,
-                                              fontSize: 16)),
-                                    ),
-                                    Text(
-                                      'Cotizado: ${jobStepMoney(quotationSum)}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.orange.shade700,
-                                          ),
-                                    ),
-                                  ],
+                                        'Total: ${jobStepMoney(summary.total)}',
+                                        style: style),
                                 ],
                               );
                             }),
@@ -5027,47 +4950,8 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
   }
 
-  ({
-    double total,
-    double paid,
-    double outstanding,
-    double budgets,
-    double quotations,
-  }) _financialSummaryForJobs(Iterable<MechanicJob> jobs) {
-    var total = 0.0;
-    var paid = 0.0;
-    var outstanding = 0.0;
-    var budgets = 0.0;
-    var quotations = 0.0;
-    for (final job in jobs) {
-      if (job.workflowKind == JobWorkflowKind.quotation) {
-        if (job.isServiceBudget) {
-          budgets += job.totalCost;
-        } else {
-          quotations += job.totalCost;
-        }
-        continue;
-      }
-      final invoice = job.invoiceId == null ? null : _invoices[job.invoiceId];
-      // Por cobrar es lo que cada trabajo debe, no el total menos lo pagado:
-      // un trabajo anulado no factura nada y un pago de más en un trabajo no
-      // descuenta la deuda de otro (2026-12-07).
-      outstanding += mechanicJobAmountOwed(job, invoice: invoice);
-      if (job.status == JobStatus.cancelado ||
-          invoice?.status == InvoiceStatus.cancelled) {
-        continue;
-      }
-      total += invoice?.total ?? job.totalCost;
-      paid += invoice?.paidAmount ?? 0;
-    }
-    return (
-      total: total,
-      paid: paid,
-      outstanding: outstanding,
-      budgets: budgets,
-      quotations: quotations,
-    );
-  }
+  JobListTotals _financialSummaryForJobs(Iterable<MechanicJob> jobs) =>
+      JobListTotals.fromRows(jobs.map(_totalSummaryOf));
 
   Widget _buildJobTypeCounters() {
     final sidebarPalette = context.watch<AppearanceService>().sidebarPalette;

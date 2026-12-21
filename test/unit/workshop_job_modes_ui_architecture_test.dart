@@ -460,7 +460,14 @@ void main() {
       contains('operationKey: pending.operationKey,'),
       reason: 'The retry reuses the key the device outbox kept.',
     );
-    expect(table, contains("'Cotizado: "));
+    // «Cotizado» y las demás etiquetas vienen de las filas, incluso si
+    // todavía no hay pagos. Las dos vistas sólo presentan ese desglose.
+    expect(
+        table, contains('JobListTotals.fromRows(jobs.map(_totalSummaryOf))'));
+    expect('_financialSummaryForJobs(_filteredJobs)'.allMatches(table),
+        hasLength(2));
+    expect(table, contains('summary.byCaption.entries'));
+    expect(table, contains('finances.byCaption.entries'));
     expect(table, contains('JobIntakeKind.bike'));
     expect(table, contains('_bikeshopService.createInvoiceFromJob(jobId)'));
     expect(
