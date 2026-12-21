@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "mail-normal-first",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "mail",
+  "title": "Correo abre en Normal si aún no elegiste una vista",
+  "summary": "La vista Normal queda a la izquierda e Inteligente a la derecha. Correo respeta la vista que elegiste en este equipo.",
+  "items": [
+    "Si aún no elegiste una vista, Correo abre en Normal y el menú muestra cuántos mensajes tienes sin leer.",
+    "Normal queda a la izquierda e Inteligente a la derecha en computador, tableta y teléfono. El equipo recuerda tu elección al volver a abrir Correo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/mail/work/mail_mode.dart",
+      "sha256": "0556b6b8c9502e9a441027e1595458ad45c47cf55e2720a6e38bddf5efd2213e"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "08bebe553ea7d8fc911ac8b2743f5467ab4d7e64e3c6b5606b7fc3f3e7fa8f9e"
+    }
+  ]
+}

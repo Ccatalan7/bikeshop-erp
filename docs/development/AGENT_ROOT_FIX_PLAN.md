@@ -3147,6 +3147,12 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 
 ### Cerrado
 
+- 2026-12-21 · **La ruta de Correo leía la vista antes de que el menú cargara
+  la preferencia.** Al abrir en frío, una de las dos elecciones quedaba
+  ignorada según cuál fuera el valor inicial. Con Normal como valor inicial,
+  un aviso se desviaba a la bandeja aunque se hubiera guardado Inteligente.
+  `mailModeRedirect` espera la misma lectura del menú. Ambas elecciones se
+  conservan en `mail_mode_switch_test.dart`.
 - 2026-12-21 · **Trabajos clasificaba el encabezado por documento y las filas
   por fase y aprobación.** Con nueve trabajos, el encabezado sumaba $187.000
   de $327.000 y ocultaba «Por cobrar» si no había pagos. El teléfono incluía

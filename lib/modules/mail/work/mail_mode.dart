@@ -21,7 +21,7 @@ enum MailMode { smart, normal }
 /// Decide a dónde abre «Correo» del menú y qué cuenta su número: lo de «Para
 /// hoy» en el inteligente, los no leídos en el normal (como antes de la
 /// 1.0.50). La clave lleva el usuario, así que en un Mac compartido cada uno
-/// tiene el suyo. Hasta que se carga vale el inteligente.
+/// tiene el suyo. Sin una elección guardada, abre en Normal.
 class MailModePreference extends ChangeNotifier {
   MailModePreference._();
 
@@ -47,9 +47,9 @@ class MailModePreference extends ChangeNotifier {
   }
 
   MailMode get mode =>
-      _preferences?.getString(keyFor(_currentUserId())) == MailMode.normal.name
-          ? MailMode.normal
-          : MailMode.smart;
+      _preferences?.get(keyFor(_currentUserId())) == MailMode.smart.name
+          ? MailMode.smart
+          : MailMode.normal;
 
   bool get isNormal => mode == MailMode.normal;
 
@@ -61,8 +61,7 @@ class MailModePreference extends ChangeNotifier {
         notifyListeners();
       },
       onError: (Object _) {
-        // Sin preferencias guardadas se queda en el inteligente; se reintenta
-        // en la próxima carga.
+        // Se queda en Normal y reintenta en la próxima carga.
         _loading = null;
       },
     );
@@ -107,10 +106,13 @@ String mailModeRoute(
 /// y el aviso de un correo nuevo (`providerId` + `messageId`) lo abre ahí.
 /// `?mail=<id>` (la historia de un registro) se queda en el inteligente, el
 /// único que conoce ese id.
-String? mailModeRedirect(Uri location, MailMode mode) {
-  if (mode != MailMode.normal) return null;
+Future<String?> mailModeRedirect(Uri location) async {
   final query = location.queryParameters;
   if ((query['mail'] ?? '').isNotEmpty) return null;
+  // Un aviso puede abrir /mail antes de que el menú cargue la elección.
+  final preference = MailModePreference.instance;
+  await preference.ensureLoaded();
+  if (!preference.isNormal) return null;
   return mailModeRoute(
     MailMode.normal,
     providerId: query['providerId'],
@@ -132,7 +134,7 @@ Future<void> switchMailMode(
   context.go(mailModeRoute(mode, providerId: providerId, messageId: messageId));
 }
 
-/// El selector «Inteligente | Normal», arriba a la izquierda en las dos
+/// El selector «Normal | Inteligente», arriba a la izquierda en las dos
 /// vistas del correo. Muestra elegida la vista en la que está.
 class MailModeSwitch extends StatelessWidget {
   const MailModeSwitch({
@@ -165,8 +167,8 @@ class MailModeSwitch extends StatelessWidget {
         // al lado; en teléfono el control resuelve su altura táctil.
         density: expand ? null : VbDensity.comfortable,
         options: const [
-          VbSegmentedOption(value: MailMode.smart, label: 'Inteligente'),
           VbSegmentedOption(value: MailMode.normal, label: 'Normal'),
+          VbSegmentedOption(value: MailMode.smart, label: 'Inteligente'),
         ],
         value: current,
         onChanged: (mode) => unawaited(switchMailMode(

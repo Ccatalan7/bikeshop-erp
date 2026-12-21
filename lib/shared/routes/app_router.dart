@@ -3259,11 +3259,11 @@ class AppRouter {
           path: '/mail',
           // El regreso de conectar Gmail o Zoho llega a `#/mail` (web) o por
           // el enlace `vinabike://mail/oauth` (app); quien lo canjea es la
-          // bandeja del proveedor. Con el modo normal elegido, `/mail` abre
-          // esa misma bandeja (2026-11-07).
-          redirect: (context, state) => mailOAuthCallbackPending()
-              ? '/mail/bandeja'
-              : mailModeRedirect(state.uri, MailModePreference.instance.mode),
+          // bandeja del proveedor, incluso si la persona usa Inteligente.
+          redirect: (context, state) {
+            if (mailOAuthCallbackPending()) return '/mail/bandeja';
+            return mailModeRedirect(state.uri);
+          },
           pageBuilder: (context, state) => CustomTransitionPage<void>(
             key: state.pageKey,
             child: mail_work.MailWorkPage(
