@@ -43,18 +43,12 @@ void main() {
   test('service budgets retain operational state and commercial sublabel', () {
     expect(table, contains('job.proposalStatusDisplayName'));
     expect(table, contains('_operationalStatusColor(job)'));
-    expect(
-      statusMenu,
-      contains('widget.job.isStandaloneQuotation ||'),
-      reason:
-          'Con bici, el presupuesto se aprueba desde las fases; el menú de estado sólo lo ofrece en una cotización sin bici o con las fases apagadas.',
-    );
-    expect(
-      statusMenu,
-      contains('if (!widget.job.isStandaloneQuotation)'),
-      reason:
-          'A service budget remains eligible for the operational status list.',
-    );
+    expect(statusMenu,
+        contains('plan?.offerOnly ?? widget.job.isStandaloneQuotation'));
+    expect(statusMenu, contains('if (offerMenu) ..._offerEntries('));
+    expect(statusMenu, contains('if (!offer && !sale)'));
+    expect(statusMenu, contains('..._pendingEntries(plan'));
+    expect(statusMenu, contains('offer || !JobNextStepService.shared.enabled'));
     expect(
       form,
       contains('JobPhaseCell('),
@@ -93,24 +87,33 @@ void main() {
     );
     expect(form, isNot(contains('DropdownButtonFormField<JobStatus>')));
     expect(form, isNot(contains('DropdownButtonFormField<JobStatusCustom>')));
-    final mobileStatusAction = _section(
+    final control = _section(
       table,
-      start: 'Widget _buildMobileStatusAction({',
+      start: 'Widget _buildJobStatusControl(',
       end: 'Widget _buildMobileFinancialSummary({',
     );
     final saleBranch = _section(
-      mobileStatusAction,
-      start: '} else if (job.isSaleWorkflow) {',
-      end: '} else if (job.isStandaloneQuotation) {',
+      control,
+      start: 'if (job.isSaleWorkflow) {',
+      end: 'final plan = jobBike == null',
     );
-    expect(saleBranch, isNot(contains('_showStatusMenu(job)')));
+    expect(saleBranch, isNot(contains('_showStatusMenu')));
+    expect(saleBranch, contains('sale?.optionFor(JobStepCode.collect)'));
+    expect(saleBranch, contains('onNext: collect == null'));
+    expect(saleBranch, contains('JobPhaseAction(collect)'));
+    expect(saleBranch, isNot(contains('JobStepCode.deliver')));
     expect(saleBranch, contains('_MobileWorkshopSurface.invoice'));
-    expect(
-      _occurrences(mobileStatusAction, '_showStatusMenu(job)'),
-      2,
-      reason:
-          'Only standalone quotations and operational jobs expose the status menu.',
-    );
+    expect(control, contains('job.isStandaloneQuotation'));
+    expect(control, contains('_proposalStatusColor(job)'));
+    expect(control, contains('_showBikeStatusMenu(job, jobBike, anchor)'));
+    expect(_occurrences(control, '_showStatusMenu(job,'), 1,
+        reason: 'La tarjeta y la fila comparten el menú de estado.');
+    expect(control, contains('JobTableNext.fromPlan(plan)'));
+    expect(control, contains('fromTableNext: true'));
+    expect(table, contains('jobSteps: withSteps'));
+    expect(table, contains('JobPhasePanel('));
+    expect(table, contains('tramo: job.tramo'));
+    expect(table, contains('_buildJobStatusControl(job, jobBike: jobBike)'));
   });
 
   test('job form keeps intake content and removes duplicate controls', () {

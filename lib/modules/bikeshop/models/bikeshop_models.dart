@@ -3637,8 +3637,13 @@ class MechanicJob {
   String get proposalDocumentLabelLower =>
       isServiceBudget ? 'presupuesto' : 'cotización';
 
-  String get proposalStatusDisplayName =>
-      '$proposalDocumentLabel ${effectiveQuotationStatus.displayName}';
+  /// «Presupuesto aprobado», «Cotización aprobada».
+  String get proposalStatusDisplayName {
+    final status = effectiveQuotationStatus.displayName;
+    return isServiceBudget || !status.endsWith('o')
+        ? '$proposalDocumentLabel $status'
+        : '$proposalDocumentLabel ${status.substring(0, status.length - 1)}a';
+  }
 
   bool get isWarrantyWorkflow => workflowKind == JobWorkflowKind.warranty;
 
@@ -3691,10 +3696,10 @@ class MechanicJob {
 
     if (isWarrantyWorkflow && warrantyOutcome != null) {
       if (warrantyOutcome == WarrantyOutcome.covered) {
-        return '$baseName (Cubierto)';
+        return '$baseName · Cubierta';
       }
       if (warrantyOutcome == WarrantyOutcome.notCovered) {
-        return '$baseName (Rechazado)';
+        return '$baseName · No cubierta';
       }
       // If it's explicitly null or pending, we don't necessarily append, or we could append (Eval).
       // Let's just return baseName since they are evaluating it normally in the workflow.

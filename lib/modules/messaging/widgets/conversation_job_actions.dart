@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../bikeshop/widgets/job_next_step_runner.dart';
+import '../../bikeshop/widgets/job_move_questions.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -140,6 +142,8 @@ Future<void> openConversationJobStatus({
       bikeshop.getJobById(job.jobId),
       bikeshop.getJobBikes(job.jobId),
       approvals.activeForJob(job.jobId),
+      JobNextStepService.shared
+          .loadJobs([job.jobId]).then<Object?>((_) => null),
     ]);
     full = results[0] as MechanicJob?;
     bikes = results[1] as List<MechanicJobBike>;
@@ -178,6 +182,44 @@ Future<void> openConversationJobStatus({
         jobBikes: bikes,
         jobStatusService: statusService,
         approval: approval,
+        onPlannedStatusSelected: (status, presenter) =>
+            _changeConversationJobStatus(
+                context: context,
+                managerContext: hostContext,
+                job: current,
+                status: status,
+                reason: null,
+                presenter: presenter,
+                onChanged: onChanged),
+        onPlannedAction: (option, presenter) async {
+          final plan = JobNextStepService.shared.planFor(job.jobId);
+          if (plan == null) return false;
+          return runJobNextStep(context,
+              jobId: plan.jobId,
+              jobNumber: current.jobNumber,
+              plan: plan,
+              option: option,
+              conversationId: conversationId,
+              onChanged: onChanged,
+              presenter: presenter,
+              navigate: (route) => context
+                  .read<WorkspaceManager>()
+                  .pushActiveWorkspace<Object?>(route));
+        },
+        onPlanAction: (option) {
+          final plan = JobNextStepService.shared.planFor(job.jobId);
+          if (plan == null) return;
+          unawaited(runJobNextStep(context,
+              jobId: job.jobId,
+              jobNumber: current.jobNumber,
+              plan: plan,
+              option: option,
+              conversationId: conversationId,
+              onChanged: onChanged,
+              navigate: (route) => context
+                  .read<WorkspaceManager>()
+                  .pushActiveWorkspace<Object?>(route)));
+        },
         onStatusSelected: (status, reason) => _changeConversationJobStatus(
           context: context,
           managerContext: hostContext,
@@ -230,6 +272,7 @@ Future<void> openConversationJobStatus({
 Future<bool> _changeConversationJobStatus({
   required BuildContext context,
   required BuildContext managerContext,
+  JobMovePresenter? presenter,
   required MechanicJob job,
   required JobStatusCustom status,
   required JobStageMoveReason? reason,
@@ -243,21 +286,25 @@ Future<bool> _changeConversationJobStatus({
   final messenger = ScaffoldMessenger.maybeOf(context);
   final statusService = context.read<JobStatusService>();
   try {
-    final change = await bikeshop.changeJobStatus(
-      jobId,
-      statusId,
-      operationKey: const Uuid().v4(),
+    final change = await runJobMove(
+      context,
+      jobId: jobId,
+      navigate: (route) =>
+          context.read<WorkspaceManager>().pushActiveWorkspace<Object?>(route),
+      presenter: presenter,
       onBikeFactProblems: (problems) {
         if (context.mounted) showBikeFactProblems(context, problems);
       },
-      targetStatus: status,
+      target: status,
       reason: reason,
     );
+    if (change == null) return false;
     if (context.mounted) {
       showJobStatusChangedSnackBar(
         context,
         change: change,
-        statusName: '${job.jobNumber ?? 'Trabajo'} · ${status.name}',
+        statusName:
+            '${job.jobNumber ?? 'Trabajo'} · ${statusService.getStatusById(change.job.statusId)?.name ?? status.name}',
         onUndo: () async {
           final previous = statusService.getStatusById(change.fromStatusId);
           try {

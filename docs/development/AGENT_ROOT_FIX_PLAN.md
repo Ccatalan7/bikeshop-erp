@@ -704,6 +704,25 @@ revisión de WhatsApp por separado. Brusco: cambia cómo se aprueba en el
 taller, así que va por etapas y fuera de horario. Los casos de hoy se
 resuelven en la cola «Revisar una vez» del mismo rediseño.
 
+**Prueba en el espejo, 2026-12-19.** La conversión de presupuesto a
+servicio y el regreso desde la factura cambian la columna que guarda el
+producto y copian la nota del taller a la descripción. Comparar esas
+columnas en bruto volvía a pedir el sí sin cambiar lo cobrado. La migración
+`20261221070000` usa la identidad del servicio en la ficha y el plan.
+Antes de la primera recepción una línea aún no tiene bici asignada.
+Después, reasignarla sí cuenta. La prueba `job_move.sql` recorre aprobación,
+conversión y sincronización, incluida una sustitución al mismo precio.
+
+**Integración de Sigue (2026-12-21, probada en local).** El cierre volvía a
+leer la acción en vez del pendiente cuando reconstruía plazos sin tarjeta.
+Perdía el sí en los dos casos probados (mostrado y enviado). Ahora usa
+`job_move_pending_step_internal_v1` como Hoy. La política de respaldo de
+`main` marcaba la inversa de diez minutos como «sin clase» (4 de 21 pruebas).
+Quedó excluida en la versión vigente del registro. Al reabrir tras perder
+la confirmación de «Sólo cobrar», la bandeja reenviaba la misma llave aun
+con el recibo visible. Ahora lo coteja antes de reintentar y recupera el
+plan y Deshacer del evento v3. Ver el Master Schema, «Flujo unificado».
+
 **R-26 · El estado del trabajo y su factura se escriben desde disparadores
 sueltos, no desde un comando por paso (2026-12-06).** Medido al preparar
 los estados por etapas del rediseño, con el código vivo de la base.

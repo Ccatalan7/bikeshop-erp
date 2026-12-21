@@ -1,3 +1,5 @@
+import '../models/job_move.dart' show sameJobMoveRequest;
+
 typedef MechanicJobStatusTransitionSender = Future<Object?> Function(
   Map<String, dynamic> params,
 );
@@ -21,6 +23,8 @@ class MechanicJobStatusTransitionRequest {
     String? step,
     String? approvalChannel,
     String? seenStatusId,
+    this.answers,
+    this.seenTotal,
   })  : jobId = _required(jobId, 'jobId'),
         statusId = _required(statusId, 'statusId'),
         operationKey = _required(operationKey, 'operationKey'),
@@ -56,9 +60,11 @@ class MechanicJobStatusTransitionRequest {
   /// El estado que veía la persona al tocar el paso: si otro equipo ya movió
   /// el trabajo, la base no aplica el paso (`job_status_moved`).
   final String? seenStatusId;
+  final Map<String, dynamic>? answers;
+  final num? seenTotal;
 
-  /// Los parámetros de `transition_mechanic_job_status_v2`. Lo que no se
-  /// pidió no viaja: un comando sin motivo ni paso es igual al de antes.
+  /// La presencia de p_answers, incluso vacío, distingue v3 de una orden
+  /// v2 pendiente. Los parámetros ausentes no viajan.
   Map<String, dynamic> toRpcParams() => {
         'p_job_id': jobId,
         'p_status_id': statusId,
@@ -70,13 +76,19 @@ class MechanicJobStatusTransitionRequest {
         if (step != null) 'p_step': step,
         if (approvalChannel != null) 'p_approval_channel': approvalChannel,
         if (seenStatusId != null) 'p_seen_status_id': seenStatusId,
+        if (answers != null) 'p_answers': answers,
+        if (seenTotal != null) 'p_seen_total': seenTotal,
       };
 
   bool matchesReceipt(Object? raw) {
     if (raw is! Map) return false;
     final receipt = Map<String, dynamic>.from(raw);
+    // Sólo cobrar, dejar para retirar o recibir pueden resolver otro
+    // destino. En v3 se verifica la solicitud completa y el resultado real.
+    final actual = receipt['to_status_id']?.toString();
+    if (actual == null || actual.isEmpty) return false;
     if (receipt['job_id']?.toString() != jobId ||
-        receipt['to_status_id']?.toString() != statusId ||
+        (answers == null && actual != statusId) ||
         receipt['operation_key']?.toString() != operationKey ||
         receipt['id']?.toString().trim().isEmpty != false) {
       return false;
@@ -90,17 +102,26 @@ class MechanicJobStatusTransitionRequest {
       return false;
     }
 
+    if (answers != null) {
+      final expected = {
+        for (final e in toRpcParams().entries)
+          if (e.key != 'p_operation_key') e.key.substring(2): e.value
+      };
+      if (!sameJobMoveRequest(expected, stored)) {
+        return false;
+      }
+    }
     final response = _responseSnapshot(receipt);
     if (response == null ||
         response['job_id']?.toString() != jobId ||
-        response['status_id']?.toString() != statusId ||
+        response['status_id']?.toString() != actual ||
         response['changed'] is! bool ||
         response['job'] is! Map) {
       return false;
     }
     final job = Map<String, dynamic>.from(response['job'] as Map);
     return job['id']?.toString() == jobId &&
-        job['status_id']?.toString() == statusId &&
+        job['status_id']?.toString() == actual &&
         job['status']?.toString() == response['status']?.toString();
   }
 
@@ -160,17 +181,22 @@ class MechanicJobStatusTransitionResult {
     return response['changed'] as bool;
   }
 
-  /// La fila del registro (`mechanic_job_status_transitions`) que dejó este
-  /// cambio, para deshacerlo (B4.2). La devuelve
-  /// `transition_mechanic_job_status_v2`; un comprobante releído no la trae.
+  /// Al releer el evento, v3 trae el plan y la llave de Deshacer dentro
+  /// de response_snapshot. La respuesta directa también los trae arriba.
+  Object? _moveField(String key) {
+    final nested = receipt['response_snapshot'];
+    if (request.answers != null && nested is Map && nested.containsKey(key)) {
+      return nested[key];
+    }
+    return receipt[key];
+  }
+
   String? get transitionId {
-    final value = receipt['transition_id']?.toString().trim();
+    final value = _moveField('transition_id')?.toString().trim();
     return value == null || value.isEmpty ? null : value;
   }
 
-  /// Lo que sigue ahora en el trabajo (`next_steps`, 20261215003000); nulo
-  /// en un comprobante releído o con una base anterior.
-  Object? get nextSteps => receipt['next_steps'];
+  Object? get nextSteps => _moveField('next_steps');
 
   /// El estado de antes del cambio, según el comprobante.
   String? get fromStatusId {

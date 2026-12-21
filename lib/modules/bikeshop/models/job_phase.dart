@@ -45,9 +45,36 @@ enum JobPhaseStepState {
   /// En manos del cliente, o parado por un repuesto o una pausa.
   waiting,
 
-  /// Se pasó de largo: el trabajo avanzó sin él.
+  /// Algo que todavía requiere atención.
   missing,
+
+  /// El movimiento omitió el paso. Nunca cuenta como hecho.
+  skipped,
   pending,
+}
+
+enum JobPhaseDocument {
+  intake,
+  quote,
+  approval,
+  invoice,
+  payment,
+  delivery,
+  original
+}
+
+/// El panel entrega la elección al mismo dueño que abre la ficha o el chat.
+/// Así se cierra antes de abrir el documento, también en el teléfono.
+class JobDocumentOption extends JobStepOption {
+  const JobDocumentOption(this.plan, this.kind, this.label,
+      {this.id, this.version})
+      : super(step: JobStepCode.document);
+
+  final JobNextPlan plan;
+  final JobPhaseDocument kind;
+  final String label;
+  final String? id;
+  final int? version;
 }
 
 /// Algo que se puede hacer desde un paso.
@@ -68,6 +95,7 @@ class JobPhaseStep {
     this.note,
     this.action,
     this.approval,
+    this.documents = const [],
   });
 
   final String label;
@@ -80,6 +108,7 @@ class JobPhaseStep {
   /// El paso se cumple registrando la aprobación: la pantalla ofrece cómo
   /// (`jobPhaseApprovalChannels`).
   final JobPhaseAction? approval;
+  final List<JobDocumentOption> documents;
 
   bool get isDone => state == JobPhaseStepState.done;
 }
@@ -136,6 +165,7 @@ class JobPhaseBoard {
     this.alert = false,
     JobPhase? opensAt,
     this.primaryStep,
+    this.plan,
   }) : _opensAt = opensAt;
 
   /// La fase del trabajo. Nula: cancelado, o un estado sin etapa.
@@ -158,6 +188,7 @@ class JobPhaseBoard {
 
   /// El paso que la base propone primero: su botón va lleno.
   final JobStepCode? primaryStep;
+  final JobNextPlan? plan;
 
   /// La fase con que se abre: la que tiene algo pendiente o la del trabajo.
   JobPhase get opensAt => _opensAt ?? phase ?? JobPhase.reception;
@@ -284,15 +315,21 @@ class _JobPhaseBuilder {
   bool get rejected => facts.isQuotation && quoteStatus == 'rejected';
   bool get expired => facts.isQuotation && quoteStatus == 'expired';
   bool get hasAmount => plan.total >= 1;
-  bool get sent => plan.quoteSentAt != null;
+  bool get sent => plan.quoteSentAt != null || plan.presentedAt != null;
   bool get quoteChanged {
+    if (plan.hasMovePlan) return plan.changeDelta != null;
     final seen = plan.quoteTotal;
     return sent && seen != null && (plan.total - seen).abs() >= 1;
   }
 
   /// Lo que entró después de la aprobación, sin aprobar.
-  late final double? change =
-      facts.isQuotation && facts.approval != null ? plan.changeAmount : null;
+  late final double? change = plan.hasMovePlan
+      ? plan.lacks('change')
+          ? plan.changeDelta
+          : null
+      : facts.isQuotation && facts.approval != null
+          ? plan.changeAmount
+          : null;
 
   bool get withoutService => code == 'RETIRO_SIN_SERVICIO';
   bool get delivered => code == 'ENTREGADO';
@@ -307,16 +344,24 @@ class _JobPhaseBuilder {
 
   bool get paid {
     final invoice = facts.invoice;
-    return invoice != null && invoice.total >= 1 && plan.balance < 1;
+    return invoice != null &&
+        invoice.total >= 1 &&
+        (plan.hasMovePlan ? invoice.paid >= invoice.total : plan.balance < 1);
   }
 
   /// Nada que cobrarle al cliente: garantía cubierta o un trabajo sin monto.
   bool get noCharge =>
-      facts.coveredWarranty || (!hasAmount && (facts.invoice?.total ?? 0) < 1);
+      facts.coveredWarranty ||
+      (plan.hasMovePlan
+          ? plan.noCharge
+          : (!hasAmount && (facts.invoice?.total ?? 0) < 1));
 
   JobPhaseBoard build() {
     final current = phase;
-    final views = [_reception(), _workshop(), _handover()];
+    final views = [
+      for (final view in [_reception(), _workshop(), _handover()])
+        plan.hasMovePlan ? _project(view) : view,
+    ];
     final doneSteps = current == null
         ? const [false, false, false]
         : [
@@ -330,8 +375,13 @@ class _JobPhaseBuilder {
       doneSteps: doneSteps,
       views: views,
       primaryStep: plan.primary?.step,
+      plan: plan.hasMovePlan ? plan : null,
       alert: receptionAlert,
-      opensAt: receptionAlert ? JobPhase.reception : current,
+      opensAt: plan.hasMovePlan
+          ? (standalone ? JobPhase.reception : current)
+          : receptionAlert
+              ? JobPhase.reception
+              : current,
       knob: closed
           ? JobPhaseKnob.none
           : onHold
@@ -342,30 +392,218 @@ class _JobPhaseBuilder {
       folds: {
         for (final other in JobPhase.values)
           if (other != current)
-            other: switch (other) {
-              JobPhase.reception => (
-                  done: current == null ? 0 : 3,
-                  alert: receptionAlert
-                ),
-              JobPhase.workshop => (
-                  done: current == JobPhase.handover
-                      ? views[other.index]
-                          .steps
-                          .where((step) => step.isDone)
-                          .length
-                      : 0,
-                  alert: false
-                ),
-              // Lo que ya se facturó o se pagó por adelantado.
-              JobPhase.handover => (
-                  done: current == null
-                      ? 0
-                      : (facts.invoice == null ? 0 : 1) + (paid ? 1 : 0),
-                  alert: false
-                ),
-            },
+            other: plan.hasMovePlan
+                ? (
+                    done:
+                        views[other.index].steps.where((s) => s.isDone).length,
+                    alert: other == JobPhase.reception && receptionAlert
+                  )
+                : switch (other) {
+                    JobPhase.reception => (
+                        done: current == null ? 0 : 3,
+                        alert: receptionAlert
+                      ),
+                    JobPhase.workshop => (
+                        done: current == JobPhase.handover
+                            ? views[other.index]
+                                .steps
+                                .where((step) => step.isDone)
+                                .length
+                            : 0,
+                        alert: false
+                      ),
+                    // Lo que ya se facturó o se pagó por adelantado.
+                    JobPhase.handover => (
+                        done: current == null
+                            ? 0
+                            : (facts.invoice == null ? 0 : 1) + (paid ? 1 : 0),
+                        alert: false
+                      ),
+                  },
       },
     );
+  }
+
+  /// Un salto se lee del recibo, nunca de la posición de la bici. Un hecho
+  /// posterior (p. ej. un pago en mesón) cierra únicamente ese pendiente.
+  bool _skipped(JobStepCode step) =>
+      plan.skipped.contains(step) &&
+      switch (step) {
+        JobStepCode.diagnose => facts.diagnosedAt == null,
+        JobStepCode.sendQuote => !sent,
+        JobStepCode.approve => !plan.hasApproval && plan.needsApproval,
+        JobStepCode.toWorkshop => facts.queuedAt == null,
+        JobStepCode.start => facts.startedAt == null,
+        JobStepCode.finish => facts.finishedAt == null,
+        JobStepCode.collect => !paid && !noCharge,
+        _ => false,
+      };
+
+  static const _slots = [
+    [JobStepCode.diagnose, JobStepCode.sendQuote, JobStepCode.approve],
+    [JobStepCode.toWorkshop, JobStepCode.start, JobStepCode.finish],
+    [null, JobStepCode.collect, JobStepCode.deliver],
+  ];
+
+  JobPhaseView _project(JobPhaseView view) {
+    final reception = view.phase == JobPhase.reception;
+    final sale = facts.workflowKind == 'sale';
+    final warranty = facts.workflowKind == 'warranty';
+    final canAct = phase != null && !sale;
+    final slots = _slots[view.phase.index];
+    JobPhaseStep decorate(int index) {
+      final step = view.steps[index];
+      final code = slots[index];
+      final skip = code != null && _skipped(code);
+      var state = step.state;
+      var label = step.label;
+      var note = step.note;
+      var action = canAct ? step.action : null;
+      var approval = canAct ? step.approval : null;
+      if (code == JobStepCode.diagnose && warranty) {
+        label = 'Garantía';
+        note = switch (plan.warranty) {
+          'covered' => 'Cubierta',
+          'not_covered' => 'No cubierta',
+          _ => 'Sin evaluar'
+        };
+        state = plan.lacks('warranty')
+            ? JobPhaseStepState.waiting
+            : JobPhaseStepState.done;
+        action = canAct && plan.lacks('warranty')
+            ? _plain(JobStepCode.evaluate)
+            : null;
+      }
+      if (code == JobStepCode.approve) {
+        if (plan.lacks('change')) {
+          note = plan.missing.firstWhere((m) => m.code == 'change').label;
+        } else if (plan.lacks('approval') && approval == null && canAct) {
+          state = JobPhaseStepState.missing;
+          note = 'Falta aprobación';
+          approval = _plain(JobStepCode.approve);
+        } else if (facts.approval?.channel == 'payment') {
+          note = 'Al pagar';
+        }
+      }
+      if (code == JobStepCode.sendQuote) {
+        if (plan.primary?.step == JobStepCode.resendQuote) {
+          action = _plain(JobStepCode.resendQuote);
+        }
+        if (plan.noCharge || plan.lacks('warranty')) {
+          action = null;
+          note = plan.noCharge ? 'Sin cargo' : null;
+          state = JobPhaseStepState.pending;
+        }
+      }
+      if (action?.step == JobStepCode.partArrived &&
+          plan.primary?.step == JobStepCode.resume) {
+        action = _plain(JobStepCode.resume, label: 'Retomar');
+      }
+      if (code == JobStepCode.collect &&
+          plan.lacks('balance') &&
+          phase != null) {
+        action = _plain(JobStepCode.collect);
+      }
+      if (code == null && facts.invoice?.isDraft == true) {
+        state = JobPhaseStepState.pending;
+      }
+      if (code == null && plan.lacks('amount')) note = 'Sin monto';
+      if (skip && !(warranty && index == 0 && reception)) {
+        state = JobPhaseStepState.skipped;
+        note = 'Saltado';
+      }
+      return JobPhaseStep(
+        label: label,
+        state: state,
+        note: note,
+        action: action,
+        approval: approval,
+        documents: _documents(view.phase, index).toList(growable: false),
+      );
+    }
+
+    final steps = [for (var i = 0; i < 3; i++) decorate(i)];
+    final extras = [
+      if (canAct)
+        for (final extra in view.extras)
+          if (extra.step != JobStepCode.notifyChange &&
+              !(extra.step == JobStepCode.askChange &&
+                  plan.changeToldAt != null) &&
+              !steps.any((s) => s.action?.step == extra.step))
+            extra,
+      if (reception && plan.optionFor(JobStepCode.toSale) != null)
+        _plain(JobStepCode.toSale),
+    ];
+    return JobPhaseView(phase: view.phase, steps: steps, extras: extras);
+  }
+
+  /// Sólo se anuncian adjuntos con identidad propia. El contenido completo
+  /// de una versión se lee al abrirla, no por cada trabajo de la tabla.
+  Iterable<JobDocumentOption> _documents(JobPhase phase, int index) sync* {
+    final links = plan.documents;
+    if (links.isEmpty) return;
+    String? id(Object? raw) => raw is String && raw.isNotEmpty ? raw : null;
+    switch ((phase, index)) {
+      case (JobPhase.reception, 0):
+        if (facts.isInShop && facts.receivedAt != null) {
+          yield JobDocumentOption(
+              plan, JobPhaseDocument.intake, 'Orden de ingreso');
+        }
+        if (id(links['warranty_source_job_id']) case final String original) {
+          yield JobDocumentOption(
+              plan, JobPhaseDocument.original, 'Trabajo original',
+              id: original);
+        }
+      case (JobPhase.reception, 1):
+        if (links['quotes'] case final List quotes) {
+          for (final q in quotes.whereType<Map>()) {
+            final version = int.tryParse('${q['version']}');
+            final total = double.tryParse('${q['total']}');
+            final key = id(q['id']);
+            if (key == null || version == null || total == null) continue;
+            yield JobDocumentOption(plan, JobPhaseDocument.quote,
+                'PDF v$version · ${jobStepMoney(total)}',
+                id: key, version: version);
+          }
+        }
+      case (JobPhase.reception, 2):
+        if (facts.approval case final JobPhaseApproval approval) {
+          yield JobDocumentOption(
+              plan,
+              JobPhaseDocument.approval,
+              approval.channel == 'workshop'
+                  ? 'Autorizó el taller'
+                  : 'Ver autorización',
+              id: approval.id);
+        }
+      case (JobPhase.handover, 0):
+        if (id(plan.invoiceId) case final String invoice) {
+          yield JobDocumentOption(plan, JobPhaseDocument.invoice, 'Ver factura',
+              id: invoice);
+        }
+      case (JobPhase.handover, 1):
+        if (links['payments'] case final List receipts) {
+          for (final r in receipts.whereType<Map>()) {
+            final total = double.tryParse('${r['amount']}');
+            final key = id(r['id']);
+            if (key == null || total == null) continue;
+            yield JobDocumentOption(plan, JobPhaseDocument.payment,
+                'Recibo · ${jobStepMoney(total)}',
+                id: key);
+          }
+        }
+      case (JobPhase.handover, 2):
+        // Como en DeliveryDocumentPolicy, la primera entrega conserva
+        // su comprobante, incluso si el trabajo volvió al taller.
+        if (facts.workflowKind != 'sale' &&
+            facts.isInShop &&
+            (facts.deliveredAt != null ||
+                id(links['first_delivered_at']) != null)) {
+          yield JobDocumentOption(
+              plan, JobPhaseDocument.delivery, 'Comprobante y garantía',
+              id: id(links['customer_id']));
+        }
+    }
   }
 
   bool get _waitsForCustomer =>
@@ -386,6 +624,8 @@ class _JobPhaseBuilder {
             ? 'Por enviar'
             : 'Por aprobar';
       }
+      if (plan.primary?.step == JobStepCode.receive) return 'Por recibir';
+      if (plan.lacks('warranty')) return 'Sin evaluar';
       if (hasAmount && approved) return 'Por comenzar';
     }
     if (phase == JobPhase.handover) {
@@ -729,6 +969,12 @@ class _JobPhaseBuilder {
   /// «$110.000 · v2 · 12-12», «$47.000 · enviado 14-12».
   String? _quoteNote() {
     final version = facts.quoteVersion ?? 0;
+    if (plan.presentedAt case final DateTime presented) {
+      if (plan.quoteSentAt == null || presented.isAfter(plan.quoteSentAt!)) {
+        return _join(
+            [jobStepMoney(plan.total), 'presentado ${_day(presented)}']);
+      }
+    }
     final day = _day(plan.quoteSentAt);
     return _join([
       jobStepMoney(plan.total),

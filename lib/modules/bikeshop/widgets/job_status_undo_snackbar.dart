@@ -42,6 +42,7 @@ Future<JobStatusChange> undoJobStatusChange(
       operationKey: const Uuid().v4(),
       targetStatus: previousStatus,
       undoesTransitionId: change.transitionId,
+      answers: change.usedAnswers ? const {} : null,
       onBikeFactProblems: onBikeFactProblems,
     );
   } catch (error) {

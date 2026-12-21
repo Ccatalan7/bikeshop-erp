@@ -40,7 +40,7 @@ void main() {
     final mobileObject = _section(
       table,
       'Widget _buildMobileJobObject',
-      'Widget _buildMobileStatusAction',
+      'Widget _buildJobStatusControl',
     );
     expect(mobileObject, contains('_linkedBikesForJob(job)'));
     expect(mobileObject, contains("'Bicicletas'"));

@@ -4171,9 +4171,9 @@ The operational clocks remain deliberately distinct:
   enviar presupuesto, cola, en curso, en el taller, pausa, por retirar), each
   with its owner (taller, cliente or both), open-shop hours and source, pauses
   cut out of the workshop's time; `workshop_job_tramos_v1(job_ids)` gives the
-  running tramo of each open job to the `Etapa` cell and the phone card,
-  `workshop_job_stage_detail_v1(job)` the milestones of one job to its hover
-  card, the expanded phone card and «Tiempos del trabajo», and
+  running tramo of each open job to «Estado ▾ → Pasos del trabajo» in the
+  table and phone card, `workshop_job_stage_detail_v1(job)` the milestones
+  of one job to the expanded phone card and «Tiempos del trabajo», and
   `workshop_operation_metrics_v1(from, to)` the aggregates to
   `/taller/metricas`. The three take the tenant from the session
   (`user_tenant_id`), refuse anything but an employee session and carry no
@@ -4996,8 +4996,8 @@ coworkers: no se borran ni se renombran, y cada uno pertenece a una etapa en
   2026-12-07, 8 de 88 cambios habrían pedido motivo (43 en 90 días).
 - **En la app (B4.2).** El menú de estado agrupa por etapa
   (`groupJobStatusesByStage`; los estados conocidos en el orden del trabajo,
-  los propios del taller después), la tabla muestra la columna `Etapa` en el
-  lugar de `Flujo` y el formulario cambia el estado con el mismo menú y el
+  los propios del taller después). En la tabla, «Estado» y «Sigue» comparten
+  una columna. El formulario cambia el estado con el mismo menú y el
   mismo comando (`transition_mechanic_job_status`, por la bandeja). La etapa
   de un estado se elige en «Estados personalizados»; `JobStageMoveKind` es el
   espejo de `job_stage_move_kind` para la app.
@@ -5164,6 +5164,59 @@ cambian.
   con lo que pasó, su fecha y lo que se puede hacer; el menú de estado abre los
   de la fase en que va el trabajo. Las reglas (motivo al volver, esperas,
   puertas contables) siguen sobre las etapas.
+
+- **La tabla y el teléfono (2026-12-19).** «Sigue» presenta el primer paso
+  de la lectura vigente de `mechanic_job_next_steps_v1` y llama a
+  `runJobNextStep`. Sólo ofrece elegir entre cobrar y entregar sin cobrar
+  cuando el plan trae ambos pasos y hay saldo. El pago y la entrega siguen
+  siendo acciones separadas. «Estado ▾ → Pasos del trabajo» da acceso a
+  las fases y sus demás acciones. La ficha y el chat conservan su riel.
+  Detalle y casos sin paso en §3 de `docs/architecture/flujo-del-trabajo.md`.
+
+- **Flujo unificado de Trabajos (2026-12-21, probado en local, pendiente de aplicar).** La migración `20261221070000_job_move.sql` mantiene la
+  lectura anterior mientras `company_settings.job_move_mode` no sea `on`
+  en el taller. Con los pasos activos, `mechanic_job_next_steps_v1` trae
+  `missing` y comparte la lectura por lote con Hoy y la tabla. Sigue ofrece
+  la próxima acción permitida. `job_move_pending_step_internal_v1` conserva
+  la aprobación pendiente para Hoy y el asistente si ya se presentó o envió
+  el presupuesto vigente. Al esperar repuestos, «Llegó» permite volver al
+  origen incluso sin pieza anotada. Un cierre sin saldo queda sin pendientes.
+  Menú y Sigue comparten `jobMoveQuestions` y mandan una sola orden por
+  `transition_mechanic_job_status_v3`. La bandeja puede seguir enviando v2.
+  V3 bloquea factura y trabajo en ese orden, comprueba el estado y el monto
+  visto al aprobar o cobrar, y guarda la solicitud y el resultado efectivo
+  en `mechanic_job_status_transition_events`. Si cambia el estado, v2 conserva
+  su propio recibo, enlazado por `status_event_id`. El historial físico cuenta
+  una sola transición en `mechanic_job_status_transitions`.
+
+  `mechanic_jobs.job_move_facts` conserva decisiones y líneas de referencia.
+  Una única bici hereda el estado del trabajo (`status_id` nulo). Con varias
+  manda la más atrasada y el UUID del vínculo desempata. La primera recepción
+  asigna las líneas de la oferta sin inventar un cambio de bici. El producto
+  aprobado se compara por `coalesce(service_product_id, product_id)`. La nota
+  que la factura copia a la descripción no altera la aprobación.
+
+  La inscripción fija `warranty_eligibility`. Al rechazar o cubrir sin plazo
+  vigente, el recuadro y la base exigen `answers.warranty_reason`, separado
+  del motivo del movimiento. Las versiones, aprobaciones, avisos, pagos y
+  respaldos conservan sus dueños.
+  Una pieza dejada pendiente (`supply_needs.job_move_left_open`) se respeta
+  también al conciliar, confirmar una factura y actualizar la ficha de la bici.
+  Deshacer sólo se ofrece durante diez minutos para la última orden reversible
+  intacta. `job_move_undo_internal` conserva como máximo una inversa privada
+  por trabajo y compara los hechos antes de aplicarla. Un pago posterior la
+  invalida. Si el primer cierre convirtió la cotización en servicio,
+  Deshacer vuelve al estado anterior y retira la aprobación. Se conserva
+  la conversión y la factura vuelve a borrador.
+
+  **Integración del 2026-12-21.** La política de respaldo excluye la inversa
+  transitoria y conserva el historial. Para un plazo sin tarjeta de Hoy,
+  `day_close_agenda_internal` consulta el mismo pendiente que Hoy. Una
+  propuesta presentada puede esperar el sí aunque el botón permita avanzar.
+  Al retomar una orden v3, la bandeja busca primero el recibo de esa llave.
+  La lectura del evento trae el plan y el token de Deshacer en
+  `response_snapshot`. Pruebas en `supabase/tests/job_move.sql`,
+  `test/unit/job_move_test.dart` y `test/unit/workshop_command_outbox_test.dart`.
 
 - **La regla.** `mechanic_job_next_step_codes(...)` es pura: recibe el estado,
   la etapa, la etapa de origen de una espera, el tipo de trabajo, cómo entró,

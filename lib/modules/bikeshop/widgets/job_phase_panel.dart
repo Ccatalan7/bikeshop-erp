@@ -1,9 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import 'package:vinabike_public_core/public_store/documents/job_quote_pdf.dart';
 
+import '../../../shared/services/tenant_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/shop_time.dart';
+import '../../../shared/utils/store_document_logo.dart';
 import '../models/job_next_step.dart';
 import '../models/job_phase.dart';
+import '../services/bikeshop_service.dart';
 import '../services/job_approval_service.dart' show JobApprovalChannel;
+import 'delivery_document_dialog.dart';
+import 'job_status_step_cell.dart' show JobTableNext;
 
 /// Lo que se eligió en el panel: el paso y, si registra una aprobación, cómo
 /// aprobó el cliente.
@@ -79,61 +91,115 @@ class _JobPhasePanelState extends State<JobPhasePanel> {
     final view = widget.board.view(_open);
     final filled = _filledStep(view);
     final touch = widget.touch;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _PhaseTabs(
-          board: widget.board,
-          open: _open,
-          touch: touch,
-          autofocus: widget.autofocus,
-          onChanged: (phase) => setState(() => _open = phase),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(touch ? 18 : 16, 9, 14, 11),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < view.steps.length; i++) ...[
-                _StepRow(
-                  key: ValueKey('job-phase-step-${view.phase.name}-$i'),
-                  step: view.steps[i],
-                  last: i == view.steps.length - 1,
-                  touch: touch,
-                  filled: view.steps[i].action != null &&
-                      view.steps[i].action!.step == filled,
-                  onAction: (action) => widget.onAction(action, null),
+    final plan = widget.board.plan;
+    final next = JobTableNext.fromPlan(plan);
+    final primary = plan?.primary;
+    final showNext = _open == widget.board.opensAt &&
+        primary != null &&
+        next != null &&
+        !view.steps.any((s) => s.action?.step == primary.step);
+    final extras = view.extras
+        .where((extra) => !showNext || extra.step != primary.step)
+        .toList();
+    // Un presupuesto puede tener muchas versiones, y un pago varios abonos.
+    return SingleChildScrollView(
+        primary: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PhaseTabs(
+              board: widget.board,
+              open: _open,
+              touch: touch,
+              autofocus: widget.autofocus,
+              onChanged: (phase) => setState(() => _open = phase),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(touch ? 18 : 16, 9, 14, 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (showNext)
+                    Align(
+                        alignment: Alignment.centerRight,
+                        child: _StepButton(
+                          action: JobPhaseAction(primary, label: next.label),
+                          filled: true,
+                          touch: touch,
+                          onPressed: () =>
+                              widget.onAction(JobPhaseAction(primary), null),
+                        )),
+                  for (var i = 0; i < view.steps.length; i++) ...[
+                    _StepRow(
+                      key: ValueKey('job-phase-step-${view.phase.name}-$i'),
+                      step: view.steps[i],
+                      primaryLabel: primary?.step == view.steps[i].action?.step
+                          ? next?.label
+                          : null,
+                      last: i == view.steps.length - 1,
+                      touch: touch,
+                      filled: !showNext &&
+                          view.steps[i].action != null &&
+                          view.steps[i].action!.step == filled,
+                      onAction: (action) => widget.onAction(action, null),
+                    ),
+                    if (view.steps[i].documents.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 31),
+                        child: Wrap(spacing: 8, children: [
+                          for (final doc in view.steps[i].documents)
+                            TextButton.icon(
+                              key: ValueKey(
+                                  'job-doc-${doc.kind.name}-${doc.id ?? plan?.jobId}'),
+                              style: TextButton.styleFrom(
+                                minimumSize: Size(0, touch ? 48 : 30),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                textStyle: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: touch ? 14 : 12.5),
+                              ),
+                              icon: const Icon(Icons.description_outlined,
+                                  size: 15),
+                              label: Text(doc.label),
+                              onPressed: () => widget.onAction(
+                                  JobPhaseAction(doc, label: doc.label), null),
+                            ),
+                        ]),
+                      ),
+                    if (view.steps[i].approval
+                        case final JobPhaseAction approval)
+                      _ApprovalWays(
+                        touch: touch,
+                        onChosen: (channel) =>
+                            widget.onAction(approval, channel),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            if (extras.isNotEmpty)
+              Container(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: roles.hairline)),
                 ),
-                if (view.steps[i].approval case final JobPhaseAction approval)
-                  _ApprovalWays(
-                    touch: touch,
-                    onChosen: (channel) => widget.onAction(approval, channel),
-                  ),
-              ],
-            ],
-          ),
-        ),
-        if (view.extras.isNotEmpty)
-          Container(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: roles.hairline)),
-            ),
-            padding: EdgeInsets.fromLTRB(touch ? 8 : 7, 5, 7, 6),
-            child: Wrap(
-              spacing: 2,
-              children: [
-                for (final extra in view.extras)
-                  _ExtraButton(
-                    action: extra,
-                    touch: touch,
-                    onPressed: () => widget.onAction(extra, null),
-                  ),
-              ],
-            ),
-          ),
-      ],
-    );
+                padding: EdgeInsets.fromLTRB(touch ? 8 : 7, 5, 7, 6),
+                child: Wrap(
+                  spacing: 2,
+                  children: [
+                    for (final extra in extras)
+                      _ExtraButton(
+                        action: extra,
+                        touch: touch,
+                        onPressed: () => widget.onAction(extra, null),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ));
   }
 }
 
@@ -158,7 +224,9 @@ class _PhaseTabs extends StatelessWidget {
     final roles = VinabikeThemeRoles.of(context);
     return Row(
       children: [
-        for (final phase in JobPhase.values)
+        for (final phase in board.plan?.offerOnly == true
+            ? const [JobPhase.reception]
+            : JobPhase.values)
           Expanded(
             child: Semantics(
               button: true,
@@ -230,6 +298,7 @@ class _StepRow extends StatelessWidget {
   const _StepRow({
     super.key,
     required this.step,
+    required this.primaryLabel,
     required this.last,
     required this.touch,
     required this.filled,
@@ -237,6 +306,7 @@ class _StepRow extends StatelessWidget {
   });
 
   final JobPhaseStep step;
+  final String? primaryLabel;
 
   /// Sin línea hacia abajo.
   final bool last;
@@ -251,7 +321,9 @@ class _StepRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final roles = VinabikeThemeRoles.of(context);
     final rowHeight = touch ? 54.0 : 39.0;
-    final action = step.action;
+    final action = primaryLabel == null || step.action == null
+        ? step.action
+        : JobPhaseAction(step.action!.option, label: primaryLabel);
     final note = step.note;
     final missing = step.state == JobPhaseStepState.missing;
     return SizedBox(
@@ -285,7 +357,8 @@ class _StepRow extends StatelessWidget {
                           style: TextStyle(
                             fontSize: touch ? 15 : 14,
                             fontWeight: FontWeight.w600,
-                            color: step.state == JobPhaseStepState.pending
+                            color: (step.state == JobPhaseStepState.pending ||
+                                    step.state == JobPhaseStepState.skipped)
                                 ? scheme.onSurfaceVariant
                                 : scheme.onSurface,
                           ),
@@ -333,7 +406,7 @@ class _StepRow extends StatelessWidget {
 }
 
 /// La marca de un paso: hecho (visto), el que sigue (anillo grueso), en
-/// espera (reloj), saltado (signo) o por venir (anillo). Cada una con su
+/// espera (reloj), pendiente de arreglo (signo), saltado (guion) o por venir (anillo). Cada una con su
 /// forma, no sólo con su color.
 class _StepMark extends StatelessWidget {
   const _StepMark({required this.state, required this.size});
@@ -361,6 +434,7 @@ class _StepMark extends StatelessWidget {
         JobPhaseStepState.next => 'sigue',
         JobPhaseStepState.waiting => 'en espera',
         JobPhaseStepState.missing => 'falta',
+        JobPhaseStepState.skipped => 'saltado',
         JobPhaseStepState.pending => 'por venir',
       },
       child: switch (state) {
@@ -387,6 +461,9 @@ class _StepMark extends StatelessWidget {
             child: Icon(Icons.priority_high_rounded,
                 size: size - 8, color: roles.danger.accent),
           ),
+        JobPhaseStepState.skipped => ring(scheme.outlineVariant, 1.5,
+            child: Icon(Icons.remove_rounded,
+                size: size - 5, color: scheme.onSurfaceVariant)),
         JobPhaseStepState.pending => ring(scheme.outlineVariant, 2),
       },
     );
@@ -573,6 +650,125 @@ class _PanelButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Se abre después de cerrar el menú. La ruta pertenece a la ventana que lo
+/// llamó (la tabla, la ficha o el espacio de trabajo del chat).
+Future<void> showJobPhaseDocument(
+  BuildContext context,
+  JobDocumentOption document,
+  Future<Object?> Function(String) navigate,
+) async {
+  final plan = document.plan;
+  final id = document.id;
+  final jobId = plan.jobId;
+  final number = plan.documents['job_number']?.toString() ?? '';
+  String time(DateTime date) =>
+      DateFormat('dd-MM-yyyy · HH:mm').format(shopTime(date));
+  Future<void> details(String title, List<String> fields) => showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          scrollable: true,
+          title: Text('$title · $number'),
+          content: SelectableText(fields.join('\n')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Cerrar'))
+          ],
+        ),
+      );
+
+  try {
+    switch (document.kind) {
+      case JobPhaseDocument.invoice:
+        await navigate('/sales/invoices/${Uri.encodeComponent(id!)}');
+      case JobPhaseDocument.payment:
+        await navigate('/sales/payments/${Uri.encodeComponent(id!)}');
+      case JobPhaseDocument.original:
+        await navigate('/taller/pegas/${Uri.encodeComponent(id!)}');
+      case JobPhaseDocument.delivery:
+        await showDeliveryDocumentDialog(context, jobId: jobId, customerId: id);
+      case JobPhaseDocument.intake:
+        final service = context.read<BikeshopService>();
+        final job = await service.getJobById(jobId,
+            includeOperationalProjections: false);
+        if (job == null) throw StateError('job_missing');
+        final bikes =
+            job.isBikeIntake ? await service.getJobBikes(jobId) : null;
+        if (!context.mounted) return;
+        await details('Orden de ingreso', [
+          time(job.arrivalDate),
+          if (bikes != null)
+            for (final link in bikes)
+              if (link.bike case final bike?) bike.displayName,
+          if (job.subjectDisplayName case final subject?) subject,
+          if (job.clientRequest case final request?) request,
+        ]);
+      case JobPhaseDocument.approval:
+        final approval = plan.facts.approval!;
+        await details('Autorización', [
+          switch (approval.channel) {
+            'workshop' => 'Autorizó el taller',
+            'payment' => 'Al pagar',
+            _ => JobApprovalChannel.fromCode(approval.channel)?.label ??
+                approval.channel,
+          },
+          if (approval.at case final date?) time(date),
+          if (plan.approvedTotal case final total?) jobStepMoney(total),
+        ]);
+      case JobPhaseDocument.quote:
+        final tenantId = await context.read<TenantService>().getTenantId();
+        if (tenantId == null) throw StateError('quote_missing');
+        // Sólo lo presentado en aquella versión, nunca las líneas actuales.
+        final row = await Supabase.instance.client
+            .from('mechanic_job_quote_versions')
+            .select('document')
+            .eq('tenant_id', tenantId)
+            .eq('job_id', jobId)
+            .eq('id', id!)
+            .single();
+        final input = JobQuotePdfInput.fromProjection(row['document']);
+        if (input == null) throw StateError('quote_missing');
+        final pdf = await buildJobQuotePdf(
+          input,
+          regularFont: await rootBundle.load('assets/fonts/Barlow-Regular.ttf'),
+          boldFont: await rootBundle.load('assets/fonts/Barlow-Bold.ttf'),
+          logo: await loadStoreDocumentLogo(identityLogoUrl: input.logoUrl),
+        );
+        if (!context.mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (dialog) => Dialog(
+            insetPadding: const EdgeInsets.all(14),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 860),
+              child: Column(children: [
+                ListTile(
+                  title: Text('Presupuesto · $number · v${document.version}'),
+                  trailing: const CloseButton(),
+                ),
+                Expanded(
+                  child: PdfPreview(
+                    build: (_) async => pdf,
+                    pdfFileName: input.fileName,
+                    canChangeOrientation: false,
+                    canChangePageFormat: false,
+                    canDebug: false,
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        );
+    }
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(content: Text('No se pudo abrir el documento')),
     );
   }
 }

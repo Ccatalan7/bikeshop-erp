@@ -684,6 +684,41 @@ void main() {
     );
   });
 
+  test('Estado y Sigue se ordenan, mueven y ocultan como una columna', () {
+    final table = File(
+      'lib/modules/bikeshop/pages/pegas_table_page.dart',
+    ).readAsStringSync();
+    final columns = table.substring(
+      table.indexOf('void _initializeColumns()'),
+      table.indexOf('void didChangeAppLifecycleState('),
+    );
+    expect("id: 'state'".allMatches(columns), hasLength(1));
+    expect(columns, isNot(contains("id: 'kpi'")));
+    expect(table, isNot(contains("case 'kpi':")));
+    final state = columns.split("id: 'state'").last.split('),').first;
+    expect(state, contains("label: 'Estado'"));
+    expect(state, contains('width: 278,'));
+    expect(state, contains('minWidth: 278,'));
+    expect(state, contains('visible: true'));
+    expect(state, contains('sortable: true'));
+    expect(state, isNot(contains('reorderable: false')));
+    expect(state, isNot(contains('resizable: false')));
+
+    final header = table.substring(
+      table.indexOf('Widget _buildHeaderContent('),
+      table.indexOf('Future<void> _handleDrop('),
+    );
+    expect(header, contains('_sortByColumn(col.id)'));
+    expect(header, contains("if (col.id != 'state')"));
+    expect(header, contains('width: 219'));
+    expect(header, contains("'Sigue'"));
+    expect(
+      table,
+      contains("savedId == 'kpi' && !hasState ? 'state' : savedId"),
+      reason: 'El orden antiguo con sólo Etapa conserva ese lugar.',
+    );
+  });
+
   test(
     'non-bike narratives survive edit and compact deadlines do not overflow',
     () {
@@ -715,7 +750,7 @@ void main() {
       );
       expect(
         table,
-        contains("'deadline' || 'state' || 'kpi' || 'priority'"),
+        contains("'deadline' || 'state' || 'priority'"),
         reason:
             'The compact deadline cell needs the same reduced horizontal padding as the other table chips.',
       );

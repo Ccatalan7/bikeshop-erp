@@ -74,6 +74,44 @@ Finder _tab(JobPhase phase) =>
     find.byKey(ValueKey('job-phase-tab-${phase.name}'));
 
 void main() {
+  for (final touch in [false, true]) {
+    testWidgets(
+        'Saltado y PDF de una versión en ${touch ? 'teléfono' : 'escritorio'}',
+        (tester) async {
+      final taps = <_Tap>[];
+      await _pump(
+          tester,
+          _board({
+            ...inProgressJson(),
+            'missing': [],
+            'skipped': ['diagnose'],
+            'documents': {
+              'job_number': 'OT-01',
+              'quotes': [
+                {'id': 'a', 'version': 1, 'total': 149000}
+              ],
+            }
+          }),
+          taps: taps,
+          size: touch ? const Size(412, 915) : const Size(1400, 900),
+          brightness: touch ? Brightness.dark : Brightness.light);
+      await tester.tap(find.byType(JobPhaseTrack));
+      await tester.pumpAndSettle();
+      expect(_action('finish'), findsOneWidget);
+      await tester.tap(_tab(JobPhase.reception));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Saltado'), findsOneWidget);
+      final pdf = find.byKey(const ValueKey('job-doc-quote-a'));
+      expect(pdf, findsOneWidget);
+      if (touch) expect(tester.getSize(pdf).height, greaterThanOrEqualTo(48));
+      await tester.tap(pdf);
+      await tester.pumpAndSettle();
+      expect(taps, [(step: JobStepCode.document, channel: null)]);
+      expect(_tab(JobPhase.reception), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('la línea dice la fase, cómo va y las horas', (tester) async {
     final handle = tester.ensureSemantics();
     final since = DateTime.utc(2026, 12, 15, 15);

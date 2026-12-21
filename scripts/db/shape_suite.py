@@ -42,8 +42,6 @@ def expand(path, parents=()):
 DEFERRED = {
     "20260728200000": ("google_oauth_tenant_scope.sql",
                        "Google OAuth por taller espera el cambio coordinado de las funciones Edge (R-37)"),
-    "20261220010000": ("job_move.sql",
-                       "el flujo de Trabajos sigue en evaluación en el espejo"),
 }
 STAMPING_SINCE = "20260817000000"
 

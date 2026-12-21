@@ -77,6 +77,7 @@ class JobStatusChange {
     this.transitionId,
     this.fromStatusId,
     this.nextSteps,
+    this.usedAnswers = false,
   });
 
   final MechanicJob job;
@@ -94,12 +95,13 @@ class JobStatusChange {
   /// Lo que sigue ahora, tal como lo devolvió la base (`next_steps`): lo lee
   /// [JobNextStepService.applyTransitionResponse].
   final Object? nextSteps;
+  final bool usedAnswers;
 
   bool get canUndo =>
       changed &&
       transitionId != null &&
       fromStatusId != null &&
-      fromStatusId != job.statusId;
+      (usedAnswers || fromStatusId != job.statusId);
 }
 
 class BikeshopService extends ChangeNotifier {
@@ -3568,6 +3570,8 @@ class BikeshopService extends ChangeNotifier {
     String? step,
     String? approvalChannel,
     String? seenStatusId,
+    Map<String, dynamic>? answers,
+    num? seenTotal,
   }) {
     final request = MechanicJobStatusTransitionRequest(
       jobId: jobId,
@@ -3579,6 +3583,8 @@ class BikeshopService extends ChangeNotifier {
       step: step,
       approvalChannel: approvalChannel,
       seenStatusId: seenStatusId,
+      answers: answers,
+      seenTotal: seenTotal,
     );
     return PendingWorkshopCommand(
       operationKey: request.operationKey,
@@ -4123,6 +4129,8 @@ class BikeshopService extends ChangeNotifier {
     String? step,
     String? approvalChannel,
     String? seenStatusId,
+    Map<String, dynamic>? answers,
+    num? seenTotal,
   }) async {
     final request = MechanicJobStatusTransitionRequest(
       jobId: jobId,
@@ -4134,6 +4142,8 @@ class BikeshopService extends ChangeNotifier {
       step: step,
       approvalChannel: approvalChannel,
       seenStatusId: seenStatusId,
+      answers: answers,
+      seenTotal: seenTotal,
     );
     final cacheLease = _cacheScope.capture();
     final cachedPreviousJob = _cachedJobById(request.jobId);
@@ -4156,6 +4166,8 @@ class BikeshopService extends ChangeNotifier {
           step: request.step,
           approvalChannel: request.approvalChannel,
           seenStatusId: request.seenStatusId,
+          answers: request.answers,
+          seenTotal: request.seenTotal,
         ),
       );
       if (!run.outcome.wrote) {
@@ -4182,7 +4194,8 @@ class BikeshopService extends ChangeNotifier {
       final updatedJob = reconcileMechanicJobCacheProjection(
         authoritative: authoritativeJob,
         cached: cachedPreviousJob,
-        targetStatus: targetStatus,
+        targetStatus:
+            authoritativeJob.statusId == targetStatus?.id ? targetStatus : null,
       );
 
       final canPublishToCache = cacheLease != null &&
@@ -4239,6 +4252,7 @@ class BikeshopService extends ChangeNotifier {
         transitionId: result.transitionId,
         fromStatusId: result.fromStatusId,
         nextSteps: result.nextSteps,
+        usedAnswers: answers != null,
       );
     } catch (_) {
       // The server may have committed even when the acknowledgement was lost.

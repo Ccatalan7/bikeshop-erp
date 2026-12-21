@@ -27,6 +27,7 @@ class JobTotalSummary {
     bool isStandaloneQuotation = false,
     bool approved = false,
     bool coveredWarranty = false,
+    bool pendingWarranty = false,
     bool cancelled = false,
   }) {
     final shown = invoiceTotal ?? amount;
@@ -42,15 +43,18 @@ class JobTotalSummary {
               ? 'Pagado'
               : partial
                   ? 'Saldo ${jobStepMoney(balance)}'
-                  : isQuotation && !approved
-                      ? (isStandaloneQuotation ? 'Cotizado' : 'Presupuesto')
-                      : cancelled
-                          ? null
-                          : phase == JobPhase.handover
-                              ? 'Por cobrar'
-                              : approved
-                                  ? 'Aprobado'
-                                  : 'Por cobrar',
+                  // Sin decidir la garantía no se sabe si se cobra.
+                  : pendingWarranty && !cancelled
+                      ? 'Sin evaluar'
+                      : isQuotation && !approved
+                          ? (isStandaloneQuotation ? 'Cotizado' : 'Presupuesto')
+                          : cancelled
+                              ? null
+                              : phase == JobPhase.handover
+                                  ? 'Por cobrar'
+                                  : approved
+                                      ? 'Aprobado'
+                                      : 'Por cobrar',
       detail: partial
           ? 'Total ${jobStepMoney(shown)}\n'
               'Pagado ${jobStepMoney(invoicePaid)}\n'

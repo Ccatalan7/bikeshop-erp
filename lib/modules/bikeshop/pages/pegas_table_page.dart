@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,8 +48,13 @@ import '../services/job_quote_versions_service.dart';
 import '../services/job_intake_service.dart';
 import '../widgets/job_approval_block.dart';
 import '../widgets/job_next_step_runner.dart';
-import '../widgets/job_phase_cell.dart';
-import '../widgets/job_phase_track.dart' show JobPhaseTrack;
+import '../widgets/job_move_questions.dart';
+import '../widgets/job_mobile_commands.dart';
+import '../models/job_move.dart';
+import '../models/job_next_step.dart';
+import '../widgets/job_phase_panel.dart';
+import '../widgets/job_phase_track.dart' show JobPhaseSummary;
+import '../widgets/job_status_step_cell.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
 import '../services/job_completion_blocked.dart';
 import '../services/workshop_command_outbox.dart';
@@ -349,7 +353,6 @@ class _PegasTablePageState extends State<PegasTablePage>
 
   static const String _debugTestCustomerName = 'Test Taller';
   static const Color _workshopCommandColor = Color(0xFF12324A);
-  static const Color _workshopSettledColor = Color(0xFF1F6F78);
 
   // Keep this page alive to preserve state when navigating away
   @override
@@ -481,7 +484,7 @@ class _PegasTablePageState extends State<PegasTablePage>
   String? _draggingColumnId;
   int? _dragTargetIndex;
 
-  /// El trabajo con un paso corriendo: su «Etapa» queda quieta.
+  final _stepPressGuard = JobStepPressGuard();
   String? _runningStepJobId;
 
   bool _isColumnShown(ColumnConfig col) => col.visible && col.id != 'status';
@@ -957,6 +960,7 @@ class _PegasTablePageState extends State<PegasTablePage>
       ..moved.removeListener(_onJobsMovedByParts);
     JobIntakeService.shared.removeListener(_onNextStepsChanged);
     // A response that arrives after the page is gone owns nothing.
+    _stepPressGuard.dispose();
     _jobsLoadCoordinator.dispose();
     _reloadDebounceTimer?.cancel();
     _horizontalScrollController.dispose();
@@ -1025,30 +1029,16 @@ class _PegasTablePageState extends State<PegasTablePage>
         visible: true,
         sortable: true,
       ),
-      // El nombre entero del estado y la aprobación debajo (B1.4, cambio 1
-      // del lienzo «Ciclo del trabajo»): «ESPERANDO APROBACIÓN» y «Aprobado ·
-      // WhatsApp escrito» caben sin cortarse. El mínimo también manda sobre
-      // un ancho guardado más angosto.
+      // Estado y Sigue se mueven y se ocultan juntos. El mínimo deja sitio
+      // para la pieza (214 + 48) y los dos márgenes de 8, aun al restaurar
+      // un ancho guardado cuando el estado ocupaba una columna aparte.
       ColumnConfig(
         id: 'state',
         label: 'Estado',
-        width: 234,
-        minWidth: 232,
+        width: 278,
+        minWidth: 278,
         visible: true,
         sortable: true,
-      ),
-      // La fase del trabajo abierta en sus pasos, con lo que se puede hacer
-      // (lienzo «Fases del trabajo», 2026-12-15). Reemplaza a «Siguiente» y
-      // a las cinco etapas en fila. El id sigue siendo 'kpi' para que cada
-      // tabla guardada conserve su lugar y si la mostraba; el mínimo manda
-      // sobre un ancho guardado de cuando era más angosta.
-      ColumnConfig(
-        id: 'kpi',
-        label: 'Etapa',
-        width: 336,
-        minWidth: 332,
-        visible: true,
-        sortable: false,
       ),
       // El mínimo es el de sus textos enteros: «Urgente», «CONFIRMADO».
       ColumnConfig(
@@ -1509,13 +1499,26 @@ class _PegasTablePageState extends State<PegasTablePage>
   bool _isClosedForApproval(MechanicJob job) => _closedForApprovalCodes
       .contains((job.customStatus?.code ?? job.status.dbValue).toUpperCase());
 
-  /// La segunda línea del estado (B1.4): `Aprobado · WhatsApp`, `Sin
-  /// aprobación`, `Sin presupuesto`. Un presupuesto rechazado o vencido
-  /// sigue diciendo su estado, y un trabajo cerrado o ya facturado sin
-  /// aprobación registrada no dice nada.
-  String? _approvalMetaFor(MechanicJob job) {
-    final approval = job.id == null ? null : _approvalsByJob[job.id!];
-    if (approval != null) return approval.compactHeadline;
+  String? _approvalMetaFor(MechanicJob job, JobNextPlan? plan) {
+    final approval = _approvalsByJob[job.id];
+    final channel = plan?.facts.approval?.channel ?? approval?.channelCode;
+    if (plan?.changeAmount case final amount?
+        when plan?.primary?.step == JobStepCode.approveChange ||
+            plan?.primary?.step == JobStepCode.askChange) {
+      return 'Cambió +${jobStepMoney(amount)}';
+    }
+    if (approval?.isChange == true) return approval!.compactHeadline;
+    if (channel != null) {
+      return switch (JobApprovalChannel.fromCode(channel)) {
+        JobApprovalChannel.inPerson => 'Aprobado en persona',
+        JobApprovalChannel.phone => 'Aprobado por teléfono',
+        JobApprovalChannel.whatsappButton ||
+        JobApprovalChannel.whatsappText =>
+          'Aprobado por WhatsApp',
+        JobApprovalChannel.workshop => 'Autorizó el taller',
+        _ => approval?.compactHeadline ?? 'Aprobado',
+      };
+    }
     if (!job.isQuotationWorkflow ||
         job.quotationStatus == QuotationStatus.rejected ||
         job.quotationStatus == QuotationStatus.expired ||
@@ -1524,10 +1527,17 @@ class _PegasTablePageState extends State<PegasTablePage>
       return null;
     }
     // Ya salió: la versión y si cambió desde el envío (bloque 2).
-    final sentLine =
-        jobQuoteStatusLine(JobQuoteVersionsService.shared.historyFor(job.id));
+    final history = JobQuoteVersionsService.shared.historyFor(job.id);
+    if (history?.pending case final pending?) {
+      return pending.changes.amount == 0
+          ? 'Presupuesto cambió'
+          : 'Cambió ${jobQuoteSignedMoney(pending.changes.amount)}';
+    }
+    final sentLine = jobQuoteStatusLine(history);
     if (sentLine != null) return sentLine;
-    return job.totalCost <= 0 ? 'Sin presupuesto' : 'Sin aprobación';
+    return (plan?.total ?? job.totalCost) <= 0
+        ? 'Sin presupuesto'
+        : 'Con presupuesto';
   }
 
   /// «Sin celular» (B6.3): un trabajo en Recepción cuyo cliente no recibe
@@ -1649,15 +1659,6 @@ class _PegasTablePageState extends State<PegasTablePage>
         ),
       ),
     );
-  }
-
-  IconData _approvalMetaIcon(MechanicJob job) {
-    final approval = job.id == null ? null : _approvalsByJob[job.id!];
-    if (approval != null) return Icons.verified_outlined;
-    final history = JobQuoteVersionsService.shared.historyFor(job.id);
-    if (jobQuoteChangedSinceSent(history)) return Icons.change_circle_outlined;
-    if (history?.sent == true) return Icons.send_outlined;
-    return Icons.pending_actions_outlined;
   }
 
   /// En qué va lo que espera el trabajo. Una bici que ya se está arreglando no
@@ -2101,13 +2102,14 @@ class _PegasTablePageState extends State<PegasTablePage>
             columnMap[col.id] = col;
           }
 
-          // Rebuild columns list in saved order
+          // Conservar la posición de Estado. Si el orden antiguo sólo traía
+          // Etapa, la pieza unida ocupa ese lugar.
           final reorderedColumns = <ColumnConfig>[];
-          for (final id in savedOrder) {
-            if (columnMap.containsKey(id)) {
-              reorderedColumns.add(columnMap[id]!);
-              columnMap.remove(id);
-            }
+          final hasState = savedOrder.contains('state');
+          for (final savedId in savedOrder) {
+            final id = savedId == 'kpi' && !hasState ? 'state' : savedId;
+            final column = columnMap.remove(id);
+            if (column != null) reorderedColumns.add(column);
           }
 
           // Una columna nueva va donde la pone la tabla de fábrica: después
@@ -2464,7 +2466,19 @@ class _PegasTablePageState extends State<PegasTablePage>
               )
             : Column(
                 children: [
-                  if (_viewMode != 'tasks') _buildMobileFilterTabs(theme),
+                  if (_viewMode != 'tasks')
+                    _buildMobileFilterTabs(theme)
+                  else
+                    Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          key: const ValueKey('workshop-mobile-tasks-view'),
+                          icon: const Icon(Icons.view_compact_alt_outlined),
+                          label: const Text('Cambiar vista del taller'),
+                          style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48)),
+                          onPressed: _showMobileViewPicker,
+                        )),
                   Expanded(
                     child: _isLoading
                         ? const Center(child: BrandedLoading())
@@ -2885,109 +2899,21 @@ class _PegasTablePageState extends State<PegasTablePage>
   }
 
   MainLayoutCompactHeader _buildMobileMainLayoutHeader() {
-    final overdueCount = _filteredJobs.where((job) => job.isOverdue).length;
-
     if (_viewMode == 'tasks') {
-      return MainLayoutCompactHeader(
-        title: 'Tareas',
-        contextLine: 'Planificación operativa',
-        actions: [
-          IconButton(
-            key: const ValueKey('workshop-mobile-tasks-view'),
-            onPressed: _showMobileViewPicker,
-            icon: const Icon(Icons.view_compact_alt_outlined),
-            tooltip: 'Cambiar vista del taller',
-          ),
-        ],
-      );
+      return const MainLayoutCompactHeader(
+          title: 'Tareas', contextLine: 'Planificación operativa');
     }
-
-    if (_isSearchExpanded) {
-      return MainLayoutCompactHeader(
-        title: 'Trabajos',
-        search: MainLayoutCompactSearch(
-          fieldKey: const ValueKey('workshop-mobile-search-field'),
-          controller: _searchController,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          hintText: 'Buscar trabajos…',
-          onClear: _searchTerm.isEmpty ? null : _clearSearch,
-          onChanged: _updateSearch,
-        ),
-        actions: [
-          IconButton(
-            key: const ValueKey('workshop-mobile-search-close'),
-            onPressed: () => setState(() => _isSearchExpanded = false),
-            icon: const Icon(Icons.close_rounded),
-            tooltip: 'Cerrar búsqueda',
-          ),
-        ],
-      );
-    }
-
-    if (_searchController.text != _searchTerm) {
+    if (!_isSearchExpanded && _searchController.text != _searchTerm) {
       _searchController.value = TextEditingValue(
         text: _searchTerm,
         selection: TextSelection.collapsed(offset: _searchTerm.length),
       );
     }
 
-    final contextParts = <String>[
-      _statusFilterLabel(_statusFilter),
-      '${_filteredJobs.length}',
-      if (_searchTerm.isNotEmpty) 'búsqueda',
-      if (overdueCount > 0)
-        '$overdueCount ${overdueCount == 1 ? 'vencido' : 'vencidos'}',
-    ];
     return MainLayoutCompactHeader(
       title: 'Trabajos',
-      contextLine: contextParts.join(' · '),
-      actions: [
-        TextButton.icon(
-          key: const ValueKey('workshop-mobile-new-job'),
-          onPressed: () =>
-              context.push('/taller/pegas/nueva').then((_) => _loadData()),
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('Nuevo'),
-          style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        IconButton(
-          key: const ValueKey('workshop-mobile-search'),
-          icon: const Icon(Icons.search_rounded),
-          onPressed: () => setState(() => _isSearchExpanded = true),
-          tooltip: 'Buscar trabajos',
-        ),
-        PopupMenuButton<String>(
-          key: const ValueKey('workshop-mobile-overflow'),
-          icon: const Icon(Icons.more_vert),
-          tooltip: 'Más acciones',
-          onSelected: (value) {
-            switch (value) {
-              case 'manual':
-                _openJobsTableManual();
-                break;
-              case 'refresh':
-                _loadData();
-                break;
-            }
-          },
-          itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'manual',
-              child: Text('Manual de uso'),
-            ),
-            const PopupMenuDivider(),
-            const PopupMenuItem(
-              value: 'refresh',
-              child: Text('Actualizar'),
-            ),
-          ],
-        ),
-      ],
+      contextLine:
+          '${_statusFilterLabel(_statusFilter)} · ${_filteredJobs.length}',
     );
   }
 
@@ -3023,119 +2949,21 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
   }
 
-  Widget _buildMobileCommandDock(ThemeData theme) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(
-              theme.colorScheme.primary.withValues(alpha: 0.06),
-              theme.colorScheme.surface,
-            ),
-            theme.colorScheme.surface,
-          ],
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: theme.brightness == Brightness.dark ? 0.14 : 0.045,
-            ),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 9,
-            child: _buildMobileControlField(
-              key: const ValueKey('workshop-mobile-scope'),
-              eyebrow: 'Ámbito',
-              value: _statusFilterLabel(_statusFilter),
-              onTap: _showMobileScopePicker,
-            ),
-          ),
-          _buildMobileCommandDivider(theme),
-          Expanded(
-            flex: 12,
-            child: _buildMobileControlField(
-              key: const ValueKey('workshop-mobile-view'),
-              eyebrow: 'Vista',
-              value: _mobileViewModeLabel(_viewMode),
-              onTap: _showMobileViewPicker,
-            ),
-          ),
-          _buildMobileCommandDivider(theme),
-          Expanded(
-            flex: 9,
-            child: _buildMobileWorkloadSummary(theme),
-          ),
-          _buildMobileCommandDivider(theme),
-          Expanded(
-            flex: 10,
-            child: _buildMobileFiltersButton(theme),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMobileCommandDivider(ThemeData theme) => Container(
-        width: 1,
-        height: 28,
-        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.42),
+  Widget _buildMobileCommandDock(ThemeData theme) => JobMobileCommands(
+        scope: _statusFilterLabel(_statusFilter),
+        view: _mobileViewModeLabel(_viewMode),
+        filters: _mobileAppliedFilterCount,
+        controller: _searchController,
+        searching: _isSearchExpanded,
+        setSearching: (open) => setState(() => _isSearchExpanded = open),
+        onChanged: _updateSearch,
+        onClear: _clearSearch,
+        selectScope: _showMobileScopePicker,
+        selectView: _showMobileViewPicker,
+        openFilters: _showMobileFilters,
+        newJob: () =>
+            context.push('/taller/pegas/nueva').then((_) => _loadData()),
       );
-
-  Widget _buildMobileControlField({
-    required Key key,
-    required String eyebrow,
-    required String value,
-    required VoidCallback onTap,
-  }) {
-    final theme = Theme.of(context);
-    return Semantics(
-      button: true,
-      label: '$eyebrow: $value',
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 52,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 16,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   String _mobileViewModeLabel(String value) =>
       value == 'table' ? 'Lista' : _viewModeLabel(value);
@@ -3145,93 +2973,6 @@ class _PegasTablePageState extends State<PegasTablePage>
       _priorityFilter.length +
       (_showOnlyOverdue ? 1 : 0) +
       (_showOnlyUnpaid ? 1 : 0);
-
-  Widget _buildMobileFiltersButton(ThemeData theme) {
-    final count = _mobileAppliedFilterCount;
-    return Semantics(
-      button: true,
-      label: count == 0 ? 'Abrir filtros' : 'Abrir filtros, $count aplicados',
-      child: InkWell(
-        key: const ValueKey('workshop-mobile-filters'),
-        onTap: _showMobileFilters,
-        borderRadius: BorderRadius.circular(9),
-        child: Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: count == 0
-                ? Colors.transparent
-                : theme.colorScheme.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(9),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            count == 0 ? 'Filtros' : 'Filtros · $count',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: count == 0
-                  ? theme.colorScheme.onSurface
-                  : theme.colorScheme.primary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMobileWorkloadSummary(ThemeData theme) {
-    final bicycleCount = _buildBicycleStatusBreakdown()
-        .fold<int>(0, (sum, status) => sum + status.count);
-    final details = <String>[
-      '${_filteredJobs.length} en alcance',
-      if (bicycleCount > 0) '$bicycleCount bicis',
-      if (_filteredJobs.where((job) => job.isServiceBudget).isNotEmpty)
-        '${_filteredJobs.where((job) => job.isServiceBudget).length} pres.',
-      if (_filteredJobs.where((job) => job.isStandaloneQuotation).isNotEmpty)
-        '${_filteredJobs.where((job) => job.isStandaloneQuotation).length} cotiz.',
-    ];
-    final summary = details.join(' · ');
-    final compactLabel = bicycleCount > 0
-        ? '$bicycleCount bicis'
-        : '${_filteredJobs.length} trab.';
-
-    return Semantics(
-      button: true,
-      label: 'Resumen de carga: $summary',
-      child: InkWell(
-        key: const ValueKey('workshop-mobile-workload-summary'),
-        onTap: _showMobileWorkloadSummary,
-        borderRadius: BorderRadius.circular(9),
-        child: Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(9)),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  compactLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   Future<void> _showMobileScopePicker() async {
     final selected = await showModalBottomSheet<String>(
@@ -3516,6 +3257,27 @@ class _PegasTablePageState extends State<PegasTablePage>
                                   }),
                                 ),
                           ],
+                        const Divider(),
+                        ListTile(
+                            key: const ValueKey(
+                                'workshop-mobile-workload-summary'),
+                            title: const Text('Resumen de carga'),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _showMobileWorkloadSummary();
+                            }),
+                        ListTile(
+                            title: const Text('Manual de uso'),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _openJobsTableManual();
+                            }),
+                        ListTile(
+                            title: const Text('Actualizar'),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _loadData();
+                            }),
                       ],
                     ),
                   ),
@@ -3548,7 +3310,6 @@ class _PegasTablePageState extends State<PegasTablePage>
         _filteredJobs.where((job) => job.isStandaloneQuotation).length;
     final sales = _filteredJobs.where((job) => job.isSaleWorkflow).length;
     final finances = _financialSummaryForJobs(_filteredJobs);
-    final money = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
 
     return showModalBottomSheet<void>(
       context: context,
@@ -3644,15 +3405,15 @@ class _PegasTablePageState extends State<PegasTablePage>
                 ),
               ),
               if (finances.total > 0)
-                countRow('Total facturable', money.format(finances.total)),
+                countRow('Total facturable', jobStepMoney(finances.total)),
               if (finances.paid > 0)
-                countRow('Pagado', money.format(finances.paid)),
+                countRow('Pagado', jobStepMoney(finances.paid)),
               if (finances.outstanding > 0)
-                countRow('Por cobrar', money.format(finances.outstanding)),
+                countRow('Por cobrar', jobStepMoney(finances.outstanding)),
               if (finances.budgets > 0)
-                countRow('Presupuestado', money.format(finances.budgets)),
+                countRow('Presupuestado', jobStepMoney(finances.budgets)),
               if (finances.quotations > 0)
-                countRow('Cotizado', money.format(finances.quotations)),
+                countRow('Cotizado', jobStepMoney(finances.quotations)),
             ],
           ],
         );
@@ -5153,13 +4914,11 @@ class _PegasTablePageState extends State<PegasTablePage>
                               final outstandingSum = summary.outstanding;
                               final budgetSum = summary.budgets;
                               final quotationSum = summary.quotations;
-                              final fmt = NumberFormat.currency(
-                                  symbol: '\$', decimalDigits: 0);
                               return Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    'Total: ${fmt.format(totalSum)}',
+                                    'Total: ${jobStepMoney(totalSum)}',
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyMedium
@@ -5175,13 +4934,16 @@ class _PegasTablePageState extends State<PegasTablePage>
                                               fontSize: 16)),
                                     ),
                                     Text(
-                                      'Pagado: ${fmt.format(paidSum)}',
+                                      'Pagado: ${jobStepMoney(paidSum)}',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
                                           ?.copyWith(
                                             fontWeight: FontWeight.w600,
-                                            color: _workshopSettledColor,
+                                            color:
+                                                VinabikeThemeRoles.of(context)
+                                                    .success
+                                                    .accent,
                                           ),
                                     ),
                                     Padding(
@@ -5193,7 +4955,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                                               fontSize: 16)),
                                     ),
                                     Text(
-                                      'Por cobrar: ${fmt.format(outstandingSum)}',
+                                      'Por cobrar: ${jobStepMoney(outstandingSum)}',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -5201,7 +4963,9 @@ class _PegasTablePageState extends State<PegasTablePage>
                                             fontWeight: FontWeight.w600,
                                             color: outstandingSum > 0
                                                 ? Colors.orange.shade700
-                                                : _workshopSettledColor,
+                                                : VinabikeThemeRoles.of(context)
+                                                    .success
+                                                    .accent,
                                           ),
                                     ),
                                   ],
@@ -5215,7 +4979,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                                               fontSize: 16)),
                                     ),
                                     Text(
-                                      'Presupuestado: ${fmt.format(budgetSum)}',
+                                      'Presupuestado: ${jobStepMoney(budgetSum)}',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -5235,7 +4999,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                                               fontSize: 16)),
                                     ),
                                     Text(
-                                      'Cotizado: ${fmt.format(quotationSum)}',
+                                      'Cotizado: ${jobStepMoney(quotationSum)}',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -5858,12 +5622,6 @@ class _PegasTablePageState extends State<PegasTablePage>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  _buildMobileStatusAction(
-                    job: job,
-                    invoice: invoice,
-                    jobKey: jobKey,
-                  ),
                 ],
               ),
             ),
@@ -5900,13 +5658,10 @@ class _PegasTablePageState extends State<PegasTablePage>
                       ),
                     ],
                   ),
-                  if (!job.isSaleWorkflow)
-                    _buildPhaseCell(
-                      job,
-                      key: 'workshop-job-phase-$jobKey',
-                      maxWidth: 440,
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: _buildJobStatusControl(job, mobile: true),
+                  ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
@@ -6057,158 +5812,111 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
   }
 
-  Widget _buildMobileStatusAction({
-    required MechanicJob job,
-    required Invoice? invoice,
-    required String jobKey,
+  /// Una sola pieza para la fila y la tarjeta. El paso es del trabajo
+  /// completo, nunca de una bicicleta de la fila expandida.
+  Widget _buildJobStatusControl(
+    MechanicJob job, {
+    bool mobile = false,
+    MechanicJobBike? jobBike,
   }) {
-    late final String label;
-    late final Color color;
-    String? metaText;
-    JobReviewFinding? reviewFinding;
-    VoidCallback? onTap;
-    JobPartsLine? partsLine;
-
+    final jobKey = job.id ?? job.jobNumber ?? 'sin-id';
+    final statusKey = mobile ? ValueKey('workshop-job-status-$jobKey') : null;
+    final roles = VinabikeThemeRoles.of(context);
     if (job.deletedAt != null) {
-      label = 'Eliminado';
-      color = const Color(0xFFB91C1C);
-      metaText = job.archiveReason;
-    } else if (job.isSaleWorkflow) {
-      label = mechanicJobSalePaymentLabel(job, invoice);
-      color = _isSaleFullyPaid(job, invoice: invoice)
-          ? Colors.green
-          : Colors.orange;
-      final invoiceId = job.invoiceId;
-      if (invoiceId != null && invoiceId.isNotEmpty) {
-        onTap = () => _openMobileInlineSurface(
-              job,
-              _MobileWorkshopSurface.invoice,
-            );
-      }
-    } else if (job.isStandaloneQuotation) {
-      label = job.statusDisplayName;
-      color = _proposalStatusColor(job);
-      metaText = _approvalMetaFor(job);
-      onTap = () => _showStatusMenu(job);
-    } else {
-      label = job.statusDisplayName;
-      color = _operationalStatusColor(job);
-      reviewFinding = _reviewFindingFor(job);
-      partsLine = reviewFinding == null ? _partsLineFor(job) : null;
-      metaText = reviewFinding?.label ??
-          partsLine?.text ??
-          _approvalMetaFor(job) ??
-          (job.isServiceBudget
-              ? job.proposalStatusDisplayName
-              : _serviceWarrantyMeta(job));
-      onTap = () => _showStatusMenu(job);
+      return JobStatusStepCell(
+        guard: _stepPressGuard,
+        statusKey: statusKey,
+        mobile: mobile,
+        label: 'Eliminado',
+        accent: roles.danger.accent,
+        timestamp: job.deletedAt,
+        metaText: job.archiveReason,
+      );
     }
 
-    final normalizedLabel =
-        toBeginningOfSentenceCase(label.trim().toLowerCase());
-    final age = job.isStandaloneQuotation
-        ? null
-        : _formatMobileRelativeTime(job.statusUpdatedAt);
-    final theme = Theme.of(context);
+    if (job.isSaleWorkflow) {
+      final invoice = _invoices[job.invoiceId];
+      final payment = mechanicJobSalePaymentLabel(job, invoice);
+      final sale = _tablePlan(job);
+      final collect = sale?.optionFor(JobStepCode.collect);
+      return JobStatusStepCell(
+        next: collect == null ? null : JobTableNext.fromPlan(sale),
+        onNext: collect == null
+            ? null
+            : (anchor) => unawaited(_runPhaseStep(
+                job, JobPhaseAction(collect), null, anchor,
+                fromTableNext: true)),
+        busy: _runningStepJobId != null && _runningStepJobId == job.id,
+        guard: _stepPressGuard,
+        statusKey: statusKey,
+        mobile: mobile,
+        label: mobile ? payment : 'Venta',
+        metaText: mobile ? null : payment,
+        statusAction: 'abrir factura',
+        accent: _isSaleFullyPaid(job, invoice: invoice)
+            ? roles.success.accent
+            : roles.warning.accent,
+        timestamp: job.statusUpdatedAt,
+        onStatus: mobile && (job.invoiceId?.isNotEmpty ?? false)
+            ? (_) =>
+                _openMobileInlineSurface(job, _MobileWorkshopSurface.invoice)
+            : null,
+      );
+    }
 
-    return Semantics(
-      button: onTap != null,
-      label: onTap == null
-          ? normalizedLabel
-          : 'Cambiar o abrir estado: $normalizedLabel',
-      child: InkWell(
-        key: ValueKey('workshop-job-status-$jobKey'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, maxWidth: 142),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-            decoration: BoxDecoration(
-              color: Color.alphaBlend(
-                color.withValues(
-                  alpha: theme.brightness == Brightness.dark ? 0.15 : 0.075,
-                ),
-                theme.colorScheme.surface,
-              ),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: color.withValues(alpha: 0.16),
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        normalizedLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (onTap != null) ...[
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 16,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ],
-                ),
-                if (age != null || metaText != null) ...[
-                  const SizedBox(height: 3),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (reviewFinding != null) ...[
-                        Icon(
-                          Icons.error_outline_rounded,
-                          size: 11,
-                          color: VinabikeThemeRoles.of(context).danger.accent,
-                        ),
-                        const SizedBox(width: 3),
-                      ],
-                      Flexible(
-                        child: Text(
-                          metaText ?? age!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            fontWeight:
-                                reviewFinding == null ? null : FontWeight.w700,
-                            color: reviewFinding == null
-                                ? theme.colorScheme.onSurfaceVariant
-                                : VinabikeThemeRoles.of(context).danger.accent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+    final plan = jobBike == null ? _tablePlan(job) : null;
+    final reviewFinding = jobBike == null ? _reviewFindingFor(job) : null;
+    final parts =
+        jobBike == null && reviewFinding == null ? _partsLineFor(job) : null;
+    final delivered = job.status == JobStatus.entregado ||
+        _statusOf(job)?.code.toUpperCase() == 'ENTREGADO';
+    final paid = jobBike == null &&
+        delivered &&
+        (plan?.balance ?? 0) < 1 &&
+        (_isJobPaidEffective(job) || (plan?.facts.invoice?.total ?? 0) >= 1);
+    final next = paid ? null : JobTableNext.fromPlan(plan);
+    final status = jobBike?.customStatus;
+    final warranty = _serviceWarrantyMeta(job);
+    return JobStatusStepCell(
+      key: ValueKey('job-state-$jobKey-${jobBike?.id ?? "main"}'),
+      guard: _stepPressGuard,
+      statusKey: statusKey,
+      mobile: mobile,
+      label: status?.name ?? job.statusDisplayName,
+      accent: status?.colorValue ??
+          (job.isStandaloneQuotation
+              ? _proposalStatusColor(job)
+              : _operationalStatusColor(job)),
+      timestamp: job.isStandaloneQuotation
+          ? null
+          : jobBike == null
+              ? job.statusUpdatedAt
+              : jobBike.updatedAt,
+      metaText: reviewFinding?.label ??
+          parts?.text ??
+          (paid
+              ? ['Pagado', if (warranty != null) warranty].join(' · ')
+              : _approvalMetaFor(job, plan)) ??
+          (job.isServiceBudget ? job.proposalStatusDisplayName : warranty),
+      metaColor: reviewFinding != null
+          ? roles.danger.accent
+          : parts == null
+              ? null
+              : jobPartsInk(context, parts.tone),
+      busy: job.id != null && _runningStepJobId == job.id,
+      onStatus: jobBike == null
+          ? (anchor) =>
+              _showStatusMenu(job, anchorContext: anchor, withSteps: true)
+          : (anchor) => _showBikeStatusMenu(job, jobBike, anchor),
+      next: next,
+      nextAccent: next?.targetStatusId == null
+          ? null
+          : _jobStatusService.getStatusById(next!.targetStatusId)?.colorValue,
+      onNext: plan == null || next == null
+          ? null
+          : (anchor) => unawaited(_runPhaseStep(
+              job, JobPhaseAction(plan.primary!), null, anchor,
+              fromTableNext: true)),
     );
   }
 
@@ -6221,7 +5929,6 @@ class _PegasTablePageState extends State<PegasTablePage>
   }) {
     final isProposal = job.isQuotationWorkflow;
     final theme = Theme.of(context);
-    final money = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 158),
@@ -6229,7 +5936,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(
-            '${isProposal ? (job.isServiceBudget ? 'Presup.' : 'Cotiz.') : 'Total'} ${money.format(displayTotal)}',
+            '${isProposal ? (job.isServiceBudget ? 'Presup.' : 'Cotiz.') : 'Total'} ${jobStepMoney(displayTotal)}',
             style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -6238,7 +5945,7 @@ class _PegasTablePageState extends State<PegasTablePage>
             const SizedBox(height: 2),
             Text(
               outstanding > 0.01
-                  ? 'Pagado ${money.format(paidAmount)} · Saldo ${money.format(outstanding)}'
+                  ? 'Pagado ${jobStepMoney(paidAmount)} · Saldo ${jobStepMoney(outstanding)}'
                   : 'Pagado completo',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -6246,7 +5953,7 @@ class _PegasTablePageState extends State<PegasTablePage>
                 fontSize: 10.5,
                 color: outstanding > 0.01
                     ? theme.colorScheme.onSurfaceVariant
-                    : _workshopSettledColor,
+                    : VinabikeThemeRoles.of(context).success.accent,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -6599,17 +6306,6 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
   }
 
-  String? _formatMobileRelativeTime(DateTime? timestamp) {
-    if (timestamp == null) return null;
-    final difference = DateTime.now().difference(timestamp);
-    if (difference.isNegative) return null;
-    if (difference.inMinutes < 1) return 'ahora';
-    if (difference.inMinutes < 60) return 'hace ${difference.inMinutes}m';
-    if (difference.inHours < 24) return 'hace ${difference.inHours}h';
-    if (difference.inDays < 7) return 'hace ${difference.inDays}d';
-    return DateFormat('dd/MM', 'es_CL').format(timestamp);
-  }
-
   Future<void> _showMobileJobActions(
     MechanicJob job, {
     required Customer? customer,
@@ -6922,11 +6618,6 @@ class _PegasTablePageState extends State<PegasTablePage>
       ),
     );
   }
-
-  /// El ancho de la ficha de «Estado»: el mismo en todas las filas y con tope.
-  /// Al ensanchar la columna, lo que sobra queda en blanco antes de «Etapa».
-  static double _statusChipWidth(BoxConstraints constraints) =>
-      constraints.maxWidth.isFinite ? math.min(constraints.maxWidth, 184) : 132;
 
   Widget _buildStatusBadge({
     required String label,
@@ -7291,32 +6982,39 @@ class _PegasTablePageState extends State<PegasTablePage>
   }
 
   Widget _buildHeaderContent(ColumnConfig col) {
-    return Row(
-      children: [
-        Expanded(
-          child: GestureDetector(
-            onTap: col.sortable ? () => _sortByColumn(col.id) : null,
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    col.label,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (col.sortable && _sortColumn == col.id) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    _sortAscending ? Icons.arrow_upward : Icons.arrow_downward,
-                    size: 16,
-                  ),
-                ],
-              ],
+    final labelStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+        );
+    final label = GestureDetector(
+      onTap: col.sortable ? () => _sortByColumn(col.id) : null,
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              col.label,
+              style: labelStyle,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (col.sortable && _sortColumn == col.id) ...[
+            const SizedBox(width: 4),
+            Icon(
+              _sortAscending ? Icons.arrow_upward : Icons.arrow_downward,
+              size: 16,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (col.id != 'state') return label;
+
+    // Sigue va sobre su ícono, incluso al ensanchar la columna.
+    return Row(
+      children: [
+        SizedBox(width: 219, child: label),
+        Expanded(
+          child:
+              Text('Sigue', style: labelStyle, overflow: TextOverflow.ellipsis),
         ),
       ],
     );
@@ -7581,7 +7279,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     return switch (col.id) {
       'checkbox' || 'attachments' => 4,
       'actions' => 4,
-      'deadline' || 'state' || 'kpi' || 'priority' || 'invoice' || 'total' => 8,
+      'deadline' || 'state' || 'priority' || 'invoice' || 'total' => 8,
       _ => 16,
     };
   }
@@ -7736,24 +7434,6 @@ class _PegasTablePageState extends State<PegasTablePage>
               }
             });
           },
-        );
-
-      case 'kpi':
-        // Las fases del trabajo, con sus pasos al pasar el mouse. El paso es
-        // del trabajo entero: la fila de cada bici no lo repite.
-        if (isPerBikeDetail) return const SizedBox.shrink();
-        if (job.isSaleWorkflow) {
-          return Text(
-            'Venta',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          );
-        }
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: _buildPhaseCell(job, key: 'job-phase-${job.id}'),
         );
 
       case 'id':
@@ -8193,112 +7873,7 @@ class _PegasTablePageState extends State<PegasTablePage>
         );
 
       case 'state':
-        if (job.deletedAt != null) {
-          return LayoutBuilder(
-            builder: (context, constraints) => Align(
-              alignment: Alignment.centerLeft,
-              child: _buildStatusBadge(
-                label: 'ELIMINADO',
-                accentColor: const Color(0xFFB91C1C),
-                timestamp: job.deletedAt,
-                metaText: job.archiveReason,
-                metaIcon: Icons.delete_outline,
-                onTap: null,
-                maxWidth: _statusChipWidth(constraints),
-              ),
-            ),
-          );
-        }
-
-        // Per-bike detail: show per-bike status (independent per bike)
-        if (isPerBikeDetail) {
-          // Use per-bike status if set, otherwise fall back to job status
-          final bikeStatus = jobBike.customStatus;
-          final statusColor = bikeStatus != null
-              ? bikeStatus.colorValue
-              : _operationalStatusColor(job);
-          final statusName = bikeStatus?.name ?? job.statusDisplayName;
-          final approvalMeta = _approvalMetaFor(job);
-          final proposalMeta = approvalMeta ??
-              (job.isServiceBudget ? job.proposalStatusDisplayName : null);
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final chipWidth = _statusChipWidth(constraints);
-
-              return Align(
-                alignment: Alignment.centerLeft,
-                child: _buildStatusBadge(
-                  label: statusName,
-                  accentColor: statusColor,
-                  timestamp: jobBike.updatedAt,
-                  metaText: proposalMeta ?? _serviceWarrantyMeta(job),
-                  metaIcon: approvalMeta != null
-                      ? _approvalMetaIcon(job)
-                      : proposalMeta == null
-                          ? Icons.shield_outlined
-                          : Icons.request_quote_outlined,
-                  onTap: () => _showBikeStatusMenu(job, jobBike),
-                  maxWidth: chipWidth,
-                ),
-              );
-            },
-          );
-        }
-
-        // Single bike job: show job-level status
-        final statusColor = job.isStandaloneQuotation
-            ? _proposalStatusColor(job)
-            : _operationalStatusColor(job);
-        final statusName = job.statusDisplayName;
-        final statusUpdatedAt = job.statusUpdatedAt;
-        final reviewFinding = _reviewFindingFor(job);
-        final approvalMeta = _approvalMetaFor(job);
-        final proposalMeta = approvalMeta ??
-            (job.isServiceBudget ? job.proposalStatusDisplayName : null);
-        final partsLine = reviewFinding == null ? _partsLineFor(job) : null;
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final chipWidth = _statusChipWidth(constraints);
-
-            return Align(
-              alignment: Alignment.centerLeft,
-              // The Builder exists so the chip has a BuildContext of its OWN.
-              // The popover anchors to the trigger's rect, and the surrounding
-              // cell context would resolve to the whole column instead.
-              child: Builder(
-                builder: (chipContext) => _buildStatusBadge(
-                  label: statusName,
-                  accentColor: statusColor,
-                  timestamp: job.isStandaloneQuotation ? null : statusUpdatedAt,
-                  metaText: reviewFinding?.label ??
-                      partsLine?.text ??
-                      proposalMeta ??
-                      _serviceWarrantyMeta(job),
-                  metaIcon: reviewFinding != null
-                      ? Icons.error_outline_rounded
-                      : partsLine != null
-                          ? Icons.inventory_2_outlined
-                          : approvalMeta != null
-                              ? _approvalMetaIcon(job)
-                              : proposalMeta == null
-                                  ? Icons.shield_outlined
-                                  : Icons.request_quote_outlined,
-                  metaColor: reviewFinding != null
-                      ? VinabikeThemeRoles.of(context).danger.accent
-                      : partsLine == null
-                          ? null
-                          : jobPartsInk(context, partsLine.tone),
-                  onTap: job.isSaleWorkflow
-                      ? null
-                      : () => _showStatusMenu(job, anchorContext: chipContext),
-                  maxWidth: chipWidth,
-                  // Lo que no cabe en la columna.
-                  tooltip: partsLine?.text,
-                ),
-              ),
-            );
-          },
-        );
+        return _buildJobStatusControl(job, jobBike: jobBike);
 
       case 'priority':
         // Ordena la cola del taller; terminada la bici, ya no dice nada.
@@ -11637,29 +11212,49 @@ class _PegasTablePageState extends State<PegasTablePage>
     if (mounted) setState(() {});
   }
 
-  /// Las fases del trabajo: las mismas en la fila y en la tarjeta del
-  /// teléfono. Sin la lectura de la base, o en un trabajo eliminado, la línea
-  /// sale del estado y sólo informa.
-  Widget _buildPhaseCell(
-    MechanicJob job, {
-    required String key,
-    double maxWidth = JobPhaseTrack.fullWidth,
-    EdgeInsets padding = EdgeInsets.zero,
-  }) {
-    final status = _statusOf(job);
-    return JobPhaseCell(
-      key: ValueKey(key),
-      board: _phaseBoardOf(job),
-      jobLabel: job.jobNumber ?? 'Trabajo',
-      tramo: job.tramo,
-      busy: job.id != null && _runningStepJobId == job.id,
-      maxWidth: maxWidth,
-      padding: padding,
-      onAction: job.deletedAt != null || status == null
-          ? null
-          : (action, channel, anchor) =>
-              unawaited(_runPhaseStep(job, action, channel, anchor)),
-    );
+  // No ofrecer un destino que aún pertenece al estado anterior de la fila.
+  JobNextPlan? _tablePlan(MechanicJob job) {
+    if (job.deletedAt != null) return null;
+    final plan = JobNextStepService.shared.planFor(job.id);
+    if (job.isSaleWorkflow && plan?.hasMovePlan != true) return null;
+    if (plan == null ||
+        plan.statusId != (job.statusId ?? job.customStatus?.id)) {
+      return null;
+    }
+    return plan;
+  }
+
+  /// El detalle se abre a pedido en el menú. La tabla no instala el
+  /// observador de hover de la ficha ni deja un panel sobre otra fila.
+  Widget? _jobStepsForMenu(
+      MechanicJob job, BuildContext host, BuildContext? anchor) {
+    final board = _phaseBoardOf(job);
+    if (!board.hasActions &&
+        job.tramo == null &&
+        (job.isStandaloneQuotation || board.phase == null)) {
+      return null;
+    }
+    final touch = ResponsiveViewport.usesCompactShell(context);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: LayoutBuilder(
+            builder: (_, box) => JobPhaseSummary(
+                  width: box.maxWidth,
+                  board: board,
+                  tramo: job.tramo,
+                )),
+      ),
+      if (board.hasActions)
+        JobPhasePanel(
+          board: board,
+          touch: touch,
+          onAction: (action, channel) {
+            Navigator.of(host).pop();
+            unawaited(_runPhaseStep(job, action, channel, anchor ?? context));
+          },
+        ),
+    ]);
   }
 
   JobStatusCustom? _statusOf(MechanicJob job) =>
@@ -11667,7 +11262,7 @@ class _PegasTablePageState extends State<PegasTablePage>
 
   JobPhaseBoard _phaseBoardOf(MechanicJob job) {
     final status = _statusOf(job);
-    final read = job.deletedAt == null
+    final read = _tablePlan(job) != null
         ? JobNextStepService.shared.boardFor(job.id, statusName: status?.name)
         : null;
     return read ??
@@ -11699,33 +11294,45 @@ class _PegasTablePageState extends State<PegasTablePage>
               job.effectiveQuotationStatus == QuotationStatus.approved),
       coveredWarranty: job.isWarrantyWorkflow &&
           job.warrantyOutcome == WarrantyOutcome.covered,
+      pendingWarranty: job.isWarrantyWorkflow &&
+          (job.warrantyOutcome ?? WarrantyOutcome.pending) ==
+              WarrantyOutcome.pending,
       cancelled: job.status == JobStatus.cancelado,
     );
   }
 
   /// Un paso elegido en las fases, por la misma pieza que usan el
   /// formulario, el chat y el teléfono.
-  Future<void> _runPhaseStep(
+  Future<bool> _runPhaseStep(
     MechanicJob job,
     JobPhaseAction action,
     JobApprovalChannel? channel,
-    BuildContext anchor,
-  ) async {
+    BuildContext anchor, {
+    bool fromTableNext = false,
+    JobMovePresenter? presenter,
+  }) async {
     final jobId = job.id;
-    if (jobId == null || _runningStepJobId != null) return;
-    final plan = JobNextStepService.shared.planFor(jobId);
-    if (plan == null) return;
+    if (jobId == null || _runningStepJobId != null) return false;
+    final plan = _tablePlan(job);
+    if (plan == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('El trabajo ya cambió')),
+      );
+      return false;
+    }
     setState(() => _runningStepJobId = jobId);
     _startLocalOperation();
     try {
-      await runJobNextStep(
+      return await runJobNextStep(
         context,
         jobId: jobId,
         jobNumber: job.jobNumber,
         plan: plan,
         option: action.option,
+        fromTableNext: fromTableNext,
         approvalChannel: channel,
         anchorContext: anchor,
+        presenter: presenter,
         navigate: (route) => context.push<Object?>(route),
         onJobUpdated: _applyAuthoritativeJobUpdate,
         onChanged: () => unawaited(_loadData(surfaceErrors: false)),
@@ -11742,6 +11349,7 @@ class _PegasTablePageState extends State<PegasTablePage>
 
   void _showStatusMenu(
     MechanicJob job, {
+    bool withSteps = false,
     BuildContext? anchorContext,
     bool startsWithParts = false,
   }) {
@@ -11754,6 +11362,12 @@ class _PegasTablePageState extends State<PegasTablePage>
         ),
       );
       return;
+    }
+
+    if (job.id != null &&
+        _tablePlan(job) == null &&
+        JobNextStepService.shared.enabled) {
+      unawaited(JobNextStepService.shared.loadJobs([job.id]));
     }
 
     // Guide S-05: anchored popover, never a centred modal. Only the paths that
@@ -11771,6 +11385,9 @@ class _PegasTablePageState extends State<PegasTablePage>
           job,
           popoverContext,
           asPopover: true,
+          jobSteps: withSteps
+              ? _jobStepsForMenu(job, popoverContext, anchorContext)
+              : null,
           startsWithParts: startsWithParts,
         ),
       );
@@ -11782,6 +11399,9 @@ class _PegasTablePageState extends State<PegasTablePage>
       builder: (dialogContext) => _buildStatusManager(
         job,
         dialogContext,
+        jobSteps: withSteps
+            ? _jobStepsForMenu(job, dialogContext, anchorContext)
+            : null,
         startsWithParts: startsWithParts,
       ),
     );
@@ -11791,11 +11411,24 @@ class _PegasTablePageState extends State<PegasTablePage>
     MechanicJob job,
     BuildContext hostContext, {
     bool asPopover = false,
+    Widget? jobSteps,
     bool startsWithParts = false,
   }) {
     final dialogContext = hostContext;
     return JobStatusManager(
       asPopover: asPopover,
+      jobSteps: jobSteps ??
+          (_tablePlan(job)?.hasMovePlan == true
+              ? _jobStepsForMenu(job, hostContext, null)
+              : null),
+      onPlannedAction: (option, presenter) => _runPhaseStep(
+          job, JobPhaseAction(option), null, context,
+          presenter: presenter),
+      onPlannedStatusSelected: (status, presenter) => _updateJobToCustomStatus(
+          job, status,
+          presenter: presenter, statusManagerContext: dialogContext),
+      onPlanAction: (option) =>
+          unawaited(_runPhaseStep(job, JobPhaseAction(option), null, context)),
       startsWithParts: startsWithParts,
       job: job,
       jobBikes: _jobBikesMap[job.id] ?? const <MechanicJobBike>[],
@@ -12466,20 +12099,23 @@ class _PegasTablePageState extends State<PegasTablePage>
     JobStatusCustom newStatus, {
     JobStageMoveReason? reason,
     BuildContext? statusManagerContext,
+    JobMovePresenter? presenter,
   }) async {
     if (job.id == null || newStatus.id == null) return false;
     if (newStatus.id == job.statusId) return true;
     _startLocalOperation();
     try {
-      final change = await _bikeshopService.changeJobStatus(
-        job.id!,
-        newStatus.id!,
-        operationKey: const Uuid().v4(),
+      final change = await runJobMove(
+        context,
+        jobId: job.id!,
+        navigate: (route) => context.push<Object?>(route),
+        presenter: presenter,
         onBikeFactProblems: (problems) =>
             showBikeFactProblems(context, problems),
-        targetStatus: newStatus,
+        target: newStatus,
         reason: reason,
       );
+      if (change == null) return false;
       final updatedJob = change.job;
       _applyAuthoritativeJobUpdate(updatedJob);
       // Un repuesto que faltaba, o que se puso, cambia con el estado.
@@ -12489,7 +12125,9 @@ class _PegasTablePageState extends State<PegasTablePage>
         showJobStatusChangedSnackBar(
           context,
           change: change,
-          statusName: newStatus.name,
+          statusName:
+              _jobStatusService.getStatusById(change.job.statusId)?.name ??
+                  newStatus.name,
           onUndo: () => _undoJobStatusChange(change),
         );
       }
@@ -12579,25 +12217,60 @@ class _PegasTablePageState extends State<PegasTablePage>
   }
 
   /// Show status menu for a specific bike in a multi-bike job
-  void _showBikeStatusMenu(MechanicJob job, MechanicJobBike jobBike) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => JobStatusManager(
-        job: job,
-        jobBikes: _jobBikesMap[job.id] ?? const <MechanicJobBike>[],
-        jobStatusService: _jobStatusService,
-        currentStatusId: jobBike.statusId,
-        onStatusSelected: (status, _) =>
-            _updateJobBikeToCustomStatus(job, jobBike, status),
-        asksStageMoveReason: false,
-        jobBikeId: jobBike.id,
-      ),
-    );
+  void _showBikeStatusMenu(
+      MechanicJob job, MechanicJobBike jobBike, BuildContext anchor) {
+    final anchored = !ResponsiveViewport.usesCompactShell(context);
+    Widget menu(BuildContext _) => JobStatusManager(
+          asPopover: anchored,
+          job: job,
+          jobBikes: _jobBikesMap[job.id] ?? const <MechanicJobBike>[],
+          jobStatusService: _jobStatusService,
+          currentStatusId: jobBike.statusId,
+          onPlannedStatusSelected: (status, presenter) =>
+              _updateJobBikeToCustomStatus(job, jobBike, status,
+                  presenter: presenter),
+          onStatusSelected: (status, _) =>
+              _updateJobBikeToCustomStatus(job, jobBike, status),
+          asksStageMoveReason: false,
+          jobBikeId: jobBike.id,
+        );
+    if (anchored) {
+      showVbAnchoredPopover<void>(anchorContext: anchor, builder: menu);
+    } else {
+      showDialog<void>(context: context, builder: menu);
+    }
   }
 
   /// Update the status of a specific bike in a multi-bike job
-  Future<bool> _updateJobBikeToCustomStatus(MechanicJob job,
-      MechanicJobBike jobBike, JobStatusCustom newStatus) async {
+  Future<bool> _updateJobBikeToCustomStatus(
+      MechanicJob job, MechanicJobBike jobBike, JobStatusCustom newStatus,
+      {JobMovePresenter? presenter}) async {
+    final id = job.id;
+    if (id != null &&
+        JobNextStepService.shared.planFor(id)?.hasMovePlan == true) {
+      try {
+        final result = await runJobMove(context,
+            jobId: id,
+            target: newStatus,
+            initial: JobMoveAnswers(jobBikeId: jobBike.id),
+            presenter: presenter,
+            navigate: (route) => context.push<Object?>(route));
+        if (result == null || !mounted) return false;
+        _applyAuthoritativeJobUpdate(result.job);
+        unawaited(_loadData(surfaceErrors: false));
+        showJobStatusChangedSnackBar(context,
+            change: result,
+            statusName: newStatus.name,
+            onUndo: () => _undoJobStatusChange(result));
+        return true;
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(describeJobStepError(error))));
+        }
+        return false;
+      }
+    }
     // Start local operation to suppress reload from realtime notifications
     _startLocalOperation();
 

@@ -901,9 +901,13 @@ class SupabaseWorkshopCommandTransport implements WorkshopCommandTransport {
     WorkshopCommandKind kind,
     Map<String, dynamic> params,
   ) async {
-    final data = await _client.rpc(_rpcByKind[kind]!, params: params);
+    final method = kind == WorkshopCommandKind.jobStatusTransition &&
+            params.containsKey('p_answers')
+        ? 'transition_mechanic_job_status_v3'
+        : _rpcByKind[kind]!;
+    final data = await _client.rpc(method, params: params);
     if (data is! Map) {
-      throw FormatException('Respuesta inválida de ${_rpcByKind[kind]}');
+      throw FormatException('Respuesta inválida de $method');
     }
     return Map<String, dynamic>.from(data);
   }
@@ -2210,10 +2214,29 @@ class WorkshopCommandOutbox {
       if (!_transport.isCurrent(scope)) {
         throw const WorkshopScopeChangedException();
       }
-      response = _validReceipt(command, await _send(command), scope.tenantId);
-      // La decisión de garantía dice `replay` cuando la llave ya estaba.
-      outcome = response['replayed'] == true ||
-              ((command.kind == WorkshopCommandKind.jobWarrantyDecision ||
+      // Al reabrir, Sigue puede haber terminado con otro destino efectivo
+      // (Sólo cobrar). El recibo incluye todas las respuestas del intento.
+      final move = command.kind == WorkshopCommandKind.jobStatusTransition &&
+          command.params.containsKey('p_answers');
+      Map<String, dynamic>? prior;
+      if (move && command.attempts > 1) {
+        try {
+          prior = await _probe(scope, command);
+        } on PostgrestException {
+          // Un rechazo de lectura no rechaza la orden. V3 reconoce la
+          // misma llave aun si ya se apagó el modo en el taller.
+        }
+        if (!_transport.isCurrent(scope)) {
+          throw const WorkshopScopeChangedException();
+        }
+      }
+      response =
+          _validReceipt(command, prior ?? await _send(command), scope.tenantId);
+      // V3 y las garantías dicen `replay` cuando la llave ya estaba.
+      outcome = prior != null ||
+              response['replayed'] == true ||
+              ((move ||
+                      command.kind == WorkshopCommandKind.jobWarrantyDecision ||
                       command.kind ==
                           WorkshopCommandKind.jobWarrantyRegistration) &&
                   response['replay'] == true)
@@ -2504,6 +2527,16 @@ class WorkshopCommandOutbox {
       final request = MechanicJobStatusTransitionRequest(
         jobId: '${command.params['p_job_id']}',
         statusId: '${command.params['p_status_id']}',
+        answers: command.params['p_answers'] == null
+            ? null
+            : Map<String, dynamic>.from(command.params['p_answers']),
+        reasonCode: command.params['p_reason_code'],
+        reasonNote: command.params['p_reason_note'],
+        undoesTransitionId: command.params['p_undoes_transition_id'],
+        step: command.params['p_step'],
+        seenStatusId: command.params['p_seen_status_id'],
+        seenTotal: command.params['p_seen_total'],
+        approvalChannel: command.params['p_approval_channel'],
         operationKey: command.operationKey,
       );
       if (!request.matchesReceipt(response)) {

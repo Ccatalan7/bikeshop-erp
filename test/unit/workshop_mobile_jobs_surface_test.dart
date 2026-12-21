@@ -28,6 +28,9 @@ void _expectLiteralTouchHeight(
 }
 
 void main() {
+  final dock = File(
+    'lib/modules/bikeshop/widgets/job_mobile_commands.dart',
+  ).readAsStringSync();
   late String table;
   // El menú de estado de la tabla vive en su propio archivo desde B2.2.
   late String statusMenu;
@@ -152,18 +155,12 @@ void main() {
             'Icon-only mobile chrome controls need a tooltip and semantics label.',
       );
     }
-    for (final tooltip in const [
-      "tooltip: 'Buscar trabajos'",
-      "tooltip: 'Cerrar búsqueda'",
-      "tooltip: 'Más acciones'",
-    ]) {
-      expect(
-        table,
-        contains(tooltip),
-        reason:
-            'Icon-only Jobs app bar controls need a tooltip and semantics label.',
-      );
+    expect(dock, contains('label: semantics'));
+    expect(dock, contains('message: semantics'));
+    for (final tooltip in ['Buscar trabajos', 'Cerrar búsqueda', 'Filtros']) {
+      expect(dock, contains(tooltip));
     }
+    expect(dock, contains("tooltip: 'Borrar búsqueda'"));
     expect(
       mobileChrome,
       contains("tooltip: 'Limpiar búsqueda'"),
@@ -246,50 +243,24 @@ void main() {
           'The page-local Trabajos header would create a third persistent row.',
     );
     expect(
-      compactLayout,
-      contains("if (_viewMode != 'tasks') _buildMobileFilterTabs(theme)"),
-      reason:
-          'Tasks owns its filters and must not inherit the Jobs command row.',
-    );
-
+        compactLayout,
+        matches(RegExp(
+            r"if \(_viewMode != 'tasks'\)\s*_buildMobileFilterTabs\(theme\)")));
     final commandDock = _section(
-      table,
-      'Widget _buildMobileFilterTabs(ThemeData theme)',
-      'Widget _buildMobileControlField',
-    );
-    expect(
-      RegExp(r'\bRow\(').allMatches(commandDock),
-      hasLength(1),
-      reason: 'Scope, view, workload, and filters must share one command row.',
-    );
-    expect(
-      commandDock,
-      isNot(contains('TextField(')),
-      reason:
-          'Search belongs in the existing app bar, not in another body row.',
-    );
-    expect(commandDock, isNot(contains('if (_isSearchExpanded)')));
-
-    for (final hook in const [
-      'workshop-mobile-scope',
-      'workshop-mobile-view',
+        table, 'Widget _buildMobileCommandDock', 'String _mobileViewModeLabel');
+    expect(commandDock, contains('JobMobileCommands('));
+    for (final callback in [
+      '_showMobileViewPicker',
+      '_showMobileScopePicker',
+      '_showMobileFilters',
+      '_updateSearch',
+      '_clearSearch',
+      "context.push('/taller/pegas/nueva')"
     ]) {
-      expect(
-        commandDock,
-        contains(hook),
-        reason: 'The single compact command row lost $hook.',
-      );
+      expect(commandDock, contains(callback));
     }
-    expect(commandDock, contains('_buildMobileWorkloadSummary(theme)'));
-    expect(commandDock, contains('_buildMobileFiltersButton(theme)'));
-    expect(
-      commandDock,
-      contains('flex: 12'),
-      reason: 'The view selector needs enough compact width to show Calendario '
-          'without truncating the label.',
-    );
-    expect(table, contains('workshop-mobile-workload-summary'));
-    expect(table, contains('workshop-mobile-filters'));
+    expect(dock, contains('if (searching) return search();'));
+    expect(dock, isNot(contains('workload')));
   });
 
   test('wide tablet recomposes Jobs into two scannable columns', () {
@@ -340,9 +311,8 @@ void main() {
     }
   });
 
-  // El ancho que le queda al buscador se mide dibujado, en
-  // `main_layout_compact_actions_test.dart`.
-  test('compact search stays inside the same app bar, without a body row', () {
+  test('compact search replaces the page controls and keeps the global header',
+      () {
     final compactHeaderContract = _section(
       mainLayout,
       'class MainLayoutCompactHeader',
@@ -370,32 +340,15 @@ void main() {
       'MainLayoutCompactHeader _buildMobileMainLayoutHeader()',
       'void _updateSearch',
     );
-    expect(jobsHeader, contains('if (_isSearchExpanded)'));
-    expect(
-      RegExp(r'return MainLayoutCompactHeader\(').allMatches(jobsHeader),
-      hasLength(3),
-      reason: 'Tasks, normal Jobs, and search must replace the same app bar.',
-    );
+    expect(jobsHeader, isNot(contains('actions:')));
+    expect(jobsHeader, isNot(contains('search:')));
     expect(jobsHeader, contains("if (_viewMode == 'tasks')"));
-    expect(
-      jobsHeader,
-      contains("ValueKey('workshop-mobile-tasks-view')"),
-    );
     expect(jobsHeader, contains("'Planificación operativa'"));
-    expect(jobsHeader, contains("tooltip: 'Cambiar vista del taller'"));
-    expect(jobsHeader, contains('search: MainLayoutCompactSearch('));
-    expect(jobsHeader, contains("ValueKey('workshop-mobile-search-field')"));
-    expect(jobsHeader, contains('controller: _searchController'));
-    expect(jobsHeader, contains('onChanged: _updateSearch'));
-    expect(jobsHeader, contains("ValueKey('workshop-mobile-search-close')"));
-    expect(jobsHeader, contains("tooltip: 'Cerrar búsqueda'"));
-    expect(
-      jobsHeader,
-      contains(
-        'onPressed: () => setState(() => _isSearchExpanded = false)',
-      ),
-      reason: 'Closing search must preserve the current query and list state.',
-    );
+    expect(jobsHeader, contains('_filteredJobs.length'));
+    expect(table, contains("ValueKey('workshop-mobile-tasks-view')"));
+    expect(dock, contains("ValueKey('workshop-mobile-search-field')"));
+    expect(dock, contains('controller: controller'));
+    expect(dock, contains('setSearching(false)'));
 
     final clearSearch = _section(
       table,
@@ -432,7 +385,12 @@ void main() {
     }
 
     expect(table, isNot(contains('_openMobileJobDetail')));
-    expect(table, contains('onTap = () => _showStatusMenu(job);'));
+    expect(table, contains('_buildJobStatusControl(job, mobile: true)'));
+    expect(
+        table,
+        contains(
+            '_showStatusMenu(job, anchorContext: anchor, withSteps: true)'));
+    expect(table, isNot(contains('JobPhaseCell(')));
     expect(table, contains('_registerInvoicePayment(invoiceId!)'));
     expect(
         table, contains('_openInvoicePreview(invoiceId!, invoice: invoice)'));
@@ -444,7 +402,7 @@ void main() {
     final mobileObject = _section(
       table,
       'Widget _buildMobileJobObject',
-      'Widget _buildMobileStatusAction',
+      'Widget _buildJobStatusControl',
     );
     expect(mobileObject, contains('if (customer != null)'));
     expect(mobileObject, contains('onTap = () =>'));
@@ -868,14 +826,21 @@ void main() {
   });
 
   test('compact controls share desktop scope, view, and filter owners', () {
+    expect(dock, contains(r'workshop-mobile-$key'));
     for (final hook in const [
-      'workshop-mobile-scope',
-      'workshop-mobile-view',
-      'workshop-mobile-filters',
-      'workshop-mobile-workload-summary',
+      'scope',
+      'view',
+      'filters',
+      'search',
+      'new-job',
+      'search-close'
     ]) {
-      expect(table, contains(hook), reason: 'Missing compact control $hook');
+      expect(dock, contains("'$hook'"),
+          reason: 'Missing compact control $hook');
     }
+    expect(table, contains('workshop-mobile-workload-summary'));
+    expect(table, contains('Manual de uso'));
+    expect(table, contains('Actualizar'));
 
     expect(table, contains('Future<void> _selectJobsScope(String selected)'));
     expect(table, contains('void _selectJobsView(String selected)'));
@@ -949,22 +914,8 @@ void main() {
         '_statusFilterExcludeMode',
       ),
     );
-    for (final section in <(String, String)>[
-      ('Widget _buildMobileControlField', 'String _mobileViewModeLabel'),
-      (
-        'Widget _buildMobileFiltersButton',
-        'Widget _buildMobileWorkloadSummary'
-      ),
-      (
-        'Widget _buildMobileWorkloadSummary',
-        'Future<void> _showMobileScopePicker'
-      ),
-    ]) {
-      _expectLiteralTouchHeight(
-        _section(table, section.$1, section.$2),
-        owner: section.$1,
-      );
-    }
+    _expectLiteralTouchHeight(_section(dock, 'Widget entry(', 'Widget picker('),
+        owner: 'JobMobileCommands');
   });
 
   test('desktop status filtering uses the shared exclusion intent', () {
@@ -1049,11 +1000,7 @@ void main() {
 
     for (final section in <(String, String)>[
       ('Widget _buildMobileJobCard', 'Widget _buildMobileJobObject'),
-      ('Widget _buildMobileJobObject', 'Widget _buildMobileStatusAction'),
-      (
-        'Widget _buildMobileStatusAction',
-        'Widget _buildMobileFinancialSummary'
-      ),
+      ('Widget _buildMobileJobObject', 'Widget _buildJobStatusControl'),
       (
         'Widget _buildMobileJobDisclosure',
         'Widget _buildMobileExpandedJobDetails'

@@ -6,7 +6,7 @@ import 'job_stage.dart';
 /// de estado, la factura con su chip, el retiro con «Entregado».
 enum JobReviewFinding {
   /// Un presupuesto en el taller, o terminado, sin aprobación registrada.
-  noApproval('Revisar: sin el sí'),
+  noApproval('Falta aprobación'),
 
   /// Terminado, o entregado, con un total y sin factura.
   noInvoice('Revisar: sin factura'),
@@ -61,7 +61,12 @@ JobReviewFinding? jobReviewFindingFor({
     if (hasInvoice) {
       return invoiceIsDraft ? JobReviewFinding.draftInvoiceDelivered : null;
     }
-    return total > 0 ? JobReviewFinding.noInvoice : null;
+    if (total <= 0) return null;
+    // Sin factura porque nadie anotó la aprobación: se nombra la causa, la misma
+    // que pide «Sigue».
+    return isQuotationWorkflow && !hasApproval && !quotationApproved
+        ? JobReviewFinding.noApproval
+        : JobReviewFinding.noInvoice;
   }
 
   // «Retiro sin servicio» es que el cliente no aprobó: ni el sí ni la

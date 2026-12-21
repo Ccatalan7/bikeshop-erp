@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'job_next_step_runner.dart';
+import 'job_move_questions.dart';
+import '../services/job_next_step_service.dart';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +10,6 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart'; // For WhatsApp icon
-import 'package:uuid/uuid.dart';
 
 import '../services/bikeshop_service.dart';
 import '../services/mechanic_job_status_transition_coordinator.dart';
@@ -2604,6 +2606,31 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
           job: job,
           jobStatusService: jobStatusService,
           asPopover: asPopover,
+          onPlannedStatusSelected: (status, presenter) =>
+              _changeJobStatus(job, status, presenter: presenter),
+          onPlannedAction: (option, presenter) async {
+            final plan = JobNextStepService.shared.planFor(job.id);
+            if (plan == null) return false;
+            return runJobNextStep(context,
+                jobId: plan.jobId,
+                jobNumber: job.jobNumber,
+                plan: plan,
+                option: option,
+                presenter: presenter,
+                navigate: (route) => context.push<Object?>(route),
+                onJobUpdated: _applyUpdatedJob);
+          },
+          onPlanAction: (option) {
+            final plan = JobNextStepService.shared.planFor(job.id);
+            if (plan == null) return;
+            unawaited(runJobNextStep(context,
+                jobId: plan.jobId,
+                jobNumber: job.jobNumber,
+                plan: plan,
+                option: option,
+                navigate: (route) => context.push<Object?>(route),
+                onJobUpdated: _applyUpdatedJob));
+          },
           onStatusSelected: (status, reason) =>
               _changeJobStatus(job, status, reason: reason),
         );
@@ -2643,6 +2670,7 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
     MechanicJob job,
     JobStatusCustom newStatus, {
     JobStageMoveReason? reason,
+    JobMovePresenter? presenter,
   }) async {
     if (newStatus.id == job.statusId) return true;
 
@@ -2652,21 +2680,27 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
     }
 
     try {
-      final change = await context.read<BikeshopService>().changeJobStatus(
-            job.id!,
-            newStatus.id!,
-            operationKey: const Uuid().v4(),
-            onBikeFactProblems: (problems) =>
-                showBikeFactProblems(context, problems),
-            targetStatus: newStatus,
-            reason: reason,
-          );
+      final change = await runJobMove(
+        context,
+        jobId: job.id!,
+        navigate: (route) => context.push<Object?>(route),
+        presenter: presenter,
+        onBikeFactProblems: (problems) =>
+            showBikeFactProblems(context, problems),
+        target: newStatus,
+        reason: reason,
+      );
+      if (change == null) return false;
       _applyUpdatedJob(change.job);
       if (mounted) {
         showJobStatusChangedSnackBar(
           context,
           change: change,
-          statusName: newStatus.name,
+          statusName: context
+                  .read<JobStatusService>()
+                  .getStatusById(change.job.statusId)
+                  ?.name ??
+              newStatus.name,
           onUndo: () => _undoJobStatusChange(change),
         );
       }

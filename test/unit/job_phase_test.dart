@@ -23,6 +23,134 @@ List<JobStepCode> _extras(JobPhaseBoard board, JobPhase phase) =>
     [for (final extra in board.view(phase).extras) extra.step];
 
 void main() {
+  group('un salto conserva lo que de verdad ocurrió', () {
+    test('al entregar sin aprobación ni pago se pueden regularizar ambos', () {
+      final board = _board({
+        ...jobPhasePlanJson(
+          code: 'ENTREGADO',
+          stage: 'cerrado',
+          total: 23000,
+          needsApproval: true,
+          steps: ['collect'],
+          facts: {'delivered_at': '2026-12-10T11:30:00Z'},
+        ),
+        'missing': [
+          {'code': 'approval'},
+          {'code': 'balance', 'amount': 23000}
+        ],
+        'skipped': [
+          'diagnose',
+          'send_quote',
+          'approve',
+          'to_workshop',
+          'start',
+          'finish',
+          'collect'
+        ],
+        'documents': {'job_number': 'OT-01'},
+      });
+      expect(board.opensAt, JobPhase.handover);
+      expect(board.folds[JobPhase.reception]?.done, 0);
+      expect(board.folds[JobPhase.workshop]?.done, 0);
+      expect(board.view(JobPhase.workshop).steps.map((s) => s.note),
+          everyElement('Saltado'));
+      final approval = board.view(JobPhase.reception).steps.last;
+      expect(approval.state, JobPhaseStepState.skipped);
+      expect(approval.approval?.step, JobStepCode.approve);
+      final delivery = board.view(JobPhase.handover).steps;
+      expect(delivery.first.documents, isEmpty);
+      expect(delivery[1].documents, isEmpty);
+      expect(delivery[1].action?.step, JobStepCode.collect);
+      expect(delivery[1].state, JobPhaseStepState.skipped);
+      expect(delivery.last.documents.single.kind, JobPhaseDocument.delivery);
+      expect(delivery.last.isDone, isTrue);
+    });
+
+    test('versión, factura y comprobantes abren la identidad de cada uno', () {
+      final board = _board({
+        ...readyJson(paid: 73000),
+        'invoice_id': 'i',
+        'approved_total': 73000,
+        'missing': [],
+        'skipped': ['approve', 'collect'],
+        'documents': {
+          'quotes': [
+            {'id': 'b', 'version': 2, 'total': 73000},
+            {'id': 'a', 'version': 1, 'total': 74000},
+            {'version': 3},
+          ],
+          'payments': [
+            {'id': 'p1', 'amount': 12000},
+            {'id': 'p2', 'amount': 61000}
+          ],
+        }
+      });
+      final intake = board.view(JobPhase.reception).steps;
+      expect(intake.first.documents.single.kind, JobPhaseDocument.intake);
+      expect(intake[1].documents.map((d) => d.id), ['b', 'a']);
+      expect(intake.last.documents.single.kind, JobPhaseDocument.approval);
+      expect(intake.last.documents.single.label, 'Autorizó el taller');
+      expect(intake.last.isDone, isTrue);
+      final delivery = board.view(JobPhase.handover).steps;
+      expect(delivery.first.documents.single.id, 'i');
+      expect(delivery[1].documents.map((d) => d.id), ['p1', 'p2']);
+      expect(delivery[1].isDone, isTrue);
+      expect(delivery.last.documents, isEmpty);
+    });
+
+    test('Una garantía reabierta conserva el comprobante de la primera entrega',
+        () {
+      final board = _board({
+        ...jobPhasePlanJson(
+            code: 'EN_CURSO',
+            stage: 'taller',
+            steps: ['finish'],
+            facts: {'workflow_kind': 'warranty', 'covered_warranty': true}),
+        'warranty': 'covered',
+        'missing': [],
+        'documents': {'first_delivered_at': '2026-10-20T18:00:00Z'},
+      });
+      final step = board.view(JobPhase.handover).steps.last;
+      expect(step.documents.single.kind, JobPhaseDocument.delivery);
+      expect(step.isDone, isFalse);
+    });
+
+    test('sin objeto recibido no ofrece orden de ingreso', () {
+      final board = _board({
+        ...jobPhasePlanJson(
+          code: 'PRESUPUESTO',
+          stage: 'con_cliente',
+          total: 33000,
+          steps: ['receive', 'to_sale'],
+          facts: {'intake_kind': 'none', 'quotation_status': 'approved'},
+        ),
+        'documents': {'job_number': 'OT-01'},
+        'missing': [],
+      });
+      expect(board.primaryStep, JobStepCode.receive);
+      expect(board.view(JobPhase.reception).steps.first.documents, isEmpty);
+      expect(_extras(board, JobPhase.reception), contains(JobStepCode.toSale));
+    });
+
+    test('una garantía tiene dictamen y vínculo al trabajo original', () {
+      final board = _board({
+        ...jobPhasePlanJson(
+          code: 'GARANTA',
+          stage: 'recepcion',
+          steps: ['to_workshop'],
+          facts: {'workflow_kind': 'warranty', 'covered_warranty': true},
+        ),
+        'warranty': 'covered',
+        'documents': {'warranty_source_job_id': 'original'},
+        'missing': [],
+      });
+      final warranty = board.view(JobPhase.reception).steps.first;
+      expect(warranty.note, 'Cubierta');
+      expect(warranty.documents.last.id, 'original');
+      expect(warranty.action, isNull);
+    });
+  });
+
   group('la fase de un estado', () {
     test('las cinco etapas de la base caen en tres fases', () {
       expect(JobPhase.of(JobStage.reception), JobPhase.reception);

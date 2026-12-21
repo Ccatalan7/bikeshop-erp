@@ -10,22 +10,26 @@ import '../widgets/job_approval_block.dart';
 import '../services/job_status_service.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_parts_copy.dart';
+import '../models/job_next_step.dart';
+import '../models/job_move.dart';
 import '../models/job_stage.dart';
 import '../models/job_status_phases.dart';
 import '../services/job_next_step_service.dart';
 import '../services/job_parts_service.dart';
 import '../widgets/job_parts_panel.dart';
+import '../widgets/job_phase_panel.dart' show JobPhasePanel;
 import '../widgets/job_stage_move_reason_panel.dart';
 import '../widgets/job_status_phase_list.dart';
+import 'job_move_questions.dart';
 import '../widgets/warranty_decision_pending_notice.dart';
 import '../../purchases/widgets/stock_controls.dart' show stockUrgentInk;
 
 // El menú de estado de un trabajo, el mismo en la tabla, el formulario, el
 // calendario y el chat (R-27): los estados de la fase en que va, los repuestos
-// que espera (`JobPartsPanel`) y la decisión de garantía. Con algo por llegar,
-// abre en los repuestos: es lo que se viene a mirar (dueño, 2026-12-17). La aprobación y los pasos del trabajo
-// se hacen desde las fases («Etapa»); aquí queda sólo la de una cotización sin
-// bici, que no las tiene. El menú sólo elige: crear, editar, ordenar o borrar
+// que espera (`JobPartsPanel`) y la decisión de garantía. Con el plan completo
+// cada falta abre su arreglo y los destinos anuncian sus efectos. La
+// tabla abre también las fases aquí, desde «Pasos del trabajo». La ficha
+// y el chat conservan su propio acceso. Crear, editar, ordenar o borrar
 // estados es de «Estados personalizados» (`/taller/estados`). Quien lo abre
 // decide qué hace cada acción: el menú no guarda nada por su cuenta. Con la
 // regla de las etapas encendida (`on`), volver atrás entre etapas, cancelar o
@@ -79,6 +83,15 @@ class JobStatusManager extends StatefulWidget {
   /// La bicicleta desde la que se abrió, en un trabajo de varias.
   final String? jobBikeId;
 
+  /// La tabla aporta las fases y sus acciones para el trabajo completo.
+  final Widget? jobSteps;
+
+  /// El host conserva el contexto de navegación después de cerrar el menú.
+  final ValueChanged<JobStepOption>? onPlanAction;
+  final Future<bool> Function(JobStatusCustom, JobMovePresenter)?
+      onPlannedStatusSelected;
+  final Future<bool> Function(JobStepOption, JobMovePresenter)? onPlannedAction;
+
   const JobStatusManager({
     super.key,
     required this.job,
@@ -98,6 +111,10 @@ class JobStatusManager extends StatefulWidget {
     this.asPopover = false,
     this.startsWithParts = false,
     this.jobBikeId,
+    this.jobSteps,
+    this.onPlanAction,
+    this.onPlannedStatusSelected,
+    this.onPlannedAction,
   });
 
   @override
@@ -106,6 +123,33 @@ class JobStatusManager extends StatefulWidget {
 
 class _JobStatusManagerState extends State<JobStatusManager> {
   bool _isChangingStatus = false;
+  late final _prompt = JobMovePresenter(() {
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    }
+  });
+
+  bool get _hasActions =>
+      widget.onPlanAction != null || widget.onPlannedAction != null;
+
+  @override
+  void dispose() {
+    _prompt.dispose();
+    super.dispose();
+  }
+
+  JobNextPlan? get _plan {
+    final plan = JobNextStepService.shared.planFor(widget.job.id);
+    return plan?.hasMovePlan == true ? plan : null;
+  }
+
+  // Con la lectura habilitada pero sin respuesta, runJobMove intenta
+  // releer una vez y, si sigue sin plan, encola el cambio directo.
+  bool get _usePresenter =>
+      widget.onPlannedStatusSelected != null &&
+      (_plan != null ||
+          (JobNextStepService.shared.enabled &&
+              JobNextStepService.shared.planFor(widget.job.id) == null));
 
   /// El estado elegido que espera su motivo, y la clase del cambio.
   JobStatusCustom? _reasonTarget;
@@ -113,6 +157,7 @@ class _JobStatusManagerState extends State<JobStatusManager> {
 
   /// Los repuestos en vez de los estados.
   late bool _showsParts;
+  bool _showsSteps = false;
 
   /// Recién pasó a esperar uno: todavía se está leyendo cuál.
   late bool _partsSettling = widget.startsWithParts;
@@ -122,7 +167,8 @@ class _JobStatusManagerState extends State<JobStatusManager> {
     super.initState();
     // El estado de una bici en un trabajo de varias se abre a cambiarlo.
     _showsParts = widget.startsWithParts ||
-        (widget.currentStatusId == null &&
+        (_plan == null &&
+            widget.currentStatusId == null &&
             !widget.job.isStandaloneQuotation &&
             (JobPartsService.shared.forJob(widget.job.id)?.isWaiting ?? false));
   }
@@ -131,7 +177,7 @@ class _JobStatusManagerState extends State<JobStatusManager> {
   /// encendida y pide motivo: volver atrás entre etapas, cancelar o reabrir.
   /// Nula si no pregunta.
   JobStageMoveKind? _moveKindNeedingReason(JobStatusCustom status) {
-    if (!widget.asksStageMoveReason) return null;
+    if (_usePresenter || !widget.asksStageMoveReason) return null;
     final service = widget.jobStatusService;
     final currentId = widget.job.statusId ?? widget.job.customStatus?.id;
     final current = currentId == null
@@ -172,7 +218,10 @@ class _JobStatusManagerState extends State<JobStatusManager> {
       }
     }
     setState(() => _isChangingStatus = true);
-    final succeeded = await widget.onStatusSelected(status, reason);
+    final planned = widget.onPlannedStatusSelected;
+    final succeeded = _usePresenter && planned != null
+        ? await planned(status, _prompt)
+        : await widget.onStatusSelected(status, reason);
     if (!mounted) return;
     if (!succeeded) {
       setState(() => _isChangingStatus = false);
@@ -189,7 +238,33 @@ class _JobStatusManagerState extends State<JobStatusManager> {
       });
       return;
     }
-    Navigator.pop(context);
+    if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+  }
+
+  Future<void> _selectAction(JobStepOption option) async {
+    if (_isChangingStatus) return;
+    final planned = widget.onPlannedAction;
+    if (planned == null ||
+        (widget.onPlanAction != null &&
+            const {
+              JobStepCode.prepareQuote,
+              JobStepCode.adjustQuote,
+              JobStepCode.undoApproval,
+              JobStepCode.document
+            }.contains(option.step))) {
+      final action = widget.onPlanAction;
+      Navigator.pop(context);
+      action?.call(option);
+      return;
+    }
+    setState(() => _isChangingStatus = true);
+    final changed = await planned(option, _prompt);
+    if (!mounted) return;
+    if (changed && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _isChangingStatus = false);
+    }
   }
 
   /// Los repuestos del trabajo, desde la lista de estados.
@@ -266,29 +341,105 @@ class _JobStatusManagerState extends State<JobStatusManager> {
     );
   }
 
+  /// Cambiar de contenido dentro del menú mantiene el ancla y la ruta que
+  /// cerrará la acción. El regreso sigue visible aunque haya que desplazarse.
+  Widget _buildSteps(Widget steps, {required bool compact}) {
+    final panel = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _showsSteps = false),
+                style: TextButton.styleFrom(
+                  alignment: Alignment.centerLeft,
+                  minimumSize: Size(0, compact ? 48 : 36),
+                ),
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                label: const Text('Volver a estados'),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                widget.job.jobNumber ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded, semanticLabel: 'Cerrar'),
+            ),
+          ],
+        ),
+        Flexible(child: SingleChildScrollView(child: steps)),
+      ],
+    );
+    if (widget.asPopover) {
+      return VbPopoverSurface(width: JobPhasePanel.width + 2, child: panel);
+    }
+    return Dialog(
+      insetPadding: EdgeInsets.all(compact ? 8 : 24),
+      child: SizedBox(width: JobPhasePanel.width, child: panel),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge(
-        [widget.jobStatusService, JobPartsService.shared],
+        [
+          widget.jobStatusService,
+          JobPartsService.shared,
+          JobNextStepService.shared,
+          _prompt,
+        ],
       ),
       builder: (context, _) {
+        final usesCompactLayout = ResponsiveViewport.usesCompactShell(context);
+        final panel = _prompt.panel;
+        if (panel != null) {
+          if (widget.asPopover) {
+            return VbPopoverSurface(width: 360, child: panel);
+          }
+          if (usesCompactLayout) {
+            return Padding(
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom),
+              child: _bottomSheet(panel),
+            );
+          }
+          return Dialog(child: SizedBox(width: 360, child: panel));
+        }
         if (_showsParts && widget.job.id != null) {
           return _buildParts(
             context,
             compact: ResponsiveViewport.usesCompactShell(context),
           );
         }
+        final steps = widget.jobSteps;
+        final plan = _plan;
+        final offer = plan?.offerOnly ?? widget.job.isStandaloneQuotation;
+        final offerMenu = plan != null && offer && _hasActions;
+        final sale = plan?.facts.workflowKind == 'sale';
+        if (_showsSteps && steps != null) {
+          return _buildSteps(steps, compact: usesCompactLayout);
+        }
         final currentStatusId = widget.currentStatusId ??
             widget.job.statusId ??
             widget.job.customStatus?.id;
-        final isWarranty = widget.job.jobType == JobType.warranty;
+        final isWarranty = plan?.facts.workflowKind == 'warranty' ||
+            widget.job.jobType == JobType.warranty;
         final statusMenu = jobStatusesByPhase(
           widget.jobStatusService.statuses,
           currentStatusId: currentStatusId,
           isWarranty: isWarranty,
         );
-        final usesCompactLayout = ResponsiveViewport.usesCompactShell(context);
         final reasonTarget = _reasonTarget;
         final reasonKind = _reasonKind;
         final asksReason = reasonTarget != null && reasonKind != null;
@@ -320,25 +471,32 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                 ],
               )
             : Text([
-                widget.job.isStandaloneQuotation
-                    ? widget.job.proposalDocumentLabel
-                    : 'Estado',
+                if (plan == null || jobNumber.isEmpty)
+                  offer ? widget.job.proposalDocumentLabel : 'Estado',
                 if (jobNumber.isNotEmpty) jobNumber,
               ].join(' · '));
 
         // La aprobación se registra desde las fases. Aquí, sólo en una
         // cotización sin bici, o con las fases apagadas en el taller.
-        final showsApproval = (widget.job.isStandaloneQuotation ||
-                !JobNextStepService.shared.enabled) &&
+        final showsApproval = !offerMenu &&
+            (offer || !JobNextStepService.shared.enabled) &&
             (widget.job.isQuotationWorkflow || widget.approval != null);
-        final parts =
-            widget.job.isStandaloneQuotation ? null : _buildPartsEntry(context);
-        final showsHeadSections = isWarranty || showsApproval;
+        final parts = offer || sale || plan?.lacks('part') == true
+            ? null
+            : _buildPartsEntry(context);
+        final showsHeadSections = plan != null || isWarranty || showsApproval;
         final statusContent = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (isWarranty) _buildWarrantyOutcomeSection(),
+            if (plan != null && !offerMenu && widget.jobBikeId == null)
+              ..._pendingEntries(plan, touch: usesCompactLayout),
+            if (offerMenu) ..._offerEntries(plan, touch: usesCompactLayout),
+            if (isWarranty &&
+                (plan == null ||
+                    !_hasActions ||
+                    widget.pendingWarrantyOutcome != null))
+              _buildWarrantyOutcomeSection(),
             if (showsApproval)
               JobApprovalBlock(
                 job: widget.job,
@@ -364,13 +522,34 @@ class _JobStatusManagerState extends State<JobStatusManager> {
                         ),
               ),
             if (parts != null) parts,
-            if (parts != null ||
-                showsHeadSections && !widget.job.isStandaloneQuotation)
-              const Divider(height: 16),
-            if (!widget.job.isStandaloneQuotation)
-              Flexible(
-                child: _buildStatusList(statusMenu, currentStatusId),
+            if (steps != null &&
+                plan != null &&
+                (plan.missing.isNotEmpty || offerMenu))
+              const Divider(height: 10),
+            if (steps != null)
+              TextButton(
+                key: const ValueKey('job-steps-entry'),
+                onPressed: _isChangingStatus
+                    ? null
+                    : () => setState(() => _showsSteps = true),
+                style: TextButton.styleFrom(
+                  minimumSize: Size(0, usesCompactLayout ? 48 : 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.checklist_rounded, size: 18),
+                    SizedBox(width: 10),
+                    Expanded(child: Text('Pasos del trabajo')),
+                    Icon(Icons.chevron_right, size: 18),
+                  ],
+                ),
               ),
+            if (!offer && !sale) ...[
+              if (steps != null || parts != null || showsHeadSections)
+                const Divider(height: 12),
+              Flexible(child: _buildStatusList(statusMenu, currentStatusId)),
+            ],
           ],
         );
         final reasonContent = asksReason
@@ -397,7 +576,11 @@ class _JobStatusManagerState extends State<JobStatusManager> {
               : listOnly
                   ? 280
                   : 360,
-          child: activeContent,
+          child: !widget.asPopover &&
+                  (steps != null || plan != null) &&
+                  !asksReason
+              ? SingleChildScrollView(child: activeContent)
+              : activeContent,
         );
 
         final dialogActions = asksReason
@@ -446,6 +629,31 @@ class _JobStatusManagerState extends State<JobStatusManager> {
           );
         }
 
+        if (usesCompactLayout && plan != null) {
+          return _bottomSheet(Column(
+            key: const ValueKey('workshop-status-manager-dialog'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 4, 8, 0),
+                  child: Row(children: [
+                    Expanded(
+                        child: DefaultTextStyle(
+                            style: Theme.of(context).textTheme.titleMedium!,
+                            child: dialogTitle)),
+                    IconButton(
+                        tooltip: 'Cerrar',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(context))
+                  ])),
+              Flexible(
+                  child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      child: statusContent)),
+            ],
+          ));
+        }
         return AlertDialog(
           key: const ValueKey('workshop-status-manager-dialog'),
           insetPadding: usesCompactLayout
@@ -466,6 +674,188 @@ class _JobStatusManagerState extends State<JobStatusManager> {
         );
       },
     );
+  }
+
+  Widget _bottomSheet(Widget body) => Align(
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+              top: false, child: SizedBox(width: double.infinity, child: body)),
+        ),
+      );
+
+  String? _effect(JobNextPlan plan, JobStatusCustom destination) {
+    final target =
+        jobMoveTarget(plan, destination.code.toUpperCase(), widget.jobBikeId);
+    if (widget.jobBikeId != null && target == plan.statusCode) return null;
+    final effects = planJobMove(plan,
+            targetCode: destination.code.toUpperCase(),
+            answers: JobMoveAnswers(jobBikeId: widget.jobBikeId))
+        .effects;
+    if (effects.contains(JobMoveEffect.withoutInvoice)) {
+      // El motivo, no la consecuencia: es lo que se pregunta al elegirlo.
+      return plan.missing
+              .where((m) => const {'warranty', 'approval', 'change', 'amount'}
+                  .contains(m.code))
+              .firstOrNull
+              ?.label ??
+          'Sin factura';
+    }
+    if (effects.contains(JobMoveEffect.collects)) {
+      return 'Cobra ${jobStepMoney(plan.balance)}';
+    }
+    if (target == 'CANCELADO' && (plan.facts.invoice?.paid ?? 0) > 0) {
+      return 'Por devolver';
+    }
+    return switch (effects.firstOrNull) {
+      JobMoveEffect.invoice => 'Factura ${jobStepMoney(plan.total)}',
+      JobMoveEffect.invoiceToDraft => 'Factura a borrador',
+      JobMoveEffect.voidsInvoice => 'Anula factura',
+      JobMoveEffect.sendsQuote => 'Envía presupuesto',
+      JobMoveEffect.withdrawsApproval => 'Quita aprobación',
+      JobMoveEffect.tellsCustomer => 'Avisa al cliente',
+      _ => null,
+    };
+  }
+
+  /// La lectura ya trae la prioridad. Las piezas se abren en conjunto:
+  /// «Llegó» necesita identificar una antes de anotar su llegada.
+  Iterable<Widget> _pendingEntries(JobNextPlan plan,
+      {required bool touch}) sync* {
+    final next = plan.primary?.step;
+    final seen = <String>{};
+    for (final item in plan.missing) {
+      if (!seen.add(item.code)) continue;
+      if (item.code == 'part') {
+        final line = jobPartsLine(JobPartsService.shared.forJob(plan.jobId),
+            now: DateTime.now().toUtc());
+        yield _actionRow(
+            key: 'job-parts-entry',
+            label: line?.text ?? item.label,
+            verb: 'Ver',
+            touch: touch,
+            next: next == JobStepCode.partArrived,
+            onTap: () => setState(() => _showsParts = true));
+        continue;
+      }
+      if (!_hasActions) continue;
+      final (step, verb) = switch (item.code) {
+        'approval' => (JobStepCode.approve, 'Registrar'),
+        'change' when next == JobStepCode.askChange => (
+            JobStepCode.askChange,
+            'Resolver'
+          ),
+        'change' => (JobStepCode.approveChange, 'Registrar'),
+        'amount' => (JobStepCode.prepareQuote, 'Cargar líneas'),
+        'warranty' => (JobStepCode.evaluate, 'Evaluar'),
+        'balance' => (JobStepCode.collect, 'Cobrar'),
+        _ => (null, ''),
+      };
+      if (step == null) continue;
+      final text = switch (item.code) {
+        'approval' =>
+          'Falta aprobación · ${jobStepMoney(item.amount ?? plan.total)}',
+        'warranty' => 'Garantía · Sin evaluar',
+        _ => item.label
+      };
+      yield _planEntry(plan, step, text, verb, touch: touch);
+    }
+    if (!_hasActions) return;
+    if (next == JobStepCode.sendQuote || next == JobStepCode.resendQuote) {
+      yield _planEntry(
+          plan, next!, 'Presupuesto · ${jobStepMoney(plan.total)}', next.label,
+          touch: touch);
+    }
+    if (plan.facts.workflowKind == 'warranty' &&
+        !plan.lacks('warranty') &&
+        widget.pendingWarrantyOutcome == null) {
+      yield _planEntry(
+          plan,
+          JobStepCode.evaluate,
+          plan.facts.coveredWarranty
+              ? 'Garantía · Cubierta'
+              : 'Garantía · No cubierta',
+          'Revisar',
+          touch: touch);
+    }
+  }
+
+  Iterable<Widget> _offerEntries(JobNextPlan plan,
+      {required bool touch}) sync* {
+    // Las salidas de la oferta vienen del plan. Aquí no se inventan estados
+    // físicos ni se vuelve a pedir una respuesta ya registrada.
+    for (final option in plan.steps) {
+      final label = switch (option.step) {
+        JobStepCode.approve => 'Registrar respuesta',
+        JobStepCode.prepareQuote => 'Armar presupuesto',
+        JobStepCode.sendQuote => 'Enviar presupuesto',
+        JobStepCode.resendQuote => 'Reenviar presupuesto',
+        JobStepCode.closeQuote => 'Cerrar cotización',
+        _ => option.step.label
+      };
+      yield _planEntry(plan, option.step, label, '', touch: touch);
+    }
+  }
+
+  Widget _planEntry(
+          JobNextPlan plan, JobStepCode step, String label, String verb,
+          {required bool touch}) =>
+      _actionRow(
+          key: 'job-plan-${step.code}',
+          label: label,
+          verb: verb,
+          touch: touch,
+          next: plan.primary?.step == step,
+          onTap: () => unawaited(_selectAction(
+              plan.optionFor(step) ?? JobStepOption(step: step))));
+
+  Widget _actionRow(
+      {required String key,
+      required String label,
+      required String verb,
+      required bool touch,
+      required bool next,
+      required VoidCallback onTap}) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+        key: ValueKey(key),
+        onTap: _isChangingStatus ? null : onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: touch ? 48 : 38),
+            child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Row(children: [
+                  Expanded(
+                      flex: 2,
+                      child: Text(label,
+                          style: TextStyle(
+                              color: scheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                              fontSize: touch ? 14 : 13))),
+                  if (verb.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Expanded(
+                        child: Text(verb,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w600,
+                                fontSize: touch ? 14 : 13))),
+                  ],
+                  const SizedBox(width: 4),
+                  Icon(
+                      next
+                          ? Icons.arrow_forward_rounded
+                          : Icons.chevron_right_rounded,
+                      size: 18,
+                      color: next ? scheme.primary : scheme.onSurfaceVariant,
+                      semanticLabel: next ? 'Sigue' : null),
+                ]))));
   }
 
   Widget _buildWarrantyOutcomeSection() {
@@ -603,15 +993,28 @@ class _JobStatusManagerState extends State<JobStatusManager> {
   /// Los estados por fase. El diálogo le da una altura fija y se desplaza la
   /// lista; el menú anclado se desplaza entero.
   Widget _buildStatusList(JobStatusPhaseMenu menu, String? currentStatusId) {
+    final plan = _plan;
+    final next = plan?.primary;
+    // Para una acción sin avance (por ejemplo reenviar), la flecha va en
+    // la acción de arriba, no en un estado que podría elegirse por separado.
+    final nextId = widget.jobBikeId == null &&
+            next?.step.effect == JobStepEffect.moves &&
+            next?.step != JobStepCode.partArrived
+        ? next?.targetStatusId
+        : null;
     final list = JobStatusPhaseList(
       key: const ValueKey('workshop-status-phase-list'),
       menu: menu,
       currentStatusId: currentStatusId,
+      nextStatusId: nextId,
+      effectFor: plan == null ? null : (s) => _effect(plan, s),
       touch: ResponsiveViewport.usesCompactShell(context),
       onSelected: _isChangingStatus
           ? null
           : (status) => unawaited(_selectStatus(status)),
     );
-    return widget.asPopover ? list : SingleChildScrollView(child: list);
+    return widget.asPopover || widget.jobSteps != null || plan != null
+        ? list
+        : SingleChildScrollView(child: list);
   }
 }

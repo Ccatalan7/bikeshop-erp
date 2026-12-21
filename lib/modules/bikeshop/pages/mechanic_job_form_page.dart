@@ -88,6 +88,7 @@ import '../widgets/bike_fact_problems_snackbar.dart';
 import '../widgets/job_status_manager.dart';
 import '../widgets/job_status_undo_snackbar.dart';
 import '../widgets/job_next_step_runner.dart';
+import '../widgets/job_move_questions.dart';
 import '../widgets/job_phase_cell.dart';
 import '../widgets/job_phase_track.dart' show JobPhaseTrack;
 import '../widgets/job_quote_adjust_sheet.dart';
@@ -20166,21 +20167,21 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     );
   }
 
-  Future<void> _runFormPhaseStep(
-    MechanicJob job,
-    JobPhaseAction action,
-    JobApprovalChannel? channel,
-    BuildContext anchor,
-  ) async {
+  Future<bool> _runFormPhaseStep(MechanicJob job, JobPhaseAction action,
+      JobApprovalChannel? channel, BuildContext anchor,
+      {JobMovePresenter? presenter}) async {
     final jobId = job.id;
-    if (jobId == null || _runningFormStep || _jobStatusChanging) return;
+    if (jobId == null || _runningFormStep || _jobStatusChanging) return false;
     final plan = JobNextStepService.shared.planFor(jobId);
-    if (plan == null) return;
+    if (plan == null) return false;
     // El estado se cambia sobre lo guardado: con cambios sin guardar, primero
     // se guarda (igual que el menú de estado).
     if (_inlineDraftHasUnsavedChanges &&
         (action.step.effect != JobStepEffect.opens ||
-            action.step == JobStepCode.adjustQuote)) {
+            action.step == JobStepCode.adjustQuote ||
+            (plan.hasMovePlan &&
+                action.step != JobStepCode.prepareQuote &&
+                action.step != JobStepCode.document))) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           persist: false,
@@ -20190,19 +20191,19 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
               : null,
         ),
       );
-      return;
+      return false;
     }
     final statusService = context.read<JobStatusService>();
     setState(() => _runningFormStep = true);
     try {
-      await runJobNextStep(
+      return await runJobNextStep(
         context,
         jobId: jobId,
         jobNumber: job.jobNumber,
         plan: plan,
         option: action.option,
         approvalChannel: channel,
-        anchorContext: anchor,
+        anchorContext: anchor, presenter: presenter,
         // Las líneas del trabajo ya están aquí: se abre su pestaña.
         navigate: (route) async {
           if (route.startsWith('/taller/pegas/$jobId')) {
@@ -20240,6 +20241,13 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         asPopover: asPopover,
         job: job,
         jobStatusService: jobStatusService,
+        onPlannedAction: (option, presenter) => _runFormPhaseStep(
+            job, JobPhaseAction(option), null, anchorContext,
+            presenter: presenter),
+        onPlannedStatusSelected: (status, presenter) =>
+            _changeJobStatusFromForm(status, null, presenter: presenter),
+        onPlanAction: (option) => unawaited(_runFormPhaseStep(
+            job, JobPhaseAction(option), null, anchorContext)),
         onStatusSelected: _changeJobStatusFromForm,
         approval: _jobApproval,
         onRegisterApproval: job.isQuotationWorkflow
@@ -20280,9 +20288,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   /// la regla de las etapas lo pidió y «Deshacer» en la franja (B4.2). Con
   /// cambios sin guardar no se cambia: el cambio de estado lee lo guardado.
   Future<bool> _changeJobStatusFromForm(
-    JobStatusCustom status,
-    JobStageMoveReason? reason,
-  ) async {
+      JobStatusCustom status, JobStageMoveReason? reason,
+      {JobMovePresenter? presenter}) async {
     final job = _existingJob;
     final jobId = job?.id;
     final statusId = status.id;
@@ -20300,30 +20307,40 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       );
       return false;
     }
-    final bikeshopService = context.read<BikeshopService>();
     setState(() => _jobStatusChanging = true);
     try {
-      final change = await bikeshopService.changeJobStatus(
-        jobId,
-        statusId,
-        operationKey: const Uuid().v4(),
+      final change = await runJobMove(
+        context,
+        jobId: jobId,
+        navigate: (route) async {
+          if (route == '/taller/pegas/$jobId?tab=products') {
+            _selectWorkbenchTab(_JobWorkbenchTab.products);
+            return null;
+          }
+          return context.push<Object?>(route);
+        },
+        presenter: presenter,
         onBikeFactProblems: (problems) {
           if (mounted) showBikeFactProblems(context, problems);
         },
-        targetStatus: status,
+        target: status,
         reason: reason,
       );
+      if (change == null) return false;
       final updated = change.job;
       if (!mounted) return true;
+      final effectiveStatus =
+          context.read<JobStatusService>().getStatusById(updated.statusId) ??
+              status;
       setState(() {
         _existingJob = updated;
         _selectedStatus = updated.status;
-        _selectedCustomStatus = status;
+        _selectedCustomStatus = effectiveStatus;
       });
       showJobStatusChangedSnackBar(
         context,
         change: change,
-        statusName: status.name,
+        statusName: effectiveStatus.name,
         onUndo: () => _undoJobStatusChangeFromForm(change),
       );
       // Un cambio de estado pone fechas y toca la factura: el formulario se

@@ -271,13 +271,19 @@ class _Server implements WorkshopCommandTransport {
       // Como transition_mechanic_job_status: su comprobante dice el trabajo,
       // el estado y la llave.
       final jobId = params['p_job_id'];
-      final statusId = params['p_status_id'];
+      final statusId = params['p_answers']?['payment'] == 'only'
+          ? 'estado-terminado'
+          : params['p_status_id'];
       final statusReceipt = {
         'id': 'evento-$applied',
         'job_id': jobId,
         'to_status_id': statusId,
         'operation_key': key,
-        'request_snapshot': {'job_id': jobId, 'status_id': statusId},
+        'request_snapshot': {
+          for (final field in params.entries)
+            if (field.key != 'p_operation_key')
+              field.key.substring(2): field.value,
+        },
         'response_snapshot': {
           'job_id': jobId,
           'status_id': statusId,
@@ -740,6 +746,37 @@ void main() {
     expect(server.applied, 1, reason: 'el reenvío no escribe dos veces');
     expect(await after.pending(_scope), isEmpty);
     expect(_outcomes(server), ['save:offline', 'resume:reconciled']);
+  });
+
+  test('Sólo cobrar conserva las respuestas y el destino efectivo al reabrir',
+      () async {
+    final disk = _Disk();
+    final server = _Server()
+      ..loseNextAck = true
+      ..probeUp = false;
+    final command = PendingWorkshopCommand(
+      operationKey: 'solo-cobrar',
+      kind: WorkshopCommandKind.jobStatusTransition,
+      createdAt: DateTime.utc(2026, 12, 21),
+      jobId: 'trabajo-1',
+      params: const {
+        'p_operation_key': 'solo-cobrar',
+        'p_job_id': 'trabajo-1',
+        'p_status_id': 'estado-entregado',
+        'p_seen_status_id': 'estado-en-curso',
+        'p_seen_total': 18000,
+        'p_answers': {'payment': 'only'},
+      },
+    );
+    final first = await _outbox(disk, server).submit(_scope, command);
+    expect(first.outcome, WorkshopCommandOutcome.offline);
+    server.probeUp = true;
+    final reopened = _outbox(disk, server);
+    final result = (await reopened.resume(_scope)).single;
+    expect(result.outcome, WorkshopCommandOutcome.reconciled);
+    expect(result.response?['to_status_id'], 'estado-terminado');
+    expect(server.sentKeys, ['solo-cobrar']);
+    expect(await reopened.pending(_scope), isEmpty);
   });
 
   test('respuesta perdida con el recibo a la vista: se reconcilia al tiro',

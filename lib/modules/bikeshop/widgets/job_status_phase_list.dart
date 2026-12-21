@@ -6,7 +6,7 @@ import '../models/job_phase.dart';
 import '../models/job_status_phases.dart';
 
 /// Los estados de un trabajo, por fase (lienzo «Fases del trabajo», «Estado,
-/// al apretarlo»): abierta la fase en que va, las otras dos en una línea que
+/// al apretarlo»): abierta la fase de Sigue o la actual, las otras en una línea que
 /// se abre, y Cancelado al final.
 ///
 /// [touch] es el teléfono: filas de 48.
@@ -17,10 +17,14 @@ class JobStatusPhaseList extends StatefulWidget {
     required this.currentStatusId,
     required this.onSelected,
     this.touch = false,
+    this.nextStatusId,
+    this.effectFor,
   });
 
   final JobStatusPhaseMenu menu;
   final String? currentStatusId;
+  final String? nextStatusId;
+  final String? Function(JobStatusCustom status)? effectFor;
 
   /// Nula mientras un cambio va en camino.
   final ValueChanged<JobStatusCustom>? onSelected;
@@ -31,13 +35,17 @@ class JobStatusPhaseList extends StatefulWidget {
 }
 
 class _JobStatusPhaseListState extends State<JobStatusPhaseList> {
-  late JobPhase? _open = widget.menu.phaseOfStatus(widget.currentStatusId);
+  JobPhase? get _initial =>
+      widget.menu.phaseOfStatus(widget.nextStatusId) ??
+      widget.menu.phaseOfStatus(widget.currentStatusId);
+  late JobPhase? _open = _initial;
 
   @override
   void didUpdateWidget(covariant JobStatusPhaseList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.currentStatusId != widget.currentStatusId) {
-      _open = widget.menu.phaseOfStatus(widget.currentStatusId);
+    if (oldWidget.currentStatusId != widget.currentStatusId ||
+        oldWidget.nextStatusId != widget.nextStatusId) {
+      _open = _initial;
     }
   }
 
@@ -80,6 +88,10 @@ class _JobStatusPhaseListState extends State<JobStatusPhaseList> {
       key: ValueKey('workshop-status-option-${status.id}'),
       status: status,
       selected: status.id == widget.currentStatusId,
+      next: status.id == widget.nextStatusId,
+      effect: status.id == widget.currentStatusId
+          ? null
+          : widget.effectFor?.call(status),
       touch: widget.touch,
       onTap: onSelected == null ? null : () => onSelected(status),
     );
@@ -150,12 +162,16 @@ class _StatusOption extends StatelessWidget {
     super.key,
     required this.status,
     required this.selected,
+    required this.next,
+    required this.effect,
     required this.touch,
     required this.onTap,
   });
 
   final JobStatusCustom status;
   final bool selected;
+  final bool next;
+  final String? effect;
   final bool touch;
   final VoidCallback? onTap;
 
@@ -166,7 +182,11 @@ class _StatusOption extends StatelessWidget {
       button: true,
       selected: selected,
       enabled: onTap != null,
-      label: 'Cambiar estado a ${status.name}',
+      label: [
+        if (next) 'Sigue',
+        'Cambiar estado a ${status.name}',
+        if (effect != null) effect!
+      ].join(' · '),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -201,8 +221,26 @@ class _StatusOption extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (effect != null)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Text(effect!,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                                color: scheme.onSurfaceVariant,
+                                fontSize: touch ? 13 : 12,
+                                fontWeight: FontWeight.w500)),
+                      ),
+                    ),
                   if (selected)
-                    Icon(Icons.check_rounded, size: 18, color: scheme.primary),
+                    Icon(Icons.check_rounded, size: 18, color: scheme.primary)
+                  else if (next)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Icon(Icons.arrow_forward_rounded,
+                          size: 18, color: scheme.primary),
+                    ),
                 ],
               ),
             ),

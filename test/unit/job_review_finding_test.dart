@@ -44,7 +44,7 @@ void main() {
         find(code: 'COMENZAR', daysInStatus: 2), JobReviewFinding.noApproval);
     expect(find(code: 'EN_PAUSA', total: 18000, daysInStatus: 8),
         JobReviewFinding.noApproval);
-    expect(JobReviewFinding.noApproval.label, 'Revisar: sin el sí');
+    expect(JobReviewFinding.noApproval.label, 'Falta aprobación');
   });
 
   test('con el sí, o un servicio que no lo pide, calza', () {

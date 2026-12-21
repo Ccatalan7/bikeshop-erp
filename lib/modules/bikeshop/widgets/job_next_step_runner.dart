@@ -11,6 +11,12 @@ import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_next_step.dart';
+import '../models/job_move.dart';
+import '../models/job_parts.dart';
+import '../services/job_parts_service.dart';
+import 'job_move_questions.dart';
+import 'job_move_intake.dart';
+import 'job_phase_panel.dart' show showJobPhaseDocument;
 import '../models/job_phase.dart';
 import '../models/job_stage.dart';
 import '../services/bikeshop_service.dart';
@@ -31,6 +37,151 @@ import 'job_status_undo_snackbar.dart';
 /// ruta devolvió al cerrarse.
 typedef JobStepNavigate = Future<Object?> Function(String route);
 
+/// Puerta común de Estado y Sigue. El recibo, y no el estado seleccionado,
+/// identifica el destino (por ejemplo «Sólo cobrar» deja la bici lista).
+Future<JobStatusChange?> runJobMove(
+  BuildContext context, {
+  required String jobId,
+  required JobStepNavigate navigate,
+  required JobStatusCustom? target,
+  JobNextPlan? plan,
+  JobStepOption? option,
+  BuildContext? anchorContext,
+  JobMovePresenter? presenter,
+  JobStageMoveReason? reason,
+  JobMoveAnswers initial = const JobMoveAnswers(),
+  bool confirmNewBalance = false,
+  void Function(List<String>)? onBikeFactProblems,
+}) async {
+  final plans = JobNextStepService.shared;
+  final service = context.read<BikeshopService>();
+  plan ??= plans.planFor(jobId);
+  if (plan == null && plans.enabled) {
+    await plans.loadJobs([jobId]);
+    if (!context.mounted) return null;
+    plan = plans.planFor(jobId);
+  }
+  final id = target?.id ?? option?.targetStatusId ?? plan?.statusId;
+  final code = target?.code ?? option?.targetCode ?? plan?.statusCode;
+  if (id == null || code == null) return null;
+  if (plan == null || !plan.hasMovePlan) {
+    return service.changeJobStatus(jobId, id,
+        operationKey: const Uuid().v4(),
+        targetStatus: target,
+        reason: reason,
+        onBikeFactProblems: onBikeFactProblems);
+  }
+  if (plan.jobId != jobId) throw StateError('El trabajo ya cambió');
+  final step = option?.step;
+  var answers = initial;
+  if (reason != null) answers = answers.answer('reason', reason.code.code);
+  final payment = step == JobStepCode.collect;
+  if (payment && !confirmNewBalance) {
+    answers = answers.answer('payment', 'collect');
+  }
+  final standalone =
+      const {JobStepCode.receive, JobStepCode.toSale}.contains(step);
+  if (!standalone && jobMoveQuestions(plan, code, step, answers).isNotEmpty) {
+    final reply = await presentJobMove(
+      context,
+      (done) => JobMoveQuestions(
+          onDone: done,
+          plan: plan!,
+          targetCode: code,
+          targetName:
+              target?.name ?? option?.targetName ?? step?.label ?? 'Estado',
+          action: step,
+          initial: answers),
+      anchorContext: anchorContext,
+      presenter: presenter,
+    );
+    if (reply == null || !context.mounted) return null;
+    if (reply.amount == 'lines') {
+      presenter?.close();
+      await navigate('/taller/pegas/$jobId?tab=products');
+      await plans.loadJobs([jobId]);
+      return null;
+    }
+    answers = reply;
+  }
+  final reasonCode = JobStageMoveReasonCode.values
+      .where((r) => r.code == answers.reason)
+      .firstOrNull;
+  final confirms = answers.approval != null &&
+      !const {'none', 'rejected'}.contains(answers.approval);
+  final charges = const {'collect', 'only'}.contains(answers.payment);
+  final JobStatusChange result;
+  try {
+    result = await service.changeJobStatus(
+      jobId,
+      id,
+      targetStatus: target,
+      step: step?.code,
+      operationKey: const Uuid().v4(),
+      reason: reason ??
+          (reasonCode == null ? null : JobStageMoveReason(reasonCode)),
+      answers: answers.toJson(),
+      seenStatusId: plan.statusId,
+      seenTotal: confirms || charges ? plan.total : null,
+      onBikeFactProblems: onBikeFactProblems,
+    );
+  } catch (error) {
+    if (!error.toString().contains('job_total_changed')) rethrow;
+    await plans.loadJobs([jobId]);
+    final fresh = plans.planFor(jobId);
+    if (!context.mounted ||
+        fresh == null ||
+        !fresh.hasMovePlan ||
+        fresh.statusId != plan.statusId ||
+        fresh.total == plan.total) {
+      rethrow;
+    }
+    if (payment && fresh.balance < 1) return null;
+    // Ninguna respuesta anterior vale para el precio nuevo.
+    return runJobMove(context,
+        jobId: jobId,
+        navigate: navigate,
+        target: target,
+        plan: fresh,
+        option: option,
+        reason: reason,
+        anchorContext: anchorContext,
+        presenter: presenter,
+        confirmNewBalance: payment,
+        initial: JobMoveAnswers(jobBikeId: initial.jobBikeId),
+        onBikeFactProblems: onBikeFactProblems);
+  }
+  plans.applyTransitionResponse(jobId, result.nextSteps);
+  unawaited(JobQuoteVersionsService.shared.loadJobs([jobId]));
+  unawaited(JobPartsService.shared.loadJob(jobId));
+  if (context.mounted &&
+      const {'collect', 'only'}.contains(answers.payment) &&
+      answers.approval != 'none' &&
+      answers.warranty != 'covered') {
+    final invoice = result.job.invoiceId;
+    final before = plans.planFor(jobId)?.balance;
+    if (invoice != null && before != null && before >= 1) {
+      presenter?.close();
+      await navigate('/sales/invoices/$invoice/payment');
+      await plans.loadJobs([jobId]);
+      final updated = await service.rereadJobAfterApproval(jobId);
+      if (updated != null) {
+        return JobStatusChange(
+            job: updated,
+            changed: result.changed,
+            usedAnswers: true,
+            fromStatusId: result.fromStatusId,
+            // Un abono posterior tiene su propio recibo. Ya no es posible
+            // revertir el estado junto con la factura anterior.
+            transitionId: plans.planFor(jobId)?.balance == before
+                ? result.transitionId
+                : null);
+      }
+    }
+  }
+  return result;
+}
+
 /// Lo que hace cada paso de las fases (flujo del trabajo, bloque 1 y las
 /// fases). Una sola pieza para la tabla, el formulario, el chat y el
 /// teléfono: cada pantalla pone el trabajo, el plan, el paso y cómo abrir una
@@ -47,6 +198,8 @@ typedef JobStepNavigate = Future<Object?> Function(String route);
 ///   pagada, el aviso lo ofrece ahí mismo.
 ///
 /// [approvalChannel] es cómo aprobó el cliente, cuando ya se eligió.
+/// [fromTableNext] sólo corresponde a «Sigue». En el panel de pasos la
+/// persona ya eligió entre cobrar y entregar, o pulsó el envío expresamente.
 /// Devuelve verdadero si algo cambió.
 Future<bool> runJobNextStep(
   BuildContext context, {
@@ -56,6 +209,8 @@ Future<bool> runJobNextStep(
   required JobStepOption option,
   required JobStepNavigate navigate,
   JobApprovalChannel? approvalChannel,
+  bool fromTableNext = false,
+  JobMovePresenter? presenter,
   BuildContext? anchorContext,
   String? conversationId,
   void Function(MechanicJob job)? onJobUpdated,
@@ -70,6 +225,8 @@ Future<bool> runJobNextStep(
     option: option,
     navigate: navigate,
     chosenChannel: approvalChannel,
+    presenter: presenter,
+    fromTableNext: fromTableNext,
     anchorContext: anchorContext,
     conversationId: conversationId,
     onJobUpdated: onJobUpdated,
@@ -136,6 +293,8 @@ Future<bool> runJobStepByCode(
   );
 }
 
+typedef _ApprovalChoice = ({JobApprovalChannel? channel, bool sendQuote});
+
 class _JobStepRun {
   _JobStepRun({
     required this.context,
@@ -145,6 +304,8 @@ class _JobStepRun {
     required this.option,
     required this.navigate,
     required this.chosenChannel,
+    this.fromTableNext = false,
+    this.presenter,
     required this.anchorContext,
     required this.conversationId,
     required this.onJobUpdated,
@@ -159,6 +320,8 @@ class _JobStepRun {
   final JobStepOption option;
   final JobStepNavigate navigate;
   final JobApprovalChannel? chosenChannel;
+  final bool fromTableNext;
+  final JobMovePresenter? presenter;
   final BuildContext? anchorContext;
   final String? conversationId;
   final void Function(MechanicJob job)? onJobUpdated;
@@ -168,7 +331,33 @@ class _JobStepRun {
   String get _label => jobNumber ?? 'Trabajo';
 
   Future<bool> run() async {
+    if (fromTableNext &&
+        (plan.jobId != jobId ||
+            plan.primary?.step != option.step ||
+            plan.primary?.targetStatusId != option.targetStatusId)) {
+      _snack('$_label ya cambió');
+      return false;
+    }
+    if (option is JobDocumentOption) {
+      await showJobPhaseDocument(
+          context, option as JobDocumentOption, navigate);
+      return false;
+    }
+    if (plan.hasMovePlan &&
+        !const {
+          JobStepCode.prepareQuote,
+          JobStepCode.adjustQuote,
+          JobStepCode.undoApproval
+        }.contains(option.step)) {
+      return _planned();
+    }
     switch (option.step) {
+      case JobStepCode.receive:
+      case JobStepCode.toSale:
+      case JobStepCode.closeQuote:
+      case JobStepCode.evaluate:
+      case JobStepCode.document:
+        return false;
       case JobStepCode.prepareQuote:
       case JobStepCode.askChange:
       case JobStepCode.notifyChange:
@@ -177,13 +366,27 @@ class _JobStepRun {
         return false;
       case JobStepCode.sendQuote:
       case JobStepCode.resendQuote:
+        if (fromTableNext) {
+          final send = await _choose<bool>(
+            title: 'Presupuesto · ${jobStepMoney(plan.total)}',
+            options: [
+              (label: '${option.step.label} por WhatsApp', value: true),
+              (label: 'Cancelar', value: false),
+            ],
+          );
+          if (send != true || !context.mounted) return false;
+        }
         return _sendQuote();
       case JobStepCode.adjustQuote:
         return _adjustQuote();
       case JobStepCode.approve:
       case JobStepCode.approveChange:
-        final channel = chosenChannel ??
-            (await _askApprovalChannel(allowNone: false))?.channel;
+        final answer = chosenChannel == null
+            ? await _askApprovalChannel(allowNone: false)
+            : null;
+        if (!context.mounted) return false;
+        if (answer?.sendQuote == true) return _sendQuote();
+        final channel = chosenChannel ?? answer?.channel;
         if (channel == null) return false;
         if (option.step == JobStepCode.approveChange || !option.movesStatus) {
           return _registerApproval(channel);
@@ -192,7 +395,8 @@ class _JobStepRun {
       case JobStepCode.undoApproval:
         return _undoApproval();
       case JobStepCode.collect:
-        return _collect();
+      case JobStepCode.deliver:
+        return _collectOrDeliver();
       case JobStepCode.backToWorkshop:
         final reason = await _askBackReason();
         if (reason == null) return false;
@@ -206,7 +410,8 @@ class _JobStepRun {
       case JobStepCode.finish:
         if (plan.needsApproval) {
           final answer = await _askApprovalChannel(allowNone: true);
-          if (answer == null) return false;
+          if (answer == null || !context.mounted) return false;
+          if (answer.sendQuote) return _sendQuote();
           return _move(approvalChannel: answer.channel);
         }
         return _move();
@@ -219,8 +424,83 @@ class _JobStepRun {
       case JobStepCode.continueWithout:
       case JobStepCode.contacted:
       case JobStepCode.resume:
-      case JobStepCode.deliver:
         return _move();
+    }
+  }
+
+  Future<bool> _planned() async {
+    final step = option.step;
+    final statuses = context.read<JobStatusService>();
+    var answers = JobMoveAnswers(approval: chosenChannel?.code);
+    try {
+      if (step == JobStepCode.partArrived &&
+          plan.missing.where((m) => m.code == 'part').length > 1) {
+        final parts = JobPartsService.shared;
+        await parts.loadJob(jobId);
+        if (!context.mounted) return false;
+        final choices = parts.forJob(jobId)?.waiting.toList() ?? [];
+        if (choices.isEmpty) {
+          await _refresh();
+          return false;
+        }
+        final picked = await _choose<JobPart>(title: 'Llegó', options: [
+          for (final p in choices) (label: p.name, value: p),
+        ]);
+        if (picked == null || !context.mounted) return false;
+        await parts.decide(jobId, picked, JobPartDecision.here);
+        await _refresh();
+        return true;
+      }
+      if (step == JobStepCode.receive || step == JobStepCode.toSale) {
+        final intake = await showJobIntake(context, plan,
+            sale: step == JobStepCode.toSale,
+            presenter: presenter,
+            anchorContext: anchorContext);
+        if (intake == null || !context.mounted) return false;
+        answers = answers.answer('intake', intake);
+      }
+      if (step == JobStepCode.pickedUp ||
+          step == JobStepCode.closeQuote ||
+          step == JobStepCode.decline) {
+        answers =
+            answers.answer('reason', JobStageMoveReasonCode.notApproved.code);
+      }
+      final result = await runJobMove(context,
+          jobId: jobId,
+          anchorContext: anchorContext,
+          presenter: presenter,
+          plan: plan,
+          target: statuses.getStatusById(option.targetStatusId),
+          option: option,
+          initial: answers,
+          navigate: navigate, onBikeFactProblems: (problems) {
+        if (context.mounted) showBikeFactProblems(context, problems);
+      });
+      if (result == null) return false;
+      onJobUpdated?.call(result.job);
+      onChanged?.call();
+      if (context.mounted) {
+        final status = statuses.getStatusById(result.job.statusId);
+        showJobStatusChangedSnackBar(context,
+            change: result,
+            statusName:
+                '$_label · ${status?.name ?? option.targetName ?? step.label}',
+            onUndo: () => _undo(result));
+        if (step == JobStepCode.missingPart) onMissingPart?.call(result.job);
+      }
+      return true;
+    } on JobCompletionBlockedException catch (blocked) {
+      if (context.mounted) {
+        await showJobCompletionBlocked(context, blocked,
+            jobLabel: _label,
+            onReviewLines: () =>
+                unawaited(navigate('/taller/pegas/$jobId?tab=products')));
+      }
+      return false;
+    } catch (e) {
+      await _refresh();
+      _snack(describeJobStepError(e), danger: true);
+      return false;
     }
   }
 
@@ -270,9 +550,10 @@ class _JobStepRun {
   Future<bool> _move({
     JobApprovalChannel? approvalChannel,
     JobStageMoveReason? reason,
-    String? targetStatusId,
+    JobStepOption? movement,
   }) async {
-    final statusId = targetStatusId ?? option.targetStatusId;
+    final move = movement ?? option;
+    final statusId = move.targetStatusId;
     if (statusId == null) return false;
     final bikeshop = context.read<BikeshopService>();
     final statuses = context.read<JobStatusService>();
@@ -284,7 +565,7 @@ class _JobStepRun {
         operationKey: const Uuid().v4(),
         targetStatus: target,
         reason: reason,
-        step: option.step.code,
+        step: move.step.code,
         approvalChannel: approvalChannel?.code,
         seenStatusId: plan.statusId,
         onBikeFactProblems: (problems) {
@@ -299,12 +580,12 @@ class _JobStepRun {
           context,
           change: change,
           statusName:
-              '$_label · ${target?.name ?? option.targetName ?? option.step.label}',
+              '$_label · ${target?.name ?? move.targetName ?? move.step.label}',
           onUndo: () => _undo(change),
         );
       }
       onChanged?.call();
-      if (option.step == JobStepCode.missingPart) {
+      if (move.step == JobStepCode.missingPart) {
         onMissingPart?.call(change.job);
       }
       return true;
@@ -432,13 +713,37 @@ class _JobStepRun {
     }
   }
 
+  /// «Sigue» junta las dos salidas sólo si la base ofreció ambas. Una bici
+  /// entregada con saldo conserva sólo «Cobrar». Una pagada se entrega.
+  Future<bool> _collectOrDeliver() async {
+    var selected = option;
+    final pair = fromTableNext ? plan.deliveryChoice : null;
+    if (pair != null) {
+      final choice = await _choose<JobStepOption>(
+        title: 'Entrega',
+        options: [
+          (label: 'Cobrar ${jobStepMoney(plan.balance)}', value: pair.collect),
+          (label: 'Entregar sin cobrar', value: pair.deliver),
+        ],
+      );
+      if (choice == null || !context.mounted) return false;
+      selected = choice;
+    }
+    return selected.step == JobStepCode.collect
+        ? _collect()
+        : _move(movement: selected);
+  }
+
   /// «Cobrar»: el sí si falta, la factura si falta y el pago. La entrega es
   /// otro paso; si la bici está lista y quedó pagada, el aviso la ofrece.
   Future<bool> _collect() async {
     var changed = false;
     var invoiceId = plan.invoiceId;
     if (plan.needsApproval) {
-      final channel = (await _askApprovalChannel(allowNone: false))?.channel;
+      final answer = await _askApprovalChannel(allowNone: false);
+      if (answer == null || !context.mounted) return false;
+      if (answer.sendQuote) return _sendQuote();
+      final channel = answer.channel;
       if (channel == null) return false;
       if (!await _registerApproval(channel)) return false;
       changed = true;
@@ -563,15 +868,31 @@ class _JobStepRun {
     );
   }
 
-  Future<({JobApprovalChannel? channel})?> _askApprovalChannel({
+  Future<_ApprovalChoice?> _askApprovalChannel({
     required bool allowNone,
   }) {
-    return _choose<({JobApprovalChannel? channel})>(
-      title: 'Aprobación',
+    final send = plan.optionFor(JobStepCode.sendQuote);
+    final resend = plan.optionFor(JobStepCode.resendQuote);
+    final quote = fromTableNext &&
+            plan.canMessage &&
+            plan.needsApproval &&
+            (send == null || resend == null)
+        ? send ?? resend
+        : null;
+    return _choose<_ApprovalChoice>(
+      title: fromTableNext && plan.total >= 1
+          ? 'Aprobación · ${jobStepMoney(plan.total)}'
+          : 'Aprobación',
       options: [
         for (final way in jobPhaseApprovalChannels)
-          (label: way.label, value: (channel: way.channel)),
-        if (allowNone) (label: 'Sin aprobación', value: (channel: null)),
+          (label: way.label, value: (channel: way.channel, sendQuote: false)),
+        if (quote != null)
+          (
+            label: '${quote.step.label} presupuesto por WhatsApp',
+            value: (channel: null, sendQuote: true),
+          ),
+        if (allowNone)
+          (label: 'Sin aprobación', value: (channel: null, sendQuote: false)),
       ],
     );
   }
@@ -670,8 +991,8 @@ class _JobStepChoices<T> extends StatelessWidget {
           InkWell(
             key: ValueKey('job-next-step-choice-${option.label}'),
             onTap: () => onChosen(option.value),
-            child: SizedBox(
-              height: rowHeight,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: rowHeight),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Align(
@@ -689,7 +1010,10 @@ class _JobStepChoices<T> extends StatelessWidget {
         SizedBox(height: touch ? 8 : 6),
       ],
     );
-    if (touch) return content;
+    // El teléfono pequeño o la mitad libre de una ventana pueden ser
+    // más bajos que los canales de aprobación y las acciones adicionales.
+    final choices = SingleChildScrollView(child: content);
+    if (touch) return choices;
     return Material(
       color: scheme.surfaceContainerHigh,
       elevation: 6,
@@ -698,7 +1022,7 @@ class _JobStepChoices<T> extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
-        child: content,
+        child: choices,
       ),
     );
   }
@@ -711,6 +1035,9 @@ String describeJobStepError(Object error) {
     final message = error.message;
     if (message.contains('job_status_moved')) {
       return 'El trabajo ya cambió de estado';
+    }
+    if (message.contains('job_total_changed')) {
+      return 'Cambió el monto del trabajo';
     }
     if (message.contains('job_status_undo_expired')) {
       return const JobStatusUndoExpired().toString();

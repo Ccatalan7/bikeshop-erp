@@ -43,7 +43,8 @@ void main() {
     expect(viewer, contains('allowSharing: false'));
 
     expect(jobs, contains(jobsAsset));
-    expect(jobs, contains("value: 'manual'"));
+    // En el teléfono va al final de Filtros, no en un menú de la barra.
+    expect(jobs, contains("title: const Text('Manual de uso')"));
     expect(jobs, contains("tooltip: 'Manual de Jobs Table'"));
     expect(website, contains(websiteAsset));
     expect(website, contains("tooltip: 'Manual de sitio web y ventas'"));

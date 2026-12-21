@@ -73,12 +73,12 @@ class DiscoveryTest(unittest.TestCase):
         new = self.source("20261220050000_new")
         self.source("20261219100000_old")
         self.source("README")
-        flow = self.source("20261220010000_flow")
+        flow = self.source("20261221070000_flow")
         google = self.source("20260728200000_google")
         first = self.source("20261219110000_first")
         pending, separate = suite.pending(self.stamp, self.root)
-        self.assertEqual(pending, [first, new])
-        self.assertEqual(set(separate.values()), {google, flow})
+        self.assertEqual(pending, [first, new, flow])
+        self.assertEqual(set(separate.values()), {google})
 
     def test_manifest_reveals_backdated_migrations_and_retires_exceptions(self):
         self.source("20260701000000_before_stamps")

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/bikeshop_models.dart';
 
 /// El plazo de un trabajo. Sin plazo, la celda ofrece agregarlo, siempre a la
@@ -69,14 +70,20 @@ class DeadlineCell extends StatelessWidget {
         child: Align(
           alignment: Alignment.centerLeft,
           widthFactor: 1,
-          child: _buildCompactView(showDiagnosticAsPrimary, isDiagOverdue,
-              isDeliveryOverdue, hasDiagnostic, hasDelivery),
+          child: _buildCompactView(
+              VinabikeThemeRoles.of(context),
+              showDiagnosticAsPrimary,
+              isDiagOverdue,
+              isDeliveryOverdue,
+              hasDiagnostic,
+              hasDelivery),
         ),
       ),
     );
   }
 
   Widget _buildCompactView(
+    VinabikeThemeRoles roles,
     bool showDiagnostic,
     bool isDiagOverdue,
     bool isDeliveryOverdue,
@@ -96,16 +103,14 @@ class DeadlineCell extends StatelessWidget {
       return _buildChip(
         icon: Icons.search,
         label: DateFormat('dd/MM').format(job.diagnosticDeadline!),
-        isOverdue: isDiagOverdue,
-        color: Colors.blue,
+        tone: isDiagOverdue ? roles.danger : roles.info,
         showIndicator: hasDiagnostic && hasDelivery,
       );
     } else {
       return _buildChip(
         icon: Icons.local_shipping_outlined,
         label: DateFormat('dd/MM').format(job.deliveryDeadline!),
-        isOverdue: isDeliveryOverdue,
-        color: Colors.green,
+        tone: isDeliveryOverdue ? roles.danger : roles.success,
         showIndicator: hasDiagnostic && hasDelivery,
       );
     }
@@ -114,19 +119,16 @@ class DeadlineCell extends StatelessWidget {
   Widget _buildChip({
     required IconData icon,
     required String label,
-    required bool isOverdue,
-    required MaterialColor color,
+    required VinabikeSemanticTone tone,
     bool showIndicator = false,
   }) {
-    final effectiveColor = isOverdue ? Colors.red : color;
-
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: effectiveColor.shade50,
+        color: tone.container,
         borderRadius: BorderRadius.circular(4),
         border: Border.all(
-          color: effectiveColor.shade200,
+          color: tone.border,
         ),
       ),
       child: Row(
@@ -135,7 +137,7 @@ class DeadlineCell extends StatelessWidget {
           Icon(
             icon,
             size: 12,
-            color: effectiveColor.shade700,
+            color: tone.onContainer,
           ),
           const SizedBox(width: 4),
           Text(
@@ -143,7 +145,7 @@ class DeadlineCell extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,
-              color: effectiveColor.shade700,
+              color: tone.onContainer,
             ),
           ),
         ],
@@ -159,7 +161,7 @@ class DeadlineCell extends StatelessWidget {
           width: 4,
           height: 4,
           decoration: BoxDecoration(
-            color: effectiveColor,
+            color: tone.accent,
             shape: BoxShape.circle,
           ),
         ),

@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/bikeshop_models.dart';
 import '../../sales/models/sales_models.dart';
 import '../../settings/services/appearance_service.dart';
@@ -1014,7 +1015,8 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 4, vertical: 1),
                           decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.1),
+                            color:
+                                VinabikeThemeRoles.of(context).info.container,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -1022,7 +1024,9 @@ class _SmartJobDetailsEditorState extends State<SmartJobDetailsEditor> {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: Colors.blue[700],
+                              color: VinabikeThemeRoles.of(context)
+                                  .info
+                                  .onContainer,
                             ),
                           ),
                         ),

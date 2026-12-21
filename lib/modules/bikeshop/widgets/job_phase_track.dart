@@ -182,7 +182,8 @@ class JobPhaseTrack extends StatelessWidget {
         );
       }
 
-      if (state == JobPhaseStepState.pending) {
+      if (state == JobPhaseStepState.pending ||
+          state == JobPhaseStepState.skipped) {
         return Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -425,6 +426,9 @@ class JobPhaseSummary extends StatelessWidget {
       if (board.situation.isNotEmpty) board.situation,
       if (hours != null) '$hours de taller abierto',
       if (board.alert) 'falta la aprobación',
+      for (final (i, state) in board.stepStates.indexed)
+        if (state == JobPhaseStepState.skipped)
+          '${board.stepLabels[i]} saltado',
     ].join(', ');
   }
 
@@ -506,7 +510,11 @@ class JobPhaseSummary extends StatelessWidget {
                             ),
                           if (board.alert)
                             TextSpan(
-                              text: width >= 150 ? ' · ! Sin sí' : ' · !',
+                              text: width < 150
+                                  ? ' · !'
+                                  : board.plan != null
+                                      ? ' · ${board.plan!.missing.firstOrNull?.label ?? 'Falta aprobación'}'
+                                      : ' · ! Sin sí',
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: roles.danger.accent,

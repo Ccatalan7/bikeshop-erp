@@ -76,7 +76,7 @@ void main() {
         'start', 'missing_part', 'pause', 'finish', 'part_arrived',
         'continue_without', 'contacted', 'resume', 'ask_change',
         'notify_change', 'approve_change', 'back_to_workshop', 'deliver',
-        'collect',
+        'collect', 'receive', 'evaluate', 'to_sale', 'close_quote', 'document',
       ];
       for (final code in codes) {
         expect(JobStepCode.fromCode(code), isNotNull, reason: code);

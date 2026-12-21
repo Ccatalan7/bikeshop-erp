@@ -76,6 +76,11 @@ enum JobStepCode {
   approveChange('approve_change', 'Aprobó', JobStepEffect.approves),
   backToWorkshop('back_to_workshop', 'Volver al taller', JobStepEffect.moves),
   deliver('deliver', 'Entregar', JobStepEffect.moves),
+  document('document', 'Ver', JobStepEffect.opens),
+  receive('receive', 'Recibir', JobStepEffect.opens),
+  evaluate('evaluate', 'Evaluar', JobStepEffect.opens),
+  toSale('to_sale', 'Pasar a venta', JobStepEffect.opens),
+  closeQuote('close_quote', 'Cerrar', JobStepEffect.moves),
   collect('collect', 'Cobrar', JobStepEffect.opens);
 
   const JobStepCode(this.code, this.label, this.effect);
@@ -167,6 +172,31 @@ class JobStepTarget {
   }
 }
 
+class JobMissing {
+  const JobMissing(this.code,
+      {this.amount, this.name, this.id, this.count, this.linked = false});
+  final String code;
+  final double? amount;
+  final String? name;
+  final String? id;
+  final int? count;
+  final bool linked;
+
+  String get label => switch (code) {
+        'warranty' => 'Sin evaluar',
+        'approval' => 'Falta aprobación',
+        'change' => amount == null || amount == 0
+            ? 'Cambio sin aprobar'
+            : '${amount! > 0 ? '+' : ''}${jobStepMoney(amount!)} sin aprobar',
+        'part' => (count ?? 1) > 1
+            ? 'Faltan $count repuestos'
+            : name ?? 'Falta repuesto',
+        'amount' => 'Sin monto',
+        'balance' => '${jobStepMoney(amount ?? 0)} por cobrar',
+        _ => 'Revisar',
+      };
+}
+
 /// Qué sigue en un trabajo, como lo leyó la base.
 class JobNextPlan {
   const JobNextPlan({
@@ -187,6 +217,18 @@ class JobNextPlan {
     this.waitFromCode,
     this.waitFromStage,
     this.facts = JobPhaseFacts.none,
+    this.hasMovePlan = false,
+    this.missing = const [],
+    this.skipped = const [],
+    this.presentedAt,
+    this.changeToldAt,
+    this.changeDelta,
+    this.noCharge = false,
+    this.warranty,
+    this.warrantyEligibility,
+    this.notices = false,
+    this.documents = const {},
+    this.bikeStatuses = const {},
   });
 
   final String jobId;
@@ -224,6 +266,29 @@ class JobNextPlan {
   /// Lo que pasó en cada paso de las tres fases, con su fecha.
   final JobPhaseFacts facts;
 
+  // La presencia de missing distingue un plan completo (incluso sin
+  // pendientes) de una lectura de un servidor anterior.
+  final bool hasMovePlan;
+  final List<JobMissing> missing;
+  final List<JobStepCode> skipped;
+  final DateTime? presentedAt;
+  final DateTime? changeToldAt;
+  final double? changeDelta;
+  final bool noCharge;
+  final String? warranty;
+
+  /// Vigencia al registrar el reclamo, incluso si el plazo ya pasó.
+  final String? warrantyEligibility;
+  final bool notices;
+  final Map<String, dynamic> documents;
+
+  /// Estado por vínculo del trabajo, en el mismo orden que usa el servidor.
+  final Map<String, String> bikeStatuses;
+  bool lacks(String code) => missing.any((m) => m.code == code);
+  bool get offerOnly => facts.isQuotation && !facts.isInShop;
+  bool get hasApproval =>
+      facts.approval != null || facts.quotationStatus == 'approved';
+
   JobStepOption? get primary => steps.isEmpty ? null : steps.first;
 
   JobStepOption? optionFor(JobStepCode step) {
@@ -233,8 +298,19 @@ class JobNextPlan {
     return null;
   }
 
+  /// El atajo de entrega sólo puede mostrar el destino y ofrecer la elección
+  /// si el taller admite las dos acciones para esta misma bicicleta.
+  ({JobStepOption collect, JobStepOption deliver})? get deliveryChoice {
+    if (balance < 1 || facts.coveredWarranty) return null;
+    final collect = optionFor(JobStepCode.collect);
+    final deliver = optionFor(JobStepCode.deliver);
+    if (collect == null || deliver == null || !deliver.movesStatus) return null;
+    return (collect: collect, deliver: deliver);
+  }
+
   /// Lo que entró después del sí: «Pedir aprobación +$12.000».
   double? get changeAmount {
+    if (hasMovePlan) return changeDelta;
     final approved = approvedTotal;
     if (approved == null) return null;
     final difference = total - approved;
@@ -276,6 +352,36 @@ class JobNextPlan {
       waitFromCode: wait is Map ? text(wait['from_code']) : null,
       waitFromStage: wait is Map ? text(wait['from_stage']) : null,
       facts: JobPhaseFacts.fromMap(raw['facts']),
+      hasMovePlan: raw['missing'] is List,
+      missing: List.unmodifiable([
+        if (raw['missing'] case final List rows)
+          for (final row in rows.whereType<Map>())
+            if (text(row['code']) case final String code)
+              JobMissing(code,
+                  id: text(row['id']),
+                  linked: row['linked'] == true,
+                  amount: _amount(row['amount']),
+                  name: text(row['name']),
+                  count: _amount(row['count'])?.toInt()),
+      ]),
+      skipped: List.unmodifiable([
+        if (raw['skipped'] case final List codes)
+          for (final code in codes)
+            if (JobStepCode.fromCode(code) case final JobStepCode step) step,
+      ]),
+      presentedAt: _time(raw['presented_at']),
+      changeToldAt:
+          raw['change'] is Map ? _time(raw['change']['told_at']) : null,
+      changeDelta:
+          raw['change'] is Map ? _amount(raw['change']['amount']) : null,
+      noCharge: raw['no_charge'] == true,
+      warranty: text(raw['warranty']),
+      warrantyEligibility: text(raw['warranty_eligibility']),
+      notices: raw['notices'] == true,
+      documents:
+          Map<String, dynamic>.from(raw['documents'] as Map? ?? const {}),
+      bikeStatuses: Map<String, String>.unmodifiable(
+          raw['bike_statuses'] as Map? ?? const {}),
     );
   }
 }
@@ -332,3 +438,7 @@ DateTime? _time(Object? value) {
   if (text == null || text.isEmpty) return null;
   return DateTime.tryParse(text)?.toUtc();
 }
+
+String jobDeltaLabel(double? amount) => amount == null || amount == 0
+    ? 'Cambió'
+    : '${amount > 0 ? '+' : ''}${jobStepMoney(amount)}';

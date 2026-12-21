@@ -37,7 +37,7 @@ cobrar). Este archivo es el plan escrito y el registro de su ejecución.
 
 | Bloque | Qué | Estado |
 |---|---|---|
-| 1 | El siguiente paso, y las fases en que se muestra: la tabla, el teléfono, el formulario y el chat | La regla, aplicada y prendida el 2026-12-14; la columna «Siguiente» pasó a ser las fases el 2026-12-15 |
+| 1 | El siguiente paso en la tabla, el teléfono, el formulario y el chat | Regla activa desde el 2026-12-14. Fases desde el 2026-12-15. «Estado» y «Sigue» juntos en la tabla, en prueba desde el 2026-12-19 |
 | 2 | El presupuesto: versiones, «Reenviar» cuando cambió, una sola aprobación | Versiones en la base y en pantalla el 2026-12-15; falta la casilla del sí y bajar el PDF de una versión |
 | 3 | El comienzo: «Recibir» en vez del formulario completo, con el sí del mesón | Construido el 2026-12-15, con su interruptor |
 | 4 | La factura y el abono, y el tipo del trabajo que hoy cambia al facturar | Tramos 1 a 3 (la factura nace al terminar o entregar, se anula al cancelar y se reabre al volver) aplicados y prendidos el 2026-12-15; tramos 4 a 6 pendientes (§6) |
@@ -120,6 +120,53 @@ volver, esperas, puertas contables) y cada una cae en una fase.
 Lo que enseñó: antes de agregar algo a la tabla, mirar si ya hay una pieza que
 diga lo mismo. Si la hay, se rediseña ésa; una columna nueva al lado la
 repite.
+
+### Estado y Sigue en la tabla (2026-12-21, pendiente de publicación)
+
+El riel de Etapa confundía el paso actual con el siguiente y tapaba otras
+filas al cruzarlas con el mouse. La tabla y la tarjeta del teléfono usan
+`JobStatusStepCell`. La ficha y la franja del chat conservan `JobPhaseCell`.
+
+- **Estado** conserva el color y el menú de estados. Debajo va el tiempo desde
+  el cambio y la aprobación o el presupuesto. Si hay algo que revisar o
+  repuestos pendientes, ese aviso va primero. Se mantienen los motivos al
+  volver, cancelar o reabrir, las decisiones de garantía y los repuestos.
+  Cada bici tiene su propio menú. En una venta manda la factura y en un
+  eliminado queda el motivo.
+- **Sigue** muestra el destino del primer paso de `JobNextPlan`. Con
+  `job_move_mode` activo, Hoy, el cierre y el asistente conservan «que el cliente
+  apruebe» cuando ya vio el presupuesto vigente, aunque Sigue permita pasar
+  al taller. Una espera sin repuesto individual conserva «Llegó». Rechazar la
+  garantía o cubrirla fuera de plazo o sin fecha pide una línea de motivo
+  en el mismo recuadro. Cuando corresponde armar, enviar o reenviar un
+  presupuesto, o anotar un sí sin mover la bici, muestra la acción. El envío
+  por WhatsApp requiere confirmación. Si el plan falta, ya cambió de estado
+  o no propone un paso, se omite la derecha. Tampoco aparece en una bici de
+  la fila expandida ni en un trabajo entregado y pagado.
+- **Al pulsar** se usa `runJobNextStep`. Si falta el sí se pregunta cómo
+  aprobó. «Sin aprobación» sólo aparece en los cambios que ya lo admitían.
+  Con saldo y ambos pasos disponibles se elige entre cobrar o entregar sin
+  cobrar. Después del pago el aviso ofrece entregar si corresponde. Una
+  bici ya entregada con saldo sólo ofrece cobrar. Los cambios de estado
+  tienen «Deshacer» abajo. El segundo clic en Sigue antes de 450 ms se
+  descarta incluso si la fila cambió de lugar.
+- **Estado ▾ → Pasos del trabajo** conserva las tres fases, las marcas y
+  fechas, las horas de taller abierto del tramo, las versiones, los montos
+  y las acciones de cada fase. Ahí se puede diagnosticar, armar, enviar,
+  reenviar o ajustar, aprobar por canal, deshacer el sí, rechazar, pedir o
+  notificar cambios, contactar, empezar, pausar, retomar, gestionar
+  repuestos, terminar, volver, cobrar, entregar o registrar un retiro sin
+  servicio. Sin plan vigente sólo se muestra el resumen que permite el
+  estado. Los hitos completos siguen en «Tiempos del trabajo».
+
+En la tabla la pieza mide 262 × 48, con 214 para Estado y 48 para Sigue.
+El ícono y la flecha quedan a la vista. El paso se desliza sobre el estado
+al apuntar a Sigue o darle foco. Pasar por la fila no abre el detalle.
+En teléfono el control ocupa el ancho disponible y reserva 56 × 54 para
+Sigue. El primer toque muestra el paso, el segundo lo ejecuta. Tocar fuera
+o dejar pasar seis segundos lo cierra. El lector de pantalla lo activa en
+un paso. Estado conserva el orden guardado y la ordenación de la tabla.
+Si se guardó sólo Etapa se aprovecha ese lugar.
 
 ## 4. Bloque 2: el presupuesto
 

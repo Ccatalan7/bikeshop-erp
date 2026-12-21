@@ -33,6 +33,17 @@ void main() {
     expect(JobTotalSummary.of(phase: JobPhase.reception, amount: 0), isNull);
   });
 
+  test('una garantía sin evaluar todavía no es por cobrar', () {
+    String? pending({bool cancelled = false}) => JobTotalSummary.of(
+          phase: JobPhase.reception,
+          amount: 16000,
+          pendingWarranty: true,
+          cancelled: cancelled,
+        )?.caption;
+    expect(pending(), 'Sin evaluar');
+    expect(pending(cancelled: true), isNull);
+  });
+
   test('nadie lo aprobó: es un presupuesto, en cualquier fase', () {
     for (final phase in JobPhase.values) {
       expect(caption(phase: phase, quotation: true), 'Presupuesto');
