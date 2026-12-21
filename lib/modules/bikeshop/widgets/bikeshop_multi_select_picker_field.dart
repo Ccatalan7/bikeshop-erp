@@ -78,12 +78,16 @@ class BikeshopMultiSelectPickerField extends StatelessWidget {
   final String dialogTitle;
   final String placeholder;
 
+  /// Una respuesta como «Sin síntomas» sustituye cualquier otra y viceversa.
+  final String? exclusiveValue;
+
   const BikeshopMultiSelectPickerField({
     super.key,
     required this.options,
     required this.selectedValues,
     required this.onChanged,
     required this.dialogTitle,
+    this.exclusiveValue,
     this.placeholder = 'Selecciona una o más opciones',
   });
 
@@ -102,6 +106,7 @@ class BikeshopMultiSelectPickerField extends StatelessWidget {
                 title: dialogTitle,
                 options: options,
                 selectedValues: selectedValues,
+                exclusiveValue: exclusiveValue,
               );
               if (updatedValues == null) {
                 return;
@@ -162,6 +167,7 @@ Future<List<String>?> showBikeshopMultiSelectPicker({
   required String title,
   required List<ServiceQuestionOption> options,
   required List<String> selectedValues,
+  String? exclusiveValue,
 }) async {
   if (options.isEmpty) {
     return null;
@@ -191,6 +197,11 @@ Future<List<String>?> showBikeshopMultiSelectPicker({
                       onChanged: (checked) {
                         setModalState(() {
                           if (checked == true) {
+                            if (opt.value == exclusiveValue) {
+                              workingSelection.clear();
+                            } else {
+                              workingSelection.remove(exclusiveValue);
+                            }
                             workingSelection.add(opt.value);
                           } else {
                             workingSelection.remove(opt.value);

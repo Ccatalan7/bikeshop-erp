@@ -157,6 +157,15 @@ void main() {
     });
     expect(result.replayed, isTrue);
     expect(result.tasksCreated, 2);
+    expect(result.quickReviewSynced, isFalse);
+    expect(
+      JobLineSaveResult.fromJson(const {
+        'operation_id': 'op-2',
+        'replayed': true,
+        'quick_review_synced': true,
+      }).quickReviewSynced,
+      isTrue,
+    );
     expect(result.lines!.first.clientKey, '1727530000000');
     expect(result.lines!.first.id, 'linea-nueva');
     expect(
@@ -303,6 +312,24 @@ void main() {
         'diagnosis': 'Cable cortado',
         'expected': {'diagnosis': 'Llega sin luz'},
       });
+    });
+
+    test('sólo deshacer la última respuesta explícitamente vacía la hoja', () {
+      const sheet = {
+        'front_brake': {
+          'symptom_keys': ['none']
+        }
+      };
+      JobBikeToSave? save({required bool edited}) => JobBikeToSave.changed(
+            clientKey: 'bici-7',
+            jobBike: jobBike(id: 'jb-7', diagnosis: 'Llega sin luz'),
+            diagnosisSheetEdited: edited,
+            seen: {...seen, 'diagnosis_sheet_data': sheet},
+          );
+      expect(save(edited: false), isNull);
+      final patch = save(edited: true)!.toJson();
+      expect(patch['diagnosis_sheet_data'], const {});
+      expect(patch['expected']['diagnosis_sheet_data'], sheet);
     });
 
     test('la que el formulario quitó sale con lo que se vio de ella', () {

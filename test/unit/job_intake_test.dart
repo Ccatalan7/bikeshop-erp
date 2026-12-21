@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/job_intake.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_intake_service.dart';
 
 JobSubject _subject(String id, String name,
         {String category = 'Ruedas', int sortOrder = 0}) =>
@@ -15,6 +16,23 @@ JobSubject _subject(String id, String name,
     );
 
 void main() {
+  test('Recibir y revisión rápida se encienden por separado', () {
+    expect(JobIntakeService.settingsFromRows([]).quickReview, isFalse);
+    for (final value in [null, 'off', 'shadow', ' ON ', 'on']) {
+      final settings = JobIntakeService.settingsFromRows([
+        {'key': 'job_intake_mode', 'value': 'on'},
+        {'key': 'quick_review', 'value': value},
+      ]);
+      expect(settings.intake, JobIntakeMode.on);
+      expect(settings.quickReview, value == 'on');
+    }
+    final onlyReview = JobIntakeService.settingsFromRows([
+      {'key': 'quick_review', 'value': 'on'},
+    ]);
+    expect(onlyReview.intake, JobIntakeMode.off);
+    expect(onlyReview.quickReview, isTrue);
+  });
+
   group('JobIntakeMode', () {
     test('sólo «on» abre Recibir; sin fila o con otro valor, el formulario',
         () {

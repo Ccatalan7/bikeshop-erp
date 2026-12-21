@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "id": "workshop-quick-review",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "b94915b8802cb84646c56c89c56a607bb49defa21d2609e60f2dbb5f71d27bad"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_service.dart",
+      "sha256": "6872891331dbad24685ca4f5763e9e64ffec904e706fa13ef8dc64902161e49a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "c70a89e073c19bc66e0a05770d1cd0c549a0b6b792c263342ad3f552a1d0b827"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_reviews.dart",
+      "sha256": "16215144168e2545fa146f9cb732c4491083dcd9d94618ba8035de3c59f816b5"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
+      "sha256": "19a119f5b2e12be87e2265b94267e3b990ffdd1ab9b4c600b78857e1946a1dc6"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/brake_canonical_data.dart",
+      "sha256": "e3ab07e686d6f6731450fb855679b798eef0fd2a05d77cdef3d3733aeecd96dc"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/drivetrain_canonical_data.dart",
+      "sha256": "46f6deefb3880714f38739b6ba1e90ecdaec450d35f647dea0608e3d6c542a2f"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "98917dfb8f136f46569b6e3fd4fa79d0852c1dc1d958d0ef5e7ef90846731bc6"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/quick_review_sheet.dart",
+      "sha256": "dc3b1a38bdeaaae581432105bb5e86e951a6375d30604035f012272f23ecc0ad"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "1226f26d7975480c8572b1b16ef30a8c6addef1674c42227becc5c5720fa9221"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/quick_review_page.dart",
+      "sha256": "0d3c1a14b7a90f71fb21d7918f71e4e6eca7d457b0dec4ffeceae2ce38197780"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "b51652d07117f6080bc279785594a4ef68d5ff70b82d1fe53bb87f4ffd08ca0d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_intake_service.dart",
+      "sha256": "1a36bb418797b79852f7298afe6a22b7ce1c6c636d07e39d4f393342c3e0ec4f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_line_save.dart",
+      "sha256": "a5dafe487bb72a28844465ac73af350bfd43d1ee425a368a880ef5b531462db1"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_controller.dart",
+      "sha256": "8fd10ae6f4f8c22762e2fcfe852a5f3e38bc4316d15e0096d9f3cd5c8d1659c0"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_service.dart",
+      "sha256": "1abb5492814ffbb928439583d203f5c59c2ac5fc0e9617a19f49463920726115"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bikeshop_multi_select_picker_field.dart",
+      "sha256": "9df31ce3533072044128b8fa7e338f7645a79ee9711ccdea6fe0d4cc155214fc"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_intake_quick_review.dart",
+      "sha256": "339de97d6ae7a9f12c1d877bcd27b2b22195c88869f0aabfa406d93436b4a5e9"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_bike.dart",
+      "sha256": "e92f055dfa3bd6f6f39396d7367fb2bffc599d31eed418820b1faa755f177bf9"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_parts.dart",
+      "sha256": "0a8fd0f25f3de1653885afae6983466449cc0b859eaec07294e61a3107a00590"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_proposal.dart",
+      "sha256": "7e1d1d90de337a0a5bc4c12d4643baa13e89149c74cb789272775074d7484f7b"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "7d428620c22c5f14f552fb5a1c2fe89bc45a913d18832924128ff51b6eeed845"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "fa02223ac54cfa9283847f7e03f918c68415f30fe6b8cdea1bd124ee33771752"
+    },
+    {
+      "path": "supabase/migrations/20261221082000_quick_review_interventions.sql",
+      "sha256": "b4d2133dda672780d1d44540ea86e4263d4156392223f82622966adf762a4f13"
+    },
+    {
+      "path": "supabase/migrations/20261221083000_quick_review_tasks.sql",
+      "sha256": "8699c9aa91ebaa66a371781170c65fe1d7ae5efd81d989f95e6c5fe7903781f1"
+    },
+    {
+      "path": "supabase/migrations/20261221084000_quick_review_quote.sql",
+      "sha256": "b5660d8a1ca917575765e7289be3ffab66240c92dedb73b41134c9ea9ee89805"
+    }
+  ]
+}

@@ -17,6 +17,7 @@ import '../../../shared/models/product.dart';
 import '../../../shared/models/product_compatibility.dart';
 import '../../../shared/models/tax_treatment.dart';
 import '../../../shared/services/database_service.dart';
+import '../../../shared/services/return_navigation.dart';
 import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/utils/responsive_viewport.dart';
 import '../../../shared/utils/shop_time.dart';
@@ -96,7 +97,10 @@ import '../services/job_next_step_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../models/job_intake.dart';
 import '../services/job_intake_service.dart';
+import '../services/quick_review_service.dart';
 import '../widgets/job_intake_parts.dart';
+import '../widgets/job_intake_quick_review.dart';
+import 'quick_review_page.dart';
 import '../../crm/services/client_data_draft.dart';
 import '../models/job_next_step.dart';
 import '../models/job_phase.dart';
@@ -132,6 +136,7 @@ class _BikeTabData {
   String? diagnosisSheetKey;
   MechanicJobDiagnosisSheet diagnosisSheet;
   DateTime? diagnosisSheetUpdatedAt;
+  bool diagnosisSheetEdited = false;
 
   // Per-bike text controllers
   final TextEditingController clientRequestController = TextEditingController();
@@ -743,6 +748,8 @@ const Map<String, String> _kSuspensionConditionOptions = {
 
 final List<ServiceQuestionOption> _kBrakeSymptomOptions =
     serviceQuestionOptionsFromMap(kBrakeSymptomLabels);
+final _brakeReviewOptions =
+    serviceQuestionOptionsFromMap(kBrakeDiagnosisSymptomLabels);
 
 typedef _BrakeDiagnosisSheetUpdater = void Function(
   BrakeDiagnosisSheet Function(BrakeDiagnosisSheet current) transform, {
@@ -1969,6 +1976,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
   /// deja, qué pide y su presupuesto— en vez del formulario completo. El
   /// guardado es el mismo ([_saveJob]).
   JobIntakeMode _intakeMode = JobIntakeService.shared.mode;
+  bool get _quickReview => JobIntakeService.shared.quickReviewEnabled;
   JobIntakeApproval _intakeApproval = JobIntakeApproval.toSend;
   Map<String, int> _intakeSubjectUsage = const {};
   bool _intakeAddingPhone = false;
@@ -1981,6 +1989,11 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
       widget.jobId == null && _intakeMode == JobIntakeMode.on;
 
   JobIntakeLeaves get _intakeLeaves => JobIntakeLeaves.fromJobType(_jobType);
+
+  bool get _quickReviewIntake =>
+      _showsIntakeLayout &&
+      _quickReview &&
+      _intakeLeaves == JobIntakeLeaves.bike;
 
   DateTime? _quotationValidUntil = DateTime.now().add(const Duration(days: 30));
 
@@ -2474,6 +2487,8 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
       // product, status and subject catalogs are selector data; loading them
       // here made every open wait for thousands of unrelated rows.
       if (widget.jobId != null) {
+        // Un enlace directo puede abrir la hoja sin pasar por la tabla.
+        unawaited(JobIntakeService.shared.load());
         await _loadExistingJob();
         _completeSuccessfulInitialLoad(loadGeneration);
         return;
@@ -4757,17 +4772,13 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
   Future<void> _leaveRoutedForm({Object? result}) async {
     if (!mounted) return;
     _leavingDeliberately = true;
-    if (!context.canPop()) {
-      context.go('/taller/pegas');
-      return;
-    }
-
     setState(() {
       _allowRoutePop = true;
     });
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    context.pop(result);
+    ReturnNavigation.close(context,
+        fallbackRoute: '/taller/pegas', result: result);
   }
 
   String _buildInlineDraftFingerprint() {
@@ -5357,6 +5368,14 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
         throw Exception('La primera bicicleta no tiene ID');
       }
 
+      // «Recibir» tiene un solo campo Pide. Al elegir la primera bici se
+      // copió el texto de ese momento. Una corrección posterior (incluso
+      // borrarlo todo) tiene que llegar a la cabecera y a cada bici.
+      if (_quickReviewIntake) {
+        for (final tab in _bikeTabs.where((t) => !t.isGeneralTab)) {
+          tab.clientRequestController.text = _clientRequestController.text;
+        }
+      }
       final mirror = _headerMirror(protect: protectPaymentCommercialSnapshot);
 
       // Create MechanicJob object (job-level data)
@@ -5700,7 +5719,8 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
           continue;
         }
         final shouldPreserveExistingDiagnosisSheet =
-            !normalizedTabDiagnosisSheet.hasMeaningfulData &&
+            !tab.diagnosisSheetEdited &&
+                !normalizedTabDiagnosisSheet.hasMeaningfulData &&
                 existingJobBike?.diagnosisSheet.hasMeaningfulData == true;
         final normalizedDiagnosisSheet = shouldPreserveExistingDiagnosisSheet
             ? existingJobBike!.diagnosisSheet
@@ -5789,6 +5809,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
           final changed = JobBikeToSave.changed(
             clientKey: jobBikeKey,
             jobBike: jobBike,
+            diagnosisSheetEdited: tab.diagnosisSheetEdited,
             seen: _jobBikeBaseline[existingJobBikeId] ??
                 existingJobBike.persisted ??
                 const {},
@@ -6225,6 +6246,19 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
               duration: const Duration(seconds: 8),
             ),
           );
+        }
+        // El alta ya tiene recibo y el guardado sigue bloqueado. La misma
+        // lectura de Hoy decide si queda una revisión, también tras un sí
+        // en el mesón. Saltar no escribe nada.
+        if (_quickReviewIntake) {
+          await offerIntakeQuickReview(
+            context,
+            jobId: jobId,
+            pendingForJob: QuickReviewService.shared.pendingForJob,
+            open: (context, jobBikeId) =>
+                openQuickReview(context, jobBikeId, fromIntake: true),
+          );
+          if (!mounted) return;
         }
         if (widget.isEmbedded) {
           if (widget.onSaved != null) widget.onSaved!();
@@ -9189,6 +9223,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
     void apply() {
       currentTab.diagnosisSheet = transform(currentTab.diagnosisSheet);
+      if (_quickReview) currentTab.diagnosisSheetEdited = true;
       currentTab.diagnosisSheetKey = currentTab.diagnosisSheet.templateKey;
       currentTab.diagnosisSheetUpdatedAt = DateTime.now().toUtc();
     }
@@ -10441,6 +10476,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       _adoptCreatedJob(created);
     }
     var wrote = false;
+    var reloadLines = !pending.fromThisForm;
     for (final operationKey in pending.operationKeys) {
       final JobLineSaveResult? result;
       try {
@@ -10465,10 +10501,13 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       }
       if (result == null) continue;
       wrote = true;
-      if (pending.fromThisForm) _adoptLineSave(result, pending);
+      // Las líneas que agregó la revisión no estaban en el formulario
+      // pendiente. Adoptar sólo sus ids las borraría al volver a guardar.
+      reloadLines = reloadLines || result.quickReviewSynced;
+      if (!reloadLines) _adoptLineSave(result, pending);
     }
     _pendingLineSave = null;
-    if (wrote && !pending.fromThisForm) {
+    if (wrote && reloadLines) {
       await _loadExistingJob();
       throw const _JobSaveStopped(
         'Llegó el guardado de las líneas que había quedado pendiente en este '
@@ -10919,12 +10958,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     ServiceProfileQuestion? question,
     DrivetrainDiagnosisSheet sheet,
   ) {
-    final wearPercent = sheet.chainWearPercent;
-    if (question == null || wearPercent == null) {
-      return null;
-    }
-
-    final bucket = _drivetrainChainWearBucketFromMeasurement(wearPercent);
+    if (question == null) return null;
+    final bucket = sheet.chainWearBelow50
+        ? 'ok'
+        : _drivetrainChainWearBucketFromMeasurement(sheet.chainWearPercent);
     return bucket == null
         ? null
         : _firstMatchingWizardOption(question, [bucket]);
@@ -10963,6 +11000,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   double? _chainWearPercentFromWizardAnswer(
     dynamic rawValue, {
     double? currentValue,
+    required bool preserveObservation,
   }) {
     final normalizedValue = rawValue?.toString();
     if (currentValue != null &&
@@ -10973,7 +11011,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
     switch (normalizedValue) {
       case 'ok':
-        return 10;
+        // Un OK del servicio no acredita una medición ni el intervalo de la
+        // revisión. Conservar lo anotado. El asistente antiguo usaba 10.
+        return preserveObservation ? null : 10;
       case 'worn':
         return 60;
       case 'replace':
@@ -11422,7 +11462,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     return _maxSystemStatus([
       _brakeComponentStatus(sheet, 'brake_pad'),
       _brakeComponentStatus(sheet, 'rotor'),
-      if (sheet.symptomKeys.isNotEmpty) BikeSystemOverallStatus.attention,
+      if (sheet.symptomKeys.isNotEmpty && !sheet.noSymptoms)
+        BikeSystemOverallStatus.attention,
     ]);
   }
 
@@ -12747,6 +12788,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final chainWearPercent = _chainWearPercentFromWizardAnswer(
       normalizedAnswers['chain_wear'],
       currentValue: currentDrivetrainSheet.chainWearPercent,
+      preserveObservation:
+          _quickReview || currentDrivetrainSheet.chainWearBelow50,
     );
     final cableCondition = _normalizedDrivetrainCableCondition(
         normalizedAnswers['cable_condition']);
@@ -13264,7 +13307,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       if (chainWear != null) {
         sentences.add(chainWear);
       }
+    } else if (sheet.chainWearBelow50) {
+      sentences.add('El desgaste de la cadena es menor a 0,50.');
     }
+    if (sheet.shiftsSmoothly) sentences.add('Los cambios pasan bien.');
 
     final chainLube = _describeChainLubricationSentence(
       sheet.chainLubricationStatus,
@@ -13352,7 +13398,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         break;
     }
 
-    if (sheet.symptomKeys.isNotEmpty) {
+    if (sheet.noSymptoms) {
+      sentences.add('El $brakeLabel no presenta síntomas.');
+    } else if (sheet.symptomKeys.isNotEmpty) {
       final symptomLabels = canonicalizeBrakeSymptomKeys(sheet.symptomKeys)
           .map((value) => kBrakeSymptomLabels[value] ?? value)
           .toList(growable: false);
@@ -14426,7 +14474,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       );
     }
 
-    return _buildDiagnosisWorkspace(theme, currentTab, diagnosisCtrl);
+    return ListenableBuilder(
+      listenable: JobIntakeService.shared,
+      builder: (context, _) =>
+          _buildDiagnosisWorkspace(theme, currentTab, diagnosisCtrl),
+    );
   }
 
   Widget _buildWarrantyDiagnosisPrerequisite(
@@ -16184,6 +16236,19 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_quickReview) ...[
+              FilterChip(
+                label: const Text(kShiftingOkLabel),
+                selected: drivetrainSheet.shiftsSmoothly,
+                onSelected: (selected) => _updateCurrentDiagnosisSheet(
+                  (current) => current.copyWith(
+                    drivetrain:
+                        current.drivetrain.copyWith(shiftsSmoothly: selected),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             _buildDiagnosisSelectField(
               keySuffix:
                   'diag_cable_condition_${currentTab.tabId}_${drivetrainSheet.cableCondition ?? 'empty'}',
@@ -16868,6 +16933,18 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     _BikeTabData currentTab,
     DrivetrainDiagnosisSheet drivetrainSheet,
   ) {
+    Widget below50() => FilterChip(
+          label: const Text(kChainWearBelow50Label),
+          selected: drivetrainSheet.chainWearBelow50,
+          onSelected: (selected) => _updateCurrentDiagnosisSheet(
+            (current) => current.copyWith(
+              drivetrain:
+                  current.drivetrain.copyWith(chainWearBelow50: selected),
+            ),
+          ),
+        );
+    // Un intervalo no tiene una posición en el deslizador.
+    if (_quickReview && drivetrainSheet.chainWearBelow50) return below50();
     final gaugeValue = _chainWearGaugeValue(drivetrainSheet.chainWearPercent);
 
     return Column(
@@ -16916,6 +16993,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             ],
           ],
         ),
+        if (_quickReview) below50(),
         const SizedBox(height: 8),
         Text(
           'Usa la medición tipo checker 0.0 a 1.0. El sistema la conserva internamente como porcentaje para compatibilidad con el modelo actual.',
@@ -17814,12 +17892,12 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
           const SizedBox(height: 12),
           BikeshopMultiSelectPickerField(
-            options: _kBrakeSymptomOptions,
+            options: _quickReview ? _brakeReviewOptions : _kBrakeSymptomOptions,
+            exclusiveValue: kBrakeNoSymptoms,
             selectedValues: brakeSheet.symptomKeys,
             dialogTitle: 'Sintomas freno $title',
             onChanged: (nextSymptoms) {
-              final orderedSymptoms =
-                  canonicalizeBrakeSymptomKeys(nextSymptoms);
+              final orderedSymptoms = brakeDiagnosisSymptoms(nextSymptoms);
               update(
                 (current) => current.copyWith(
                   symptomKeys: orderedSymptoms,

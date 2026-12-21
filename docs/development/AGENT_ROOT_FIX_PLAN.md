@@ -2367,6 +2367,12 @@ fila. **Queda la otra mitad:** las ayudantes `language sql` con `SET` dentro de 
 `where` o un índice, `is_tenant_active` por fila, y medir las lecturas grandes que
 siguen arriba en `pg_stat_statements`.
 
+**Revisión rápida (2026-12-21, local).** El control de despliegue detectó
+que `edit_review_services` repetía la pregunta por fila. En lectura y
+escritura, la política conserva el taller actual y consulta una vez
+`rls_settings_tenant_ids()`. La prueba de permisos de
+`quick_review_quote.sql` y los seis controles de despliegue pasan.
+
 **R-124 · El catálogo de servicios tiene gemelos, y los más cobrados no tienen
 perfil (2026-12-18).** Más de un tercio de los servicios nunca se cobró. Varios
 trabajos tienen dos fichas y sólo una se usa: «Mantención de maza» se cobra

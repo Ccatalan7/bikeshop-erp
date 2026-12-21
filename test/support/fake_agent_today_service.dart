@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_service.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
 import 'package:vinabike_erp/modules/purchases/models/stock_need.dart';
 
 import 'fake_shop_manual_service.dart';
@@ -29,6 +30,19 @@ class FakeAgentTodayService implements AgentTodayService {
   Object? loadError;
   Object? markError;
   Completer<void>? holdLoad;
+  List<QuickReviewTask> reviews = [];
+  int reviewLoads = 0;
+  Object? reviewError;
+  Completer<void>? holdReviews;
+
+  @override
+  Future<List<QuickReviewTask>> quickReviews() async {
+    reviewLoads++;
+    final tasks = reviews;
+    await holdReviews?.future;
+    if (reviewError case final error?) throw error;
+    return tasks;
+  }
 
   /// Miércoles 16 de diciembre de 2026, 10:32 en Chile.
   static final now = DateTime.utc(2026, 12, 16, 13, 32);

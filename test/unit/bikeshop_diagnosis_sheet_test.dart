@@ -1,7 +1,87 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/bikeshop/config/brake_canonical_data.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 
 void main() {
+  test('los tres resultados positivos sobreviven al guardado por bici', () {
+    const sheet = MechanicJobDiagnosisSheet(
+      frontBrake: BrakeDiagnosisSheet(symptomKeys: ['none']),
+      drivetrain: DrivetrainDiagnosisSheet(
+        chainWearBelow50: true,
+        shiftsSmoothly: true,
+      ),
+    );
+    final row = MechanicJobBike(
+      tenantId: 't',
+      jobId: 'j',
+      bikeId: 'b',
+      diagnosisSheet: sheet,
+    ).toJson(forUpdate: true);
+    final data = row['diagnosis_sheet_data'] as Map<String, dynamic>;
+    expect(data['front_brake']['symptom_keys'], ['none']);
+    expect(data['rear_brake']['symptom_keys'], isEmpty);
+    expect(data['drivetrain']['chain_wear_band'], 'below_50');
+    expect(data['drivetrain']['chain_wear_percent'], isNull);
+    expect(data['drivetrain']['shifting_condition'], 'ok');
+    expect(data['drivetrain']['rear_derailleur_condition'], isNull);
+    expect(data['drivetrain']['cable_condition'], isNull);
+    final read = MechanicJobBike.fromJson(row).diagnosisSheet;
+    expect(read.frontBrake.noSymptoms, isTrue);
+    expect(read.frontBrake.hasMeaningfulData, isTrue);
+    expect(read.rearBrake.hasMeaningfulData, isFalse);
+    expect(read.drivetrain.copyWith(notes: 'medida').chainWearBelow50, isTrue);
+    expect(read.drivetrain.shiftsSmoothly, isTrue);
+    expect(read.toJson(), data);
+  });
+
+  test('un intervalo y una medición se sustituyen sin inventar cifras', () {
+    final old = DrivetrainDiagnosisSheet.fromJson(const {
+      'chain_wear_percent': 0.75,
+      'cable_condition': 'ok',
+    });
+    expect(old.chainWearPercent, 75);
+    expect(old.toJson().containsKey('chain_wear_band'), isFalse);
+    expect(old.toJson().containsKey('shifting_condition'), isFalse);
+    final band = old.copyWith(chainWearBelow50: true);
+    expect(band.chainWearPercent, isNull);
+    expect(band.copyWith(chainWearPercent: 50).chainWearBelow50, isFalse);
+    expect(band.copyWith(chainWearBelow50: false).chainWearPercent, isNull);
+    expect(
+        const DrivetrainDiagnosisSheet(chainWearBelow50: true)
+            .hasMeaningfulData,
+        isTrue);
+  });
+
+  test('Pasan bien se quita al marcar una falla y al deshacer', () {
+    const ok = DrivetrainDiagnosisSheet(shiftsSmoothly: true);
+    expect(ok.hasMeaningfulData, isTrue);
+    expect(ok.copyWith(shiftsSmoothly: false).hasMeaningfulData, isFalse);
+    final fault = ok.copyWith(rearDerailleurCondition: 'attention');
+    expect(fault.shiftsSmoothly, isFalse);
+    expect(
+        DrivetrainDiagnosisSheet.fromJson({
+          ...ok.toJson(),
+          'rear_derailleur_condition': 'attention',
+        }).shiftsSmoothly,
+        isFalse);
+    expect(
+        fault.copyWith(shiftsSmoothly: true).rearDerailleurCondition, isNull);
+    for (final condition in ['frayed', 'high_friction']) {
+      final cable = ok.copyWith(cableCondition: condition);
+      expect(cable.shiftsSmoothly, isFalse);
+      expect(cable.copyWith(shiftsSmoothly: true).cableCondition, isNull);
+    }
+  });
+
+  test('Sin síntomas es exclusivo y no es un síntoma del servicio', () {
+    expect(brakeDiagnosisSymptoms(['none']), ['none']);
+    expect(brakeDiagnosisSymptoms(['none', 'roza', 'suena']),
+        ['noise', 'rubbing']);
+    expect(brakeDiagnosisSymptoms([]), isEmpty);
+    expect(canonicalizeBrakeWizardAnswerValue('symptom', ['none']), isNull);
+    expect(kBrakeSymptomLabels.containsKey('none'), isFalse);
+  });
+
   test(
       'job bike update payload does not clear structured diagnosis on narrative-only update',
       () {

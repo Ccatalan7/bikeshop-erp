@@ -4,8 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../models/job_intake.dart';
 
-/// Lo que «Recibir» lee de la base (flujo del trabajo, bloque 3): el
-/// interruptor del taller y qué componentes se reciben más. Uno para toda la
+/// Lo que «Recibir» lee de la base (flujo del trabajo, bloque 3): los
+/// interruptores del taller y qué componentes se reciben más. Uno para toda la
 /// app: la tabla y el formulario abren el alta igual.
 ///
 /// Si el interruptor no se puede leer, el alta abre con el formulario de
@@ -17,15 +17,37 @@ class JobIntakeService extends ChangeNotifier {
 
   JobIntakeMode _mode = JobIntakeMode.off;
   bool _loaded = false;
+  String? _loadedTenantId;
+  bool _quickReview = false;
   Future<JobIntakeMode>? _loading;
 
   JobIntakeMode get mode => _mode;
   bool get enabled => _mode == JobIntakeMode.on;
   bool get loaded => _loaded;
 
-  /// Lee el interruptor una vez por sesión; [force] lo vuelve a leer.
+  bool get quickReviewEnabled =>
+      _quickReview && _loadedTenantId == TenantService().currentTenantId;
+
+  static const quickReviewSettingKey = 'quick_review';
+
+  static ({JobIntakeMode intake, bool quickReview}) settingsFromRows(
+    Iterable<Map<String, dynamic>> rows,
+  ) {
+    final settings = {for (final row in rows) row['key']: row['value']};
+    return (
+      intake: JobIntakeMode.fromCode(settings[JobIntakeMode.settingKey]),
+      quickReview: settings[quickReviewSettingKey] == 'on',
+    );
+  }
+
+  /// Una sola lectura por taller para ambas opciones. [force] las refresca.
   Future<JobIntakeMode> load({bool force = false}) {
-    if (_loaded && !force) return Future.value(_mode);
+    if (_loaded &&
+        !force &&
+        (_loadedTenantId == null ||
+            _loadedTenantId == TenantService().currentTenantId)) {
+      return Future.value(_mode);
+    }
     return _loading ??= _read().whenComplete(() => _loading = null);
   }
 
@@ -33,19 +55,27 @@ class JobIntakeService extends ChangeNotifier {
     try {
       final tenantId = await TenantService().getTenantId();
       if (tenantId == null) return _mode;
-      final row = await Supabase.instance.client
+      final rows = await Supabase.instance.client
           .from('company_settings')
-          .select('value')
+          .select('key,value')
           .eq('tenant_id', tenantId)
-          .eq('key', JobIntakeMode.settingKey)
-          .maybeSingle();
-      final next = JobIntakeMode.fromCode(row?['value']);
+          .inFilter(
+              'key', const [JobIntakeMode.settingKey, quickReviewSettingKey]);
+      if (tenantId != TenantService().currentTenantId) return JobIntakeMode.off;
+      final settings = settingsFromRows(rows);
+      final changed = settings.intake != _mode ||
+          settings.quickReview != _quickReview ||
+          tenantId != _loadedTenantId;
       _loaded = true;
-      if (next != _mode) {
-        _mode = next;
+      _loadedTenantId = tenantId;
+      _quickReview = settings.quickReview;
+      _mode = settings.intake;
+      if (changed) notifyListeners();
+    } catch (error) {
+      if (_quickReview) {
+        _quickReview = false;
         notifyListeners();
       }
-    } catch (error) {
       debugPrint('job intake mode read failed: $error');
     }
     return _mode;

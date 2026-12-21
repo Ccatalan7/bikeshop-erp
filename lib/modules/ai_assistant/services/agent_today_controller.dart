@@ -9,6 +9,7 @@ import '../../accounting/bank_reconciliation/services/bank_review_client.dart';
 import '../../accounting/services/cash_count_service.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/services/job_next_step_service.dart';
+import '../../bikeshop/services/quick_review_service.dart';
 import '../../bikeshop/services/shop_manual_service.dart';
 import '../../inventory/services/stock_count_service.dart';
 import '../../purchases/models/stock_need.dart' show StockSeen;
@@ -51,6 +52,7 @@ class AgentTodayController extends ChangeNotifier {
   final Stream<void> Function(ErpAuthorityScopeKey)? changes;
   final _local = Listenable.merge([
     JobNextStepService.shared,
+    QuickReviewService.changes,
     CashCountService.changes,
     StockCountService.changes,
     SupplierBoxService.changes,
@@ -65,6 +67,10 @@ class AgentTodayController extends ChangeNotifier {
   static const _localDelay = Duration(milliseconds: 900);
 
   AgentToday? _today;
+  List<QuickReviewTask> _reviews = const [];
+  bool _reviewsFailed = false;
+  bool _readingReviews = false;
+  bool _reviewsPending = false;
   ErpAuthorityScopeKey? _owner;
   Object? _loadError;
   final Set<String> _busy = {};
@@ -98,6 +104,10 @@ class AgentTodayController extends ChangeNotifier {
     if (scope?.call() != _owner) return null;
     return _today;
   }
+
+  List<QuickReviewTask> get reviews =>
+      scope?.call() == _owner ? _reviews : const [];
+  bool get reviewsFailed => scope?.call() == _owner && _reviewsFailed;
 
   /// Por qué no hay nada que mostrar, cuando la primera lectura falla.
   Object? get loadError => today == null ? _loadError : null;
@@ -137,10 +147,20 @@ class AgentTodayController extends ChangeNotifier {
   void attach() {
     _viewers++;
     _open(_listAge);
+    // Si el número recién se leyó, abrir la lista puede no releer Hoy.
+    if (_viewers == 1) {
+      scheduleMicrotask(() {
+        if (_active && !_readingReviews) unawaited(refreshReviews());
+      });
+    }
   }
 
   void detach() {
     _viewers--;
+    if (_viewers == 0) {
+      _reviews = const [];
+      _reviewsFailed = false;
+    }
     _schedule();
   }
 
@@ -198,6 +218,8 @@ class AgentTodayController extends ChangeNotifier {
       _generation++;
       _owner = current;
       _today = null;
+      _reviews = const [];
+      _reviewsFailed = false;
       _loadError = null;
       _welcomeName = null;
       _timer?.cancel();
@@ -331,6 +353,7 @@ class AgentTodayController extends ChangeNotifier {
     if (_loading != null) return _loading!;
     _timer?.cancel();
     final generation = _generation;
+    unawaited(refreshReviews(afterChange: true));
     return _loading = _read().whenComplete(() {
       _loading = null;
       if (_disposed) return;
@@ -342,6 +365,47 @@ class AgentTodayController extends ChangeNotifier {
         _schedule();
       }
     });
+  }
+
+  // Una lectura independiente, sin otro reloj. No demora las urgencias, ni
+  // se pide con el ícono solo. Un cambio durante la lectura deja un turno.
+  Future<void> refreshReviews({bool afterChange = false}) async {
+    if (_disposed ||
+        _viewers == 0 ||
+        (scope != null && _owner == null) ||
+        scope?.call() != _owner) {
+      return;
+    }
+    if (_readingReviews) {
+      if (afterChange) _reviewsPending = true;
+      return;
+    }
+    _readingReviews = true;
+    try {
+      do {
+        _reviewsPending = false;
+        final generation = _generation;
+        bool current() =>
+            !_disposed &&
+            _viewers > 0 &&
+            generation == _generation &&
+            scope?.call() == _owner;
+        try {
+          final rows = await _service.quickReviews();
+          if (!current() || _reviewsPending) continue;
+          if (rows.isEmpty && _reviews.isEmpty && !_reviewsFailed) return;
+          _reviews = rows;
+          _reviewsFailed = false;
+        } catch (error) {
+          if (!current() || _reviewsPending) continue;
+          debugPrint('[AgentToday] quick reviews failed: $error');
+          _reviewsFailed = true;
+        }
+        notifyListeners();
+      } while (_reviewsPending && _active && _viewers > 0);
+    } finally {
+      _readingReviews = false;
+    }
   }
 
   void _planRead(AgentToday? data, DateTime from) {
@@ -429,6 +493,20 @@ class AgentTodayController extends ChangeNotifier {
         notifyListeners();
         refreshSoon(const Duration(milliseconds: 250));
       }
+    }
+  }
+
+  /// Abrir y volver sin anotar no resuelve la revisión. La hoja misma
+  /// avisa los cambios del taller por [QuickReviewService.changes].
+  Future<void> openReview(
+      String jobBikeId, Future<void> Function() open) async {
+    if (_disposed || !_busy.add(jobBikeId)) return;
+    notifyListeners();
+    try {
+      await open();
+    } finally {
+      _busy.remove(jobBikeId);
+      if (!_disposed) notifyListeners();
     }
   }
 

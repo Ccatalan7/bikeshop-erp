@@ -87,6 +87,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         LabelPrinterPage,
         LoginScreen,
         MechanicJobFormPage,
+        QuickReviewPage,
         MedicalLeavesPage,
         MonthReviewPage,
         MyProfilePage,
@@ -1892,6 +1893,18 @@ class AppRouter {
               ),
             );
           },
+        ),
+        GoRoute(
+          path: '/taller/pegas/revision/:jobBikeId',
+          onExit: guardJobFormExit,
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.QuickReviewPage(
+              jobBikeId: state.pathParameters['jobBikeId']!,
+              exitGuardScope: jobFormExitKey(state),
+            ),
+          ),
         ),
         GoRoute(
           path: '/taller/pegas/:id',

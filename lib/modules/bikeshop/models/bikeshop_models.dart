@@ -8,6 +8,7 @@ import '../config/bottom_bracket_canonical_data.dart';
 import 'job_stage.dart';
 import 'workshop_operation_metrics.dart';
 import '../config/brake_canonical_data.dart';
+import '../config/drivetrain_canonical_data.dart';
 import '../config/wheel_canonical_data.dart';
 import '../../../shared/models/tax_treatment.dart';
 
@@ -4165,6 +4166,8 @@ class MechanicJobDiagnosisSheet {
 class DrivetrainDiagnosisSheet {
   final BikeSystemOverallStatus overallStatus;
   final double? chainWearPercent;
+  final bool chainWearBelow50;
+  final bool shiftsSmoothly;
   final String? cableCondition;
   final String? chainLubricationStatus;
   final String? cassetteCondition;
@@ -4177,6 +4180,8 @@ class DrivetrainDiagnosisSheet {
   const DrivetrainDiagnosisSheet({
     this.overallStatus = BikeSystemOverallStatus.unknown,
     this.chainWearPercent,
+    bool chainWearBelow50 = false,
+    bool shiftsSmoothly = false,
     this.cableCondition,
     this.chainLubricationStatus,
     this.cassetteCondition,
@@ -4185,11 +4190,17 @@ class DrivetrainDiagnosisSheet {
     this.frontDerailleurCondition,
     this.shifterCondition,
     this.notes,
-  });
+  })  : chainWearBelow50 = chainWearBelow50 && chainWearPercent == null,
+        shiftsSmoothly = shiftsSmoothly &&
+            rearDerailleurCondition != 'attention' &&
+            cableCondition != 'high_friction' &&
+            cableCondition != 'frayed';
 
   bool get hasMeaningfulData =>
       overallStatus != BikeSystemOverallStatus.unknown ||
       chainWearPercent != null ||
+      chainWearBelow50 ||
+      shiftsSmoothly ||
       (cableCondition != null && cableCondition!.isNotEmpty) ||
       (chainLubricationStatus != null && chainLubricationStatus!.isNotEmpty) ||
       (cassetteCondition != null && cassetteCondition!.isNotEmpty) ||
@@ -4208,6 +4219,8 @@ class DrivetrainDiagnosisSheet {
       ),
       chainWearPercent:
           normalizeDiagnosisWearPercent(json['chain_wear_percent']),
+      chainWearBelow50: json['chain_wear_band'] == kChainWearBelow50,
+      shiftsSmoothly: json['shifting_condition'] == kShiftingOk,
       cableCondition: json['cable_condition']?.toString(),
       chainLubricationStatus: json['chain_lubrication_status']?.toString(),
       cassetteCondition: json['cassette_condition']?.toString(),
@@ -4223,6 +4236,8 @@ class DrivetrainDiagnosisSheet {
     return {
       'overall_status': overallStatus.dbValue,
       'chain_wear_percent': chainWearPercent,
+      if (chainWearBelow50) 'chain_wear_band': kChainWearBelow50,
+      if (shiftsSmoothly) 'shifting_condition': kShiftingOk,
       'cable_condition': cableCondition,
       'chain_lubrication_status': chainLubricationStatus,
       'cassette_condition': cassetteCondition,
@@ -4238,6 +4253,8 @@ class DrivetrainDiagnosisSheet {
     BikeSystemOverallStatus? overallStatus,
     double? chainWearPercent,
     bool clearChainWearPercent = false,
+    bool? chainWearBelow50,
+    bool? shiftsSmoothly,
     String? cableCondition,
     bool clearCableCondition = false,
     String? chainLubricationStatus,
@@ -4255,13 +4272,21 @@ class DrivetrainDiagnosisSheet {
     String? notes,
     bool clearNotes = false,
   }) {
+    // Sólo las alternativas de la revisión se reemplazan entre sí. Una
+    // observación más específica del formulario (p. ej. doblado) se conserva.
+    const cableFindings = {'high_friction', 'frayed'};
     return DrivetrainDiagnosisSheet(
       overallStatus: overallStatus ?? this.overallStatus,
-      chainWearPercent: clearChainWearPercent
+      chainWearPercent: clearChainWearPercent || chainWearBelow50 == true
           ? null
           : (chainWearPercent ?? this.chainWearPercent),
-      cableCondition:
-          clearCableCondition ? null : (cableCondition ?? this.cableCondition),
+      chainWearBelow50: chainWearBelow50 ?? this.chainWearBelow50,
+      shiftsSmoothly: shiftsSmoothly ?? this.shiftsSmoothly,
+      cableCondition: clearCableCondition ||
+              (shiftsSmoothly == true &&
+                  cableFindings.contains(this.cableCondition))
+          ? null
+          : (cableCondition ?? this.cableCondition),
       chainLubricationStatus: clearChainLubricationStatus
           ? null
           : (chainLubricationStatus ?? this.chainLubricationStatus),
@@ -4271,7 +4296,9 @@ class DrivetrainDiagnosisSheet {
       chainringCondition: clearChainringCondition
           ? null
           : (chainringCondition ?? this.chainringCondition),
-      rearDerailleurCondition: clearRearDerailleurCondition
+      rearDerailleurCondition: clearRearDerailleurCondition ||
+              (shiftsSmoothly == true &&
+                  this.rearDerailleurCondition == 'attention')
           ? null
           : (rearDerailleurCondition ?? this.rearDerailleurCondition),
       frontDerailleurCondition: clearFrontDerailleurCondition
@@ -4305,6 +4332,9 @@ class BrakeDiagnosisSheet {
     this.symptomKeys = const [],
     this.notes,
   });
+
+  bool get noSymptoms =>
+      symptomKeys.length == 1 && symptomKeys.single == kBrakeNoSymptoms;
 
   bool get hasMeaningfulData =>
       overallStatus != BikeSystemOverallStatus.unknown ||

@@ -11,6 +11,8 @@ import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../accounting/bank_reconciliation/widgets/bank_question_panel.dart';
 import '../../bikeshop/models/shop_manual.dart';
+import '../../bikeshop/pages/quick_review_page.dart' show openQuickReview;
+import '../../bikeshop/services/quick_review_service.dart' show QuickReviewTask;
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';
@@ -22,6 +24,7 @@ import 'ai_assistant_surfaces.dart';
 import 'ai_row_button.dart';
 
 part 'agent_today_bank.dart';
+part 'agent_today_reviews.dart';
 
 /// «Hoy»: lo que toca hacer en el taller, en orden y con su botón listo
 /// (dueño, 2026-12-16: «una sección activa, que no que se le tenga que estar
@@ -30,7 +33,7 @@ part 'agent_today_bank.dart';
 /// Arriba va lo que toca ahora; debajo, el resto del día por partes, cada una
 /// en su superficie. Un trabajo es una sola tarjeta con todo lo suyo. Tocar una
 /// fila la abre ahí mismo, con lo que se dijo en el chat y lo demás que se
-/// puede hacer. Las filas salen de `agent_today_v1`; los textos, de
+/// puede hacer. Las filas salen de `agent_today_v1` y `quick_review_today_v1`; los textos, de
 /// [agentTodayLine]; los botones, de [runAgentTodayAction].
 class AgentTodayView extends StatefulWidget {
   const AgentTodayView({super.key, this.clock = DateTime.now, this.bankClient});
@@ -146,6 +149,9 @@ class _AgentTodayViewState extends State<AgentTodayView>
 
     final sections = <Widget>[];
     for (final group in AgentTodayGroup.values) {
+      if (group == AgentTodayGroup.pickup) {
+        sections.addAll(_reviewGroup(context, controller, handlers));
+      }
       if (group == AgentTodayGroup.bank) {
         if (bank.isNotEmpty) {
           sections.add(_TodayBank(
@@ -202,7 +208,12 @@ class _AgentTodayViewState extends State<AgentTodayView>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
         children: [
-          _Header(today: today, now: now, name: _name(controller, today)),
+          _Header(
+            today: today,
+            now: now,
+            name: _name(controller, today),
+            reviews: controller.reviews.length,
+          ),
           if (hasClosing)
             AgentTodayClosingBlock(
               closing: closing,
@@ -215,7 +226,9 @@ class _AgentTodayViewState extends State<AgentTodayView>
               card: lead,
               handlers: handlers,
             ),
-          if (today.cards.isEmpty)
+          if (today.cards.isEmpty &&
+              controller.reviews.isEmpty &&
+              !controller.reviewsFailed)
             const _Empty(icon: Icons.done_all, title: 'Nada pendiente'),
           ...sections,
           if (today.later > 0)
@@ -392,17 +405,19 @@ class _AgentTodayPeekState extends State<AgentTodayPeek>
             card.group != AgentTodayGroup.coming)
           card,
     ];
-    if (cards.isEmpty) {
+    final reviews = controller.reviews.length;
+    if (cards.isEmpty && reviews == 0 && !controller.reviewsFailed) {
       return Padding(
         padding: const EdgeInsets.all(AISurface.inset),
         child: Text('Nada pendiente', style: quiet),
       );
     }
-    final total = cards
-        .where((card) =>
-            card.group != AgentTodayGroup.calm &&
-            card.group != AgentTodayGroup.bank)
-        .length;
+    final total = reviews +
+        cards
+            .where((card) =>
+                card.group != AgentTodayGroup.calm &&
+                card.group != AgentTodayGroup.bank)
+            .length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -415,7 +430,10 @@ class _AgentTodayPeekState extends State<AgentTodayPeek>
           else
             AgentTodayCardRows(card: card, handlers: handlers),
         ],
-        if (cards.length > widget.count) ...[
+        if (cards.length < widget.count)
+          ..._reviewGroup(context, controller, handlers,
+              peek: widget.count - cards.length),
+        if (cards.length + reviews > widget.count) ...[
           const AISurfaceRule(),
           _More(
             // Lo «Con calma» no cuenta en el día, pero también está allá.
@@ -430,16 +448,22 @@ class _AgentTodayPeekState extends State<AgentTodayPeek>
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.today, required this.now, this.name});
+  const _Header({
+    required this.today,
+    required this.now,
+    required this.reviews,
+    this.name,
+  });
 
   final AgentToday today;
+  final int reviews;
   final DateTime now;
   final String? name;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final remaining = today.remaining;
+    final remaining = today.remaining + reviews;
     final done = today.doneCount;
     final total = remaining + done;
     final opens = today.opensAt;

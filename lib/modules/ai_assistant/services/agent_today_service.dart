@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../bikeshop/services/quick_review_service.dart';
 import '../../purchases/models/stock_need.dart' show StockSeen;
 import '../models/agent_today.dart';
 
@@ -19,6 +20,9 @@ class AgentTodayService {
     }
     return today;
   }
+
+  Future<List<QuickReviewTask>> quickReviews() =>
+      QuickReviewService.shared.today();
 
   Future<void> mark(
     AgentTodayItem item,

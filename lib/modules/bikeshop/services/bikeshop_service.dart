@@ -175,9 +175,8 @@ class BikeshopService extends ChangeNotifier {
   Future<void> refreshJobBikeAsANoticeWould(String jobBikeId) =>
       _jobBikeRefreshes.request(jobBikeId);
 
-  /// Lo que hace el servicio después de un guardado de líneas escrito, para
-  /// probarlo sin la bandeja.
-  @visibleForTesting
+  /// Relee sólo el trabajo afectado tras un comando de presupuesto que
+  /// escribió líneas fuera del guardado del formulario.
   Future<void> refreshAfterJobLineWrite(String? jobId) =>
       _afterJobLineWrite(jobId);
 
@@ -2008,7 +2007,10 @@ class BikeshopService extends ChangeNotifier {
       noteParts.add(
         'Cadena ${_formatChainWearGaugeSummary(section.chainWearPercent!)}',
       );
+    } else if (section.chainWearBelow50) {
+      noteParts.add('Cadena con menos de 0,50 de desgaste');
     }
+    if (section.shiftsSmoothly) noteParts.add('Los cambios pasan bien');
     _appendDiagnosisSummaryPart(
       noteParts,
       'Lubricación cadena',
@@ -2248,7 +2250,9 @@ class BikeshopService extends ChangeNotifier {
       'Contaminacion rotor',
       _diagnosisConditionLabel(section.rotorContaminationStatus),
     );
-    if (section.symptomKeys.isNotEmpty) {
+    if (section.noSymptoms) {
+      noteParts.add('Sin síntomas');
+    } else if (section.symptomKeys.isNotEmpty) {
       noteParts.add(
         'Sintomas ${section.symptomKeys.map(_diagnosisSymptomLabel).whereType<String>().join(', ')}',
       );
@@ -2399,7 +2403,7 @@ class BikeshopService extends ChangeNotifier {
       statusValue: section.rotorContaminationStatus,
     );
 
-    if (section.symptomKeys.isNotEmpty) {
+    if (section.symptomKeys.isNotEmpty && !section.noSymptoms) {
       final symptomLabels = section.symptomKeys
           .map(_diagnosisSymptomLabel)
           .whereType<String>()

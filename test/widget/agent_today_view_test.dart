@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/agent_today_view.dart';
 import 'package:vinabike_erp/modules/ai_assistant/widgets/ai_row_button.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
 import 'package:vinabike_erp/modules/inventory/services/stock_count_service.dart';
 import 'package:vinabike_erp/modules/tasks/models/task_model.dart';
 import 'package:vinabike_erp/modules/tasks/services/task_service.dart';
@@ -54,6 +55,7 @@ void main() {
     double panel = 380,
     Brightness brightness = Brightness.light,
     double textScale = 1,
+    bool peek = false,
     FakeShopManualService? manual,
   }) async {
     // Alta: la lista sólo arma lo que se ve.
@@ -93,7 +95,9 @@ void main() {
                   width: panel,
                   child: RepaintBoundary(
                     key: const ValueKey('today-test-panel'),
-                    child: AgentTodayView(clock: () => now),
+                    child: peek
+                        ? AgentTodayPeek(onSeeAll: () {}, clock: () => now)
+                        : AgentTodayView(clock: () => now),
                   ),
                 ),
               ),
@@ -714,6 +718,96 @@ void main() {
           workspaces.opened, ['/taller/pegas/nueva?customer_id=c9&bike_id=b9']);
     });
   }
+
+  QuickReviewTask review(String id, {String? reviewer, int missing = 2}) =>
+      QuickReviewTask(
+        jobId: 'job-7',
+        jobBikeId: id,
+        bikeName: 'Bici $id',
+        missing: missing,
+        total: 6,
+        arrivedAt: now.subtract(const Duration(days: 2)),
+        reviewerName: reviewer,
+      );
+
+  for (final (width, panel, brightness, scale) in [
+    (1400.0, 410.0, Brightness.light, 1.0),
+    (820.0, 720.0, Brightness.dark, 1.0),
+    (360.0, 360.0, Brightness.dark, 1.3),
+  ]) {
+    testWidgets('Revisa, dos bicis del mismo trabajo en $panel px',
+        (tester) async {
+      service.items = [];
+      service.reviews = [
+        review('a', reviewer: 'Alex'),
+        review('b', reviewer: 'Alex', missing: 1),
+      ];
+      await pump(tester,
+          width: width, panel: panel, brightness: brightness, textScale: scale);
+      expect(find.text('Nada pendiente'), findsNothing);
+      expect(find.text('Revisa Alex'), findsOneWidget);
+      expect(find.text('2 bicis'), findsOneWidget);
+      expect(find.text('Bici a'), findsOneWidget);
+      expect(find.text('Bici b'), findsOneWidget);
+      expect(find.text('Faltan 2 de 6 · Hace 2 días', findRichText: true),
+          findsOneWidget);
+      expect(find.text('Falta 1 de 6 · Hace 2 días', findRichText: true),
+          findsOneWidget);
+      final a = find.byKey(const ValueKey('agent-today-review-a'));
+      final b = find.byKey(const ValueKey('agent-today-review-b'));
+      expect(tester.getSize(a), tester.getSize(b));
+      if (width < 900) {
+        expect(tester.getSize(b).height, greaterThanOrEqualTo(48));
+      }
+      await tester.tap(b);
+      await tester.pumpAndSettle();
+      expect(workspaces.opened, ['/taller/pegas/revision/b']);
+      expect(service.marks, isEmpty);
+      expect(find.text('2 bicis'), findsOneWidget);
+      service.reviews = [review('a')];
+      QuickReviewService.changes.value++;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Por revisar'), findsOneWidget);
+      expect(find.text('1 bici'), findsOneWidget);
+      expect(a, findsOneWidget);
+      expect(b, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('la revisión saltada sigue en Hoy también dentro del chat',
+      (tester) async {
+    service.items = [];
+    service.reviews = [review('pendiente')];
+    await pump(tester, peek: true);
+    expect(find.text('Por revisar'), findsOneWidget);
+    expect(find.text('Nada pendiente'), findsNothing);
+    await tester.tap(find.text('Revisar'));
+    await tester.pumpAndSettle();
+    expect(workspaces.opened, ['/taller/pegas/revision/pendiente']);
+    expect(find.text('Revisar'), findsOneWidget);
+  });
+
+  testWidgets('si las revisiones fallan, Hoy sigue y se puede reintentar',
+      (tester) async {
+    service.items = [];
+    service.reviews = [review('a')];
+    service.reviewError = StateError('sin red');
+    await pump(tester);
+    expect(find.text('Revisiones sin actualizar'), findsOneWidget);
+    expect(today.today, isNotNull);
+    service.reviewError = null;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Revisar'), findsOneWidget);
+    expect(service.loads, 1);
+    service.reviews = [];
+    await today.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Por revisar'), findsNothing);
+    expect(find.text('Nada pendiente'), findsOneWidget);
+  });
 
   testWidgets('un pago abre la cuenta con ese pago listo', (tester) async {
     service.items = [

@@ -130,6 +130,38 @@ void main() {
         ],
       );
 
+  test('una revisión sin síntomas no deja alertas ni desgaste inventado', () {
+    final result = service.planBikeMemoryForJob(
+      job: MechanicJob.fromJson(_job(status: 'ENTREGADO')),
+      jobBikes: [
+        MechanicJobBike.fromJson({
+          ..._jobBike,
+          'diagnosis': null,
+          'diagnosis_sheet_data': {
+            'front_brake': {
+              'symptom_keys': ['none']
+            },
+            'drivetrain': {
+              'chain_wear_band': 'below_50',
+              'shifting_condition': 'ok',
+            },
+          },
+        })
+      ],
+      items: const [],
+    );
+    final observations =
+        ((result['bikes'] as List).single['observations'] as List).cast<Map>();
+    expect(
+        observations.map((o) => o['observation_key']),
+        unorderedEquals([
+          'diagnosis_sheet_drivetrain',
+          'diagnosis_sheet_front_brake',
+        ]));
+    expect(observations.map((o) => o['severity']), everyElement(isNull));
+    expect(observations.map((o) => o['summary']), contains('Sin síntomas'));
+  });
+
   test('a finished job sends its diagnosis and its lines, in creation order',
       () {
     final result = plan(status: 'ENTREGADO');

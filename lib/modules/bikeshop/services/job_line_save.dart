@@ -85,6 +85,33 @@ class JobLineToSave {
 class JobBikeToSave {
   const JobBikeToSave._(this.clientKey, this._json);
 
+  /// Sólo la hoja, sin serializar las otras secciones del formulario ni
+  /// rellenar con valores por defecto los campos que aún no se revisan.
+  factory JobBikeToSave.diagnosis({
+    required String jobBikeId,
+    required String bikeId,
+    required Map<String, dynamic> seen,
+    required Map<String, dynamic> sheet,
+    required DateTime editedAt,
+  }) {
+    final fields = {
+      'diagnosis_sheet_data': sheet,
+      'diagnosis_sheet_key': sheet.isEmpty
+          ? null
+          : seen['diagnosis_sheet_key'] ??
+              MechanicJobDiagnosisSheet.fromJson(sheet).templateKey,
+      'diagnosis_sheet_updated_at':
+          sheet.isEmpty ? null : editedAt.toUtc().toIso8601String(),
+    };
+    return JobBikeToSave._(jobBikeId, {
+      'id': jobBikeId,
+      'client_key': jobBikeId,
+      'bike_id': bikeId,
+      ...fields,
+      'expected': {for (final key in fields.keys) key: seen[key]},
+    });
+  }
+
   /// Una bici nueva en el trabajo, con todo lo suyo. Sus líneas la nombran
   /// por [clientKey] ([JobLineToSave.jobBikeKey]).
   factory JobBikeToSave.added({
@@ -109,8 +136,11 @@ class JobBikeToSave {
     required MechanicJobBike jobBike,
     required Map<String, dynamic> seen,
     Set<String> keep = const {},
+    bool diagnosisSheetEdited = false,
   }) {
-    final row = jobBike.toJson(forUpdate: true);
+    // Retirar la última marca envía {} con el valor visto. Sin edición,
+    // una hoja vacía sigue sin tocar la que pudiera existir en la base.
+    final row = jobBike.toJson(forUpdate: !diagnosisSheetEdited);
     final changed = <String, dynamic>{
       for (final column in mechanicJobBikeFormColumns)
         if (column != 'bike_id' &&
@@ -357,6 +387,7 @@ class JobLineSaveResult {
     required this.lines,
     required this.bikeFacts,
     this.tasksCreated = 0,
+    this.quickReviewSynced = false,
     this.header,
     this.jobBikes,
     this.invoice,
@@ -367,6 +398,9 @@ class JobLineSaveResult {
   /// La misma llave ya se había guardado: es su recibo, no se escribió otra
   /// vez.
   final bool replayed;
+
+  /// El editor pendiente puede no haber visto todos los servicios de la hoja.
+  final bool quickReviewSynced;
 
   /// Todas las líneas del trabajo y su versión, o null si no se tocaron.
   final List<SavedJobLine>? lines;
@@ -416,6 +450,7 @@ class JobLineSaveResult {
           : null,
       operationId: operationId,
       replayed: json['replayed'] as bool,
+      quickReviewSynced: json['quick_review_synced'] == true,
       tasksCreated: (json['tasks_created'] as num?)?.toInt() ?? 0,
       header: json['header'] is Map
           ? Map<String, dynamic>.from(json['header'] as Map)

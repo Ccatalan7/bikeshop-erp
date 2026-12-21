@@ -5430,6 +5430,15 @@ el mismo camino de alta con menos preguntas y un paso más al final.
   (`saveClientData`, sólo esa columna, contra la versión leída).
 - **Componentes a un toque.** Los tres con más trabajos en el último año
   (`mechanic_jobs.subject_id`, leído por la app con `tenant_id`).
+- **Diagnóstico rápido opcional (2026-12-20, apagado).** Sólo para bicicleta,
+  con `quick_review=on`. Al elegir la primera bici se copiaba el pedido de ese
+  momento y una corrección posterior podía abrir una tarea equivocada. El
+  alta guiada guarda ahora el último valor de «Pide» en cada bici, incluso
+  si se borró. Después del alta y de la eventual aprobación en el mesón,
+  `offerIntakeQuickReview` ofrece «Hacer ahora» o «Saltar» por las bicis
+  del trabajo que devuelve la misma consulta de Hoy. Un pedido directo sigue
+  derecho. Saltar o fallar al leer la tarea deja la recepción guardada y
+  conserva lo pendiente. El formulario completo mantiene su diseño.
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
@@ -5723,6 +5732,55 @@ devuelve a `pending`.
     pidió el cliente y el trabajo no tiene. «Recibir» abre un trabajo con ella puesta. La
     base no crea el trabajo ni devuelve la bici.
   - Prueba: `supabase/tests/a_bike_that_leaves_its_job.sql`.
+- **Revisión rápida de recepción (2026-12-20, candidata local, apagada).**
+  - La tarea se calcula por `mechanic_job_bikes.id`. `quick_review_progress_internal`
+    usa el pedido de la bici o, si falta, el de la cabecera. El intérprete de pedidos
+    clasifica piezas sueltas como `review`. Se exige una solicitud de diagnóstico
+    para abrir la revisión específica o las seis partes del diagnóstico completo.
+    Sin texto se revisan transmisión, frenos y ruedas. Cada pareja exige ambos lados.
+  - La única hoja es `diagnosis_sheet_data`. En cada freno `symptom_keys = ["none"]`
+    excluye los síntomas. En `drivetrain`, `shifting_condition = ok` es global y
+    `chain_wear_band = below_50` es un intervalo sin medición. Se mantienen las
+    escalas históricas de `chain_wear_percent`. Quitar la última respuesta envía
+    `{}` con el valor esperado. Una edición sólo de notas conserva la hoja previa.
+  - Sólo `company_settings.quick_review = on` habilita los controles, la lectura
+    `quick_review_today_v1()` y el paso al borrador. `shop_quick_reviewer` guarda
+    el id de empleado, sin depender de la cuenta de quien anota. La lectura
+    devuelve pendientes y antigüedad original, sin precios. Hoy agrupa por
+    revisor o bajo «Por revisar» y abre la misma bici que el ingreso.
+    La captura privada anterior conserva su propio interruptor.
+  - `QuickReviewPage` muestra sólo las partes pedidas por la base. En el
+    teléfono abre una a la vez. En el mesón usa pestañas verticales, un
+    detalle y un resumen al completar la revisión. En Flutter 3.38, el
+    `Focus` que recibe las flechas necesita `includeSemantics: false` para
+    que cada `tab` sea hija directa de `tabBar` en el lector de pantalla.
+  - `QuickReviewSheet` cambia sólo los campos tocados. El controlador
+    serializa los guardados parciales por la bandeja del taller mediante
+    `save_mechanic_job_lines_v1`, con la versión leída y sin enviar líneas.
+    Al reintentar recupera el recibo con la misma llave. Si dos personas
+    editaron la hoja se elige entre volver a leerla o conservar las marcas
+    propias sobre la última versión. Al apagar la función se bloquean
+    escrituras rápidas nuevas, incluso con la página abierta.
+  - `job_quote_proposal_internal` guarda por lado el hallazgo y el servicio de
+    `quick_review_interventions` del taller. En ausencia de un servicio activo
+    con precio, queda por cotizar. Cadena y piñones conservan repuesto y mano
+    de obra pendientes. El desajuste trasero propone regulación en esta lectura
+    sin activar avisos nuevos en los documentos ni en la hoja habitual.
+  - `quick_review_to_quote_v1(job_bike_id, p_remove, p_restore, p_preview)`
+    recibe listas de `slot` (p. ej. `brake:brakes:rear`). Con `p_preview = true`
+    entrega la hoja, su progreso y la propuesta sin escribir. Pasar vincula
+    esa bici al presupuesto pendiente. El campo
+    `mechanic_job_items.quick_review_origin` identifica la respuesta. Sólo la
+    copia privada en `quick_review_quotes` permite actualizar la línea intacta.
+    Se respetan las bajas y los cambios manuales. Cualquier envío del trabajo,
+    aprobación, factura o salida de recepción impide sincronizar.
+  - El formulario guarda la hoja antes de las líneas. El disparador diferido
+    espera sus bajas y el comando lo ejecuta antes de emitir el recibo. Sin ese
+    orden un ensayo devolvía tres líneas cuando quedaban dos. Al recuperar un
+    recibo con `quick_review_synced`, se relee el trabajo para que el formulario
+    anterior no quite servicios que nunca vio.
+  - Migraciones `20261221082000`, `20261221083000` y `20261221084000`.
+    Pruebas en `supabase/tests/quick_review_{tasks,quote}.sql`.
 - **El presupuesto en sombra: el instrumento (20261218200000).** Antes de que el ERP
   proponga un presupuesto se mide qué podía saber y cuándo. Para cada bici recibida desde
   el 18-dic guarda lo que habría propuesto en tres momentos, con las entradas congeladas

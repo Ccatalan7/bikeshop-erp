@@ -84,6 +84,19 @@ const Map<String, String> kBrakeSymptomLabels = {
   'intermittent': 'Frenado intermitente',
 };
 
+// «Sin síntomas» es una respuesta de la hoja. Los perfiles de servicio
+// siguen ofreciendo únicamente los síntomas que saben interpretar.
+const kBrakeNoSymptoms = 'none';
+const kBrakeDiagnosisSymptomLabels = {
+  kBrakeNoSymptoms: 'Sin síntomas',
+  ...kBrakeSymptomLabels,
+};
+
+List<String> brakeDiagnosisSymptoms(List<String> values) =>
+    values.length == 1 && values.single == kBrakeNoSymptoms
+        ? const [kBrakeNoSymptoms]
+        : canonicalizeBrakeSymptomKeys(values);
+
 const Map<String, String> kBrakeWheelOptions = {
   'front': 'Delantera',
   'rear': 'Trasera',

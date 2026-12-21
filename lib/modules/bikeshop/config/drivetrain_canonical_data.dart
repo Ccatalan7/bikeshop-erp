@@ -1,5 +1,12 @@
 import '../utils/drivetrain_compatibility_projection.dart';
 
+// Respuestas globales de diagnóstico. El intervalo no es una medición y
+// «Pasan bien» no afirma el estado individual de cada componente.
+const kChainWearBelow50 = 'below_50';
+const kChainWearBelow50Label = 'Menos de 0,50';
+const kShiftingOk = 'ok';
+const kShiftingOkLabel = 'Pasan bien';
+
 const Map<String, String> kDrivetrainChainWearOptions = {
   'ok': 'OK (< 0.5%)',
   'worn': 'Desgastada (0.5-0.75%) - reemplazar pronto',

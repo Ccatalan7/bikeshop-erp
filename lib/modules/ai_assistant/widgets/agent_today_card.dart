@@ -94,6 +94,99 @@ class AgentTodayCardRows extends StatelessWidget {
   }
 }
 
+/// El mismo renglón para una acción de Hoy y para la hoja de una bici.
+/// La columna de botones baja en bloque cuando el texto necesita más ancho.
+Widget agentTodayRow(
+  BuildContext context, {
+  required IconData? icon,
+  required String title,
+  required List<AgentTodayFact> facts,
+  required bool touch,
+  required Widget? button,
+  bool showAllText = true,
+  bool open = false,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  const iconSize = 19.0;
+  final label = Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        maxLines: showAllText
+            ? null
+            : open
+                ? 6
+                : 3,
+        overflow: showAllText ? TextOverflow.visible : TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: touch ? 15 : 14.5,
+          height: 1.25,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.1,
+          color: scheme.onSurface,
+        ),
+      ),
+      if (facts.isNotEmpty) ...[
+        const SizedBox(height: 2),
+        AgentTodayFacts(
+          facts: facts,
+          urgentFirst: showAllText,
+          maxLines: showAllText
+              ? null
+              : open
+                  ? 4
+                  : facts.any((fact) => fact.step)
+                      ? 3
+                      : 2,
+        ),
+      ],
+    ],
+  );
+  Widget row({bool stack = false}) => Row(
+        children: [
+          SizedBox(
+            width: iconSize,
+            child: icon != null
+                ? Icon(icon, size: iconSize, color: scheme.onSurfaceVariant)
+                : null,
+          ),
+          const SizedBox(width: agentTodayTextIndent - iconSize),
+          Expanded(child: label),
+          if (button != null && !stack) ...[
+            const SizedBox(width: 12),
+            button,
+          ],
+        ],
+      );
+  return Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: AISurface.inset,
+      vertical: touch ? 8 : 11,
+    ),
+    child: !showAllText || button == null
+        ? row()
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              // Con letra grande el botón baja antes de angostar el texto.
+              final minimum = agentTodayTextIndent +
+                  12 +
+                  MediaQuery.textScalerOf(context)
+                      .scale(AIRowButton.columnWidth + 148);
+              if (constraints.maxWidth >= minimum) return row();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  row(stack: true),
+                  const SizedBox(height: 6),
+                  button,
+                ],
+              );
+            },
+          ),
+  );
+}
+
 class _Row extends StatelessWidget {
   const _Row({
     super.key,
@@ -112,7 +205,6 @@ class _Row extends StatelessWidget {
   final bool showAllText;
   final ValueChanged<AgentTodayDecision> onMark;
 
-  static const double _icon = 19;
   static const double _textLeft = AISurface.inset + agentTodayTextIndent;
 
   bool get _expands =>
@@ -121,7 +213,6 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final touch = handlers.touch;
     final open = handlers.openKey == item.key;
     final primary = line.primary;
@@ -130,41 +221,6 @@ class _Row extends StatelessWidget {
       for (final fact in line.facts)
         if (!open || !fact.inBody) fact,
     ];
-    final label = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          line.title,
-          maxLines: showAllText
-              ? null
-              : open
-                  ? 6
-                  : 3,
-          overflow: showAllText ? TextOverflow.visible : TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: touch ? 15 : 14.5,
-            height: 1.25,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
-            color: scheme.onSurface,
-          ),
-        ),
-        if (facts.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          AgentTodayFacts(
-            facts: facts,
-            urgentFirst: showAllText,
-            maxLines: showAllText
-                ? null
-                : open
-                    ? 4
-                    : facts.any((fact) => fact.step)
-                        ? 3
-                        : 2,
-          ),
-        ],
-      ],
-    );
     final button = primary == null
         ? null
         : Builder(
@@ -178,47 +234,15 @@ class _Row extends StatelessWidget {
               onPressed: () => handlers.onRun(item, primary, anchor),
             ),
           );
-    Widget row({bool stack = false}) => Row(
-          children: [
-            SizedBox(
-              width: _icon,
-              child: first
-                  ? Icon(line.icon, size: _icon, color: scheme.onSurfaceVariant)
-                  : null,
-            ),
-            const SizedBox(width: agentTodayTextIndent - _icon),
-            Expanded(child: label),
-            if (button != null && !stack) ...[
-              const SizedBox(width: 12),
-              button,
-            ],
-          ],
-        );
-    final content = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: AISurface.inset,
-        vertical: touch ? 8 : 11,
-      ),
-      child: !showAllText || button == null
-          ? row()
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                // Con letra grande el botón baja antes de angostar el texto.
-                final minimum = agentTodayTextIndent +
-                    12 +
-                    MediaQuery.textScalerOf(context)
-                        .scale(AIRowButton.columnWidth + 148);
-                if (constraints.maxWidth >= minimum) return row();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    row(stack: true),
-                    const SizedBox(height: 6),
-                    button,
-                  ],
-                );
-              },
-            ),
+    final content = agentTodayRow(
+      context,
+      icon: first ? line.icon : null,
+      title: line.title,
+      facts: facts,
+      touch: touch,
+      button: button,
+      showAllText: showAllText,
+      open: open,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

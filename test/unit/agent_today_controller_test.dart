@@ -8,6 +8,7 @@ import 'package:vinabike_erp/shared/services/app_activity.dart';
 import 'package:vinabike_erp/modules/accounting/services/cash_count_service.dart';
 import 'package:vinabike_erp/modules/ai_assistant/models/agent_today.dart';
 import 'package:vinabike_erp/modules/ai_assistant/services/agent_today_controller.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
 import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
 
 import '../support/fake_agent_today_service.dart';
@@ -563,6 +564,102 @@ void main() {
     gate.complete();
     await first;
     expect(today.isBusy(item.key), isFalse);
+    today.dispose();
+  });
+
+  QuickReviewTask review(String id) => QuickReviewTask(
+        jobId: 'job',
+        jobBikeId: id,
+        bikeName: 'Bici $id',
+        missing: 3,
+        total: 3,
+        arrivedAt: FakeAgentTodayService.now,
+      );
+
+  test('las revisiones se leen con la lista y no demoran lo urgente', () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final today = AgentTodayController(
+        service: service,
+        now: now,
+        activity: AppActivity(now: now),
+      )..watch();
+      time.flushMicrotasks();
+      expect(service.reviewLoads, 0);
+      final count = today.urgentCount;
+      service.reviews = [review('a')];
+      service.holdReviews = Completer<void>();
+      today.attach();
+      time.flushMicrotasks();
+      expect(service.loads, 1);
+      expect(service.reviewLoads, 1);
+      expect(today.today, isNotNull);
+      expect(today.urgentCount, count);
+      service.reviews = [review('b')];
+      QuickReviewService.changes.value++;
+      QuickReviewService.changes.value++;
+      time.elapse(const Duration(seconds: 1));
+      expect(service.loads, 2);
+      expect(service.reviewLoads, 1);
+      service.holdReviews!.complete();
+      service.holdReviews = null;
+      time.flushMicrotasks();
+      expect(service.reviewLoads, 2);
+      expect(today.reviews.single.jobBikeId, 'b');
+      today.detach();
+      time.elapse(const Duration(minutes: 1));
+      expect(service.reviewLoads, 2);
+      expect(today.reviews, isEmpty);
+      today.dispose();
+    });
+  });
+
+  test('una sesión nueva no muestra revisiones de otra que sigue leyendo', () {
+    fakeAsync((time) {
+      final now = time.getClock(FakeAgentTodayService.now).now;
+      final session = ValueNotifier(shop);
+      service.reviews = [review('anterior')];
+      service.holdReviews = Completer<void>();
+      final today = AgentTodayController(
+        service: service,
+        now: now,
+        activity: AppActivity(now: now),
+        scope: () => session.value,
+        scopeChanges: session,
+      )..attach();
+      time.flushMicrotasks();
+      session.value =
+          const ErpAuthorityScopeKey(userId: 'nueva', tenantId: 'otro');
+      service.reviews = [review('nueva')];
+      time.flushMicrotasks();
+      expect(today.reviews, isEmpty);
+      service.holdReviews!.complete();
+      service.holdReviews = null;
+      time.flushMicrotasks();
+      expect(today.reviews.single.jobBikeId, 'nueva');
+      session.value = shop;
+      expect(today.reviews, isEmpty);
+      today.dispose();
+      session.dispose();
+    });
+  });
+
+  test('dos toques en Revisar abren sólo una vez la misma bici', () async {
+    final today = AgentTodayController(service: service);
+    final page = Completer<void>();
+    var calls = 0;
+    Future<void> open() {
+      calls++;
+      return page.future;
+    }
+
+    final first = today.openReview('a', open);
+    await today.openReview('a', open);
+    expect(calls, 1);
+    expect(today.isBusy('a'), isTrue);
+    page.complete();
+    await first;
+    expect(today.isBusy('a'), isFalse);
     today.dispose();
   });
 
