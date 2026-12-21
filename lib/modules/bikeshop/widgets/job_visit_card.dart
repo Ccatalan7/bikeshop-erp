@@ -52,6 +52,7 @@ class JobVisitCard extends StatelessWidget {
     required this.visit,
     required this.today,
     required this.narrow,
+    this.touchTargets = false,
     this.filter,
     this.onOpenJob,
     this.subjects = const [],
@@ -65,6 +66,9 @@ class JobVisitCard extends StatelessWidget {
   /// Teléfono: la fecha arriba en vez de la franja y el sistema sobre sus
   /// líneas en vez de en su columna.
   final bool narrow;
+
+  /// Conserva el objetivo de 48 px con la fecha y las líneas en columnas.
+  final bool touchTargets;
 
   /// Sólo las líneas de este sistema («Por sistema» de la bici).
   final JobLineSystem? filter;
@@ -113,7 +117,7 @@ class JobVisitCard extends StatelessWidget {
                     if (job.jobNumber != null)
                       _JobNumber(
                         number: job.jobNumber!,
-                        narrow: narrow,
+                        touch: narrow || touchTargets,
                         onTap: job.id == null || onOpenJob == null
                             ? null
                             : () => onOpenJob!(job.id!),
@@ -389,12 +393,12 @@ class JobVisitCard extends StatelessWidget {
 class _JobNumber extends StatelessWidget {
   const _JobNumber({
     required this.number,
-    required this.narrow,
+    required this.touch,
     required this.onTap,
   });
 
   final String number;
-  final bool narrow;
+  final bool touch;
   final VoidCallback? onTap;
 
   @override
@@ -410,10 +414,9 @@ class _JobNumber extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
         child: ConstrainedBox(
-          // En teléfono el número es un objetivo táctil.
           constraints: BoxConstraints(
-            minHeight: narrow ? 48 : 28,
-            minWidth: narrow ? 48 : 0,
+            minHeight: touch ? 48 : 28,
+            minWidth: touch ? 48 : 0,
           ),
           child: Align(
             widthFactor: 1,

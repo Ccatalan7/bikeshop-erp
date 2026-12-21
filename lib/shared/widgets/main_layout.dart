@@ -1571,6 +1571,7 @@ class MainLayoutCompactHeader {
     required this.title,
     this.contextLine,
     this.search,
+    this.touchTargets = false,
     this.actions = const <Widget>[],
   });
 
@@ -1582,6 +1583,9 @@ class MainLayoutCompactHeader {
   final String title;
   final String? contextLine;
   final MainLayoutCompactSearch? search;
+
+  /// Reserve a full 48 px for search and actions in a touch toolbar.
+  final bool touchTargets;
   final List<Widget> actions;
 }
 
@@ -1709,7 +1713,8 @@ class _MainLayoutState extends State<MainLayout> {
       key: const ValueKey('main-layout-compact-page-row'),
       height: _compactPageRowHeight(context),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, actions.isEmpty ? 16 : 4, 6),
+        padding: EdgeInsets.fromLTRB(16, 0, actions.isEmpty ? 16 : 4,
+            header?.touchTargets == true ? 4 : 6),
         child: Row(
           children: [
             Expanded(
@@ -1773,7 +1778,7 @@ class _MainLayoutState extends State<MainLayout> {
       borderSide: BorderSide(color: chrome.edge),
     );
     return SizedBox(
-      height: 40,
+      height: widget.compactHeader!.touchTargets ? 48 : 40,
       child: TextField(
         key: search.fieldKey,
         controller: search.controller,
@@ -1803,6 +1808,11 @@ class _MainLayoutState extends State<MainLayout> {
                   icon: const Icon(Icons.clear_rounded, size: 18),
                   color: chrome.foreground,
                   tooltip: 'Limpiar búsqueda',
+                  style: widget.compactHeader!.touchTargets
+                      ? IconButton.styleFrom(
+                          visualDensity: VisualDensity.standard,
+                          minimumSize: const Size.square(48))
+                      : null,
                   onPressed: search.onClear,
                 ),
           border: fieldBorder,
@@ -2160,7 +2170,7 @@ class _MainLayoutState extends State<MainLayout> {
             ),
           ],
         ),
-        drawer: isPinnedWorkspace ? null : AppDrawer(),
+        drawer: isPinnedWorkspace ? null : const AppDrawer(),
         drawerScrimColor:
             Theme.of(context).colorScheme.scrim.withValues(alpha: 0.36),
         body: routedContent,

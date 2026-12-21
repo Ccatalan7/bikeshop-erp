@@ -380,28 +380,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('on a phone the job number is a 48 px named target',
-      (tester) async {
-    _setSize(tester, const Size(390, 844));
-    final service = _HistoryService()..hasJobs = true;
-    addTearDown(service.dispose);
-    await _pump(tester, service, _snapshot(), Brightness.light);
-    final link = find.bySemanticsLabel('Abrir trabajo PG-00257');
-    await tester.ensureVisible(link);
-    await tester.pumpAndSettle();
-    expect(link, findsOneWidget);
-    expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
-    expect(
-      tester.getSemantics(link),
-      containsSemantics(
-        label: 'Abrir trabajo PG-00257',
-        isButton: true,
-        hasTapAction: true,
-      ),
-      reason: 'a screen reader can open the job too',
-    );
-    expect(tester.takeException(), isNull);
-  });
+  for (final width in [390.0, 834.0]) {
+    testWidgets('at $width the job number is a 48 px named target',
+        (tester) async {
+      _setSize(tester, Size(width, 844));
+      final service = _HistoryService()..hasJobs = true;
+      addTearDown(service.dispose);
+      await _pump(tester, service, _snapshot(), Brightness.light);
+      final link = find.bySemanticsLabel('Abrir trabajo PG-00257');
+      await tester.ensureVisible(link);
+      await tester.pumpAndSettle();
+      expect(link, findsOneWidget);
+      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSemantics(link),
+        containsSemantics(
+          label: 'Abrir trabajo PG-00257',
+          isButton: true,
+          hasTapAction: true,
+        ),
+        reason: 'a screen reader can open the job too',
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('on a wide desktop the record fills the page beside the bike',
       (tester) async {

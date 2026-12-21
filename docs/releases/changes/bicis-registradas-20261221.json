@@ -21,7 +21,11 @@
   "evidence": [
     {
       "path": "lib/modules/bikeshop/pages/bike_brands_page.dart",
-      "sha256": "7597dc69b953cf95af8b982e24209aa3b2640af1655712c690c20462ce20493b"
+      "sha256": "19fe494af6cd28332eab097c8129d6e7d35cf4bb7dfe52acfbb97abd62dc60b0"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_record_page.dart",
+      "sha256": "d09b3ae4391ed0b4d9caaf98976a2ad610b8e50d941d174c2d8fb188b9ba25bf"
     },
     {
       "path": "lib/modules/bikeshop/services/bike_directory_entries.dart",
@@ -37,7 +41,7 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_model_image_editor.dart",
-      "sha256": "607937e847e96f8bab5a5a348c73272c8d7c3c5b26a9c578ceeee058e669f4b8"
+      "sha256": "a833a2eee6e8b5fdc291930c22bc35a6f5d5008a85734d05a3076317531c2014"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_portrait.dart",
@@ -45,15 +49,23 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
-      "sha256": "48b22a8f7ad8e5559a56496bed0c45b6ef4f4439107877b41afc697ef90e6682"
+      "sha256": "dff020e04e03e2aea95ec48bbdbd0877363cfe5cbf9ca6ec718c6e8dfd8509e5"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_silhouette.dart",
       "sha256": "60f8d3529b0a7dc2076782c5ccb258448a3df2ab8bfbb7fca2688eac3c24ff64"
     },
     {
+      "path": "lib/modules/bikeshop/widgets/job_visit_card.dart",
+      "sha256": "88af945264f42a9242de559a24020eae01b253d8f92fa74d313823d7a258e0cf"
+    },
+    {
       "path": "lib/modules/crm/pages/customer_bike_directory_page.dart",
-      "sha256": "efdcf57cafb1b2012d6a5e1acdd71abebcadf0cfef3f11d180caea6ba4b07832"
+      "sha256": "40ef0db137a304db6124c9d406a8dfb01dc5193f41362e00eab630e9a6404fd0"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "147374f2db8c98ae7a22152a5e372ab9e44a00ad37ca5e4183212b06a6d58fa8"
     }
   ]
 }

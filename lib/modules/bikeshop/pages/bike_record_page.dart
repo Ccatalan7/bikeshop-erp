@@ -58,7 +58,7 @@ class _BikeRecordPageState extends State<BikeRecordPage> {
       final snapshot = await context
           .read<BikeshopService>()
           .getBikeRecordSnapshot(widget.bikeId);
-      if (!isCurrent()) return;
+      if (!mounted || generation != _loadGeneration) return;
       if (snapshot == null) {
         setState(() {
           _notFound = true;
@@ -157,11 +157,15 @@ class _BikeRecordPageState extends State<BikeRecordPage> {
       compactHeader: compact
           ? MainLayoutCompactHeader(
               title: _title,
+              touchTargets: true,
               contextLine: _ownerName.isEmpty ? null : _ownerName,
               actions: [
                 if (_snapshot != null)
                   IconButton(
                     tooltip: 'Editar bicicleta',
+                    style: IconButton.styleFrom(
+                        visualDensity: VisualDensity.standard,
+                        minimumSize: const Size.square(48)),
                     onPressed: _edit,
                     icon: const Icon(Icons.edit_outlined),
                   ),

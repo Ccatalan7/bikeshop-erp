@@ -145,6 +145,7 @@ class _BikeModelImageEditorState extends State<BikeModelImageEditor> {
                                 ChoiceChip(
                                   label: Text(key.replaceAll('-', ' ')),
                                   selected: key == current,
+                                  visualDensity: VisualDensity.standard,
                                   materialTapTargetSize:
                                       MaterialTapTargetSize.padded,
                                   onSelected: _busy || _preview != null

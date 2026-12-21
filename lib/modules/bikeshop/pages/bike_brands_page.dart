@@ -112,6 +112,7 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
                   children: [
                     FilterChip(
                         label: const Text('Inactivos'),
+                        visualDensity: VisualDensity.standard,
                         selected: _showInactive,
                         materialTapTargetSize: MaterialTapTargetSize.padded,
                         onSelected: (value) =>
@@ -195,7 +196,9 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
                               subtitle: Text([
                                 if (!brand.isActive) 'Inactiva',
                                 if (brand.country != null) brand.country!,
-                                '${models.length} modelos'
+                                models.length == 1
+                                    ? '1 modelo'
+                                    : '${models.length} modelos'
                               ].join(' · ')),
                               trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -239,6 +242,9 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
                                                     style: TextButton.styleFrom(
                                                         alignment: Alignment
                                                             .centerLeft,
+                                                        visualDensity:
+                                                            VisualDensity
+                                                                .standard,
                                                         minimumSize:
                                                             const Size(48, 48)),
                                                     onPressed: () =>

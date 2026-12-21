@@ -1663,6 +1663,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       ),
       style: TextButton.styleFrom(
         foregroundColor: theme.colorScheme.primary,
+        visualDensity: VisualDensity.standard,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.only(left: 2, right: 10),
       ),
@@ -1678,7 +1679,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           tooltip: 'Editar bicicleta',
           onPressed: _editBusy || _editing ? null : _startBikeEdit,
           icon: const Icon(Icons.edit_outlined, size: 20),
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          style: IconButton.styleFrom(
+              visualDensity: VisualDensity.standard,
+              minimumSize: const Size(48, 48)),
         ),
       ],
     );
@@ -2283,6 +2286,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               visit: visit,
               today: _today,
               narrow: narrow,
+              touchTargets: true,
               filter: filter,
               onOpenJob: _openJob,
               emptyLinesText: 'Sin líneas registradas para esta bici.',
@@ -3677,7 +3681,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
     // En escritorio la línea de debajo existe siempre: marcar un cambio no
     // mueve la grilla. En el teléfono, una columna, sólo cuando dice algo:
-    // reservar el objetivo táctil del deshacer abría huecos de 44 px.
+    // reservar el objetivo táctil del deshacer abría huecos de 48 px.
     final Widget caption;
     if (changed || reviewed) {
       caption = Row(
@@ -3713,9 +3717,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             icon: const Icon(Icons.undo),
             iconSize: 16,
             padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.standard,
             constraints: BoxConstraints.tightFor(
-              width: touch ? 44 : 24,
-              height: touch ? 44 : 24,
+              width: touch ? 48 : 24,
+              height: touch ? 48 : 24,
             ),
           ),
         ],
@@ -3739,10 +3744,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             onPressed:
                 _editBusy ? null : () => _setSpecValue(field.key, suggested),
             style: TextButton.styleFrom(
-              minimumSize: Size(0, touch ? 44 : 24),
+              minimumSize: touch ? const Size.square(48) : const Size(0, 24),
               padding: const EdgeInsets.symmetric(horizontal: 6),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
+              visualDensity:
+                  touch ? VisualDensity.standard : VisualDensity.compact,
               textStyle: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
@@ -3774,10 +3780,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             TextButton(
               onPressed: _editBusy ? null : () => _reviewSpecValue(field.key),
               style: TextButton.styleFrom(
-                minimumSize: Size(0, touch ? 44 : 24),
+                minimumSize: touch ? const Size.square(48) : const Size(0, 24),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
+                visualDensity:
+                    touch ? VisualDensity.standard : VisualDensity.compact,
                 textStyle: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -4047,9 +4054,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           icon: const Icon(Icons.undo),
           iconSize: 16,
           padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.standard,
           constraints: BoxConstraints.tightFor(
-            width: touch ? 44 : 24,
-            height: touch ? 44 : 24,
+            width: touch ? 48 : 24,
+            height: touch ? 48 : 24,
           ),
         ),
       ],
@@ -4497,6 +4505,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                   label: const Text('Archivar bici'),
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurfaceVariant,
+                    visualDensity: VisualDensity.standard,
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     textStyle: const TextStyle(
@@ -4516,7 +4525,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   Widget _buildPhotosEditor(BuildContext context, BikeIdentityDraft draft) {
     final theme = Theme.of(context);
     final touch = _touchLayout;
-    final remove = touch ? 44.0 : 30.0;
+    final remove = touch ? 48.0 : 30.0;
     Widget thumb({
       required Widget image,
       required String description,

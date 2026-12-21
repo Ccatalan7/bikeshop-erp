@@ -204,14 +204,15 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
         query: _query, type: _type, workshop: _inShop, stage: _stage);
     final filtering = _query.isNotEmpty || _stage != null || _type != null;
     final summary = filtering
-        ? '${found.length} resultados'
+        ? (found.length == 1 ? '1 resultado' : '${found.length} resultados')
         : '$_activeCount registradas · $_workshopCount en el taller';
     return MainLayout(
       title: 'Bicicletas registradas',
       compactHeader: compact
           ? MainLayoutCompactHeader(
               title: 'Bicicletas',
-              contextLine: summary,
+              touchTargets: true,
+              contextLine: filtering ? summary : null,
               search: MainLayoutCompactSearch(
                 fieldKey: _searchKey,
                 controller: _searchController,
@@ -1309,7 +1310,7 @@ class _OwnerLink extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
           child: Text(
             name.trim().isEmpty ? 'Cliente sin nombre' : name.trim(),
             maxLines: 1,
