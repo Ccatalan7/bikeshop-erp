@@ -65,7 +65,7 @@ from (values
 set local session_replication_role=origin;
 set local role authenticated;
 select ok(public.customer_directory_page_v1('{"page_size":1}') @> '{
-  "total":3,"active_count":3,"workshop_count":1,"owed_count":1,"owed_total":90,"owed_invoice_count":3,
+  "total":3,"active_count":3,"workshop_count":1,"owed_count":1,"owed_total":46,"owed_invoice_count":2,
   "rows":[{"paid":98,"workshop_job":{"job_number":"PG-12345"}}]}',
   'una bici real basta, prueba y cancelado no están en taller, se suma sólo lo que corresponde');
 select ok(public.customer_directory_page_v1('{"query":"otra"}') @> '{"total":1,"elsewhere":1}',
@@ -79,9 +79,11 @@ select is(public.customer_directory_page_v1('{"view":"all","query":"test revisio
   'null'::jsonb,'el trabajo de prueba aporta actividad pero no visita');
 select is(public.customer_directory_page_v1(jsonb_build_object('query',term))#>>'{rows,0,customer,id}',
   pg_temp.ck(11)::text,'busca entre todas las relaciones por '||term)
-from unnest(array['ficha activa','fciha','relamapgo','relamapxo','A12345','B67890','PG12345','FV10005',
+from unnest(array['ficha activa','fciha','relamapgo','relamapxo','A12345','B67890','PG12345','FV10001',
                   '00000011k','900000011','relampago 00000011k pg12345']) t(term);
 select is(public.customer_directory_page_v1('{"query":"900000012"}')->>'total','0','un teléfono diferente no se corrige');
 select is(public.customer_directory_page_v1('{"query":"FV10002"}')->>'total','0','una pagada con saldo no es un folio por cobrar');
+-- 20261221031000: una enviada no tiene asiento; no es una deuda ni un folio por cobrar.
+select is(public.customer_directory_page_v1('{"query":"FV10005"}')->>'total','0','una enviada no es un folio por cobrar');
 select * from finish();
 rollback;

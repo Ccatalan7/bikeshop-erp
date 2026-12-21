@@ -55,6 +55,11 @@ lo que arregló.
   - Servidor (funciones de Supabase): se prueba y se despliega.
   - App: se escribe y se prueba en un worktree y se publica con la tanda
     siguiente, sin esperar la palabra del dueño (2026-12-12, `CLAUDE.md`).
+    Mientras no salga, la rama se rehace cada noche sobre el `main` de ese
+    día (2026-12-21): el arreglo de Facturas del 12-18 llevaba tres días en
+    una rama cuando esa lista pasó al servidor, y el servidor copió la regla
+    vieja de `main`. Una regla que también vive en la base se arregla ahí la
+    misma noche, que no espera publicación.
 - **No toca lo que le llega al cliente** (avisos, correos, WhatsApp), ni
   plata de verdad, ni borra sin vuelta atrás. Eso se propone.
 - **Avisa al teléfono del dueño** con dos o tres líneas: qué encontró, qué
@@ -1094,3 +1099,109 @@ Propuestas:
 2. **Que Abastecimiento marque el pedido entregado que lleva más de una semana
    sin compra.** Nace del de Andes: la entrega estaba en el correo desde el
    01-10 y la compra nunca se registró.
+
+### 2026-12-21 · Inventario y catálogo (tarea nocturna)
+
+Medido desde las 02:41 de Chile: 1.889 fichas (1.815 activas, 74 archivadas, 19
+unidas a otra), 458 con stock, 3.473 movimientos de stock, 1.281 ajustes y 151
+categorías.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Con menos de 15 % de margen sigue sólo la rodillera Leatt 3DF XXL (dos
+  colores, 9,8 %), que se dejó así el 2026-12-14.
+- Ningún terminado sin factura.
+- La suite de la base: 556 archivos en los tres relojes (19.800 aserciones),
+  0 rojos y la candidata aislada de siempre (`google_oauth_tenant_scope`). El
+  contenedor local estaba apagado desde el reinicio del Mac del 12-20; la
+  corrida lo enciende sola con `scripts/db/ensure_local.sh` primero.
+
+Lo que calza:
+- Las dos columnas de stock son iguales en las 1.889 fichas, ninguna archivada
+  tiene stock, ningún servicio ni insumo lo tiene y ninguna con stock está sin
+  costo.
+- `just db-accounting` no trae ningún descuadre: la bodega y la cuenta de
+  inventario siguen juntas.
+- Cada movimiento con foto (1.005, todos los de octubre en adelante) cuadra su
+  antes y su después con la cantidad. Las cuatro fichas cuyo último movimiento
+  no calza con la ficha son una factura corregida: su reversa y su venta nueva
+  llevan la misma hora.
+- «Stock bajo» y «agotado» dan lo mismo en la lista de Inventario y en el
+  asistente: 98 y 1.130. Las reglas difieren en el mínimo que suponen cuando
+  falta (1 la lista, 0 el asistente), pero ninguna ficha lo tiene vacío.
+- Marcas, categorías y proveedores: ninguna ficha apunta a uno que no exista,
+  y ningún nombre de marca está repetido entre el directorio común y el propio.
+- Ningún código ni código de barras repetido entre fichas activas.
+
+Encontrado:
+- **«Lo que no se ha vendido en un año» se decidía en dos lugares.** El
+  resultado del negocio mira la última venta. La memoria del negocio daba por
+  vendido cualquier movimiento con cantidad negativa: la devolución de una
+  compra (83 fichas en el año), el ajuste del 12-12 contra el libro (26), el
+  traspaso al unir fichas o armar un juego (16). Daban 256 y 249 fichas; las 7
+  de diferencia eran el 5,4 % de la plata parada. **Arreglado esa noche:**
+  `idle_stock_internal`, y las dos la leen.
+- **Las listas de Facturas y de Clientes volvieron a contar las «enviadas» como
+  deuda.** El 2026-12-20 pasaron a leerse del servidor
+  (`sales_invoice_page_v1`, `customer_directory_page_v1`) con la lista de
+  estados que traía la app. El arreglo de la noche del 12-18 estaba en una rama
+  sin publicar, así que se copió la regla vieja: 16 facturas por cobrar y 12
+  clientes con deuda, contra 12 y 9 en el libro; el 41 % del monto mostrado no
+  era deuda. La guardia de `deploy_invariants.sql` no lo vio, porque esa lista
+  no nombra borrador ni anulada. **Arreglado esa noche,** con una guardia nueva
+  que rechaza una lectura que junte «enviada» con lo asentado.
+- **«Stock bajo» de la edición masiva traía todo lo agotado.** La ficha
+  (`Product.isLowStock`) no pedía que quedara algo: unas 1.228 fichas donde la lista
+  cuenta 98. **Arreglado en la app,** sin publicar.
+- **El punto de venta decide «bajo» con un 5 fijo** (`product_tile.dart`), sin
+  mirar el mínimo de la ficha. Su última venta es de agosto.
+- **34 fichas activas siguen bajo cero** (R-88). «Contar» está desde el 12-17:
+  desde entonces hubo 31 ajustes y un solo conteo guardado.
+- **18 fichas con stock se venden bajo su costo con IVA.** La revisión de cada
+  noche mira sólo lo que se vende a pedido.
+- **El mínimo está en cero en 1.511 de 1.794 fichas:** «stock bajo» sólo puede
+  avisar de 283. Y «agotado» son 1.130, el 72 % de lo que lleva stock: la cifra
+  no distingue lo que se acabó de lo que nunca se tuvo.
+- **El código de un producto es único entre todos los talleres**
+  (`products_sku_key`, sin `tenant_id`). Va a `AGENT_ROOT_FIX_PLAN.md`, R-157.
+- **15 fichas llevan la marca escrita y sin enlazar** (9 marcas). El filtro por
+  marca las encuentra por el nombre.
+- **Vivo sin uso:**
+  - nueve versiones del buscador de inventario del asistente (`_v1` a `_v9`;
+    corre la `_v10`) y `assistant_find_inventory_risks_v1` y `_v2`, abiertas a
+    cualquier sesión. Van con R-97;
+  - `InventoryListPage`, una pantalla que nadie abría, con su propia cuenta de
+    bajo y agotado, y `getInventoryAnalytics`, sin llamador;
+  - cuatro scripts de Python y dos respaldos (`.bak`, `.backup`) dentro de
+    `lib/`;
+  - las tablas `inventory_adjustments` y `warehouses`, con 0 filas;
+  - columnas de la ficha que nadie llena: ubicación en bodega, cantidad de
+    reposición, serie, lote, vencimiento, aduana, material y etiquetas, en 0
+    fichas; el peso, en 3. `lifecycle_status` dice «active» en 73 de las 74
+    archivadas y `category` dice «other» en las 1.815.
+
+Arreglado esa noche:
+- Base, `20261221030000_one_rule_for_idle_stock`: ensayado en
+  `begin … rollback` (el resultado del negocio no cambia en nada; de los nueve
+  datos de la memoria cambia sólo «parado»). Prueba:
+  `supabase/tests/one_rule_for_idle_stock.sql`.
+- Base, `20261221031000_lists_owe_what_is_posted`: ensayado con la sesión de
+  la app (16 → 12 facturas, 12 → 9 clientes, 11 → 8 vencidas; lo mismo que el
+  libro). Sus dos pruebas quedaron al día.
+- Las dos se aplicaron a las 03:02 de Chile con su `--verify` y se releyeron:
+  256 fichas paradas en la regla y en el resultado, 12 facturas y 9 clientes
+  en las dos listas, y `just db-accounting` sin filas.
+- App, rama local `inspeccion-2026-12-21`, hecha sobre el `main` de hoy:
+  `Product.isLowStock` con la regla de la base, y fuera la pantalla y los
+  scripts muertos. Lleva también «Garantías» (12-11) y «Vencidas» de Compras
+  (12-19), que seguían sin salir. El arreglo de Facturas del 12-18 ya no hace
+  falta: la lista se lee del servidor. Pasan las 806 pruebas de los 77 archivos
+  que leen lo cambiado. Nota de versión:
+  `inventory-low-stock-is-not-out-of-stock`.
+
+Propuestas:
+1. **Que «agotado» cuente sólo lo que alguna vez se tuvo o se vendió,** y lo
+   demás quede como «a pedido» o «sin stock nunca». Nace de las 1.130. Cambia
+   una cifra que se ve: va con lienzo.
+2. **Que la revisión de precios de cada noche mire también lo que hay en el
+   estante.** Nace de las 18 fichas con stock bajo su costo con IVA.

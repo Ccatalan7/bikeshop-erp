@@ -2019,6 +2019,12 @@ con las pruebas que todavía las fijan (varias suites prueban la v1 y no la que
 corre). Antes, confirmar que ninguna versión publicada de la app las llama.
 Dónde: `supabase/tests/ai_assistant_*.sql`. Liviano. Incluye las dos de R-24.
 
+Revisión del 2026-12-21: el buscador de inventario va en la `_v10` y siguen
+instaladas las nueve anteriores, abiertas a cualquier sesión. Tampoco tienen
+llamador `assistant_find_inventory_risks_v1` y `_v2`. Las pruebas de
+`supabase/functions/_shared/ai_agent/supabase_user_data_test.ts` todavía
+nombran la `_v5`.
+
 **R-99 · El manual que abre el «?» de Trabajos describe la tabla de julio
 (2026-12-15).** Habla de la columna «Flujo», que no existe desde el 7 de
 diciembre, y manda a registrar la aprobación desde el chip de la propuesta y a
@@ -3098,6 +3104,18 @@ número. Las acciones locales conservan su respuesta rápida. Medido el
 `mechanic_job_items` (63.510 filas). Falta contrastar el borrador de la base
 y comprobar las lecturas por hora en el taller después de publicar.
 
+**R-157 · El código de un producto es único entre todos los talleres
+(2026-12-21).** `products_sku_key` es un índice único sobre `sku` solo, sin
+`tenant_id`. Un segundo taller no puede usar un código que ya tiene otro, y el
+error le dice que existe. Hoy no molesta: de 10 talleres en la base, uno solo
+tiene catálogo (los otros suman una ficha). Lo conocen y lo rodean
+`convert_product_to_set_internal_v1` y su vista previa, y estaba anotado como
+trampa en `AGENT_DATABASE_CONTRACT.md`, no como algo por arreglar. Arreglo: un
+índice único `(tenant_id, sku)` creado con `concurrently`, y después soltar el
+global; antes, revisar los `on conflict (sku)` y las búsquedas por código que
+no filtran taller. Dónde: una migración sobre `products`. Altera una tabla
+caliente: fuera de horario.
+
 **Salud en la revisión del 2026-12-20 (domingo, 04:05 en Chile).** Cuadre
 contable: cero descuadres. Tareas de fondo de siete días: cero errores. Los 5xx
 del día son el reinicio de las 01:45 (el ensayo del respaldo, ya en el contrato
@@ -3110,6 +3128,14 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 
 ### Cerrado
 
+- 2026-12-21 · **El stock parado se decidía en dos lugares, y las listas volvieron a contar las
+  facturas enviadas.** La inspección de Inventario encontró 256 fichas paradas en el resultado
+  del negocio y 249 en la memoria del negocio, que daba por venta una devolución al proveedor o
+  un ajuste. Y las listas de Facturas y de Clientes, movidas al servidor el 12-20, mostraban 16
+  facturas por cobrar con 12 en el libro: copiaron la regla de la app, cuyo arreglo del 12-18
+  seguía sin publicar. → `idle_stock_internal` (`20261221030000`), las listas con lo asentado
+  (`20261221031000`) y una guardia en `deploy_invariants.sql` contra una lectura que junte
+  «enviada» con lo asentado. Detalle en `INSPECCION_DEL_ERP.md`, 2026-12-21.
 - 2026-12-20 · **El banco se conciliaba sólo si alguien abría la app (R-150).** La cartola
   llega al correo, pero leerla, decidir y aplicar vivían en la pantalla: 1.096 movimientos en
   14 meses, todos a mano. Debajo había cuatro cosas mal hechas:

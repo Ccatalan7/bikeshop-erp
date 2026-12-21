@@ -49,14 +49,14 @@ from (values
 set local session_replication_role=origin;
 set local role authenticated;
 select ok(pg_temp.bill('{"page_size":1}') @> '{"total":6,"page":1,"rows":[{"invoice_number":"FV-10011","source":"mechanic_job"}],
-  "receivable":72,"overdue":11,"overdue_count":1,"due_in_30_days":23}',
-  'fecha descendente, activas, cabecera global y extremos estrictos, incluye pruebas');
+  "receivable":59,"overdue":0,"overdue_count":0,"due_in_30_days":23}',
+  'fecha descendente, activas, cabecera global y extremos estrictos; una enviada se lista y no se cobra (20261221031000)');
 select is(jsonb_array_length(pg_temp.bill('{"page_size":1}')->'rows'),1,'una sola fila con total general');
 select ok(not (pg_temp.bill()->'rows'->0 ?| array['items','notes','work_description']),
           'la lista nunca trae las líneas');
 select ok(pg_temp.bill('{"page_size":2,"page":500}') @> '{"total":6,"page":3}', 'recupera la última página');
 select ok(pg_temp.bill('{"patterns":["ficha","0000"]}') @> '{"total":0}', 'separadores no desaparecen en búsquedas literales');
-select ok(pg_temp.bill('{"patterns":["ficha","0[.]*0[.]*0[.]*0"]}') @> '{"total":2,"receivable":25}', 'dos campos y tildes');
+select ok(pg_temp.bill('{"patterns":["ficha","0[.]*0[.]*0[.]*0"]}') @> '{"total":2,"receivable":23}', 'dos campos y tildes');
 select ok(pg_temp.bill('{"status":"cancelled"}') @> '{"total":1,"receivable":0,"overdue_count":0}', 'anulada sólo al pedirla');
 select ok(pg_temp.bill('{"status":"overdue"}') @> '{"total":1,"overdue_count":0,"receivable":31}', 'el estado no sustituye la fecha');
 select ok(pg_temp.bill('{"scope":"task","page_size":1}') @> '{"total":7,"rows":[{"invoice_number":"FV-10016"}]}',

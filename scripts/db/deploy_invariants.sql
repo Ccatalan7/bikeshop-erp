@@ -111,6 +111,29 @@ select 1/(case when not exists (
       'assistant_rank_sales_customers_v1')
 ) then 1 else 0 end) as una_sola_regla_de_venta;
 
+-- Una lectura que corre con los permisos de quien pregunta no puede llamar a
+-- la regla y lleva su lista de estados. Esa lista no junta «enviada» con lo
+-- asentado: una enviada no tiene asiento (20261218040000). Las listas de
+-- Facturas y de Clientes la juntaron al pasar al servidor el 2026-12-20, y
+-- mostraban 16 facturas por cobrar con 12 en el libro (20261221031000).
+
+select routine.oid::regprocedure as cuenta_una_enviada_como_asentada
+from pg_proc routine
+where routine.pronamespace = 'public'::regnamespace
+  and (routine.provolatile in ('s', 'i') or routine.proname like 'refresh%')
+  and routine.prosrc ~ 'sales_invoices'
+  and routine.prosrc ~* 'in\s*\((?![^)]*''(draft|borrador)'')[^)]*''(sent|enviad[oa])''[^)]*''(confirmed|paid|overdue)''|in\s*\((?![^)]*''(draft|borrador)'')[^)]*''(confirmed|paid|overdue)''[^)]*''(sent|enviad[oa])'''
+order by 1;
+
+select 1/(case when not exists (
+  select routine.oid::regprocedure as cuenta_una_enviada_como_asentada
+  from pg_proc routine
+  where routine.pronamespace = 'public'::regnamespace
+    and (routine.provolatile in ('s', 'i') or routine.proname like 'refresh%')
+    and routine.prosrc ~ 'sales_invoices'
+    and routine.prosrc ~* 'in\s*\((?![^)]*''(draft|borrador)'')[^)]*''(sent|enviad[oa])''[^)]*''(confirmed|paid|overdue)''|in\s*\((?![^)]*''(draft|borrador)'')[^)]*''(confirmed|paid|overdue)''[^)]*''(sent|enviad[oa])'''
+) then 1 else 0 end) as una_enviada_no_es_deuda;
+
 select routine.oid::regprocedure as mide_el_ciclo_por_su_cuenta
 from pg_proc routine
 where routine.pronamespace = 'public'::regnamespace

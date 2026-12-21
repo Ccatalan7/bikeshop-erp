@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "general",
+  "id": "deploy-refuses-sent-invoice-counted-as-posted",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/db/deploy_invariants.sql",
+      "sha256": "22f2c6a433b0b11bfc4947ce85166d5f08d6fe8fa42d2ff913d1d2d20e982fc5"
+    }
+  ]
+}
