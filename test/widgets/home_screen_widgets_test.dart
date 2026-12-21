@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -235,6 +236,28 @@ void main() {
         today: () => today,
       );
       addTearDown(controller.dispose);
+    });
+
+    testWidgets('al soltar el tirador con el mouse, se esconde al salir de su franja',
+        (tester) async {
+      await tester.runAsync(controller.start);
+      await open(tester);
+      Color line() => (tester
+              .widget<Container>(find
+                  .descendant(of: height, matching: find.byType(Container))
+                  .first)
+              .decoration as BoxDecoration)
+          .color!;
+      expect(line(), Colors.transparent);
+      final mouse = await tester.startGesture(tester.getCenter(height),
+          kind: PointerDeviceKind.mouse);
+      await mouse.moveBy(const Offset(0, 40));
+      await tester.pump();
+      expect(line(), isNot(Colors.transparent));
+      await mouse.up();
+      await mouse.moveTo(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(line(), Colors.transparent);
     });
 
     testWidgets('ambas tarjetas se adaptan durante el arrastre',

@@ -176,6 +176,8 @@ class _Handle extends StatefulWidget {
 class _HandleState extends State<_Handle> {
   final _focus = FocusNode();
   bool _hover = false;
+  // El foco que dio el mouse no deja el tirador a la vista; el del teclado sí.
+  bool _pointerFocus = false;
   double? _drag;
 
   bool get _horizontal => widget.axis == Axis.horizontal;
@@ -187,8 +189,14 @@ class _HandleState extends State<_Handle> {
     super.dispose();
   }
 
-  void _start(DragStartDetails _) {
+  // El mouse no le da foco: si no, el tirador quedaría a la vista al soltarlo.
+  void _focusByPointer() {
+    _pointerFocus = true;
     _focus.requestFocus();
+  }
+
+  void _start(DragStartDetails _) {
+    _focusByPointer();
     setState(() => _drag = widget.value);
   }
 
@@ -210,10 +218,9 @@ class _HandleState extends State<_Handle> {
 
   @override
   Widget build(BuildContext context) {
-    // El foco que deja un arrastre con el mouse no lo mantiene a la vista:
-    // sólo el foco de teclado lo muestra, además del mouse y el arrastre.
-    final keyboard = _focus.hasFocus &&
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    // Se ve con el mouse en su franja, mientras se arrastra o con el foco del
+    // teclado (Tab). En reposo no se ve.
+    final keyboard = _focus.hasFocus && !_pointerFocus;
     final active = _hover || keyboard || _drag != null;
     final thickness = keyboard ? 4.0 : (active ? 3.0 : 2.0);
     final less = _limit(widget.value - 16);
@@ -239,7 +246,9 @@ class _HandleState extends State<_Handle> {
       onTap: () => _adjust(null),
       child: Focus(
         focusNode: _focus,
-        onFocusChange: (_) => setState(() {}),
+        onFocusChange: (has) => setState(() {
+          if (!has) _pointerFocus = false;
+        }),
         onKeyEvent: (_, event) {
           if (event is KeyUpEvent) return KeyEventResult.ignored;
           final key = event.logicalKey;
@@ -250,6 +259,8 @@ class _HandleState extends State<_Handle> {
           } else {
             return KeyEventResult.ignored;
           }
+          // Con las flechas ya es uso de teclado: el tirador se ve.
+          if (_pointerFocus) setState(() => _pointerFocus = false);
           return KeyEventResult.handled;
         },
         child: MouseRegion(
@@ -262,7 +273,7 @@ class _HandleState extends State<_Handle> {
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             dragStartBehavior: DragStartBehavior.down,
-            onTap: _focus.requestFocus,
+            onTap: _focusByPointer,
             onDoubleTap: () => _adjust(null),
             onHorizontalDragStart: _horizontal ? _start : null,
             onHorizontalDragUpdate: _horizontal ? _move : null,
