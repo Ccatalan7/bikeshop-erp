@@ -55,11 +55,11 @@
 			<true/>
 		</dict>
 		<key>NSCameraUsageDescription</key>
-		<string>Esta aplicación necesita acceso a la cámara para escanear facturas.</string>
+		<string>Usa la cámara para fotografiar bicicletas y escanear facturas.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Esta aplicación necesita acceso al micrófono para dictar mensajes al asistente.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Esta aplicación necesita acceso a la galería para seleccionar imágenes de facturas.</string>
+		<string>Elige fotos de bicicletas e imágenes de facturas de tu galería.</string>
 		<key>NSSpeechRecognitionUsageDescription</key>
 		<string>Esta aplicación necesita reconocimiento de voz para convertir tu audio en mensajes para el asistente.</string>
 		<!-- La barra de estado del sistema es VISIBLE en iOS (2026-08-03).

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:vinabike_erp/modules/bikeshop/widgets/bike_portrait.dart';
 
 import 'package:vinabike_erp/modules/bikeshop/services/bike_directory_entries.dart';
 import 'package:vinabike_erp/modules/crm/pages/customer_bike_directory_page.dart';
@@ -10,10 +11,31 @@ import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_silhouette.dart';
 
 void main() {
-  testWidgets('las tres familias tienen perfiles distintos aun sin red',
+  testWidgets('fixie sin modelo muestra la silueta de fixie y no una MTB',
+      (tester) async {
+    for (final code in ['fixie', 'child']) {
+      final bike = Bike.fromJson(
+          {'bike_type': code, 'tenant_id': 't', 'customer_id': 'c'});
+      await tester.pumpWidget(
+          MaterialApp(home: Scaffold(body: BikePortrait(bike: bike))));
+      expect(find.image(AssetImage('assets/images/bike_profile_$code.webp')),
+          findsOneWidget);
+    }
+  });
+
+  testWidgets('una hardtail sin modelo no lleva amortiguador trasero',
       (tester) async {
     for (final (type, asset) in [
-      (BikeType.mountainHardtail, 'mtb'),
+      (BikeType.mountainHardtail, 'hardtail'),
+      (BikeType.mountain, 'mtb'),
+      (BikeType.other, 'neutral'),
+      (null, 'neutral'),
+      (BikeType.bmx, 'bmx'),
+      (BikeType.folding, 'folding'),
+      (BikeType.electric, 'electric'),
+      (BikeType.hybrid, 'hybrid'),
+      (BikeType.cruiser, 'cruiser'),
+      (BikeType.gravel, 'gravel'),
       (BikeType.road, 'road'),
       (BikeType.paseo, 'city')
     ]) {

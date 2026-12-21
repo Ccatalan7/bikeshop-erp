@@ -145,13 +145,13 @@ class BikePortrait extends StatelessWidget {
                   semanticLabel: 'Foto de ${bike.displayName}',
                   fit: BoxFit.contain,
                   cacheWidth: pixels,
-                  errorBuilder: (_, __, ___) => reference())
+                  errorBuilder: (_, __, ___) => silhouette)
               : pending != null
                   ? Image.memory(pending,
                       fit: BoxFit.contain,
                       semanticLabel: 'Foto nueva',
                       cacheWidth: pixels,
-                      errorBuilder: (_, __, ___) => reference())
+                      errorBuilder: (_, __, ___) => silhouette)
                   : reference();
           return BikeSystemMarkers(markers: markers, child: picture);
         }),

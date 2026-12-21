@@ -24,6 +24,8 @@ enum BikeIdentityField {
   brand('Marca'),
   model('Modelo'),
   year('Año'),
+  bikeType('Tipo'),
+  wheelSize('Aro'),
   color('Color'),
   serialNumber('N° de serie'),
   photos('Fotos'),
@@ -107,6 +109,8 @@ class BikeIdentityDraft {
       BikeIdentityField.model: pick(bike.modelId, bike.model),
       BikeIdentityField.year: bike.year?.toString(),
       BikeIdentityField.color: _text(bike.color),
+      BikeIdentityField.bikeType: bike.bikeType?.dbValue,
+      BikeIdentityField.wheelSize: _text(bike.wheelSize),
       BikeIdentityField.serialNumber: _text(bike.serialNumber),
       BikeIdentityField.photos: List<String>.unmodifiable(photosOf(bike)),
       BikeIdentityField.notes: _text(bike.notes),
@@ -189,6 +193,8 @@ class BikeIdentityDraft {
     assert(const {
       BikeIdentityField.year,
       BikeIdentityField.color,
+      BikeIdentityField.bikeType,
+      BikeIdentityField.wheelSize,
       BikeIdentityField.serialNumber,
       BikeIdentityField.notes,
       BikeIdentityField.purchasePrice,
@@ -280,6 +286,12 @@ class BikeIdentityDraft {
     if (isChanged(BikeIdentityField.year)) {
       json['year'] = int.tryParse(text(BikeIdentityField.year) ?? '');
     }
+    if (isChanged(BikeIdentityField.bikeType)) {
+      json['bike_type'] = text(BikeIdentityField.bikeType);
+    }
+    if (isChanged(BikeIdentityField.wheelSize)) {
+      json['wheel_size'] = text(BikeIdentityField.wheelSize);
+    }
     if (isChanged(BikeIdentityField.color)) {
       json['color'] = text(BikeIdentityField.color);
     }
@@ -322,11 +334,21 @@ class BikeIdentityDraft {
 
   /// La misma edición sobre una versión más nueva de la bici: lo que el
   /// mecánico cambió se vuelve a poner encima.
-  BikeIdentityDraft rebasedOn(Bike fresh) {
+  BikeIdentityDraft rebasedOn(Bike fresh,
+      {Set<BikeIdentityField> fromPhoto = const {}}) {
     final next = BikeIdentityDraft.fromBike(fresh);
-    final brandChanged = isChanged(BikeIdentityField.brand);
+    bool concurrent(BikeIdentityField field) =>
+        fromPhoto.contains(field) &&
+        (next._original[field] != _original[field] ||
+            field == BikeIdentityField.brand && next.model != null);
+    final brandChanged = isChanged(BikeIdentityField.brand) &&
+        !concurrent(BikeIdentityField.brand);
     for (final field in changedFields) {
       if (field == BikeIdentityField.photos) continue;
+      if (concurrent(field)) {
+        next.droppedOnRebase.add(field);
+        continue;
+      }
       // Un modelo es de su marca: el que se eligió para la marca de antes no
       // va sobre la marca que guardó otro (revisión de Codex, 2026-10-02).
       if (field == BikeIdentityField.model &&
@@ -370,6 +392,8 @@ class BikeIdentityDraft {
       List<String>() => value.isEmpty
           ? null
           : (value.length == 1 ? '1 foto' : '${value.length} fotos'),
+      String() when field == BikeIdentityField.bikeType =>
+        BikeType.fromDbValue(value)?.displayName,
       String() when field == BikeIdentityField.purchasePrice => '\$ $value',
       _ => value.toString(),
     };

@@ -12,7 +12,13 @@ enum BikeType {
   cruiser,
   gravel,
   paseo,
+  fixie,
+  child,
   other;
+
+  // Read and render both codes now. The hosted bikes_bike_type_check
+  // must accept them before editors can submit them as bike_type.
+  bool get supportedByWorkshop => this != fixie && this != child;
 
   String get displayName {
     switch (this) {
@@ -36,6 +42,10 @@ enum BikeType {
         return 'Gravel';
       case BikeType.paseo:
         return 'Paseo / Urbana';
+      case BikeType.fixie:
+        return 'Fixie';
+      case BikeType.child:
+        return 'Infantil';
       case BikeType.other:
         return 'Otra';
     }

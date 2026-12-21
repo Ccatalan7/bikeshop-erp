@@ -2161,6 +2161,33 @@ Canonical command/read contract:
   stale rejection re-reads the aggregate and re-applies the mechanic's
   changes for review. Section 6, «Dirección y cockpit», has its seven keys
   since 20261002170000 (see «Cambios de partes — dirección y cockpit»).
+- **Foto de la bici recibida, 2026-12-21.** La toma es opcional en
+  `BikeFormDialog` y en el editor de identidad de `BikeRecordPanel`.
+  `BikePhotoSession` conserva cada lectura en su borrador. Prepara un JPEG
+  sin metadatos y procesa en paralelo la presentación local 1200 × 800 y
+  una petición a `bike-photo-analysis`. El recorte usa los píxeles de
+  la foto. Ante un fondo difícil conserva el fondo y avisa. Se sube al
+  guardar por la bandeja existente en `bike-images/<tenant>/<bike_id>/`.
+  La portada sigue siendo la primera foto. Un error de descarga muestra
+  la silueta. Las referencias del catálogo sólo se usan si no hay foto.
+  El servidor valida la sesión y el rol, recibe exclusivamente la imagen
+  y los nueve datos de identificación disponibles, y pide una respuesta
+  estructurada a OpenAI una sola vez. Requiere el secreto de servidor
+  `OPENAI_API_KEY`. Ningún reconocimiento depende del nombre o del aro
+  en el cliente. Una foto poco clara descarta la lectura completa.
+  Si hay evidencia y certeza alta sólo se completan campos vacíos, sin
+  reemplazar entradas o borrados posteriores. Una propuesta se acepta con
+  «Usar». Los rangos se guardan en `technical_profile.photoObservations.years`
+  junto a `material`, `groupset` y lecturas sin código representable.
+  No se elige un año dentro de un rango. La fuente técnica `photo` queda
+  sin confirmar. Se conserva el perfil leído con su versión y una foto
+  nueva invalida toda respuesta anterior. Guardar no espera a OpenAI.
+  Las marcas y modelos leídos sin coincidencia exacta se conservan como
+  texto en la bici. La lectura no crea productos ni modelos de catálogo.
+  El tipo de una bici nueva parte sin definir. `mountain` lleva doble
+  suspensión y `mountain_hardtail` carece de amortiguador trasero.
+  `folding` ya existe. Las imágenes de `fixie` y `child` están preparadas
+  para lectura, pero la restricción de producción aún no admite esos códigos.
 - **Model image, 2026-12-21.** Marcas y modelos owns the image for a
   catalog model and a specific paint variant. In the public `bike-images`
   bucket only catalog pictures belong under
@@ -2181,8 +2208,9 @@ Canonical command/read contract:
   narrower widths), and notes, purchase date, purchase price and warranty in
   the Notas tab, with one save bar for both. The model is
   `lib/modules/bikeshop/services/bike_identity_draft.dart`: it writes only the
-  fields that changed, through `save_bike_aggregate` with `profile: null`
-  (the profile is preserved untouched) and a stable operation key. Brand and
+  fields that changed through `save_bike_aggregate` with a stable operation
+  key. Identity-only saves keep `profile: null`. A photo with technical
+  observations includes the merged profile and its expected version. Brand and
   model come from the catalog (`bike_brands`, `bike_models`); typing one that
   is not there adds it, as the form did. Another brand drops the model,
   because the server rejects a catalog model of another brand, and since
@@ -2193,7 +2221,7 @@ Canonical command/read contract:
   `is_active = false` with nothing else in the same save; an archived bike
   shows «Archivada» and «Reactivar» instead of «Nuevo trabajo» (the
   directory and the job forms already left archived bikes out). The floating
-  form only creates bikes.
+  form also edits a selected bike in workshop intake.
 - **Corrección 2026-09-27.** La promoción desde un servicio ya no pasa por el
   cliente. Antes llamaba a `BikeshopService.upsertBikeProfile`, que reescribía
   la fila completa sin comparar versiones cuando traía id. Ahora la escribe

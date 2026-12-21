@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +32,8 @@ import '../models/bikeshop_models.dart';
 import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
 import '../services/bike_identity_draft.dart';
+import '../services/bike_photo_analysis.dart';
+import 'bike_photo_capture.dart';
 import '../services/bike_pending_work.dart';
 import '../services/bike_spec_draft.dart';
 import '../services/bike_visit_history.dart';
@@ -589,6 +592,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   Future<void> _saveSpecs() async {
     final draft = _specDraft;
     if (draft == null || _editBusy) return;
+    if (_photoSession.preparing) {
+      setState(() => _bikeNotice = 'Preparando foto…');
+      return;
+    }
     final blocking = draft.blockingMessage;
     if (blocking != null) {
       setState(() => _specNotice = blocking);
@@ -709,6 +716,24 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   /// serie y fotos en su columna; compra, garantía y notas en Notas. Nula
   /// fuera de la edición. Una edición a la vez: ésta o la de la ficha.
   BikeIdentityDraft? _bikeDraft;
+  BikeProfile? _photoBase;
+  BikePhotoSession _photoSession = BikePhotoSession();
+  static const _identityByPhoto = {
+    PhotoField.brand: BikeIdentityField.brand,
+    PhotoField.model: BikeIdentityField.model,
+    PhotoField.years: BikeIdentityField.year,
+    PhotoField.color: BikeIdentityField.color,
+    PhotoField.wheel: BikeIdentityField.wheelSize,
+    PhotoField.type: BikeIdentityField.bikeType,
+  };
+  final _fromPhoto = <BikeIdentityField>{};
+  void _edited(BikeIdentityField field) {
+    _fromPhoto.remove(field);
+    if (field == BikeIdentityField.photos) _photoSession.invalidate();
+    for (final e in _identityByPhoto.entries) {
+      if (e.value == field) _photoSession.edited(e.key);
+    }
+  }
 
   /// Lo que la barra de guardar le dice al mecánico (un año que no es año,
   /// un guardado rechazado).
@@ -740,6 +765,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   static const List<BikeIdentityField> _textFields = [
     BikeIdentityField.year,
+    BikeIdentityField.wheelSize,
     BikeIdentityField.color,
     BikeIdentityField.serialNumber,
     BikeIdentityField.notes,
@@ -767,6 +793,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     if (aggregate == null || !mounted) return;
     final draft = BikeIdentityDraft.fromBike(aggregate.bike);
     setState(() {
+      _photoBase = aggregate.profile;
+      _photoSession = BikePhotoSession();
+      _fromPhoto.clear();
       _bikeDraft = draft;
       _editBusy = false;
       _resetBikeOperation();
@@ -854,6 +883,20 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       setState(() {
         _models = models;
         _modelsBrandId = brandId;
+        final draft = _bikeDraft!;
+        if (!_editBusy &&
+            _fromPhoto.contains(BikeIdentityField.model) &&
+            draft.model?.id == null) {
+          final linked = models
+              .where((m) =>
+                  m.brandId == brandId &&
+                  m.name.trim().toLowerCase() ==
+                      draft.model?.name.trim().toLowerCase())
+              .singleOrNull;
+          if (linked != null) {
+            draft.setModel(BikeCatalogPick(id: linked.id, name: linked.name));
+          }
+        }
       });
     } catch (error) {
       debugPrint('Bike model catalog load failed: $error');
@@ -865,6 +908,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final draft = _bikeDraft;
     if (draft == null) return;
     setState(() {
+      _edited(BikeIdentityField.brand);
+      _edited(BikeIdentityField.model);
       draft.setBrand(pick);
       _bikeNotice = null;
     });
@@ -875,6 +920,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final draft = _bikeDraft;
     if (draft == null) return;
     setState(() {
+      _edited(BikeIdentityField.model);
       draft.setModel(pick);
       _bikeNotice = null;
     });
@@ -884,6 +930,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final draft = _bikeDraft;
     if (draft == null) return;
     setState(() {
+      _edited(field);
       draft.setText(field, value);
       _bikeNotice = null;
     });
@@ -918,6 +965,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final draft = _bikeDraft;
     if (draft == null) return;
     setState(() {
+      _edited(field);
       draft.revert(field);
       _bikeNotice = null;
       _syncBikeText(draft);
@@ -1010,16 +1058,115 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     }
   }
 
-  Future<void> _pickBikePhoto() async {
-    final draft = _bikeDraft;
-    if (draft == null || _editBusy) return;
-    final picked = await ImageService.pickImage();
-    if (picked == null || !mounted || _bikeDraft != draft) return;
-    setState(() {
-      draft.addPhoto(BikeNewPhoto(bytes: picked.bytes, name: picked.name));
-      _bikeNotice = null;
+  Map<String, String> _currentFacts(BikeIdentityDraft draft) => {
+        ...photoObservations(_photoBase),
+        ..._photoSession.observations,
+        'brand': draft.brand?.name ?? '',
+        'model': draft.model?.name ?? '',
+        for (final e in _identityByPhoto.entries)
+          if (e.key != PhotoField.brand &&
+              e.key != PhotoField.model &&
+              draft.text(e.value) != null)
+            e.key.name: draft.text(e.value)!,
+        if (_photoBase?.technicalValues['brakeType'] != null)
+          'brakes': _photoBase!.technicalValues['brakeType'].toString(),
+      };
+
+  bool _applyPhotoFact(BikeIdentityDraft draft, BikePhotoFact fact) {
+    if (!_photoSession.canFill(fact, _currentFacts(draft))) return false;
+    final field = _identityByPhoto[fact.field];
+    if (field == null ||
+        fact.range ||
+        fact.field == PhotoField.type && fact.persistableType == null) {
+      _photoSession.observations[fact.field.name] = fact.value;
+      return true;
+    }
+    final text = fact.value;
+    if (field == BikeIdentityField.brand) {
+      final brand = _brands
+          .where((b) => b.name.trim().toLowerCase() == text.toLowerCase())
+          .singleOrNull;
+      draft.setBrand(BikeCatalogPick(id: brand?.id, name: brand?.name ?? text));
+      unawaited(_loadModelsFor(brand?.id));
+    } else if (field == BikeIdentityField.model) {
+      if (draft.brand == null) return false;
+      final model = _models
+          .where((m) =>
+              m.brandId == draft.brand?.id &&
+              m.name.trim().toLowerCase() == text.toLowerCase())
+          .singleOrNull;
+      draft.setModel(BikeCatalogPick(id: model?.id, name: model?.name ?? text));
+    } else {
+      draft.setText(field, text);
+      _bikeText[field]?.text = text;
+    }
+    _fromPhoto.add(field);
+    return true;
+  }
+
+  BikeProfile? _profileWithPhoto(BikeIdentityDraft draft) {
+    final extra = _photoSession.observations;
+    if (extra.isEmpty &&
+        !_fromPhoto.contains(BikeIdentityField.wheelSize) &&
+        !_fromPhoto.contains(BikeIdentityField.bikeType)) {
+      return null;
+    }
+    final original = _photoBase ??
+        BikeProfile(tenantId: draft.bike.tenantId, bikeId: draft.bike.id!);
+    final values = {...original.technicalValues};
+    final sources = {...original.technicalSources};
+    final confirmed = {...original.technicalConfirmed};
+    final details = {...extra};
+    final brake = details['brakes'];
+    if (brake != null &&
+        BikePhotoFact(PhotoField.brakes, brake, false, '').canonicalBrake &&
+        values['brakeType'] == null) {
+      values['brakeType'] = brake;
+      sources['brakeType'] = 'photo';
+      confirmed['brakeType'] = false;
+      details.remove('brakes');
+    }
+    for (final field in [
+      BikeIdentityField.wheelSize,
+      BikeIdentityField.bikeType
+    ]) {
+      if (_fromPhoto.contains(field)) {
+        sources[field.name] = 'photo';
+        confirmed[field.name] = false;
+      }
+    }
+    return original.copyWith(technicalProfile: {
+      ...original.technicalProfile,
+      'values': values,
+      'sources': sources,
+      'confirmed': confirmed,
+      if (details.isNotEmpty)
+        'photoObservations': {...details, ...photoObservations(original)},
     });
   }
+
+  Widget _captureFor(BikeIdentityDraft draft) => BikePhotoCapture(
+        session: _photoSession,
+        showPreview: false,
+        pick: (camera) => _photoSession.pick(
+          camera: camera,
+          refresh: () {
+            if (mounted) setState(() {});
+          },
+          current: () => mounted && _bikeDraft == draft && !_editBusy,
+          contextFacts: () => _currentFacts(draft),
+          attach: (bytes) =>
+              draft.addPhoto(BikeNewPhoto(bytes: bytes, name: 'bicicleta.jpg')),
+          accept: (fact) => _applyPhotoFact(draft, fact),
+        ),
+        disabled: _editBusy || _catalogCreating,
+        contextFacts: _currentFacts(draft),
+        accept: (fact) => setState(() {
+          if (_applyPhotoFact(draft, fact)) {
+            _photoSession.applied.add(fact.field);
+          }
+        }),
+      );
 
   /// Sube las fotos nuevas antes del guardado: cada una se anota en la
   /// bandeja antes de subirla, y si la bici no se guarda la bandeja la
@@ -1071,6 +1218,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     }
     final service = context.read<BikeshopService>();
     setState(() {
+      _photoSession.finishReading();
       _editBusy = true;
       _bikeNotice = null;
     });
@@ -1088,8 +1236,12 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     }
     if (!mounted || _bikeDraft != draft) return;
     final built = draft.build();
-    final signature =
-        draft.contentSignature(built.bike, built.clearCatalogLinks);
+    final profile = _profileWithPhoto(draft);
+    final signature = jsonEncode([
+      draft.contentSignature(built.bike, built.clearCatalogLinks),
+      profile?.technicalProfile,
+      _photoBase?.updatedAt.toIso8601String()
+    ]);
     if (_bikeOperationKey == null || _bikeSignature != signature) {
       _bikeOperationKey = const Uuid().v4();
       _bikeSignature = signature;
@@ -1097,7 +1249,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     try {
       await service.saveBikeAggregate(
         bike: built.bike,
-        profile: null,
+        profile: profile,
+        expectedProfileUpdatedAt:
+            profile == null ? null : _photoBase?.updatedAt,
         operationKey: _bikeOperationKey!,
         expectedBikeUpdatedAt: draft.bike.updatedAt,
         clearCatalogLinks: built.clearCatalogLinks,
@@ -1173,7 +1327,14 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         setState(() => _editBusy = false);
         return;
       }
-      final next = draft.rebasedOn(aggregate.bike);
+      final next = draft.rebasedOn(aggregate.bike, fromPhoto: _fromPhoto);
+      _fromPhoto.removeAll(next.droppedOnRebase);
+      _photoBase = aggregate.profile;
+      _photoSession.invalidate(reset: false);
+      final taken = _currentFacts(next);
+      _photoSession.observations.removeWhere((key, value) =>
+          photoObservations(_photoBase).containsKey(key) ||
+          taken[key] != value);
       setState(() {
         _bikeDraft = next;
         _editBusy = false;
@@ -1872,6 +2033,13 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       (label: 'Tipo', value: bike.bikeType?.displayName),
       (label: 'Año', value: bike.year?.toString()),
       (label: 'N° de serie', value: clean(bike.serialNumber)),
+      for (final entry in photoObservations(widget.snapshot.profile).entries)
+        (
+          label: '${PhotoField.values.byName(entry.key).label} · Foto',
+          value: BikePhotoFact(
+                  PhotoField.values.byName(entry.key), entry.value, false, '')
+              .display
+        ),
       (
         label: 'Visitas',
         value: history == null ? null : '${history.visitCount}',
@@ -1920,7 +2088,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final roles = VinabikeThemeRoles.of(context);
     final facts = _facts(history);
     final workshopVisit = history?.workshopVisit;
-    final columns = width >= 980 ? facts.length : 4;
+    final columns = width >= 980 ? facts.length.clamp(1, 7) : 4;
     final cellWidth = (width - 2) / columns;
     final decoration = BoxDecoration(
       color: theme.colorScheme.surface,
@@ -4411,6 +4579,38 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           capitalization: TextCapitalization.sentences,
         ),
       ),
+      if (draft.bike.wheelSize == null)
+        _identityField(
+          context,
+          draft,
+          BikeIdentityField.wheelSize,
+          control:
+              _identityInput(context, BikeIdentityField.wheelSize, hint: 'Aro'),
+        ),
+      if (draft.bike.bikeType == null)
+        _identityField(
+          context,
+          draft,
+          BikeIdentityField.bikeType,
+          control: DropdownButtonFormField<String>(
+            key: ValueKey(draft.text(BikeIdentityField.bikeType)),
+            initialValue: draft.text(BikeIdentityField.bikeType),
+            decoration: _inputDecoration(context),
+            isExpanded: true,
+            items: [
+              for (final type in BikeType.values.where((t) =>
+                  t.supportedByWorkshop ||
+                  t.dbValue == draft.text(BikeIdentityField.bikeType)))
+                DropdownMenuItem(
+                    value: type.dbValue,
+                    child:
+                        Text(type.displayName, overflow: TextOverflow.ellipsis))
+            ],
+            onChanged: _editBusy
+                ? null
+                : (v) => _setBikeText(BikeIdentityField.bikeType, v ?? ''),
+          ),
+        ),
       _identityField(
         context,
         draft,
@@ -4589,15 +4789,14 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               semanticLabel: 'Foto nueva ${photo.name}',
             ),
             description: 'la foto ${photo.name}',
-            onRemove: () => setState(() => draft.removeNewPhoto(photo)),
+            onRemove: () => setState(() {
+              if (identical(photo.bytes, _photoSession.photo)) {
+                _photoSession.invalidate();
+              }
+              draft.removeNewPhoto(photo);
+            }),
           ),
-        VbButton(
-          label: 'Agregar foto',
-          icon: Icons.add_a_photo_outlined,
-          variant: VbButtonVariant.secondary,
-          density: VbDensity.touch,
-          onPressed: _editBusy ? null : _pickBikePhoto,
-        ),
+        _captureFor(draft),
       ],
     );
   }

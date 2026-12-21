@@ -21,7 +21,7 @@ import '../../../shared/widgets/vb_segmented.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bike_directory_entries.dart';
 import '../../bikeshop/widgets/bike_module_style.dart';
-import '../../bikeshop/widgets/bike_silhouette.dart';
+import '../../bikeshop/widgets/bike_portrait.dart';
 import '../../sales/services/sales_service.dart';
 import '../services/customer_directory_page.dart';
 import '../services/customer_directory.dart';
@@ -1133,9 +1133,7 @@ class _BikeTile extends StatelessWidget {
             ? Border.all(color: theme.colorScheme.outlineVariant)
             : null,
       ),
-      child: bike == null
-          ? null
-          : BikeSilhouette(bikeType: bike.bikeType, colorText: bike.color),
+      child: bike == null ? null : BikePortrait(bike: bike),
     );
   }
 }

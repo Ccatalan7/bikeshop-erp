@@ -18,6 +18,8 @@ String? bikeFactOriginLabel(String? source, {String? catalogModel}) {
       return model == null || model.isEmpty
           ? 'Del modelo en el catálogo'
           : 'Del modelo $model';
+    case 'photo':
+      return 'Leído en la foto';
     case 'bike_type':
       return 'Sugerido por el tipo de bici';
     // Lo que el mecánico anota en el formulario o en un servicio. Anotar no

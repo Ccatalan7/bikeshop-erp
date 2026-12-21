@@ -35,7 +35,7 @@ import '../services/bike_directory_entries.dart';
 import '../services/bike_visit_history.dart';
 import '../services/bikeshop_service.dart';
 import '../widgets/bike_module_style.dart';
-import '../widgets/bike_silhouette.dart';
+import '../widgets/bike_portrait.dart';
 import '../widgets/job_visit_card.dart';
 import 'bike_form_dialog.dart';
 
@@ -2304,8 +2304,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
                   color: theme.colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: BikeSilhouette(
-                    bikeType: bike.bikeType, colorText: bike.color),
+                child: BikePortrait(bike: bike),
               ),
               const SizedBox(width: 14),
               Expanded(

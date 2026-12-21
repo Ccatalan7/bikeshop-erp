@@ -7,6 +7,8 @@ import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_record_panel.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/bike_photo_capture.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
@@ -291,6 +293,37 @@ Future<void> _type(WidgetTester tester, String field, String text) async {
 }
 
 void main() {
+  testWidgets(
+      'la ficha conserva datos de taller y guarda el intervalo sin inventar un año',
+      (tester) async {
+    _setSize(tester, const Size(1440, 980));
+    final service = _SpecService();
+    addTearDown(service.dispose);
+    await _pump(tester, service, Brightness.dark);
+    await tester.tap(find.bySemanticsLabel('Editar bicicleta'));
+    await tester.pumpAndSettle();
+    final capture =
+        tester.widget<BikePhotoCapture>(find.byType(BikePhotoCapture));
+    expect(capture.contextFacts['brakes'], 'rim');
+    expect(capture.contextFacts['brand'], 'Trek');
+    capture.accept(const BikePhotoFact(
+        PhotoField.brakes, 'hydraulic_disc', true, 'Disco'));
+    capture.accept(
+        const BikePhotoFact(PhotoField.years, '2019-2021', false, 'Serie'));
+    capture.accept(
+        const BikePhotoFact(PhotoField.material, 'Acero', true, 'Rótulo'));
+    await _type(tester, 'Color', 'Azul');
+    await tester.tap(find.bySemanticsLabel('Guardar bicicleta'));
+    await tester.pumpAndSettle();
+    expect(service.expectedProfile, _profileUpdatedAt);
+    expect(service.savedBike?.year, isNull);
+    expect(service.savedProfile?.technicalValues['brakeType'], 'rim');
+    expect(service.savedProfile?.technicalSources['brakeType'], 'catalog');
+    expect(photoObservations(service.savedProfile),
+        {'years': '2019-2021', 'material': 'Acero'});
+    expect(tester.takeException(), isNull);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets(
         '«Editar» edits the bike in its column and in Notas, and saves only '

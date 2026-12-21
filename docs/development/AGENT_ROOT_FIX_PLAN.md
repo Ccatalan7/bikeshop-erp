@@ -283,6 +283,16 @@ mientras una carga venía en camino (`async-data-loading-contract.md`);
 clientes, facturas e inventario usan el mismo patrón sin esa regla. Primero
 medir.
 
+**2026-12-21 · El alta elegía MTB hardtail por omisión.**
+De 590 registros, 528 figuraban como hardtail. El alta y la edición de
+una bici sin tipo ahora conservan el valor nulo. El saneamiento puntual
+corrigió 51 tipos, 13 por nombre inequívoco y 38 por modelo documentado.
+Quedaron 63 casos dudosos y 25 sin código admitido por la base.
+La Dahon plegable de aro 20 muestra por qué una medida sola no identifica
+la familia. El ingreso no clasifica por medidas. La lectura de una foto
+es opcional y no bloquea el guardado al caer la red. Se descarta si cambia
+el borrador y respeta incluso un campo borrado durante la petición.
+
 **2026-12-21 · Bicicletas registradas y Marcas y modelos.**
 La búsqueda truncaba las coincidencias a 60 u 80 según el ancho. El
 directorio ahora construye las filas visibles y permite llegar hasta la

@@ -399,7 +399,8 @@ class BikeSpecDraft {
         ];
     return switch (key) {
       'bikeType' => [
-          for (final type in BikeType.values)
+          for (final type in BikeType.values.where(
+              (t) => t.supportedByWorkshop || t.dbValue == _values['bikeType']))
             BikeSpecOption(type.dbValue, type.displayName),
         ],
       'suspensionLayout' => () {

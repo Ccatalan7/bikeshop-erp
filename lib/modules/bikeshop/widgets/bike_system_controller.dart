@@ -374,9 +374,17 @@ class _BikeSystemControllerState extends State<BikeSystemController>
                 textDirection: Directionality.of(context),
                 textScaler: MediaQuery.textScalerOf(context),
               )..layout();
-              final availableWidth = placement.labelRight
-                  ? constraints.maxWidth - px + 16
-                  : px + 16;
+              // Keep each inward label on its half of the drawing. Otherwise
+              // one wheel can intercept taps intended for the other.
+              final right = constraints.maxWidth - px + 16;
+              final left = px + 16;
+              final outside = placement.labelRight ? right : left;
+              final inward =
+                  outside < 62 + MediaQuery.textScalerOf(context).scale(14);
+              final labelRight =
+                  inward ? !placement.labelRight : placement.labelRight;
+              final availableWidth =
+                  inward ? (px - constraints.maxWidth / 2).abs() + 16 : outside;
               final pinWidth = math.min(
                 availableWidth,
                 (labelPainter.width + 62).ceilToDouble(),
@@ -386,7 +394,7 @@ class _BikeSystemControllerState extends State<BikeSystemController>
               labelPainter.dispose();
 
               return Positioned(
-                left: placement.labelRight ? px - 16 : px + 16 - pinWidth,
+                left: labelRight ? px - 16 : px + 16 - pinWidth,
                 width: pinWidth,
                 height: pinHeight,
                 top: (py - pinHeight / 2).clamp(
@@ -396,7 +404,7 @@ class _BikeSystemControllerState extends State<BikeSystemController>
                   color: _statusColor(entry.status),
                   pulseAnimation: _pulseAnimation,
                   isSelected: isSelected,
-                  labelRight: placement.labelRight,
+                  labelRight: labelRight,
                   selectable: entry.selectable,
                   onHoverChanged: (isHovered) {
                     if (isHovered) {

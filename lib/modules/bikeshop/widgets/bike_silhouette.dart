@@ -13,14 +13,19 @@ class BikeSilhouette extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final family = switch (bikeType) {
-      BikeType.road || BikeType.gravel => 'road',
-      BikeType.cruiser ||
-      BikeType.paseo ||
-      BikeType.hybrid ||
-      BikeType.folding ||
-      BikeType.electric =>
-        'city',
-      _ => 'mtb',
+      BikeType.mountainHardtail => 'hardtail',
+      BikeType.mountain => 'mtb',
+      BikeType.road => 'road',
+      BikeType.gravel => 'gravel',
+      BikeType.cruiser => 'cruiser',
+      BikeType.paseo => 'city',
+      BikeType.hybrid => 'hybrid',
+      BikeType.folding => 'folding',
+      BikeType.electric => 'electric',
+      BikeType.bmx => 'bmx',
+      BikeType.fixie => 'fixie',
+      BikeType.child => 'child',
+      BikeType.other || null => 'neutral',
     };
     final color = colorText?.trim().toLowerCase();
     final label = semanticLabel == null || color == null || color.isEmpty

@@ -599,6 +599,10 @@ verify_jwt = false
 # resolves the tenant, message, attachment and lease before any work starts.
 verify_jwt = false
 
+[functions.bike-photo-analysis]
+# Staff JWT required. The function also resolves the role with that JWT.
+verify_jwt = true
+
 [functions.message-transcribe]
 # Started by the database when a customer's audio is stored (20261218187000),
 # which cannot attach a Supabase JWT. Its DB-generated, hashed, single-use

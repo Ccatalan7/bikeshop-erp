@@ -83,6 +83,8 @@ BikeDiagramVariant resolveBikeDiagramVariant({
       return BikeDiagramVariant.commuter;
     case BikeType.paseo:
       return BikeDiagramVariant.paseo;
+    case BikeType.fixie:
+    case BikeType.child:
     case BikeType.other:
     case null:
       return BikeDiagramVariant.fixie;
