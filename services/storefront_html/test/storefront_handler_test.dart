@@ -8627,6 +8627,24 @@ void main() {
       ],
     };
 
+    test(
+      'checkout explains stock before payment using the editor text',
+      () async {
+        final response = await _get(
+          _FakeReads(
+            payments: {
+              ...both,
+              'transferNotice': 'Le avisaremos al confirmar el stock.',
+            },
+          ),
+          '/checkout',
+        );
+        final html = await response.readAsString();
+        expect(html, contains('Le avisaremos al confirmar el stock.'));
+        expect(html, isNot(contains('Recibirás los datos')));
+      },
+    );
+
     test('the form is the same for everyone, never indexed, with the store\'s '
         'payment methods and pickup point', () async {
       final response = await _get(_FakeReads(payments: both), '/checkout');

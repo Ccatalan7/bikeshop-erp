@@ -49,7 +49,7 @@ class AgentTodayController extends ChangeNotifier {
       Duration(milliseconds: _random.nextInt(10001));
   final ErpAuthorityScopeKey? Function()? scope;
   final Listenable? scopeChanges;
-  final Stream<void> Function(ErpAuthorityScopeKey)? changes;
+  final Stream<AgentTodaySignal> Function(ErpAuthorityScopeKey)? changes;
   final _local = Listenable.merge([
     JobNextStepService.shared,
     QuickReviewService.changes,
@@ -86,7 +86,7 @@ class AgentTodayController extends ChangeNotifier {
   int _viewers = 0;
   int _watchers = 0;
   StreamSubscription<Duration>? _returns;
-  StreamSubscription<void>? _signals;
+  StreamSubscription<AgentTodaySignal>? _signals;
   AppLifecycleListener? _lifecycle;
   DateTime? _due;
   DateTime? _remoteReady;
@@ -232,14 +232,20 @@ class AgentTodayController extends ChangeNotifier {
       _signals = null;
     }
     if (current != null && _observed) {
-      _signals ??= changes?.call(current).listen((_) => _remoteChanged());
+      _signals ??= changes?.call(current).listen(_remoteChanged);
     }
   }
 
   // El primer aviso fija el desfase. Los que siguen no corren el plazo.
   // Con tráfico continuo se conserva la separación entre equipos sin sumar
   // otros diez segundos en cada ventana.
-  void _remoteChanged() {
+  void _remoteChanged(AgentTodaySignal signal) {
+    // El pedido recién llegado no espera el turno del resto del taller.
+    // Su aviso y el del stock se agrupan en la misma lectura.
+    if (signal == AgentTodaySignal.webOrder && today?.transferActive == true) {
+      refreshSoon();
+      return;
+    }
     if (!_observed || _remoteReady != null) return;
     _remoteReady = _now().add(_localDelay + _remoteJitter());
     if (_loading == null) _schedule();

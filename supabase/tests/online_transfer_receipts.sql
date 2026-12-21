@@ -1,0 +1,228 @@
+-- Solo datos sintéticos. No hay despachos, ni modelo ni casilla real.
+begin;
+select no_plan();
+select set_config('request.jwt.claims','{}',true);
+select set_config('request.jwt.claim.sub','',true);
+
+select ok(not has_function_privilege('anon','public.claim_online_transfer_receipt_v1()','execute')
+  and not has_function_privilege('authenticated','public.finish_online_transfer_receipt_v1(uuid,jsonb)','execute')
+  and not has_function_privilege('service_role','public.online_transfer_payment_internal(uuid,uuid,text,timestamptz,uuid)','execute')
+  and not has_table_privilege('authenticated','public.online_transfer_receipts','select'),
+  'el navegador no puede fabricar comprobantes ni el trabajador elegir pedidos para cobrar');
+
+create function pg_temp.shop() returns uuid language sql immutable as $$
+  select 'ba1e0000-0000-4000-8000-000000000001'::uuid
+$$;
+insert into public.tenants(id,shop_name,timezone,currency)
+ values(pg_temp.shop(),'Transferencias de prueba','America/Santiago','CLP');
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ values('ba1e0000-0000-4000-8000-000000000099','authenticated','authenticated',
+   'equipo-tr@example.invalid','',now(),'{}','{}',now(),now());
+delete from public.user_profiles where user_id='ba1e0000-0000-4000-8000-000000000099';
+insert into public.user_profiles(user_id,tenant_id,role,permissions,is_active)
+ values('ba1e0000-0000-4000-8000-000000000099',pg_temp.shop(),'admin','{}',true);
+insert into public.website_settings(tenant_id,key,value)
+ select pg_temp.shop(),'payment_transfer_'||k,case k
+   when 'contact_email' then 'caja@example.invalid'
+   when 'account_number' then '00001234'
+   else k end from unnest(array['bank_name','account_type','account_number','account_holder',
+     'rut','contact_email','checkout','received_subject','received_body','confirmed_subject','confirmed_body',
+     'missing_subject','missing_body','paid_subject','paid_body','ready_subject','ready_body']) k
+  on conflict(tenant_id,key) do update set value=excluded.value;
+insert into public.mail_mailboxes(tenant_id,address,provider,is_active) values
+ (pg_temp.shop(),'caja@example.invalid','gmail',true),
+ (pg_temp.shop(),'otra@example.invalid','zoho',true);
+insert into public.bank_autopilot_runtime(endpoint,enabled) values(null,true)
+  on conflict(singleton) do update set endpoint=null,enabled=true;
+insert into public.company_settings(tenant_id,key,value) values(pg_temp.shop(),'bank_autopilot_mode','on')
+  on conflict(tenant_id,key) do update set value='on';
+
+select set_config('request.jwt.claim.role','service_role',true);
+insert into public.products(id,tenant_id,name,sku,price,cost,tax_rate,product_type,is_service,
+  track_stock,inventory_qty,stock_quantity,min_stock_level,max_stock_level,
+  is_active,is_published,show_on_website)
+ values('ba1e0000-0000-4000-8000-000000000011',pg_temp.shop(),'Repuesto de prueba','ZZ-TR-1',
+   21000,12000,19,'product',false,true,10,10,0,100,true,true,true);
+select set_config('request.jwt.claim.role','',true);
+select set_config('transfer.order', public.create_public_online_order_with_access(
+ jsonb_build_object('tenant_id',pg_temp.shop(),'checkout_idempotency_key',gen_random_uuid(),
+  'customer_email','ana@example.invalid','customer_name','Ana Prueba',
+  'customer_address','Retiro en tienda','delivery_type','pickup','payment_method','transfer'),
+ jsonb_build_array(jsonb_build_object('product_id','ba1e0000-0000-4000-8000-000000000011','quantity',1))
+ )->>'order_id',true);
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+create temp view transfer_orders as select * from public.online_orders
+ where tenant_id=pg_temp.shop() and id=current_setting('transfer.order')::uuid;
+create temp view evidence as select r.*,m.provider_message_id from public.online_transfer_receipts r
+ join public.mail_messages m on m.tenant_id=r.tenant_id and m.id=r.message_id
+ where r.tenant_id=pg_temp.shop();
+create function pg_temp.mode(v text) returns void language sql as $$
+ insert into public.online_transfer_settings(tenant_id,mode) values(pg_temp.shop(),v)
+  on conflict(tenant_id) do update set mode=excluded.mode
+$$;
+-- El permiso de transferir sale del mismo comando del botón. El worker de
+-- entrega sigue apagado y toda la transacción se revierte.
+create function pg_temp.confirm_stock() returns boolean language plpgsql as $$
+declare response jsonb;
+begin
+  perform set_config('request.jwt.claims',
+    '{"sub":"ba1e0000-0000-4000-8000-000000000099","role":"authenticated"}',true);
+  perform set_config('request.jwt.claim.sub','ba1e0000-0000-4000-8000-000000000099',true);
+  insert into public.transactional_email_settings(tenant_id,enabled,delivery_mode,from_name,from_email)
+   values(pg_temp.shop(),true,'send','Prueba','tienda@example.invalid')
+   on conflict(tenant_id) do update set enabled=true,delivery_mode='send',
+     from_name=excluded.from_name,from_email=excluded.from_email;
+  response:=public.confirm_online_order_stock_v1(current_setting('transfer.order')::uuid);
+  update public.transactional_email_settings set enabled=false,delivery_mode='dry_run'
+   where tenant_id=pg_temp.shop();
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  perform set_config('request.jwt.claim.sub','',true);
+  return response->>'confirmed_at' is not null;
+end $$;
+create function pg_temp.inbox(msg text, sender text default 'ana@example.invalid',
+  address text default 'caja@example.invalid', number text default null)
+ returns jsonb language sql as $$
+  select public.mail_upsert_messages_v1(
+   (select b.id from public.mail_mailboxes b where b.tenant_id=pg_temp.shop() and b.address=$3),
+   jsonb_build_array(jsonb_build_object('provider_message_id',msg,'direction','in',
+    'subject','Comprobante '||coalesce(number,(select order_number from pg_temp.transfer_orders)),
+    'from_address',sender,'received_at',clock_timestamp(),
+    'body_text','Transferencia realizada. Monto $21.000. Operación 812345')))
+$$;
+create function pg_temp.proof() returns jsonb language sql as $$
+  select jsonb_build_object('order_number',order_number,'amount',total,'reference','812345',
+    'completed',true,'day',public.tenant_business_date(pg_temp.shop(),now())) from pg_temp.transfer_orders
+$$;
+create function pg_temp.read_receipt(delta jsonb default '{}') returns text language plpgsql as $$
+declare job jsonb:=public.claim_online_transfer_receipt_v1();
+begin
+  if job->>'tenant_id' is distinct from pg_temp.shop()::text then raise exception 'Cola local ajena'; end if;
+  return public.finish_online_transfer_receipt_v1((job->>'lease')::uuid,pg_temp.proof()||delta);
+end $$;
+create function pg_temp.import_bank(key_char text) returns jsonb language sql as $$
+  select public.bank_save_internal(pg_temp.shop(),null,'cartola-'||key_char,
+   repeat(key_char,64),repeat('b',64),
+   (select account_id from public.payment_methods where tenant_id=pg_temp.shop() and code='transfer'),
+   '{"account_ending":"1234"}',
+   jsonb_build_array(jsonb_build_object('source_row_id','registro','ordinal',1,
+    'direction','credit','booking_date',public.tenant_business_date(pg_temp.shop(),now()),
+    'amount',total,'description','Abono Ana Prueba '||order_number,
+    'normalized_description','abono ana prueba '||lower(order_number),'document_number','812345',
+    'source_page',1,'source_line_start',1,'source_line_end',1,'fingerprint',repeat(key_char,64))))
+   from pg_temp.transfer_orders
+$$;
+
+select pg_temp.mode('off');
+select pg_temp.inbox('apagado');
+select pg_temp.mode('shadow');
+select pg_temp.inbox('otra','ana@example.invalid','otra@example.invalid');
+select is((select count(*) from evidence),0::bigint,'apagado y casilla ajena no crean trabajo');
+insert into public.online_transfer_stock(tenant_id,order_id,shadow_at)
+  select tenant_id,id,clock_timestamp() from transfer_orders
+  on conflict(tenant_id,order_id) do update set shadow_at=clock_timestamp();
+savepoint bank_first;
+select pg_temp.import_bank('a');
+select pg_temp.inbox('sombra');
+select is(pg_temp.read_receipt(),'shadow_match','cartola primero, la sombra anota el candidato');
+select is((select payment_status from transfer_orders),'pending','la sombra no paga');
+select is((select count(*) from public.bank_reconciliation_allocations where tenant_id=pg_temp.shop()),
+  0::bigint,'la sombra no concilia');
+
+select pg_temp.mode('live');
+select ok(pg_temp.confirm_stock(),'el botón autorizó esta cuenta y casilla');
+select pg_temp.inbox('sin-numero','ana@example.invalid','caja@example.invalid','sin número');
+select is(pg_temp.read_receipt(),'review','sin código impreso queda para revisar en Correo');
+select is((select (public.mail_message_state_parts_internal(message_id)).action
+  from evidence where provider_message_id='sin-numero'),'review','no invita a registrar otro pago');
+select pg_temp.inbox('remitente','otro@example.invalid');
+select is(pg_temp.read_receipt(),'review','el número no basta si escribe otra persona');
+update public.website_settings set value='99991234'
+ where tenant_id=pg_temp.shop() and key='payment_transfer_account_number';
+select pg_temp.inbox('cuenta');
+select is(pg_temp.read_receipt(),'review','otra cuenta aunque termine en los mismos cuatro dígitos');
+update public.website_settings set value='00001234'
+ where tenant_id=pg_temp.shop() and key='payment_transfer_account_number';
+update public.website_settings set value='otra@example.invalid'
+ where tenant_id=pg_temp.shop() and key='payment_transfer_contact_email';
+select pg_temp.inbox('antigua');
+select is(pg_temp.read_receipt(),'review','se revisa el comprobante escrito a la casilla anterior');
+select pg_temp.inbox('nueva','ana@example.invalid','otra@example.invalid');
+select is(pg_temp.read_receipt(),'review','la casilla nueva no es la que autorizó esa transferencia');
+update public.website_settings set value='caja@example.invalid'
+ where tenant_id=pg_temp.shop() and key='payment_transfer_contact_email';
+select pg_temp.inbox('monto');
+select is(pg_temp.read_receipt('{"amount":20999}'),'review','un peso de diferencia');
+select pg_temp.inbox('fecha');
+select is(pg_temp.read_receipt('{"day":"2001-01-01"}'),'review','fecha anterior a la confirmación');
+select pg_temp.inbox('referencia');
+select is(pg_temp.read_receipt('{"reference":"918273"}'),'review','operación que contradice la cartola');
+select pg_temp.inbox('pedido');
+select is(pg_temp.read_receipt('{"order_number":"WEB-98-98765"}'),'review','pedido distinto al impreso');
+select is((select count(*) from public.online_transfer_reviews_internal(pg_temp.shop())),1::bigint,
+ 'varios comprobantes del mismo pedido se revisan en una fila');
+select is((select count(*) from public.online_transfer_reviews_internal(gen_random_uuid())),0::bigint,
+ 'nada cruza de taller');
+savepoint marked;
+insert into public.bank_reconciliation_row_decisions(
+  tenant_id,import_id,row_id,disposition,action_kind,automatic)
+ select tenant_id,import_id,id,'reconciled','associate_existing',true from public.bank_statement_rows
+  where tenant_id=pg_temp.shop();
+select pg_temp.inbox('movimiento-usado');
+select is(pg_temp.read_receipt(),'review','una fila conciliada no se reutiliza aunque la cartola siga abierta');
+rollback to marked;
+update public.bank_statement_imports set status='reconciled' where tenant_id=pg_temp.shop();
+select pg_temp.inbox('usado');
+select is(pg_temp.read_receipt(),'review','no se consume una cartola ya conciliada');
+rollback to marked;
+savepoint without_reference;
+update public.bank_statement_rows set description='Abono Ana Prueba',document_number=null
+ where tenant_id=pg_temp.shop();
+select pg_temp.inbox('sin-referencia-banco');
+select is(pg_temp.read_receipt(),'review','nombre, fecha y monto sin referencia bancaria no pagan');
+rollback to without_reference;
+select pg_temp.import_bank('c');
+select pg_temp.inbox('ambiguo');
+select is(pg_temp.read_receipt(),'review','dos abonos idénticos nunca hacen un pago automático');
+select is((select count(*) from public.sales_payments where tenant_id=pg_temp.shop()),0::bigint,
+  'ninguna discrepancia crea un pago');
+rollback to bank_first;
+
+-- Primero el correo. Se reutiliza la lectura cuando el banco entrega la cartola.
+select pg_temp.mode('live');
+select pg_temp.inbox('sin-stock-confirmado');
+select is(pg_temp.read_receipt(),'review','una simulación no autoriza cobrar');
+select ok(pg_temp.confirm_stock(),'el botón autorizó esta cuenta y casilla');
+select pg_temp.inbox('correcto');
+select is(pg_temp.read_receipt(),'review','sin cartola, aunque el comprobante diga pagado');
+select ok((select waiting_bank and not due from evidence where provider_message_id='correcto'),
+  'espera la cartola sin sondear el banco');
+select pg_temp.import_bank('d');
+select ok((select due from evidence where provider_message_id='correcto'),'la importación despierta la lectura');
+create temp table work as select public.claim_online_transfer_receipt_v1() j;
+select is((select j->>'recheck' from work),'true','no requiere otra llamada a Claude');
+select pg_temp.mode('off');
+select is((select public.finish_online_transfer_receipt_v1((j->>'lease')::uuid,'{}') from work),
+  'disabled','el corte también detiene lo que estaba en vuelo');
+select pg_temp.mode('live');
+select is((select public.finish_online_transfer_receipt_v1((j->>'lease')::uuid,'{}') from work),
+  'paid','pago y conciliación en la misma transacción');
+select diag(reason) from evidence where provider_message_id='correcto';
+select is((select public.finish_online_transfer_receipt_v1((j->>'lease')::uuid,'{}') from work),
+  'expired','un boleto consumido no repite el pago');
+select is((select payment_status||':'||status from transfer_orders),'paid:ready_for_pickup',
+  'el mismo cierre prepara el retiro');
+select is((select count(*) from evidence e join public.bank_reconciliation_allocations a
+    on a.tenant_id=e.tenant_id and a.row_id=e.bank_row_id and a.target_id=e.payment_id
+    join transfer_orders o on o.id=e.order_id and o.manual_payment_id=a.target_id
+    where a.automatic and a.target_kind='sales_payment' and a.bank_amount=o.total
+      and e.provider_message_id='correcto'),1::bigint,'correo, pedido, pago y movimiento enlazados');
+select is((select count(*) from public.transactional_email_outbox b join transfer_orders o on o.id=b.order_id
+  where b.message_kind in ('payment_confirmed','ready_for_pickup') and b.delivery_mode='dry_run'),
+  2::bigint,'dos avisos en la cola de prueba, sin enviar');
+select pg_temp.inbox('reenvio');
+select is(pg_temp.read_receipt(),'closed','el reenvío reconoce el pago previo');
+select is((select count(*) from public.sales_payments where tenant_id=pg_temp.shop()),1::bigint,
+  'un pago y uno solo');
+select * from finish();
+rollback;

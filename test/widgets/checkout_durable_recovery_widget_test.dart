@@ -31,6 +31,7 @@ const _idempotencyKey = '55555555-5555-4555-8555-555555555555';
 Future<PublicCheckoutCapabilities> _loadAllPaymentCapabilities(String _) async {
   return PublicCheckoutCapabilities.fromRpc({
     'schemaVersion': 1,
+    'transferNotice': 'Le confirmaremos el stock por correo.',
     'methods': const [
       {
         'code': 'mercadopago',
@@ -365,6 +366,8 @@ void main() {
 
       // The failed durability boundary must leave these controls editable.
       // This choice is deliberately different from the failed attempt.
+      expect(
+          find.text('Le confirmaremos el stock por correo.'), findsOneWidget);
       await tester.tap(find.text('Transferencia bancaria'));
       await tester.pump();
       await tester.tap(find.text('Realizar pedido'));

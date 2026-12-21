@@ -4,7 +4,7 @@ resumen: cómo funciona el editor de vinabike.cl dentro del ERP — sus dos plan
 fuentes: [repositorio, referentes, editores-de-sitios]
 archivos: [packages/vinabike_public_core/lib/modules/website/models/website_block_capabilities.dart, packages/vinabike_public_core/lib/modules/website/models/website_site_texts.dart, packages/vinabike_public_core/lib/modules/website/models/website_page_heading.dart, services/storefront_html/lib/src/page_heading.dart, services/storefront_html/lib/src/website_contact_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_measure.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_content_scale.dart, packages/vinabike_public_core/lib/modules/website/models/website_site_measures.dart, packages/vinabike_public_core/lib/modules/website/models/website_button_look.dart, packages/vinabike_public_core/lib/modules/website/models/website_section_anchor.dart, services/storefront_html/lib/src/editor_draft_patch.dart, services/storefront_html/lib/src/editor_preview_view.dart, lib/modules/website/widgets/website_editor_look.dart, lib/modules/website/widgets/website_link_picker.dart, lib/modules/website/widgets/website_product_picker.dart, lib/modules/website/services/website_editor_catalog.dart, packages/vinabike_public_core/lib/modules/website/models/website_text_style.dart, packages/vinabike_public_core/lib/modules/website/models/website_action.dart, services/storefront_html/lib/src/editor_draft_formatting.dart, lib/modules/website/widgets/text_formatting_toolbar.dart, services/storefront_html/tool/draft_harness/index.html, lib/modules/website/widgets/website_inline_field_binding.dart, lib/modules/website/widgets/website_html_draft_view.dart, services/storefront_html/lib/src/editor_draft_view.dart, lib/modules/website/services/website_html_draft_picks.dart, lib/modules/website/widgets/editor_panel/style_controls.dart, lib/shared/navigation/open_over_app_watch.dart, docs/architecture/website-editor-contract.md, packages/vinabike_public_core/lib/modules/website/models/website_schedule.dart, lib/modules/website/widgets/editor_panel/schedule_controls.dart, lib/modules/website/widgets/website_editor_dates_badge.dart, services/storefront_html/lib/src/page_copies.dart, packages/vinabike_public_core/lib/modules/website/models/website_collage.dart, services/storefront_html/lib/src/website_collage_view.dart, lib/modules/website/widgets/website_collage_block_content.dart, packages/vinabike_public_core/lib/modules/website/models/website_ribbon.dart, services/storefront_html/lib/src/website_ribbon_view.dart, lib/modules/website/widgets/website_ribbon_block_content.dart, scripts/website/campaigns/apply_inicio_instagram_cinta_2026_12.sh, lib/modules/website/widgets/editor_panel/gallery_controls.dart, scripts/website/campaigns/apply_inicio_instagram_2026_12.sh, lib/public_store/widgets/store_layout/site_settings_index.dart, lib/modules/website/widgets/editor_panel/backups_dialog.dart, supabase/migrations/20261006200000_website_versions_keep_last_30.sql, lib/modules/website/models/website_catalog_canvas.dart, lib/modules/website/widgets/website_editor_selectable_surface.dart, lib/modules/website/widgets/editor_panel/catalog_section_controls.dart, services/storefront_html/lib/src/website_blocks_view.dart, services/storefront_html/lib/src/website_section_blocks_view.dart, lib/modules/website/widgets/website_section_frame.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_surface_spec.dart, lib/modules/website/providers/website_edit_mode_provider.dart, lib/modules/website/services/website_save_coordinator.dart, lib/modules/website/models/website_block_type.dart, lib/modules/website/services/website_editor_draft_controller.dart, lib/shared/routes/public_store_shell_page.dart, lib/modules/website/widgets/editor_panel/canvas_controls.dart, packages/vinabike_public_core/lib/modules/website/models/website_canvas_responsive_document.dart, packages/vinabike_public_core/lib/modules/website/models/website_route_content.dart, services/storefront_html/lib/src/website_route_view.dart, lib/modules/website/widgets/website_route_block_content.dart, services/storefront_html/lib/src/website_carousel_view.dart, services/storefront_html/lib/src/website_canvas_view.dart, lib/modules/website/widgets/editor_panel/carousel_controls.dart, lib/modules/website/widgets/editor_panel/header_footer_controls.dart, scripts/website/campaigns/inicio_carrusel_2026_11.md, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price.dart, lib/modules/website/models/website_catalog_price_status.dart, scripts/website/campaigns/apply_inicio_precios_catalogo_2026_11.sh, scripts/website/campaigns/inicio_precios_catalogo_2026_11.md, services/storefront_html/lib/src/website_products_view.dart, scripts/website/campaigns/apply_inicio_vitrina_2026_11.sh, services/storefront_html/lib/src/website_category_grid_view.dart, lib/modules/website/models/website_repeater_mutation.dart, packages/vinabike_public_core/lib/modules/website/models/website_block_base_definitions.dart, lib/modules/website/widgets/website_block_header_inset.dart, lib/modules/website/widgets/website_hero_block_content.dart, services/storefront_html/lib/src/website_page_css.dart]
 tablas: [website_pages, website_blocks, website_navigation, website_settings, featured_products, website_backups]
-revisado: 2026-12-11
+revisado: 2026-12-21
 ---
 
 # El editor del sitio
@@ -39,7 +39,7 @@ con `WebsiteLinkValueEditor` y se audita en `Ajustes del sitio › Enlaces`
 | `Ajustes del sitio › Enlaces` | auditoría de a dónde lleva cada botón y menú: lo que está mal primero |
 | `Tema` | tipografías, colores, fondo y botones globales |
 | `Ajustes del sitio › Datos y contacto` | nombre, dirección web (`store_url`, origen HTTPS limpio, el canonical), contacto y redes |
-| `Ajustes del sitio › Pagos` | la transferencia |
+| `Ajustes del sitio › Pagos` | cuenta de transferencia, correo de comprobantes y avisos de pedidos |
 | `Ajustes del sitio › Dominio` | la dirección, desde cuándo está como está, y abrir o cerrar la tienda |
 | `Ajustes del sitio › Buscadores` | cómo se lee el sitio y sus productos en Google, foto al compartir, GA y Meta Pixel |
 | `Ajustes del sitio › Integraciones` | Google (ficha, reseñas, Merchant) y las visitas |
@@ -66,6 +66,22 @@ abre las mismas páginas de administración con rutas propias:
 | `/website/reportes` (Sitio Web › Reportes, 2026-12-05; antes «Presencia en internet» en `/website/presence`, que ahora lleva ahí: Google, Analytics y Merchant día a día con la revisión cada dos días, sólo lectura; [medicion](medicion.md)) | `presence/website_presence_page.dart` (fuera de `pages/`: módulo propio con controlador y servicio) |
 
 `[Repo: app_router.dart, 2026-10-03]`
+
+## Correos de transferencia (2026-12-21, en sombra)
+
+En **Pagos**, «Completar textos vacíos con sugerencias» propone el texto del medio de pago
+en el checkout y el asunto y mensaje de recepción, stock confirmado, falta de stock, pago y retiro. Respeta
+lo escrito y permite editar o descartar antes de guardar. El número de pedido
+se añade al asunto. Solo la confirmación de stock lleva la cuenta y el correo
+del comprobante. El correo sugerido por contacto no sustituye una dirección
+guardada. Las indicaciones son opcionales y conviene revisarlas junto con la
+cuenta bancaria, que también se actualiza desde la ficha de empresa. [Repo]
+
+`WebsiteSettingsPage` guarda todo por `WebsiteService.saveSettings` en
+`website_settings`, con las claves `payment_transfer_*`. Los textos de ejemplo
+solo rellenan el formulario. El flujo de [pedidos](checkout-y-pedidos.md)
+parte en sombra y requiere tanto la activación del taller como datos y textos
+completos. La cola conserva lo que el editor decía al confirmar. [Repo]
 
 ## Páginas de catálogo en el lienzo (2026-10-06)
 

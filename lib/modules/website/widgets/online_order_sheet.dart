@@ -61,6 +61,7 @@ class OnlineOrderSheet extends StatefulWidget {
     this.shipment,
     this.mail,
     this.supplierPanel,
+    this.transferPanel,
   });
 
   final OnlineOrder order;
@@ -69,6 +70,7 @@ class OnlineOrderSheet extends StatefulWidget {
   /// A direct purchase with something the supplier brings (20261120210000):
   /// its supplier orders, «Revisar si llegó» and «Anular y devolver».
   final Widget? supplierPanel;
+  final Widget? transferPanel;
   final VoidCallback onClose;
   final Widget evidence;
 
@@ -172,6 +174,7 @@ class _OnlineOrderSheetState extends State<OnlineOrderSheet> {
                             evidence: widget.evidence,
                             mail: widget.mail,
                             supplierPanel: widget.supplierPanel,
+                            transferPanel: widget.transferPanel,
                           ),
                         ),
                       ),
@@ -544,11 +547,13 @@ class _SheetBody extends StatelessWidget {
     required this.evidence,
     this.mail,
     this.supplierPanel,
+    this.transferPanel,
   });
 
   final OnlineOrder order;
   final VinabikeThemeRoles roles;
   final Widget? supplierPanel;
+  final Widget? transferPanel;
   final VoidCallback? onOpenMap;
   final VoidCallback? onOpenSale;
   final VoidCallback? onShippingLabel;
@@ -569,6 +574,10 @@ class _SheetBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (transferPanel != null) ...[
+          transferPanel!,
+          const SizedBox(height: 22),
+        ],
         if (order.hasPaymentProcessingAttention) ...[
           _AttentionNote(order: order, roles: roles),
           const SizedBox(height: 22),
@@ -1251,7 +1260,7 @@ class _ActionBar extends StatelessWidget {
             onPressed: busy ? null : () => onRun(action),
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, _height),
-              padding: const EdgeInsets.symmetric(horizontal: 22),
+              padding: EdgeInsets.symmetric(horizontal: phone ? 12 : 22),
               shape: shape,
               textStyle: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
@@ -1269,7 +1278,7 @@ class _ActionBar extends StatelessWidget {
                 : Icon(action.icon, size: 20),
             label: Text(
               action.label,
-              maxLines: 1,
+              maxLines: phone ? 2 : 1,
               overflow: TextOverflow.ellipsis,
             ),
           );

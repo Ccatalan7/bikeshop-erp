@@ -1065,13 +1065,14 @@ class _Route {
     final read = await reads.shell();
     final context = _context(read);
     if (_closed(context)) return _unpublished(context);
-    final methods = CheckoutPageData.methodsOf(read.payments);
+    final capabilities = CheckoutPageData.capabilitiesOf(read.payments);
     return _render(
       checkoutPageDocument(
         CheckoutPageData(
           page: context,
-          methods: methods ?? const [],
-          methodsKnown: methods != null,
+          methods: capabilities?.availableMethods ?? const [],
+          methodsKnown: capabilities != null,
+          transferNotice: capabilities?.transferNotice,
           supabaseUrl: config.supabaseUrl,
           publishableKey: config.publishableKey,
         ),

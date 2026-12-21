@@ -2,7 +2,7 @@
 titulo: Editores de sitios (Wix Studio, Squarespace, Framer, Webflow, Elementor, Shopify)
 resumen: qué deja hacer cada editor profesional sobre la página misma (alto, espaciado, fondo, foto, texto, atajos), leído en su ayuda oficial para medir la edición directa del editor de Viñabike
 tipo: externa
-revisado: 2026-12-10
+revisado: 2026-12-21
 ---
 
 # Editores de sitios `[Ed]`
@@ -129,3 +129,12 @@ selectivos», porque lo encuentra sobrecargado `[Dueño]`.
   conocimiento general de esos editores, sin una página leída ese día.
 - Sirve para decidir qué tiene que hacer el editor de Viñabike sobre la página,
   no para copiar el aspecto de ninguno.
+
+## Transferencia bancaria (2026-12-21)
+
+- [Shopify, pagos manuales](https://help.shopify.com/en/manual/payments/manual-payments).
+  La tienda puede describir el método durante el checkout. Al terminar muestra las
+  instrucciones. El comercio marca pagado al recibir el dinero. [Ed]
+- [WooCommerce, transferencia bancaria](https://woocommerce.com/document/bacs/).
+  En espera, con la cuenta en la página de recepción y el correo. Quien vende
+  comprueba que el banco abonó los fondos antes de avanzar el pedido. [Ed]

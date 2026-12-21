@@ -1184,37 +1184,11 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
   Widget _buildConfirmation() {
     final order = _order!;
     final websiteService = context.watch<WebsiteService>();
-    final transferBankName =
-        websiteService.getSetting('payment_transfer_bank_name', '').trim();
-    final transferAccountType =
-        websiteService.getSetting('payment_transfer_account_type', '').trim();
-    final transferAccountNumber =
-        websiteService.getSetting('payment_transfer_account_number', '').trim();
-    final transferAccountHolder =
-        websiteService.getSetting('payment_transfer_account_holder', '').trim();
-    final transferRut =
-        websiteService.getSetting('payment_transfer_rut', '').trim();
-    final transferContactEmail = websiteService
-        .getSetting(
-          'payment_transfer_contact_email',
-          websiteService.getSetting('contact_email', ''),
-        )
-        .trim();
-    final transferInstructions =
-        websiteService.getSetting('payment_transfer_instructions', '').trim();
-    final hasTransferDestination = [
-      transferBankName,
-      transferAccountNumber,
-      transferAccountHolder,
-      transferRut,
-    ].any((value) => value.isNotEmpty);
-    final transferProofInstructions = transferInstructions.isNotEmpty
-        ? transferInstructions
-        : transferContactEmail.isNotEmpty
-            ? 'Una vez realizada la transferencia, envía el comprobante a $transferContactEmail con tu número de pedido.'
-            : '';
-
     final paymentPresentation = _paymentPresentationFor(order);
+    final transferSection =
+        paymentPresentation == _PaymentPresentation.transferPending
+            ? _buildTransferSection(order, websiteService)
+            : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1250,22 +1224,14 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
                   _buildOrderDetailsSection(order),
                   const SizedBox(height: 24),
                   _buildProductsSection(order),
-                  if (paymentPresentation ==
-                      _PaymentPresentation.transferPending) ...[
+                  if (transferSection != null) ...[
                     const SizedBox(height: 24),
-                    _buildTransferSection(
-                      order,
-                      hasTransferDestination: hasTransferDestination,
-                      transferBankName: transferBankName,
-                      transferAccountType: transferAccountType,
-                      transferAccountNumber: transferAccountNumber,
-                      transferAccountHolder: transferAccountHolder,
-                      transferRut: transferRut,
-                      transferProofInstructions: transferProofInstructions,
-                    ),
+                    transferSection,
                   ],
-                  const SizedBox(height: 24),
-                  _buildNextStepsSection(paymentPresentation),
+                  if (order.transferNotice == null) ...[
+                    const SizedBox(height: 24),
+                    _buildNextStepsSection(paymentPresentation),
+                  ],
                 ] else ...[
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1278,23 +1244,14 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
                             _buildOrderDetailsSection(order),
                             const SizedBox(height: 24),
                             _buildProductsSection(order),
-                            if (paymentPresentation ==
-                                _PaymentPresentation.transferPending) ...[
+                            if (transferSection != null) ...[
                               const SizedBox(height: 24),
-                              _buildTransferSection(
-                                order,
-                                hasTransferDestination: hasTransferDestination,
-                                transferBankName: transferBankName,
-                                transferAccountType: transferAccountType,
-                                transferAccountNumber: transferAccountNumber,
-                                transferAccountHolder: transferAccountHolder,
-                                transferRut: transferRut,
-                                transferProofInstructions:
-                                    transferProofInstructions,
-                              ),
+                              transferSection,
                             ],
-                            const SizedBox(height: 24),
-                            _buildNextStepsSection(paymentPresentation),
+                            if (order.transferNotice == null) ...[
+                              const SizedBox(height: 24),
+                              _buildNextStepsSection(paymentPresentation),
+                            ],
                           ],
                         ),
                       ),
@@ -1408,9 +1365,12 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 820;
-        final statusLine = paymentPresentation == _PaymentPresentation.cancelled
-            ? _presentationStatusLine(paymentPresentation)
-            : _paymentMessage ?? _presentationStatusLine(paymentPresentation);
+        final statusLine = order.transferNotice != null
+            ? null
+            : paymentPresentation == _PaymentPresentation.cancelled
+                ? _presentationStatusLine(paymentPresentation)
+                : _paymentMessage ??
+                    _presentationStatusLine(paymentPresentation);
 
         final titleBlock = Column(
           crossAxisAlignment:
@@ -1447,7 +1407,8 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
             ),
             const SizedBox(height: 28),
             Text(
-              _presentationTitle(paymentPresentation),
+              order.transferNotice?.subject ??
+                  _presentationTitle(paymentPresentation),
               style: const TextStyle(
                 fontFamily: null,
                 fontSize: 52,
@@ -1458,7 +1419,8 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
             ),
             const SizedBox(height: 18),
             Text(
-              _presentationSubtitle(paymentPresentation),
+              order.transferNotice?.body ??
+                  _presentationSubtitle(paymentPresentation),
               style: TextStyle(
                 fontFamily: null,
                 fontSize: 16,
@@ -1694,16 +1656,32 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
     );
   }
 
-  Widget _buildTransferSection(
-    OnlineOrder order, {
-    required bool hasTransferDestination,
-    required String transferBankName,
-    required String transferAccountType,
-    required String transferAccountNumber,
-    required String transferAccountHolder,
-    required String transferRut,
-    required String transferProofInstructions,
-  }) {
+  Widget _buildTransferSection(OnlineOrder order, WebsiteService website) {
+    final snapshot = order.transferNotice?.details;
+    String read(String key, String setting, [String fallback = '']) =>
+        snapshot == null
+            ? website.getSetting('payment_transfer_$setting', fallback).trim()
+            : snapshot[key] ?? '';
+    final transferBankName = read('bankName', 'bank_name');
+    final transferAccountType = read('accountType', 'account_type');
+    final transferAccountNumber = read('accountNumber', 'account_number');
+    final transferAccountHolder = read('accountHolder', 'account_holder');
+    final transferRut = read('rut', 'rut');
+    final transferContactEmail = read(
+        'contactEmail', 'contact_email', website.getSetting('contact_email'));
+    final transferInstructions = read('instructions', 'instructions');
+    final transferProofInstructions = snapshot != null ||
+            transferInstructions.isNotEmpty
+        ? transferInstructions
+        : transferContactEmail.isNotEmpty
+            ? 'Una vez realizada la transferencia, envía el comprobante a $transferContactEmail con tu número de pedido.'
+            : '';
+    final hasTransferDestination = [
+      transferBankName,
+      transferAccountNumber,
+      transferAccountHolder,
+      transferRut,
+    ].any((value) => value.isNotEmpty);
     final details = <MapEntry<String, String>>[
       if (transferBankName.isNotEmpty) MapEntry('Banco', transferBankName),
       if (transferAccountNumber.isNotEmpty)
@@ -1715,6 +1693,8 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
       if (transferAccountHolder.isNotEmpty)
         MapEntry('Nombre', transferAccountHolder),
       MapEntry('Monto', ChileanUtils.formatCurrency(order.total)),
+      if (snapshot != null)
+        MapEntry('Correo para el comprobante', transferContactEmail),
     ];
 
     return _buildContentSection(
@@ -1722,16 +1702,18 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Para completar tu pedido, realiza una transferencia bancaria a:',
-            style: TextStyle(
-              fontFamily: null,
-              fontSize: 14,
-              color: Colors.black87,
-              height: 1.5,
+          if (snapshot == null) ...[
+            const Text(
+              'Para completar tu pedido, realiza una transferencia bancaria a:',
+              style: TextStyle(
+                fontFamily: null,
+                fontSize: 14,
+                color: Colors.black87,
+                height: 1.5,
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
           for (var index = 0; index < details.length; index++)
             _buildPaymentInfo(
               details[index].key,
@@ -1901,14 +1883,20 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
                   letterSpacing: 0.8,
                 ),
               ),
-              Text(
-                ChileanUtils.formatCurrency(order.total),
-                style: const TextStyle(
-                  fontFamily: null,
-                  fontSize: 44,
-                  fontWeight: FontWeight.w700,
-                  color: _logoBlue,
-                  height: 0.95,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    ChileanUtils.formatCurrency(order.total),
+                    style: const TextStyle(
+                      fontFamily: null,
+                      fontSize: 44,
+                      fontWeight: FontWeight.w700,
+                      color: _logoBlue,
+                      height: 0.95,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -2004,23 +1992,25 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
               child: const Text('VOLVER AL INICIO'),
             ),
           ),
-          const SizedBox(height: 26),
-          Container(
-            width: double.infinity,
-            height: 1,
-            color: _warmLine,
-          ),
-          const SizedBox(height: 18),
-          Text(
-            _summaryFooterText(paymentPresentation),
-            style: const TextStyle(
-              fontFamily: null,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-              height: 1.5,
+          if (order.transferNotice == null) ...[
+            const SizedBox(height: 26),
+            Container(
+              width: double.infinity,
+              height: 1,
+              color: _warmLine,
             ),
-          ),
+            const SizedBox(height: 18),
+            Text(
+              _summaryFooterText(paymentPresentation),
+              style: const TextStyle(
+                fontFamily: null,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+                height: 1.5,
+              ),
+            ),
+          ],
         ],
       ),
     );

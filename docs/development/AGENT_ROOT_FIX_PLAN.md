@@ -3181,6 +3181,15 @@ global; antes, revisar los `on conflict (sku)` y las búsquedas por código que
 no filtran taller. Dónde: una migración sobre `products`. Altera una tabla
 caliente: fuera de horario.
 
+**R-158 · Hoy perdía las transferencias pendientes (2026-12-21).** Un pedido
+del día anterior seguía esperando según el dueño. La consulta de pedidos de
+`20261216150000` exige pago previo, así que ningún impago entra. En sombra,
+`20261221210000` distingue la hora en que se autoriza transferir del estado
+`confirmed` que ya asigna el checkout. La fuente de Hoy se activa por tienda
+y entrega el vencimiento a la app. El aviso de una fila nueva y ese vencimiento
+evitan sondear. Falta contrastar pendientes y demoras reales, ensayar los
+dos caminos de pago y desplegar fuera de horario. Ver [pedidos](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
+
 **Salud en la revisión del 2026-12-20 (domingo, 04:05 en Chile).** Cuadre
 contable: cero descuadres. Tareas de fondo de siete días: cero errores. Los 5xx
 del día son el reinicio de las 01:45 (el ensayo del respaldo, ya en el contrato

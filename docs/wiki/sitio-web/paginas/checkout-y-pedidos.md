@@ -1,10 +1,10 @@
 ---
 titulo: Carrito, checkout y pedidos online
 resumen: cómo compra un cliente en vinabike.cl, qué pagos acepta, qué pasa con el stock, la venta y los correos, y dónde opera el pedido el equipo
-fuentes: [repositorio]
-archivos: [docs/runbooks/ONLINE_ORDER_OPERATIONS.md, supabase/migrations/20261201120000_mercadopago_unpaid_orders_close.sql, supabase/functions/_shared/mercadopago_order_settlement.ts, supabase/functions/_shared/mercadopago_payment_application.ts, supabase/functions/_shared/mercadopago_paid_amount.ts, supabase/functions/_shared/transactional_email/templates.ts, supabase/migrations/20261013120000_mercadopago_paid_amount_includes_shipping.sql, supabase/migrations/20261013150000_online_order_test_flag.sql, services/storefront_html/lib/src/checkout_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/checkout_records_script.dart, services/storefront_html/tool/local_checkout_seed.sql, supabase/migrations/20261006090000_public_checkout_processes_signed_in_transfer.sql, docs/user-guides/WEBSITE_ONLINE_SALES_USER_GUIDE.md, lib/public_store/pages/checkout_page.dart, lib/public_store/pages/order_confirmation_page.dart, lib/public_store/providers/cart_provider.dart, lib/public_store/services/public_checkout_capability_service.dart, lib/modules/website/pages/online_orders_page.dart, lib/modules/website/widgets/online_order_sheet.dart, lib/modules/website/services/online_order_shipping_label_pdf.dart, lib/modules/website/widgets/online_order_shipping_label_dialog.dart, lib/modules/website/widgets/shipment_receipt_dialog.dart, lib/modules/website/services/online_order_shipment_service.dart, lib/modules/website/models/online_order_shipment.dart, lib/modules/website/widgets/online_order_shipment_section.dart, supabase/migrations/20261013210000_online_order_shipment_receipt.sql, supabase/migrations/20261013220000_transactional_email_brand_from_site_theme.sql, supabase/migrations/20261013230000_online_order_shipment_email_preview.sql, supabase/migrations/20261014010000_online_order_shipment_expense.sql, supabase/migrations/20261014020000_online_order_shipment_expense_skips_tests.sql, supabase/migrations/20261014030000_online_shipping_zones.sql, supabase/migrations/20261121120000_bike_shipping.sql, supabase/tests/online_shipping_bikes.sql, lib/modules/website/pages/shipping_zones_page.dart, lib/modules/website/models/shipping_zone.dart, lib/modules/website/widgets/shipment_expense_fields.dart, supabase/functions/preview-transactional-order-email/index.ts, lib/shared/widgets/email_html_view.dart, lib/modules/website/services/mercadopago_service.dart, supabase/migrations/20261009020000_online_order_push_alert.sql, supabase/functions/push-notification/online_order_push.ts]
-tablas: [online_orders, online_order_payment_settlements, online_order_items, online_order_inventory_reservations, online_order_access_tokens, online_order_payment_preferences, online_order_events, online_order_official_documents, online_order_corrections, online_order_shipments, online_shipping_zones, online_shipping_rate_tiers, online_shipping_bike_categories, expenses, expense_attachments, website_settings]
-revisado: 2026-12-01
+fuentes: [repositorio, editores-de-sitios]
+archivos: [supabase/migrations/20261221210000_online_transfer_stock.sql, supabase/migrations/20261221220000_online_transfer_receipts.sql, supabase/migrations/20261221230000_customer_transfer_notice.sql, supabase/functions/mail-sync/transfer_receipt.ts, lib/modules/website/widgets/online_order_transfer_flow.dart, docs/runbooks/ONLINE_ORDER_OPERATIONS.md, supabase/migrations/20261201120000_mercadopago_unpaid_orders_close.sql, supabase/functions/_shared/mercadopago_order_settlement.ts, supabase/functions/_shared/mercadopago_payment_application.ts, supabase/functions/_shared/mercadopago_paid_amount.ts, supabase/functions/_shared/transactional_email/templates.ts, supabase/migrations/20261013120000_mercadopago_paid_amount_includes_shipping.sql, supabase/migrations/20261013150000_online_order_test_flag.sql, services/storefront_html/lib/src/checkout_page_view.dart, services/storefront_html/lib/src/checkout_page_script.dart, services/storefront_html/lib/src/checkout_records_script.dart, services/storefront_html/tool/local_checkout_seed.sql, supabase/migrations/20261006090000_public_checkout_processes_signed_in_transfer.sql, docs/user-guides/WEBSITE_ONLINE_SALES_USER_GUIDE.md, lib/public_store/pages/checkout_page.dart, lib/public_store/pages/order_confirmation_page.dart, lib/public_store/providers/cart_provider.dart, lib/public_store/services/public_checkout_capability_service.dart, lib/modules/website/pages/online_orders_page.dart, lib/modules/website/widgets/online_order_sheet.dart, lib/modules/website/services/online_order_shipping_label_pdf.dart, lib/modules/website/widgets/online_order_shipping_label_dialog.dart, lib/modules/website/widgets/shipment_receipt_dialog.dart, lib/modules/website/services/online_order_shipment_service.dart, lib/modules/website/models/online_order_shipment.dart, lib/modules/website/widgets/online_order_shipment_section.dart, supabase/migrations/20261013210000_online_order_shipment_receipt.sql, supabase/migrations/20261013220000_transactional_email_brand_from_site_theme.sql, supabase/migrations/20261013230000_online_order_shipment_email_preview.sql, supabase/migrations/20261014010000_online_order_shipment_expense.sql, supabase/migrations/20261014020000_online_order_shipment_expense_skips_tests.sql, supabase/migrations/20261014030000_online_shipping_zones.sql, supabase/migrations/20261121120000_bike_shipping.sql, supabase/tests/online_shipping_bikes.sql, lib/modules/website/pages/shipping_zones_page.dart, lib/modules/website/models/shipping_zone.dart, lib/modules/website/widgets/shipment_expense_fields.dart, supabase/functions/preview-transactional-order-email/index.ts, lib/shared/widgets/email_html_view.dart, lib/modules/website/services/mercadopago_service.dart, supabase/migrations/20261009020000_online_order_push_alert.sql, supabase/functions/push-notification/online_order_push.ts]
+tablas: [online_transfer_settings, online_transfer_stock, online_transfer_receipts, online_orders, online_order_payment_settlements, online_order_items, online_order_inventory_reservations, online_order_access_tokens, online_order_payment_preferences, online_order_events, online_order_official_documents, online_order_corrections, online_order_shipments, online_shipping_zones, online_shipping_rate_tiers, online_shipping_bike_categories, expenses, expense_attachments, website_settings]
+revisado: 2026-12-21
 ---
 
 # Carrito, checkout y pedidos online
@@ -103,6 +103,34 @@ tributario» `[Repo]`.
    pago, cierra el carrito y mide `purchase`. Sin eso, la página dice que se
    abre en la pestaña del pedido o que se revise el correo `[Repo]`
    `[Prod 2026-11-15]`.
+
+## Transferencias con stock confirmado
+
+**Propuesta implementada en sombra, 2026-12-21.** [Shopify y WooCommerce](../fuentes/editores-de-sitios.md#transferencia-bancaria-2026-12-21)
+dan las instrucciones al terminar la compra. El taller quiere autorizar la
+transferencia después de revisar existencias. Lo que describen los pasos 4 y
+5 y la tabla de correos más abajo sigue vigente en sombra. [Ed] [Dueño]
+
+- `confirmed` en el pedido significa que el checkout lo procesó. La venta
+  `sent` aún no movió stock. La decisión del taller tiene su propia hora en
+  `online_transfer_stock.confirmed_at`. Se suman las líneas y componentes de
+  sets, se restan los compromisos del taller y de otros pedidos, y se respeta
+  lo reservado para este mismo pedido. El clic vuelve a comprobar y renueva
+  la reserva con el plazo configurado. [Repo]
+- En vivo, **Confirmar stock** aparece en Hoy desde la creación, incluso para
+  pendientes anteriores. **Confirmar pedido** en la ficha pone en cola el
+  aviso con la cuenta y la casilla del [editor](editor-del-sitio.md).
+  Con faltantes ofrece **Avisar al cliente**. Antes de la autorización el
+  recibo y Mi cuenta piden esperar. La página del pedido con token usa la
+  misma cuenta que quedó en el correo. Las 24 horas hasta **Transferencia sin
+  llegar** se cuentan desde la autorización, aparte del plazo de reserva. [Repo]
+- El comprobante es opcional. [Correo y banco](../../../architecture/bank-reconciliation-contract.md)
+  requieren un pedido inequívoco y un abono libre que lo identifique. Claude
+  transcribe y la base decide. La duda queda en Correo y, si se conoce el
+  pedido pendiente, en su ficha y en Hoy. El pago manual conserva fecha y
+  referencia. Ambos caminos usan la misma venta, pago y cola. Sólo el retiro
+  pagado y saldado pasa a listo. Las cotizaciones y los productos que se
+  compran a pedido mantienen sus circuitos de abajo. [Repo]
 
 ## Cotizaciones (stock y a pedido)
 
@@ -816,6 +844,19 @@ pagado `[Repo]`.
   «Invalid JWT») `[Prod 2026-10-06]`.
 
 ## En el código y la base
+
+- `20261221210000` aporta `online_transfer_settings.mode` por tienda. Sin fila
+  o sin textos completos se observa en `shadow`. En `off` no se observa.
+  `live` necesita el texto para elegir transferencia, los cinco asuntos y
+  cuerpos de Pagos, los datos bancarios y la casilla. El checkout HTML y el de
+  Flutter reciben sólo ese primer texto con `get_public_checkout_capabilities`. `OnlineOrderTransferFlow` llama a `get_online_order_transfer_v1`
+  y `confirm_online_order_stock_v1`. `agent_today_transfers_internal` alimenta
+  Hoy. La cola conserva los eventos `transfer_stock_confirmed` y
+  `transfer_stock_missing` y descarta los avisos superados antes de tomarlos.
+  `20261221220000` enlaza `mail-sync`, `online_transfer_receipts` y la cartola.
+  En sombra observa texto sin enviar adjuntos al modelo. En vivo exige también
+  el banco automático encendido. `20261221230000` proyecta el aviso del dueño
+  del pedido en Mi cuenta con `customer_transfer_notice`. [Repo]
 
 - Cotizaciones: `quote_page_view.dart`, `quote_page_css.dart`,
   `quote_page_script.dart` y `quote_page_model.dart` (`/cotizacion`,

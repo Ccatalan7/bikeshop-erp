@@ -121,5 +121,5 @@ OnlineOrder onlineOrderFromPublicAccessResponse(
     'updated_at': updatedAt,
     'online_order_items': items,
     'storefront_identity': envelope['storefront'],
-  });
+  }).copyWith(transferNotice: PublicTransferNotice.fromOrder(order));
 }

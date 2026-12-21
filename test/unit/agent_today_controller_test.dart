@@ -25,7 +25,7 @@ void main() {
       fakeAsync((time) {
         final now = time.getClock(FakeAgentTodayService.now).now;
         final activity = AppActivity(now: now);
-        final remote = StreamController<void>.broadcast();
+        final remote = StreamController<AgentTodaySignal>.broadcast();
         final today = AgentTodayController(
           service: service,
           activity: activity,
@@ -38,7 +38,7 @@ void main() {
         expect(service.loads, 1);
         for (var i = 0; i < 720; i++) {
           activity.noteInput(pressed: false);
-          remote.add(null);
+          remote.add(AgentTodaySignal.regular);
           time.elapse(const Duration(seconds: 5));
         }
         expect(service.loads,
@@ -48,11 +48,43 @@ void main() {
     });
   }
 
+  for (final active in [false, true]) {
+    test('pedido web en el número de Hoy, transferencias activas $active', () {
+      fakeAsync((time) {
+        final start = FakeAgentTodayService.now;
+        final now = time.getClock(start).now;
+        final remote = StreamController<AgentTodaySignal>.broadcast();
+        service.transferActive = active;
+        service.nextTransferAt = start.add(const Duration(seconds: 7));
+        final today = AgentTodayController(
+          service: service,
+          activity: AppActivity(now: now),
+          now: now,
+          scope: () => shop,
+          changes: (_) => remote.stream,
+          remoteJitter: () => Duration.zero,
+        )..watch();
+        time.flushMicrotasks();
+        remote.add(AgentTodaySignal.regular);
+        time.elapse(const Duration(seconds: 1));
+        expect(service.loads, 2);
+        remote.add(AgentTodaySignal.webOrder);
+        remote.add(AgentTodaySignal.webOrder);
+        time.elapse(const Duration(seconds: 1));
+        expect(service.loads, active ? 3 : 2);
+        // El plazo a 24 h llega aunque no haya otra escritura.
+        time.elapse(const Duration(seconds: 5));
+        expect(service.loads, active ? 4 : 2);
+        today.dispose();
+      });
+    });
+  }
+
   test('el primer aviso fija el desfase y los que siguen no corren la ventana',
       () {
     fakeAsync((time) {
       final now = time.getClock(FakeAgentTodayService.now).now;
-      final remote = StreamController<void>.broadcast();
+      final remote = StreamController<AgentTodaySignal>.broadcast();
       final today = AgentTodayController(
         service: service,
         activity: AppActivity(now: now),
@@ -62,16 +94,16 @@ void main() {
         remoteJitter: () => const Duration(seconds: 10),
       )..attach();
       time.flushMicrotasks();
-      remote.add(null);
+      remote.add(AgentTodaySignal.regular);
       time.elapse(const Duration(seconds: 5));
-      remote.add(null);
+      remote.add(AgentTodaySignal.regular);
       time.elapse(const Duration(milliseconds: 5899));
       expect(service.loads, 1);
       time.elapse(const Duration(milliseconds: 1));
       expect(service.loads, 2);
       // Incluso más rápido que el debounce local.
       for (var i = 0; i < 119; i++) {
-        remote.add(null);
+        remote.add(AgentTodaySignal.regular);
         time.elapse(const Duration(milliseconds: 500));
       }
       expect(service.loads, 2);
@@ -84,7 +116,7 @@ void main() {
   test('la caja local se ve en 900 ms justo después del aviso remoto', () {
     fakeAsync((time) {
       final now = time.getClock(FakeAgentTodayService.now).now;
-      final remote = StreamController<void>.broadcast();
+      final remote = StreamController<AgentTodaySignal>.broadcast();
       final today = AgentTodayController(
         service: service,
         activity: AppActivity(now: now),
@@ -94,12 +126,12 @@ void main() {
         remoteJitter: () => Duration.zero,
       )..watch();
       time.flushMicrotasks();
-      remote.add(null);
+      remote.add(AgentTodaySignal.regular);
       time.elapse(const Duration(milliseconds: 900));
       expect(service.loads, 2);
       CashCountService.changes.value++;
       time.elapse(const Duration(milliseconds: 500));
-      remote.add(null);
+      remote.add(AgentTodaySignal.regular);
       time.elapse(const Duration(milliseconds: 400));
       expect(service.loads, 3);
       time.elapse(const Duration(minutes: 4));
@@ -114,7 +146,7 @@ void main() {
     fakeAsync((time) {
       final now = time.getClock(FakeAgentTodayService.now).now;
       final activity = AppActivity(now: now);
-      final remote = StreamController<void>.broadcast();
+      final remote = StreamController<AgentTodaySignal>.broadcast();
       final today = AgentTodayController(
         service: service,
         activity: activity,
@@ -126,10 +158,10 @@ void main() {
         ..watch()
         ..attach();
       time.flushMicrotasks();
-      remote.add(null);
+      remote.add(AgentTodaySignal.regular);
       time.elapse(const Duration(milliseconds: 900));
       expect(service.loads, 2);
-      remote.add(null);
+      remote.add(AgentTodaySignal.regular);
       time.elapse(const Duration(seconds: 2));
       today.detach();
       activity.noteInput(pressed: false);
@@ -145,7 +177,7 @@ void main() {
     fakeAsync((time) {
       final now = time.getClock(FakeAgentTodayService.now).now;
       final activity = AppActivity(now: now);
-      final remote = StreamController<void>.broadcast();
+      final remote = StreamController<AgentTodaySignal>.broadcast();
       final today = AgentTodayController(
         service: service,
         activity: activity,
@@ -155,7 +187,7 @@ void main() {
       )..attach();
       time.elapse(AppActivity.idleAfter);
       for (var i = 0; i < 720; i++) {
-        remote.add(null);
+        remote.add(AgentTodaySignal.regular);
         time.elapse(const Duration(seconds: 5));
       }
       expect(service.loads, 1);
@@ -400,8 +432,8 @@ void main() {
       const b = ErpAuthorityScopeKey(userId: 'b', tenantId: 't2');
       final session = ValueNotifier<ErpAuthorityScopeKey?>(a);
       final streams = {
-        a: StreamController<void>.broadcast(),
-        b: StreamController<void>.broadcast()
+        a: StreamController<AgentTodaySignal>.broadcast(),
+        b: StreamController<AgentTodaySignal>.broadcast()
       };
       final gate = Completer<void>();
       service.holdLoad = gate;
@@ -427,7 +459,7 @@ void main() {
       expect(service.loads, 2);
       expect(today.reads, 1);
       today.detach();
-      streams[b]!.add(null);
+      streams[b]!.add(AgentTodaySignal.regular);
       time.elapse(const Duration(seconds: 1));
       expect(service.loads, 3);
       session.value = null;
@@ -437,7 +469,7 @@ void main() {
       session.value = a;
       time.flushMicrotasks();
       expect(service.loads, 4);
-      streams[a]!.add(null);
+      streams[a]!.add(AgentTodaySignal.regular);
       time.flushMicrotasks();
       today.unwatch();
       expect(streams[a]!.hasListener, isFalse);

@@ -4,7 +4,7 @@ resumen: lo que ve un cliente con cuenta en /cuenta — pedidos, taller, bicis, 
 fuentes: [repositorio]
 archivos: [packages/vinabike_public_core/lib/public_store/models/contact_greeting.dart, services/storefront_html/lib/src/workshop_notice_document_route.dart, packages/vinabike_public_core/lib/public_store/documents/job_quote_pdf.dart, supabase/functions/_shared/workshop_notice_document.ts, services/storefront_html/lib/src/claim_page_view.dart, services/storefront_html/lib/src/claim_page_script.dart, services/storefront_html/lib/src/delivery_document_pdf_route.dart, packages/vinabike_public_core/lib/public_store/documents/delivery_warranty_pdf.dart, packages/vinabike_public_core/lib/public_store/models/customer_claim_words.dart, packages/vinabike_public_core/lib/public_store/models/customer_phone_words.dart, supabase/functions/customer-phone-verification/index.ts, services/storefront_html/lib/src/portal_page_view.dart, services/storefront_html/lib/src/portal_forms_view.dart, services/storefront_html/lib/src/portal_page_route.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_forms.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_plans.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_snapshot.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_presentation.dart, lib/public_store/pages/customer_dashboard_page.dart, lib/public_store/pages/customer_orders_page.dart, lib/public_store/pages/customer_service_history_page.dart, lib/public_store/pages/customer_bikes_page.dart, lib/public_store/pages/customer_chat_hub_page.dart, lib/public_store/pages/customer_auth_page.dart, lib/public_store/widgets/customer_portal_style.dart, lib/public_store/widgets/customer_portal_layout.dart, lib/public_store/services/customer_account_service.dart, services/storefront_html/lib/src/android_download_page.dart, packages/vinabike_public_core/lib/public_store/models/android_download_words.dart, services/storefront_html/lib/src/portal_chat_view.dart, services/storefront_html/lib/src/portal_chat_script.dart, packages/vinabike_public_core/lib/public_store/models/customer_chat_words.dart]
 tablas: [customers, bikes, mechanic_jobs, online_orders, website_settings, conversations, messages, messaging_attachments, mechanic_job_delivery_documents, customer_portal_claim_codes, customer_portal_phone_verifications, customer_portal_verified_phones, customer_workshop_notice_preferences, workshop_customer_notices, workshop_notice_document_tokens, whatsapp_template_reviews]
-revisado: 2026-12-17
+revisado: 2026-12-21
 ---
 
 # Portal de clientes
@@ -101,6 +101,29 @@ Arreglado en las dos tiendas (2026-10-06): el teléfono escrito al crear la
 cuenta se perdía si había que confirmar el correo (1 de 7 cuentas); ahora se
 guarda al entrar si el cliente no tiene. El gris del panel de la izquierda
 llega al fondo de la tarjeta `[Repo 2026-10-06]`.
+
+## Transferencias en la cuenta (2026-12-21, en sombra)
+
+El resumen de la cuenta también invitaba a transferir. Al activar la revisión
+de stock, un pedido que espera al taller deja de figurar entre las tareas del
+cliente. Una vez confirmado, el pedido vuelve a pedir atención. El asunto
+viene de [Pagos](editor-del-sitio.md) y la cuenta bancaria se muestra en
+`/pedido/:id` con el acceso del pedido. [Repo]
+
+`customerOrderColumns` pide el campo calculado `customer_transfer_notice`
+en la misma consulta de pedidos, con la sesión del comprador en HTML y Flutter.
+`20261221230000_customer_transfer_notice.sql` verifica que la ficha activa
+de esa tienda corresponde a la sesión y lee el pedido guardado. Usa la misma
+decisión que [la página del pedido](checkout-y-pedidos.md) y omite los datos
+bancarios. En sombra, el campo llega nulo y rige el recorrido anterior. [Repo]
+
+**Prueba con sesión de cliente (2026-12-21).** En
+`supabase/tests/customer_transfer_notice.sql`, el comprador hace el pedido por
+`create_public_online_order_with_access` con un producto publicado y su IVA.
+Insertar sólo la cabecera dispara el cálculo de impuestos antes de tener
+líneas y aborta con `23514`. Antes de comprobar el aviso nulo en sombra, la
+prueba verifica que el comprador puede leer el pedido y su línea. Una consulta
+sin filas también devolvería nulo. [Repo]
 
 ## «Soporte» en HTML (2026-10-08)
 

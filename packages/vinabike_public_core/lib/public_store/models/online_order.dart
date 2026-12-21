@@ -76,6 +76,67 @@ class StorefrontIdentitySnapshot {
 String onlineOrderDeliveryDisplayName(String deliveryType) =>
     onlineOrderDeliveryLabel(deliveryType);
 
+/// Read-only customer copy. A missing notice means the existing
+/// transfer flow, including when the server is rehearsing in shadow.
+class PublicTransferNotice {
+  const PublicTransferNotice._(
+    this.subject,
+    this.body,
+    this.stockConfirmed,
+    this.details,
+  );
+
+  final String subject;
+  final String body;
+  final bool stockConfirmed;
+  final Map<String, String> details;
+
+  static PublicTransferNotice? fromOrder(
+    Map<String, dynamic> order, {
+    bool portal = false,
+  }) {
+    if (order['transferNotice'] == null ||
+        !const {
+          'transfer',
+          'transferencia',
+          'bank_transfer',
+        }.contains(order['paymentMethod']) ||
+        order['status']?.toString().trim().toLowerCase() == 'cancelled' ||
+        !const {'pending', 'paid'}.contains(order['paymentStatus'])) {
+      return null;
+    }
+    final snapshot = order['transferDetails'];
+    final details = <String, String>{};
+    final confirmed =
+        order['paymentStatus'] == 'pending' &&
+        order['transferStockConfirmed'] == true;
+    if (!portal && confirmed && snapshot is Map) {
+      for (final key in const [
+        'bankName',
+        'accountType',
+        'accountNumber',
+        'accountHolder',
+        'rut',
+        'contactEmail',
+        'instructions',
+      ]) {
+        final value = snapshot[key]?.toString().trim() ?? '';
+        if (value.isNotEmpty) details[key] = value;
+        if (value.isEmpty && key != 'instructions') {
+          details.clear();
+          break;
+        }
+      }
+    }
+    return PublicTransferNotice._(
+      order['transferSubject']?.toString() ?? '',
+      order['transferNotice'].toString(),
+      confirmed && (portal || details.isNotEmpty),
+      Map.unmodifiable(details),
+    );
+  }
+}
+
 class OnlineOrder {
   final String id;
   final String tenantId;
@@ -110,6 +171,7 @@ class OnlineOrder {
   final bool isTest;
 
   final String? paymentMethod;
+  final PublicTransferNotice? transferNotice;
   final String? paymentReference;
   final DateTime? paidAt;
 
@@ -181,6 +243,7 @@ class OnlineOrder {
     this.version = 0,
     this.isTest = false,
     this.paymentMethod,
+    this.transferNotice,
     this.paymentReference,
     this.paidAt,
     this.trackingNumber,
@@ -399,6 +462,7 @@ class OnlineOrder {
     int? version,
     bool? isTest,
     String? paymentMethod,
+    PublicTransferNotice? transferNotice,
     String? paymentReference,
     DateTime? paidAt,
     String? trackingNumber,
@@ -458,6 +522,7 @@ class OnlineOrder {
       version: version ?? this.version,
       isTest: isTest ?? this.isTest,
       paymentMethod: paymentMethod ?? this.paymentMethod,
+      transferNotice: transferNotice ?? this.transferNotice,
       paymentReference: paymentReference ?? this.paymentReference,
       paidAt: paidAt ?? this.paidAt,
       trackingNumber: trackingNumber ?? this.trackingNumber,

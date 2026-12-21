@@ -5,6 +5,7 @@ import 'package:vinabike_erp/public_store/models/customer_portal_presentation.da
 import 'package:vinabike_erp/public_store/pages/customer_dashboard_page.dart';
 import 'package:vinabike_erp/public_store/widgets/customer_job_row.dart';
 import 'package:vinabike_erp/public_store/widgets/customer_portal_style.dart';
+import 'package:vinabike_public_core/public_store/models/customer_portal_snapshot.dart';
 
 /// Reglas del portal «Sendero» (2026-09-26): el avance del taller, el dibujo
 /// de cada bici, el aviso de lo pendiente, el color de cada estado y las
@@ -137,6 +138,35 @@ void main() {
   });
 
   group('pedido en grande', () {
+    test('la cuenta solo solicita pago con stock confirmado', () {
+      OnlineOrder fromPortal(bool confirmed) => customerOrdersFromRows([
+            {
+              ..._order(
+                status: 'confirmed',
+                payment: 'pending',
+                method: 'transfer',
+              ).toJson(),
+              'customer_transfer_notice': {
+                'transferSubject':
+                    confirmed ? 'Puede transferir' : 'En revisión',
+                'transferNotice': 'Texto de prueba',
+                'transferStockConfirmed': confirmed,
+              },
+            },
+          ]).single;
+      final pending = fromPortal(false);
+      expect(CustomerOrderPresentation.of(pending).needsCustomer, isFalse);
+      expect(CustomerPendingAction.first(orders: [pending], jobs: []), isNull);
+      final confirmed = fromPortal(true);
+      expect(CustomerOrderPresentation.of(confirmed).awaitsTransfer, isTrue);
+      expect(confirmed.transferNotice!.details, isEmpty);
+      expect(
+        CustomerOrderPresentation.feature(confirmed, formattedTotal: r'$43.990')
+            .headline,
+        'Puede transferir',
+      );
+    });
+
     test('una transferencia pendiente dice qué hacer y cuánto', () {
       final order =
           _order(status: 'pending', payment: 'pending', method: 'transfer');

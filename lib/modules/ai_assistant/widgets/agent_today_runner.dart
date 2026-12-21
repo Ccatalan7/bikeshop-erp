@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/right_toolbar_service.dart';
 import '../../../shared/services/workspace_manager.dart';
+import '../../../shared/utils/notification_deep_link.dart';
 import '../../accounting/models/month_review.dart' show monthCode;
 import '../../accounting/widgets/cash_freight_recorder.dart';
 import '../../bikeshop/models/job_next_step.dart';
@@ -113,10 +114,13 @@ Future<void> runAgentTodayAction(
         }
       case AgentTodayAction.openWebOrder:
         if (item.web case final web?) {
-          open(Uri(
+          final path = Uri(
             path: '/website/orders',
             queryParameters: {'order': web.id},
-          ).toString());
+          ).toString();
+          open(item.kind.isPendingTransfer
+              ? withNotificationOpenRequest(path)
+              : path);
         }
       case AgentTodayAction.openWebQuote:
         if (item.web case final web?) open('/sales/quotes/${web.id}');

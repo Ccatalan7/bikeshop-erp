@@ -55,13 +55,14 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1200, 900),
     List<WebsiteSettingsGroup> groups = WebsiteSettingsGroups.store,
+    Map<String, String> values = const {},
   }) async {
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final tenants = FakeWebsiteTenants();
-    service = _Settings(tenants);
+    service = _Settings(tenants)..values.addAll(values);
     addTearDown(service.dispose);
     await tester.pumpWidget(
       MultiProvider(
@@ -186,6 +187,51 @@ void main() {
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
     expect(field('store_name'), findsOneWidget);
+    expect(pending(tester), isFalse);
+  });
+
+  testWidgets('transfer drafts are editable, saved explicitly and reopened',
+      (tester) async {
+    await show(
+      tester,
+      groups: WebsiteSettingsGroups.payments,
+      size: const Size(390, 844),
+    );
+    expect(pending(tester), isFalse);
+    await tester.enterText(
+        field('payment_transfer_contact_email'), 'hola@taller.test');
+    await tester.enterText(
+        field('payment_transfer_paid_subject'), 'Gracias por su pago');
+    final suggest = find.text('Completar textos vacíos con sugerencias');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await Scrollable.ensureVisible(tester.element(suggest), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(suggest);
+    await tester.pumpAndSettle();
+    expect(service.saved, isEmpty);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final saved = service.saved.single;
+    expect(saved.length, 12);
+    expect(
+        saved['payment_transfer_checkout'], contains('revisaremos el stock'));
+    expect(saved['payment_transfer_contact_email'], 'hola@taller.test');
+    expect(saved['payment_transfer_paid_subject'], 'Gracias por su pago');
+    expect(saved['payment_transfer_confirmed_subject'],
+        'Su pedido está confirmado');
+    expect(saved['payment_transfer_confirmed_body'],
+        contains('Ya puede transferir'));
+    expect(saved['payment_transfer_missing_body'], contains('Lo sentimos.'));
+    expect(
+        saved.values.join(' '),
+        isNot(matches(
+            RegExp(r'\b(tu|te|envía|realiza)\b', caseSensitive: false))));
+
+    final values = Map.of(service.values);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await show(tester, groups: WebsiteSettingsGroups.payments, values: values);
+    expect(find.text('Gracias por su pago'), findsOneWidget);
     expect(pending(tester), isFalse);
   });
 

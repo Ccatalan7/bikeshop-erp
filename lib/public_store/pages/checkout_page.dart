@@ -3061,7 +3061,8 @@ class _CheckoutPageState extends State<CheckoutPage>
       PublicCheckoutPaymentCode.transfer => _buildPaymentOption(
           value: code.wireValue,
           title: 'Transferencia bancaria',
-          subtitle: 'Recibirás los datos para completar la transferencia.',
+          subtitle: _paymentCapabilities?.transferNotice ??
+              'Recibirás los datos para completar la transferencia.',
           badgeLabel: showRecommended ? 'RECOMENDADO' : null,
           isLast: isLast,
         ),

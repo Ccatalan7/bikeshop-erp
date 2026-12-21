@@ -126,3 +126,48 @@ Deno.test("authorized render acceptance path never requires provider credentials
     );
   });
 });
+
+Deno.test("stock notices use the existing dry-run worker with the editor snapshot", async () => {
+  await withWorkerEnvironment("dry_run", async () => {
+    for (const templateKey of ["transfer_stock_missing", "transfer_stock_confirmed"]) {
+      const confirmed = templateKey === "transfer_stock_confirmed";
+      const subject = confirmed ? "Su pedido está confirmado" : "Nos falta stock";
+      const response = await handleTransactionalEmailWorker(
+        new Request("https://example.invalid/send-transactional-order-email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${workerSecret}`,
+          },
+          body: JSON.stringify({
+            action: "render",
+            templateKey,
+            templateVersion: 1,
+            subject: `${subject} · WEB-TEST-002`,
+            payload: {
+              order: { number: "WEB-TEST-002", paymentStatus: "pending", total: 14990 },
+              transfer: {
+                subject,
+                body: confirmed ? "Ya puede transferir." : "Lo sentimos.",
+                ...(confirmed
+                  ? {
+                    bankName: "Banco",
+                    accountType: "Corriente",
+                    accountNumber: "0112233",
+                    accountHolder: "Taller",
+                    rut: "1234567-8",
+                    contactEmail: "transfer@example.invalid",
+                  }
+                  : {}),
+              },
+            },
+          }),
+        }),
+      );
+      const body = await response.json();
+      assert(response.status === 200 && body.templateKey === templateKey, "unknown stock notice");
+      assert(body.html.includes(subject), "missing editor subject");
+      assert(body.text.includes("transfer@example.invalid") === confirmed, "wrong proof request");
+    }
+  });
+});

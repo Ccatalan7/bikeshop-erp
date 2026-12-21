@@ -707,6 +707,43 @@ AgentTodayLine agentTodayLine(
         secondary: _openJob,
       );
 
+    case AgentTodayKind.webStock:
+    case AgentTodayKind.webTransfer:
+    case AgentTodayKind.webReceipt:
+      final web = item.web;
+      final (step, icon) = switch (item.kind) {
+        AgentTodayKind.webStock => (
+            'Confirmar stock',
+            Icons.inventory_2_outlined
+          ),
+        AgentTodayKind.webReceipt => (
+            'Revisar comprobante',
+            Icons.mark_email_unread_outlined
+          ),
+        _ => ('Transferencia sin llegar', Icons.account_balance_outlined),
+      };
+      return AgentTodayLine(
+        icon: icon,
+        title: step,
+        label: 'Pedido web',
+        facts: [
+          if (web?.total case final total?)
+            AgentTodayFact(jobStepMoney(total), money: true),
+          if (web?.at case final at?)
+            AgentTodayFact(
+              'desde ${agentTodayWhen(at, now: now, clock: false)} ${agentTodayClock(at)}',
+              urgent: item.kind != AgentTodayKind.webStock,
+            ),
+          if (web?.number != null || who != null)
+            AgentTodayFact(_join([web?.number, who])),
+        ],
+        money: web?.total,
+        primary: web == null
+            ? null
+            : const AgentTodayButton(
+                'Ver pedido', AgentTodayAction.openWebOrder),
+      );
+
     case AgentTodayKind.webPrepare:
     case AgentTodayKind.webPickup:
       final web = item.web;
@@ -1070,6 +1107,7 @@ AgentTodayLine agentTodayLine(
           'work' => 'Trabajos y chats no cargaron',
           'bikes' => 'Las bicis sin trabajo no cargaron',
           'orders' => 'Pedidos y compras no cargaron',
+          'transfers' => 'Los pedidos por transferencia no cargaron',
           'tasks' => 'Las tareas no cargaron',
           'stock' => 'El stock no cargó',
           'prices' => 'Los precios no cargaron',

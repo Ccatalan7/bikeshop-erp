@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:vinabike_erp/modules/website/models/website_models.dart';
+import 'package:vinabike_erp/modules/website/models/online_order_transfer.dart';
 import 'package:vinabike_erp/modules/website/pages/online_orders_page.dart';
 import 'package:vinabike_erp/modules/website/services/website_service.dart';
 import 'package:vinabike_erp/modules/website/widgets/online_order_sheet.dart';
@@ -45,7 +46,7 @@ void main() {
     }
     await Supabase.initialize(
       url: 'http://127.0.0.1:54321',
-      anonKey: 'test-anon-key',
+      publishableKey: 'test-anon-key',
       httpClient: MockClient(
         (request) async => http.Response(
           '[]',
@@ -149,6 +150,118 @@ void main() {
       });
     }
   }
+
+  Future<void> openTransfer(
+    WidgetTester tester,
+    _OrdersFake service, {
+    double width = 390,
+    bool embedded = false,
+  }) async {
+    tester.view.physicalSize = Size(width, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_host(
+      brightness: width <= 390 ? Brightness.dark : Brightness.light,
+      textScale: width <= 390 ? 1.3 : 1,
+      service: service,
+      inStorefrontEditor: embedded,
+    ));
+    await tester.pump();
+    await tester.tap(find.text('Cliente de Prueba').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  }
+
+  testWidgets('sombra conserva el pago manual y no ofrece el envío',
+      (tester) async {
+    final service = _OrdersFake([_transferOrder()]);
+    await openTransfer(tester, service);
+    expect(find.text('Confirmar pedido'), findsNothing);
+    expect(find.text('Confirmar pago'), findsOneWidget);
+    expect(service.stockCommands, isEmpty);
+  });
+
+  for (final width in [390.0, 768.0, 1440.0]) {
+    testWidgets('el stock se confirma antes del pago a ${width}px',
+        (tester) async {
+      final service = _OrdersFake([_transferOrder()])
+        ..transfer = const OnlineOrderTransfer(active: true);
+      await openTransfer(tester, service, width: width, embedded: width == 768);
+      expect(find.text('Stock por confirmar'), findsOneWidget);
+      expect(find.text('Confirmar transferencia'), findsOneWidget);
+      expect(find.text('Avisar al cliente'), findsNothing);
+      service.transfer = OnlineOrderTransfer.fromJson({
+        'active': true,
+        'confirmed_at': '2026-12-16T13:32:00Z',
+        'review': true,
+        'review_mail_id': 'correo-1',
+      });
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pump();
+      expect(service.stockCommands, [false]);
+      expect(find.text('Confirmar pedido'), findsNothing);
+      expect(find.textContaining('Stock confirmado'), findsOneWidget);
+      expect(find.textContaining('10:32'), findsOneWidget);
+      expect(find.textContaining('Comprobante por revisar'), findsOneWidget);
+      expect(find.text('Ver comprobante en Correo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      if (shotsDir != null) {
+        await expectLater(find.byType(Dialog),
+            matchesGoldenFile(Uri.file('$shotsDir/transferencia-$width.png')));
+      }
+      await tester.tap(find.text('Confirmar transferencia'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Referencia bancaria obligatoria'), findsOneWidget);
+      expect(find.text('Registrar pago'), findsOneWidget);
+      expect(service.stockCommands, [false]);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('si falta stock sólo avisa al pedirlo y puede volver a confirmar',
+      (tester) async {
+    final service = _OrdersFake([_transferOrder()])
+      ..transfer = const OnlineOrderTransfer(active: true);
+    await openTransfer(tester, service);
+    final missing = {
+      'active': true,
+      'missing': [
+        {'name': 'Cámara 29', 'quantity': 2},
+      ]
+    };
+    service.transfer = OnlineOrderTransfer.fromJson(missing);
+    await tester.tap(find.text('Confirmar pedido'));
+    await tester.pump();
+    expect(service.stockCommands, [false]);
+    expect(find.textContaining('Faltan 2 u. · Cámara 29'), findsOneWidget);
+    expect(find.textContaining('Stock confirmado'), findsNothing);
+    service.transfer = OnlineOrderTransfer.fromJson({
+      ...missing,
+      'notified_at': '2026-12-16T13:32:00Z',
+    });
+    await tester.ensureVisible(find.text('Avisar al cliente'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Avisar al cliente'));
+    await tester.pump();
+    expect(service.stockCommands, [false, true]);
+    expect(find.text('Avisar al cliente'), findsNothing);
+    expect(find.textContaining('Aviso de faltante'), findsOneWidget);
+
+    service.transfer = const OnlineOrderTransfer(
+      active: true,
+      error: 'email_unavailable',
+    );
+    await tester.tap(find.text('Confirmar pedido'));
+    await tester.pump();
+    expect(service.stockCommands, [false, true, false]);
+    expect(find.textContaining('El correo no quedó en cola'), findsOneWidget);
+    expect(find.textContaining('Stock confirmado'), findsNothing);
+    expect(find.text('Confirmar transferencia'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a desktop keeps the table and a floating order', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -677,11 +790,56 @@ OnlineOrder _quoteOrderWaitingOnOrder() {
   );
 }
 
+OnlineOrder _transferOrder() => OnlineOrder.fromJson({
+      'id': '9e400000-0000-4000-8000-000000000033',
+      'tenant_id': '9e400000-0000-4000-8000-000000000001',
+      'order_number': 'WEB-26-00033',
+      'customer_name': 'Cliente de Prueba',
+      'customer_email': 'cliente@example.invalid',
+      'customer_phone': '+56900000000',
+      'delivery_type': 'pickup',
+      'payment_method': 'bank_transfer',
+      'status': 'confirmed',
+      'payment_status': 'pending',
+      'sales_invoice_id': '9e400000-0000-4000-8000-0000000000aa',
+      'subtotal': 10000,
+      'tax_amount': 1900,
+      'total': 11900,
+      'created_at': '2026-12-15T13:00:00Z',
+      'updated_at': '2026-12-15T13:00:00Z',
+      'online_order_items': [
+        {
+          'id': 'i1',
+          'order_id': '9e400000-0000-4000-8000-000000000033',
+          'product_name': 'Cámara 29',
+          'quantity': 2,
+          'unit_price': 5950,
+          'subtotal': 11900,
+          'created_at': '2026-12-15T13:00:00Z'
+        }
+      ],
+    });
+
 class _OrdersFake extends WebsiteService {
   _OrdersFake(this._fixtures);
 
   List<OnlineOrder> _fixtures;
   final List<String> transitions = [];
+  OnlineOrderTransfer transfer = const OnlineOrderTransfer(active: false);
+  final stockCommands = <bool>[];
+
+  @override
+  Future<OnlineOrderTransfer?> getOrderTransfer(OnlineOrder order) async =>
+      transfer;
+
+  @override
+  Future<OnlineOrderTransfer?> confirmOrderStock(
+    OnlineOrder order, {
+    required bool notifyShortage,
+  }) async {
+    stockCommands.add(notifyShortage);
+    return transfer;
+  }
 
   @override
   List<OnlineOrder> get orders => _fixtures;

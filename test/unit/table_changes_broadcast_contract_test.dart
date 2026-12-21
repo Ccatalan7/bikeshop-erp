@@ -108,7 +108,33 @@ void main() {
         contains('when (old.is_active is distinct from new.is_active)'));
     announced.add('mail_mailboxes');
 
+    // El comprobante entra sin clasificar. La primera decisión que puede
+    // cambiar «Hoy» es la actualización, no la inserción de la fila.
+    final receipts = File(
+      'supabase/migrations/20261221220000_online_transfer_receipts.sql',
+    ).readAsStringSync();
+    expect(
+        receipts,
+        matches(RegExp(
+          r'create trigger table_changes_broadcast_update after update on '
+          r'public\.online_transfer_receipts\s+referencing new table as changed_rows'
+          r'\s+for each statement execute function public\.broadcast_table_changes\(\)',
+        )));
+    announced.add('online_transfer_receipts');
+
     final listened = <String, Set<String>>{};
+    const todayPath =
+        'lib/modules/ai_assistant/services/agent_today_changes.dart';
+    final today = sources[todayPath]!;
+    expect(today, contains('..._webTables,'));
+    expect(today, contains('for (final table in _tables)'));
+    final web =
+        today.split('static const _webTables = {').last.split('};').first;
+    for (final match in RegExp(r"'([a-z_]+)'").allMatches(web)) {
+      listened.putIfAbsent(match[1]!, () => {}).add(todayPath);
+    }
+    expect(listened['online_transfer_stock'], contains(todayPath));
+    expect(listened['online_transfer_receipts'], contains(todayPath));
     final call = RegExp(
       r"TenantTableChanges\.instance\s*\.listen(?:ForUser)?\(",
     );

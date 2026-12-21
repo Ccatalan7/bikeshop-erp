@@ -18,6 +18,7 @@ import '../../../shared/services/workspace_manager.dart';
 import '../../../public_store/widgets/public_link_semantics.dart';
 import '../widgets/website_admin_ui.dart';
 import '../widgets/online_order_sheet.dart';
+import '../widgets/online_order_transfer_flow.dart';
 import '../widgets/online_order_supplier_panel.dart';
 import '../widgets/online_order_shipping_label_dialog.dart';
 import '../widgets/online_order_shipment_section.dart';
@@ -175,6 +176,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           icon: const Icon(Icons.account_balance_outlined),
+          scrollable: true,
           title: Text('Confirmar pago ${order.orderNumber}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -293,11 +295,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
   void initState() {
     super.initState();
     _markNotificationReadForOrder(widget.initialOrderId);
-    // Lazy load orders when this page opens
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<WebsiteService>().initializeOrders();
-    });
+    _openInitialOrderWhenAvailable();
   }
 
   @override
@@ -314,6 +312,40 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       return;
     }
     _markNotificationReadForOrder(widget.initialOrderId);
+    _openInitialOrderWhenAvailable();
+  }
+
+  // «Hoy» puede señalar un pedido anterior a los cien de la lista o uno
+  // recién llegado cuyo aviso se adelantó a la actualización de Pedidos.
+  void _openInitialOrderWhenAvailable() {
+    final request = _currentInitialOrderRequestKey();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _currentInitialOrderRequestKey() != request) return;
+      final service = context.read<WebsiteService>();
+      await service.initializeOrders();
+      if (!mounted || _currentInitialOrderRequestKey() != request) return;
+      final id = widget.initialOrderId?.trim();
+      if (id == null ||
+          id.isEmpty ||
+          request == _lastOpenedInitialOrderRequestKey) {
+        return;
+      }
+      final order = service.orders.where((o) => o.id == id).firstOrNull ??
+          await service.getOrderById(id);
+      if (!mounted ||
+          _currentInitialOrderRequestKey() != request ||
+          request == _lastOpenedInitialOrderRequestKey) {
+        return;
+      }
+      if (order == null || !service.isTenantProjectionActive(order.tenantId)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir el pedido.')),
+        );
+        return;
+      }
+      _lastOpenedInitialOrderRequestKey = request;
+      await _showOrderInspector(order);
+    });
   }
 
   void _markNotificationReadForOrder(String? orderId) {
@@ -327,31 +359,6 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationService().markOnlineOrderAlertReadForOrder(trimmedOrderId);
-    });
-  }
-
-  void _openInitialOrderWhenAvailable(List<OnlineOrder> orders) {
-    final orderId = widget.initialOrderId?.trim();
-    final requestKey = _currentInitialOrderRequestKey();
-    if (orderId == null ||
-        orderId.isEmpty ||
-        requestKey == _lastOpenedInitialOrderRequestKey) {
-      return;
-    }
-
-    OnlineOrder? matchingOrder;
-    for (final order in orders) {
-      if (order.id == orderId) {
-        matchingOrder = order;
-        break;
-      }
-    }
-    if (matchingOrder == null) return;
-
-    _lastOpenedInitialOrderRequestKey = requestKey;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _currentInitialOrderRequestKey() != requestKey) return;
-      _showOrderInspector(matchingOrder!);
     });
   }
 
@@ -495,7 +502,6 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final websiteService = context.watch<WebsiteService>();
-    _openInitialOrderWhenAvailable(websiteService.orders);
     final phone = MediaQuery.sizeOf(context).width < 600;
 
     // Tests stay out of the counters and the lists unless asked for: 77 of
@@ -2444,6 +2450,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     final systemInsets =
         phone ? MediaQuery.paddingOf(context) : EdgeInsets.zero;
     final websiteService = context.read<WebsiteService>();
+    final release = websiteService.keepOrderInView(order.id);
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -2484,7 +2491,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
           ),
         );
       },
-    );
+    ).whenComplete(release);
   }
 
   Widget _buildOrderSheet(
@@ -2503,76 +2510,95 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     // The chats live in the ERP: the storefront's editor has no rail to open.
     final toolbar = context.read<RightToolbarService?>();
 
-    return OnlineOrderSheet(
-      order: order,
-      phone: phone,
-      topInset: insets.top,
-      bottomInset: insets.bottom,
-      onClose: leave,
-      moreActions: _buildOrderTableActions(
-        order,
-        iconColor: shell.foreground,
-        onLeave: leave,
-      ),
-      primaryAction: _nextOrderAction(order),
-      waitingLabel: _orderWaitingLabel(order),
-      onWhatsApp: reachable && toolbar != null
-          ? () {
+    void openMail(String messageId) {
+      leave();
+      unawaited(context.push('/mail?mail=$messageId'));
+    }
+
+    final next = _nextOrderAction(order);
+    Widget sheet(Widget? transfer, OnlineOrderSheetAction? action) =>
+        OnlineOrderSheet(
+          transferPanel: transfer,
+          order: order,
+          phone: phone,
+          topInset: insets.top,
+          bottomInset: insets.bottom,
+          onClose: leave,
+          moreActions: _buildOrderTableActions(
+            order,
+            iconColor: shell.foreground,
+            onLeave: leave,
+          ),
+          primaryAction: action,
+          waitingLabel: _orderWaitingLabel(order),
+          onWhatsApp: reachable && toolbar != null
+              ? () {
+                  leave();
+                  _openCustomerWhatsApp(order, toolbar);
+                }
+              : null,
+          onCall: reachable ? () => _callCustomer(phoneNumber) : null,
+          onOpenMap: shipping && hasAddress ? () => _openOrderMap(order) : null,
+          onShippingLabel: shipping && !order.isCancelled
+              ? () => showOnlineOrderShippingLabelDialog(context, order)
+              : null,
+          shipment: shipping &&
+                  (order.status == 'shipped' ||
+                      order.status == 'delivered' ||
+                      order.trackingNumber?.trim().isNotEmpty == true ||
+                      order.shippingCarrier?.trim().isNotEmpty == true)
+              ? OnlineOrderShipmentSection(order: order)
+              : null,
+          onOpenSale: order.salesInvoiceId == null
+              ? null
+              : () {
+                  leave();
+                  _openInvoice(order.salesInvoiceId!);
+                },
+          // A direct purchase with something the supplier brings
+          // (20261120210000); a quote's order is handled from its quote.
+          supplierPanel: order.quoteId == null &&
+                  !order.isCancelled &&
+                  order.items.any((item) => item.isOnOrder)
+              ? OnlineOrderSupplierPanel(
+                  key: ValueKey('online-order-supplier-${order.id}'),
+                  orderId: order.id,
+                  onChanged: () => context.read<WebsiteService>().loadOrders(),
+                )
+              : null,
+          // En la tienda pública no hay pantalla de Correo adonde ir.
+          mail: PublicLinkSemantics.publicStoreRuntime
+              ? null
+              : _OrderMailHistory(
+                  orderId: order.id,
+                  onOpen: openMail,
+                ),
+          evidence: OrderEvidenceSection(
+            orderId: order.id,
+            orderVersion: order.version,
+            salesInvoiceId: order.salesInvoiceId,
+            onOpenOfficialDocument: (document, verifiedUri) {
               leave();
-              _openCustomerWhatsApp(order, toolbar);
-            }
-          : null,
-      onCall: reachable ? () => _callCustomer(phoneNumber) : null,
-      onOpenMap: shipping && hasAddress ? () => _openOrderMap(order) : null,
-      onShippingLabel: shipping && !order.isCancelled
-          ? () => showOnlineOrderShippingLabelDialog(context, order)
-          : null,
-      shipment: shipping &&
-              (order.status == 'shipped' ||
-                  order.status == 'delivered' ||
-                  order.trackingNumber?.trim().isNotEmpty == true ||
-                  order.shippingCarrier?.trim().isNotEmpty == true)
-          ? OnlineOrderShipmentSection(order: order)
-          : null,
-      onOpenSale: order.salesInvoiceId == null
-          ? null
-          : () {
-              leave();
-              _openInvoice(order.salesInvoiceId!);
+              _openOfficialOrderDocument(
+                verifiedUri,
+                '${document.displayLabel} · ${order.orderNumber}',
+              );
             },
-      // A direct purchase with something the supplier brings
-      // (20261120210000); a quote's order is handled from its quote.
-      supplierPanel: order.quoteId == null &&
-              !order.isCancelled &&
-              order.items.any((item) => item.isOnOrder)
-          ? OnlineOrderSupplierPanel(
-              key: ValueKey('online-order-supplier-${order.id}'),
-              orderId: order.id,
-              onChanged: () => context.read<WebsiteService>().loadOrders(),
-            )
-          : null,
-      // En la tienda pública no hay pantalla de Correo adonde ir.
-      mail: PublicLinkSemantics.publicStoreRuntime
-          ? null
-          : _OrderMailHistory(
-              orderId: order.id,
-              onOpen: (messageId) {
-                leave();
-                unawaited(context.push('/mail?mail=$messageId'));
-              },
-            ),
-      evidence: OrderEvidenceSection(
-        orderId: order.id,
-        orderVersion: order.version,
-        salesInvoiceId: order.salesInvoiceId,
-        onOpenOfficialDocument: (document, verifiedUri) {
-          leave();
-          _openOfficialOrderDocument(
-            verifiedUri,
-            '${document.displayLabel} · ${order.orderNumber}',
-          );
-        },
-      ),
+          ),
+        );
+    if (order.isTest ||
+        order.isCancelled ||
+        order.hasPaymentProcessingAttention ||
+        order.paymentStatus != 'pending' ||
+        !OnlineOrderWorkflowPolicy.isManualTransfer(order.paymentMethod)) {
+      return sheet(null, next);
+    }
+    return OnlineOrderTransferFlow(
+      order: order,
+      service: context.read<WebsiteService>(),
+      builder: sheet,
+      manual: next,
+      onOpenMail: PublicLinkSemantics.publicStoreRuntime ? null : openMail,
     );
   }
 

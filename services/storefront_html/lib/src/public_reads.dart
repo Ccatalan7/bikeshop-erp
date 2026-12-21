@@ -1550,7 +1550,7 @@ class SupabasePublicReads implements PublicReads {
         'order': 'is_default.desc,created_at.desc',
       }),
       _customerSelect(accessToken, 'online_orders', {
-        'select': '*,online_order_items(*)',
+        'select': customerOrderColumns,
         'customer_id': 'eq.$customer',
         'tenant_id': 'eq.$tenant',
         'order': 'created_at.desc',

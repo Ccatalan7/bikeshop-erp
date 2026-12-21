@@ -36,7 +36,10 @@ List<Map<String, dynamic>> completeCustomerBikes(
   return bikes;
 }
 
-/// The orders read with their lines (`*, online_order_items (*)`).
+/// Same PostgREST projection for the HTML and Flutter customer portals.
+const customerOrderColumns = '*,customer_transfer_notice,online_order_items(*)';
+
+/// The orders read with their lines and the customer's own notice.
 List<OnlineOrder> customerOrdersFromRows(List<Object?> rows) => [
   for (final raw in rows)
     if (raw is Map)
@@ -47,7 +50,20 @@ List<OnlineOrder> customerOrdersFromRows(List<Object?> rows) => [
             if (item is Map)
               OnlineOrderItem.fromJson(Map<String, dynamic>.from(item)),
         ];
-        return OnlineOrder.fromJson(json).copyWith(items: items);
+        final notice = json['customer_transfer_notice'];
+        return OnlineOrder.fromJson(json).copyWith(
+          items: items,
+          transferNotice: notice is Map
+              ? PublicTransferNotice.fromOrder({
+                  'paymentMethod': json['payment_method'],
+                  'paymentStatus': json['payment_status'],
+                  'status': json['status'],
+                  'transferSubject': notice['transferSubject'],
+                  'transferNotice': notice['transferNotice'],
+                  'transferStockConfirmed': notice['transferStockConfirmed'],
+                }, portal: true)
+              : null,
+        );
       }(),
 ];
 

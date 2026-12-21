@@ -20,7 +20,9 @@ type Copy = {
   body: string;
 };
 
-const copyByTemplate: Record<TransactionalTemplateKey, Copy> = {
+type StockNotice = "transfer_stock_confirmed" | "transfer_stock_missing";
+
+const copyByTemplate: Record<Exclude<TransactionalTemplateKey, StockNotice>, Copy> = {
   order_received: {
     eyebrow: "PEDIDO RECIBIDO",
     heading: "Gracias, recibimos tu pedido",
@@ -87,6 +89,29 @@ const copyByTemplate: Record<TransactionalTemplateKey, Copy> = {
 
 function record(value: unknown): JsonRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : {};
+}
+
+// Only the immutable snapshot queued by the server may invite payment.
+// An incomplete stock notice cannot fall back to generic order copy.
+function messageCopy(
+  key: TransactionalTemplateKey,
+  orderNumber: string,
+  transfer: JsonRecord | null,
+): Copy {
+  if (!transfer && key !== "transfer_stock_confirmed" && key !== "transfer_stock_missing") {
+    return copyByTemplate[key];
+  }
+  const body = text(transfer?.body);
+  const heading = text(transfer?.subject);
+  if (!heading || !body || !orderNumber) {
+    throw new TemplateRenderError("Transfer notice requires editor copy and an order number");
+  }
+  const eyebrow = key === "transfer_stock_confirmed"
+    ? "STOCK CONFIRMADO"
+    : key === "transfer_stock_missing"
+    ? "STOCK INCOMPLETO"
+    : copyByTemplate[key].eyebrow;
+  return { eyebrow, heading, body };
 }
 
 function text(value: unknown, fallback = ""): string {
@@ -331,6 +356,7 @@ function formatDateTime(value: string | null, timezone: string): string | null {
 
 const progressStep: Partial<Record<TransactionalTemplateKey, number>> = {
   order_received: 0,
+  transfer_stock_confirmed: 0,
   payment_confirmed: 1,
   processing: 2,
   shipped: 3,
@@ -535,6 +561,7 @@ function itemsTable(
   currency: string,
   brand: Brand,
   afterContent: boolean,
+  transfer: boolean,
 ): { html: string; text: string } {
   if (items.length === 0) return { html: "", text: "" };
 
@@ -570,7 +597,7 @@ function itemsTable(
 
   return {
     html: `
-      <div style="margin-top:${afterContent ? 28 : 0}px;">${caption("Tu compra", brand)}</div>
+      <div style="margin-top:${afterContent ? 28 : 0}px;">${caption(transfer ? "Su pedido" : "Tu compra", brand)}</div>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:4px;">
         ${htmlRows}
       </table>`,
@@ -580,6 +607,7 @@ function itemsTable(
 
 const amountTemplates: readonly TransactionalTemplateKey[] = [
   "order_received",
+  "transfer_stock_confirmed",
   "payment_confirmed",
   "shipped",
 ];
@@ -722,7 +750,8 @@ export function renderTransactionalEmail(
   const customerName = text(customer.name, "");
   const orderNumber = text(order.number, "");
   const currency = text(store.currency, "CLP").toUpperCase();
-  const copy = copyByTemplate[request.templateKey];
+  const transfer = payload.transfer == null ? null : record(payload.transfer);
+  const copy = messageCopy(request.templateKey, orderNumber, transfer);
   const brand = brandFrom(store);
   const logoUrl = safeHttpsUrl(store.logoUrl);
   // El saludo que eligió el cliente (20261121200000); un pedido armado antes
@@ -749,6 +778,25 @@ export function renderTransactionalEmail(
   const action = shipment ? null : primaryAction(request.templateKey, payload);
 
   const statusRows: Array<[string, string]> = [];
+  if (request.templateKey === "transfer_stock_confirmed") {
+    const details: Array<[string, string]> = [
+      ["Banco", text(transfer?.bankName)],
+      ["Tipo de cuenta", text(transfer?.accountType)],
+      ["Número de cuenta", text(transfer?.accountNumber)],
+      ["Titular", text(transfer?.accountHolder)],
+      ["RUT", text(transfer?.rut)],
+      ["Correo para el comprobante", text(transfer?.contactEmail)],
+    ];
+    if (
+      details.some(([, value]) => !value) || !/^\S+@\S+\.\S+$/.test(text(transfer?.contactEmail)) ||
+      text(order.paymentStatus) !== "pending" || text(order.status) === "cancelled" ||
+      numberValue(order.total) <= 0
+    ) {
+      throw new TemplateRenderError("Transfer requires a pending order and complete payment details");
+    }
+    statusRows.push(...details);
+    if (text(transfer?.instructions)) statusRows.push(["Indicaciones", text(transfer?.instructions)]);
+  }
   if (request.templateKey === "order_received") {
     statusRows.push([
       "Pago",
@@ -826,8 +874,11 @@ export function renderTransactionalEmail(
     currency,
     brand,
     !!(shipmentContent.html || deliveryContent.html || metadataHtml),
+    transfer !== null,
   );
-  const amounts = amountSummary(request.templateKey, order, currency, brand);
+  const amounts = transfer && request.templateKey === "order_received"
+    ? { html: "", text: "" }
+    : amountSummary(request.templateKey, order, currency, brand);
   const state = progress(request.templateKey, order);
 
   const preheader = shipment && shipment.trackingNumber
@@ -870,9 +921,10 @@ export function renderTransactionalEmail(
           ${state ? progressHtml(state, brand) : ""}
         </td></tr>`;
 
+  const assistance = transfer ? "Puede responder este correo." : "Responde este correo y te ayudamos.";
   const help = `
         <tr><td class="px" style="padding:22px 40px;background:${SOFT};border-radius:0 0 16px 16px;font-family:${brand.bodyStack};font-size:14px;line-height:21px;color:${BODY};">
-          <strong style="color:${INK};">¿Alguna duda?</strong> Responde este correo y te ayudamos.${
+          <strong style="color:${INK};">¿Alguna duda?</strong> ${assistance}${
     storeUrl
       ? `<br><a href="${
         escapeHtml(storeUrl)
@@ -930,7 +982,7 @@ ${brand.fontsHref ? `<link href="${escapeHtml(brand.fontsHref)}" rel="stylesheet
         <tr><td align="center" style="padding:18px 24px 0;font-family:${brand.bodyStack};font-size:12px;line-height:18px;color:${MUTED};">
           Mensaje operacional de <strong style="color:${BODY};">${
     escapeHtml(storeName)
-  }</strong> sobre tu pedido${
+  }</strong> sobre ${transfer ? "su" : "tu"} pedido${
     orderNumber ? ` <span style="white-space:nowrap;">${escapeHtml(orderNumber)}</span>` : ""
   }.
         </td></tr>
@@ -953,7 +1005,7 @@ ${brand.fontsHref ? `<link href="${escapeHtml(brand.fontsHref)}" rel="stylesheet
     amounts.text,
     action ? `\n${action.label}: ${action.url}` : "",
     nonTaxLabel ? `\n${nonTaxLabel}` : "",
-    `\n¿Alguna duda? Responde este correo y te ayudamos.${storeUrl ? ` ${storeUrl}` : ""}`,
+    `\n¿Alguna duda? ${assistance}${storeUrl ? ` ${storeUrl}` : ""}`,
     `Mensaje operacional de ${storeName}.`,
   ].filter(Boolean).join("\n");
 

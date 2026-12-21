@@ -20,6 +20,8 @@ class FakeAgentTodayService implements AgentTodayService {
   List<Map<String, Object?>> done = [];
   List<Map<String, Object?>> events = [];
   bool isOwner = false;
+  bool transferActive = false;
+  DateTime? nextTransferAt;
   Map<String, Object?>? closing;
   DateTime? scheduledDay;
   final untilByKey = <String, DateTime?>{};
@@ -157,6 +159,8 @@ class FakeAgentTodayService implements AgentTodayService {
         'day': scheduledDay?.toIso8601String().split('T').first ?? '2026-12-16',
         'now': now.toIso8601String(),
         'is_owner': isOwner,
+        'transfer_active': transferActive,
+        'next_transfer_at': nextTransferAt?.toIso8601String(),
         if (closing != null) 'closing': closing,
         'hours': {
           'opens_at': '2026-12-16T13:30:00Z',

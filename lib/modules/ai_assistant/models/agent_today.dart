@@ -15,6 +15,9 @@ import 'week_review.dart';
 // Claude aporta lo que leyó en los chats. Qué dice cada fila lo arma
 // `agent_today_copy.dart`; qué hace cada botón, `agent_today_runner.dart`.
 
+/// Los pedidos web pueden cambiar el siguiente paso de inmediato.
+enum AgentTodaySignal { regular, webOrder }
+
 /// En qué parte del día va una cosa.
 enum AgentTodayGroup {
   /// Lo que no espera.
@@ -79,6 +82,9 @@ enum AgentTodayKind {
 
   /// Un trabajo en REPUESTOS que no dice cuál espera.
   partWhich('part_which'),
+  webStock('web_stock'),
+  webTransfer('web_transfer'),
+  webReceipt('web_receipt'),
   webPrepare('web_prepare'),
   webPickup('web_pickup'),
   webQuote('web_quote'),
@@ -136,6 +142,9 @@ enum AgentTodayKind {
   const AgentTodayKind(this.code);
 
   final String code;
+
+  bool get isPendingTransfer =>
+      this == webStock || this == webTransfer || this == webReceipt;
 
   bool get isBank =>
       this == bankClosed ||
@@ -829,7 +838,9 @@ class AgentTodayWeb {
       delivery: _text(raw['delivery']),
       city: _text(raw['city']),
       total: _number(raw['total']),
-      at: _instant(raw['ready_at']) ?? _instant(raw['paid_at']),
+      at: _instant(raw['since']) ??
+          _instant(raw['ready_at']) ??
+          _instant(raw['paid_at']),
       lines: _number(raw['lines'])?.toInt() ?? 0,
     );
   }
@@ -1337,6 +1348,8 @@ class AgentToday {
     this.isOwner = false,
     this.opensAt,
     this.closesAt,
+    this.transferActive = false,
+    this.nextTransferAt,
     this.closing,
     this.quietUntil,
     this.busiest,
@@ -1355,6 +1368,11 @@ class AgentToday {
   final DateTime? opensAt;
   final DateTime? closesAt;
   final AgentTodayClosing? closing;
+
+  /// Próximo pedido por transferencia que cumple las 24 h, aunque aún no
+  /// tenga una fila en la lista. Sólo la base evalúa si corresponde mostrarlo.
+  final DateTime? nextTransferAt;
+  final bool transferActive;
 
   /// Hasta qué hora casi no llega nadie, medido en las entregas del taller.
   final int? quietUntil;
@@ -1456,6 +1474,8 @@ class AgentToday {
         opensAt: opensAt,
         closesAt: closesAt,
         closing: closing?.without(key),
+        transferActive: transferActive,
+        nextTransferAt: nextTransferAt,
         quietUntil: quietUntil,
         busiest: busiest,
         items: [
@@ -1510,6 +1530,8 @@ class AgentToday {
       day: day,
       readAt: readAt,
       isOwner: raw['is_owner'] == true,
+      transferActive: raw['transfer_active'] == true,
+      nextTransferAt: _instant(raw['next_transfer_at']),
       opensAt: hours is Map ? _instant(hours['opens_at']) : null,
       closesAt: hours is Map ? _instant(hours['closes_at']) : null,
       quietUntil:

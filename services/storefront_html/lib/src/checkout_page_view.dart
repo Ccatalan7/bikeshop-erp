@@ -26,6 +26,7 @@ class CheckoutPageData {
     required this.page,
     required this.methods,
     required this.methodsKnown,
+    this.transferNotice,
     required this.supabaseUrl,
     required this.publishableKey,
   });
@@ -36,13 +37,14 @@ class CheckoutPageData {
   /// false when the read failed (Flutter's «No pudimos verificar…»).
   final List<PublicCheckoutPaymentCode> methods;
   final bool methodsKnown;
+  final String? transferNotice;
   final String supabaseUrl;
   final String publishableKey;
 
-  static List<PublicCheckoutPaymentCode>? methodsOf(Object? raw) {
+  static PublicCheckoutCapabilities? capabilitiesOf(Object? raw) {
     if (raw == null) return null;
     try {
-      return PublicCheckoutCapabilities.fromRpc(raw).availableMethods;
+      return PublicCheckoutCapabilities.fromRpc(raw);
     } on FormatException {
       return null;
     }
@@ -734,7 +736,9 @@ Component _payment(CheckoutPageData data) {
             group: 'payment',
             value: code.wireValue,
             title: 'Transferencia bancaria',
-            subtitle: 'Recibirás los datos para completar la transferencia.',
+            subtitle:
+                data.transferNotice ??
+                'Recibirás los datos para completar la transferencia.',
             badge: recommended && index == 0 ? 'RECOMENDADO' : null,
             checked: index == 0,
           ),

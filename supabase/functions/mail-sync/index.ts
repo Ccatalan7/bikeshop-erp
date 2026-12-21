@@ -10,6 +10,8 @@
 // Sólo lee las casillas encendidas (`mail_mailboxes.is_active`). Nunca guarda
 // ni devuelve llaves, y nunca registra el contenido de un correo en los logs.
 
+import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
+import { readReceipt, type ReceiptWork } from "./transfer_receipt.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
@@ -170,7 +172,12 @@ async function handleDispatch(admin: Admin, body: { run_id: string; token: strin
     let result: unknown = null;
     let failure: string | null = null;
     try {
-      result = await syncMailboxes(admin, null, new Deadline(Date.now() + RUN_BUDGET_MS));
+      const deadline = new Deadline(Date.now() + RUN_BUDGET_MS);
+      result = await syncMailboxes(admin, null, deadline);
+      // Sólo en el despacho del servidor, nunca a pedido de una sesión.
+      await transferReceipts(admin, deadline).catch(() =>
+        console.warn("[mail-sync] transfer receipt worker unavailable")
+      );
     } catch (error) {
       failure = safeMessage(error);
     }
@@ -191,6 +198,39 @@ async function handleDispatch(admin: Admin, body: { run_id: string; token: strin
 }
 
 // ---------------------------------------------------------------------------
+// Una falla de lectura queda para revisar y nunca invalida la sincronización.
+// Ni el adjunto, ni el correo, ni el error del proveedor pasan a la bitácora.
+async function transferReceipts(admin: Admin, deadline: Deadline) {
+  while (!deadline.passed(25_000)) {
+    const { data, error } = await admin.rpc("claim_online_transfer_receipt_v1");
+    if (error) throw error;
+    if (!data) return;
+    const work = data as ReceiptWork;
+    const observation = await readReceipt(work, {
+      download: (id) => downloadMailAttachment(admin, work.tenant_id, work.message_id, id),
+      read: async (request) => {
+        const client = new Anthropic({
+          apiKey: env("ANTHROPIC_API_KEY"),
+          timeout: 15_000,
+          maxRetries: 0,
+        });
+        return await client.messages.create(
+          request as unknown as Parameters<typeof client.messages.create>[0],
+        ) as unknown as Json;
+      },
+      usage: async (row) => {
+        const { error } = await admin.from("ai_usage_events").insert(row);
+        if (error) console.warn("[mail-sync] receipt usage missing");
+      },
+    }).catch(() => ({}));
+    const finished = await admin.rpc("finish_online_transfer_receipt_v1", {
+      p_lease: work.lease,
+      p_observation: observation,
+    });
+    if (finished.error) throw finished.error;
+  }
+}
+
 // Sincronización
 // ---------------------------------------------------------------------------
 

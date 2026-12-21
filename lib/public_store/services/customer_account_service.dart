@@ -1075,19 +1075,19 @@ class CustomerAccountService extends ChangeNotifier {
   // ============================================================================
 
   Future<void> loadOrders() async {
-    if (_customerProfile == null) return;
+    final profile = _customerProfile;
+    if (profile == null) return;
 
     try {
       // Load orders with their items using Supabase foreign key relationship
       final response = await _supabase
           .from('online_orders')
-          .select('''
-            *,
-            online_order_items (*)
-          ''')
-          .eq('customer_id', _customerProfile!['id'])
+          .select(customerOrderColumns)
+          .eq('customer_id', profile['id'])
+          .eq('tenant_id', profile['tenant_id'])
           .order('created_at', ascending: false);
 
+      if (!identical(profile, _customerProfile)) return;
       _orders = customerOrdersFromRows(response as List);
 
       unawaited(_loadOrderProductImages());
@@ -1123,18 +1123,15 @@ class CustomerAccountService extends ChangeNotifier {
     if (profile == null) return null;
     try {
       // Load order with items
-      final response = await _supabase.from('online_orders').select('''
-            *,
-            online_order_items (*)
-          ''').eq('id', orderId).eq('tenant_id', profile['tenant_id']).single();
-
-      // Extract items
-      final itemsJson = response['online_order_items'] as List? ?? [];
-      final items = itemsJson
-          .map((item) => OnlineOrderItem.fromJson(item as Map<String, dynamic>))
-          .toList();
-
-      return OnlineOrder.fromJson(response).copyWith(items: items);
+      final response = await _supabase
+          .from('online_orders')
+          .select(customerOrderColumns)
+          .eq('id', orderId)
+          .eq('customer_id', profile['id'])
+          .eq('tenant_id', profile['tenant_id'])
+          .single();
+      if (!identical(profile, _customerProfile)) return null;
+      return customerOrdersFromRows([response]).single;
     } catch (e) {
       debugPrint('Error loading order: $e');
       return null;

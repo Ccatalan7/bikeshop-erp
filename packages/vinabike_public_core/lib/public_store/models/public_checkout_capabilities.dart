@@ -70,9 +70,11 @@ class PublicCheckoutPaymentCapability {
 class PublicCheckoutCapabilities {
   const PublicCheckoutCapabilities({
     required this.methods,
+    this.transferNotice,
   });
 
   final List<PublicCheckoutPaymentCapability> methods;
+  final String? transferNotice;
 
   List<PublicCheckoutPaymentCode> get availableMethods => methods
       .where((method) => method.available)
@@ -108,6 +110,12 @@ class PublicCheckoutCapabilities {
         'La configuración pública de pagos está incompleta.',
       );
     }
-    return PublicCheckoutCapabilities(methods: methods);
+    final notice = json['transferNotice'];
+    return PublicCheckoutCapabilities(
+      methods: methods,
+      transferNotice: notice is String && notice.trim().isNotEmpty
+          ? notice.trim()
+          : null,
+    );
   }
 }

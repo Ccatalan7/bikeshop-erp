@@ -36,9 +36,38 @@ function basePayload() {
   };
 }
 
+function transferPayload() {
+  const payload = basePayload();
+  return {
+    ...payload,
+    order: {
+      ...payload.order,
+      status: "confirmed",
+      paymentStatus: "pending",
+      paymentMethod: "transfer",
+      deliveryType: "shipping",
+      shippingCost: 3990,
+    },
+    transfer: {
+      subject: "Un asunto del editor",
+      body: "Su mensaje del editor <saludo>",
+      bankName: "Banco del editor",
+      accountType: "Cuenta corriente",
+      accountNumber: "000123",
+      accountHolder: "Tienda & Taller",
+      rut: "1234567-8",
+      contactEmail: "comprobante@example.invalid",
+      instructions: "Indicación <adicional>",
+    },
+  };
+}
+
 Deno.test("all transactional templates render professional HTML and plain text", () => {
   for (const key of transactionalTemplateKeys) {
     const payload = basePayload() as Record<string, unknown>;
+    if (key === "transfer_stock_confirmed" || key === "transfer_stock_missing") {
+      Object.assign(payload, transferPayload());
+    }
     if (key === "tax_document_issued") {
       payload.officialTaxDocument = {
         status: "accepted",
@@ -107,6 +136,67 @@ Deno.test("all transactional templates render professional HTML and plain text",
         !rendered.html.includes("Válido como boleta"),
         "non-fiscal Mercado Pago receipt was mislabeled as a boleta",
       );
+    }
+  }
+});
+
+Deno.test("only stock confirmation supplies bank and optional proof details", () => {
+  for (const key of [
+    "order_received",
+    "transfer_stock_missing",
+    "transfer_stock_confirmed",
+    "payment_confirmed",
+    "ready_for_pickup",
+  ] as const) {
+    const payload = transferPayload();
+    if (key === "payment_confirmed" || key === "ready_for_pickup") {
+      payload.order.paymentStatus = "paid";
+    }
+    const rendered = renderTransactionalEmail({
+      templateKey: key,
+      templateVersion: 1,
+      subject: "Un asunto del editor · WEB-TEST-001",
+      payload,
+    });
+    assert(rendered.html.includes("Un asunto del editor</h1>"), "subject was not reused");
+    assert(rendered.html.includes("Su mensaje del editor &lt;saludo&gt;"), "HTML escaped");
+    assert(rendered.text.includes(payload.transfer.body), "text not retained");
+    for (const output of [rendered.html, rendered.text]) {
+      assert(!/\b(tu|te|responde|envía|realiza)\b/i.test(output), "informal copy");
+      for (const value of ["Banco del editor", "000123", "comprobante@example.invalid", "Total a pagar"]) {
+        assert(output.includes(value) === (key === "transfer_stock_confirmed"), key + " " + value);
+      }
+    }
+    if (key === "transfer_stock_confirmed") {
+      for (const value of ["Tienda &amp; Taller", "Cuenta corriente", "1234567-8", "&lt;adicional&gt;"]) {
+        assert(rendered.html.includes(value), "missing or unescaped " + value);
+      }
+      assert(rendered.text.includes("Despacho a domicilio"), "shipping not explained");
+      assert(rendered.text.includes("24.990"), "total including shipping");
+    }
+  }
+});
+
+Deno.test("stock confirmation rejects incomplete or no longer payable snapshots", () => {
+  for (const invalid of [
+    { transfer: undefined },
+    { transfer: { ...transferPayload().transfer, subject: "" } },
+    { transfer: { ...transferPayload().transfer, body: "" } },
+    { transfer: { ...transferPayload().transfer, contactEmail: "" } },
+    { transfer: { ...transferPayload().transfer, accountNumber: "" } },
+    { order: { ...transferPayload().order, paymentStatus: "paid" } },
+    { order: { ...transferPayload().order, status: "cancelled" } },
+  ]) {
+    try {
+      renderTransactionalEmail({
+        templateKey: "transfer_stock_confirmed",
+        templateVersion: 1,
+        subject: "Su pedido está confirmado",
+        payload: { ...transferPayload(), ...invalid },
+      });
+      throw new Error("rendered an invalid confirmation");
+    } catch (error) {
+      assert(error instanceof TemplateRenderError, "missing template validation");
     }
   }
 });

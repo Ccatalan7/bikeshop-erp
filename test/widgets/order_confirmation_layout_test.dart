@@ -52,6 +52,63 @@ void main() {
     OrderConfirmationPage.clearCachesForTesting();
   });
 
+  for (final width in [390.0, 1280.0]) {
+    for (final confirmed in [false, true]) {
+      testWidgets('stock notice at $width with confirmation $confirmed',
+          (tester) async {
+        tester.view
+          ..physicalSize = Size(width, 844)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final website = _FakeWebsiteService(
+          responder: (_) => onlineOrderFromPublicAccessResponse({
+            'order': {
+              'id': orderId,
+              'number': 'WEB-TEST-001',
+              'status': 'confirmed',
+              'paymentStatus': 'pending',
+              'paymentMethod': 'transfer',
+              'total': 12990,
+              'createdAt': '2026-12-21T14:00:00Z',
+              'transferSubject': 'Un asunto del editor',
+              'transferNotice': 'Un mensaje del editor',
+              'transferStockConfirmed': confirmed,
+              if (confirmed)
+                'transferDetails': {
+                  'bankName': 'Banco de prueba',
+                  'accountType': 'Cuenta corriente',
+                  'accountNumber': '000123',
+                  'accountHolder': 'Taller',
+                  'rut': '1234567-8',
+                  'contactEmail': 'prueba@example.invalid',
+                },
+            },
+          }, expectedOrderId: orderId),
+        );
+        await _pumpCallbackHarness(
+          tester,
+          orderId: orderId,
+          initialStatus: null,
+          initialPaymentId: '',
+          store: CheckoutSessionStore(storage: MemoryCheckoutSessionStorage()),
+          website: website,
+          mercadoPago: _FakeMercadoPagoService(responder: (_, __) => null),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('Un asunto del editor'), findsOneWidget);
+        expect(find.text('Un mensaje del editor'), findsOneWidget);
+        expect(find.textContaining('Realiza la transferencia'), findsNothing);
+        for (final value in [
+          'Banco de prueba',
+          '000123',
+          'prueba@example.invalid'
+        ]) {
+          expect(find.text(value), confirmed ? findsOneWidget : findsNothing);
+        }
+      });
+    }
+  }
+
   testWidgets(
     'renders its state inside the unbounded public-store scroll column',
     (tester) async {

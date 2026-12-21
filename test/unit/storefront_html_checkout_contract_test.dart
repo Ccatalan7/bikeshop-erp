@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/website/models/public_order_access.dart';
+import 'package:vinabike_erp/public_store/models/order_confirmation_policy.dart';
 import 'package:vinabike_erp/public_store/services/cart_store.dart';
 import 'package:vinabike_erp/public_store/services/checkout_session_store.dart';
 
@@ -232,6 +233,91 @@ String _postgresTimestamp(DateTime value) {
 void main() {
   final hasNode = Process.runSync('which', ['node']).exitCode == 0;
   final skip = hasNode ? false : 'node is not installed';
+
+  test('HTML and Flutter only invite payment after stock confirmation',
+      () async {
+    const active = {
+      'id': _order,
+      'number': 'WEB-26-00011',
+      'createdAt': '2026-12-21T12:00:00Z',
+      'status': 'confirmed',
+      'paymentMethod': 'transfer',
+      'paymentStatus': 'pending',
+      'total': 18500,
+      'transferSubject': 'Aviso del editor',
+      'transferNotice': 'Mensaje del editor',
+    };
+    const confirmed = {
+      ...active,
+      'transferStockConfirmed': true,
+      'transferDetails': {
+        'bankName': 'Banco <ejemplo>',
+        'accountType': 'Cuenta corriente',
+        'accountNumber': '000123',
+        'accountHolder': 'Taller',
+        'rut': '1234567-8',
+        'contactEmail': 'prueba@example.invalid',
+        'instructions': 'Detalle adicional',
+      },
+    };
+    final cases = [
+      active,
+      confirmed,
+      {...confirmed, 'status': 'cancelled'},
+      {...confirmed, 'paymentStatus': 'paid'},
+      {...confirmed, 'transferDetails': {}},
+      {...active, 'transferSubject': null, 'transferNotice': null},
+    ];
+    final script =
+        _script('services/storefront_html/lib/src/order_page_script.dart')
+            .replaceFirst('  start();', '  window.paintOrder = paint;');
+    final result = await _run(steps: '''
+const nodes = {};
+const node = s => nodes[s] ||= {style: {setProperty: noop}, setAttribute: noop};
+document.querySelector = () => ({
+  dataset: {tenant: '$_tenant', order: '$_order'}, querySelector: node,
+  addEventListener: noop, getAttribute: noop, setAttribute: noop
+});
+$script
+out = ${jsonEncode(cases)}.map(o => {
+  paintOrder(o, [], {});
+  return {
+    transfer: !node('[data-od-transfer]').hidden,
+    title: node('[data-od-title]').textContent,
+    sub: node('[data-od-sub]').textContent,
+    rows: node('[data-od-snapshot]').innerHTML,
+    legacy: !node('[data-od-legacy]').hidden
+  };
+});
+''');
+    final pages = result.out as List;
+    for (final (index, order) in cases.indexed) {
+      final value = onlineOrderFromPublicAccessResponse(
+        {'order': order},
+        expectedOrderId: _order,
+      );
+      final page = pages[index] as Map;
+      final visible = OrderConfirmationPolicy.showsTransferInstructions(
+        OrderConfirmationPolicy.resolve(value),
+      );
+      expect(visible, index == 1 || index == 5);
+      expect(page['transfer'], visible);
+      final notice = value.transferNotice;
+      if (notice != null) {
+        expect(page['title'], notice.subject);
+        expect(page['sub'], notice.body);
+        expect(page['legacy'], isFalse);
+      }
+      if (index == 1) {
+        expect(notice!.details['accountNumber'], '000123');
+        expect(page['rows'], contains('000123'));
+        expect(page['rows'], contains('prueba@example.invalid'));
+        expect(page['rows'], isNot(contains('<ejemplo>')));
+      } else {
+        expect(page['rows'], isEmpty);
+      }
+    }
+  }, skip: skip);
 
   test(
     'an HTML transfer order leaves what Flutter\'s order page reads',

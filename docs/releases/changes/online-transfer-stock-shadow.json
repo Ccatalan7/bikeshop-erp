@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "website",
+  "id": "online-transfer-stock-shadow",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "099bba78e3b3fe8638e8af22220373ba7d52fa12e4f227133348a6857f7397d1"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "6dd853d3439081befc8494a880b3937ddb0f9cd03d6894c634c149de339f170b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_changes.dart",
+      "sha256": "da5b6160d8746d8acf77fc4bfd594b10a7db367fbaae78f065f44878afef6803"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
+      "sha256": "86e0b7dc21bf40447ccc256937820d8c27c127693a1f61f50db8670853ba73e3"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/agent_today_schedule.dart",
+      "sha256": "fadfb2abadb1f6273f196fd1bbdb14680f7b1cef89f4753a18a7bf6d15448911"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
+      "sha256": "7b88b0b6cf06186420b89efe000288d8e2fac64492676b94c6ae59ae3a44a05c"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",
+      "sha256": "bc7e0963ae95134bb5af6bf4313f3ddda2132b991de2d4af663bbe114a3760f0"
+    },
+    {
+      "path": "lib/modules/website/models/online_order_transfer.dart",
+      "sha256": "ef2b58196f24b401efb051d786dcfdc38d740987f347b06aacf0b3ed999a2400"
+    },
+    {
+      "path": "lib/modules/website/models/public_order_access.dart",
+      "sha256": "5e4c28f37d6eb5d5261dbe2258892a05117000e75e8bd268d98f29b3b326ad28"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "02d75f5fe1c64396ed9a464563b750ab2001820535a9fa5798be84397c131862"
+    },
+    {
+      "path": "lib/modules/website/pages/website_settings_page.dart",
+      "sha256": "0659a19affd1269f014acbd5f378b3fe699119e9503b7b20d87a8fde340d64a7"
+    },
+    {
+      "path": "lib/modules/website/services/website_service.dart",
+      "sha256": "cc522f235aa7245902018808018c474c6025edf2d35881a44c2187965a0dd53a"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_sheet.dart",
+      "sha256": "616f79ef0f913f3d36781f0ee87d454a3d711d101736536d76602cabb5d5cd41"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_transfer_flow.dart",
+      "sha256": "a9c24712aa58a2e208203cb00d032e900616d37a1141274ae4f6172cb5c595cf"
+    },
+    {
+      "path": "lib/public_store/pages/checkout_page.dart",
+      "sha256": "0cb9b8792e7d732a0b11d3bb6ffd4795b293211f59f988cfef14d4d81fd38af5"
+    },
+    {
+      "path": "lib/public_store/pages/order_confirmation_page.dart",
+      "sha256": "a3ba101f664aa891b3e8c96d1f44a977169643d0bc5d06e39718c62201021192"
+    },
+    {
+      "path": "lib/public_store/services/customer_account_service.dart",
+      "sha256": "37630e48fe84a92549281ffa5eb29af28d21f52e1cf21fa493290f726213132f"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/customer_portal_presentation.dart",
+      "sha256": "0cd5893871cac03be5900740413e2ccdb58616b4ac5fde764718f3c02dc6429c"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/customer_portal_snapshot.dart",
+      "sha256": "9ca8e2eb068c6263c6a708fb10f2d2b67d9a91cac0e6239beb51b1722f1887ca"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/online_order.dart",
+      "sha256": "85b2a5e88512d90b609f51d59cc83219b4f35195a0e9c8ae1b88b206ac2bf46a"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/order_confirmation_policy.dart",
+      "sha256": "fce3871585884051e232f9e040f0f9123b7beba1e438df6d0f3ad964d7073066"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/public_checkout_capabilities.dart",
+      "sha256": "e43222e646145ebe8d9216230c024c385f09b1af71eae9db6c240c09f09c69bb"
+    },
+    {
+      "path": "services/storefront_html/lib/src/checkout_page_view.dart",
+      "sha256": "26244c35612d3ebb2620241081fb42a5b3a9934ffc5304cef6bd1431d3ee1b7d"
+    },
+    {
+      "path": "services/storefront_html/lib/src/order_page_script.dart",
+      "sha256": "898f87f8a78b631c7605d0538313476ddec64a857eb7819e4e292e81837fd660"
+    },
+    {
+      "path": "services/storefront_html/lib/src/order_page_view.dart",
+      "sha256": "0ea057b084054fe8ebd524028fb84dca9eee10bc5b1c94bae6adbecfef8882b4"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "fec9d1dd023fb129ded5407e5894a29a597fdf37e2d024a7b5b4f6bc5d431190"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "2c2f355a77e09a493429eee38919bc6b1fb437e494fe4a106184601abec3e68b"
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/shop_time.dart';
+import '../models/online_order_transfer.dart';
+import '../models/website_models.dart';
+import '../services/website_service.dart';
+import 'online_order_sheet.dart';
+
+/// Conserva la ficha y el pago manual en sombra. Al activar, el pie ofrece
+/// el paso que falta y el cuerpo muestra el resultado de la misma operación.
+class OnlineOrderTransferFlow extends StatefulWidget {
+  const OnlineOrderTransferFlow({
+    super.key,
+    required this.order,
+    required this.service,
+    required this.builder,
+    required this.manual,
+    this.onOpenMail,
+  });
+
+  final OnlineOrder order;
+  final WebsiteService service;
+  final Widget Function(Widget? panel, OnlineOrderSheetAction? action) builder;
+  final OnlineOrderSheetAction? manual;
+  final ValueChanged<String>? onOpenMail;
+
+  @override
+  State<OnlineOrderTransferFlow> createState() =>
+      _OnlineOrderTransferFlowState();
+}
+
+class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
+  OnlineOrderTransfer? _state;
+  bool _busy = false;
+  String? _error;
+  int _ticket = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _request();
+  }
+
+  @override
+  void didUpdateWidget(covariant OnlineOrderTransferFlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.order.id != widget.order.id ||
+        oldWidget.order.tenantId != widget.order.tenantId ||
+        oldWidget.service != widget.service) {
+      _state = null;
+      _error = null;
+      _busy = false;
+      _request();
+    } else if (oldWidget.order.updatedAt != widget.order.updatedAt && !_busy) {
+      _request();
+    }
+  }
+
+  // null sólo lee. La RPC de escritura vuelve a calcular el stock bajo
+  // bloqueo. El dato mostrado nunca autoriza el envío.
+  Future<void> _request({bool? notifyShortage}) async {
+    if (_busy) return;
+    final ticket = ++_ticket;
+    setState(() => _busy = true);
+    try {
+      final result = notifyShortage == null
+          ? await widget.service.getOrderTransfer(widget.order)
+          : await widget.service
+              .confirmOrderStock(widget.order, notifyShortage: notifyShortage);
+      if (!mounted || ticket != _ticket) return;
+      _state = result;
+      _error = switch (result?.error) {
+        'email_unavailable' =>
+          'El correo no quedó en cola. Revise la dirección y la configuración de envío.',
+        null => null,
+        _ => 'No se pudo completar la operación. Revise el pedido.',
+      };
+    } catch (_) {
+      if (!mounted || ticket != _ticket) return;
+      _error = notifyShortage == null
+          ? 'No se pudo consultar el stock del pedido.'
+          : 'No se pudo verificar el resultado. Consulte el estado antes de reintentar.';
+    } finally {
+      if (mounted && ticket == _ticket) setState(() => _busy = false);
+    }
+  }
+
+  String _date(DateTime instant) => DateFormat('d MMM, HH:mm', 'es')
+      .format(shopTime(instant))
+      .replaceAll('.', '');
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _state;
+    final fallback = widget.manual;
+    if (state == null || !state.active) {
+      return widget.builder(
+        _error == null ? null : _failure(context),
+        fallback,
+      );
+    }
+
+    final manual = fallback == null || widget.order.salesInvoiceId == null
+        ? null
+        : OnlineOrderSheetAction(
+            label: 'Confirmar transferencia',
+            icon: fallback.icon,
+            onPressed: fallback.onPressed,
+          );
+    final confirmed = state.confirmedAt;
+    final missing = state.missing.isNotEmpty;
+    final theme = Theme.of(context);
+    final warning = VinabikeThemeRoles.of(context).warning;
+    final attention = missing || state.review;
+    final color = attention ? warning.onContainer : theme.colorScheme.onSurface;
+    final panel = Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color:
+            attention ? warning.container : theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            confirmed != null
+                ? 'Stock confirmado · ${_date(confirmed)}'
+                : missing
+                    ? 'Falta stock'
+                    : 'Stock por confirmar',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (missing)
+            for (final item in state.missing)
+              Text(
+                  '${item.quantity == 1 ? 'Falta' : 'Faltan'} ${item.quantity} u. · ${item.name}',
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+          if (state.notifiedAt case final notified? when missing)
+            Text('Aviso de faltante en cola desde ${_date(notified)}',
+                style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+          if (state.review) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Comprobante por revisar. El pago sigue pendiente hasta verificar el abono en la cartola.',
+              style: theme.textTheme.bodyMedium?.copyWith(color: color),
+            ),
+            if (state.reviewMailId != null && widget.onOpenMail != null)
+              TextButton.icon(
+                onPressed: () => widget.onOpenMail!(state.reviewMailId!),
+                icon: const Icon(Icons.mail_outline_rounded),
+                label: const Text('Ver comprobante en Correo'),
+              ),
+          ],
+          if (_error != null) _failure(context),
+          if (confirmed == null) ...[
+            Text(
+              'Al confirmar el pedido se revisará el stock. Si alcanza, se enviarán los datos de transferencia a ${widget.order.customerEmail}.',
+              style: theme.textTheme.bodyMedium?.copyWith(color: color),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (missing && state.notifiedAt == null)
+                  OutlinedButton.icon(
+                    onPressed:
+                        _busy ? null : () => _request(notifyShortage: true),
+                    icon: const Icon(Icons.mail_outline_rounded),
+                    label: const Text('Avisar al cliente'),
+                  ),
+                if (manual != null)
+                  TextButton(
+                    onPressed: _busy ? null : manual.onPressed,
+                    child: Text(manual.label),
+                  ),
+              ],
+            ),
+          ] else
+            Text(
+                'Datos de transferencia en cola para ${widget.order.customerEmail}.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+        ],
+      ),
+    );
+    return widget.builder(
+      panel,
+      confirmed == null
+          ? OnlineOrderSheetAction(
+              label: 'Confirmar pedido',
+              icon: Icons.inventory_2_outlined,
+              onPressed: () => _request(notifyShortage: false),
+            )
+          : manual,
+    );
+  }
+
+  Widget _failure(BuildContext context) => Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(_error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          TextButton(
+            onPressed: _busy ? null : () => _request(),
+            child: const Text('Consultar estado'),
+          ),
+        ],
+      );
+}

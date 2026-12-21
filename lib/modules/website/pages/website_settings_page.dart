@@ -19,6 +19,7 @@ enum WebsiteSettingsGroup {
   contact('Contacto'),
   social('Redes'),
   transfer('Transferencia'),
+  transferMessages('Correos de pedidos por transferencia'),
   search('En Google'),
   products('Productos en Google'),
   business('Empresa'),
@@ -38,6 +39,7 @@ abstract final class WebsiteSettingsGroups {
   ];
   static const List<WebsiteSettingsGroup> payments = <WebsiteSettingsGroup>[
     WebsiteSettingsGroup.transfer,
+    WebsiteSettingsGroup.transferMessages,
   ];
   static const List<WebsiteSettingsGroup> search = <WebsiteSettingsGroup>[
     WebsiteSettingsGroup.search,
@@ -91,9 +93,77 @@ String? _measurement(String value) =>
         ? null
         : 'Es como G-XXXXXXXXXX';
 
+/// Suggestions populate empty editor fields only on request. Neither the
+/// storefront nor the mail worker uses these drafts as a runtime fallback.
+const _transferMessages = [
+  (
+    key: 'received',
+    label: 'Pedido recibido',
+    subject: 'Recibimos su pedido',
+    body: 'Gracias por elegirnos. Estamos revisando el stock. '
+        'Aún no necesita transferir. Le avisaremos por correo.',
+  ),
+  (
+    key: 'confirmed',
+    label: 'Stock confirmado',
+    subject: 'Su pedido está confirmado',
+    body: 'Tenemos en stock todo lo que pidió. Ya puede transferir. '
+        'Si lo desea, puede enviar el comprobante al correo indicado con '
+        'el número de su pedido.',
+  ),
+  (
+    key: 'missing',
+    label: 'Falta stock',
+    subject: 'Nos falta stock para su pedido',
+    body: 'Lo sentimos. Nos falta parte de su pedido. '
+        'Por ahora no hace falta transferir. Le escribiremos para ver las opciones.',
+  ),
+  (
+    key: 'paid',
+    label: 'Pago confirmado',
+    subject: 'Su compra está confirmada',
+    body: 'Recibimos su pago. Muchas gracias por su compra.',
+  ),
+  (
+    key: 'ready',
+    label: 'Retiro',
+    subject: 'Su pedido está listo para retiro',
+    body: 'Ya puede retirar su pedido en la tienda. Si necesita coordinar '
+        'el retiro, puede responder este correo.',
+  ),
+];
+
 /// Everything this page writes. What the company's own record writes
 /// ([_companyOwnedSeoFields]) is not here: it is shown, and changed there.
-const List<_Setting> _settings = <_Setting>[
+final List<_Setting> _settings = [
+  ..._baseSettings,
+  const _Setting(
+    'payment_transfer_checkout',
+    WebsiteSettingsGroup.transferMessages,
+    'Al elegir transferencia en la tienda',
+    wide: true,
+    limit: 180,
+  ),
+  for (final message in _transferMessages) ...[
+    _Setting(
+      'payment_transfer_${message.key}_subject',
+      WebsiteSettingsGroup.transferMessages,
+      '${message.label} · Asunto',
+      wide: true,
+      limit: 110,
+    ),
+    _Setting(
+      'payment_transfer_${message.key}_body',
+      WebsiteSettingsGroup.transferMessages,
+      '${message.label} · Mensaje',
+      lines: 3,
+      wide: true,
+      limit: 800,
+    ),
+  ],
+];
+
+const List<_Setting> _baseSettings = [
   _Setting('store_name', WebsiteSettingsGroup.store, 'Nombre', check: _needed),
   _Setting(
     'store_url',
@@ -402,8 +472,6 @@ class _WebsiteSettingsPageState extends State<WebsiteSettingsPage> {
             _ => '',
           },
         'contact_email' => tenant?.ownerEmail ?? '',
-        'payment_transfer_contact_email' =>
-          service.getSetting('contact_email', tenant?.ownerEmail ?? ''),
         'seo_meta_title' => service.getSetting('meta_title', ''),
         'seo_meta_description' => service.getSetting('meta_description', ''),
         'seo_product_title_template' => '{product_name} | {store_name}',
@@ -565,8 +633,40 @@ class _WebsiteSettingsPageState extends State<WebsiteSettingsPage> {
           ],
         ),
       WebsiteSettingsGroup.business => _business(),
+      WebsiteSettingsGroup.transferMessages => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'El número de pedido se agrega al asunto. Solo el aviso de '
+              'stock confirmado incluye la cuenta y el correo para el comprobante. '
+              'Los mensajes también se muestran en la página del pedido.',
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _suggestMessages,
+              child: const Text('Completar textos vacíos con sugerencias'),
+            ),
+            const SizedBox(height: 16),
+            WebsiteAdminFields(fields: fields),
+          ],
+        ),
       _ => WebsiteAdminFields(fields: fields),
     };
+  }
+
+  void _suggestMessages() {
+    final checkout = _texts['payment_transfer_checkout']!;
+    if (checkout.text.trim().isEmpty) {
+      checkout.text = 'Primero revisaremos el stock. Cuando esté confirmado, '
+          'le enviaremos los datos para transferir por correo.';
+    }
+    for (final message in _transferMessages) {
+      final prefix = 'payment_transfer_${message.key}';
+      final subject = _texts['${prefix}_subject']!;
+      final body = _texts['${prefix}_body']!;
+      if (subject.text.trim().isEmpty) subject.text = message.subject;
+      if (body.text.trim().isEmpty) body.text = message.body;
+    }
   }
 
   void _setShareImage(String url) {
@@ -582,7 +682,9 @@ class _WebsiteSettingsPageState extends State<WebsiteSettingsPage> {
         fieldKey: ValueKey<String>('website-setting-${setting.key}'),
         label: setting.label,
         controller: _texts[setting.key]!,
-        hint: setting.hint,
+        hint: setting.key == 'payment_transfer_contact_email'
+            ? context.read<WebsiteService>().getSetting('contact_email')
+            : setting.hint,
         lines: setting.lines,
         limit: setting.limit,
         keyboard: setting.keyboard,

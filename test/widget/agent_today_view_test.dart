@@ -112,6 +112,42 @@ void main() {
 
   Finder run(String key) => find.byKey(ValueKey('agent-today-run-$key'));
 
+  testWidgets(
+      'pedidos por transferencia en tarjeta y fila abren la ficha exacta',
+      (tester) async {
+    service.transferActive = true;
+    service.items = [
+      for (final kind in ['web_stock', 'web_transfer', 'web_receipt'])
+        {
+          'kind': kind,
+          'key': kind,
+          'group': 'first',
+          'customer': {'name': 'Sol Pérez'},
+          'web': {
+            'id': 'pedido-$kind',
+            'number': 'WEB-26-00033',
+            'total': 11900,
+            'since': '2026-12-15T12:05:00Z',
+          },
+        },
+    ];
+    await pump(tester, width: 390, panel: 390, textScale: 1.3);
+    expect(today.urgentCount, 3);
+    expect(find.text('Confirmar stock'), findsOneWidget);
+    expect(find.text('Transferencia sin llegar'), findsOneWidget);
+    expect(find.text('Revisar comprobante'), findsOneWidget);
+    expect(find.textContaining(r'$11.900', findRichText: true), findsWidgets);
+    expect(find.textContaining('ayer 9:05', findRichText: true), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.tap(run('web_transfer'));
+    await tester.pump();
+    final route = Uri.parse(workspaces.opened.single);
+    expect(route.path, '/website/orders');
+    expect(route.queryParameters['order'], 'pedido-web_transfer');
+    expect(route.queryParameters['openRequest'], isNotEmpty);
+    expect(today.urgentCount, 3);
+  });
+
   Future<void> capture(WidgetTester tester, String name) async {
     const directory = String.fromEnvironment('CLOSING_CAPTURE_DIR');
     if (directory.isEmpty) return;

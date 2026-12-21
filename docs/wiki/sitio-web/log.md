@@ -4,6 +4,8 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-21 — corrección — [Mi cuenta](paginas/portal-de-clientes.md) prueba el aviso de transferencia con un pedido creado en el checkout y visible para el comprador. [Repo]
+- 2026-12-21 — ingesta — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado) en sombra. Editor, Hoy, Correo y cartola. Referencias de Shopify y WooCommerce. Sin publicación. [Repo]
 - 2026-12-19 — corrección — [catálogo y fichas](paginas/catalogo-y-fichas.md#las-categorías-y-productos-en-el-editor) distingue el filtro local del editor de la búsqueda pública.
 - 2026-12-19 — corrección — [rendimiento](paginas/rendimiento.md#trampas): los listados y los filtros de categoría dejan
   de leer lo que no puede estar disponible (18,2 → 8,7 y 42,0 → 20,6 ms en la base); la medición en vivo de la ficha,

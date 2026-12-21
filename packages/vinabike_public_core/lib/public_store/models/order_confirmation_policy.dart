@@ -35,6 +35,14 @@ class OrderConfirmationPolicy {
       return OrderConfirmationState.paid;
     }
 
+    // The stock notice comes from the authenticated order envelope.
+    // A query parameter on a Mercado Pago callback cannot override it.
+    if (order.transferNotice case final notice?) {
+      return notice.stockConfirmed
+          ? OrderConfirmationState.transferPending
+          : OrderConfirmationState.orderReceived;
+    }
+
     if (normalizedCallback == 'failure' ||
         normalizedCallback == 'rejected' ||
         paymentStatus == 'failed' ||
@@ -48,8 +56,11 @@ class OrderConfirmationPolicy {
       return OrderConfirmationState.pending;
     }
 
-    if (const {'transfer', 'transferencia', 'bank_transfer'}
-        .contains(paymentMethod)) {
+    if (const {
+      'transfer',
+      'transferencia',
+      'bank_transfer',
+    }.contains(paymentMethod)) {
       return OrderConfirmationState.transferPending;
     }
 

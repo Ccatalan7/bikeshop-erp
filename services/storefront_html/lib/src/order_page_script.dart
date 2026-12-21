@@ -80,10 +80,30 @@ const orderPageScript = r'''
   function warn(on) { $('[data-od-warn]').hidden = !on; }
 
   // ---- OrderConfirmationPolicy.resolve --------------------------------------
+  function transferNotice(order) {
+    if (order.transferNotice == null || text(order.status).toLowerCase() === 'cancelled' ||
+        ['transfer', 'transferencia', 'bank_transfer'].indexOf(order.paymentMethod) < 0 ||
+        ['pending', 'paid'].indexOf(order.paymentStatus) < 0) return null;
+    var rows = [];
+    if (order.paymentStatus === 'pending' && !order.paidAt && order.transferStockConfirmed === true) {
+      var details = order.transferDetails || {};
+      if (['bankName', 'accountType', 'accountNumber', 'rut', 'accountHolder', 'contactEmail']
+          .every(function (key) { return text(details[key]); })) {
+        rows = [['Banco', details.bankName], [details.accountType, details.accountNumber],
+          ['RUT', details.rut], ['Nombre', details.accountHolder], ['Monto', money(order.total)],
+          ['Correo para el comprobante', details.contactEmail]];
+        if (text(details.instructions)) rows.push(['Indicaciones', details.instructions]);
+      }
+    }
+    return { title: text(order.transferSubject), body: text(order.transferNotice), rows: rows };
+  }
+
   function presentation(order) {
     var payment = text(order.paymentStatus).toLowerCase(), method = text(order.paymentMethod).toLowerCase();
     if (text(order.status).toLowerCase() === 'cancelled') return 'cancelled';
     if (payment === 'paid' || order.paidAt) return 'paid';
+    var notice = transferNotice(order);
+    if (notice) return notice.rows.length ? 'transferPending' : 'orderReceived';
     if (rawStatus === 'failure' || rawStatus === 'rejected' || payment === 'failed' || payment === 'refunded') return 'failed';
     if (rawStatus === 'pending' || rawStatus === 'in_process' || (method === 'mercadopago' && payment === 'pending')) return 'pending';
     if (['transfer', 'transferencia', 'bank_transfer'].indexOf(method) >= 0) return 'transferPending';
@@ -167,18 +187,19 @@ const orderPageScript = r'''
   var current = null, paymentMessage = null;
   function paint(order, items, storefront) {
     var state = presentation(order), w = WORDS[state];
+    var notice = transferNotice(order);
     var hero = $('[data-od-hero]');
     hero.setAttribute('data-tone', w.tone);
     $('[data-od-kick-icon]').innerHTML = root.getAttribute('data-icon-' + w.icon);
     $('[data-od-kicker]').textContent = w.kicker;
-    $('[data-od-title]').textContent = w.title;
-    $('[data-od-sub]').textContent = w.sub;
+    $('[data-od-title]').textContent = notice ? notice.title : w.title;
+    $('[data-od-sub]').textContent = notice ? notice.body : w.sub;
     var name = text(storefront && storefront.schemaVersion === 1 && storefront.displayName) || 'Tienda';
     $('[data-od-store]').textContent = name.toUpperCase();
     $('[data-od-number]').textContent = order.number || 'N/A';
     $('[data-od-total]').textContent = money(order.total);
     $('[data-od-method]').textContent = methodLabel(order.paymentMethod);
-    var line = state === 'cancelled' ? w.line : (paymentMessage || w.line);
+    var line = notice ? null : state === 'cancelled' ? w.line : (paymentMessage || w.line);
     var status = $('[data-od-status]');
     status.hidden = !line;
     if (line) {
@@ -189,7 +210,7 @@ const orderPageScript = r'''
     // From a quote (20261103010000): which one. What the supplier still
     // brings says only when it is ready, never «a pedido» (2026-11-20).
     if (text(order.quoteNumber)) details.push(['Cotización', order.quoteNumber]);
-    if (order.waitingOnOrder === true) details.push(['Plazo', 'Te avisamos cuando esté listo']);
+    if (!notice && order.waitingOnOrder === true) details.push(['Plazo', 'Te avisamos cuando esté listo']);
     $('[data-od-details]').innerHTML = details.map(function (row) {
       return '<div class="od-row"><dt>' + esc(row[0].toUpperCase()) + '</dt><dd>' + esc(row[1]) + '</dd></div>';
     }).join('');
@@ -203,7 +224,14 @@ const orderPageScript = r'''
     }).join('');
     var transfer = $('[data-od-transfer]');
     transfer.hidden = state !== 'transferPending';
+    $('[data-od-legacy]').hidden = !!notice;
+    var snapshot = $('[data-od-snapshot]');
+    snapshot.hidden = !notice;
+    snapshot.innerHTML = !notice ? '' : notice.rows.map(function (row) {
+      return '<div class="od-row"><dt>' + esc(text(row[0]).toUpperCase()) + '</dt><dd>' + esc(row[1]) + '</dd></div>';
+    }).join('');
     $('[data-od-amount]').textContent = money(order.total);
+    $('[data-od-next]').hidden = !!notice;
     $('[data-od-steps]').innerHTML = w.steps.map(function (s) { return '<li class="od-step">' + esc(s) + '</li>'; }).join('');
     // _buildSummaryRail
     $('[data-od-sum-title]').textContent = state === 'paid' ? 'RESUMEN DE COMPRA' : 'RESUMEN DEL PEDIDO';
@@ -224,6 +252,7 @@ const orderPageScript = r'''
     retry.hidden = !(text(order.paymentMethod).toLowerCase() === 'mercadopago' && (state === 'failed' || state === 'pending'));
     $('[data-od-retry-label]').textContent = state === 'failed' ? 'PAGAR CON OTRO MEDIO' : 'REINTENTAR PAGO';
     $('[data-od-foot]').textContent = w.foot;
+    $('[data-od-foot]').hidden = !!notice;
     current = { order: order, items: items, state: state };
     show('full');
   }

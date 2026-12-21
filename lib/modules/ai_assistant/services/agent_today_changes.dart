@@ -7,6 +7,7 @@ import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/tenant_broadcast_channel.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../accounting/services/financial_projection_refresh_coordinator.dart';
+import '../models/agent_today.dart';
 
 /// Sólo invalidaciones. Ni la fila ni los permisos de quien la cambió sirven
 /// para armar «Hoy». Cada cuenta vuelve a pedir su propia lista.
@@ -18,7 +19,14 @@ class AgentTodayChanges {
 
   // Un solo tema privado. TenantTableChanges comparte la consulta por lo que
   // se perdió durante un corte, incluso con las otras pantallas.
+  static const _webTables = {
+    'online_orders',
+    'online_transfer_stock',
+    'online_transfer_receipts',
+  };
+
   static const _tables = {
+    ..._webTables,
     'mechanic_jobs',
     'mechanic_job_bikes',
     'mechanic_job_tasks',
@@ -26,7 +34,6 @@ class AgentTodayChanges {
     'customers',
     'bikes',
     'smart_tasks',
-    'online_orders',
     'sales_invoices',
     'sales_payments',
     'cash_counts',
@@ -44,9 +51,10 @@ class AgentTodayChanges {
     'service_product_profile_mappings',
   };
 
-  Stream<void> listen(ErpAuthorityScopeKey scope) => Stream.multi((out) {
+  Stream<AgentTodaySignal> listen(ErpAuthorityScopeKey scope) =>
+      Stream.multi((out) {
         final tenant = scope.tenantId;
-        void changed() => out.add(null);
+        void changed() => out.add(AgentTodaySignal.regular);
 
         // El banco no emite por cada pregunta. Sí avisan los asientos y pagos
         // que la resuelven, y los comandos de conciliación de este equipo.
@@ -80,14 +88,17 @@ class AgentTodayChanges {
         };
 
         for (final table in _tables) {
+          void tableChanged() => _webTables.contains(table)
+              ? out.add(AgentTodaySignal.webOrder)
+              : changed();
           unawaited(join(TenantTableChanges.instance
               .listen(
                 client: client,
                 tenantId: tenant,
                 table: table,
                 readRows: false,
-                onChange: (_) => changed(),
-                onReload: changed,
+                onChange: (_) => tableChanged(),
+                onReload: tableChanged,
               )
               .then((listener) => listener.unsubscribe)));
         }

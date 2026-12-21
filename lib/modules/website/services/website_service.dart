@@ -19,6 +19,7 @@ import '../models/website_seo_settings_aliases.dart';
 import '../models/public_order_access.dart';
 import '../models/public_shipping_quote.dart';
 import '../models/online_order_correction.dart';
+import '../models/online_order_transfer.dart';
 import '../models/website_page_models.dart';
 import '../../../shared/models/product.dart';
 import '../../../shared/models/product_tax_treatment.dart';
@@ -222,6 +223,16 @@ class WebsiteService extends ChangeNotifier {
   Map<String, String> _settings = {};
   List<ThemePreset> _themePresets = [];
   List<OnlineOrder> _orders = [];
+  final _inspectedOrders = <Object, String>{};
+
+  /// Una ficha abierta desde «Hoy» puede quedar fuera de la página de
+  /// Pedidos. Su pago o cancelación debe actualizarse en esa ficha igual.
+  VoidCallback keepOrderInView(String orderId) {
+    final handle = Object();
+    _inspectedOrders[handle] = orderId;
+    return () => _inspectedOrders.remove(handle);
+  }
+
   List<Map<String, dynamic>> _blocks = []; // Visual Editor blocks
 
   bool _isLoading = false;
@@ -382,6 +393,7 @@ class WebsiteService extends ChangeNotifier {
     _settings = {};
     _themePresets = [];
     _orders = [];
+    _inspectedOrders.clear();
     _blocks = [];
     _pages = [];
     _navigation = [];
@@ -2683,6 +2695,19 @@ class WebsiteService extends ChangeNotifier {
 
       final loadedOrders =
           (response as List).map((json) => OnlineOrder.fromJson(json)).toList();
+      final extra = _inspectedOrders.values.toSet()
+        ..removeAll(loadedOrders.map((order) => order.id));
+      if (extra.isNotEmpty) {
+        final rows = await _supabase
+            .from('online_orders')
+            .select('*, online_order_items (*)')
+            .eq('tenant_id', tenantId)
+            .inFilter('id', extra.toList());
+        if (!_ownsTenantScope(lease)) return;
+        loadedOrders.addAll(rows
+            .where((row) => _inspectedOrders.containsValue(row['id']))
+            .map(OnlineOrder.fromJson));
+      }
       final ordersWithProducts =
           await _attachProductContextToOrders(loadedOrders, tenantId);
       if (!_ownsTenantScope(lease)) return;
@@ -3194,6 +3219,48 @@ class WebsiteService extends ChangeNotifier {
       _error = 'Error al actualizar notas del pedido: $e';
       debugPrint(_error);
       _safeNotifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<OnlineOrderTransfer?> getOrderTransfer(OnlineOrder order) =>
+      _transfer(order, 'get_online_order_transfer_v1');
+
+  Future<OnlineOrderTransfer?> confirmOrderStock(
+    OnlineOrder order, {
+    required bool notifyShortage,
+  }) =>
+      _transfer(order, 'confirm_online_order_stock_v1',
+          notifyShortage: notifyShortage);
+
+  Future<OnlineOrderTransfer?> _transfer(
+    OnlineOrder order,
+    String command, {
+    bool? notifyShortage,
+  }) async {
+    final lease = _leaseForBoundTenant(order.tenantId);
+    final actor = _tenantService.currentAuthUserId;
+    if (lease == null || actor == null) return null;
+    bool current() =>
+        !_disposed &&
+        _ownsTenantScope(lease) &&
+        actor == _tenantService.currentAuthUserId;
+    try {
+      final result = await _supabase.rpc(command, params: {
+        'p_order_id': order.id,
+        if (notifyShortage != null) 'p_notify_shortage': notifyShortage,
+      });
+      if (!current()) return null;
+      return OnlineOrderTransfer.fromJson(result);
+    } catch (error) {
+      if (!current()) return null;
+      // La app puede actualizarse antes que la base. Una escritura que
+      // falló, en cambio, nunca se presenta como desactivada.
+      if (notifyShortage == null &&
+          error is PostgrestException &&
+          error.code == 'PGRST202') {
+        return const OnlineOrderTransfer(active: false);
+      }
       rethrow;
     }
   }

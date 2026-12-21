@@ -81,7 +81,9 @@ class AgentTodayCardRows extends StatelessWidget {
             item: item,
             line: agentTodayLine(item,
                 now: handlers.now, inCard: index > 0, closing: closing),
-            showAllText: closing || item.kind == AgentTodayKind.notDelivered,
+            showAllText: closing ||
+                item.kind == AgentTodayKind.notDelivered ||
+                item.kind.isPendingTransfer,
             handlers: handlers,
             first: index == 0,
             onMark: (decision) => item.key == card.key

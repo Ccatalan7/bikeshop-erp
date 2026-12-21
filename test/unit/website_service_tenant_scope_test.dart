@@ -595,6 +595,79 @@ void main() {
     expect(harness.service.orders.single.orderNumber, 'WEB-B');
   });
 
+  test(
+      'la ficha fuera de la primera página se conserva sólo mientras está abierta',
+      () async {
+    final reads = <String>[];
+    final harness = _service((request) async {
+      if (!request.url.path.endsWith('/online_orders')) {
+        return _jsonResponse(request, const []);
+      }
+      final query = request.url.queryParameters;
+      expect(query['tenant_id'], 'eq.$_tenantA');
+      if (query['id'] case final id?) {
+        reads.add(id);
+        return _jsonResponse(request, [
+          {..._order(_tenantA), 'id': 'original'}
+        ]);
+      }
+      return _jsonResponse(request, [_order(_tenantA)]);
+    }, tenantService: _MutableTenantContext().service);
+    addTearDown(harness.dispose);
+    await harness.service.loadOrders();
+    final release = harness.service.keepOrderInView('original');
+    await harness.service.loadOrders();
+    expect(harness.service.orders.map((o) => o.id), ['order-a', 'original']);
+    release();
+    await harness.service.loadOrders();
+    expect(harness.service.orders.single.id, 'order-a');
+    expect(reads.single, contains('original'));
+  });
+
+  test(
+      'pedir stock y avisar faltantes no escriben pagos ni aceptan respuesta de otra sesión',
+      () async {
+    final tenant = _MutableTenantContext();
+    final commands = <Map<String, dynamic>>[];
+    final harness = _service((request) async {
+      final uri = request.url.path;
+      if (uri.endsWith('/online_orders')) {
+        return _jsonResponse(request, [_order(_tenantA)]);
+      }
+      if (uri.endsWith('/rpc/get_online_order_transfer_v1')) {
+        return _jsonResponse(request, {'active': true});
+      }
+      if (uri.endsWith('/rpc/confirm_online_order_stock_v1')) {
+        commands.add(jsonDecode(request.body) as Map<String, dynamic>);
+        if (commands.length == 2) tenant.switchToTenantB();
+        return _jsonResponse(request, {
+          'active': true,
+          'missing': [
+            {'name': 'Piñón', 'quantity': 1}
+          ],
+          'review': true,
+          'review_mail_id': 'correo-1',
+        });
+      }
+      if (uri.contains('/rpc/')) fail('RPC fuera del flujo de stock');
+      return _jsonResponse(request, const []);
+    }, tenantService: tenant.service);
+    addTearDown(harness.dispose);
+    await harness.service.loadOrders();
+    final order = harness.service.orders.single;
+    expect((await harness.service.getOrderTransfer(order))?.active, isTrue);
+    final check =
+        await harness.service.confirmOrderStock(order, notifyShortage: false);
+    expect(check!.missing.single.quantity, 1);
+    expect(check.reviewMailId, 'correo-1');
+    expect(await harness.service.confirmOrderStock(order, notifyShortage: true),
+        isNull);
+    expect(commands, [
+      {'p_order_id': order.id, 'p_notify_shortage': false},
+      {'p_order_id': order.id, 'p_notify_shortage': true},
+    ]);
+  });
+
   test('page publish, home and delete are scoped to the session tenant',
       () async {
     final writes = <http.Request>[];

@@ -51,12 +51,13 @@ class CustomerOrderPresentation {
       );
     }
     if (status == 'ready_for_pickup') {
-      return const CustomerOrderPresentation._(
+      return CustomerOrderPresentation._(
         label: 'Listo para retirar',
         tone: PortalTone.success,
         group: CustomerOrderGroup.inProgress,
         needsCustomer: true,
-        nextStep: 'Pasa a buscarlo a la tienda',
+        nextStep:
+            order.transferNotice?.subject ?? 'Pasa a buscarlo a la tienda',
       );
     }
     if (status == 'shipped') {
@@ -65,6 +66,18 @@ class CustomerOrderPresentation {
         tone: PortalTone.info,
         group: CustomerOrderGroup.inProgress,
         needsCustomer: false,
+      );
+    }
+    if (order.transferNotice case final notice?
+        when state == OrderConfirmationState.transferPending ||
+            state == OrderConfirmationState.orderReceived) {
+      return CustomerOrderPresentation._(
+        label: notice.stockConfirmed ? 'Esperando transferencia' : 'Recibido',
+        tone: notice.stockConfirmed ? PortalTone.warning : PortalTone.info,
+        group: CustomerOrderGroup.inProgress,
+        needsCustomer: notice.stockConfirmed,
+        awaitsTransfer: notice.stockConfirmed,
+        nextStep: notice.subject,
       );
     }
     return switch (state) {
@@ -125,6 +138,9 @@ class CustomerOrderPresentation {
     required String formattedTotal,
   }) {
     final items = itemsSummary(order);
+    if (order.transferNotice case final notice? when !order.isCancelled) {
+      return (headline: notice.subject, message: items);
+    }
     if (CustomerOrderPresentation.of(order).group ==
             CustomerOrderGroup.inProgress &&
         order.status.trim().toLowerCase() == 'ready_for_pickup') {

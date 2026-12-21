@@ -14,6 +14,7 @@ DateTime nextAgentTodayRead(AgentToday today, DateTime from) {
 
   // «Después» vuelve a la apertura. Caja, la agenda de cierre y el límite
   // del último trabajador usan el horario de ese día, incluidos los sábados.
+  if (today.transferActive) consider(today.nextTransferAt);
   consider(today.opensAt);
   consider(today.closing?.nextOpensAt);
   final close = today.closing?.closesAt ?? today.closesAt;

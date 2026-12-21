@@ -645,6 +645,31 @@ last step is production inside `begin … rollback`: reopen the rows of some wee
 let the engine close them, and the balance of every account may differ only by
 what stayed open.
 
+## Web orders paid by transfer (2026-12-21, prepared in shadow)
+
+A receipt can arrive before or after a statement. `mail-sync` processes
+`online_transfer_receipts` after its scheduled run, even when no new messages
+arrived. Importing a statement wakes receipts still missing their credit.
+The original stays in Correo. In shadow only the message text is read locally.
+Live, Claude may transcribe one JPEG, PNG or PDF. It gets no bank rows, expected
+amount or payment tools. A missing WEB number stays for review in Correo.
+
+`finish_online_transfer_receipt_v1` checks the stock authorization and the
+account and mailbox the customer actually received. The sender and WEB number
+must identify the order. The credit must be unique on the same account, day
+and amount, with the order number in the statement or the same transaction
+reference and two matching customer name tokens. Held, undone, repeated or
+already reconciled rows never qualify. A discrepancy stays in review. The
+manual action remains available.
+
+With transfer mode `live` and bank autopilot `on`, the bank lock and the order
+lock cover one transaction. The same payment command as manual confirmation
+creates the payment. The automatic bank writer must associate it directly or
+everything, including the notification queue, rolls back. The audit trail
+keeps the message, order, row and payment IDs. The service has no human actor.
+See `20261221220000_online_transfer_receipts.sql` and
+`supabase/tests/online_transfer_receipts.sql`. Pending validation with real data.
+
 ## Statements that come by mail (2026-12-17)
 
 The bank mails the statements of the account to the company's mailbox. From

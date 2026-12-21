@@ -154,13 +154,17 @@ Component orderPageDocument(OrderPageData data) {
                     ),
                   ]),
                   _transfer(data),
-                  _section('Qué sigue', [
-                    ul(
-                      classes: 'od-steps',
-                      attributes: {'data-od-steps': ''},
-                      const [],
-                    ),
-                  ]),
+                  _section(
+                    'Qué sigue',
+                    attributes: {'data-od-next': ''},
+                    [
+                      ul(
+                        classes: 'od-steps',
+                        attributes: {'data-od-steps': ''},
+                        const [],
+                      ),
+                    ],
+                  ),
                 ]),
                 _summary(),
               ]),
@@ -300,33 +304,45 @@ Component _transfer(OrderPageData data) => _section(
   'Instrucciones de pago',
   attributes: {'data-od-transfer': '', 'hidden': ''},
   [
-    p(classes: 'od-lead', [
-      .text('Para completar tu pedido, realiza una transferencia bancaria a:'),
-    ]),
     Component.element(
       tag: 'dl',
       classes: 'od-rows pay',
-      children: [
-        for (final (label, value) in data.transferRows) _row(label, value),
-        div(classes: 'od-row', [
-          Component.element(tag: 'dt', children: [.text('MONTO')]),
-          Component.element(
-            tag: 'dd',
-            attributes: {'data-od-amount': ''},
-            children: const [],
+      attributes: {'data-od-snapshot': '', 'hidden': ''},
+    ),
+    div(
+      attributes: {'data-od-legacy': ''},
+      [
+        p(classes: 'od-lead', [
+          .text(
+            'Para completar tu pedido, realiza una transferencia bancaria a:',
           ),
         ]),
+        Component.element(
+          tag: 'dl',
+          classes: 'od-rows pay',
+          children: [
+            for (final (label, value) in data.transferRows) _row(label, value),
+            div(classes: 'od-row', [
+              Component.element(tag: 'dt', children: [.text('MONTO')]),
+              Component.element(
+                tag: 'dd',
+                attributes: {'data-od-amount': ''},
+                children: const [],
+              ),
+            ]),
+          ],
+        ),
+        if (!data.hasTransferDestination)
+          p(classes: 'od-note', [
+            .text(
+              'Nuestro equipo te compartirá los datos de transferencia para '
+              'completar el pago.',
+            ),
+          ]),
+        if (data.proofInstructions.isNotEmpty)
+          p(classes: 'od-note', [.text(data.proofInstructions)]),
       ],
     ),
-    if (!data.hasTransferDestination)
-      p(classes: 'od-note', [
-        .text(
-          'Nuestro equipo te compartirá los datos de transferencia para '
-          'completar el pago.',
-        ),
-      ]),
-    if (data.proofInstructions.isNotEmpty)
-      p(classes: 'od-note', [.text(data.proofInstructions)]),
   ],
 );
 
