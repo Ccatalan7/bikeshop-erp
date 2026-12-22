@@ -1,7 +1,7 @@
--- 20261223060000. ¿Calza?: el cálculo nuevo de cámaras. Los casos de BIKE_WORKSHOP_MASTER_SCHEMA.md §6.7,
+-- 20261223060000 y 20261223070000. ¿Calza?: el cálculo nuevo de cámaras y cadenas. Los casos de BIKE_WORKSHOP_MASTER_SCHEMA.md §6.7,
 -- los que salieron de trabajos reales y de dónde saca los hechos.
 begin;
-select plan(55);
+select plan(76);
 
 create function pg_temp.fact(v jsonb, c text default 'verified') returns jsonb language sql as
 $$ select jsonb_build_array(jsonb_build_object('v', v, 'c', c, 's', 'prueba')) $$;
@@ -29,7 +29,7 @@ select is(pg_temp.judge(pg_temp.wheel('622', '28', stem => 60), pg_temp.tube('[[
 select is(pg_temp.judge(pg_temp.wheel('622', '54'), pg_temp.tube('[[584,50,60]]'))->>'verdict', 'no', 'cámara 27,5 en rueda 29');
 select is(pg_temp.judge(jsonb_build_object('size', pg_temp.fact('622'), 'valve', pg_temp.fact('"schrader"'), 'width', pg_temp.fact('54') || pg_temp.fact('57')), pg_temp.tube('[[622,50,60]]'))->>'verdict',
   'conflict', 'dos fuentes que valen dicen anchos distintos');
-select is(jsonb_array_length(pg_temp.judge(jsonb_build_object('size', pg_temp.fact('622'), 'width', pg_temp.fact('54') || pg_temp.fact('57')), pg_temp.tube('[[622,50,60]]'))#>'{checks,1,wheel}'), 2, 'y se muestran las dos');
+select is(jsonb_array_length(pg_temp.judge(jsonb_build_object('size', pg_temp.fact('622'), 'width', pg_temp.fact('54') || pg_temp.fact('57')), pg_temp.tube('[[622,50,60]]'))#>'{checks,1,bike}'), 2, 'y se muestran las dos');
 
 -- Es de goma ---------------------------------------------------------------------------------
 select is(pg_temp.says(pg_temp.judge(pg_temp.wheel('630', '32'), pg_temp.tube('[[622,25,32]]')), 'size'), 'maybe', '27 pulgadas y 700c comparten cámara');
@@ -52,7 +52,7 @@ select is(pg_temp.judge(jsonb_build_object('size', pg_temp.fact('[559,571,584]',
 select is(pg_temp.judge(jsonb_build_object('size', pg_temp.fact('584', 'suggested') || pg_temp.fact('622')), pg_temp.tube('[[622,45,55]]'))#>>'{checks,0,says}', 'yes', 'lo medido manda sobre lo supuesto');
 select is(pg_temp.judge(jsonb_build_object('size', pg_temp.fact('584', 'suggested') || pg_temp.fact('622', 'suggested')), pg_temp.tube('[[622,45,55]]'))#>>'{checks,0,says}', 'no', 'dos sospechas no hacen un conflicto: manda la primera');
 select is(pg_temp.judge('{}', '{}')->>'verdict', 'unknown', 'sin nada, no contesta');
-select is(public.fit_judge_internal('{"family":"cassette"}'), null, 'una familia que todavía no juzga');
+select is(public.fit_judge_internal('{"family":"saddle"}'), null, 'una familia que todavía no juzga');
 select is(pg_temp.judge(pg_temp.wheel('622', '28'), pg_temp.tube('[[622,25,32]]'))->>'rule', 'tube@1', 'cada respuesta dice con qué regla');
 
 -- Cómo está escrito --------------------------------------------------------------------------
@@ -66,6 +66,26 @@ select is(public.fit_tire_size_internal('Maxxis Ardent 54-622', 'verified', 'x')
 select is(public.fit_tire_size_internal('Specialized Ground Control 29x2.1', 'suggested', 'x')#>>'{size,v}', '622', 'en pulgadas también');
 select is(public.fit_tire_size_internal('Specialized Ground Control 29x2.1', 'suggested', 'x')#>>'{width,approximate}', 'true', 'con su ancho aproximado');
 select is(public.fit_tire_size_internal('WTB Ranger', 'suggested', 'x'), null, 'sin medida no hay medida');
+
+-- La cadena ----------------------------------------------------------------------------------
+create function pg_temp.chain(rear numeric, speeds jsonb, cog text default null, c text default 'verified') returns jsonb language sql as $$
+  select public.fit_judge_internal(jsonb_build_object('family', 'chain', 'part', jsonb_build_object('speeds', jsonb_build_object('v', speeds, 'c', c)),
+    'drive', jsonb_strip_nulls(jsonb_build_object('rear', case when rear is not null then pg_temp.fact(to_jsonb(rear)) end, 'cog_width', case when cog is not null then pg_temp.fact(to_jsonb(cog)) end)))) $$;
+select is(pg_temp.chain(7, '["6","7","8"]')->>'verdict', 'fits', 'una 6-7-8 con 7 piñones');
+select is(pg_temp.chain(8, '["6"]')->>'verdict', 'fits', 'la que dice 6 es la misma de 7 y de 8');
+select is(pg_temp.chain(9, '["8"]')->>'verdict', 'no', 'una más ancha no entra entre los piñones');
+select is(pg_temp.chain(8, '["9"]')->>'verdict', 'unknown', 'una más angosta anda, sin darla por buena');
+select is(pg_temp.chain(8, '["9"]')#>>'{checks,0,says}', 'maybe', 'y tampoco es un no');
+select is(pg_temp.chain(7, '["1"]')->>'verdict', 'no', 'una de 1/8 en una bici con cambios');
+select is(pg_temp.chain(1, '["1"]')->>'verdict', 'fits', 'una de 1/8 con un piñón, sin saber el ancho');
+select is(pg_temp.chain(1, '["8"]')->>'ask', 'cog_width', 'una de 3/32 con un piñón: depende de su ancho');
+select is(pg_temp.chain(1, '["8"]', '3/32')->>'verdict', 'fits', 'en uno de 3/32 entra');
+select is(pg_temp.chain(1, '["8"]', '1/8')->>'verdict', 'no', 'en uno de 1/8 no');
+select is(pg_temp.chain(null, '["8"]')->>'ask', 'rear_cogs', 'sin los piñones, los pregunta');
+select is(pg_temp.chain(12, '["12"]')->>'ask', 'drivetrain_platform', 'con 12 falta saber de qué sistema');
+select is(pg_temp.chain(12, '["11"]')->>'verdict', 'no', 'una de 11 no pasa en 12');
+select is(pg_temp.chain(7, '["7"]', null, 'declared')->>'verdict', 'unknown', 'con una ficha declarada no se afirma');
+select is(pg_temp.chain(7, '["7"]', null, 'declared')->>'agrees', 'true', 'y se sabe que coincide');
 
 -- La rueda de una bici, con sus trabajos ------------------------------------------------------
 create function pg_temp.id(n integer) returns uuid language sql immutable as $$ select ('9f1d0000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -117,15 +137,44 @@ create function pg_temp.line(n integer, job integer, product integer) returns vo
   values (pg_temp.id(700 + n), pg_temp.id(1), pg_temp.id(200 + job), (select id from public.mechanic_job_bikes where job_id = pg_temp.id(200 + job)), pg_temp.id(product), 'Línea', 1, 1, 'product')
 $$;
 select pg_temp.job(1); select pg_temp.line(1, 1, 601);
-select is((select answer->>'agrees' from public.fit_tube_exam_internal(pg_temp.id(1), now() - interval '1 day') where line_id = pg_temp.id(701)), 'true', 'la cámara 29 en la bici 29 coincide');
-select is((select (better, against)::text from public.fit_tube_exam_internal(pg_temp.id(1), now() - interval '1 day') where line_id = pg_temp.id(701)), '(0,1)', 'y ninguna otra iría antes');
+select is((select answer->>'agrees' from public.fit_exam_internal(pg_temp.id(1), 'tube', now() - interval '1 day') where line_id = pg_temp.id(701)), 'true', 'la cámara 29 en la bici 29 coincide');
+select is((select (better, against)::text from public.fit_exam_internal(pg_temp.id(1), 'tube', now() - interval '1 day') where line_id = pg_temp.id(701)), '(0,1)', 'y ninguna otra iría antes');
 select pg_temp.line(2, 1, 603);
 select is(pg_temp.of_bike(1)#>>'{size,0,v}', '559', 'con un neumático nuevo en el trabajo, manda el nuevo');
 select is(jsonb_array_length(pg_temp.of_bike(1)->'size'), 1, 'y lo que se sabía de la rueda ya no la describe');
-select is((select answer->>'agrees' from public.fit_tube_exam_internal(pg_temp.id(1), now() - interval '1 day') where line_id = pg_temp.id(701)), 'false', 'la cámara 29 ya no va');
+select is((select answer->>'agrees' from public.fit_exam_internal(pg_temp.id(1), 'tube', now() - interval '1 day') where line_id = pg_temp.id(701)), 'false', 'la cámara 29 ya no va');
+
+-- La transmisión: lo que contó el mecánico, y el cassette nuevo del mismo trabajo.
+update public.bike_profiles set technical_profile = jsonb_set(jsonb_set(jsonb_set(technical_profile, '{values,drivetrainConfig}', '"3x7"'), '{sources,drivetrainConfig}', '"mechanic"'), '{confirmed,drivetrainConfig}', 'true')
+ where bike_id = pg_temp.id(301);
+insert into public.products (id, tenant_id, name, sku, price, spec_template_id) values
+  (pg_temp.id(604), pg_temp.id(1), 'Cadena 8', 'CAL-4', 9000, pg_temp.template('chain')),
+  (pg_temp.id(605), pg_temp.id(1), 'Cassette 9', 'CAL-5', 19000, pg_temp.template('cassette'));
+create function pg_temp.chosen(product integer, field text, option text) returns void language sql as $$
+  with fact as (
+    insert into public.spec_facts (tenant_id, subject_type, subject_id, spec_definition_id, source)
+    select pg_temp.id(1), 'product', pg_temp.id(product), d.id, 'research' from public.spec_definitions d where d.key = field and d.tenant_id is null limit 1
+    returning id, spec_definition_id)
+  insert into public.spec_fact_values (fact_id, value_id, position)
+  select fact.id, v.id, 0 from fact join public.spec_definition_values v on v.spec_definition_id = fact.spec_definition_id and v.label = option
+$$;
+select pg_temp.chosen(604, 'chain_speeds', '8');
+select pg_temp.chosen(605, 'drivetrain_speeds', '9');
+create function pg_temp.drive(job integer) returns jsonb language sql as
+$$ select public.fit_drive_internal(pg_temp.id(1), pg_temp.id(301), pg_temp.id(200 + job), now()) $$;
+select pg_temp.job(2); select pg_temp.line(3, 2, 604);
+select is((pg_temp.drive(2)#>>'{rear,0,v}')::numeric, 7::numeric, '«3x7» son siete atrás, no veintiuno');
+select is(pg_temp.drive(2)#>>'{rear,0,c}', 'verified', 'los contó una persona');
+select is((select (answer->>'agrees', better)::text from public.fit_exam_internal(pg_temp.id(1), 'chain', now() - interval '1 day') where line_id = pg_temp.id(703)), '(true,0)', 'la cadena de 8 coincide');
+insert into public.mechanic_job_items (id, tenant_id, job_id, job_bike_id, product_id, product_name, quantity, unit_price, item_type)
+values (pg_temp.id(704), pg_temp.id(1), pg_temp.id(202), null, pg_temp.id(605), 'Línea', 1, 1, 'product');
+select is((pg_temp.drive(2)#>>'{rear,0,v}')::numeric, 7::numeric, 'un cassette en General no es de esta bici');
+select pg_temp.line(5, 2, 605);
+select is((pg_temp.drive(2)#>>'{rear,0,v}')::numeric, 9::numeric, 'con cassette nuevo manda el nuevo');
+select is((select answer->>'agrees' from public.fit_exam_internal(pg_temp.id(1), 'chain', now() - interval '1 day') where line_id = pg_temp.id(703)), 'false', 'y la cadena de 8 ya no va');
 select is(public.fit_wheel_internal(pg_temp.id(2), pg_temp.id(301), null, null, now()), '{"side": null}', 'otro taller no ve esta rueda');
 select ok(not has_function_privilege('authenticated', 'public.fit_judge_internal(jsonb)', 'execute')
-  and not has_function_privilege('anon', 'public.fit_tube_exam_internal(uuid, timestamptz)', 'execute'), 'nadie lo ve todavía');
+  and not has_function_privilege('anon', 'public.fit_exam_internal(uuid, text, timestamptz)', 'execute'), 'nadie lo ve todavía');
 
 select * from finish();
 rollback;

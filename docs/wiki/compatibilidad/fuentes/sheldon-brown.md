@@ -35,7 +35,8 @@ Fuente principal elegida por el dueño (2026-09-05 y 2026-10-02).
 | Cranks/Chainrings (BCD) | https://www.sheldonbrown.com/cribsheet-bcd.html | BCD y plato mínimo | 2026-10-02 | completa |
 | Handlebars | https://www.sheldonbrown.com/cribsheet-handlebars.html | abrazadera y zona de mandos | 2026-10-02 | completa |
 | Headsets | https://www.sheldonbrown.com/cribsheet-headsets.html | tubos, pista de corona, alojamientos | 2026-10-02 | completa |
-| 6-speed … 11-speed? | https://www.sheldonbrown.com/speeds.html | núcleos, cadenas y mandos por velocidad | 2026-10-02 | completa |
+| 6-speed … 11-speed? | https://www.sheldonbrown.com/speeds.html | núcleos, cadenas y mandos por velocidad; cadena más angosta o más ancha | 2026-12-22 | completa |
+| Glossary, Ch | https://www.sheldonbrown.com/gloss_ch.html | cadena de 1/8 y de 3/32: en qué se usa cada una | 2026-12-22 | resumen |
 | Shimano Cassettes & Freehubs | https://www.sheldonbrown.com/k7.html | núcleos HG, separadores, estriado | 2026-10-02 | completa |
 | Mixing Brands of Shifters… | https://sheldonbrown.com/drivetrain-mixing.shtml | familias de tiro, adaptadores | 2026-10-02 | completa (las tablas están en enlaces externos) |
 | Chains | https://www.sheldonbrown.com/chains.html | uniones, pasadores | 2026-10-02 | completa |

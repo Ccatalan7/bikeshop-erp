@@ -547,13 +547,12 @@ reconstruirlos de las líneas.
 Se enciende por familia y se apaga con un interruptor en la base, sin publicar la app. Treinta
 casos alcanzan para ayudar a elegir; no para certificar un montaje ni bloquear una venta.
 
-**El orden:**
+**El orden** sigue lo que más se pone (líneas en los trabajos de 180 días, al 2026-12-22):
 
-1. **Cámaras.** Se venden todos los días y obligan a mirar tres piezas a la vez: la cámara, el
-   neumático y la llanta.
-2. **Neumáticos.** De paso queda guardada la medida de cada rueda.
-3. **Cadena, piñón y cassette.** Tres de los casos de arriba son de aquí.
-4. **Frenos y ruedas armadas.** Piden más evidencia por modelo.
+1. **Cámaras** (63). Obligan a mirar tres piezas a la vez: la cámara, el neumático y la llanta.
+2. **Cadenas** (61), y después **piñón y cassette** (36). Tres de los casos de arriba son de aquí.
+3. **Neumáticos** (20). De paso queda guardada la medida de cada rueda.
+4. **Pastillas** (45), **frenos y ruedas armadas.** Piden el modelo del freno, que casi nunca está.
 5. **Sustituciones en compras.**
 6. **La tienda**, con la bici del cliente, sólo con datos verificados.
 
@@ -562,21 +561,25 @@ Al encender una familia se reemplaza en la misma tarea su juicio técnico viejo:
 y donde esté. Mientras existan dos, contestan distinto. Reconocer lo que alguien busca y ordenar los
 resultados se queda como está: no es un juicio de si calza.
 
-### 6.7 El primer corte: cámaras
+### 6.7 Lo que ya calcula: cámaras y cadenas
 
-**Calcula desde el 2026-12-22 y no lo ve nadie** (`20261223060000`, prueba
+**Calcula desde el 2026-12-22 y no lo ve nadie** (`20261223060000` y `20261223070000`, prueba
 `supabase/tests/does_it_fit.sql`):
 
 | Función | Qué hace |
 |---|---|
-| `fit_judge_internal(caso)` | La pura. Hoy sólo sabe de cámaras: `fit_tube_internal` |
+| `fit_judge_internal(caso)` | La pura: `fit_tube_internal`, `fit_chain_internal` |
 | `fit_answer_internal(regla, comparaciones, pregunta)` | De las comparaciones a una de las cinco respuestas. Vale para cualquier familia |
-| `fit_wheel_internal(taller, bici, lado, trabajo, fecha)` | La rueda: el neumático nuevo del trabajo; si no, el puesto a esa fecha, la ficha, la foto y el aro escrito, en ese orden |
-| `product_fit_facts_internal(taller, productos)` | La ficha de un producto con el origen y la certeza de cada dato |
-| `fit_tube_exam_internal(taller, desde)` | El examen con lo ya hecho |
+| `fit_carried_internal(taller, bici, trabajo, fecha, lugar, lado)` | La pieza que llevará la bici al terminar: la nueva del trabajo; si no, la puesta a esa fecha |
+| `fit_bike_internal(taller, familia, bici, …)` | Lo que se sabe de la bici para esa familia: `fit_wheel_internal`, `fit_drive_internal` |
+| `fit_parts_internal(taller, familia, productos)` | Lo que dice la ficha de esos productos, con el origen y la certeza de cada dato (`product_fit_facts_internal`) |
+| `fit_exam_internal(taller, familia, desde)` | El examen con lo ya hecho |
 
-Recibe la rueda (diámetro, ancho del neumático, válvula que usa y largo mínimo) y la cámara (sus filas
-de BSD con ancho menor y mayor, válvula y largo). Los casos con que parte, con los datos verificados:
+Agregar una familia es escribir tres cosas: qué se sabe de la bici, qué dice la ficha y cómo se
+comparan. El examen y las cinco respuestas ya sirven para todas.
+
+**Cámaras.** Recibe la rueda (diámetro, ancho del neumático, válvula que usa y largo mínimo) y la cámara
+(sus filas de BSD con ancho menor y mayor, válvula y largo). Con los datos verificados:
 
 | Caso | Contesta |
 |---|---|
@@ -595,8 +598,24 @@ distingue de otras 57; en las 18 que tenían el ancho del neumático, de 14. **E
 el orden es la medida del neumático**, y casi nunca está. De las 6 que no coinciden, 5 dicen un aro
 en la bici y otro en la cámara: hay que mirar la bici, no el cálculo.
 
-**Lo que sigue:** los casos de neumático contra llanta (54-584 en llanta 622, con y sin llanta nueva en
-el trabajo; el paso libre sin saber) entran con la segunda familia.
+**Cadenas.** Recibe los piñones de atrás (los del cassette nuevo del trabajo; si no, el puesto o los
+que contó una persona) y las velocidades que declara la cadena:
+
+| Caso | Contesta |
+|---|---|
+| Cadena de 6 en 7 u 8 piñones | Compatible: de 4 a 8 es la misma |
+| Un paso más angosta: de 9 en 8 | Sin confirmar: anda, sin darla por buena |
+| Más ancha: de 8 en 9, o de 1/8 en una bici con cambios | Incompatible |
+| De 3/32 en una bici de un piñón | Sin confirmar: depende del ancho del piñón |
+| De 12 en 12 | Sin confirmar: falta de qué sistema es (Eagle, T-Type, Flattop, Hyperglide+) |
+
+**Qué dijo el examen** (110 cadenas en 400 días): 56 coinciden, 1 no y 53 no se pueden juzgar porque
+nadie anotó los piñones. La que no: una de 1/8 con un cassette de 8 en el mismo trabajo (PG-00136).
+**La pregunta que falta es «¿cuántos piñones atrás?»**: con ella, una cadena se distingue de 25 de las
+otras 36.
+
+**Lo que sigue:** piñón y cassette contra la maza, y neumático contra llanta (54-584 en llanta 622, con y
+sin llanta nueva en el trabajo; el paso libre sin saber).
 
 ---
 

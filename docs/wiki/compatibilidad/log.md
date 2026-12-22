@@ -3,6 +3,8 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-22 — ingesta — [cadenas](paginas/cadenas.md): qué pasa con una un paso más angosta, más
+  ancha o de 1/8, con «6-speed … 11-speed?» y el glosario de Sheldon Brown, y lo que midió el motor nuevo.
 - 2026-12-22 — ingesta — [cámaras y válvulas](paginas/camaras-y-valvulas.md): cuánto se estira una
   cámara, con «Inner Tubes» de Sheldon Brown, y lo que midió el motor nuevo con 95 cámaras puestas.
 - 2026-12-22 — corrección — [modelo de Vinabike](paginas/modelo-vinabike.md): la memoria de la bici

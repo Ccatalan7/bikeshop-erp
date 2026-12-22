@@ -5,7 +5,7 @@ fuentes: [sheldon-brown, park-tool, bike-matrix]
 k: [K01, K02, K03, K04, K05, K06, K54]
 claves_bici: [drivetrainSpeeds, drivetrainConfig, chainWidthFamily, drivetrainPlatform]
 claves_producto: [chain_speeds, chain_width_family, chain_outer_width_mm, chain_pitch_mm, chain_profile_family, chain_directional, quick_link_included, chain_quick_links_supplied, chain_application_declarations, chain_connector_type, chain_connector_target, chain_link_reusable, link_count, chain_ebike_rated]
-revisado: 2026-12-20
+revisado: 2026-12-22
 ---
 
 # Cadenas y uniones
@@ -34,9 +34,11 @@ revisado: 2026-12-20
 
 ## Qué se puede mezclar
 
-- Una cadena **más angosta** suele funcionar en una transmisión con **menos**
-  piñones (una de 9 en un 7-8; una de 10 en un 9). Una más ancha en una de más
-  piñones roza y salta [SB].
+- Una cadena **un paso más angosta** casi nunca da problemas (una de 9 en un 7-8; una
+  de 10 en un 9), aunque cambie menos suave. Una más ancha no entra entre los
+  piñones [SB].
+- De 4 a 8 piñones se usa la misma cadena de 3/32" [SB]. Con un solo piñón, una de
+  1/8" anda en cualquiera; en un piñón de 1/8" sólo entra una de 1/8" [SB].
 - Que una cadena declare «compatible con Shimano, SRAM y Campagnolo» depende del
   modelo y del mercado: la KMC X8 en Europa y en EE. UU. declaran cosas distintas
   ([K02]).
@@ -94,7 +96,11 @@ revisado: 2026-12-20
   (qué unión trae: «KMC MissingLink»), `chain_application_declarations` (para qué
   sistemas la admite el fabricante), `chain_connector_*` en las uniones,
   `link_count`.
-- **Motor:** `_assessChainFamilyCompatibility` y
+- **Motor nuevo, en silencio** (`fit_chain_internal`, 20261223070000): piñones de atrás
+  contra las velocidades de la cadena, con 4 a 8 como una sola. Con 12 pregunta el
+  sistema, que hoy no está anotado en ninguna cadena ni bici. De 110 cadenas puestas en
+  400 días, 53 no se pueden juzgar porque nadie contó los piñones.
+- **Motor anterior:** `_assessChainFamilyCompatibility` y
   `_assessChainLinkFamilyCompatibility` (uniones).
 - **Pendiente para la tienda:** mostrar la unión incluida desde
   `chain_quick_links_supplied` (8 cadenas publicadas la tienen).
