@@ -3213,7 +3213,7 @@ modelo grande, sin detalle en los registros): **falta medir** si se repite. El
 disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 `.claude/worktrees` de sesiones en curso o ya terminadas.
 
-**R-161 · El portal del cliente dibuja una MTB rígida para todo tipo sin dibujo
+**R-162 · El portal del cliente dibuja una MTB rígida para todo tipo sin dibujo
 propio (2026-12-21).** `customerBikeSilhouette` tiene cuatro trazos y manda a
 «rígida» las de niño, BMX, fixie, eléctricas, ruedas y sillas de ruedas. Hoy no
 se nota: los 20 clientes con cuenta suman 11 bicis, diez rígidas o de paseo y una
