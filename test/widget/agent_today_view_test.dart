@@ -755,14 +755,15 @@ void main() {
     });
   }
 
-  QuickReviewTask review(String id, {String? reviewer, int missing = 2}) =>
+  QuickReviewTask review(String id,
+          {String? reviewer, int missing = 2, int days = 2}) =>
       QuickReviewTask(
         jobId: 'job-7',
         jobBikeId: id,
         bikeName: 'Bici $id',
         missing: missing,
         total: 6,
-        arrivedAt: now.subtract(const Duration(days: 2)),
+        arrivedAt: now.subtract(Duration(days: days)),
         reviewerName: reviewer,
       );
 
@@ -776,7 +777,7 @@ void main() {
       service.items = [];
       service.reviews = [
         review('a', reviewer: 'Alex'),
-        review('b', reviewer: 'Alex', missing: 1),
+        review('b', reviewer: 'Alex', missing: 1, days: width > 900 ? 0 : 1),
       ];
       await pump(tester,
           width: width, panel: panel, brightness: brightness, textScale: scale);
@@ -787,7 +788,10 @@ void main() {
       expect(find.text('Bici b'), findsOneWidget);
       expect(find.text('Faltan 2 de 6 · Hace 2 días', findRichText: true),
           findsOneWidget);
-      expect(find.text('Falta 1 de 6 · Hace 2 días', findRichText: true),
+      expect(
+          find.text(
+              'Falta 1 de 6 · ${width > 900 ? 'Llegó hoy' : 'Llegó ayer'}',
+              findRichText: true),
           findsOneWidget);
       final a = find.byKey(const ValueKey('agent-today-review-a'));
       final b = find.byKey(const ValueKey('agent-today-review-b'));

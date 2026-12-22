@@ -29,8 +29,10 @@ Future<BuildContext> _intake(
   Brightness brightness = Brightness.light,
   double width = 1024,
 }) async {
-  await tester.binding.setSurfaceSize(Size(width, 720));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view
+    ..physicalSize = Size(width, 720)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
     theme: AppTheme.resolve(
       preset: AppearancePresets.all.first,
@@ -42,6 +44,30 @@ Future<BuildContext> _intake(
 }
 
 void main() {
+  for (final (width, desk) in [(1440.0, true), (390.0, false)]) {
+    testWidgets('a $width px la bici queda junto a su botón', (tester) async {
+      final context = await _intake(tester, width: width);
+      final step = offerIntakeQuickReview(
+        context,
+        jobId: 'alta',
+        pendingForJob: (_) async => [_task('Bianchi')],
+        open: (_, __) async {},
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), desk ? findsOneWidget : findsNothing);
+      expect(find.byType(BottomSheet), desk ? findsNothing : findsOneWidget);
+      expect(find.text('Trabajo recibido'), findsOneWidget);
+      final now = find.byKey(const ValueKey('intake-review-bici-Bianchi'));
+      expect(
+          tester.getTopRight(now).dx -
+              tester.getTopLeft(find.text('Bianchi')).dx,
+          lessThan(480));
+      await tester.tap(find.text('Saltar'));
+      await tester.pumpAndSettle();
+      await step;
+    });
+  }
+
   testWidgets('sin tarea en la base, el pedido directo pasa de largo',
       (tester) async {
     final context = await _intake(tester);

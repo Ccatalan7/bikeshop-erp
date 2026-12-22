@@ -9,9 +9,9 @@ with esperadas(firma,huella) as (values
   ('public.job_sheet_asks_internal(jsonb,boolean)',
    '6d4dfa4938b177e25d14675212ff6346'),
   ('public.job_quote_proposal_internal(uuid,uuid,text,jsonb)',
-   '98c18cb5fb7d6e25b73555ceb5f3b8c5'),
+   'cbf1710add9cac0a64ca16dbef1023fb'),
   ('public.job_quote_shadow_score_internal(uuid,uuid,text,jsonb,jsonb,jsonb)',
-   'fa061d3dcdc53c0d8efc29ed176cf4f8')
+   '03fa45f425933d6cbf4dfe37292ea0ba')
 )
 select 1 / (case when count(*)=(select count(*) from esperadas)
   and bool_and(md5(p.prosrc)=e.huella)

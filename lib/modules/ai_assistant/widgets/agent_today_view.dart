@@ -12,7 +12,8 @@ import '../../../shared/widgets/branded_loading.dart';
 import '../../accounting/bank_reconciliation/widgets/bank_question_panel.dart';
 import '../../bikeshop/models/shop_manual.dart';
 import '../../bikeshop/pages/quick_review_page.dart' show openQuickReview;
-import '../../bikeshop/services/quick_review_service.dart' show QuickReviewTask;
+import '../../bikeshop/services/quick_review_service.dart'
+    show QuickReviewTask, quickReviewDays;
 import '../models/agent_today.dart';
 import '../models/agent_today_copy.dart';
 import '../services/agent_today_controller.dart';

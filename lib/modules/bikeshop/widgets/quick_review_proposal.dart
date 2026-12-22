@@ -14,17 +14,25 @@ class QuickReviewProposal extends StatelessWidget {
   const QuickReviewProposal({
     super.key,
     required this.data,
+    required this.pending,
+    required this.desktop,
     required this.busy,
     required this.onPass,
     required this.onRemove,
     required this.onRestore,
+    required this.onOpenJob,
   });
 
   final QuickReviewData data;
+
+  /// Todavía quedan partes por revisar.
+  final bool pending;
+  final bool desktop;
   final bool busy;
   final VoidCallback onPass;
   final ValueChanged<String> onRemove;
   final ValueChanged<String> onRestore;
+  final VoidCallback onOpenJob;
 
   @override
   Widget build(BuildContext context) {
@@ -32,17 +40,15 @@ class QuickReviewProposal extends StatelessWidget {
     final scheme = theme.colorScheme;
     final roles = VinabikeThemeRoles.of(context);
     final draft = data.linked && data.writable;
-    final items = [
-      for (final item in data.items)
-        if (!draft ||
-            item.price == null ||
-            data.managed(item.slot) ||
-            data.removed(item.slot))
-          item,
-    ];
-    final kept = items.where((item) => !data.removed(item.slot));
-    final pending = kept.where((item) => item.price == null).length;
+    final items = data.items;
+    final kept = items
+        .where((item) => !data.removed(item.slot) && !data.covered(item.slot));
+    final open = kept.where((item) => item.price == null).length;
     final subtotal = kept.fold<num>(0, (sum, item) => sum + (item.price ?? 0));
+    final openStyle = TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurfaceVariant);
     final status = switch (data.status) {
       'sent' => 'Enviado',
       'approved' || 'quote_approved' => 'Aprobado',
@@ -52,109 +58,133 @@ class QuickReviewProposal extends StatelessWidget {
       _ => draft ? 'Por enviar' : null,
     };
 
-    return Material(
-      color: scheme.surface,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.description_outlined,
-                          size: 18, color: scheme.primary),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          draft ? 'Presupuesto' : 'Propuesta del ERP',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: draft ? scheme.onSurface : scheme.primary,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          desktop ? 18 : 16, desktop ? 14 : 12, desktop ? 18 : 16, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Semantics(
+                header: true,
+                label: draft ? 'Presupuesto' : 'Propuesta del ERP',
+                excludeSemantics: true,
+                child: draft
+                    ? Text('Presupuesto',
+                        style: TextStyle(
+                            fontSize: 16,
                             fontWeight: FontWeight.w800,
+                            color: scheme.onSurface))
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.receipt_long_outlined,
+                              size: 17, color: scheme.primary),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'PROPUESTA DEL ERP',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                letterSpacing: 1.3,
+                                fontWeight: FontWeight.w800,
+                                color: scheme.primary,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                if (status != null)
-                  VbStatusBadge(
-                      label: status,
-                      large: true,
-                      tone: draft ? VbStatusTone.info : VbStatusTone.neutral),
-              ],
+              ),
+              if (status != null)
+                VbStatusBadge(
+                    label: status,
+                    large: true,
+                    tone: draft ? VbStatusTone.info : VbStatusTone.neutral),
+            ],
+          ),
+          SizedBox(height: desktop ? 6 : 4),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Text(
+                  pending ? 'Sin propuestas por ahora' : 'Sin propuestas',
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant)),
             ),
-            const SizedBox(height: 8),
-            if (items.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Text(draft ? 'Sin líneas' : 'Sin propuestas',
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant)),
-              ),
-            for (final item in items) ...[
-              if (item != items.first || draft)
-                Divider(height: 1, color: roles.hairline),
-              _ProposalLine(
-                item: item,
-                removed: draft && data.removed(item.slot),
-                editable: draft,
-                onToggle: busy
-                    ? null
-                    : () {
-                        if (data.removed(item.slot)) {
-                          onRestore(item.slot);
-                        } else {
-                          onRemove(item.slot);
-                        }
-                      },
-              ),
-            ],
-            if (draft && kept.isNotEmpty) ...[
-              Divider(height: 16, color: roles.hairline),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text('Subtotal de la revisión',
-                      style: theme.textTheme.labelLarge),
-                  if (subtotal > 0)
-                    Text(VbMoneyText.formatClp(subtotal),
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w800)),
-                ],
-              ),
-              if (pending > 0)
-                Text('$pending por cotizar',
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant)),
-            ],
-            if (data.writable && !data.linked && items.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              VbButton(
-                key: const ValueKey('quick-pass'),
-                label: 'Pasar al presupuesto',
-                density: VbDensity.touch,
-                expand: true,
-                trailingIcon: Icons.arrow_forward,
-                busy: busy,
-                onPressed: onPass,
-              ),
-            ],
+          for (final item in items) ...[
+            if ((desktop || draft) && item != items.first)
+              Divider(height: 1, color: roles.hairline),
+            _ProposalLine(
+              item: item,
+              desktop: desktop,
+              covered: data.covered(item.slot),
+              removed:
+                  draft && data.removed(item.slot) && !data.covered(item.slot),
+              draft: draft,
+              onToggle: busy
+                  ? null
+                  : () => data.removed(item.slot)
+                      ? onRestore(item.slot)
+                      : onRemove(item.slot),
+            ),
           ],
-        ),
+          if (draft && kept.isNotEmpty) ...[
+            Divider(height: 1, color: roles.hairline),
+            Padding(
+              // Los 48 del botón de cada fila: el total cae en su columna.
+              padding: const EdgeInsets.fromLTRB(0, 10, 48, 10),
+              child: _AmountRow(
+                label: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Total de la revisión',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w800)),
+                    if (open > 0 && subtotal > 0) ...[
+                      const SizedBox(height: 2),
+                      Text('+ $open por cotizar', style: openStyle),
+                    ],
+                  ],
+                ),
+                value: subtotal > 0
+                    ? Text(VbMoneyText.formatClp(subtotal),
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800))
+                    : Text('$open por cotizar', style: openStyle),
+              ),
+            ),
+          ],
+          if (data.passes) ...[
+            const SizedBox(height: 10),
+            VbButton(
+              key: const ValueKey('quick-pass'),
+              label: 'Pasar al presupuesto',
+              density: VbDensity.touch,
+              expand: true,
+              trailingIcon: Icons.arrow_forward,
+              busy: busy,
+              onPressed: onPass,
+            ),
+          ] else if (draft || items.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            VbButton(
+              key: const ValueKey('quick-open-job'),
+              label: 'Abrir trabajo',
+              density: VbDensity.touch,
+              variant: VbButtonVariant.secondary,
+              expand: true,
+              onPressed: onOpenJob,
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -163,93 +193,130 @@ class QuickReviewProposal extends StatelessWidget {
 class _ProposalLine extends StatelessWidget {
   const _ProposalLine({
     required this.item,
+    required this.desktop,
+    required this.covered,
     required this.removed,
-    required this.editable,
+    required this.draft,
     required this.onToggle,
   });
 
   final ReviewProposalItem item;
+  final bool desktop;
+  final bool covered;
   final bool removed;
-  final bool editable;
+  final bool draft;
   final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final name = item.name;
-    final amount =
-        item.price == null ? 'Por cotizar' : VbMoneyText.formatClp(item.price!);
-    final detail = [
-      if (removed) 'Quitado',
-      if (item.detail.isNotEmpty && item.detail != name) item.detail,
-    ].join(' · ');
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontWeight: FontWeight.w600,
-    );
-    final strong = theme.textTheme.bodyMedium?.copyWith(
-      color: removed ? scheme.onSurfaceVariant : scheme.onSurface,
-      fontWeight: FontWeight.w700,
-    );
-    final price = Text(amount,
-        textAlign: TextAlign.end,
-        style: (item.price == null ? muted : strong)?.copyWith(
-            decoration: removed ? TextDecoration.lineThrough : null));
+    final scheme = Theme.of(context).colorScheme;
+    final roles = VinabikeThemeRoles.of(context);
+    final muted = TextStyle(
+        fontSize: 13,
+        height: 1.3,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurfaceVariant);
+    final strong = TextStyle(
+        fontSize: 15,
+        height: 1.25,
+        fontWeight: removed ? FontWeight.w600 : FontWeight.w700,
+        decoration: removed ? TextDecoration.lineThrough : null,
+        color: removed ? scheme.onSurfaceVariant : scheme.onSurface);
+    // En el teléfono lo visto ya está en la lista de partes, a un dedo.
+    final detail = removed ? 'Quitado' : (desktop || draft ? item.detail : '');
     final label = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(name, style: strong),
+        Text(item.name, style: strong),
         if (detail.isNotEmpty) ...[
-          const SizedBox(height: 3),
+          const SizedBox(height: 2),
           Text(detail, style: muted),
         ],
       ],
     );
+    final amount =
+        item.price == null ? 'Por cotizar' : VbMoneyText.formatClp(item.price!);
+    final value = covered
+        ? Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.check, size: 15, color: roles.success.accent),
+            const SizedBox(width: 4),
+            Flexible(
+                child: Text('En el presupuesto',
+                    textAlign: TextAlign.end, style: muted)),
+          ])
+        : Text(amount,
+            textAlign: TextAlign.end,
+            style: item.price == null
+                ? muted.copyWith(
+                    decoration: removed ? TextDecoration.lineThrough : null)
+                : strong);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: desktop || draft ? 52 : 38),
       child: Row(
         children: [
           Expanded(
-            child: LayoutBuilder(builder: (context, box) {
-              // En la columna angosta o con texto grande, el monto cabe
-              // bajo el detalle sin cortar cifras ni achicar la letra.
-              final unit = MediaQuery.textScalerOf(context).scale(14);
-              if (box.maxWidth < unit * 15 || amount.length > 10) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [label, const SizedBox(height: 4), price],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: label),
-                  const SizedBox(width: 8),
-                  price,
-                ],
-              );
-            }),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: desktop || draft ? 8 : 4),
+              child: _AmountRow(
+                  label: label, value: value, besideFrom: covered ? 21 : 15),
+            ),
           ),
-          if (editable)
+          // El mismo ancho en todas las filas: los montos quedan en columna.
+          if (draft)
             SizedBox.square(
               dimension: 48,
-              child: VbSurfaceIconButton(
-                key: ValueKey(removed
-                    ? 'quick-restore-${item.slot}'
-                    : 'quick-remove-${item.slot}'),
-                icon: removed ? Icons.add : Icons.close,
-                tooltip: [
-                  removed ? 'Volver a poner' : 'Quitar',
-                  name,
-                  if (item.detail.isNotEmpty && item.detail != name)
-                    item.detail,
-                ].join(' · '),
-                onPressed: onToggle,
-              ),
+              child: covered
+                  ? null
+                  : VbSurfaceIconButton(
+                      key: ValueKey(removed
+                          ? 'quick-restore-${item.slot}'
+                          : 'quick-remove-${item.slot}'),
+                      icon: removed ? Icons.add : Icons.close,
+                      tooltip:
+                          '${removed ? 'Volver a poner' : 'Quitar'} · ${item.name}',
+                      onPressed: onToggle,
+                    ),
             ),
         ],
       ),
     );
+  }
+}
+
+/// El nombre y su cifra en la columna de la derecha. En la columna angosta o
+/// con texto grande la cifra baja, sin cortarse ni achicar la letra.
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({
+    required this.label,
+    required this.value,
+    this.besideFrom = 15,
+  });
+
+  final Widget label;
+  final Widget value;
+
+  /// Desde cuántas letras de ancho la cifra cabe al lado.
+  final double besideFrom;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final unit = MediaQuery.textScalerOf(context).scale(14);
+      return box.maxWidth < unit * besideFrom
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                label,
+                const SizedBox(height: 4),
+                Align(alignment: AlignmentDirectional.centerEnd, child: value),
+              ],
+            )
+          : Row(children: [
+              Expanded(child: label),
+              const SizedBox(width: 10),
+              value,
+            ]);
+    });
   }
 }

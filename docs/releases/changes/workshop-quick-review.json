@@ -28,11 +28,11 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_reviews.dart",
-      "sha256": "16215144168e2545fa146f9cb732c4491083dcd9d94618ba8035de3c59f816b5"
+      "sha256": "b0271af52ea80ce8522f0176169c3dd4c3713ae99863b0b02709205d3190163a"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_view.dart",
-      "sha256": "19a119f5b2e12be87e2265b94267e3b990ffdd1ab9b4c600b78857e1946a1dc6"
+      "sha256": "ce7d862c2b410d7f68a2a1d8c845b0ebbc6b789462488ce6156a1127f1c7ed25"
     },
     {
       "path": "lib/modules/bikeshop/config/brake_canonical_data.dart",
@@ -44,7 +44,7 @@
     },
     {
       "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
-      "sha256": "98917dfb8f136f46569b6e3fd4fa79d0852c1dc1d958d0ef5e7ef90846731bc6"
+      "sha256": "df455c0c394b7344edb0caa02724f4f83bdf853e3e38d9b328f7d7d7ca1de6d8"
     },
     {
       "path": "lib/modules/bikeshop/models/quick_review_sheet.dart",
@@ -56,11 +56,11 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/quick_review_page.dart",
-      "sha256": "0d3c1a14b7a90f71fb21d7918f71e4e6eca7d457b0dec4ffeceae2ce38197780"
+      "sha256": "7e40f76eb1d2106d68fb1b58647b285d12427556ff9e952956cb7ba4ad6ef271"
     },
     {
       "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
-      "sha256": "8ab1999dd0dcbf3b39faf69da1350e482ce6c54071baa65ee84378c136ab1b7e"
+      "sha256": "6aac5fd0162d41e784c371adb1a8a22402a7c35008aa77633684608f6ecfaf63"
     },
     {
       "path": "lib/modules/bikeshop/services/job_intake_service.dart",
@@ -68,15 +68,15 @@
     },
     {
       "path": "lib/modules/bikeshop/services/job_line_save.dart",
-      "sha256": "a5dafe487bb72a28844465ac73af350bfd43d1ee425a368a880ef5b531462db1"
+      "sha256": "50be7cb7b5ffc8949ed21a305efec60af61ce65e4bc00fcfbf9cbcbf9988e0c0"
     },
     {
       "path": "lib/modules/bikeshop/services/quick_review_controller.dart",
-      "sha256": "8fd10ae6f4f8c22762e2fcfe852a5f3e38bc4316d15e0096d9f3cd5c8d1659c0"
+      "sha256": "a685483a09136f1abd3e50aa636c803c3095243d8503b55feea9d50e38c93e5c"
     },
     {
       "path": "lib/modules/bikeshop/services/quick_review_service.dart",
-      "sha256": "1abb5492814ffbb928439583d203f5c59c2ac5fc0e9617a19f49463920726115"
+      "sha256": "81981a535b725fdb4d963760a1f00fb087af63d517a6dd0bbed1e4647c43c254"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bikeshop_multi_select_picker_field.dart",
@@ -84,19 +84,19 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/job_intake_quick_review.dart",
-      "sha256": "339de97d6ae7a9f12c1d877bcd27b2b22195c88869f0aabfa406d93436b4a5e9"
+      "sha256": "369d79e10f1e6b282646dd94c7cf72614a70693cfc173d6759033d232bc50604"
     },
     {
       "path": "lib/modules/bikeshop/widgets/quick_review_bike.dart",
-      "sha256": "e92f055dfa3bd6f6f39396d7367fb2bffc599d31eed418820b1faa755f177bf9"
+      "sha256": "a810a9d21a7a77c7b7686cabfbb3d87f6d1a70b44f1231befb938b65f9ac17a1"
     },
     {
       "path": "lib/modules/bikeshop/widgets/quick_review_parts.dart",
-      "sha256": "0a8fd0f25f3de1653885afae6983466449cc0b859eaec07294e61a3107a00590"
+      "sha256": "1086470a11b61976f2833ef1136ded7d5729880846860c26adf6c15105dd9ec4"
     },
     {
       "path": "lib/modules/bikeshop/widgets/quick_review_proposal.dart",
-      "sha256": "7e1d1d90de337a0a5bc4c12d4643baa13e89149c74cb789272775074d7484f7b"
+      "sha256": "f6ec7df040a30076a2804dd6e1120372f557e79793c056084d77e60259cc4f4f"
     },
     {
       "path": "lib/shared/routes/app_router.dart",
@@ -105,6 +105,10 @@
     {
       "path": "lib/shared/routes/erp_routes_barrel.dart",
       "sha256": "fa02223ac54cfa9283847f7e03f918c68415f30fe6b8cdea1bd124ee33771752"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "895c391a4672bc0c4dcdf92d150cdbb9796b49d64b57f4244bee55598cf0b193"
     },
     {
       "path": "supabase/migrations/20261222011000_quick_review_interventions.sql",
@@ -116,7 +120,7 @@
     },
     {
       "path": "supabase/migrations/20261222013000_quick_review_quote.sql",
-      "sha256": "b5660d8a1ca917575765e7289be3ffab66240c92dedb73b41134c9ea9ee89805"
+      "sha256": "ff45de2d8ad320a408e03cbc7628c5ecec219f7cc23d496271787360d5356e08"
     }
   ]
 }

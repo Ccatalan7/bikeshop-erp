@@ -21,6 +21,11 @@ void main() {
           getRouteTitle('/taller/pegas/nueva?type=quotation'), 'Nuevo Trabajo');
     });
 
+    // 2026-12-21: la pestaña decía «REVISION», la penúltima palabra de la ruta.
+    test('la revisión de una bici se llama como en la app', () {
+      expect(getRouteTitle('/taller/pegas/revision/abc'), 'Diagnóstico rápido');
+    });
+
     test('recognizes canonical and legacy edit spellings', () {
       expect(getRouteTitle('/taller/pegas/job-123/edit'), 'Editar Trabajo');
       expect(getRouteTitle('/taller/pega/job-123/editar'), 'Editar Trabajo');

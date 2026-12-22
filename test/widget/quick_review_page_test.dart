@@ -23,10 +23,20 @@ class _Store implements QuickReviewStore {
   final List<String> keys;
   QuickReviewSheet saved = QuickReviewSheet({});
   bool linked = false, out = false, sent = false, fail = false;
-  bool off = false;
+  bool off = false, chainOpen = false;
+  List<String> covered = const [];
   int passes = 0;
   Completer<void>? write, pass;
   final writes = <String>[];
+  final backups = <Map<String, dynamic>>[];
+
+  @override
+  Future<void> backUp(String key, QuickReviewData seen,
+      {required (QuickReviewSheet, DateTime) sent,
+      required QuickReviewSheet sheet}) async {
+    if (off) throw StateError('Bandeja sin espacio');
+    backups.add({'sent': sent.$1.json, 'sheet': sheet.json});
+  }
 
   @override
   Future<QuickReviewData> read(String jobBikeId) async => QuickReviewData({
@@ -57,7 +67,15 @@ class _Store implements QuickReviewStore {
               'unit_price': 4321,
               'reason': 'Cambio trasero desajustado'
             },
+          if (chainOpen)
+            {
+              'slot': 'chain:chain:none',
+              'source': 'sheet',
+              'key': 'chain:chain',
+              'reason': 'Cadena gastada'
+            },
         ],
+        'covered': covered,
         'removed': [if (out) _slot],
         'lines': {if (linked && !out) _slot: 'linea'},
       });
@@ -140,7 +158,7 @@ void main() {
       }
       expect(t.getTopLeft(_by('tab-brake')).dy,
           greaterThan(t.getTopLeft(_by('tab-drive')).dy));
-      expect(t.getTopLeft(find.text('Propuesta del ERP')).dx,
+      expect(t.getTopLeft(find.text('PROPUESTA DEL ERP')).dx,
           greaterThan(t.getTopRight(_by('answer-drive--dry')).dx));
       expect(find.text('Limpia y lubricada'), findsOneWidget);
       expect(find.text('Ambos bien'), findsNothing);
@@ -164,10 +182,18 @@ void main() {
       await _tap(t, 'answer-brake-front-clear');
       expect(find.text('Falta trasero'), findsOneWidget);
       expect(find.text('Faltan 5 de 6'), findsOneWidget);
+      // Una falla no salta de parte: puede venir otra del mismo freno.
       await _tap(t, 'answer-brake-rear-low_power');
       expect(find.text('Atrás · frena poco'), findsOneWidget);
-      expect(find.text('Ambas centradas'), findsOneWidget);
       expect(find.text('Faltan 4 de 6'), findsOneWidget);
+      expect(find.text('Ambos bien'), findsOneWidget);
+      await _tap(t, 'answer-brake-rear-rubbing');
+      expect(find.text('Atrás · frena poco, roza'), findsOneWidget);
+      expect(store.saved.marks('brake', 'rear'), ['low_power', 'rubbing']);
+      await _tap(t, 'tab-wheel');
+      await _tap(t, 'answer-wheel-front-ok');
+      await _tap(t, 'answer-wheel-rear-uneven');
+      expect(find.text('Menos de 0,50'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }
@@ -374,9 +400,53 @@ void main() {
     expect(store.passes, 0);
   });
 
-  testWidgets('Volver antes del guardado conserva la primera marca y el origen',
+  testWidgets('Lo que ya está en el trabajo se dice y no se pasa dos veces',
       (t) async {
-    final store = _Store();
+    final store = _Store()
+      ..covered = [_slot]
+      ..saved = QuickReviewSheet({}).toggle('shift', 'attention');
+    await _open(t, store);
+    expect(find.text('En el presupuesto'), findsOneWidget);
+    expect(find.textContaining('4.321'), findsNothing);
+    expect(_by('pass'), findsNothing);
+    expect(_by('open-job'), findsOneWidget);
+  });
+
+  for (final width in [1024.0, 1440.0]) {
+    testWidgets('A $width el total cae en la columna de los montos', (t) async {
+      final store = _Store()
+        ..linked = true
+        ..chainOpen = true
+        ..saved = QuickReviewSheet({}).toggle('shift', 'attention');
+      await _open(t, store, width: width);
+      final amounts = find.textContaining('4.321');
+      expect(amounts, findsNWidgets(2));
+      expect(t.getTopRight(amounts.last).dx,
+          moreOrLessEquals(t.getTopRight(amounts.first).dx, epsilon: .5));
+      expect(find.text('+ 1 por cotizar'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+      'Teléfono · la propuesta espera abajo y sube al terminar, sin mover las respuestas',
+      (t) async {
+    final store = _Store(keys: ['drive', 'shift']);
+    await _open(t, store, width: 390);
+    expect(find.text('PROPUESTA DEL ERP'), findsNothing);
+    await _tap(t, 'section-shift');
+    await _tap(t, 'answer-shift--attention');
+    expect(find.text('Limpia y lubricada'), findsOneWidget);
+    expect(t.getTopLeft(find.text('PROPUESTA DEL ERP')).dy,
+        greaterThan(t.getTopLeft(_by('section-shift')).dy));
+    await _tap(t, 'answer-drive--ok');
+    expect(find.text('Revisión lista'), findsOneWidget);
+    expect(t.getTopLeft(find.text('PROPUESTA DEL ERP')).dy,
+        lessThan(t.getTopLeft(_by('section-drive')).dy));
+    expect(t.takeException(), isNull);
+  });
+
+  Future<void> fromOrigin(WidgetTester t, _Store store) async {
     final scope = Object();
     final router = GoRouter(routes: [
       GoRoute(
@@ -401,6 +471,111 @@ void main() {
             brightness: Brightness.light)));
     await t.tap(find.text('Origen'));
     await t.pumpAndSettle();
+  }
+
+  testWidgets('Sin internet se puede salir: lo respaldado se envía solo',
+      (t) async {
+    final store = _Store()..fail = true;
+    await fromOrigin(t, store);
+    await _tap(t, 'answer-drive--dirty');
+    expect(find.text('Guardado pendiente'), findsOneWidget);
+    await _tap(t, 'back');
+    expect(find.text('Hay marcas sin guardar'), findsNothing);
+    expect(find.text('Origen'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Con el guardado sin respuesta no se espera: lo que sigue queda detrás',
+      (t) async {
+    final store = _Store()..write = Completer<void>();
+    await fromOrigin(t, store);
+    await _tap(t, 'answer-drive--dirty', settle: false);
+    await t.pump(const Duration(milliseconds: 330));
+    expect(store.writes, hasLength(1));
+    await _tap(t, 'answer-brake-front-clear', settle: false);
+    await _tap(t, 'back', settle: false);
+    await t.pump(const Duration(milliseconds: 1300));
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Hay marcas sin guardar'), findsNothing);
+    expect(find.text('Origen'), findsOneWidget);
+    expect(store.backups.single, {
+      'sent': {
+        'drivetrain': {'chain_lubrication_status': 'dirty'}
+      },
+      'sheet': {
+        'drivetrain': {'chain_lubrication_status': 'dirty'},
+        'front_brake': {
+          'symptom_keys': ['none']
+        }
+      },
+    });
+    store.write!.complete();
+    await t.pumpAndSettle();
+    expect(store.writes, hasLength(1));
+    expect(UnsavedWork.any, isFalse);
+  });
+
+  test('Lo que se respalda detrás espera la hoja que dejará el anterior', () {
+    const seen = {
+      'diagnosis_sheet_data': <String, dynamic>{},
+      'diagnosis_sheet_key': null,
+      'diagnosis_sheet_updated_at': null,
+      'work_requested': 'Revisar frenos',
+    };
+    final first = JobBikeToSave.diagnosis(
+        jobBikeId: 'link',
+        bikeId: 'bike',
+        seen: seen,
+        sheet: QuickReviewSheet({}).toggle('drive', 'dirty').json,
+        editedAt: DateTime.utc(2026, 12, 21, 23, 15));
+    final row = first.after(seen);
+    expect(row['diagnosis_sheet_data'], {
+      'drivetrain': {'chain_lubrication_status': 'dirty'}
+    });
+    expect(row['diagnosis_sheet_updated_at'], '2026-12-21T23:15:00.000Z');
+    expect(row['diagnosis_sheet_key'], isNotNull);
+    expect(row['work_requested'], 'Revisar frenos');
+  });
+
+  testWidgets('Lo que se perdería al salir se pregunta una sola vez',
+      (t) async {
+    final store = _Store();
+    await fromOrigin(t, store);
+    store.off = true;
+    await _tap(t, 'answer-drive--dirty');
+    expect(find.text('Sin guardar'), findsOneWidget);
+    await _tap(t, 'back');
+    await t.tap(find.text('Seguir revisando'));
+    await t.pumpAndSettle();
+    expect(find.text('Sucia'), findsOneWidget);
+    await _tap(t, 'back');
+    await _tap(t, 'leave');
+    expect(find.text('Hay marcas sin guardar'), findsNothing);
+    expect(find.text('Origen'), findsOneWidget);
+  });
+
+  testWidgets('Abrir el trabajo con marcas sin guardar también pregunta',
+      (t) async {
+    final store = _Store()
+      ..linked = true
+      ..saved = QuickReviewSheet({}).toggle('shift', 'attention');
+    await _open(t, store);
+    store.off = true;
+    await _tap(t, 'answer-drive--dirty');
+    expect(find.text('Sin guardar'), findsOneWidget);
+    await _tap(t, 'open-job');
+    expect(find.text('Hay marcas sin guardar'), findsOneWidget);
+    await t.tap(find.text('Seguir revisando'));
+    await t.pumpAndSettle();
+    expect(find.text('Sucia'), findsWidgets);
+  });
+
+  testWidgets('Volver antes del guardado conserva la primera marca y el origen',
+      (t) async {
+    final store = _Store();
+    await fromOrigin(t, store);
     await _tap(t, 'answer-drive--ok', settle: false);
     await _tap(t, 'back');
     expect(find.text('Origen'), findsOneWidget);

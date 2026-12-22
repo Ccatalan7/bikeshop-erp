@@ -5450,7 +5450,7 @@ el mismo camino de alta con menos preguntas y un paso más al final.
   (`saveClientData`, sólo esa columna, contra la versión leída).
 - **Componentes a un toque.** Los tres con más trabajos en el último año
   (`mechanic_jobs.subject_id`, leído por la app con `tenant_id`).
-- **Diagnóstico rápido opcional (2026-12-20, apagado).** Sólo para bicicleta,
+- **Diagnóstico rápido opcional (2026-12-21, en producción y apagado).** Sólo para bicicleta,
   con `quick_review=on`. Al elegir la primera bici se copiaba el pedido de ese
   momento y una corrección posterior podía abrir una tarea equivocada. El
   alta guiada guarda ahora el último valor de «Pide» en cada bici, incluso
@@ -5458,7 +5458,8 @@ el mismo camino de alta con menos preguntas y un paso más al final.
   `offerIntakeQuickReview` ofrece «Hacer ahora» o «Saltar» por las bicis
   del trabajo que devuelve la misma consulta de Hoy. Un pedido directo sigue
   derecho. Saltar o fallar al leer la tarea deja la recepción guardada y
-  conserva lo pendiente. El formulario completo mantiene su diseño.
+  conserva lo pendiente. El formulario completo mantiene su diseño. En el
+  teléfono el ofrecimiento sube desde abajo; en el mesón es un cuadro chico.
 
 ### Cómo refleja el taller un sí (regla de dominio, medida en producción)
 
@@ -5752,7 +5753,7 @@ devuelve a `pending`.
     pidió el cliente y el trabajo no tiene. «Recibir» abre un trabajo con ella puesta. La
     base no crea el trabajo ni devuelve la bici.
   - Prueba: `supabase/tests/a_bike_that_leaves_its_job.sql`.
-- **Revisión rápida de recepción (2026-12-20, candidata local, apagada).**
+- **Diagnóstico rápido de recepción (en producción desde el 2026-12-21, apagado).**
   - La tarea se calcula por `mechanic_job_bikes.id`. `quick_review_progress_internal`
     usa el pedido de la bici o, si falta, el de la cabecera. El intérprete de pedidos
     clasifica piezas sueltas como `review`. Se exige una solicitud de diagnóstico
@@ -5794,6 +5795,34 @@ devuelve a `pending`.
     copia privada en `quick_review_quotes` permite actualizar la línea intacta.
     Se respetan las bajas y los cambios manuales. Cualquier envío del trabajo,
     aprobación, factura o salida de recepción impide sincronizar.
+  - `covered` dice qué hallazgos ya resuelve otra línea del trabajo
+    (`quick_review_covered_internal`): un servicio de la misma parte y lado, un
+    pack, la línea de la revisión que alguien cambió a mano, o el repuesto que
+    pide la hoja con la misma regla de vacíos de «Hoy». La pantalla muestra «En
+    el presupuesto» y no la vuelve a ofrecer. Sin esto, una bici recibida con
+    mantención completa mostraba la regulación con su precio y al pasar no
+    agregaba nada, sin decir por qué.
+  - Marcar una falla de freno no salta de parte: puede venir otra del mismo
+    lado. Lo demás avanza solo a la que falta.
+  - Salir no depende de internet. Un guardado sin respuesta se reintenta hasta
+    un minuto, y nadie espera eso con un cliente al frente: a los 1,2 s se sale.
+    Lo enviado ya está en la bandeja del equipo y lo marcado después se deja
+    detrás (`QuickReviewStore.backUp`), con lo que dejará el anterior como
+    versión vista (`JobBikeToSave.after`). Sale apenas responde el primero o en
+    la vuelta de `WorkshopOutboxResumer`. Sólo se pregunta si se perdería una
+    marca. Hasta el 2026-12-21 «Volver» no hacía nada sin conexión.
+  - **Encender y apagar:** `company_settings` `quick_review` = `on`, o cualquier
+    otro valor para apagarlo. El mapa del taller (`quick_review_interventions`)
+    y quien revisa (`shop_quick_reviewer`) ya están cargados. El servicio de
+    cada hallazgo salió de contar qué cobró el taller cuando la hoja lo decía:
+    una maza con juego termina casi siempre en mantención de maza y una piola
+    dura, en mantención de cambio. Cada app lee el interruptor al abrir, y una
+    versión anterior a la que lo trae borra «Menos de 0,50» y «Pasan bien» al
+    guardar la hoja: se enciende con todos los equipos actualizados.
+  - Ensayo del 2026-12-21 con datos reales, deshecho: apagado, «Hoy», los vacíos
+    y las hojas dan lo mismo; en la captura en sombra ninguna bici pierde una
+    propuesta y unas pocas suman la regulación de cambios. Dos de cada tres
+    bicis recibidas en los últimos 60 días habrían pedido revisión.
   - El formulario guarda la hoja antes de las líneas. El disparador diferido
     espera sus bajas y el comando lo ejecuta antes de emitir el recibo. Sin ese
     orden un ensayo devolvía tres líneas cuando quedaban dos. Al recuperar un

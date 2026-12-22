@@ -38,9 +38,6 @@ class QuickReviewController extends ChangeNotifier {
   bool get saving => _dirty || _sending != null || _flight != null;
   bool get unconfirmed => _sending != null;
 
-  /// Lo único sin confirmar ya está respaldado en la bandeja del equipo, que
-  /// lo envía sola al volver la conexión. Irse no pierde nada.
-  bool get _backedUp => _queued && !_dirty;
   bool get canUndo => _history.isNotEmpty && !quoting;
   bool get quoteBusy => saving || quoting || _stale || error != null;
   Timer? _timer;
@@ -91,8 +88,11 @@ class QuickReviewController extends ChangeNotifier {
     _history.add((sheet, active));
     final part = quickReviewParts[key]!;
     // El teléfono mantiene los síntomas individuales bajo el dedo. En el
-    // mesón, completar el segundo lado lleva a la siguiente parte pendiente.
-    final completed = !sheet.done(key) && next.done(key);
+    // mesón, completar el segundo lado lleva a la siguiente parte pendiente,
+    // salvo con una falla de freno: puede venir otra del mismo lado.
+    final completed = !sheet.done(key) &&
+        next.done(key) &&
+        (key != 'brake' || code == part.good);
     _sheet = next;
     active = key;
     if (sheet.done(key) &&
@@ -240,11 +240,34 @@ class QuickReviewController extends ChangeNotifier {
     }
   }
 
-  /// `false` si irse ahora perdería una marca: la página pregunta antes. Un
-  /// corte de internet no deja a nadie encerrado en la revisión.
+  /// `false` si irse ahora perdería una marca: la página pregunta antes. Sin
+  /// internet la app reintenta un guardado hasta un minuto, y nadie espera eso
+  /// con un cliente al frente: lo enviado ya está en la bandeja del equipo y lo
+  /// que falte se deja detrás. Sale solo al volver la conexión.
   Future<bool> canLeave() async {
-    if (saving && !conflict && !quoting) await flush();
-    return !quoting && (!saving || _backedUp);
+    if (quoting) return false;
+    if (saving && !conflict) {
+      await flush()
+          .timeout(const Duration(milliseconds: 1200), onTimeout: () {});
+    }
+    if (!saving) return true;
+    // Rechazado, o la hoja cambió en otro equipo: no hay nada que lo guarde.
+    if (conflict || (error != null && !_queued)) return false;
+    return _backUp();
+  }
+
+  Future<bool> _backUp() async {
+    if (!_dirty) return true;
+    final sent = _sending;
+    if (sent == null) return false;
+    try {
+      await store.backUp('quick-review:${const Uuid().v4()}', data!,
+          sent: (sent.$2, sent.$3), sheet: sheet);
+      _dirty = false;
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

@@ -3,6 +3,12 @@
 begin;
 set local lock_timeout = '5s';
 
+-- En el orden del guardado de un trabajo: líneas y después bicis. La llave
+-- foránea de abajo toma la bici primero, y el 2026-12-21 se trabó con alguien
+-- que guardaba: la base la rechazó entera.
+lock table public.mechanic_job_items in access exclusive mode;
+lock table public.mechanic_job_bikes in share row exclusive mode;
+
 create table public.quick_review_quotes (
   tenant_id uuid not null references public.tenants(id) on delete cascade,
   job_bike_id uuid primary key,
@@ -38,6 +44,44 @@ $$;
 revoke all on function public.quick_review_line_internal(public.mechanic_job_items)
   from public, anon, authenticated, service_role;
 
+-- Lo que otra línea del trabajo ya resuelve: el mismo servicio puesto o
+-- cambiado a mano, un pack, o el repuesto que pide la hoja (con la regla de
+-- vacíos de «Hoy»). Una línea anterior sin bici cuenta en un trabajo de una
+-- sola bici. p_own son las líneas que todavía lleva la revisión.
+create function public.quick_review_covered_internal(
+  p_tenant uuid, p_job_id uuid, p_job_bike_id uuid, p_items jsonb, p_sheet jsonb, p_rim boolean, p_own uuid[]
+) returns text[] language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  with lines as (
+    select i.product_id, i.service_product_id, i.item_type, i.system_key, i.product_name as name,
+           i.location_key as side
+      from public.mechanic_job_items i
+     where i.tenant_id = p_tenant and i.job_id = p_job_id and not (i.id = any(p_own))
+       and (i.job_bike_id = p_job_bike_id or (i.job_bike_id is null and not exists (
+         select from public.mechanic_job_bikes b
+          where b.tenant_id = p_tenant and b.job_id = p_job_id and b.id <> p_job_bike_id)))
+  ), kinds as (
+    select lines.*, k.is_service, k.path, k.part, k.whole
+      from lines cross join lateral public.job_line_kind_internal(p_tenant,
+             coalesce(lines.product_id,lines.service_product_id),lines.item_type,lines.system_key,lines.name) k
+  ), gaps as (
+    select g.key || ':' || s.side as slot
+      from public.job_sheet_gaps_internal(coalesce(p_sheet,'{}'),p_rim,public.job_gap_lines_internal(p_tenant,
+             (select jsonb_agg(jsonb_build_object('product_id',coalesce(product_id,service_product_id),
+                'item_type',item_type,'system_key',system_key,'name',name,'side',side)) from lines))) g
+      cross join lateral unnest(case when g.quantity = 2 then array['front','rear'] else array[g.side] end) s(side)
+  )
+  select coalesce(array_agg(item->>'slot'),'{}')
+    from jsonb_array_elements(p_items) item
+   where item->>'source' = 'sheet'
+     and case when (item->>'service')::boolean then exists (
+           select from kinds where public.job_line_same_work_internal((item->>'service_product_id')::uuid,true,null,
+             item->>'part',item->>'side',coalesce(kinds.service_product_id,kinds.product_id),
+             kinds.is_service,kinds.path,kinds.part,kinds.side,kinds.whole))
+         else not exists (select from gaps where gaps.slot = item->>'slot') end
+$$;
+revoke all on function public.quick_review_covered_internal(uuid,uuid,uuid,jsonb,jsonb,boolean,uuid[])
+  from public, anon, authenticated, service_role;
+
 -- p_write = false lee la propuesta. El envío usa el mismo candado sobre el
 -- trabajo. Una versión, incluso histórica, cierra la sincronización para
 -- todas sus bicis aunque vuelva a recepción o se apague la captura en sombra.
@@ -59,9 +103,8 @@ declare
   entry record;
   managed jsonb := '{}';
   removed text[];
-  covered text[] := '{}';
+  rim boolean;
   origin jsonb;
-  single_bike boolean;
   target uuid;
   job_id_to_read uuid;
 begin
@@ -95,6 +138,7 @@ begin
   request := coalesce(nullif(btrim(bike.work_requested),''),job.client_request);
   progress := public.quick_review_progress_internal(request,bike.diagnosis_sheet_data);
   proposal := public.job_quote_proposal_internal(p_tenant,bike.bike_id,request,bike.diagnosis_sheet_data);
+  rim := (proposal->>'rim')::boolean;
   select * into link from public.quick_review_quotes q
    where q.tenant_id = p_tenant and q.job_bike_id = bike.id;
 
@@ -131,6 +175,8 @@ begin
                 and i.tenant_id = p_tenant and i.job_bike_id = bike.id and i.job_id = job.id
               where public.quick_review_line_internal(i) = m.value),
     'removed',coalesce(link.removed,'{}'),'status',coalesce(refusal,'preview'));
+  proposal := proposal || jsonb_build_object('covered',public.quick_review_covered_internal(p_tenant,job.id,bike.id,
+    proposal->'items',bike.diagnosis_sheet_data,rim,array(select l.value::uuid from jsonb_each_text(proposal->'lines') l)));
   if not p_write or refusal is not null then return proposal; end if;
 
   if p_remove is null or p_restore is null or p_remove && p_restore
@@ -164,8 +210,6 @@ begin
     end if;
   end loop;
   removed := array(select distinct k from unnest(removed) k where not (k = any(p_restore)) order by k);
-  single_bike := not exists (select from public.mechanic_job_bikes b
-    where b.tenant_id = p_tenant and b.job_id = job.id and b.id <> bike.id);
 
   for entry in select * from jsonb_each(wanted) order by key loop
     continue when entry.key = any(removed);
@@ -187,20 +231,9 @@ begin
        returning * into line;
       if not found then continue; end if;
     else
-      -- Un servicio manual equivalente, un pack o una línea anterior sin
-      -- bici en un trabajo de una sola bici ya cubren la intervención.
-      if exists (
-        select from public.mechanic_job_items i
-          cross join lateral public.job_line_kind_internal(p_tenant,coalesce(i.product_id,i.service_product_id),
-            i.item_type,i.system_key,i.product_name) k
-         where i.tenant_id = p_tenant and i.job_id = job.id
-           and (i.job_bike_id = bike.id or (i.job_bike_id is null and single_bike))
-           and public.job_line_same_work_internal(target,true,null,entry.value->>'part',entry.value->>'side',
-             coalesce(i.service_product_id,i.product_id), k.is_service,k.path,k.part,i.location_key,k.whole)
-      ) then
-        covered := array_append(covered,entry.key);
-        continue;
-      end if;
+      -- Nunca una línea doble: lo que ya hace otra línea no se agrega.
+      continue when cardinality(public.quick_review_covered_internal(p_tenant,job.id,bike.id,
+        jsonb_build_array(entry.value),bike.diagnosis_sheet_data,rim,'{}')) > 0;
       insert into public.mechanic_job_items
         (tenant_id,job_id,job_bike_id,product_id,service_product_id,product_name,product_sku,
          item_type,location_key,quantity,unit_price,total_price,quick_review_origin)
@@ -216,7 +249,9 @@ begin
   values (p_tenant,bike.id,coalesce(link.linked_by,auth.uid()),removed,managed)
   on conflict (job_bike_id) do update set removed = excluded.removed, managed = excluded.managed
    where q.tenant_id = excluded.tenant_id and (q.removed,q.managed) is distinct from (excluded.removed,excluded.managed);
-  return proposal || jsonb_build_object('status','draft','linked',true,'removed',removed,'covered',covered,
+  return proposal || jsonb_build_object('status','draft','linked',true,'removed',removed,
+    'covered',public.quick_review_covered_internal(p_tenant,job.id,bike.id,proposal->'items',bike.diagnosis_sheet_data,rim,
+      array(select (m.value->>'id')::uuid from jsonb_each(managed) m)),
     'lines',(select coalesce(jsonb_object_agg(key,value->'id'),'{}') from jsonb_each(managed)));
 end
 $$;

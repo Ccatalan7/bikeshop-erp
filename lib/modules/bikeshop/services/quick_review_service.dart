@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/tenant_service.dart';
+import '../../../shared/utils/shop_time.dart';
 import '../models/quick_review_sheet.dart';
 import 'bikeshop_service.dart';
 import 'job_intake_service.dart';
 import 'job_line_save.dart';
+import 'workshop_command_outbox.dart';
 
 class QuickReviewTask {
   const QuickReviewTask({
@@ -43,6 +47,19 @@ String _bikeName(Map row) {
   return name.isEmpty ? 'Bicicleta' : name;
 }
 
+/// Hace cuántos días llegó, por fecha del taller y no por horas: la bici de
+/// ayer en la tarde ya es de ayer a primera hora. «Hoy» y la revisión dicen lo
+/// mismo.
+int quickReviewDays(DateTime arrivedAt, DateTime now) {
+  final from = shopTime(arrivedAt);
+  final to = shopTime(now);
+  // En UTC para que un cambio de hora no deje un día de 23 horas.
+  final days = DateTime.utc(to.year, to.month, to.day)
+      .difference(DateTime.utc(from.year, from.month, from.day))
+      .inDays;
+  return days < 0 ? 0 : days;
+}
+
 /// Hoy y Recibir consultan la misma cola. Ninguna pantalla interpreta el pedido.
 class QuickReviewService {
   QuickReviewService._();
@@ -76,28 +93,79 @@ ErpAuthorityScopeKey _owner() =>
     ) ??
     (throw const AuthorityScopeChangedException());
 
+/// Una línea de la propuesta, dicha como se dice en el taller: el servicio del
+/// catálogo con su lado («Regulación de freno trasero») y lo que se vio debajo.
 class ReviewProposalItem {
-  ReviewProposalItem(Map<String, dynamic> item)
+  ReviewProposalItem(Map<String, dynamic> item, QuickReviewSheet sheet)
       : slot = item['slot'],
-        name = (item['service_name'] ??
-            item['required_part']?['name'] ??
-            switch (item['key']) {
-              'brake:brakes' => 'Freno',
-              'wheel:truing' => 'Rueda',
-              'bearing:hubs' => 'Maza',
-              'cables:shifting' => 'Cambios',
-              'dirt:cleaning' => 'Transmisión',
-              _ => item['reason'] ?? 'Servicio',
-            }) as String,
+        name = _said(
+            item['service_name'] ??
+                _pieces[item['key']] ??
+                item['required_part']?['name'] ??
+                item['reason'] ??
+                'Servicio',
+            item['side']),
         detail = [
-          if (item['side'] == 'front') 'Adelante',
-          if (item['side'] == 'rear') 'Atrás',
-          if (item['reason'] != null) item['reason'],
-          if (item['labor_required'] == true) 'Repuesto + mano de obra',
-        ].join(' · '),
+          _seen(item, sheet) ?? item['reason'],
+          if (item['labor_required'] == true) 'Repuesto y mano de obra',
+        ].nonNulls.join(' · '),
         price = item['unit_price'] as num?;
   final String slot, name, detail;
   final num? price;
+
+  // Lo marcado, entero y con las mismas palabras de la revisión: la razón de
+  // la base nombra un solo síntoma. Lo que se anotó en Diagnóstico y la
+  // revisión no ofrece se queda con esa razón.
+  static String? _seen(Map<String, dynamic> item, QuickReviewSheet sheet) {
+    final part = switch (item['key']) {
+      'brake:brakes' => 'brake',
+      'wheel:truing' => 'wheel',
+      'bearing:hubs' => 'hub',
+      'cables:shifting' => 'shift',
+      'dirt:cleaning' => 'drive',
+      'chain:chain' => 'chain',
+      'sprockets:sprockets' => 'gears',
+      _ => null,
+    };
+    if (part == null) return null;
+    final side = item['side'];
+    final options = quickReviewParts[part]!.options;
+    final marks = sheet.marks(part, side == 'none' ? '' : side ?? '');
+    if (marks.isEmpty) return null;
+    return [
+      if (part == 'chain') 'Medición',
+      for (final code in marks) options[code]!,
+    ].join(' · ');
+  }
+
+  // Sin servicio elegido en el catálogo todavía se nombra el trabajo.
+  static const _pieces = {
+    'brake:brakes': 'Servicio de frenos',
+    'wheel:truing': 'Servicio de ruedas',
+    'bearing:hubs': 'Mantención de maza',
+    'cables:shifting': 'Servicio de cambios',
+    'dirt:cleaning': 'Limpieza de transmisión',
+    'chain:chain': 'Cambio de cadena',
+    'sprockets:sprockets': 'Cambio de piñones',
+  };
+
+  static String _said(String name, String? side) {
+    final clean = name
+        .replaceAll(RegExp(r'\s*\((c/u|por rueda)\)', caseSensitive: false), '')
+        .trim();
+    if (side != 'front' && side != 'rear') return clean;
+    final front = side == 'front';
+    for (final (piece, one, where) in [
+      (RegExp(r'\bfrenos?\b'), 'freno', front ? 'delantero' : 'trasero'),
+      (RegExp(r'\bruedas?\b'), 'rueda', front ? 'delantera' : 'trasera'),
+      (RegExp(r'\bmazas?\b'), 'maza', front ? 'delantera' : 'trasera'),
+    ]) {
+      if (piece.hasMatch(clean)) {
+        return clean.replaceFirst(piece, '$one $where');
+      }
+    }
+    return '$clean · ${front ? 'adelante' : 'atrás'}';
+  }
 }
 
 /// La vista previa es una lectura de la hoja y su propuesta en el mismo
@@ -114,13 +182,18 @@ class QuickReviewData {
         items = [
           for (final item in row['items'] ?? const [])
             if (item['source'] == 'sheet' && item['slot'] != null)
-              ReviewProposalItem(item),
+              ReviewProposalItem(
+                  item,
+                  QuickReviewSheet(row['diagnosis_sheet_data'] ??
+                      const <String, dynamic>{})),
         ];
   final Map<String, dynamic> row;
   final QuickReviewSheet sheet;
   final List<String> keys;
   final List<ReviewProposalItem> items;
   String get jobId => row['job_id'];
+  String get jobNumber => (row['job_number'] as String?)?.trim() ?? '';
+  DateTime? get arrivedAt => DateTime.tryParse(row['arrived_at'] ?? '');
   String get jobBikeId => row['job_bike_id'];
   String get bikeName => _bikeName(row);
   String get request => (row['request'] as String?)?.trim() ?? '';
@@ -132,12 +205,28 @@ class QuickReviewData {
   bool get writable => status == 'draft' || status == 'preview';
   bool removed(String slot) => row['removed']?.contains(slot) == true;
   bool managed(String slot) => row['lines']?[slot] != null;
+
+  /// Otra línea del trabajo ya lo hace: puesta o cambiada a mano, un pack, o
+  /// el repuesto que faltaba.
+  bool covered(String slot) => row['covered']?.contains(slot) == true;
+
+  /// Si pasar al presupuesto agregaría algo.
+  bool get passes =>
+      writable &&
+      !linked &&
+      items.any((item) => item.price != null && !covered(item.slot));
 }
 
 abstract interface class QuickReviewStore {
   Future<QuickReviewData> read(String jobBikeId);
   Future<Map<String, dynamic>> save(String key, QuickReviewData seen,
       QuickReviewSheet sheet, DateTime editedAt);
+
+  /// Deja [sheet] en la bandeja del equipo, detrás de [sent], que todavía no
+  /// tiene respuesta. No espera a la red.
+  Future<void> backUp(String key, QuickReviewData seen,
+      {required (QuickReviewSheet, DateTime) sent,
+      required QuickReviewSheet sheet});
   Future<QuickReviewData> quote(QuickReviewData seen,
       {String? remove, String? restore});
 }
@@ -177,6 +266,61 @@ class WorkshopQuickReviewStore implements QuickReviewStore {
     return _proposal(jobBikeId, preview: true);
   }
 
+  JobBikeToSave _bike(QuickReviewData seen, Map<String, dynamic> row,
+          QuickReviewSheet sheet, DateTime editedAt) =>
+      JobBikeToSave.diagnosis(
+        jobBikeId: seen.jobBikeId,
+        bikeId: seen.row['bike_id'],
+        seen: row,
+        sheet: sheet.json,
+        editedAt: editedAt,
+      );
+
+  Map<String, dynamic> _params(QuickReviewData seen, JobBikeToSave bike) =>
+      jobLineSaveParams(
+        jobId: seen.jobId,
+        seenLines: null,
+        lines: null,
+        bikeFacts: const {},
+        jobBikes: [bike],
+      );
+
+  @override
+  Future<void> backUp(String key, QuickReviewData seen,
+      {required (QuickReviewSheet, DateTime) sent,
+      required QuickReviewSheet sheet}) async {
+    _checkOwner();
+    final now = DateTime.now().toUtc();
+    final row = _bike(seen, seen.row, sent.$1, sent.$2).after(seen.row);
+    await workshop.stageJobCommands(PendingWorkshopCommand(
+      operationKey: key,
+      kind: WorkshopCommandKind.jobLineSave,
+      params: {
+        ..._params(seen, _bike(seen, row, sheet, now)),
+        'p_operation_key': key,
+      },
+      createdAt: now,
+      jobId: seen.jobId,
+      label: seen.bikeName,
+    ));
+    _behind = key;
+  }
+
+  /// Lo que se dejó detrás sale apenas responde el anterior, aunque la página
+  /// ya se haya cerrado. Si no, lo despacha la bandeja en su vuelta.
+  String? _behind;
+  Future<void> _sendBehind() async {
+    final key = _behind;
+    if (key == null) return;
+    _behind = null;
+    try {
+      await workshop.settleJobLineSave(key);
+      QuickReviewService.changes.value++;
+    } catch (error) {
+      debugPrint('Diagnóstico rápido, queda en la bandeja: $error');
+    }
+  }
+
   // El mismo comando del formulario, sin enviar las líneas ni la cabecera.
   // Una respuesta perdida se resuelve con la llave original de la bandeja.
   String? _pending;
@@ -193,25 +337,12 @@ class WorkshopQuickReviewStore implements QuickReviewStore {
     receipt ??= await workshop.saveJobLines(
       operationKey: key,
       label: seen.bikeName,
-      params: jobLineSaveParams(
-        jobId: seen.jobId,
-        seenLines: null,
-        lines: null,
-        bikeFacts: const {},
-        jobBikes: [
-          JobBikeToSave.diagnosis(
-            jobBikeId: seen.jobBikeId,
-            bikeId: seen.row['bike_id'],
-            seen: seen.row,
-            sheet: sheet.json,
-            editedAt: editedAt,
-          )
-        ],
-      ),
+      params: _params(seen, _bike(seen, seen.row, sheet, editedAt)),
     );
     _checkOwner();
     final row = receipt.jobBikes!.firstWhere((b) => b.id == seen.jobBikeId).row;
     _pending = null;
+    unawaited(_sendBehind());
     return row;
   }
 

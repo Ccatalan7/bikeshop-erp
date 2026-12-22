@@ -112,6 +112,14 @@ class JobBikeToSave {
     });
   }
 
+  /// Cómo queda [seen] cuando el servidor tome este cambio: lo visto para el
+  /// que se respalda detrás, antes de que éste tenga respuesta.
+  Map<String, dynamic> after(Map<String, dynamic> seen) => {
+        ...seen,
+        for (final column in mechanicJobBikeFormColumns)
+          if (_json.containsKey(column)) column: _json[column],
+      };
+
   /// Una bici nueva en el trabajo, con todo lo suyo. Sus líneas la nombran
   /// por [clientKey] ([JobLineToSave.jobBikeKey]).
   factory JobBikeToSave.added({

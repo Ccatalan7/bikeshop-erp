@@ -22,22 +22,7 @@ Future<void> offerIntakeQuickReview(
     ];
     while (pending.isNotEmpty) {
       if (!context.mounted) return;
-      final id = await showModalBottomSheet<String>(
-        context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
-        constraints: const BoxConstraints(minWidth: double.infinity),
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        builder: (host) => _QuickReviewOffer(
-          tasks: pending,
-          choose: (id) {
-            // La animación de cierre todavía puede recibir otro toque.
-            if (ModalRoute.isCurrentOf(host) == true) {
-              Navigator.of(host).pop(id);
-            }
-          },
-        ),
-      );
+      final id = await _ask(context, pending);
       if (!context.mounted || id == null) return;
       await open(context, id);
       pending.removeWhere((task) => task.jobBikeId == id);
@@ -54,6 +39,43 @@ Future<void> offerIntakeQuickReview(
       );
     }
   }
+}
+
+/// En el teléfono sube desde abajo, al alcance del dedo. En el mesón es un
+/// cuadro: una franja de toda la ventana dejaba la bici en una punta y su
+/// botón en la otra.
+Future<String?> _ask(BuildContext context, List<QuickReviewTask> pending) {
+  final surface = Theme.of(context).colorScheme.surface;
+  Widget offer(BuildContext host) => _QuickReviewOffer(
+        tasks: pending,
+        choose: (id) {
+          // La animación de cierre todavía puede recibir otro toque.
+          if (ModalRoute.isCurrentOf(host) == true) {
+            Navigator.of(host).pop(id);
+          }
+        },
+      );
+  if (MediaQuery.sizeOf(context).width < 690) {
+    return showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(minWidth: double.infinity),
+      backgroundColor: surface,
+      builder: offer,
+    );
+  }
+  return showDialog<String>(
+    context: context,
+    builder: (host) => Dialog(
+      backgroundColor: surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Padding(padding: const EdgeInsets.all(8), child: offer(host)),
+      ),
+    ),
+  );
 }
 
 class _QuickReviewOffer extends StatelessWidget {
@@ -76,6 +98,19 @@ class _QuickReviewOffer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // El alta ya tiene su recibo: lo que sigue es opcional.
+            Row(children: [
+              Icon(Icons.check_circle_outline,
+                  size: 16, color: roles.success.accent),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text('Trabajo recibido',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    )),
+              ),
+            ]),
             Row(
               children: [
                 Expanded(
@@ -106,7 +141,9 @@ class _QuickReviewOffer extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(task.bikeName, style: theme.textTheme.titleMedium),
+                        Text(task.bikeName,
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
                         Text(
                           '${task.missing == 1 ? 'Falta' : 'Faltan'} '

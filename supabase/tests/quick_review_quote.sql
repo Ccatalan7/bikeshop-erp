@@ -27,9 +27,11 @@ select pg_temp.id(n), pg_temp.id(1), pg_temp.id(21), 'Oxford', 'Bici ' || n, '29
 insert into public.product_categories (id, tenant_id, name, full_path) values
   (pg_temp.id(101), pg_temp.id(1), 'Cadenas', 'Componentes / Transmisión / Cadenas'),
   (pg_temp.id(102), pg_temp.id(1), 'Frenos', 'Servicio / Frenos'),
-  (pg_temp.id(103), pg_temp.id(1), 'Limpieza', 'Servicio / Limpieza');
+  (pg_temp.id(103), pg_temp.id(1), 'Limpieza', 'Servicio / Limpieza'),
+  (pg_temp.id(104), pg_temp.id(1), 'Mantenciones', 'Servicio / Mantenciones');
 update public.product_categories c set full_path = v.p
-  from (values (101, 'Componentes / Transmisión / Cadenas'), (102, 'Servicio / Frenos'), (103, 'Servicio / Limpieza')) v(n, p)
+  from (values (101, 'Componentes / Transmisión / Cadenas'), (102, 'Servicio / Frenos'), (103, 'Servicio / Limpieza'),
+               (104, 'Servicio / Mantenciones')) v(n, p)
  where c.id = pg_temp.id(v.n) and c.full_path is distinct from v.p;
 insert into public.products (id, tenant_id, name, sku, price, cost, is_service, product_type, is_active, category_id, inventory_qty)
 select pg_temp.id(v.n), pg_temp.id(1), v.name, 'SOM-' || v.n, v.price, 0, v.service, case when v.service then 'service' else 'product' end,
@@ -38,7 +40,8 @@ select pg_temp.id(v.n), pg_temp.id(1), v.name, 'SOM-' || v.n, v.price, 0, v.serv
                (211, 'Servicio A', 4123, true, 102, null),
                (212, 'Servicio B', 5678, true, 103, null),
                (213, 'Servicio C', 3789, true, null, null),
-               (214, 'Servicio D', 8234, true, null, null)) v(n, name, price, service, cat, stock);
+               (214, 'Servicio D', 8234, true, null, null),
+               (215, 'Servicio E', 25000, true, 104, null)) v(n, name, price, service, cat, stock);
 create function pg_temp.job(p_n integer, p_bike integer, p_request text) returns void language sql as $$
   insert into public.mechanic_jobs (id, tenant_id, job_number, customer_id, bike_id, job_type, quotation_status,
     quotation_valid_until, status, status_id, priority, client_request, total_cost, created_by)
@@ -247,9 +250,13 @@ select is(public.quick_review_to_quote_v1(pg_temp.jb(42))->>'status','sent',
 
 select pg_temp.line(503,43,211,'front');
 select pg_temp.sheet(43,'{"front_brake":{"symptom_keys":["rubbing"]},"rear_brake":{"symptom_keys":["noise"]}}');
+select is(public.quick_review_to_quote_v1(pg_temp.jb(43),p_preview=>true)->'covered','["brake:brakes:front"]'::jsonb,
+  'antes de pasar se ve qué servicio ya está en el presupuesto');
 select public.quick_review_to_quote_v1(pg_temp.jb(43));
 select is(jsonb_array_length(pg_temp.lines(43)),2,'la línea manual cubre sólo su lado');
 update public.mechanic_job_items set notes = 'Acordado con cliente' where job_id = pg_temp.id(43) and location_key = 'rear';
+select ok(p->'covered' @> '["brake:brakes:front","brake:brakes:rear"]' and p->'lines' = '{}','una línea cambiada a mano sigue en el presupuesto, ya sin la revisión')
+  from public.quick_review_to_quote_v1(pg_temp.jb(43),p_preview=>true) p;
 select pg_temp.sheet(43,'{}');
 select is(jsonb_array_length(pg_temp.lines(43)),2,'no se borran líneas manuales ni editadas');
 select pg_temp.sheet(44,'{"drivetrain":{"chain_lubrication_status":"dirty"}}');
@@ -259,6 +266,21 @@ select is(pg_temp.lines(44),'[]'::jsonb,'al deshacer la última marca se retira 
 update public.products set is_active = false where id = pg_temp.id(212);
 select pg_temp.sheet(44,'{"drivetrain":{"chain_lubrication_status":"dry"}}');
 select is(pg_temp.lines(44),'[]'::jsonb,'un servicio desactivado vuelve a por cotizar');
+-- Un repuesto agregado en el trabajo deja de estar por cotizar y un pack trae
+-- sus servicios: ninguno de los dos se suma de nuevo.
+select pg_temp.job(45,36,null);
+select pg_temp.sheet(45,'{"drivetrain":{"chain_wear_percent":75},"rear_brake":{"symptom_keys":["rubbing"]}}');
+select is(public.quick_review_to_quote_v1(pg_temp.jb(45),p_preview=>true)->'covered','[]'::jsonb,'sin líneas todo está pendiente');
+select pg_temp.line(504,45,201);
+select is(public.quick_review_to_quote_v1(pg_temp.jb(45),p_preview=>true)->'covered','["chain:chain:none"]'::jsonb,
+  'la cadena puesta a mano ya no queda por cotizar');
+select pg_temp.line(505,45,215);
+select is(public.quick_review_to_quote_v1(pg_temp.jb(45))->'covered' @> '["brake:brakes:rear","chain:chain:none"]',true,
+  'la mantención completa trae la regulación');
+select is(jsonb_array_length(pg_temp.lines(45)),2,'con el pack no se suma un servicio suelto');
+delete from public.mechanic_job_items where id = pg_temp.id(505);
+select is(public.quick_review_to_quote_v1(pg_temp.jb(45))->'covered','["chain:chain:none"]'::jsonb,'sin el pack vuelve a hacer falta');
+select is(jsonb_array_length(pg_temp.lines(45)),2,'y su servicio entra una sola vez');
 -- Dos bicis del mismo trabajo pueden pedir el mismo servicio.
 insert into public.mechanic_job_bikes (id,tenant_id,job_id,bike_id,order_index,work_requested,diagnosis_sheet_data)
 values (pg_temp.id(399),pg_temp.id(1),pg_temp.id(43),pg_temp.id(35),2,'Revisar frenos',

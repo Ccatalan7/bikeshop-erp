@@ -67,12 +67,10 @@ Widget _reviewRow(
   final missing = task.missing;
   final progress =
       '${missing == 1 ? 'Falta' : 'Faltan'} $missing de ${task.total}';
-  final age = now.difference(task.arrivedAt);
-  final since = switch (age.inMinutes) {
-    <= 0 => 'Recién llegada',
-    < 60 => 'Hace ${age.inMinutes} min',
-    < 1440 => 'Hace ${age.inHours} h',
-    _ => age.inDays == 1 ? 'Hace 1 día' : 'Hace ${age.inDays} días',
+  final since = switch (quickReviewDays(task.arrivedAt, now)) {
+    0 => 'Llegó hoy',
+    1 => 'Llegó ayer',
+    final days => 'Hace $days días',
   };
   return agentTodayRow(
     context,

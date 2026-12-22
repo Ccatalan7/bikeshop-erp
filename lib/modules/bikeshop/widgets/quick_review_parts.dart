@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/quick_review_sheet.dart';
 import '../services/quick_review_controller.dart';
+import 'quick_review_bike.dart';
 
 /// Una sola lista de preguntas y de respuestas. Sólo cambia la navegación
 /// entre la ficha del mesón y el acordeón del teléfono.
@@ -26,8 +27,24 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
   ColorScheme get colors => Theme.of(context).colorScheme;
   VinabikeThemeRoles get roles => VinabikeThemeRoles.of(context);
 
+  /// El último gesto fue con el mouse o el dedo. Responder mueve el foco a la
+  /// parte que sigue, y su recuadro sólo le sirve a quien usa el teclado.
+  bool _pointer = false;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  bool _onKey(KeyEvent event) {
+    if (_pointer && mounted) setState(() => _pointer = false);
+    return false;
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     for (final node in _tabs.values) {
       node.dispose();
     }
@@ -70,43 +87,32 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
     return KeyEventResult.handled;
   }
 
-  Widget _icon(String k) => Icon(
-        switch (k) {
-          'drive' => Icons.settings_outlined,
-          'brake' => Icons.motion_photos_paused_outlined,
-          'wheel' => Icons.trip_origin,
-          'chain' => Icons.link,
-          'gears' => Icons.settings_suggest_outlined,
-          'shift' => Icons.alt_route_rounded,
-          _ => Icons.adjust,
-        },
-        color: switch (k) {
-          'wheel' || 'gears' => roles.success.accent,
-          'drive' || 'chain' || 'hub' => colors.tertiary,
-          _ => colors.primary,
-        },
-        size: 23,
-      );
-
   Widget _status(String k) {
-    final summary = review.sheet.summary(k);
     final done = review.sheet.done(k);
-    final partial = !done && summary != 'Falta revisar';
+    final open = !widget.desktop && review.active == k;
+    // Con la parte abierta en el teléfono, sus respuestas están debajo: el
+    // resumen de los dos lados no se repite arriba.
+    final summary = done && open && quickReviewParts[k]!.paired
+        ? 'Anotado'
+        : review.sheet.summary(k);
+    final partial = !done && (open || summary != 'Falta revisar');
     return Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (done || partial) ...[
             Icon(done ? Icons.check_circle_outline : Icons.schedule,
-                size: 15,
+                size: 16,
                 color: done ? roles.success.accent : roles.warning.accent),
-            const SizedBox(width: 4),
+            const SizedBox(width: 5),
           ],
           Flexible(
               child: Text(summary,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: widget.desktop ? TextAlign.start : TextAlign.end,
+                  // En dos renglones, el visto sigue pegado al texto.
+                  textWidthBasis: TextWidthBasis.longestLine,
                   style: TextStyle(
                       fontSize: 13,
                       height: 1.25,
@@ -151,11 +157,12 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
               if (mounted) setState(() {});
             },
             onTap: choose,
-            focusColor: roles.selectionContainer,
+            focusColor:
+                _pointer ? Colors.transparent : roles.selectionContainer,
             child: Container(
               constraints: const BoxConstraints(minHeight: 66),
               decoration: BoxDecoration(
-                  border: node.hasFocus
+                  border: node.hasFocus && !_pointer
                       ? Border.all(color: roles.focusRing, width: 2)
                       : selected
                           ? Border(
@@ -177,23 +184,21 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
                               borderRadius: const BorderRadius.horizontal(
                                   right: Radius.circular(4))))),
                 Padding(
-                    padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
+                    padding: const EdgeInsets.fromLTRB(20, 11, 12, 11),
                     child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _icon(k),
-                          const SizedBox(width: 8),
+                          QuickReviewGlyph(k),
+                          const SizedBox(width: 12),
                           Expanded(
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                 Text(part.name,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                         fontSize: 15,
-                                        fontWeight: selected
-                                            ? FontWeight.w800
-                                            : FontWeight.w700)),
-                                const SizedBox(height: 3),
+                                        fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 2),
                                 _status(k),
                               ])),
                         ])),
@@ -224,6 +229,8 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
         : enabled
             ? colors.onSurface
             : roles.disabledForeground;
+    TextStyle style(double size) => TextStyle(
+        fontSize: size, fontWeight: FontWeight.w700, height: 1.18, color: ink);
     final radius = BorderRadius.circular(10);
     return Semantics(
       key: ValueKey('quick-answer-$k-$side-$code'),
@@ -246,31 +253,33 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
                   if (review.active != k) _reveal(review.active, focus: true);
                 },
           child: ExcludeSemantics(
-              child: Container(
-            constraints: BoxConstraints(minHeight: small ? 50 : 52),
-            alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(
-                horizontal: small ? 3 : 12, vertical: small ? 5 : 8),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Expanded(
-                  child: Text(text,
-                      textAlign: small ? TextAlign.center : TextAlign.start,
-                      style: TextStyle(
-                          fontSize: small ? 13 : 15,
-                          fontWeight: FontWeight.w700,
-                          height: 1.18,
-                          color: ink))),
-              if (!small || selected) ...[
-                if (!small) const SizedBox(width: 6),
-                Icon(
-                    selected
-                        ? Icons.check_rounded
-                        : Icons.radio_button_unchecked,
-                    size: small ? 14 : 20,
-                    color: selected ? ink : colors.onSurfaceVariant),
-              ],
+            child: Stack(children: [
+              Container(
+                constraints: BoxConstraints(minHeight: small ? 50 : 52),
+                alignment: Alignment.center,
+                padding: EdgeInsets.symmetric(
+                    horizontal: small ? 3 : 14, vertical: small ? 5 : 8),
+                child: small
+                    ? Text(text, textAlign: TextAlign.center, style: style(13))
+                    : Row(children: [
+                        Expanded(child: Text(text, style: style(15))),
+                        const SizedBox(width: 6),
+                        Icon(
+                            selected
+                                ? Icons.check_rounded
+                                : Icons.radio_button_unchecked,
+                            size: 20,
+                            color: selected ? ink : colors.onSurfaceVariant),
+                      ]),
+              ),
+              // En la esquina: marcar una falla no mueve su texto.
+              if (small && selected)
+                Positioned(
+                    top: 3,
+                    right: 4,
+                    child: Icon(Icons.check_rounded, size: 13, color: ink)),
             ]),
-          )),
+          ),
         ),
       ),
     );
@@ -314,6 +323,15 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
         _options(part, i == 0 ? 'front' : 'rear'),
       ]);
 
+  // Los números de la cadena son los que marca el medidor.
+  Widget _gauge() => Text('LECTURA DEL MEDIDOR',
+      semanticsLabel: 'Lectura del medidor',
+      style: TextStyle(
+          fontSize: 11.5,
+          letterSpacing: 1.3,
+          fontWeight: FontWeight.w800,
+          color: colors.onSurfaceVariant));
+
   Widget _answers(String k) {
     final part = quickReviewParts[k]!;
     if (!part.paired) return _options(part, '');
@@ -339,7 +357,7 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
               border: Border(top: BorderSide(color: roles.hairline))),
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
-            _icon(k),
+            QuickReviewGlyph(k),
             const SizedBox(width: 8),
             Expanded(
                 flex: 4,
@@ -367,7 +385,16 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
                 color: colors.surfaceContainerLow,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [for (final key in review.keys) _tab(key)],
+                  children: [
+                    for (final key in review.keys) _tab(key),
+                    // La línea entre las dos columnas llega hasta abajo.
+                    Expanded(
+                        child: DecoratedBox(
+                            decoration: BoxDecoration(
+                                border: Border(
+                                    right: BorderSide(
+                                        color: colors.outlineVariant))))),
+                  ],
                 )),
           )),
       Expanded(
@@ -378,13 +405,13 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
             explicitChildNodes: true,
             label: active == null ? 'Resumen' : quickReviewParts[active]!.name,
             child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 22),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(children: [
                       if (active != null)
-                        _icon(active)
+                        QuickReviewGlyph(active, size: 26)
                       else if (review.missing == 0)
                         Icon(Icons.check_circle_outline,
                             color: roles.success.accent),
@@ -398,10 +425,7 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
                                   : quickReviewParts[active]!.name,
                               style: const TextStyle(
                                   fontSize: 20, fontWeight: FontWeight.w800))),
-                      if (active == 'chain')
-                        const Flexible(
-                            child: Text('Lectura del medidor',
-                                textAlign: TextAlign.end)),
+                      if (active == 'chain') Flexible(child: _gauge()),
                     ]),
                     const SizedBox(height: 14),
                     if (active != null)
@@ -428,19 +452,17 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
               onTap: () => _select(open ? null : k),
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 constraints: const BoxConstraints(minHeight: 56),
                 child: Row(children: [
-                  _icon(k),
-                  const SizedBox(width: 8),
+                  QuickReviewGlyph(k),
+                  const SizedBox(width: 12),
+                  Text(quickReviewParts[k]!.name,
+                      style: TextStyle(
+                          fontSize: open ? 16 : 15,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 10),
                   Expanded(
-                      flex: 5,
-                      child: Text(quickReviewParts[k]!.name,
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w700))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      flex: 7,
                       child: Align(
                           alignment: Alignment.centerRight, child: _status(k))),
                   const SizedBox(width: 5),
@@ -455,9 +477,9 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (k == 'chain')
-                    const Padding(
-                        padding: EdgeInsets.only(bottom: 8),
-                        child: Text('Lectura del medidor')),
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 0, 2, 9),
+                        child: _gauge()),
                   _answers(k),
                 ],
               )),
@@ -466,7 +488,10 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.desktop
-      ? _desktop()
-      : Column(children: [for (final k in review.keys) _phoneSection(k)]);
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _pointer = true,
+        child: widget.desktop
+            ? _desktop()
+            : Column(children: [for (final k in review.keys) _phoneSection(k)]),
+      );
 }
