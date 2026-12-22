@@ -72,7 +72,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
 
   bool _reviewOnly = false;
   Map<String, BikeTypeDoubt> _typeDoubts = const {};
-  Map<String, Map<String, dynamic>> _facts = const {};
+  Map<String, BikeSearchFacts> _facts = const {};
   final _savingTypes = <String>{};
   bool _isLoading = true;
   String? _error;
@@ -129,7 +129,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
 
   /// Sin la ficha técnica la lista funciona igual: sólo no se encuentra por
   /// frenos ni velocidades.
-  Future<Map<String, Map<String, dynamic>>> _readFacts(BikeshopService service,
+  Future<Map<String, BikeSearchFacts>> _readFacts(BikeshopService service,
       {bool forceRefresh = false}) async {
     try {
       return await service.getBikeSearchFacts(forceRefresh: forceRefresh);
@@ -172,7 +172,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
         _customersById = _indexCustomers(results[1] as List<Customer>);
         _jobs = results[2] as List<MechanicJob>;
         _jobBikes = results[3] as Map<String, List<MechanicJobBike>>;
-        _facts = results[4] as Map<String, Map<String, dynamic>>;
+        _facts = results[4] as Map<String, BikeSearchFacts>;
         _rebuildRows();
         _isLoading = false;
       });

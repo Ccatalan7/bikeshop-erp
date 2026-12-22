@@ -34,7 +34,7 @@ void main() {
       );
 
   MechanicJob job(String number, String bikeId, DateTime arrival,
-          {String? request}) =>
+          {String? request, JobStatus status = JobStatus.entregado}) =>
       MechanicJob(
         id: number,
         tenantId: 't',
@@ -42,7 +42,7 @@ void main() {
         customerId: 'c-$bikeId',
         bikeId: bikeId,
         intakeKind: JobIntakeKind.bike,
-        status: JobStatus.entregado,
+        status: status,
         arrivalDate: arrival,
         clientRequest: request,
       );
@@ -94,9 +94,11 @@ void main() {
           request: 'Limpieza completa'),
       job('PG-00700', 'tour', DateTime(2026, 11, 1),
           request: 'Cambio de cadena 10 velocidades'),
+      job('PG-CANCELADO', 'sinaro', DateTime(2026, 10, 1),
+          status: JobStatus.cancelado),
     ],
     jobBikesByJobId: const {},
-    factsByBikeId: {
+    factsByBikeId: joinBikeSearchFacts({
       'dahon': bikeSearchFacts({
         'brakeType': 'rim',
         'rimBrakeFamily': 'v_brake',
@@ -112,7 +114,25 @@ void main() {
         'material': 'Aluminio',
         'brakes': 'rim'
       }),
-    },
+    }, {
+      'dahon': {
+        'PG-00412': [
+          'Cadena 6/7/8 velocidades',
+          'Asiento Mountain Paseo Rojo'
+        ],
+      },
+      'tour': {
+        'PG-00700': [
+          'PIÑON FW-71 FOR 7 SPEED 14-28T, COLOR:BR+ED',
+          'Disco freno Shimano Deore RT56 160MM',
+          'CAMARA 700 X 28/38C V/FRANCESA 48MM',
+          'HERRADURA FRENO V-BRAKE ALUMINIO',
+        ],
+      },
+      'sinaro': {
+        'PG-CANCELADO': ['Horquilla Suntour 100mm'],
+      },
+    }),
   );
 
   List<String> find(String query) => [
@@ -120,6 +140,36 @@ void main() {
       ];
   BikeSearchHit hit(String query, String id) => BikeSearch(query)
       .match(rows.firstWhere((row) => row.bike.id == id).search)!;
+
+  group('lo que el taller le puso', () {
+    test('se encuentra por un repuesto, y dice en qué trabajo', () {
+      expect(find('rotor deore'), isEmpty, reason: 'se escribió «Disco freno»');
+      expect(find('disco deore'), ['tour']);
+      expect(hit('disco deore', 'tour').evidence,
+          ['PG-00700 · Disco freno Shimano Deore RT56 160MM']);
+      expect(find('francesa'), ['tour']);
+      expect(find('v-brake'), ['dahon', 'tour'],
+          reason: 'primero la que lo tiene en su ficha');
+    });
+
+    test('un piñón dice las velocidades; una cadena de 6 a 8, no', () {
+      expect(find('7 velocidades'), ['dahon', 'merida', 'tour']);
+      expect(hit('7v', 'tour').evidence,
+          ['PG-00700 · PIÑON FW-71 FOR 7 SPEED 14-28T, COLOR:BR+ED']);
+      expect(find('8 velocidades'), isEmpty);
+    });
+
+    test('un repuesto no describe la bici: ni su color ni su tipo', () {
+      expect(find('dahon roja'), isEmpty);
+      expect(find('dahon paseo'), isEmpty);
+      expect(find('dahon mtb'), isEmpty);
+    });
+
+    test('ni lo de un trabajo cancelado, ni un nombre parecido', () {
+      expect(find('suntour'), isEmpty);
+      expect(find('dioer'), isEmpty, reason: 'sin perdonar letras aquí');
+    });
+  });
 
   group('medidas de aro', () {
     test('«aro 20» trae las aro 20 y nada más', () {
@@ -206,10 +256,10 @@ void main() {
     test('frenos, velocidades y material salen de la ficha', () {
       expect(find('disco hidráulico'), ['merida']);
       expect(find('frenos hidraulicos'), ['merida']);
-      expect(find('v-brake'), ['dahon']);
+      expect(find('v-brake').first, 'dahon');
       expect(find('21 velocidades'), ['merida']);
       expect(find('21v'), ['merida']);
-      expect(find('7 velocidades').toSet(), {'merida', 'dahon'},
+      expect(find('7 velocidades').take(2).toSet(), {'merida', 'dahon'},
           reason: '3x7 también se busca por su piñón');
       expect(find('10 velocidades'), ['tour'], reason: 'lo dice su trabajo');
       expect(find('aluminio'), ['merida']);
@@ -228,19 +278,16 @@ void main() {
         customersById: const {},
         jobs: const [],
         jobBikesByJobId: const {},
-        factsByBikeId: {
-          'classic': const {
-            'drivetrainSpeeds': '18',
-            'drivetrainConfig': '3x6'
-          },
-          'u': const {
+        factsByBikeId: joinBikeSearchFacts({
+          'classic': {'drivetrainSpeeds': '18', 'drivetrainConfig': '3x6'},
+          'u': {
             'rimBrakeFamily': 'u_brake',
             'drivetrainSpeeds': '1',
             'drivetrainConfig': 'singlespeed',
             'valveType': 'presta'
           },
-          'ruta': const {'rimBrakeFamily': 'road_caliper_short_reach'},
-        },
+          'ruta': {'rimBrakeFamily': 'road_caliper_short_reach'},
+        }, null),
       );
       List<String> ids(String query) => [
             for (final row in selectDirectoryRows(named, query: query))

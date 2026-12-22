@@ -3213,18 +3213,6 @@ modelo grande, sin detalle en los registros): **falta medir** si se repite. El
 disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 `.claude/worktrees` de sesiones en curso o ya terminadas.
 
-**R-160 · Lo que un trabajo ya prueba no llega a la ficha ni al buscador (2026-12-21).**
-`apply_job_installed_bike_facts_internal` sólo aprende de las líneas donde el
-mecánico marcó la rueda: 39 de 1.016 líneas con producto. El resto lo sabe el
-trabajo y no la ficha. Medido sobre lo entregado, con la ficha técnica del
-producto: 35 bicis sin velocidades tienen un piñón o cassette vendido, 27 sin
-disco anotado tienen un rotor, y 79 tienen una cámara con su válvula. La cadena
-no sirve sola: 92 de 107 son de 6 a 8 velocidades. El camino es leerlo como
-evidencia al buscar («7 piñones, PG-00512»), sin escribirlo en la ficha, donde
-sólo va lo confirmado. El **aro** no necesita regla: en 13 meses hubo 49 líneas
-de neumático o llanta con su medida, y de ellas 2 contradecían la ficha y 8 bicis
-no tenían aro. Quedaron corregidas y hoy calzan todas.
-
 **R-161 · El portal del cliente dibuja una MTB rígida para todo tipo sin dibujo
 propio (2026-12-21).** `customerBikeSilhouette` tiene cuatro trazos y manda a
 «rígida» las de niño, BMX, fixie, eléctricas, ruedas y sillas de ruedas. Hoy no
@@ -3233,6 +3221,16 @@ eléctrica. Los dibujos que falten los hace GPT.
 
 ### Cerrado
 
+- 2026-12-21 · **Lo que el taller le puso a una bici no servía para encontrarla (R-160).**
+  `apply_job_installed_bike_facts_internal` sólo aprende de las líneas donde el mecánico marcó
+  la rueda: 39 de 1.016. El resto lo sabía el trabajo y no la ficha: «rotor», «válvula francesa»
+  o «tubeless» daban cero. → `bike_job_parts_v1` lee los repuestos y servicios de cada trabajo
+  (1.820 nombres, 115 kB) y el buscador los usa cuando lo demás no calza, con menos peso y
+  diciendo en qué trabajo. Un repuesto no describe la bici: su color, su material y su tipo no
+  cuentan. Un piñón dice las velocidades; una cadena no, porque 92 de 107 son de 6 a 8. Medido
+  sobre las 589: «7 velocidades» pasa de 41 a 69, «válvula francesa» de 0 a 6 y «trek negra»,
+  «aro 20» y «ruta» quedan iguales. La ficha no se escribe: ahí sólo va lo confirmado. El aro no
+  necesitó regla: 2 contradicciones y 8 sin aro en 13 meses, corregidas.
 - 2026-12-21 · **Lo supuesto se guardaba como sabido: 528 de 590 bicis decían «MTB
   hardtail» (R-159).** El formulario abría con ese tipo puesto desde el 20 de abril y dejaba
   guardar con lo mínimo; 171 fichas más quedaron así en un mismo segundo del 14 de abril. El

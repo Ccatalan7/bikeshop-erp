@@ -33,7 +33,7 @@ class BikeDirectoryEntry {
     required this.visits,
     required this.lastVisitAt,
     this.jobs = const [],
-    this.facts = const {},
+    this.facts = BikeSearchFacts.none,
     this.typeDoubt,
   });
 
@@ -57,12 +57,16 @@ class BikeDirectoryEntry {
   /// Todos sus trabajos, el más nuevo primero.
   final List<MechanicJob> jobs;
 
-  /// Lo que dice su ficha técnica y lo que se vio en su foto.
-  final Map<String, dynamic> facts;
+  /// Lo que dice su ficha técnica, su foto y lo que el taller le puso.
+  final BikeSearchFacts facts;
 
   /// Lista para buscar. Se arma la primera vez que alguien escribe.
-  late final BikeSearchRow search =
-      BikeSearchRow(bike: bike, owner: owner, jobs: jobs, facts: facts);
+  late final BikeSearchRow search = BikeSearchRow(
+      bike: bike,
+      owner: owner,
+      jobs: jobs,
+      facts: facts.sheet,
+      parts: facts.parts);
 
   bool get inWorkshop => workshopJob != null;
 
@@ -173,7 +177,7 @@ List<BikeDirectoryEntry> buildBikeDirectoryEntries({
   required List<MechanicJob> jobs,
   required Map<String, List<MechanicJobBike>> jobBikesByJobId,
   Map<String, BikeTypeDoubt> typeDoubts = const {},
-  Map<String, Map<String, dynamic>> factsByBikeId = const {},
+  Map<String, BikeSearchFacts> factsByBikeId = const {},
 }) {
   final bikesById = {
     for (final bike in bikes)
@@ -207,7 +211,7 @@ List<BikeDirectoryEntry> buildBikeDirectoryEntries({
         customersById[bike.customerId],
         jobsByBikeId[bike.id] ?? const [],
         typeDoubts[bike.id],
-        factsByBikeId[bike.id] ?? const {},
+        factsByBikeId[bike.id] ?? BikeSearchFacts.none,
       ),
   ];
 }
@@ -217,7 +221,7 @@ BikeDirectoryEntry _entryFor(
   Customer? owner,
   List<MechanicJob> jobs,
   BikeTypeDoubt? typeDoubt,
-  Map<String, dynamic> facts,
+  BikeSearchFacts facts,
 ) {
   MechanicJob? latest;
   MechanicJob? inWorkshop;

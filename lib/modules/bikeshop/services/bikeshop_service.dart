@@ -195,11 +195,10 @@ class BikeshopService extends ChangeNotifier {
       AuthorityScopedLoad<List<MechanicJob>>(_cacheScope);
   late final AuthorityScopedLoad<List<Bike>> _bikesLoad =
       AuthorityScopedLoad<List<Bike>>(_cacheScope);
-  Map<String, Map<String, dynamic>>? _cachedBikeFacts;
+  Map<String, BikeSearchFacts>? _cachedBikeFacts;
   DateTime? _bikeFactsCacheTime;
-  late final AuthorityScopedLoad<Map<String, Map<String, dynamic>>>
-      _bikeFactsLoad =
-      AuthorityScopedLoad<Map<String, Map<String, dynamic>>>(_cacheScope);
+  late final AuthorityScopedLoad<Map<String, BikeSearchFacts>> _bikeFactsLoad =
+      AuthorityScopedLoad<Map<String, BikeSearchFacts>>(_cacheScope);
   late final AuthorityScopedLoad<Map<String, List<MechanicJobBike>>>
       _jobBikesLoad =
       AuthorityScopedLoad<Map<String, List<MechanicJobBike>>>(_cacheScope);
@@ -209,7 +208,7 @@ class BikeshopService extends ChangeNotifier {
   List<Bike> get cachedBikes => _cachedBikes ?? [];
   Map<String, List<MechanicJobBike>> get cachedAllJobBikes => _cloneJobBikesMap(
       _cachedAllJobBikes ?? const <String, List<MechanicJobBike>>{});
-  Map<String, Map<String, dynamic>> get cachedBikeSearchFacts =>
+  Map<String, BikeSearchFacts> get cachedBikeSearchFacts =>
       _cachedBikeFacts ?? const {};
   bool get hasJobsCache => _cachedJobs != null;
   bool get hasBikesCache => _cachedBikes != null;
@@ -698,10 +697,11 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  /// Lo que dice la ficha de cada bici, sólo para encontrarla: frenos,
-  /// velocidades, suspensión y lo que se vio en su foto. Una lectura para
-  /// todas (323 fichas, 36 kB el 2026-12-21).
-  Future<Map<String, Map<String, dynamic>>> getBikeSearchFacts({
+  /// Lo que se sabe de cada bici, sólo para encontrarla: lo que dice su ficha
+  /// (frenos, velocidades, suspensión, lo que se vio en su foto) y lo que el
+  /// taller le puso en cada trabajo. Dos lecturas para todas (36 y 115 kB el
+  /// 2026-12-21).
+  Future<Map<String, BikeSearchFacts>> getBikeSearchFacts({
     bool forceRefresh = false,
   }) async {
     if (!await _ensureAuthorityScope()) {
@@ -714,28 +714,45 @@ class BikeshopService extends ChangeNotifier {
     }
     return _bikeFactsLoad.run(
       load: (lease) async {
-        const page = 1000;
-        final facts = <String, Map<String, dynamic>>{};
-        for (var from = 0;; from += page) {
-          final rows = await Supabase.instance.client
-              .from('bike_profiles')
-              .select('bike_id, values:technical_profile->values, '
-                  'photo:technical_profile->photoObservations')
-              .eq('tenant_id', lease.scope.tenantId)
-              .order('bike_id')
-              .range(from, from + page - 1);
-          for (final row in rows) {
-            final found = bikeSearchFacts(row['values'], row['photo']);
-            if (found.isNotEmpty) facts['${row['bike_id']}'] = found;
-          }
-          if (rows.length < page) return facts;
-        }
+        final parts = _readBikeJobParts();
+        final sheets = await _readBikeSheets(lease.scope.tenantId);
+        return joinBikeSearchFacts(sheets, await parts);
       },
       publish: (facts, _) {
         _cachedBikeFacts = facts;
         _bikeFactsCacheTime = DateTime.now();
       },
     );
+  }
+
+  Future<Map<String, Map<String, dynamic>>> _readBikeSheets(
+      String tenantId) async {
+    const page = 1000;
+    final sheets = <String, Map<String, dynamic>>{};
+    for (var from = 0;; from += page) {
+      final rows = await Supabase.instance.client
+          .from('bike_profiles')
+          .select('bike_id, values:technical_profile->values, '
+              'photo:technical_profile->photoObservations')
+          .eq('tenant_id', tenantId)
+          .order('bike_id')
+          .range(from, from + page - 1);
+      for (final row in rows) {
+        final found = bikeSearchFacts(row['values'], row['photo']);
+        if (found.isNotEmpty) sheets['${row['bike_id']}'] = found;
+      }
+      if (rows.length < page) return sheets;
+    }
+  }
+
+  /// Sin esto se busca igual, menos por lo que el taller le puso.
+  Future<Object?> _readBikeJobParts() async {
+    try {
+      return await Supabase.instance.client.rpc('bike_job_parts_v1');
+    } catch (error) {
+      debugPrint('Bike job parts load failed: $error');
+      return null;
+    }
   }
 
   /// Las fichas cuyo tipo no calza con su nombre o su aro, menos las que una

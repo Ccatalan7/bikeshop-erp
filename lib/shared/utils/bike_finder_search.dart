@@ -32,6 +32,11 @@ class BikeFinderDocument {
               prepared,
         ];
 
+  /// [base] con más campos, sin volver a prepararla.
+  BikeFinderDocument.extend(
+      BikeFinderDocument base, Iterable<BikeFinderSearchField> fields)
+      : _fields = [...base._fields, ...BikeFinderDocument(fields)._fields];
+
   final List<_NormalizedBikeFinderField> _fields;
 
   /// Cada palabra tiene que calzar en algún campo. Devuelve nulo si una no

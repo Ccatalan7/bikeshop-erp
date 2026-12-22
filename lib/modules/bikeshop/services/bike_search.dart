@@ -203,6 +203,9 @@ class BikeSearch {
           case final field?) {
         score += 40;
         if (field.evidence case final text?) evidence.add(text);
+      } else if (row._cogsOf(count) case final part?) {
+        score += 30;
+        evidence.add(part);
       } else {
         return null;
       }
@@ -213,13 +216,17 @@ class BikeSearch {
       evidence.add('Talla ${row.bike.frameSize!.trim()}');
     }
     for (final brake in _brakes) {
-      final said = row._text.match(brake, typos: false);
+      final said = row._text.match(brake, typos: false) ??
+          row._worked.match(brake, typos: false);
       if (said == null) return null;
       score += said.score;
       evidence.addAll(said.evidence);
     }
     if (_words.isNotEmpty) {
-      final said = row._text.match(_words, typos: _typos);
+      // Un error de tipeo se perdona en la bici o el dueño, no en el nombre de
+      // un repuesto.
+      final said = row._text.match(_words, typos: _typos) ??
+          row._worked.match(_words, typos: false);
       if (said == null) return null;
       score += said.score;
       evidence.addAll(said.evidence);
@@ -294,6 +301,37 @@ class BikeSearchHit {
   final bool color;
 }
 
+/// Lo que se sabe de una bici además de su fila, sólo para encontrarla: su
+/// ficha técnica y lo que el taller le puso en cada trabajo, por su id.
+class BikeSearchFacts {
+  const BikeSearchFacts({this.sheet = const {}, this.parts = const {}});
+
+  static const none = BikeSearchFacts();
+
+  final Map<String, dynamic> sheet;
+  final Map<String, List<String>> parts;
+}
+
+/// Une las fichas con `bike_job_parts_v1`: {bici: {trabajo: [nombres]}}.
+Map<String, BikeSearchFacts> joinBikeSearchFacts(
+    Map<String, Map<String, dynamic>> sheets, Object? jobParts) {
+  final parts = <String, Map<String, List<String>>>{
+    if (jobParts is Map)
+      for (final bike in jobParts.entries)
+        if (bike.value case final Map jobs)
+          '${bike.key}': {
+            for (final job in jobs.entries)
+              if (job.value case final List names)
+                '${job.key}': [for (final name in names) '$name'],
+          },
+  };
+  return {
+    for (final id in {...sheets.keys, ...parts.keys})
+      id: BikeSearchFacts(
+          sheet: sheets[id] ?? const {}, parts: parts[id] ?? const {}),
+  };
+}
+
 /// Lo que sirve para buscar una bici desde su ficha técnica. Lo que se vio en
 /// la foto completa, sin tapar lo que el taller anotó.
 Map<String, dynamic> bikeSearchFacts(Object? values, Object? photo) {
@@ -321,6 +359,7 @@ class BikeSearchRow {
     this.owner,
     this.jobs = const [],
     this.facts = const {},
+    this.parts = const {},
   });
 
   final Bike bike;
@@ -331,6 +370,9 @@ class BikeSearchRow {
 
   /// `technical_profile.values` de su ficha, con lo que se vio en su foto.
   final Map<String, dynamic> facts;
+
+  /// Los repuestos y servicios de cada trabajo, por su id.
+  final Map<String, List<String>> parts;
 
   /// El aro anotado o, si falta, el que dice el nombre: «Honor 29».
   late final Set<String> wheels = () {
@@ -399,6 +441,52 @@ class BikeSearchRow {
   late final BikeFinderDocument _said = BikeFinderDocument(_written);
   late final BikeFinderDocument _text =
       BikeFinderDocument([..._written, ..._factFields()]);
+
+  /// Con lo que el taller ya le puso. Sólo se mira cuando lo demás no calza:
+  /// un «Asiento Paseo» o un «Pedal Negro» no describen la bici.
+  late final BikeFinderDocument _worked =
+      BikeFinderDocument.extend(_text, _partFields());
+
+  late final List<({String text, String evidence})> _installed = [
+    for (final job in jobs)
+      if (job.status != JobStatus.cancelado &&
+          job.customStatus?.code.trim().toUpperCase() != 'CANCELADO')
+        for (final part in parts[job.id] ?? const <String>[])
+          (
+            text: _joinBrakes(foldSearchText(part)),
+            evidence: [job.jobNumber?.trim(), part]
+                .where((text) => text != null && text.isNotEmpty)
+                .join(' · ')
+          ),
+  ];
+
+  Iterable<BikeFinderSearchField> _partFields() sync* {
+    for (final part in _installed) {
+      yield BikeFinderSearchField(part.text.replaceAll(_partLooks, ' '),
+          weight: 24, wordsOnly: true, evidence: part.evidence);
+    }
+  }
+
+  /// «PIÑON FW-71 FOR 7 SPEED» dice las velocidades de la bici; una cadena de
+  /// 6 a 8, no.
+  String? _cogsOf(String count) {
+    final said = RegExp('(?<![\\d.])$count[\\s-]*'
+        r'(?:v|vel|veloc|velocidad(?:es)?|speeds?|s)\b');
+    for (final part in _installed) {
+      if (_cogs.hasMatch(part.text) && said.hasMatch(part.text)) {
+        return part.evidence;
+      }
+    }
+    return null;
+  }
+
+  static final _cogs = RegExp(r'\b(?:pinon|cassette|rueda libre)\b');
+
+  /// Lo que en un repuesto habla del repuesto: su color y su material.
+  static final _partLooks = RegExp(
+      r'\b(?:negr|blanc|roj|amarill|morad|dorad|platead|rosad|celest|gris|'
+      r'azul|verd|naranj|plom|black|white|red|blue|silver|grey|gray|green|'
+      r'alumini|acero|carbon|titani|alloy|steel)[a-z]*\b');
 
   BikeFinderSearchField? _saying(RegExp phrase) {
     for (final field in _written) {

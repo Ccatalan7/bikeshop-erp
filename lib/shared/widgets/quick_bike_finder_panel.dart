@@ -72,7 +72,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
   Map<String, Customer> _customersById = const {};
   Map<String, _BikeFinderMetrics> _metricsByBikeId = const {};
   Map<String, List<MechanicJob>> _jobsByBikeId = const {};
-  Map<String, Map<String, dynamic>> _facts = const {};
+  Map<String, BikeSearchFacts> _facts = const {};
 
   /// Las bicis preparadas para buscarlas, mientras no cambien los datos.
   final Map<String, BikeSearchRow> _searchRows = {};
@@ -208,7 +208,8 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
           bike: bike,
           owner: owner,
           jobs: _jobsByBikeId[bike.id] ?? const [],
-          facts: _facts[bike.id] ?? const {},
+          facts: _facts[bike.id]?.sheet ?? const {},
+          parts: _facts[bike.id]?.parts ?? const {},
         ),
       );
 

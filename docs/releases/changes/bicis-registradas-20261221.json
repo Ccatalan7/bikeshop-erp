@@ -15,7 +15,7 @@
   "summary": "La lista y la ficha muestran la foto de la bici o una referencia de su modelo y color. En Marcas y modelos puedes cambiar esa imagen para todas las bicis iguales.",
   "items": [
     "Filtra por tipo y etapa, con Fixie e Infantil. El tipo ya no viene puesto: lo sugieren el nombre o el aro y se acepta en un toque.",
-    "Busca como se dice en el taller: «aro 20», «plegable», «hardtail negra 29», «disco hidráulico», el dueño o un PG antiguo. Se ve por qué apareció cada una.",
+    "Busca como se dice en el taller: «aro 20», «plegable», «hardtail negra 29», el dueño, un PG antiguo o un repuesto que se le puso. Dice por qué apareció.",
     "El dibujo mira también el aro: las de niño, una rueda suelta, una silla de ruedas y un scooter tienen el suyo."
   ],
   "evidence": [
@@ -37,7 +37,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bike_directory_entries.dart",
-      "sha256": "2d423402413a430c43a2c359f6a6120a36aa518dd993d265e16dc77cce126fdf"
+      "sha256": "0f31f84f35477860b9c4726c035ddef0c29d9dccdb407e243bc444b4a1bca4b2"
     },
     {
       "path": "lib/modules/bikeshop/services/bike_model_images.dart",
@@ -45,7 +45,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bike_search.dart",
-      "sha256": "82dd0c891b390362e63abcf3b39b57d6e25d290e67e0848dd6f04c2332dff167"
+      "sha256": "adced8b78ae60452985ee89be31c07f7b8471deb0991c7ecddba37d924381c9d"
     },
     {
       "path": "lib/modules/bikeshop/services/bike_type_review.dart",
@@ -53,7 +53,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
-      "sha256": "a743bbb53d89be872d3e6a6828442aa2ddb00702e7b99a9db0cabcace2383e4d"
+      "sha256": "6aac5fd0162d41e784c371adb1a8a22402a7c35008aa77633684608f6ecfaf63"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_model_image_editor.dart",
@@ -81,11 +81,11 @@
     },
     {
       "path": "lib/modules/crm/pages/customer_bike_directory_page.dart",
-      "sha256": "f81afc748b7cb54562ecf0f4fe227e50e9755882691235ecc0c98b03f0b3b8e2"
+      "sha256": "d870820635060b1276c167b0fae0526f27505be12d20516ac096da1e0625e401"
     },
     {
       "path": "lib/shared/utils/bike_finder_search.dart",
-      "sha256": "c66734da3275d1e7ff64e9f6896f8f64442d26910f7f963f5e0c21576ebcadb7"
+      "sha256": "966966522d6ae09f4857aabf43538ffb1a855b5ac6ce1c206ad912bd2a88f2a6"
     },
     {
       "path": "lib/shared/widgets/main_layout.dart",
@@ -93,7 +93,7 @@
     },
     {
       "path": "lib/shared/widgets/quick_bike_finder_panel.dart",
-      "sha256": "1987e44ddadf05c723f166d1faf24bff0f66db33248b1945526e64ec953ddf15"
+      "sha256": "0d9a25e31dc75f6aaf245490aa88721daf0fe3c5a15f5fca5708abf5e22cc9cb"
     }
   ]
 }
