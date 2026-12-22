@@ -3259,6 +3259,15 @@ débito, con su reverso si el mes cambia; los meses pasados, uno por mes. Antes 
 hacerlo, el resultado del mes tiene que dejar de restar aparte ese mismo IVA, o lo
 descontaría dos veces. Se ensaya con el examen de `month-review-contract.md`.
 
+En la misma vuelta, **el PPM del F29 está al 1 %** (`generate_f29_from_accounting_internal`),
+ocho veces lo que paga una Pro Pyme. La
+[Circular 53 de 2025 del SII](https://www.sii.cl/normativa_legislacion/circulares/2025/circu53.pdf)
+fija 0,125 % para 2025, 2026 y 2027 con ingresos de hasta 50.000 UF, y 0,25 % desde
+2028. La tasa va por año en la función y en `ppm_tasa_porcentaje`, y «Disponible» la
+suma: con las ventas de hoy son menos de $15.000 al mes. El régimen se confirma con el
+código 115 del próximo F29; en la cartola y en los gastos no hay ningún pago del
+formulario que lo diga.
+
 **R-162 · El portal del cliente dibuja una MTB rígida para todo tipo sin dibujo
 propio (2026-12-21).** `customerBikeSilhouette` tiene cuatro trazos y manda a
 «rígida» las de niño, BMX, fixie, eléctricas, ruedas y sillas de ruedas. Hoy no
