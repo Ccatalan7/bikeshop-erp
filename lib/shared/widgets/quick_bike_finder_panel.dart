@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../modules/bikeshop/models/bikeshop_models.dart';
+import '../../modules/bikeshop/services/bike_type_review.dart';
 import '../../modules/bikeshop/services/bike_directory_entries.dart'
     show wheelSizeLabel;
 import '../../modules/bikeshop/services/bike_search.dart';
@@ -1183,7 +1184,7 @@ class _BikeFinderResult {
     final found = hit;
     if (found == null) return '';
     return [
-      if (found.type) bike.bikeType?.displayName,
+      if (found.type) bikeTypeLabel(bike),
       if (found.color) bike.color?.trim(),
       if (found.wheel) wheelSizeLabel(bike.wheelSize),
       ...found.evidence,

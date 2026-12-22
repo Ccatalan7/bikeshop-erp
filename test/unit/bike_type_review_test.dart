@@ -157,6 +157,24 @@ void main() {
     });
   });
 
+  test('se lee lo que es: «Rueda», no «Otra»', () {
+    expect(bikeTypeLabel(bike('RUEDA', BikeType.other)), 'Rueda');
+    expect(bikeTypeLabel(bike('Silla de ruedas', BikeType.other)),
+        'Silla de ruedas');
+    expect(bikeTypeLabel(bike('Tándem', BikeType.other)), 'Otra');
+    // Mientras se contradice se ve el tipo guardado, que es el que se corrige.
+    expect(bikeTypeLabel(bike('RUEDA', hardtail)), hardtail.displayName);
+    expect(bikeTypeLabel(bike('Uno', null)), isNull);
+  });
+
+  test('un relleno no es una marca ni un modelo', () {
+    expect(bike('RUEDA', null, brand: '----------').displayName, 'RUEDA');
+    expect(bike('xxxxxx', null, brand: 'Oxford').displayName, 'Oxford');
+    expect(bike('.........', null, brand: '-').displayName,
+        'Bicicleta sin nombre');
+    expect(bike('XC 100', null, brand: 'B-Twin').displayName, 'B-Twin XC 100');
+  });
+
   test('la silueta mira el tipo y el aro', () {
     String of(BikeType? type, [String? wheel]) =>
         bikeSilhouetteFamily(type, wheelSize: wheel);
@@ -170,6 +188,9 @@ void main() {
     expect(of(BikeType.child), 'child');
     expect(of(BikeType.bmx, '20"'), 'bmx');
     expect(of(BikeType.folding, '20"'), 'folding');
+    expect(of(BikeType.paseo, '20"'), 'youth');
+    expect(of(BikeType.paseo, '24"'), 'city');
+    expect(of(BikeType.paseo), 'city');
     expect(of(null), 'neutral');
     expect(
         bikeSilhouetteFamily(BikeType.other,

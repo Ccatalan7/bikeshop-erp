@@ -112,12 +112,8 @@ class BikePortrait extends StatelessWidget {
             : edit.text(BikeIdentityField.wheelSize),
         object: object,
         colorText: match.color,
-        semanticLabel: 'Silueta · ${switch (object) {
-          BikeObject.wheel => 'Rueda',
-          BikeObject.wheelchair => 'Silla de ruedas',
-          BikeObject.scooter => 'Scooter',
-          null => type?.displayName ?? 'Bicicleta',
-        }}');
+        semanticLabel:
+            'Silueta · ${object?.label ?? type?.displayName ?? 'Bicicleta'}');
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: ColoredBox(

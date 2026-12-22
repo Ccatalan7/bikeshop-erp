@@ -16,9 +16,22 @@ class BikeTypeHint {
 }
 
 /// Lo que no es una bici pero se recibe como una: una rueda para enrayar.
-enum BikeObject { wheel, wheelchair, scooter }
+enum BikeObject {
+  wheel('Rueda'),
+  wheelchair('Silla de ruedas'),
+  scooter('Scooter');
+
+  const BikeObject(this.label);
+
+  final String label;
+}
 
 BikeObject? bikeObjectOf(Bike bike) => _objectIn(_nameOf(bike));
+
+/// Cómo se lee el tipo: «Rueda», no «Otra», cuando el nombre lo dice.
+String? bikeTypeLabel(Bike bike) => bike.bikeType == BikeType.other
+    ? bikeObjectOf(bike)?.label ?? BikeType.other.displayName
+    : bike.bikeType?.displayName;
 
 /// El tipo que se deduce de lo escrito, o nulo si no lo dice. Un aro 26 o 29
 /// no distingue una MTB de una de paseo: ahí elige la persona.

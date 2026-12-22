@@ -254,11 +254,25 @@ class Bike {
     );
   }
 
+  /// La marca y el modelo como se leen. Lo que se escribió para salir del paso
+  /// («----------», «xxxxxx») no es un nombre.
+  String get brandText => _nameText(brand);
+  String get modelText => _nameText(model);
+
+  static final _filler = RegExp(r'^(?:[^\p{L}\p{N}]+|x{4,})$',
+      unicode: true, caseSensitive: false);
+
+  static String _nameText(String? raw) {
+    final text = raw?.trim() ?? '';
+    return _filler.hasMatch(text) ? '' : text;
+  }
+
   String get displayName {
-    final parts = <String>[];
-    if (brand != null && brand!.isNotEmpty) parts.add(brand!);
-    if (model != null && model!.isNotEmpty) parts.add(model!);
-    if (year != null) parts.add(year.toString());
+    final parts = <String>[
+      if (brandText.isNotEmpty) brandText,
+      if (modelText.isNotEmpty) modelText,
+      if (year != null) '$year',
+    ];
     if (parts.isEmpty) return 'Bicicleta sin nombre';
     return parts.join(' ');
   }

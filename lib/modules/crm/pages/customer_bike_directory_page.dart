@@ -235,6 +235,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
             if (item.id == id) saved else item
         ];
         _typeDoubts = Map.of(_typeDoubts)..remove(id);
+        if (_typeDoubts.isEmpty) _reviewOnly = false;
         _rebuildRows();
       });
     } finally {
@@ -255,6 +256,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       setState(() {
         _bikes = loaded.bikes;
         _typeDoubts = loaded.doubts;
+        if (!loaded.reviewFailed && _typeDoubts.isEmpty) _reviewOnly = false;
         _error =
             loaded.reviewFailed ? 'Sin conexión a los tipos por revisar' : null;
         _rebuildRows();
@@ -906,8 +908,7 @@ class _BikeSubtitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = bike.color?.trim() ?? '';
     final parts = <(String, bool)>[
-      if (bike.bikeType case final type?)
-        (type.displayName, hit?.type ?? false),
+      if (bikeTypeLabel(bike) case final type?) (type, hit?.type ?? false),
       if (color.isNotEmpty) (_capitalize(color), hit?.color ?? false),
       if (wheelSizeLabel(bike.wheelSize) case final wheel?)
         (wheel, hit?.wheel ?? false),
@@ -959,8 +960,8 @@ String _capitalize(String value) =>
     value.isEmpty ? value : value[0].toUpperCase() + value.substring(1);
 
 Widget _bikeName(BuildContext context, Bike bike, {double size = 17}) {
-  final brand = bike.brand?.trim() ?? '';
-  final model = bike.model?.trim() ?? '';
+  final brand = bike.brandText;
+  final model = bike.modelText;
   return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

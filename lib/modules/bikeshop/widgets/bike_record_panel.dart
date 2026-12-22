@@ -2091,7 +2091,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             color == null ? null : color[0].toUpperCase() + color.substring(1),
       ),
       (label: 'Aro', value: clean(bike.wheelSize)),
-      (label: 'Tipo', value: bike.bikeType?.displayName),
+      (label: 'Tipo', value: bikeTypeLabel(bike)),
       (label: 'Año', value: bike.year?.toString()),
       (label: 'N° de serie', value: clean(bike.serialNumber)),
       for (final entry in photoObservations(widget.snapshot.profile).entries)

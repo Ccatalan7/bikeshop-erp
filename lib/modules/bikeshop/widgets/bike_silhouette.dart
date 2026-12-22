@@ -22,8 +22,9 @@ String bikeSilhouetteFamily(BikeType? type,
     BikeType.bmx => 'bmx',
     BikeType.folding => 'folding',
     BikeType.electric => 'electric',
-    BikeType.cruiser => 'cruiser',
-    BikeType.paseo => 'city',
+    // Una de paseo aro 24 se dibuja casi igual a la adulta; una aro 20, no.
+    BikeType.cruiser when small == null || small > 20 => 'cruiser',
+    BikeType.paseo when small == null || small > 20 => 'city',
     BikeType.fixie => 'fixie',
     _ => null,
   };
