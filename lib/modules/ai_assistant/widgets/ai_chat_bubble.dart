@@ -223,10 +223,12 @@ class _AIChatPanelState extends State<AIChatPanel> {
     _dismissedCitation = null;
     if (_controller.openCitation == null) {
       final value = _controller.value;
-      final at = value.selection.isValid
-          ? value.selection
-          : TextSelection.collapsed(offset: value.text.length);
-      final before = value.text.substring(0, at.start);
+      // Con texto seleccionado, el «#» va después: tocar un botón no borra lo
+      // escrito.
+      final end =
+          value.selection.isValid ? value.selection.end : value.text.length;
+      _controller.selection = TextSelection.collapsed(offset: end);
+      final before = value.text.substring(0, end);
       final mark =
           before.isEmpty || before.endsWith(' ') || before.endsWith('\n')
               ? '#'
@@ -257,10 +259,20 @@ class _AIChatPanelState extends State<AIChatPanel> {
     unawaited(_sendMessage());
   }
 
+  /// Abre lo citado encima de lo que se está viendo. Si ya es lo que está en
+  /// pantalla —lo que más se cita es lo que está abierto— no se abre otra vez:
+  /// dos fichas del mismo registro, una sobre otra, se pisan al guardar. En el
+  /// teléfono, donde el asistente la tapa, se destapa.
   void _openReference(AIAssistantReference reference) {
-    unawaited(
-      context.read<WorkspaceManager>().pushActiveWorkspace(reference.route),
-    );
+    final workspaces = context.read<WorkspaceManager>();
+    final shown = workspaces.activeWorkspace?.currentRoute;
+    if (shown != null &&
+        (AIAssistantReference.fromRoute(shown)?.sameRecord(reference) ??
+            false)) {
+      workspaces.uncoverWorkspace?.call();
+      return;
+    }
+    unawaited(workspaces.pushActiveWorkspace(reference.route));
   }
 
   /// Lo citado es de una cuenta y un taller: si dejan de ser los mismos, se va.
@@ -1537,7 +1549,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
                           : (_voiceInputBlockedReason ??
                               'Hablar con el asistente'),
                       voiceBlocked: _voiceInputBlockedReason != null,
-                      onSend: _submitComposer,
+                      onSend: () => unawaited(_sendMessage()),
+                      onSubmit: _submitComposer,
                       onToggleVoice: () => unawaited(_toggleVoiceInput()),
                       onAttach: () => unawaited(_onAttachPressed()),
                       onPickGallery: () => unawaited(_pickFromGallery()),

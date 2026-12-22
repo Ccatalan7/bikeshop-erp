@@ -65,6 +65,19 @@ insert into public.customers(id, tenant_id, name, phone) values
 ('c1700000-0000-4000-8000-000000000023', 'c1700000-0000-4000-8000-000000000001',
  'Teléfono Parecido', '+56998760155');
 
+insert into public.expenses(id, tenant_id, expense_number, supplier_name, issue_date,
+  subtotal, tax_amount, total_amount) values
+('c1700000-0000-4000-8000-000000000071', 'c1700000-0000-4000-8000-000000000001',
+ 'GTO-0987602', 'Arriendo Inventado',
+ -- Hoy, como lo guarda un formulario: sólo el día, a medianoche UTC.
+ (now() at time zone 'America/Santiago')::date::timestamp at time zone 'UTC', 1000, 0, 1000);
+-- Sin sus líneas un pedido web no se factura; aquí sólo importa su número.
+set local session_replication_role = replica;
+insert into public.online_orders(id, tenant_id, order_number, customer_name, customer_email,
+  subtotal, tax_amount, total, is_test) values
+('c1700000-0000-4000-8000-000000000081', 'c1700000-0000-4000-8000-000000000001',
+ 'WEB-26-987603', 'Pedido Inventado', 'pedido@example.invalid', 1000, 190, 1190, true);
+set local session_replication_role = origin;
 create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
@@ -131,6 +144,17 @@ select throws_ok(format($$select public.assistant_turn_references_v1(%L, (
     from generate_series(1, 9)))$$, (select payload ->> 'runId' from first_run)),
   '22023', null, 'nine references in one message are refused');
 
+-- Preguntar por los gastos dice el mismo día que citar uno.
+select is(public.assistant_list_recent_expenses_v1('GTO-0987602', 1, 'any', 'any', 'any', 5)
+    #>> '{items,0,issueDate}', (now() at time zone 'America/Santiago')::date::text,
+  'an expense dated today is one of the expenses of today');
+
+-- Un pedido web de prueba no aparece por su puro número, sí por su código.
+select is(jsonb_array_length(public.assistant_reference_search_v1('987603') -> 'items'), 0,
+  'the bare number does not bring a test order');
+select is(public.assistant_reference_search_v1('web-26-987603') #>> '{items,0,id}',
+  'c1700000-0000-4000-8000-000000000081', 'its whole code does');
+
 -- El turno siguiente recuerda lo citado, y una cita ajena vuelve sin datos.
 reset role;
 update public.assistant_runs set status = 'succeeded', completed_at = now()
@@ -164,6 +188,26 @@ select throws_ok(format($$select public.assistant_turn_references_v1(%L)$$,
   (select payload ->> 'runId' from second_run)), '42501', null,
   'the run of another person is out of reach');
 reset role;
+
+-- Las fechas llegan como las diría el taller, nunca en UTC.
+select is(public.assistant_reference_facts_internal_v1('c1700000-0000-4000-8000-000000000001',
+    '["ai.read.accounting"]', 'expense', 'c1700000-0000-4000-8000-000000000071') ->> 'date',
+  (now() at time zone 'America/Santiago')::date::text,
+  'a document that only keeps the day tells that day, not the day before');
+select is(public.assistant_moment_internal_v1('c1700000-0000-4000-8000-000000000001', moment),
+    told, moment || ' is ' || coalesce(told, 'nothing'))
+  from (values ('2026-12-22 17:40:23+00'::timestamptz, '2026-12-22 14:40'),
+               ('2026-12-23 02:30+00'::timestamptz, '2026-12-22 23:30'),
+               ('2026-12-05 03:00+00'::timestamptz, '2026-12-05'),
+               ('2026-07-05 04:00+00'::timestamptz, '2026-07-05'),
+               (null::timestamptz, null)) t(moment, told);
+select ok(not exists (
+  select 1 from unnest(array[
+    'public.assistant_moment_internal_v1(uuid,timestamptz)',
+    'public.assistant_documents_numbered_internal_v1(uuid,jsonb,text,text)']) fn
+  cross join unnest(array['anon', 'authenticated', 'service_role']) role_name
+  where has_function_privilege(role_name, fn, 'EXECUTE')),
+  'nobody reaches the two new pieces');
 
 select * from finish();
 rollback;

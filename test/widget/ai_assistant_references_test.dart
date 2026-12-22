@@ -2,6 +2,7 @@
 // «#», la pieza dentro del texto y lo que se manda.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -210,6 +211,7 @@ Future<_Panel> _pump(
 
 final _input = find.byKey(const ValueKey<String>('ai-assistant-message-input'));
 final _list = find.byKey(const ValueKey<String>('ai-reference-list'));
+final _send = find.byKey(const ValueKey<String>('ai-assistant-send-message'));
 
 AIAssistantReferenceTextController _text(WidgetTester tester) =>
     tester.widget<TextField>(_input).controller!
@@ -310,6 +312,98 @@ void main() {
     expect(_text(tester).text, 'revisa ');
   });
 
+  testWidgets('la flecha manda aunque la lista esté abierta', (tester) async {
+    final panel = await _pump(tester);
+    await _type(tester, 'mira #764');
+    expect(_list, findsOneWidget);
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    expect(panel.engine.turns.single.text, 'mira #764');
+    expect(panel.engine.turns.single.references, isEmpty);
+    expect(_list, findsNothing);
+  });
+
+  testWidgets('el «enviar» del teclado del teléfono elige, y después manda',
+      (tester) async {
+    final panel = await _pump(tester);
+    await tester.showKeyboard(_input);
+    await _type(tester, 'mira #764');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    await tester.pump();
+    expect(panel.engine.turns, isEmpty);
+    expect(_text(tester).references.single.id, _id(1));
+    expect(tester.widget<TextField>(_input).focusNode!.hasFocus, isTrue,
+        reason: 'el teclado no se cierra al elegir');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(panel.engine.turns.single.text, 'mira Trabajo PG-00764');
+  });
+
+  testWidgets('la lista no se asoma vacía con cada letra de la frase',
+      (tester) async {
+    Completer<List<AIAssistantReferenceOption>>? pending;
+    await _pump(tester, search: (query, open) {
+      if (!query.contains(' ')) return Future.value(_all);
+      return (pending = Completer<List<AIAssistantReferenceOption>>()).future;
+    });
+    await _type(tester, '#764');
+    expect(_list, findsOneWidget);
+    await _type(tester, '#764 está');
+    pending!.complete(const []);
+    await tester.pump();
+    expect(_list, findsNothing);
+    await _type(tester, '#764 está l');
+    expect(_list, findsNothing, reason: 'todavía no contesta y no hay qué ver');
+    pending!.complete(const []);
+    await tester.pump();
+    expect(_list, findsNothing);
+  });
+
+  testWidgets('el botón no borra lo seleccionado', (tester) async {
+    await _pump(tester);
+    await _type(tester, 'revisa esto hoy');
+    _text(tester).selection =
+        const TextSelection(baseOffset: 7, extentOffset: 11);
+    await tester.tap(find.byKey(const ValueKey<String>('ai-assistant-cite')));
+    await tester.pump();
+    await tester.pump();
+    expect(_text(tester).text, 'revisa esto # hoy');
+    expect(_list, findsOneWidget);
+  });
+
+  testWidgets(
+      'lo abierto parte por lo que se está mirando y no se abre dos '
+      'veces', (tester) async {
+    List<AIAssistantReference>? offered;
+    final panel = await _pump(tester, search: (query, open) async {
+      offered = open;
+      return _all;
+    });
+    var uncovered = 0;
+    panel.workspaces.uncoverWorkspace = () {
+      uncovered++;
+      return null;
+    };
+    panel.workspaces.activeWorkspace!.currentRoute =
+        '/taller/pegas/${_id(1)}?tab=diagnostico';
+    await _type(tester, 'mira #');
+    expect(offered!.single.id, _id(1));
+    await _key(tester, LogicalKeyboardKey.enter);
+    await _key(tester, LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    final chip = find.byType(AIAssistantReferenceChip);
+    await tester.tap(chip);
+    expect(panel.workspaces.pushed, isEmpty,
+        reason: 'esa ficha ya está en pantalla');
+    expect(uncovered, 1, reason: 'en el teléfono el asistente la tapaba');
+
+    panel.workspaces.activeWorkspace!.currentRoute = '/dashboard';
+    await tester.tap(chip);
+    expect(panel.workspaces.pushed, ['/taller/pegas/${_id(1)}']);
+  });
+
   testWidgets(
       'una respuesta vieja no reemplaza a la de lo escrito, y Enter '
       'espera la que falta', (tester) async {
@@ -407,6 +501,31 @@ void main() {
       expect(controller.references, isEmpty);
     });
 
+    test('reemplaza la palabra que ya decía qué es, con o sin tilde', () {
+      String cite(String written) => (AIAssistantReferenceTextController()
+            ..value = TextEditingValue(
+                text: written,
+                selection: TextSelection.collapsed(offset: written.length))
+            ..cite(_all.last.reference))
+          .compose()
+          .text;
+      expect(cite('ve la cotizacion #'), 've la Cotización COT-26-00009');
+      expect(cite('ve la factura #'), 've la factura Cotización COT-26-00009');
+      expect(cite('precotización #'), 'precotización Cotización COT-26-00009');
+    });
+
+    test('un emoji antes de la cita llega entero', () {
+      const written = 'lista 🚲👍🏽 #';
+      final controller = AIAssistantReferenceTextController()
+        ..value = const TextEditingValue(
+            text: written,
+            selection: TextSelection.collapsed(offset: written.length))
+        ..cite(_job.reference);
+      expect(controller.compose().text, 'lista 🚲👍🏽 Trabajo PG-00764');
+      controller.dropReferences();
+      expect(controller.text, 'lista 🚲👍🏽  ');
+    });
+
     test('citada dos veces va una vez en el pedido y no pasa de ocho', () {
       final controller = AIAssistantReferenceTextController();
       for (var n = 1; n <= 8; n++) {
@@ -465,6 +584,39 @@ void main() {
     ]) {
       expect(AIAssistantReference.fromRoute(route), isNull, reason: route);
     }
+  });
+
+  test('la app, el servidor y la base conocen las mismas clases', () {
+    final app = {for (final kind in AIAssistantReferenceKind.values) kind.name};
+    Set<String> quoted(String text, String quote) => {
+          for (final match
+              in RegExp('$quote([a-zA-Z]+)$quote').allMatches(text))
+            match.group(1)!,
+        };
+    String between(String path, String start, String end) {
+      final source = File(path).readAsStringSync();
+      final from = source.indexOf(start);
+      expect(from, isNonNegative, reason: '$path: $start');
+      return source.substring(
+          from + start.length, source.indexOf(end, from + start.length));
+    }
+
+    expect(
+      quoted(
+          between('supabase/functions/_shared/ai_agent/contracts.ts',
+              'export const agentRecordReferenceKinds = [', ']'),
+          '"'),
+      app,
+    );
+    const migration =
+        'supabase/migrations/20261223010000_the_assistant_cites_records.sql';
+    expect(
+      quoted(
+          between(
+              migration, "coalesce(item.value ->> 'kind', '') not in (", ')'),
+          "'"),
+      app,
+    );
   });
 
   test('el pedido lleva sólo tipo e id, y sin citas es el de siempre', () {

@@ -128,24 +128,25 @@ function contextMessage(completeness: "complete" | "unavailable", data: JsonObje
   };
 }
 
-/// Sólo va cuando el turno trae algo citado.
+/// Va en todas las conversaciones, citen o no (`runtime.ts` dice por qué).
 ///
 /// En trozos cortos: al desplegar, el CLI busca importaciones con una expresión que toma por ruta la
 /// primera cadena después de un `export const … =`. Una de más de 255 letras lo tumba con
 /// `ENAMETOOLONG` (2026-12-22).
 export const CITED_RECORDS_INSTRUCTION =
-  "\n\nREGISTROS CITADOS: cited_records trae registros del ERP ya resueltos y leídos ahora, " +
-  "con permiso revisado. source=cited es lo que la persona eligió en este mensaje, en el " +
-  "orden en que aparece; source=named es un número que escribió («#764») y calzó exacto; " +
-  "source=earlier es lo citado antes en la conversación, lo más reciente primero. Ve " +
-  "directo a ese registro: no lo busques por nombre ni preguntes cuál es. Un trabajo trae " +
-  "su jobRef y un producto su catalogItemRef, listos para usar. Si faltan detalles, léelos " +
-  "con esa referencia o por su número exacto. Sin nada citado en este mensaje, «esa " +
-  "factura» o «ese trabajo» es el earlier más reciente de esa clase; si en ese mensaje se " +
-  "citaron dos de la misma clase y no se distingue, pregunta cuál. Un named puede no venir " +
-  "al caso si el número hablaba de otra cosa. available=false es un registro que ya no " +
-  "existe o que esa persona no puede ver: dilo así, sin adivinar cuál era. Con " +
-  "completeness=unavailable no se pudo abrir lo citado: dilo y no supongas su contenido.";
+  "\n\nREGISTROS CITADOS: si viene, cited_records trae registros del ERP ya resueltos y " +
+  "leídos ahora, con permiso revisado; sus fechas y horas ya son las del taller. " +
+  "source=cited es lo que la persona eligió en este mensaje, en el orden en que aparece; " +
+  "source=named es un número que escribió («#764») y calzó exacto; source=earlier es lo " +
+  "citado antes en la conversación, lo más reciente primero. Ve directo a ese registro: no " +
+  "lo busques por nombre ni preguntes cuál es. Un trabajo trae su jobRef y un producto su " +
+  "catalogItemRef, listos para usar. Si faltan detalles, léelos con esa referencia o por su " +
+  "número exacto. Sin nada citado en este mensaje, «esa factura» o «ese trabajo» es el " +
+  "earlier más reciente de esa clase; si en ese mensaje se citaron dos de la misma clase y " +
+  "no se distingue, pregunta cuál. Un named puede no venir al caso si el número hablaba de " +
+  "otra cosa. available=false es un registro que ya no existe o que esa persona no puede " +
+  "ver: dilo así, sin adivinar cuál era. Con completeness=unavailable no se pudo abrir lo " +
+  "citado: dilo y no supongas su contenido.";
 
 function bytes(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength;

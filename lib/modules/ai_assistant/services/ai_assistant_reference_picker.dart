@@ -56,10 +56,9 @@ class AIAssistantReferencePicker extends ChangeNotifier {
   int get highlight => _highlight;
 
   /// Con varias palabras y nada que calce, lo que sigue al «#» es la frase y no
-  /// una búsqueda: la lista se corre sola.
-  bool get isVisible =>
-      isOpen &&
-      !(_options.isEmpty && !_loading && !_failed && _isPhrase(_query!));
+  /// una búsqueda: la lista se corre sola, y no vuelve a asomarse vacía con cada
+  /// letra mientras el servidor contesta.
+  bool get isVisible => isOpen && (_options.isNotEmpty || !_isPhrase(_query!));
 
   static bool _isPhrase(String query) => query.trim().contains(RegExp(r'\s'));
 

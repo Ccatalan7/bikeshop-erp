@@ -414,7 +414,11 @@ export async function executeAgentRun(
     ) + (investigates ? INVESTIGATE_RULE : "") +
       (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "") +
       (hasImages || reportContext ? SCREENSHOTS_INSTRUCTION : "") +
-      (cited.messages.length > 0 ? CITED_RECORDS_INSTRUCTION : "");
+      // Va aunque el mensaje no cite nada. Es parte del comienzo que Claude
+      // guarda por una hora (35.000 tokens con las herramientas, unos US$0,21
+      // con Sonnet): puesta sólo cuando hay citas, cada conversación que cita
+      // y cada una que no pagaban su propia copia (2026-12-22).
+      (purchasingDraftMode ? "" : CITED_RECORDS_INSTRUCTION);
     let continuationToken: string | undefined;
     let cards: readonly AgentActionCard[] = [];
     // Los resultados de búsqueda no compiten por los cupos con borradores

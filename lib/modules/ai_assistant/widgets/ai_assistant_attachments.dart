@@ -56,6 +56,7 @@ class AIAssistantComposer extends StatelessWidget {
     required this.onOpenImage,
     required this.onPasteImages,
     required this.onInsertedContent,
+    this.onSubmit,
     this.onCite,
     this.citing = false,
     this.citedLabels = const <String>[],
@@ -91,6 +92,10 @@ class AIAssistantComposer extends StatelessWidget {
   /// portapapeles llega como contenido insertado, no como texto.
   final void Function(KeyboardInsertedContent content) onInsertedContent;
 
+  /// Enter o el «enviar» del teclado, que con la lista abierta eligen una fila.
+  /// La flecha siempre manda ([onSend]). Sin esto, el teclado también manda.
+  final VoidCallback? onSubmit;
+
   /// Abre o cierra la lista para citar; null si este motor no lleva citas.
   final VoidCallback? onCite;
 
@@ -119,8 +124,9 @@ class AIAssistantComposer extends StatelessWidget {
       },
       child: CallbackShortcuts(
         bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.enter): onSend,
-          const SingleActivator(LogicalKeyboardKey.numpadEnter): onSend,
+          const SingleActivator(LogicalKeyboardKey.enter): onSubmit ?? onSend,
+          const SingleActivator(LogicalKeyboardKey.numpadEnter):
+              onSubmit ?? onSend,
           ...listKeys,
         },
         child: TextField(
@@ -164,7 +170,7 @@ class AIAssistantComposer extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
-          onSubmitted: (_) => onSend(),
+          onSubmitted: (_) => (onSubmit ?? onSend)(),
         ),
       ),
     );

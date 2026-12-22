@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/row_search.dart';
 import '../models/ai_assistant_reference.dart';
 import '../services/ai_assistant_reference_picker.dart';
 
@@ -88,7 +89,7 @@ class AIAssistantReferenceTextController extends TextEditingController {
     final typed = text.substring(0, start).trimRight();
     final word = typed.length - noun.length;
     if (word >= 0 &&
-        typed.substring(word).toLowerCase() == noun.toLowerCase() &&
+        foldSearchText(typed.substring(word)) == foldSearchText(noun) &&
         (word == 0 || text[word - 1].trim().isEmpty)) {
       start = word;
     }

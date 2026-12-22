@@ -318,7 +318,9 @@ export function createSupabaseAgentRunStore(
         await callerClient.rpc("assistant_turn_references_v1", {
           p_run_id: input.lease.runId,
           p_references: input.references.map(({ kind, id }) => ({ kind, id })),
-        }, signal),
+          // Con su plazo: una base que no contesta deja la pregunta sin lo
+          // citado, no esperando hasta que se acabe el turno.
+        }, AbortSignal.any([signal, AbortSignal.timeout(5_000)])),
         input.lease.authorityTenantId,
       );
       if (!records) throw invalidStoreResponse();

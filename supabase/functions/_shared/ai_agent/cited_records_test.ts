@@ -11,7 +11,12 @@ import { citedContext, parseCitedRecords } from "./cited_records.ts";
 import { InvestigationEvidence } from "./data_tools.ts";
 import { AgentPricingCatalog } from "./pricing.ts";
 import { AgentProviderRouter } from "./providers/provider.ts";
-import type { AgentRunLease, AgentRunStore } from "./run_store.ts";
+import {
+  type AgentRunLease,
+  type AgentRunStore,
+  createSupabaseAgentRunStore,
+} from "./run_store.ts";
+import type { AgentRpcClient } from "./supabase_user_data.ts";
 import { executeAgentRun } from "./runtime.ts";
 import { SearchPrivacy } from "./search_privacy.ts";
 import type { AgentToolExecutor } from "./tool_executor.ts";
@@ -279,7 +284,37 @@ Deno.test("if the citation cannot be read the question goes on and says so", asy
   );
   const plain = await run(failed, false);
   assert(
-    !JSON.stringify(plain.requests).includes("cited_records"),
-    "a message that cites nothing is the one of always",
+    !JSON.stringify(plain.requests[0].messages).includes("cited_records"),
+    "a message that cites nothing carries nothing new",
   );
+});
+
+Deno.test("citing does not change the beginning Claude keeps cached", async () => {
+  const cited = await run(() => Promise.resolve(parseCitedRecords(answer(job), tenantId)!));
+  const plain = await run(() => Promise.resolve([]), false);
+  assert(
+    cited.requests[0].systemInstruction === plain.requests[0].systemInstruction,
+    "one set of instructions for every conversation",
+  );
+});
+
+Deno.test("a base that never answers does not hold the question", async () => {
+  let aborted = false;
+  const never = {
+    rpc: (_name: string, _args: unknown, signal: AbortSignal) =>
+      new Promise((_, reject) =>
+        signal.addEventListener("abort", () => {
+          aborted = true;
+          reject(signal.reason);
+        })
+      ),
+  } as unknown as AgentRpcClient;
+  const store = createSupabaseAgentRunStore(never, never);
+  let failed = false;
+  try {
+    await store.turnReferences!({ lease, references: [] }, new AbortController().signal);
+  } catch (_) {
+    failed = true;
+  }
+  assert(failed && aborted, "it gives up on its own");
 });
