@@ -14,8 +14,7 @@
   "title": "Claude avisa hasta qué día alcanza",
   "summary": "El asistente dice hasta qué día alcanza el crédito de Claude cuando no llega a renovarse. Antes sólo avisaba al acabarse.",
   "items": [
-    "Si el crédito de Claude no alcanza hasta renovarse, la cifra de arriba se pone ámbar y los ajustes del asistente dicen hasta qué día llega.",
-    "Cuando cambia el modelo que contesta, los ajustes dicen desde qué día, y el nombre se pone al día sin cerrar la app."
+    "Si el crédito de Claude no alcanza hasta renovarse, la cifra de arriba se pone ámbar y los ajustes del asistente dicen hasta qué día llega."
   ],
   "evidence": [
     {

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "bicis-fotos-20261221",
   "source": "ai",
-  "scope": "release",
+  "scope": "internal",
   "platforms": [
     "macos",
     "windows",
@@ -11,12 +11,9 @@
     "web"
   ],
   "module": "workshop",
-  "title": "Foto de la bicicleta al recibirla",
-  "summary": "Puedes agregar una foto desde el ingreso o la ficha. La foto de esa bicicleta aparece primero en su ficha y en los listados.",
-  "items": [
-    "Agrega una foto al recibir la bici o en su ficha. Puedes usar la cámara del teléfono o elegir un archivo.",
-    "El tipo de una bici nueva parte sin definir. La silueta de MTB hardtail ya no muestra amortiguador trasero."
-  ],
+  "title": "",
+  "summary": "",
+  "items": [],
   "evidence": [
     {
       "path": "ios/Runner/AppDelegate.swift",
@@ -32,7 +29,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
-      "sha256": "c023e51ad85ebcc6b84ba461bc21fbef61edea92dd6a763c1f9aeaef9a7362f6"
+      "sha256": "e13d4911b5b4b80246bf346b6bbeb9229758d5119d2a4f791a3fae9365854237"
     },
     {
       "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
@@ -56,7 +53,7 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_photo_capture.dart",
-      "sha256": "2884d2819f1c0fb42229e42a6e4f6f3ac59e2d58c77e3a77e3870e47dbed982c"
+      "sha256": "2c7bc44b131b14ce4d30f2e0289abdb5c290423ee9b4c919f6377127cc0eab49"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_portrait.dart",
