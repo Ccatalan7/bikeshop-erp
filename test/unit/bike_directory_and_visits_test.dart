@@ -281,9 +281,14 @@ void main() {
     });
 
     test('the search finds a bike by its owner and a word of the model', () {
-      expect(bikeDirectorySearchScore(rows['b']!, 'zamorano marlin'),
-          greaterThan(0));
-      expect(bikeDirectorySearchScore(rows['b']!, 'medina'), 0);
+      final all = rows.values.toList();
+      expect(
+          selectDirectoryRows(all, query: 'zamorano marlin')
+              .map((row) => row.bike.id),
+          ['b']);
+      expect(
+          selectDirectoryRows(all, query: 'medina').map((row) => row.bike.id),
+          isNot(contains('b')));
     });
 
     test('wheel sizes read as the workshop says them', () {

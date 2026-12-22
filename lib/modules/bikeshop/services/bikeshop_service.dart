@@ -14,6 +14,7 @@ import '../models/bikeshop_models.dart';
 import '../utils/job_row_search.dart';
 import '../models/job_stage.dart';
 import '../models/workshop_operation_metrics.dart';
+import 'bike_search.dart';
 import 'bike_technical_fact_patch.dart';
 import 'bike_type_review.dart';
 import 'job_attachments.dart';
@@ -195,6 +196,11 @@ class BikeshopService extends ChangeNotifier {
       AuthorityScopedLoad<List<MechanicJob>>(_cacheScope);
   late final AuthorityScopedLoad<List<Bike>> _bikesLoad =
       AuthorityScopedLoad<List<Bike>>(_cacheScope);
+  Map<String, Map<String, dynamic>>? _cachedBikeFacts;
+  DateTime? _bikeFactsCacheTime;
+  late final AuthorityScopedLoad<Map<String, Map<String, dynamic>>>
+      _bikeFactsLoad =
+      AuthorityScopedLoad<Map<String, Map<String, dynamic>>>(_cacheScope);
   late final AuthorityScopedLoad<Map<String, List<MechanicJobBike>>>
       _jobBikesLoad =
       AuthorityScopedLoad<Map<String, List<MechanicJobBike>>>(_cacheScope);
@@ -204,6 +210,8 @@ class BikeshopService extends ChangeNotifier {
   List<Bike> get cachedBikes => _cachedBikes ?? [];
   Map<String, List<MechanicJobBike>> get cachedAllJobBikes => _cloneJobBikesMap(
       _cachedAllJobBikes ?? const <String, List<MechanicJobBike>>{});
+  Map<String, Map<String, dynamic>> get cachedBikeSearchFacts =>
+      _cachedBikeFacts ?? const {};
   bool get hasJobsCache => _cachedJobs != null;
   bool get hasBikesCache => _cachedBikes != null;
   bool get hasJobBikesCache => _cachedAllJobBikes != null;
@@ -232,6 +240,9 @@ class BikeshopService extends ChangeNotifier {
     _bikesLoad.detach();
     _cachedBikes = null;
     _bikesCacheTime = null;
+    _bikeFactsLoad.detach();
+    _cachedBikeFacts = null;
+    _bikeFactsCacheTime = null;
   }
 
   void invalidateJobBikesCache() {
@@ -515,12 +526,15 @@ class BikeshopService extends ChangeNotifier {
         _cachedAllJobBikes != null;
     _jobsLoad.detach();
     _bikesLoad.detach();
+    _bikeFactsLoad.detach();
     _jobBikesLoad.detach();
     _cachedJobs = null;
     _cachedBikes = null;
+    _cachedBikeFacts = null;
     _cachedAllJobBikes = null;
     _jobsCacheTime = null;
     _bikesCacheTime = null;
+    _bikeFactsCacheTime = null;
     _jobBikesCacheTime = null;
     _detachRealtimeChannels();
     final lease = _cacheScope.capture();
@@ -683,6 +697,46 @@ class BikeshopService extends ChangeNotifier {
       if (kDebugMode) print('Error fetching bike aggregate: $e');
       rethrow;
     }
+  }
+
+  /// Lo que dice la ficha de cada bici, sólo para encontrarla: frenos,
+  /// velocidades, suspensión y lo que se vio en su foto. Una lectura para
+  /// todas (323 fichas, 36 kB el 2026-12-21).
+  Future<Map<String, Map<String, dynamic>>> getBikeSearchFacts({
+    bool forceRefresh = false,
+  }) async {
+    if (!await _ensureAuthorityScope()) {
+      throw const AuthorityScopeChangedException();
+    }
+    if (!forceRefresh &&
+        _cachedBikeFacts != null &&
+        _isCacheValid(_bikeFactsCacheTime)) {
+      return _cachedBikeFacts!;
+    }
+    return _bikeFactsLoad.run(
+      load: (lease) async {
+        const page = 1000;
+        final facts = <String, Map<String, dynamic>>{};
+        for (var from = 0;; from += page) {
+          final rows = await Supabase.instance.client
+              .from('bike_profiles')
+              .select('bike_id, values:technical_profile->values, '
+                  'photo:technical_profile->photoObservations')
+              .eq('tenant_id', lease.scope.tenantId)
+              .order('bike_id')
+              .range(from, from + page - 1);
+          for (final row in rows) {
+            final found = bikeSearchFacts(row['values'], row['photo']);
+            if (found.isNotEmpty) facts['${row['bike_id']}'] = found;
+          }
+          if (rows.length < page) return facts;
+        }
+      },
+      publish: (facts, _) {
+        _cachedBikeFacts = facts;
+        _bikeFactsCacheTime = DateTime.now();
+      },
+    );
   }
 
   /// Una lectura para todo el lote, sin descargar fichas técnicas.

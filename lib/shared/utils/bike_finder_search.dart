@@ -2,10 +2,102 @@ import 'row_search.dart';
 
 /// A searchable value that belongs to a bicycle or one of its related records.
 class BikeFinderSearchField {
-  const BikeFinderSearchField(this.value, {this.weight = 100});
+  const BikeFinderSearchField(
+    this.value, {
+    this.weight = 100,
+    this.wordsOnly = false,
+    this.evidence,
+  });
 
   final String? value;
   final int weight;
+
+  /// Un texto largo (notas, lo que se pidió) calza sólo por el comienzo de una
+  /// palabra: «ana» no encuentra «semana».
+  final bool wordsOnly;
+
+  /// Lo que se muestra cuando la fila apareció por un dato que no está a la
+  /// vista. Sin esto, el campo ya se ve en la fila.
+  final String? evidence;
+}
+
+/// Los campos de una fila, normalizados una vez: buscar recorre todas las filas
+/// en cada tecla y no los vuelve a preparar.
+class BikeFinderDocument {
+  BikeFinderDocument(Iterable<BikeFinderSearchField> fields)
+      : _fields = [
+          for (final field in fields)
+            if (_NormalizedBikeFinderField(field) case final prepared
+                when prepared.value.isNotEmpty)
+              prepared,
+        ];
+
+  final List<_NormalizedBikeFinderField> _fields;
+
+  /// Cada palabra tiene que calzar en algún campo. Devuelve nulo si una no
+  /// calza en ninguno. Sin [typos], sólo como se escribió.
+  BikeFinderMatch? match(String query, {bool typos = true}) {
+    final normalizedQuery = normalizeBikeFinderSearch(query);
+    if (normalizedQuery.isEmpty || _fields.isEmpty) return null;
+    final queryTokens = normalizedQuery
+        .split(_notWord)
+        .where((token) => token.isNotEmpty)
+        .toSet();
+    if (queryTokens.isEmpty) return null;
+
+    var score = 0;
+    final evidence = <String>{};
+    for (final token in queryTokens) {
+      var best = 0;
+      var bestHidden = 0;
+      var shown = false;
+      String? hidden;
+      for (final field in _fields) {
+        final quality = _tokenMatchQuality(token, field, typos: typos);
+        final weighted = quality * field.weight ~/ 100;
+        if (weighted == 0) continue;
+        if (weighted > best) best = weighted;
+        final text = field.source.evidence;
+        if (text == null) {
+          shown = true;
+        } else if (weighted > bestHidden) {
+          bestHidden = weighted;
+          hidden = text;
+        }
+      }
+      if (best == 0) return null;
+      if (!shown && hidden != null) evidence.add(hidden);
+      score += best;
+    }
+
+    for (final field in _fields) {
+      if (field.source.wordsOnly) continue;
+      if (field.value == normalizedQuery) {
+        score += 70 * field.weight ~/ 100;
+        break;
+      }
+      if (field.value.startsWith(normalizedQuery)) {
+        score += 45 * field.weight ~/ 100;
+        break;
+      }
+      if (normalizedQuery.length >= 3 &&
+          field.value.contains(normalizedQuery)) {
+        score += 24 * field.weight ~/ 100;
+        break;
+      }
+    }
+
+    if (queryTokens.length > 1) score += queryTokens.length * 12;
+    return BikeFinderMatch(score, List.unmodifiable(evidence));
+  }
+}
+
+/// Una fila que calzó, y por qué dato si no está a la vista.
+class BikeFinderMatch {
+  const BikeFinderMatch(this.score, this.evidence);
+
+  final int score;
+  final List<String> evidence;
 }
 
 /// Scores an AND-style relational search.
@@ -18,66 +110,29 @@ class BikeFinderSearchField {
 int bikeFinderRelationalSearchScore({
   required String query,
   required List<BikeFinderSearchField> fields,
-}) {
-  final normalizedQuery = normalizeBikeFinderSearch(query);
-  if (normalizedQuery.isEmpty) return 0;
-
-  final queryTokens = normalizedQuery
-      .split(RegExp(r'[^a-z0-9]+'))
-      .where((token) => token.isNotEmpty)
-      .toSet()
-      .toList(growable: false);
-  if (queryTokens.isEmpty) return 0;
-
-  final candidates = fields
-      .map(
-        (field) => _NormalizedBikeFinderField(
-          value: normalizeBikeFinderSearch(field.value),
-          weight: field.weight.clamp(1, 200),
-        ),
-      )
-      .where((field) => field.value.isNotEmpty)
-      .toList(growable: false);
-  if (candidates.isEmpty) return 0;
-
-  var score = 0;
-  for (final token in queryTokens) {
-    var bestTokenScore = 0;
-    for (final field in candidates) {
-      final quality = _tokenMatchQuality(token, field);
-      final weighted = quality * field.weight ~/ 100;
-      if (weighted > bestTokenScore) bestTokenScore = weighted;
-    }
-    if (bestTokenScore == 0) return 0;
-    score += bestTokenScore;
-  }
-
-  for (final field in candidates) {
-    if (field.value == normalizedQuery) {
-      score += 70 * field.weight ~/ 100;
-      break;
-    }
-    if (field.value.startsWith(normalizedQuery)) {
-      score += 45 * field.weight ~/ 100;
-      break;
-    }
-    if (normalizedQuery.length >= 3 && field.value.contains(normalizedQuery)) {
-      score += 24 * field.weight ~/ 100;
-      break;
-    }
-  }
-
-  if (queryTokens.length > 1) score += queryTokens.length * 12;
-  return score;
-}
+}) =>
+    BikeFinderDocument(fields).match(query)?.score ?? 0;
 
 String normalizeBikeFinderSearch(String? value) => foldSearchText(value).trim();
 
-int _tokenMatchQuality(String queryToken, _NormalizedBikeFinderField field) {
+final _notWord = RegExp(r'[^a-z0-9]+');
+
+int _tokenMatchQuality(
+  String queryToken,
+  _NormalizedBikeFinderField field, {
+  bool typos = true,
+}) {
   final value = field.value;
-  final words =
-      value.split(RegExp(r'[^a-z0-9]+')).where((word) => word.isNotEmpty);
-  final compactValue = value.replaceAll(RegExp(r'[^a-z0-9]+'), '');
+  final words = field.words;
+  final compactValue = field.compact;
+
+  if (field.source.wordsOnly) {
+    if (words.contains(queryToken)) return 96;
+    return queryToken.length >= 3 &&
+            words.any((word) => word.startsWith(queryToken))
+        ? 84
+        : 0;
+  }
 
   if (value == queryToken || compactValue == queryToken) return 100;
   if (value.startsWith(queryToken) || compactValue.startsWith(queryToken)) {
@@ -105,6 +160,7 @@ int _tokenMatchQuality(String queryToken, _NormalizedBikeFinderField field) {
       best = best < 64 ? 64 : best;
       continue;
     }
+    if (!typos) continue;
     final fuzzyQuality = _fuzzyWordQuality(queryToken, word);
     if (fuzzyQuality > best) best = fuzzyQuality;
   }
@@ -193,11 +249,15 @@ int _min3(int first, int second, int third) {
 }
 
 class _NormalizedBikeFinderField {
-  const _NormalizedBikeFinderField({
-    required this.value,
-    required this.weight,
-  });
+  _NormalizedBikeFinderField(this.source)
+      : value = normalizeBikeFinderSearch(source.value),
+        weight = source.weight.clamp(1, 200);
 
+  final BikeFinderSearchField source;
   final String value;
   final int weight;
+
+  late final List<String> words =
+      value.split(_notWord).where((word) => word.isNotEmpty).toList();
+  late final String compact = value.replaceAll(_notWord, '');
 }

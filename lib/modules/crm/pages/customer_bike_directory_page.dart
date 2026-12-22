@@ -15,6 +15,7 @@ import '../../../shared/widgets/vb_segmented.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../bikeshop/services/bike_directory_entries.dart';
+import '../../bikeshop/services/bike_search.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/widgets/bike_module_style.dart';
 import '../../bikeshop/widgets/bike_portrait.dart';
@@ -70,6 +71,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
 
   bool _reviewOnly = false;
   Map<String, String> _typeReviews = const {};
+  Map<String, Map<String, dynamic>> _facts = const {};
   final _savingTypes = <String>{};
   bool _isLoading = true;
   String? _error;
@@ -102,6 +104,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
     _customersById = _indexCustomers(customers.cachedListCustomers);
     _jobs = List.of(bikeshop.cachedJobs);
     _jobBikes = bikeshop.cachedAllJobBikes;
+    _facts = bikeshop.cachedBikeSearchFacts;
     _rebuildRows();
     _isLoading = _bikes.isEmpty;
   }
@@ -119,7 +122,22 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       jobs: _jobs,
       jobBikesByJobId: _jobBikes,
       typeReviews: _typeReviews,
+      factsByBikeId: _facts,
     );
+  }
+
+  /// Sin la ficha técnica la lista funciona igual: sólo no se encuentra por
+  /// frenos ni velocidades.
+  Future<Map<String, Map<String, dynamic>>> _readFacts(BikeshopService service,
+      {bool forceRefresh = false}) async {
+    try {
+      return await service.getBikeSearchFacts(forceRefresh: forceRefresh);
+    } on AuthorityScopeChangedException {
+      rethrow;
+    } catch (error) {
+      debugPrint('Bike facts load failed: $error');
+      return _facts;
+    }
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
@@ -140,6 +158,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
           forceRefresh: forceRefresh,
           rethrowErrors: true,
         ),
+        _readFacts(bikeshop, forceRefresh: forceRefresh),
       ]);
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
@@ -152,6 +171,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
         _customersById = _indexCustomers(results[1] as List<Customer>);
         _jobs = results[2] as List<MechanicJob>;
         _jobBikes = results[3] as Map<String, List<MechanicJobBike>>;
+        _facts = results[4] as Map<String, Map<String, dynamic>>;
         _rebuildRows();
         _isLoading = false;
       });
@@ -302,7 +322,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
                 controller: _searchController,
                 onChanged: _setQuery,
                 onClear: _clearQuery,
-                hintText: 'Marca, modelo, dueño, color o serie',
+                hintText: 'Marca, dueño, aro 29, plegable…',
               ),
             )
           : null,
@@ -330,6 +350,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
               table: table,
               board: board,
               showGroups: _inShop && _stage == null && _query.isEmpty,
+              search: _query.isEmpty ? null : BikeSearch(_query),
               filtering: filtering,
               loading: _isLoading && _rows.isEmpty,
               onOpen: _openBike,
@@ -513,7 +534,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       decoration: InputDecoration(
         constraints: const BoxConstraints(minHeight: 48),
         prefixIcon: const Icon(Icons.search, size: 20),
-        hintText: 'Marca, modelo, dueño, color o N° de serie',
+        hintText: 'Marca, dueño, color, aro 29, plegable, serie o PG',
         filled: true,
         fillColor: theme.colorScheme.surface,
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -651,8 +672,12 @@ class BikeDirectoryResults extends StatelessWidget {
       required this.onRefresh,
       this.onConfirm,
       this.scrollHeader,
+      this.search,
       required this.selection});
   final List<BikeDirectoryEntry> rows;
+
+  /// Lo que se está buscando, para mostrar en cada fila por qué apareció.
+  final BikeSearch? search;
   final DateTime today;
   final bool workshop, table, board, showGroups, filtering, loading;
   final void Function(Bike) onOpen;
@@ -764,6 +789,7 @@ class BikeDirectoryResults extends StatelessWidget {
                             child: table
                                 ? _WideRow(
                                     row: row,
+                                    hit: search?.match(row.search),
                                     review: _reviewFor(row),
                                     workshopView: workshop,
                                     today: today,
@@ -773,6 +799,7 @@ class BikeDirectoryResults extends StatelessWidget {
                                         : () => onOwner(row.owner!))
                                 : _CompactRow(
                                     row: row,
+                                    hit: search?.match(row.search),
                                     review: _reviewFor(row),
                                     workshopView: workshop,
                                     today: today,
@@ -859,14 +886,66 @@ class _WideGrid extends StatelessWidget {
   }
 }
 
-String _bikeSubtitle(Bike bike) {
-  final parts = <String>[
-    if (bike.bikeType case final type?) type.displayName,
-    if (bike.color?.trim().isNotEmpty == true) _capitalize(bike.color!.trim()),
-    if (wheelSizeLabel(bike.wheelSize) case final wheel?) wheel,
-    if (!bike.isActive) 'Archivada',
-  ];
-  return parts.join(' · ');
+/// «MTB hardtail · Negro · Aro 29». Al buscar, lo que calzó va destacado.
+class _BikeSubtitle extends StatelessWidget {
+  const _BikeSubtitle(
+      {required this.bike, required this.hit, required this.style});
+
+  final Bike bike;
+  final BikeSearchHit? hit;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = bike.color?.trim() ?? '';
+    final parts = <(String, bool)>[
+      if (bike.bikeType case final type?)
+        (type.displayName, hit?.type ?? false),
+      if (color.isNotEmpty) (_capitalize(color), hit?.color ?? false),
+      if (wheelSizeLabel(bike.wheelSize) case final wheel?)
+        (wheel, hit?.wheel ?? false),
+      if (!bike.isActive) ('Archivada', false),
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    final found = TextStyle(
+        color: Theme.of(context).colorScheme.onSurface,
+        fontWeight: FontWeight.w800);
+    return Text.rich(
+      TextSpan(children: [
+        for (final (index, (text, matched)) in parts.indexed) ...[
+          if (index > 0) const TextSpan(text: ' · '),
+          TextSpan(text: text, style: matched ? found : null),
+        ],
+      ]),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+  }
+}
+
+/// El dato que calzó y que la fila no muestra: «Freno de disco hidráulico».
+class _MatchReason extends StatelessWidget {
+  const _MatchReason(this.hit);
+
+  final BikeSearchHit hit;
+
+  @override
+  Widget build(BuildContext context) {
+    if (hit.evidence.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Text(
+        hit.evidence.join('  ·  '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: Theme.of(context).colorScheme.primary),
+      ),
+    );
+  }
 }
 
 String _capitalize(String value) =>
@@ -921,6 +1000,7 @@ bool _isOpenJob(MechanicJob job) {
 class _WideRow extends StatelessWidget {
   const _WideRow({
     required this.row,
+    required this.hit,
     required this.review,
     required this.workshopView,
     required this.today,
@@ -929,6 +1009,7 @@ class _WideRow extends StatelessWidget {
   });
 
   final BikeDirectoryEntry row;
+  final BikeSearchHit? hit;
   final Widget? review;
   final bool workshopView;
   final DateTime today;
@@ -1031,14 +1112,11 @@ class _WideRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _bikeName(context, row.bike, size: 19),
-                if (_bikeSubtitle(row.bike) case final sub when sub.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: faint),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: _BikeSubtitle(bike: row.bike, hit: hit, style: faint),
+                ),
+                if (hit case final hit?) _MatchReason(hit),
                 if (review != null) review!,
               ],
             ),
@@ -1463,11 +1541,13 @@ class _OwnerLink extends StatelessWidget {
 class _CompactRow extends StatelessWidget {
   const _CompactRow(
       {required this.row,
+      required this.hit,
       required this.review,
       required this.workshopView,
       required this.today,
       required this.onOpen});
   final BikeDirectoryEntry row;
+  final BikeSearchHit? hit;
   final Widget? review;
   final bool workshopView;
   final DateTime today;
@@ -1505,12 +1585,8 @@ class _CompactRow extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                       _bikeName(context, row.bike, size: tablet ? 20 : 17),
-                      if (_bikeSubtitle(row.bike) case final sub
-                          when sub.isNotEmpty)
-                        Text(sub,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: muted),
+                      _BikeSubtitle(bike: row.bike, hit: hit, style: muted),
+                      if (hit case final hit?) _MatchReason(hit),
                       const SizedBox(height: 6),
                       Text(row.owner?.name ?? 'Sin dueño',
                           maxLines: 1,

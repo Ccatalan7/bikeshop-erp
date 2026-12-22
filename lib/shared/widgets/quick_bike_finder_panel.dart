@@ -5,12 +5,12 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../modules/bikeshop/models/bikeshop_models.dart';
+import '../../modules/bikeshop/services/bike_search.dart';
 import '../../modules/bikeshop/services/bikeshop_service.dart';
 import '../../modules/bikeshop/services/mechanic_job_visibility_policy.dart';
 import '../../modules/crm/models/crm_models.dart';
 import '../../modules/crm/services/customer_service.dart';
 import '../services/workspace_manager.dart';
-import '../utils/bike_finder_search.dart';
 
 enum _BikeFinderScope {
   recent,
@@ -68,6 +68,11 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
   List<Bike> _bikes = const [];
   Map<String, Customer> _customersById = const {};
   Map<String, _BikeFinderMetrics> _metricsByBikeId = const {};
+  Map<String, List<MechanicJob>> _jobsByBikeId = const {};
+  Map<String, Map<String, dynamic>> _facts = const {};
+
+  /// Las bicis preparadas para buscarlas, mientras no cambien los datos.
+  final Map<String, BikeSearchRow> _searchRows = {};
 
   bool _isLoading = true;
   bool _isRefreshing = false;
@@ -75,6 +80,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
   String? _error;
 
   String _searchTerm = '';
+  BikeSearch _search = BikeSearch('');
   _BikeFinderScope _scope = _BikeFinderScope.recent;
 
   @override
@@ -112,6 +118,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
         if (customer.id != null && customer.id!.isNotEmpty)
           customer.id!: customer,
     };
+    _facts = bikeshopService.cachedBikeSearchFacts;
     _metricsByBikeId = _buildMetrics(jobs);
     _isLoading = bikes.isEmpty && _customersById.isEmpty;
   }
@@ -120,6 +127,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
     if (!mounted) return;
     setState(() {
       _searchTerm = _searchController.text.trim();
+      _search = BikeSearch(_searchTerm);
     });
   }
 
@@ -156,11 +164,13 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
             if (customer.id != null && customer.id!.isNotEmpty)
               customer.id!: customer,
         };
+        _searchRows.clear();
         _isLoading = false;
         _isRefreshing = false;
       });
 
       unawaited(_loadJobMetrics(forceRefresh: forceRefresh));
+      unawaited(_loadFacts(forceRefresh: forceRefresh));
     } catch (e) {
       if (!mounted) return;
 
@@ -171,6 +181,33 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
       });
     }
   }
+
+  /// Sin la ficha técnica se busca igual, menos por frenos y velocidades.
+  Future<void> _loadFacts({bool forceRefresh = false}) async {
+    try {
+      final facts = await context
+          .read<BikeshopService>()
+          .getBikeSearchFacts(forceRefresh: forceRefresh);
+      if (!mounted) return;
+      setState(() {
+        _facts = facts;
+        _searchRows.clear();
+      });
+    } catch (error) {
+      debugPrint('Bike facts load failed: $error');
+    }
+  }
+
+  BikeSearchRow _searchRowFor(Bike bike, Customer? owner) =>
+      _searchRows.putIfAbsent(
+        bike.id!,
+        () => BikeSearchRow(
+          bike: bike,
+          owner: owner,
+          jobs: _jobsByBikeId[bike.id] ?? const [],
+          facts: _facts[bike.id] ?? const {},
+        ),
+      );
 
   Future<void> _loadJobMetrics({bool forceRefresh = false}) async {
     final bikeshopService = context.read<BikeshopService>();
@@ -197,6 +234,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
 
   Map<String, _BikeFinderMetrics> _buildMetrics(List<MechanicJob> jobs) {
     final metrics = <String, _BikeFinderMetrics>{};
+    final jobsByBikeId = <String, List<MechanicJob>>{};
     final bikesById = {
       for (final bike in _bikes)
         if (bike.id != null && bike.id!.isNotEmpty) bike.id!: bike,
@@ -218,6 +256,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
       )) {
         continue;
       }
+      jobsByBikeId.putIfAbsent(bikeId, () => []).add(job);
       final isInWorkshop = isMechanicJobBikeInWorkshop(
         job,
       );
@@ -255,6 +294,11 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
       );
     }
 
+    for (final jobs in jobsByBikeId.values) {
+      jobs.sort((a, b) => b.arrivalDate.compareTo(a.arrivalDate));
+    }
+    _jobsByBikeId = jobsByBikeId;
+    _searchRows.clear();
     return metrics;
   }
 
@@ -265,7 +309,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
   }
 
   List<_BikeFinderResult> _buildResults() {
-    final query = normalizeBikeFinderSearch(_searchTerm);
+    final query = _search.isEmpty ? '' : _searchTerm;
     final results = <_BikeFinderResult>[];
 
     for (final bike in _bikes) {
@@ -347,24 +391,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
       return score;
     }
 
-    final matchScore = bikeFinderRelationalSearchScore(
-      query: query,
-      fields: [
-        BikeFinderSearchField(bike.serialNumber, weight: 135),
-        BikeFinderSearchField(bike.qrCode, weight: 135),
-        BikeFinderSearchField(bike.displayName, weight: 125),
-        BikeFinderSearchField(bike.brand, weight: 108),
-        BikeFinderSearchField(bike.model, weight: 108),
-        BikeFinderSearchField(owner?.name, weight: 120),
-        BikeFinderSearchField(owner?.rut, weight: 128),
-        BikeFinderSearchField(owner?.phone, weight: 128),
-        BikeFinderSearchField(owner?.email, weight: 112),
-        BikeFinderSearchField(bike.year?.toString(), weight: 92),
-        BikeFinderSearchField(bike.color, weight: 78),
-        BikeFinderSearchField(bike.bikeType?.displayName, weight: 72),
-        BikeFinderSearchField(bike.notes, weight: 55),
-      ],
-    );
+    final matchScore = _search.match(_searchRowFor(bike, owner))?.score ?? 0;
 
     if (matchScore == 0) return 0;
 
@@ -516,7 +543,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
             },
             decoration: InputDecoration(
               isDense: true,
-              hintText: 'Nombre, cliente, teléfono, serie o QR',
+              hintText: 'Marca, cliente, aro 29, plegable, serie…',
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searchTerm.isEmpty
                   ? null
@@ -722,17 +749,9 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
               ),
               const SizedBox(height: 12),
               Text(
-                'No encontré bicicletas con esos criterios.',
+                'Sin coincidencias',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Combina bici, cliente, teléfono, serie o QR; también se consideran errores pequeños al escribir.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                ),
               ),
             ],
           ),

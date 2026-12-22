@@ -14,7 +14,8 @@
   "title": "Bicicletas por modelo, color y etapa",
   "summary": "La lista y la ficha muestran la foto de la bici o una referencia de su modelo y color. En Marcas y modelos puedes cambiar esa imagen para todas las bicis iguales.",
   "items": [
-    "Filtra por tipo y etapa. Puedes elegir Fixie e Infantil y confirmar las fichas pendientes con el filtro «Tipo por revisar»."
+    "Filtra por tipo y etapa. Puedes elegir Fixie e Infantil y confirmar las fichas pendientes con el filtro «Tipo por revisar».",
+    "Busca como se dice en el taller: «aro 20», «plegable», «hardtail negra 29», «disco hidráulico», el dueño o un PG antiguo. Se ve por qué apareció cada una."
   ],
   "evidence": [
     {
@@ -27,11 +28,15 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bike_directory_entries.dart",
-      "sha256": "c343e2a1eb9e96f332ac56c6dc2dd4468bcfb68acc0ffea7cca02113c5fc720d"
+      "sha256": "9432011d9ba2601752fe7843a3025a5adeba64f621f0ad90d0a4f923d0009034"
     },
     {
       "path": "lib/modules/bikeshop/services/bike_model_images.dart",
       "sha256": "9039bee68bffad0869d8efabe9c236d8fc42c9803da5a9bde7c8630db92f104f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_search.dart",
+      "sha256": "268132decd5ec613e95a82eb5e5d16b007cfd323c5ecf95104fb24b5ed028085"
     },
     {
       "path": "lib/modules/bikeshop/services/bike_type_review.dart",
@@ -43,7 +48,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
-      "sha256": "591cf2664cd6eb17f4a6b52f9e9352c58b2af3484cb526941eb3efd718f0aa34"
+      "sha256": "2e1746117176e34634f5048dca085722eb63104ae0937965c7a9f02ed101edf3"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_model_image_editor.dart",
@@ -71,11 +76,19 @@
     },
     {
       "path": "lib/modules/crm/pages/customer_bike_directory_page.dart",
-      "sha256": "a7b7859bb4c6d96d2e62bded9f1d39d34ca965132a9c0b8d9e29928f589d42cd"
+      "sha256": "37be7baed2e52016c0d92993b988b8fedfd1762d54790fdaa9eb62ae2eb3c3ea"
+    },
+    {
+      "path": "lib/shared/utils/bike_finder_search.dart",
+      "sha256": "c66734da3275d1e7ff64e9f6896f8f64442d26910f7f963f5e0c21576ebcadb7"
     },
     {
       "path": "lib/shared/widgets/main_layout.dart",
       "sha256": "147374f2db8c98ae7a22152a5e372ab9e44a00ad37ca5e4183212b06a6d58fa8"
+    },
+    {
+      "path": "lib/shared/widgets/quick_bike_finder_panel.dart",
+      "sha256": "de4030f950e2057390209257587e5d445e308c20737f249af00f87c6941f29c4"
     }
   ]
 }

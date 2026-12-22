@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/utils/bike_finder_search.dart';
 import '../../crm/models/crm_models.dart';
 import '../models/bikeshop_models.dart';
+import 'bike_search.dart';
 import 'mechanic_job_visibility_policy.dart';
 
 /// En qué punto del taller está una bici que todavía no se retira.
@@ -24,13 +24,15 @@ enum BikeWorkshopStage {
 /// Una fila del directorio: la bici, su dueño y lo que dicen sus trabajos.
 @immutable
 class BikeDirectoryEntry {
-  const BikeDirectoryEntry({
+  BikeDirectoryEntry({
     required this.bike,
     required this.owner,
     required this.latestJob,
     required this.workshopJob,
     required this.visits,
     required this.lastVisitAt,
+    this.jobs = const [],
+    this.facts = const {},
     this.typeReviewReason,
   });
 
@@ -48,6 +50,16 @@ class BikeDirectoryEntry {
 
   final DateTime? lastVisitAt;
   final String? typeReviewReason;
+
+  /// Todos sus trabajos, el más nuevo primero.
+  final List<MechanicJob> jobs;
+
+  /// Lo que dice su ficha técnica y lo que se vio en su foto.
+  final Map<String, dynamic> facts;
+
+  /// Lista para buscar. Se arma la primera vez que alguien escribe.
+  late final BikeSearchRow search =
+      BikeSearchRow(bike: bike, owner: owner, jobs: jobs, facts: facts);
 
   bool get inWorkshop => workshopJob != null;
 
@@ -158,6 +170,7 @@ List<BikeDirectoryEntry> buildBikeDirectoryEntries({
   required List<MechanicJob> jobs,
   required Map<String, List<MechanicJobBike>> jobBikesByJobId,
   Map<String, String> typeReviews = const {},
+  Map<String, Map<String, dynamic>> factsByBikeId = const {},
 }) {
   final bikesById = {
     for (final bike in bikes)
@@ -191,6 +204,7 @@ List<BikeDirectoryEntry> buildBikeDirectoryEntries({
         customersById[bike.customerId],
         jobsByBikeId[bike.id] ?? const [],
         typeReviews[bike.id],
+        factsByBikeId[bike.id] ?? const {},
       ),
   ];
 }
@@ -200,6 +214,7 @@ BikeDirectoryEntry _entryFor(
   Customer? owner,
   List<MechanicJob> jobs,
   String? typeReviewReason,
+  Map<String, dynamic> facts,
 ) {
   MechanicJob? latest;
   MechanicJob? inWorkshop;
@@ -231,6 +246,11 @@ BikeDirectoryEntry _entryFor(
     visits: visits,
     lastVisitAt: lastVisit,
     typeReviewReason: typeReviewReason,
+    facts: facts,
+    jobs: [...jobs]..sort((a, b) {
+        final byArrival = b.arrivalDate.compareTo(a.arrivalDate);
+        return byArrival != 0 ? byArrival : b.updatedAt.compareTo(a.updatedAt);
+      }),
   );
 }
 
@@ -274,32 +294,6 @@ List<({BikeWorkshopStage stage, List<BikeDirectoryEntry> rows})>
   ];
 }
 
-/// La búsqueda del buscador rápido de bicis: palabras en cualquier orden,
-/// repartidas entre la bici y su dueño, con un error de tipeo tolerado.
-int bikeDirectorySearchScore(BikeDirectoryEntry row, String query) {
-  final bike = row.bike;
-  final owner = row.owner;
-  return bikeFinderRelationalSearchScore(
-    query: query,
-    fields: [
-      BikeFinderSearchField(bike.serialNumber, weight: 135),
-      BikeFinderSearchField(bike.qrCode, weight: 135),
-      BikeFinderSearchField(bike.displayName, weight: 125),
-      BikeFinderSearchField(bike.brand, weight: 108),
-      BikeFinderSearchField(bike.model, weight: 108),
-      BikeFinderSearchField(owner?.name, weight: 120),
-      BikeFinderSearchField(owner?.rut, weight: 128),
-      BikeFinderSearchField(owner?.phone, weight: 128),
-      BikeFinderSearchField(owner?.email, weight: 112),
-      BikeFinderSearchField(row.latestJob?.jobNumber, weight: 120),
-      BikeFinderSearchField(bike.year?.toString(), weight: 92),
-      BikeFinderSearchField(bike.color, weight: 78),
-      BikeFinderSearchField(bike.bikeType?.displayName, weight: 72),
-      BikeFinderSearchField(bike.notes, weight: 55),
-    ],
-  );
-}
-
 /// «Aro 29», «700c», «Aro 27.5» desde lo que se escribió (29", 29'', 700).
 String? wheelSizeLabel(String? raw) {
   final value = raw?.trim() ?? '';
@@ -327,24 +321,25 @@ List<BikeDirectoryEntry> selectDirectoryRows(
   BikeWorkshopStage? stage,
   BikeType? type,
 }) {
-  final text = query.trim();
+  final search = BikeSearch(query);
   final candidates = rows.where((row) =>
       (!reviewOnly || row.typeReviewReason != null) &&
       (type == null || row.bike.bikeType == type) &&
       (stage == null || row.stage == stage) &&
       (workshop || stage != null
           ? row.inWorkshop
-          : row.bike.isActive || text.isNotEmpty));
-  if (text.isEmpty) {
+          : row.bike.isActive || !search.isEmpty));
+  if (search.isEmpty) {
     if (!workshop && stage == null) return sortByRecentVisit(candidates);
     return [for (final group in groupInWorkshop(candidates)) ...group.rows];
   }
-  final scores = <BikeDirectoryEntry, int>{
-    for (final row in candidates) row: bikeDirectorySearchScore(row, text),
+  final hits = <BikeDirectoryEntry, BikeSearchHit>{
+    for (final row in candidates)
+      if (search.match(row.search) case final hit?) row: hit,
   };
-  return scores.keys.where((row) => scores[row]! > 0).toList()
+  return hits.keys.toList()
     ..sort((a, b) {
-      final order = scores[b]!.compareTo(scores[a]!);
+      final order = hits[b]!.score.compareTo(hits[a]!.score);
       return order != 0
           ? order
           : (b.lastVisitAt ?? DateTime(0))

@@ -46,11 +46,10 @@ void main() {
 
   test('finder searches operational identity and routes to canonical hosts',
       () {
-    expect(finder, contains('bikeFinderRelationalSearchScore('));
-    expect(finder, contains('BikeFinderSearchField(bike.serialNumber'));
-    expect(finder, contains('BikeFinderSearchField(bike.qrCode'));
-    expect(finder, contains('BikeFinderSearchField(owner?.phone'));
-    expect(finder, contains('BikeFinderSearchField(owner?.name'));
+    // La misma regla que Bicicletas registradas (`bike_search_test.dart`):
+    // «aro 20» encuentra lo mismo en los dos.
+    expect(finder, contains('_search.match(_searchRowFor(bike, owner))'));
+    expect(finder, contains('getBikeSearchFacts('));
 
     expect(finder, contains("path: '/clientes/\$customerId'"));
     // La bici tiene su propia página (2026-10-03).

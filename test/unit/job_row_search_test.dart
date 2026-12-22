@@ -100,7 +100,7 @@ void main() {
       expect(finds(query), isTrue, reason: query);
       expect(customerDirectorySearchScore(owner, query), greaterThan(0),
           reason: query);
-      expect(bikeDirectorySearchScore(bike, query), greaterThan(0),
+      expect(selectDirectoryRows([bike], query: query), hasLength(1),
           reason: query);
     }
   });
