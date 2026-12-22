@@ -12,11 +12,10 @@
   ],
   "module": "workshop",
   "title": "La foto de la bici llena su ficha",
-  "summary": "Al ingresar una bici con el teléfono, la cámara la encuadra y saca la foto sola. Los datos se llenan con lo que se ve y la bici recibe una imagen de catálogo.",
+  "summary": "Al ingresar una bici con el teléfono, la cámara la encuadra y saca la foto sola. Los datos se llenan con lo que se ve; antes se escribían a mano.",
   "items": [
     "«Fotografiar bici» abre una cámara que busca las ruedas, avisa si hay que acercarse o enderezar y dispara sola; antes los datos se escribían a mano.",
-    "Marca, modelo, color, aro, frenos y cambio se llenan con la foto. Lo que sale de la ficha del modelo queda «Por confirmar» y lo escrito a mano no se toca.",
-    "Con esa foto la bici recibe una imagen de catálogo, sin esperarla para guardar. Si alguien ya le puso una foto, se queda la suya."
+    "Marca, modelo, color, aro, frenos y cambio se llenan con la foto. Lo que sale de la ficha del modelo queda «Por confirmar» y lo escrito a mano no se toca."
   ],
   "evidence": [
     {
