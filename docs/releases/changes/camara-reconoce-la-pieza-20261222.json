@@ -17,18 +17,6 @@
   ],
   "evidence": [
     {
-      "path": "assets/images/bike_camera/guia-mando-buscando.webp",
-      "sha256": "b734b42c7a5c74f459a4937e2bea3e0e142a8a9df762d53db2e720547e3cf305"
-    },
-    {
-      "path": "assets/images/bike_camera/guia-mando-calza.webp",
-      "sha256": "fc7640d8bb10ac2983a13cd92901f14b68b02c25406b61795130f75ba1eaefd0"
-    },
-    {
-      "path": "assets/images/bike_camera/paso-mando.webp",
-      "sha256": "592944bd74fc672964174ea98298112fa02b7d8de575c19400404b9ac3cc0fa5"
-    },
-    {
       "path": "lib/modules/bikeshop/pages/bike_guided_camera_page.dart",
       "sha256": "97e7e246e2b95212d841a0356740670e8e7055ad079d4fc4b5a2cdc7f0531f8d"
     },
