@@ -382,6 +382,8 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
         child: OutlinedButton.icon(
             key: const ValueKey('bike-filter-review'),
             style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.standard,
+                tapTargetSize: MaterialTapTargetSize.padded,
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 backgroundColor: _reviewOnly ? scheme.primary : scheme.surface,
@@ -599,6 +601,7 @@ class _FilterMenu<T extends Object> extends StatelessWidget {
                   title == 'Tipo' ? 'Todos los tipos' : 'Todas las etapas')),
           for (final (i, entry) in options.entries.indexed)
             CheckedPopupMenuItem(
+                key: ValueKey('bike-filter-option-${entry.key}'),
                 value: i + 1,
                 checked: value == entry.key,
                 height: 48,

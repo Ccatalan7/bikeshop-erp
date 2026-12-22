@@ -63,7 +63,7 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_type_review_action.dart",
-      "sha256": "026f78b4eea09814ecd5f22f4d12d3281445624ed3b75edf267a263546ff98d9"
+      "sha256": "81200a466a41f1567ecd8386e9fdab0e4f37a435b868a5d780b37ad171c92f47"
     },
     {
       "path": "lib/modules/bikeshop/widgets/job_visit_card.dart",
@@ -71,7 +71,7 @@
     },
     {
       "path": "lib/modules/crm/pages/customer_bike_directory_page.dart",
-      "sha256": "3134caa4566f204cca356de1a6c886500ac425671dac369d584613917e23ffb9"
+      "sha256": "a7b7859bb4c6d96d2e62bded9f1d39d34ca965132a9c0b8d9e29928f589d42cd"
     },
     {
       "path": "lib/shared/widgets/main_layout.dart",

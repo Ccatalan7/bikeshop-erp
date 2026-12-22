@@ -103,6 +103,9 @@ class _BikeTypeReviewActionState extends State<BikeTypeReviewAction> {
                                     key: ValueKey(
                                         'bike-type-confirm-${widget.bike.id}'),
                                     style: FilledButton.styleFrom(
+                                        visualDensity: VisualDensity.standard,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.padded,
                                         minimumSize: const Size(48, 48),
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 14)),
@@ -123,6 +126,7 @@ class _BikeTypeReviewActionState extends State<BikeTypeReviewAction> {
                           key: ValueKey('bike-type-confirm-${widget.bike.id}'),
                           tooltip: label,
                           style: IconButton.styleFrom(
+                              visualDensity: VisualDensity.standard,
                               minimumSize: const Size.square(48),
                               foregroundColor: roles.onContainer),
                           // El segundo toque también lo recibe el botón y se

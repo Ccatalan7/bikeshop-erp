@@ -27,7 +27,10 @@ void main() {
       typeReviewReason: 'Falta versión');
   Widget app(Widget body, Brightness brightness) => MaterialApp(
       theme: AppTheme.resolve(
-          preset: AppearancePresets.all.first, brightness: brightness),
+              preset: AppearancePresets.all.first, brightness: brightness)
+          .copyWith(
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
       home: Scaffold(body: body));
   for (final width in [320.0, 768.0, 960.0, 1420.0]) {
     for (final brightness in Brightness.values) {
@@ -93,6 +96,11 @@ void main() {
                 })),
         Brightness.dark));
     expect(find.text('Falta versión'), findsOneWidget);
+    expect(
+        tester
+            .getSize(find.byKey(const ValueKey('bike-type-confirm-b1')))
+            .height,
+        greaterThanOrEqualTo(48));
     await tester.tap(find.text('Confirmar MTB hardtail'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cambiar'));
