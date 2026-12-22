@@ -43,6 +43,7 @@ import '../services/bike_type_review.dart';
 import '../services/bike_visit_history.dart';
 import '../services/bikeshop_service.dart';
 import '../services/job_line_systems.dart';
+import '../services/phone_handoff.dart';
 import '../services/workshop_command_notices.dart';
 import '../services/workshop_command_outbox.dart';
 import 'bike_measurement_timeline.dart';
@@ -237,6 +238,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       _editRequest++;
       _resetSpecOperation();
       _releasePhotos();
+      _endPhone(saved: false);
       _bikeDraft = null;
       _bikeNotice = null;
       _resetBikeOperation();
@@ -246,7 +248,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   @override
   void dispose() {
     _pending.dispose();
-    _intake.dispose();
+    _endPhone(saved: false);
+    _intake
+      ..removeListener(_refresh)
+      ..dispose();
     BikeCameraSwitch.instance.removeListener(_refresh);
     _releasePhotos();
     for (final controller in _bikeText.values) {
@@ -523,8 +528,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   Future<bool> _confirmDiscard() async {
     final spec = _specDraft != null;
-    final count =
-        spec ? _specDraft!.changeCount : (_bikeDraft?.changeCount ?? 0);
+    final count = spec ? _specDraft!.changeCount : _bikeChanges;
     final where = spec ? 'en la ficha técnica' : 'en la bici';
     final discard = await showDialog<bool>(
       context: context,
@@ -733,6 +737,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   /// Las fotos con que se completa la bici y lo que se lee en ellas.
   BikeIntakeSession _intake = BikeIntakeSession();
+
+  /// «Seguir en el celular», mientras dura la edición: sus fotos llenan ésta.
+  PhoneHandoffSession? _phone;
+  String? _phoneSetId;
   static const _identityByPhoto = {
     PhotoField.brand: BikeIdentityField.brand,
     PhotoField.model: BikeIdentityField.model,
@@ -773,8 +781,12 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   WorkshopCommandScope? _imageScope;
   bool _photosUploaded = false;
 
-  bool get _bikeDirty =>
-      _bikeDraft != null && (_bikeDraft!.hasChanges || _intake.photo != null);
+  bool get _bikeDirty => _bikeChanges > 0;
+
+  /// Lo escrito, y la foto con lo que se leyó en ella: sola también se guarda.
+  int get _bikeChanges => _bikeDraft == null
+      ? 0
+      : _bikeDraft!.changeCount + (_intake.photo == null ? 0 : 1);
   bool get _editing => _specDraft != null || _bikeDraft != null;
   bool get _dirty => _specDirty || _bikeDirty;
   bool get _archived => !widget.snapshot.bike.isActive;
@@ -814,8 +826,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     setState(() {
       _photoBase = aggregate.profile;
       _photoSession = BikePhotoSession();
-      _intake.dispose();
-      _intake = BikeIntakeSession();
+      _intake
+        ..removeListener(_refresh)
+        ..dispose();
+      _intake = BikeIntakeSession()..addListener(_refresh);
       _fromPhoto.clear();
       _bikeDraft = draft;
       _editBusy = false;
@@ -827,6 +841,34 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       if (notes) _tab = _RecordTab.notes;
     });
     unawaited(_loadBrandCatalog());
+    _startPhone();
+  }
+
+  /// Sin cámara que guiar, la foto se saca con el celular.
+  void _startPhone() {
+    if (BikeGuidedCameraPage.supported || !BikeCameraSwitch.instance.on) return;
+    _phoneSetId = null;
+    _phone = PhoneHandoffSession()..addListener(_phoneMoved);
+    unawaited(_phone!.loadTargets());
+  }
+
+  void _phoneMoved() {
+    final draft = _bikeDraft, now = _phone?.current;
+    if (!mounted || draft == null || now?.bikeId != draft.bike.id) return;
+    if (now!.setId case final set? when set != _phoneSetId) {
+      _phoneSetId = set;
+      unawaited(_intake.follow(set,
+          form: () => _currentFacts(draft),
+          fill: (fact) => _applyPhotoFact(draft, fact)));
+    }
+  }
+
+  void _endPhone({required bool saved}) {
+    _phone
+      ?..removeListener(_phoneMoved)
+      ..close(saved: saved)
+      ..dispose();
+    _phone = null;
   }
 
   void _syncBikeText(BikeIdentityDraft draft) {
@@ -838,9 +880,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     }
   }
 
-  void _leaveBikeEdit() {
+  void _leaveBikeEdit({bool saved = false}) {
     if (_bikeDraft == null) return;
     _bikeDraft = null;
+    _endPhone(saved: saved);
     _bikeNotice = null;
     _resetBikeOperation();
     _releasePhotos();
@@ -1224,6 +1267,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               final capture = await BikeGuidedCameraPage.open(context);
               if (capture != null && _bikeDraft == draft) read(capture);
             },
+      phone: _phone,
+      onPhone: (to) => unawaited(_phone?.send(to,
+          bikeId: draft.bike.id, customerId: draft.bike.customerId)),
       onPick: () async {
         final photo = await BikeIntakeSession.pick();
         if (photo != null && _bikeDraft == draft) {
@@ -1283,7 +1329,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     }
     if (!draft.hasChanges && _intake.observations.isEmpty) {
       if (_intake.photo != null) unawaited(_intake.attach(draft.bike.id!));
-      setState(_leaveBikeEdit);
+      setState(() => _leaveBikeEdit(saved: true));
       return;
     }
     final service = context.read<BikeshopService>();
@@ -1332,7 +1378,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         // Las fotos ya son de la bici: no se liberan al salir.
         _photosUploaded = false;
         _hostStale = true;
-        _leaveBikeEdit();
+        _leaveBikeEdit(saved: true);
       });
       _showMessage('Bici guardada.');
     } catch (error) {
@@ -1362,7 +1408,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         setState(() {
           _editBusy = false;
           _photosUploaded = false;
-          _leaveBikeEdit();
+          _leaveBikeEdit(saved: true);
         });
         _showMessage(
           'No se pudo confirmar el guardado de la bici. Quedó respaldado en '
@@ -4116,8 +4162,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   Widget _buildEditDock(BuildContext context) {
     final spec = _specDraft != null;
     return VbEditDock(
-      changeCount:
-          spec ? _specDraft!.changeCount : (_bikeDraft?.changeCount ?? 0),
+      changeCount: spec ? _specDraft!.changeCount : _bikeChanges,
       saveLabel: spec ? 'Guardar ficha' : 'Guardar bici',
       saveSemanticLabel: spec ? 'Guardar ficha técnica' : 'Guardar bicicleta',
       busy: _editBusy,

@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_record_panel.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_intake_card.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -17,6 +20,7 @@ import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/widgets/vb_button.dart';
 import 'package:vinabike_erp/shared/widgets/vb_searchable_select.dart';
 import '../support/fake_bike_intake.dart';
+import '../support/fake_phone_handoff.dart';
 
 final _bikeUpdatedAt = DateTime.utc(2026, 9, 30, 12);
 final _profileUpdatedAt = DateTime.utc(2026, 9, 30, 12, 5);
@@ -337,6 +341,84 @@ void main() {
     expect(server.attached, hasLength(1),
         reason: 'las fotos quedan con la bici guardada');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('una foto que no agrega ningún dato también se guarda',
+      (tester) async {
+    _setSize(tester, const Size(1440, 980));
+    final server = FakeBikeIntake()
+      ..answer = (_) => FakeBikeIntake.facts({'brand': 'Trek'});
+    BikeCameraSwitch.forced = true;
+    BikeIntakeSession.debugGateway = server;
+    BikeIntakeSession.debugPrepare = plainPhotos;
+    BikeIntakeSession.debugPick =
+        () async => img.encodePng(img.Image(width: 24, height: 16));
+    addTearDown(() {
+      BikeCameraSwitch.forced = null;
+      BikeIntakeSession.debugGateway = null;
+      BikeIntakeSession.debugPrepare = null;
+      BikeIntakeSession.debugPick = null;
+    });
+    final service = _SpecService();
+    addTearDown(service.dispose);
+    await _pump(tester, service, Brightness.light);
+    await tester.tap(find.bySemanticsLabel('Editar bicicleta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin cambios todavía'), findsOneWidget);
+    tester.widget<BikeIntakeCard>(find.byType(BikeIntakeCard)).onPick();
+    await tester.pumpAndSettle();
+    expect(find.text('1 cambio sin guardar'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Guardar bicicleta'));
+    await tester.pumpAndSettle();
+    expect(server.attached, [(server.started.single, 'bike-1')],
+        reason: 'con ella se hace su imagen de catálogo');
+    expect(service.saves, 0, reason: 'en la ficha no cambió nada');
+    expect(find.text('Editando la bici'), findsNothing);
+  });
+
+  testWidgets(
+      'la foto de una bici ya registrada también se saca con el celular',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    _setSize(tester, const Size(1440, 980));
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final phones = FakePhoneHandoffs();
+    final photos = FakeBikeIntake()
+      ..remotePhoto = img.encodePng(img.Image(width: 24, height: 16))
+      ..onLook = () => {
+            'readingStatus': 'done',
+            'reading': FakeBikeIntake.facts({'material': 'Acero'})
+          };
+    BikeCameraSwitch.forced = true;
+    BikeIntakeSession.debugGateway = photos;
+    PhoneHandoffSession.debugGateway = phones;
+    addTearDown(() {
+      BikeCameraSwitch.forced = null;
+      BikeIntakeSession.debugGateway = null;
+      PhoneHandoffSession.debugGateway = null;
+    });
+    final service = _SpecService();
+    addTearDown(service.dispose);
+    await _pump(tester, service, Brightness.light);
+    await tester.tap(find.bySemanticsLabel('Editar bicicleta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bike-intake-phone')));
+    await tester.pumpAndSettle();
+    expect(find.text('Esperando foto'), findsOneWidget);
+    final sent = phones.rows.values.single;
+    expect(sent.bikeId, 'bike-1');
+
+    await phones.move(sent.id, 'photo', setId: 'fotos');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Foto de la bici'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Guardar bicicleta'));
+    await tester.pumpAndSettle();
+    expect(photoObservations(service.savedProfile), {'material': 'Acero'});
+    expect(photos.attached, [('fotos', 'bike-1')]);
+    expect(phones.rows[sent.id]!.state, PhoneHandoffState.done,
+        reason: 'guardada: el celular no se queda esperando');
+    expect(tester.takeException(), isNull);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   for (final brightness in Brightness.values) {

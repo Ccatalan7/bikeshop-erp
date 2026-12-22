@@ -3213,8 +3213,10 @@ plazo de 900 ms daba 721 lecturas por hora. Ahora el primer aviso fija el
 turno, separado del anterior por al menos 1 min con lista o 5 min con
 número. Las acciones locales conservan su respuesta rápida. Medido el
 20-12 con la cuenta del taller: 722 ms en `agent_today_rows_internal` y 30 recorridos completos de
-`mechanic_job_items` (63.510 filas). Falta contrastar el borrador de la base
-y comprobar las lecturas por hora en el taller después de publicar.
+`mechanic_job_items` (63.510 filas). Falta contrastar el borrador de la base.
+**Medido el 2026-12-22:** 502 lecturas en 48 horas, un lunes de trabajo incluido
+(`pg_stat_statements` desde el 12-20 a las 01:45 de Chile): unas 10 por hora contra 23 a
+70. Cada una sigue costando 900 ms: queda la mitad de la base.
 
 **R-157 · El código de un producto es único entre todos los talleres
 (2026-12-21).** `products_sku_key` es un índice único sobre `sku` solo, sin
@@ -3279,6 +3281,12 @@ eléctrica. Los dibujos que falten los hace GPT.
 
 ### Cerrado
 
+- 2026-12-22 · **En la ficha de una bici, una foto sola no se podía guardar.** La barra de
+  guardar contaba los campos escritos y sólo se redibujaba con ellos: una foto que no agregaba
+  datos dejaba «Guardar» apagado, y las fotos quedaban sin bici, sin su imagen de catálogo. Lo
+  mismo si lo leído eran observaciones. Salió en la 1.0.151 y lo encontró la prueba de
+  «Seguir en el celular», donde la foto llega después que los datos. → La foto cuenta como un
+  cambio y la barra escucha a las fotos (`_bikeChanges`, `bike_record_panel.dart`).
 - 2026-12-22 · **El modelo de Claude estaba escrito en siete lugares, y el tope se sabía
   cuando ya se había acabado (R-164).** Pasar a uno nuevo era tocar secretos y constantes a
   mano, sin saber si contestaba mejor. El único aviso de plata (`claude_stop_notify`) salía

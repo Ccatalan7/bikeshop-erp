@@ -15,7 +15,8 @@
   "summary": "Al recibir una bici en el computador, la foto se saca con el celular y la ficha se llena en las dos pantallas. Antes había que pasar la foto al computador y elegir el archivo.",
   "items": [
     "En el computador, «Seguir en el celular» hace sonar tu teléfono y abre ahí la cámara de esa bici; antes sólo se podía elegir un archivo.",
-    "Lo leído llena el formulario del computador sin tocar lo ya escrito. Si el aviso no llega, el código de la pantalla abre lo mismo."
+    "Lo leído llena el formulario del computador sin tocar lo ya escrito. Si el aviso no llega, el código de la pantalla abre lo mismo.",
+    "En la ficha de una bici ya registrada se puede guardar sólo la foto; antes «Guardar» quedaba apagado si no cambiaba otro dato."
   ],
   "evidence": [
     {
@@ -49,6 +50,10 @@
     {
       "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
       "sha256": "efb5cd631508fa31d26b8e0203fbc0bc67b7cf383ed8adb66b1026b767908ae6"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "4370b1d5c530b872a6a1aa8f9cb9ed2082ba5d78797494bfd0d6dba8a1dab6fe"
     },
     {
       "path": "lib/shared/services/notification_service.dart",
