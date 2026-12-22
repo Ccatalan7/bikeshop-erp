@@ -1,22 +1,27 @@
-/// La imagen de catálogo de una bici, hecha por GPT con la foto de su ingreso
+/// La imagen de catálogo de una bici, hecha por Google con la foto de su ingreso
 /// (20261222120000). El dueño (2026-12-21): «quiero que con esa foto la pasen a como
-/// el tipo de imágenes que ya están subidos», y comparando dos: «hizo un mejor trabajo
-/// GPT con la imagen, nos quedamos con GPT».
+/// el tipo de imágenes que ya están subidos». La primera que eligió era de GPT, pero la
+/// había hecho mirando y corrigiendo; de una sola pasada, como trabaja esto, prefirió la
+/// de Google: «a million times better than gpt» (2026-12-22, 20261222160000).
 ///
 /// La base la pide con un boleto de un solo uso (`dispatch_bike_portraits`). Esta pieza
-/// canjea el boleto, baja la foto completa, le pide la imagen a OpenAI, la deja en el
+/// canjea el boleto, baja la foto completa, le pide la imagen a Google, la deja en el
 /// depósito público y entrega el resultado a `finish_bike_portrait_v1`, que decide si
 /// reintentar y se la pone a la bici.
 ///
-/// A OpenAI van la foto y, si se leyeron sin duda, la marca, el modelo y el color. Ni el
-/// cliente, ni el trabajo, ni el taller. En los registros quedan códigos y tiempos.
+/// A Google van la foto y, si se leyeron sin duda en ella, la marca, el modelo, el color
+/// y las piezas. Ni el cliente, ni el trabajo, ni el taller, y con el encargo de no
+/// guardarlo (`store: false`). En los registros quedan códigos y tiempos.
 
-import { decodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { decodeBase64, encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { portraitStyles } from "./bike_portrait_styles.ts";
 
-export const BIKE_PORTRAIT_MODEL = "gpt-image-2.6-sunburst";
-const ENDPOINT = "https://api.openai.com/v1/images/edits";
-/// Una imagen toma entre 30 y 90 segundos. La función vive hasta 400 por detrás.
+export const BIKE_PORTRAIT_MODEL = "gemini-nano-banana-3";
+const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const API_REVISION = "2026-05-20";
+/// 1.264 por 848: más de lo que muestra cualquier pantalla del ERP.
+const IMAGE_SIZE = "1K";
+/// Una imagen toma unos 25 segundos. La función vive hasta 400 por detrás.
 const PATIENCE_MS = 200_000;
 const MAX_PHOTO_BYTES = 7_000_000;
 
@@ -36,9 +41,19 @@ export function parseBikePortraitTicket(payload: unknown): BikePortraitTicket | 
   return { setId, token };
 }
 
-export type BikePortraitFacts = Partial<Record<"brand" | "model" | "color", string>>;
+/// Lo leído sin duda en la foto, para que las letras salgan bien escritas.
+export type BikePortraitFacts = Partial<Record<typeof portraitFields[number], string>>;
+const portraitFields = [
+  "brand",
+  "model",
+  "color",
+  "fork",
+  "rear_derailleur",
+  "crankset",
+  "tires",
+] as const;
 
-/// Lo que contestó OpenAI: la imagen, o un código de por qué no.
+/// Lo que contestó Google: la imagen, o un código de por qué no.
 export interface PortraitAnswer {
   jpeg?: Uint8Array;
   usd?: number | null;
@@ -52,8 +67,10 @@ export interface BikePortraitDependencies {
   ): PromiseLike<{ data: unknown; error: unknown }>;
   download(path: string): Promise<Uint8Array | null>;
   store(path: string, jpeg: Uint8Array): Promise<boolean>;
-  /// Nula cuando falta la llave de OpenAI.
+  /// Nula cuando falta la llave de Google.
   draw: ((photo: Uint8Array, facts: BikePortraitFacts) => Promise<PortraitAnswer>) | null;
+  /// La misma imagen con menos peso. Si falla o no ahorra, se guarda la original.
+  lighten(jpeg: Uint8Array): Promise<Uint8Array>;
 }
 
 export interface BikePortraitOutcome {
@@ -95,10 +112,16 @@ export async function runBikePortrait(
       return await finish("photo_missing");
     }
     const drawn = await deps.draw(photo, portraitFacts(job.facts));
-    if (drawn.error || !drawn.jpeg) return await finish(drawn.error ?? "empty_answer");
+    if (drawn.error || !drawn.jpeg) {
+      return await finish(drawn.error ?? "empty_answer", null, drawn.usd ?? null);
+    }
     if (!isJpeg(drawn.jpeg)) return await finish("not_an_image", null, drawn.usd ?? null);
     const path = String(job.path);
-    if (!await deps.store(path, drawn.jpeg)) {
+    const light = await deps.lighten(drawn.jpeg).catch(() => null);
+    const jpeg = light && isJpeg(light) && light.byteLength < drawn.jpeg.byteLength
+      ? light
+      : drawn.jpeg;
+    if (!await deps.store(path, jpeg)) {
       return await finish("not_stored", null, drawn.usd ?? null);
     }
     return await finish(null, path, drawn.usd ?? null);
@@ -110,7 +133,7 @@ export async function runBikePortrait(
 function portraitFacts(raw: unknown): BikePortraitFacts {
   if (!raw || typeof raw !== "object") return {};
   const facts: BikePortraitFacts = {};
-  for (const field of ["brand", "model", "color"] as const) {
+  for (const field of portraitFields) {
     const value = (raw as Record<string, unknown>)[field];
     if (typeof value !== "string") continue;
     // Va dentro de la instrucción: sólo letras, números y puntuación corriente.
@@ -123,10 +146,16 @@ function portraitFacts(raw: unknown): BikePortraitFacts {
 const isJpeg = (bytes: Uint8Array) =>
   bytes.byteLength > 10_000 && bytes[0] === 0xff && bytes[1] === 0xd8;
 
-/// La misma instrucción con que GPT hizo la imagen que eligió el dueño, sin alguien que
-/// la mire después: por eso lo ilegible se deja fuera en vez de inventarlo.
+/// Nadie mira la imagen antes de guardarla: por eso lo ilegible se deja fuera en vez de
+/// inventarlo. Sin la lista de piezas, a una bici con SRAM le escribió «XT» en la biela.
 export function portraitPrompt(facts: BikePortraitFacts): string {
   const lettering = [facts.brand, facts.model].filter(Boolean).join(", ");
+  const parts = ([
+    ["fork", facts.fork],
+    ["rear derailleur", facts.rear_derailleur],
+    ["crankset", facts.crankset],
+    ["tires", facts.tires],
+  ] as const).filter(([, name]) => name).map(([part, name]) => `${part} ${name}`).join(", ");
   return [
     "Turn the bicycle in the FIRST image, a phone photo taken at a workshop, into one catalog product photograph.",
     "The other two images show only the target style: framing, white ground, light and shadow. Never copy anything from their bicycles.",
@@ -136,32 +165,43 @@ export function portraitPrompt(facts: BikePortraitFacts): string {
     "Remove the whole background, also between the spokes, and anything that is not part of the bicycle: stand, lock, bag, bottle, tag, person. Clean, without mud or dust.",
     "Exact perpendicular lateral view of the side the photo shows: with the drivetrain toward the viewer the front wheel is at right, otherwise at left. Both wheels perfectly round on the same baseline, the whole bicycle centered and filling 93 percent of the image width in a landscape 3:2 frame.",
     "Soft studio light, a small soft contact shadow under each tire, seamless white ground. No captions, labels or overlays.",
+    "Never add a part that the photo does not show: a bicycle without pedals, saddle or a wheel stays without them.",
+    parts ? `Its parts, as read in the photo: ${parts}.` : "",
+    "A brand or model name on any part must be legible in the photo or be in that list. Otherwise leave that part plain, with no name or logo on it: never guess one.",
     "If small print is not legible in the photo, leave it out instead of inventing it.",
   ].filter(Boolean).join(" ");
 }
 
-export function openAiPortrait(
+export function googlePortrait(
   key: string,
   fetcher: typeof fetch = fetch,
 ): NonNullable<BikePortraitDependencies["draw"]> {
+  const image = (data: string) => ({ type: "image", mime_type: "image/jpeg", data });
   return async (photo, facts) => {
-    const form = new FormData();
-    form.set("model", BIKE_PORTRAIT_MODEL);
-    form.set("prompt", portraitPrompt(facts));
-    form.set("size", "1536x1024");
-    form.set("quality", "high");
-    form.set("output_format", "jpeg");
-    form.set("output_compression", "88");
-    form.set("background", "opaque");
-    for (const [i, image] of [photo, ...portraitStyles.map(decodeBase64)].entries()) {
-      form.append("image[]", new Blob([image as BlobPart], { type: "image/jpeg" }), `${i}.jpg`);
-    }
     let response: Response;
     try {
       response = await fetcher(ENDPOINT, {
         method: "POST",
-        headers: { Authorization: `Bearer ${key}` },
-        body: form,
+        headers: {
+          "x-goog-api-key": key,
+          "Content-Type": "application/json",
+          "Api-Revision": API_REVISION,
+        },
+        body: JSON.stringify({
+          model: BIKE_PORTRAIT_MODEL,
+          input: [
+            image(encodeBase64(photo)),
+            ...portraitStyles.map(image),
+            { type: "text", text: portraitPrompt(facts) },
+          ],
+          response_format: {
+            type: "image",
+            mime_type: "image/jpeg",
+            aspect_ratio: "3:2",
+            image_size: IMAGE_SIZE,
+          },
+          store: false,
+        }),
         signal: AbortSignal.timeout(PATIENCE_MS),
       });
     } catch (_) {
@@ -169,36 +209,58 @@ export function openAiPortrait(
     }
     const body = await response.json().catch(() => null) as Record<string, unknown> | null;
     if (!response.ok) return { error: portraitFailure(response.status, body) };
-    const image = (body?.data as { b64_json?: unknown }[] | undefined)?.[0]?.b64_json;
     const usd = portraitCost(body?.usage);
-    if (typeof image !== "string") return { error: "empty_answer", usd };
-    return { jpeg: decodeBase64(image), usd };
+    const drawn = drawnImage(body);
+    return drawn ? { jpeg: decodeBase64(drawn), usd } : { error: "empty_answer", usd };
   };
+}
+
+/// La última imagen de la respuesta: antes puede venir un borrador.
+function drawnImage(body: Record<string, unknown> | null): string | null {
+  const steps = Array.isArray(body?.steps) ? body.steps as Record<string, unknown>[] : [];
+  const images = steps.filter((step) => step?.type === "model_output")
+    .flatMap((step) => Array.isArray(step.content) ? step.content as Record<string, unknown>[] : [])
+    .filter((block) => block?.type === "image" && typeof block.data === "string");
+  return images.at(-1)?.data as string | undefined ?? null;
 }
 
 /// El código con que la base decide: sin saldo espera, rechazada termina, lo demás se
 /// intenta de nuevo. El texto del proveedor no se guarda.
 export function portraitFailure(status: number, body: Record<string, unknown> | null): string {
   const error = (body?.error ?? {}) as Record<string, unknown>;
-  const code = String(error.code ?? error.type ?? "");
-  if (status === 401 || status === 403) return "not_configured";
-  if (status === 429 || status === 402) {
-    const about = `${code} ${String(error.message ?? "")}`;
-    return /quota|credit|billing/i.test(about) ? "no_credit" : "provider_busy";
+  const about = `${String(error.status ?? error.code ?? "")} ${String(error.message ?? "")}`;
+  if (status === 401 || status === 403 || /API_KEY_INVALID|API key not valid/i.test(about)) {
+    return "not_configured";
   }
-  if (status === 400 && /moderation|safety|policy/i.test(code)) return "refused";
+  // Prepago: sin saldo contesta 402. Si a la llave le sacan la facturación, 429 con
+  // «limit: 0 requests per day on Free Tier» (2026-12-22): tampoco es estar ocupado.
+  if (status === 402 || (status === 429 && /free tier|billing|credit|prepay/i.test(about))) {
+    return "no_credit";
+  }
+  if (status === 429) return "provider_busy";
+  if (status === 400 && /safety|policy|blocked|prohibited/i.test(about)) return "refused";
   return status >= 500 ? "provider_down" : "bad_request";
 }
 
-/// En dólares, por millón: 30 la imagen que sale, 8 las que entran y 5 el texto
-/// (developers.openai.com/api/docs/models/gpt-image-2.6-sunburst, 2026-12-21).
+/// En dólares, por millón: 30 la imagen que sale, 1,5 lo que entra y 7,5 el texto y lo
+/// que piensa (aistudio.google.com/docs/pricing, 2026-12-22).
 export function portraitCost(usage: unknown): number | null {
   if (!usage || typeof usage !== "object") return null;
-  const { output_tokens: out, input_tokens_details: input } = usage as {
-    output_tokens?: number;
-    input_tokens_details?: { image_tokens?: number; text_tokens?: number };
+  const {
+    total_input_tokens: input,
+    total_output_tokens: output,
+    total_thought_tokens: thought,
+    output_tokens_by_modality: outputs,
+  } = usage as {
+    total_input_tokens?: number;
+    total_output_tokens?: number;
+    total_thought_tokens?: number;
+    output_tokens_by_modality?: { modality?: string; tokens?: number }[];
   };
-  const usd = ((out ?? 0) * 30 + (input?.image_tokens ?? 0) * 8 + (input?.text_tokens ?? 0) * 5) /
-    1e6;
+  const drawn = (Array.isArray(outputs) ? outputs : [])
+    .filter((part) => part?.modality === "image")
+    .reduce((sum, part) => sum + (part.tokens ?? 0), 0);
+  const written = Math.max(0, (output ?? 0) - drawn) + (thought ?? 0);
+  const usd = ((input ?? 0) * 1.5 + drawn * 30 + written * 7.5) / 1e6;
   return Number.isFinite(usd) ? Math.round(usd * 1e4) / 1e4 : null;
 }

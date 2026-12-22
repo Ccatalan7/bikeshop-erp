@@ -51,7 +51,9 @@ begin
       'brand', jsonb_build_object('value', 'Trek', 'confidence', 'high'),
       'model', jsonb_build_object('value', 'Marlin', 'confidence', 'low'),
       'color', jsonb_build_object('value', 'Rojo', 'confidence', 'high'),
-      'fork', jsonb_build_object('value', 'SR Suntour', 'confidence', 'high'))), null);
+      'fork', jsonb_build_object('value', 'SR Suntour', 'confidence', 'high'),
+      'crankset', jsonb_build_object('value', 'Shimano XT', 'confidence', 'low'),
+      'cassette', jsonb_build_object('value', 'SunRace 11-34', 'confidence', 'high'))), null);
 end
 $$;
 -- Lo que hace la función con una imagen que salió bien.
@@ -143,8 +145,8 @@ select is(public.redeem_bike_portrait_v1(pg_temp.id(41), repeat('a', 64)), null,
 select is(public.redeem_bike_portrait_v1(pg_temp.id(42), pg_temp.ticket(41)), null, 'ni el de otro juego');
 select is(public.redeem_bike_portrait_v1(pg_temp.id(41), pg_temp.ticket(41)),
   jsonb_build_object('attempt', 1, 'photo', pg_temp.id(1) || '/bike-intake/' || pg_temp.id(41) || '/full.jpg',
-    'path', pg_temp.id(1) || '/' || pg_temp.id(31) || '/portrait-' || pg_temp.id(41) || '.jpg', 'facts', '{"brand": "Trek", "color": "Rojo"}'::jsonb),
-  'el bueno dice qué foto mirar, dónde dejarla y sólo lo leído sin duda');
+    'path', pg_temp.id(1) || '/' || pg_temp.id(31) || '/portrait-' || pg_temp.id(41) || '.jpg', 'facts', '{"brand": "Trek", "color": "Rojo", "fork": "SR Suntour"}'::jsonb),
+  'el bueno dice qué foto mirar, dónde dejarla y sólo lo leído sin duda que se ve en la imagen');
 select is(public.redeem_bike_portrait_v1(pg_temp.id(41), pg_temp.ticket(41)), null, 'y sirve una vez');
 
 -- ---------------------------------------------------------------------------
@@ -210,7 +212,7 @@ select ok((pg_temp.sheet(47)).portrait_attempts = 0 and (pg_temp.sheet(47)).port
 select is(public.dispatch_bike_portraits(), 0, 'no insiste a cada rato');
 select pg_temp.as_person(12);
 select is((select string_agg(item ->> 'text', ' | ') from jsonb_array_elements(public.claude_model_notices_v1()) item where item ->> 'kind' = 'no_credit'),
-  'Sin saldo en OpenAI: 1 imagen de bici espera', 'quien puede cargarlo lo ve');
+  'Sin saldo en Google: 1 imagen de bici espera', 'quien puede cargarlo lo ve');
 select pg_temp.as_person(13);
 select is((select count(*)::integer from jsonb_array_elements(public.claude_model_notices_v1()) item where item ->> 'kind' = 'no_credit'), 0, 'el otro taller, no');
 select pg_temp.arrives(48, 36);

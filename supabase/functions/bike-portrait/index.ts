@@ -4,14 +4,15 @@
 // base.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  openAiPortrait,
+  googlePortrait,
   parseBikePortraitTicket,
   runBikePortrait,
 } from "../_shared/bike_portrait.ts";
+import { lighten } from "./lighten.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
+const GOOGLE_IMAGES_API_KEY = Deno.env.get("GOOGLE_IMAGES_API_KEY") ?? "";
 
 // Un boleto es un uuid y 64 caracteres hexadecimales.
 const MAX_REQUEST_BYTES = 512;
@@ -57,7 +58,8 @@ Deno.serve(async (request) => {
       });
       return !error;
     },
-    draw: OPENAI_API_KEY ? openAiPortrait(OPENAI_API_KEY) : null,
+    draw: GOOGLE_IMAGES_API_KEY ? googlePortrait(GOOGLE_IMAGES_API_KEY) : null,
+    lighten,
   }, ticket).then((outcome) => {
     console.log(
       "[BIKE-PORTRAIT]",

@@ -113,9 +113,19 @@ taller.
 ## La imagen de catálogo
 
 El dueño (2026-12-21), sobre la foto cruda: «se va a ver muy desordenado. Quiero que con
-esa foto la pasen a como el tipo de imágenes que ya están subidos». Comparó la de GPT con
-la de Google: «hizo un mejor trabajo GPT, nos quedamos con GPT». La hace
-`gpt-image-2.6-sunburst` por la API de OpenAI (20261222120000, `bike-portrait`).
+esa foto la pasen a como el tipo de imágenes que ya están subidos». La hace Google,
+`gemini-nano-banana-3` (`bike-portrait`, 20261222160000), a 1.248 por 832: unos 15
+segundos y US$0,05 cada una. Al guardarla se comprime (`lighten.ts`) de 500 a 130 KB.
+
+**Por qué Google y no GPT, que fue el primero que eligió.** Esa primera la hizo GPT desde
+su aplicación, mirando la foto y corrigiendo. Un servidor la hace de una sola pasada, y así
+la de GPT salió inflada y con «POOLYGON» en el cuadro, al mismo precio. Con la misma
+instrucción y las mismas fotos, las de Google: «a million times better than gpt»
+(2026-12-22). Seis de seis fieles, con una de paseo, una de niño y una de ruta entre ellas.
+Una muestra para elegir se hace como la va a hacer el sistema, sin nadie que la arregle.
+
+- **Las piezas leídas sin duda en la foto van en el pedido.** Sin ellas le escribió «XT»
+  de Shimano a la biela de una bici con SRAM. Lo que no se lee queda sin letras.
 
 - **La pide la base sola**, apenas la lectura dice que la foto sirve. Manda a la función
   un boleto de un solo uso; nadie más puede pedir una, porque cada una cuesta plata.
@@ -137,20 +147,24 @@ la de Google: «hizo un mejor trabajo GPT, nos quedamos con GPT». La hace
 | `portrait_status` | Qué pasa |
 |---|---|
 | `queued` | Por pedir. Cada diez minutos un barrido recoge lo pendiente |
-| `making` | Pedida. Demora cerca de un minuto; si pasa de seis, vuelve a la fila |
+| `making` | Pedida. Demora unos 20 segundos; si pasa de seis minutos, vuelve a la fila |
 | `done` | Lista, y puesta si la bici ya existe |
-| `waiting_credit` | Sin saldo en OpenAI, o falta la llave. No gasta un intento, se prueba cada seis horas y, cuando una sale, siguen las demás. Lo ve quien puede cargarlo, donde ya ve el crédito de Claude |
+| `waiting_credit` | Sin saldo en Google, o falta la llave. No gasta un intento, se prueba cada seis horas y, cuando una sale, siguen las demás. Lo ve quien puede cargarlo, donde ya ve el crédito de Claude |
 | `failed` | Tres intentos, o la rechazaron. La bici queda con su dibujo |
 
 **Cuánto se gasta.** `portrait_usd` guarda lo que cobró cada una. Hay un tope de 40 al día
 por taller, y un ingreso que nadie guardó se hace sólo dentro de la primera hora.
 
-**Qué sale del taller.** A OpenAI van la foto completa, dos imágenes de catálogo como
-estilo (`_shared/bike_portrait_styles.ts`) y, si se leyeron sin duda, marca, modelo y
-color. Los recortes, el cliente, el trabajo y el taller, no.
+**Qué sale del taller.** A Google van la foto completa, dos imágenes de catálogo como
+estilo (`_shared/bike_portrait_styles.ts`) y, si se leyeron sin duda, marca, modelo, color
+y piezas, con el encargo de no guardarlo (`store: false`). Los recortes, el cliente, el
+trabajo y el taller, no.
 
-**La llave** es el secreto `OPENAI_API_KEY` de Supabase. Es una cuenta aparte de la de
-ChatGPT, con saldo propio.
+**La llave** es el secreto `GOOGLE_IMAGES_API_KEY` de Supabase, con nombre propio para que
+ninguna otra función vuelva a usar Gemini. Es la del proyecto `gen-lang-client-0739927715`,
+el único de esa cuenta de AI Studio con facturación: en el nivel gratis no hace ninguna
+imagen. Se gasta de lo que haya cargado ahí. **No desvincular proyectos de esa cuenta de
+facturación**: también paga Firebase Hosting y Cloud Run, o sea la tienda.
 
 **Para repetir una** que salió mal, sacar la foto otra vez: la nueva reemplaza a la
 anterior.

@@ -3281,8 +3281,10 @@ eléctrica. Los dibujos que falten los hace GPT.
   Gradle era la más pesada, 3,4 GB, y tres cuartos son `transforms`, que se rearman solos. →
   Se guarda sólo `modules-2`, lo que de verdad se baja, y `publish_android_workflow.mjs`
   repite la misma corrida una vez si la falla fue una descarga (nunca si fue del código). El
-  tamaño se mira con `gh api repos/<repo>/actions/cache/usage`; queda por medir después de la
-  próxima publicación.
+  tamaño se mira con `gh api repos/<repo>/actions/cache/usage`. Medido tras la 1.0.153: la de
+  Gradle bajó de 3,4 a 2,1 GB, pero el total quedó en 9,9 GB, pegado al tope. Falta sacar una
+  copia que se guarda dos veces: `flutter-action` con `cache: true` ya guarda los paquetes de
+  Dart, y cada flujo los vuelve a guardar en `~/.pub-cache` (unos 200 MB por sistema).
 - 2026-12-22 · **En la ficha de una bici, una foto sola no se podía guardar.** La barra de
   guardar contaba los campos escritos y sólo se redibujaba con ellos: una foto que no agregaba
   datos dejaba «Guardar» apagado, y las fotos quedaban sin bici, sin su imagen de catálogo. Lo

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "llave-de-imagenes-google-20261222",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/google_key_to_supabase.sh",
+      "sha256": "9889e02bcf29d87af7763f6f78cbf58279c8ca437699267e6a769b4dd2a123cb"
+    }
+  ]
+}
