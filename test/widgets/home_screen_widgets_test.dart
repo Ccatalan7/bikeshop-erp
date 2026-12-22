@@ -13,6 +13,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 
 import 'package:vinabike_erp/modules/accounting/services/financial_projection_refresh_coordinator.dart';
 import 'package:vinabike_erp/modules/accounting/services/financial_reports_service.dart';
+import 'package:vinabike_erp/modules/accounting/widgets/period_detail_panel.dart';
 import 'package:vinabike_erp/shared/home/home_deliveries.dart';
 import 'package:vinabike_erp/shared/home/home_finance_controller.dart';
 import 'package:vinabike_erp/shared/home/home_money.dart';
@@ -135,7 +136,8 @@ void main() {
       }
     }
 
-    testWidgets('cada fila abre su lista y cada trabajo se abre', (tester) async {
+    testWidgets('cada fila abre su lista y cada trabajo se abre',
+        (tester) async {
       String? opened;
       await pumpAt(
         tester,
@@ -238,7 +240,8 @@ void main() {
       addTearDown(controller.dispose);
     });
 
-    testWidgets('al soltar el tirador con el mouse, se esconde al salir de su franja',
+    testWidgets(
+        'al soltar el tirador con el mouse, se esconde al salir de su franja',
         (tester) async {
       await tester.runAsync(controller.start);
       await open(tester);
@@ -553,8 +556,7 @@ void main() {
             reports: reports,
           );
           expect(tester.takeException(), isNull);
-          final labels =
-              HomeMoneyLabels(cash: basis == HomeMoneyBasis.cash);
+          final labels = HomeMoneyLabels(cash: basis == HomeMoneyBasis.cash);
           expect(find.text(labels.income), findsWidgets);
           expect(find.text(labels.expense), findsWidgets);
           expect(find.text(basis.label), findsOneWidget);
@@ -597,6 +599,42 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       expect(find.text(r'$1.000.000'), findsOneWidget);
+    });
+
+    testWidgets(
+        'en una barra, el primer clic elige el mes y el segundo lo abre',
+        (tester) async {
+      final reports = FakeReports();
+      final controller = HomeFinanceController(
+        loader: HomeMoneyLoader(reports),
+        loadPreferences: () async => const HomePreferences(),
+        saveRange: (_) async {},
+        saveBasis: (_) async {},
+        today: () => today,
+      );
+      addTearDown(controller.dispose);
+      await tester.runAsync(controller.start);
+      await pumpAt(
+        tester,
+        1320,
+        HomeFinanceView(
+          controller: controller,
+          layout: HomeLayout.wide,
+          viewportHeight: 900,
+        ),
+        reports: reports,
+      );
+      final label = tester.getRect(find.text('Nov'));
+      final bar = Offset(label.center.dx - 5, label.top - 24);
+      await tester.tapAt(bar);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Noviembre 2026'), findsOneWidget);
+      expect(find.byType(PeriodDetailPanel), findsNothing);
+
+      await tester.tapAt(bar);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(PeriodDetailPanel), findsOneWidget);
     });
 
     testWidgets('el tramo se elige y la estrella se marca en el panel',
@@ -786,7 +824,8 @@ void main() {
         });
       }
 
-      visit(tester.binding.renderViews.single.owner!.semanticsOwner!.rootSemanticsNode!);
+      visit(tester.binding.renderViews.single.owner!.semanticsOwner!
+          .rootSemanticsNode!);
       return missing;
     }
 
