@@ -13,6 +13,7 @@ import {
   loadPreparedState,
   main,
   validateAndroidManifest,
+  waitForRun,
 } from "./publish_android_workflow.mjs";
 
 const FROM_COMMIT = "1".repeat(40);
@@ -267,6 +268,78 @@ test("reuses a completed successful exact-title Android run", async () => {
 
   assert.equal(selected.databaseId, 88);
   assert.equal(dispatchCount, 0);
+});
+
+// GitHub, answering `run view` with [views] in order and [log] as the failed log.
+function androidRun(views, log) {
+  const reruns = [];
+  const waits = [];
+  return {
+    reruns,
+    waits,
+    options: {
+      state: { repositoryRoot: "/repo" },
+      wait: async (milliseconds) => void waits.push(milliseconds),
+      run(command, args) {
+        if (args[0] === "api") return JSON.stringify({ jobs: [] });
+        if (args[1] === "rerun") {
+          reruns.push(args.slice(2));
+          return "";
+        }
+        if (args.includes("--log-failed")) return log;
+        const [status, conclusion, attempt] =
+          views.length > 1 ? views.shift() : views[0];
+        return JSON.stringify({ status, conclusion, attempt, url: "u" });
+      },
+    },
+  };
+}
+const MAVEN_REFUSED =
+  "> Could not GET 'https://repo.maven.apache.org/x.pom'. " +
+  "Received status code 429 from server: Too Many Requests";
+
+test("a dependency that did not download runs the same build again, once", async () => {
+  const github = androidRun(
+    [
+      ["completed", "failure", 1],
+      ["completed", "failure", 1],
+      ["in_progress", "", 2],
+      ["completed", "success", 2],
+    ],
+    MAVEN_REFUSED,
+  );
+  assert.equal(await waitForRun({ databaseId: 88 }, github.options), "88");
+  assert.deepEqual(github.reruns, [
+    ["88", "--repo", "Ccatalan7/bikeshop-erp", "--failed"],
+  ]);
+  assert.equal(github.waits[0], 60_000, "the server gets a minute to recover");
+});
+
+test("a second refused download is a failure to look at", async () => {
+  const github = androidRun(
+    [
+      ["completed", "failure", 1],
+      ["completed", "failure", 2],
+    ],
+    MAVEN_REFUSED,
+  );
+  await assert.rejects(
+    waitForRun({ databaseId: 88 }, github.options),
+    /Android publication failed/u,
+  );
+  assert.equal(github.reruns.length, 1);
+});
+
+test("a build that failed for its code is never repeated", async () => {
+  const github = androidRun(
+    [["completed", "failure", 1]],
+    "lib/main.dart:3:1: Error: Expected ';' after this.",
+  );
+  await assert.rejects(
+    waitForRun({ databaseId: 88 }, github.options),
+    /Android publication failed/u,
+  );
+  assert.deepEqual(github.reruns, []);
 });
 
 test("nested workflow diagnostics end with the exact Flutter gate summary", () => {

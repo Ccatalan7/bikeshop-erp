@@ -3281,6 +3281,15 @@ eléctrica. Los dibujos que falten los hace GPT.
 
 ### Cerrado
 
+- 2026-12-22 · **La publicación de Android dependía de que Maven contestara ese minuto
+  (R-166).** La 1.0.151 cayó antes de compilar: Maven Central le respondió 429 a GitHub al
+  bajar Kotlin. La copia que evita esa descarga se había perdido entre dos publicaciones: el
+  repositorio guardaba 12,7 GB de copias y GitHub bota las menos usadas sobre los 10. La de
+  Gradle era la más pesada, 3,4 GB, y tres cuartos son `transforms`, que se rearman solos. →
+  Se guarda sólo `modules-2`, lo que de verdad se baja, y `publish_android_workflow.mjs`
+  repite la misma corrida una vez si la falla fue una descarga (nunca si fue del código). El
+  tamaño se mira con `gh api repos/<repo>/actions/cache/usage`; queda por medir después de la
+  próxima publicación.
 - 2026-12-22 · **En la ficha de una bici, una foto sola no se podía guardar.** La barra de
   guardar contaba los campos escritos y sólo se redibujaba con ellos: una foto que no agregaba
   datos dejaba «Guardar» apagado, y las fotos quedaban sin bici, sin su imagen de catálogo. Lo

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "android-build-keeps-only-what-it-downloads",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": ".github/workflows/android-release.yml",
+      "sha256": "bc654242543995c0d902ca1b52df17c5943de344d2a774798fe9c7e903c05cc2"
+    },
+    {
+      "path": "scripts/releases/publish_android_workflow.mjs",
+      "sha256": "9133927dd77638ef0372c9475b29e9e1b68fb878054ea614f539f563e555dcbf"
+    }
+  ]
+}

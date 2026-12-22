@@ -38,6 +38,9 @@ const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
 const BASE64_PATTERN =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
 const INTEGRITY_WORKFLOW_PATH = ".github/workflows/erp-integrity-gate.yml";
+// The package server refused or dropped a download: nothing about the source.
+const DEPENDENCY_DOWNLOAD_FAILURE =
+  /Received status code (?:429|5\d\d) from server|Gradle threw an error while downloading artifacts from the network/u;
 
 class SafeReleaseError extends Error {
   constructor(message) {
@@ -435,15 +438,27 @@ export async function findOrDispatchRun(
   fail("GitHub accepted Android publication, but its run was not found.");
 }
 
+export function failedDownloadingDependencies(failedLog) {
+  return DEPENDENCY_DOWNLOAD_FAILURE.test(failedLog ?? "");
+}
+
 export async function waitForRun(
   workflowRun,
-  { state, run = runCommand, wait = defaultWait } = {},
+  {
+    state,
+    run = runCommand,
+    wait = defaultWait,
+    downloadRetries = 1,
+    rerunLookupTimeoutMs = 5 * 60 * 1000,
+  } = {},
 ) {
   const runId = String(workflowRun.databaseId ?? "");
   if (!/^[0-9]+$/u.test(runId)) {
     fail("GitHub returned an invalid Android workflow run.");
   }
   const started = Date.now();
+  let repeatedAttempt = 0;
+  let repeatedAt = 0;
   while (true) {
     const view = requirePlainObject(
       parseJson(
@@ -456,7 +471,7 @@ export async function waitForRun(
             "--repo",
             REPOSITORY,
             "--json",
-            "status,conclusion,url",
+            "status,conclusion,url,attempt",
           ],
           { cwd: state.repositoryRoot },
         ),
@@ -464,6 +479,17 @@ export async function waitForRun(
       ),
       "GitHub returned invalid Android workflow status.",
     );
+    // Right after asking for the same build again, GitHub still shows the
+    // attempt that failed.
+    if (repeatedAttempt > 0 && (view.attempt ?? 0) <= repeatedAttempt) {
+      if (Date.now() - repeatedAt > rerunLookupTimeoutMs) {
+        fail(
+          `GitHub accepted the rerun of ${view.url ?? "the Android build"}, but no new attempt appeared.`,
+        );
+      }
+      await wait(10_000);
+      continue;
+    }
     const elapsedSeconds = Math.floor((Date.now() - started) / 1000);
     process.stdout.write(
       `Android Actions: ${view.status ?? "unknown"} · ${elapsedSeconds}s\n`,
@@ -496,6 +522,24 @@ export async function waitForRun(
             maxBuffer: 8 * 1024 * 1024,
           },
         );
+        // Maven Central answered 429 to GitHub on 2026-12-22 and the build
+        // stopped before compiling anything. The same run already carries its
+        // commit, notes and qualification, so it runs again as it is.
+        if (downloadRetries > 0 && failedDownloadingDependencies(failedLog)) {
+          downloadRetries -= 1;
+          process.stdout.write(
+            "Android Actions: a dependency did not download; running the same build again\n",
+          );
+          await wait(60_000);
+          repeatedAttempt = view.attempt ?? 1;
+          repeatedAt = Date.now();
+          run(
+            "gh",
+            ["run", "rerun", runId, "--repo", REPOSITORY, "--failed"],
+            { cwd: state.repositoryRoot },
+          );
+          continue;
+        }
         if (failedLog) {
           process.stderr.write(
             `${failedLog

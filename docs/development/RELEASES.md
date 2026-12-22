@@ -64,6 +64,12 @@ mismo `gh run rerun`. No se deja una versión del Mac sin publicar: la próxima
 toma de base de notas la versión anterior y su revisión exige que esa base
 esté en la última del Mac, así que también se caería.
 
+**Android hace lo mismo si lo que falló fue una descarga (2026-12-22).** En la 1.0.151
+Maven Central le contestó 429 a GitHub y la compilación paró antes de empezar. El
+publicador espera un minuto y repite esa corrida, una sola vez; si vuelve a fallar, o si
+la falla es del código, se detiene como siempre. Por qué se quedó sin su copia de las
+piezas y cómo se evita: R-166 en `AGENT_ROOT_FIX_PLAN.md`.
+
 **La compilación de Android bajaba una pieza que a veces llega dañada
 (2026-12-16, 1.0.122).** «Publish Android» falló a los cinco minutos con
 `Error on ZipFile unknown archive` al instalar el NDK. La imagen nueva de GitHub

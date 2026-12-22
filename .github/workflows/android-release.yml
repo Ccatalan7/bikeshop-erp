@@ -190,14 +190,19 @@ jobs:
           key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-
 
-      - name: Cache Gradle build state
+      # Only what comes from the network. The whole folder weighed 3.4 GB, three
+      # quarters of it transforms that Gradle rebuilds by itself, and it pushed
+      # the repository past the 10 GB GitHub keeps: it was the one evicted, and
+      # the next build asked Maven Central for everything and got a 429
+      # (2026-12-22, R-166).
+      - name: Cache Gradle dependencies
         uses: actions/cache@v4
         with:
           path: |
-            ~/.gradle/caches
+            ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ runner.os }}-
+          key: gradle-modules-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
+          restore-keys: gradle-modules-${{ runner.os }}-
 
       # The runner image does not carry the NDK this Flutter pins, so every build
       # downloads it, and Gradle gives up at the first broken archive
