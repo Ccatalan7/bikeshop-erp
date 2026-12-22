@@ -404,7 +404,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bike-intake-phone')));
     await tester.pumpAndSettle();
-    expect(find.text('Esperando foto'), findsOneWidget);
+    expect(find.text('Notificación enviada'), findsWidgets);
     final sent = phones.rows.values.single;
     expect(sent.bikeId, 'bike-1');
 

@@ -1281,7 +1281,7 @@ async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
   const { data, error } = await supabase
     .from("phone_handoffs")
     .select(
-      "id, tenant_id, to_user, kind, job_bike_id, state, created_at, customer:customers(name)",
+      "id, tenant_id, to_user, kind, bike_id, job_bike_id, state, created_at, customer:customers(name)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -1294,12 +1294,21 @@ async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
   if (!handoff || !push) {
     return jsonResponse({ message: "Ignored handoff that is not news", id });
   }
-  return await deliverStaffAlert(supabase, handoff.tenant_id, push, {
+  const rang = await deliverStaffAlert(supabase, handoff.tenant_id, push, {
     subject: "Phone handoff",
     ids: { handoff_id: handoff.id },
     recipientIds: [handoff.to_user],
     phonesOnly: true,
   });
+  // The computer says «Notificación enviada» only once a phone got it, and
+  // offers the QR code when none did (20261222180000).
+  const { delivered } = await rang.clone().json() as { delivered?: number };
+  const { error: noteError } = await supabase.rpc("phone_handoff_rang_v1", {
+    p_id: handoff.id,
+    p_phones: delivered ?? 0,
+  });
+  if (noteError) console.error("Phone handoff delivery not noted", noteError);
+  return rang;
 }
 
 async function handleErpNotice(payload: ErpNoticePayload) {

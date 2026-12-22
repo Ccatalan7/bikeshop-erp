@@ -20,6 +20,9 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
   /// Falla lo que se le pida mientras no sea nulo.
   Object? failure;
 
+  /// A cuántos teléfonos llega la notificación. Nulo: todavía no se sabe.
+  int? rang = 1;
+
   /// Los traspasos que no se pueden mover.
   final failing = <String>{};
   String customer = 'Camila Rojas';
@@ -48,14 +51,37 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
       String? jobBikeId}) async {
     _check();
     sentTo.add(toUser);
+    // Como el servidor: el que ya había de esa bici queda sin efecto.
+    for (final old in List.of(rows.values)) {
+      if (!old.state.over && old.bikeId == (bikeId ?? 'bici-de-$jobBikeId')) {
+        await move(old.id, 'back');
+        moves.removeLast();
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
     return _put(PhoneHandoff(
         id: id,
         bikeId: bikeId ?? 'bici-de-$jobBikeId',
         state: PhoneHandoffState.sent,
         customerName: customer,
+        rang: rang,
         canReview: canReview,
         jobBikeId: jobBikeId,
         isReview: jobBikeId != null));
+  }
+
+  /// Quien la manda anotó si llegó.
+  void ring(String id, int phones) {
+    final now = rows[id]!;
+    _put(PhoneHandoff(
+        id: id,
+        bikeId: now.bikeId,
+        state: now.state,
+        customerName: now.customerName,
+        rang: phones,
+        canReview: now.canReview,
+        jobBikeId: now.jobBikeId,
+        isReview: now.isReview));
   }
 
   @override
@@ -80,6 +106,7 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
         bikeId: now.bikeId,
         state: state,
         customerName: now.customerName,
+        rang: now.rang,
         setId: setId ?? now.setId,
         jobBikeId: jobBikeId ?? now.jobBikeId,
         canReview: now.canReview,

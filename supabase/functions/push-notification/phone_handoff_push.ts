@@ -13,6 +13,7 @@ export interface PhoneHandoffRow {
   tenant_id: string;
   to_user: string;
   kind: string;
+  bike_id: string;
   job_bike_id: string | null;
   state: string;
   created_at: string;
@@ -46,7 +47,9 @@ export function buildPhoneHandoffPush(
     title,
     body,
     route,
-    tag: `phone-handoff-${row.id}`,
+    // By bike, not by send: sending it again replaces the one on the phone,
+    // which would open a task that no longer waits.
+    tag: `phone-handoff-${row.bike_id}`,
     data: { kind: "phone_handoff", handoff_id: row.id, route, title, body },
   };
 }

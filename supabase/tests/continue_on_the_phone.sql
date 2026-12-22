@@ -19,7 +19,7 @@ select is((select string_agg(routine.proname || ':' || role_name, ', ' order by 
              from pg_proc routine cross join unnest(array['anon', 'authenticated', 'service_role']) role_name
             where routine.pronamespace = 'public'::regnamespace and routine.proname like 'phone_handoff%'
               and has_function_privilege(role_name, routine.oid, 'execute')),
-  'phone_handoff_move_v1:authenticated, phone_handoff_start_v1:authenticated, phone_handoff_targets_v1:authenticated, phone_handoff_targets_v2:authenticated, phone_handoff_v1:authenticated',
+  'phone_handoff_move_v1:authenticated, phone_handoff_rang_v1:service_role, phone_handoff_start_v1:authenticated, phone_handoff_targets_v1:authenticated, phone_handoff_targets_v2:authenticated, phone_handoff_v1:authenticated',
   'las órdenes son del equipo, y ninguna para afuera');
 select is((select string_agg(role_name || ':' || priv, ', ' order by role_name, priv)
              from unnest(array['anon', 'authenticated', 'service_role']) role_name, unnest(array['select', 'insert', 'update', 'delete']) priv
@@ -98,9 +98,21 @@ select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.
 select is((select count(*)::integer from public.phone_handoffs), 0, 'y nada queda anotado');
 select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.id(39), pg_temp.id(21), true) - 'createdAt',
   jsonb_build_object('id', pg_temp.id(71), 'kind', 'bike_photo', 'bikeId', pg_temp.id(39), 'customerId', pg_temp.id(21), 'customerName', 'Camila Rojas',
-    'canReview', true, 'setId', null, 'jobBikeId', null, 'toUser', pg_temp.id(11), 'state', 'sent'), 'sale para una bici que todavía no se guarda');
+    'canReview', true, 'setId', null, 'jobBikeId', null, 'toUser', pg_temp.id(11), 'rang', null, 'state', 'sent'), 'sale para una bici que todavía no se guarda');
 select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.id(39), pg_temp.id(21), true) ->> 'state', 'sent', 'apretar dos veces no lo manda de nuevo');
 select is((select count(*)::integer from public.phone_handoffs), 1, 'sigue siendo uno');
+
+-- Si la notificación llegó lo anota quien la manda, y sólo él.
+select is(public.phone_handoff_v1(pg_temp.id(71)) ->> 'rang', null, 'todavía no se sabe si sonó');
+select throws_ok($$ select public.phone_handoff_rang_v1(pg_temp.id(71), 1) $$, '42501', 'phone_handoff_service_only', 'una persona no lo anota');
+select set_config('request.jwt.claims', '{"role": "service_role"}', true);
+select public.phone_handoff_rang_v1(pg_temp.id(71), 0);
+select pg_temp.as_person(11);
+select is(public.phone_handoff_v1(pg_temp.id(71)) ->> 'rang', '0', 'no le llegó a nadie: el computador ofrece el código');
+select set_config('request.jwt.claims', '{"role": "service_role"}', true);
+select public.phone_handoff_rang_v1(pg_temp.id(71), 1);
+select pg_temp.as_person(11);
+select is(public.phone_handoff_v1(pg_temp.id(71)) ->> 'rang', '1', 'y si llegó, lo dice');
 select pg_temp.as_person(15);
 select throws_ok($$ select public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(15), pg_temp.id(39)) $$, '42501', 'bike_photo_forbidden', 'otro taller no toma ese número');
 select is(public.phone_handoff_v1(pg_temp.id(71)), null, 'ni lo ve');
@@ -130,7 +142,7 @@ select is(public.phone_handoff_move_v1(pg_temp.id(72), 'saved', null, pg_temp.id
 select is(public.phone_handoff_move_v1(pg_temp.id(72), 'review') ->> 'jobBikeId', pg_temp.id(51)::text, 'y ahí sí: contesta cuál revisar');
 select is(public.phone_handoff_start_v1(pg_temp.id(73), pg_temp.id(11), p_job_bike_id => pg_temp.id(51)) - 'createdAt',
   jsonb_build_object('id', pg_temp.id(73), 'kind', 'quick_review', 'bikeId', pg_temp.id(31), 'customerId', pg_temp.id(21), 'customerName', 'Camila Rojas',
-    'canReview', false, 'setId', null, 'jobBikeId', pg_temp.id(51), 'toUser', pg_temp.id(11), 'state', 'sent'),
+    'canReview', false, 'setId', null, 'jobBikeId', pg_temp.id(51), 'toUser', pg_temp.id(11), 'rang', null, 'state', 'sent'),
   'con el trabajo guardado va directo al diagnóstico: la bici y el cliente salen del trabajo');
 select is(pg_temp.state(72) || ' ' || pg_temp.state(73), 'back sent', 'mandarla de nuevo deja sin efecto la anterior');
 select is(public.phone_handoff_start_v1(pg_temp.id(74), pg_temp.id(11), pg_temp.id(39), null, false, pg_temp.id(51)), '{"error":"job_not_found"}', 'un trabajo de otra bici, no');

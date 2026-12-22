@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../shared/services/authority_scoped_cache.dart';
@@ -6,6 +8,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../services/phone_handoff.dart';
 import '../services/quick_review_service.dart';
+import 'phone_sent_dialog.dart';
 
 /// Paso posterior al recibo de un alta. La tarea ya existe en Hoy, aunque
 /// se cierre el aviso, falle la consulta o sólo se revise una de las bicis.
@@ -31,12 +34,16 @@ Future<void> offerIntakeQuickReview(
       if (!context.mounted) return;
       final choice = await _ask(context, pending, phone);
       if (!context.mounted || choice == null) return;
-      if (choice.sentTo case final sentTo?) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Enviado · $sentTo')));
-      } else {
-        await open(context, choice.id);
+      var here = true;
+      if (choice.to case final to?) {
+        unawaited(phone!.send(to, jobBikeId: choice.id));
+        here = await showPhoneSent(context, phone);
+        if (!context.mounted) return;
+        if (here) phone.bringBack();
+        // No salió y nadie dijo qué hacer con ella: se ofrece otra vez.
+        if (!here && phone.problem != null && !phone.waiting) continue;
       }
+      if (here) await open(context, choice.id);
       pending.removeWhere((task) => task.jobBikeId == choice.id);
     }
   } on AuthorityScopeChangedException {
@@ -53,8 +60,8 @@ Future<void> offerIntakeQuickReview(
   }
 }
 
-/// La bici elegida, y a qué celular se fue si no se revisa aquí.
-typedef _Choice = ({String id, String? sentTo});
+/// La bici elegida, y a qué celular va si no se revisa aquí.
+typedef _Choice = ({String id, PhoneTarget? to});
 
 /// En el teléfono sube desde abajo, al alcance del dedo. En el mesón es un
 /// cuadro: una franja de toda la ventana dejaba la bici en una punta y su
@@ -96,7 +103,7 @@ Future<_Choice?> _ask(BuildContext context, List<QuickReviewTask> pending,
   );
 }
 
-class _QuickReviewOffer extends StatefulWidget {
+class _QuickReviewOffer extends StatelessWidget {
   const _QuickReviewOffer(
       {required this.tasks, required this.choose, required this.phone});
 
@@ -105,34 +112,11 @@ class _QuickReviewOffer extends StatefulWidget {
   final PhoneHandoffSession? phone;
 
   @override
-  State<_QuickReviewOffer> createState() => _QuickReviewOfferState();
-}
-
-class _QuickReviewOfferState extends State<_QuickReviewOffer> {
-  /// La bici que va saliendo hacia el celular.
-  String? _sending;
-  String? _problem;
-
-  Future<void> _send(String id, PhoneTarget to) async {
-    setState(() {
-      _sending = id;
-      _problem = null;
-    });
-    await widget.phone!.send(to, jobBikeId: id);
-    if (!mounted) return;
-    setState(() {
-      _sending = null;
-      _problem = widget.phone!.problem;
-    });
-    if (_problem == null) widget.choose((id: id, sentTo: to.label));
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final large = MediaQuery.textScalerOf(context).scale(12) > 15;
-    final phone = widget.phone;
+    final phone = this.phone;
     final width = large
         ? 142.0
         : phone == null
@@ -176,12 +160,12 @@ class _QuickReviewOfferState extends State<_QuickReviewOffer> {
                     label: 'Saltar',
                     density: VbDensity.touch,
                     variant: VbButtonVariant.text,
-                    onPressed: () => widget.choose(null),
+                    onPressed: () => choose(null),
                   ),
                 ),
               ],
             ),
-            for (final task in widget.tasks) ...[
+            for (final task in tasks) ...[
               Divider(height: 24, color: roles.hairline),
               Row(
                 children: [
@@ -215,27 +199,12 @@ class _QuickReviewOfferState extends State<_QuickReviewOffer> {
                       label: 'Hacer ahora',
                       semanticLabel: 'Hacer ahora · ${task.bikeName}',
                       density: VbDensity.touch,
-                      onPressed: _sending != null
-                          ? null
-                          : () =>
-                              widget.choose((id: task.jobBikeId, sentTo: null)),
+                      onPressed: () => choose((id: task.jobBikeId, to: null)),
                     ),
                   ),
                 ],
               ),
             ],
-            if (_problem case final problem?)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(problem,
-                      textAlign: TextAlign.end,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.error,
-                          fontWeight: FontWeight.w600)),
-                ),
-              ),
           ],
         ),
       ),
@@ -247,7 +216,7 @@ class _QuickReviewOfferState extends State<_QuickReviewOffer> {
   Widget _onPhone(QuickReviewTask task, PhoneHandoffSession phone) {
     final id = task.jobBikeId;
     final several = phone.targets.length > 1 || phone.target == null;
-    Widget button(VoidCallback? onPressed) => VbButton(
+    Widget button(VoidCallback onPressed) => VbButton(
           key: ValueKey('intake-review-phone-$id'),
           label: 'En el celular',
           semanticLabel: 'En el celular · ${task.bikeName}',
@@ -256,10 +225,11 @@ class _QuickReviewOfferState extends State<_QuickReviewOffer> {
           density: VbDensity.touch,
           variant: VbButtonVariant.secondary,
           expand: true,
-          busy: _sending == id,
-          onPressed: _sending != null ? null : onPressed,
+          onPressed: onPressed,
         );
-    if (!several) return button(() => _send(id, phone.targets.single));
+    if (!several) {
+      return button(() => choose((id: id, to: phone.targets.single)));
+    }
     return MenuAnchor(
       menuChildren: [
         for (final to in phone.targets)
@@ -267,7 +237,7 @@ class _QuickReviewOfferState extends State<_QuickReviewOffer> {
             leadingIcon: Icon(to.userId == phone.target?.userId
                 ? Icons.check_rounded
                 : Icons.smartphone_rounded),
-            onPressed: () => _send(id, to),
+            onPressed: () => choose((id: id, to: to)),
             child: Text(to.label),
           ),
       ],

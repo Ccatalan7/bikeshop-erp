@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
@@ -13,6 +14,7 @@ import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/phone_sent_dialog.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
@@ -101,7 +103,7 @@ void main() {
     await tester.tap(find.text('Celular de Claudia'));
     await work(tester);
     expect(server.sentTo, ['afuera']);
-    expect(find.text('Esperando foto'), findsOneWidget);
+    expect(find.text('Notificación enviada'), findsWidgets);
     await server.move(desk.current!.id, 'done');
     await work(tester);
     close();
@@ -114,7 +116,13 @@ void main() {
         find.widgetWithText(TextFormField, 'Color'), 'Naranja');
     await tester.tap(find.byKey(const ValueKey('bike-intake-phone')));
     await work(tester);
-    expect(find.text('Esperando foto'), findsOneWidget);
+    // El cuadro lo deja de manifiesto; al cerrarlo, la tarjeta lo sigue diciendo.
+    expect(find.byType(PhoneSentDialog), findsOneWidget);
+    await tester.pumpAndSettle();
+    await captureFrame('formulario-notificacion-enviada');
+    await tester.tap(find.byKey(const ValueKey('phone-sent-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('Notificación enviada'), findsOneWidget);
     await captureFrame('formulario-espera-al-celular');
 
     final id = desk.current!.id;
@@ -124,6 +132,11 @@ void main() {
               {'brand': 'Trek', 'model': 'Marlin 7', 'color': 'Azul'})
         };
     await server.move(id, 'open');
+    await work(tester);
+    expect(find.text('Abierto en el celular'), findsOneWidget);
+    expect(find.byType(PhoneSentDialog), findsNothing,
+        reason: 'el cuadro ya se había cerrado');
+    await captureFrame('formulario-abierto-en-el-celular');
     await server.move(id, 'photo', setId: 'fotos');
     await work(tester);
     expect(find.text('Trek Marlin 7'), findsWidgets);
@@ -135,6 +148,25 @@ void main() {
     await work(tester);
     expect(find.text('Trek Marlin 7'), findsWidgets);
     expect(saved, isNull);
+    close();
+  });
+
+  testWidgets('«Seguir aquí» desde el código trae la tarea de vuelta',
+      (tester) async {
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('bike-intake-phone')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('phone-sent-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bike-intake-code')));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrImageView), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('phone-sent-here')));
+    await tester.pumpAndSettle();
+    expect(server.moves, ['back']);
+    expect(find.byType(PhoneSentDialog), findsNothing);
+    expect(find.byKey(const ValueKey('bike-intake-phone')), findsOneWidget);
+    expect(find.byType(BikeFormDialog), findsOneWidget);
     close();
   });
 

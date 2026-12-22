@@ -67,19 +67,24 @@ void main() {
         {Brightness brightness = Brightness.light}) async {
       final context = await _intake(tester, brightness: brightness);
       phone = PhoneHandoffSession(gateway: server);
-      addTearDown(phone.dispose);
+      // Como el formulario del trabajo: termina el paso y nadie sigue preguntando.
       step = offerIntakeQuickReview(
         context,
         jobId: 'alta',
         pendingForJob: (_) async => tasks,
         open: (_, id) async => opened.add(id),
         phone: phone,
-      );
+      ).whenComplete(phone.dispose);
       await tester.pumpAndSettle();
     }
 
     Finder button(String bike) =>
         find.byKey(ValueKey('intake-review-phone-bici-$bike'));
+
+    Future<void> closeSent(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('phone-sent-close')));
+      await tester.pumpAndSettle();
+    }
 
     testWidgets('con uno solo, un toque: suena y aquí no se abre nada',
         (tester) async {
@@ -88,13 +93,20 @@ void main() {
       await captureFrame('diagnostico-un-celular');
       await tester.tap(button('Bianchi'));
       await tester.pumpAndSettle();
-      await step;
       expect(server.sentTo, ['yo']);
-      expect(server.rows.values.single.jobBikeId, 'bici-Bianchi');
-      expect(server.rows.values.single.isReview, isTrue);
+      final sent = server.rows.values.single;
+      expect(sent.jobBikeId, 'bici-Bianchi');
+      expect(sent.isReview, isTrue);
+      expect(find.text('Notificación enviada'), findsOneWidget);
+      expect(find.text('Galaxy S23'), findsOneWidget);
+      // Allá lo abrieron: el cuadro se cierra solo y aquí no queda nada.
+      await server.move(sent.id, 'open');
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await step;
+      expect(find.byType(Dialog), findsNothing);
       expect(opened, isEmpty);
-      expect(find.text('Diagnóstico rápido'), findsNothing);
-      expect(find.text('Enviado · Galaxy S23'), findsOneWidget);
     });
 
     testWidgets('si el único es el de quien vive afuera, hay que elegirlo',
@@ -108,8 +120,9 @@ void main() {
       expect(server.sentTo, isEmpty, reason: 'un toque no lo hace sonar');
       await tester.tap(find.text('Celular de Claudia'));
       await tester.pumpAndSettle();
-      await step;
       expect(server.sentTo, ['afuera']);
+      await closeSent(tester);
+      await step;
     });
 
     testWidgets('con varios se elige, y la otra bici sigue pendiente',
@@ -130,6 +143,7 @@ void main() {
       await tester.tap(find.text('Celular de Braulio'));
       await tester.pumpAndSettle();
       expect(server.sentTo, ['otro']);
+      await closeSent(tester);
       expect(find.text('Bianchi'), findsNothing);
       expect(find.text('Specialized Rockhopper Comp 29'), findsOneWidget);
       await tester.tap(find.text('Hacer ahora'));
@@ -145,8 +159,13 @@ void main() {
       await offer(tester, [_task('Bianchi')]);
       await tester.tap(button('Bianchi'));
       await tester.pumpAndSettle();
-      expect(find.text('No se pudo enviar al celular'), findsOneWidget);
-      await tester.tap(find.text('Hacer ahora'));
+      expect(find.text('No se pudo enviar'), findsOneWidget);
+      await closeSent(tester);
+      expect(find.text('Bianchi'), findsOneWidget,
+          reason: 'no salió: se ofrece otra vez');
+      await tester.tap(button('Bianchi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seguir aquí'));
       await tester.pumpAndSettle();
       await step;
       expect(opened, ['bici-Bianchi']);

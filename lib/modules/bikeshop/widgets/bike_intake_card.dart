@@ -1,15 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../shared/services/route_share_service.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../services/bike_intake_photos.dart';
 import '../services/bike_photo_analysis.dart';
 import '../services/bike_wheels.dart';
 import '../services/phone_handoff.dart';
 import 'bike_silhouette.dart';
+import 'phone_sent_dialog.dart';
 
 /// La foto del ingreso y lo que se va leyendo en ella (lámina 2 de GPT, aprobada
 /// por el dueño el 2026-12-21). Sin foto es un botón; con foto, la ficha que se
@@ -149,7 +148,10 @@ class BikeIntakeCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final target = phone!.target;
     final busy = phone!.sending;
-    void send(PhoneTarget to) => onPhone!(to);
+    Future<void> send(PhoneTarget to) async {
+      onPhone!(to);
+      if (await showPhoneSent(context, phone!)) phone!.bringBack();
+    }
 
     /// Con uno solo no hay nada que elegir.
     Widget choice(Widget Function(VoidCallback? open) builder) => MenuAnchor(
@@ -505,8 +507,7 @@ class BikeIntakeCard extends StatelessWidget {
   }
 }
 
-/// El ingreso sigue en el teléfono (lámina 3 de GPT). El código es por si el
-/// aviso no llegó: lo abre la cámara de cualquier celular con la app.
+/// El ingreso sigue en el teléfono: qué pasó con lo que se mandó.
 class _OnThePhone extends StatelessWidget {
   const _OnThePhone(
       {required this.phone, required this.session, required this.onBack});
@@ -520,20 +521,44 @@ class _OnThePhone extends StatelessWidget {
     final scheme = theme.colorScheme;
     final handoff = phone.current!;
     final (icon, status) = switch (handoff.state) {
-      PhoneHandoffState.sent => (Icons.schedule_rounded, 'Esperando foto'),
-      PhoneHandoffState.open => (Icons.photo_camera_outlined, 'Abierto'),
+      PhoneHandoffState.sent => switch (phone.ring) {
+          PhoneRing.sending => (
+              Icons.notifications_none_rounded,
+              'Enviando notificación'
+            ),
+          PhoneRing.sent => (
+              Icons.notifications_active_rounded,
+              'Notificación enviada'
+            ),
+          PhoneRing.lost => (
+              Icons.notifications_off_rounded,
+              'La notificación no llegó'
+            ),
+        },
+      PhoneHandoffState.open => (
+          Icons.photo_camera_rounded,
+          'Abierto en el celular'
+        ),
       _ => (
-          Icons.cloud_download_outlined,
+          Icons.cloud_download_rounded,
           session.working ? session.step.label : 'Foto recibida'
         ),
     };
-    // El enlace con que el ERP se abre en el teléfono, sin el título: mientras
-    // más corto, más grandes los cuadros del código.
-    final link = Uri(
-        scheme: RouteShareService.publicScheme,
-        host: RouteShareService.publicHost,
-        path: RouteShareService.publicOpenPath,
-        query: 'route=${handoff.route}');
+    Widget action(
+            String key, IconData icon, String label, VoidCallback? onPressed) =>
+        Expanded(
+          child: OutlinedButton.icon(
+            key: ValueKey(key),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12))),
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: Text(label),
+          ),
+        );
     return DecoratedBox(
       key: const ValueKey('bike-intake-on-phone'),
       decoration: BoxDecoration(
@@ -542,70 +567,47 @@ class _OnThePhone extends StatelessWidget {
         border: Border.all(color: scheme.primary.withValues(alpha: .35)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icon(Icons.smartphone_rounded, size: 34, color: scheme.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text('Foto en el celular',
-                  style: theme.textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800)),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          Row(children: [
+            CircleAvatar(
+                radius: 26,
+                backgroundColor: scheme.primary,
+                child: Icon(icon, size: 28, color: scheme.onPrimary)),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (phone.target case final target?)
-                      Text(target.label,
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700)),
-                    if (handoff.customerName case final customer?)
-                      Text(customer, style: theme.textTheme.bodyLarge),
-                    const SizedBox(height: 8),
                     Semantics(
                       liveRegion: true,
-                      child: Row(children: [
-                        Icon(icon, size: 20, color: scheme.primary),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(status,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                  color: scheme.primary,
-                                  fontWeight: FontWeight.w700)),
-                        ),
-                      ]),
+                      child: Text(status,
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w800)),
                     ),
+                    if (phone.target case final target?)
+                      Text(target.label,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w700)),
+                    if (handoff.customerName case final customer?)
+                      Text(customer, style: theme.textTheme.bodyLarge),
                   ]),
             ),
-            // Siempre negro sobre blanco: en oscuro la cámara no lo lee.
-            Container(
-              width: 116,
-              height: 116,
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                  color: Colors.white, borderRadius: BorderRadius.circular(8)),
-              child: QrImageView(
-                  data: link.toString(),
-                  padding: EdgeInsets.zero,
-                  semanticsLabel: 'Código para abrirlo en el celular'),
-            ),
           ]),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            key: const ValueKey('bike-intake-bring-back'),
-            style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 48),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12))),
-            onPressed: onBack,
-            icon: const Icon(Icons.reply_rounded),
-            label: const Text('Seguir aquí'),
-          ),
+          const SizedBox(height: 16),
+          Row(children: [
+            action('bike-intake-code', Icons.qr_code_2_rounded, 'Código QR',
+                () async {
+              if (await showPhoneSent(context, phone, code: true)) {
+                onBack?.call();
+              }
+            }),
+            const SizedBox(width: 10),
+            action('bike-intake-bring-back', Icons.reply_rounded, 'Seguir aquí',
+                onBack),
+          ]),
         ]),
       ),
     );

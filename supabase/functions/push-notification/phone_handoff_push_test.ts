@@ -1,8 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import {
-  buildPhoneHandoffPush,
-  type PhoneHandoffRow,
-} from "./phone_handoff_push.ts";
+import { buildPhoneHandoffPush, type PhoneHandoffRow } from "./phone_handoff_push.ts";
 
 const now = new Date("2026-12-22T15:00:00Z");
 const row: PhoneHandoffRow = {
@@ -10,6 +7,7 @@ const row: PhoneHandoffRow = {
   tenant_id: "t",
   to_user: "u",
   kind: "bike_photo",
+  bike_id: "bici",
   job_bike_id: null,
   state: "sent",
   created_at: "2026-12-22T14:59:58Z",
@@ -28,6 +26,18 @@ Deno.test("dice qué tarea es, de quién, y abre la suya", () => {
       now,
     )!.title,
     "Diagnóstico rápido",
+  );
+});
+
+Deno.test("enviarla de nuevo reemplaza la que ya está en el teléfono", () => {
+  const again = { ...row, id: "b1e30000-0000-4000-8000-000000000072" };
+  assertEquals(
+    buildPhoneHandoffPush(again, now)!.tag,
+    buildPhoneHandoffPush(row, now)!.tag,
+  );
+  assertEquals(
+    buildPhoneHandoffPush({ ...row, bike_id: "otra" }, now)!.tag,
+    "phone-handoff-otra",
   );
 });
 

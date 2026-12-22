@@ -56,6 +56,9 @@ enum PhoneHandoffState {
   bool get over => this == done || this == back;
 }
 
+/// Cómo le fue a la notificación que salió hacia el teléfono.
+enum PhoneRing { sending, sent, lost }
+
 /// Una tarea que pasó del computador al teléfono (`phone_handoffs`,
 /// 20261222130000).
 @immutable
@@ -67,6 +70,7 @@ class PhoneHandoff {
     this.customerName,
     this.setId,
     this.jobBikeId,
+    this.rang,
     this.canReview = false,
     this.isReview = false,
   });
@@ -79,6 +83,7 @@ class PhoneHandoff {
       customerName: json['customerName'] as String?,
       setId: json['setId'] as String?,
       jobBikeId: json['jobBikeId'] as String?,
+      rang: (json['rang'] as num?)?.toInt(),
       canReview: json['canReview'] == true,
       isReview: json['kind'] == 'quick_review');
 
@@ -91,12 +96,23 @@ class PhoneHandoff {
 
   /// La bici del trabajo, cuando el computador ya lo guardó.
   final String? jobBikeId;
+
+  /// A cuántos teléfonos llegó la notificación: lo anota quien la manda
+  /// (20261222180000). Nulo mientras no se sabe.
+  final int? rang;
   final bool canReview;
 
   /// Va directo al diagnóstico de un trabajo ya guardado.
   final bool isReview;
 
   String get route => '$phoneHandoffRoutePrefix$id';
+
+  /// El título con que suena en el teléfono (`phone_handoff_push.ts`).
+  String get title {
+    final task = isReview ? 'Diagnóstico rápido' : 'Foto de la bici';
+    final name = customerName?.trim() ?? '';
+    return name.isEmpty ? task : '$task · $name';
+  }
 }
 
 abstract class PhoneHandoffGateway {
@@ -197,7 +213,8 @@ class SupabasePhoneHandoffGateway implements PhoneHandoffGateway {
 class PhoneHandoffSession extends ChangeNotifier {
   PhoneHandoffSession(
       {PhoneHandoffGateway? gateway,
-      this.patience = const Duration(seconds: 6)})
+      this.patience = const Duration(seconds: 6),
+      this.ringPatience = const Duration(seconds: 12)})
       : gateway =
             gateway ?? debugGateway ?? const SupabasePhoneHandoffGateway();
 
@@ -206,6 +223,9 @@ class PhoneHandoffSession extends ChangeNotifier {
 
   final PhoneHandoffGateway gateway;
   final Duration patience;
+
+  /// Pasado esto sin saber si la notificación llegó, se da por perdida.
+  final Duration ringPatience;
 
   static const _lastPhone = 'phone_handoff_last_target';
 
@@ -220,6 +240,24 @@ class PhoneHandoffSession extends ChangeNotifier {
 
   bool get waiting => current != null && !current!.state.over;
 
+  PhoneRing get ring {
+    if (problem != null) return PhoneRing.lost;
+    final now = current;
+    if (sending || now == null) return PhoneRing.sending;
+    if (now.rang case final phones?) {
+      return phones > 0 ? PhoneRing.sent : PhoneRing.lost;
+    }
+    return _ringOverdue ? PhoneRing.lost : PhoneRing.sending;
+  }
+
+  Future<void> Function()? _again;
+
+  /// Manda otra vez lo último: el servidor deja sin efecto el anterior y en el
+  /// teléfono la notificación nueva reemplaza a la que ya estaba.
+  Future<void> again() async => _again?.call();
+
+  Timer? _ringClock;
+  bool _ringOverdue = false;
   Timer? _clock;
   Future<void> Function()? _silence;
   bool _closed = false, _looking = false;
@@ -247,24 +285,40 @@ class PhoneHandoffSession extends ChangeNotifier {
       bool canReview = false,
       String? jobBikeId}) async {
     if (sending) return;
+    _stop();
+    current = null;
+    _again = () => _send(
+        phone,
+        (id) => gateway.start(id,
+            toUser: phone.userId,
+            bikeId: bikeId,
+            customerId: customerId,
+            canReview: canReview,
+            jobBikeId: jobBikeId));
+    await _again!();
+  }
+
+  Future<void> _send(
+      PhoneTarget phone, Future<PhoneHandoff> Function(String id) start) async {
+    if (sending) return;
     sending = true;
     problem = null;
     target = phone;
+    _ringOverdue = false;
     notifyListeners();
     try {
       final id = const Uuid().v4();
-      final sent = await gateway.start(id,
-          toUser: phone.userId,
-          bikeId: bikeId,
-          customerId: customerId,
-          canReview: canReview,
-          jobBikeId: jobBikeId);
+      final sent = await start(id);
       unawaited(SharedPreferences.getInstance()
           .then((prefs) => prefs.setString(_lastPhone, phone.userId)));
       if (_closed) return;
       _take(sent);
-      // De un trabajo ya guardado el computador no espera nada.
-      if (jobBikeId == null) _follow(id);
+      // También el de un trabajo ya guardado: hay que saber si sonó.
+      _follow(id);
+      _ringClock = Timer(ringPatience, () {
+        _ringOverdue = true;
+        if (!_closed) notifyListeners();
+      });
     } on Object catch (error) {
       debugPrint('No se pasó la tarea al teléfono: $error');
       problem = 'No se pudo enviar al celular';
@@ -334,11 +388,13 @@ class PhoneHandoffSession extends ChangeNotifier {
   }
 
   Future<void> _look(String id) async {
-    if (_closed || _looking || current?.id != id) return;
+    // Al mandarlo de nuevo, el anterior queda sin efecto: eso no es que terminó.
+    bool mine() => !_closed && !sending && current?.id == id;
+    if (_looking || !mine()) return;
     _looking = true;
     try {
       final now = await gateway.look(id);
-      if (!_closed && current?.id == id && now != null) _take(now);
+      if (mine() && now != null) _take(now);
     } on Object catch (error) {
       debugPrint('No se supo del traspaso: $error');
     } finally {
@@ -354,6 +410,7 @@ class PhoneHandoffSession extends ChangeNotifier {
         (before?.id != now.id ||
             before?.state != now.state ||
             before?.setId != now.setId ||
+            before?.rang != now.rang ||
             before?.jobBikeId != now.jobBikeId)) {
       notifyListeners();
     }
@@ -362,6 +419,8 @@ class PhoneHandoffSession extends ChangeNotifier {
   void _stop() {
     _clock?.cancel();
     _clock = null;
+    _ringClock?.cancel();
+    _ringClock = null;
     final silence = _silence;
     _silence = null;
     if (silence != null) unawaited(silence());

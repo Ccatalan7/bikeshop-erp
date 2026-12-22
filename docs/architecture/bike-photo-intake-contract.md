@@ -179,8 +179,13 @@ celular con el diagnóstico rápido». El diseño es de GPT, láminas 3 y 4
 1. **En el computador**, donde iba «Elegir foto de la bici», la tarjeta ofrece «Seguir en
    el celular». Va al teléfono de la misma cuenta, o al último que se eligió.
 2. **Suena ese teléfono.** Al tocar el aviso se abre `PhoneIntakePage`
-   (`/taller/bicicletas/celular/<traspaso>`), directo en la cámara. El código QR de la
-   tarjeta abre lo mismo, por si el aviso no llegó.
+   (`/taller/bicicletas/celular/<traspaso>`), directo en la cámara.
+   **En el computador se ve que sonó** (`PhoneSentDialog`, lámina 5 de GPT). La primera
+   vez que lo probó, el dueño creyó que no había llegado nada: la tarjeta decía
+   «Esperando foto» y mostraba un código grande. «Que me deje más de manifiesto que se
+   envió una notificación» (2026-12-22). El cuadro dice si va saliendo, si llegó, si ya
+   se abrió allá (se cierra solo) o si no llegó, y sólo entonces muestra el código QR.
+   El diagnóstico rápido de un trabajo ya guardado usa el mismo cuadro.
 3. **La ficha se llena en las dos pantallas.** El teléfono manda las fotos a leer; el
    computador mira el mismo juego (`BikeIntakeSession.follow`) y llena su formulario, sin
    tocar lo que alguien escribió.
@@ -214,6 +219,11 @@ dice «Falta guardar en el computador».
   persona, nunca al computador donde apretó el botón. Suena los primeros cinco minutos y
   si nadie lo abrió. Con la app abierta aparece adentro, sin sacar a la persona de donde
   está.
+- **Si llegó lo dice quien lo manda**, no el botón que se apretó: `push-notification`
+  anota en `phone_handoffs.rang` a cuántos teléfonos se lo entregó Google
+  (20261222180000). Cero, o doce segundos sin saber, es que no llegó. Mandarlo otra vez
+  reemplaza la notificación anterior en el teléfono (la etiqueta es por bici): la vieja
+  abriría un traspaso que ya quedó sin efecto.
 - **Quién espera a quién** en el ingreso lo lleva `IntakePhones` (`phone_handoff.dart`):
   se queda con el celular que sigue con una bici, le contesta cuando el trabajo se guarda
   y lo suelta si el ingreso se deja.
@@ -223,4 +233,5 @@ dice «Falta guardar en el computador».
 | `phone_handoff_targets_v2()` | la persona | Los teléfonos: el propio primero, el de quien vive afuera al final y marcado. La `v1` es de las versiones que no conocen la marca, y no lo trae |
 | `phone_handoff_start_v1(id, a quién, bici, cliente, si se puede revisar, bici del trabajo)` | el computador | Lo manda y suena. Con la bici de un trabajo ya guardado va directo al diagnóstico |
 | `phone_handoff_v1(id)` | los dos | Cómo va |
+| `phone_handoff_rang_v1(id, teléfonos)` | quien manda el aviso | A cuántos les llegó. Sólo el servidor |
 | `phone_handoff_move_v1(id, paso, fotos, bici del trabajo)` | los dos | `open`, `photo`, `review` y `done` desde el teléfono; `saved` y `back` desde el computador |

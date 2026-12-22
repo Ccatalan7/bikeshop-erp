@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "id": "seguir-en-el-celular-se-ve-20261222",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Se ve que la notificación llegó al celular",
+  "summary": "Al apretar «Seguir en el celular» se abre un cuadro con el teléfono recibiendo la notificación. Antes la tarjeta decía «Esperando foto» y no se sabía si había llegado.",
+  "items": [
+    "Cuando la abren en el celular, el cuadro lo dice y se cierra solo.",
+    "Si no llegó, aparece el código QR para abrirlo con la cámara del teléfono.",
+    "«Enviar de nuevo» reemplaza la notificación anterior. También sirve para el diagnóstico rápido al recibir."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "dd2e813a8bc250cc4ba845fc11bdbb200602ab1dacedaf4809ddf950aa06ed4c"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "d90d3d6b3122ef7e4fda739715b42a4e0fc5a1cda0cd4f98ca0d1b9fabce0201"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_intake_quick_review.dart",
+      "sha256": "b48cb2af3c2e9ef8ea69e41f12c236640cdeaec8116f72c56c1ea6b142d72d29"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/phone_sent_dialog.dart",
+      "sha256": "2884d371ceed9217eee0343f26389ce0e90254c8b0cb4d9be4b9eb27e9330a50"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "e8e292a882482aa8ec35773c55f90936502f13061518fc804e5df7d60a047dd1"
+    },
+    {
+      "path": "supabase/functions/push-notification/phone_handoff_push.ts",
+      "sha256": "8450159c552d5a74b9a95eeb0ed1e9f6ba81404ccd25168ffb7f57e58c0571c0"
+    },
+    {
+      "path": "supabase/functions/push-notification/phone_handoff_push_test.ts",
+      "sha256": "9d94c10deee0a094b6e93b09dc7bf36afeaa5b1b74ae4a9ae291949e6077391d"
+    },
+    {
+      "path": "supabase/migrations/20261222180000_the_computer_knows_the_phone_rang.sql",
+      "sha256": "a494df990fa4160bebfe2b064e74546d9a34d85f749063b830d7c93716eef6a4"
+    },
+    {
+      "path": "supabase/tests/continue_on_the_phone.sql",
+      "sha256": "04186f0be24f9016313be20155e88d69ce59a8252f2dac12a0e9309c7ca8503b"
+    },
+    {
+      "path": "test/unit/phone_handoff_test.dart",
+      "sha256": "d390f9370a69e4e95f99887ad6503b8bfa7f9bbd628d134de876a3a9b9cb5e80"
+    },
+    {
+      "path": "test/widget/bike_form_on_the_phone_test.dart",
+      "sha256": "8b66c2b60353e69874ba939b6918b69883ca56223787ec0bd057373ae761c4d8"
+    },
+    {
+      "path": "test/widget/job_intake_quick_review_test.dart",
+      "sha256": "089f9d8d240d9177591beb754c23f9379c8e248b3721cfb2a1d8f2c3b173ea3f"
+    },
+    {
+      "path": "test/widget/phone_intake_page_test.dart",
+      "sha256": "3ae69c332cf00f24947841b327a47833bf4c4fd7578edb053954a0fbac838f7a"
+    },
+    {
+      "path": "test/widget/phone_sent_dialog_test.dart",
+      "sha256": "2699ff0b27f0fda3949d3636ba535837e93f08d0898175e067d139203b9493a9"
+    },
+    {
+      "path": "test/widgets/bike_identity_edit_test.dart",
+      "sha256": "ebf4663fcff975591c6e7b97fccd9177632e879167ad0c0673bf258967809d9c"
+    }
+  ]
+}

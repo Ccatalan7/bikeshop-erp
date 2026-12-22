@@ -12,6 +12,7 @@ import 'package:vinabike_erp/modules/bikeshop/pages/phone_intake_page.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_intake_card.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/phone_sent_dialog.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
@@ -215,8 +216,11 @@ void main() {
       await tester.tap(find.text('Celular de Braulio'));
       await tester.pumpAndSettle();
       expect(server.sentTo, ['otro']);
-      expect(find.text('Foto en el celular'), findsOneWidget);
-      expect(find.text('Esperando foto'), findsOneWidget);
+      expect(find.byType(PhoneSentDialog), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('phone-sent-close')));
+      await tester.pumpAndSettle();
+      expect(find.text('Notificación enviada'), findsOneWidget);
+      expect(find.text('Celular de Braulio'), findsOneWidget);
       await captureFrame('computador-espera-${brightness.name}');
       await tester.tap(find.byKey(const ValueKey('bike-intake-bring-back')));
       await tester.pumpAndSettle();

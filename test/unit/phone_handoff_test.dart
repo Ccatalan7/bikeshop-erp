@@ -102,6 +102,52 @@ void main() {
     expect(desk.waiting, isTrue);
   });
 
+  test('si sonó lo dice el servidor; el silencio es que no llegó', () async {
+    server.rang = null;
+    final desk = PhoneHandoffSession(
+        gateway: server, ringPatience: const Duration(milliseconds: 20));
+    addTearDown(desk.dispose);
+    expect(desk.ring, PhoneRing.sending);
+    await desk.send(server.phones.first, bikeId: 'bici');
+    await pumpEventQueue();
+    expect(desk.ring, PhoneRing.sending);
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    expect(desk.ring, PhoneRing.lost);
+    server.ring(desk.current!.id, 1);
+    await pumpEventQueue();
+    expect(desk.ring, PhoneRing.sent, reason: 'llegó tarde, pero llegó');
+    server.rang = 0;
+    await desk.again();
+    expect(desk.ring, PhoneRing.lost, reason: 'a ningún teléfono');
+  });
+
+  test('mandarlo de nuevo no es que terminó', () async {
+    await send();
+    final first = desk.current!.id;
+    var always = true;
+    desk.addListener(() => always = always && desk.waiting);
+    await desk.again();
+    await pumpEventQueue();
+    expect(always, isTrue, reason: 'el anterior quedó sin efecto, y nada más');
+    expect(server.sentTo, ['yo', 'yo']);
+    expect(server.rows[first]!.state, PhoneHandoffState.back);
+    expect(desk.current!.id, isNot(first));
+    expect(server.listening, 1);
+
+    // Sin red sigue valiendo el que ya estaba.
+    final second = desk.current!.id;
+    server.failure = StateError('sin red');
+    await desk.again();
+    expect(desk.current!.id, second);
+    expect(desk.waiting, isTrue);
+    expect(desk.ring, PhoneRing.lost);
+
+    // Otra bici no hereda nada de la anterior.
+    await desk.send(server.phones.first, jobBikeId: 'otra');
+    expect(desk.current, isNull);
+    expect(desk.waiting, isFalse);
+  });
+
   test('«Seguir aquí» vale al tiro, y el teléfono se entera', () async {
     await send();
     final id = desk.current!.id;
