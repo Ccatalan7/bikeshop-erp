@@ -283,6 +283,14 @@ esfuerzo antes de cada envío. Desde ese día:
   o mercado se investiga en internet antes de responder: se abre la fuente
   original, porque el resumen de un buscador citó mal un estudio ese día, y se
   deja el enlace.
+- **Todo se hace directo en `main`** (dueño, 2026-09-25, y otra vez el
+  2026-12-21: «cualquier cambio lo hiciéramos directo en main»). En el checkout
+  principal, sin ramas, sin worktrees y sin PR; también lo que construye GPT.
+  - Dos trabajos a la vez van en archivos distintos o uno después del otro.
+  - Lo que todavía no se puede usar entra con su interruptor apagado.
+  - El 20 y el 21-dic se abrió una copia con su rama por cada encargo a GPT,
+    siete en total: a la app de prueba le faltaban cambios según de qué copia
+    se abría, y tres funciones terminadas quedaron fuera de `main`.
 - **La revisión es propia.** Antes de cerrar un bloque se relee el diff contra
   los contratos que toca y se corren las pruebas afectadas. Un hallazgo grave
   (plata, seguridad, aislamiento entre talleres, concurrencia) se cierra con

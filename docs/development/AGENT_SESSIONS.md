@@ -82,8 +82,10 @@ El dueño abre varias sesiones a la vez sobre `/Users/Claudio/Dev/bikeshop-erp`.
 El árbol, el índice y `main` local son compartidos:
 
 - **No se edita un archivo que otra sesión tiene modificado sin commitear.**
-  Si otra sesión está trabajando en el checkout, el trabajo propio va en un
-  worktree (`git worktree add`) y se integra al final.
+  Se espera su commit o se trabaja en otros archivos. No se abre una rama ni
+  un worktree para desarrollar: todo va directo en `main` (dueño, 2026-09-25 y
+  2026-12-21). Hasta esa fecha este punto mandaba a un worktree y contradecía
+  «Trabajar directamente en `main`» de `.github/copilot-instructions.md`.
 - **Del worktree al checkout se copia sin conservar la fecha** (`cp`, no
   `cp -p`). El hot restart de la app de prueba decide qué recompilar por la hora
   del archivo: con una anterior a su última compilación sigue dibujando el código
