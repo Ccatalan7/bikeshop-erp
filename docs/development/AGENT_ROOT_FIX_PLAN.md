@@ -3203,13 +3203,14 @@ disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 **R-160 · Los trabajos no corrigen la ficha de la bici (2026-12-21).** Al
 revisar las 589 fichas aparecieron contradicciones que el taller ya tenía a la
 vista: a una anotada como aro 26 se le vendió neumático 24x2.10, a otra
-«hardtail» se le reinstaló el amortiguador trasero, y 21 sin aro tenían su
+«hardtail» se le reinstaló el amortiguador trasero, y varias sin aro tenían su
 cámara o su neumático vendidos. `apply_job_installed_bike_facts_internal` ya
 lleva a la ficha varias partes instaladas, pero no compara el aro ni el tipo.
 Falta que una venta que contradice la ficha la marque para revisar, con el
-arreglo en un toque, igual que `bikeTypeDoubt`. Una cámara no basta sola: de
-27 bicis con aro anotado y cámara vendida de otra medida, 8 no calzaban, y a
-veces se usa una de medida vecina; el neumático y la llanta sí prueban. Parte
+arreglo en un toque, igual que `bikeTypeDoubt`. Medido con el aro como estaba
+antes de corregir: con neumático o llanta vendidos, 2 de 32 no calzaban y 8 no
+tenían aro; con cámara, 7 de 87 y 16. La cámara de medida vecina se usa a veces,
+así que sola no prueba; el neumático y la llanta sí. Parte
 en sombra.
 
 ### Cerrado
