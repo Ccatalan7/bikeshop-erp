@@ -14,8 +14,8 @@
   "title": "El asistente permite citar registros con «#»",
   "summary": "Al escribir «#» en el asistente, o con su botón, se abre una lista para elegir un trabajo, una factura, una compra, un cliente o un producto. El asistente va directo a ese registro.",
   "items": [
-    "La lista parte con lo que está abierto y sigue con lo reciente. Se filtra por número, cliente, bicicleta o marca. También trae gastos, cotizaciones, bicicletas y pedidos web, según lo que ve cada persona.",
-    "Lo elegido queda dentro del mensaje: se quita con un toque y, ya enviado, abre el registro. Escribir «PG-764» o «#764» sin elegir nada también encuentra el trabajo.",
+    "Primero sale lo que está abierto y después lo reciente. Se filtra por número, cliente, bicicleta o marca, y cada persona ve sólo lo que puede ver.",
+    "Lo elegido se quita con un toque y, ya enviado, abre el registro. Escribir «PG-764» o «#764» sin elegir nada también encuentra el trabajo.",
     "En pantallas bajas, la conversación vuelve a quedar en la última pregunta. Antes podía saltar al final de la respuesta."
   ],
   "evidence": [
