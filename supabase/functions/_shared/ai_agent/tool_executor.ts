@@ -3,6 +3,7 @@ import { workshopBoardResult } from "./workshop_board.ts";
 import { inventoryCoverageForModel } from "./inventory_coverage.ts";
 import { tubeFitForModel } from "./tube_fit.ts";
 import { SearchPrivacy } from "./search_privacy.ts";
+import { inShopTime } from "./shop_time.ts";
 import { readScope } from "./read_scope.ts";
 import { fitmentGuide } from "./fitment_guide_data.ts";
 import type {
@@ -930,6 +931,8 @@ export interface AgentToolExecutionContext {
   lease?: { leaseToken: string; fenceToken: number };
   /// Hasta cuándo puede durar la respuesta entera (reloj, en milisegundos).
   deadlineAt?: number;
+  /// La zona del taller (`shopClock`), para decir las horas de la base.
+  shopZone?: string;
 }
 
 /// El reloj de las esperas, para probarlas sin esperar.
@@ -1058,11 +1061,15 @@ export function createSupabaseAgentToolExecutor(
             "quien pregunta no tiene permiso para ver esa cifra",
           );
         }
-        const raw = await client.rpc(
+        const answer = await client.rpc(
           contract.rpc,
           parameters,
           toolSignal,
         );
+        // Lo que se prepara vuelve como se pidió, porque se compara con lo pedido.
+        const raw = call.name.startsWith("prepare_")
+          ? answer
+          : inShopTime(answer as JsonValue, context?.shopZone);
         const inventory = call.name === "search_inventory";
         const { inventoryCoverage: coverage, tubeFit: measured, ...rest } =
           inventory && isRecord(raw) ? raw : {};

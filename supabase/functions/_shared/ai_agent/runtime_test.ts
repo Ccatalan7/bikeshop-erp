@@ -4156,6 +4156,71 @@ Deno.test("the model knows the shop's day and hours, and answers without them if
   assert(!without.includes("shop_clock"), "a clock that failed is not invented");
 });
 
+Deno.test("the jobs on screen and every tool are told with the shop's clock", async () => {
+  let shown = "";
+  const zones: (string | undefined)[] = [];
+  const answer = (items: JsonObject[]) => ({
+    authorityTenantId: tenantId,
+    asOf: "2026-12-22T23:30:00Z",
+    status: items.length ? "success" as const : "verifiedEmpty" as const,
+    items,
+    resultCount: items.length,
+    hasMore: false,
+    totalMatches: items.length,
+  });
+  await executeAgentRun(
+    request({ kind: "workshop_jobs", jobIds: [contextJobId], truncated: false }),
+    authority,
+    {
+      providerRouter: providerRouter((providerRequest) => {
+        if (shown) return Promise.resolve(finalTurn("Listo."));
+        shown = JSON.stringify(providerRequest.messages);
+        return Promise.resolve<AgentProviderTurn>({
+          text: "",
+          toolCalls: [{ id: "tasks", name: "search_tasks", arguments: { query: null } }],
+          usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 },
+          finishReason: "tool_calls",
+          continuationToken: "opaque",
+        });
+      }),
+      toolRegistry: createDefaultAgentToolRegistry(),
+      toolExecutor: {
+        execute: (_call, _authority, _signal, context) => {
+          zones.push(context?.shopZone);
+          const result = answer([]);
+          const outputText = JSON.stringify({ status: result.status, items: [] });
+          return Promise.resolve({
+            result,
+            outputText,
+            outputBytes: outputText.length,
+            succeeded: true,
+          });
+        },
+        workshopViewContext: () =>
+          Promise.resolve(answer([{
+            jobNumber: "PG-99999",
+            arrivalDate: "2026-12-23T01:15:00+00:00",
+            deliveryDeadline: "2026-12-24T00:00:00+00:00",
+          }])),
+        shopClock: () =>
+          Promise.resolve({
+            today: "martes 22-12-2026",
+            time: "20:30",
+            zone: "America/Santiago",
+            open: [],
+          }),
+      },
+      runStore: new TestRunStore(),
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+    },
+    new AbortController().signal,
+  );
+  assert(shown.includes("2026-12-22T22:15:00-03:00"), "it arrived that night, not the next day");
+  assert(shown.includes('\\"deliveryDeadline\\":\\"2026-12-24\\"'), "a written day has no hour");
+  assertEquals(zones, ["America/Santiago"], "the tools get the zone");
+});
+
 Deno.test("a message for one customer never offers to write to another with the same name", async () => {
   // Pasó con datos reales el 2026-12-16: «Ana» trajo a tres y «Ana Uno»,
   // a uno. Bajo el mensaje ya escrito quedaban los otros, cada uno con sus

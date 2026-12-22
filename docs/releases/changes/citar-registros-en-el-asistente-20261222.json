@@ -85,7 +85,7 @@
     },
     {
       "path": "supabase/functions/_shared/ai_agent/runtime.ts",
-      "sha256": "ba1a897eaba23a91c23fc2d81d4bd6672fd2a8e04abb987208c3ce843826fecd"
+      "sha256": "f57999e08f2e8eb618e5f30a8e8f607d4e6220358ae60d0f76c255bf863f0216"
     },
     {
       "path": "supabase/functions/ai-agent-gateway/index.ts",

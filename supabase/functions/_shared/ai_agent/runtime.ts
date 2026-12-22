@@ -1,4 +1,5 @@
 import { SearchPrivacy } from "./search_privacy.ts";
+import { inShopTime } from "./shop_time.ts";
 import type {
   AgentActionCard,
   AgentAuthority,
@@ -360,11 +361,12 @@ export async function executeAgentRun(
         : [];
     const hasImages = turnImages.length > 0 || threadImages.length > 0;
 
-    const [viewContext, shopClock, cited] = await Promise.all([
+    const [view, shopClock, cited] = await Promise.all([
       resolveViewContext(request, authority, options.toolExecutor, signal),
       options.toolExecutor.shopClock?.(signal),
       resolveCitedRecords(request, lease, options.runStore, signal),
     ]);
+    const viewContext = { ...view, items: inShopTime(view.items, shopClock?.zone) };
     // La superficie viaja a TODA proyección de tarjetas, incluida la que se
     // persiste: una tarjeta guardada se vuelve a entregar en el replay.
     const cardSurface: AgentCardSurface = purchasingDraftMode ? "purchasing_draft" : "general";
@@ -1149,6 +1151,7 @@ export async function executeAgentRun(
                   ? { lease: { leaseToken: lease.leaseToken, fenceToken: lease.fenceToken } }
                   : {}),
                 ...(options.deadlineAt !== undefined ? { deadlineAt: options.deadlineAt } : {}),
+                ...(shopClock ? { shopZone: shopClock.zone } : {}),
               },
             );
             if (call.name === PUBLIC_RESEARCH_TOOL_NAME) {

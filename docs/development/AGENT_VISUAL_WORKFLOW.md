@@ -184,6 +184,19 @@ en silencio** con esta app: devuelve sin error y el frontmost sigue siendo otro
 —comprobado el 2026-08-01, quedó al frente un navegador—. `open -a` sobre el
 bundle **no relanza** la app si ya corre (el PID no cambia): sólo la activa.
 
+**Antes, mira si alguien está usando el Mac (2026-12-22).** `type`, `key` y
+`open -a` le quitan el teclado a la persona. Esto dice hace cuántos segundos
+nadie toca el teclado ni el mouse:
+
+```bash
+ioreg -c IOHIDSystem -r -k HIDIdleTime | awk '/HIDIdleTime/{print int($NF/1000000000); exit}'
+```
+
+Con menos de 30, sigue sin traerla: `tap`, `click`, `find` y `read` funcionan con
+la ventana tapada, y sólo escribir y capturar la necesitan al frente. Al terminar,
+devuelve el frente a la app que lo tenía y deja abierto el panel que estaba. Ese
+día le cerré un panel y le cambié el tamaño a la ventana mientras la usaba.
+
 Importa porque una app en segundo plano no rasteriza: `read` sigue diciendo la
 verdad del árbol, pero `shot` devuelve el último frame viejo. **Síntoma exacto:
 el árbol dice que el popover está abierto y el PNG muestra la pantalla sin él.**
