@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/services/bike_catalog_service.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/unsaved_work.dart';
@@ -33,11 +34,14 @@ import '../models/bikeshop_models.dart';
 import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
 import '../services/bike_identity_draft.dart';
+import '../services/bike_model_link.dart';
 import '../services/bike_photo_analysis.dart';
 import '../pages/bike_guided_camera_page.dart';
 import '../services/bike_intake_photos.dart';
 import 'bike_color_field.dart';
+import 'bike_factory_sheet.dart';
 import 'bike_intake_card.dart';
+import 'bike_model_versions.dart';
 import 'bike_photo_capture.dart';
 import '../services/bike_pending_work.dart';
 import '../services/bike_spec_draft.dart';
@@ -116,7 +120,11 @@ class BikeRecordPanel extends StatefulWidget {
     this.today,
     this.showBackRow = true,
     this.onRecordSaved,
+    @visibleForTesting this.catalogService,
   });
+
+  /// El catálogo de modelos; sólo las pruebas lo reemplazan.
+  final BikeCatalogService? catalogService;
 
   @override
   State<BikeRecordPanel> createState() => _BikeRecordPanelState();
@@ -224,13 +232,21 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     BikeCameraSwitch.instance.addListener(_refresh);
     unawaited(BikeCameraSwitch.instance.load());
     _reloadHistory();
+    unawaited(_lookForUnread());
+    _modelLink.addListener(_refresh);
+    _openModel();
   }
+
+  void _openModel() =>
+      unawaited(_modelLink.open(widget.snapshot.profile?.catalogBikeId));
 
   @override
   void didUpdateWidget(covariant BikeRecordPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.snapshot, widget.snapshot)) {
       _reloadHistory();
+      unawaited(_lookForUnread());
+      if (_bikeDraft == null) _openModel();
     }
     if (oldWidget.snapshot.bike.id != widget.snapshot.bike.id) {
       _systemFilter = null;
@@ -252,8 +268,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     _pending.dispose();
     _endPhone(saved: false);
     _intake
-      ..removeListener(_refresh)
+      ..removeListener(_intakeMoved)
       ..dispose();
+    _modelLink.dispose();
     BikeCameraSwitch.instance.removeListener(_refresh);
     _releasePhotos();
     for (final controller in _bikeText.values) {
@@ -752,8 +769,38 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     PhotoField.type: BikeIdentityField.bikeType,
   };
   final _fromPhoto = <BikeIdentityField>{};
+
+  /// De ésos, los que dice la ficha de un modelo y no la foto.
+  final _fromSheet = <BikeIdentityField>{};
+
+  /// Lo guardado de la ficha de un modelo que resultó no ser el de esta bici.
+  final _dropped = <PhotoField>{};
+
+  /// La versión de fábrica de la bici, en el catálogo de modelos.
+  late final _modelLink = BikeModelLink(
+    form: () => switch (_bikeDraft) {
+      final draft? => _currentFacts(draft),
+      null => const {},
+    },
+    fill: (fact) => switch (_bikeDraft) {
+      final draft? => _applyPhotoFact(draft, fact),
+      null => false,
+    },
+    fromSheet: _isFromSheet,
+    clear: _emptyField,
+    catalog: widget.catalogService,
+  );
+  bool get _linkMoved => _modelLink.id != _photoBase?.catalogBikeId;
+
+  void _intakeMoved() {
+    if (!mounted) return;
+    _modelLink.hear(_intake);
+    _refresh();
+  }
+
   void _edited(BikeIdentityField field) {
     _fromPhoto.remove(field);
+    _fromSheet.remove(field);
     if (field == BikeIdentityField.photos) _photoSession.invalidate();
     for (final e in _identityByPhoto.entries) {
       if (e.value == field) _intake.edited(e.key);
@@ -788,7 +835,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   /// Lo escrito, y la foto con lo que se leyó en ella: sola también se guarda.
   int get _bikeChanges => _bikeDraft == null
       ? 0
-      : _bikeDraft!.changeCount + (_intake.photo == null ? 0 : 1);
+      : _bikeDraft!.changeCount +
+          (_intake.photo == null ? 0 : 1) +
+          (_linkMoved ? 1 : 0);
   bool get _editing => _specDraft != null || _bikeDraft != null;
   bool get _dirty => _specDirty || _bikeDirty;
   bool get _archived => !widget.snapshot.bike.isActive;
@@ -828,10 +877,12 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       _photoBase = aggregate.profile;
       _photoSession = BikePhotoSession();
       _intake
-        ..removeListener(_refresh)
+        ..removeListener(_intakeMoved)
         ..dispose();
-      _intake = BikeIntakeSession()..addListener(_refresh);
+      _intake = BikeIntakeSession()..addListener(_intakeMoved);
       _fromPhoto.clear();
+      _fromSheet.clear();
+      _dropped.clear();
       _bikeDraft = draft;
       _editBusy = false;
       _resetBikeOperation();
@@ -841,6 +892,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       _syncBikeText(draft);
       if (notes) _tab = _RecordTab.notes;
     });
+    unawaited(_modelLink.open(aggregate.profile?.catalogBikeId));
     unawaited(_loadBrandCatalog());
     _startPhone();
   }
@@ -884,6 +936,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   void _leaveBikeEdit({bool saved = false}) {
     if (_bikeDraft == null) return;
     _bikeDraft = null;
+    if (!saved) _openModel();
     _endPhone(saved: saved);
     _bikeNotice = null;
     _resetBikeOperation();
@@ -952,12 +1005,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         if (!_editBusy &&
             _fromPhoto.contains(BikeIdentityField.model) &&
             draft.model?.id == null) {
-          final linked = models
-              .where((m) =>
-                  m.brandId == brandId &&
-                  m.name.trim().toLowerCase() ==
-                      draft.model?.name.trim().toLowerCase())
-              .singleOrNull;
+          final linked = bikeNamed(
+              models.where((model) => model.brandId == brandId),
+              (model) => model.name,
+              draft.model?.name);
           if (linked != null) {
             draft.setModel(BikeCatalogPick(id: linked.id, name: linked.name));
           }
@@ -1123,9 +1174,25 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     }
   }
 
-  Map<String, String> _currentFacts(BikeIdentityDraft draft) => {
-        ...photoObservations(_photoBase),
-        ..._intake.observations,
+  /// Los datos de la ficha técnica que se leen en una foto.
+  static const _technicalByPhoto = {
+    PhotoField.brakes: 'brakeType',
+    PhotoField.speeds: 'drivetrainConfig',
+  };
+
+  Map<String, String> _currentFacts(BikeIdentityDraft draft) =>
+      _factsOf(draft, _photoBase,
+          seen: _intake.observations, without: _dropped);
+
+  static Map<String, String> _factsOf(
+          BikeIdentityDraft draft, BikeProfile? profile,
+          {Map<String, String> seen = const {},
+          Set<PhotoField> without = const {}}) =>
+      {
+        for (final before in photoObservations(profile).entries)
+          if (!without.contains(PhotoField.byCode(before.key)))
+            before.key: before.value,
+        ...seen,
         'brand': draft.brand?.name ?? '',
         'model': draft.model?.name ?? '',
         for (final e in _identityByPhoto.entries)
@@ -1133,9 +1200,97 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               e.key != PhotoField.model &&
               draft.text(e.value) != null)
             e.key.code: draft.text(e.value)!,
-        if (_photoBase?.technicalValues['brakeType'] != null)
-          'brakes': _photoBase!.technicalValues['brakeType'].toString(),
+        for (final e in _technicalByPhoto.entries)
+          if (!without.contains(e.key) &&
+              profile?.technicalValues[e.value] != null &&
+              profile?.technicalSources[e.value] != 'bike_type')
+            e.key.code: '${profile!.technicalValues[e.value]}',
       };
+
+  /// Lo que se terminó de leer cuando la bici ya estaba guardada, y cuántos datos
+  /// le faltan a la bici de ésos.
+  ({String setId, int facts})? _unread;
+
+  Future<void> _lookForUnread() async {
+    final snapshot = widget.snapshot;
+    _unread = null;
+    final id = snapshot.bike.id;
+    if (id == null || widget.onRecordSaved == null || _archived) return;
+    try {
+      final late = await _intake.gateway
+          .unread(id, snapshot.profile?.updatedAt ?? snapshot.bike.createdAt);
+      if (late == null || !mounted || widget.snapshot != snapshot) return;
+      final known =
+          _factsOf(BikeIdentityDraft.fromBike(snapshot.bike), snapshot.profile);
+      final missing = late.reading.values
+          .where((fact) => (known[fact.field.code] ?? '').trim().isEmpty)
+          .length;
+      if (missing == 0) return;
+      setState(() => _unread = (setId: late.setId, facts: missing));
+    } on Object catch (error) {
+      debugPrint('No se supo si quedó algo por agregar de la foto: $error');
+    }
+  }
+
+  Widget _buildUnread() {
+    final late = _unread;
+    if (late == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: VbButton(
+        key: const ValueKey('bike-unread-photo'),
+        label: late.facts == 1
+            ? 'Agregar 1 dato de la foto'
+            : 'Agregar ${late.facts} datos de la foto',
+        icon: Icons.add_photo_alternate_outlined,
+        variant: VbButtonVariant.secondary,
+        expand: true,
+        onPressed: _editBusy ? null : () => _addUnread(late.setId),
+      ),
+    );
+  }
+
+  Future<void> _addUnread(String setId) async {
+    await _startBikeEdit();
+    final draft = _bikeDraft;
+    if (!mounted || draft == null) return;
+    await _intake.follow(setId,
+        form: () => _currentFacts(draft),
+        fill: (fact) => _applyPhotoFact(draft, fact));
+  }
+
+  bool _isFromSheet(PhotoField field) {
+    if (_fromSheet.contains(_identityByPhoto[field]) ||
+        _intake.fromSheet.contains(field.code)) {
+      return true;
+    }
+    if (_intake.observations.containsKey(field.code) ||
+        _dropped.contains(field) ||
+        _fromPhoto.contains(_identityByPhoto[field])) {
+      return false;
+    }
+    final key = _technicalByPhoto[field] ?? _identityByPhoto[field]?.name;
+    return sheetObservations(_photoBase).contains(field.code) ||
+        _photoBase?.technicalSources[key] == 'catalog' &&
+            _photoBase?.technicalConfirmed[key] != true;
+  }
+
+  /// Deja sin llenar lo que había puesto la ficha de un modelo.
+  void _emptyField(PhotoField field) {
+    final draft = _bikeDraft;
+    if (!mounted || draft == null || _editBusy) return;
+    setState(() {
+      final own = _identityByPhoto[field];
+      if (own != null) {
+        draft.setText(own, '');
+        _bikeText[own]?.clear();
+        _fromPhoto.remove(own);
+        _fromSheet.remove(own);
+      }
+      _intake.unobserve(field);
+      _dropped.add(field);
+    });
+  }
 
   bool _applyPhotoFact(BikeIdentityDraft draft, BikePhotoFact fact) {
     if (!mounted || _bikeDraft != draft || _editBusy) return false;
@@ -1143,29 +1298,29 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     if (field == null ||
         fact.range ||
         fact.field == PhotoField.type && fact.persistableType == null) {
-      setState(() => _intake.observations[fact.field.code] = fact.value);
+      setState(() => _intake.observe(fact));
       return true;
     }
     final text = fact.value;
     if (field == BikeIdentityField.brand) {
-      final brand = _brands
-          .where((b) => b.name.trim().toLowerCase() == text.toLowerCase())
-          .singleOrNull;
+      final brand = bikeNamed(_brands, (brand) => brand.name, text);
       draft.setBrand(BikeCatalogPick(id: brand?.id, name: brand?.name ?? text));
       unawaited(_loadModelsFor(brand?.id));
     } else if (field == BikeIdentityField.model) {
       if (draft.brand == null) return false;
-      final model = _models
-          .where((m) =>
-              m.brandId == draft.brand?.id &&
-              m.name.trim().toLowerCase() == text.toLowerCase())
-          .singleOrNull;
+      final model = bikeNamed(
+          _models.where((model) => model.brandId == draft.brand?.id),
+          (model) => model.name,
+          text);
       draft.setModel(BikeCatalogPick(id: model?.id, name: model?.name ?? text));
     } else {
       draft.setText(field, text);
       _bikeText[field]?.text = text;
     }
-    setState(() => _fromPhoto.add(field));
+    setState(() {
+      _fromPhoto.add(field);
+      fact.fromSheet ? _fromSheet.add(field) : _fromSheet.remove(field);
+    });
     return true;
   }
 
@@ -1180,7 +1335,6 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       );
 
   BikeProfile? _profileWithPhoto(BikeIdentityDraft draft) {
-    final extra = _intake.observations;
     final typeChanged = draft.isChanged(BikeIdentityField.bikeType);
     // Elegir a mano un tipo que la ficha contradice es confirmarlo.
     final manualType = typeChanged &&
@@ -1188,13 +1342,20 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         !_fromPhoto.contains(BikeIdentityField.bikeType) &&
         (bikeTypeDoubt(draft.bike) != null ||
             bikeTypeDoubt(_editedIdentity(draft)) != null);
+    // Lo que vive en `bikes` lleva en la ficha de dónde salió.
+    final read = _fromPhoto.intersection(const {
+      BikeIdentityField.year,
+      BikeIdentityField.wheelSize,
+      BikeIdentityField.bikeType,
+    });
     final base = _photoBase;
     final kept = base == null || !typeChanged ? base : forgetTypeGuesses(base);
     if (!manualType &&
         identical(kept, base) &&
-        extra.isEmpty &&
-        !_fromPhoto.contains(BikeIdentityField.wheelSize) &&
-        !_fromPhoto.contains(BikeIdentityField.bikeType)) {
+        _intake.observations.isEmpty &&
+        _dropped.isEmpty &&
+        !_linkMoved &&
+        read.isEmpty) {
       return null;
     }
     final original = kept ??
@@ -1202,37 +1363,95 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final values = {...original.technicalValues};
     final sources = {...original.technicalSources};
     final confirmed = {...original.technicalConfirmed};
-    final details = {...extra};
-    final brake = details['brakes'];
-    if (brake != null &&
-        BikePhotoFact(PhotoField.brakes, brake, false, '').canonicalBrake &&
-        values['brakeType'] == null) {
-      values['brakeType'] = brake;
-      sources['brakeType'] = 'photo';
-      confirmed['brakeType'] = false;
-      details.remove('brakes');
-    }
-    for (final field in [
-      BikeIdentityField.wheelSize,
-      BikeIdentityField.bikeType
-    ]) {
-      if (_fromPhoto.contains(field)) {
-        sources[field.name] = 'photo';
-        confirmed[field.name] = false;
+    void forget(String key) {
+      for (final part in [values, sources, confirmed]) {
+        part.remove(key);
       }
+    }
+
+    void write(Map<String, Object> facts, {required bool sheet}) {
+      values.addAll(facts);
+      for (final key in facts.keys) {
+        sources[key] = sheet ? 'catalog' : 'photo';
+        confirmed[key] = false;
+      }
+    }
+
+    final seen = {..._intake.observations};
+    for (final MapEntry(key: field, value: key) in _technicalByPhoto.entries) {
+      if (_dropped.contains(field) &&
+          sources[key] == 'catalog' &&
+          confirmed[key] != true) {
+        forget(key);
+        if (field == PhotoField.speeds) forget('drivetrainSpeeds');
+      }
+      if (values[key] != null && sources[key] != 'bike_type') continue;
+      final facts = _technicalFacts(field, seen[field.code]);
+      if (facts == null) continue;
+      write(facts, sheet: _intake.fromSheet.contains(field.code));
+      // Un disco no tiene zapatas, ni un freno de llanta tiene rotor.
+      if (field == PhotoField.brakes) {
+        (facts[key] == 'rim'
+                ? const ['frontRotorSizeMm', 'rearRotorSizeMm']
+                : const ['rimBrakeFamily'])
+            .forEach(forget);
+      }
+      seen.remove(field.code);
+    }
+    for (final field in read) {
+      sources[field.name] = _fromSheet.contains(field) ? 'catalog' : 'photo';
+      confirmed[field.name] = false;
+    }
+    for (final field in _dropped) {
+      final own = _identityByPhoto[field];
+      if (own != null && draft.text(own) == null) forget(own.name);
     }
     if (manualType) {
       sources['bikeType'] = 'mechanic';
       confirmed['bikeType'] = true;
     }
-    return original.copyWith(technicalProfile: {
-      ...original.technicalProfile,
-      'values': values,
-      'sources': sources,
-      'confirmed': confirmed,
-      if (details.isNotEmpty)
-        'photoObservations': {...details, ...photoObservations(original)},
-    });
+    final seenBefore =
+        photoObservations(original).isNotEmpty || seen.isNotEmpty;
+    return BikeProfile(
+      id: original.id,
+      tenantId: original.tenantId,
+      bikeId: original.bikeId,
+      catalogBikeId: _modelLink.id,
+      intakeProfile: original.intakeProfile,
+      technicalProfile: {
+        ...original.technicalProfile,
+        'values': values,
+        'sources': sources,
+        'confirmed': confirmed,
+        if (seenBefore)
+          ...storedObservations(original,
+              seen: seen,
+              fromSheet: _intake.fromSheet,
+              without: {for (final field in _dropped) field.code}),
+      },
+      summarySnapshot: original.summarySnapshot,
+      lastConfirmedAt: original.lastConfirmedAt,
+      createdAt: original.createdAt,
+      updatedAt: original.updatedAt,
+    );
+  }
+
+  /// Lo leído que tiene su lugar en la ficha técnica, con sus claves.
+  static Map<String, Object>? _technicalFacts(PhotoField field, String? value) {
+    if (value == null) return null;
+    if (field == PhotoField.brakes) {
+      return BikePhotoFact(field, value, false, '').canonicalBrake
+          ? {'brakeType': value}
+          : null;
+    }
+    final gears = value.split('x').map(int.tryParse).toList();
+    return switch (gears) {
+      [final front?, final rear?] => {
+          'drivetrainConfig': value,
+          'drivetrainSpeeds': front * rear,
+        },
+      _ => null
+    };
   }
 
   Widget _captureFor(BikeIdentityDraft draft) => BikePhotoCapture(
@@ -1328,7 +1547,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       setState(() => _bikeNotice = blocking);
       return;
     }
-    if (!draft.hasChanges && _intake.observations.isEmpty) {
+    if (!draft.hasChanges &&
+        _intake.observations.isEmpty &&
+        _dropped.isEmpty &&
+        !_linkMoved) {
       if (_intake.photo != null) unawaited(_intake.attach(draft.bike.id!));
       setState(() => _leaveBikeEdit(saved: true));
       return;
@@ -1356,6 +1578,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final signature = jsonEncode([
       draft.contentSignature(built.bike, built.clearCatalogLinks),
       profile?.technicalProfile,
+      profile?.catalogBikeId,
       _photoBase?.updatedAt.toIso8601String()
     ]);
     if (_bikeOperationKey == null || _bikeSignature != signature) {
@@ -1446,7 +1669,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       }
       final next = draft.rebasedOn(aggregate.bike, fromPhoto: _fromPhoto);
       _fromPhoto.removeAll(next.droppedOnRebase);
+      final linkMoved = _linkMoved;
       _photoBase = aggregate.profile;
+      if (!linkMoved) {
+        unawaited(_modelLink.open(aggregate.profile?.catalogBikeId));
+      }
       _photoSession.invalidate();
       final taken = _currentFacts(next);
       _intake.observations.removeWhere((key, value) =>
@@ -1783,7 +2010,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               _buildTitle(context, narrow: false),
               const SizedBox(height: 2),
               _buildOwner(context, narrow: false),
-              if (!_editing) _buildTypeReview(),
+              if (!_editing) ...[_buildTypeReview(), _buildUnread()],
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -2155,19 +2382,25 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     );
   }
 
+  static const _versionFact = 'Versión';
+
   List<({String label, String? value})> _facts(_RecordHistory? history) {
     final bike = widget.snapshot.bike;
     String? clean(String? value) =>
         value == null || value.trim().isEmpty ? null : value.trim();
+    final ofTheModel = sheetObservations(widget.snapshot.profile);
     return [
       (label: 'Color', value: bikeColorLabel(bike.color)),
       (label: 'Aro', value: clean(bike.wheelSize)),
       (label: 'Tipo', value: bikeTypeLabel(bike)),
       (label: 'Año', value: bike.year?.toString()),
+      if (_modelLink.model case final model?)
+        (label: _versionFact, value: versionLabel(model, bike.model)),
       (label: 'N° de serie', value: clean(bike.serialNumber)),
       for (final entry in photoObservations(widget.snapshot.profile).entries)
         (
-          label: '${PhotoField.byCode(entry.key)!.label} · Foto',
+          label: '${PhotoField.byCode(entry.key)!.label} · '
+              '${ofTheModel.contains(entry.key) ? 'De fábrica' : 'Foto'}',
           value: photoValueLabel(PhotoField.byCode(entry.key)!, entry.value)
         ),
       (
@@ -2211,6 +2444,22 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       return Align(
           alignment: end ? Alignment.centerRight : Alignment.centerLeft,
           child: BikeColorLabel(value, style: style, dot: 14));
+    }
+    if (fact.label == _versionFact && value != null) {
+      return InkWell(
+        key: const ValueKey('bike-factory-version'),
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => showBikeFactorySheet(context, _modelLink.model!),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _touchLayout ? 36 : 0),
+          child: Text(value,
+              maxLines: end ? null : 1,
+              overflow: end ? null : TextOverflow.ellipsis,
+              textAlign: end ? TextAlign.end : null,
+              style:
+                  style.copyWith(color: Theme.of(context).colorScheme.primary)),
+        ),
+      );
     }
     return Text(value ?? '—',
         maxLines: end ? null : 1,
@@ -2282,7 +2531,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                       _buildTitle(context, narrow: false),
                       const SizedBox(height: 4),
                       _buildOwner(context, narrow: false),
-                      if (!_editing) _buildTypeReview(),
+                      if (!_editing) ...[_buildTypeReview(), _buildUnread()],
                       const SizedBox(height: 12),
                       Wrap(
                           spacing: 10,
@@ -2369,7 +2618,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         _buildTitle(context, narrow: true),
         const SizedBox(height: 16),
         _buildOwner(context, narrow: true),
-        if (!_editing) _buildTypeReview(),
+        if (!_editing) ...[_buildTypeReview(), _buildUnread()],
         const SizedBox(height: 12),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -4768,6 +5017,15 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       builder: (context, constraints) {
         final columns = (constraints.maxWidth / 220).floor().clamp(1, 3);
         final cellWidth = (constraints.maxWidth - 20 * (columns - 1)) / columns;
+        final named = columns == 3 ? 3 : 2;
+        Widget row(Iterable<Widget> cells) => Wrap(
+              spacing: 20,
+              runSpacing: 6,
+              children: [
+                for (final cell in cells)
+                  SizedBox(width: cellWidth, child: cell),
+              ],
+            );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -4798,14 +5056,13 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               _intakeFor(draft),
               const SizedBox(height: 18),
             ],
-            Wrap(
-              spacing: 20,
-              runSpacing: 6,
-              children: [
-                for (final field in fields)
-                  SizedBox(width: cellWidth, child: field),
-              ],
-            ),
+            // La versión va con la marca y el modelo: es de ellos.
+            row(fields.take(named)),
+            BikeModelVersions(
+                link: _modelLink,
+                enabled: !_editBusy,
+                padding: const EdgeInsets.only(bottom: 14)),
+            row(fields.skip(named)),
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: Row(

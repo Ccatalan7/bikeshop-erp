@@ -190,11 +190,6 @@ const List<MenuSubItem> _smartFeaturesMenuItems = [
     route: '/taller/spoke-calculator',
   ),
   MenuSubItem(
-    icon: Icons.menu_book,
-    title: '📚 Bike Encyclopedia',
-    route: '/taller/bike-encyclopedia',
-  ),
-  MenuSubItem(
     icon: Icons.hub_outlined,
     title: 'Hubs',
     route: '/taller/wheel-hubs',

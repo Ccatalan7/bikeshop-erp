@@ -2034,37 +2034,15 @@ The diagnosis system should not be treated as the first source of truth.
 
 ### 1. Global reference: `bike_catalog`
 
-Current schema anchor:
-
-- `supabase/sql/core_schema.sql` line around `1007`
-
-Purpose:
-
-- shared encyclopedia of bike model-year technical data
-- not tenant-scoped
-- intended to answer questions like:
-  - is this bike hardtail or full suspension?
-  - what brake system does it use?
-  - what drivetrain speed/config does it have?
-  - what rotor sizes are expected?
-  - what axle spacing, freehub, or wheel size does it have?
-
-Current modeled examples in `BikeCatalogEntry`:
-
-- `bikeType`
-- `frameMaterial`
-- `wheelSize`
-- `drivetrainSpeeds`
-- `drivetrainConfig`
-- `brakeType`
-- `brakeRotorSizeFrontMm`
-- `brakeRotorSizeRearMm`
-- `frontHubSpacingMm`
-- `rearHubSpacingMm`
-- `freehubType`
-- other technical specs
-
-This is the shared reference backbone for known bike models like `Trek Marlin 5 (2025)`.
+- La ficha de fábrica de un modelo: una fila por marca, versión y año, de todos los
+  talleres (sin `tenant_id`). Sirve de punto de partida; nunca dice qué tiene puesto hoy
+  una bici.
+- Desde el 2026-12-22 la llena el servidor al leer la foto de un ingreso, con el enlace a
+  su página. La app sólo la lee (`BikeCatalogService`).
+- Las columnas son lo que se compara; `full_specs_json` guarda la ficha entera (`facts`),
+  sus páginas (`sources`) y lo que dos páginas dijeron distinto (`disputed`).
+- Cómo aprende, cuándo se enlaza con una bici y dónde se ve:
+  `docs/architecture/bike-photo-intake-contract.md`, «El catálogo de modelos».
 
 ### 2. Tenant bike identity: `bikes`
 

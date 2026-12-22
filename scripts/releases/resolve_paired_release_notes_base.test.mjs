@@ -7,6 +7,7 @@ import {
   PairedReleaseBaseError,
   androidBaselineFromManifest,
   chooseCommonReleaseNotesBase,
+  listAndroidRuns,
   selectLatestAndroidRun,
   validateAndroidPublicationManifest,
 } from "./resolve_paired_release_notes_base.mjs";
@@ -146,5 +147,39 @@ test("Android baseline evidence is exact-commit and exact-range", () => {
   assert.throws(
     () => validateAndroidPublicationManifest(manifest, ANDROID),
     /inconsistent/u,
+  );
+});
+
+test("a filtered list that is two days late does not hide the last release", () => {
+  const published = (databaseId, headSha, createdAt, headBranch = "main") => ({
+    databaseId,
+    headSha: headSha.repeat(40),
+    headBranch,
+    status: "completed",
+    conclusion: "success",
+    event: "workflow_dispatch",
+    createdAt,
+    displayTitle: "Android publish · x",
+  });
+  const old = published(1, "a", "2026-12-20T01:14:47Z");
+  const last = published(3, "c", "2026-12-22T10:00:29Z");
+  const lists = {
+    filtered: [old],
+    whole: [published(4, "d", "2026-12-22T11:00:00Z", "otra"), last, old],
+  };
+  const asked = [];
+  const runs = listAndroidRuns("/repo", "main", (_, args) => {
+    asked.push(args.includes("--branch"));
+    return JSON.stringify(args.includes("--branch") ? lists.filtered : lists.whole);
+  });
+  assert.deepEqual(asked, [true, false]);
+  assert.deepEqual(
+    runs.map((run) => run.databaseId).sort(),
+    [1, 3],
+    "once each, and only from main",
+  );
+  assert.equal(
+    selectLatestAndroidRun(runs, { headSha: HEAD, branch: "main" }).databaseId,
+    3,
   );
 });

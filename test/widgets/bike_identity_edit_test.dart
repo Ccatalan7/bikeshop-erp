@@ -16,11 +16,14 @@ import 'package:vinabike_erp/modules/bikeshop/widgets/bike_intake_card.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/services/bike_catalog_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/widgets/vb_button.dart';
 import 'package:vinabike_erp/shared/widgets/vb_searchable_select.dart';
+import '../support/fake_bike_catalog.dart';
 import '../support/fake_bike_intake.dart';
 import '../support/fake_phone_handoff.dart';
+import '../support/frame_capture.dart';
 import '../support/pick_bike_color.dart';
 
 final _bikeUpdatedAt = DateTime.utc(2026, 9, 30, 12);
@@ -218,6 +221,7 @@ Future<int Function()> _pump(
   _SpecService service,
   Brightness brightness, {
   Key? panelKey,
+  BikeCatalogService? catalog,
 }) async {
   var reloads = 0;
   await tester.pumpWidget(
@@ -251,6 +255,7 @@ Future<int Function()> _pump(
             onNewJob: () {},
             onClose: () {},
             onRecordSaved: () async => reloads++,
+            catalogService: catalog,
           ),
         ),
       ),
@@ -301,6 +306,8 @@ Future<void> _type(WidgetTester tester, String field, String text) async {
 }
 
 void main() {
+  setUpAll(prepareFrameCapture);
+
   testWidgets(
       'la ficha conserva datos de taller y guarda el intervalo sin inventar un año',
       (tester) async {
@@ -342,6 +349,96 @@ void main() {
     expect(server.attached, hasLength(1),
         reason: 'las fotos quedan con la bici guardada');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('la versión de fábrica llena lo que falta y queda por confirmar',
+      (tester) async {
+    _setSize(tester, const Size(1440, 980));
+    final service = _SpecService();
+    addTearDown(service.dispose);
+    await _pump(tester, service, Brightness.light,
+        catalog: FakeBikeCatalog([
+          factorySheet('gen3', 'Marlin 5 Gen 3', '2026', {
+            'speeds': '2x9',
+            'brakes': 'hydraulic_disc',
+            'fork': 'RST Gila',
+          }),
+          factorySheet('gen2', 'Marlin 5 Gen 2', '2022', {'speeds': '3x7'}),
+        ]));
+    await tester.tap(find.bySemanticsLabel('Editar bicicleta'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Gen 3 · 2026'));
+    await tester.tap(find.text('Gen 3 · 2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Guardar bicicleta'));
+    await tester.pumpAndSettle();
+    final saved = service.savedProfile!;
+    expect(saved.catalogBikeId, 'gen3');
+    expect(service.savedBike?.year, 2026);
+    expect(saved.technicalValues['brakeType'], 'hydraulic_disc',
+        reason: 'el que tenía lo puso otra ficha y nadie lo confirmó');
+    expect(saved.technicalValues.containsKey('rimBrakeFamily'), isFalse);
+    expect(saved.technicalValues['drivetrainConfig'], '2x9');
+    expect(saved.technicalValues['drivetrainSpeeds'], 18);
+    expect(saved.technicalSources['drivetrainConfig'], 'catalog');
+    expect(saved.technicalConfirmed['drivetrainConfig'], false);
+    expect(photoObservations(saved), {'fork': 'RST Gila'});
+    expect(sheetObservations(saved), {'fork'});
+    expect(find.text('Gen 3 · 2026'), findsOneWidget,
+        reason: 'la ficha de la bici dice con qué versión calza');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lo que se encontró después de guardar se agrega de un toque',
+      (tester) async {
+    _setSize(tester, const Size(1440, 980));
+    final reading = FakeBikeIntake.facts({'brand': 'Trek', 'model': 'Marlin 5'},
+        low: {'wheel': '29"', 'speeds': '2x9', 'fork': 'RST Gila'});
+    final server = FakeBikeIntake()
+      ..remotePhoto = img.encodePng(img.Image(width: 24, height: 16))
+      ..set = {'reading': reading, 'readingStatus': 'done'}
+      ..late = ('tarde', _profileUpdatedAt.add(const Duration(minutes: 1)));
+    BikeCameraSwitch.forced = true;
+    BikeIntakeSession.debugGateway = server;
+    addTearDown(() {
+      BikeCameraSwitch.forced = null;
+      BikeIntakeSession.debugGateway = null;
+    });
+    final service = _SpecService();
+    addTearDown(service.dispose);
+    await _pump(tester, service, Brightness.light);
+    // La marca, el modelo y el aro ya estaban.
+    final add = find.text('Agregar 2 datos de la foto');
+    expect(add, findsOneWidget);
+    await captureFrame('datos-de-la-foto');
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Guardar bicicleta'));
+    await tester.pumpAndSettle();
+    final saved = service.savedProfile!;
+    expect(saved.technicalValues['drivetrainConfig'], '2x9');
+    expect(photoObservations(saved), {'fork': 'RST Gila'});
+    expect(sheetObservations(saved), {'fork'});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lo que la bici ya tenía al guardarse no se ofrece otra vez',
+      (tester) async {
+    _setSize(tester, const Size(1440, 980));
+    final server = FakeBikeIntake()
+      ..set = {
+        'reading': FakeBikeIntake.facts({'fork': 'RST Gila'}),
+        'readingStatus': 'done'
+      }
+      ..late = ('antes', _profileUpdatedAt);
+    BikeIntakeSession.debugGateway = server;
+    addTearDown(() => BikeIntakeSession.debugGateway = null);
+    final service = _SpecService();
+    addTearDown(service.dispose);
+    await _pump(tester, service, Brightness.light);
+    expect(find.byKey(const ValueKey('bike-unread-photo')), findsNothing);
   });
 
   testWidgets('una foto que no agrega ningún dato también se guarda',

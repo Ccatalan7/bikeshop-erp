@@ -73,7 +73,7 @@ pone la app y nace antes que la bici: `bike_id` se llena al guardarla.
 | `bike_photo_set_start_v1(juego, nombres, bici)` | la persona | Al terminar de subir, con el número que tendrá la bici. Cuenta sólo las fotos que de verdad llegaron. Repetirla no cambia nada; con fotos nuevas las suma y hay que leer de nuevo |
 | `bike_photo_set_attach_v1(juego, bici)` | la persona | Al guardar la bici, también si recién se apagó la cámara |
 | `bike_photo_set_v1(juego)` | la persona | Cómo va: lo leído y la imagen |
-| `bike_photo_read_begin_v1`, `bike_photo_read_finish_v1` | `bike-intake-read` | Aparta una lectura y la guarda. Ocho por juego y 150 al día por taller |
+| `bike_photo_read_begin_v1`, `bike_photo_read_finish_v2` | `bike-intake-read` | Aparta una lectura y la guarda, con la ficha de fábrica si se encontró. Ocho por juego y 150 al día por taller |
 
 ## La lectura
 
@@ -86,8 +86,8 @@ pone la app y nace antes que la bici: `bike_id` se llena al guardarla.
   resultado se lee con `bike_photo_set_v1`.
 
 Las dos contestan lo mismo, y `lookup` trae todo junto:
-`{clear, facts: {<campo>: {value, confidence, from, evidence}}, source}`. Lo que no se
-vio no viene. Una foto que no sirve contesta `clear: false`, sin datos, y termina
+`{clear, facts: {<campo>: {value, confidence, from, evidence}}, source}`, más `modelSheet`
+si la ficha quedó en el catálogo. Lo que no se vio no viene. Una foto que no sirve contesta `clear: false`, sin datos, y termina
 ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
 (`bikePhotoFields`, `cleanValue`).
 
@@ -108,6 +108,41 @@ ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
   guardada aparecía escrito en la siguiente (2026-12-22).
 - A Claude van las fotos y ese formulario: ni el cliente, ni el trabajo, ni el taller.
   El registro lleva códigos, cuentas y tiempos, nunca lo leído.
+
+## El catálogo de modelos
+
+La ficha de fábrica que encuentra `lookup` queda en `bike_catalog` (20261222210000). El
+dueño, 2026-12-22: «¿todas estas bicicletas que yo vaya agregando van a enriquecer el
+catálogo que nosotros tenemos?». Hasta ese día se perdía con la lectura, y el catálogo
+eran cuatro filas de un listado de avisos.
+
+- **Se aprende la ficha entera**, una por marca, versión y año («Marlin 5 Gen 3», 2026).
+  El catálogo es de todos los talleres: entra lo que dice la página pública, con su enlace,
+  y nada de la foto, la bici ni el cliente. Sólo escribe el servidor
+  (`bike_photo_read_finish_v2`), y si falla al aprender no se pierde la lectura.
+- **Conocer una ficha no es decir que la bici sea ésa.** El lector contesta `exact` sólo si
+  la foto prueba la versión y el año; entonces la bici queda enlazada
+  (`bike_profiles.catalog_bike_id`). Con dudas, la versión se ofrece. Sólo 8 de 590 bicis
+  tenían año: la ficha de una Marlin 5 de 2026 no puede llenar sola la de otra (lo vio GPT
+  antes de construirlo). A una bici de 2019 ni se le ofrece. La misma foto puede salir con
+  y sin `exact` en dos lecturas: por eso nada depende de que salga.
+- **La primera página manda y las siguientes completan.** Si dos dicen distinto una medida
+  (aro, velocidades, piñón, frenos, tija), queda en `disputed` y no se sugiere.
+- **«Versión de fábrica»** (`BikeModelVersions` sobre `BikeModelLink`), en el formulario y
+  en la ficha: sale sola bajo la marca y el modelo, y no ocupa lugar si no hay ninguna.
+  Elegir una llena lo vacío. Cambiarla, soltarla o escribir otro modelo se lleva lo que ella
+  puso y nadie confirmó; lo anotado, lo leído en la foto y lo confirmado no se toca.
+- **Cada dato dice de dónde salió**: `sources` lleva `catalog` y no `photo`, y
+  `technical_profile.sheetObservations` nombra las observaciones que son del modelo. En la
+  ficha se leen «De fábrica» y no «Foto».
+- **Lo que se encuentra después de guardar no se pierde.** La búsqueda demora y la bici se
+  guarda sin esperarla. Si `bike_photo_sets.reading_at` es posterior a la ficha, la bici
+  ofrece «Agregar N datos de la foto».
+- **La marca y el modelo quedan en las listas del taller** (`bike_name_in_lists_internal`,
+  20261222220000), escritos como sea: «S-Works» y «s works» son la misma. Va en la base, así
+  que vale para todo el que guarda una bici. Lo que alguien borró de la lista no vuelve.
+- **Se ve en «Marcas y modelos»**, al lado de cada modelo del taller, con el enlace a la
+  página de donde se leyó.
 
 ## Con qué modelo, y cuánto cuesta
 

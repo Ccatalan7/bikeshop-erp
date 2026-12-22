@@ -135,23 +135,25 @@ Deno.test("buscar la ficha manda sólo la foto completa y lo ya leído", () => {
 });
 
 Deno.test("la ficha completa lo que falta, siempre por confirmar, y la foto manda", async () => {
-  const { reading } = await readBikePhotos({
+  const { reading, page } = await readBikePhotos({
     ask: () =>
       Promise.resolve(says(
         {
           found: true,
           source: "https://www.example.com/carve-comp-29",
+          name: "Carve Comp 29",
+          exact: true,
           facts: [
-            row("brand", "Specialized", { on_the_sheet: true }),
-            row("model", "Carve Comp 29", { on_the_sheet: true }),
-            row("years", "2013", { on_the_sheet: true }),
-            row("rear_derailleur", "SRAM X5", { on_the_sheet: true }),
-            row("fork", "RockShox Recon Gold TK", { on_the_sheet: true }),
-            row("crankset", "SRAM S1250", { on_the_sheet: true }),
-            row("cassette", "Shimano HG50 11-34", { on_the_sheet: true }),
-            row("color", "Rojo, negro y blanco", { on_the_sheet: true }),
-            row("fork_travel_mm", "100 mm", { on_the_sheet: true }),
-            row("tires", "De memoria", { on_the_sheet: false }),
+            row("brand", "Specialized", { on_the_sheet: true, on_this_bike: true }),
+            row("model", "Carve Comp 29", { on_the_sheet: true, on_this_bike: true }),
+            row("years", "2013", { on_the_sheet: true, on_this_bike: true }),
+            row("rear_derailleur", "SRAM X5", { on_the_sheet: true, on_this_bike: false }),
+            row("fork", "RockShox Recon Gold TK", { on_the_sheet: true, on_this_bike: true }),
+            row("crankset", "SRAM S1250", { on_the_sheet: true, on_this_bike: true }),
+            row("cassette", "Shimano HG50 11-34", { on_the_sheet: true, on_this_bike: true }),
+            row("color", "Rojo, negro y blanco", { on_the_sheet: true, on_this_bike: true }),
+            row("fork_travel_mm", "100 mm", { on_the_sheet: true, on_this_bike: true }),
+            row("tires", "De memoria", { on_the_sheet: false, on_this_bike: true }),
           ],
         },
         "end_turn",
@@ -184,23 +186,75 @@ Deno.test("la ficha completa lo que falta, siempre por confirmar, y la foto mand
   assertEquals([facts.color?.value, facts.color?.from], ["Rojo y negro", "foto"]);
   assertEquals([facts.fork_travel_mm?.value, facts.years?.confidence], ["100", "low"]);
   assertEquals(facts.tires, undefined);
+  // Al catálogo va la ficha entera, con el cambio de fábrica que esta bici ya no tiene.
+  assertEquals([page?.name, page?.exact, page?.source], [
+    "Carve Comp 29",
+    true,
+    "https://www.example.com/carve-comp-29",
+  ]);
+  assertEquals(page?.facts.rear_derailleur?.value, "SRAM X5");
+  assertEquals(page?.facts.brand?.value, "Specialized");
+  assertEquals(page?.facts.tires, undefined);
+});
+
+Deno.test("una versión en duda se aprende entera, y a la bici no llega su año", async () => {
+  const sheet = (change: Json = {}) => ({
+    found: true,
+    source: "https://www.example.com/marlin-5-2026",
+    name: "Marlin 5 Gen 3",
+    exact: false,
+    facts: [
+      row("brand", "Trek", { on_the_sheet: true, on_this_bike: true }),
+      row("model", "Marlin 5", { on_the_sheet: true, on_this_bike: true }),
+      row("years", "2026", { on_the_sheet: true, on_this_bike: false }),
+      row("speeds", "2x9", { on_the_sheet: true, on_this_bike: false }),
+      row("brakes", "hydraulic_disc", { on_the_sheet: true, on_this_bike: true }),
+    ],
+    ...change,
+  });
+  const look = async (answer: Json) =>
+    await readBikePhotos({ ask: () => Promise.resolve(says(answer)) }, {
+      stage: "lookup",
+      photos,
+      facts: {},
+      seen: seen({ brand: photoFact("Trek"), model: photoFact("Marlin 5") }),
+    });
+  const { reading, page } = await look(sheet());
+  assertEquals([reading?.facts.model?.value, reading?.facts.model?.from], ["Marlin 5", "foto"]);
+  assertEquals([reading?.facts.years, reading?.facts.speeds], [undefined, undefined]);
+  assertEquals(reading?.facts.brakes?.value, "hydraulic_disc");
+  assertEquals([page?.exact, page?.facts.years?.value, page?.facts.speeds?.value], [
+    false,
+    "2026",
+    "2x9",
+  ]);
+  // Sin nombre o sin año no se sabe de qué modelo es: no se guarda.
+  assertEquals((await look(sheet({ name: " " }))).page, null);
+  const noYear = sheet().facts.filter((fact) => fact.field !== "years");
+  assertEquals((await look(sheet({ facts: noYear }))).page, null);
 });
 
 Deno.test("sin una ficha con enlace queda lo que se vio", async () => {
   for (
     const answer of [
       { found: false, source: "", facts: [] },
-      { found: true, source: "de memoria", facts: [row("years", "2013", { on_the_sheet: true })] },
+      {
+        found: true,
+        source: "de memoria",
+        name: "Marlin 5",
+        exact: true,
+        facts: [row("years", "2013", { on_the_sheet: true, on_this_bike: true })],
+      },
       { found: true, source: "javascript:alert(1)", facts: [] },
     ]
   ) {
-    const { reading } = await readBikePhotos({ ask: () => Promise.resolve(says(answer)) }, {
+    const { reading, page } = await readBikePhotos({ ask: () => Promise.resolve(says(answer)) }, {
       stage: "lookup",
       photos,
       facts: {},
       seen: seen({ brand: photoFact("Trek") }),
     });
-    assertEquals(reading, seen({ brand: photoFact("Trek") }));
+    assertEquals([reading, page], [seen({ brand: photoFact("Trek") }), null]);
   }
 });
 
@@ -222,7 +276,7 @@ Deno.test("una búsqueda larga se manda a seguir con lo mismo y no da vueltas si
     says({
       found: true,
       source: "https://example.com/f",
-      facts: [row("years", "2013", { on_the_sheet: true })],
+      facts: [row("years", "2013", { on_the_sheet: true, on_this_bike: true })],
     }),
   ]);
   assertEquals(done.reading?.facts.years?.value, "2013");
@@ -276,6 +330,15 @@ Deno.test("lo guardado se vuelve a leer, y buscar de nuevo parte de lo visto", (
   );
   const stored = storedReading(JSON.parse(JSON.stringify(reading)));
   assertEquals(stored, reading);
+  const modelSheet = {
+    id: "0b7c1d7e-0000-4000-8000-000000000009",
+    brand: "Trek",
+    name: "Marlin 5 Gen 3",
+    year: 2026,
+    exact: true,
+  };
+  assertEquals(storedReading({ ...reading, modelSheet })?.modelSheet, modelSheet);
+  assertEquals(storedReading({ ...reading, modelSheet: { ...modelSheet, id: "x" } }), reading);
   assertEquals(Object.keys(onlySeen(stored)!.facts), ["brand", "wheel"]);
   assertEquals(storedReading({ clear: "sí" }), null);
   assertEquals(storedReading(null), null);

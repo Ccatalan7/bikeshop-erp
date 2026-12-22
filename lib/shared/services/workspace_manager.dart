@@ -354,7 +354,6 @@ String getRouteTitle(String path) {
     '/taller/manual': 'Manual del taller',
     '/taller/claude': 'Claude en los chats',
     '/taller/marcas-bicicletas': 'Marcas de Bicicletas',
-    '/taller/enciclopedia': 'Enciclopedia de Bicicletas',
     '/taller/logbook': 'Logbook Cliente',
 
     // Wheel Building

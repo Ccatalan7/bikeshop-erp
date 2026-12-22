@@ -121,3 +121,6 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   El [lector de publicaciones](paginas/modelo-vinabike.md) contrasta la
   medida elegida además de la ficha común. Una válvula igual en una cámara
   de otro aro había bastado para decir «Calza».
+- 2026-12-22 — El catálogo de modelos (`bike_catalog`) aprende de cada bici fotografiada:
+  ficha de fábrica por versión y año, con su página. Llena la ficha de una bici sólo como
+  dato sin confirmar. En [modelo-vinabike](paginas/modelo-vinabike.md).

@@ -20,11 +20,10 @@ import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/bike_form_dialog.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
-import 'package:vinabike_erp/shared/models/bike_catalog_models.dart';
-import 'package:vinabike_erp/shared/services/bike_catalog_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
+import '../support/fake_bike_catalog.dart';
 import '../support/fake_bike_intake.dart';
 import '../support/frame_capture.dart';
 import '../support/pick_bike_color.dart';
@@ -392,19 +391,16 @@ void main() {
       BikeProfile(tenantId: 'tenant-1', bikeId: 'bike-unused'),
     );
     addTearDown(service.dispose);
-    final catalog = _OneModelCatalog(BikeCatalogEntry(
-      id: 'catalog-marlin',
-      brand: 'Trek',
-      modelName: 'Marlin 7',
-      modelYear: 2024,
-      bikeType: 'mountain_hardtail',
-      wheelSize: '29"',
-      frontHubSpacingMm: 100,
-      rearHubSpacingMm: 141,
-      brakeType: 'hydraulic_disc',
-      spokeCount: 32,
-      dataSource: 'test',
-    ));
+    final catalog = FakeBikeCatalog([
+      factorySheet('gen3', 'Marlin 7 Gen 3', '2024', {
+        'type': 'mountain_hardtail',
+        'wheel': '29"',
+        'speeds': '1x10',
+        'brakes': 'hydraulic_disc',
+        'fork': 'RockShox Judy',
+      }),
+      factorySheet('gen2', 'Marlin 7 Gen 2', '2021', {'wheel': '27.5"'}),
+    ]);
 
     await tester.pumpWidget(
       ChangeNotifierProvider<BikeshopService>.value(
@@ -437,49 +433,41 @@ void main() {
     // Con marca y modelo escritos, nada dice todavía que vino del catálogo.
     expect(find.textContaining('Del modelo'), findsNothing);
 
-    await tester.tap(find.text('Buscar'));
+    // Las versiones que se conocen salen solas, sin un botón que las busque.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trek Marlin 7 (2024)'));
+    expect(find.text('Versión de fábrica'), findsOneWidget);
+    expect(find.text('Buscar'), findsNothing);
+    await tester.ensureVisible(find.text('Gen 3 · 2024'));
+    await tester.tap(find.text('Gen 3 · 2024'));
     await tester.pumpAndSettle();
 
     // Aro y tipo, copiados: del modelo de la entrada enlazada, sin confirmar.
-    expect(find.text('Del modelo Trek Marlin 7 2024 · sin confirmar'),
-        findsNWidgets(2));
-    // Aro, tipo, dos espaciados, dos perforaciones y el freno.
-    expect(find.text('Trajo 7 datos sin confirmar: revísalos en la bici.'),
-        findsOneWidget);
+    const origin = 'Del modelo Trek Marlin 7 Gen 3 2024 · sin confirmar';
+    expect(find.text(origin), findsNWidgets(2));
+    String year() => tester
+        .widget<TextFormField>(find.widgetWithText(TextFormField, 'Año'))
+        .controller!
+        .text;
+    expect(year(), '2024');
 
     // Elegir el aro lo anota el taller, con la regla de los datos técnicos.
     await tester.tap(find.text('29"').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('27.5"').last);
+    await tester.tap(find.text('26"').last);
     await tester.pumpAndSettle();
     expect(find.text('Anotado en el taller'), findsOneWidget);
-    expect(find.text('Del modelo Trek Marlin 7 2024 · sin confirmar'),
-        findsOneWidget);
-    expect(find.text('Trajo 6 datos sin confirmar: revísalos en la bici.'),
-        findsOneWidget);
+    expect(find.text(origin), findsOneWidget);
+    await captureFrame('version-de-fabrica');
+
+    // Soltarla se lleva lo que ella puso y deja lo que anotó el taller.
+    await tester.tap(find.text('Gen 3 · 2024'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Del modelo'), findsNothing);
+    expect(find.text('26"'), findsWidgets);
+    expect(year(), '');
     expect(tester.takeException(), isNull);
   });
-}
-
-class _OneModelCatalog extends BikeCatalogService {
-  _OneModelCatalog(this.entry);
-
-  final BikeCatalogEntry entry;
-
-  @override
-  Future<List<BikeCatalogEntry>> searchBikes({
-    String? brand,
-    String? model,
-    int? year,
-    String? bikeType,
-  }) async =>
-      [entry];
-
-  @override
-  Future<BikeCatalogEntry?> getBikeById(String id) async =>
-      id == entry.id ? entry : null;
 }
 
 class _OriginService extends ChangeNotifier implements BikeshopService {

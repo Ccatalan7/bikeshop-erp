@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "id": "el-catalogo-aprende-de-las-bicis-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Cada bici fotografiada agrega su modelo al catálogo",
+  "summary": "La ficha de fábrica que se encuentra al fotografiar una bici queda guardada, con el enlace a su página. La próxima bici de ese modelo muestra sus versiones para elegir la suya.",
+  "items": [
+    "«Versión de fábrica» sale sola bajo la marca y el modelo. Al elegirla llena lo que falta, por confirmar. Antes había que apretar «Buscar» y pisaba lo anotado.",
+    "En «Marcas y modelos», cada modelo muestra las fichas que se conocen de él. Reemplaza a «Bike Encyclopedia».",
+    "Lo que se encuentra después de guardar la bici se agrega desde su ficha con un botón. Las marcas y modelos nuevos quedan en las listas del taller."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/bike_brands_page.dart",
+      "sha256": "4301c6dd3ac65b6315f4ef90b1638fcc22da110daa249e3c8370624491a21ef3"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_encyclopedia_page.dart",
+      "sha256": "397327ce86f480a89bfa91f090c414820ee91604978a46a257a175f0619bade1"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "6c9a2946f4156cabe78fd9896eadfc5395d78b522bcaa84ca7c25d41067751c7"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "e8771c22712351c2f9f9d4a98d4baf51ac5c6ad32db7ee97cc4f6c5cde569fc5"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_model_link.dart",
+      "sha256": "9630e389ddea2d17b5a34e68f3205078668a6e4f45b2662a0699fbde4b0e19e1"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_photo_analysis.dart",
+      "sha256": "61e854afc355f4d9c395b07155b5ea8c4b191928f39f9c44f32845d78859daba"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_factory_sheet.dart",
+      "sha256": "4227a190d6b38968ab36fff8d1b7a759c027deeb152a96f56bf23f1daff84369"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_model_versions.dart",
+      "sha256": "11d3215123c175247a223e6c7b4add645582c597acf8e2c6a3611b7cb8ef2603"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "7bd66e420d46567bbb49fe901080c357d79a1ec80fa71a27e981d98e8701d707"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "bc75f91a6202f2b049ca761a2cd3fc1640ce599046057f2d8545d2938a89ccc1"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "ada7adda64b99d559774790e182625d0b31e16e39afe9ea52000e8ae991a9fc1"
+    },
+    {
+      "path": "lib/shared/services/bike_catalog_service.dart",
+      "sha256": "394c9784dcd480a568f7663705af294759a8916b93a0ecc667249a016bec80a0"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "bfd1d7ba3541f97c683fdb60604328fe2dac5033e1145609a7721d5cc5fa7170"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "b21ca96cb0eb39e6e2e26595b05c507743992600470610831b7f6e2f2b7017c3"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_intake_read.ts",
+      "sha256": "3aef76433a62f56aa43c5b81fcb386d49530c937b32df47f9bf19a45093fc35c"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_intake_read_test.ts",
+      "sha256": "0cd63790fd30479059705f6d64dbd7b2983a3f68536a829949b9a89a1a3808f3"
+    },
+    {
+      "path": "supabase/functions/bike-intake-read/handler.ts",
+      "sha256": "0d19eb359e00715dccf28b2046761ad9b21797f8c76cb616cc739210510f6cbd"
+    },
+    {
+      "path": "supabase/functions/bike-intake-read/handler_test.ts",
+      "sha256": "2beaf9f5b1b00ed563f9cbbd46fed00b7e49deec407d9e2649b7d71735178ebc"
+    },
+    {
+      "path": "supabase/functions/bike-intake-read/index.ts",
+      "sha256": "2eb1fcf23b257e17fee7dde87a2def842aab952a0d651da191e869a1ed43f08e"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261222210000_a_photo_teaches_the_model_catalog.sql",
+      "sha256": "82e89baad6e5705d0e932a9a5a1bcff1210222ceae3dc7de4b6b7574414e515e"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261222220000_a_bike_name_lives_in_the_lists.sql",
+      "sha256": "cd265867b6fcd6bbc9dcec2ec02dad1807d2292d6730b77199669ae63c3316ac"
+    },
+    {
+      "path": "supabase/migrations/20261222210000_a_photo_teaches_the_model_catalog.sql",
+      "sha256": "881be120e7c55f9894b7a77b1f075e9db7c5cd22cce2012a53ff6fa569b518e8"
+    },
+    {
+      "path": "supabase/migrations/20261222220000_a_bike_name_lives_in_the_lists.sql",
+      "sha256": "0c5d7f58698e8ac41f40d7711f96daafac3443b3897c3abc2d12e1550e8d0016"
+    },
+    {
+      "path": "supabase/tests/bike_catalog_learns.sql",
+      "sha256": "8daf5984086da86a583927d8e72eddc9940fcc065eb56af57a088bcc1873fa12"
+    },
+    {
+      "path": "supabase/tests/bike_name_in_lists.sql",
+      "sha256": "2fe51d9d6b1b4dff47f46cccd75984908a3243a3861ec9c47a32831d59a28b19"
+    },
+    {
+      "path": "test/support/fake_bike_catalog.dart",
+      "sha256": "13fea00fc52c9d29229c57084e38345d7d2564370ffa176f7ed6ee4d59ec668c"
+    },
+    {
+      "path": "test/support/fake_bike_intake.dart",
+      "sha256": "6ee131988b5d568e3c583f6fa07f2fa2e4b4fce696e7e95223c6fc6169831127"
+    },
+    {
+      "path": "test/unit/bike_model_link_test.dart",
+      "sha256": "069dfd852056c87da399331d1b17e60536a5977b9b4e5de473900143341e5944"
+    },
+    {
+      "path": "test/widget/bike_factory_sheet_test.dart",
+      "sha256": "5e4e1a91e0d9095db6a315a185e5133971a513bb32e0f22f3edc58e9bd5bcd04"
+    },
+    {
+      "path": "test/widget/bike_form_dialog_layout_test.dart",
+      "sha256": "fd390175f0f70a198d325e67f45460e1045fa0479ddadd8c23422e69b58f112c"
+    },
+    {
+      "path": "test/widget/bike_form_fact_origin_test.dart",
+      "sha256": "e31d6711eb1c9ecfb9e9cb3f2d58e19c60ad01dc4247e769335032e28511c603"
+    },
+    {
+      "path": "test/widgets/bike_identity_edit_test.dart",
+      "sha256": "77fe068fff4e6e57196fc5c14c7bb1f5f25a4159527067fb5f5d2d1fa7734855"
+    }
+  ]
+}

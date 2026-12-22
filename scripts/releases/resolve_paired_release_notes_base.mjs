@@ -132,34 +132,44 @@ async function findFiles(directory, name) {
   return matches;
 }
 
-function listAndroidRuns(repositoryRoot, branch, run) {
-  const parsed = parseJson(
-    run(
-      "gh",
-      [
-        "run",
-        "list",
-        "--repo",
-        REPOSITORY,
-        "--workflow",
-        ANDROID_WORKFLOW,
-        "--branch",
-        branch,
-        "--event",
-        "workflow_dispatch",
-        "--limit",
-        "100",
-        "--json",
-        "databaseId,headSha,status,conclusion,event,createdAt,displayTitle",
-      ],
-      { cwd: repositoryRoot },
-    ) || "[]",
-    "GitHub returned invalid Android release history.",
-  );
-  if (!Array.isArray(parsed)) {
-    fail("GitHub returned malformed Android release history.");
+// El 2026-12-22 el listado con filtros contestó como si la última publicación
+// fuera de dos días antes, y la 1.2.0 no salió: contaba como nuevos 28 cambios que
+// ya se habían publicado. Se pregunta de las dos formas y manda la más nueva.
+export function listAndroidRuns(repositoryRoot, branch, run) {
+  const ask = (filters) => {
+    const parsed = parseJson(
+      run(
+        "gh",
+        [
+          "run",
+          "list",
+          "--repo",
+          REPOSITORY,
+          "--workflow",
+          ANDROID_WORKFLOW,
+          ...filters,
+          "--limit",
+          "100",
+          "--json",
+          "databaseId,headSha,headBranch,status,conclusion,event,createdAt,displayTitle",
+        ],
+        { cwd: repositoryRoot },
+      ) || "[]",
+      "GitHub returned invalid Android release history.",
+    );
+    if (!Array.isArray(parsed)) {
+      fail("GitHub returned malformed Android release history.");
+    }
+    return parsed;
+  };
+  const runs = new Map();
+  for (const found of [
+    ...ask(["--branch", branch, "--event", "workflow_dispatch"]),
+    ...ask([]),
+  ]) {
+    if (found?.headBranch === branch) runs.set(String(found.databaseId), found);
   }
-  return parsed;
+  return [...runs.values()];
 }
 
 function validateLiveAndroidRun(run, expected) {

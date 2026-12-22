@@ -3275,8 +3275,39 @@ propio (2026-12-21).** `customerBikeSilhouette` tiene cuatro trazos y manda a
 se nota: los 20 clientes con cuenta suman 11 bicis, diez rígidas o de paseo y una
 eléctrica. Los dibujos que falten los hace GPT.
 
+**R-168 · El asistente de servicios anota mediciones que nadie hizo (2026-12-22, abierto).**
+Marcar «cadena gastada» en «Configurar» escribe 60 % en la hoja de diagnóstico, y
+«reemplazar», 85 % (`_chainWearPercentFromWizardAnswer`); el asistente viejo ponía 10 %
+con un «bien». De los 48 desgastes guardados, 22 son uno de esos tres números. De raíz: la
+apreciación y la medición son dos datos, como ya hace la revisión rápida con su intervalo.
+
+**R-169 · La memoria de la bici puede dar por instalado lo que quedó pendiente (2026-12-22,
+abierto).** Con «Sigue», un trabajo termina aunque falte un repuesto. La ficha técnica no lo
+anota (`apply_job_installed_bike_facts_internal` mira `supply_needs.job_move_left_open`),
+pero la memoria arma su plan con todas las líneas del trabajo
+(`_planCompletedJobBikeItems`). Todavía no pasa: al 22-dic no hay ningún pendiente dejado
+así. De raíz: qué quedó instalado se decide una vez, en la base, y lo leen las dos.
+
+**R-170 · El motor de compatibilidad trata como cierto todo lo escrito (2026-12-22,
+abierto; apagado desde el 2026-11-30).** `_hasConfirmedValue` acepta cualquier valor que no
+diga «desconocido», también lo supuesto por el tipo de bici, y con eso declaraba
+incompatible un cassette. Además hay cinco lugares que juzgan lo mismo con reglas propias
+(el motor, `part_bike_fact_change.dart`, SQL, el asistente y las necesidades). Se rehace,
+no se parcha: ver la evaluación del Master Schema del 2026-12-22.
+
 ### Cerrado
 
+- 2026-12-22 · **La publicación creyó que no había salido nada en dos días (R-171).** La
+  1.2.0 no se preparó: el listado de corridas de GitHub, pedido con filtros, contestó como
+  si la última publicación de Android fuera la del 20-dic, así que 28 cambios ya publicados
+  volvían a contar como nuevos. Quince minutos después contestaba bien. La documentación no
+  dice por qué. → `listAndroidRuns` pregunta con y sin filtros y manda la más nueva.
+- 2026-12-22 · **280 de 590 bicis tenían su marca y su modelo sólo como texto (R-172).**
+  Venían de antes de abril; desde entonces el formulario exige elegirlos de la lista. Con la
+  foto volvía a pasar: un modelo que el taller no tenía quedaba sin enlace. → La base enlaza
+  y agrega lo que falte, para todo el que guarda una bici (20261222220000). Las 258 que
+  calzaban exactas se enlazaron ese día; las otras son ruedas sueltas con la marca
+  «----------».
 - 2026-12-22 · **«Hoy» se releía con reloj, de día y de noche (R-152).** De 23 a 70
   lecturas por hora, también con el taller cerrado, a unos 900 ms cada una. → La app relee
   cuando llega el aviso de lo que la mueve, con un tope por minuto, y no lee sin uso

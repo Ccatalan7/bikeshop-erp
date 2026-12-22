@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/models/bike_catalog_models.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import 'bike_framing.dart';
@@ -84,6 +85,11 @@ abstract class BikeIntakeGateway {
   Future<Map<String, dynamic>?> look(String setId);
   Future<void> attach(String setId, String bikeId);
 
+  /// Lo que terminó de leerse después de [savedAt], cuando la bici ya estaba
+  /// guardada: todavía no está en ella.
+  Future<({String setId, BikePhotoReading reading})?> unread(
+      String bikeId, DateTime savedAt);
+
   /// La foto completa de un juego que subió otro equipo.
   Future<Uint8List> photo(String setId);
   ImageProvider portrait(String path);
@@ -138,6 +144,29 @@ class SupabaseBikeIntakeGateway implements BikeIntakeGateway {
   Future<void> attach(String setId, String bikeId) async {
     await _call(
         'bike_photo_set_attach_v1', {'p_set_id': setId, 'p_bike_id': bikeId});
+  }
+
+  @override
+  Future<({String setId, BikePhotoReading reading})?> unread(
+      String bikeId, DateTime savedAt) async {
+    final tenant = await TenantService().getTenantId();
+    if (tenant == null) return null;
+    final row = await _client
+        .from('bike_photo_sets')
+        .select('id, reading')
+        .eq('tenant_id', tenant)
+        .eq('bike_id', bikeId)
+        .eq('reading_status', 'done')
+        .gt('reading_at', savedAt.toUtc().toIso8601String())
+        .order('reading_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    return row == null
+        ? null
+        : (
+            setId: row['id'] as String,
+            reading: BikePhotoReading.parse(row['reading'] as Map)
+          );
   }
 
   Future<Map<String, dynamic>> _call(
@@ -243,13 +272,30 @@ class BikeIntakeSession extends ChangeNotifier {
   final _touched = <PhotoField>{};
   Set<PhotoField> get applied => _put.keys.toSet();
 
-  /// Lo visto que no tiene campo propio en el formulario; va a la ficha.
+  /// Lo visto que no tiene campo propio en el formulario; va a la ficha. De ésos,
+  /// [fromSheet] son los que dice la ficha del modelo y no la foto.
   final observations = <String, String>{};
+  final fromSheet = <String>{};
+
+  void observe(BikePhotoFact fact) {
+    observations[fact.field.code] = fact.value;
+    fact.fromSheet
+        ? fromSheet.add(fact.field.code)
+        : fromSheet.remove(fact.field.code);
+  }
+
+  void unobserve(PhotoField field) {
+    observations.remove(field.code);
+    fromSheet.remove(field.code);
+  }
+
+  /// El modelo del catálogo que la foto prueba que es la bici.
+  BikeCatalogEntry? model;
 
   void edited(PhotoField field) {
     _touched.add(field);
     _put.remove(field);
-    observations.remove(field.code);
+    unobserve(field);
   }
 
   /// Si el dato llena algo vacío o corrige lo que puso la misma foto.
@@ -397,6 +443,7 @@ class BikeIntakeSession extends ChangeNotifier {
     problem = null;
     unclear = false;
     facts = const {};
+    model = null;
     drawing = false;
     portrait = null;
   }
@@ -472,6 +519,7 @@ class BikeIntakeSession extends ChangeNotifier {
   void _take(BikePhotoReading reading, Map<String, String> Function() form,
       bool Function(BikePhotoFact fact) fill) {
     facts = {for (final fact in reading.values) fact.field: fact};
+    model = reading.model;
     if (_closed) return;
     for (final fact in reading.values) {
       if (canFill(fact, form()) && fill(fact)) _put[fact.field] = fact.value;

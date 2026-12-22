@@ -39,7 +39,6 @@ import 'erp_routes_barrel.dart' deferred as erp
         BalanceSheetPage,
         BankReconciliationPage,
         BikeBrandsPage,
-        BikeEncyclopediaPage,
         BluetoothScannerPage,
         BusinessHoursSettingsPage,
         BrandFormPage,
@@ -1970,14 +1969,10 @@ class AppRouter {
           ),
         ),
 
-        // Bike Encyclopedia
+        // Las fichas de fábrica se ven en «Marcas y modelos».
         GoRoute(
           path: '/taller/bike-encyclopedia',
-          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
-            context,
-            state,
-            () => erp.BikeEncyclopediaPage(),
-          ),
+          redirect: (context, state) => '/taller/marcas-modelos',
         ),
 
         // Wheel Building System

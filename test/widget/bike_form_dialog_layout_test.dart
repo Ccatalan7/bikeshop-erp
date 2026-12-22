@@ -562,7 +562,7 @@ void main() {
   );
 
   testWidgets(
-    'catalog assistance is neutral and quick add uses a keyboard-safe sheet',
+    'quick add uses a keyboard-safe sheet and the catalog stays out of the way',
     (tester) async {
       tester.view.physicalSize = const Size(384, 824);
       tester.view.devicePixelRatio = 1;
@@ -570,13 +570,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(() => tester.view.viewInsets = FakeViewPadding.zero);
 
-      const neutralSurface = Color(0xffeeeef1);
-      const loudPrimaryContainer = Color(0xff8fc8ff);
       final colorScheme = ColorScheme.fromSeed(
         seedColor: const Color(0xff403f46),
-      ).copyWith(
-        surfaceContainerLow: neutralSurface,
-        primaryContainer: loudPrimaryContainer,
       );
       final bike = Bike(
         id: 'bike-catalog-sheet',
@@ -604,13 +599,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final catalog = find.byKey(const ValueKey('bike-catalog-assistance'));
-      expect(catalog, findsOneWidget);
-      expect(tester.widget<Material>(catalog).color, neutralSurface);
-      expect(
-        tester.widget<Material>(catalog).color,
-        isNot(loudPrimaryContainer),
-      );
+      // Sin versiones conocidas del modelo, el catálogo no ocupa lugar.
+      expect(find.byKey(const ValueKey('bike-model-versions')), findsNothing);
+      expect(find.textContaining('catálogo'), findsNothing);
 
       final addBrand = find.byTooltip('Agregar nueva marca');
       expect(addBrand, findsOneWidget);

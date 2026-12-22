@@ -19,7 +19,7 @@ manda el código y la base viva; se corrige la que esté atrasada.
 | Pieza | Dónde | Qué guarda |
 |---|---|---|
 | **Ficha de la bici** | `bikes` + `bike_profiles.technical_profile` | el estado real de esa bici (kernel V1 y detalle); cambia cuando un trabajo cambia partes |
-| **Catálogo de bicis** | `bike_catalog` | la ficha de fábrica por modelo; punto de partida |
+| **Catálogo de bicis** | `bike_catalog` | la ficha de fábrica por versión y año; punto de partida. Desde el 2026-12-22 la aprende cada bici fotografiada; lo que trae va sin confirmar |
 | **Ficha técnica del producto** | `spec_facts` sobre `spec_definitions` (902 definiciones globales) y `spec_templates` por familia | cada dato del producto con su origen (`mechanic`, `supplier_text`, `research`, `inferred`…) |
 | **Reglas que la base hace cumplir** | `form_contract` de cada plantilla, `field_applicability`, `row_conditions`, funciones `spec_*_internal_v1` | qué opciones valen, qué campo aplica cuando otro tiene cierto valor, filas válidas |
 | **El motor del taller** | `BikeProductCompatibilityService` (`lib/modules/bikeshop/services/`) | compara bici y producto en 26 familias; devuelve *Compatible*, *Revisar* o *No compatible* con detalle. **Apagado en el taller desde el 2026-11-30** (ver abajo) |

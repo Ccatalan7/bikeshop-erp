@@ -44,8 +44,8 @@ function world(change: Partial<IntakePorts> & { set?: Partial<BikePhotoSet> | nu
       return Promise.resolve(null);
     },
     finish: (_, stage, result) => {
-      seen.finished.push({ stage, ...result });
-      return Promise.resolve();
+      seen.finished.push({ stage, reading: result.reading, error: result.error });
+      return Promise.resolve(null);
     },
     download: (path) => {
       seen.paths.push(path);
@@ -211,4 +211,46 @@ Deno.test("si la búsqueda demora más que la puerta, se contesta «sigue» y te
   });
   await left;
   assertEquals(seen.finished.map((done) => [done.stage, done.error]), [["lookup", null]]);
+});
+
+Deno.test("la ficha encontrada va a guardarse entera y se contesta con su lugar en el catálogo", async () => {
+  const kept = { clear: true, facts: {}, source: "https://example.com/f", modelSheet: { id: "x" } };
+  const pages: unknown[] = [];
+  const { call } = world({
+    set: {
+      readingStatus: "seen",
+      reading: { clear: true, facts: {}, source: null },
+    },
+    ask: () =>
+      Promise.resolve({
+        stop_reason: "end_turn",
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            found: true,
+            source: "https://example.com/f",
+            name: "Marlin 5 Gen 3",
+            exact: true,
+            facts: [
+              ["brand", "Trek"],
+              ["years", "2026"],
+            ].map(([field, value]) => ({
+              field,
+              value,
+              evidence: "en la ficha",
+              on_the_sheet: true,
+              on_this_bike: true,
+            })),
+          }),
+        }],
+      }),
+    finish: (_, stage, result) => {
+      pages.push([stage, result.page?.name, result.page?.facts.years?.value]);
+      return Promise.resolve(kept);
+    },
+  });
+  const response = await call({ setId: SET, stage: "lookup", facts: {} });
+  assertEquals(response.status, 200);
+  assertEquals(await response.json(), kept);
+  assertEquals(pages, [["lookup", "Marlin 5 Gen 3", "2026"]]);
 });

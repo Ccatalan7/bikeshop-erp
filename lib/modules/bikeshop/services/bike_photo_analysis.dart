@@ -1,3 +1,4 @@
+import '../../../shared/models/bike_catalog_models.dart';
 import '../models/bikeshop_models.dart';
 
 /// Lo que se puede leer en las fotos de una bici. [code] es la clave que usan el
@@ -67,12 +68,16 @@ String photoValueLabel(PhotoField field, String value) => switch (field) {
     };
 
 class BikePhotoReading {
-  const BikePhotoReading(this.clear, this.values, {this.source});
+  const BikePhotoReading(this.clear, this.values, {this.source, this.model});
   final bool clear;
   final List<BikePhotoFact> values;
 
   /// La ficha del modelo que se usó, si se encontró una.
   final String? source;
+
+  /// El modelo del catálogo que la foto prueba que es ésta. Si quedó una duda de
+  /// la versión o del año, ninguno.
+  final BikeCatalogEntry? model;
 
   factory BikePhotoReading.parse(Map data) {
     if (data['clear'] == false) return const BikePhotoReading(false, []);
@@ -97,8 +102,26 @@ class BikePhotoReading {
           fact['evidence']?.toString().trim() ?? '',
           fromSheet: fact['from'] == 'ficha'));
     }
-    return BikePhotoReading(true, values, source: data['source'] as String?);
+    return BikePhotoReading(true, values,
+        source: data['source'] as String?, model: _model(data['modelSheet']));
   }
+
+  static BikeCatalogEntry? _model(Object? sheet) => switch (sheet) {
+        {
+          'exact': true,
+          'id': final String id,
+          'brand': final String brand,
+          'name': final String name,
+          'year': final int year,
+        } =>
+          BikeCatalogEntry(
+              id: id,
+              brand: brand,
+              modelName: name,
+              modelYear: year,
+              dataSource: 'web'),
+        _ => null
+      };
 
   static bool _fits(PhotoField field, String value) {
     switch (field) {
@@ -125,6 +148,34 @@ Map<String, String> photoObservations(BikeProfile? profile) {
   return {
     for (final key in PhotoField.values)
       if (values[key.code] is String) key.code: values[key.code] as String
+  };
+}
+
+/// Los que dice la ficha del modelo y no la foto.
+Set<String> sheetObservations(BikeProfile? profile) {
+  final codes = profile?.technicalProfile['sheetObservations'];
+  return {
+    if (codes is List)
+      for (final code in codes)
+        if (code is String) code
+  };
+}
+
+/// Lo visto que no tiene campo propio, como se guarda en la ficha: lo de antes
+/// con lo de [seen], y cuáles salieron de la ficha del modelo.
+Map<String, dynamic> storedObservations(BikeProfile? profile,
+    {required Map<String, String> seen,
+    required Set<String> fromSheet,
+    Set<String> without = const {}}) {
+  final values = {...photoObservations(profile), ...seen}..removeWhere(
+      (code, _) => without.contains(code) && !seen.containsKey(code));
+  final sheet = {
+    ...sheetObservations(profile).difference(seen.keys.toSet()),
+    ...fromSheet,
+  }.intersection(values.keys.toSet());
+  return {
+    'photoObservations': values,
+    'sheetObservations': sheet.toList()..sort(),
   };
 }
 

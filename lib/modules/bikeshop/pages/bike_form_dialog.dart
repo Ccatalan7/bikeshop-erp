@@ -20,19 +20,20 @@ import '../models/bike_fact_origin.dart';
 import '../services/bike_identity_draft.dart'
     show BikeIdentityDraft, bikeImageExtension, kBikeImagesBucket;
 import '../services/bikeshop_service.dart';
+import '../services/bike_model_link.dart';
 import '../services/bike_photo_analysis.dart';
 import '../services/bike_type_review.dart';
 import '../services/bike_intake_photos.dart';
 import '../services/phone_handoff.dart';
 import '../widgets/bike_color_field.dart';
 import '../widgets/bike_intake_card.dart';
+import '../widgets/bike_model_versions.dart';
 import '../widgets/bike_photo_capture.dart';
 import 'bike_guided_camera_page.dart';
 import '../services/workshop_command_notices.dart';
 import '../services/workshop_command_outbox.dart';
 import '../widgets/bike_system_controller.dart';
 import '../../../shared/services/image_service.dart';
-import '../../../shared/models/bike_catalog_models.dart';
 import '../../../shared/services/bike_catalog_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/responsive_viewport.dart';
@@ -233,8 +234,15 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   String get _bikeDraftKey => widget.bike?.id != null
       ? 'bici:${widget.bike!.id}'
       : 'bici:nueva:${widget.customerId}';
-  late final BikeCatalogService _bikeCatalogService =
-      widget.catalogService ?? BikeCatalogService();
+
+  /// La versión de fábrica de la bici, en el catálogo de modelos.
+  late final _modelLink = BikeModelLink(
+    form: _intakeForm,
+    fill: _fillFromPhoto,
+    fromSheet: _isFromSheet,
+    clear: _emptyField,
+    catalog: widget.catalogService,
+  );
 
   // Controllers
   late TextEditingController _yearController;
@@ -315,9 +323,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   BikeProfile? _existingProfile;
   Bike? _authoritativeBike;
-  BikeCatalogEntry? _selectedCatalogBike;
-  bool _catalogLinkExplicitlyCleared = false;
-  List<BikeCatalogEntry> _catalogMatches = [];
   _BikeAggregateLoadState _aggregateLoadState =
       _BikeAggregateLoadState.creating;
   late final String _draftBikeId;
@@ -325,7 +330,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   String? _pendingSaveContentSignature;
   DateTime? _pendingSaveConfirmedAt;
   bool _pendingSaveAllowsIncompleteTechnicalKernel = false;
-  bool _isLoadingCatalogMatches = false;
   bool _isChangingJobBike = false;
 
   String? _suspensionLayout;
@@ -427,7 +431,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     BikeCameraSwitch.instance.addListener(_cameraSwitched);
     _phone.addListener(_phoneMoved);
-    _intake.addListener(_phoneMoved);
+    _intake
+      ..addListener(_phoneMoved)
+      ..addListener(_intakeMoved);
     _cameraSwitched();
     unawaited(BikeCameraSwitch.instance.load());
     if (widget.bike?.id != null) {
@@ -667,10 +673,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           _authoritativeBike = aggregate.bike;
           _hydrateBikeIdentity(aggregate.bike);
           _existingProfile = null;
-          _selectedCatalogBike = null;
-          _catalogMatches = [];
-          _catalogLinkExplicitlyCleared = false;
         });
+        unawaited(_modelLink.open(null));
         await _loadBrands(
           propagateErrors: true,
           resetSelection: true,
@@ -689,9 +693,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         _authoritativeBike = aggregate.bike;
         _hydrateBikeIdentity(aggregate.bike);
         _existingProfile = profile;
-        _selectedCatalogBike = null;
-        _catalogMatches = [];
-        _catalogLinkExplicitlyCleared = false;
+        _droppedObservations.clear();
         _suspensionLayout = technicalValues['suspensionLayout']?.toString();
         _brakeType = technicalValues['brakeType']?.toString();
         _rimBrakeFamily = _brakeType == 'rim'
@@ -778,25 +780,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         _aggregateLoadState = _BikeAggregateLoadState.loadedWithProfile;
       });
 
-      // Catalog enrichment is optional. The persisted profile is authoritative
-      // and has already been hydrated, so a catalog/network failure cannot make
-      // the technical sheet appear empty.
-      if (profile.catalogBikeId != null && profile.catalogBikeId!.isNotEmpty) {
-        try {
-          final catalogBike =
-              await _bikeCatalogService.getBikeById(profile.catalogBikeId!);
-          if (mounted &&
-              _selectedCatalogBike == null &&
-              !_catalogLinkExplicitlyCleared) {
-            setState(() {
-              _selectedCatalogBike = catalogBike;
-              _catalogLinkExplicitlyCleared = false;
-            });
-          }
-        } catch (e) {
-          debugPrint('Error enriching bike profile from catalog: $e');
-        }
-      }
+      // Con la bici ya a la vista: si el catálogo no contesta, no falta nada.
+      unawaited(_modelLink.open(profile.catalogBikeId));
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -852,67 +837,21 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     _applyBikeTypeDefaults();
   }
 
-  Future<void> _searchCatalogMatches() async {
-    final brand = _selectedBrand?.name.trim();
-    final model = _selectedModel?.name.trim();
-    final year = int.tryParse(_yearController.text.trim());
-
-    if (brand == null || brand.isEmpty || model == null || model.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Selecciona marca y modelo para buscar en catalogo'),
-          ),
-        );
-      }
-      return;
-    }
-
-    setState(() => _isLoadingCatalogMatches = true);
-    try {
-      final matches = await _bikeCatalogService.searchBikes(
-        brand: brand,
-        model: model,
-        year: year,
-      );
-      if (!mounted) return;
-      setState(() {
-        _catalogMatches = matches.take(6).toList();
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error buscando catalogo: $e')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoadingCatalogMatches = false);
-      }
-    }
-  }
-
   void _markTechnicalFieldManual(String key) {
     _technicalSources[key] = 'mechanic';
     _technicalConfirmed[key] = true;
   }
 
-  /// Los datos base que viven en `bikes` (aro, tipo, espaciados de maza) y
+  /// Los datos base que viven en `bikes` (año, aro, tipo, espaciados de maza) y
   /// que el modelo del catálogo copia: su origen va en la ficha con la misma
   /// clave que lee la ficha de la bici.
   static const Set<String> _baseFactKeys = {
+    'year',
     'wheelSize',
     'bikeType',
     'frontHubSpacingMm',
     'rearHubSpacingMm',
   };
-
-  /// Lo copió el modelo: del catálogo y sin confirmar. Sólo al copiarlo; el
-  /// vínculo con el modelo no dice nada de un dato que no se copió.
-  void _markBaseFactFromCatalog(String key) {
-    _technicalSources[key] = 'catalog';
-    _technicalConfirmed[key] = false;
-  }
 
   /// El mecánico lo eligió: la misma regla que los datos técnicos. Si lo
   /// vació, no queda origen de un dato que ya no está.
@@ -928,15 +867,14 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   /// El modelo que sembró la ficha, sólo desde la entrada del catálogo que la
   /// bici enlaza: marca, modelo y año de la bici son editables y no prueban de
   /// dónde vinieron los datos.
-  String? get _catalogOriginModel {
-    final entry = _selectedCatalogBike;
-    if (entry == null || _catalogLinkExplicitlyCleared) return null;
-    return bikeCatalogModelLabel(
-      brand: entry.brand,
-      model: entry.modelName,
-      year: entry.modelYear,
-    );
-  }
+  String? get _catalogOriginModel => switch (_modelLink.model) {
+        null => null,
+        final entry => bikeCatalogModelLabel(
+            brand: entry.brand,
+            model: entry.modelName,
+            year: entry.modelYear,
+          ),
+      };
 
   /// De dónde vino el dato del campo y si falta confirmarlo. Varias claves (el
   /// desglose de la transmisión) cuentan como un dato: confirmado si alguna
@@ -954,100 +892,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       confirmed: confirmed,
       catalogModel: source == 'catalog' ? _catalogOriginModel : null,
     );
-  }
-
-  /// Cuántos datos trajo el modelo que nadie confirmó todavía. La
-  /// transmisión se guarda en dos claves pero es un dato del taller.
-  int get _unconfirmedCatalogFactCount => _technicalSources.entries
-      .where((entry) =>
-          entry.value == 'catalog' && _technicalConfirmed[entry.key] != true)
-      .map((entry) =>
-          entry.key == 'drivetrainSpeeds' ? 'drivetrainConfig' : entry.key)
-      .toSet()
-      .length;
-
-  BikeType? _mapCatalogBikeType(String? value) =>
-      BikeType.values.where((type) => type.dbValue == value).firstOrNull;
-
-  void _applyCatalogMatch(BikeCatalogEntry entry) {
-    setState(() {
-      _selectedCatalogBike = entry;
-      _catalogLinkExplicitlyCleared = false;
-      _catalogMatches = _catalogMatches.isEmpty ? [entry] : _catalogMatches;
-
-      if (_yearController.text.trim().isEmpty) {
-        _yearController.text = entry.modelYear.toString();
-      }
-      if (_wheelSizeController.text.trim().isEmpty && entry.wheelSize != null) {
-        _wheelSizeController.text = entry.wheelSize!;
-        _markBaseFactFromCatalog('wheelSize');
-      }
-      final catalogType = _mapCatalogBikeType(entry.bikeType);
-      if (!_typeProvided && catalogType != null) {
-        _typeProvided = true;
-        _selectedType = catalogType;
-        _markBaseFactFromCatalog('bikeType');
-      }
-      if (entry.frontHubSpacingMm != null) {
-        _frontHubSpacingController.text = entry.frontHubSpacingMm!.toString();
-        _markBaseFactFromCatalog('frontHubSpacingMm');
-      }
-      if (entry.rearHubSpacingMm != null) {
-        _rearHubSpacingController.text = entry.rearHubSpacingMm!.toString();
-        _markBaseFactFromCatalog('rearHubSpacingMm');
-      }
-      if (entry.spokeCount != null) {
-        _frontSpokeHolesController.text = entry.spokeCount!.toString();
-        _rearSpokeHolesController.text = entry.spokeCount!.toString();
-        _technicalSources['frontSpokeHoles'] = 'catalog';
-        _technicalConfirmed['frontSpokeHoles'] = false;
-        _technicalSources['rearSpokeHoles'] = 'catalog';
-        _technicalConfirmed['rearSpokeHoles'] = false;
-      }
-
-      if (entry.brakeType != null) {
-        _brakeType = entry.brakeType;
-        _technicalSources['brakeType'] = 'catalog';
-        _technicalConfirmed['brakeType'] = false;
-      }
-      if (_brakeType == 'rim') {
-        _frontRotorSizeMm = null;
-        _rearRotorSizeMm = null;
-        _technicalSources.remove('rimBrakeFamily');
-        _technicalConfirmed.remove('rimBrakeFamily');
-      } else if (_isDiscBrakeType(_brakeType) &&
-          entry.brakeRotorSizeFrontMm != null) {
-        _clearRimBrakeFamilyTechnicalValue();
-        _frontRotorSizeMm = entry.brakeRotorSizeFrontMm;
-        _technicalSources['frontRotorSizeMm'] = 'catalog';
-        _technicalConfirmed['frontRotorSizeMm'] = false;
-      } else {
-        _clearRotorSizeTechnicalValues();
-        _clearRimBrakeFamilyTechnicalValue();
-      }
-      if (_isDiscBrakeType(_brakeType) && entry.brakeRotorSizeRearMm != null) {
-        _rearRotorSizeMm = entry.brakeRotorSizeRearMm;
-        _technicalSources['rearRotorSizeMm'] = 'catalog';
-        _technicalConfirmed['rearRotorSizeMm'] = false;
-      }
-      if (entry.drivetrainConfig != null || entry.drivetrainSpeeds != null) {
-        _hydrateDrivetrainState(
-          configRaw: entry.drivetrainConfig,
-          totalSpeeds: entry.drivetrainSpeeds,
-        );
-        _technicalSources['drivetrainConfig'] = 'catalog';
-        _technicalConfirmed['drivetrainConfig'] = false;
-        _technicalSources['drivetrainSpeeds'] = 'catalog';
-        _technicalConfirmed['drivetrainSpeeds'] = false;
-      }
-      if (entry.freehubType != null) {
-        _freehubType = entry.freehubType;
-        _technicalSources['freehubType'] = 'catalog';
-        _technicalConfirmed['freehubType'] = false;
-      }
-
-      _applyBikeTypeDefaults();
-    });
   }
 
   _BikeTypeKernelDefaults _kernelDefaultsForBikeType(BikeType type) {
@@ -1935,12 +1779,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           proposed.id == null &&
           _intake.applied.contains(PhotoField.model) &&
           !_isSaving) {
-        final exact = fetched
-            .where((m) =>
-                m.brandId == brandId &&
-                m.name.trim().toLowerCase() ==
-                    proposed.name.trim().toLowerCase())
-            .singleOrNull;
+        final exact = bikeNamed(
+            fetched.where((model) => model.brandId == brandId),
+            (model) => model.name,
+            proposed.name);
         if (exact != null) {
           _selectedModel = exact;
           _modelFieldKey = UniqueKey();
@@ -2158,13 +2000,16 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   void dispose() {
     BikeCameraSwitch.instance.removeListener(_cameraSwitched);
     _phone.removeListener(_phoneMoved);
-    _intake.removeListener(_phoneMoved);
+    _intake
+      ..removeListener(_phoneMoved)
+      ..removeListener(_intakeMoved);
     if (widget.phone == null) {
       _phone
         ..close(saved: _savedHere)
         ..dispose();
     }
     _intake.dispose();
+    _modelLink.dispose();
     // Fotos subidas que ningún guardado se llevó: nadie más las reclama. Las
     // que van en un guardado pendiente se quedan con él en la bandeja.
     final imageScope = _imageScope;
@@ -2193,7 +2038,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   bool _hasProfileData() {
     return _intake.observations.isNotEmpty ||
         _technicalSources.containsValue('photo') ||
-        _selectedCatalogBike != null ||
+        _technicalSources.containsValue('catalog') ||
+        _modelLink.id != null ||
         _suspensionLayout != null ||
         _brakeType != null ||
         _rimBrakeFamily != null ||
@@ -2338,6 +2184,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     // Los datos base viven en `bikes`: su origen sólo si el dato quedó.
     final baseFactPresent = <String, bool>{
+      'year': savedBike.year != null,
       'wheelSize': savedBike.wheelSize?.trim().isNotEmpty ?? false,
       'bikeType': savedBike.bikeType != null,
       'frontHubSpacingMm': savedBike.frontHubSpacingMm != null,
@@ -2377,20 +2224,18 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       ..['values'] = technicalValues
       ..['sources'] = technicalSources
       ..['confirmed'] = technicalConfirmed;
-    if (_intake.observations.isNotEmpty) {
-      technicalProfile['photoObservations'] = {
-        ...photoObservations(_existingProfile),
-        ..._intake.observations,
-      };
+    if (_intake.observations.isNotEmpty || _droppedObservations.isNotEmpty) {
+      technicalProfile.addAll(storedObservations(_existingProfile,
+          seen: _intake.observations,
+          fromSheet: _intake.fromSheet,
+          without: _droppedObservations));
     }
 
     return BikeProfile(
       id: _existingProfile?.id,
       tenantId: tenantId,
       bikeId: savedBike.id!,
-      catalogBikeId: _catalogLinkExplicitlyCleared
-          ? null
-          : _selectedCatalogBike?.id ?? _existingProfile?.catalogBikeId,
+      catalogBikeId: _modelLink.id,
       intakeProfile: intakeProfile,
       technicalProfile: technicalProfile,
       summarySnapshot: summarySnapshot,
@@ -2463,7 +2308,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   /// Lo escrito en el formulario, con las claves de la lectura.
   Map<String, String> _intakeForm() => {
-        ...photoObservations(_existingProfile),
+        for (final seen in photoObservations(_existingProfile).entries)
+          if (!_droppedObservations.contains(seen.key)) seen.key: seen.value,
         ..._intake.observations,
         PhotoField.brand.code: _selectedBrand?.name ?? _typedBrand,
         PhotoField.model.code: _selectedModel?.name ?? _typedModel,
@@ -2487,17 +2333,16 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     final text = fact.value;
     var filled = true;
     _draftScope.currentState?.beforeFilling();
+    final source = fact.fromSheet ? 'catalog' : 'photo';
     void origin(String key) {
-      _technicalSources[key] = 'photo';
+      _technicalSources[key] = source;
       _technicalConfirmed[key] = false;
     }
 
     setState(() {
       switch (fact.field) {
         case PhotoField.brand:
-          final found = _brands
-              .where((b) => b.name.trim().toLowerCase() == text.toLowerCase())
-              .singleOrNull;
+          final found = bikeNamed(_brands, (brand) => brand.name, text);
           _selectedBrand = found ??
               BikeBrand(tenantId: widget.bike?.tenantId ?? '', name: text);
           _brandFieldKey = UniqueKey();
@@ -2509,11 +2354,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             filled = false;
             return;
           }
-          _selectedModel = _models
-                  .where((m) =>
-                      m.brandId == brand.id &&
-                      m.name.trim().toLowerCase() == text.toLowerCase())
-                  .singleOrNull ??
+          _selectedModel = bikeNamed(
+                  _models.where((model) => model.brandId == brand.id),
+                  (model) => model.name,
+                  text) ??
               BikeModel(
                   tenantId: brand.tenantId,
                   brandId: brand.id ?? '',
@@ -2521,6 +2365,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           _modelFieldKey = UniqueKey();
         case PhotoField.years when !fact.range:
           _yearController.text = text;
+          origin('year');
         case PhotoField.color:
           _color = text;
         case PhotoField.wheel:
@@ -2539,13 +2384,72 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           _rearCogCount = rear;
           _legacyDrivetrainConfig = null;
           _legacyDrivetrainSpeeds = null;
-          _setDrivetrainTechnicalSource('photo', confirmed: false);
+          _setDrivetrainTechnicalSource(source, confirmed: false);
         default:
-          _intake.observations[fact.field.code] = text;
+          _intake.observe(fact);
       }
       _suggestType();
     });
     return filled;
+  }
+
+  /// Dónde va cada dato leído, cuando tiene campo propio.
+  static const _ownField = {
+    PhotoField.years: 'year',
+    PhotoField.wheel: 'wheelSize',
+    PhotoField.type: 'bikeType',
+    PhotoField.brakes: 'brakeType',
+    PhotoField.speeds: 'drivetrainConfig',
+  };
+
+  /// Lo guardado sin campo propio que se fue con la ficha de otro modelo.
+  final _droppedObservations = <String>{};
+
+  bool _isFromSheet(PhotoField field) =>
+      switch (_ownField[field]) {
+        final key? => _technicalSources[key] == 'catalog' &&
+            _technicalConfirmed[key] != true,
+        null => false,
+      } ||
+      _intake.fromSheet.contains(field.code) ||
+      !_intake.observations.containsKey(field.code) &&
+          !_droppedObservations.contains(field.code) &&
+          sheetObservations(_existingProfile).contains(field.code);
+
+  /// Deja sin llenar lo que había puesto la ficha de un modelo.
+  void _emptyField(PhotoField field) {
+    if (!mounted || _isSaving) return;
+    setState(() {
+      final key = _ownField[field];
+      if (key != null && _technicalSources[key] == 'catalog') {
+        switch (field) {
+          case PhotoField.years:
+            _yearController.clear();
+          case PhotoField.wheel:
+            _wheelSizeController.clear();
+          case PhotoField.type:
+            _typeProvided = false;
+            _selectedType = BikeType.other;
+          case PhotoField.brakes:
+            _brakeType = null;
+          default:
+            _frontChainringCount = null;
+            _rearCogCount = null;
+            _legacyDrivetrainConfig = null;
+            _legacyDrivetrainSpeeds = null;
+            _clearDrivetrainTechnicalSource();
+        }
+        _technicalSources.remove(key);
+        _technicalConfirmed.remove(key);
+      }
+      _intake.unobserve(field);
+      _droppedObservations.add(field.code);
+      _suggestType();
+    });
+  }
+
+  void _intakeMoved() {
+    if (mounted) _modelLink.hear(_intake);
   }
 
   void _readPhotos(BikeCapture capture) {
@@ -3718,7 +3622,11 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             _buildModelField(),
             TextFormField(
               controller: _yearController,
-              onChanged: (_) => _intake.edited(PhotoField.years),
+              onChanged: (_) => setState(() {
+                _intake.edited(PhotoField.years);
+                _technicalSources.remove('year');
+                _technicalConfirmed.remove('year');
+              }),
               decoration: const InputDecoration(
                 labelText: 'Año',
                 hintText: '2024',
@@ -3731,8 +3639,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           ],
           minItemWidth: 220,
         ),
-        const SizedBox(height: 16),
-        _buildCatalogMatchSection(),
+        BikeModelVersions(
+            link: _modelLink,
+            enabled: !_isSaving && !_aggregateLoadBlocksEditing),
         _buildFieldGroupHeader('Características Básicas'),
         _buildAdaptiveFields(
           [
@@ -4107,10 +4016,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   }
 
   String _bikePreviewTitle(bool isEditing) {
-    if (_selectedCatalogBike != null) {
-      return _selectedCatalogBike!.shortName;
-    }
-
     final identityParts = <String>[
       if (_selectedBrand?.name.isNotEmpty == true) _selectedBrand!.name,
       if (_selectedModel?.name.isNotEmpty == true) _selectedModel!.name,
@@ -4331,7 +4236,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     if (_newImages.isNotEmpty || _imageUrls.isNotEmpty) {
       return 'Foto de la bici';
     }
-    if (_selectedCatalogBike?.imageUrl?.isNotEmpty == true) {
+    if (_modelLink.model?.imageUrl?.isNotEmpty == true) {
       return 'Imagen referencial';
     }
 
@@ -4349,7 +4254,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     if (_imageUrls.isNotEmpty) {
       return _imageUrls.first;
     }
-    return _selectedCatalogBike?.imageUrl;
+    return _modelLink.model?.imageUrl;
   }
 
   Widget _buildBikeTypePreviewDropdown() {
@@ -5966,224 +5871,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.35,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCatalogMatchSection() {
-    final theme = Theme.of(context);
-    final selectedBike = _selectedCatalogBike;
-
-    return Material(
-      key: const ValueKey('bike-catalog-assistance'),
-      color: theme.colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Icon(
-                      Icons.manage_search_outlined,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Completar desde catálogo',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          selectedBike != null
-                              ? 'Referencia vinculada; puedes buscar otra sin perder tus cambios.'
-                              : 'Usa marca, modelo y año para sugerir especificaciones.',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            height: 1.25,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_isLoadingCatalogMatches)
-                    const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Center(
-                        child: SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    )
-                  else
-                    TextButton(
-                      onPressed: _searchCatalogMatches,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(64, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      child: Text(
-                        selectedBike == null ? 'Buscar' : 'Cambiar',
-                        maxLines: 1,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          if (selectedBike != null) ...[
-            Divider(height: 1, color: theme.colorScheme.outlineVariant),
-            Padding(
-              key: const ValueKey('bike-catalog-selected-match'),
-              padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Referencia seleccionada',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          selectedBike.displayName,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          [
-                            if (selectedBike.bikeType != null)
-                              _mapCatalogBikeType(selectedBike.bikeType)
-                                      ?.displayName ??
-                                  selectedBike.bikeType!,
-                            if (selectedBike.wheelSize != null)
-                              selectedBike.wheelSize!,
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (_unconfirmedCatalogFactCount > 0) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            _unconfirmedCatalogFactCount == 1
-                                ? 'Trajo 1 dato sin confirmar: revísalo en la bici.'
-                                : 'Trajo $_unconfirmedCatalogFactCount datos sin '
-                                    'confirmar: revísalos en la bici.',
-                            key: const ValueKey(
-                                'bike-catalog-unconfirmed-facts'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _selectedCatalogBike = null;
-                      _catalogLinkExplicitlyCleared = true;
-                    }),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(64, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    child: const Text('Quitar'),
-                  ),
-                ],
-              ),
-            ),
-          ] else if (_catalogMatches.isNotEmpty) ...[
-            Divider(height: 1, color: theme.colorScheme.outlineVariant),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: Text(
-                'Selecciona la referencia correcta:',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            for (final match in _catalogMatches) ...[
-              InkWell(
-                onTap: () => _applyCatalogMatch(match),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 56),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            match.displayName,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              if (match != _catalogMatches.last)
-                Divider(
-                  height: 1,
-                  indent: 16,
-                  endIndent: 16,
-                  color: theme.colorScheme.outlineVariant,
-                ),
-            ],
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => setState(() => _catalogMatches.clear()),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(72, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-                child: const Text('Ocultar'),
               ),
             ),
           ],

@@ -6,6 +6,7 @@ import {
   type BikePhotoName,
   bikePhotoNames,
   type BikeReadStage,
+  type BikeSheetPage,
   MAX_INTAKE_REQUEST_BYTES,
   MAX_PHOTO_BYTES,
   onlySeen,
@@ -26,18 +27,21 @@ export interface BikePhotoSet {
   readingStatus: string;
 }
 
+export interface BikeIntakeResult {
+  reading: unknown;
+  page: BikeSheetPage | null;
+  error: string | null;
+}
+
 export interface IntakePorts {
   /// El juego con la sesión de quien pregunta. Null: no es de su taller.
   photoSet(setId: string): Promise<BikePhotoSet | null>;
   /// Aparta una lectura. Un código si ya no corresponde leer.
   begin(set: BikePhotoSet, stage: BikeReadStage): Promise<string | null>;
-  /// Guarda lo leído. `set.files` son las fotos que había al partir: si después
-  /// llegó otra, la base lo deja pendiente.
-  finish(
-    set: BikePhotoSet,
-    stage: BikeReadStage,
-    result: { reading: unknown; error: string | null },
-  ): Promise<void>;
+  /// Guarda lo leído y, si se encontró, la ficha del modelo en el catálogo. Contesta
+  /// la lectura como quedó, con esa ficha, o null si no se guardó. `set.files` son las
+  /// fotos que había al partir: si después llegó otra, la base lo deja pendiente.
+  finish(set: BikePhotoSet, stage: BikeReadStage, result: BikeIntakeResult): Promise<unknown>;
   download(path: string): Promise<Uint8Array | null>;
   /// Un pedido a Claude. Null cuando falta la llave o el modelo.
   ask: ((request: Json, stage: BikeReadStage) => Promise<Json>) | null;
@@ -91,12 +95,12 @@ export async function handleBikeIntake(
   const started = Date.now();
   const ask = ports.ask;
   const work = (async () => {
-    let result: { reading: unknown; error: string | null };
+    let result: BikeIntakeResult;
     let facts = 0;
     try {
       const photos = await loadPhotos(ports, set);
       if (!photos) {
-        result = { reading: null, error: "fotos_no_disponibles" };
+        result = { reading: null, page: null, error: "fotos_no_disponibles" };
       } else {
         const read = await readBikePhotos({ ask: (body) => ask(body, asked.stage) }, {
           stage: asked.stage,
@@ -105,14 +109,14 @@ export async function handleBikeIntake(
           seen: onlySeen(stored),
         });
         facts = Object.keys(read.reading?.facts ?? {}).length;
-        result = { reading: read.reading, error: read.failure };
+        result = { reading: read.reading, page: read.page, error: read.failure };
       }
     } catch (error) {
-      result = { reading: null, error: claudeCallError(error) };
+      result = { reading: null, page: null, error: claudeCallError(error) };
     }
     ports.note({ stage: asked.stage, error: result.error, ms: Date.now() - started, facts });
-    await ports.finish(set, asked.stage, result);
-    return result;
+    const kept = await ports.finish(set, asked.stage, result);
+    return { error: result.error, reading: kept ?? result.reading };
   })();
   // Si la app se va o el reloj gana, la lectura igual termina y queda guardada.
   ports.background(work.catch(() => {}));

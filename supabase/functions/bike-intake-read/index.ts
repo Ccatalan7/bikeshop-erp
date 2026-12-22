@@ -70,15 +70,17 @@ function portsFor(authorization: string): IntakePorts {
       return error ? "unavailable" : typeof data === "string" ? data : null;
     },
     finish: async (set, stage, result) => {
-      const { error } = await service.rpc("bike_photo_read_finish_v1", {
+      const { data, error } = await service.rpc("bike_photo_read_finish_v2", {
         p_tenant_id: set.tenantId,
         p_set_id: set.id,
         p_stage: stage,
         p_files: set.files,
         p_reading: result.reading,
         p_error: result.error,
+        p_page: result.page,
       });
       if (error) console.warn("[BIKE-INTAKE-READ] The reading was not saved");
+      return error ? null : data;
     },
     download: async (path) => {
       const { data, error } = await service.storage.from(BUCKET).download(path);

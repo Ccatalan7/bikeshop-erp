@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "la-publicacion-pregunta-dos-veces-20261222",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/resolve_paired_release_notes_base.mjs",
+      "sha256": "7ac363199a362415c9ee6aa499474306529c27825d9118502195f576d03dfa48"
+    },
+    {
+      "path": "scripts/releases/resolve_paired_release_notes_base.test.mjs",
+      "sha256": "c4cee65eff0e060acace96883b50147368d71f6f3010e4308f0535d00ba640f4"
+    }
+  ]
+}

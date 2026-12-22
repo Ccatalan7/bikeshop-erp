@@ -49,7 +49,6 @@ export '../../modules/bikeshop/pages/wheel_rims_page.dart';
 export '../../modules/bikeshop/pages/wheel_spokes_page.dart';
 export '../../modules/bikeshop/pages/wheel_builder_wizard_page.dart';
 export '../../modules/bikeshop/pages/spoke_length_calculator_page.dart';
-export '../../modules/bikeshop/pages/bike_encyclopedia_page.dart';
 export '../../modules/inventory/pages/product_list_page.dart';
 export '../../modules/inventory/pages/product_form_page.dart';
 export '../../modules/inventory/pages/product_import_page.dart';

@@ -5,13 +5,20 @@ import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../models/bikeshop_models.dart';
+import '../services/bike_model_link.dart';
 import '../services/bikeshop_service.dart';
+import '../widgets/bike_factory_sheet.dart';
 import '../widgets/bike_model_image_editor.dart';
+import '../../../shared/models/bike_catalog_models.dart';
+import '../../../shared/services/bike_catalog_service.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 
 class BikeBrandsPage extends StatefulWidget {
-  const BikeBrandsPage({super.key});
+  const BikeBrandsPage({super.key, @visibleForTesting this.factory});
+
+  /// Las fichas de fábrica; sólo las pruebas lo reemplazan.
+  final BikeCatalogService? factory;
 
   @override
   State<BikeBrandsPage> createState() => _BikeBrandsPageState();
@@ -44,6 +51,39 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
   }
 
   void _loadBrands() => setState(() => _catalog = _readCatalog());
+
+  late final _factory = widget.factory ?? BikeCatalogService();
+  final _sheets = <String, Future<List<BikeCatalogEntry>>>{};
+
+  /// Las fichas de fábrica que se conocen de una marca. Si no se pueden leer, la
+  /// lista del taller sigue igual.
+  Widget _withSheets(BikeBrand brand, List<BikeModel> models,
+          Widget Function(List<BikeCatalogEntry> Function(BikeModel?)) build) =>
+      FutureBuilder(
+        future: _sheets[brand.id!] ??=
+            _factory.versionsOf(brand.name).catchError((Object error) {
+          debugPrint('No se leyeron las fichas de fábrica: $error');
+          return const <BikeCatalogEntry>[];
+        }),
+        builder: (context, state) {
+          final of = sheetsByModel(state.data ?? const [], models);
+          return build((model) => of[model?.id] ?? const []);
+        },
+      );
+
+  Widget _versions(List<BikeCatalogEntry> sheets, {String? model}) => Wrap(
+        spacing: 8,
+        children: [
+          for (final sheet in sheets)
+            ActionChip(
+              key: ValueKey('bike-factory-${sheet.id}'),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              avatar: const Icon(Icons.article_outlined, size: 18),
+              label: Text(versionLabel(sheet, model)),
+              onPressed: () => showBikeFactorySheet(context, sheet),
+            ),
+        ],
+      );
 
   void _showBrandDialog({BikeBrand? brand}) async {
     final result = await showDialog<BikeBrand>(
@@ -234,42 +274,29 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
                                           Text(brand.description!,
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis),
-                                        for (final model in models) ...[
-                                          const Divider(height: 12),
-                                          Row(children: [
-                                            Expanded(
-                                                child: TextButton(
-                                                    style: TextButton.styleFrom(
-                                                        alignment: Alignment
-                                                            .centerLeft,
-                                                        visualDensity:
-                                                            VisualDensity
-                                                                .standard,
-                                                        minimumSize:
-                                                            const Size(48, 48)),
-                                                    onPressed: () =>
-                                                        _showModelDialog(
-                                                            brand.id!,
-                                                            model: model),
-                                                    child: Text(
-                                                        '${model.displayName}${model.isActive ? "" : " · Inactivo"}',
-                                                        maxLines: 2,
-                                                        overflow: TextOverflow
-                                                            .ellipsis))),
-                                            VbButton(
-                                                label: 'Imágenes',
-                                                icon: Icons.photo_outlined,
-                                                semanticLabel:
-                                                    'Imágenes de ${brand.name} ${model.name}',
-                                                density: VbDensity.touch,
-                                                variant:
-                                                    VbButtonVariant.secondary,
-                                                onPressed: model.id == null
-                                                    ? null
-                                                    : () => _openImages(
-                                                        brand, model)),
-                                          ]),
-                                        ],
+                                        _withSheets(
+                                            brand,
+                                            byBrand[brand.id] ?? const [],
+                                            (sheets) => Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .stretch,
+                                                    children: [
+                                                      for (final model
+                                                          in models) ...[
+                                                        const Divider(
+                                                            height: 12),
+                                                        _modelRow(brand, model,
+                                                            sheets(model)),
+                                                      ],
+                                                      if (search.isEmpty &&
+                                                          sheets(null)
+                                                              .isNotEmpty) ...[
+                                                        const Divider(
+                                                            height: 12),
+                                                        _versions(sheets(null)),
+                                                      ],
+                                                    ])),
                                         const SizedBox(height: 10),
                                         Align(
                                             alignment: Alignment.centerLeft,
@@ -288,6 +315,39 @@ class _BikeBrandsPageState extends State<BikeBrandsPage> {
       ]),
     );
   }
+
+  /// Un modelo del taller y las versiones de fábrica que se conocen de él: al lado
+  /// del nombre, o debajo donde no caben.
+  Widget _modelRow(
+          BikeBrand brand, BikeModel model, List<BikeCatalogEntry> sheets) =>
+      Row(children: [
+        Expanded(
+          child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton(
+                    style: TextButton.styleFrom(
+                        alignment: Alignment.centerLeft,
+                        visualDensity: VisualDensity.standard,
+                        minimumSize: const Size(48, 48)),
+                    onPressed: () => _showModelDialog(brand.id!, model: model),
+                    child: Text(
+                        '${model.displayName}${model.isActive ? "" : " · Inactivo"}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis)),
+                if (sheets.isNotEmpty) _versions(sheets, model: model.name),
+              ]),
+        ),
+        VbButton(
+            label: 'Imágenes',
+            icon: Icons.photo_outlined,
+            semanticLabel: 'Imágenes de ${brand.name} ${model.name}',
+            density: VbDensity.touch,
+            variant: VbButtonVariant.secondary,
+            onPressed:
+                model.id == null ? null : () => _openImages(brand, model)),
+      ]);
 
   Future<void> _openImages(BikeBrand brand, BikeModel model) async {
     final saved = await showDialog<bool>(

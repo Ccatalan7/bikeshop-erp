@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/painting.dart' show ImageProvider, MemoryImage;
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 
 /// El servidor de las fotos del ingreso, de mentira: anota lo que recibe y
 /// contesta lo que se le diga, cuando se le diga.
@@ -77,6 +78,18 @@ class FakeBikeIntake implements BikeIntakeGateway {
   @override
   Future<void> attach(String setId, String bikeId) async =>
       attached.add((setId, bikeId));
+
+  /// Lo que se terminó de leer con la bici ya guardada, y cuándo.
+  (String, DateTime)? late;
+
+  @override
+  Future<({String setId, BikePhotoReading reading})?> unread(
+      String bikeId, DateTime savedAt) async {
+    final (id, at) = late ?? ('', DateTime(0));
+    return at.isAfter(savedAt)
+        ? (setId: id, reading: BikePhotoReading.parse(set!['reading'] as Map))
+        : null;
+  }
 }
 
 Future<BikePhotoFiles> plainPhotos(BikeCapture capture) async => (
