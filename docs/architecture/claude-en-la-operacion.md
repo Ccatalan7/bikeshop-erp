@@ -305,7 +305,9 @@ sin precio no prueba nada: avisa.
 
 **El examen.** El nuevo y el que está en uso contestan lo mismo, uno al lado del
 otro, sin escribir nada: cada consulta corre como el dueño y se deshace al
-terminar (`claude_exam_call_v1`).
+terminar (`claude_exam_call_v1`). El vigilante lleva dentro el código de las
+funciones que examina, para que conteste lo mismo que en la vida real: la que
+cambie se publica junto con `claude-model-watch` (`scripts/supabase_cli.sh` lo exige).
 
 | Función | Con qué se examina |
 |---|---|
