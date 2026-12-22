@@ -12,6 +12,13 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
 import { readReceipt, type ReceiptWork } from "./transfer_receipt.ts";
+import {
+  type ClaudeModelsRpc,
+  loadClaudeModels,
+  noteClaudeCall,
+} from "../_shared/claude_models.ts";
+import { claudeCostMicrousd } from "../_shared/claude_pricing.ts";
+import { claudeCallError, claudeStopReasonError } from "../_shared/claude_stop.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
@@ -201,25 +208,50 @@ async function handleDispatch(admin: Admin, body: { run_id: string; token: strin
 // Una falla de lectura queda para revisar y nunca invalida la sincronización.
 // Ni el adjunto, ni el correo, ni el error del proveedor pasan a la bitácora.
 async function transferReceipts(admin: Admin, deadline: Deadline) {
+  const rpc: ClaudeModelsRpc = (fn, args) => admin.rpc(fn, args);
   while (!deadline.passed(25_000)) {
     const { data, error } = await admin.rpc("claim_online_transfer_receipt_v1");
     if (error) throw error;
     if (!data) return;
     const work = data as ReceiptWork;
+    let model = "";
     const observation = await readReceipt(work, {
       download: (id) => downloadMailAttachment(admin, work.tenant_id, work.message_id, id),
+      // El modelo se pregunta sólo cuando hay algo que leer. Anotar cómo salió
+      // es lo que deja volver al anterior si uno nuevo empieza a fallar.
       read: async (request) => {
+        ({ transfer_receipt: model } = await loadClaudeModels(rpc));
         const client = new Anthropic({
           apiKey: env("ANTHROPIC_API_KEY"),
           timeout: 15_000,
           maxRetries: 0,
         });
-        return await client.messages.create(
-          request as unknown as Parameters<typeof client.messages.create>[0],
-        ) as unknown as Json;
+        let failure: string | null = null;
+        try {
+          const message = await client.messages.create(
+            { ...request, model } as unknown as Parameters<typeof client.messages.create>[0],
+          ) as unknown as Json;
+          failure = claudeStopReasonError(message.stop_reason);
+          return message;
+        } catch (error) {
+          failure = claudeCallError(error);
+          throw error;
+        } finally {
+          await noteClaudeCall(rpc, { route: "transfer_receipt", model, error: failure });
+        }
       },
-      usage: async (row) => {
-        const { error } = await admin.from("ai_usage_events").insert(row);
+      usage: async (tokens) => {
+        const { error } = await admin.from("ai_usage_events").insert({
+          tenant_id: work.tenant_id,
+          source: "erp_tasks",
+          model,
+          input_tokens: tokens.inputTokens,
+          output_tokens: tokens.outputTokens,
+          cache_write_1h_tokens: tokens.cacheWrite1hTokens,
+          cache_write_5m_tokens: tokens.cacheWrite5mTokens,
+          cache_read_tokens: tokens.cacheReadTokens,
+          cost_microusd: claudeCostMicrousd(model, tokens),
+        });
         if (error) console.warn("[mail-sync] receipt usage missing");
       },
     }).catch(() => ({}));

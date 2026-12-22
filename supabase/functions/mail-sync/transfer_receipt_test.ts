@@ -57,6 +57,8 @@ Deno.test("Lee un adjunto con Claude sin acciones, mide el gasto y descarta inst
       },
       read: async (request) => {
         if (request.tools) throw new Error("Sin herramientas");
+        // Lo pone quien llama, con el que diga la base.
+        if ("model" in request) throw new Error("El lector no elige el modelo");
         const content = (request.messages as { content: { type: string }[] }[])[0].content;
         equal(content[1].type, mime_type === "application/pdf" ? "document" : "image");
         return {
@@ -68,10 +70,9 @@ Deno.test("Lee un adjunto con Claude sin acciones, mide el gasto y descarta inst
           }],
         };
       },
-      usage: async (row) => {
-        equal(row.tenant_id, "shop");
-        equal(row.input_tokens, 12);
-        equal(row.output_tokens, 8);
+      usage: async (tokens) => {
+        equal(tokens.inputTokens, 12);
+        equal(tokens.outputTokens, 8);
         recorded = true;
       },
     });
