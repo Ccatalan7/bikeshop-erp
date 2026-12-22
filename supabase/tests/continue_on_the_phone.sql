@@ -19,8 +19,8 @@ select is((select string_agg(routine.proname || ':' || role_name, ', ' order by 
              from pg_proc routine cross join unnest(array['anon', 'authenticated', 'service_role']) role_name
             where routine.pronamespace = 'public'::regnamespace and routine.proname like 'phone_handoff%'
               and has_function_privilege(role_name, routine.oid, 'execute')),
-  'phone_handoff_move_v1:authenticated, phone_handoff_start_v1:authenticated, phone_handoff_targets_v1:authenticated, phone_handoff_v1:authenticated',
-  'cuatro órdenes para el equipo y ninguna para afuera');
+  'phone_handoff_move_v1:authenticated, phone_handoff_start_v1:authenticated, phone_handoff_targets_v1:authenticated, phone_handoff_targets_v2:authenticated, phone_handoff_v1:authenticated',
+  'las órdenes son del equipo, y ninguna para afuera');
 select is((select string_agg(role_name || ':' || priv, ', ' order by role_name, priv)
              from unnest(array['anon', 'authenticated', 'service_role']) role_name, unnest(array['select', 'insert', 'update', 'delete']) priv
             where has_table_privilege(role_name, 'public.phone_handoffs', priv)), 'service_role:select', 'la tabla la lee sólo quien manda el aviso');
@@ -72,14 +72,19 @@ select is(public.phone_handoff_targets_v1(), jsonb_build_array(
 select pg_temp.as_person(12);
 select is(public.phone_handoff_targets_v1() -> 0 ->> 'name', 'persona12', 'para otra persona, el suyo va primero');
 
--- El dueño vive en otro país: desde el taller no se le ofrece a nadie, ni se le puede mandar.
+-- El dueño vive en otro país y en su computador usa la cuenta del taller: su teléfono se
+-- puede elegir, marcado. A una versión que no conoce la marca no le llega.
 insert into public.company_settings (tenant_id, key, value) values (pg_temp.id(1), 'agent_today_owner', pg_temp.id(11)::text);
 select is((select string_agg(phone ->> 'name', ', ') from jsonb_array_elements(public.phone_handoff_targets_v1()) phone), 'persona12',
-          'el teléfono del dueño no le sale al taller');
-select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.id(31)), '{"error":"no_phone"}', 'ni se le puede mandar por fuera');
+          'a una versión anterior no le sale: con uno solo en la lista, un toque lo haría sonar');
+select is((select string_agg((phone ->> 'name') || case when (phone ->> 'away')::boolean then ' lejos' else '' end, ', ')
+             from jsonb_array_elements(public.phone_handoff_targets_v2()) phone), 'persona12, persona11 lejos', 'la nueva lo ofrece al final y marcado');
+select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), null), '{"error":"bike_not_found"}', 'y se le puede mandar si alguien lo elige');
 select pg_temp.as_person(11);
 select is((select string_agg(phone ->> 'name', ', ') from jsonb_array_elements(public.phone_handoff_targets_v1()) phone), 'persona11, persona12',
           'a él le sigue saliendo el suyo, y puede mandarle al del taller');
+select is((select string_agg((phone ->> 'name') || case when (phone ->> 'away')::boolean then ' lejos' else '' end, ', ')
+             from jsonb_array_elements(public.phone_handoff_targets_v2()) phone), 'persona11, persona12', 'y el suyo no es lejos para él');
 delete from public.company_settings where tenant_id = pg_temp.id(1) and key = 'agent_today_owner';
 select pg_temp.as_person(12);
 

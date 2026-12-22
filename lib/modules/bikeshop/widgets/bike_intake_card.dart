@@ -207,7 +207,7 @@ class BikeIntakeCard extends StatelessWidget {
                           style: theme.textTheme.titleMedium?.copyWith(
                               color: scheme.primary,
                               fontWeight: FontWeight.w700)),
-                      if (phones.length > 1)
+                      if (phones.length > 1 || target == null)
                         TextButton.icon(
                           key: const ValueKey('bike-intake-other-phone'),
                           iconAlignment: IconAlignment.end,
@@ -218,7 +218,7 @@ class BikeIntakeCard extends StatelessWidget {
                           icon: const Icon(Icons.expand_more_rounded, size: 18),
                           label: Text(target?.label ?? 'Elegir celular'),
                         )
-                      else if (target != null)
+                      else
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(target.label,

@@ -242,10 +242,11 @@ class _QuickReviewOfferState extends State<_QuickReviewOffer> {
     );
   }
 
-  /// Con un solo celular no hay nada que elegir.
+  /// Con un solo celular no hay nada que elegir, salvo que sea el de quien vive
+  /// afuera.
   Widget _onPhone(QuickReviewTask task, PhoneHandoffSession phone) {
     final id = task.jobBikeId;
-    final several = phone.targets.length > 1;
+    final several = phone.targets.length > 1 || phone.target == null;
     Widget button(VoidCallback? onPressed) => VbButton(
           key: ValueKey('intake-review-phone-$id'),
           label: 'En el celular',

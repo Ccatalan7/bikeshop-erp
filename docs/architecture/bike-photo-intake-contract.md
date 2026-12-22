@@ -204,9 +204,12 @@ dice «Falta guardar en el computador».
   es el de sus ajustes (`user_fcm_tokens.device_name`) y lo escribe la app al registrarse,
   desde la primera versión que sabe abrir un traspaso. Uno sin nombre no se ofrece: le
   llegaría un aviso que no abre nada.
-  El de quien manda (`agent_today_owner`) se le ofrece sólo a él (2026-12-22): vive en
-  otro país, y con un solo teléfono al día un ingreso del taller le habría sonado de
-  madrugada. El código QR sirve desde cualquier teléfono.
+  El de quien manda (`agent_today_owner`) va marcado `away` para las demás cuentas
+  (`phone_handoff_targets_v2`, 20261222170000): se puede elegir y nunca viene puesto,
+  porque vive en otro país y un ingreso del taller le sonaría de madrugada. Cada
+  computador recuerda el que eligió. Esconderlo, que fue lo primero, se lo quitó también
+  a él: en su Mac usa la cuenta del taller y en el teléfono la suya. Una cuenta no dice en
+  qué computador está la persona. El código QR sirve desde cualquier teléfono.
 - **El aviso** es `PHONE_HANDOFF` en `push-notification`. Va sólo a los teléfonos de esa
   persona, nunca al computador donde apretó el botón. Suena los primeros cinco minutos y
   si nadie lo abrió. Con la app abierta aparece adentro, sin sacar a la persona de donde
@@ -217,7 +220,7 @@ dice «Falta guardar en el computador».
 
 | Orden | Quién | Qué hace |
 |---|---|---|
-| `phone_handoff_targets_v1()` | la persona | Los teléfonos, el propio primero |
+| `phone_handoff_targets_v2()` | la persona | Los teléfonos: el propio primero, el de quien vive afuera al final y marcado. La `v1` es de las versiones que no conocen la marca, y no lo trae |
 | `phone_handoff_start_v1(id, a quién, bici, cliente, si se puede revisar, bici del trabajo)` | el computador | Lo manda y suena. Con la bici de un trabajo ya guardado va directo al diagnóstico |
 | `phone_handoff_v1(id)` | los dos | Cómo va |
 | `phone_handoff_move_v1(id, paso, fotos, bici del trabajo)` | los dos | `open`, `photo`, `review` y `done` desde el teléfono; `saved` y `back` desde el computador |

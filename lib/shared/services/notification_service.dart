@@ -2387,7 +2387,7 @@ class NotificationService {
 
   /// Cómo se llama este teléfono en sus ajustes («Galaxy S23»): así se elige a
   /// cuál pasarle una tarea. Decirlo también cuenta que esta versión sabe abrirla:
-  /// a un teléfono sin nombre no se le manda (`phone_handoff_targets_v1`). Un
+  /// a un teléfono sin nombre no se le manda (`phone_handoff_targets_v2`). Un
   /// computador no lo dice.
   Future<String?> _phoneName() async {
     if (kIsWeb) return null;

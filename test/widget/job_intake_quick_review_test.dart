@@ -97,6 +97,21 @@ void main() {
       expect(find.text('Enviado · Galaxy S23'), findsOneWidget);
     });
 
+    testWidgets('si el único es el de quien vive afuera, hay que elegirlo',
+        (tester) async {
+      server.phones = const [
+        PhoneTarget(userId: 'afuera', name: 'Claudia', mine: false, away: true)
+      ];
+      await offer(tester, [_task('Bianchi')]);
+      await tester.tap(button('Bianchi'));
+      await tester.pumpAndSettle();
+      expect(server.sentTo, isEmpty, reason: 'un toque no lo hace sonar');
+      await tester.tap(find.text('Celular de Claudia'));
+      await tester.pumpAndSettle();
+      await step;
+      expect(server.sentTo, ['afuera']);
+    });
+
     testWidgets('con varios se elige, y la otra bici sigue pendiente',
         (tester) async {
       await offer(

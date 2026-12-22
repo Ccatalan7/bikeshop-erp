@@ -73,6 +73,24 @@ void main() {
     expect(desk.target!.label, 'Celular de Braulio');
   });
 
+  test('el de quien vive afuera se elige: nunca viene puesto', () async {
+    const far =
+        PhoneTarget(userId: 'afuera', name: 'Claudia', mine: false, away: true);
+    const near = PhoneTarget(userId: 'otro', name: 'Braulio', mine: false);
+    server.phones = [far];
+    await desk.loadTargets();
+    expect(desk.target, isNull, reason: 'aunque sea el único');
+    server.phones = [near, far];
+    await desk.loadTargets();
+    expect(desk.target, near, reason: 'el que está en el taller sí');
+
+    await desk.send(far, bikeId: 'bici');
+    await pumpEventQueue();
+    expect(server.sentTo, ['afuera']);
+    await phone.loadTargets();
+    expect(phone.target, far, reason: 'el equipo recuerda a quién eligió');
+  });
+
   test('si no se pudo enviar lo dice y deja intentar de nuevo', () async {
     server.failure = StateError('no_phone');
     await send();

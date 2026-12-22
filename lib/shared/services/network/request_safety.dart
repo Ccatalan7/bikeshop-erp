@@ -195,7 +195,7 @@ const Set<String> _readsWithoutReadName = {
   'bike_maintenance_reminder_v1',
   'bike_pending_work_v1',
   'bike_photo_set_v1',
-  'phone_handoff_targets_v1',
+  'phone_handoff_targets_v2',
   'phone_handoff_v1',
   'job_diagnosis_gaps_v1',
   'job_diagnosis_gap_options_v1',

@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "bicis-foto-y-celular-20261222",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La foto del ingreso se vuelve la imagen de la bici",
+  "summary": "Con la foto del ingreso, la bici recibe una imagen limpia, de lado y con fondo blanco. Antes quedaba con un dibujo hasta que alguien le subía una foto.",
+  "items": [
+    "No hay que esperarla: guarda la bici y la imagen llega sola en unos segundos.",
+    "Si alguien ya le puso una foto, se queda la suya.",
+    "«Seguir en el celular» también aparece cuando el teléfono está con otra cuenta: se elige una vez y el computador lo recuerda."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "7dd6949254675b5a67f6a56e90d726cfa678434862cfae75abf28e2a3f1cd350"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "1125c1545bc0c9b75442f56bf4678d0b6ed10462a29b389d64b70e2027014c7c"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_intake_quick_review.dart",
+      "sha256": "4118094489e5a31eadd3a63f1cf8e0054411bf0696f0ff0b5b62456d0b9157eb"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "67b125a3637fde377d8997d6c9b0fe10e8cced50fdc5b59ad593e54cb53d7e03"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "e97af87cdf35669e565fcf5e7b9373f6b824211d2cdc017a9370c0f4ea60cae5"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_portrait.ts",
+      "sha256": "159b252cc1cc86d003511a53ed6d9ec1b008825d2c8d3a273f58f85068327144"
+    },
+    {
+      "path": "supabase/functions/bike-portrait/index.ts",
+      "sha256": "d8fe92e666cfd9211e3ac47c86b9e2ec4bbae3c29fd3d1254443f008a9bef974"
+    },
+    {
+      "path": "supabase/migrations/20261222160000_portraits_by_google.sql",
+      "sha256": "6a1a7b78296276f4d1e573d8471ebc8fd1b8d044c246f23ccc0fa8b70ce9a5de"
+    },
+    {
+      "path": "supabase/migrations/20261222170000_the_owner_phone_can_be_chosen.sql",
+      "sha256": "ae24642d362b341285b2e121aa7d2619beee720b247c1c08b635c7934ea59426"
+    },
+    {
+      "path": "test/unit/phone_handoff_test.dart",
+      "sha256": "6ceffc89c40b9af76b468db1cadabcaad429bcd296785a00a2963c3fa01a0e6f"
+    },
+    {
+      "path": "test/widget/bike_form_on_the_phone_test.dart",
+      "sha256": "9f29b2d5ffcd35ec999e298367bc3cd9521e68a67b47db241c09d8242329a722"
+    },
+    {
+      "path": "test/widget/job_intake_quick_review_test.dart",
+      "sha256": "b4bed683f544c6318cc944137b3728dc1ea58ca4ed7643c678f697f036ee8030"
+    }
+  ]
+}

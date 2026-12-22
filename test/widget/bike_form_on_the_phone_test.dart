@@ -35,13 +35,14 @@ void main() {
   late _Shop shop;
   Bike? saved;
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {List<PhoneTarget>? phones}) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     BikeCameraSwitch.forced = true;
     tester.view.physicalSize = const Size(1440, 920);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     server = FakePhoneHandoffs();
+    if (phones != null) server.phones = phones;
     photos = FakeBikeIntake()
       ..remotePhoto = img.encodePng(img.Image(width: 24, height: 16));
     desk = PhoneHandoffSession(gateway: server);
@@ -86,6 +87,25 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
     }
   }
+
+  testWidgets('el de quien vive afuera se ofrece, y un toque no lo hace sonar',
+      (tester) async {
+    await open(tester, phones: const [
+      PhoneTarget(userId: 'afuera', name: 'Claudia', mine: false, away: true)
+    ]);
+    expect(find.text('Seguir en el celular'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bike-intake-phone')));
+    await work(tester);
+    expect(server.sentTo, isEmpty);
+    await captureFrame('formulario-elige-celular');
+    await tester.tap(find.text('Celular de Claudia'));
+    await work(tester);
+    expect(server.sentTo, ['afuera']);
+    expect(find.text('Esperando foto'), findsOneWidget);
+    await server.move(desk.current!.id, 'done');
+    await work(tester);
+    close();
+  });
 
   testWidgets('la foto del celular llena el formulario, sin pisar lo escrito',
       (tester) async {

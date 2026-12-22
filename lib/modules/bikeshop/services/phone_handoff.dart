@@ -10,24 +10,28 @@ import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/notification_deep_link.dart';
 
 /// Un teléfono al que se le puede pasar una tarea. [mine] es el de la misma
-/// cuenta que está abierta en este equipo.
+/// cuenta que está abierta en este equipo. [away] es el de quien manda, que vive
+/// afuera: se puede elegir, pero nunca viene puesto, porque un ingreso del taller
+/// le sonaría de madrugada.
 @immutable
 class PhoneTarget {
   const PhoneTarget(
       {required this.userId,
       required this.name,
       this.device,
-      required this.mine});
+      required this.mine,
+      this.away = false});
 
   factory PhoneTarget.fromJson(Map json) => PhoneTarget(
       userId: json['userId'] as String,
       name: json['name'] as String? ?? 'Equipo',
       device: json['device'] as String?,
-      mine: json['mine'] == true);
+      mine: json['mine'] == true,
+      away: json['away'] == true);
 
   final String userId, name;
   final String? device;
-  final bool mine;
+  final bool mine, away;
 
   String get label => mine ? device ?? 'Tu celular' : 'Celular de $name';
 }
@@ -124,7 +128,7 @@ class SupabasePhoneHandoffGateway implements PhoneHandoffGateway {
   @override
   Future<List<PhoneTarget>> targets() async => [
         for (final phone
-            in await _client.rpc<List<dynamic>>('phone_handoff_targets_v1'))
+            in await _client.rpc<List<dynamic>>('phone_handoff_targets_v2'))
           PhoneTarget.fromJson(phone as Map)
       ];
 
@@ -207,8 +211,8 @@ class PhoneHandoffSession extends ChangeNotifier {
 
   List<PhoneTarget> targets = const [];
 
-  /// El último al que se le mandó, o el propio, o el único que hay. Nulo si hay
-  /// que elegir.
+  /// El último al que se le mandó desde este equipo, o el propio, o el único que
+  /// está en el taller. Nulo si hay que elegir.
   PhoneTarget? target;
   PhoneHandoff? current;
   bool sending = false;
@@ -227,9 +231,10 @@ class PhoneHandoffSession extends ChangeNotifier {
           (await SharedPreferences.getInstance()).getString(_lastPhone);
       if (_closed) return;
       targets = found;
+      final here = found.where((phone) => !phone.away);
       target = found.where((phone) => phone.userId == last).firstOrNull ??
-          found.where((phone) => phone.mine).firstOrNull ??
-          (found.length == 1 ? found.single : null);
+          here.where((phone) => phone.mine).firstOrNull ??
+          (here.length == 1 ? here.single : null);
       notifyListeners();
     } on Object catch (error) {
       debugPrint('No se supo a qué teléfonos se puede mandar: $error');
