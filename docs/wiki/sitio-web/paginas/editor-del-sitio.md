@@ -74,7 +74,7 @@ en el checkout y el asunto y mensaje de recepción, stock confirmado, falta de s
 lo escrito y permite editar o descartar antes de guardar. El número de pedido
 se añade al asunto. Solo la confirmación de stock lleva la cuenta y el correo
 del comprobante. El correo sugerido por contacto no sustituye una dirección
-guardada. Las indicaciones son opcionales y conviene revisarlas junto con la
+guardada; puede ser un alias que entrega en una casilla de Correo. Las indicaciones son opcionales y conviene revisarlas junto con la
 cuenta bancaria, que también se actualiza desde la ficha de empresa. [Repo]
 
 `WebsiteSettingsPage` guarda todo por `WebsiteService.saveSettings` en

@@ -106,7 +106,7 @@ tributario» `[Repo]`.
 
 ## Transferencias con stock confirmado
 
-**Propuesta implementada en sombra, 2026-12-21.** [Shopify y WooCommerce](../fuentes/editores-de-sitios.md#transferencia-bancaria-2026-12-21)
+**En la base desde el 2026-12-21, en sombra.** [Shopify y WooCommerce](../fuentes/editores-de-sitios.md#transferencia-bancaria-2026-12-21)
 dan las instrucciones al terminar la compra. El taller quiere autorizar la
 transferencia después de revisar existencias. Lo que describen los pasos 4 y
 5 y la tabla de correos más abajo sigue vigente en sombra. [Ed] [Dueño]
@@ -120,12 +120,21 @@ transferencia después de revisar existencias. Lo que describen los pasos 4 y
 - En vivo, **Confirmar stock** aparece en Hoy desde la creación, incluso para
   pendientes anteriores. **Confirmar pedido** en la ficha pone en cola el
   aviso con la cuenta y la casilla del [editor](editor-del-sitio.md).
-  Con faltantes ofrece **Avisar al cliente**. Antes de la autorización el
+  Con faltantes ofrece **Contar**, que corrige la ficha con lo que hay en el
+  estante, y **Avisar al cliente**. Marcar «está» sin corregir la ficha no
+  sirve: el pago descuenta la venta y se frena por falta de stock. Antes de la autorización el
   recibo y Mi cuenta piden esperar. La página del pedido con token usa la
   misma cuenta que quedó en el correo. Las 24 horas hasta **Transferencia sin
   llegar** se cuentan desde la autorización, aparte del plazo de reserva. [Repo]
-- El comprobante es opcional. [Correo y banco](../../../architecture/bank-reconciliation-contract.md)
-  requieren un pedido inequívoco y un abono libre que lo identifique. Claude
+- El comprobante es opcional. Lo que más llega es el **aviso del banco de quien
+  transfiere**, a los minutos: el cliente pone nuestro correo al transferir. No
+  trae el número WEB; se une al único pedido pendiente con el mismo total y el
+  mismo nombre, y «Hoy» lo muestra al tiro. Por eso el correo de stock confirmado invita a
+  poner esa dirección. `[Prod 2026-12-21]`
+- [Correo y banco](../../../architecture/bank-reconciliation-contract.md)
+  requieren un pedido inequívoco y un abono libre que lo identifique por el
+  nombre o el código. La cartola llega dos o tres veces al mes, así que cerrar
+  solo es la red, no la vía rápida. Claude
   transcribe y la base decide. La duda queda en Correo y, si se conoce el
   pedido pendiente, en su ficha y en Hoy. El pago manual conserva fecha y
   referencia. Ambos caminos usan la misma venta, pago y cola. Sólo el retiro

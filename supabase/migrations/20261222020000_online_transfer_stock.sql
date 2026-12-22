@@ -71,6 +71,7 @@ $$;
 
 -- Descomponer sets ANTES de sumar. Dos líneas pueden compartir el mismo
 -- componente. Se cuentan los compromisos de taller y de los otros pedidos.
+-- El producto y su stock viajan para contarlo ahí mismo si está en el estante.
 create function public.online_transfer_missing_internal(o public.online_orders) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public as $$
   with items as (
@@ -91,7 +92,7 @@ language sql stable security definer set search_path = pg_catalog, public as $$
         and c.tenant_id=o.tenant_id and c.set_product_id=i.product_id
      group by 1
   ), shortage as (
-    select coalesce(p.name,n.item_name) as name,
+    select p.id as product_id, p.stock_quantity::integer as stock, coalesce(p.name,n.item_name) as name,
       n.units - case when p.id is null or not coalesce(p.track_stock,true)
              or coalesce(p.inventory_qty,0) <> coalesce(p.stock_quantity,0)
            then 0 else greatest(0, coalesce(p.stock_quantity,0) - (
@@ -256,13 +257,15 @@ begin
       when o.payment_status='paid' and o.status='confirmed' then 'payment_confirmed' end;
   if kind is null then return '{}'; end if;
   if kind='transfer_stock_confirmed' then
+    -- La misma cuenta que quedó en su correo. Sin el correo guardado manda el
+    -- editor: la página del pedido no puede dejar de abrir por eso.
     select jsonb_build_object('transfer',b.render_payload->'transfer',
                               'subject',b.render_payload#>>'{transfer,subject}')
-      into strict copy from public.transactional_email_outbox b
-     where b.tenant_id=o.tenant_id and b.order_id=o.id and b.message_kind=kind;
-  else
-    copy := public.online_transfer_copy_internal(o.tenant_id,kind);
+      into copy from public.transactional_email_outbox b
+     where b.tenant_id=o.tenant_id and b.order_id=o.id and b.message_kind=kind
+     order by b.created_at desc limit 1;
   end if;
+  copy := coalesce(copy,public.online_transfer_copy_internal(o.tenant_id,kind));
   return jsonb_strip_nulls(jsonb_build_object(
     'transferSubject',copy->>'subject','transferNotice',copy#>>'{transfer,body}',
     'transferStockConfirmed',kind='transfer_stock_confirmed',

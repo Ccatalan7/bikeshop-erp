@@ -14,7 +14,11 @@ class OnlineOrderTransfer {
   final bool active;
   final DateTime? confirmedAt;
   final DateTime? notifiedAt;
-  final List<({String name, num quantity})> missing;
+
+  /// Lo que falta según el ERP. Con el producto y su stock se puede contar ahí
+  /// mismo lo que sí está en el estante.
+  final List<({String name, num quantity, String? productId, int? stock})>
+      missing;
   final bool review;
   final String? reviewMailId;
   final String? error;
@@ -33,7 +37,12 @@ class OnlineOrderTransfer {
       notifiedAt: instant('notified_at'),
       missing: [
         for (final item in raw['missing'] as List? ?? const [])
-          (name: item['name'] as String, quantity: item['quantity'] as num),
+          (
+            name: item['name'] as String,
+            quantity: item['quantity'] as num,
+            productId: item['product_id'] as String?,
+            stock: (item['stock'] as num?)?.toInt(),
+          ),
       ],
       review: raw['review'] == true,
       reviewMailId: raw['review_mail_id'] as String?,

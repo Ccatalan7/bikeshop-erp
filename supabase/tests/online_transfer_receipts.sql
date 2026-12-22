@@ -81,13 +81,13 @@ begin
   return response->>'confirmed_at' is not null;
 end $$;
 create function pg_temp.inbox(msg text, sender text default 'ana@example.invalid',
-  address text default 'caja@example.invalid', number text default null)
+  address text default 'caja@example.invalid', number text default null, sent_to text default null)
  returns jsonb language sql as $$
   select public.mail_upsert_messages_v1(
    (select b.id from public.mail_mailboxes b where b.tenant_id=pg_temp.shop() and b.address=$3),
    jsonb_build_array(jsonb_build_object('provider_message_id',msg,'direction','in',
     'subject','Comprobante '||coalesce(number,(select order_number from pg_temp.transfer_orders)),
-    'from_address',sender,'received_at',clock_timestamp(),
+    'from_address',sender,'to_addresses',jsonb_build_array(coalesce(sent_to,$3)),'received_at',clock_timestamp(),
     'body_text','Transferencia realizada. Monto $21.000. Operación 812345')))
 $$;
 create function pg_temp.proof() returns jsonb language sql as $$
@@ -100,15 +100,25 @@ begin
   if job->>'tenant_id' is distinct from pg_temp.shop()::text then raise exception 'Cola local ajena'; end if;
   return public.finish_online_transfer_receipt_v1((job->>'lease')::uuid,pg_temp.proof()||delta);
 end $$;
-create function pg_temp.import_bank(key_char text) returns jsonb language sql as $$
+-- El banco de quien transfiere avisa a la casilla que esa persona puso. Trae
+-- el nombre y el monto, nunca el código del pedido.
+create function pg_temp.bank_notice(msg text, payer text) returns jsonb language sql as $$
+  select public.mail_upsert_messages_v1(
+   (select b.id from public.mail_mailboxes b where b.tenant_id=pg_temp.shop() and b.address='otra@example.invalid'),
+   jsonb_build_array(jsonb_build_object('provider_message_id',msg,'direction','in',
+    'subject','Recibiste una transferencia de '||payer,'from_address','avisos@bancoprueba.example.invalid',
+    'received_at',clock_timestamp(),'body_text','Transferencia recibida. Monto: $21.000')))
+$$;
+create function pg_temp.import_bank(key_char text, shift integer default 0,
+  label text default null, doc text default '812345') returns jsonb language sql as $$
   select public.bank_save_internal(pg_temp.shop(),null,'cartola-'||key_char,
    repeat(key_char,64),repeat('b',64),
    (select account_id from public.payment_methods where tenant_id=pg_temp.shop() and code='transfer'),
    '{"account_ending":"1234"}',
    jsonb_build_array(jsonb_build_object('source_row_id','registro','ordinal',1,
-    'direction','credit','booking_date',public.tenant_business_date(pg_temp.shop(),now()),
-    'amount',total,'description','Abono Ana Prueba '||order_number,
-    'normalized_description','abono ana prueba '||lower(order_number),'document_number','812345',
+    'direction','credit','booking_date',public.tenant_business_date(pg_temp.shop(),now())+shift,
+    'amount',total,'description',coalesce(label,'Abono Ana Prueba '||order_number),
+    'normalized_description',lower(coalesce(label,'abono ana prueba '||order_number)),'document_number',doc,
     'source_page',1,'source_line_start',1,'source_line_end',1,'fingerprint',repeat(key_char,64))))
    from pg_temp.transfer_orders
 $$;
@@ -179,7 +189,12 @@ savepoint without_reference;
 update public.bank_statement_rows set description='Abono Ana Prueba',document_number=null
  where tenant_id=pg_temp.shop();
 select pg_temp.inbox('sin-referencia-banco');
-select is(pg_temp.read_receipt(),'review','nombre, fecha y monto sin referencia bancaria no pagan');
+select is(pg_temp.read_receipt(),'paid','sin número en la cartola pagan monto, día y nombre completo');
+rollback to without_reference;
+update public.bank_statement_rows set description='Abono Ana Distinta',document_number=null
+ where tenant_id=pg_temp.shop();
+select pg_temp.inbox('un-nombre');
+select is(pg_temp.read_receipt(),'review','un solo nombre en común no paga');
 rollback to without_reference;
 select pg_temp.import_bank('c');
 select pg_temp.inbox('ambiguo');
@@ -193,6 +208,40 @@ select pg_temp.mode('live');
 select pg_temp.inbox('sin-stock-confirmado');
 select is(pg_temp.read_receipt(),'review','una simulación no autoriza cobrar');
 select ok(pg_temp.confirm_stock(),'el botón autorizó esta cuenta y casilla');
+savepoint how_it_arrives;
+-- La casilla de Pagos es un alias que entrega en otra.
+select pg_temp.inbox('alias','ana@example.invalid','otra@example.invalid',null,'caja@example.invalid');
+select pg_temp.read_receipt();
+select pg_temp.import_bank('e',3,'Traspaso De:Ana Prueba',null);
+select is(pg_temp.read_receipt(),'paid','un alias de la casilla y el abono del día hábil siguiente');
+rollback to how_it_arrives;
+select pg_temp.inbox('tarde');
+select pg_temp.read_receipt();
+select pg_temp.import_bank('e',6,'Traspaso De:Ana Prueba',null);
+select is(pg_temp.read_receipt(),'review','un abono de la semana siguiente no es éste');
+select ok((select waiting_bank from evidence where provider_message_id='tarde'),'y sigue esperando la cartola');
+rollback to how_it_arrives;
+insert into public.mail_senders(tenant_id,match_type,match_value,party_type,label,source)
+ values(pg_temp.shop(),'domain','bancoprueba.example.invalid','bank','Banco de Prueba','seed');
+select pg_temp.bank_notice('aviso-ajeno','Pedro Distinto');
+select is((select count(*) from evidence where provider_message_id='aviso-ajeno'),0::bigint,
+  'el aviso por otra persona sigue su propio camino en Correo');
+select pg_temp.bank_notice('aviso','Ana Prueba');
+select is((select order_id from evidence where provider_message_id='aviso'),
+  current_setting('transfer.order')::uuid,'el aviso del banco encuentra su pedido por monto y nombre');
+select is(pg_temp.read_receipt(),'review','un aviso no es el abono');
+select is((select r.order_id from public.online_transfer_reviews_internal(pg_temp.shop()) r),
+  current_setting('transfer.order')::uuid,'y el pedido avisa en Hoy apenas llega');
+savepoint by_hand;
+select public.online_transfer_payment_internal(pg_temp.shop(),current_setting('transfer.order')::uuid,
+  'A-MANO',clock_timestamp(),null);
+select is((select (public.mail_message_state_parts_internal(message_id)).done_text from evidence
+   where provider_message_id='aviso'),
+  (select 'Ya pagado: '||order_number from transfer_orders),'confirmar a mano deja el aviso resuelto en Correo');
+rollback to by_hand;
+select pg_temp.import_bank('e',1,'Traspaso De:Ana Prueba',null);
+select is(pg_temp.read_receipt(),'paid','con el abono en la cartola se paga solo');
+rollback to how_it_arrives;
 select pg_temp.inbox('correcto');
 select is(pg_temp.read_receipt(),'review','sin cartola, aunque el comprobante diga pagado');
 select ok((select waiting_bank and not due from evidence where provider_message_id='correcto'),

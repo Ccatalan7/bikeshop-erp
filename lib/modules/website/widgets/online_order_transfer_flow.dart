@@ -87,6 +87,28 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
     }
   }
 
+  /// Lo que hay en el estante, escrito por quien lo está mirando. Corrige la
+  /// ficha con su ajuste y vuelve a consultar el pedido.
+  Future<void> _count(String name, String productId, int seen) async {
+    final count = await showDialog<int>(
+      context: context,
+      builder: (_) => _ShelfCountDialog(name: name, seen: seen),
+    );
+    if (count == null || !mounted || _busy) return;
+    setState(() => _busy = true);
+    var counted = false;
+    try {
+      counted = await widget.service.countOrderProduct(widget.order,
+          productId: productId, seen: seen, count: count);
+      _error = counted ? null : 'El stock cambió. Vuelva a contar.';
+    } catch (_) {
+      _error = 'No se pudo guardar el conteo.';
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (counted) await _request();
+  }
+
   String _date(DateTime instant) => DateFormat('d MMM, HH:mm', 'es')
       .format(shopTime(instant))
       .replaceAll('.', '');
@@ -139,16 +161,32 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
           const SizedBox(height: 6),
           if (missing)
             for (final item in state.missing)
-              Text(
-                  '${item.quantity == 1 ? 'Falta' : 'Faltan'} ${item.quantity} u. · ${item.name}',
-                  style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                        '${item.quantity == 1 ? 'Falta' : 'Faltan'} ${item.quantity} u. · ${item.name}',
+                        style:
+                            theme.textTheme.bodyMedium?.copyWith(color: color)),
+                  ),
+                  if ((item.productId, item.stock)
+                      case (final String id, final int seen))
+                    TextButton(
+                      style:
+                          TextButton.styleFrom(minimumSize: const Size(88, 48)),
+                      onPressed:
+                          _busy ? null : () => _count(item.name, id, seen),
+                      child: const Text('Contar'),
+                    ),
+                ],
+              ),
           if (state.notifiedAt case final notified? when missing)
             Text('Aviso de faltante en cola desde ${_date(notified)}',
                 style: theme.textTheme.bodyMedium?.copyWith(color: color)),
           if (state.review) ...[
             const SizedBox(height: 6),
             Text(
-              'Comprobante por revisar. El pago sigue pendiente hasta verificar el abono en la cartola.',
+              'Comprobante por revisar',
               style: theme.textTheme.bodyMedium?.copyWith(color: color),
             ),
             if (state.reviewMailId != null && widget.onOpenMail != null)
@@ -160,10 +198,11 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
           ],
           if (_error != null) _failure(context),
           if (confirmed == null) ...[
-            Text(
-              'Al confirmar el pedido se revisará el stock. Si alcanza, se enviarán los datos de transferencia a ${widget.order.customerEmail}.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: color),
-            ),
+            if (!missing)
+              Text(
+                'Al confirmar, datos de transferencia a ${widget.order.customerEmail}',
+                style: theme.textTheme.bodyMedium?.copyWith(color: color),
+              ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -183,8 +222,7 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
               ],
             ),
           ] else
-            Text(
-                'Datos de transferencia en cola para ${widget.order.customerEmail}.',
+            Text('Datos de transferencia a ${widget.order.customerEmail}',
                 style: theme.textTheme.bodyMedium?.copyWith(color: color)),
         ],
       ),
@@ -210,6 +248,64 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
           TextButton(
             onPressed: _busy ? null : () => _request(),
             child: const Text('Consultar estado'),
+          ),
+        ],
+      );
+}
+
+class _ShelfCountDialog extends StatefulWidget {
+  const _ShelfCountDialog({required this.name, required this.seen});
+
+  final String name;
+  final int seen;
+
+  @override
+  State<_ShelfCountDialog> createState() => _ShelfCountDialogState();
+}
+
+class _ShelfCountDialogState extends State<_ShelfCountDialog> {
+  final _controller = TextEditingController();
+
+  int? get _count {
+    final value = int.tryParse(_controller.text.trim());
+    return value == null || value < 0 ? null : value;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_count case final count?) Navigator.pop(context, count);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text(widget.name),
+        content: TextField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _save(),
+          decoration: InputDecoration(
+            labelText: 'En el estante',
+            suffixText: 'u.',
+            helperText: 'ERP: ${widget.seen} u.',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            onPressed: _count == null ? null : _save,
+            child: const Text('Guardar'),
           ),
         ],
       );

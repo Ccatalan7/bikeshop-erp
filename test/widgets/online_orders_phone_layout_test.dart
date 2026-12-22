@@ -229,7 +229,12 @@ void main() {
     final missing = {
       'active': true,
       'missing': [
-        {'name': 'Cámara 29', 'quantity': 2},
+        {
+          'name': 'Cámara 29',
+          'quantity': 2,
+          'product_id': 'camara-29',
+          'stock': 0,
+        },
       ]
     };
     service.transfer = OnlineOrderTransfer.fromJson(missing);
@@ -238,6 +243,26 @@ void main() {
     expect(service.stockCommands, [false]);
     expect(find.textContaining('Faltan 2 u. · Cámara 29'), findsOneWidget);
     expect(find.textContaining('Stock confirmado'), findsNothing);
+    // El ERP dice que falta y están en el estante: se cuentan ahí mismo.
+    await tester.ensureVisible(find.text('Contar'));
+    await tester.pumpAndSettle();
+    if (shotsDir != null) {
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$shotsDir/falta-stock.png')));
+    }
+    await tester.tap(find.text('Contar'));
+    await tester.pumpAndSettle();
+    expect(find.text('ERP: 0 u.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '3');
+    await tester.pump();
+    if (shotsDir != null) {
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$shotsDir/contar.png')));
+    }
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(service.counts, [('camara-29', 0, 3)]);
+    expect(service.stockCommands, [false]);
     service.transfer = OnlineOrderTransfer.fromJson({
       ...missing,
       'notified_at': '2026-12-16T13:32:00Z',
@@ -827,6 +852,7 @@ class _OrdersFake extends WebsiteService {
   final List<String> transitions = [];
   OnlineOrderTransfer transfer = const OnlineOrderTransfer(active: false);
   final stockCommands = <bool>[];
+  final counts = <(String, int, int)>[];
 
   @override
   Future<OnlineOrderTransfer?> getOrderTransfer(OnlineOrder order) async =>
@@ -839,6 +865,17 @@ class _OrdersFake extends WebsiteService {
   }) async {
     stockCommands.add(notifyShortage);
     return transfer;
+  }
+
+  @override
+  Future<bool> countOrderProduct(
+    OnlineOrder order, {
+    required String productId,
+    required int seen,
+    required int count,
+  }) async {
+    counts.add((productId, seen, count));
+    return true;
   }
 
   @override

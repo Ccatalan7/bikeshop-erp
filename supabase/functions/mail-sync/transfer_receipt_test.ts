@@ -46,7 +46,9 @@ Deno.test("Ni las relecturas ni un correo sin pedido gastan crédito", async () 
 Deno.test("Lee un adjunto con Claude sin acciones, mide el gasto y descarta instrucciones", async () => {
   for (const mime_type of ["image/png", "image/jpeg", "application/pdf"]) {
     const file = { filename: "documento", size: 3, inline: false, attachment_id: "A", mime_type };
-    const work: ReceiptWork = { ...email, mode: "live", attachments: [file] };
+    // El logo de la firma no cuenta como otro comprobante.
+    const logo = { ...file, inline: true, attachment_id: "LOGO", mime_type: "image/png" };
+    const work: ReceiptWork = { ...email, mode: "live", attachments: [logo, file] };
     let recorded = false;
     const facts = await readReceipt(work, {
       download: async (id) => {
@@ -82,6 +84,7 @@ Deno.test("Lee un adjunto con Claude sin acciones, mide el gasto y descarta inst
       order_number: expected.order_number,
     });
     equal(await readReceipt({ ...work, attachments: [file, file] }, noNetwork), {});
+    equal(await readReceipt({ ...work, attachments: [logo, logo] }, noNetwork), {});
     equal(await readReceipt({ ...work, attachments: [{ ...file, size: 5000000 }] }, noNetwork), {});
   }
 });

@@ -107,9 +107,10 @@ const _transferMessages = [
     key: 'confirmed',
     label: 'Stock confirmado',
     subject: 'Su pedido está confirmado',
-    body: 'Tenemos en stock todo lo que pidió. Ya puede transferir. '
-        'Si lo desea, puede enviar el comprobante al correo indicado con '
-        'el número de su pedido.',
+    body: 'Tenemos en stock todo lo que pidió. Ya puede transferir con estos '
+        'datos. Si su banco le pide un correo para avisar, puede poner el que '
+        'aparece aquí: así vemos su pago apenas llega. También puede enviarnos '
+        'el comprobante con el número de su pedido.',
   ),
   (
     key: 'missing',

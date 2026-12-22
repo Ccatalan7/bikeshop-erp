@@ -3233,6 +3233,24 @@ class WebsiteService extends ChangeNotifier {
       _transfer(order, 'confirm_online_order_stock_v1',
           notifyShortage: notifyShortage);
 
+  /// Deja el producto con lo que se contó en el estante, con su ajuste y su
+  /// asiento, sólo si el stock sigue siendo el visto. Falso: cambió entretanto.
+  Future<bool> countOrderProduct(
+    OnlineOrder order, {
+    required String productId,
+    required int seen,
+    required int count,
+  }) async {
+    if (_leaseForBoundTenant(order.tenantId) == null) return false;
+    final result = await _supabase.rpc('catalog_correct_stock_v1', params: {
+      'p_tenant_id': order.tenantId,
+      'p_counts': [
+        {'product_id': productId, 'seen': seen, 'count': count},
+      ],
+    });
+    return result is Map && (result['moved'] as List? ?? const []).isEmpty;
+  }
+
   Future<OnlineOrderTransfer?> _transfer(
     OnlineOrder order,
     String command, {

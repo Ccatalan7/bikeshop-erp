@@ -645,22 +645,52 @@ last step is production inside `begin … rollback`: reopen the rows of some wee
 let the engine close them, and the balance of every account may differ only by
 what stayed open.
 
-## Web orders paid by transfer (2026-12-21, prepared in shadow)
+## Web orders paid by transfer (2026-12-21, live in the base, in shadow)
 
-A receipt can arrive before or after a statement. `mail-sync` processes
-`online_transfer_receipts` after its scheduled run, even when no new messages
-arrived. Importing a statement wakes receipts still missing their credit.
-The original stays in Correo. In shadow only the message text is read locally.
-Live, Claude may transcribe one JPEG, PNG or PDF. It gets no bank rows, expected
-amount or payment tools. A missing WEB number stays for review in Correo.
+Two mails can announce the payment, and both are only announcements:
+
+- **the notice of the payer's bank** («Recibiste una transferencia de …»). It
+  is what usually arrives, within minutes, because whoever transfers fills in
+  the shop's address. It carries no WEB number: the order is the only pending
+  transfer order with the same total and a name that matches the payer Correo
+  already read. No model reads it;
+- **the receipt the customer sends**, with the WEB number and from the address
+  of the order. Live, Claude may transcribe one JPEG, PNG or PDF; the logo of a
+  signature is not a second one. It gets no bank rows, expected amount or
+  payment tools. In shadow only the message text is read, locally.
+
+Either one puts the order in «Hoy» as «Revisar comprobante» at once. The bank
+mails its statements two or three times a month, so in practice a person
+confirms by hand long before the statement, and that is the fast path.
+Importing a statement wakes the receipts still missing their credit and closes
+what is certain.
 
 `finish_online_transfer_receipt_v1` checks the stock authorization and the
-account and mailbox the customer actually received. The sender and WEB number
-must identify the order. The credit must be unique on the same account, day
-and amount, with the order number in the statement or the same transaction
-reference and two matching customer name tokens. Held, undone, repeated or
-already reconciled rows never qualify. A discrepancy stays in review. The
-manual action remains available.
+account the customer actually received. The mail must have reached the address
+in Pagos (the mailbox or an alias delivered to it) or be a bank notice. Then
+the credit must be:
+
+- the only one of that amount on that account in the day of the transfer and
+  the four after it: two of every three real transfers were booked on a later
+  day, never on a weekend;
+- named after the customer in two words or more, or carrying the WEB number.
+  The statements the bank mails print no operation number on transfers (none
+  from October to December 2026), so asking for it never closed anything. When
+  both sides have one, they must agree;
+- free of any other registered payment of that amount in those days that has
+  no credit of its own.
+
+**The exam (2026-12-21):** the rule was run over every real transfer payment
+since October 2025 already reconciled by hand. With amount and name it chose a
+credit for two of every five, and all of them were the right one. With the
+amount alone, one of every hundred belonged to another sale: that is why the
+name is not optional. The same rehearsal inside `begin … rollback` in
+production closed an invented order from the notice of its bank: one payment,
+one automatic allocation, stock down by one and the ledger balanced.
+
+Held, undone, repeated or already reconciled rows never qualify. A discrepancy
+stays in review. The manual action remains available and settles the mail in
+Correo too.
 
 With transfer mode `live` and bank autopilot `on`, the bank lock and the order
 lock cover one transaction. The same payment command as manual confirmation
@@ -668,7 +698,7 @@ creates the payment. The automatic bank writer must associate it directly or
 everything, including the notification queue, rolls back. The audit trail
 keeps the message, order, row and payment IDs. The service has no human actor.
 See `20261222021000_online_transfer_receipts.sql` and
-`supabase/tests/online_transfer_receipts.sql`. Pending validation with real data.
+`supabase/tests/online_transfer_receipts.sql`.
 
 ## Statements that come by mail (2026-12-17)
 

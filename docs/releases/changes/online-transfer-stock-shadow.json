@@ -44,7 +44,7 @@
     },
     {
       "path": "lib/modules/website/models/online_order_transfer.dart",
-      "sha256": "ef2b58196f24b401efb051d786dcfdc38d740987f347b06aacf0b3ed999a2400"
+      "sha256": "735f431888f43aa0100412e840cdea12437826a986fa8a184b6c4b687af8416f"
     },
     {
       "path": "lib/modules/website/models/public_order_access.dart",
@@ -56,11 +56,11 @@
     },
     {
       "path": "lib/modules/website/pages/website_settings_page.dart",
-      "sha256": "0659a19affd1269f014acbd5f378b3fe699119e9503b7b20d87a8fde340d64a7"
+      "sha256": "54978fa2c3b7449d27f037933070d3e0b02bee474222a4ee9e6d3710910060f8"
     },
     {
       "path": "lib/modules/website/services/website_service.dart",
-      "sha256": "cc522f235aa7245902018808018c474c6025edf2d35881a44c2187965a0dd53a"
+      "sha256": "cdda573c9df93c21c52e9a30418182530ce747aad9b0e0747ba894ca7b918326"
     },
     {
       "path": "lib/modules/website/widgets/online_order_sheet.dart",
@@ -68,7 +68,7 @@
     },
     {
       "path": "lib/modules/website/widgets/online_order_transfer_flow.dart",
-      "sha256": "a9c24712aa58a2e208203cb00d032e900616d37a1141274ae4f6172cb5c595cf"
+      "sha256": "d30a7fb2d81b8e82867aa29b2bcc05e09a056bab65521e442b4359351e03682b"
     },
     {
       "path": "lib/public_store/pages/checkout_page.dart",

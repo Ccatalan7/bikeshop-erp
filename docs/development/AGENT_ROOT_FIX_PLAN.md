@@ -3187,8 +3187,21 @@ del día anterior seguía esperando según el dueño. La consulta de pedidos de
 `20261222020000` distingue la hora en que se autoriza transferir del estado
 `confirmed` que ya asigna el checkout. La fuente de Hoy se activa por tienda
 y entrega el vencimiento a la app. El aviso de una fila nueva y ese vencimiento
-evitan sondear. Falta contrastar pendientes y demoras reales, ensayar los
-dos caminos de pago y desplegar fuera de horario. Ver [pedidos](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
+evitan sondear. Base y funciones en producción desde el 2026-12-21 a las 22:27
+de Chile, en sombra, con los dos caminos de pago ensayados y deshechos. Al medir con
+pagos reales, el cruce con la cartola no habría cerrado ninguno: pedía el
+número de operación, que la cartola del correo no trae, y el mismo día exacto,
+cuando dos de cada tres quedan anotados después. Falta encenderlo con la versión que trae
+el botón. Ver [pedidos](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
+
+**R-161 · Un pago recibido no se puede anotar si la ficha dice que falta stock
+(2026-12-21, abierto).** «Confirmar transferencia» de un pedido web pasa la venta a
+confirmada, eso reserva de nuevo, y con la reserva vencida (24 h) y la unidad vendida
+en el mesón responde «Insufficient available stock»: la plata llegó y no queda
+anotada. Hoy se destraba contando el producto desde la ficha del pedido. De
+raíz, el pago se registra siempre y el faltante queda marcado aparte
+(`CLAUDE.md`, «Riguroso, nunca rígido»). Es `prepare_online_inventory_reservation_consumption`,
+que también usa Mercado Pago: se cambia con las pruebas de los dos.
 
 **Salud en la revisión del 2026-12-20 (domingo, 04:05 en Chile).** Cuadre
 contable: cero descuadres. Tareas de fondo de siete días: cero errores. Los 5xx

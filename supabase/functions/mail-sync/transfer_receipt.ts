@@ -67,10 +67,13 @@ export async function readReceipt(work: ReceiptWork, deps: Dependencies): Promis
   if (work.mode === "shadow") return shadowText(text);
   if (work.mode !== "live") return {};
   const content: Json[] = [{ type: "text", text }];
-  // No escoger un comprobante de entre varios.
-  if (work.attachments.length > 1) return {};
-  if (work.attachments.length) {
-    const file = work.attachments[0];
+  // El logo de una firma viene pegado en el cuerpo: manda el adjunto de verdad.
+  // No se escoge un comprobante de entre varios.
+  const attached = work.attachments.filter((file) => !file.inline);
+  const files = attached.length ? attached : work.attachments;
+  if (files.length > 1) return {};
+  if (files.length) {
+    const file = files[0];
     const id = file.attachment_id || file.part_id;
     if (
       !id || !["image/jpeg", "image/png", "application/pdf"].includes(file.mime_type) ||

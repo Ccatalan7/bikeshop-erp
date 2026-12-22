@@ -95,8 +95,17 @@ $$;
 revoke all on function public.online_transfer_reviews_internal(uuid)
   from public, anon, authenticated, service_role;
 
--- La clasificación de Correo ya reconoce WEB-AA-NNNNN. No se deduce
--- un pedido sólo del monto ni de la dirección de quien escribe.
+create or replace function public.online_transfer_recipients_internal(m public.mail_messages)
+returns text[] language sql immutable security invoker set search_path=pg_catalog,public as $$
+  select coalesce(array_agg(lower(btrim(x))),'{}')
+    from unnest(coalesce(m.to_addresses,'{}')||coalesce(m.cc_addresses,'{}')) x
+$$;
+revoke all on function public.online_transfer_recipients_internal(public.mail_messages)
+  from public, anon, authenticated, service_role;
+
+-- La clasificación de Correo ya reconoce WEB-AA-NNNNN. No se deduce un pedido
+-- sólo del monto ni de la dirección de quien escribe: hace falta el código, o
+-- el aviso de un banco con el monto y el nombre de un único pedido pendiente.
 create or replace function public.online_transfer_receipt_queue_internal()
 returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
 declare
@@ -109,6 +118,7 @@ begin
      or new.kind in ('statement','security','noise','promo','own')
      or new.done_at is not null or new.received_at < now()-interval '30 days'
      or not (new.subject ~* 'comprobante|transferencia'
+             or (new.kind='transfer' and new.sender_party_type='bank')
              or (new.facts ? 'web_orders' and (new.has_attachments
                 or coalesce(new.body_text,'') ~* 'comprobante|transferencia'))
              or (new.has_attachments and exists (
@@ -125,19 +135,33 @@ begin
       where o.tenant_id=t and o.order_number=numbers[1] and not coalesce(o.is_test,false)
         and o.payment_method in ('transfer','bank_transfer','transferencia');
   elsif new.kind='transfer' and new.sender_party_type='bank' then
-    -- El aviso del banco sin código ya tiene su propio flujo en Correo.
-    return null;
+    -- Quien transfiere suele poner el correo del taller y el aviso lo manda su
+    -- banco, sin código WEB. Correo ya leyó monto y nombre: con un único
+    -- pedido pendiente que calce en ambos se revisa ahí; si no, sigue en Correo.
+    if numbers is not null then return null; end if;
+    select case when count(*)=1 then (array_agg(o.id))[1] end into candidate
+      from public.online_orders o
+     where o.tenant_id=t and o.payment_status='pending' and o.created_at<=new.received_at
+       and o.total=(new.facts->>'amount')::numeric
+       and public.mail_names_match_internal(new.facts->>'payer',o.customer_name)
+       and public.online_transfer_applies_internal(o);
+    if candidate is null then return null; end if;
   end if;
-  -- Si cambió la casilla, un comprobante enviado a la que recibió el
-  -- cliente también se revisa, pero jamás se procesa en forma automática.
+  -- La casilla de Pagos puede ser un alias: vale la casilla o la dirección a
+  -- la que escribieron. Si cambió, un comprobante enviado a la que recibió el
+  -- cliente también se revisa, pero jamás se procesa en forma automática. El
+  -- aviso del banco llega a la casilla que haya puesto quien transfirió.
   if not exists (
     select from public.mail_mailboxes b
      where b.tenant_id=t and b.id=new.mailbox_id and b.is_active and (
-       exists (select from public.website_settings s where s.tenant_id=t
-         and s.key='payment_transfer_contact_email' and lower(btrim(s.value))=b.address)
+       (new.kind='transfer' and new.sender_party_type='bank')
+       or exists (select from public.website_settings s where s.tenant_id=t
+         and s.key='payment_transfer_contact_email'
+         and lower(btrim(s.value)) = any(public.online_transfer_recipients_internal(new)||b.address))
        or exists (select from public.transactional_email_outbox e where e.tenant_id=t
          and e.order_id=candidate and e.message_kind='transfer_stock_confirmed'
-         and e.render_payload#>>'{transfer,contactEmail}'=b.address))) then return null; end if;
+         and e.render_payload#>>'{transfer,contactEmail}'
+           = any(public.online_transfer_recipients_internal(new)||b.address)))) then return null; end if;
   insert into public.online_transfer_receipts(tenant_id,message_id,order_id,received_at,mode)
     values(t,new.id,candidate,new.received_at,current_mode)
     on conflict(tenant_id,message_id) do nothing;
@@ -163,12 +187,14 @@ end $$;
 
 -- La autorización viajó con una cuenta y una casilla concretas. Se admite
 -- que cambie la redacción del editor entre la confirmación y el abono.
-create or replace function public.online_transfer_destination_internal(t uuid, oid uuid, box_id uuid)
+create or replace function public.online_transfer_destination_internal(t uuid, oid uuid, m public.mail_messages)
 returns boolean language sql stable security invoker set search_path=pg_catalog,public as $$
   select exists (
     select from public.transactional_email_outbox e join public.mail_mailboxes box
-      on box.id=box_id and box.tenant_id=t and box.is_active
-        and box.address=e.render_payload#>>'{transfer,contactEmail}'
+      on box.id=m.mailbox_id and box.tenant_id=t and box.is_active
+        and ((m.kind='transfer' and m.sender_party_type='bank')
+          or e.render_payload#>>'{transfer,contactEmail}'
+            = any(public.online_transfer_recipients_internal(m)||box.address))
      where e.tenant_id=t and e.order_id=oid and e.message_kind='transfer_stock_confirmed'
        and e.delivery_mode='send'
        and (e.render_payload->'transfer') @>
@@ -201,7 +227,7 @@ begin
       and o.payment_status='pending' and o.status='confirmed' and not coalesce(o.is_test,false)
       and o.created_at<=m.received_at
       and public.online_transfer_applies_internal(o)
-      and (r.mode='shadow' or public.online_transfer_destination_internal(r.tenant_id,o.id,m.mailbox_id))
+      and (r.mode='shadow' or public.online_transfer_destination_internal(r.tenant_id,o.id,m))
       and lower(btrim(o.customer_email))=lower(btrim(m.from_address)) and btrim(m.from_address)<>'');
   update public.online_transfer_receipts set lease=gen_random_uuid(),
     lease_until=clock_timestamp()+interval '2 minutes',
@@ -277,6 +303,12 @@ declare
   codes text[];
   ref text;
   verified boolean;
+  bank boolean;
+  -- El banco anota muchas transferencias el día hábil siguiente: dos de cada
+  -- tres pagos reales quedaron 1 a 4 días después (examen del 2026-12-21).
+  -- Con monto único en esa ventana y el nombre, ninguno fue de otra venta;
+  -- sólo con el monto, uno de cada cien sí.
+  days constant integer := 4;
 begin
   select tenant_id into t from public.online_transfer_receipts
     where due and lease=p_lease and lease_until>clock_timestamp();
@@ -302,6 +334,7 @@ begin
        and msg.received_at=r.received_at
      for share of msg,box;
     if not found then r.state:='closed'; exit check_receipt; end if;
+    bank := m.kind='transfer' and m.sender_party_type is not distinct from 'bank';
     r.reason := 'El correo cambió desde su lectura';
     if public.bank_digest_internal(jsonb_build_array(m.mailbox_id,m.subject,m.body_text,m.attachments,m.from_address))
        is distinct from r.message_stamp then exit check_receipt; end if;
@@ -309,8 +342,9 @@ begin
     select array_agg(distinct upper(x[1])) into codes from regexp_matches(
       m.subject||E'\n'||coalesce(m.body_text,''),'\m(WEB-\d{2}-\d{5})\M','gi') x;
     select * into o from public.online_orders where tenant_id=t and id=r.order_id for update;
-    if not found or codes is distinct from array[o.order_number::text]
-       or not public.online_transfer_applies_internal(o) then exit check_receipt; end if;
+    if not found or not public.online_transfer_applies_internal(o)
+       or not (codes is not distinct from array[o.order_number::text] or (bank and codes is null))
+       then exit check_receipt; end if;
     if o.payment_status='paid' then
       r.state := 'closed'; r.reason := 'Pago registrado anteriormente'; exit check_receipt;
     end if;
@@ -326,8 +360,19 @@ begin
     r.reason := 'La cuenta o la casilla cambió desde la autorización';
     perform 1 from public.website_settings s where s.tenant_id=t
       and starts_with(s.key,'payment_transfer_') for share;
-    if r.mode='live' and not public.online_transfer_destination_internal(t,o.id,m.mailbox_id)
+    if r.mode='live' and not public.online_transfer_destination_internal(t,o.id,m)
        then exit check_receipt; end if;
+    if bank then
+      -- El aviso ya es la lectura: monto y nombre salen de Correo y el día es
+      -- el de llegada. No se le pide a Claude ni al remitente nada más.
+      r.reason := 'El aviso del banco no corresponde al pedido';
+      if o.total is distinct from (m.facts->>'amount')::numeric
+         or not public.mail_names_match_internal(m.facts->>'payer',o.customer_name)
+         then exit check_receipt; end if;
+      d := public.tenant_business_date(t,m.received_at);
+      r.observation := jsonb_build_object('completed',true,'amount',o.total,'day',d,
+        'reference',null,'order_number',o.order_number,'source','bank_notice');
+    else
     r.reason := 'El remitente no corresponde al pedido';
     if nullif(lower(btrim(o.customer_email)),'') is null or
        lower(btrim(o.customer_email)) is distinct from lower(btrim(m.from_address))
@@ -348,6 +393,7 @@ begin
     -- Sólo la lectura acotada queda disponible para otra cartola.
     r.observation := jsonb_build_object('completed',true,'amount',o.total,'day',d,
       'reference',ref,'order_number',o.order_number);
+    end if;
 
     r.reason := 'Cuenta de destino sin identificar';
     select right(regexp_replace(s.value,'[^0-9]','','g'),4) into ending
@@ -360,20 +406,21 @@ begin
     if account is null or ending is null or length(ending)<>4 then exit check_receipt; end if;
 
     -- Contar antes de filtrar resueltos, advertencias y duplicados. Dos
-    -- abonos iguales en la fecha hacen que el cruce sea ambiguo.
+    -- abonos iguales en la ventana hacen que el cruce sea ambiguo.
     select array_agg(x.id) into matches
       from public.bank_statement_rows x join public.bank_statement_imports stmt
         on stmt.tenant_id=t and stmt.id=x.import_id and stmt.erp_account_id=account
-     where x.tenant_id=t and x.booking_date=d and x.direction='credit' and x.amount=o.total;
+     where x.tenant_id=t and x.booking_date between d and d+days
+       and x.direction='credit' and x.amount=o.total;
     if matches is null then
       r.reason := 'Falta el abono en la cartola'; r.waiting_bank := true; exit check_receipt;
     end if;
-    r.reason := 'Hay más de un abono para el mismo monto y fecha';
+    r.reason := 'Hay más de un abono del mismo monto en esos días';
     if cardinality(matches)<>1 then exit check_receipt; end if;
     select * into strict b from public.bank_statement_rows where tenant_id=t and id=matches[1];
     select * into strict i from public.bank_statement_imports where tenant_id=t and id=b.import_id for update;
     r.reason := 'El movimiento está observado, conciliado o reservado para revisión';
-    if coalesce(b.operation_date,d)<>d or cardinality(b.warning_codes)>0
+    if coalesce(b.operation_date,d) not between d and d+days or cardinality(b.warning_codes)>0
        or i.status not in ('review','partially_reconciled')
        or (i.source_metadata->>'account_ending') is distinct from ending
        or public.bank_busy_internal(t,account) or public.bank_held_internal(t,account,b)
@@ -384,14 +431,15 @@ begin
        or exists (select from public.online_transfer_receipts where tenant_id=t and state='paid' and bank_row_id=b.id)
        then exit check_receipt; end if;
 
-    -- Debe haber una clave independiente en el banco. El monto, el nombre,
-    -- la fecha o el correo del cliente por sí solos jamás acreditan el pago.
-    r.reason := 'La cartola no identifica el pedido o el número de operación';
+    -- Debe haber una clave independiente en el banco: el código del pedido o el
+    -- nombre de quien compró, dos palabras o más. Las cartolas que manda el
+    -- banco por correo no traen número de operación en las transferencias
+    -- (0 de 58 de octubre a diciembre de 2026); si lo traen, tiene que calzar.
+    r.reason := 'La cartola no nombra al cliente ni al pedido';
     select array_agg(distinct upper(x[1])) into codes from regexp_matches(
       b.description,'\m(WEB-\d{2}-\d{5})\M','gi') x;
     verified := case when codes is not null then codes=array[o.order_number::text]
-      else ref is not null and upper(btrim(b.document_number))=ref
-        and cardinality(array(
+      else cardinality(array(
           select unnest(public.mail_name_tokens_internal(o.customer_name))
           intersect select unnest(public.mail_name_tokens_internal(b.description))
         ))>=2 end;
@@ -408,7 +456,12 @@ begin
     if exists (select from public.sales_payments sp join public.payment_methods pm
           on pm.tenant_id=t and pm.id=sp.payment_method_id and pm.account_id=account
         where sp.tenant_id=t and sp.deleted_at is null and sp.amount=o.total
-          and (upper(btrim(sp.reference))=ref or public.accounting_day_internal(t,sp.date)=d))
+          and (upper(btrim(sp.reference))=ref
+            or public.accounting_day_internal(t,sp.date) between d-1 and d+days)
+          -- Uno que ya tiene su propio abono en la cartola no compite por éste.
+          and not exists (select from public.bank_reconciliation_allocations a
+            where a.tenant_id=t and a.target_kind='sales_payment' and a.target_id=sp.id
+              and a.row_id<>b.id))
        then exit check_receipt; end if;
     r.bank_row_id := b.id;
     if r.mode='shadow' then
@@ -455,17 +508,21 @@ begin
         and public.online_transfer_mode_internal(m.tenant_id)='live') then
     v_actionable := true;
     v_action := 'review';
-    select rc.state='paid', case when rc.state='paid' then rc.checked_at end
-      into v_done,v_at from public.online_transfer_receipts rc
+    select coalesce(rc.state='paid' or o.payment_status='paid',false),
+           case when rc.state='paid' then rc.checked_at else o.paid_at end,
+           case when rc.state='paid' then 'Pago conciliado con el pedido web'
+                when o.payment_status='paid' then 'Ya pagado: '||o.order_number end
+      into v_done,v_at,v_text from public.online_transfer_receipts rc
+      left join public.online_orders o on o.tenant_id=rc.tenant_id and o.id=rc.order_id
      where rc.tenant_id=m.tenant_id and rc.message_id=m.id;
-    if v_done then v_text := 'Pago conciliado con el pedido web'; end if;
+    if not v_done then v_at := null; end if;
   elsif not public.mail_can_ask_internal(m.kind, m.direction) then$new$);
   end if;
 end $mail$;
 
 revoke all on function public.online_transfer_receipt_queue_internal(),
   public.online_transfer_receipt_bank_internal(),
-  public.online_transfer_destination_internal(uuid,uuid,uuid),
+  public.online_transfer_destination_internal(uuid,uuid,public.mail_messages),
   public.online_transfer_associate_internal(public.online_transfer_receipts,public.online_orders,
     public.bank_statement_rows,public.bank_statement_imports),
   public.claim_online_transfer_receipt_v1(),
@@ -490,6 +547,25 @@ end $policy$;
 drop trigger if exists online_transfer_receipt_queue on public.mail_messages;
 create trigger online_transfer_receipt_queue after update of classified_at on public.mail_messages
   for each row when (new.direction='in') execute function public.online_transfer_receipt_queue_internal();
+-- Al pagar el pedido, su comprobante deja de estar por revisar en Correo. El
+-- estado de Correo se guarda; sin esto quedaría pendiente hasta su repaso.
+create or replace function public.online_transfer_receipt_paid_internal()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+begin
+  perform public.mail_state_mark_stale_internal(new.tenant_id,
+    array(select r.message_id from public.online_transfer_receipts r
+           where r.tenant_id=new.tenant_id and r.order_id=new.id and r.mode='live'),null);
+  return null;
+exception when others then
+  raise warning 'online_transfer_receipt_paid: %',sqlstate;
+  return null;
+end $$;
+revoke all on function public.online_transfer_receipt_paid_internal()
+  from public, anon, authenticated, service_role;
+drop trigger if exists online_transfer_receipt_paid on public.online_orders;
+create trigger online_transfer_receipt_paid after update of payment_status on public.online_orders
+  for each row when (old.payment_status is distinct from new.payment_status)
+  execute function public.online_transfer_receipt_paid_internal();
 drop trigger if exists online_transfer_receipt_bank on public.bank_statement_imports;
 create trigger online_transfer_receipt_bank after insert on public.bank_statement_imports
   for each row execute function public.online_transfer_receipt_bank_internal();

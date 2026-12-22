@@ -111,7 +111,18 @@ insert into checkouts values('last',pg_temp.checkout());
 select is((select render_payload#>>'{transfer,body}' from public.transactional_email_outbox
    where order_id=pg_temp.oid_for('last') and message_kind='order_received'),
    'Texto received_body','una compra nueva recibe el texto del editor');
-select is(pg_temp.action()->'missing','[{"name":"Cámara","quantity":1}]'::jsonb,'otro pedido tomó la unidad');
+select ok(pg_temp.action()->'missing' @> '[{"name":"Cámara","quantity":1,"stock":1}]'
+   and jsonb_array_length(pg_temp.action()->'missing')=1,'otro pedido tomó la unidad');
+-- El sistema decía que falta y había más en el estante: contar lo destraba.
+savepoint counted;
+select is(public.catalog_correct_stock_v1(pg_temp.t(),jsonb_build_array(jsonb_build_object(
+    'product_id',pg_temp.action()#>>'{missing,0,product_id}',
+    'seen',(pg_temp.action()#>>'{missing,0,stock}')::integer,'count',2)))->>'adjusted','1',
+   'contar el estante corrige la ficha desde el pedido');
+select ok(pg_temp.action()->>'confirmed_at' is not null,'y se confirma con lo que hay');
+select lives_ok($$select public.confirm_online_order_payment(pg_temp.oid_for('first'),'PRUEBA-ESTANTE',clock_timestamp())$$,
+   'el pago tampoco se frena');
+rollback to counted;
 select is((select count(*) from email),1::bigint,'el faltante nunca confirma ni avisa solo');
 select ok(pg_temp.action(true)->>'notified_at' is not null,'se puede avisar de la falta');
 select pg_temp.action(true);
