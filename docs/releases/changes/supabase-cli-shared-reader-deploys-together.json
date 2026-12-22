@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "supabase-cli-shared-reader-deploys-together",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/supabase_cli.sh",
+      "sha256": "c052a25b2b7e027128415717833777ba5c4c7482aadc9ff510bc0d67b2ac8207"
+    }
+  ]
+}

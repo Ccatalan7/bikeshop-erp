@@ -218,6 +218,8 @@ fi
 # delivers every message that goes through the outbox, kept the old code and
 # sent «Hola María» to a contact whose preview said «Hola María José». A
 # deploy that names a function must also name every function that bundles it.
+# The module a function keeps in _shared/ under its own name is its code too:
+# claude-model-watch examines new models with global_search_interpret.ts.
 if contains_ordered_tokens functions deploy "${args[@]}"; then
   functions_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/supabase/functions"
   deploy_names=()
@@ -248,7 +250,7 @@ if contains_ordered_tokens functions deploy "${args[@]}"; then
     for dependent_dir in "$functions_root"/*/; do
       dependent="$(basename "$dependent_dir")"
       [[ "$dependent" != "$name" && "$dependent" != _* ]] || continue
-      grep -rqsE --include='*.ts' "from ['\"]\\.\\./$name/" "$dependent_dir" ||
+      grep -rqsE --include='*.ts' "from ['\"]\\.\\./($name/|_shared/${name//-/_}\\.ts['\"])" "$dependent_dir" ||
         continue
       named=false
       for other in "${deploy_names[@]}"; do
@@ -256,7 +258,7 @@ if contains_ordered_tokens functions deploy "${args[@]}"; then
       done
       [[ "$named" == true ]] ||
         reject_unsafe_cli_usage \
-          "$dependent bundles $name (it imports ../$name/), so deploying $name alone leaves the old code in $dependent. Deploy them together: functions deploy $name $dependent --project-ref <ref>."
+          "$dependent bundles $name (it imports its code), so deploying $name alone leaves the old code in $dependent. Deploy them together: functions deploy $name $dependent --project-ref <ref>."
     done
   done
 

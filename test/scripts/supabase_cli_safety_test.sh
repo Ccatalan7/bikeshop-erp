@@ -485,9 +485,14 @@ assert_wrapper_rejected "whatsapp-deliver bundles whatsapp-send" \
   functions deploy whatsapp-send --project-ref xzdvtzdqjeyqxnkqprtf
 assert_wrapper_rejected "whatsapp-deliver bundles whatsapp-send" \
   functions deploy --project-ref xzdvtzdqjeyqxnkqprtf whatsapp-send --use-api
+# Its reader lives in _shared/ under its own name: it counts the same.
+assert_wrapper_rejected "claude-model-watch bundles global-search-interpret" \
+  functions deploy global-search-interpret --project-ref xzdvtzdqjeyqxnkqprtf
 for paired_deploy in \
   "functions deploy whatsapp-send whatsapp-deliver --project-ref xzdvtzdqjeyqxnkqprtf" \
   "functions deploy --project-ref xzdvtzdqjeyqxnkqprtf whatsapp-deliver whatsapp-send" \
+  "functions deploy global-search-interpret claude-model-watch --project-ref xzdvtzdqjeyqxnkqprtf" \
+  "functions deploy chat-review --project-ref xzdvtzdqjeyqxnkqprtf" \
   "functions deploy whatsapp-deliver --project-ref xzdvtzdqjeyqxnkqprtf"; do
   # shellcheck disable=SC2086
   paired_output="$(
@@ -503,7 +508,8 @@ done
 # The assistant's gateway is not deployed while the database cannot record the
 # receipt of a tool it offers (2026-08-16, 2026-08-23, 2026-12-13). The check
 # itself is scripts/db/check_assistant_tool_receipts.sh; here it is replaced
-# by one that fails or passes on demand.
+# by one that fails or passes on demand. claude-model-watch goes along: it
+# bundles the gateway to examine new models with it.
 RECEIPT_CHECK_FAILS="$TEST_TMP/receipt-check-fails.sh"
 RECEIPT_CHECK_PASSES="$TEST_TMP/receipt-check-passes.sh"
 RECEIPT_CHECK_LOG="$TEST_TMP/receipt-check.log"
@@ -513,8 +519,8 @@ printf '#!/usr/bin/env bash\necho ran >>"%s"\nexit 0\n' "$RECEIPT_CHECK_LOG" \
   >"$RECEIPT_CHECK_PASSES"
 chmod +x "$RECEIPT_CHECK_FAILS" "$RECEIPT_CHECK_PASSES"
 for gateway_deploy in \
-  "functions deploy ai-agent-gateway --project-ref xzdvtzdqjeyqxnkqprtf" \
-  "functions deploy --project-ref xzdvtzdqjeyqxnkqprtf whatsapp-deliver ai-agent-gateway" \
+  "functions deploy ai-agent-gateway claude-model-watch --project-ref xzdvtzdqjeyqxnkqprtf" \
+  "functions deploy --project-ref xzdvtzdqjeyqxnkqprtf whatsapp-deliver ai-agent-gateway claude-model-watch" \
   "functions deploy --project-ref xzdvtzdqjeyqxnkqprtf"; do
   rm -f "$FAKE_ARGS_LOG" "$RECEIPT_CHECK_LOG"
   # shellcheck disable=SC2086
