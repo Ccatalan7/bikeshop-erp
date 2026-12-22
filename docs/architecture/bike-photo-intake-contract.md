@@ -269,7 +269,10 @@ que después esas vinculaciones uno las pueda administrar en settings».
   aceptó, `push-notification` le manda sólo datos y la app pone lo demás. Con el teléfono
   en uso la abre al tiro, si la persona dio «Mostrar sobre otras apps»: sin ese permiso
   Android no deja que una app se abra desde el segundo plano. Bloqueado, suena y la tarea
-  está adelante al desbloquearlo. Si a los tres segundos no abrió, queda la notificación.
+  está adelante al desbloquearlo. Si a los tres segundos no abrió, suena la notificación.
+  Aunque abra, deja una notificación callada por diez segundos: Google mira los últimos
+  7 días de cada teléfono y atrasa los avisos urgentes que no muestran nada
+  (firebase.google.com/docs/cloud-messaging/android-message-priority).
 - **El permiso puede venir trabado** desde Android 15 en una app que no se instaló desde
   la tienda: la primera vez dice que no, y se destraba en los ajustes de la app, menú ⋮,
   «Permitir ajustes restringidos». La pantalla lo dice después de ese primer no, y al

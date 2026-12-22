@@ -28,7 +28,7 @@
     },
     {
       "path": "android/app/src/main/kotlin/com/vinabike/erp/PhoneHandoffReceiver.kt",
-      "sha256": "99eec2bd74b16ecad59cead7cf4317372466f6e8389dc468bebe3fbc12de06f7"
+      "sha256": "582ab01c0d17d046497f9ef7a6fd9817ba0e6999331f54cef76c0aeaf8d93baa"
     },
     {
       "path": "lib/main.dart",

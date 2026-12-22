@@ -42,15 +42,33 @@ class PhoneHandoffReceiver : BroadcastReceiver() {
         if (inUse && Settings.canDrawOverlays(app)) {
             opened = null
             app.startActivity(opens(app, task))
-            // Android no dice si lo bloqueó: si en un rato no abrió, queda el aviso.
+            notify(app, task, Alert.QUIET)
+            // Android no dice si lo bloqueó: si en un rato no abrió, suena.
             val broadcast = goAsync()
             Handler(Looper.getMainLooper()).postDelayed({
-                if (opened != route) notify(app, task, wakes = false)
+                if (opened != route) notify(app, task, Alert.RINGS)
                 broadcast.finish()
             }, WAIT_FOR_IT)
         } else {
-            notify(app, task, wakes = !inUse)
+            notify(app, task, if (inUse) Alert.RINGS else Alert.WAKES)
         }
+    }
+
+    private enum class Alert {
+        /**
+         * La tarea ya se está abriendo: queda arriba unos segundos, sin sonar. Google
+         * atrasa los avisos urgentes de una app que en 7 días no muestra nada al
+         * recibirlos (firebase.google.com/docs/cloud-messaging/android-message-priority).
+         */
+        QUIET,
+        RINGS,
+
+        /**
+         * Enciende el teléfono y deja la tarea adelante. Sólo si ya estaba bloqueado: con
+         * él en uso, Android lo encendería de nuevo cuando la persona, que no quiso
+         * abrirla, apaga la pantalla (visto en Android 16, 2026-12-22).
+         */
+        WAKES,
     }
 
     private class Task(val route: String, val title: String, val body: String, val tag: String)
@@ -60,12 +78,7 @@ class PhoneHandoffReceiver : BroadcastReceiver() {
         (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive == true &&
             !isLocked(context)
 
-    /**
-     * [wakes] enciende el teléfono y deja la tarea adelante. Sólo si ya estaba
-     * bloqueado: con él en uso, Android lo encendería de nuevo cuando la persona, que
-     * no quiso abrirla, apaga la pantalla (visto en Android 16, 2026-12-22).
-     */
-    private fun notify(context: Context, task: Task, wakes: Boolean) {
+    private fun notify(context: Context, task: Task, alert: Alert) {
         val notifications = NotificationManagerCompat.from(context)
         if (!notifications.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -88,18 +101,29 @@ class PhoneHandoffReceiver : BroadcastReceiver() {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
-            .setTimeoutAfter(NO_LONGER_NEWS)
+            .setSilent(alert == Alert.QUIET)
+            .setTimeoutAfter(if (alert == Alert.QUIET) WHILE_IT_OPENS else NO_LONGER_NEWS)
             .setContentIntent(open)
-            .apply { if (wakes) setFullScreenIntent(open, true) }
+            .apply { if (alert == Alert.WAKES) setFullScreenIntent(open, true) }
             .build()
-        runCatching { notifications.notify(task.tag, 0, notification) }
+        runCatching {
+            if (alert == Alert.QUIET) {
+                notifications.notify(task.tag, OPENING, notification)
+            } else {
+                notifications.cancel(task.tag, OPENING)
+                notifications.notify(task.tag, WAITING, notification)
+            }
+        }
     }
 
     companion object {
         private const val CHANNEL = "phone_handoff"
         private const val EXTRA_TAG = "phone_handoff_tag"
         private const val EXTRA_ROUTE = "phone_handoff_route"
+        private const val WAITING = 0
+        private const val OPENING = 1
         private const val WAIT_FOR_IT = 3_000L
+        private const val WHILE_IT_OPENS = 10_000L
 
         /** Pasado esto en el computador ya nadie la espera. */
         private const val NO_LONGER_NEWS = 10 * 60 * 1_000L
@@ -132,7 +156,7 @@ class PhoneHandoffReceiver : BroadcastReceiver() {
             val tag = shown ?: return
             if (isLocked(context)) return
             shown = null
-            NotificationManagerCompat.from(context).cancel(tag, 0)
+            NotificationManagerCompat.from(context).cancel(tag, WAITING)
         }
     }
 }
