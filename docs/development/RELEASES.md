@@ -765,9 +765,24 @@ se corre sola antes de buscar el defecto: si pasa, es la carga del Mac.
 
 ## Versiones y novedades verificadas (corregido el 2026-10-01)
 
-Cada entrega de código nuevo avanza la versión visible: **1.0.4, 1.0.5…**.
+**El número se sube como lo hace cualquier app** (dueño, 2026-12-22: «¿hasta cuándo
+esperáis llegar para cambiar la segunda cifra?… publica como publican todos los
+developers»; iba en la 1.0.155 porque cada entrega subía sólo la tercera):
+
+| Qué lleva la entrega | Sube | Ejemplo |
+|---|---|---|
+| Al menos una función nueva (`"kind": "feature"`) | la segunda, y la tercera parte de cero | 1.0.155 → 1.1.0 |
+| Sólo arreglos o ajustes (`"kind": "fix"`), o nada visible | la tercera | 1.1.0 → 1.1.1 |
+| Una etapa nueva del producto, que decide el dueño | la primera, a mano en `pubspec.yaml` | 1.9.4 → 2.0.0 |
+
+Lo calcula `release_version.mjs` con los registros que todavía no salen en una versión, y
+se niega si uno `release` no dice su `kind`. Es función nueva lo que la persona antes no
+podía hacer; que algo funcione como debía es un arreglo. Después del 9 viene el 10
+(1.9.4 → 1.10.0). Las apps se actualizan por su número interno de compilación, no por
+éste.
+
 `release_version.mjs` lee los manifiestos publicados de escritorio y Android
-antes del commit y actualiza el patch de `pubspec.yaml`. Respeta una subida
+antes del commit y actualiza `pubspec.yaml`. Respeta una subida
 intencional de minor/major; rechaza versiones inferiores a las publicadas. Un
 reintento limpio del mismo commit conserva la versión. El contador de bundle
 macOS y el código de APK Android siguen siendo crecientes, separados de la
@@ -790,6 +805,7 @@ el commit, preparación exige un registro nuevo en `docs/releases/changes/`:
   "id": "search-input",
   "source": "ai",
   "scope": "release",
+  "kind": "fix",
   "platforms": ["macos", "android"],
   "module": "general",
   "title": "Búsqueda disponible al volver a abrirla",
@@ -811,7 +827,7 @@ registrarla. El hash detecta revisiones pendientes; no prueba la veracidad del
 texto por sí solo.
 
 `scope` puede ser `release`, `debug` o `internal`. Sólo `release` aparece en
-las plataformas declaradas. Debug/internal llevan `title`, `summary` vacíos e
+las plataformas declaradas y lleva `kind`. Debug/internal llevan `title`, `summary` vacíos e
 `items: []`; no anuncian beneficios. La subida automática de versión genera su
 registro interno de metadatos. Si una plataforma sólo tiene cambios internos,
 la nota declara que no hay cambios funcionales visibles. Los registros ya

@@ -112,8 +112,9 @@ en `docs/development/AGENT_SESSIONS.md`.
   `docs/development/RELEASES.md`: concrete before/after behavior, actual
   platforms, explicit Release/Debug/internal scope, and exact source hashes.
   Publication assembles these records verbatim; filenames or green tests do
-  not establish a user benefit. Preparation advances the visible version for
-  new source; internal native build counters are separate.
+  not establish a user benefit. Each release record says its `kind`: a
+  `feature` moves the second number of the visible version and a `fix` the
+  third (owner, 2026-12-22); internal native build counters are separate.
 - For Supabase/database work, follow `docs/development/AGENT_DATABASE_CONTRACT.md`.
   It is the single entry point for every agent and points to the two
   authoritative documents. Do not restate database policy or command paths in

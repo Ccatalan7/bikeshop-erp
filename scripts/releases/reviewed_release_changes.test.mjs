@@ -64,6 +64,18 @@ test("publication copies reviewed behavior verbatim without provider credentials
   assert.deepEqual(JSON.parse(await readFile(output, "utf8")), { release_notes: notes });
 });
 
+test("a release change may say its kind, and nothing else may", async (t) => {
+  const f = await fixture(t);
+  for (const kind of ["feature", "fix"]) {
+    f.record.kind = kind; await f.save();
+    assert.equal(f.generate(f.commit()).release_notes.title, f.record.title);
+  }
+  f.record.kind = "big"; await f.save();
+  assert.throws(() => f.generate(f.commit()), /feature or fix/u);
+  Object.assign(f.record, { kind: "fix", scope: "internal", title: "", summary: "", items: [] }); await f.save();
+  assert.throws(() => f.generate(f.commit()), /feature or fix/u);
+});
+
 test("Debug-only changes and other platforms cannot turn into Release benefits", async (t) => {
   const f = await fixture(t);
   f.record.scope = "debug"; f.record.title = ""; f.record.summary = ""; f.record.items = [];

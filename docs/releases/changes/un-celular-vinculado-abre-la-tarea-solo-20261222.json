@@ -3,6 +3,7 @@
   "id": "un-celular-vinculado-abre-la-tarea-solo-20261222",
   "source": "ai",
   "scope": "release",
+  "kind": "feature",
   "platforms": [
     "android",
     "macos",

@@ -14,6 +14,9 @@ import {
 const PREFIX = "docs/releases/changes/";
 const PLATFORMS = ["macos", "windows", "android", "web", "ios"];
 const SCOPES = ["release", "debug", "internal"];
+// What a release change is decides its version number (release_version.mjs).
+// Records published before 2026-12-22 do not say it.
+export const RELEASE_CHANGE_KINDS = ["feature", "fix"];
 
 function git(repoDir, args, encoding = "utf8") {
   return execFileSync("git", args, { cwd: repoDir, encoding, maxBuffer: 8 * 1024 * 1024 });
@@ -89,7 +92,9 @@ export function collectReviewedReleaseChanges({ repoDir = process.cwd(), fromCom
     const bytes = sourceBlob(repoDir, entry.path, fromCommit, toCommit, index, false);
     assert(bytes.length <= 32768 && !bytes.includes(0), "A change record is outside its text boundary.");
     const record = JSON.parse(bytes.toString("utf8"));
-    assert(keys(record, ["schema_version", "id", "source", "scope", "platforms", "module", "title", "summary", "items", "evidence"]), "A change record has an invalid shape.");
+    const { kind, ...shape } = record;
+    assert(keys(shape, ["schema_version", "id", "source", "scope", "platforms", "module", "title", "summary", "items", "evidence"]), "A change record has an invalid shape.");
+    assert(kind === undefined || (record.scope === "release" && RELEASE_CHANGE_KINDS.includes(kind)), "Only a release change says its kind: feature or fix.");
     assert(record.schema_version === 1 && record.source === "ai", "Change records must identify their reviewed AI authoring source.");
     assert(/^[a-z][a-z0-9-]{2,79}$/u.test(record.id ?? "") && !ids.has(record.id), "Change record IDs must be unique.");
     ids.add(record.id);

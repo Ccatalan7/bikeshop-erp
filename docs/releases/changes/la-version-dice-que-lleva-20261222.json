@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "la-version-dice-que-lleva-20261222",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/release_version.mjs",
+      "sha256": "6cd45c0854b3b35cdaa872fc864490f2eef248cea614a3ff35f50594fdc0d85c"
+    },
+    {
+      "path": "scripts/releases/reviewed_release_changes.mjs",
+      "sha256": "8c7bb0e2ed147781a9a0b11f66ab57a294b469df46c8b69e08ebbf813635f5f0"
+    },
+    {
+      "path": "scripts/releases/release_version.test.mjs",
+      "sha256": "a4e448e63370fcdeb209a9139159af88ee8ad3daafccc44aa3fd862c83ae6962"
+    },
+    {
+      "path": "scripts/releases/reviewed_release_changes.test.mjs",
+      "sha256": "6b2d3c17e423ddc5f76c35818a02b35950fa4ea5fc560618d336c4d8c63e47af"
+    }
+  ]
+}

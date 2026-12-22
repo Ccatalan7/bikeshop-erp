@@ -279,7 +279,9 @@ que después esas vinculaciones uno las pueda administrar en settings».
   volver lo pide otra vez. Android abre la lista de todas las apps, no la nuestra: por
   eso la pantalla dice cuál buscar («vb-ERP»).
 - **Probado en Android 16 simulado** (2026-12-22, `tool/camera_bench`): en uso con y sin
-  el permiso, bloqueado con y sin clave, y con la app cerrada. El encendido va sólo si el
+  el permiso, bloqueado con y sin clave, y con la app cerrada. Con el servidor y el aviso
+  de Google de verdad, en uso y dormido: tres segundos desde el toque en el computador.
+  El encendido va sólo si el
   teléfono ya estaba bloqueado: con él en uso, Android lo volvía a encender cuando la
   persona, que no quiso abrirla, apagaba la pantalla.
 

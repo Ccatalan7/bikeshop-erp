@@ -19,6 +19,15 @@ test("new source advances the visible patch, even when only build counters previ
   assert.equal(compareVersions("1.0.10", "1.0.9"), 1);
 });
 
+test("a new function moves the second number and starts the third over; a fix moves the third", () => {
+  const at = (version) => ({ currentVersion: version, publications: [{ version, commit: old }] });
+  assert.equal(plan({ ...at("1.0.155"), feature: true }).version, "1.1.0");
+  assert.equal(plan(at("1.1.0")).version, "1.1.1");
+  assert.equal(plan({ ...at("1.9.4"), feature: true }).version, "1.10.0", "the second number does not carry into the first");
+  assert.equal(compareVersions("1.1.0", "1.0.155"), 1);
+  assert.equal(plan({ ...at("1.1.0"), headCommit: old, feature: true }).version, "1.1.0", "a retry keeps its version");
+});
+
 test("same-commit retries and a lagging paired platform keep the prepared visible version", () => {
   assert.deepEqual(plan({ headCommit: old }), { version: "1.0.3", retry: true, changed: false });
   assert.equal(plan({ currentVersion: "1.0.4", headCommit: next,
@@ -92,6 +101,33 @@ test("an unpublished record that cites pubspec.yaml follows the version line, an
   assert.equal(await cited("not-committed.json"), advanced);
   assert.equal(await cited("version-1.0.3.json"), hash(pubspec), "a published record never changes");
   assert.equal(await cited("unreviewed.json"), hash("other content"), "a hash of other content still needs a person");
+});
+
+test("the records that no version carries yet decide the number, and each says what it is", async (t) => {
+  const repoDir = await mkdtemp(path.join(os.tmpdir(), "release-version-kind-"));
+  t.after(() => rm(repoDir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: repoDir, encoding: "utf8" }).trim();
+  const directory = path.join(repoDir, "docs/releases/changes");
+  const record = (id, rest) => writeFile(path.join(directory, `${id}.json`), JSON.stringify({ id, scope: "release", ...rest }) + "\n");
+  git("init", "-q"); git("config", "user.name", "Release test"); git("config", "user.email", "release-test@example.invalid");
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(repoDir, "pubspec.yaml"), "name: fixture\nversion: 1.0.155+61\n");
+  await record("a-function-already-out", { kind: "feature" });
+  await record("from-before-the-rule", {});
+  git("add", "-A"); git("commit", "-qm", "Published source"); const published = git("rev-parse", "HEAD");
+  const options = { repoDir, readDesktopPublication: async () => ({ version: "1.0.155", commit: published }),
+    readAndroidPublication: async () => ({ version_name: "1.0.155", build_number: 78, commit: published }) };
+  await record("a-fix", { kind: "fix" });
+  await record("tools", { scope: "internal" });
+  assert.equal((await prepareReleaseVersion(options)).version, "1.0.156");
+  await record("not-said", {});
+  await assert.rejects(prepareReleaseVersion(options), /"feature" or "fix": not-said\./u);
+  assert.equal((await prepareReleaseVersion({ ...options, desktop: "windows" })).version, "1.0.156");
+  await record("not-said", { kind: "feature" });
+  git("add", "-A"); git("commit", "-qm", "New function");
+  assert.equal((await prepareReleaseVersion({ ...options, write: true })).version, "1.1.0");
+  assert.equal(await readFile(path.join(repoDir, "pubspec.yaml"), "utf8"), "name: fixture\nversion: 1.1.0+61\n");
+  assert.equal(JSON.parse(await readFile(path.join(directory, "version-1.1.0.json"), "utf8")).id, "version-1-1-0");
 });
 
 test("a named branch reads the plan from a detached worktree and never writes", async (t) => {

@@ -1,11 +1,16 @@
 // La cámara guiada sola, sin sesión: para verla en un Android simulado. Guarda lo que
 // se mandaría a mirar y contesta lejos, otra cosa y la pieza, tres veces cada una.
-// También dice con qué ruta la abrieron: sirve para probar `PhoneHandoffReceiver.kt`.
+// También dice con qué ruta la abrieron y, con --dart-define=AVISOS=true, deja su
+// dirección de avisos en un archivo: con ella en `user_fcm_tokens` y un vínculo, el
+// servidor real le manda la tarea y se prueba `PhoneHandoffReceiver.kt` de punta a punta.
 //   flutter build apk --debug --target-platform android-arm64 -t tool/camera_bench/main.dart
 import 'dart:io';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:vinabike_erp/firebase_options.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/bike_guided_camera_page.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_close_up.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
@@ -18,10 +23,19 @@ void main() {
   final links = DeepLinkHandler.instance;
   links.routeLinks.listen((route) => debugPrint('BANCO ruta $route'));
   links.initialize();
+  if (const bool.fromEnvironment('AVISOS')) _address();
   runApp(MaterialApp(
       theme: AppTheme.resolve(
           preset: AppearancePresets.all.first, brightness: Brightness.light),
       home: const _Bench()));
+}
+
+Future<void> _address() async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  final token = await FirebaseMessaging.instance.getToken();
+  final dir = await getExternalStorageDirectory();
+  await File('${dir!.path}/direccion.txt').writeAsString(token ?? '');
+  debugPrint('BANCO dirección ${token == null ? 'no hay' : 'guardada'}');
 }
 
 class _Bench extends StatelessWidget {

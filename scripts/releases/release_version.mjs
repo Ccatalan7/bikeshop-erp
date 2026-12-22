@@ -27,7 +27,14 @@ export function assertForwardReleaseVersion({ version, publishedVersion, commit,
   }
 }
 
-export function planReleaseVersion({ currentVersion, publications, headCommit, dirty }) {
+/**
+ * The number people see, as every app numbers its versions (owner, 2026-12-22:
+ * «publica como publican todos los developers»; it had reached 1.0.155). A new
+ * function moves the second number and starts the third over; a release with only
+ * fixes moves the third. The first one is moved by hand in pubspec.yaml, for a
+ * change that is a new stage of the product.
+ */
+export function planReleaseVersion({ currentVersion, publications, headCommit, dirty, feature = false }) {
   if (!COMMIT.test(headCommit ?? "") || !Array.isArray(publications) || !publications.length) throw new Error("Verified publication history is required.");
   const ordered = [...publications].sort((a, b) => compareVersions(b.version, a.version));
   for (const publication of ordered) {
@@ -39,8 +46,25 @@ export function planReleaseVersion({ currentVersion, publications, headCommit, d
   const retry = !dirty && ordered.some((p) => p.commit === headCommit && p.version === currentVersion);
   if (comparison > 0 || retry) return { version: currentVersion, retry, changed: false };
   const [major, minor, patch] = published.split(".").map(Number);
-  if (!Number.isSafeInteger(patch + 1)) throw new Error("The next patch version is outside its number boundary.");
-  return { version: `${major}.${minor}.${patch + 1}`, retry: false, changed: true };
+  const next = feature ? [major, minor + 1, 0] : [major, minor, patch + 1];
+  if (!next.every(Number.isSafeInteger)) throw new Error("The next version is outside its number boundary.");
+  return { version: next.join("."), retry: false, changed: true };
+}
+
+const CHANGES = "docs/releases/changes";
+
+/** The change records that no version carries yet, by their path. */
+async function unpublishedRecords(repoDir, notesBase) {
+  const names = [["diff", "--name-only", "--diff-filter=A", notesBase], ["ls-files", "--others", "--exclude-standard"]]
+    .flatMap((args) => command(repoDir, "git", [...args, "--", CHANGES]).split("\n"))
+    // Beside the records there can be a note in Markdown: on 2026-12-21 one
+    // stopped the preparation after the whole suite had passed.
+    .filter((name) => name.endsWith(".json"));
+  return Promise.all(names.map(async (name) => {
+    const file = path.join(repoDir, name);
+    const text = await readFile(file, "utf8");
+    return { file, text, record: JSON.parse(text) };
+  }));
 }
 
 function sha256(text) {
@@ -101,12 +125,19 @@ export async function prepareReleaseVersion({ repoDir = process.cwd(), desktop =
   const match = /^version:[ \t]*([^+\s]+)(\+[1-9][0-9]*)?[ \t]*$/mu.exec(content);
   if (!match) throw new Error("pubspec.yaml has no valid release version.");
   const dirty = Boolean(command(repoDir, "git", ["status", "--porcelain"]));
-  const plan = planReleaseVersion({ currentVersion: match[1], publications, headCommit: head, dirty });
+  const unpublished = await unpublishedRecords(repoDir, notesBase);
+  const changes = unpublished.map(({ record }) => record).filter((record) => record.scope === "release");
+  const untold = changes.filter((record) => record.kind === undefined).map((record) => record.id);
+  // Windows can lag behind and still carry records from before they said it.
+  if (desktop === "macos" && untold.length) {
+    throw new Error(`Each release change says what it is, "kind": "feature" or "fix": ${untold.join(", ")}.`);
+  }
+  const plan = planReleaseVersion({ currentVersion: match[1], publications, headCommit: head, dirty,
+    feature: changes.some((record) => record.kind === "feature") });
   if (write && plan.changed) {
     const next = content.slice(0, match.index) + `version: ${plan.version}${match[2] ?? "+1"}` + content.slice(match.index + match[0].length);
     // The automatic version change is metadata, not an invented user benefit.
-    const changes = "docs/releases/changes";
-    const directory = path.join(repoDir, changes);
+    const directory = path.join(repoDir, CHANGES);
     await mkdir(directory, { recursive: true });
     const recordPath = path.join(directory, `version-${plan.version}.json`);
     try {
@@ -119,15 +150,8 @@ export async function prepareReleaseVersion({ repoDir = process.cwd(), desktop =
     // line changed here: left alone its hash goes stale and the preparation
     // stops (2026-12-12 and 2026-12-20). Only the hash of the exact content
     // being replaced moves forward; any other one still needs a person.
-    const unpublished = [["diff", "--name-only", "--diff-filter=A", notesBase], ["ls-files", "--others", "--exclude-standard"]]
-      .flatMap((args) => command(repoDir, "git", [...args, "--", changes]).split("\n"))
-      // Beside the records there can be a note in Markdown: on 2026-12-21 one
-      // stopped the preparation after the whole suite had passed.
-      .filter((name) => name.endsWith(".json"));
-    for (const name of unpublished) {
-      const citing = path.join(repoDir, name);
-      const text = await readFile(citing, "utf8");
-      const cited = JSON.parse(text).evidence?.find((item) => item.path === "pubspec.yaml");
+    for (const { file: citing, text, record } of unpublished) {
+      const cited = record.evidence?.find((item) => item.path === "pubspec.yaml");
       if (cited?.sha256 === sha256(content)) await writeFile(citing, text.replace(cited.sha256, sha256(next)));
     }
     await writeFile(recordPath, JSON.stringify({
