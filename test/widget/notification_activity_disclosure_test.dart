@@ -1367,7 +1367,7 @@ Conversation _conversation({
     channel: 'whatsapp',
     title: title,
     updatedAt: DateTime.now(),
-    lastMessageAt: DateTime.now().subtract(ago),
+    lastMessageAt: _earlier(ago),
     lastMessageContent: content,
     lastMessageIsMine: isMine,
     lastMessageDirection: direction,
@@ -1438,4 +1438,15 @@ class _EmptyHRService extends HRService {
     required DateTime endsAt,
   }) async =>
       const [];
+}
+
+/// «Hace cinco minutos» a las 00:03 ya es ayer, y los avisos se agrupan por día:
+/// la suite falló sólo por correr pasada la medianoche de Chile (2026-12-22).
+DateTime _earlier(Duration ago) {
+  final now = DateTime.now();
+  final at = now.subtract(ago);
+  final midnight = DateTime(now.year, now.month, now.day);
+  return ago < const Duration(hours: 1) && at.isBefore(midnight)
+      ? midnight
+      : at;
 }
