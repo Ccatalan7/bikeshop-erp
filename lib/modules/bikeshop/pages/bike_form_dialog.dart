@@ -329,7 +329,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   String? _pendingSaveOperationKey;
   String? _pendingSaveContentSignature;
   DateTime? _pendingSaveConfirmedAt;
-  bool _pendingSaveAllowsIncompleteTechnicalKernel = false;
+  bool _pendingSaveIsQuick = false;
   bool _isChangingJobBike = false;
 
   String? _suspensionLayout;
@@ -383,7 +383,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   int _currentStep = 0;
   String? _selectedTechnicalSystemKey;
   bool _showCompactTechnicalMap = false;
-  bool _showCompactTechnicalRules = false;
   final PageController _pageController = PageController();
 
   @override
@@ -1318,9 +1317,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     return front ?? rear;
   }
 
-  bool get _hasBrakeTypeSelection =>
-      _brakeType != null && _brakeType!.trim().isNotEmpty;
-
   bool _isDiscBrakeType(String? rawValue) {
     return rawValue == 'mechanical_disc' || rawValue == 'hydraulic_disc';
   }
@@ -1335,12 +1331,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   bool _showBrakeFluidField({required bool isFront}) =>
       _brakeType == 'hydraulic_disc' ||
       (isFront ? _frontBrakeFluidType : _rearBrakeFluidType) != null;
-
-  bool get _hasExplicitFreehubSelection =>
-      _freehubType != null && _freehubType!.trim().isNotEmpty;
-
-  bool get _hasExplicitBottomBracketSelection =>
-      _bottomBracketFamily != null && _bottomBracketFamily!.trim().isNotEmpty;
 
   bool get _showBottomBracketShellWidthField =>
       isKnownBottomBracketFamily(_bottomBracketFamily);
@@ -1406,183 +1396,18 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     }
   }
 
-  String _bottomBracketKernelFooterText() {
-    final familyLabel = bottomBracketFamilyLabel(_bottomBracketFamily);
-    if (familyLabel == null) {
-      return 'Confirma primero la familia del shell pedalier. Luego captura el ancho de caja y la interfaz real del eje para que compatibilidad no se quede en una etiqueta vacia.';
-    }
-
-    if (_showBottomBracketShellDiameterField) {
-      return 'En $familyLabel el bore/caja manda. Confirma ancho, diametro del shell y la interfaz del eje en vez de tratarlo como si fuera una caja roscada generica.';
-    }
-
-    return 'En $familyLabel confirma el ancho de caja y la interfaz real del eje. Eso evita que el pedalier quede reducido a una familia demasiado amplia.';
-  }
-
-  bool get _hasAnyDrivetrainTruth {
-    return _currentDrivetrainBreakdown != null ||
-        (_legacyDrivetrainConfig?.trim().isNotEmpty ?? false) ||
-        _legacyDrivetrainSpeeds != null;
-  }
-
-  String? _formatRimBrakeFamily(String? rawValue) {
-    if (rawValue == null || rawValue.trim().isEmpty) {
-      return null;
-    }
-    return kRimBrakeFamilyOptions[rawValue] ?? rawValue;
-  }
-
-  String _technicalKernelHint() {
-    switch (_selectedType) {
-      case BikeType.mountain:
-        return 'La plataforma MTB doble suspension se toma como baseline. Si es hardtail, cambia el tipo para que downstream no asuma shock trasero.';
-      case BikeType.mountainHardtail:
-        return 'La plataforma hardtail sesga la bicicleta a suspension delantera y evita tratarla como doble suspension.';
-      case BikeType.road:
-      case BikeType.gravel:
-      case BikeType.hybrid:
-      case BikeType.folding:
-      case BikeType.cruiser:
-      case BikeType.paseo:
-        return 'Esta familia sesga la bici a una base rigida. Confirma solo las excepciones reales.';
-      case BikeType.bmx:
-        return 'BMX se sesga a rigida, singlespeed y driver BMX. La transmisión se captura como platos x piñones, no como texto libre.';
-      case BikeType.electric:
-        return 'Electrica no simplifica la plataforma por si sola. Confirma la base fisica real antes de asumir suspension o transmision.';
-      case BikeType.fixie:
-        return 'Fixie · Verifica la transmisión y los frenos.';
-      case BikeType.child:
-        return 'Infantil · Verifica el aro y los frenos.';
-      case BikeType.other:
-        return 'En "Otra" captura solo el kernel base y deja el resto como desconocido hasta confirmar la plataforma real.';
-    }
-  }
-
-  String? _technicalConstraintHint() {
-    switch (_selectedType) {
-      case BikeType.mountainHardtail:
-        return 'Hardtail no puede quedar como doble suspensión. Solo se permiten rigida o suspension delantera.';
-      case BikeType.bmx:
-        return 'BMX se restringe a rigida y singlespeed para evitar combinaciones tecnicas imposibles en el intake base.';
-      default:
-        return null;
-    }
-  }
-
-  String? _brakeConstraintHint() {
-    if (!_hasBrakeTypeSelection) {
-      return 'Las medidas de rotor quedan bloqueadas hasta confirmar si el sistema es de llanta o disco.';
-    }
-    if (_brakeType == 'rim') {
-      final rimBrakeFamilyLabel = _formatRimBrakeFamily(_rimBrakeFamily);
-      if (rimBrakeFamilyLabel == null) {
-        return 'Ahora confirma qué familia de freno de llanta usa la bici: V-Brake, Cantilever, Caliper corto/largo, U-Brake u otro equivalente.';
-      }
-      return 'Se ocultan los rotores porque el sistema confirmado es freno de llanta ($rimBrakeFamilyLabel).';
-    }
-    if (!_isDiscBrakeType(_brakeType)) {
-      return 'Se ocultan rotores y familia de freno de llanta porque el sistema confirmado no usa ni rotor ni zapata de llanta directa.';
-    }
-    return null;
-  }
-
-  String _brakeKernelFooterText() {
-    if (!_hasBrakeTypeSelection) {
-      return 'Primero confirma el tipo de freno. Solo los sistemas de disco habilitan medidas de rotor y solo los de llanta habilitan la familia de freno de llanta.';
-    }
-
-    if (_showRimBrakeFamilyField) {
-      final rimBrakeFamilyLabel = _formatRimBrakeFamily(_rimBrakeFamily);
-      if (rimBrakeFamilyLabel == null) {
-        return 'Confirma la familia de freno de llanta para que el sistema no colapse V-Brake, Cantilever y Caliper de ruta en una sola categoría.';
-      }
-      return 'La ficha técnica ya distingue un freno de llanta $rimBrakeFamilyLabel, así que diagnóstico y servicio no deberían volver a adivinar ese sistema.';
-    }
-
-    if (!_isDiscBrakeType(_brakeType)) {
-      final brakeLabel = kBikeProfileBrakeTypeOptions[_brakeType] ??
-          _brakeType ??
-          'desconocido';
-      return 'La ficha técnica marca esta bicicleta como $brakeLabel. Por eso no se piden rotores ni familia de freno de llanta.';
-    }
-
-    return _brakeType == 'hydraulic_disc'
-        ? 'Rotor y fluido deciden qué pastillas, rotores y líquido de purga '
-            'calzan. Cada freno es su propio sistema: dentro de él, DOT y '
-            'mineral no se mezclan.'
-        : 'El diámetro del rotor decide qué rotores y adaptadores calzan.';
-  }
-
-  String _drivetrainKernelFooterText() {
-    final explicitRearDriverNote = !_hasExplicitFreehubSelection
-        ? ' No dejes el driver/freehub vacío: si todavía no se conoce, guárdalo explícitamente como Desconocido.'
-        : (_freehubType == 'unknown'
-            ? ' El driver/freehub quedó marcado explícitamente como desconocido hasta una confirmación posterior.'
-            : '');
-
-    final rearDriverNote = switch (_rearCogCount) {
-      1 =>
-        ' Con un solo piñón trasero, este campo se interpreta como driver o rueda libre singlespeed.',
-      null =>
-        ' El campo de driver trasero queda más preciso cuando confirmas cuántos piñones lleva atrás.',
-      _ =>
-        ' Con varios piñones traseros, este campo se interpreta como la familia de freehub del cassette.',
-    };
-
-    if (_currentDrivetrainBreakdown != null) {
-      return 'La configuración y las velocidades se derivan automáticamente desde platos x piñones para mantener compatibilidad real upstream. El pedalier se confirma ahora en su propio sistema para no perderlo dentro de una transmisión genérica.$rearDriverNote$explicitRearDriverNote';
-    }
-
-    final legacyParts = <String>[];
-    if (_legacyDrivetrainConfig != null &&
-        _legacyDrivetrainConfig!.isNotEmpty) {
-      legacyParts.add(_legacyDrivetrainConfig!);
-    }
-    if (_legacyDrivetrainSpeeds != null) {
-      legacyParts.add('${_legacyDrivetrainSpeeds}v');
-    }
-
-    if (legacyParts.isNotEmpty) {
-      return 'El perfil heredado todavía guarda ${legacyParts.join(' · ')} sin desglose canónico. Confirma platos y piñones para que compatibilidad, diagnóstico y wizard no dependan de texto libre. El pedalier queda fuera de este bloque y se valida como unidad propia.$rearDriverNote$explicitRearDriverNote';
-    }
-
-    return 'Confirma platos delanteros y piñones traseros. La multiplicación genera las velocidades totales y la configuración upstream. El pedalier se registra aparte como sistema de rodamientos propio.$rearDriverNote$explicitRearDriverNote';
-  }
-
-  String? _drivetrainKernelAttentionText() {
-    final pending = <String>[];
-
-    if (!_hasAnyDrivetrainTruth) {
-      pending.add(
-        'La transmisión todavía no tiene un desglose upstream usable. Si conoces platos y piñones, confírmalos aquí para derivar la configuración canónica.',
-      );
-    }
-
-    if (!_hasExplicitFreehubSelection) {
-      pending.add(
-        'El driver/freehub trasero sigue vacío. Confírmalo ahora o márcalo como Desconocido para no perder esa ausencia de confirmación.',
-      );
-    }
-
-    if (pending.isEmpty) {
-      return null;
-    }
-
-    return pending.join(' ');
-  }
-
   String? _identityMinimumValidationMessage() {
     if (_selectedBrand == null) {
-      return 'Guardar rapido solo usa la identidad minima. Vuelve a Identidad y Base y selecciona una marca valida.';
+      return 'Falta la marca';
     }
 
     if (_selectedModel == null) {
-      return 'Guardar rapido solo usa la identidad minima. Vuelve a Identidad y Base y selecciona un modelo valido.';
+      return 'Falta el modelo';
     }
 
     final yearError = _yearValidationMessage(_yearController.text);
     if (yearError != null) {
-      return 'Corrige el año en Identidad y Base antes de usar Guardar rapido.';
+      return 'Año inválido';
     }
 
     return null;
@@ -1632,35 +1457,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       }
       _formKey.currentState?.validate();
     });
-  }
-
-  void _focusTechnicalStepWithMessage(String message) {
-    _focusStepWithMessage(_technicalStepIndex, message);
-  }
-
-  bool _ensureTechnicalKernelReadyForSave() {
-    if (!_hasAnyDrivetrainTruth) {
-      _focusTechnicalStepWithMessage(
-        'Antes de guardar, revisa la Ficha Técnica y confirma la base de transmisión. Si conoces platos y piñones, ingrésalos para derivar la configuración upstream.',
-      );
-      return false;
-    }
-
-    if (!_hasExplicitFreehubSelection) {
-      _focusTechnicalStepWithMessage(
-        'Antes de guardar, confirma el driver/freehub trasero. Si aún no lo sabes, selecciónalo como Desconocido en la Ficha Técnica.',
-      );
-      return false;
-    }
-
-    if (!_hasExplicitBottomBracketSelection) {
-      _focusTechnicalStepWithMessage(
-        'Antes de guardar, confirma la familia de pedalier / BB. Si todavía no la sabes, márcala explícitamente como Desconocido en la Ficha Técnica.',
-      );
-      return false;
-    }
-
-    return true;
   }
 
   String get _rearDriverFieldLabel {
@@ -2228,6 +2024,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       technicalProfile.addAll(storedObservations(_existingProfile,
           seen: _intake.observations,
           fromSheet: _intake.fromSheet,
+          confirmed: {for (final field in _intake.confirmed) field.code},
           without: _droppedObservations));
     }
 
@@ -2393,6 +2190,35 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     return filled;
   }
 
+  /// «Confirmar»: lo leído es de verdad lo que tiene la bici.
+  void _confirmFromPhoto(PhotoField field) {
+    final value = _intakeForm()[field.code];
+    if (value == null) return;
+    setState(() {
+      if (!_intake.observations.containsKey(field.code)) {
+        if (_ownField[field] case final key?) _markTechnicalFieldManual(key);
+        if (field == PhotoField.speeds) {
+          _markTechnicalFieldManual('drivetrainSpeeds');
+        }
+      }
+      _intake.say(field, value);
+    });
+  }
+
+  /// Una pieza corregida a mano, o quitada.
+  void _writePart(PhotoField field, String value) => setState(() {
+        _intake.say(field, value);
+        if (value.isEmpty) _droppedObservations.add(field.code);
+      });
+
+  /// Lo que se confirmó o se corrigió en el celular, con la bici al frente.
+  void _hearPhone(PhotoField field, String value) {
+    if (!field.hasBox) return _writePart(field, value);
+    if (_fillFromPhoto(BikePhotoFact(field, value, true, ''))) {
+      _confirmFromPhoto(field);
+    }
+  }
+
   /// Dónde va cada dato leído, cuando tiene campo propio.
   static const _ownField = {
     PhotoField.years: 'year',
@@ -2483,6 +2309,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       _phoneSetId = set;
       unawaited(_intake.follow(set, form: _intakeForm, fill: _fillFromPhoto));
     }
+    _intake.hear(now.said, _hearPhone);
     if (now.state == PhoneHandoffState.review &&
         now.jobBikeId == null &&
         !_phoneAskedToSave &&
@@ -2492,7 +2319,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       _phoneAskedToSave = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          unawaited(_saveBike(allowIncompleteTechnicalKernel: true));
+          unawaited(_saveBike(quick: true));
         }
       });
     }
@@ -2516,6 +2343,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         onCamera: BikeGuidedCameraPage.supported ? _photographBike : null,
         phone: _phone,
         onPhone: _sendToPhone,
+        onConfirm: _confirmFromPhoto,
+        onWrite: _writePart,
         onPick: _pickBikePhoto,
         onRetry: () {
           final capture = _intake.capture;
@@ -2557,7 +2386,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   }
 
   Future<void> _saveBike({
-    bool allowIncompleteTechnicalKernel = false,
+    bool quick = false,
     bool retryingUnknownOutcome = false,
   }) async {
     if (_photos.preparing) {
@@ -2582,7 +2411,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       return;
     }
 
-    if (allowIncompleteTechnicalKernel) {
+    if (quick) {
       final identityValidationMessage = _identityMinimumValidationMessage();
       if (identityValidationMessage != null) {
         _focusIdentityStepWithMessage(identityValidationMessage);
@@ -2591,14 +2420,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     } else if (!_formKey.currentState!.validate()) {
       if (_currentStep != 0) {
         _focusIdentityStepWithMessage(
-          'Antes de guardar, revisa Identidad y Base y corrige los campos obligatorios.',
+          'Falta un dato obligatorio',
         );
       }
-      return;
-    }
-
-    if (!allowIncompleteTechnicalKernel &&
-        !_ensureTechnicalKernelReadyForSave()) {
       return;
     }
 
@@ -2750,8 +2574,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           confirmedAt: _pendingSaveConfirmedAt ?? profile.lastConfirmedAt!,
         );
       }
-      _pendingSaveAllowsIncompleteTechnicalKernel =
-          allowIncompleteTechnicalKernel;
+      _pendingSaveIsQuick = quick;
 
       BikeAggregateSaveResult? saveResult;
       Object? saveError;
@@ -2879,8 +2702,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               : _BikeAggregateLoadState.loadedWithProfile;
     });
     _saveBike(
-      allowIncompleteTechnicalKernel:
-          _pendingSaveAllowsIncompleteTechnicalKernel,
+      quick: _pendingSaveIsQuick,
       retryingUnknownOutcome: true,
     );
   }
@@ -3401,12 +3223,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   Widget _buildTechnicalKernelGroup({
     required String title,
-    required String description,
     required IconData icon,
     required List<Widget> fields,
     double minItemWidth = 220,
-    String? attentionText,
-    String? footerText,
   }) {
     final theme = Theme.of(context);
     final isPhone = ResponsiveViewport.widthOf(context) <
@@ -3426,7 +3245,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: 42,
@@ -3443,74 +3261,17 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
           ),
-          if (attentionText != null) ...[
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color:
-                    theme.colorScheme.tertiaryContainer.withValues(alpha: 0.58),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.warning_amber_outlined,
-                    size: 18,
-                    color: theme.colorScheme.onTertiaryContainer,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      attentionText,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onTertiaryContainer,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           _buildAdaptiveFields(fields, minItemWidth: minItemWidth),
-          if (footerText != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              footerText,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-                height: 1.35,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -3913,14 +3674,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Selecciona una zona de la bicicleta para editar sus especificaciones.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              height: 1.4,
-            ),
-          ),
           const SizedBox(height: 14),
           BikeTechnicalNavigatorController(
             fitControllerToAvailableHeight: fitControllerToAvailableHeight,
@@ -3940,10 +3693,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
                   _selectedTechnicalSystemKey = systemKey;
                 });
               },
-              idleHintText:
-                  'Haz clic en un sistema para editar su verdad upstream.',
-              selectedHintText:
-                  'La vista expandida usa el mismo backbone visual del taller.',
+              idleHintText: 'Elegir sistema',
+              selectedHintText: 'Elegir sistema',
             ),
           ),
           const SizedBox(height: 12),
@@ -3964,7 +3715,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   Widget _buildTechnicalPlaceholderCard(
     ThemeData theme, {
     required String title,
-    required String body,
   }) {
     return Container(
       width: double.infinity,
@@ -3987,10 +3737,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           ),
           const SizedBox(height: 8),
           Text(
-            body,
+            'Sin campos en la ficha',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
-              height: 1.45,
             ),
           ),
         ],
@@ -4226,12 +3975,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   }
 
   String? _bikePreviewSubtitle({required bool showTechnicalControls}) {
-    if (showTechnicalControls) {
-      final activeSpec =
-          bikeSystemControllerSpecFor(_activeTechnicalSystemKey());
-      final systemLabel = activeSpec?.label ?? 'ficha técnica';
-      return 'Usa el mapa para editar $systemLabel sin abandonar la vista general de la bici.';
-    }
+    if (showTechnicalControls) return null;
 
     if (_newImages.isNotEmpty || _imageUrls.isNotEmpty) {
       return 'Foto de la bici';
@@ -4650,91 +4394,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     );
   }
 
-  Widget _buildCompactTechnicalRulesDisclosure(ThemeData theme) {
-    return Semantics(
-      key: const ValueKey('bike-technical-rules-disclosure'),
-      button: true,
-      expanded: _showCompactTechnicalRules,
-      label: 'Reglas para ${_selectedType.displayName}',
-      child: Material(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _showCompactTechnicalRules = !_showCompactTechnicalRules;
-                });
-              },
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 56),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.rule_folder_outlined,
-                        size: 20,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Reglas para ${_selectedType.displayName}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(
-                        _showCompactTechnicalRules
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (_showCompactTechnicalRules)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _technicalKernelHint(),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
-                    ),
-                    if (_brakeConstraintHint() != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        _brakeConstraintHint()!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildCompactTechnicalMapDisclosure(
     ThemeData theme, {
     required String activeSystemKey,
@@ -4809,7 +4468,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     final theme = Theme.of(context);
     final suspensionField = _buildCodeDropdown(
       value: _suspensionLayout,
-      label: 'Layout de suspension',
+      label: 'Suspensión',
       options: _suspensionLayoutOptionsForBikeType(_selectedType),
       icon: Icons.timeline_outlined,
       originKeys: const ['suspensionLayout'],
@@ -4906,7 +4565,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     );
 
     final drivetrainConfigField = _buildDerivedTechnicalField(
-      label: 'Configuración derivada',
+      label: 'Configuración',
       icon: Icons.settings_input_component_outlined,
       value: _effectiveDrivetrainConfig ?? 'Pendiente',
       supportingText: _currentDrivetrainBreakdown != null
@@ -4948,7 +4607,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     final bottomBracketShellWidthField = _buildCodeDropdown(
       value: _bbShellWidthValue,
-      label: 'Ancho caja pedalier',
+      label: 'Ancho de la caja',
       originKeys: const ['bbShellWidthMm'],
       options: _resolvedLabeledOptions(
         bottomBracketShellWidthOptionsForFamily(_bottomBracketFamily),
@@ -4965,7 +4624,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     final bottomBracketShellDiameterField = _buildCodeDropdown(
       value: _bbShellDiameterValue,
-      label: 'Diametro shell / bore',
+      label: 'Diámetro de la caja',
       originKeys: const ['bbShellDiameterMm'],
       options: _resolvedLabeledOptions(
         bottomBracketShellDiameterOptionsForFamily(_bottomBracketFamily),
@@ -5124,7 +4783,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     final valveTypeField = _buildCodeDropdown(
       value: _valveType,
-      label: 'Tipo de valvula',
+      label: 'Tipo de válvula',
       originKeys: const ['valveType'],
       options: kBikeValveTypeOptions,
       icon: Icons.radio_button_checked,
@@ -5222,17 +4881,12 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     final activeSystemCard = switch (activeSystemKey) {
       'suspension' => _buildTechnicalKernelGroup(
           title: 'Suspensión',
-          description:
-              'Confirma si la bicicleta es rígida, tiene suspensión delantera o doble suspensión.',
           icon: Icons.timeline_outlined,
           fields: [suspensionField],
           minItemWidth: 260,
-          footerText: _technicalConstraintHint(),
         ),
       'front_brake' => _buildTechnicalKernelGroup(
           title: 'Freno delantero',
-          description:
-              'Confirma la plataforma del freno, el rotor delantero y el fluido cuando corresponda.',
           icon: Icons.radio_button_checked,
           fields: [
             brakeTypeField,
@@ -5242,12 +4896,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               brakeFluidField(isFront: true),
           ],
           minItemWidth: 220,
-          footerText: _brakeKernelFooterText(),
         ),
       'rear_brake' => _buildTechnicalKernelGroup(
           title: 'Freno trasero',
-          description:
-              'Confirma la plataforma del freno, el rotor trasero y el fluido cuando corresponda.',
           icon: Icons.adjust,
           fields: [
             brakeTypeField,
@@ -5257,14 +4908,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               brakeFluidField(isFront: false),
           ],
           minItemWidth: 220,
-          footerText: _brakeKernelFooterText(),
         ),
       'drivetrain' => _buildTechnicalKernelGroup(
           title: 'Transmisión',
-          description:
-              'Configura platos, piñones y el driver trasero para elegir servicios y repuestos compatibles.',
           icon: Icons.settings_input_component_outlined,
-          attentionText: _drivetrainKernelAttentionText(),
           fields: [
             frontChainringField,
             rearCogField,
@@ -5273,12 +4920,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             freehubField,
           ],
           minItemWidth: 220,
-          footerText: _drivetrainKernelFooterText(),
         ),
       'front_wheel' => _buildTechnicalKernelGroup(
           title: 'Rueda delantera',
-          description:
-              'Aro, diámetro real de la llanta, eje, ancho de maza, anclaje del rotor, cantidad de rayos y tipo de válvula de la rueda delantera.',
           icon: Icons.tire_repair_outlined,
           fields: [
             _buildWheelSizeField(),
@@ -5290,13 +4934,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             valveTypeField,
           ],
           minItemWidth: 220,
-          footerText:
-              'Aro y válvula describen el conjunto; el diámetro de llanta, eje, ancho de maza, anclaje del rotor y rayos corresponden a esta rueda. El eje y el ancho los fija el cuadro u horquilla; el anclaje, la maza.',
         ),
       'bottom_bracket' => _buildTechnicalKernelGroup(
           title: 'Pedalier / BB',
-          description:
-              'Confirma familia, ancho de caja e interfaz del eje cuando estén disponibles.',
           icon: Icons.hub_outlined,
           fields: [
             bottomBracketField,
@@ -5306,12 +4946,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             if (_showBottomBracketSpindleInterfaceField) spindleInterfaceField,
           ],
           minItemWidth: 220,
-          footerText: _bottomBracketKernelFooterText(),
         ),
       'rear_wheel' => _buildTechnicalKernelGroup(
           title: 'Rueda trasera',
-          description:
-              'Aro, diámetro real de la llanta, eje, ancho de maza, anclaje del rotor, cantidad de rayos y tipo de válvula de la rueda trasera.',
           icon: Icons.tire_repair_outlined,
           fields: [
             _buildWheelSizeField(),
@@ -5324,13 +4961,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             valveTypeField,
           ],
           minItemWidth: 220,
-          footerText:
-              'Aro y válvula describen el conjunto; el diámetro de llanta, eje, ancho de maza, anclaje del rotor y rayos corresponden a esta rueda. El eje y el ancho los fija el cuadro u horquilla; el anclaje, la maza.',
         ),
       'wheels' => _buildTechnicalKernelGroup(
-          title: 'Wheelset agregado',
-          description:
-              'Vista de compatibilidad heredada. Se mantiene solo como respaldo de lectura mientras el backbone migra a rueda delantera y rueda trasera como unidades explícitas.',
+          title: 'Ruedas',
           icon: Icons.tire_repair_outlined,
           fields: [
             _buildWheelSizeField(),
@@ -5345,34 +4978,24 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             valveTypeField,
           ],
           minItemWidth: 220,
-          footerText:
-              'No uses esta vista agregada como destino nuevo. La navegación real del backbone ahora distingue rueda delantera y rueda trasera.',
         ),
       'cockpit' => _buildTechnicalPlaceholderCard(
           theme,
           title: 'Cockpit / dirección',
-          body:
-              'La ficha todavía no tiene campos estructurados para dirección, tee, manubrio o controles. Usa Notas y fotos si necesitas conservar un antecedente mientras se completa este sistema.',
         ),
       _ => _buildTechnicalPlaceholderCard(
           theme,
-          title: 'Sistema sin panel',
-          body:
-              'Este sistema todavía no tiene campos estructurados en la ficha técnica.',
+          title: 'Otro sistema',
         ),
     };
 
     return _buildSectionCard(
-      title: 'Línea base técnica',
-      description:
-          'Confirma las especificaciones que ayudan a diagnosticar y elegir repuestos.',
+      title: 'Ficha técnica',
       icon: Icons.tune,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (isCompact) ...[
-            _buildCompactTechnicalRulesDisclosure(theme),
-            const SizedBox(height: 12),
             _buildCompactTechnicalSystemSelector(theme),
             const SizedBox(height: 16),
             activeSystemCard,
@@ -5382,54 +5005,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               activeSystemKey: activeSystemKey,
             ),
           ] else ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.rule_folder_outlined,
-                        size: 18,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Reglas para ${_selectedType.displayName}',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _technicalKernelHint(),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      height: 1.35,
-                    ),
-                  ),
-                  if (_brakeConstraintHint() != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _brakeConstraintHint()!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
             if (showInlineNavigator)
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -5462,28 +5037,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
                   );
                 },
               )
-            else ...[
-              Material(
-                color: theme.colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
-                    children: [
-                      Icon(Icons.west_outlined, size: 18),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'El mapa de la izquierda cambia el sistema sin salir de la ficha.',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
+            else
               activeSystemCard,
-            ],
           ],
         ],
       ),
@@ -5493,8 +5048,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   Widget _buildIntakeSection() {
     return _buildSectionCard(
       title: 'Ingreso inicial',
-      description:
-          'Haz estas breves preguntas al cliente para entender el contexto histórico de la bicicleta.',
       icon: Icons.assignment_outlined,
       child: _buildAdaptiveFields(
         [
@@ -5565,8 +5118,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     return _buildSectionCard(
       title: 'Notas y fotos',
-      description:
-          'Memoria visual y observaciones generales de la bicicleta, no del trabajo puntual.',
       icon: Icons.note_alt_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5970,7 +5521,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           color: theme.colorScheme.surfaceContainerHighest,
           child: Text(
-            'Esta bicicleta todavía no tiene ficha técnica guardada. Al guardar se creará junto con los datos ingresados.',
+            'Sin ficha técnica',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -6078,7 +5629,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
                 advance();
                 break;
               case _BikeMobileAction.quickSave:
-                _saveBike(allowIncompleteTechnicalKernel: true);
+                _saveBike(quick: true);
                 break;
               case _BikeMobileAction.delete:
                 _confirmDelete();
@@ -6166,7 +5717,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         onPressed:
             editingBlocked || photographed && _intake.working && !_knowsBike
                 ? null
-                : () => _saveBike(allowIncompleteTechnicalKernel: photographed),
+                : () => _saveBike(quick: photographed),
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -6233,8 +5784,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         'icon': Icons.pedal_bike,
         'builder': () => _buildSectionCard(
               title: 'Identidad de la bicicleta',
-              description:
-                  'Lo esencial para reconocer la bici y vincularla al cliente.',
               icon: Icons.pedal_bike,
               heading: useDesktopPreviewShell || _intake.photo == null,
               child: _buildIdentitySection(compact: !useDesktopPreviewShell),
@@ -6750,8 +6299,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
                                               ? null
                                               : () {
                                                   _saveBike(
-                                                    allowIncompleteTechnicalKernel:
-                                                        true,
+                                                    quick: true,
                                                   );
                                                 },
                                           icon: const Icon(Icons.flash_on),

@@ -212,7 +212,7 @@ void main() {
 
     test('un alta con merge-duplicates es repetible', () {
       expect(
-        classifyRequest('POST', Uri.parse('$_base/rest/v1/bike_system_states'),
+        classifyRequest('POST', Uri.parse('$_base/rest/v1/bike_profiles'),
             headers: {
               'Prefer': 'resolution=merge-duplicates,return=representation'
             }).effect,

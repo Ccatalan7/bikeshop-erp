@@ -61,7 +61,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
-      "sha256": "f0a63815b337694b483770f9de9beffbc1890fbdef5021d2b096570d90c43ced"
+      "sha256": "51c7975a085da1700dfb30d59edcfec709071c8fded08fb934a8ccc25d0d68f0"
     },
     {
       "path": "lib/modules/bikeshop/widgets/pega_detail_view.dart",
@@ -89,7 +89,7 @@
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
-      "sha256": "93397bd1e965817aa320b653ef49ab9bacb3192d7f93104e735f254b2a7cfb14"
+      "sha256": "90b14bd289d146a32ff84b62911b9dd529592ab0cac0b4a236bca519b21e6afd"
     },
     {
       "path": "lib/shared/services/workspace_manager.dart",

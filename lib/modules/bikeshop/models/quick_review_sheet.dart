@@ -173,7 +173,9 @@ class QuickReviewSheet {
     }
     return quickReviewParts[key]!._answers.values.any((answer) {
       final value = data[answer.$2];
-      if (answer.$2 == 'chain_wear_band') return value == kChainWearBelow50;
+      if (answer.$2 == 'chain_wear_band') {
+        return kChainWearBands.containsKey(value);
+      }
       return !const {null, '', 'unknown', '[]'}.contains(value?.toString());
     });
   }
@@ -202,7 +204,12 @@ class QuickReviewSheet {
     }
     String label(String side) {
       final selected = marks(key, side);
-      if (selected.isEmpty) return 'Anotado en Diagnóstico';
+      if (selected.isEmpty) {
+        return (key == 'chain'
+                ? kChainWearBands[_read(key, side)['chain_wear_band']]
+                : null) ??
+            'Anotado en Diagnóstico';
+      }
       return selected.map((code) => part._answers[code]!.$1).join(', ');
     }
 
@@ -237,6 +244,8 @@ class QuickReviewSheet {
     bool editable(String name) {
       final raw = data[name];
       if (const {null, '', 'unknown', 'ok'}.contains(raw)) return true;
+      // Un rango dicho en un servicio cede ante la medición.
+      if (name == 'chain_wear_band') return true;
       final value = name == 'chain_wear_percent'
           ? normalizeDiagnosisWearPercent(raw)
           : raw;
@@ -280,6 +289,7 @@ class QuickReviewSheet {
         for (final old in marks(key, target)) {
           data.remove(part._answers[old]!.$2);
         }
+        if (key == 'chain') data.remove('chain_wear_band');
         data[field] = value;
       }
       if (data.isEmpty) {

@@ -6,8 +6,8 @@ import '../models/bikeshop_models.dart';
 import 'bike_technical_fact_patch.dart';
 
 /// Guardar las líneas del trabajo y lo que «Configurar» confirmó de la bici en
-/// una sola transacción (`save_mechanic_job_lines_v1`, ítem 4 de
-/// BIKE_WORKSHOP_MASTER_SCHEMA.md). Aquí está lo que no toca la red: la forma
+/// una sola transacción (`save_mechanic_job_lines_v1`; contrato en
+/// `docs/architecture/guardado-del-taller.md`). Aquí está lo que no toca la red: la forma
 /// del pedido, el recibo y los errores. El envío pasa por la bandeja del
 /// equipo (`WorkshopCommandOutbox`), que lo respalda antes con su llave.
 

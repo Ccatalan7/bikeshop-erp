@@ -238,4 +238,16 @@ void main() {
     final more = detailed.toggle('brake', 'noise', 'front');
     expect(more.json['front_brake']['symptom_keys'], ['spongy_lever', 'noise']);
   });
+
+  test('un rango dicho en un servicio se ve y cede ante la medición', () {
+    final sheet = QuickReviewSheet(const {
+      'drivetrain': {'chain_wear_band': '50_to_75', 'cable_condition': 'ok'},
+    });
+    expect(sheet.done('chain'), isTrue);
+    expect(sheet.summary('chain'), 'Entre 0,50 y 0,75');
+    expect(sheet.toggle('chain', 'm75').json['drivetrain'],
+        {'chain_wear_percent': 75, 'cable_condition': 'ok'});
+    expect(sheet.toggle('chain', 'below').json['drivetrain'],
+        {'chain_wear_band': 'below_50', 'cable_condition': 'ok'});
+  });
 }

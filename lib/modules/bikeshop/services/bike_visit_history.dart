@@ -76,21 +76,23 @@ class BikeVisit {
   Set<JobLineSystem> get systems => {for (final group in groups) group.system};
 }
 
-/// El sistema de una línea: el que guardó el trabajo y, si no guardó ninguno
-/// (los trabajos anteriores a septiembre de 2026), el que dice su familia de
-/// servicio o la categoría del repuesto, con la regla de `job_line_systems`.
+/// El sistema de una línea, con la regla de `job_line_systems`: el de un
+/// repuesto lo dice su categoría; el de un servicio, lo que guardó el trabajo y,
+/// si no guardó nada, su familia. Lo guardado en un repuesto salía de su nombre:
+/// un mando decía «Frenos» (R-173, 2026-12-22).
 JobLineSystem bikeVisitLineSystem(
   MechanicJobItem item, {
   String? serviceFamily,
   String? categoryPath,
 }) {
-  final fromKey = jobLineSystemFromKey(item.systemKey);
-  if (fromKey != null) return fromKey;
-  return jobLineSystem(
+  final fromRecord = jobLineSystem(
     serviceFamily: serviceFamily,
     categoryPath: categoryPath,
     location: item.location,
   );
+  final isPart = item.itemType != 'service' && item.serviceProductId == null;
+  if (isPart && fromRecord != JobLineSystem.general) return fromRecord;
+  return jobLineSystemFromKey(item.systemKey) ?? fromRecord;
 }
 
 /// El `system_key` de la memoria de la bici, como sistema de línea.

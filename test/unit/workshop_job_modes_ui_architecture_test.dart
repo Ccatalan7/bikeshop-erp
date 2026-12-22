@@ -293,12 +293,12 @@ void main() {
     expect(form, contains('_lockFormContent(content, locked: contentLocked)'));
     expect(form, contains('enabled: !_isCommercialSnapshotLocked'));
     expect(
-      form.indexOf('bikeshopService.syncBikeMemoryFromJob(jobId)'),
+      form.indexOf('bikeshopService.syncInstalledBikeFacts(jobId)'),
       greaterThan(
         form.indexOf('await bikeshopService.syncJobToInvoice(jobId);'),
       ),
       reason:
-          'Bike memory must reconcile only after the authoritative warranty/invoice phase.',
+          'The bike sheet must take what the job fitted only after the authoritative warranty/invoice phase.',
     );
     expect(
       form,

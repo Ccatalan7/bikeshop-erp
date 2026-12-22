@@ -289,6 +289,33 @@ class BikeIntakeSession extends ChangeNotifier {
     fromSheet.remove(field.code);
   }
 
+  /// Lo que una persona miró y confirmó, o escribió: ya no es una duda.
+  final confirmed = <PhotoField>{};
+
+  /// Una persona dice qué es: lo confirma como está o lo corrige. Vacío es que no
+  /// va.
+  void say(PhotoField field, String value) {
+    final listed = !field.hasBox || observations.containsKey(field.code);
+    edited(field);
+    if (listed && value.isNotEmpty) observations[field.code] = value;
+    confirmed.add(field);
+    _tell();
+  }
+
+  /// Lo que la persona dijo en el teléfono, una vez cada cosa. Lo que ya escribió
+  /// alguien aquí se queda.
+  final _heard = <PhotoField, String>{};
+  void hear(Map<String, String> said,
+      void Function(PhotoField field, String value) apply) {
+    for (final MapEntry(key: code, :value) in said.entries) {
+      final field = PhotoField.byCode(code);
+      if (field == null || _heard[field] == value) continue;
+      if (_touched.contains(field) && !_heard.containsKey(field)) continue;
+      _heard[field] = value;
+      apply(field, value);
+    }
+  }
+
   /// El modelo del catálogo que la foto prueba que es la bici.
   BikeCatalogEntry? model;
 

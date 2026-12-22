@@ -37,6 +37,7 @@ import '../../tasks/models/smart_task_service_note.dart';
 import '../../tasks/models/task_model.dart';
 import '../../tasks/services/task_service.dart';
 import '../../../modules/crm/services/customer_service.dart';
+import '../config/bike_sheet_options.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/bottom_bracket_canonical_data.dart';
 import '../config/diagnosis_field_definitions.dart';
@@ -2720,7 +2721,6 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
       if (state.paymentStateUnknown || !state.hasActivePayments) return false;
 
       await bikeshopService.syncJobToInvoice(jobId);
-      await bikeshopService.syncBikeMemoryFromJob(jobId);
       _linkedInvoiceNumber = state.invoiceNumber;
       _linkedInvoiceHasActivePayments = state.hasActivePayments;
       _linkedInvoicePaymentStateUnknown = false;
@@ -6156,23 +6156,19 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
               chainedStatus.statusId,
               operationKey: chainedStatus.operationKey,
               targetStatus: chainedStatus.target,
-              syncBikeMemoryOnCompletion: false,
             );
           } else if (targetStatusId != null) {
-            // La memoria se sincroniza una vez, al final de este guardado.
             await bikeshopService.transitionJobStatus(
               jobId,
               targetStatusId,
               operationKey: operationKey,
               targetStatus: _selectedCustomStatus,
-              syncBikeMemoryOnCompletion: false,
             );
           } else {
             await bikeshopService.transitionJobStatusByLegacyStatus(
               jobId,
               _selectedStatus,
               operationKey: operationKey,
-              syncBikeMemoryOnCompletion: false,
             );
           }
         } on MechanicJobStatusTransitionPending catch (pending) {
@@ -6190,13 +6186,13 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
           ? await _registerIntakeCounterApproval(jobId)
           : null;
 
-      // Refresh bicycle memory only after the guarded commercial phase. When a
-      // payment exists, this reads the persisted job aggregate; it does not
-      // rewrite job lines from the invoice. Un trabajo terminado escribe aquí
-      // lo instalado, y lo que no llegó se dice igual que lo configurado.
-      if (_jobType != JobType.sale) {
+      // Lo que puso un trabajo terminado y la ficha de la bici no tomó se dice
+      // igual que lo configurado.
+      if (_jobType != JobType.sale &&
+          {JobStatus.finalizado, JobStatus.entregado}
+              .contains(_selectedStatus)) {
         bikeFactProblems
-            .addAll(await bikeshopService.syncBikeMemoryFromJob(jobId));
+            .addAll(await bikeshopService.syncInstalledBikeFacts(jobId));
       }
 
       // Las líneas de un adicional que Claude dejó listas quedaron guardadas
@@ -10987,13 +10983,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     ServiceProfileQuestion? question,
     DrivetrainDiagnosisSheet sheet,
   ) {
-    if (question == null) return null;
-    final bucket = sheet.chainWearBelow50
-        ? 'ok'
-        : _drivetrainChainWearBucketFromMeasurement(sheet.chainWearPercent);
-    return bucket == null
+    final wear = sheet.chainWear;
+    return question == null || wear == null
         ? null
-        : _firstMatchingWizardOption(question, [bucket]);
+        : _firstMatchingWizardOption(question, [wear]);
   }
 
   String? _mappedCableConditionWizardAnswerFromDiagnosis(
@@ -11011,45 +11004,6 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
 
     return _firstMatchingWizardOption(question, [canonicalValue]);
-  }
-
-  String? _drivetrainChainWearBucketFromMeasurement(double? rawValue) {
-    if (rawValue == null) {
-      return null;
-    }
-    if (rawValue >= 75) {
-      return 'replace';
-    }
-    if (rawValue >= 50) {
-      return 'worn';
-    }
-    return 'ok';
-  }
-
-  double? _chainWearPercentFromWizardAnswer(
-    dynamic rawValue, {
-    double? currentValue,
-    required bool preserveObservation,
-  }) {
-    final normalizedValue = rawValue?.toString();
-    if (currentValue != null &&
-        _drivetrainChainWearBucketFromMeasurement(currentValue) ==
-            normalizedValue) {
-      return currentValue;
-    }
-
-    switch (normalizedValue) {
-      case 'ok':
-        // Un OK del servicio no acredita una medición ni el intervalo de la
-        // revisión. Conservar lo anotado. El asistente antiguo usaba 10.
-        return preserveObservation ? null : 10;
-      case 'worn':
-        return 60;
-      case 'replace':
-        return 85;
-      default:
-        return null;
-    }
   }
 
   String? _normalizedDrivetrainCableCondition(dynamic rawValue) {
@@ -12814,11 +12768,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       }
     }
 
-    final chainWearPercent = _chainWearPercentFromWizardAnswer(
-      normalizedAnswers['chain_wear'],
-      currentValue: currentDrivetrainSheet.chainWearPercent,
-      preserveObservation:
-          _quickReview || currentDrivetrainSheet.chainWearBelow50,
+    // Se contesta un rango y se guarda ese rango, nunca una cifra que nadie midió.
+    final chainWearBand = chainWearBandFromAnswer(
+      normalizedAnswers['chain_wear']?.toString(),
+      now: currentDrivetrainSheet.chainWear,
+      reviewed: _quickReview,
     );
     final cableCondition = _normalizedDrivetrainCableCondition(
         normalizedAnswers['cable_condition']);
@@ -12846,7 +12800,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final marker = '[Servicio guiado: ${profile.name}]';
     final noteContent = noteParts.isEmpty ? null : noteParts.join(' · ');
     if (derivedStatus == BikeSystemOverallStatus.unknown &&
-        chainWearPercent == null &&
+        chainWearBand == null &&
         cableCondition == null &&
         noteContent == null &&
         !_hasGuidedDiagnosisNote(
@@ -12867,7 +12821,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
               current.drivetrain.overallStatus,
               derivedStatus,
             ),
-            chainWearPercent: chainWearPercent,
+            chainWearBand: chainWearBand,
             cableCondition: cableCondition,
             notes: mergedNotes,
             clearNotes: mergedNotes == null,
@@ -13336,8 +13290,15 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       if (chainWear != null) {
         sentences.add(chainWear);
       }
-    } else if (sheet.chainWearBelow50) {
-      sentences.add('El desgaste de la cadena es menor a 0,50.');
+    } else {
+      final said = switch (sheet.chainWear) {
+        'ok' => 'El desgaste de la cadena es menor a 0,50.',
+        'worn' => 'El desgaste de la cadena está entre 0,50 y 0,75.',
+        'replace' =>
+          'El desgaste de la cadena pasa de 0,75 y ya está en rango de recambio.',
+        _ => null,
+      };
+      if (said != null) sentences.add(said);
     }
     if (sheet.shiftsSmoothly) sentences.add('Los cambios pasan bien.');
 
@@ -13716,16 +13677,14 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   ) {
     final recommendations = <String>{};
 
-    if (sheet.chainWearPercent != null) {
-      if (sheet.chainWearPercent! >= 75) {
-        recommendations.add(
-          'reemplazar la cadena y revisar el desgaste asociado en cassette y plato',
-        );
-      } else if (sheet.chainWearPercent! >= 50) {
-        recommendations.add(
-          'revisar el desgaste de la cadena y su compatibilidad con cassette y plato',
-        );
-      }
+    if (sheet.chainWear == 'replace') {
+      recommendations.add(
+        'reemplazar la cadena y revisar el desgaste asociado en cassette y plato',
+      );
+    } else if (sheet.chainWear == 'worn') {
+      recommendations.add(
+        'revisar el desgaste de la cadena y su compatibilidad con cassette y plato',
+      );
     }
 
     if (sheet.chainLubricationStatus == 'dry' ||
@@ -13957,7 +13916,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
   bool _drivetrainHasCriticalRisk(DrivetrainDiagnosisSheet sheet) {
     return sheet.overallStatus == BikeSystemOverallStatus.critical ||
-        (sheet.chainWearPercent != null && sheet.chainWearPercent! >= 75) ||
+        sheet.chainWear == 'replace' ||
         sheet.cableCondition == 'replace' ||
         sheet.cassetteCondition == 'replace' ||
         sheet.chainringCondition == 'replace' ||
@@ -15216,7 +15175,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ?.toString()
           .trim()
           .toLowerCase();
-      if (!_isDiscBrakeType(brakeType)) {
+      // Sin saber qué freno es, el disco se muestra: esconderlo dejaba sin
+      // dónde anotar un rotor gastado.
+      final known = brakeType != null && brakeType.isNotEmpty;
+      if (known && !_isDiscBrakeType(brakeType)) {
         specs = specs.where((spec) => spec.componentKey != 'rotor').toList();
       }
       return specs;
@@ -15227,8 +15189,14 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ?.toString()
           .trim()
           .toLowerCase();
+      // Lo que se supone por el tipo de bici puede mostrar una pieza, no
+      // esconderla: una de paseo también viene con horquilla de suspensión.
+      final guessed =
+          profile?.technicalSources['suspensionLayout'] == 'bike_type' &&
+              profile?.technicalConfirmed['suspensionLayout'] != true;
       final hasFork = layout == null ||
           layout.isEmpty ||
+          guessed ||
           layout == 'front_suspension' ||
           layout == 'full_suspension';
       final hasRearShock = layout == 'full_suspension';
@@ -15343,13 +15311,12 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
   ) {
     switch (componentKey) {
       case 'chain':
-        final wear = sheet.chainWearPercent;
-        if (wear != null) {
-          if (wear >= 75) return BikeSystemOverallStatus.critical;
-          if (wear >= 50) return BikeSystemOverallStatus.attention;
-          return BikeSystemOverallStatus.ok;
-        }
-        return _statusFromConditionValue(sheet.chainLubricationStatus);
+        return switch (sheet.chainWear) {
+          'replace' => BikeSystemOverallStatus.critical,
+          'worn' => BikeSystemOverallStatus.attention,
+          'ok' => BikeSystemOverallStatus.ok,
+          _ => _statusFromConditionValue(sheet.chainLubricationStatus),
+        };
       case 'cassette':
         return _statusFromConditionValue(sheet.cassetteCondition);
       case 'chainring':
@@ -16760,7 +16727,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
               _buildStructuredDiagnosisMetaChip(
                 theme,
                 icon: Icons.waves_outlined,
-                label: 'Layout: $suspensionLayout',
+                label: kBikeSuspensionLayoutOptions[suspensionLayout] ??
+                    suspensionLayout,
               ),
             ],
           ),
@@ -16962,18 +16930,17 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     _BikeTabData currentTab,
     DrivetrainDiagnosisSheet drivetrainSheet,
   ) {
-    Widget below50() => FilterChip(
-          label: const Text(kChainWearBelow50Label),
-          selected: drivetrainSheet.chainWearBelow50,
+    Widget range(String band) => FilterChip(
+          label: Text(kChainWearBands[band]!),
+          selected: drivetrainSheet.chainWearBand == band,
           onSelected: (selected) => _updateCurrentDiagnosisSheet(
             (current) => current.copyWith(
-              drivetrain:
-                  current.drivetrain.copyWith(chainWearBelow50: selected),
+              drivetrain: selected
+                  ? current.drivetrain.copyWith(chainWearBand: band)
+                  : current.drivetrain.copyWith(clearChainWear: true),
             ),
           ),
         );
-    // Un intervalo no tiene una posición en el deslizador.
-    if (_quickReview && drivetrainSheet.chainWearBelow50) return below50();
     final gaugeValue = _chainWearGaugeValue(drivetrainSheet.chainWearPercent);
 
     return Column(
@@ -17012,7 +16979,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                   _updateCurrentDiagnosisSheet(
                     (current) => current.copyWith(
                       drivetrain: current.drivetrain.copyWith(
-                        clearChainWearPercent: true,
+                        clearChainWear: true,
                       ),
                     ),
                   );
@@ -17022,42 +16989,41 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             ],
           ],
         ),
-        if (_quickReview) below50(),
-        const SizedBox(height: 8),
-        Text(
-          'Usa la medición tipo checker 0.0 a 1.0. El sistema la conserva internamente como porcentaje para compatibilidad con el modelo actual.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-        Slider(
-          key: ValueKey(
-            'diag_chain_slider_${currentTab.tabId}_${drivetrainSheet.chainWearPercent?.toString() ?? 'empty'}',
-          ),
-          value: gaugeValue,
-          min: 0.0,
-          max: 1.0,
-          divisions: 20,
-          label: gaugeValue.toStringAsFixed(2),
-          onChanged: (value) {
-            _updateCurrentDiagnosisSheet(
-              (current) => current.copyWith(
-                drivetrain: current.drivetrain.copyWith(
-                  chainWearPercent: _chainWearPercentFromGauge(value),
+        // Un rango no tiene un punto en el deslizador: se quita para medir.
+        if (drivetrainSheet.chainWearBand case final band?)
+          range(band)
+        else if (_quickReview)
+          range(kChainWearBelow50),
+        if (drivetrainSheet.chainWearBand == null) ...[
+          Slider(
+            key: ValueKey(
+              'diag_chain_slider_${currentTab.tabId}_${drivetrainSheet.chainWearPercent?.toString() ?? 'empty'}',
+            ),
+            value: gaugeValue,
+            min: 0.0,
+            max: 1.0,
+            divisions: 20,
+            label: gaugeValue.toStringAsFixed(2),
+            onChanged: (value) {
+              _updateCurrentDiagnosisSheet(
+                (current) => current.copyWith(
+                  drivetrain: current.drivetrain.copyWith(
+                    chainWearPercent: _chainWearPercentFromGauge(value),
+                  ),
                 ),
-              ),
-            );
-          },
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('0.0', style: Theme.of(context).textTheme.bodySmall),
-            Text('0.5', style: Theme.of(context).textTheme.bodySmall),
-            Text('0.75', style: Theme.of(context).textTheme.bodySmall),
-            Text('1.0', style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
+              );
+            },
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('0.0', style: Theme.of(context).textTheme.bodySmall),
+              Text('0.5', style: Theme.of(context).textTheme.bodySmall),
+              Text('0.75', style: Theme.of(context).textTheme.bodySmall),
+              Text('1.0', style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -17255,7 +17221,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         final suspensionLayout =
             technicalValues['suspensionLayout']?.toString();
         if (suspensionLayout != null && suspensionLayout.isNotEmpty) {
-          contextLines.add('Suspensión confirmada: $suspensionLayout');
+          contextLines.add(
+            'Suspensión: '
+            '${kBikeSuspensionLayoutOptions[suspensionLayout] ?? suspensionLayout}',
+          );
         }
         break;
       case 'front_wheel':

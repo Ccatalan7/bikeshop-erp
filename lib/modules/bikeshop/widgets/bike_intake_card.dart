@@ -8,6 +8,7 @@ import '../services/bike_photo_analysis.dart';
 import '../services/bike_wheels.dart';
 import '../services/phone_handoff.dart';
 import 'bike_color_field.dart';
+import 'bike_part_rows.dart';
 import 'phone_menu.dart';
 import 'phone_sent_dialog.dart';
 
@@ -24,12 +25,20 @@ class BikeIntakeCard extends StatelessWidget {
     this.onRetry,
     this.phone,
     this.onPhone,
+    this.onConfirm,
+    this.onWrite,
     this.enabled = true,
     this.showFacts = true,
     this.roomy = false,
   });
 
   final BikeIntakeSession session;
+
+  /// Lo leído está bien así. Sin esto, la duda se ve pero no se resuelve aquí.
+  final ValueChanged<PhotoField>? onConfirm;
+
+  /// Una pieza sin caja propia en el formulario, corregida a mano.
+  final void Function(PhotoField field, String value)? onWrite;
 
   /// Lo que hay en el formulario, por [PhotoField.code]: manda sobre la foto.
   final Map<String, String> form;
@@ -335,7 +344,44 @@ class BikeIntakeCard extends StatelessWidget {
   /// Se leyó con duda, o lo dice la ficha del modelo y nadie lo ha mirado.
   bool _doubt(PhotoField field) {
     final fact = session.facts[field];
-    return fact != null && !fact.high && fact.value == _value(field);
+    return fact != null &&
+        !fact.high &&
+        !session.confirmed.contains(field) &&
+        fact.value == _value(field);
+  }
+
+  VoidCallback? _confirm(Iterable<PhotoField> fields) {
+    final confirm = enabled ? onConfirm : null;
+    final doubts = fields.where(_doubt).toList();
+    return confirm == null || doubts.isEmpty
+        ? null
+        : () => doubts.forEach(confirm);
+  }
+
+  VoidCallback? _edit(BuildContext context, List<PhotoField> row) {
+    final write = enabled ? onWrite : null;
+    final parts = [
+      for (final field in row)
+        if (!field.hasBox) field
+    ];
+    // «Disco hidráulico» se cambia en su caja; el lápiz es de lo que no la tiene.
+    if (write == null ||
+        parts.isEmpty ||
+        row.first.hasBox && parts.every((field) => _value(field) == null)) {
+      return null;
+    }
+    return () async {
+      final now = {
+        for (final field in parts)
+          if (_value(field) case final value?) field.code: value
+      };
+      final said = await editBikeParts(context, parts, now);
+      said?.forEach((field, value) {
+        if (value != (now[field.code] ?? '') || _doubt(field)) {
+          write(field, value);
+        }
+      });
+    };
   }
 
   Widget _data(BuildContext context, {required int columns}) {
@@ -361,7 +407,11 @@ class BikeIntakeCard extends StatelessWidget {
                           ? theme.colorScheme.onSurfaceVariant
                           : null)),
         ),
-        if (_doubt(PhotoField.model)) const _Doubt(),
+        if (_confirm(const [PhotoField.brand, PhotoField.model])
+            case final confirm?)
+          ConfirmFact(label: 'marca y modelo', onPressed: confirm)
+        else if (_doubt(PhotoField.model))
+          const _Doubt(),
       ]),
       if (session.working || session.drawing || problem != null) ...[
         const SizedBox(height: 8),
@@ -445,42 +495,22 @@ class BikeIntakeCard extends StatelessWidget {
   Widget _row(
       BuildContext context, String label, String text, List<PhotoField> row,
       {required bool last}) {
-    final theme = Theme.of(context);
-    final style =
-        theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 42),
-      decoration: last
-          ? null
-          : BoxDecoration(
-              border: Border(
-                  bottom: BorderSide(
-                      color: theme.colorScheme.outlineVariant
-                          .withValues(alpha: .7)))),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(children: [
-        SizedBox(
-          width: 104,
-          child: Text(label,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        ),
-        Expanded(
-          child: text.isEmpty
-              ? _Bone(width: 90 + (label.length * 17) % 90)
-              : Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                      if (row.first == PhotoField.color)
-                        BikeColorLabel(text, style: style)
-                      else
-                        Text(text, style: style),
-                      if (row.any(_doubt)) const _Doubt(),
-                    ]),
-        ),
-      ]),
+    final style = Theme.of(context)
+        .textTheme
+        .bodyLarge
+        ?.copyWith(fontWeight: FontWeight.w600);
+    final confirm = _confirm(row);
+    return BikeFactRow(
+      label: label,
+      last: last,
+      value: text.isEmpty
+          ? _Bone(width: 90 + (label.length * 17) % 90)
+          : row.first == PhotoField.color
+              ? BikeColorLabel(text, style: style)
+              : Text(text, style: style),
+      onEdit: text.isEmpty ? null : _edit(context, row),
+      onConfirm: confirm,
+      trailing: row.any(_doubt) ? const _Doubt() : null,
     );
   }
 }

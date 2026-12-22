@@ -42,6 +42,23 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
   }
 
   @override
+  Future<PhoneHandoff> say(String id, Map<String, String> said) async {
+    _check();
+    final now = rows[id]!;
+    return _put(PhoneHandoff(
+        id: id,
+        bikeId: now.bikeId,
+        state: now.state,
+        customerName: now.customerName,
+        setId: now.setId,
+        rang: now.rang,
+        said: {...now.said, ...said},
+        canReview: now.canReview,
+        jobBikeId: now.jobBikeId,
+        isReview: now.isReview));
+  }
+
+  @override
   Future<List<PhoneTarget>> targets() async =>
       blind ? throw StateError('sin red') : phones;
 
@@ -82,6 +99,7 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
         state: now.state,
         customerName: now.customerName,
         rang: phones,
+        said: now.said,
         canReview: now.canReview,
         jobBikeId: now.jobBikeId,
         isReview: now.isReview));
@@ -110,6 +128,7 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
         state: state,
         customerName: now.customerName,
         rang: now.rang,
+        said: now.said,
         setId: setId ?? now.setId,
         jobBikeId: jobBikeId ?? now.jobBikeId,
         canReview: now.canReview,

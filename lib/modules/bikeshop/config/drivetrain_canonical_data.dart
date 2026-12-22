@@ -4,6 +4,31 @@ import '../utils/drivetrain_compatibility_projection.dart';
 // «Pasan bien» no afirma el estado individual de cada componente.
 const kChainWearBelow50 = 'below_50';
 const kChainWearBelow50Label = 'Menos de 0,50';
+
+/// El desgaste de la cadena dicho por rangos (`chain_wear_band`). «Configurar»
+/// pregunta por un rango y la hoja guardaba 60 % u 85 %, como si alguien lo hubiera
+/// medido: 22 de los 48 desgastes guardados al 2026-12-22.
+const kChainWearBands = {
+  kChainWearBelow50: kChainWearBelow50Label,
+  '50_to_75': 'Entre 0,50 y 0,75',
+  'over_75': 'Más de 0,75',
+};
+
+/// El rango de cada respuesta de [kDrivetrainChainWearOptions].
+const kChainWearBandByAnswer = {
+  'ok': kChainWearBelow50,
+  'worn': '50_to_75',
+  'replace': 'over_75',
+};
+
+/// El rango que deja en la hoja una respuesta de «Configurar», o nulo si no la
+/// cambia. Una medición que dice lo mismo ([now]) vale más que el rango, y con la
+/// revisión rápida ([reviewed]) un «OK» del servicio no acredita el de la revisión.
+String? chainWearBandFromAnswer(String? answer,
+        {required String? now, required bool reviewed}) =>
+    answer == now || answer == 'ok' && reviewed
+        ? null
+        : kChainWearBandByAnswer[answer];
 const kShiftingOk = 'ok';
 const kShiftingOkLabel = 'Pasan bien';
 

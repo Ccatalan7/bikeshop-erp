@@ -191,7 +191,7 @@ void main() {
       expect(form(), containsPair('wheel', '700c'));
       expect(form(), containsPair('fork', 'RST Gila'));
       expect(find.text('Trek Marlin 7'), findsWidgets);
-      expect(find.text('Por confirmar'), findsNWidgets(3),
+      expect(find.text('Confirmar'), findsNWidgets(3),
           reason: 'el modelo, el aro y la horquilla salieron de la ficha');
       // Con la foto, en el teléfono se guarda al tiro.
       if (phone) expect(find.text('Guardar'), findsOneWidget);

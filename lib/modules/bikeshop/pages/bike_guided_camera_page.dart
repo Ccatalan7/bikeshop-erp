@@ -447,20 +447,25 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
         ),
         Expanded(
           child: done
-              ? Center(
-                  child: FilledButton(
-                    key: const ValueKey('bike-camera-done'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(96, 50),
-                      backgroundColor: look.active,
-                      foregroundColor: look.onActive,
-                      textStyle: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+              // Con el teléfono acostado le quedan unos 90 puntos.
+              ? LayoutBuilder(
+                  builder: (context, room) => Center(
+                    child: FilledButton(
+                      key: const ValueKey('bike-camera-done'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: Size(math.min(96, room.maxWidth - 16), 50),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        backgroundColor: look.active,
+                        foregroundColor: look.onActive,
+                        textStyle: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(
+                                fontSize: 17, fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: _shooting ? null : _finish,
+                      child: const Text('Listo', softWrap: false),
                     ),
-                    onPressed: _shooting ? null : _finish,
-                    child: const Text('Listo'),
                   ),
                 )
               : const SizedBox(),

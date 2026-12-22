@@ -89,7 +89,9 @@ void main() {
     final surfaces = File(
       'docs/architecture/canonical-ui-surfaces.md',
     ).readAsStringSync();
-    final workshop = File('BIKE_WORKSHOP_MASTER_SCHEMA.md').readAsStringSync();
+    final workshop = File(
+      'docs/architecture/trabajos-del-taller.md',
+    ).readAsStringSync();
 
     expect(surfaces, contains('bundled Jobs Table PDF'));
     expect(surfaces, contains('site-and-online-sales manual'));

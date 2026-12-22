@@ -12391,12 +12391,13 @@ class _PegasTablePageState extends State<PegasTablePage>
     });
 
     try {
-      final savedJob = await _bikeshopService.updateJob(
-        updatedJob,
-        syncBikeMemory: updatedJobBike == null,
-      );
+      final savedJob = await _bikeshopService.updateJob(updatedJob);
       if (updatedJobBike != null) {
         await _bikeshopService.updateJobBike(updatedJobBike);
+      }
+      if ({JobStatus.finalizado, JobStatus.entregado}
+          .contains(savedJob.status)) {
+        await _bikeshopService.syncInstalledBikeFacts(jobId);
       }
       if (mounted) {
         setState(() {

@@ -158,8 +158,10 @@ class _BikeTypeReviewActionState extends State<BikeTypeReviewAction> {
                           'Cambiar a ${suggested.displayName}',
                           Icons.check_circle_outline,
                           suggested)
-                    else
+                    else ...[
+                      const SizedBox(width: 12),
                       choices,
+                    ],
                     if (current != null)
                       quick('bike-type-keep', 'Dejar ${current.displayName}',
                           Icons.close, current),

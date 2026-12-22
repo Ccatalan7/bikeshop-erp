@@ -373,7 +373,7 @@ void main() {
         }
 
         expect(
-          find.text('Línea base técnica'),
+          find.text('Ficha técnica'),
           findsOneWidget,
           reason:
               'The technical section did not activate at ${viewport.width}px.',

@@ -31,6 +31,21 @@ enum PhotoField {
   final String? _code;
   String get code => _code ?? name;
 
+  /// Tiene su caja en el formulario. Las demás son piezas: se confirman y se
+  /// corrigen donde se ve lo leído.
+  bool get hasBox => const {
+        brand,
+        model,
+        years,
+        type,
+        color,
+        wheel,
+        brakes,
+        speeds
+      }.contains(this);
+
+  bool get inMillimeters => this == forkTravel || this == seatpost;
+
   static PhotoField? byCode(Object? code) =>
       values.where((field) => field.code == code).firstOrNull;
 }
@@ -63,7 +78,9 @@ String photoValueLabel(PhotoField field, String value) => switch (field) {
         },
       PhotoField.years => value.replaceAll('-', '–'),
       PhotoField.speeds when !value.contains('x') => '$value velocidades',
-      PhotoField.forkTravel || PhotoField.seatpost => '$value mm',
+      PhotoField.forkTravel ||
+      PhotoField.seatpost =>
+        '${value.replaceAll('.', ',')}\u00a0mm',
       _ => value
     };
 
@@ -152,8 +169,15 @@ Map<String, String> photoObservations(BikeProfile? profile) {
 }
 
 /// Los que dice la ficha del modelo y no la foto.
-Set<String> sheetObservations(BikeProfile? profile) {
-  final codes = profile?.technicalProfile['sheetObservations'];
+Set<String> sheetObservations(BikeProfile? profile) =>
+    _codes(profile, 'sheetObservations');
+
+/// Los que una persona miró y confirmó, o escribió.
+Set<String> confirmedObservations(BikeProfile? profile) =>
+    _codes(profile, 'confirmedObservations');
+
+Set<String> _codes(BikeProfile? profile, String key) {
+  final codes = profile?.technicalProfile[key];
   return {
     if (codes is List)
       for (final code in codes)
@@ -161,21 +185,44 @@ Set<String> sheetObservations(BikeProfile? profile) {
   };
 }
 
+/// Cuándo se supo cada una: lo que el taller puso después la reemplaza.
+Map<String, DateTime> observedAt(BikeProfile? profile) {
+  final times = profile?.technicalProfile['observedAt'];
+  return {
+    if (times is Map)
+      for (final MapEntry(key: code, value: at) in times.entries)
+        if (DateTime.tryParse('$at') case final at?) '$code': at,
+  };
+}
+
 /// Lo visto que no tiene campo propio, como se guarda en la ficha: lo de antes
-/// con lo de [seen], y cuáles salieron de la ficha del modelo.
+/// con lo de [seen], cuáles salieron de la ficha del modelo y cuáles confirmó una
+/// persona.
 Map<String, dynamic> storedObservations(BikeProfile? profile,
     {required Map<String, String> seen,
     required Set<String> fromSheet,
-    Set<String> without = const {}}) {
+    Set<String> confirmed = const {},
+    Set<String> without = const {},
+    DateTime? now}) {
   final values = {...photoObservations(profile), ...seen}..removeWhere(
       (code, _) => without.contains(code) && !seen.containsKey(code));
-  final sheet = {
-    ...sheetObservations(profile).difference(seen.keys.toSet()),
-    ...fromSheet,
-  }.intersection(values.keys.toSet());
+  List<String> kept(Set<String> before, Set<String> also) => {
+        ...before.difference(seen.keys.toSet()),
+        ...also,
+      }.intersection(values.keys.toSet()).toList()
+        ..sort();
+  final at = (now ?? DateTime.now()).toUtc().toIso8601String();
   return {
     'photoObservations': values,
-    'sheetObservations': sheet.toList()..sort(),
+    'sheetObservations':
+        kept(sheetObservations(profile), fromSheet.difference(confirmed)),
+    'confirmedObservations': kept(confirmedObservations(profile), confirmed),
+    'observedAt': {
+      for (final MapEntry(key: code, value: before)
+          in observedAt(profile).entries)
+        if (values.containsKey(code)) code: before.toUtc().toIso8601String(),
+      for (final code in seen.keys) code: at,
+    },
   };
 }
 

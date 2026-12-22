@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:uuid/uuid.dart';
@@ -23,13 +23,13 @@ import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_short_select.dart' show VbShortSelect;
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_sub_tabs.dart';
-import '../../../shared/utils/shop_time.dart';
 import '../config/bike_colors.dart';
 import '../config/bottom_bracket_canonical_data.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/cockpit_canonical_data.dart';
 import '../config/wheel_canonical_data.dart';
 import '../models/bike_fact_origin.dart';
+import '../models/bike_memory.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
@@ -42,7 +42,9 @@ import 'bike_color_field.dart';
 import 'bike_factory_sheet.dart';
 import 'bike_intake_card.dart';
 import 'bike_model_versions.dart';
+import 'bike_part_rows.dart';
 import 'bike_photo_capture.dart';
+import '../services/bike_parts_today.dart';
 import '../services/bike_pending_work.dart';
 import '../services/bike_spec_draft.dart';
 import '../services/bike_type_review.dart';
@@ -52,7 +54,6 @@ import '../services/job_line_systems.dart';
 import '../services/phone_handoff.dart';
 import '../services/workshop_command_notices.dart';
 import '../services/workshop_command_outbox.dart';
-import 'bike_measurement_timeline.dart';
 import 'bike_module_style.dart';
 import 'bike_maintenance_reminder_row.dart';
 import 'bike_pending_work_block.dart';
@@ -148,16 +149,18 @@ abstract interface class BikeRecordPanelEditor {
 
 enum _RecordTab { history, technical, notes }
 
-/// Lo que lee el historial: la memoria técnica de la bici y sus visitas.
+/// Lo que lee el historial: lo que la bici recuerda, sus visitas y los cambios
+/// de su ficha.
 class _RecordHistory {
-  const _RecordHistory({required this.memory, required this.visits});
+  const _RecordHistory({
+    this.memory = const BikeMemory(),
+    this.visits = const [],
+    this.events = const [],
+  });
 
-  const _RecordHistory.empty()
-      : memory = const _BikeRecordHistoryData.empty(),
-        visits = const [];
-
-  final _BikeRecordHistoryData memory;
+  final BikeMemory memory;
   final List<BikeVisit> visits;
+  final List<BikeEvent> events;
 
   int get visitCount =>
       visits.where((visit) => !isCancelledJob(visit.job)).length;
@@ -175,16 +178,22 @@ class _RecordHistory {
           .map((visit) => visit.date)
           .reduce((a, b) => a.isAfter(b) ? a : b);
 
-  bool get isEmpty => visits.isEmpty && memory.isEmpty;
+  bool get isEmpty => visits.isEmpty && memory.isEmpty && events.isEmpty;
 }
 
-/// Un sistema en «Por sistema»: cuándo se tocó y qué dejó montado el taller.
+/// Un sistema en «Por sistema»: cuándo se tocó, qué tiene malo y qué dejó
+/// montado el taller.
 class _SystemSummary {
   _SystemSummary(this.system);
 
   final JobLineSystem system;
   DateTime? lastDate;
-  final List<BikeComponentLifecycle> installed = [];
+  final List<BikeMemoryState> open = [];
+  final List<BikeMemoryPart> parts = [];
+
+  void touched(DateTime at) {
+    if (lastDate == null || at.isAfter(lastDate!)) lastDate = at;
+  }
 }
 
 /// Un grupo de la ficha técnica sobre el dibujo.
@@ -280,34 +289,23 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   }
 
   Future<_RecordHistory> _loadHistory(String? bikeId) async {
-    if (bikeId == null || bikeId.isEmpty) {
-      return const _RecordHistory.empty();
-    }
+    if (bikeId == null || bikeId.isEmpty) return const _RecordHistory();
     try {
       final bikeshop = context.read<BikeshopService>();
-      final results = await Future.wait<Object?>([
+      final (events, memory, visits) = await (
         bikeshop.getBikeEvents(bikeId),
-        bikeshop.getBikeObservations(bikeId),
-        bikeshop.getBikeSystemStates(bikeId),
-        bikeshop.getBikeInterventions(bikeId),
-        bikeshop.getBikeComponentLifecycles(bikeId),
+        bikeshop.getBikeMemory(bikeId),
         loadBikeVisits(
           context,
           bikeId,
           bike: widget.snapshot.bike,
           ownerName: widget.ownerName,
         ),
-      ]);
+      ).wait;
       return _RecordHistory(
-        memory: _BikeRecordHistoryData.fromRaw(
-          events: (results[0] as List<BikeEvent>?) ?? const [],
-          observations: (results[1] as List<BikeObservation>?) ?? const [],
-          systemStates: (results[2] as List<BikeSystemState>?) ?? const [],
-          interventions: (results[3] as List<BikeIntervention>?) ?? const [],
-          componentLifecycles:
-              (results[4] as List<BikeComponentLifecycle>?) ?? const [],
-        ),
-        visits: (results[5] as List<BikeVisit>?) ?? const [],
+        memory: memory,
+        visits: visits,
+        events: [...events]..sort((a, b) => b.eventDate.compareTo(a.eventDate)),
       );
     } catch (error) {
       debugPrint('Bike record history load failed: $error');
@@ -832,10 +830,12 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   bool get _bikeDirty => _bikeChanges > 0;
 
-  /// Lo escrito, y la foto con lo que se leyó en ella: sola también se guarda.
+  /// Lo escrito, las piezas confirmadas o corregidas, y la foto con lo que se leyó
+  /// en ella: sola también se guarda.
   int get _bikeChanges => _bikeDraft == null
       ? 0
       : _bikeDraft!.changeCount +
+          _intake.confirmed.length +
           (_intake.photo == null ? 0 : 1) +
           (_linkMoved ? 1 : 0);
   bool get _editing => _specDraft != null || _bikeDraft != null;
@@ -914,7 +914,19 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           form: () => _currentFacts(draft),
           fill: (fact) => _applyPhotoFact(draft, fact)));
     }
+    _intake.hear(now.said, (field, value) {
+      if (value.isNotEmpty) {
+        _applyPhotoFact(draft, BikePhotoFact(field, value, true, ''));
+      }
+      _sayPart(field, value);
+    });
   }
+
+  /// Una persona confirma, corrige o quita un dato leído de la bici.
+  void _sayPart(PhotoField field, String value) => setState(() {
+        _intake.say(field, value);
+        value.isEmpty ? _dropped.add(field) : _dropped.remove(field);
+      });
 
   void _endPhone({required bool saved}) {
     _phone
@@ -1427,6 +1439,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
           ...storedObservations(original,
               seen: seen,
               fromSheet: _intake.fromSheet,
+              confirmed: {for (final field in _intake.confirmed) field.code},
               without: {for (final field in _dropped) field.code}),
       },
       summarySnapshot: original.summarySnapshot,
@@ -1676,9 +1689,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       }
       _photoSession.invalidate();
       final taken = _currentFacts(next);
+      // Lo que confirmó o escribió una persona aquí se queda.
       _intake.observations.removeWhere((key, value) =>
-          photoObservations(_photoBase).containsKey(key) ||
-          taken[key] != value);
+          !_intake.confirmed.contains(PhotoField.byCode(key)) &&
+          (photoObservations(_photoBase).containsKey(key) ||
+              taken[key] != value));
       setState(() {
         _bikeDraft = next;
         _editBusy = false;
@@ -2005,7 +2020,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             ),
             const SizedBox(height: 20),
             if (_bikeDraft != null)
-              _buildIdentityEditor(context, _bikeDraft!)
+              _buildIdentityEditor(context, _bikeDraft!, history)
             else ...[
               _buildTitle(context, narrow: false),
               const SizedBox(height: 2),
@@ -2388,7 +2403,6 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final bike = widget.snapshot.bike;
     String? clean(String? value) =>
         value == null || value.trim().isEmpty ? null : value.trim();
-    final ofTheModel = sheetObservations(widget.snapshot.profile);
     return [
       (label: 'Color', value: bikeColorLabel(bike.color)),
       (label: 'Aro', value: clean(bike.wheelSize)),
@@ -2397,12 +2411,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       if (_modelLink.model case final model?)
         (label: _versionFact, value: versionLabel(model, bike.model)),
       (label: 'N° de serie', value: clean(bike.serialNumber)),
-      for (final entry in photoObservations(widget.snapshot.profile).entries)
-        (
-          label: '${PhotoField.byCode(entry.key)!.label} · '
-              '${ofTheModel.contains(entry.key) ? 'De fábrica' : 'Foto'}',
-          value: photoValueLabel(PhotoField.byCode(entry.key)!, entry.value)
-        ),
+      ...bikePartsToday(
+          widget.snapshot.profile, history?.memory ?? const BikeMemory()),
       (
         label: 'Visitas',
         value: history == null ? null : '${history.visitCount}',
@@ -2499,7 +2509,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                 height: width * .24 + 18,
               ),
               const SizedBox(width: 28),
-              Expanded(child: _buildIdentityEditor(context, draft)),
+              Expanded(child: _buildIdentityEditor(context, draft, history)),
             ],
           ),
         ),
@@ -2598,7 +2608,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             ),
           ),
           const SizedBox(height: 18),
-          _buildIdentityEditor(context, draft),
+          _buildIdentityEditor(context, draft, history),
         ],
       );
     }
@@ -2859,8 +2869,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
-        if (history.memory.events.isNotEmpty)
-          _buildEventsSection(context, history.memory.events),
+        if (history.events.isNotEmpty)
+          _buildEventsSection(context, history.events),
       ],
     );
 
@@ -2921,32 +2931,35 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   List<_SystemSummary> _systemSummaries(_RecordHistory history) {
     final bySystem = <JobLineSystem, _SystemSummary>{};
+    _SystemSummary of(JobLineSystem system) =>
+        bySystem.putIfAbsent(system, () => _SystemSummary(system));
     for (final visit in history.visits) {
       if (isCancelledJob(visit.job)) continue;
       for (final group in visit.groups) {
-        final summary = bySystem.putIfAbsent(
-            group.system, () => _SystemSummary(group.system));
-        if (summary.lastDate == null || visit.date.isAfter(summary.lastDate!)) {
-          summary.lastDate = visit.date;
-        }
+        of(group.system).touched(visit.date);
       }
     }
-    for (final lifecycle in history.memory.componentLifecycles) {
-      if (lifecycle.status != BikeComponentLifecycleStatus.installed) continue;
-      final system = jobLineSystemFromKey(lifecycle.systemKey);
-      if (system == null) continue;
-      final summary =
-          bySystem.putIfAbsent(system, () => _SystemSummary(system));
-      summary.installed.add(lifecycle);
-      if (summary.lastDate == null ||
-          lifecycle.installedAt.isAfter(summary.lastDate!)) {
-        summary.lastDate = lifecycle.installedAt;
-      }
+    // También los que sólo tienen diagnóstico: un freno crítico sin
+    // presupuesto se busca igual.
+    history.memory.lastSeen.forEach((system, at) => of(system).touched(at));
+    for (final part in history.memory.parts) {
+      of(part.system)
+        ..parts.add(part)
+        ..touched(part.since);
     }
-    final summaries = bySystem.values.toList()
-      ..sort((a, b) =>
-          (b.lastDate ?? DateTime(0)).compareTo(a.lastDate ?? DateTime(0)));
-    return summaries;
+    for (final state in history.memory.states) {
+      if (state.level != BikeStateLevel.good) of(state.system).open.add(state);
+    }
+    // Lo malo primero, aunque la última visita haya sido por otra cosa.
+    int worst(_SystemSummary summary) => summary.open
+        .fold(0, (level, state) => math.max(level, state.level.index));
+    return bySystem.values.toList()
+      ..sort((a, b) {
+        final level = worst(b).compareTo(worst(a));
+        return level != 0
+            ? level
+            : (b.lastDate ?? DateTime(0)).compareTo(a.lastDate ?? DateTime(0));
+      });
   }
 
   Widget _buildSystemRail(
@@ -3069,7 +3082,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                           ),
                       ],
                     ),
-                    for (final part in summary.installed.take(4))
+                    for (final state in summary.open)
+                      _stateNote(context, state, top: 5),
+                    for (final part in summary.parts.take(4))
                       Padding(
                         padding: const EdgeInsets.only(top: 5),
                         child: Row(
@@ -3078,7 +3093,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                             Container(
                               width: 5,
                               height: 5,
-                              margin: const EdgeInsets.only(top: 6, right: 8),
+                              margin: const EdgeInsets.fromLTRB(5, 6, 11, 0),
                               decoration: BoxDecoration(
                                 color: theme.colorScheme.primary,
                                 shape: BoxShape.circle,
@@ -3086,7 +3101,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                             ),
                             Expanded(
                               child: Text(
-                                part.componentLabel,
+                                part.label,
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: theme.colorScheme.onSurfaceVariant,
@@ -3170,40 +3185,73 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     );
   }
 
-  /// Lo que la memoria de la bici sabe del sistema elegido.
+  /// Lo que sigue malo en un sistema, con su gravedad.
+  Widget _stateNote(BuildContext context, BikeMemoryState state,
+      {double top = 0}) {
+    final roles = VinabikeThemeRoles.of(context);
+    final critical = state.level == BikeStateLevel.critical;
+    return Semantics(
+      label: '${state.level.label}: ${state.note}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: EdgeInsets.only(top: top),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1, right: 6),
+              child: Icon(
+                critical
+                    ? Icons.error_outline_rounded
+                    : Icons.warning_amber_rounded,
+                size: 15,
+                color: critical ? roles.danger.accent : roles.warning.accent,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                state.note ?? state.level.label,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Lo que la bici recuerda del sistema elegido.
   Widget _buildSystemMemory(
     BuildContext context,
     _RecordHistory history,
     JobLineSystem system,
   ) {
     final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
-    final views = history.memory.diagnosisSystems
-        .where((view) => jobLineSystemFromKey(view.systemKey) == system)
-        .toList();
-    final installed = [
-      for (final lifecycle in history.memory.componentLifecycles)
-        if (lifecycle.status == BikeComponentLifecycleStatus.installed &&
-            jobLineSystemFromKey(lifecycle.systemKey) == system)
-          lifecycle,
-    ];
-    final notes = <String>[
-      for (final view in views)
-        if (view.state?.statusNote?.trim() case final note?
-            when note.isNotEmpty)
-          note,
-    ];
-    final series = [for (final view in views) ...view.measurementSeries];
-    final observations = [
-      for (final view in views) ...view.contextEntries,
-    ]..sort((a, b) => b.observedAt.compareTo(a.observedAt));
-    if (installed.isEmpty &&
-        notes.isEmpty &&
-        series.isEmpty &&
-        observations.isEmpty) {
+    final faint =
+        TextStyle(color: VinabikeThemeRoles.of(context).faintForeground);
+    final memory = history.memory;
+    final parts = memory.parts.where((part) => part.system == system).toList();
+    // «Transmisión» junta también el motor: lo que está bien se dice una vez.
+    final states = memory.states
+        .where((state) => state.system == system)
+        .toList()
+      ..sort((a, b) => b.at.compareTo(a.at));
+    final open =
+        states.where((state) => state.level != BikeStateLevel.good).toList();
+    final measures =
+        memory.measures.where((measure) => measure.system == system).toList();
+    final looks =
+        memory.looks.where((look) => look.systems.contains(system)).toList();
+    if (parts.isEmpty && states.isEmpty && measures.isEmpty && looks.isEmpty) {
       return const SizedBox.shrink();
     }
 
+    String when(DateTime at, String? jobNumber) =>
+        '${bikeFullDate(at)}${jobNumber == null ? '' : ' · $jobNumber'}';
     Widget section(String title, List<Widget> children) => Padding(
           padding: const EdgeInsets.only(top: 14),
           child: Column(
@@ -3214,6 +3262,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               ...children,
             ],
           ),
+        );
+    Widget line(List<InlineSpan> spans, {double bottom = 6}) => Padding(
+          padding: EdgeInsets.only(bottom: bottom),
+          child: Text.rich(TextSpan(children: spans),
+              style: const TextStyle(fontSize: 14, height: 1.4)),
         );
 
     return Container(
@@ -3227,75 +3280,92 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (installed.isNotEmpty)
-            section('Montado por el taller', [
-              for (final part in installed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                        text: part.componentLabel,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      TextSpan(
-                        text: '  desde ${bikeFullDate(part.installedAt)}'
-                            '${part.payload['job_number'] != null ? ' · ${part.payload['job_number']}' : ''}',
-                        style: TextStyle(color: roles.faintForeground),
-                      ),
-                    ]),
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                ),
-            ]),
-          if (notes.isNotEmpty)
+          if (states.isNotEmpty)
             section('Estado', [
-              for (final note in notes)
-                Text(note, style: const TextStyle(fontSize: 14, height: 1.4)),
-            ]),
-          if (series.isNotEmpty)
-            section('Mediciones', [
-              for (final item in series)
+              for (final state in open.isEmpty ? states.take(1) : open)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        '${item.title} · ${item.latestValueLabel}',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          VbStatusBadge(
+                            label: state.level.label,
+                            tone: switch (state.level) {
+                              BikeStateLevel.critical => VbStatusTone.danger,
+                              BikeStateLevel.attention => VbStatusTone.warning,
+                              BikeStateLevel.good => VbStatusTone.success,
+                            },
+                          ),
+                          Text(when(state.at, state.jobNumber),
+                              style: faint.copyWith(fontSize: 14)),
+                        ],
                       ),
-                      BikeMeasurementTimeline(
-                        title: item.title,
-                        unit: item.unit,
-                        points: item.points,
-                        accentColor: theme.colorScheme.primary,
-                      ),
+                      if (state.note case final note?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(note,
+                              style:
+                                  const TextStyle(fontSize: 14, height: 1.4)),
+                        ),
                     ],
                   ),
                 ),
             ]),
-          if (observations.isNotEmpty)
-            section('Diagnósticos', [
-              for (final observation in observations.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                        text: '${bikeFullDate(observation.observedAt)}  ',
-                        style: TextStyle(color: roles.faintForeground),
-                      ),
-                      TextSpan(
-                        text: observation.summary?.trim().isNotEmpty == true
-                            ? observation.summary!.trim()
-                            : observation.title,
-                      ),
-                    ]),
-                    style: const TextStyle(fontSize: 14, height: 1.4),
+          if (parts.isNotEmpty)
+            section('Montado por el taller', [
+              for (final part in parts)
+                line([
+                  TextSpan(
+                    text: part.label,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                ),
+                  TextSpan(
+                      text: '  ${when(part.since, part.jobNumber)}',
+                      style: faint),
+                ], bottom: 4),
+            ]),
+          if (measures.isNotEmpty)
+            section('Mediciones', [
+              for (final measure in measures)
+                line([
+                  TextSpan(text: '${measure.title}  '),
+                  for (final (index, point)
+                      in measure.points.reversed.take(4).indexed) ...[
+                    if (index > 0) TextSpan(text: '  antes ', style: faint),
+                    TextSpan(
+                      text: measure.text(point.value),
+                      style: index == 0
+                          ? const TextStyle(fontWeight: FontWeight.w700)
+                          : null,
+                    ),
+                    TextSpan(text: ' ${bikeFullDate(point.at)}', style: faint),
+                  ],
+                ]),
+            ]),
+          if (looks.isNotEmpty)
+            section('Visitas anteriores', [
+              for (final look in looks.take(4))
+                line([
+                  TextSpan(
+                    text: '${when(look.at, look.jobNumber)}'
+                        '${look.kind == BikeLookKind.sheet ? '' : ' · ${look.kind.label}'}\n',
+                    style: faint,
+                  ),
+                  if (look.said case final said?)
+                    TextSpan(
+                        text: look.kind == BikeLookKind.asked
+                            ? bikeRequestAsSentence(said)
+                            : said),
+                  if (look.note case final note?)
+                    TextSpan(
+                        text: '${look.said == null ? '' : '\n'}$note',
+                        style: look.said == null ? null : faint),
+                ]),
             ]),
         ],
       ),
@@ -4925,7 +4995,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   }
 
   /// Quién es la bici, en edición: lo que la columna de identidad muestra.
-  Widget _buildIdentityEditor(BuildContext context, BikeIdentityDraft draft) {
+  Widget _buildIdentityEditor(
+      BuildContext context, BikeIdentityDraft draft, _RecordHistory? history) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final owner = widget.ownerName.trim();
@@ -5086,6 +5157,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                 ],
               ),
             ),
+            _buildPartsEditor(
+                context, draft, history?.memory ?? const BikeMemory()),
+            const SizedBox(height: 18),
             _identityField(
               context,
               draft,
@@ -5124,6 +5198,92 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         );
       },
     );
+  }
+
+  /// Las piezas que siempre se ofrecen, y las demás si se sabe algo de ellas.
+  static const _mainParts = [
+    [PhotoField.tires],
+    [PhotoField.fork, PhotoField.forkTravel],
+    [PhotoField.rearDerailleur],
+    [PhotoField.crankset, PhotoField.chainrings],
+    [PhotoField.cassette],
+  ];
+  static const _otherParts = [
+    [PhotoField.shifters],
+    [PhotoField.brakeLevers],
+    [PhotoField.groupset],
+    [PhotoField.bottomBracket],
+    [PhotoField.seatpost],
+    [PhotoField.material],
+  ];
+
+  Widget _buildPartsEditor(
+      BuildContext context, BikeIdentityDraft draft, BikeMemory memory) {
+    final theme = Theme.of(context);
+    final known = _currentFacts(draft);
+    final checked = confirmedObservations(_photoBase);
+    final seenAt = observedAt(_photoBase);
+    final now = {
+      ...known,
+      for (final [part, ...] in _mainParts)
+        if (!_intake.confirmed.contains(part) &&
+            !_intake.observations.containsKey(part.code))
+          if (partFromTheShop(part, memory,
+                  seen: known[part.code] != null, at: seenAt[part.code])
+              case final fitted?)
+            part.code: fitted,
+    };
+    bool pending(PhotoField field) =>
+        known[field.code] != null &&
+        known[field.code] == now[field.code] &&
+        !_intake.confirmed.contains(field) &&
+        !(_intake.observations.containsKey(field.code)
+            ? _intake.facts[field]?.high ?? false
+            : checked.contains(field.code));
+    String said(List<PhotoField> row) => [
+          for (final field in row)
+            if (now[field.code] case final value?) photoValueLabel(field, value)
+        ].join(' · ');
+    final rows = [
+      ..._mainParts,
+      for (final row in _otherParts)
+        if (row.any((field) => known[field.code] != null)) row
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Piezas', style: _fieldLabelStyle(context)),
+      const SizedBox(height: 2),
+      for (final (index, row) in rows.indexed)
+        BikeFactRow(
+          label: row.first.label,
+          last: index == rows.length - 1,
+          value: Text(
+            said(row).isEmpty ? 'Sin dato' : said(row),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color:
+                  said(row).isEmpty ? theme.colorScheme.onSurfaceVariant : null,
+            ),
+          ),
+          onEdit: _editBusy
+              ? null
+              : () async {
+                  final written = await editBikeParts(context, row, now);
+                  if (!mounted || _bikeDraft != draft) return;
+                  written?.forEach((field, value) {
+                    if (value != (now[field.code] ?? '')) {
+                      _sayPart(field, value);
+                    }
+                  });
+                },
+          onConfirm: _editBusy || !row.any(pending)
+              ? null
+              : () {
+                  for (final field in row.where(pending)) {
+                    _sayPart(field, known[field.code]!);
+                  }
+                },
+        ),
+    ]);
   }
 
   Widget _buildPhotosEditor(BuildContext context, BikeIdentityDraft draft) {
@@ -6001,616 +6161,4 @@ class _BikeRecordTechnicalFact {
     this.source,
     this.confirmed = false,
   });
-}
-
-class _BikeRecordHistoryData {
-  final List<BikeEvent> events;
-  final List<BikeObservation> diagnosisObservations;
-  final List<BikeSystemState> diagnosisStates;
-  final List<BikeIntervention> interventions;
-  final List<BikeComponentLifecycle> componentLifecycles;
-  final List<_BikeDiagnosisSystemView> diagnosisSystems;
-  final BikeObservation? overviewNarrativeObservation;
-
-  const _BikeRecordHistoryData({
-    required this.events,
-    required this.diagnosisObservations,
-    required this.diagnosisStates,
-    required this.interventions,
-    required this.componentLifecycles,
-    required this.diagnosisSystems,
-    required this.overviewNarrativeObservation,
-  });
-
-  const _BikeRecordHistoryData.empty()
-      : events = const [],
-        diagnosisObservations = const [],
-        diagnosisStates = const [],
-        interventions = const [],
-        componentLifecycles = const [],
-        diagnosisSystems = const [],
-        overviewNarrativeObservation = null;
-
-  factory _BikeRecordHistoryData.fromRaw({
-    required List<BikeEvent> events,
-    required List<BikeObservation> observations,
-    required List<BikeSystemState> systemStates,
-    required List<BikeIntervention> interventions,
-    required List<BikeComponentLifecycle> componentLifecycles,
-  }) {
-    final filteredObservations = observations
-        .where(
-          (observation) =>
-              observation.source == 'job_diagnosis_sync' ||
-              observation.sourceField == 'diagnosis_sheet' ||
-              observation.sourceField == 'diagnosis',
-        )
-        .toList()
-      ..sort((a, b) => b.observedAt.compareTo(a.observedAt));
-
-    final filteredStates =
-        systemStates.where((state) => state.systemKey != 'general').toList()
-          ..sort((a, b) {
-            final severityCompare = _statusRank(b.overallStatus)
-                .compareTo(_statusRank(a.overallStatus));
-            if (severityCompare != 0) return severityCompare;
-            final aTime =
-                a.lastReviewedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-            final bTime =
-                b.lastReviewedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-            return bTime.compareTo(aTime);
-          });
-
-    final sortedEvents = List<BikeEvent>.from(events)
-      ..sort((a, b) {
-        final dateCompare = b.eventDate.compareTo(a.eventDate);
-        if (dateCompare != 0) return dateCompare;
-        return b.createdAt.compareTo(a.createdAt);
-      });
-
-    final sortedInterventions = List<BikeIntervention>.from(interventions)
-      ..sort((a, b) {
-        final dateCompare = b.performedAt.compareTo(a.performedAt);
-        if (dateCompare != 0) return dateCompare;
-        return b.createdAt.compareTo(a.createdAt);
-      });
-
-    final sortedLifecycles =
-        List<BikeComponentLifecycle>.from(componentLifecycles)
-          ..sort((a, b) {
-            final aAnchor = a.removedAt ?? a.installedAt;
-            final bAnchor = b.removedAt ?? b.installedAt;
-            final dateCompare = bAnchor.compareTo(aAnchor);
-            if (dateCompare != 0) return dateCompare;
-            return b.createdAt.compareTo(a.createdAt);
-          });
-
-    BikeObservation? overviewNarrativeObservation;
-    for (final observation in filteredObservations) {
-      if (observation.observationKey == 'job_diagnosis_note') {
-        overviewNarrativeObservation = observation;
-        break;
-      }
-    }
-
-    final systemKeys = <String>{
-      for (final state in filteredStates)
-        if (state.systemKey != 'general') state.systemKey,
-      for (final observation in filteredObservations)
-        if (observation.systemKey != 'general') observation.systemKey,
-      for (final intervention in sortedInterventions)
-        if (intervention.systemKey != 'general') intervention.systemKey,
-      for (final lifecycle in sortedLifecycles)
-        if (lifecycle.systemKey != 'general') lifecycle.systemKey,
-    };
-
-    final diagnosisSystems = systemKeys.map((systemKey) {
-      final matchingState = filteredStates
-          .where((state) => state.systemKey == systemKey)
-          .toList();
-      matchingState.sort((a, b) {
-        final aTime =
-            a.lastReviewedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bTime =
-            b.lastReviewedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final dateCompare = bTime.compareTo(aTime);
-        if (dateCompare != 0) return dateCompare;
-        return _statusRank(b.overallStatus)
-            .compareTo(_statusRank(a.overallStatus));
-      });
-      final matchingObservations = filteredObservations
-          .where((observation) => observation.systemKey == systemKey)
-          .toList()
-        ..sort((a, b) => b.observedAt.compareTo(a.observedAt));
-      final matchingInterventions = sortedInterventions
-          .where((intervention) => intervention.systemKey == systemKey)
-          .toList();
-      final matchingLifecycles = sortedLifecycles
-          .where((lifecycle) => lifecycle.systemKey == systemKey)
-          .toList();
-
-      return _BikeDiagnosisSystemView(
-        systemKey: systemKey,
-        state: matchingState.isNotEmpty ? matchingState.first : null,
-        observations: matchingObservations,
-        interventions: matchingInterventions,
-        componentLifecycles: matchingLifecycles,
-      );
-    }).toList()
-      ..sort((a, b) {
-        final severityCompare = _statusRank(b.overallStatus)
-            .compareTo(_statusRank(a.overallStatus));
-        if (severityCompare != 0) return severityCompare;
-        final aDate = a.latestDate ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bDate = b.latestDate ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return bDate.compareTo(aDate);
-      });
-
-    return _BikeRecordHistoryData(
-      events: sortedEvents,
-      diagnosisObservations: filteredObservations,
-      diagnosisStates: filteredStates,
-      interventions: sortedInterventions,
-      componentLifecycles: sortedLifecycles,
-      diagnosisSystems: diagnosisSystems,
-      overviewNarrativeObservation: overviewNarrativeObservation,
-    );
-  }
-
-  bool get isEmpty =>
-      events.isEmpty &&
-      diagnosisObservations.isEmpty &&
-      diagnosisStates.isEmpty &&
-      interventions.isEmpty &&
-      componentLifecycles.isEmpty;
-
-  bool get hasStructuredWorkbench =>
-      diagnosisSystems.isNotEmpty ||
-      overviewNarrativeObservation != null ||
-      interventions.isNotEmpty ||
-      componentLifecycles.isNotEmpty;
-
-  DateTime? get latestMemoryDate {
-    final observationDate = diagnosisObservations.isNotEmpty
-        ? diagnosisObservations.first.observedAt
-        : null;
-    final stateDate = diagnosisStates.isNotEmpty
-        ? diagnosisStates
-            .map((state) => state.lastReviewedAt)
-            .whereType<DateTime>()
-            .fold<DateTime?>(null, (latest, current) {
-            if (latest == null || current.isAfter(latest)) {
-              return current;
-            }
-            return latest;
-          })
-        : null;
-    final interventionDate =
-        interventions.isNotEmpty ? interventions.first.performedAt : null;
-    final lifecycleDate = componentLifecycles.isNotEmpty
-        ? componentLifecycles
-            .map((lifecycle) => lifecycle.removedAt ?? lifecycle.installedAt)
-            .fold<DateTime?>(null, (latest, current) {
-            if (latest == null || current.isAfter(latest)) {
-              return current;
-            }
-            return latest;
-          })
-        : null;
-
-    final candidates = <DateTime?>[
-      observationDate,
-      stateDate,
-      interventionDate,
-      lifecycleDate,
-    ].whereType<DateTime>().toList();
-
-    if (candidates.isEmpty) return null;
-    candidates.sort((a, b) => b.compareTo(a));
-    return candidates.first;
-  }
-
-  String? get latestMemoryJobNumber {
-    final candidates = <MapEntry<DateTime, String>>[];
-
-    for (final observation in diagnosisObservations) {
-      final jobNumber = observation.payload['job_number']?.toString();
-      if (jobNumber != null && jobNumber.isNotEmpty) {
-        candidates.add(MapEntry(observation.observedAt, jobNumber));
-      }
-    }
-
-    for (final state in diagnosisStates) {
-      final jobNumber = state.payload['job_number']?.toString();
-      final reviewedAt = state.lastReviewedAt;
-      if (jobNumber != null && jobNumber.isNotEmpty && reviewedAt != null) {
-        candidates.add(MapEntry(reviewedAt, jobNumber));
-      }
-    }
-
-    for (final intervention in interventions) {
-      final jobNumber = intervention.payload['job_number']?.toString();
-      if (jobNumber != null && jobNumber.isNotEmpty) {
-        candidates.add(MapEntry(intervention.performedAt, jobNumber));
-      }
-    }
-
-    for (final lifecycle in componentLifecycles) {
-      final jobNumber = lifecycle.payload['job_number']?.toString();
-      if (jobNumber != null && jobNumber.isNotEmpty) {
-        candidates.add(
-          MapEntry(lifecycle.removedAt ?? lifecycle.installedAt, jobNumber),
-        );
-      }
-    }
-
-    if (candidates.isEmpty) return null;
-    candidates.sort((a, b) => b.key.compareTo(a.key));
-    return candidates.first.value;
-  }
-
-  int get interventionCount => interventions.length;
-
-  int get installedLifecycleCount => componentLifecycles
-      .where((lifecycle) =>
-          lifecycle.status == BikeComponentLifecycleStatus.installed)
-      .length;
-
-  String? get latestDiagnosisJobNumber {
-    return latestMemoryJobNumber;
-  }
-
-  DateTime? get latestDiagnosisDate {
-    return latestMemoryDate;
-  }
-
-  bool get hasDiagnosisMemory => hasStructuredWorkbench;
-
-  String? resolveActiveSystemKey(String? preferred) {
-    if (preferred != null && bikeSystemControllerSpecFor(preferred) != null) {
-      return preferred;
-    }
-
-    return null;
-  }
-
-  _BikeDiagnosisSystemView? systemFor(String? systemKey) {
-    if (systemKey == null) return null;
-    for (final system in diagnosisSystems) {
-      if (system.systemKey == systemKey) return system;
-    }
-
-    if (systemKey == 'front_wheel' || systemKey == 'rear_wheel') {
-      for (final system in diagnosisSystems) {
-        if (system.systemKey == 'wheels') {
-          return _BikeDiagnosisSystemView(
-            systemKey: systemKey,
-            state: system.state,
-            observations: system.observations,
-            interventions: system.interventions,
-            componentLifecycles: system.componentLifecycles,
-          );
-        }
-      }
-    }
-
-    return null;
-  }
-
-  static int _statusRank(BikeSystemOverallStatus status) {
-    switch (status) {
-      case BikeSystemOverallStatus.critical:
-        return 3;
-      case BikeSystemOverallStatus.attention:
-        return 2;
-      case BikeSystemOverallStatus.ok:
-        return 1;
-      case BikeSystemOverallStatus.unknown:
-        return 0;
-    }
-  }
-}
-
-class _BikeDiagnosisSystemView {
-  final String systemKey;
-  final BikeSystemState? state;
-  final List<BikeObservation> observations;
-  final List<BikeIntervention> interventions;
-  final List<BikeComponentLifecycle> componentLifecycles;
-
-  const _BikeDiagnosisSystemView({
-    required this.systemKey,
-    required this.state,
-    required this.observations,
-    required this.interventions,
-    required this.componentLifecycles,
-  });
-
-  String get displayName {
-    return bikeSystemControllerLabelFor(systemKey);
-  }
-
-  BikeSystemOverallStatus get overallStatus {
-    if (state != null) return state!.overallStatus;
-
-    for (final observation in assessmentObservations) {
-      final explicitStatus = observation.statusValue?.trim();
-      if (explicitStatus != null && explicitStatus.isNotEmpty) {
-        return BikeSystemOverallStatus.values.firstWhere(
-          (status) => status.dbValue == explicitStatus,
-          orElse: () => BikeSystemOverallStatus.unknown,
-        );
-      }
-
-      switch (observation.severity) {
-        case BikeMemorySeverity.critical:
-          return BikeSystemOverallStatus.critical;
-        case BikeMemorySeverity.warning:
-          return BikeSystemOverallStatus.attention;
-        case BikeMemorySeverity.info:
-          return BikeSystemOverallStatus.ok;
-        case null:
-          break;
-      }
-    }
-
-    if (interventions.isNotEmpty) {
-      return BikeSystemOverallStatus.ok;
-    }
-
-    return BikeSystemOverallStatus.unknown;
-  }
-
-  BikeObservation? get latestObservation =>
-      observations.isNotEmpty ? observations.first : null;
-
-  BikeIntervention? get latestIntervention =>
-      interventions.isNotEmpty ? interventions.first : null;
-
-  BikeComponentLifecycle? get latestLifecycle =>
-      componentLifecycles.isNotEmpty ? componentLifecycles.first : null;
-
-  BikeMemoryLocation get primaryLocation {
-    if (state != null) return state!.location;
-    if (latestIntervention != null) return latestIntervention!.location;
-    if (latestLifecycle != null) return latestLifecycle!.location;
-    if (latestObservation != null) return latestObservation!.location;
-    return BikeMemoryLocation.none;
-  }
-
-  DateTime? get latestDate {
-    final candidates = <DateTime?>[
-      latestObservation?.observedAt,
-      state?.lastReviewedAt,
-      latestIntervention?.performedAt,
-      latestLifecycle?.removedAt ?? latestLifecycle?.installedAt,
-    ].whereType<DateTime>().toList();
-
-    if (candidates.isEmpty) return null;
-    candidates.sort((a, b) => b.compareTo(a));
-    return candidates.first;
-  }
-
-  String get subheadline {
-    final date = latestDate;
-    final dateText = date != null
-        ? DateFormat('dd/MM/yyyy').format(date)
-        : 'sin fecha registrada';
-    final jobNumber = latestJobNumber;
-    if (jobNumber != null && jobNumber.isNotEmpty) {
-      return 'Último movimiento $dateText · $jobNumber';
-    }
-    return 'Último movimiento $dateText';
-  }
-
-  String? get latestJobNumber {
-    final candidates = <MapEntry<DateTime, String>>[];
-
-    for (final observation in observations) {
-      final jobNumber = observation.payload['job_number']?.toString();
-      if (jobNumber != null && jobNumber.isNotEmpty) {
-        candidates.add(MapEntry(observation.observedAt, jobNumber));
-      }
-    }
-
-    final stateJobNumber = state?.payload['job_number']?.toString();
-    if (stateJobNumber != null &&
-        stateJobNumber.isNotEmpty &&
-        state?.lastReviewedAt != null) {
-      candidates.add(MapEntry(state!.lastReviewedAt!, stateJobNumber));
-    }
-
-    for (final intervention in interventions) {
-      final jobNumber = intervention.payload['job_number']?.toString();
-      if (jobNumber != null && jobNumber.isNotEmpty) {
-        candidates.add(MapEntry(intervention.performedAt, jobNumber));
-      }
-    }
-
-    for (final lifecycle in componentLifecycles) {
-      final jobNumber = lifecycle.payload['job_number']?.toString();
-      if (jobNumber != null && jobNumber.isNotEmpty) {
-        candidates.add(
-          MapEntry(lifecycle.removedAt ?? lifecycle.installedAt, jobNumber),
-        );
-      }
-    }
-
-    if (candidates.isEmpty) return null;
-    candidates.sort((a, b) => b.key.compareTo(a.key));
-    return candidates.first.value;
-  }
-
-  String? get primaryNarrative {
-    for (final observation in assessmentObservations) {
-      final summary = observation.summary?.trim();
-      if (summary != null && summary.isNotEmpty) {
-        return summary;
-      }
-    }
-    final note = state?.statusNote?.trim();
-    if (note != null && note.isNotEmpty) return note;
-
-    final interventionSummary = latestIntervention?.summary?.trim();
-    if (interventionSummary != null && interventionSummary.isNotEmpty) {
-      return interventionSummary;
-    }
-
-    final interventionTitle = latestIntervention?.title.trim();
-    if (interventionTitle != null && interventionTitle.isNotEmpty) {
-      return interventionTitle;
-    }
-
-    final lifecycleNote = latestLifecycle?.notes?.trim();
-    if (lifecycleNote != null && lifecycleNote.isNotEmpty) {
-      return lifecycleNote;
-    }
-
-    return latestLifecycle?.componentLabel;
-  }
-
-  String? get currentStateSummary {
-    final note = state?.statusNote?.trim();
-    if (note != null && note.isNotEmpty) return note;
-
-    final interventionSummary = latestIntervention?.summary?.trim();
-    if (interventionSummary != null && interventionSummary.isNotEmpty) {
-      return interventionSummary;
-    }
-
-    final interventionTitle = latestIntervention?.title.trim();
-    if (interventionTitle != null && interventionTitle.isNotEmpty) {
-      return interventionTitle;
-    }
-
-    final latestLifecycleLabel = latestLifecycle?.componentLabel.trim();
-    if (latestLifecycleLabel != null && latestLifecycleLabel.isNotEmpty) {
-      return 'Componente activo: $latestLifecycleLabel';
-    }
-
-    return null;
-  }
-
-  String? get currentStateSourceLabel {
-    final derivedFrom = state?.payload['derived_from']?.toString();
-    if (derivedFrom == 'intervention') {
-      return 'Estado recalculado';
-    }
-
-    switch (state?.payload['source']?.toString()) {
-      case 'diagnosis_sheet':
-        return 'Diagnóstico estructurado';
-      case 'job_diagnosis_sync':
-        return 'Diagnóstico libre';
-      case 'job_item_sync':
-      case 'job_general_item_sync':
-        return 'Trabajo ejecutado';
-      default:
-        break;
-    }
-
-    if (latestIntervention != null) return 'Último trabajo';
-    if (latestObservation != null) return 'Último diagnóstico';
-    if (latestLifecycle != null) return 'Componente vigente';
-    return null;
-  }
-
-  DateTime? get currentStateUpdatedAt {
-    return state?.lastReviewedAt ??
-        latestIntervention?.performedAt ??
-        latestDate;
-  }
-
-  String? get latestMeasureLabel {
-    if (measurementSeries.isEmpty) return null;
-    return measurementSeries.first.latestValueLabel;
-  }
-
-  List<BikeObservation> get assessmentObservations => observations
-      .where(
-        (observation) =>
-            observation.observationKind ==
-                BikeObservationKind.conditionAssessment ||
-            observation.observationKind ==
-                BikeObservationKind.diagnosisSnapshot,
-      )
-      .toList()
-    ..sort((a, b) => b.observedAt.compareTo(a.observedAt));
-
-  List<BikeObservation> get contextEntries =>
-      assessmentObservations.take(4).toList();
-
-  List<BikeIntervention> get recentInterventions => List<BikeIntervention>.from(
-        interventions,
-      )..sort((a, b) => b.performedAt.compareTo(a.performedAt));
-
-  List<BikeComponentLifecycle> get installedComponents => componentLifecycles
-      .where((lifecycle) =>
-          lifecycle.status == BikeComponentLifecycleStatus.installed)
-      .toList()
-    ..sort((a, b) => b.installedAt.compareTo(a.installedAt));
-
-  List<_BikeMeasurementSeries> get measurementSeries {
-    final grouped = <String, List<BikeObservation>>{};
-
-    for (final observation in observations) {
-      if (observation.valueNumeric == null) continue;
-      grouped
-          .putIfAbsent(observation.observationKey, () => [])
-          .add(observation);
-    }
-
-    final series = grouped.entries.map((entry) {
-      final points = List<BikeObservation>.from(entry.value)
-        ..sort((a, b) => a.observedAt.compareTo(b.observedAt));
-      return _BikeMeasurementSeries(
-        key: entry.key,
-        title: points.last.title,
-        unit: points.last.unit,
-        points: points,
-        subtitle: displayName,
-      );
-    }).toList()
-      ..sort((a, b) =>
-          b.points.last.observedAt.compareTo(a.points.last.observedAt));
-
-    return series;
-  }
-}
-
-class _BikeMeasurementSeries {
-  final String key;
-  final String title;
-  final String? unit;
-  final String subtitle;
-  final List<BikeObservation> points;
-
-  const _BikeMeasurementSeries({
-    required this.key,
-    required this.title,
-    required this.unit,
-    required this.subtitle,
-    required this.points,
-  });
-
-  BikeMemorySeverity? get latestSeverity => points.last.severity;
-
-  String get latestValueLabel {
-    final latest = points.last;
-    final value = latest.valueNumeric;
-    if (value == null) return 'Sin dato';
-    final formatted = value == value.roundToDouble()
-        ? value.toStringAsFixed(0)
-        : (value.abs() >= 10
-            ? value.toStringAsFixed(1)
-            : value.toStringAsFixed(2));
-    if (unit == null || unit!.isEmpty) return formatted;
-    return '$formatted $unit';
-  }
-
-  String get firstDateLabel =>
-      DateFormat('dd/MM').format(shopTime(points.first.observedAt));
-
-  String get lastDateLabel =>
-      DateFormat('dd/MM').format(shopTime(points.last.observedAt));
 }

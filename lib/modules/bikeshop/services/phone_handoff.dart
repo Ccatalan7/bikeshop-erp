@@ -89,6 +89,7 @@ class PhoneHandoff {
     this.setId,
     this.jobBikeId,
     this.rang,
+    this.said = const {},
     this.canReview = false,
     this.isReview = false,
   });
@@ -102,6 +103,7 @@ class PhoneHandoff {
       setId: json['setId'] as String?,
       jobBikeId: json['jobBikeId'] as String?,
       rang: (json['rang'] as num?)?.toInt(),
+      said: Map<String, String>.from(json['said'] as Map? ?? const {}),
       canReview: json['canReview'] == true,
       isReview: json['kind'] == 'quick_review');
 
@@ -118,6 +120,10 @@ class PhoneHandoff {
   /// A cuántos teléfonos llegó la notificación: lo anota quien la manda
   /// (20261222180000). Nulo mientras no se sabe.
   final int? rang;
+
+  /// Lo que se confirmó o se corrigió en el teléfono, por `PhotoField.code`
+  /// (20261222234000). Vacío es que la bici no lo tiene.
+  final Map<String, String> said;
   final bool canReview;
 
   /// Va directo al diagnóstico de un trabajo ya guardado.
@@ -145,6 +151,9 @@ abstract class PhoneHandoffGateway {
       bool canReview = false,
       String? jobBikeId});
   Future<PhoneHandoff?> look(String id);
+
+  /// Anota lo confirmado o corregido en el teléfono, sin mover la tarea.
+  Future<PhoneHandoff> say(String id, Map<String, String> said);
 
   /// [to] es un estado, o `saved` con [jobBikeId] cuando el computador guardó.
   Future<PhoneHandoff> move(String id, String to,
@@ -199,6 +208,10 @@ class SupabasePhoneHandoffGateway implements PhoneHandoffGateway {
         .rpc<Map<String, dynamic>?>('phone_handoff_v1', params: {'p_id': id});
     return answer == null ? null : PhoneHandoff.fromJson(answer);
   }
+
+  @override
+  Future<PhoneHandoff> say(String id, Map<String, String> said) =>
+      _call('phone_handoff_say_v1', {'p_id': id, 'p_said': said});
 
   @override
   Future<PhoneHandoff> move(String id, String to,
@@ -379,6 +392,13 @@ class PhoneHandoffSession extends ChangeNotifier {
   Future<void> move(PhoneHandoffState to, {String? setId}) =>
       _move(to.name, setId: setId);
 
+  /// Lo que dijo la persona con la bici al frente: aparece en el computador.
+  Future<void> say(Map<String, String> said) async {
+    final id = current?.id;
+    if (id == null || !waiting) return;
+    _take(await gateway.say(id, said));
+  }
+
   /// El computador guardó el trabajo: el teléfono ya puede revisar esa bici.
   Future<void> saved(String jobBikeId) => _move('saved', jobBikeId: jobBikeId);
 
@@ -445,7 +465,8 @@ class PhoneHandoffSession extends ChangeNotifier {
             before?.state != now.state ||
             before?.setId != now.setId ||
             before?.rang != now.rang ||
-            before?.jobBikeId != now.jobBikeId)) {
+            before?.jobBikeId != now.jobBikeId ||
+            !mapEquals(before?.said, now.said))) {
       notifyListeners();
     }
   }

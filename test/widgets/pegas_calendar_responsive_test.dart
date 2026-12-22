@@ -351,7 +351,6 @@ class _CalendarBikeshopService extends ChangeNotifier
   @override
   Future<MechanicJob> updateJob(
     MechanicJob job, {
-    bool syncBikeMemory = true,
     bool protectCommercialSnapshot = false,
   }) async {
     if (job.id != null) _jobsById[job.id!] = job;

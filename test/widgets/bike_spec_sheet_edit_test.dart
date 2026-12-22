@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:vinabike_erp/modules/bikeshop/models/bike_memory.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
@@ -53,30 +54,7 @@ class _SpecService extends ChangeNotifier implements BikeshopService {
   Future<List<BikeEvent>> getBikeEvents(String bikeId) async => [];
 
   @override
-  Future<List<BikeObservation>> getBikeObservations(
-    String bikeId, {
-    String? systemKey,
-    String? componentSlotKey,
-  }) async =>
-      [];
-
-  @override
-  Future<List<BikeSystemState>> getBikeSystemStates(String bikeId) async => [];
-
-  @override
-  Future<List<BikeIntervention>> getBikeInterventions(
-    String bikeId, {
-    String? systemKey,
-    String? componentSlotKey,
-  }) async =>
-      [];
-
-  @override
-  Future<List<BikeComponentLifecycle>> getBikeComponentLifecycles(
-    String bikeId, {
-    bool activeOnly = false,
-  }) async =>
-      [];
+  Future<BikeMemory> getBikeMemory(String bikeId) async => const BikeMemory();
 
   @override
   Future<List<MechanicJob>> getJobs({

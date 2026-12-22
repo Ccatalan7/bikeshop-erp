@@ -78,56 +78,6 @@ void main() {
   });
 
   group('bike history', () {
-    test('an intervention insert carries offsets', () async {
-      final service = BikeshopService(database, tenantService: tenantService);
-      addTearDown(service.dispose);
-
-      await service.createBikeIntervention(
-        BikeIntervention(
-          tenantId: _tenant,
-          bikeId: _bike,
-          systemKey: 'drivetrain',
-          interventionType: BikeInterventionType.replacement,
-          title: 'Cambio de cadena',
-          performedAt: _lateEvening,
-          createdAt: _lateEvening,
-          updatedAt: _lateEvening,
-        ),
-      );
-
-      final insert = database.single('bike_interventions');
-      expectInstant(insert['performed_at'], _lateEvening,
-          field: 'performed_at');
-      expectInstant(insert['created_at'], _lateEvening, field: 'created_at');
-    });
-
-    test('a component lifecycle insert carries offsets', () async {
-      final service = BikeshopService(database, tenantService: tenantService);
-      addTearDown(service.dispose);
-      final removedAt = _lateEvening.add(const Duration(days: 30));
-
-      await service.createBikeComponentLifecycle(
-        BikeComponentLifecycle(
-          tenantId: _tenant,
-          bikeId: _bike,
-          systemKey: 'drivetrain',
-          componentSlotKey: 'chain',
-          componentLabel: 'Cadena KMC X11',
-          status: BikeComponentLifecycleStatus.superseded,
-          installedAt: _lateEvening,
-          removedAt: removedAt,
-          createdAt: _lateEvening,
-          updatedAt: _lateEvening,
-        ),
-      );
-
-      final insert = database.single('bike_component_lifecycles');
-      expectInstant(insert['installed_at'], _lateEvening,
-          field: 'installed_at');
-      expectInstant(insert['removed_at'], removedAt, field: 'removed_at');
-      expectInstant(insert['created_at'], _lateEvening, field: 'created_at');
-    });
-
     test('the bike sheet sends purchase and warranty as calendar days', () {
       // `save_bike_aggregate` casts them `::date`; `.toUtc()` would move a
       // late purchase to the next day.

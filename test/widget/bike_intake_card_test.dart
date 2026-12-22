@@ -5,7 +5,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_intake_card.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
@@ -122,4 +124,97 @@ void main() {
     expect(find.text('Oxford Merak'), findsOneWidget);
     expect(find.bySemanticsLabel('Foto de la bici'), findsOneWidget);
   });
+
+  for (final (name, size, brightness) in [
+    ('telefono', const Size(400, 1120), Brightness.light),
+    ('escritorio-oscuro', const Size(1200, 620), Brightness.dark),
+  ]) {
+    testWidgets(
+        'lo dudoso se confirma de un toque y una pieza se corrige: $name',
+        (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final session = BikeIntakeSession(
+          gateway: FakeBikeIntake()
+            ..answer = (_) => FakeBikeIntake.facts({
+                  'brand': 'Trek',
+                  'model': 'Marlin 5',
+                  'color': 'Rojo y negro',
+                  'wheel': '29',
+                  'tires': 'Maxxis Ardent 29x2.25',
+                }, low: {
+                  'type': BikeType.mountainHardtail.dbValue,
+                  'brakes': 'hydraulic_disc',
+                  'speeds': '2x8',
+                  'rear_derailleur': 'Shimano Altus M310',
+                  'years': '2026',
+                  'fork': 'SR Suntour XCT 30',
+                  'fork_travel_mm': '100',
+                  'crankset': 'Prowheel',
+                  'chainrings': '46/30',
+                  'cassette': 'Shimano HG200 12-32',
+                }),
+          prepare: plainPhotos);
+      addTearDown(session.dispose);
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.resolve(
+            preset: AppearancePresets.all.first, brightness: brightness),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ListenableBuilder(
+              listenable: session,
+              builder: (context, _) => BikeIntakeCard(
+                session: session,
+                form: {...session.observations},
+                onPick: () {},
+                onConfirm: (field) =>
+                    session.say(field, session.facts[field]!.value),
+                onWrite: session.say,
+              ),
+            ),
+          ),
+        ),
+      ));
+      await begin(session);
+      await tester.pump();
+      await tester.runAsync(() => precacheImage(
+          MemoryImage(session.photo!), tester.element(find.byType(Scaffold))));
+      await tester.pumpAndSettle();
+      await captureFrame('ingreso-por-confirmar-$name');
+      final buttons = find.text('Confirmar');
+      expect(buttons, findsNWidgets(7),
+          reason: 'lo que la foto vio claro no se pregunta');
+      expect({
+        for (final button in find.byType(OutlinedButton).evaluate())
+          button.size!.width
+      }, hasLength(1), reason: 'una sola columna de botones iguales');
+
+      await tester.tap(find.bySemanticsLabel('Confirmar Horquilla'));
+      await tester.pumpAndSettle();
+      expect(session.confirmed, {PhotoField.fork, PhotoField.forkTravel},
+          reason: 'la línea entera');
+      expect(buttons, findsNWidgets(6));
+
+      await tester.tap(find.text('Shimano HG200 12-32'));
+      await tester.pumpAndSettle();
+      await captureFrame('ingreso-corregir-$name');
+      await tester.enterText(
+          find.byKey(const ValueKey('bike-part-cassette')), 'SunRace CSM55');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('SunRace CSM55'), findsOneWidget);
+      expect(find.bySemanticsLabel('Confirmar Piñón'), findsNothing);
+      expect(session.observations['cassette'], 'SunRace CSM55');
+
+      // Con caja propia en el formulario: se confirma aquí y se corrige allá.
+      await tester.tap(find.text('Disco hidráulico'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('bike-part-save')), findsNothing);
+      await captureFrame('ingreso-confirmado-$name');
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

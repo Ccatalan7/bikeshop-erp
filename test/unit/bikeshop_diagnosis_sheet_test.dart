@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/config/brake_canonical_data.dart';
+import 'package:vinabike_erp/modules/bikeshop/config/drivetrain_canonical_data.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 
 void main() {
@@ -7,7 +8,7 @@ void main() {
     const sheet = MechanicJobDiagnosisSheet(
       frontBrake: BrakeDiagnosisSheet(symptomKeys: ['none']),
       drivetrain: DrivetrainDiagnosisSheet(
-        chainWearBelow50: true,
+        chainWearBand: 'below_50',
         shiftsSmoothly: true,
       ),
     );
@@ -42,14 +43,50 @@ void main() {
     expect(old.chainWearPercent, 75);
     expect(old.toJson().containsKey('chain_wear_band'), isFalse);
     expect(old.toJson().containsKey('shifting_condition'), isFalse);
-    final band = old.copyWith(chainWearBelow50: true);
+    final band = old.copyWith(chainWearBand: 'below_50');
     expect(band.chainWearPercent, isNull);
     expect(band.copyWith(chainWearPercent: 50).chainWearBelow50, isFalse);
-    expect(band.copyWith(chainWearBelow50: false).chainWearPercent, isNull);
+    final cleared = band.copyWith(clearChainWear: true);
+    expect((cleared.chainWearPercent, cleared.chainWearBand), (null, null));
     expect(
-        const DrivetrainDiagnosisSheet(chainWearBelow50: true)
+        const DrivetrainDiagnosisSheet(chainWearBand: 'below_50')
             .hasMeaningfulData,
         isTrue);
+  });
+
+  // «Configurar» pregunta por un rango y la hoja guardaba 60 % u 85 %: al 2026-12-22,
+  // 22 de los 48 desgastes guardados eran cifras que nadie midió.
+  test('una respuesta por rango guarda ese rango y no una cifra', () {
+    String? band(String? answer, {String? now, bool reviewed = false}) =>
+        chainWearBandFromAnswer(answer, now: now, reviewed: reviewed);
+    expect(band('ok'), 'below_50');
+    expect(band('worn'), '50_to_75');
+    expect(band('replace'), 'over_75');
+    expect(band(null), isNull);
+    expect(band('worn', now: 'worn'), isNull,
+        reason: 'la medición que ya dice eso se queda');
+    expect(band('replace', now: 'worn'), 'over_75');
+    expect(band('ok', reviewed: true), isNull,
+        reason: 'no acredita el rango de la revisión rápida');
+
+    final worn = DrivetrainDiagnosisSheet.fromJson(
+        const {'chain_wear_band': '50_to_75', 'chain_wear_percent': null});
+    expect((worn.chainWear, worn.chainWearPercent), ('worn', null));
+    expect(worn.toJson()['chain_wear_band'], '50_to_75');
+    expect(worn.toJson()['chain_wear_percent'], isNull);
+    expect(worn.hasMeaningfulData, isTrue);
+    for (final (percent, wear) in [
+      (80.0, 'replace'),
+      (60.0, 'worn'),
+      (30.0, 'ok')
+    ]) {
+      expect(
+          DrivetrainDiagnosisSheet(chainWearPercent: percent).chainWear, wear);
+    }
+    expect(
+        DrivetrainDiagnosisSheet.fromJson(const {'chain_wear_band': 'raro'})
+            .chainWear,
+        isNull);
   });
 
   test('Pasan bien se quita al marcar una falla y al deshacer', () {

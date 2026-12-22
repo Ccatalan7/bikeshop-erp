@@ -405,11 +405,8 @@ class DatabaseService extends ChangeNotifier {
   static const Set<String> clientIdentityTables = {
     'accounts',
     'bike_brands',
-    'bike_component_lifecycles',
     'bike_events',
-    'bike_interventions',
     'bike_models',
-    'bike_observations',
     'bikes',
     'customer_addresses',
     'customers',

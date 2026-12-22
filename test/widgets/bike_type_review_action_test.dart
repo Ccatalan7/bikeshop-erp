@@ -142,6 +142,11 @@ void main() {
         Brightness.light));
     expect(find.text('Sin tipo'), findsOneWidget);
     expect(find.byKey(const ValueKey('bike-type-keep-b1')), findsNothing);
+    // El estado y la acción no se leen pegados («Sin tipoElegir tipo»).
+    expect(
+        tester.getTopLeft(find.text('Elegir tipo')).dx -
+            tester.getTopRight(find.text('Sin tipo')).dx,
+        greaterThanOrEqualTo(12));
     await tester.tap(find.text('Elegir tipo'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ruta'));

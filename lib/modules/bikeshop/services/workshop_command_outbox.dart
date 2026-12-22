@@ -16,7 +16,7 @@ import 'mechanic_job_warranty_command_coordinator.dart';
 import '../../../shared/services/tenant_service.dart';
 
 /// Bandeja local de los comandos del taller que escriben la bici y las líneas
-/// del trabajo (BIKE_WORKSHOP_MASTER_SCHEMA.md, ítems 3 y 4 de la cola).
+/// del trabajo (contrato en `docs/architecture/guardado-del-taller.md`).
 ///
 /// Un comando se respalda en el dispositivo **antes** de enviarse y sale de la
 /// bandeja sólo cuando el servidor dio una respuesta definitiva. Si la app se

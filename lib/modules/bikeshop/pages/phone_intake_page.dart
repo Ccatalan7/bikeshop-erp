@@ -39,9 +39,12 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
   late final _phone = widget.phone ?? PhoneHandoffSession();
   late final _intake = widget.intake ?? BikeIntakeSession();
 
-  /// Lo leído en la foto. Aquí no se escribe: el formulario está en el
-  /// computador.
+  /// Lo leído en la foto. El formulario está en el computador; aquí se confirma lo
+  /// leído y se corrigen las piezas, con la bici al frente.
   final _facts = <String, String>{};
+
+  /// Lo que se dijo aquí y todavía no llega al computador.
+  final _unsent = <String, String>{};
 
   bool _loading = true, _leaving = false;
   String? _problem;
@@ -49,6 +52,9 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
   /// Lo que se está mostrando. Al salir ya no cambia: «Listo» termina el
   /// traspaso antes de que la pantalla se cierre.
   PhoneHandoff? _shown;
+
+  /// Lo último que no salió. Va sobre los botones: un aviso flotante los tapaba.
+  String? _notice;
 
   /// Lleva un rato esperando que el computador guarde.
   bool _slow = false;
@@ -128,6 +134,26 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
         outlives: true));
   }
 
+  void _confirm(PhotoField field) {
+    if (_facts[field.code] case final value?) _write(field, value);
+  }
+
+  void _write(PhotoField field, String value) {
+    value.isEmpty ? _facts.remove(field.code) : _facts[field.code] = value;
+    _intake.say(field, value);
+    _unsent[field.code] = value;
+    _send().catchError(
+        (Object error) => debugPrint('Lo dicho no llegó todavía: $error'));
+  }
+
+  /// Lo que no salió va con lo siguiente, y a más tardar al salir.
+  Future<void> _send() async {
+    if (_unsent.isEmpty) return;
+    final said = {..._unsent};
+    await _phone.say(said);
+    _unsent.removeWhere((code, value) => said[code] == value);
+  }
+
   void _moved() {
     if (!mounted) return;
     _refresh();
@@ -140,11 +166,13 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
   /// Pide el diagnóstico. Si el trabajo ya está guardado se abre al tiro; si
   /// no, lo guarda el computador y contesta.
   Future<void> _askReview() async {
+    _say(null);
     _patience?.cancel();
     _patience = Timer(const Duration(seconds: 15), () {
       if (mounted) setState(() => _slow = true);
     });
     try {
+      await _send();
       await _phone.move(PhoneHandoffState.review);
       _moved();
     } on Object catch (error) {
@@ -167,6 +195,14 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
       .catchError((Object error) => debugPrint('No se cerró: $error'));
 
   Future<void> _done() async {
+    _say(null);
+    try {
+      await _send();
+    } on Object catch (error) {
+      debugPrint('Lo dicho no llegó al computador: $error');
+      return _say('No se pudo enviar. Revisa la conexión.');
+    }
+    if (!mounted) return;
     _leaving = true;
     unawaited(_finish());
     _close();
@@ -175,9 +211,8 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
   void _close() =>
       ReturnNavigation.close(context, fallbackRoute: '/taller/bicicletas');
 
-  void _say(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _say(String? text) {
+    if (mounted && _notice != text) setState(() => _notice = text);
   }
 
   @override
@@ -245,6 +280,8 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
               session: _intake,
               form: _facts,
               enabled: !waiting,
+              onConfirm: _confirm,
+              onWrite: _write,
               onCamera: _photograph,
               onPick: _pick,
               onRetry: () {
@@ -276,6 +313,18 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
     final shape =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_notice case final notice?)
+        Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(notice,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                    color: theme.colorScheme.error,
+                    fontWeight: FontWeight.w600)),
+          ),
+        ),
       if (canReview) ...[
         OutlinedButton.icon(
           key: const ValueKey('phone-intake-review'),

@@ -10,6 +10,7 @@ import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/coalesced_read.dart';
+import '../models/bike_memory.dart';
 import '../models/bikeshop_models.dart';
 import '../utils/job_row_search.dart';
 import '../models/job_stage.dart';
@@ -29,46 +30,6 @@ import 'mechanic_job_quotation_command_coordinator.dart';
 import 'mechanic_job_sale_classification_coordinator.dart';
 import 'mechanic_job_status_transition_coordinator.dart';
 import 'mechanic_job_warranty_command_coordinator.dart';
-
-class _BikeMemoryTarget {
-  final String systemKey;
-  final String? componentSlotKey;
-  final BikeMemoryLocation location;
-  final BikeInterventionType interventionType;
-  final bool createsLifecycle;
-
-  const _BikeMemoryTarget({
-    required this.systemKey,
-    required this.componentSlotKey,
-    required this.location,
-    required this.interventionType,
-    required this.createsLifecycle,
-  });
-
-  String get key =>
-      '$systemKey|${componentSlotKey ?? '-'}|${location.dbValue}|${interventionType.dbValue}|$createsLifecycle';
-}
-
-/// Lo que un trabajo dice de una de sus bicis (ver
-/// [BikeshopService.planBikeMemoryForJob]).
-class _BikeMemoryPlanBike {
-  _BikeMemoryPlanBike(this.jobBike);
-
-  final MechanicJobBike jobBike;
-  final List<BikeObservation> observations = [];
-  final List<BikeSystemState> states = [];
-  final List<Map<String, dynamic>> items = [];
-
-  Map<String, dynamic> toJson() => {
-        'job_bike_id': jobBike.id,
-        'bike_id': jobBike.bikeId,
-        'observations': [
-          for (final observation in observations) observation.toJson(),
-        ],
-        'states': [for (final state in states) state.toJson()],
-        'items': items,
-      };
-}
 
 /// Lo que dejó un cambio de estado (B4.2): el trabajo como quedó y lo que
 /// hace falta para deshacerlo.
@@ -359,8 +320,8 @@ class BikeshopService extends ChangeNotifier {
 
   /// Un cambio de estado que la bandeja aplicó sin la pantalla que lo pidió
   /// (otra sesión, después de cerrar la app): lo que el servicio hace después
-  /// de una transición —la historia de la bici al terminar y la memoria de
-  /// piezas— también corre, como si se hubiera aplicado con ella abierta.
+  /// de una transición —la historia de la bici al terminar— también corre, como
+  /// si se hubiera aplicado con ella abierta.
   Future<void> _afterResumedStatusTransition(WorkshopCommandRun run) async {
     try {
       final receipt = run.response;
@@ -376,13 +337,6 @@ class BikeshopService extends ChangeNotifier {
           previousJob: null,
           previousStatus: from == null ? null : JobStatus.fromDbValue(from),
           updatedJob: updatedJob,
-        );
-      }
-      if ({JobStatus.finalizado, JobStatus.entregado}
-          .contains(updatedJob.status)) {
-        await _safeSyncBikeMemoryForJob(
-          updatedJob.id,
-          applyInstalledFacts: response['installed_bike_facts'] == null,
         );
       }
     } catch (error) {
@@ -1475,1249 +1429,28 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  Future<List<BikeSystemState>> getBikeSystemStates(String bikeId) async {
+  /// Lo que la bici recuerda, calculado por la base desde sus trabajos.
+  Future<BikeMemory> getBikeMemory(String bikeId) async =>
+      BikeMemory.fromJson(Map<String, dynamic>.from(
+        await _db.rpc('bike_memory_v1', params: {'p_bike_id': bikeId}) as Map,
+      ));
+
+  /// Anota en la ficha de la bici lo que puso un trabajo terminado y devuelve, en palabras de
+  /// taller, lo que la ficha no tomó. Terminar el trabajo y cambiar sus líneas ya lo hacen en
+  /// la base; esto es para cuando el trabajo cambia de bici y para decirlo al guardar.
+  Future<List<String>> syncInstalledBikeFacts(String jobId) async {
     try {
-      if (bikeId.isEmpty) return const [];
-
-      final response = await Supabase.instance.client
-          .from('bike_system_states')
-          .select()
-          .eq('bike_id', bikeId)
-          .order('system_key')
-          .order('location_key');
-
-      return (response as List)
-          .map((json) => BikeSystemState.fromJson(json as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      if (kDebugMode) print('Error fetching bike system states: $e');
-      rethrow;
-    }
-  }
-
-  Future<BikeSystemState> upsertBikeSystemState(BikeSystemState state) async {
-    try {
-      final response = await Supabase.instance.client
-          .from('bike_system_states')
-          .upsert(
-            state.toJson(),
-            onConflict: 'tenant_id,bike_id,system_key,location_key',
-          )
-          .select()
-          .single();
-
-      notifyListeners();
-      return BikeSystemState.fromJson(response);
-    } catch (e) {
-      if (kDebugMode) print('Error upserting bike system state: $e');
-      rethrow;
-    }
-  }
-
-  Future<List<BikeComponentLifecycle>> getBikeComponentLifecycles(
-    String bikeId, {
-    bool activeOnly = false,
-  }) async {
-    try {
-      if (bikeId.isEmpty) return const [];
-
-      var query = Supabase.instance.client
-          .from('bike_component_lifecycles')
-          .select()
-          .eq('bike_id', bikeId);
-
-      if (activeOnly) {
-        query = query.eq('status', 'installed');
-      }
-
-      final response = await query
-          .order('installed_at', ascending: false)
-          .order('created_at', ascending: false);
-
-      return (response as List)
-          .map((json) =>
-              BikeComponentLifecycle.fromJson(json as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      if (kDebugMode) print('Error fetching bike component lifecycles: $e');
-      rethrow;
-    }
-  }
-
-  Future<BikeComponentLifecycle> createBikeComponentLifecycle(
-    BikeComponentLifecycle lifecycle,
-  ) async {
-    try {
-      final data =
-          await _db.insert('bike_component_lifecycles', lifecycle.toJson());
-      notifyListeners();
-      return BikeComponentLifecycle.fromJson(data);
-    } catch (e) {
-      if (kDebugMode) print('Error creating bike component lifecycle: $e');
-      rethrow;
-    }
-  }
-
-  Future<List<BikeObservation>> getBikeObservations(
-    String bikeId, {
-    String? systemKey,
-    String? componentSlotKey,
-  }) async {
-    try {
-      if (bikeId.isEmpty) return const [];
-
-      var query = Supabase.instance.client
-          .from('bike_observations')
-          .select()
-          .eq('bike_id', bikeId);
-
-      if (systemKey != null && systemKey.isNotEmpty) {
-        query = query.eq('system_key', systemKey);
-      }
-
-      if (componentSlotKey != null && componentSlotKey.isNotEmpty) {
-        query = query.eq('component_slot_key', componentSlotKey);
-      }
-
-      final response = await query
-          .order('observed_at', ascending: false)
-          .order('created_at', ascending: false);
-
-      return (response as List)
-          .map((json) => BikeObservation.fromJson(json as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      if (kDebugMode) print('Error fetching bike observations: $e');
-      rethrow;
-    }
-  }
-
-  Future<BikeObservation> createBikeObservation(
-      BikeObservation observation) async {
-    try {
-      final data = await _db.insert('bike_observations', observation.toJson());
-      notifyListeners();
-      return BikeObservation.fromJson(data);
-    } catch (e) {
-      if (kDebugMode) print('Error creating bike observation: $e');
-      rethrow;
-    }
-  }
-
-  Future<List<BikeIntervention>> getBikeInterventions(
-    String bikeId, {
-    String? systemKey,
-    String? componentSlotKey,
-  }) async {
-    try {
-      if (bikeId.isEmpty) return const [];
-
-      var query = Supabase.instance.client
-          .from('bike_interventions')
-          .select()
-          .eq('bike_id', bikeId);
-
-      if (systemKey != null && systemKey.isNotEmpty) {
-        query = query.eq('system_key', systemKey);
-      }
-
-      if (componentSlotKey != null && componentSlotKey.isNotEmpty) {
-        query = query.eq('component_slot_key', componentSlotKey);
-      }
-
-      final response = await query
-          .order('performed_at', ascending: false)
-          .order('created_at', ascending: false);
-
-      return (response as List)
-          .map(
-              (json) => BikeIntervention.fromJson(json as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      if (kDebugMode) print('Error fetching bike interventions: $e');
-      rethrow;
-    }
-  }
-
-  Future<BikeIntervention> createBikeIntervention(
-    BikeIntervention intervention,
-  ) async {
-    try {
-      final data =
-          await _db.insert('bike_interventions', intervention.toJson());
-      notifyListeners();
-      return BikeIntervention.fromJson(data);
-    } catch (e) {
-      if (kDebugMode) print('Error creating bike intervention: $e');
-      rethrow;
-    }
-  }
-
-  /// Devuelve, en palabras de taller, lo instalado que la ficha no tomó; la
-  /// próxima sincronización del trabajo lo reintenta. Vacío si no hubo nada.
-  /// Lo instalado lo escribe el servidor (`sync_job_installed_bike_facts_v1`);
-  /// sin [applyInstalledFacts] no se pide, porque la transición que terminó
-  /// el trabajo ya lo escribió en su misma transacción (ítem 4).
-  ///
-  /// **Una sola operación (2026-12-06).** Antes se escribía desde aquí, un
-  /// pedido tras otro: se borraba lo que el trabajo había dejado en la ficha
-  /// de la bici y se volvía a escribir fila por fila, tragándose los errores
-  /// del borrado. En un trabajo con diagnóstico eran unos 51 de los 92
-  /// pedidos de un guardado, y un corte a la mitad dejaba la ficha a medias.
-  /// Ahora la app arma lo que dice el trabajo ([planBikeMemoryForJob]) y
-  /// `apply_job_bike_memory_v1` lo escribe todo o nada.
-  Future<List<String>> syncBikeMemoryFromJob(
-    String jobId, {
-    bool swallowErrors = true,
-    bool applyInstalledFacts = true,
-  }) async {
-    final installedProblems = <String>[];
-    var completedJob = false;
-    try {
-      if (jobId.isEmpty) return installedProblems;
-
-      final job = await getJobById(jobId);
-      if (job == null || job.id == null) return installedProblems;
-      completedJob =
-          {JobStatus.finalizado, JobStatus.entregado}.contains(job.status);
-      final applyInstalled = completedJob && applyInstalledFacts;
-
-      final jobBikes = await getJobBikes(jobId);
-      final jobItems = jobBikes.isEmpty
-          ? const <MechanicJobItem>[]
-          : await getJobItems(jobId);
-
-      final result = await _db.rpc(
-        'apply_job_bike_memory_v1',
-        params: {
-          'p_job_id': jobId,
-          'p_plan': planBikeMemoryForJob(
-            job: job,
-            jobBikes: jobBikes,
-            items: jobItems,
-          ),
-          'p_apply_installed_facts': applyInstalled,
-        },
+      return installedBikeFactProblemMessages(
+        await _db.rpc('sync_job_installed_bike_facts_v1',
+            params: {'p_job_id': jobId}),
       );
-      notifyListeners();
-
-      if (applyInstalled) {
-        final response = result is Map
-            ? Map<String, dynamic>.from(result)
-            : const <String, dynamic>{};
-        if (response['installed_error'] != null) {
-          if (kDebugMode) {
-            print('⚠️ [BikeshopService] Installed facts of $jobId pending: '
-                '${response['installed_error']}');
-          }
-          installedProblems.add(
-            'La ficha de la bici no se revisó contra lo instalado en '
-            '${job.jobNumber ?? 'este trabajo'}; se reintenta al guardarlo o '
-            'volver a cambiar su estado.',
-          );
-        } else {
-          installedProblems.addAll(
-            installedBikeFactProblemMessages(response['installed']),
-          );
-        }
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print(
-            '⚠️ [BikeshopService] Could not sync bike memory from job $jobId: $e');
-      }
-      if (!swallowErrors) rethrow;
-      // Si la operación no llegó, tampoco se aplicó lo instalado: se dice, en
-      // vez de devolver «sin problemas».
-      if (completedJob) {
-        installedProblems.add(
-          'La ficha de la bici no se revisó contra lo instalado en este '
-          'trabajo; se reintenta al guardarlo o volver a cambiar su estado.',
-        );
-      }
-    }
-    return installedProblems;
-  }
-
-  /// Lo que [job] dice de cada una de sus bicis, como lo escribe
-  /// `apply_job_bike_memory_v1`: las observaciones y los estados que salen del
-  /// diagnóstico, y, si el trabajo terminó, cada línea con las partes que
-  /// tocó. No lee ni escribe nada.
-  ///
-  /// Las líneas de General no entran en la memoria de ninguna bici: General
-  /// es lo que el cliente compra aparte, también con una sola bici (dueño,
-  /// 2026-10-01). Lo que antes se anotó desde General
-  /// (`job_general_item_sync`) lo borra el servidor al volver a sincronizar.
-  @visibleForTesting
-  Map<String, dynamic> planBikeMemoryForJob({
-    required MechanicJob job,
-    required List<MechanicJobBike> jobBikes,
-    required List<MechanicJobItem> items,
-  }) {
-    // Las líneas en el orden en que se crearon. La lectura no tiene orden y
-    // la base las devuelve como las tiene guardadas, que cambia al editar
-    // una; cuando dos líneas tocan la misma pieza, la última deja la suya.
-    final ordered = [...items]..sort((a, b) {
-        final byCreation = a.createdAt.compareTo(b.createdAt);
-        return byCreation != 0
-            ? byCreation
-            : (a.id ?? '').compareTo(b.id ?? '');
-      });
-    final itemsByJobBikeId = <String?, List<MechanicJobItem>>{};
-    for (final item in ordered) {
-      itemsByJobBikeId.putIfAbsent(item.jobBikeId, () => []).add(item);
-    }
-    final isCompleted = {
-      JobStatus.finalizado,
-      JobStatus.entregado,
-    }.contains(job.status);
-
-    final bikes = <Map<String, dynamic>>[];
-    for (final jobBike in jobBikes) {
-      final bikeItems =
-          itemsByJobBikeId[jobBike.id] ?? const <MechanicJobItem>[];
-      final plan = _BikeMemoryPlanBike(jobBike);
-      _planJobBikeDiagnosisMemory(
-        plan,
-        job: job,
-        jobBike: jobBike,
-        items: bikeItems,
-      );
-      if (isCompleted) {
-        _planCompletedJobBikeItems(plan, job: job, items: bikeItems);
-      }
-      bikes.add(plan.toJson());
-    }
-
-    return {
-      'job_number': job.jobNumber,
-      'performed_at': _resolveJobItemPerformedAt(job).toUtc().toIso8601String(),
-      'bikes': bikes,
-    };
-  }
-
-  Future<List<String>> _safeSyncBikeMemoryForJob(
-    String? jobId, {
-    bool applyInstalledFacts = true,
-  }) async {
-    if (jobId == null || jobId.isEmpty) return const [];
-
-    try {
-      return await syncBikeMemoryFromJob(
-        jobId,
-        applyInstalledFacts: applyInstalledFacts,
-      );
-    } catch (e) {
-      if (kDebugMode) {
-        print('⚠️ [BikeshopService] Could not sync bike memory for $jobId: $e');
-      }
+    } catch (error) {
+      debugPrint('Lo instalado en $jobId quedó pendiente: $error');
       return const [
         'La ficha de la bici no se revisó contra lo instalado en este '
             'trabajo; se reintenta al guardarlo o volver a cambiar su estado.',
       ];
     }
-  }
-
-  Future<bool> _jobShouldSyncCompletedItemMemory(String? jobId) async {
-    if (jobId == null || jobId.isEmpty) return false;
-
-    try {
-      final job = await getJobById(jobId);
-      if (job == null) return false;
-
-      return {
-        JobStatus.finalizado,
-        JobStatus.entregado,
-      }.contains(job.status);
-    } catch (e) {
-      if (kDebugMode) {
-        print(
-            '⚠️ [BikeshopService] Could not determine bike sync status for $jobId: $e');
-      }
-      return false;
-    }
-  }
-
-  void _planJobBikeDiagnosisMemory(
-    _BikeMemoryPlanBike plan, {
-    required MechanicJob job,
-    required MechanicJobBike jobBike,
-    required List<MechanicJobItem> items,
-  }) {
-    final diagnosisSheet = jobBike.diagnosisSheet;
-    final observedAt = _resolveJobBikeDiagnosisObservedAt(job, jobBike);
-    final combinedText = [
-      jobBike.workRequested,
-      jobBike.diagnosis,
-      jobBike.workPerformed,
-      jobBike.technicianNotes,
-    ]
-        .whereType<String>()
-        .map((value) => value.trim())
-        .where((value) => value.isNotEmpty)
-        .join(' | ');
-
-    if (diagnosisSheet.hasMeaningfulData) {
-      _planDiagnosisSheetMemory(
-        plan,
-        job: job,
-        jobBike: jobBike,
-        diagnosisSheet: diagnosisSheet,
-        observedAt: observedAt,
-      );
-
-      if (combinedText.isNotEmpty) {
-        plan.observations.add(
-          BikeObservation(
-            tenantId: job.tenantId,
-            bikeId: jobBike.bikeId,
-            jobId: job.id,
-            jobBikeId: jobBike.id,
-            systemKey: 'general',
-            location: BikeMemoryLocation.none,
-            observationKind: BikeObservationKind.diagnosisSnapshot,
-            observationKey: 'job_diagnosis_note',
-            title: 'Notas del diagnóstico',
-            summary: combinedText,
-            severity: _inferSeverityFromText(combinedText),
-            observedAt: observedAt,
-            source: 'job_diagnosis_sync',
-            sourceField: 'diagnosis',
-            payload: {
-              'job_number': job.jobNumber,
-              'status': job.status.name,
-              'template_key': diagnosisSheet.templateKey,
-            },
-          ),
-        );
-      }
-
-      return;
-    }
-
-    if (combinedText.isEmpty) return;
-
-    final inferredTargets = {
-      for (final target in [
-        ..._inferTargetsFromText(combinedText),
-        ...items.expand(_inferTargetsFromItem),
-      ])
-        target.key: target,
-    }.values.toList();
-
-    final targets = inferredTargets.isEmpty
-        ? <_BikeMemoryTarget>[
-            const _BikeMemoryTarget(
-              systemKey: 'general',
-              componentSlotKey: null,
-              location: BikeMemoryLocation.none,
-              interventionType: BikeInterventionType.inspection,
-              createsLifecycle: false,
-            ),
-          ]
-        : inferredTargets;
-
-    final severity = _inferSeverityFromText(combinedText);
-
-    for (final target in targets) {
-      final observation = BikeObservation(
-        tenantId: job.tenantId,
-        bikeId: jobBike.bikeId,
-        jobId: job.id,
-        jobBikeId: jobBike.id,
-        systemKey: target.systemKey,
-        componentSlotKey: target.componentSlotKey,
-        location: target.location,
-        observationKind: BikeObservationKind.diagnosisSnapshot,
-        observationKey: 'job_diagnosis',
-        title: 'Diagnóstico registrado',
-        summary: combinedText,
-        severity: severity,
-        observedAt: observedAt,
-        source: 'job_diagnosis_sync',
-        sourceField: 'diagnosis',
-        payload: {
-          'job_number': job.jobNumber,
-          'status': job.status.name,
-          'client_request': jobBike.workRequested,
-          'diagnosis': jobBike.diagnosis,
-          'work_performed': jobBike.workPerformed,
-          'technician_notes': jobBike.technicianNotes,
-        },
-      );
-      plan.observations.add(observation);
-
-      if (target.systemKey != 'general') {
-        plan.states.add(
-          BikeSystemState(
-            tenantId: job.tenantId,
-            bikeId: jobBike.bikeId,
-            jobId: job.id,
-            jobBikeId: jobBike.id,
-            systemKey: target.systemKey,
-            location: target.location,
-            overallStatus: severity == BikeMemorySeverity.critical
-                ? BikeSystemOverallStatus.critical
-                : BikeSystemOverallStatus.attention,
-            statusNote: _truncateForStateNote(combinedText),
-            lastReviewedAt: observedAt,
-            payload: {
-              'source': 'job_diagnosis_sync',
-              'job_number': job.jobNumber,
-            },
-          ),
-        );
-      }
-    }
-  }
-
-  void _planDiagnosisSheetMemory(
-    _BikeMemoryPlanBike plan, {
-    required MechanicJob job,
-    required MechanicJobBike jobBike,
-    required MechanicJobDiagnosisSheet diagnosisSheet,
-    required DateTime observedAt,
-  }) {
-    _planDrivetrainDiagnosisSection(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      section: diagnosisSheet.drivetrain,
-    );
-    _planBrakeDiagnosisSection(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      systemKey: 'front_brake',
-      title: 'Diagnóstico freno delantero',
-      location: BikeMemoryLocation.front,
-      section: diagnosisSheet.frontBrake,
-    );
-    _planBrakeDiagnosisSection(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      systemKey: 'rear_brake',
-      title: 'Diagnóstico freno trasero',
-      location: BikeMemoryLocation.rear,
-      section: diagnosisSheet.rearBrake,
-    );
-  }
-
-  void _planDrivetrainDiagnosisSection(
-    _BikeMemoryPlanBike plan, {
-    required MechanicJob job,
-    required MechanicJobBike jobBike,
-    required MechanicJobDiagnosisSheet diagnosisSheet,
-    required DateTime observedAt,
-    required DrivetrainDiagnosisSheet section,
-  }) {
-    if (!section.hasMeaningfulData) return;
-
-    final noteParts = <String>[];
-    if (section.chainWearPercent != null) {
-      noteParts.add(
-        'Cadena ${_formatChainWearGaugeSummary(section.chainWearPercent!)}',
-      );
-    } else if (section.chainWearBelow50) {
-      noteParts.add('Cadena con menos de 0,50 de desgaste');
-    }
-    if (section.shiftsSmoothly) noteParts.add('Los cambios pasan bien');
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Lubricación cadena',
-      _diagnosisConditionLabel(section.chainLubricationStatus),
-    );
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Cassette',
-      _diagnosisConditionLabel(section.cassetteCondition),
-    );
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Plato',
-      _diagnosisConditionLabel(section.chainringCondition),
-    );
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Cambio trasero',
-      _diagnosisConditionLabel(section.rearDerailleurCondition),
-    );
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Cambio delantero',
-      _diagnosisConditionLabel(section.frontDerailleurCondition),
-    );
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Shifter',
-      _diagnosisConditionLabel(section.shifterCondition),
-    );
-    if (section.notes != null && section.notes!.trim().isNotEmpty) {
-      noteParts.add(section.notes!.trim());
-    }
-    final summary = noteParts.join(' | ');
-
-    plan.observations.add(
-      BikeObservation(
-        tenantId: job.tenantId,
-        bikeId: jobBike.bikeId,
-        jobId: job.id,
-        jobBikeId: jobBike.id,
-        systemKey: 'drivetrain',
-        location: BikeMemoryLocation.center,
-        observationKind: BikeObservationKind.conditionAssessment,
-        observationKey: 'diagnosis_sheet_drivetrain',
-        title: 'Diagnóstico tren motriz',
-        summary: summary.isEmpty ? null : summary,
-        statusValue: section.overallStatus.dbValue,
-        severity: _severityFromSystemStatus(section.overallStatus),
-        observedAt: observedAt,
-        source: 'job_diagnosis_sync',
-        sourceField: 'diagnosis_sheet',
-        payload: {
-          'job_number': job.jobNumber,
-          'template_key': diagnosisSheet.templateKey,
-          'section': 'drivetrain',
-          ...section.toJson(),
-        },
-      ),
-    );
-
-    plan.states.add(
-      BikeSystemState(
-        tenantId: job.tenantId,
-        bikeId: jobBike.bikeId,
-        jobId: job.id,
-        jobBikeId: jobBike.id,
-        systemKey: 'drivetrain',
-        location: BikeMemoryLocation.center,
-        overallStatus: section.overallStatus,
-        statusNote: summary.isEmpty ? null : _truncateForStateNote(summary),
-        lastReviewedAt: observedAt,
-        payload: {
-          'source': 'diagnosis_sheet',
-          'job_number': job.jobNumber,
-          'template_key': diagnosisSheet.templateKey,
-        },
-      ),
-    );
-
-    if (section.chainWearPercent != null) {
-      plan.observations.add(
-        BikeObservation(
-          tenantId: job.tenantId,
-          bikeId: jobBike.bikeId,
-          jobId: job.id,
-          jobBikeId: jobBike.id,
-          systemKey: 'drivetrain',
-          componentSlotKey: 'chain',
-          location: BikeMemoryLocation.center,
-          observationKind: BikeObservationKind.measurement,
-          observationKey: 'chain_wear_percent',
-          title: 'Medición desgaste de cadena',
-          valueNumeric: section.chainWearPercent,
-          unit: '%',
-          severity: _severityFromWearPercent(section.chainWearPercent),
-          observedAt: observedAt,
-          source: 'job_diagnosis_sync',
-          sourceField: 'diagnosis_sheet',
-          payload: {
-            'job_number': job.jobNumber,
-            'template_key': diagnosisSheet.templateKey,
-          },
-        ),
-      );
-    }
-
-    if (section.cassetteCondition != null &&
-        section.cassetteCondition!.isNotEmpty) {
-      plan.observations.add(
-        BikeObservation(
-          tenantId: job.tenantId,
-          bikeId: jobBike.bikeId,
-          jobId: job.id,
-          jobBikeId: jobBike.id,
-          systemKey: 'drivetrain',
-          componentSlotKey: 'cassette',
-          location: BikeMemoryLocation.center,
-          observationKind: BikeObservationKind.conditionAssessment,
-          observationKey: 'cassette_condition',
-          title: 'Estado del cassette',
-          statusValue: section.cassetteCondition,
-          summary: section.notes,
-          severity: section.cassetteCondition == 'replace'
-              ? BikeMemorySeverity.critical
-              : (section.cassetteCondition == 'attention'
-                  ? BikeMemorySeverity.warning
-                  : null),
-          observedAt: observedAt,
-          source: 'job_diagnosis_sync',
-          sourceField: 'diagnosis_sheet',
-          payload: {
-            'job_number': job.jobNumber,
-            'template_key': diagnosisSheet.templateKey,
-          },
-        ),
-      );
-    }
-
-    _planDrivetrainConditionObservation(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      componentSlotKey: 'chain',
-      observationKey: 'chain_lubrication_status',
-      title: 'Estado lubricación de cadena',
-      statusValue: section.chainLubricationStatus,
-    );
-
-    _planDrivetrainConditionObservation(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      componentSlotKey: 'chainring',
-      observationKey: 'chainring_condition',
-      title: 'Estado del plato',
-      statusValue: section.chainringCondition,
-    );
-
-    _planDrivetrainConditionObservation(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      componentSlotKey: 'rear_derailleur',
-      observationKey: 'rear_derailleur_condition',
-      title: 'Estado cambio trasero',
-      statusValue: section.rearDerailleurCondition,
-    );
-
-    _planDrivetrainConditionObservation(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      componentSlotKey: 'front_derailleur',
-      observationKey: 'front_derailleur_condition',
-      title: 'Estado cambio delantero',
-      statusValue: section.frontDerailleurCondition,
-    );
-
-    _planDrivetrainConditionObservation(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      componentSlotKey: 'shifter',
-      observationKey: 'shifter_condition',
-      title: 'Estado shifter',
-      statusValue: section.shifterCondition,
-    );
-  }
-
-  void _planBrakeDiagnosisSection(
-    _BikeMemoryPlanBike plan, {
-    required MechanicJob job,
-    required MechanicJobBike jobBike,
-    required MechanicJobDiagnosisSheet diagnosisSheet,
-    required DateTime observedAt,
-    required String systemKey,
-    required String title,
-    required BikeMemoryLocation location,
-    required BrakeDiagnosisSheet section,
-  }) {
-    if (!section.hasMeaningfulData) return;
-
-    final noteParts = <String>[];
-    if (section.padWearPercent != null) {
-      noteParts.add(
-        'Desgaste pastillas ${section.padWearPercent!.toStringAsFixed(1)}%',
-      );
-    }
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Contaminacion pastillas',
-      _diagnosisConditionLabel(section.padContaminationStatus),
-    );
-    if (section.rotorThicknessMm != null) {
-      noteParts.add(
-        'Rotor ${section.rotorThicknessMm!.toStringAsFixed(2)} mm',
-      );
-    }
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Alineacion rotor',
-      _diagnosisConditionLabel(section.rotorTruenessStatus),
-    );
-    _appendDiagnosisSummaryPart(
-      noteParts,
-      'Contaminacion rotor',
-      _diagnosisConditionLabel(section.rotorContaminationStatus),
-    );
-    if (section.noSymptoms) {
-      noteParts.add('Sin síntomas');
-    } else if (section.symptomKeys.isNotEmpty) {
-      noteParts.add(
-        'Sintomas ${section.symptomKeys.map(_diagnosisSymptomLabel).whereType<String>().join(', ')}',
-      );
-    }
-    if (section.notes != null && section.notes!.trim().isNotEmpty) {
-      noteParts.add(section.notes!.trim());
-    }
-    final summary = noteParts.join(' | ');
-
-    plan.observations.add(
-      BikeObservation(
-        tenantId: job.tenantId,
-        bikeId: jobBike.bikeId,
-        jobId: job.id,
-        jobBikeId: jobBike.id,
-        systemKey: systemKey,
-        location: location,
-        observationKind: BikeObservationKind.conditionAssessment,
-        observationKey: 'diagnosis_sheet_$systemKey',
-        title: title,
-        summary: summary.isEmpty ? null : summary,
-        statusValue: section.overallStatus.dbValue,
-        severity: _severityFromSystemStatus(section.overallStatus),
-        observedAt: observedAt,
-        source: 'job_diagnosis_sync',
-        sourceField: 'diagnosis_sheet',
-        payload: {
-          'job_number': job.jobNumber,
-          'template_key': diagnosisSheet.templateKey,
-          'section': systemKey,
-          ...section.toJson(),
-        },
-      ),
-    );
-
-    plan.states.add(
-      BikeSystemState(
-        tenantId: job.tenantId,
-        bikeId: jobBike.bikeId,
-        jobId: job.id,
-        jobBikeId: jobBike.id,
-        systemKey: systemKey,
-        location: location,
-        overallStatus: section.overallStatus,
-        statusNote: summary.isEmpty ? null : _truncateForStateNote(summary),
-        lastReviewedAt: observedAt,
-        payload: {
-          'source': 'diagnosis_sheet',
-          'job_number': job.jobNumber,
-          'template_key': diagnosisSheet.templateKey,
-        },
-      ),
-    );
-
-    if (section.padWearPercent != null) {
-      plan.observations.add(
-        BikeObservation(
-          tenantId: job.tenantId,
-          bikeId: jobBike.bikeId,
-          jobId: job.id,
-          jobBikeId: jobBike.id,
-          systemKey: systemKey,
-          componentSlotKey: 'brake_pad',
-          location: location,
-          observationKind: BikeObservationKind.measurement,
-          observationKey: 'pad_wear_percent',
-          title: 'Medición desgaste de pastillas',
-          valueNumeric: section.padWearPercent,
-          unit: '%',
-          severity: _severityFromWearPercent(section.padWearPercent),
-          observedAt: observedAt,
-          source: 'job_diagnosis_sync',
-          sourceField: 'diagnosis_sheet',
-          payload: {
-            'job_number': job.jobNumber,
-            'template_key': diagnosisSheet.templateKey,
-          },
-        ),
-      );
-    }
-
-    _planBrakeConditionObservation(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      systemKey: systemKey,
-      location: location,
-      componentSlotKey: 'brake_pad',
-      observationKey: 'pad_contamination_status',
-      title: 'Contaminacion de pastillas',
-      statusValue: section.padContaminationStatus,
-    );
-
-    if (section.rotorThicknessMm != null) {
-      plan.observations.add(
-        BikeObservation(
-          tenantId: job.tenantId,
-          bikeId: jobBike.bikeId,
-          jobId: job.id,
-          jobBikeId: jobBike.id,
-          systemKey: systemKey,
-          componentSlotKey: 'rotor',
-          location: location,
-          observationKind: BikeObservationKind.measurement,
-          observationKey: 'rotor_thickness_mm',
-          title: 'Medición espesor de rotor',
-          valueNumeric: section.rotorThicknessMm,
-          unit: 'mm',
-          severity: _severityFromRotorThickness(section.rotorThicknessMm),
-          observedAt: observedAt,
-          source: 'job_diagnosis_sync',
-          sourceField: 'diagnosis_sheet',
-          payload: {
-            'job_number': job.jobNumber,
-            'template_key': diagnosisSheet.templateKey,
-          },
-        ),
-      );
-    }
-
-    _planBrakeConditionObservation(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      systemKey: systemKey,
-      location: location,
-      componentSlotKey: 'rotor',
-      observationKey: 'rotor_trueness_status',
-      title: 'Alineacion del rotor',
-      statusValue: section.rotorTruenessStatus,
-    );
-
-    _planBrakeConditionObservation(
-      plan,
-      job: job,
-      jobBike: jobBike,
-      diagnosisSheet: diagnosisSheet,
-      observedAt: observedAt,
-      systemKey: systemKey,
-      location: location,
-      componentSlotKey: 'rotor',
-      observationKey: 'rotor_contamination_status',
-      title: 'Contaminacion del rotor',
-      statusValue: section.rotorContaminationStatus,
-    );
-
-    if (section.symptomKeys.isNotEmpty && !section.noSymptoms) {
-      final symptomLabels = section.symptomKeys
-          .map(_diagnosisSymptomLabel)
-          .whereType<String>()
-          .toList();
-      plan.observations.add(
-        BikeObservation(
-          tenantId: job.tenantId,
-          bikeId: jobBike.bikeId,
-          jobId: job.id,
-          jobBikeId: jobBike.id,
-          systemKey: systemKey,
-          location: location,
-          observationKind: BikeObservationKind.conditionAssessment,
-          observationKey: 'brake_symptoms',
-          title: 'Sintomas del freno',
-          summary: symptomLabels.join(', '),
-          severity: BikeMemorySeverity.warning,
-          observedAt: observedAt,
-          source: 'job_diagnosis_sync',
-          sourceField: 'diagnosis_sheet',
-          payload: {
-            'job_number': job.jobNumber,
-            'template_key': diagnosisSheet.templateKey,
-            'symptom_keys': section.symptomKeys,
-          },
-        ),
-      );
-    }
-  }
-
-  void _planBrakeConditionObservation(
-    _BikeMemoryPlanBike plan, {
-    required MechanicJob job,
-    required MechanicJobBike jobBike,
-    required MechanicJobDiagnosisSheet diagnosisSheet,
-    required DateTime observedAt,
-    required String systemKey,
-    required BikeMemoryLocation location,
-    required String componentSlotKey,
-    required String observationKey,
-    required String title,
-    required String? statusValue,
-  }) {
-    if (statusValue == null || statusValue.trim().isEmpty) return;
-
-    plan.observations.add(
-      BikeObservation(
-        tenantId: job.tenantId,
-        bikeId: jobBike.bikeId,
-        jobId: job.id,
-        jobBikeId: jobBike.id,
-        systemKey: systemKey,
-        componentSlotKey: componentSlotKey,
-        location: location,
-        observationKind: BikeObservationKind.conditionAssessment,
-        observationKey: observationKey,
-        title: title,
-        statusValue: statusValue,
-        summary: _diagnosisConditionLabel(statusValue),
-        severity: _severityFromDiagnosisCondition(statusValue),
-        observedAt: observedAt,
-        source: 'job_diagnosis_sync',
-        sourceField: 'diagnosis_sheet',
-        payload: {
-          'job_number': job.jobNumber,
-          'template_key': diagnosisSheet.templateKey,
-        },
-      ),
-    );
-  }
-
-  void _planDrivetrainConditionObservation(
-    _BikeMemoryPlanBike plan, {
-    required MechanicJob job,
-    required MechanicJobBike jobBike,
-    required MechanicJobDiagnosisSheet diagnosisSheet,
-    required DateTime observedAt,
-    required String componentSlotKey,
-    required String observationKey,
-    required String title,
-    required String? statusValue,
-  }) {
-    if (statusValue == null || statusValue.trim().isEmpty) return;
-
-    plan.observations.add(
-      BikeObservation(
-        tenantId: job.tenantId,
-        bikeId: jobBike.bikeId,
-        jobId: job.id,
-        jobBikeId: jobBike.id,
-        systemKey: 'drivetrain',
-        componentSlotKey: componentSlotKey,
-        location: BikeMemoryLocation.center,
-        observationKind: BikeObservationKind.conditionAssessment,
-        observationKey: observationKey,
-        title: title,
-        statusValue: statusValue,
-        summary: _diagnosisConditionLabel(statusValue),
-        severity: _severityFromDiagnosisCondition(statusValue),
-        observedAt: observedAt,
-        source: 'job_diagnosis_sync',
-        sourceField: 'diagnosis_sheet',
-        payload: {
-          'job_number': job.jobNumber,
-          'template_key': diagnosisSheet.templateKey,
-        },
-      ),
-    );
-  }
-
-  BikeMemorySeverity? _severityFromSystemStatus(
-    BikeSystemOverallStatus status,
-  ) {
-    switch (status) {
-      case BikeSystemOverallStatus.ok:
-      case BikeSystemOverallStatus.unknown:
-        return null;
-      case BikeSystemOverallStatus.attention:
-        return BikeMemorySeverity.warning;
-      case BikeSystemOverallStatus.critical:
-        return BikeMemorySeverity.critical;
-    }
-  }
-
-  BikeMemorySeverity? _severityFromWearPercent(double? value) {
-    final normalized = normalizeDiagnosisWearPercent(value);
-    if (normalized == null) return null;
-    if (normalized >= 75) return BikeMemorySeverity.critical;
-    if (normalized >= 50) return BikeMemorySeverity.warning;
-    return null;
-  }
-
-  BikeMemorySeverity? _severityFromDiagnosisCondition(String? value) {
-    switch (value) {
-      case 'contaminated':
-      case 'replace':
-      case 'worn_out':
-      case 'failing':
-      case 'broken':
-        return BikeMemorySeverity.critical;
-      case 'dry':
-      case 'dirty':
-      case 'attention':
-      case 'worn':
-      case 'misaligned':
-      case 'slow':
-      case 'sticky':
-        return BikeMemorySeverity.warning;
-      default:
-        return null;
-    }
-  }
-
-  BikeMemorySeverity? _severityFromRotorThickness(double? value) {
-    if (value == null) return null;
-    if (value <= 1.5) return BikeMemorySeverity.critical;
-    if (value <= 1.7) return BikeMemorySeverity.warning;
-    return null;
-  }
-
-  void _appendDiagnosisSummaryPart(
-    List<String> parts,
-    String label,
-    String? value,
-  ) {
-    if (value == null || value.trim().isEmpty) return;
-    parts.add('$label $value');
-  }
-
-  String _formatChainWearGaugeSummary(double storedPercent) {
-    final gaugeValue = storedPercent / 100;
-    return gaugeValue.toStringAsFixed(gaugeValue >= 1 ? 1 : 2);
-  }
-
-  String? _diagnosisConditionLabel(String? value) {
-    switch (value) {
-      case 'ok':
-        return 'OK';
-      case 'light':
-        return 'Leve';
-      case 'moderate':
-        return 'Moderado';
-      case 'replace':
-        return 'Reemplazar';
-      case 'dry':
-        return 'Seca';
-      case 'dirty':
-        return 'Sucio';
-      case 'contaminated':
-        return 'Contaminado';
-      case 'attention':
-        return 'Con atención';
-      case 'worn':
-        return 'Desgastado';
-      case 'worn_out':
-        return 'Muy desgastado';
-      case 'misaligned':
-        return 'Desalineado';
-      case 'failing':
-        return 'Con falla';
-      case 'slow':
-        return 'Lento';
-      case 'sticky':
-        return 'Pegado';
-      case 'broken':
-        return 'Roto';
-      default:
-        return null;
-    }
-  }
-
-  String? _diagnosisSymptomLabel(String key) {
-    switch (key) {
-      case 'noise':
-        return 'Ruido';
-      case 'vibration':
-        return 'Vibracion';
-      case 'rubbing':
-        return 'Roce constante';
-      case 'low_power':
-        return 'Poca potencia';
-      case 'spongy_lever':
-        return 'Manilla esponjosa';
-      case 'intermittent':
-        return 'Frenado intermitente';
-      default:
-        return null;
-    }
-  }
-
-  /// Cada línea de un trabajo terminado, con las partes que tocó: el
-  /// servidor escribe su intervención, la parte instalada (que reemplaza a la
-  /// que estaba) y el sistema al día (`apply_job_bike_memory_v1`).
-  void _planCompletedJobBikeItems(
-    _BikeMemoryPlanBike plan, {
-    required MechanicJob job,
-    required List<MechanicJobItem> items,
-  }) {
-    for (final item in items) {
-      final targets = _inferTargetsFromItem(item);
-      if (targets.isEmpty) continue;
-
-      plan.items.add({
-        'id': item.id,
-        'product_id': item.productId,
-        'service_product_id': item.serviceProductId,
-        'product_name': item.productName,
-        'notes': item.notes,
-        'summary': _buildInterventionSummary(item),
-        'payload': {
-          'job_number': job.jobNumber,
-          'item_type': item.itemType,
-          'product_name': item.productName,
-          'quantity': item.quantity,
-          'unit_price': item.unitPrice,
-          'total_price': item.totalPrice,
-          'notes': item.notes,
-        },
-        'lifecycle_payload': {
-          'job_number': job.jobNumber,
-          'item_type': item.itemType,
-        },
-        'targets': [
-          for (final target in targets)
-            {
-              'system_key': target.systemKey,
-              'component_slot_key': target.componentSlotKey,
-              'location_key': target.location.dbValue,
-              'intervention_type': target.interventionType.dbValue,
-              'creates_lifecycle': target.createsLifecycle,
-              'title': _buildInterventionTitle(target, item),
-              'state_note':
-                  _truncateForStateNote(_buildInterventionTitle(target, item)),
-            },
-        ],
-      });
-    }
-  }
-
-  DateTime _resolveJobBikeDiagnosisObservedAt(
-    MechanicJob job,
-    MechanicJobBike jobBike,
-  ) {
-    return jobBike.diagnosisSheetUpdatedAt ??
-        job.statusUpdatedAt ??
-        job.diagnosticSentAt ??
-        job.startedAt ??
-        job.arrivalDate;
-  }
-
-  DateTime _resolveJobItemPerformedAt(MechanicJob job) {
-    return job.completedAt ??
-        job.deliveredAt ??
-        job.statusUpdatedAt ??
-        job.startedAt ??
-        job.arrivalDate;
   }
 
   DateTime _resolveJobCompletionEventAt(MechanicJob job) {
@@ -2734,401 +1467,81 @@ class BikeshopService extends ChangeNotifier {
         job.arrivalDate;
   }
 
-  static const Map<String, Map<BikeMemoryLocation, String>>
-      _kPerWheelSystemKeys = {
-    'wheels': {
-      BikeMemoryLocation.front: 'front_wheel',
-      BikeMemoryLocation.rear: 'rear_wheel',
-    },
-    'brakes': {
-      BikeMemoryLocation.front: 'front_brake',
-      BikeMemoryLocation.rear: 'rear_brake',
-    },
+  /// El sistema y el lado que nombra una línea sin sistema guardado. Las notas de un servicio
+  /// con asistente son sus respuestas, que describen la bici («Tipo de freno: Disco
+  /// hidráulico» llevaba un Enrayado al freno trasero, 2026-09-30): cuentan sólo si el nombre
+  /// no dice nada.
+  ({String system, BikeMemoryLocation side})? _systemNamedBy(
+      MechanicJobItem item) {
+    final name = foldSearchText(item.productName);
+    final all = foldSearchText('${item.productName} ${item.notes ?? ''}');
+    final side = item.location != BikeMemoryLocation.none
+        ? item.location
+        : _sideWords.entries
+                .where((words) => words.value.any(all.contains))
+                .firstOrNull
+                ?.key ??
+            BikeMemoryLocation.none;
+    for (final text in [name, all]) {
+      for (final MapEntry(key: system, value: words) in _systemWords.entries) {
+        if (!words.any(text.contains)) continue;
+        if (system == 'drivetrain') {
+          return (system: system, side: BikeMemoryLocation.none);
+        }
+        return switch (side) {
+          BikeMemoryLocation.front || BikeMemoryLocation.rear => (
+              system: '${side.dbValue}_$system',
+              side: side
+            ),
+          _ => (system: '${system}s', side: side),
+        };
+      }
+    }
+    return null;
+  }
+
+  static const _systemWords = {
+    'drivetrain': [
+      'cadena',
+      'chain',
+      'cassette',
+      'pinon',
+      'plato',
+      'corona',
+      'hanger',
+      'patilla',
+    ],
+    'brake': [
+      'rotor',
+      'disco',
+      'pastilla',
+      'pad',
+      'freno',
+      'brake',
+      'sangrado',
+      'bleed',
+    ],
+    'wheel': [
+      'cubierta',
+      'neumatic',
+      'tire',
+      'tyre',
+      'rueda',
+      'wheel',
+      'centrado',
+      'rayo',
+      'aro',
+      'llanta',
+    ],
   };
 
-  List<_BikeMemoryTarget> _inferTargetsFromItem(
-    MechanicJobItem item, {
-    bool preferStoredMetadata = true,
-  }) {
-    if (preferStoredMetadata &&
-        item.systemKey != null &&
-        item.systemKey!.isNotEmpty) {
-      // Una línea de «ambas ruedas» no se divide: queda en el sistema de la
-      // bici completa (`wheels`, `brakes`) con `none`, y la memoria la lleva a
-      // cada rueda con el mismo resolvedor que la ficha y el diagnóstico.
-      final perPosition = _kPerWheelSystemKeys[item.systemKey];
-      final positions =
-          perPosition != null && item.location == BikeMemoryLocation.none
-              ? serviceWheelPositions(
-                  BikeMemoryLocation.none,
-                  item.serviceConfigurationData ?? const <String, dynamic>{},
-                )
-              : const <BikeMemoryLocation>{};
-      if (perPosition != null && positions.length == 2) {
-        return [
-          for (final position in const [
-            BikeMemoryLocation.front,
-            BikeMemoryLocation.rear,
-          ])
-            _BikeMemoryTarget(
-              systemKey: perPosition[position]!,
-              componentSlotKey: item.componentSlotKey,
-              location: position,
-              interventionType: _defaultInterventionTypeForStoredTarget(item),
-              createsLifecycle: _defaultCreatesLifecycleForStoredTarget(item),
-            ),
-        ];
-      }
-      return [
-        _BikeMemoryTarget(
-          systemKey: item.systemKey!,
-          componentSlotKey: item.componentSlotKey,
-          location: item.location,
-          interventionType: _defaultInterventionTypeForStoredTarget(item),
-          createsLifecycle: _defaultCreatesLifecycleForStoredTarget(item),
-        ),
-      ];
-    }
-
-    final fullText = _normalizeText('${item.productName} ${item.notes ?? ''}');
-    final location = item.location != BikeMemoryLocation.none
-        ? item.location
-        : _inferLocationFromText(fullText);
-    final isServiceItem =
-        item.itemType == 'service' || item.serviceProductId != null;
-
-    // El nombre de la línea dice qué se hizo. Las notas de un servicio con
-    // asistente son sus respuestas, que describen la bici: «Tipo de freno:
-    // Disco hidráulico» llevaba un Enrayado de rueda al freno trasero
-    // (recorrido C1/C4 nativo, 2026-09-30). Las notas cuentan sólo si el
-    // nombre no dice nada.
-    final byName = _inferTargetsFromHaystack(
-      _normalizeText(item.productName),
-      location: location,
-      isServiceItem: isServiceItem,
-    );
-    if (byName.isNotEmpty) return byName;
-    return _inferTargetsFromHaystack(
-      fullText,
-      location: location,
-      isServiceItem: isServiceItem,
-    );
-  }
-
-  List<_BikeMemoryTarget> _inferTargetsFromHaystack(
-    String haystack, {
-    required BikeMemoryLocation location,
-    required bool isServiceItem,
-  }) {
-    if (_containsAny(haystack, ['cadena', 'chain'])) {
-      return [
-        _BikeMemoryTarget(
-          systemKey: 'drivetrain',
-          componentSlotKey: isServiceItem ? null : 'chain',
-          location: BikeMemoryLocation.none,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.replacement,
-          createsLifecycle: !isServiceItem,
-        ),
-      ];
-    }
-
-    if (_containsAny(haystack, ['cassette', 'piñon', 'pinon'])) {
-      return [
-        _BikeMemoryTarget(
-          systemKey: 'drivetrain',
-          componentSlotKey: isServiceItem ? null : 'cassette',
-          location: BikeMemoryLocation.none,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.replacement,
-          createsLifecycle: !isServiceItem,
-        ),
-      ];
-    }
-
-    if (_containsAny(haystack, ['plato', 'chainring', 'corona'])) {
-      return [
-        _BikeMemoryTarget(
-          systemKey: 'drivetrain',
-          componentSlotKey: isServiceItem ? null : 'chainring',
-          location: BikeMemoryLocation.none,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.replacement,
-          createsLifecycle: !isServiceItem,
-        ),
-      ];
-    }
-
-    if (_containsAny(haystack, ['hanger', 'patilla'])) {
-      return [
-        _BikeMemoryTarget(
-          systemKey: 'drivetrain',
-          componentSlotKey: isServiceItem ? null : 'derailleur_hanger',
-          location: BikeMemoryLocation.none,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.replacement,
-          createsLifecycle: !isServiceItem,
-        ),
-      ];
-    }
-
-    if (_containsAny(haystack, ['rotor', 'disco'])) {
-      final brakeSystem = _brakeSystemForLocation(location);
-      return [
-        _BikeMemoryTarget(
-          systemKey: brakeSystem,
-          componentSlotKey:
-              isServiceItem ? null : _slotForLocation(location, 'rotor'),
-          location: location,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.replacement,
-          createsLifecycle: !isServiceItem,
-        ),
-      ];
-    }
-
-    if (_containsAny(haystack, ['pastilla', 'pad'])) {
-      final brakeSystem = _brakeSystemForLocation(location);
-      return [
-        _BikeMemoryTarget(
-          systemKey: brakeSystem,
-          componentSlotKey:
-              isServiceItem ? null : _slotForLocation(location, 'pads'),
-          location: location,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.replacement,
-          createsLifecycle: !isServiceItem,
-        ),
-      ];
-    }
-
-    if (_containsAny(haystack, ['freno', 'brake', 'sangrado', 'bleed'])) {
-      return [
-        _BikeMemoryTarget(
-          systemKey: _brakeSystemForLocation(location),
-          componentSlotKey: null,
-          location: location,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.adjustment,
-          createsLifecycle: false,
-        ),
-      ];
-    }
-
-    if (_containsAny(haystack, ['cubierta', 'neumatic', 'tire', 'tyre'])) {
-      return [
-        _BikeMemoryTarget(
-          systemKey: _wheelSystemForLocation(location),
-          componentSlotKey:
-              isServiceItem ? null : _slotForLocation(location, 'tire'),
-          location: location,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.replacement,
-          createsLifecycle: !isServiceItem,
-        ),
-      ];
-    }
-
-    if (_containsAny(
-        haystack, ['rueda', 'wheel', 'centrado', 'rayo', 'aro', 'llanta'])) {
-      return [
-        _BikeMemoryTarget(
-          systemKey: _wheelSystemForLocation(location),
-          componentSlotKey: null,
-          location: location,
-          interventionType: isServiceItem
-              ? BikeInterventionType.service
-              : BikeInterventionType.adjustment,
-          createsLifecycle: false,
-        ),
-      ];
-    }
-
-    return const [];
-  }
-
-  List<_BikeMemoryTarget> _inferTargetsFromText(String text) {
-    final normalized = _normalizeText(text);
-    final targets = <String, _BikeMemoryTarget>{};
-
-    void add(_BikeMemoryTarget target) {
-      targets[target.key] = target;
-    }
-
-    if (_containsAny(normalized, [
-      'cadena',
-      'cassette',
-      'desviador',
-      'cambio',
-      'transmision',
-      'transmisión',
-      'drivetrain'
-    ])) {
-      add(const _BikeMemoryTarget(
-        systemKey: 'drivetrain',
-        componentSlotKey: null,
-        location: BikeMemoryLocation.none,
-        interventionType: BikeInterventionType.inspection,
-        createsLifecycle: false,
-      ));
-    }
-
-    if (_containsAny(
-        normalized, ['freno', 'rotor', 'disco', 'pastilla', 'brake'])) {
-      final location = _inferLocationFromText(normalized);
-      add(_BikeMemoryTarget(
-        systemKey: _brakeSystemForLocation(location),
-        componentSlotKey: null,
-        location: location,
-        interventionType: BikeInterventionType.inspection,
-        createsLifecycle: false,
-      ));
-    }
-
-    if (_containsAny(normalized,
-        ['rueda', 'aro', 'llanta', 'rayo', 'neumatic', 'cubierta', 'wheel'])) {
-      final location = _inferLocationFromText(normalized);
-      add(_BikeMemoryTarget(
-        systemKey: _wheelSystemForLocation(location),
-        componentSlotKey: null,
-        location: location,
-        interventionType: BikeInterventionType.inspection,
-        createsLifecycle: false,
-      ));
-    }
-
-    return targets.values.toList();
-  }
-
-  BikeMemorySeverity _inferSeverityFromText(String text) {
-    final normalized = _normalizeText(text);
-    if (_containsAny(normalized, [
-      'quebrad',
-      'roto',
-      'critico',
-      'crítico',
-      'urgente',
-      'peligro',
-      'sin freno',
-    ])) {
-      return BikeMemorySeverity.critical;
-    }
-    return BikeMemorySeverity.warning;
-  }
-
-  BikeMemoryLocation _inferLocationFromText(String text) {
-    if (_containsAny(text, ['delanter', 'front'])) {
-      return BikeMemoryLocation.front;
-    }
-    if (_containsAny(text, ['traser', 'rear'])) {
-      return BikeMemoryLocation.rear;
-    }
-    if (_containsAny(text, ['izquierd', 'left'])) {
-      return BikeMemoryLocation.left;
-    }
-    if (_containsAny(text, ['derech', 'right'])) {
-      return BikeMemoryLocation.right;
-    }
-    if (_containsAny(text, ['centro', 'center'])) {
-      return BikeMemoryLocation.center;
-    }
-    return BikeMemoryLocation.none;
-  }
-
-  String _brakeSystemForLocation(BikeMemoryLocation location) {
-    switch (location) {
-      case BikeMemoryLocation.front:
-        return 'front_brake';
-      case BikeMemoryLocation.rear:
-        return 'rear_brake';
-      default:
-        return 'brakes';
-    }
-  }
-
-  String _wheelSystemForLocation(BikeMemoryLocation location) {
-    switch (location) {
-      case BikeMemoryLocation.front:
-        return 'front_wheel';
-      case BikeMemoryLocation.rear:
-        return 'rear_wheel';
-      default:
-        return 'wheels';
-    }
-  }
-
-  String _slotForLocation(BikeMemoryLocation location, String baseKey) {
-    switch (location) {
-      case BikeMemoryLocation.front:
-        return 'front_$baseKey';
-      case BikeMemoryLocation.rear:
-        return 'rear_$baseKey';
-      default:
-        return baseKey;
-    }
-  }
-
-  String _buildInterventionTitle(
-      _BikeMemoryTarget target, MechanicJobItem item) {
-    switch (target.interventionType) {
-      case BikeInterventionType.replacement:
-        return 'Reemplazo: ${item.productName}';
-      case BikeInterventionType.service:
-        return 'Servicio: ${item.productName}';
-      case BikeInterventionType.adjustment:
-        return 'Ajuste: ${item.productName}';
-      case BikeInterventionType.installation:
-        return 'Instalación: ${item.productName}';
-      case BikeInterventionType.removal:
-        return 'Retiro: ${item.productName}';
-      case BikeInterventionType.inspection:
-        return 'Inspección: ${item.productName}';
-    }
-  }
-
-  String _buildInterventionSummary(MechanicJobItem item) {
-    final parts = <String>[];
-    parts.add(
-        'Cantidad: ${item.quantity.toStringAsFixed(item.quantity == item.quantity.roundToDouble() ? 0 : 2)}');
-    if (item.notes != null && item.notes!.trim().isNotEmpty) {
-      parts.add(item.notes!.trim());
-    }
-    return parts.join(' · ');
-  }
-
-  String _truncateForStateNote(String text) {
-    final normalized = text.trim();
-    if (normalized.length <= 180) return normalized;
-    return '${normalized.substring(0, 177)}...';
-  }
-
-  String _normalizeText(String text) {
-    return text
-        .toLowerCase()
-        .replaceAll('á', 'a')
-        .replaceAll('é', 'e')
-        .replaceAll('í', 'i')
-        .replaceAll('ó', 'o')
-        .replaceAll('ú', 'u')
-        .replaceAll('ñ', 'n');
-  }
-
-  bool _containsAny(String text, List<String> needles) {
-    for (final needle in needles) {
-      if (text.contains(_normalizeText(needle))) {
-        return true;
-      }
-    }
-    return false;
-  }
+  static const _sideWords = {
+    BikeMemoryLocation.front: ['delanter', 'front'],
+    BikeMemoryLocation.rear: ['traser', 'rear'],
+    BikeMemoryLocation.left: ['izquierd', 'left'],
+    BikeMemoryLocation.right: ['derech', 'right'],
+    BikeMemoryLocation.center: ['centro', 'center'],
+  };
 
   // ============================================================
   // BIKE BRAND OPERATIONS
@@ -4111,7 +2524,6 @@ class BikeshopService extends ChangeNotifier {
 
   Future<MechanicJob> updateJob(
     MechanicJob job, {
-    bool syncBikeMemory = true,
     bool protectCommercialSnapshot = false,
   }) async {
     try {
@@ -4134,9 +2546,6 @@ class BikeshopService extends ChangeNotifier {
         previousJob: previousJob,
         updatedJob: updatedJob,
       );
-      if (syncBikeMemory) {
-        await _safeSyncBikeMemoryForJob(updatedJob.id);
-      }
       _rereadJobAfterCommand(updatedJob.id);
       notifyListeners();
       return updatedJob;
@@ -4267,7 +2676,6 @@ class BikeshopService extends ChangeNotifier {
     String statusId, {
     required String operationKey,
     JobStatusCustom? targetStatus,
-    bool syncBikeMemoryOnCompletion = true,
     void Function(List<String> problems)? onBikeFactProblems,
     JobStageMoveReason? reason,
   }) async =>
@@ -4276,7 +2684,6 @@ class BikeshopService extends ChangeNotifier {
         statusId,
         operationKey: operationKey,
         targetStatus: targetStatus,
-        syncBikeMemoryOnCompletion: syncBikeMemoryOnCompletion,
         onBikeFactProblems: onBikeFactProblems,
         reason: reason,
       ))
@@ -4297,7 +2704,6 @@ class BikeshopService extends ChangeNotifier {
     String statusId, {
     required String operationKey,
     JobStatusCustom? targetStatus,
-    bool syncBikeMemoryOnCompletion = true,
     void Function(List<String> problems)? onBikeFactProblems,
     JobStageMoveReason? reason,
     String? undoesTransitionId,
@@ -4404,22 +2810,10 @@ class BikeshopService extends ChangeNotifier {
           updatedJob: updatedJob,
         );
       }
-      // Lo instalado lo escribió el servidor en esta misma transición (ítem
-      // 4); lo que no entró se le dice a quien cambió el estado. Terminar un
-      // trabajo desde cualquier pantalla deja además en la memoria de la bici
-      // las piezas. Un servidor sin el ítem 4 no devuelve
-      // `installed_bike_facts`: entonces se pide aparte.
-      final problems = [
-        ...installedBikeFactProblemMessages(result.installedBikeFacts),
-      ];
-      if (syncBikeMemoryOnCompletion &&
-          {JobStatus.finalizado, JobStatus.entregado}
-              .contains(updatedJob.status)) {
-        problems.addAll(await _safeSyncBikeMemoryForJob(
-          updatedJob.id,
-          applyInstalledFacts: result.installedBikeFacts == null,
-        ));
-      }
+      // Lo instalado lo escribió el servidor en esta misma transición; lo que no
+      // entró se le dice a quien cambió el estado.
+      final problems =
+          installedBikeFactProblemMessages(result.installedBikeFacts);
       if (problems.isNotEmpty) onBikeFactProblems?.call(problems);
       return JobStatusChange(
         job: updatedJob,
@@ -4470,7 +2864,6 @@ class BikeshopService extends ChangeNotifier {
     String jobId,
     JobStatus status, {
     required String operationKey,
-    bool syncBikeMemoryOnCompletion = true,
     void Function(List<String> problems)? onBikeFactProblems,
   }) async {
     final targetStatus = await activeStatusForLegacyStatus(status);
@@ -4480,7 +2873,6 @@ class BikeshopService extends ChangeNotifier {
       statusId,
       operationKey: operationKey,
       targetStatus: targetStatus,
-      syncBikeMemoryOnCompletion: syncBikeMemoryOnCompletion,
       onBikeFactProblems: onBikeFactProblems,
     );
   }
@@ -4546,19 +2938,12 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  Future<MechanicJobItem> createJobItem(
-    MechanicJobItem item, {
-    bool syncBikeMemory = true,
-  }) async {
+  Future<MechanicJobItem> createJobItem(MechanicJobItem item) async {
     try {
       final resolvedItem = _withResolvedTargetMetadata(item);
       final data =
           await _db.insert('mechanic_job_items', resolvedItem.toJson());
       final createdItem = MechanicJobItem.fromJson(data);
-      if (syncBikeMemory &&
-          await _jobShouldSyncCompletedItemMemory(createdItem.jobId)) {
-        await _safeSyncBikeMemoryForJob(createdItem.jobId);
-      }
       notifyListeners();
       return createdItem;
     } catch (e) {
@@ -4567,10 +2952,7 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  Future<MechanicJobItem> updateJobItem(
-    MechanicJobItem item, {
-    bool syncBikeMemory = true,
-  }) async {
+  Future<MechanicJobItem> updateJobItem(MechanicJobItem item) async {
     try {
       if (item.id == null || item.id!.isEmpty) {
         throw Exception('ID de ítem inválido');
@@ -4583,10 +2965,6 @@ class BikeshopService extends ChangeNotifier {
         resolvedItem.toJson(),
       );
       final updatedItem = MechanicJobItem.fromJson(data);
-      if (syncBikeMemory &&
-          await _jobShouldSyncCompletedItemMemory(updatedItem.jobId)) {
-        await _safeSyncBikeMemoryForJob(updatedItem.jobId);
-      }
       notifyListeners();
       return updatedItem;
     } catch (e) {
@@ -4595,32 +2973,11 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteJobItem(
-    String id, {
-    bool syncBikeMemory = true,
-  }) async {
+  Future<void> deleteJobItem(String id) async {
     try {
       if (id.isEmpty) throw Exception('ID de ítem inválido');
 
-      String? jobId;
-      if (syncBikeMemory) {
-        final tenantId = await _tenantService.getTenantId();
-        if (tenantId == null || tenantId.isEmpty) {
-          throw StateError('No tenant context for job item deletion');
-        }
-        final existing = await Supabase.instance.client
-            .from('mechanic_job_items')
-            .select('job_id')
-            .eq('id', id)
-            .eq('tenant_id', tenantId)
-            .maybeSingle();
-        jobId = existing?['job_id']?.toString();
-      }
-
       await _db.delete('mechanic_job_items', id);
-      if (syncBikeMemory && await _jobShouldSyncCompletedItemMemory(jobId)) {
-        await _safeSyncBikeMemoryForJob(jobId);
-      }
       notifyListeners();
     } catch (e) {
       if (kDebugMode) print('Error deleting job item: $e');
@@ -4642,21 +2999,26 @@ class BikeshopService extends ChangeNotifier {
       );
     }
 
-    final inferredTargets =
-        _inferTargetsFromItem(item, preferStoredMetadata: false);
-    if (inferredTargets.isEmpty) {
-      return item.copyWith(location: item.location);
-    }
-
-    final primaryTarget = inferredTargets.first;
+    final named = _systemNamedBy(item);
+    if (named == null) return item;
+    // Qué pieza es un repuesto lo dice su ficha técnica, no su nombre (R-173).
+    if (_isPart(item)) return item.copyWith(location: named.side);
     return item.copyWith(
-      systemKey: primaryTarget.systemKey,
-      componentSlotKey: primaryTarget.componentSlotKey,
-      location: primaryTarget.location,
-      interventionType: primaryTarget.interventionType,
-      createsLifecycle: primaryTarget.createsLifecycle,
+      systemKey: named.system,
+      location: named.side,
+      interventionType:
+          item.itemType == 'service' || item.serviceProductId != null
+              ? BikeInterventionType.service
+              : BikeInterventionType.adjustment,
+      createsLifecycle: false,
     );
   }
+
+  /// Un repuesto del inventario: tiene ficha, y la ficha dice qué pieza es.
+  bool _isPart(MechanicJobItem item) =>
+      (item.productId ?? '').isNotEmpty &&
+      item.itemType != 'service' &&
+      item.serviceProductId == null;
 
   BikeInterventionType _defaultInterventionTypeForStoredTarget(
     MechanicJobItem item,
@@ -4802,10 +3164,7 @@ class BikeshopService extends ChangeNotifier {
   }
 
   /// Add a bike to a job
-  Future<MechanicJobBike> addBikeToJob(
-    MechanicJobBike jobBike, {
-    bool syncBikeMemory = true,
-  }) async {
+  Future<MechanicJobBike> addBikeToJob(MechanicJobBike jobBike) async {
     try {
       if (!await _ensureAuthorityScope()) {
         throw const AuthorityScopeChangedException();
@@ -4816,9 +3175,6 @@ class BikeshopService extends ChangeNotifier {
       if (_cacheScope.owns(lease)) {
         _upsertJobBikeInCache(createdJobBike);
       }
-      if (syncBikeMemory) {
-        await _safeSyncBikeMemoryForJob(createdJobBike.jobId);
-      }
       if (_cacheScope.owns(lease)) notifyListeners();
       return createdJobBike;
     } catch (e) {
@@ -4828,10 +3184,7 @@ class BikeshopService extends ChangeNotifier {
   }
 
   /// Update a job bike entry
-  Future<MechanicJobBike> updateJobBike(
-    MechanicJobBike jobBike, {
-    bool syncBikeMemory = true,
-  }) async {
+  Future<MechanicJobBike> updateJobBike(MechanicJobBike jobBike) async {
     try {
       if (!await _ensureAuthorityScope()) {
         throw const AuthorityScopeChangedException();
@@ -4849,50 +3202,10 @@ class BikeshopService extends ChangeNotifier {
       if (_cacheScope.owns(lease)) {
         _upsertJobBikeInCache(updatedJobBike);
       }
-      if (syncBikeMemory) {
-        await _safeSyncBikeMemoryForJob(updatedJobBike.jobId);
-      }
       if (_cacheScope.owns(lease)) notifyListeners();
       return updatedJobBike;
     } catch (e) {
       if (kDebugMode) print('Error updating job bike: $e');
-      rethrow;
-    }
-  }
-
-  /// Remove a bike from a job
-  Future<void> removeBikeFromJob(
-    String jobBikeId, {
-    bool syncBikeMemory = true,
-  }) async {
-    try {
-      if (!await _ensureAuthorityScope()) {
-        throw const AuthorityScopeChangedException();
-      }
-      final lease = _cacheScope.capture()!;
-      if (jobBikeId.isEmpty) throw Exception('ID inválido');
-
-      String? jobId;
-      if (syncBikeMemory) {
-        final existing = await Supabase.instance.client
-            .from('mechanic_job_bikes')
-            .select('job_id')
-            .eq('id', jobBikeId)
-            .eq('tenant_id', lease.scope.tenantId)
-            .maybeSingle();
-        jobId = existing?['job_id']?.toString();
-      }
-
-      await _db.delete('mechanic_job_bikes', jobBikeId);
-      if (_cacheScope.owns(lease)) {
-        _removeJobBikeFromCache(jobBikeId, jobId: jobId);
-      }
-      if (syncBikeMemory) {
-        await _safeSyncBikeMemoryForJob(jobId);
-      }
-      if (_cacheScope.owns(lease)) notifyListeners();
-    } catch (e) {
-      if (kDebugMode) print('Error removing bike from job: $e');
       rethrow;
     }
   }
@@ -5750,14 +4063,6 @@ class BikeshopService extends ChangeNotifier {
       invalidateJobsCache();
       _debouncedNotify();
       debugPrint('${archived ? '🗑️' : '♻️'} Audited job archive: $jobId');
-      // Al borrarlo, la base olvida lo que el trabajo dejó en la memoria de
-      // sus bicis (`20261209093000`). Al restaurarlo, la base no puede
-      // rearmarla porque el plan es de la app: se arma aquí, como al guardar,
-      // también en un reintento (el plan es el mismo). No frena el restaurar:
-      // si falla, el próximo guardado del trabajo la vuelve a escribir.
-      if (!archived) {
-        await _safeSyncBikeMemoryForJob(jobId);
-      }
       return result;
     } catch (e) {
       if (kDebugMode) print('Error changing job archive state: $e');

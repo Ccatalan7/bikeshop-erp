@@ -45,7 +45,6 @@ class _Workshop extends Fake with ChangeNotifier implements BikeshopService {
     String statusId, {
     required String operationKey,
     JobStatusCustom? targetStatus,
-    bool syncBikeMemoryOnCompletion = true,
     void Function(List<String> problems)? onBikeFactProblems,
     JobStageMoveReason? reason,
     String? undoesTransitionId,

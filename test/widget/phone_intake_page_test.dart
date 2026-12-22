@@ -45,11 +45,14 @@ void main() {
       WidgetTester tester,
       {bool canReview = true,
       FutureOr<BikeCapture?> capture,
+      Map<String, dynamic>? answer,
       String? jobBikeId}) async {
     screen(tester, const Size(400, 860));
     final server = FakePhoneHandoffs();
     final photos = FakeBikeIntake()
-      ..answer = (_) => FakeBikeIntake.facts({
+      ..answer = (_) =>
+          answer ??
+          FakeBikeIntake.facts({
             'brand': 'Oxford',
             'model': 'Merak',
             'color': 'Rojo y negro',
@@ -112,6 +115,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('la app'), findsOneWidget);
     expect(server.moves, ['open', 'photo', 'done']);
+  });
+
+  testWidgets('lo que se confirma o corrige aquí aparece en el computador',
+      (tester) async {
+    final (server, photos, desk) = await phonePage(tester,
+        capture: BikeCapture.single(photo),
+        answer: FakeBikeIntake.facts({
+          'brand': 'Oxford',
+          'model': 'Merak'
+        }, low: {
+          'years': '2021',
+          'fork': 'RST Gila',
+          'tires': 'WTB Trail Boss 29x2.25',
+        }));
+    await settlePhoto(tester);
+    await captureFrame('celular-por-confirmar');
+    Future<void> press(Finder what) async {
+      await tester.ensureVisible(what);
+      await tester.pumpAndSettle();
+      await tester.tap(what);
+      await tester.pumpAndSettle();
+    }
+
+    await press(find.bySemanticsLabel('Confirmar Horquilla'));
+    expect(desk.current!.said, {'fork': 'RST Gila'});
+    await press(find.text('WTB Trail Boss 29x2.25'));
+    await tester.enterText(
+        find.byKey(const ValueKey('bike-part-tires')), 'Maxxis Ardent 29x2.25');
+    // Se cortó la señal justo ahí: se ve igual, y va con lo siguiente.
+    server.failure = StateError('sin red');
+    await press(find.byKey(const ValueKey('bike-part-save')));
+    expect(find.text('Maxxis Ardent 29x2.25'), findsOneWidget);
+    expect(find.bySemanticsLabel('Confirmar Neumáticos'), findsNothing);
+    expect(desk.current!.said, {'fork': 'RST Gila'});
+
+    await tester.tap(find.byKey(const ValueKey('phone-intake-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo enviar. Revisa la conexión.'), findsOneWidget);
+    expect(find.text('Maxxis Ardent 29x2.25'), findsOneWidget,
+        reason: 'no se va sin entregarlo');
+    server.failure = null;
+    await tester.tap(find.byKey(const ValueKey('phone-intake-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('la app'), findsOneWidget);
+    expect(server.rows.values.single.said,
+        {'fork': 'RST Gila', 'tires': 'Maxxis Ardent 29x2.25'});
   });
 
   testWidgets(

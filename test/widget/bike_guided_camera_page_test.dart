@@ -223,6 +223,16 @@ void main() {
       expect(find.byKey(const ValueKey('bike-camera-shutter')).hitTestable(),
           findsOneWidget);
       await captureFrame('camara-${size.width.round()}');
+      // Con la primera foto aparece «Listo», entero y en una línea.
+      await tester.tap(find.byKey(const ValueKey('bike-camera-shutter')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      final done = find.descendant(
+          of: find.byKey(const ValueKey('bike-camera-done')),
+          matching: find.text('Listo'));
+      expect(tester.getSize(done).height, lessThan(30));
+      await captureFrame('camara-listo-${size.width.round()}');
     });
   }
 }

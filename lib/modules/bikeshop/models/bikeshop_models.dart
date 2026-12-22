@@ -1276,59 +1276,6 @@ enum BikeSystemOverallStatus {
   }
 }
 
-enum BikeComponentLifecycleStatus {
-  installed,
-  removed,
-  superseded;
-
-  String get dbValue => toString().split('.').last;
-
-  static BikeComponentLifecycleStatus fromDbValue(String? value) {
-    if (value == null) return BikeComponentLifecycleStatus.installed;
-    return BikeComponentLifecycleStatus.values.firstWhere(
-      (status) => status.dbValue == value,
-      orElse: () => BikeComponentLifecycleStatus.installed,
-    );
-  }
-}
-
-enum BikeObservationKind {
-  measurement,
-  conditionAssessment,
-  diagnosisSnapshot,
-  incident,
-  confirmation;
-
-  String get dbValue {
-    return toString().split('.').last.replaceAllMapped(
-        RegExp(r'[A-Z]'), (match) => '_${match.group(0)!.toLowerCase()}');
-  }
-
-  static BikeObservationKind fromDbValue(String? value) {
-    if (value == null) return BikeObservationKind.measurement;
-    return BikeObservationKind.values.firstWhere(
-      (kind) => kind.dbValue == value,
-      orElse: () => BikeObservationKind.measurement,
-    );
-  }
-}
-
-enum BikeMemorySeverity {
-  info,
-  warning,
-  critical;
-
-  String get dbValue => toString().split('.').last;
-
-  static BikeMemorySeverity? fromDbValue(String? value) {
-    if (value == null || value.isEmpty) return null;
-    for (final severity in BikeMemorySeverity.values) {
-      if (severity.dbValue == value) return severity;
-    }
-    return null;
-  }
-}
-
 enum BikeInterventionType {
   replacement,
   service,
@@ -1345,433 +1292,6 @@ enum BikeInterventionType {
       (type) => type.dbValue == value,
       orElse: () => BikeInterventionType.service,
     );
-  }
-}
-
-class BikeSystemState {
-  final String? id;
-  final String tenantId;
-  final String bikeId;
-  final String? jobId;
-  final String? jobBikeId;
-  final String systemKey;
-  final BikeMemoryLocation location;
-  final BikeSystemOverallStatus overallStatus;
-  final String? statusNote;
-  final DateTime? lastReviewedAt;
-  final Map<String, dynamic> payload;
-  final String? createdBy;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  BikeSystemState({
-    this.id,
-    required this.tenantId,
-    required this.bikeId,
-    this.jobId,
-    this.jobBikeId,
-    required this.systemKey,
-    this.location = BikeMemoryLocation.none,
-    this.overallStatus = BikeSystemOverallStatus.unknown,
-    this.statusNote,
-    this.lastReviewedAt,
-    this.payload = const {},
-    this.createdBy,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
-
-  factory BikeSystemState.fromJson(Map<String, dynamic> json) {
-    return BikeSystemState(
-      id: json['id']?.toString(),
-      tenantId: json['tenant_id']?.toString() ?? '',
-      bikeId: json['bike_id']?.toString() ?? '',
-      jobId: json['job_id']?.toString(),
-      jobBikeId: json['job_bike_id']?.toString(),
-      systemKey: json['system_key']?.toString() ?? '',
-      location: BikeMemoryLocation.fromDbValue(json['location_key'] as String?),
-      overallStatus: BikeSystemOverallStatus.fromDbValue(
-          json['overall_status'] as String?),
-      statusNote: json['status_note'] as String?,
-      lastReviewedAt: _parseDateNullable(json['last_reviewed_at']),
-      payload: json['payload'] is Map
-          ? Map<String, dynamic>.from(json['payload'] as Map)
-          : const {},
-      createdBy: json['created_by']?.toString(),
-      createdAt: _parseDate(json['created_at']),
-      updatedAt: _parseDate(json['updated_at']),
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      if (id != null) 'id': id,
-      'tenant_id': tenantId,
-      'bike_id': bikeId,
-      'job_id': jobId,
-      'job_bike_id': jobBikeId,
-      'system_key': systemKey,
-      'location_key': location.dbValue,
-      'overall_status': overallStatus.dbValue,
-      'status_note': statusNote,
-      'last_reviewed_at': lastReviewedAt?.toUtc().toIso8601String(),
-      'payload': payload,
-      'created_by': createdBy,
-      'created_at': createdAt.toUtc().toIso8601String(),
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
-  }
-}
-
-class BikeComponentLifecycle {
-  final String? id;
-  final String tenantId;
-  final String bikeId;
-  final String? jobId;
-  final String? jobBikeId;
-  final String? mechanicJobItemId;
-  final String? productId;
-  final String? serviceProductId;
-  final String systemKey;
-  final String componentSlotKey;
-  final BikeMemoryLocation location;
-  final String componentLabel;
-  final BikeComponentLifecycleStatus status;
-  final DateTime installedAt;
-  final DateTime? removedAt;
-  final String? removalReason;
-  final String source;
-  final String? notes;
-  final Map<String, dynamic> payload;
-  final String? createdBy;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  BikeComponentLifecycle({
-    this.id,
-    required this.tenantId,
-    required this.bikeId,
-    this.jobId,
-    this.jobBikeId,
-    this.mechanicJobItemId,
-    this.productId,
-    this.serviceProductId,
-    required this.systemKey,
-    required this.componentSlotKey,
-    this.location = BikeMemoryLocation.none,
-    required this.componentLabel,
-    this.status = BikeComponentLifecycleStatus.installed,
-    DateTime? installedAt,
-    this.removedAt,
-    this.removalReason,
-    this.source = 'manual',
-    this.notes,
-    this.payload = const {},
-    this.createdBy,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  })  : installedAt = installedAt ?? DateTime.now(),
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
-
-  factory BikeComponentLifecycle.fromJson(Map<String, dynamic> json) {
-    return BikeComponentLifecycle(
-      id: json['id']?.toString(),
-      tenantId: json['tenant_id']?.toString() ?? '',
-      bikeId: json['bike_id']?.toString() ?? '',
-      jobId: json['job_id']?.toString(),
-      jobBikeId: json['job_bike_id']?.toString(),
-      mechanicJobItemId: json['mechanic_job_item_id']?.toString(),
-      productId: json['product_id']?.toString(),
-      serviceProductId: json['service_product_id']?.toString(),
-      systemKey: json['system_key']?.toString() ?? '',
-      componentSlotKey: json['component_slot_key']?.toString() ?? '',
-      location: BikeMemoryLocation.fromDbValue(json['location_key'] as String?),
-      componentLabel: json['component_label']?.toString() ?? '',
-      status:
-          BikeComponentLifecycleStatus.fromDbValue(json['status'] as String?),
-      installedAt: _parseDate(json['installed_at']),
-      removedAt: _parseDateNullable(json['removed_at']),
-      removalReason: json['removal_reason'] as String?,
-      source: json['source']?.toString() ?? 'manual',
-      notes: json['notes'] as String?,
-      payload: json['payload'] is Map
-          ? Map<String, dynamic>.from(json['payload'] as Map)
-          : const {},
-      createdBy: json['created_by']?.toString(),
-      createdAt: _parseDate(json['created_at']),
-      updatedAt: _parseDate(json['updated_at']),
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      if (id != null) 'id': id,
-      'tenant_id': tenantId,
-      'bike_id': bikeId,
-      'job_id': jobId,
-      'job_bike_id': jobBikeId,
-      'mechanic_job_item_id': mechanicJobItemId,
-      'product_id': productId,
-      'service_product_id': serviceProductId,
-      'system_key': systemKey,
-      'component_slot_key': componentSlotKey,
-      'location_key': location.dbValue,
-      'component_label': componentLabel,
-      'status': status.dbValue,
-      'installed_at': installedAt.toUtc().toIso8601String(),
-      'removed_at': removedAt?.toUtc().toIso8601String(),
-      'removal_reason': removalReason,
-      'source': source,
-      'notes': notes,
-      'payload': payload,
-      'created_by': createdBy,
-      'created_at': createdAt.toUtc().toIso8601String(),
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
-  }
-}
-
-class BikeObservation {
-  final String? id;
-  final String tenantId;
-  final String bikeId;
-  final String? jobId;
-  final String? jobBikeId;
-  final String? mechanicJobItemId;
-  final String? lifecycleId;
-  final String? productId;
-  final String? serviceProductId;
-  final String systemKey;
-  final String? componentSlotKey;
-  final BikeMemoryLocation location;
-  final BikeObservationKind observationKind;
-  final String observationKey;
-  final String title;
-  final String? summary;
-  final String? statusValue;
-  final double? valueNumeric;
-  final String? valueText;
-  final String? unit;
-  final BikeMemorySeverity? severity;
-  final DateTime observedAt;
-  final String source;
-  final String? sourceField;
-  final Map<String, dynamic> payload;
-  final String? createdBy;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  BikeObservation({
-    this.id,
-    required this.tenantId,
-    required this.bikeId,
-    this.jobId,
-    this.jobBikeId,
-    this.mechanicJobItemId,
-    this.lifecycleId,
-    this.productId,
-    this.serviceProductId,
-    required this.systemKey,
-    this.componentSlotKey,
-    this.location = BikeMemoryLocation.none,
-    required this.observationKind,
-    required this.observationKey,
-    required this.title,
-    this.summary,
-    this.statusValue,
-    this.valueNumeric,
-    this.valueText,
-    this.unit,
-    this.severity,
-    DateTime? observedAt,
-    this.source = 'manual',
-    this.sourceField,
-    this.payload = const {},
-    this.createdBy,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  })  : observedAt = observedAt ?? DateTime.now(),
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
-
-  factory BikeObservation.fromJson(Map<String, dynamic> json) {
-    return BikeObservation(
-      id: json['id']?.toString(),
-      tenantId: json['tenant_id']?.toString() ?? '',
-      bikeId: json['bike_id']?.toString() ?? '',
-      jobId: json['job_id']?.toString(),
-      jobBikeId: json['job_bike_id']?.toString(),
-      mechanicJobItemId: json['mechanic_job_item_id']?.toString(),
-      lifecycleId: json['lifecycle_id']?.toString(),
-      productId: json['product_id']?.toString(),
-      serviceProductId: json['service_product_id']?.toString(),
-      systemKey: json['system_key']?.toString() ?? '',
-      componentSlotKey: json['component_slot_key']?.toString(),
-      location: BikeMemoryLocation.fromDbValue(json['location_key'] as String?),
-      observationKind:
-          BikeObservationKind.fromDbValue(json['observation_kind'] as String?),
-      observationKey: json['observation_key']?.toString() ?? '',
-      title: json['title']?.toString() ?? '',
-      summary: json['summary'] as String?,
-      statusValue: json['status_value'] as String?,
-      valueNumeric: double.tryParse(json['value_numeric']?.toString() ?? ''),
-      valueText: json['value_text'] as String?,
-      unit: json['unit'] as String?,
-      severity: BikeMemorySeverity.fromDbValue(json['severity'] as String?),
-      observedAt: _parseDate(json['observed_at']),
-      source: json['source']?.toString() ?? 'manual',
-      sourceField: json['source_field'] as String?,
-      payload: json['payload'] is Map
-          ? Map<String, dynamic>.from(json['payload'] as Map)
-          : const {},
-      createdBy: json['created_by']?.toString(),
-      createdAt: _parseDate(json['created_at']),
-      updatedAt: _parseDate(json['updated_at']),
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      if (id != null) 'id': id,
-      'tenant_id': tenantId,
-      'bike_id': bikeId,
-      'job_id': jobId,
-      'job_bike_id': jobBikeId,
-      'mechanic_job_item_id': mechanicJobItemId,
-      'lifecycle_id': lifecycleId,
-      'product_id': productId,
-      'service_product_id': serviceProductId,
-      'system_key': systemKey,
-      'component_slot_key': componentSlotKey,
-      'location_key': location.dbValue,
-      'observation_kind': observationKind.dbValue,
-      'observation_key': observationKey,
-      'title': title,
-      'summary': summary,
-      'status_value': statusValue,
-      'value_numeric': valueNumeric,
-      'value_text': valueText,
-      'unit': unit,
-      'severity': severity?.dbValue,
-      'observed_at': observedAt.toUtc().toIso8601String(),
-      'source': source,
-      'source_field': sourceField,
-      'payload': payload,
-      'created_by': createdBy,
-      'created_at': createdAt.toUtc().toIso8601String(),
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
-  }
-}
-
-class BikeIntervention {
-  final String? id;
-  final String tenantId;
-  final String bikeId;
-  final String? jobId;
-  final String? jobBikeId;
-  final String? mechanicJobItemId;
-  final String? productId;
-  final String? serviceProductId;
-  final String? fromLifecycleId;
-  final String? toLifecycleId;
-  final String systemKey;
-  final String? componentSlotKey;
-  final BikeMemoryLocation location;
-  final BikeInterventionType interventionType;
-  final String title;
-  final String? summary;
-  final DateTime performedAt;
-  final String source;
-  final Map<String, dynamic> payload;
-  final String? createdBy;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  BikeIntervention({
-    this.id,
-    required this.tenantId,
-    required this.bikeId,
-    this.jobId,
-    this.jobBikeId,
-    this.mechanicJobItemId,
-    this.productId,
-    this.serviceProductId,
-    this.fromLifecycleId,
-    this.toLifecycleId,
-    required this.systemKey,
-    this.componentSlotKey,
-    this.location = BikeMemoryLocation.none,
-    required this.interventionType,
-    required this.title,
-    this.summary,
-    DateTime? performedAt,
-    this.source = 'manual',
-    this.payload = const {},
-    this.createdBy,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  })  : performedAt = performedAt ?? DateTime.now(),
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
-
-  factory BikeIntervention.fromJson(Map<String, dynamic> json) {
-    return BikeIntervention(
-      id: json['id']?.toString(),
-      tenantId: json['tenant_id']?.toString() ?? '',
-      bikeId: json['bike_id']?.toString() ?? '',
-      jobId: json['job_id']?.toString(),
-      jobBikeId: json['job_bike_id']?.toString(),
-      mechanicJobItemId: json['mechanic_job_item_id']?.toString(),
-      productId: json['product_id']?.toString(),
-      serviceProductId: json['service_product_id']?.toString(),
-      fromLifecycleId: json['from_lifecycle_id']?.toString(),
-      toLifecycleId: json['to_lifecycle_id']?.toString(),
-      systemKey: json['system_key']?.toString() ?? '',
-      componentSlotKey: json['component_slot_key']?.toString(),
-      location: BikeMemoryLocation.fromDbValue(json['location_key'] as String?),
-      interventionType: BikeInterventionType.fromDbValue(
-          json['intervention_type'] as String?),
-      title: json['title']?.toString() ?? '',
-      summary: json['summary'] as String?,
-      performedAt: _parseDate(json['performed_at']),
-      source: json['source']?.toString() ?? 'manual',
-      payload: json['payload'] is Map
-          ? Map<String, dynamic>.from(json['payload'] as Map)
-          : const {},
-      createdBy: json['created_by']?.toString(),
-      createdAt: _parseDate(json['created_at']),
-      updatedAt: _parseDate(json['updated_at']),
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      if (id != null) 'id': id,
-      'tenant_id': tenantId,
-      'bike_id': bikeId,
-      'job_id': jobId,
-      'job_bike_id': jobBikeId,
-      'mechanic_job_item_id': mechanicJobItemId,
-      'product_id': productId,
-      'service_product_id': serviceProductId,
-      'from_lifecycle_id': fromLifecycleId,
-      'to_lifecycle_id': toLifecycleId,
-      'system_key': systemKey,
-      'component_slot_key': componentSlotKey,
-      'location_key': location.dbValue,
-      'intervention_type': interventionType.dbValue,
-      'title': title,
-      'summary': summary,
-      'performed_at': performedAt.toUtc().toIso8601String(),
-      'source': source,
-      'payload': payload,
-      'created_by': createdBy,
-      'created_at': createdAt.toUtc().toIso8601String(),
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
   }
 }
 
@@ -4181,7 +3701,9 @@ class MechanicJobDiagnosisSheet {
 class DrivetrainDiagnosisSheet {
   final BikeSystemOverallStatus overallStatus;
   final double? chainWearPercent;
-  final bool chainWearBelow50;
+
+  /// El rango que dijo alguien cuando no hay una medición ([kChainWearBands]).
+  final String? chainWearBand;
   final bool shiftsSmoothly;
   final String? cableCondition;
   final String? chainLubricationStatus;
@@ -4195,7 +3717,7 @@ class DrivetrainDiagnosisSheet {
   const DrivetrainDiagnosisSheet({
     this.overallStatus = BikeSystemOverallStatus.unknown,
     this.chainWearPercent,
-    bool chainWearBelow50 = false,
+    String? chainWearBand,
     bool shiftsSmoothly = false,
     this.cableCondition,
     this.chainLubricationStatus,
@@ -4205,16 +3727,30 @@ class DrivetrainDiagnosisSheet {
     this.frontDerailleurCondition,
     this.shifterCondition,
     this.notes,
-  })  : chainWearBelow50 = chainWearBelow50 && chainWearPercent == null,
+  })  : chainWearBand = chainWearPercent == null ? chainWearBand : null,
         shiftsSmoothly = shiftsSmoothly &&
             rearDerailleurCondition != 'attention' &&
             cableCondition != 'high_friction' &&
             cableCondition != 'frayed';
 
+  bool get chainWearBelow50 => chainWearBand == kChainWearBelow50;
+
+  /// Cuánto está gastada la cadena, medida o por su rango: `ok`, `worn` o
+  /// `replace`, las respuestas de «Configurar». Nulo si nadie lo dijo.
+  String? get chainWear => switch (chainWearPercent) {
+        null => kChainWearBandByAnswer.entries
+            .where((answer) => answer.value == chainWearBand)
+            .firstOrNull
+            ?.key,
+        >= 75 => 'replace',
+        >= 50 => 'worn',
+        _ => 'ok',
+      };
+
   bool get hasMeaningfulData =>
       overallStatus != BikeSystemOverallStatus.unknown ||
       chainWearPercent != null ||
-      chainWearBelow50 ||
+      chainWearBand != null ||
       shiftsSmoothly ||
       (cableCondition != null && cableCondition!.isNotEmpty) ||
       (chainLubricationStatus != null && chainLubricationStatus!.isNotEmpty) ||
@@ -4234,7 +3770,9 @@ class DrivetrainDiagnosisSheet {
       ),
       chainWearPercent:
           normalizeDiagnosisWearPercent(json['chain_wear_percent']),
-      chainWearBelow50: json['chain_wear_band'] == kChainWearBelow50,
+      chainWearBand: kChainWearBands.containsKey(json['chain_wear_band'])
+          ? json['chain_wear_band'] as String
+          : null,
       shiftsSmoothly: json['shifting_condition'] == kShiftingOk,
       cableCondition: json['cable_condition']?.toString(),
       chainLubricationStatus: json['chain_lubrication_status']?.toString(),
@@ -4251,7 +3789,7 @@ class DrivetrainDiagnosisSheet {
     return {
       'overall_status': overallStatus.dbValue,
       'chain_wear_percent': chainWearPercent,
-      if (chainWearBelow50) 'chain_wear_band': kChainWearBelow50,
+      if (chainWearBand != null) 'chain_wear_band': chainWearBand,
       if (shiftsSmoothly) 'shifting_condition': kShiftingOk,
       'cable_condition': cableCondition,
       'chain_lubrication_status': chainLubricationStatus,
@@ -4267,8 +3805,8 @@ class DrivetrainDiagnosisSheet {
   DrivetrainDiagnosisSheet copyWith({
     BikeSystemOverallStatus? overallStatus,
     double? chainWearPercent,
-    bool clearChainWearPercent = false,
-    bool? chainWearBelow50,
+    String? chainWearBand,
+    bool clearChainWear = false,
     bool? shiftsSmoothly,
     String? cableCondition,
     bool clearCableCondition = false,
@@ -4292,10 +3830,11 @@ class DrivetrainDiagnosisSheet {
     const cableFindings = {'high_friction', 'frayed'};
     return DrivetrainDiagnosisSheet(
       overallStatus: overallStatus ?? this.overallStatus,
-      chainWearPercent: clearChainWearPercent || chainWearBelow50 == true
+      chainWearPercent: clearChainWear || chainWearBand != null
           ? null
           : (chainWearPercent ?? this.chainWearPercent),
-      chainWearBelow50: chainWearBelow50 ?? this.chainWearBelow50,
+      chainWearBand:
+          clearChainWear ? null : (chainWearBand ?? this.chainWearBand),
       shiftsSmoothly: shiftsSmoothly ?? this.shiftsSmoothly,
       cableCondition: clearCableCondition ||
               (shiftsSmoothly == true &&

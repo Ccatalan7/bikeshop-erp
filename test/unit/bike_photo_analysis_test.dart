@@ -138,7 +138,7 @@ void main() {
         'Disco hidráulico');
     expect(photoValueLabel(PhotoField.speeds, '10'), '10 velocidades');
     expect(photoValueLabel(PhotoField.speeds, '2x10'), '2x10');
-    expect(photoValueLabel(PhotoField.forkTravel, '100'), '100 mm');
+    expect(photoValueLabel(PhotoField.forkTravel, '100'), '100\u00a0mm');
     expect(photoValueLabel(PhotoField.years, '2012-2014'), '2012–2014');
   });
 

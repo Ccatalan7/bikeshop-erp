@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/bike_memory.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
@@ -44,7 +45,9 @@ Bike _bike({bool isActive = true}) => Bike(
       updatedAt: _bikeUpdatedAt,
     );
 
-BikeProfile _profile({String brakeType = 'rim'}) => BikeProfile(
+BikeProfile _profile(
+        {String brakeType = 'rim', Map<String, Object> facts = const {}}) =>
+    BikeProfile(
       id: 'profile-1',
       tenantId: 'tenant-1',
       bikeId: 'bike-1',
@@ -52,6 +55,7 @@ BikeProfile _profile({String brakeType = 'rim'}) => BikeProfile(
         'values': {'brakeType': brakeType, 'rimBrakeFamily': 'v_brake'},
         'sources': {'brakeType': 'catalog'},
         'confirmed': {'brakeType': false},
+        ...facts,
       },
       updatedAt: _profileUpdatedAt,
     );
@@ -74,30 +78,7 @@ class _SpecService extends ChangeNotifier implements BikeshopService {
   Future<List<BikeEvent>> getBikeEvents(String bikeId) async => [];
 
   @override
-  Future<List<BikeObservation>> getBikeObservations(
-    String bikeId, {
-    String? systemKey,
-    String? componentSlotKey,
-  }) async =>
-      [];
-
-  @override
-  Future<List<BikeSystemState>> getBikeSystemStates(String bikeId) async => [];
-
-  @override
-  Future<List<BikeIntervention>> getBikeInterventions(
-    String bikeId, {
-    String? systemKey,
-    String? componentSlotKey,
-  }) async =>
-      [];
-
-  @override
-  Future<List<BikeComponentLifecycle>> getBikeComponentLifecycles(
-    String bikeId, {
-    bool activeOnly = false,
-  }) async =>
-      [];
+  Future<BikeMemory> getBikeMemory(String bikeId) async => const BikeMemory();
 
   @override
   Future<List<MechanicJob>> getJobs({
@@ -518,6 +499,86 @@ void main() {
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  for (final (size, brightness) in [
+    (const Size(1920, 1080), Brightness.light),
+    (const Size(390, 844), Brightness.dark),
+  ]) {
+    testWidgets(
+        'las piezas se confirman de un toque o se corrigen, y así quedan '
+        '(${size.width.round()})', (tester) async {
+      _setSize(tester, size);
+      final service = _SpecService()
+        ..profile = _profile(facts: {
+          'photoObservations': {
+            'tires': 'WTB Trail Boss 29x2.25',
+            'fork': 'SR Suntour XCT',
+            'cassette': 'Shimano HG200',
+          },
+          'sheetObservations': ['fork', 'tires'],
+        });
+      addTearDown(service.dispose);
+      await _pump(tester, service, brightness);
+      final phone = size.width < 600;
+      await tester.tap(phone
+          ? find.byTooltip('Editar bicicleta')
+          : find.bySemanticsLabel('Editar bicicleta'));
+      await tester.pumpAndSettle();
+
+      final confirm = find.bySemanticsLabel('Confirmar Horquilla');
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(confirm).height, greaterThanOrEqualTo(48));
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(confirm, findsNothing);
+      expect(find.text('SR Suntour XCT'), findsOneWidget);
+      expect(find.textContaining('1 cambio'), findsOneWidget);
+
+      // El cliente cambió los neumáticos: se escribe encima.
+      await tester.ensureVisible(find.text('WTB Trail Boss 29x2.25'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('WTB Trail Boss 29x2.25'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), phone ? findsOneWidget : findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('bike-part-tires')),
+          'Maxxis Ardent 29x2.25');
+      await tester.tap(find.byKey(const ValueKey('bike-part-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Maxxis Ardent 29x2.25'), findsOneWidget);
+      expect(find.bySemanticsLabel('Confirmar Neumáticos'), findsNothing,
+          reason: 'lo que escribe una persona ya está confirmado');
+      expect(find.textContaining('2 cambios'), findsOneWidget);
+
+      // El recorrido va con la horquilla, y en milímetros.
+      await tester.ensureVisible(find.text('SR Suntour XCT'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SR Suntour XCT'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('bike-part-fork_travel_mm')), '100');
+      await tester.tap(find.byKey(const ValueKey('bike-part-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('SR Suntour XCT · 100\u00a0mm'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(phone
+          ? find.text('Guardar')
+          : find.bySemanticsLabel('Guardar bicicleta'));
+      await tester.pumpAndSettle();
+      final saved = service.savedProfile;
+      expect(photoObservations(saved), {
+        'fork': 'SR Suntour XCT',
+        'fork_travel_mm': '100',
+        'cassette': 'Shimano HG200',
+        'tires': 'Maxxis Ardent 29x2.25',
+      });
+      expect(confirmedObservations(saved), {'fork', 'fork_travel_mm', 'tires'});
+      expect(sheetObservations(saved), isEmpty,
+          reason: 'nada queda como «De fábrica»');
+      expect(observedAt(saved).keys, {'fork', 'fork_travel_mm', 'tires'});
+    });
+  }
 
   for (final brightness in Brightness.values) {
     testWidgets(

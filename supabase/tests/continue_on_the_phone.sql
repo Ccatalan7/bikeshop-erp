@@ -1,4 +1,4 @@
--- 20261222130000 y 20261222140000. Pasar una tarea del computador al teléfono: a quién se le puede
+-- 20261222130000, 20261222140000 y 20261222234000. Pasar una tarea del computador al teléfono: a quién se le puede
 -- mandar, qué se mueve y quién no puede tocarla. Dos talleres inventados.
 begin;
 select no_plan();
@@ -19,7 +19,7 @@ select is((select string_agg(routine.proname || ':' || role_name, ', ' order by 
              from pg_proc routine cross join unnest(array['anon', 'authenticated', 'service_role']) role_name
             where routine.pronamespace = 'public'::regnamespace and routine.proname like 'phone_handoff%'
               and has_function_privilege(role_name, routine.oid, 'execute')),
-  'phone_handoff_move_v1:authenticated, phone_handoff_rang_v1:service_role, phone_handoff_start_v1:authenticated, phone_handoff_start_v2:authenticated, phone_handoff_targets_v1:authenticated, phone_handoff_targets_v2:authenticated, phone_handoff_v1:authenticated',
+  'phone_handoff_move_v1:authenticated, phone_handoff_rang_v1:service_role, phone_handoff_say_v1:authenticated, phone_handoff_start_v1:authenticated, phone_handoff_start_v2:authenticated, phone_handoff_targets_v1:authenticated, phone_handoff_targets_v2:authenticated, phone_handoff_v1:authenticated',
   'las órdenes son del equipo, y ninguna para afuera');
 select is((select string_agg(role_name || ':' || priv, ', ' order by role_name, priv)
              from unnest(array['anon', 'authenticated', 'service_role']) role_name, unnest(array['select', 'insert', 'update', 'delete']) priv
@@ -98,7 +98,7 @@ select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.
 select is((select count(*)::integer from public.phone_handoffs), 0, 'y nada queda anotado');
 select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.id(39), pg_temp.id(21), true) - 'createdAt',
   jsonb_build_object('id', pg_temp.id(71), 'kind', 'bike_photo', 'bikeId', pg_temp.id(39), 'customerId', pg_temp.id(21), 'customerName', 'Camila Rojas',
-    'canReview', true, 'setId', null, 'jobBikeId', null, 'toUser', pg_temp.id(11), 'rang', null, 'state', 'sent'), 'sale para una bici que todavía no se guarda');
+    'canReview', true, 'setId', null, 'jobBikeId', null, 'toUser', pg_temp.id(11), 'rang', null, 'said', '{}'::jsonb, 'state', 'sent'), 'sale para una bici que todavía no se guarda');
 select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.id(39), pg_temp.id(21), true) ->> 'state', 'sent', 'apretar dos veces no lo manda de nuevo');
 select is((select count(*)::integer from public.phone_handoffs), 1, 'sigue siendo uno');
 
@@ -132,7 +132,18 @@ select is((select state || ' ' || (set_id = pg_temp.id(63)) from public.phone_ha
 select is((select state || ' ' || (set_id = pg_temp.id(63)) from public.phone_handoffs where id = pg_temp.id(71)), 'review true', 'repetir la foto no olvida que lo pidió');
 select is(public.phone_handoff_move_v1(pg_temp.id(71), 'saved', null, pg_temp.id(51)), '{"error":"job_not_found"}', 'un trabajo de otra bici no calza');
 select is(public.phone_handoff_move_v1(pg_temp.id(71), 'cualquiera'), '{"error":"unknown_move"}', 'lo que no existe se dice');
+-- Lo que se confirma o se corrige con la bici al frente.
+select is(public.phone_handoff_say_v1(pg_temp.id(71), '{"fork": "RST Gila", "tires": "Maxxis Ardent"}') -> 'said', '{"fork": "RST Gila", "tires": "Maxxis Ardent"}'::jsonb, 'lo confirmado queda en el traspaso');
+select is(public.phone_handoff_say_v1(pg_temp.id(71), '{"tires": ""}') -> 'said', '{"fork": "RST Gila", "tires": ""}'::jsonb, 'y lo último que se dijo manda');
+select is(public.phone_handoff_v1(pg_temp.id(71)) ->> 'state', 'review', 'decir algo no mueve la tarea');
+select is(public.phone_handoff_say_v1(pg_temp.id(71), '{"fork": 3}'), '{"error":"bad_facts"}', 'sólo textos');
+select is(public.phone_handoff_say_v1(pg_temp.id(71), '["fork"]'), '{"error":"bad_facts"}', 'por dato');
+select is(public.phone_handoff_say_v1(pg_temp.id(71), jsonb_build_object('fork', repeat('x', 101))), '{"error":"bad_facts"}', 'y cortos');
+select pg_temp.as_person(15);
+select is(public.phone_handoff_say_v1(pg_temp.id(71), '{"fork": "Otra"}'), '{"error":"handoff_not_found"}', 'otro taller no');
+select pg_temp.as_person(12);
 select is(public.phone_handoff_move_v1(pg_temp.id(71), 'done') ->> 'state', 'done', 'termina');
+select is(public.phone_handoff_say_v1(pg_temp.id(71), '{"fork": "Tarde"}') #>> '{said,fork}', 'RST Gila', 'y terminada ya no cambia');
 select is(public.phone_handoff_move_v1(pg_temp.id(71), 'back') ->> 'state', 'done', 'y ya no se mueve');
 
 select pg_temp.as_person(11);
@@ -142,7 +153,7 @@ select is(public.phone_handoff_move_v1(pg_temp.id(72), 'saved', null, pg_temp.id
 select is(public.phone_handoff_move_v1(pg_temp.id(72), 'review') ->> 'jobBikeId', pg_temp.id(51)::text, 'y ahí sí: contesta cuál revisar');
 select is(public.phone_handoff_start_v1(pg_temp.id(73), pg_temp.id(11), p_job_bike_id => pg_temp.id(51)) - 'createdAt',
   jsonb_build_object('id', pg_temp.id(73), 'kind', 'quick_review', 'bikeId', pg_temp.id(31), 'customerId', pg_temp.id(21), 'customerName', 'Camila Rojas',
-    'canReview', false, 'setId', null, 'jobBikeId', pg_temp.id(51), 'toUser', pg_temp.id(11), 'rang', null, 'state', 'sent'),
+    'canReview', false, 'setId', null, 'jobBikeId', pg_temp.id(51), 'toUser', pg_temp.id(11), 'rang', null, 'said', '{}'::jsonb, 'state', 'sent'),
   'con el trabajo guardado va directo al diagnóstico: la bici y el cliente salen del trabajo');
 select is(pg_temp.state(72) || ' ' || pg_temp.state(73), 'back sent', 'mandarla de nuevo deja sin efecto la anterior');
 select is(public.phone_handoff_start_v1(pg_temp.id(74), pg_temp.id(11), pg_temp.id(39), null, false, pg_temp.id(51)), '{"error":"job_not_found"}', 'un trabajo de otra bici, no');

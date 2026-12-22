@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/bike_form_dialog.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
@@ -201,6 +202,115 @@ void main() {
     close();
   });
 
+  testWidgets('lo confirmado y lo corregido de la foto se guardan con la bici',
+      (tester) async {
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('bike-intake-phone')));
+    await work(tester);
+    final id = desk.current!.id;
+    photos.onLook = () => {
+          'readingStatus': 'done',
+          'reading': FakeBikeIntake.facts({
+            'brand': 'Trek',
+            'model': 'Marlin 7',
+            'groupset': 'Shimano Altus',
+          }, low: {
+            'wheel': '29',
+            'fork': 'RST Gila',
+            'tires': 'WTB Trail Boss 29x2.25',
+            'cassette': 'Shimano HG200',
+          })
+        };
+    await server.move(id, 'photo', setId: 'fotos');
+    await tester.pumpAndSettle();
+    for (final label in ['Aro', 'Horquilla']) {
+      final confirm = find.bySemanticsLabel('Confirmar $label');
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(confirm, findsNothing);
+    }
+    await tester.ensureVisible(find.text('WTB Trail Boss 29x2.25'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WTB Trail Boss 29x2.25'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('bike-part-tires')), 'Maxxis Ardent 29x2.25');
+    await tester.tap(find.byKey(const ValueKey('bike-part-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmar'), findsOneWidget, reason: 'queda el piñón');
+
+    await server.move(id, 'review');
+    await work(tester);
+    await tester.pumpAndSettle();
+    final profile = shop.profiles.single!;
+    expect(photoObservations(profile), {
+      'groupset': 'Shimano Altus',
+      'fork': 'RST Gila',
+      'tires': 'Maxxis Ardent 29x2.25',
+      'cassette': 'Shimano HG200',
+    });
+    expect(confirmedObservations(profile), {'fork', 'tires'});
+    expect(sheetObservations(profile), {'cassette'});
+    expect(profile.technicalConfirmed['wheelSize'], isTrue);
+    expect(profile.technicalSources['wheelSize'], 'mechanic');
+    desk.close(saved: true);
+    await tester.pumpAndSettle();
+    close();
+  });
+
+  testWidgets('lo dicho en el celular llega solo, sin pisar lo escrito aquí',
+      (tester) async {
+    await open(tester);
+    await pickBikeColor(tester, ['Naranjo']);
+    await tester.tap(find.byKey(const ValueKey('bike-intake-phone')));
+    await work(tester);
+    final id = desk.current!.id;
+    photos.onLook = () => {
+          'readingStatus': 'done',
+          'reading': FakeBikeIntake.facts({
+            'brand': 'Trek',
+            'model': 'Marlin 7'
+          }, low: {
+            'color': 'Azul',
+            'wheel': '29',
+            'fork': 'RST Gila',
+            'tires': 'WTB Trail Boss 29x2.25',
+            'seatpost_diameter_mm': '27.2',
+          })
+        };
+    // Lo dicho puede llegar antes que la lectura.
+    await server.say(id, {'fork': 'RST Gila'});
+    await server.move(id, 'photo', setId: 'fotos');
+    await tester.pumpAndSettle();
+    await server.say(id, {
+      'color': 'Azul',
+      'wheel': '29',
+      'tires': 'Maxxis Ardent 29x2.25',
+      'seatpost_diameter_mm': '',
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmar'), findsNothing);
+    expect(find.widgetWithText(BikeColorField, 'Naranjo'), findsOneWidget);
+    await server.say(id, {'tires': 'Maxxis Ardent 29x2.4'});
+    await tester.pumpAndSettle();
+    expect(find.text('Maxxis Ardent 29x2.4'), findsOneWidget);
+
+    await server.move(id, 'review');
+    await work(tester);
+    await tester.pumpAndSettle();
+    final profile = shop.profiles.single!;
+    expect(photoObservations(profile),
+        {'fork': 'RST Gila', 'tires': 'Maxxis Ardent 29x2.4'});
+    expect(confirmedObservations(profile), {'fork', 'tires'});
+    expect(profile.technicalConfirmed['wheelSize'], isTrue);
+    expect(shop.saves.single.color, 'Naranjo');
+    desk.close(saved: true);
+    await tester.pumpAndSettle();
+    close();
+  });
+
   testWidgets('sin marca no guarda a medias: queda abierto para completarla',
       (tester) async {
     await open(tester);
@@ -232,6 +342,7 @@ class _Tenant extends ChangeNotifier implements TenantService {
 
 class _Shop extends ChangeNotifier implements BikeshopService {
   final saves = <Bike>[];
+  final profiles = <BikeProfile?>[];
 
   @override
   Future<BikeAggregateSaveResult> saveBikeAggregate({
@@ -245,6 +356,7 @@ class _Shop extends ChangeNotifier implements BikeshopService {
     Set<String> clearCatalogLinks = const {},
   }) async {
     saves.add(bike);
+    profiles.add(profile);
     return BikeAggregateSaveResult(
         bike: bike, profile: profile, operationId: 'o', replayed: false);
   }

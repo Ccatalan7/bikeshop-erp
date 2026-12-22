@@ -179,6 +179,8 @@ const Set<String> _readsWithoutReadName = {
   'mechanic_job_change_context_v1',
   // Las versiones del presupuesto (20261215040000).
   'mechanic_job_quote_versions_v1',
+  // Lo que la bici recuerda se calcula al preguntarlo (20261222232000).
+  'bike_memory_v1',
   // Los repuestos que esperan los trabajos (20261218030000): al leer se ponen al
   // día, y leer dos veces da lo mismo.
   'job_parts_v1',
@@ -323,6 +325,7 @@ const Set<String> _notChangeRpcs = {
   // un traspaso que no salió se manda de nuevo.
   'phone_handoff_start_v2',
   'phone_handoff_move_v1',
+  'phone_handoff_say_v1',
   // Vincular un celular: el código que no salió se muestra de nuevo, y en
   // Configuración se ve lo que quedó.
   'phone_link_offer_v1',
@@ -361,10 +364,6 @@ const Map<String, String> _tableLabels = {
   'suppliers': 'Proveedor',
   'bikes': 'Bicicleta',
   'bike_events': 'Ficha de la bici',
-  'bike_observations': 'Ficha de la bici',
-  'bike_system_states': 'Ficha de la bici',
-  'bike_interventions': 'Ficha de la bici',
-  'bike_component_lifecycles': 'Ficha de la bici',
   'mechanic_jobs': 'Trabajo',
   'mechanic_job_items': 'Línea del trabajo',
   'smart_tasks': 'Tarea',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/bike_memory.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_pending_work.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
@@ -32,6 +33,7 @@ class _HistoryService extends ChangeNotifier implements BikeshopService {
   bool failJobBikes = false;
   bool hasJobs = false;
   int requests = 0;
+  BikeMemory memory = const BikeMemory();
 
   @override
   Future<List<BikeEvent>> getBikeEvents(String bikeId) async {
@@ -40,32 +42,10 @@ class _HistoryService extends ChangeNotifier implements BikeshopService {
   }
 
   @override
-  Future<List<BikeObservation>> getBikeObservations(
-    String bikeId, {
-    String? systemKey,
-    String? componentSlotKey,
-  }) async {
+  Future<BikeMemory> getBikeMemory(String bikeId) async {
     if (fail) throw StateError('internal database exception');
-    return [];
+    return memory;
   }
-
-  @override
-  Future<List<BikeSystemState>> getBikeSystemStates(String bikeId) async => [];
-
-  @override
-  Future<List<BikeIntervention>> getBikeInterventions(
-    String bikeId, {
-    String? systemKey,
-    String? componentSlotKey,
-  }) async =>
-      [];
-
-  @override
-  Future<List<BikeComponentLifecycle>> getBikeComponentLifecycles(
-    String bikeId, {
-    bool activeOnly = false,
-  }) async =>
-      [];
 
   @override
   Future<List<MechanicJob>> getJobs({
@@ -314,6 +294,79 @@ void main() {
     await tester.tap(find.text('Todo el historial'));
     await tester.pumpAndSettle();
     expect(find.text('Cadena KMC HV408'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'lo que la bici recuerda: lo malo a la vista, y al elegir un sistema, todo lo suyo',
+      (tester) async {
+    _setSize(tester, const Size(1400, 1100));
+    final service = _HistoryService()
+      ..hasJobs = true
+      ..memory = BikeMemory.fromJson(const {
+        'parts': [
+          {
+            'name': 'Cadena KMC X8',
+            'quantity': 1,
+            'system': 'drivetrain',
+            'since': '2026-03-27T15:00:00Z',
+            'job_number': 'PG-00257',
+          },
+        ],
+        'systems': [
+          {
+            'system': 'front_brake',
+            'status': 'critical',
+            'note': 'Pastillas: cambio urgente, 80 %',
+            'seen_at': '2026-03-06T15:00:00Z',
+            'job_number': 'PG-00257',
+          },
+          {
+            'system': 'drivetrain',
+            'status': 'ok',
+            'seen_at': '2026-03-27T15:00:00Z',
+            'job_number': 'PG-00257',
+          },
+        ],
+        'measures': [
+          {
+            'key': 'pad_wear_percent',
+            'system': 'front_brake',
+            'value': 80,
+            'at': '2026-03-06T15:00:00Z',
+          },
+        ],
+        'looks': [
+          {
+            'kind': 'sheet',
+            'systems': ['front_brake'],
+            'said': 'Pastillas: cambio urgente, 80 % · Freno: suena',
+            'note': 'Suena en bajada',
+            'at': '2026-03-06T15:00:00Z',
+            'job_number': 'PG-00257',
+          },
+        ],
+      });
+    addTearDown(service.dispose);
+    await _pump(tester, service, _snapshot(), Brightness.dark);
+
+    // Un freno crítico se ve sin abrir nada, aunque nadie lo haya presupuestado.
+    expect(find.text('Pastillas: cambio urgente, 80 %'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Crítico: Pastillas')), findsOneWidget,
+        reason: 'la gravedad no se dice sólo con el color');
+    expect(find.text('Cadena KMC X8'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Freno delantero').last).dy,
+        lessThan(tester.getTopLeft(find.text('Cadena KMC X8')).dy),
+        reason: 'lo crítico va primero, aunque lo último haya sido la cadena');
+
+    await tester.tap(find.text('Freno delantero').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Crítico'), findsOneWidget);
+    expect(find.textContaining('80 %', findRichText: true), findsWidgets);
+    expect(find.textContaining('Suena en bajada', findRichText: true),
+        findsOneWidget);
+    expect(find.text('Montado por el taller'), findsNothing,
+        reason: 'la cadena es de otro sistema');
     expect(tester.takeException(), isNull);
   });
 

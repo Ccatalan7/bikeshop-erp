@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "id": "la-bici-dice-lo-que-tiene-puesto-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La ficha de la bici dice lo que tiene puesto de verdad",
+  "summary": "Lo que leyó la foto o trae de fábrica se confirma con un toque o se cambia con un lápiz, también en el celular. La página de la bici muestra cada pieza que puso el taller, desde cuándo, y lo que quedó malo con su motivo.",
+  "items": [
+    "Neumáticos, horquilla, cambio, bielas y piñón llevan «Confirmar». Vale hasta que un trabajo cambie la pieza. Para guardar bastan la marca y el modelo.",
+    "Un problema se cierra cuando un trabajo posterior lo arregla. Un repuesto pendiente ya no sale como puesto, ni se confunden repuestos por el nombre.",
+    "Una cadena gastada guarda el rango elegido y no un número que nadie midió. Con el freno sin anotar, Diagnóstico también muestra el rotor."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/config/drivetrain_canonical_data.dart",
+      "sha256": "b1c138d8a44a33e110814f071b0818402d04f0cb466ab776135c9df9f40c55ae"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bike_memory.dart",
+      "sha256": "fa7297f0533fc96af0b8aac234cd90f349f7c2a682d8780caac744d92c792323"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "e2ab05794e937e5991b06d9a50c746cbfdd1c641d4f5d5062cd94b5d2e3f4969"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/quick_review_sheet.dart",
+      "sha256": "57ba00eab3439f449a7d4def521334a0269fbf5476b0405fedfa8ffbdfdb4dbe"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "e9407878c4b8bc026a60aa225dcb1c5ad9d2eb3c5ba94227129dbec2526927ee"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_guided_camera_page.dart",
+      "sha256": "48454bb126cbfbe047c71ea4646113dc5fd748598119931a166aef587497c921"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "c3a14c1623c69ffc79139bfef3a28644db17b4be23014e94cffd625626e552c9"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "51c7975a085da1700dfb30d59edcfec709071c8fded08fb934a8ccc25d0d68f0"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/phone_intake_page.dart",
+      "sha256": "bda980cbe3f26b2630ddaa3e82e11f9aaf4f2a1ddc2d18cc7e078c70f74f6a03"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "a3d251c90b4526ef00ed52e987915de24921e1213604379f4e40f59b90a8ad73"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_parts_today.dart",
+      "sha256": "9f51af93bf14ecc2b2be52f49056d845ab8e2189492825ba5f01ff3f533bf9fe"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_photo_analysis.dart",
+      "sha256": "355cbb07ab763407c0019e6c9df924c5b483fc0d0b3ba6b52d716ac277b982f3"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_visit_history.dart",
+      "sha256": "de12a05b17029137e2da0d38b49c5fd2f3b188571a095509d840e269af5e3951"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "c72e5c80bbc43d91ed9e3e39b42c6da151bfc2549782bc3c7b5b3a7a3dd429ec"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_line_save.dart",
+      "sha256": "b916d36762e84d46ff7a6232e61f9e9021b801c466a181321c0ddf9f012e9f9b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "a0ecff485ec6d6b9aa808fbae80441e3a93e7ed01e9dc6e9372b4d897052f80f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/workshop_command_outbox.dart",
+      "sha256": "cfd04c483c8d0c0831c7b094340100abd8707494f5c01ca1dd88f21896fb092a"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "7184f5279b52cf3181e10beb62d13a51cb5c8c16e317e8c3071d61355003b14b"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_measurement_timeline.dart",
+      "sha256": "70491cee09813885483803ee8d3ec92f17b3980a736890ee10cdb3bcbc32da5d"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_part_rows.dart",
+      "sha256": "8223b5406d821f72641cd440e058356fa9595be3456e0c12b053ee33fcd9dd0f"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "82012ef16238f59729161c96dcb412619577260ea749a0ba15b07866154281b9"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_type_review_action.dart",
+      "sha256": "89e21d629373ba49d2155af68cdbcb1d2aef31300260467bf174d8934a1f4f3f"
+    },
+    {
+      "path": "lib/scripts/run_bike_memory_backfill.dart",
+      "sha256": "4935050498a4d838ac634c000aac2b5e45c1f0b416de63ef334b8183972e304b"
+    },
+    {
+      "path": "lib/shared/services/database_service.dart",
+      "sha256": "601060ffbd2a02f5f0ffe26c76f7716eff1eed5c2f2dc91df6e0ccfd0cec4ff9"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "90b14bd289d146a32ff84b62911b9dd529592ab0cac0b4a236bca519b21e6afd"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261222230000_a_wear_range_is_not_a_measurement.sql",
+      "sha256": "554c9b924db8d5520cf212f1961d690654515979d33d79923e241c091bfce122"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261222231000_a_pending_part_is_not_on_the_bike.sql",
+      "sha256": "ab4b65891ac54f3a27894181ea08785107cfb584317d2be1397e9b5e721e0f49"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261222232000_the_bike_remembers_its_parts.sql",
+      "sha256": "f6173d98d1de9b3f7003017909da265cab6ccb096a9968b3e270d45f238ade53"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261222233000_what_fixes_each_problem.sql",
+      "sha256": "6451c86f483ea80aa5daa5189305f5d41c0ac435f24d76d211fbeb0c5db36adb"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261222234000_what_the_phone_says_of_the_bike.sql",
+      "sha256": "136519dc1c166bec92df812b9af5c6654504e934de6f7f877497d3d25e5cf6c0"
+    },
+    {
+      "path": "supabase/migrations/20261222230000_a_wear_range_is_not_a_measurement.sql",
+      "sha256": "ce600a629dabf02286573a71bd1fd74c58f2ccfb4d053d2590da1363754b5972"
+    },
+    {
+      "path": "supabase/migrations/20261222231000_a_pending_part_is_not_on_the_bike.sql",
+      "sha256": "ccab134714826268466d0ac69c7a91fdcea90a287603e2ed5f21c1484d1b5984"
+    },
+    {
+      "path": "supabase/migrations/20261222232000_the_bike_remembers_its_parts.sql",
+      "sha256": "3f7494b164e856b4d56accdbc6235096f8ba8f0579d8f3cde4918e7772475eed"
+    },
+    {
+      "path": "supabase/migrations/20261222233000_what_fixes_each_problem.sql",
+      "sha256": "9284ed19fa6f962eee13b02cc331ed7befbeb33f00e98b5f9d687225a8490d45"
+    },
+    {
+      "path": "supabase/migrations/20261222234000_what_the_phone_says_of_the_bike.sql",
+      "sha256": "5944f98c015acb04f518810779149dc5a232b93cf31ba55241558653e9e68384"
+    },
+    {
+      "path": "supabase/tests/a_pending_part_is_not_on_the_bike.sql",
+      "sha256": "7e71f4924ea376af2b43189d0fc56ef4c107a5d3cb7ba7ae272757f0713f79d3"
+    },
+    {
+      "path": "supabase/tests/a_wear_range_is_not_a_measurement.sql",
+      "sha256": "f7c8e7f340f1025c9eee96b3ad6ab70a818e78a21123835129172e5bd804adf7"
+    },
+    {
+      "path": "supabase/tests/continue_on_the_phone.sql",
+      "sha256": "e59d11ab2d254774a8fef490b0cf73143ff0b0e52257213c2a80925dadafe78a"
+    },
+    {
+      "path": "supabase/tests/the_bike_remembers_its_parts.sql",
+      "sha256": "495daecd66cae9d02f1f6686ca3b175b93b1ba48a3ad0a5899676b4382dfddde"
+    },
+    {
+      "path": "test/support/fake_phone_handoff.dart",
+      "sha256": "f66a131d4e34acb8b7e742d1d0a286e766b6e84f3e51a0bf24f7b2a5fb51f55d"
+    },
+    {
+      "path": "test/unit/bike_aggregate_persistence_architecture_test.dart",
+      "sha256": "4bc4849ff09de39688cc1daa09fe172d5dea1807726cae6edfd58e12619a4b37"
+    },
+    {
+      "path": "test/unit/bike_memory_plan_test.dart",
+      "sha256": "fb11a7354d8c08d747dedb9ecdb8f3d833e98efc72b418fcc19966e7505cc54b"
+    },
+    {
+      "path": "test/unit/bike_memory_test.dart",
+      "sha256": "3d9de52b58edfa292ca0556eaabdae11d0d7515eba5cb91cec3c13d6c407ed46"
+    },
+    {
+      "path": "test/unit/bike_parts_today_test.dart",
+      "sha256": "c3f8977d3b6ecebf2888e6b78d0a8d55a0fbfa6c0456f5e3ba1c7152e81e59d3"
+    },
+    {
+      "path": "test/unit/bike_photo_analysis_test.dart",
+      "sha256": "0645f0c0f9f66329e8bab79c5c88e787455c7f21e53bd5cf238d3051289618f8"
+    },
+    {
+      "path": "test/unit/bikeshop_diagnosis_sheet_test.dart",
+      "sha256": "f8ae7d343c88f1ed50ef5a517dabdec36f4871a44b85246ca313082aeaad1298"
+    },
+    {
+      "path": "test/unit/in_app_user_manuals_test.dart",
+      "sha256": "1cb8594788c04a86de6fc705b1ad787f045811dba4cc5e5ee9a7ee8a437ecde6"
+    },
+    {
+      "path": "test/unit/job_archive_bike_memory_contract_test.dart",
+      "sha256": "3f39e8225124e123246f83cef1afe6c9d2c9b10edf5c216d498f88990330f75a"
+    },
+    {
+      "path": "test/unit/master_schema_contract_test.dart",
+      "sha256": "0a1be69a0d7cb101aaace2c54d17a8b580e0be401fc8cc9a99b41a834cb2c2f4"
+    },
+    {
+      "path": "test/unit/quick_review_sheet_test.dart",
+      "sha256": "1424a156c9851df43f940cb69048ca4f1cbae736d900a4e5aa52f9b3d4443ae3"
+    },
+    {
+      "path": "test/unit/resilient_http_client_test.dart",
+      "sha256": "91a88c4dcf0f8749f3a5e287788cdd691f696fe70741973bfdc69b95cfe88995"
+    },
+    {
+      "path": "test/unit/timestamptz_writes_offset_test.dart",
+      "sha256": "b0074478d78977670ca2cdbbf6cfa8d935725355a72018197f9c270d4781b050"
+    },
+    {
+      "path": "test/unit/workshop_job_modes_ui_architecture_test.dart",
+      "sha256": "bd72aade66a211a0d925395449af0e87fd8d38445747801ff09cc045a5b51328"
+    },
+    {
+      "path": "test/widget/bike_form_dialog_layout_test.dart",
+      "sha256": "b62fbaf4764f1891c3499d2946d9f4b269468de600ff467e44446f9dbcb50314"
+    },
+    {
+      "path": "test/widget/bike_form_fact_origin_test.dart",
+      "sha256": "37ee121f83566e8f92773a673a2dbbecc76c83eebdcd2b52c442bb6154d36cc1"
+    },
+    {
+      "path": "test/widget/bike_form_on_the_phone_test.dart",
+      "sha256": "1a8d3d0a033a99b4925946ed6202c4cef54d538db95e3c0e1618edaaecb123f9"
+    },
+    {
+      "path": "test/widget/bike_guided_camera_page_test.dart",
+      "sha256": "a82f9cafb764318e2997431b681bed850c75146b35f0094dbbb0787fe2b13ba2"
+    },
+    {
+      "path": "test/widget/bike_intake_card_test.dart",
+      "sha256": "227b8083843d65f23fe5d893e7b92c077ee8c9e3a5c724b7c9e1c33fa125c651"
+    },
+    {
+      "path": "test/widget/phone_intake_page_test.dart",
+      "sha256": "09a95f95d3debd00556dd171fcbb9663a48d74f4d78288f20f42368745021bbc"
+    },
+    {
+      "path": "test/widgets/bike_identity_edit_test.dart",
+      "sha256": "6e60ca74a45ed94d13c67b32fa6ede62470e78a54fcae27d61f177285e9a314b"
+    },
+    {
+      "path": "test/widgets/bike_record_history_load_test.dart",
+      "sha256": "fd9301de3db630a3621a7884ba6e11da7440a96a09f5523b18207a73ff756d42"
+    },
+    {
+      "path": "test/widgets/bike_spec_sheet_edit_test.dart",
+      "sha256": "c31d8791738c427da4fffad14661b680455809460878493ccd279e8d4ab6ce2f"
+    },
+    {
+      "path": "test/widgets/bike_type_review_action_test.dart",
+      "sha256": "c693cac83f47aa1a05d55e5824b9b90f6477694daf24131897ca78ecdd94cee6"
+    },
+    {
+      "path": "test/widgets/job_table_next_step_runner_test.dart",
+      "sha256": "ee5010e56e8349052081a46f38e304157855277fa654f873f20095689fec493e"
+    },
+    {
+      "path": "test/widgets/pegas_calendar_responsive_test.dart",
+      "sha256": "f3e8930773e375d172dfabddb1e971aeafa1b68f39179cdf9d27650d6ccc19ad"
+    }
+  ]
+}
