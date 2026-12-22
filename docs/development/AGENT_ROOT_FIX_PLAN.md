@@ -3268,6 +3268,23 @@ eléctrica. Los dibujos que falten los hace GPT.
 
 ### Cerrado
 
+- 2026-12-22 · **El modelo de Claude estaba escrito en siete lugares, y el tope se sabía
+  cuando ya se había acabado (R-164).** Pasar a uno nuevo era tocar secretos y constantes a
+  mano, sin saber si contestaba mejor. El único aviso de plata (`claude_stop_notify`) salía
+  con Claude ya detenido, y el medidor sólo se ponía ámbar al 80 %: el 21 quedaban US$10,66 a
+  US$2,08 al día y nadie lo dijo. Y la app pedía la lista de modelos una vez por sesión: una
+  que quedaba abierta por días seguía nombrando el anterior. → `claude_model_routes` dice el
+  modelo de cada función y guarda el anterior; el vigilante examina cada modelo nuevo con
+  respuestas que la base sabe en ese momento, cambia el que pasa y vuelve solo si falla en uso
+  real (`20261222070000`). La base calcula a diario hasta cuándo alcanza y avisa a los siete
+  días y a los dos. La lista se vuelve a pedir cada 15 minutos. Contrato:
+  `docs/architecture/claude-en-la-operacion.md`, «El modelo de cada función».
+- 2026-12-22 · **El asistente agregaba una herramienta a mitad de una respuesta.** Después de
+  buscar en internet sumaba a `tools` la herramienta de cierre: cambiaba el principio de la
+  conversación, que se volvía a cobrar entera como nueva, y los modelos 5.6 rechazan ese cambio
+  (400) en toda cuenta. → La herramienta va declarada desde la primera vuelta y el servidor
+  dice con un mensaje cuándo usarla (`runtime.ts`). Lo que cambia en una conversación se
+  agrega al final; `system`, `tools` y lo ya dicho no se tocan.
 - 2026-12-21 · **«Guardando… La conexión está lenta» mientras una IA leía una foto (R-163).**
   El aviso cuenta todo lo que no es lectura, y una función del borde demora lo suyo: de 10 a 150
   segundos con la conexión perfecta. → Las funciones ya no cuentan como guardado lento
