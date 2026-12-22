@@ -4798,6 +4798,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               ],
             ),
             const SizedBox(height: 14),
+            // Antes que los campos: es la que los llena.
+            if (BikeCameraSwitch.instance.on) ...[
+              _intakeFor(draft),
+              const SizedBox(height: 18),
+            ],
             Wrap(
               spacing: 20,
               runSpacing: 6,
@@ -4943,10 +4948,6 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               draft.removeNewPhoto(photo);
             }),
           ),
-        if (BikeCameraSwitch.instance.on) ...[
-          _intakeFor(draft),
-          const SizedBox(height: 10),
-        ],
         _captureFor(draft),
       ],
     );

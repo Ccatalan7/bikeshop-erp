@@ -114,7 +114,8 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
 
   void _read(BikeCapture capture) {
     final handoff = _phone.current;
-    if (handoff == null) return;
+    // Mientras sacaba la foto pudieron traerlo de vuelta al computador.
+    if (handoff == null || handoff.state.over) return;
     _facts.clear();
     unawaited(_intake.begin(capture,
         bikeId: handoff.bikeId,

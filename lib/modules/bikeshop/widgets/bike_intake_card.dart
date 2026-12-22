@@ -549,7 +549,7 @@ class _OnThePhone extends StatelessWidget {
             Icon(Icons.smartphone_rounded, size: 34, color: scheme.primary),
             const SizedBox(width: 12),
             Expanded(
-              child: Text('Ingreso en el celular',
+              child: Text('Foto en el celular',
                   style: theme.textTheme.titleLarge
                       ?.copyWith(fontWeight: FontWeight.w800)),
             ),

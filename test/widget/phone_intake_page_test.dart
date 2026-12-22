@@ -1,5 +1,6 @@
 // «Seguir en el celular»: lo que se ve en el teléfono y en el computador
 // (láminas 3 y 4 de GPT, 2026-12-21).
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -42,7 +43,7 @@ void main() {
   Future<(FakePhoneHandoffs, FakeBikeIntake, PhoneHandoffSession)> phonePage(
       WidgetTester tester,
       {bool canReview = true,
-      BikeCapture? capture,
+      FutureOr<BikeCapture?> capture,
       String? jobBikeId}) async {
     screen(tester, const Size(400, 860));
     final server = FakePhoneHandoffs();
@@ -163,6 +164,20 @@ void main() {
     expect(find.text('la app'), findsOneWidget);
   });
 
+  testWidgets('traído de vuelta con la cámara abierta, esa foto no se manda',
+      (tester) async {
+    final camera = Completer<BikeCapture?>();
+    final (server, photos, desk) =
+        await phonePage(tester, capture: camera.future);
+    desk.bringBack();
+    await tester.pumpAndSettle();
+    camera.complete(BikeCapture.single(photo));
+    await tester.pumpAndSettle();
+    expect(photos.uploads, isEmpty);
+    expect(server.moves, ['open', 'back']);
+    expect(find.text('Este ingreso sigue en el computador'), findsOneWidget);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('el computador ofrece el celular y espera (${brightness.name})',
         (tester) async {
@@ -200,7 +215,7 @@ void main() {
       await tester.tap(find.text('Celular de Braulio'));
       await tester.pumpAndSettle();
       expect(server.sentTo, ['otro']);
-      expect(find.text('Ingreso en el celular'), findsOneWidget);
+      expect(find.text('Foto en el celular'), findsOneWidget);
       expect(find.text('Esperando foto'), findsOneWidget);
       await captureFrame('computador-espera-${brightness.name}');
       await tester.tap(find.byKey(const ValueKey('bike-intake-bring-back')));
