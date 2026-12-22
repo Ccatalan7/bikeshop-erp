@@ -37,7 +37,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
-      "sha256": "e9407878c4b8bc026a60aa225dcb1c5ad9d2eb3c5ba94227129dbec2526927ee"
+      "sha256": "8ca56d23048c742f057ba711c3c43c864d614a68542e7eed6c0dd238aecf181d"
     },
     {
       "path": "lib/modules/bikeshop/pages/bike_guided_camera_page.dart",
@@ -89,7 +89,7 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
-      "sha256": "7184f5279b52cf3181e10beb62d13a51cb5c8c16e317e8c3071d61355003b14b"
+      "sha256": "c7120a710428e606f17e965851f466dd12ad5ff3cb5743b61df349bc177d3133"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_measurement_timeline.dart",
@@ -101,7 +101,11 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
-      "sha256": "82012ef16238f59729161c96dcb412619577260ea749a0ba15b07866154281b9"
+      "sha256": "a94227e92a2ae5fadcd44dd83b8feb530c7793893c4643e3ad97dba47b54999b"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_system_controller.dart",
+      "sha256": "0c02f26f03d343a3d8cad8949c4cf3e96617166142c87b163ce74cfae75e63c4"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_type_review_action.dart",
@@ -232,6 +236,10 @@
       "sha256": "bd72aade66a211a0d925395449af0e87fd8d38445747801ff09cc045a5b51328"
     },
     {
+      "path": "test/widget/bike_factory_sheet_test.dart",
+      "sha256": "6da2d7b88ecd4b656d6055f9f22cc724e45a7b8c8aa4028378d1e4c633ed5b14"
+    },
+    {
       "path": "test/widget/bike_form_dialog_layout_test.dart",
       "sha256": "b62fbaf4764f1891c3499d2946d9f4b269468de600ff467e44446f9dbcb50314"
     },
@@ -249,7 +257,7 @@
     },
     {
       "path": "test/widget/bike_intake_card_test.dart",
-      "sha256": "227b8083843d65f23fe5d893e7b92c077ee8c9e3a5c724b7c9e1c33fa125c651"
+      "sha256": "9c0a8db989093806d6e1cb5b9302c9da593f0fcab3416ee73d283527530c396e"
     },
     {
       "path": "test/widget/phone_intake_page_test.dart",
@@ -266,6 +274,10 @@
     {
       "path": "test/widgets/bike_spec_sheet_edit_test.dart",
       "sha256": "c31d8791738c427da4fffad14661b680455809460878493ccd279e8d4ab6ce2f"
+    },
+    {
+      "path": "test/widgets/bike_system_controller_test.dart",
+      "sha256": "466fb2f834b92138fccfd01e554c1b6d2ad86bd5a6f034e8446894dc44b6c8af"
     },
     {
       "path": "test/widgets/bike_type_review_action_test.dart",

@@ -175,11 +175,14 @@ El árbol, el índice y `main` local son compartidos:
   está en eso, también de otro proyecto: `pgrep -fl
   'frontend_server|xcodebuild|GradleDaemon'` y `memory_pressure | tail -1`. Ese
   día se juntaron dos suites con la app de prueba abierta y hubo que reiniciar.
-- **`flutter test` sin archivos corre la suite completa** (2026-12-22). La lista
-  salía de `grep -rl … --include=*.dart`: sin comillas, zsh contesta «no matches
-  found», la lista queda vacía y parte entera. Corrió tres minutos antes de
-  detenerla. El patrón va entre comillas (`--include='*_test.dart'`), y antes de
-  correr se mira que la lista no esté vacía.
+- **Las pruebas de un cambio las elige `python3 scripts/dev/affected_tests.py`**
+  (2026-12-22; `--list` para ver cuáles). Entran las que nombran un archivo cambiado,
+  las que nombran a quien lo usa y las que leen `lib` entero. Con sólo las primeras,
+  2.059 pruebas en verde dejaron pasar una falla que GitHub encontró: la prueba de una
+  pantalla no nombra la función que escribe sus milímetros.
+- **`flutter test` sin archivos corre la suite completa** (2026-12-22). Una lista vacía
+  por un patrón sin comillas en zsh la corrió tres minutos. El script de arriba no
+  parte con la lista vacía.
 - **Lo que queda corriendo se cierra al terminar.** Esa noche había cinco
   servidores de `services/storefront_html/run_local.sh`, de hasta nueve días y
   550 MB cada uno. Ahora se cierran solos a las 8 horas

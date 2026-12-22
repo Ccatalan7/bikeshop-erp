@@ -52,7 +52,7 @@ void main() {
       expect(find.text('Polygon Xtrada 6'), findsOneWidget);
       expect(find.text('Versión de fábrica · 2027'), findsOneWidget);
       expect(find.text('Disco hidráulico'), findsOneWidget);
-      expect(find.text('120 mm'), findsOneWidget);
+      expect(find.text('120\u00a0mm'), findsOneWidget);
       expect(find.byKey(const ValueKey('bike-factory-page')), findsNothing,
           reason: 'sin página no se ofrece abrirla');
       await captureFrame('ficha-de-fabrica-$name');

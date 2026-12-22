@@ -2335,9 +2335,12 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     if (photo != null && mounted) _readPhotos(BikeCapture.single(photo));
   }
 
-  Widget _intakeCard({bool roomy = false}) => BikeIntakeCard(
+  /// [beside]: las cajas de la bici están al lado, a la vista.
+  Widget _intakeCard({bool roomy = false, bool beside = false}) =>
+      BikeIntakeCard(
         session: _intake,
         roomy: roomy,
+        facts: beside ? IntakeFacts.parts : IntakeFacts.all,
         form: _intakeForm(),
         enabled: !_isSaving && !_aggregateLoadBlocksEditing,
         onCamera: BikeGuidedCameraPage.supported ? _photographBike : null,
@@ -2826,7 +2829,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   Widget _buildSectionCard({
     required String title,
     required IconData icon,
-    String? description,
     bool heading = true,
     required Widget child,
   }) {
@@ -2840,7 +2842,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       children: [
         if (heading) ...[
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
                 width: isPhone ? 28 : 52,
@@ -2853,38 +2854,20 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               ),
               SizedBox(width: isPhone ? 10 : 16),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: (isPhone
-                              ? theme.textTheme.titleMedium
-                              : theme.textTheme.headlineSmall)
-                          ?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: isPhone ? 0 : -0.5,
-                      ),
-                    ),
-                    if (description != null) ...[
-                      SizedBox(height: isPhone ? 3 : 6),
-                      Text(
-                        description,
-                        style: (isPhone
-                                ? theme.textTheme.bodySmall
-                                : theme.textTheme.titleSmall)
-                            ?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          height: isPhone ? 1.32 : 1.4,
-                        ),
-                      ),
-                    ],
-                  ],
+                child: Text(
+                  title,
+                  style: (isPhone
+                          ? theme.textTheme.titleMedium
+                          : theme.textTheme.headlineSmall)
+                      ?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: isPhone ? 0 : -0.5,
+                  ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: isPhone ? 14 : 28),
+          SizedBox(height: isPhone ? 10 : 14),
         ],
         Expanded(
           child: SingleChildScrollView(
@@ -4047,7 +4030,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             _buildStaticBikePreviewSurface(theme),
           if (BikeCameraSwitch.instance.on) ...[
             if (hasImage && _intake.photo == null) const SizedBox(height: 12),
-            _intakeCard(roomy: !hasImage),
+            _intakeCard(roomy: !hasImage, beside: true),
           ],
         ],
       ),

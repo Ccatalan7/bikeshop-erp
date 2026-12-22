@@ -12,6 +12,10 @@ import 'bike_part_rows.dart';
 import 'phone_menu.dart';
 import 'phone_sent_dialog.dart';
 
+/// Cuánto de lo leído muestra la tarjeta: con las cajas del formulario al lado,
+/// el nombre, el aro o el color ya están a la vista y sólo faltan las piezas.
+enum IntakeFacts { all, parts, none }
+
 /// La foto del ingreso y lo que se va leyendo en ella (lámina 2 de GPT, aprobada
 /// por el dueño el 2026-12-21). Sin foto es un botón; con foto, la ficha que se
 /// llena sola mientras la persona sigue.
@@ -28,7 +32,7 @@ class BikeIntakeCard extends StatelessWidget {
     this.onConfirm,
     this.onWrite,
     this.enabled = true,
-    this.showFacts = true,
+    this.facts = IntakeFacts.all,
     this.roomy = false,
   });
 
@@ -53,8 +57,7 @@ class BikeIntakeCard extends StatelessWidget {
   final ValueChanged<PhoneTarget>? onPhone;
   final bool enabled;
 
-  /// Donde los campos ya están a la vista, la lista de lo leído los repetiría.
-  final bool showFacts;
+  final IntakeFacts facts;
 
   /// Sin foto, ocupa el lugar donde se verá la bici.
   final bool roomy;
@@ -341,14 +344,15 @@ class BikeIntakeCard extends StatelessWidget {
     return session.facts[field]?.value;
   }
 
-  /// Se leyó con duda, o lo dice la ficha del modelo y nadie lo ha mirado.
-  bool _doubt(PhotoField field) {
+  /// Se leyó con duda, o lo dice la ficha del modelo.
+  bool _unsure(PhotoField field) {
     final fact = session.facts[field];
-    return fact != null &&
-        !fact.high &&
-        !session.confirmed.contains(field) &&
-        fact.value == _value(field);
+    return fact != null && !fact.high && fact.value == _value(field);
   }
+
+  /// Y nadie lo ha mirado todavía.
+  bool _doubt(PhotoField field) =>
+      _unsure(field) && !session.confirmed.contains(field);
 
   VoidCallback? _confirm(Iterable<PhotoField> fields) {
     final confirm = enabled ? onConfirm : null;
@@ -389,30 +393,50 @@ class BikeIntakeCard extends StatelessWidget {
     final name = [_value(PhotoField.brand), _value(PhotoField.model)]
         .whereType<String>()
         .join(' ');
+    final sure = [
+      for (final field in _atAGlance)
+        if (_value(field) != null && !_unsure(field)) field
+    ];
+    final said = [
+      for (final row
+          in facts == IntakeFacts.none ? const <List<PhotoField>>[] : _rows)
+        if (_line([
+          for (final field in row)
+            if (!sure.contains(field)) field
+        ])
+            case final line?)
+          line,
+    ];
+    // Lo que llegó con duda va primero, y no cambia de lugar al resolverlo.
+    bool asked(({String label, String text, List<PhotoField> row}) line) =>
+        line.row.any((field) => session.facts[field]?.high == false);
     final rows = [
-      for (final row in showFacts ? _rows : const <List<PhotoField>>[])
-        if (_line(row) case final line? when line.isNotEmpty || session.working)
-          (label: row.first.label, text: line, row: row),
+      ...said.where(asked),
+      ...said.where((line) => !asked(line)),
     ];
     final problem = session.problem;
+    final whole = facts == IntakeFacts.all;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(
-          child: name.isEmpty && session.working
-              ? const _Bone(width: 190, height: 20)
-              : Text(name.isEmpty ? 'Marca y modelo por anotar' : name,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: name.isEmpty
-                          ? theme.colorScheme.onSurfaceVariant
-                          : null)),
-        ),
-        if (_confirm(const [PhotoField.brand, PhotoField.model])
-            case final confirm?)
-          ConfirmFact(label: 'marca y modelo', onPressed: confirm)
-        else if (_doubt(PhotoField.model))
-          const _Doubt(),
-      ]),
+      if (facts != IntakeFacts.parts ||
+          _unsure(PhotoField.brand) ||
+          _unsure(PhotoField.model))
+        Row(children: [
+          Expanded(
+            child: name.isEmpty && session.working
+                ? const _Bone(width: 190, height: 20)
+                : Text(name.isEmpty ? 'Marca y modelo por anotar' : name,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: name.isEmpty
+                            ? theme.colorScheme.onSurfaceVariant
+                            : null)),
+          ),
+          if (_confirm(const [PhotoField.brand, PhotoField.model])
+              case final confirm?)
+            ConfirmFact(label: 'marca y modelo', onPressed: confirm)
+          else if (_doubt(PhotoField.model))
+            const _Doubt(),
+        ]),
       if (session.working || session.drawing || problem != null) ...[
         const SizedBox(height: 8),
         Semantics(
@@ -441,6 +465,14 @@ class BikeIntakeCard extends StatelessWidget {
           ]),
         ),
       ],
+      if (whole && sure.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: _glance(context, sure),
+        )
+      else if (whole && session.working)
+        const Padding(
+            padding: EdgeInsets.only(top: 10), child: _Bone(width: 240)),
       const SizedBox(height: 6),
       if (columns == 1)
         for (final (i, row) in rows.indexed)
@@ -462,34 +494,84 @@ class BikeIntakeCard extends StatelessWidget {
     ]);
   }
 
-  /// Cada línea, con el dato que va al lado del primero.
+  /// Lo que se reconoce de una mirada y tiene su caja en el formulario: junto,
+  /// bajo el nombre. Una fila por dato dejaba lo que hay que confirmar abajo.
+  static const _atAGlance = [
+    PhotoField.type,
+    PhotoField.wheel,
+    PhotoField.color,
+    PhotoField.brakes,
+    PhotoField.speeds,
+    PhotoField.years,
+  ];
+
+  Widget _glance(BuildContext context, List<PhotoField> fields) {
+    final style = Theme.of(context).textTheme.bodyLarge;
+    return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 2,
+        children: [
+          for (final (i, field) in fields.indexed)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: switch (field) {
+                  PhotoField.color =>
+                    BikeColorLabel(_value(field)!, style: style),
+                  PhotoField.wheel => Text(
+                      'Aro ${photoValueLabel(field, _value(field)!)}',
+                      style: style),
+                  _ =>
+                    Text(photoValueLabel(field, _value(field)!), style: style),
+                },
+              ),
+              if (i < fields.length - 1) Text(' · ', style: style),
+            ]),
+        ]);
+  }
+
+  /// Cada línea, con el dato que va al lado del primero. Los neumáticos, arriba:
+  /// es lo que más se cambia de una bici.
   static const _rows = <List<PhotoField>>[
     [PhotoField.type],
     [PhotoField.color],
     [PhotoField.wheel],
     [PhotoField.brakes, PhotoField.brakeLevers],
-    [PhotoField.rearDerailleur, PhotoField.speeds],
     [PhotoField.years],
+    [PhotoField.rearDerailleur, PhotoField.speeds],
+    [PhotoField.tires],
     [PhotoField.fork, PhotoField.forkTravel],
+    [PhotoField.cassette],
+    [PhotoField.crankset, PhotoField.chainrings],
     [PhotoField.groupset],
     [PhotoField.shifters],
-    [PhotoField.crankset, PhotoField.chainrings],
-    [PhotoField.cassette],
-    [PhotoField.tires],
     [PhotoField.bottomBracket],
     [PhotoField.seatpost],
   ];
 
   /// Las que se muestran esperando mientras se lee: las que casi siempre salen.
-  static const _expected = 7;
+  static const _expected = {
+    PhotoField.rearDerailleur,
+    PhotoField.years,
+    PhotoField.fork,
+  };
 
-  String? _line(List<PhotoField> row) {
-    final text = [
+  ({String label, String text, List<PhotoField> row})? _line(
+      List<PhotoField> row) {
+    final said = [
       for (final field in row)
-        if (_value(field) case final value?) photoValueLabel(field, value)
-    ].join(' · ');
-    if (text.isEmpty && _rows.indexOf(row) >= _expected) return null;
-    return text;
+        if (_value(field) != null) field
+    ];
+    if (said.isEmpty) {
+      return session.working && row.isNotEmpty && _expected.contains(row.first)
+          ? (label: row.first.label, text: '', row: row)
+          : null;
+    }
+    return (
+      label: said.first.label,
+      text: [for (final field in said) photoValueLabel(field, _value(field)!)]
+          .join(' · '),
+      row: row
+    );
   }
 
   Widget _row(

@@ -325,6 +325,118 @@ class _BikeSystemControllerState extends State<BikeSystemController>
     );
   }
 
+  /// Dónde va cada rótulo: al lado de su punto, si cabe sin partir una palabra
+  /// («Rued a tra sera») ni tapar a otro. Si no, en el lugar del punto, corrido
+  /// lo justo.
+  ///
+  /// [yielding]: los que tenían su lugar y lo ceden, porque a otro no le quedaba.
+  List<_PinSpot> _spots(
+      BuildContext context, BikeDiagramVariant variant, Size room,
+      [Set<String> yielding = const {}]) {
+    final image = room.shortestSide;
+    final corner = Offset((room.width - image) / 2, (room.height - image) / 2);
+    final spots = <_PinSpot>[];
+    // Se toca en 32 de alto, pero un rótulo de una línea se ve de 21.
+    Rect seen(_PinSpot spot) => Rect.fromCenter(
+        center: spot.rect.center,
+        width: spot.rect.width,
+        height: spot.inkHeight);
+    bool clear(_PinSpot spot) =>
+        !spots.any((other) => seen(other).overlaps(seen(spot)));
+    final tight = <List<_PinSpot>>[];
+    for (final entry in widget.entries) {
+      final placement = resolveBikeDiagramPinPlacement(
+          variant: variant, systemKey: entry.spec.systemKey);
+      if (placement == null) continue;
+      final at = corner + placement.position * image;
+      final right = placement.labelRight;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: entry.spec.label,
+          style: DefaultTextStyle.of(context)
+              .style
+              .merge(_pinLabelStyle.copyWith(fontWeight: FontWeight.w700)),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final whole = painter.width, word = painter.minIntrinsicWidth;
+      _PinSpot spot(double width, {required bool bare}) {
+        painter.layout(maxWidth: math.max(1, width - (bare ? 26 : 62)));
+        final height = math.max(32.0, painter.height + 8);
+        return (
+          entry: entry,
+          labelRight: right,
+          bare: bare,
+          inkHeight: painter.height + 8,
+          rect: Rect.fromLTWH(
+              (right ? at.dx - 16 : at.dx + 16 - width)
+                  .clamp(0.0, math.max(0.0, room.width - width)),
+              (at.dy - height / 2)
+                  .clamp(0.0, math.max(0.0, room.height - height)),
+              width,
+              height),
+        );
+      }
+
+      final beside = (right ? room.width - at.dx : at.dx) + 16;
+      final open = beside >= whole + 62
+          ? spot((whole + 62).ceilToDouble(), bare: false)
+          : null;
+      if (open != null &&
+          !yielding.contains(entry.spec.systemKey) &&
+          clear(open)) {
+        spots.add(open);
+      } else {
+        tight.add([
+          if (beside >= word + 62)
+            spot(math.min(beside, (word + 62).ceilToDouble()), bare: false),
+          spot(math.min(room.width, (word + 26).ceilToDouble()), bare: true),
+        ]);
+      }
+      painter.dispose();
+    }
+    // Del más cercano a su lugar al más lejano.
+    final moves = [
+      for (var dx = -12; dx <= 12; dx++)
+        for (var dy = -12; dy <= 12; dy++) Offset(4.0 * dx, 4.0 * dy)
+    ]..sort((a, b) => a.distanceSquared.compareTo(b.distanceSquared));
+    _PinSpot moved(_PinSpot spot, Offset by) => (
+          entry: spot.entry,
+          labelRight: spot.labelRight,
+          bare: spot.bare,
+          inkHeight: spot.inkHeight,
+          rect: spot.rect.shift(by),
+        );
+    bool free(_PinSpot spot) =>
+        spot.rect.left >= 0 &&
+        spot.rect.right <= room.width &&
+        spot.rect.top >= 0 &&
+        spot.rect.bottom <= room.height - 8 &&
+        clear(spot);
+    for (final options in tight) {
+      final beside = options.first, bare = options.last;
+      if (!beside.bare && free(beside)) {
+        spots.add(beside);
+        continue;
+      }
+      final place =
+          moves.map((move) => moved(bare, move)).where(free).firstOrNull;
+      if (place == null) {
+        final blocking = {
+          for (final other in spots)
+            if (!other.bare && seen(other).overlaps(seen(bare)))
+              other.entry.spec.systemKey
+        };
+        if (blocking.isNotEmpty) {
+          return _spots(context, variant, room, {...yielding, ...blocking});
+        }
+      }
+      spots.add(place ?? bare);
+    }
+    return spots;
+  }
+
   Widget _buildFullSchema(
     BuildContext context, {
     required BikeDiagramVariant variant,
@@ -347,64 +459,17 @@ class _BikeSystemControllerState extends State<BikeSystemController>
               height: imageSize,
               child: BikeDiagramIllustration(variant: variant),
             ),
-            ...widget.entries.map((entry) {
-              final placement = resolveBikeDiagramPinPlacement(
-                variant: variant,
-                systemKey: entry.spec.systemKey,
-              );
-              if (placement == null) {
-                return const SizedBox.shrink();
-              }
-
-              final px = imageOffsetX + placement.position.dx * imageSize;
-              final py = imageOffsetY + placement.position.dy * imageSize;
-              final isSelected =
-                  widget.selectedSystemKey == entry.spec.systemKey;
-
-              // Keep the pin on its component and give the outward label
-              // only the space available inside the card. It wraps instead
-              // of being clipped or covering the opposite wheel's hit target.
-              final labelPainter = TextPainter(
-                text: TextSpan(
-                  text: entry.spec.label,
-                  style: DefaultTextStyle.of(context).style.merge(
-                        _pinLabelStyle.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                ),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context),
-              )..layout();
-              // Keep each inward label on its half of the drawing. Otherwise
-              // one wheel can intercept taps intended for the other.
-              final right = constraints.maxWidth - px + 16;
-              final left = px + 16;
-              final outside = placement.labelRight ? right : left;
-              final inward =
-                  outside < 62 + MediaQuery.textScalerOf(context).scale(14);
-              final labelRight =
-                  inward ? !placement.labelRight : placement.labelRight;
-              final availableWidth =
-                  inward ? (px - constraints.maxWidth / 2).abs() + 16 : outside;
-              final pinWidth = math.min(
-                availableWidth,
-                (labelPainter.width + 62).ceilToDouble(),
-              );
-              labelPainter.layout(maxWidth: math.max(1, pinWidth - 62));
-              final pinHeight = math.max(32.0, labelPainter.height + 8);
-              labelPainter.dispose();
-
-              return Positioned(
-                left: labelRight ? px - 16 : px + 16 - pinWidth,
-                width: pinWidth,
-                height: pinHeight,
-                top: (py - pinHeight / 2).clamp(
-                    0.0, math.max(0.0, constraints.maxHeight - pinHeight)),
+            ..._spots(context, variant, constraints.biggest).map((spot) {
+              final entry = spot.entry;
+              return Positioned.fromRect(
+                rect: spot.rect,
                 child: _BikeSystemControllerPin(
                   label: entry.spec.label,
                   color: _statusColor(entry.status),
                   pulseAnimation: _pulseAnimation,
-                  isSelected: isSelected,
-                  labelRight: labelRight,
+                  isSelected: widget.selectedSystemKey == entry.spec.systemKey,
+                  labelRight: spot.labelRight,
+                  bare: spot.bare,
                   selectable: entry.selectable,
                   onHoverChanged: (isHovered) {
                     if (isHovered) {
@@ -681,12 +746,23 @@ class _SystemDetailView extends StatelessWidget {
 
 const _pinLabelStyle = TextStyle(fontSize: 10, letterSpacing: 0.2);
 
+typedef _PinSpot = ({
+  BikeSystemControllerEntry entry,
+  Rect rect,
+  bool labelRight,
+  bool bare,
+  double inkHeight,
+});
+
 class _BikeSystemControllerPin extends StatefulWidget {
   final String label;
   final Color color;
   final Animation<double> pulseAnimation;
   final bool isSelected;
   final bool labelRight;
+
+  /// Sólo el rótulo, con su color: no queda lugar para el punto.
+  final bool bare;
   final bool selectable;
   final ValueChanged<bool> onHoverChanged;
   final VoidCallback? onTap;
@@ -697,6 +773,7 @@ class _BikeSystemControllerPin extends StatefulWidget {
     required this.pulseAnimation,
     required this.isSelected,
     required this.labelRight,
+    required this.bare,
     required this.selectable,
     required this.onHoverChanged,
     required this.onTap,
@@ -799,8 +876,8 @@ class _BikeSystemControllerPinState extends State<_BikeSystemControllerPin> {
     );
 
     final label = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.bare ? 6 : 8,
         vertical: 3,
       ),
       decoration: BoxDecoration(
@@ -873,9 +950,11 @@ class _BikeSystemControllerPinState extends State<_BikeSystemControllerPin> {
         onTap: widget.onTap,
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: widget.labelRight
-              ? [pin, const SizedBox(width: 2), Expanded(child: label)]
-              : [Expanded(child: label), const SizedBox(width: 2), pin],
+          children: widget.bare
+              ? [Expanded(child: label)]
+              : widget.labelRight
+                  ? [pin, const SizedBox(width: 2), Expanded(child: label)]
+                  : [Expanded(child: label), const SizedBox(width: 2), pin],
         ),
       ),
     );

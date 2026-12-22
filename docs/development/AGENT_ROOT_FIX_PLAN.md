@@ -3296,12 +3296,6 @@ envuelve; si no repite el suyo en `onTap`, TalkBack y VoiceOver lo leen y no lo 
 de 189, en 58 archivos, también en el portal del cliente. Los tres de la caja del asistente ya
 quedaron. Arreglo: el `onTap` en cada uno, y una prueba que recorra `lib/` y no deje entrar otro.
 
-**R-176 · El mapa de la bici corta sus rótulos a mitad de palabra (2026-12-22, abierto).** En un
-panel de 320 px se lee «Rued a tra sera»: `BikeSystemController` le da al rótulo sólo lo que queda
-hasta el borde, aunque no quepa la palabra más larga. Se ve en «Ficha técnica» del formulario de la
-bici. Llevarlo hacia adentro lo monta sobre «Pedalier / BB»; la salida es que en ese espacio el
-rótulo reemplace al punto en vez de ir a su lado.
-
 **R-177 · La ficha guarda la suspensión que supone por el tipo de bici (2026-12-22, abierto).**
 `bike_form_dialog.dart` y `bike_spec_draft.dart` la escriben con origen `bike_type`: 259 de 326
 fichas. Ya no esconde la horquilla en Diagnóstico, y se lee «Sugerido por el tipo de bici · sin
@@ -3327,6 +3321,11 @@ pasado todavía. De raíz: `supply_needs` guarda la línea y cuántas unidades f
   «no, son Maxxis». → «Confirmar» y un lápiz al recibir la bici, en el celular y en «Editar»
   (20261222234000). Lo confirmado vale hasta que el taller cambie esa pieza; el modelo del
   catálogo no se toca. En la misma vuelta, «Guardar» dejó de exigir transmisión, núcleo y motor.
+- 2026-12-22 · **El mapa de la bici cortaba sus rótulos a mitad de palabra (R-176).** «Rued a tra
+  sera», en un panel de 320 px: al rótulo le tocaba lo que quedara hasta el borde. →
+  `BikeSystemController` mide la palabra más larga; si no cabe al lado del punto, el rótulo va en
+  su lugar y se corre lo justo para no tapar a otro. La prueba mira los once dibujos en cuatro
+  tamaños, con la letra de verdad.
 - 2026-12-22 · **«Configurar» anotaba mediciones que nadie hizo (R-168).** Marcar «cadena gastada»
   escribía 60 % y «reemplazar», 85 %: 22 de los 48 desgastes guardados eran inventados. → La
   apreciación y la medición son dos datos (`chain_wear_band` y `chain_wear_percent`,

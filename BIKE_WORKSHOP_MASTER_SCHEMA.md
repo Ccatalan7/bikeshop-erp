@@ -265,10 +265,10 @@ El texto de la bici se respeta tal como se escribió. Otra marca suelta el model
 { "values":    { "brakeType": "hydraulic_disc" },
   "sources":   { "brakeType": "mechanic" },
   "confirmed": { "brakeType": true },
-  "photoObservations": { "fork": "…", "tire_size": "…" },
+  "photoObservations": { "fork": "…", "tires": "…" },
   "sheetObservations": ["fork"],
-  "confirmedObservations": ["tire_size"],
-  "observedAt": { "fork": "…", "tire_size": "…" } }
+  "confirmedObservations": ["tires"],
+  "observedAt": { "fork": "…", "tires": "…" } }
 ```
 
 - El espaciado de mazas, el aro, el tipo y el total de rayos son columnas de `bikes`, no llaves.

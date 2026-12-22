@@ -9,6 +9,7 @@ import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_intake_card.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/bike_part_rows.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
@@ -191,6 +192,25 @@ void main() {
         for (final button in find.byType(OutlinedButton).evaluate())
           button.size!.width
       }, hasLength(1), reason: 'una sola columna de botones iguales');
+      // Lo seguro, junto bajo el nombre; una pieza segura, después de las dudas.
+      double at(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(find.text('Aro 29'), findsOneWidget);
+      expect(at('Aro 29'), lessThan(at('Shimano HG200 12-32')));
+      expect(at('Rojo y negro'), closeTo(at('Aro 29'), 30));
+      expect(at('Maxxis Ardent 29x2.25'),
+          greaterThanOrEqualTo(at('Prowheel · 46/30')));
+      // Las líneas, de arriba abajo y de izquierda a derecha.
+      List<String> order() {
+        final rows = find.byType(BikeFactRow).evaluate().toList();
+        Offset spot(Element row) =>
+            (row.renderObject! as RenderBox).localToGlobal(Offset.zero);
+        rows.sort((a, b) => spot(a).dx == spot(b).dx
+            ? spot(a).dy.compareTo(spot(b).dy)
+            : spot(a).dx.compareTo(spot(b).dx));
+        return [for (final row in rows) (row.widget as BikeFactRow).label];
+      }
+
+      final before = order();
 
       await tester.tap(find.bySemanticsLabel('Confirmar Horquilla'));
       await tester.pumpAndSettle();
@@ -206,6 +226,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.text('SunRace CSM55'), findsOneWidget);
+      expect(order(), before, reason: 'resuelta, sigue en su lugar');
       expect(find.bySemanticsLabel('Confirmar Piñón'), findsNothing);
       expect(session.observations['cassette'], 'SunRace CSM55');
 
@@ -217,4 +238,46 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('con las cajas al lado, sólo lo que falta confirmar',
+      (tester) async {
+    final session = BikeIntakeSession(
+        gateway: FakeBikeIntake()
+          ..answer = (_) => FakeBikeIntake.facts({
+                'brand': 'Trek',
+                'model': 'Marlin 5',
+                'wheel': '29',
+                'type': BikeType.mountainHardtail.dbValue,
+              }, low: {
+                'years': '2026',
+                'tires': 'Bontrager XR2 29x2.20',
+              }),
+        prepare: plainPhotos);
+    addTearDown(session.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ListenableBuilder(
+            listenable: session,
+            builder: (context, _) => BikeIntakeCard(
+              session: session,
+              facts: IntakeFacts.parts,
+              form: {...session.observations},
+              onPick: () {},
+              onConfirm: (field) =>
+                  session.say(field, session.facts[field]!.value),
+              onWrite: session.say,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await begin(session);
+    await tester.pumpAndSettle();
+    expect(find.text('Trek Marlin 5'), findsNothing);
+    expect(find.text('Aro 29'), findsNothing);
+    expect(find.text('2026'), findsOneWidget);
+    expect(find.text('Bontrager XR2 29x2.20'), findsOneWidget);
+    expect(find.text('Confirmar'), findsNWidgets(2));
+  });
 }

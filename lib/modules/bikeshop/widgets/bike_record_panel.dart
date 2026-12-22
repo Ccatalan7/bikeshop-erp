@@ -1492,7 +1492,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     return BikeIntakeCard(
       session: _intake,
       form: _currentFacts(draft),
-      showFacts: false,
+      facts: IntakeFacts.none,
       enabled: !_editBusy && !_catalogCreating,
       onCamera: !BikeGuidedCameraPage.supported
           ? null

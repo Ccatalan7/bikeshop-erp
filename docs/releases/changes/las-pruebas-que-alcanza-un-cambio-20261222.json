@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "las-pruebas-que-alcanza-un-cambio-20261222",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/affected_tests.py",
+      "sha256": "3a28a0bf364728a95909b7c9adedd70bb73ef35423aa4953a7949b99f8931bde"
+    }
+  ]
+}
