@@ -3286,9 +3286,11 @@ abierto; apagado desde el 2026-11-30).** `_hasConfirmedValue` acepta cualquier v
 diga «desconocido», también lo supuesto por el tipo de bici, y con eso declaraba
 incompatible un cassette. Además hay cinco lugares que juzgan lo mismo con reglas propias
 (el motor, `part_bike_fact_change.dart`, SQL, el asistente y las necesidades). Se rehace,
-no se parcha: el contrato del motor nuevo, su examen, el orden y los diez casos del primer
-corte (cámaras) están en `BIKE_WORKSHOP_MASTER_SCHEMA.md` §6. Lo primero que falta:
-`get_product_spec_contexts_v1` entrega los valores sin su origen ni su certeza.
+no se parcha: el contrato del motor nuevo, su examen y el orden están en
+`BIKE_WORKSHOP_MASTER_SCHEMA.md` §6. **Hecho el 2026-12-22:** el cálculo de cámaras, en silencio
+(`20261223060000`), con el origen y la certeza de cada dato (`product_fit_facts_internal`). Falta
+la medida del neumático en la ficha, que es lo que distingue una cámara de otra; después,
+mostrarlo al elegir y sacar los juicios viejos de esa familia.
 
 **R-175 · Botones que el lector de pantalla nombra y no puede apretar (2026-12-22, abierto).**
 Un `Semantics` con `button: true` y `excludeSemantics: true` borra la acción del botón que

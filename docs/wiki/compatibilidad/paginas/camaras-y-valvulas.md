@@ -5,7 +5,7 @@ fuentes: [sheldon-brown, park-tool]
 k: [K14, K15]
 claves_bici: [valveType, frontTireBsdMm, rearTireBsdMm]
 claves_producto: [tube_fit_rows, tube_width_min_mm, tube_width_max_mm, valve_type, valve_standard, valve_length_mm, valve_length_mm_value, rim_valve_bore_mm, valve_base_shape, valve_core_removable, tube_has_sealant]
-revisado: 2026-12-19
+revisado: 2026-12-22
 ---
 
 # Cámaras y válvulas
@@ -15,7 +15,12 @@ revisado: 2026-12-19
 - Una cámara sirve para **un diámetro (BSD) y un rango de anchos**. Elige por el
   BSD del neumático y que su ancho caiga dentro del rango de la cámara [PT].
 - Por excepción, una cámara de 630 (27") sirve en un neumático 622 (700C):
-  la diferencia es chica y la goma estira [PT]. No se generaliza a otros saltos.
+  la diferencia es chica y la goma estira [PT][SB]. No se generaliza a otros saltos.
+- **El rango no es un filo.** Una cámara algo más angosta que el neumático se estira y
+  sirve, a costa de quedar más delgada: más pinchazos, y si es mucho, se corta. Adelante
+  se evita, porque una pérdida de golpe ahí bota [SB][PT]. Una más ancha que el neumático
+  no deja asentar el talón o se dobla adentro [SB][PT]. Ninguna de las dos da un número;
+  en el taller se han puesto 3 y 4 mm bajo el ancho del neumático (PG-00477, PG-00547).
 - La válvula debe calzar con el **agujero de la llanta** y ser **más larga que
   el alto de la llanta** para poder inflar [PT].
 
@@ -54,7 +59,12 @@ de carbono no se taladra [Taller].
   las muestra como «26" · 1.95" a 2.125"»), `tube_width_min_mm`/`max_mm`,
   `valve_type`/`valve_standard`, `valve_length_mm`, `rim_valve_bore_mm`,
   `valve_base_shape`, `valve_core_removable`, `tube_has_sealant`.
-- **Motor:** `_assessTubeFamilyCompatibility`, `_assessTubelessValveFamilyCompatibility`
+- **Motor nuevo, en silencio** (`fit_tube_internal`, 20261223060000): diámetro y ancho en una
+  misma fila, válvula y largo. Hasta 5 mm sobre el rango o 3 bajo él no dice que no: queda por
+  confirmar. Con los trabajos de un año (95 cámaras puestas): con sólo el aro no distingue la
+  elegida de otras 57; con el ancho del neumático, de 14. El dato que falta es ése, y está
+  escrito en el costado.
+- **Motor anterior:** `_assessTubeFamilyCompatibility`, `_assessTubelessValveFamilyCompatibility`
   y `_assessTubelessConsumableFamilyCompatibility`.
 - **Inventario del asistente** (`assistant_search_inventory_v8`, 2026-12-19).
   Para 700 × 28 o 28-622 busca una misma fila de `tube_fit_rows` con BSD 622
@@ -70,4 +80,4 @@ de carbono no se taladra [Taller].
 ## Fuentes
 
 - Park Tool, «Tire, Wheel and Inner Tube Fit Standards».
-- Sheldon Brown, glosario y «Tire Sizing Systems».
+- Sheldon Brown, «Inner Tubes», glosario y «Tire Sizing Systems».

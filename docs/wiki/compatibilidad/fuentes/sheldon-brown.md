@@ -28,6 +28,7 @@ Fuente principal elegida por el dueño (2026-09-05 y 2026-10-02).
 | Crib sheets (índice) | https://www.sheldonbrown.com/cribsheets.html | índice de tablas | 2026-10-02 | completa |
 | Tire Sizes | https://www.sheldonbrown.com/cribsheet-tires.html | BSD por nombre | 2026-10-02 | completa |
 | Tire Sizing Systems | https://www.sheldonbrown.com/tire-sizing.html | ISO/ETRTO, ancho llanta↔neumático (tabla Boeger) | 2026-10-02 | completa |
+| Inner Tubes | https://www.sheldonbrown.com/inner-tubes.html | cámara más angosta o más ancha, 27" y 700C, agujero de válvula | 2026-12-22 | completa |
 | Spacing | https://www.sheldonbrown.com/cribsheet-spacing.html | OLD delantero y trasero, paso y grosor de piñones | 2026-10-02 | completa |
 | Bottom Brackets, Threaded | https://www.sheldonbrown.com/cribsheet-bottombrackets.html | roscas de caja, línea de cadena | 2026-10-02 | completa |
 | Unthreaded Bottom Brackets | https://www.sheldonbrown.com/cribsheet-unthreaded-bottombrackets.html | press-fit por diámetro | 2026-10-02 | completa |

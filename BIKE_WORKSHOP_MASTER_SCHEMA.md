@@ -443,20 +443,19 @@ Son dos funciones. La de adentro es **pura**: recibe los hechos y devuelve el re
 nada, para poder probarla con cualquier caso. La de afuera junta los hechos de una bici y unos
 productos y llama a la primera.
 
-**Recibe tres cosas:**
-
-1. La configuración conocida, con origen y certeza de cada dato.
-2. Los productos propuestos, uno o varios.
-3. Qué se conserva y qué se cambia en el mismo trabajo.
+**Recibe tres cosas, separadas:** cómo estaba la bici, qué se propone y qué se conserva. Cada hecho
+dice de qué pieza y de qué lado es, cuánto vale y en qué unidad, qué tan seguro es, y de qué
+evidencia salió. Un dato puede tener varias. Así se juzga un cassette con la maza nueva del mismo
+trabajo, y una pieza no se confirma a sí misma.
 
 **Contesta una de cinco**, las del wiki (`paginas/principios.md`):
 
 | Resultado | Cuándo | Qué se lee |
 |---|---|---|
 | **Compatible** | Todo lo que importa coincide | «Calza: núcleo HG, 8 piñones» |
-| **Con condiciones** | Calza con otra pieza o un paso más | «Lleva separador de 4,5 mm» |
-| **Sin confirmar** | Falta un dato | «Falta: ¿la maza es de rosca o de cassette?» |
-| **En conflicto** | Dos fuentes que valen discrepan | «La ficha dice 28 perforaciones; el diagnóstico, 32» |
+| **Con condiciones** | Calza con otra pieza o un paso que el fabricante aprueba: un separador, un reductor de válvula, un extensor | «Lleva separador de 4,5 mm» |
+| **Sin confirmar** | Falta un dato, o los hay y nadie los ha verificado | «La ficha dice aro 26 y la cámara es de 29» |
+| **En conflicto** | Dos fuentes que valen discrepan **sobre el mismo dato** | «La ficha dice 28 perforaciones; el diagnóstico, 32» |
 | **Incompatible** | Una interfaz verificada lo impide | «Aro 26 en rueda 29» |
 
 Cada respuesta trae los datos que usó con su origen, la relación que aplicó, la evidencia, lo que
@@ -476,13 +475,18 @@ falta y la versión del cálculo. Una respuesta sin explicación no se muestra.
 - Se miran **todas** las interfaces de la pieza, no la primera que no coincide.
 - Un dato no se prueba a sí mismo: si un neumático dejó anotado que la rueda es 622, eso no aprueba
   el neumático siguiente.
+- Un aro escrito puede ser varios diámetros: «26» es 559, 571 o 590. Que uno calce no confirma; que
+  no calce ninguno descarta sólo si la lista es completa y verificada.
+- Una medida pasada de pulgadas a milímetros es aproximada: guarda su rótulo, y una diferencia de
+  décimas contra el límite no rechaza nada.
 - Un dato de producto queda **verificado sin que nadie lo mida** cuando viene de la página oficial
   de esa variante exacta. Hoy hay 0 de 8.261: pedirle a un mecánico que los mire uno por uno no es
   el camino, y rebajar la exigencia tampoco.
 
 **Una buena pregunta vale más que un veredicto tibio.** Cuando falta un dato, la respuesta es la
 pregunta que más resuelve, hecha en la línea, con dibujo si ayuda. Lo contestado queda en la ficha
-y no se vuelve a preguntar.
+y no se vuelve a preguntar. En ruedas, la primera es **«¿qué medida dice el costado del neumático?»**:
+una respuesta da el diámetro, el ancho y el lado.
 
 ### 6.4 Lo que no hace nunca
 
@@ -508,8 +512,14 @@ Antes de que alguien vea un veredicto, el motor rinde. Cuatro grupos:
 Que una pieza se haya instalado y entregado pesa mucho, pero no la certifica: hay adaptaciones,
 errores de registro y piezas vendidas aparte. Una discrepancia se mira, no se cuenta sola.
 
-Cada evaluación se guarda con los hechos que usó, sus versiones, la propuesta completa, el resultado
-y la regla. Un caso cuya bici de antes no se puede reconstruir se cuenta aparte: no suma ni resta.
+El examen se corre cuando se quiera, porque los casos ya están guardados: lo que se puso está en
+las líneas del trabajo, y lo que se eligió y después se sacó, en `mechanic_job_declined_items`. Ése es
+el ejemplo que más enseña. Un caso cuya bici de antes no se puede reconstruir se cuenta aparte: no
+suma ni resta.
+
+**Que lo instalado calce prueba poco.** De 91 cámaras puestas en un año en bicis con el aro escrito, 86
+calzan con ese aro. Para saber si el motor recomienda bien se juzgan también las demás que había ese
+día: en qué puesto quedó la elegida, cuántas supo distinguir y qué dato habría cambiado más el orden.
 
 | Trabajo | Línea | Qué tiene que hacer bien |
 |---|---|---|
@@ -554,22 +564,39 @@ resultados se queda como está: no es un juicio de si calza.
 
 ### 6.7 El primer corte: cámaras
 
-La función recibe la rueda (lado, BSD, ancho interior, agujero de válvula y largo mínimo), el
-neumático puesto o propuesto (ETRTO) y la cámara (sus filas de BSD con ancho menor y mayor, válvula
-y largo). Los diez casos con que parte:
+**Calcula desde el 2026-12-22 y no lo ve nadie** (`20261223060000`, prueba
+`supabase/tests/does_it_fit.sql`):
 
-| Caso, con los datos verificados | Contesta |
+| Función | Qué hace |
+|---|---|
+| `fit_judge_internal(caso)` | La pura. Hoy sólo sabe de cámaras: `fit_tube_internal` |
+| `fit_answer_internal(regla, comparaciones, pregunta)` | De las comparaciones a una de las cinco respuestas. Vale para cualquier familia |
+| `fit_wheel_internal(taller, bici, lado, trabajo, fecha)` | La rueda: el neumático nuevo del trabajo; si no, el puesto a esa fecha, la ficha, la foto y el aro escrito, en ese orden |
+| `product_fit_facts_internal(taller, productos)` | La ficha de un producto con el origen y la certeza de cada dato |
+| `fit_tube_exam_internal(taller, desde)` | El examen con lo ya hecho |
+
+Recibe la rueda (diámetro, ancho del neumático, válvula que usa y largo mínimo) y la cámara (sus filas
+de BSD con ancho menor y mayor, válvula y largo). Los casos con que parte, con los datos verificados:
+
+| Caso | Contesta |
 |---|---|
 | Cámara 622/25–32 con neumático 28-622 | Compatible |
 | La misma con 32-622 | Compatible: el límite entra |
 | Cámara 622/25–32 y 584/40–50 con neumático 45-622 | Incompatible: no se mezclan filas |
 | Cámara 622/25–32 y sólo se sabe «aro 29» | Sin confirmar: falta el ancho |
-| Válvula Presta en agujero Schrader, con buje aprobado | Con condiciones: el buje |
+| Hasta 5 mm más ancho que la fila, o 3 más angosto | Sin confirmar: la goma estira |
+| Válvula Presta en agujero Schrader | Con condiciones: el reductor |
 | Válvula de 40 mm donde hacen falta 60, sin extensión | Incompatible |
-| Neumático 54-584 en llanta 622 | Incompatible |
-| El mismo, con llanta nueva 584 en ese trabajo | Compatible, si el montaje está aprobado |
-| Neumático 54-622 en llanta 622, sin saber el paso libre | Sin confirmar: el paso libre |
 | Dos fuentes que valen: 54-622 y 57-622, misma variante | En conflicto: se guardan las dos |
+
+**Qué dijo el examen** (95 cámaras puestas en 400 días): 70 coinciden, 6 no y 19 son de un «26», que
+puede ser varios diámetros. Ninguna cámara habría ido antes que la elegida, pero con sólo el aro no la
+distingue de otras 57; en las 18 que tenían el ancho del neumático, de 14. **El dato que más cambia
+el orden es la medida del neumático**, y casi nunca está. De las 6 que no coinciden, 5 dicen un aro
+en la bici y otro en la cámara: hay que mirar la bici, no el cálculo.
+
+**Lo que sigue:** los casos de neumático contra llanta (54-584 en llanta 622, con y sin llanta nueva en
+el trabajo; el paso libre sin saber) entran con la segunda familia.
 
 ---
 

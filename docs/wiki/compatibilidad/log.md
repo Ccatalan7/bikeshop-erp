@@ -3,6 +3,8 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-22 — ingesta — [cámaras y válvulas](paginas/camaras-y-valvulas.md): cuánto se estira una
+  cámara, con «Inner Tubes» de Sheldon Brown, y lo que midió el motor nuevo con 95 cámaras puestas.
 - 2026-12-22 — corrección — [modelo de Vinabike](paginas/modelo-vinabike.md): la memoria de la bici
   se calcula al leer, con la familia técnica de cada repuesto; lo que leyó la foto se confirma o se
   cambia a mano; y el motor nuevo parte por cámaras, con diez casos en el Master Schema §6.7.
