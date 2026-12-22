@@ -32,6 +32,7 @@ import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
 import '../support/ai_assistant_session_harness.dart';
 import '../support/fake_agent_today_service.dart';
 import '../support/fake_chat_review_service.dart';
+import '../support/frame_capture.dart';
 
 const _runId = '22222222-2222-4222-8222-222222222222';
 
@@ -182,6 +183,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    await prepareFrameCapture();
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await Supabase.initialize(
       url: 'http://127.0.0.1:54321',
@@ -194,8 +196,10 @@ void main() {
     WidgetTester tester,
     AIAssistantSessionService session, {
     Brightness brightness = Brightness.light,
+    bool phone = false,
   }) async {
-    tester.view.physicalSize = const Size(1000, 1500);
+    final width = phone ? 384.0 : 420.0;
+    tester.view.physicalSize = Size(phone ? width : 1000, phone ? 832 : 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -227,16 +231,17 @@ void main() {
             preset: AppearancePresets.all.first,
             brightness: brightness,
           ),
-          home: const Scaffold(
+          home: Scaffold(
             body: SizedBox(
-              width: 420,
+              key: const ValueKey('panel'),
+              width: width,
               child: Column(
                 children: [
                   Align(
                     alignment: Alignment.centerRight,
-                    child: AIAssistantHeaderActions(room: 420),
+                    child: AIAssistantHeaderActions(room: width),
                   ),
-                  Expanded(
+                  const Expanded(
                     child: AIAssistantPanel(
                       conversation: AIChatPanel(jobs: []),
                     ),
@@ -259,6 +264,7 @@ void main() {
     String role = 'owner',
     Map<String, bool> permissions = const {'manage_users': true},
     Brightness brightness = Brightness.light,
+    bool phone = false,
   }) async {
     final session = await boundAiSession(
       role: role,
@@ -267,7 +273,7 @@ void main() {
       usageRepositoryFactory: () => usage,
     );
     addTearDown(session.dispose);
-    await pumpAround(tester, session, brightness: brightness);
+    await pumpAround(tester, session, brightness: brightness, phone: phone);
     return session;
   }
 
@@ -494,10 +500,16 @@ void main() {
     );
   });
 
-  for (final brightness in Brightness.values) {
+  for (final (brightness, phone) in const <(Brightness, bool)>[
+    (Brightness.light, false),
+    (Brightness.dark, false),
+    (Brightness.light, true),
+    (Brightness.dark, true),
+  ]) {
+    final look = '${phone ? 'telefono' : 'computador'}-${brightness.name}';
     testWidgets(
         'a credit that will not last says until when, where the owner '
-        'looks (${brightness.name})', (tester) async {
+        'looks ($look)', (tester) async {
       final status = ClaudeCreditStatus.fromJson(<String, Object?>{
         'configured': true,
         'basis': 'anchor',
@@ -519,13 +531,18 @@ void main() {
         usage: _FakeUsage(status),
         engine: _GatewayLikeEngine(),
         brightness: brightness,
+        phone: phone,
       );
       await tester.pumpAndSettle();
       final warning = VinabikeThemeRoles.of(tester.element(chip)).warning;
       final words = tester.widget<Text>(
         find.descendant(of: chip, matching: find.byType(Text)),
       );
-      expect(words.textSpan!.toPlainText(), r'Opus 5.5 · US$30,00');
+      expect(
+        words.textSpan!.toPlainText(),
+        phone ? r'US$30,00' : r'Opus 5.5 · US$30,00',
+        reason: 'en el teléfono sólo cabe el crédito',
+      );
       expect(
         ((words.textSpan! as TextSpan).children!.last as TextSpan).style?.color,
         warning.accent,
@@ -545,6 +562,8 @@ void main() {
         find.byType(LinearProgressIndicator),
       );
       expect(bar.color, warning.accent);
+      await captureFrame('credito-$look',
+          of: find.byKey(const ValueKey('panel')));
     });
   }
 
@@ -587,6 +606,7 @@ void main() {
     );
     expect(find.text('Sonnet 5.5 desde el 22 dic'), findsNothing,
         reason: 'ya lo dice su fila');
+    await captureFrame('modelos', of: find.byKey(const ValueKey('panel')));
   });
 
   testWidgets(
