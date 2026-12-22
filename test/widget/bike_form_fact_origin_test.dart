@@ -81,10 +81,28 @@ void main() {
     expect(type(), BikeType.bmx, reason: 'manda lo que eligió la persona');
   });
 
+  testWidgets('con la foto apagada, el ingreso no la pide', (tester) async {
+    final service = _OriginService(Bike(tenantId: 't', customerId: 'c'),
+        BikeProfile(tenantId: 't', bikeId: 'b'));
+    addTearDown(service.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<BikeshopService>.value(
+        value: service,
+        child: MaterialApp(
+            theme: AppTheme.resolve(
+                preset: AppearancePresets.all.first,
+                brightness: Brightness.light),
+            home: const BikeFormDialog(customerId: 'c'))));
+    await tester.pumpAndSettle();
+    expect(find.text('Ficha Principal'), findsOneWidget);
+    expect(find.byType(BikePhotoCapture), findsNothing);
+  });
+
   for (final width in [390.0, 834.0, 1440.0]) {
     testWidgets(
         'ingreso con foto opcional a $width conserva lo escrito durante la lectura',
         (tester) async {
+      BikePhotoSession.enabled = true;
+      addTearDown(() => BikePhotoSession.enabled = false);
       tester.view.physicalSize = Size(width, 920);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);

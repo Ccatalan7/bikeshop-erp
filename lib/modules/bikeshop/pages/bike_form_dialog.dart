@@ -3545,8 +3545,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _photoCapture(preview: compact),
-        const SizedBox(height: 12),
+        if (BikePhotoSession.enabled) ...[
+          _photoCapture(preview: compact),
+          const SizedBox(height: 12),
+        ],
         _buildFieldGroupHeader('Ficha Principal'),
         _buildAdaptiveFields(
           [

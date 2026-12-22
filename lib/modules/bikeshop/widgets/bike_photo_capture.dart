@@ -17,6 +17,13 @@ class BikePhotoSession {
       this.choose,
       this.prepare = prepareForReading,
       this.frame = frameOriginal});
+
+  /// Apagado: el ingreso no pide foto, y la de «Notas y fotos» se adjunta sin
+  /// leerla. El dueño quiere que la foto se convierta en una imagen de catálogo
+  /// (2026-12-21: con la foto cruda la lista «se va a ver muy desordenado»), y
+  /// ni esa conversión ni la lectura están publicadas. Se enciende con ellas.
+  static bool enabled = false;
+
   final Future<Uint8List> Function(Uint8List) prepare;
   final Future<StudioPhoto> Function(Uint8List) frame;
   final Future<Uint8List?> Function(bool camera)? choose;
@@ -119,11 +126,13 @@ class BikePhotoSession {
       for (final key in context.keys) {
         if (context[key]!.trim().isNotEmpty) revision.edited(key);
       }
-      reading = true;
+      reading = enabled;
       refresh();
       // Start both tasks together. A failed reader must never lose the photo.
-      final remote = Future.sync(() => read(clean, context))
-          .then<BikePhotoReading?>((r) => r, onError: (_) => null);
+      final remote = enabled
+          ? Future.sync(() => read(clean, context))
+              .then<BikePhotoReading?>((r) => r, onError: (_) => null)
+          : Future<BikePhotoReading?>.value();
       final result = await frame(clean);
       if (!active()) return;
       photo = result.jpeg;
@@ -134,7 +143,9 @@ class BikePhotoSession {
       final answer = await remote;
       if (!active()) return;
       reading = false;
-      if (answer == null) {
+      if (!enabled) {
+        status = 'Foto lista';
+      } else if (answer == null) {
         status = 'Foto lista · Análisis no disponible';
       } else if (!answer.clear) {
         status = 'Foto poco clara';

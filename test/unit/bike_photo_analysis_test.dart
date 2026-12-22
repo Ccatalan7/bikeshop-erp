@@ -9,6 +9,29 @@ import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_studio.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => BikePhotoSession.enabled = true);
+  tearDown(() => BikePhotoSession.enabled = false);
+
+  test('apagada, la foto se adjunta y nadie la lee', () async {
+    BikePhotoSession.enabled = false;
+    var reads = 0, attached = 0;
+    final session = BikePhotoSession(read: (_, __) async {
+      reads++;
+      return const BikePhotoReading(true, [
+        BikePhotoFact(PhotoField.color, 'Rojo', true, 'Cuadro'),
+      ]);
+    });
+    await session.ingest(img.encodePng(img.Image(width: 160, height: 120)),
+        refresh: () {},
+        current: () => true,
+        contextFacts: () => {},
+        attach: (_) => attached++,
+        accept: (_) => fail('no hay nada que aceptar'));
+    expect((reads, attached), (0, 1));
+    expect(session.reading, isFalse);
+    expect(session.status, 'Foto lista');
+  });
+
   for (final scenario in ['quitada', 'sin conexión', 'borrosa', 'salió']) {
     test('foto $scenario no cambia campos ante una respuesta tardía', () async {
       var live = true;
