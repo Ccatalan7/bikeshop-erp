@@ -161,6 +161,36 @@ const GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME = "submit_grounded_public_research_
 const GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD = "additionalSourceIndexes";
 const GROUNDED_REMAINING_ANSWER_HEADING =
   "Evidencia adicional para los demás objetivos solicitados:";
+/// Con evidencia técnica sólo falta elegir extractos: lo que el modelo escriba
+/// aparte se descarta. Deja lugar para que piense, que gasta del mismo tope y en
+/// los modelos 5.6 no se puede apagar; con 512 se cortaba antes de elegir.
+const GROUNDED_TERMINAL_OUTPUT_TOKENS = 2_048;
+/// La herramienta con que se cierra una respuesta con evidencia de internet. Va
+/// declarada desde la primera vuelta y siempre igual. Hasta el 2026-12-21 se
+/// agregaba recién cuando había evidencia, con los índices de ese resultado: eso
+/// cambia el comienzo de una conversación en curso, y los modelos que atan su
+/// razonamiento a ella (todos los 5.6) lo rechazan con un 400. De paso obligaba a
+/// pagar otra vez las instrucciones guardadas en caché.
+const GROUNDED_PUBLIC_RESEARCH_TERMINAL = Object.freeze<AgentToolDefinition>({
+  name: GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME,
+  description:
+    "Cierra una respuesta con evidencia técnica de internet. Sólo sirve cuando research_public_web devolvió evidenceCompleteness y el servidor avisó qué extractos hay; en cualquier otro caso contesta con texto. El servidor escribe los datos técnicos desde la evidencia validada: no redactes ni reformules afirmaciones. Para conservar otros objetivos públicos pedidos por el operador (por ejemplo peso, recorrido, precio u opiniones), elige sólo los extractos adicionales que sean relevantes.",
+  parameters: {
+    type: "object",
+    properties: {
+      [GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD]: {
+        type: "array",
+        items: { type: "integer" },
+        maxItems: MAX_GROUNDED_ADDITIONAL_SOURCE_COUNT,
+        description:
+          "Números de los extractos adicionales que avisó el servidor, sin repetir y en el orden en que deben mostrarse. Vacío si ninguno sirve o no hay.",
+      },
+    },
+    required: [GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD],
+    additionalProperties: false,
+  },
+  requiredPermissions: [],
+});
 // Administrative receipts are part of the user-visible correctness boundary.
 // Hosted PostgREST can occasionally spend more than two seconds establishing
 // a fresh connection after a provider call, so keep a small but realistic
@@ -264,6 +294,10 @@ export async function executeAgentRun(
         tool.name !== PREPARE_PROBLEM_REPORT_TOOL_NAME
       );
     const advertisedToolNames = new Set(tools.map((tool) => tool.name));
+    // Lo que se le declara al modelo no cambia en toda la corrida.
+    const declaredTools = advertisedToolNames.has(PUBLIC_RESEARCH_TOOL_NAME)
+      ? [...tools, GROUNDED_PUBLIC_RESEARCH_TERMINAL]
+      : tools;
     const investigates = advertisedToolNames.has(QUERY_DATA_TOOL_NAME);
     const maxToolRounds = investigates ? MAX_INVESTIGATION_ROUNDS : MAX_TOOL_ROUNDS;
     const maxToolCalls = purchasingDraftMode || investigates
@@ -432,15 +466,12 @@ export async function executeAgentRun(
           "cancelled",
         );
       }
-      const groundedTerminal = groundedTerminalContext
-        ? groundedPublicResearchTerminalDefinition(groundedTerminalContext)
-        : undefined;
       // Once typed public evidence exists, model prose cannot be persisted;
       // only a tiny terminal selector may still be useful. Bounding this turn
       // prevents thousands of discarded synthesis tokens from consuming the
       // durable request deadline before the forced terminal recovery.
-      const providerOutputTokens = groundedTerminal
-        ? Math.min(maxOutputTokens, 512)
+      const providerOutputTokens = groundedTerminalContext
+        ? Math.min(maxOutputTokens, GROUNDED_TERMINAL_OUTPUT_TOKENS)
         : maxOutputTokens;
       const requiredToolName = groundedTerminalRecoveryRequired
         ? GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME
@@ -466,7 +497,7 @@ export async function executeAgentRun(
         canQueryData: investigates,
         systemInstruction,
         messages,
-        tools: groundedTerminal ? [...tools, groundedTerminal] : tools,
+        tools: declaredTools,
         requiredToolName,
         maxOutputTokens: providerOutputTokens,
         continuationToken,
@@ -487,7 +518,7 @@ export async function executeAgentRun(
         // respuesta: no cuando el turno debe llamar una herramienta, ni
         // cuando la respuesta la arma el servidor (evidencia técnica de
         // internet o el aviso de una herramienta que falló).
-        streamText: requiredToolName === undefined && !groundedTerminal &&
+        streamText: requiredToolName === undefined && !groundedTerminalContext &&
           !lastCapabilityFailureCode && !investigation?.pending && !(todayCardOnly && !reviewed),
       });
       nextProviderAttemptNo = generated.nextAttemptNo;
@@ -534,15 +565,17 @@ export async function executeAgentRun(
         );
       }
 
-      const groundedTerminalCalls = turn.toolCalls.filter((call) =>
-        call.name === GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME
-      );
-      if (groundedTerminalCalls.length) {
+      // Cierra sólo si viene sola y ya hay evidencia. Pedida antes, o junto a
+      // otra lectura, se le contesta más abajo y el turno sigue.
+      const groundedTerminalCall = groundedTerminalContext && turn.toolCalls.length === 1 &&
+          turn.toolCalls[0].name === GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME
+        ? turn.toolCalls[0]
+        : undefined;
+      if (groundedTerminalCall && groundedTerminalContext) {
         if (
-          !groundedTerminalContext || turn.finishReason !== "tool_calls" ||
-          turn.toolCalls.length !== 1 || groundedTerminalCalls.length !== 1 ||
-          !groundedTerminalCalls[0].id ||
-          groundedTerminalCalls[0].id.length > 256 ||
+          turn.finishReason !== "tool_calls" ||
+          !groundedTerminalCall.id ||
+          groundedTerminalCall.id.length > 256 ||
           !turn.continuationToken ||
           utf8Bytes(turn.continuationToken) > MAX_CONTINUATION_BYTES
         ) {
@@ -552,8 +585,8 @@ export async function executeAgentRun(
             "AI provider response is invalid",
           );
         }
-        const additionalSourceIndexes = validateGroundedPublicResearchTerminalArguments(
-          groundedTerminalCalls[0].arguments,
+        const additionalSourceIndexes = selectedGroundedSourceIndexes(
+          groundedTerminalCall.arguments,
           groundedTerminalContext,
         );
         // turn.text is deliberately ignored. Only the closed, validated
@@ -863,11 +896,29 @@ export async function executeAgentRun(
       });
       continuationToken = turn.continuationToken;
       const inventorySchemaBeforeTurn = inventorySchemaSnapshot;
+      const sourcesBeforeTurn = groundedTerminalContext?.additionalSources;
       // Lo que el modelo escribió antes de pedir herramientas no es la
       // respuesta: se borra de la pantalla y se dice qué se está revisando.
       events?.reset();
       for (const call of turnCalls) {
         throwIfAborted(signal);
+        if (call.name === GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME) {
+          // No lee ni escribe nada: tampoco deja recibo.
+          messages.push({
+            role: "tool",
+            text: JSON.stringify({
+              status: "rejected",
+              failureCode: "public_research_required",
+              retryable: true,
+              message: groundedTerminalContext
+                ? "Llámala sola, después de las demás lecturas."
+                : "Todavía no hay evidencia técnica de internet. Sigue sin ella, o búscala antes con research_public_web.",
+            }),
+            toolCallId: call.id,
+            toolName: call.name,
+          });
+          continue;
+        }
         // La lectura anterior puede pertenecer al mismo lote. Revisa justo antes
         // de despachar, también cuando topic nulo usa el mensaje del operador.
         const rejection = rejectedToolCallIds.get(call.id) ??
@@ -1427,6 +1478,12 @@ export async function executeAgentRun(
           );
         }
       }
+      if (
+        groundedTerminalContext &&
+        groundedTerminalContext.additionalSources !== sourcesBeforeTurn
+      ) {
+        messages.push({ role: "user", text: groundedSourcesNote(groundedTerminalContext) });
+      }
     }
   } catch (error) {
     let runtimeError = normalizeRuntimeError(error, signal);
@@ -1517,6 +1574,8 @@ interface GroundedPublicResearchTerminalContext {
 
 interface GroundedAdditionalPublicSource {
   index: number;
+  /// Su lugar en `items` del resultado, desde uno.
+  item: number;
   title: string;
   url: string;
   snippet: string;
@@ -1585,7 +1644,7 @@ function validatedAdditionalPublicSources(
   );
   const seenUrls = new Set<string>();
   const sources: GroundedAdditionalPublicSource[] = [];
-  for (const item of execution.result.items) {
+  for (const [position, item] of execution.result.items.entries()) {
     if (
       typeof item.title !== "string" || !item.title.trim() ||
       utf8Bytes(item.title) > 1_000 ||
@@ -1607,6 +1666,7 @@ function validatedAdditionalPublicSources(
     if (!title || !snippet) continue;
     sources.push(Object.freeze({
       index: sources.length + 1,
+      item: position + 1,
       title,
       url: item.url,
       snippet,
@@ -1723,71 +1783,39 @@ function validatedResearchEvidenceTargets(
   return Object.freeze(normalized);
 }
 
-function groundedPublicResearchTerminalDefinition(
-  context: GroundedPublicResearchTerminalContext,
-): AgentToolDefinition {
-  const hasAdditionalSources = context.additionalSources.length > 0;
-  const definition: AgentToolDefinition = {
-    name: GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME,
-    description:
-      "Finaliza la respuesta compuesta. El servidor renderiza los campos técnicos protegidos exclusivamente desde evidencia validada. Para conservar otros objetivos públicos pedidos por el operador (por ejemplo peso, recorrido, precio u opiniones), selecciona sólo los índices de extractos adicionales server-owned que sean relevantes; no redactes ni reformules afirmaciones.",
-    parameters: {
-      type: "object",
-      properties: hasAdditionalSources
-        ? {
-          [GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD]: {
-            type: "array",
-            items: {
-              type: "integer",
-              enum: context.additionalSources.map((source) => source.index),
-            },
-            maxItems: context.additionalSources.length,
-            description:
-              "Índices únicos de los extractos adicionales relevantes, en el orden en que deben mostrarse.",
-          },
-        }
-        : {},
-      required: hasAdditionalSources ? [GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD] : [],
-      additionalProperties: false,
-    },
-    requiredPermissions: [],
-  };
-  return Object.freeze(definition);
+/// Qué extractos hay para elegir. Va como un mensaje más y sin los textos ni los
+/// enlaces de las fuentes, que son de un tercero: sólo su lugar en el resultado.
+function groundedSourcesNote(context: GroundedPublicResearchTerminalContext): string {
+  const available = context.additionalSources
+    .map((source) => `${source.index} (el n.º ${source.item} de items)`)
+    .join(", ");
+  return [
+    "Nota interna del servidor. Hay evidencia técnica de internet.",
+    `Si falta leer algo del ERP, hazlo ahora; después cierra llamando sólo ${GROUNDED_PUBLIC_RESEARCH_TERMINAL_NAME}.`,
+    available
+      ? `Extractos adicionales: ${available}.`
+      : "No hay extractos adicionales: manda la lista vacía.",
+  ].join(" ");
 }
 
-function validateGroundedPublicResearchTerminalArguments(
+/// Los extractos que eligió el modelo. Un número que no existe o repetido se
+/// ignora: el texto que se muestra lo pone siempre el servidor. Cualquier otra
+/// cosa que haya escrito ahí corta la respuesta, porque podría ser una
+/// afirmación sin fuente.
+function selectedGroundedSourceIndexes(
   argumentsValue: JsonObject,
   context: GroundedPublicResearchTerminalContext,
 ): readonly number[] {
-  if (!context.additionalSources.length) {
-    if (
-      !isPlainRecord(argumentsValue) || Object.keys(argumentsValue).length !== 0
-    ) {
-      invalidProviderResponse();
-    }
-    return Object.freeze([]);
-  }
+  if (!isPlainRecord(argumentsValue)) invalidProviderResponse();
+  const { [GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD]: indexes = [], ...others } = argumentsValue;
   if (
-    !isPlainRecord(argumentsValue) ||
-    JSON.stringify(Object.keys(argumentsValue).sort()) !==
-      JSON.stringify([GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD]) ||
-    !Array.isArray(argumentsValue[GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD])
-  ) {
-    invalidProviderResponse();
-  }
-  const indexes = argumentsValue[GROUNDED_ADDITIONAL_SOURCE_INDEXES_FIELD] as unknown[];
-  const allowed = new Set(
-    context.additionalSources.map((source) => source.index),
-  );
-  const seen = new Set<number>();
-  if (
-    indexes.length > context.additionalSources.length ||
-    indexes.some((value) =>
-      !Number.isSafeInteger(value) || !allowed.has(value as number) ||
-      seen.has(value as number) || !seen.add(value as number)
-    )
+    Object.keys(others).length > 0 || !Array.isArray(indexes) ||
+    indexes.some((value) => !Number.isSafeInteger(value))
   ) invalidProviderResponse();
-  return Object.freeze(indexes as number[]);
+  const allowed = new Set(context.additionalSources.map((source) => source.index));
+  return Object.freeze(
+    [...new Set(indexes as number[])].filter((value) => allowed.has(value)),
+  );
 }
 
 function renderGroundedPublicResearchAnswer(

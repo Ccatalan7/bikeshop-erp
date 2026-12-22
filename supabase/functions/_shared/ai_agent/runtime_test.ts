@@ -33,6 +33,14 @@ import type {
 } from "./tool_executor.ts";
 import { AgentPricingCatalog } from "./pricing.ts";
 
+const modelByRole = {
+  fast: "claude-sonnet-5",
+  deep: "claude-opus-5",
+  vision: "claude-sonnet-5",
+  light: "claude-haiku-5-5",
+  frontier: "claude-fable-5-2",
+} as const;
+
 const userId = "11111111-1111-4111-8111-111111111111";
 const tenantId = "22222222-2222-4222-8222-222222222222";
 const threadId = "33333333-3333-4333-8333-333333333333";
@@ -1985,11 +1993,10 @@ Deno.test("unresolved research stop is recovered once through the closed grounde
           );
           assert(
             providerRequest.tools.some((tool) => tool.name === groundedTerminalName),
-            "the ephemeral terminal is advertised only after incomplete evidence exists",
+            "the closing tool is declared",
           );
-          assertEquals(
-            providerRequest.maxOutputTokens,
-            512,
+          assert(
+            providerRequest.maxOutputTokens <= 2_048,
             "discardable post-research prose cannot consume the request deadline",
           );
           return Promise.resolve({
@@ -2026,18 +2033,19 @@ Deno.test("unresolved research stop is recovered once through the closed grounde
   const terminal = providerRequests[1].tools.find((tool) => tool.name === groundedTerminalName);
   assert(terminal !== undefined, "grounded terminal schema is present");
   assertEquals(
-    terminal.parameters.required,
-    [],
-    "a technical-only result exposes an exact empty terminal contract",
-  );
-  assertEquals(
     terminal.parameters.additionalProperties,
     false,
     "top-level schema is closed",
   );
   assertEquals(
-    terminal.parameters.properties,
-    {},
+    Object.keys(terminal.parameters.properties ?? {}),
+    ["additionalSourceIndexes"],
+    "the model selects source numbers and nothing else",
+  );
+  assert(
+    providerRequests[1].messages.some((message) =>
+      message.text.includes("No hay extractos adicionales")
+    ),
     "protected technical rows create no model-selectable source indexes",
   );
   assert(
@@ -2340,11 +2348,16 @@ Deno.test("mixed public objectives preserve only selected server-owned extracts 
     new AbortController().signal,
   );
 
-  const terminal = providerRequests[1].tools.find((tool) => tool.name === groundedTerminalName);
-  assertEquals(
-    terminal?.parameters.properties?.additionalSourceIndexes.items?.enum,
-    [1],
+  const note =
+    providerRequests[1].messages.find((message) => message.text.includes("Extractos adicionales"))
+      ?.text ?? "";
+  assert(
+    note.includes("Extractos adicionales: 1 (el n.º 2 de items)."),
     "technical source rows stay in the protected fact renderer and cannot be repeated as summaries",
+  );
+  assert(
+    !note.includes(reviewUrl) && !note.includes("evil.example"),
+    "what a public page wrote never travels as a server note",
   );
   assert(
     response.text.includes(technical),
@@ -2373,7 +2386,7 @@ Deno.test("mixed public objectives preserve only selected server-owned extracts 
   );
 });
 
-Deno.test("grounded terminal rejects invalid, duplicate and prose-shaped source selections", async () => {
+Deno.test("grounded terminal shows only sources that exist, once, and rejects prose", async () => {
   const technicalUrl = "https://manufacturer.example/bikes/specification";
   const reviewUrl = "https://reviews.example/bikes/review";
   const execution = structuredTechnicalResearchExecutionFromItems([
@@ -2392,15 +2405,15 @@ Deno.test("grounded terminal rejects invalid, duplicate and prose-shaped source 
   }]);
   for (
     const [name, invalidArguments] of [
-      ["outside enum", { additionalSourceIndexes: [3] }],
-      ["duplicate", { additionalSourceIndexes: [1, 1] }],
+      ["unknown and repeated", { additionalSourceIndexes: [3, 1, 1] }],
       ["prose", { additionalSourceIndexes: "Published weight: 13.4 kg" }],
+      ["prose inside the list", { additionalSourceIndexes: ["Published weight: 13.4 kg"] }],
     ] satisfies readonly [string, JsonObject][]
   ) {
     const store = new TestRunStore();
     let providerTurns = 0;
     try {
-      await executeAgentRun(
+      const response = await executeAgentRun(
         {
           ...request(),
           clientRequestId: `${requestId}-selection-${name}`,
@@ -2448,7 +2461,14 @@ Deno.test("grounded terminal rejects invalid, duplicate and prose-shaped source 
         },
         new AbortController().signal,
       );
-      throw new Error(`${name} must fail`);
+      assertEquals(name, "unknown and repeated", `${name} must fail`);
+      assertEquals(
+        response.text.split("Published weight: 13.4 kg.").length - 1,
+        1,
+        "the existing source is shown once and the others are ignored",
+      );
+      assertEquals(store.completions, ["succeeded"], "the answer is kept");
+      continue;
     } catch (error) {
       assert(error instanceof AgentRuntimeError, `${name} is contained`);
       assertEquals(
@@ -2468,6 +2488,76 @@ Deno.test("grounded terminal rejects invalid, duplicate and prose-shaped source 
       `${name} persists no mixed answer`,
     );
   }
+});
+
+Deno.test("what the model was told at the start never changes during a run", async () => {
+  // Agregar una herramienta a mitad de camino es un 400 en los modelos que atan
+  // su razonamiento al comienzo de la conversación (todos los 5.6), y obliga a
+  // pagar otra vez las instrucciones guardadas en caché.
+  const publicUrl = "https://manufacturer.example/bikes/exact-model/specification";
+  const store = new TestRunStore();
+  const told: { tools: string; system: string; messages: string[] }[] = [];
+  const call = (id: string, name: string, args: JsonObject = {}) => ({ id, name, arguments: args });
+  const response = await executeAgentRun(
+    { ...request(), message: "Investiga en internet las especificaciones de la maza trasera" },
+    authority,
+    {
+      providerRouter: providerRouter((providerRequest) => {
+        told.push({
+          tools: JSON.stringify(providerRequest.tools),
+          system: providerRequest.systemInstruction,
+          messages: providerRequest.messages.map((message) => JSON.stringify(message)),
+        });
+        const calls = [
+          // Antes de tener evidencia.
+          [call("too-soon", groundedTerminalName, { additionalSourceIndexes: [] })],
+          // Junto a la lectura que trae la evidencia.
+          [
+            call("research", "research_public_web"),
+            call("together", groundedTerminalName, { additionalSourceIndexes: [] }),
+          ],
+          // Sola y con evidencia: cierra.
+          [call("closing", groundedTerminalName, { additionalSourceIndexes: [] })],
+        ][told.length - 1];
+        return Promise.resolve<AgentProviderTurn>({
+          text: "",
+          toolCalls: calls,
+          usage: { inputTokens: 2, outputTokens: 2, totalTokens: 4 },
+          finishReason: "tool_calls",
+          continuationToken: `opaque-${told.length}`,
+        });
+      }),
+      toolRegistry: createDefaultAgentToolRegistry({ publicResearch: true }),
+      toolExecutor: {
+        execute: () => Promise.resolve(incompleteTechnicalResearchExecution(publicUrl)),
+        workshopViewContext: () => Promise.reject(new Error("unexpected view context")),
+      },
+      runStore: store,
+      auditHmacKey: hmacKey,
+      pricingCatalog,
+    },
+    new AbortController().signal,
+  );
+  assertEquals(told.length, 3, "a call out of turn is answered, not fatal");
+  assert(told[0].tools.includes(groundedTerminalName), "the closing tool is there from the start");
+  for (const [round, now] of told.entries()) {
+    if (round === 0) continue;
+    const before = told[round - 1];
+    assertEquals(now.tools, before.tools, "the tools never change");
+    assertEquals(now.system, before.system, "nor do the instructions");
+    assertEquals(
+      now.messages.slice(0, before.messages.length),
+      before.messages,
+      "and the history only grows",
+    );
+  }
+  assert(
+    told[1].messages.at(-1)?.includes("public_research_required"),
+    "asked too soon, it says what is missing",
+  );
+  assert(response.text.includes("Driver/freehub: desconocido"), "the server renders the answer");
+  assertEquals(store.toolReceipts, 1, "only the research is receipted");
+  assertEquals(store.completions, ["succeeded"], "one answer is persisted");
 });
 
 Deno.test("front and rear evidence targets cannot collapse into one answer", async () => {
@@ -2911,9 +3001,6 @@ Deno.test("grounded terminal rejects every model-authored field", async () => {
   const question = "Investiga en la web las especificaciones técnicas exactas";
   const publicUrl = "https://manufacturer.example/bikes/exact-model/specification";
   const invalidCases: readonly [string, JsonObject][] = [
-    ["source selector without eligible sources", {
-      additionalSourceIndexes: [],
-    }],
     ["extra synthesis field", {
       ...validGroundedTerminalArguments(publicUrl),
       summary: "El driver es HG",
@@ -9056,6 +9143,7 @@ Deno.test("Hoy muestra la acción y su tarjeta sin contar el cambio de borrador"
   // El adaptador real valida la continuidad de cada llamada con sus
   // resultados. La respuesta descartada no es parte de esa secuencia.
   const anthropic = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "synthetic",
     fetchImpl(_input, init) {
       const payload = JSON.parse(String(init?.body));
