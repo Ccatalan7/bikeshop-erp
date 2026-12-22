@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "inventory",
+  "id": "inventory-low-stock-is-not-out-of-stock",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "Stock bajo en la edición masiva",
+  "summary": "El filtro «Stock bajo» de la edición masiva de productos muestra sólo lo que tiene stock y no pasa de su mínimo. Antes incluía también todo lo agotado.",
+  "items": [
+    "En Inventario › edición masiva, «Stock bajo» ya no trae los productos sin stock: esos salen en «Sin stock».",
+    "La regla es la misma de las tarjetas de Inventario y del asistente."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/models/inventory_models.dart",
+      "sha256": "b891e29ec5c5db1e1a14192433c5da28807fa756507fa72c5d8c40f3597d5833"
+    },
+    {
+      "path": "lib/modules/inventory/pages/inventory_list_page.dart",
+      "sha256": "880a82fe374120300974160fc3e451e068e55572486123114571c63bbdc1bba7"
+    },
+    {
+      "path": "lib/modules/pos/pages/cleanup_methods.py",
+      "sha256": "03ca1ad73d9eaef7daa6e5fbb69894ae8a9b66bd3b4714548e4176c999be9ae1"
+    },
+    {
+      "path": "lib/modules/pos/pages/replace_cart.py",
+      "sha256": "289a033a1df1a0127db68030b6e11123af4045d7e462c137a7fc7d0887f91b9b"
+    },
+    {
+      "path": "lib/modules/pos/pages/replace_payment.py",
+      "sha256": "b1a239e3b92486a276d5932c9cf5dd792587105f90534e5cb59e1de360c85f6c"
+    },
+    {
+      "path": "lib/modules/pos/pages/replace_views.py",
+      "sha256": "4ee660d46db246ed3e7b41b69c0e625fed456132617c3e630da6e8f797dee1fa"
+    }
+  ]
+}

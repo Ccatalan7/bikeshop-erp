@@ -3299,12 +3299,7 @@ class _PegasTablePageState extends State<PegasTablePage>
             job.workflowKind != JobWorkflowKind.quotation &&
             job.intakeKind == JobIntakeKind.component)
         .length;
-    final warranties = _filteredJobs.where((job) {
-      if (!job.isWarrantyJob) return false;
-      final phase =
-          job.customStatus?.phase ?? _inferPhaseFromLegacyStatus(job.status);
-      return phase != StatusPhase.complete;
-    }).length;
+    final warranties = _filteredJobs.where(isMechanicJobOpenWarranty).length;
     final budgets = _filteredJobs.where((job) => job.isServiceBudget).length;
     final quotations =
         _filteredJobs.where((job) => job.isStandaloneQuotation).length;
@@ -4970,12 +4965,7 @@ class _PegasTablePageState extends State<PegasTablePage>
     // Only count warranty-type jobs that are still in progress (not completed/finalizado).
     // Warranty jobs in the complete phase (e.g. "Terminado Cubierto") are done
     // and should not count as "active" warranties in the counter.
-    final warranties = _filteredJobs.where((j) {
-      if (j.workflowKind != JobWorkflowKind.warranty) return false;
-      final phase =
-          j.customStatus?.phase ?? _inferPhaseFromLegacyStatus(j.status);
-      return phase != StatusPhase.complete;
-    }).length;
+    final warranties = _filteredJobs.where(isMechanicJobOpenWarranty).length;
     final quotations =
         _filteredJobs.where((job) => job.isStandaloneQuotation).length;
     final budgets = _filteredJobs.where((job) => job.isServiceBudget).length;

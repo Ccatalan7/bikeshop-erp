@@ -785,7 +785,11 @@ class Product {
   int get availableStockQuantity =>
       isSet ? (fullSetsAvailable ?? inventoryQty) : inventoryQty;
 
-  bool get isLowStock => availableStockQuantity <= minStockLevel;
+  /// Queda algo y no pasa del mínimo. Lo que está en cero o bajo cero es
+  /// [isOutOfStock] y no cuenta como bajo: es la regla de la lista de
+  /// Inventario (`inventory_catalog_page_v1`) y del asistente.
+  bool get isLowStock =>
+      availableStockQuantity > 0 && availableStockQuantity <= minStockLevel;
   bool get isOutOfStock => availableStockQuantity <= 0;
 
   /// Returns true if this product is a component of a set (has a parent set)

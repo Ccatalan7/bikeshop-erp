@@ -306,14 +306,13 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
           case 'draft':
             return invoice.status == PurchaseInvoiceStatus.draft;
           case 'pending':
-            return invoice.paidAmount < invoice.total &&
-                invoice.status != PurchaseInvoiceStatus.draft;
+            return purchaseInvoiceIsOwed(invoice);
           case 'paid':
             return invoice.paidAmount >= invoice.total;
           case 'overdue':
-            return invoice.dueDate != null &&
-                invoice.dueDate!.isBefore(now) &&
-                invoice.paidAmount < invoice.total;
+            return purchaseInvoiceIsOwed(invoice) &&
+                invoice.dueDate != null &&
+                invoice.dueDate!.isBefore(now);
           case 'no_transport':
             return _lacksTransport(invoice);
           default:
@@ -844,16 +843,13 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     final draftCount = allInvoices
         .where((i) => i.status == PurchaseInvoiceStatus.draft)
         .length;
-    final pendingCount = allInvoices
-        .where((i) =>
-            i.paidAmount < i.total && i.status != PurchaseInvoiceStatus.draft)
-        .length;
+    final pendingCount = allInvoices.where(purchaseInvoiceIsOwed).length;
     final paidCount = allInvoices.where((i) => i.paidAmount >= i.total).length;
     final overdueCount = allInvoices
         .where((i) =>
+            purchaseInvoiceIsOwed(i) &&
             i.dueDate != null &&
-            i.dueDate!.isBefore(now) &&
-            i.paidAmount < i.total)
+            i.dueDate!.isBefore(now))
         .length;
 
     final filters = [
@@ -3061,6 +3057,7 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
     final isPaid = invoice.status == PurchaseInvoiceStatus.paid ||
         (invoice.paidAmount > 0 && effectiveBalance <= 1);
     final isOverdue = !isPaid &&
+        purchaseInvoiceIsOwed(invoice) &&
         effectiveBalance > 1 &&
         invoice.dueDate != null &&
         invoice.dueDate!.isBefore(now);

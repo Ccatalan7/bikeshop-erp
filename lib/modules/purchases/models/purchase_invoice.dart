@@ -405,6 +405,16 @@ class PurchaseInvoice {
   }
 }
 
+/// Se le debe al proveedor: la compra está en el libro y le queda saldo. La
+/// misma lista que `purchase_invoice_is_posted_internal` en la base: un
+/// borrador, una enviada y una anulada no se deben (2026-12-19: «Vencidas»
+/// sumaba borradores y una anulada con «Por pagar» en cero).
+bool purchaseInvoiceIsOwed(PurchaseInvoice invoice) =>
+    (invoice.status == PurchaseInvoiceStatus.confirmed ||
+        invoice.status == PurchaseInvoiceStatus.received ||
+        invoice.status == PurchaseInvoiceStatus.paid) &&
+    invoice.balance > 0.5;
+
 enum PurchaseInvoiceStatus {
   draft('Borrador'),
   sent('Enviada'),

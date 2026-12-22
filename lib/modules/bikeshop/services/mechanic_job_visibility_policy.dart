@@ -108,6 +108,24 @@ bool isMechanicJobAwaitingPayment(MechanicJob job, {Invoice? invoice}) {
   return mechanicJobAmountOwed(job, invoice: invoice) > 0;
 }
 
+/// Una garantía todavía abierta: la cifra «Garantías» de Trabajos, en el
+/// escritorio y en el teléfono. La base la cuenta igual en
+/// `workshop_active_jobs_internal_v1` (`is_open_warranty`).
+///
+/// Mira el tipo del trabajo y no `isWarrantyJob`, que queda en falso cuando la
+/// garantía se rechaza. Hasta el 2026-12-11 el teléfono miraba esa marca y
+/// dejaba fuera las rechazadas sin terminar.
+bool isMechanicJobOpenWarranty(MechanicJob job) {
+  if (!job.isWarrantyWorkflow) return false;
+  final customStatus = job.customStatus;
+  if (customStatus != null) {
+    return customStatus.phase != StatusPhase.complete;
+  }
+  return job.status != JobStatus.finalizado &&
+      job.status != JobStatus.entregado &&
+      job.status != JobStatus.cancelado;
+}
+
 bool mechanicJobMatchesTestFixture(
   MechanicJob job, {
   String? customerName,

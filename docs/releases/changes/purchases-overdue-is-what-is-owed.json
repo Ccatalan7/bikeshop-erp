@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "purchases",
+  "id": "purchases-overdue-is-what-is-owed",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "title": "Vencidas en Compras",
+  "summary": "«Pendiente» y «Vencidas» de Facturas de compra cuentan sólo lo que se debe. Un borrador o una factura anulada ya no salen como vencidas.",
+  "items": [
+    "En Compras › Facturas de compra, «Vencidas» cuenta sólo facturas confirmadas, recibidas o pagadas con saldo.",
+    "Un borrador ya no muestra el sello de vencida en su vista previa."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/purchases/models/purchase_invoice.dart",
+      "sha256": "46d0b9c87b5a8286d8434a0f0ea050326d4064f4794342619ddcd8a927cff73b"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "81cbc558634d70f927a6b03b2237f58234b14b148fecd17d399b70ad1b27f61a"
+    }
+  ]
+}

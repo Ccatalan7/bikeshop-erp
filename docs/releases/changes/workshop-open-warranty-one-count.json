@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "source": "ai",
+  "module": "workshop",
+  "id": "workshop-open-warranty-one-count",
+  "scope": "release",
+  "platforms": [
+    "android"
+  ],
+  "title": "Garantías abiertas",
+  "summary": "En el teléfono, «Garantías» cuenta también las rechazadas que siguen sin terminar, igual que en el computador.",
+  "items": [
+    "En el teléfono, «Garantías» cuenta también las rechazadas que siguen sin terminar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_visibility_policy.dart",
+      "sha256": "4b1d0a0654e94d0c8eaab7b0afc2f5930b16ca43568b6c4cb51e4fb071902cb6"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "08f9386730755046be548c328e7e72e9d2e9ef124708313f076f6001aa6370df"
+    }
+  ]
+}

@@ -230,6 +230,31 @@ void main() {
     );
   });
 
+  test('an open warranty is one until it is finished, rejected or not', () {
+    MechanicJob warranty(JobStatus status, {bool isWarrantyJob = true}) =>
+        bikeJob(
+          status: status,
+          jobType: JobType.warranty,
+          workflowKind: JobWorkflowKind.warranty,
+          isWarrantyJob: isWarrantyJob,
+        );
+    expect(isMechanicJobOpenWarranty(warranty(JobStatus.enCurso)), isTrue);
+    expect(
+      isMechanicJobOpenWarranty(
+          warranty(JobStatus.enCurso, isWarrantyJob: false)),
+      isTrue,
+      reason: 'una garantía rechazada sigue abierta hasta terminarse',
+    );
+    for (final done in [
+      JobStatus.finalizado,
+      JobStatus.entregado,
+      JobStatus.cancelado,
+    ]) {
+      expect(isMechanicJobOpenWarranty(warranty(done)), isFalse);
+    }
+    expect(isMechanicJobOpenWarranty(bikeJob()), isFalse);
+  });
+
   group('Sin pagar y Por cobrar (2026-12-07)', () {
     test('a cancelled job or invoice owes nothing', () {
       final cancelledJob = bikeJob(
@@ -276,8 +301,8 @@ void main() {
         isInvoiced: true,
         totalCost: 10000,
       );
-      expect(mechanicJobAmountOwed(job, invoice: invoice(paidAmount: 4000)),
-          6000);
+      expect(
+          mechanicJobAmountOwed(job, invoice: invoice(paidAmount: 4000)), 6000);
       expect(
         mechanicJobAmountOwed(job,
             invoice: invoice(status: InvoiceStatus.draft)),
