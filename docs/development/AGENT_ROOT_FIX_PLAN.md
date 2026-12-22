@@ -752,16 +752,41 @@ la confirmación de «Sólo cobrar», la bandeja reenviaba la misma llave aun
 con el recibo visible. Ahora lo coteja antes de reintentar y recupera el
 plan y Deshacer del evento v3. Ver el Master Schema, «Flujo unificado».
 
-**Deshacer Sigue (2026-12-21, pendiente de ensayo real).** Abrir el
-cobro también puede convertir y sincronizar sin cambiar de estado. Volver a
-borrador deja otro tipo de trabajo y la factura puede normalizar el
-identificador de servicio, la descripción o el SKU. El ensayo debe comparar
-toda la línea salvo la fecha de edición. Corregir el texto antiguo del
-estado conservando su id es válido. Con `20261222010000` pasaron las 156
-comprobaciones locales de `job_move.sql`, incluidas las 11 que fallaban
-sobre la versión anterior. Antes de retirar una recepción se revisan las
-claves foráneas que apuntan al vínculo. Una lista fija omitía la clave
-compuesta de la revisión rápida y su borrado en cascada.
+**Deshacer Sigue (2026-12-21, aplicado).** Abrir el cobro también puede
+convertir y sincronizar sin cambiar de estado. Volver a borrador deja otro
+tipo de trabajo y la factura puede normalizar el identificador de servicio, la
+descripción o el SKU. Se compara toda la línea salvo la fecha de edición.
+Corregir el texto antiguo del estado conservando su id es válido. Antes de
+retirar una recepción se revisan las claves foráneas que apuntan al vínculo:
+una lista fija omitía la clave compuesta de la revisión rápida y su borrado en
+cascada. `20261222010000` quedó aplicada tras ensayarla con los trabajos
+reales. Sin ella, un presupuesto entregado y cobrado no volvía igual. Con
+ella vuelven iguales 61 de 61 pasos, y si algo cambió entre medio Deshacer se
+niega entero (45 de 45).
+
+**Lo deshecho seguía contando (2026-12-21, resuelto con `20261222040000`).**
+Un movimiento deshecho no pasó, y sólo las métricas lo sabían. Con el modo
+apagado, 17 de los 19 movimientos medidos dejaban otro plan al deshacerlos:
+- «Etapa» conservaba las fechas de lo deshecho. Tras deshacer «Diagnosticar»
+  el paso siguiente era armar el presupuesto.
+- Una espera olvidaba de dónde venía y contaba desde hoy: al reanudar, el
+  trabajo volvía a «Comenzar» y no a «En curso».
+- El trabajo se quedaba con el inicio, el término y el último cambio de lo
+  deshecho. Como el término es primero-gana, terminarlo de verdad días
+  después mantenía la hora equivocada.
+
+Raíz: cada lector repetía la consulta del registro y la regla vivía copiada en
+dos. Ahora está en un lugar, `mechanic_job_standing_moves`, y cada cambio
+guarda las fechas que el trabajo tenía antes (`job_dates_before`) para que
+Deshacer las devuelva. `undone_moves_leave_no_trace.sql` compara el trabajo y
+su plan enteros antes y después, y falla si una función nueva lee el registro
+completo sin decir por qué. Aplicada, ninguno de los 693 trabajos cambió de
+paso. Quedan 2 de los 19, sólo con el modo apagado: terminar o entregar un
+presupuesto lo convierte en servicio, y eso lo devuelve «Sigue».
+
+La entrega que no ofrecía Deshacer era un dato: un solo trabajo, de prueba y
+de abril, sin `status_id`. Podía repetirse, porque la app manda ese id sólo si
+alcanzó a cargar los estados. `create_mechanic_job_v1` ahora lo completa.
 
 **R-26 · El estado del trabajo y su factura se escriben desde disparadores
 sueltos, no desde un comando por paso (2026-12-06).** Medido al preparar

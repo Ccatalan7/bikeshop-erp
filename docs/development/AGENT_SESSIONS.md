@@ -37,6 +37,10 @@ Nada de eso rige:
        Dos totales que salen del mismo cálculo cuadran aunque el cálculo esté
        mal: el 2026-12-12 la bodega y la cuenta 1105 dieron la misma cifra,
        las dos infladas en $53.438, y se descubrió dos días después.
+     - **el libro se mide con los efectos vivos** (2026-12-21). Un ensayo que
+       prueba cada caso en su bloque y lo deshace antes de medir da cero
+       diferencias siempre. Se corren todos los casos seguidos, se mide, y
+       recién ahí se deshace.
   3. Aplicarlo por `scripts/db/deploy_migration.sh`, con un `--verify` que
      falle antes y pase después, y releer el resultado.
      El ensayo corre con `ON_ERROR_STOP`: si el mismo archivo lleva el

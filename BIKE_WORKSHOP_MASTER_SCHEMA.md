@@ -4191,7 +4191,8 @@ immutable `mechanic_job_delivery_events` + server-side capture). Migration
   `En Pausa` or `REPUESTOS` does not un-start a job, and reaching a
   completion or delivery status implies a start even when nobody passed
   through `En Curso`. Delivery keeps its existing clear-on-reopen semantics;
-  completion keeps first-wins.
+  completion keeps first-wins. The one exception is «Deshacer»
+  (20261222040000): the job gets back the dates it had before the undone move.
 - `mechanic_job_status_transitions` is the append-only ledger: every status
   write from every writer (form, table quick-change, POS, future automations)
   records from/to status, **phase and flags frozen at the moment of the
@@ -5285,7 +5286,7 @@ cambian.
   invalida. La versión inicial sólo devolvía la factura a borrador y
   conservaba la conversión a servicio.
 
-  **Corrección 20261222010000 (pendiente de aplicar).** La inversa lleva la
+  **Corrección 20261222010000 (aplicada el 2026-12-21).** La inversa lleva la
   cabecera comercial y las líneas previas en `decisions.source_before` cuando
   el movimiento convierte la oferta, decide la garantía o la factura cambia
   líneas del servicio. Deshacer recupera el sí anterior y los identificadores
@@ -5294,6 +5295,17 @@ cambian.
   cotización. Una recepción retira sólo el vínculo recién creado si sigue
   sin referencias. No se revierte una venta. Los recibos privados anteriores
   sin versión de inversa caducan. Los eventos históricos se conservan.
+
+  **Movimientos en pie (20261222040000, aplicada el 2026-12-21).** Un
+  movimiento deshecho no pasó. `mechanic_job_standing_moves` es la única
+  definición: el registro sin los movimientos deshechos ni la fila que los
+  deshizo. De ahí leen «Etapa» (`mechanic_job_phase_facts_internal`), el origen
+  de una espera (`mechanic_job_wait_origin_internal` y el plan de Sigue), la
+  revisión de chats y el manual. Quien pregunta qué le pasó a un trabajo lee la
+  vista; `mechanic_job_status_transitions` completa queda para el historial.
+  Cada fila guarda en `job_dates_before` las fechas que el trabajo tenía, y
+  `normalize_mechanic_job_lifecycle_timestamps` las devuelve al deshacer, con
+  el modo encendido o apagado.
 
   **Integración del 2026-12-21.** La política de respaldo excluye la inversa
   transitoria y conserva el historial. Para un plazo sin tarjeta de Hoy,
