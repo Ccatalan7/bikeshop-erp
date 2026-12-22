@@ -40,6 +40,13 @@ export interface PhoneHandoffPush extends NoticePush {
 /** Later than this the person is no longer waiting for it. */
 export const PHONE_HANDOFF_FRESH_MS = 5 * 60 * 1000;
 
+/**
+ * Google drops it if the phone was off or without signal all this time. Without
+ * it a message waits four weeks, and a linked phone would open an old task by
+ * itself at any hour.
+ */
+export const PHONE_HANDOFF_TTL_SECONDS = 10 * 60;
+
 export function buildPhoneHandoffPush(
   row: PhoneHandoffRow,
   now: Date,

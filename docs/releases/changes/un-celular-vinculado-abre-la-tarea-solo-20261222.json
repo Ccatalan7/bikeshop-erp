@@ -28,7 +28,7 @@
     },
     {
       "path": "android/app/src/main/kotlin/com/vinabike/erp/PhoneHandoffReceiver.kt",
-      "sha256": "582ab01c0d17d046497f9ef7a6fd9817ba0e6999331f54cef76c0aeaf8d93baa"
+      "sha256": "a48e0129023832b17ab280c54ea929e331e28980270231ecdc175234d563dfd1"
     },
     {
       "path": "lib/main.dart",
@@ -116,11 +116,11 @@
     },
     {
       "path": "supabase/functions/push-notification/index.ts",
-      "sha256": "caf6adaa836a653c873638819258ee3f85e58f9a6d00bacb157624f846d1bd70"
+      "sha256": "c5192218f15485cd8cc90d8fdd9e59b9809830193ac33c9a27bec920dfc6bcfb"
     },
     {
       "path": "supabase/functions/push-notification/phone_handoff_push.ts",
-      "sha256": "74dbfa6dad31fae4044a2d928b4c80b5996bc67a2f5b62d54f36a3f39cf0ebbd"
+      "sha256": "37e859ee9af75310548dd2aca57ddc5ebae8420e54719e6cb2c3cb7afc74daae"
     },
     {
       "path": "supabase/functions/push-notification/phone_handoff_push_test.ts",

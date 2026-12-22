@@ -75,7 +75,10 @@ import {
 } from "./cash_counted_push.ts";
 import type { CashCountedNoticeRow } from "./cash_counted_push.ts";
 
-import { buildPhoneHandoffPush } from "./phone_handoff_push.ts";
+import {
+  buildPhoneHandoffPush,
+  PHONE_HANDOFF_TTL_SECONDS,
+} from "./phone_handoff_push.ts";
 import type { PhoneHandoffRow } from "./phone_handoff_push.ts";
 import {
   buildDayClosedPush,
@@ -1301,6 +1304,7 @@ async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
     phonesOnly: true,
     deviceKey: push.deviceKey,
     dataOnly: push.opens,
+    ttlSeconds: PHONE_HANDOFF_TTL_SECONDS,
   });
   // The computer says «Notificación enviada» only once a phone got it, and
   // offers the QR code when none did (20261222180000).
@@ -1458,6 +1462,8 @@ async function deliverStaffAlert(
     deviceKey?: string | null;
     /** Android shows nothing by itself: the app does (PhoneHandoffReceiver.kt). */
     dataOnly?: boolean;
+    /** Not delivered after this: whoever sent it is no longer waiting. */
+    ttlSeconds?: number;
     priority?: "high" | "normal";
   },
 ) {
@@ -1536,6 +1542,7 @@ async function deliverStaffAlert(
           // quote cannot.
           priority: context.priority ?? "high",
           collapse_key: push.tag,
+          ...(context.ttlSeconds ? { ttl: `${context.ttlSeconds}s` } : {}),
           ...(context.dataOnly ? {} : {
             notification: {
               title: push.title,
@@ -1547,7 +1554,16 @@ async function deliverStaffAlert(
           }),
         },
         apns: {
-          headers: { "apns-collapse-id": push.tag },
+          headers: {
+            "apns-collapse-id": push.tag,
+            ...(context.ttlSeconds
+              ? {
+                "apns-expiration": String(
+                  Math.floor(Date.now() / 1000) + context.ttlSeconds,
+                ),
+              }
+              : {}),
+          },
           payload: {
             aps: {
               alert: { title: push.title, body: push.body },

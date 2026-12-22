@@ -98,7 +98,7 @@ class PhoneHandoffReceiver : BroadcastReceiver() {
             .setContentTitle(task.title)
             .setContentText(task.body)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setSilent(alert == Alert.QUIET)
