@@ -1315,9 +1315,12 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
   admitía los modelos 5). Desde el 2026-12-05 la persona elige en el
   encabezado del panel entre cuatro roles: `frontier` (Fable 5.2), `deep`
   (Opus 5.5, el que viene elegido), `fast` (Sonnet 5.5) y `light` (Haiku 5.5),
-  por `AI_AGENT_ANTHROPIC_*_MODEL` y `AI_AGENT_ANTHROPIC_MODEL_ALLOWLIST`; un
-  modelo de un rol que falte en la lista permitida **no deja arrancar al
-  gateway**: se agrega a la lista antes de desplegar.
+  y desde el 2026-12-22 qué modelo hay detrás de cada uno lo dice la base
+  (`claude_model_routes`), no un secreto: el ERP prueba solo los modelos nuevos
+  y cambia el que pasa. **Nunca se escribe el nombre de un modelo en una
+  función**: se lee con `loadClaudeModels`. Cómo se examina, se vuelve atrás y
+  se corre a mano: `docs/architecture/claude-en-la-operacion.md`, «El modelo de
+  cada función».
 - **El historial de una respuesta sólo crece (2026-12-05).** Fable 5.2 (en toda
   cuenta) y Opus/Sonnet 5.5 (en las cuentas nuevas) atan su razonamiento a la
   conversación: si el `system`, las herramientas o un mensaje anterior cambian
@@ -1392,7 +1395,7 @@ antes se perdían casi enteros. La clave la crea y la guarda el dueño.
 - **La búsqueda en internet del asistente es la búsqueda web de Claude
   (2026-12-05).** `createClaudeWebSearchPublicResearchClient`
   (`_shared/ai_agent/public_research.ts`) la activa la misma
-  `ANTHROPIC_API_KEY`. Busca Haiku 5.5 (`AI_AGENT_ANTHROPIC_RESEARCH_MODEL`)
+  `ANTHROPIC_API_KEY`. Busca Haiku 5.5 (la función `assistant_research`)
   con `web_search_20250305`, hasta 5 búsquedas, y las fuentes salen sólo de
   sus citas. La respuesta final la escribe el modelo que eligió la persona.
   Cuesta US$10 por 1.000 búsquedas más los tokens; medido con preguntas

@@ -282,6 +282,66 @@ la instrucción ni el modelo sin correrlo. Con más de unas 15 preguntas a la ve
 contesta «limite» y faltan respuestas: se corre por tandas y se repite lo que falló. Se
 pasa tres veces, porque un cierre de más puede salir en una sola vuelta de varias.
 
+## El modelo de cada función
+
+El dueño (2026-12-21): «¿cómo podemos cambiarlo? O sea, sin tener que estar
+diciéndote manualmente cada vez que lo cambies». Migración `20261222070000`.
+
+**Un solo lugar.** `claude_model_routes` tiene una fila por función (el asistente
+con sus cuatro opciones, los pantallazos, la búsqueda en internet, la revisión de
+chats, lo que sigue pendiente, las respuestas fuera de horario, el buscador, los
+textos, los documentos y los comprobantes), con el modelo en uso y el anterior.
+Antes estaba repartido entre secretos (`AI_AGENT_*_MODEL`, que ya no lee nadie) y
+constantes de seis funciones. Una función lo pide con `loadClaudeModels`
+(`_shared/claude_models.ts`, `claude_models_v1`): un cambio llega en un minuto sin
+desplegar nada, y si la base se corta sirve lo último que dijo. Un llamador nuevo
+lleva su fila; una constante con el nombre de un modelo es un defecto.
+
+**El vigilante.** El trabajador `claude_models` del reloj compartido pide la lista
+de modelos una vez por noche (`claude-model-watch`, sin gasto) y busca, en la misma
+familia, uno activo y más nuevo que el que está en uso. Los precios que el código
+no trae los lee de la página oficial y exige que las cinco tarifas calcen entre sí;
+sin precio no prueba nada: avisa.
+
+**El examen.** El nuevo y el que está en uso contestan lo mismo, uno al lado del
+otro, sin escribir nada: cada consulta corre como el dueño y se deshace al
+terminar (`claude_exam_call_v1`).
+
+| Función | Con qué se examina |
+|---|---|
+| Asistente | Preguntas de stock, trabajos, ventas y pagos cuya respuesta calcula la base en ese momento, y las reglas: no inventar, no nombrar un proveedor a un cliente, tratar al dueño de tú, no pedir una herramienta que no existe |
+| Chats y pendientes | Los casos que una persona ya corrigió |
+| Fuera de horario | Chats reales ya contestados: al menos 20, con 90 % de acierto y ninguna regla rota |
+| Buscador, textos, documentos, comprobantes, internet | Ejemplos inventados con una sola respuesta correcta |
+
+Cambia solo si acierta igual o más, no rompe una regla que el anterior no rompía,
+no tiene **ni un caso peor** donde hay plata o lo que lee un cliente, no cuesta
+sobre un 10 % más y no demora más de vez y media (tres veces donde nadie espera).
+Si no pasa, queda anotado por qué y no se vuelve a probar ese modelo en esa función.
+
+**La plata del examen.** Primero van tres preguntas por modelo; con ese costo real
+se estima el resto, y sigue sólo si alcanza para el examen y para el uso de siempre
+hasta que se reinicie el tope. El uso de siempre no cuenta las pruebas.
+
+**La vuelta atrás.** Si el nuevo falla en uso real —tres seguidas, o tres y uno de
+cada cinco, por culpa del modelo y no de la red ni del saldo—, vuelve solo al
+anterior en menos de diez minutos, durante sus primeros 14 días, y ese modelo queda
+descartado ahí. A mano: `claude_model_set_internal('<función>', '<modelo>',
+'by_hand', '<por qué>')`.
+
+**Antes de que se corte.** Todos los días a las 14:00 se calcula hasta cuándo
+alcanza, al ritmo de los últimos 14 días. Si no llega a renovarse, avisa a los siete
+días y a los dos, y el asistente lo muestra en ámbar. Hasta el 2026-12-22 el único
+aviso salía con Claude ya detenido: el 21 el dueño lo supo mirando el panel.
+
+**Órdenes** (por `scripts/db/query.sh`, como dueño de la base):
+- pasada chica, que se detiene a contar cuánto cuesta:
+  `select * from public.claude_exams_start_internal(array['claude-sonnet-5-6'], true);`
+- el examen entero, que sigue donde quedó: lo mismo con `false`;
+- cómo va: `select * from public.claude_exams_report_internal();`
+- apagarlo, dejando los modelos como están:
+  `update public.claude_model_watch set enabled = false;`
+
 ## Reglas para no chocar
 
 1. Se dice una sola vez: lo que una persona ya dijo, el ERP no lo repite.

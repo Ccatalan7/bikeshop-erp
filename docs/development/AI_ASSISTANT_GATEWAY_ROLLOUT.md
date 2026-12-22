@@ -78,14 +78,15 @@ history, logs or this document:
 - `AI_AGENT_AUDIT_HMAC_KEY`
 - `AI_AGENT_MODEL_PRICING_JSON`
 - `AI_AGENT_FAST_PROVIDER`, `AI_AGENT_DEEP_PROVIDER`, `AI_AGENT_VISION_PROVIDER`
-- the selected provider key, model allowlist and per-role model variables for Gemini, OpenAI and/or
-  Anthropic
+- the provider key (`ANTHROPIC_API_KEY`). Which model each role uses is not a secret or a variable
+  since 2026-12-22: the gateway reads `claude_model_routes` through `claude_models_v1`
+  (`docs/architecture/claude-en-la-operacion.md`, «El modelo de cada función»). The former
+  `AI_AGENT_ANTHROPIC_*_MODEL` and `AI_AGENT_ANTHROPIC_MODEL_ALLOWLIST` are read by nobody
 - optional bounded `AI_AGENT_TIMEOUT_MS`, `AI_AGENT_MAX_OUTPUT_TOKENS`, `AI_AGENT_MAX_REQUEST_BYTES`
   and exact CORS origins
 - public research (since 2026-12-05) uses the same `ANTHROPIC_API_KEY` through Claude's server-side
-  web search tool (`web_search_20250305`, at most five searches), with optional
-  `AI_AGENT_ANTHROPIC_RESEARCH_MODEL` (default `claude-haiku-5-5`) and bounded
-  `AI_AGENT_RESEARCH_TIMEOUT_MS`. Sources come only from the answer's citations; an answer written
+  web search tool (`web_search_20250305`, at most five searches), with the model of the
+  `assistant_research` route and bounded `AI_AGENT_RESEARCH_TIMEOUT_MS`. Sources come only from the answer's citations; an answer written
   without any search is not evidence. Cost is US$10 per 1,000 searches plus tokens, recorded on the
   tool receipt (`external_provider = anthropic`, meter `web_search_request`) and counted by the
   Claude credit meter. Reddit is out of reach of that search (an `allowed_domains` of `reddit.com`
