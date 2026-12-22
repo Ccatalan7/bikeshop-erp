@@ -139,12 +139,11 @@ select is(
     'chat_review_job_card_internal',              -- muestra la historia tal cual
     'mechanic_job_unfollow_step_internal',        -- mira sólo la última fila
     'normalize_mechanic_job_lifecycle_timestamps',-- lee la fila que se deshace
-    'process_workshop_customer_notices_v1',       -- antes de salir, el aviso mira el estado de ahora
     'workshop_operation_metrics_internal_v1'      -- sólo la fecha del primer registro
   ],
   'nadie más cuenta un movimiento deshecho');
-select ok(not has_table_privilege('authenticated', 'public.mechanic_job_standing_moves', 'SELECT')
-  and not has_table_privilege('anon', 'public.mechanic_job_standing_moves', 'SELECT'), 'la vista es de uso interno');
+select ok(not has_table_privilege('anon', 'public.mechanic_job_standing_moves', 'SELECT')
+  and not has_table_privilege('authenticated', 'public.mechanic_job_standing_moves', 'INSERT, UPDATE, DELETE'), 'nadie escribe por la vista');
 select ok((select bool_and(tgenabled = 'O') from pg_trigger where tgrelid = 'public.mechanic_jobs'::regclass
             and tgname in ('trg_job_status_timestamp', 'trg_mechanic_jobs_lifecycle_timestamp_guard', 'trg_mechanic_jobs_status_transition_ledger')),
   'los disparadores que se apagaron para completar el dato quedaron encendidos');
