@@ -70,6 +70,10 @@
     {
       "path": "lib/shared/services/network/resilient_http_client.dart",
       "sha256": "8c801bf62b741cb2d4d7001297c5f6d0190c17391e14be24f48165ad0ad77a15"
+    },
+    {
+      "path": "pubspec.yaml",
+      "sha256": "df48cb6ffa1f72c946046557e80b094fda2191628db15c80d8c71ff1bb6904f2"
     }
   ]
 }
