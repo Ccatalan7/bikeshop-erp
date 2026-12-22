@@ -111,7 +111,7 @@ void main() {
     }
 
     test('dispara sola con la bici entera y quieta, y no antes', () {
-      final framer = BikeFramer(BikeShot.full);
+      final framer = BikeFramer();
       final photo = view(scene('mtb-oxford'), .505, .55, 1.06, 4 / 3);
       final early = run(framer, photo, 4);
       expect(early.fits, isTrue);
@@ -123,14 +123,12 @@ void main() {
     test('dice hacia dónde moverse, una cosa a la vez', () {
       final photo = scene('mtb-oxford');
       FramingHint hint(double x, double y, double size) =>
-          run(BikeFramer(BikeShot.full), view(photo, x, y, size, 4 / 3), 8)
-              .hint;
+          run(BikeFramer(), view(photo, x, y, size, 4 / 3), 8).hint;
       expect(hint(.505, .55, 1.6), FramingHint.closer);
       expect(hint(.44, .55, 1.0), FramingHint.right);
       expect(hint(.58, .55, 1.0), FramingHint.left);
       for (final name in const ['de-frente', 'cuarto', 'meson']) {
-        expect(run(BikeFramer(BikeShot.full), scene(name), 8).hint,
-            FramingHint.aim,
+        expect(run(BikeFramer(), scene(name), 8).hint, FramingHint.aim,
             reason: name);
       }
     });
@@ -143,26 +141,15 @@ void main() {
         'muro',
         'cuarto'
       ]) {
-        final state = run(BikeFramer(BikeShot.full), scene(name), 40);
+        final state = run(BikeFramer(), scene(name), 40);
         expect(state.shoot, isFalse, reason: name);
       }
     });
 
-    test('un acercamiento espera a que la persona se acerque', () {
-      final photo = scene('mtb-oxford');
-      final before = view(photo, .505, .55, 1.06, 4 / 3);
-      final framer = BikeFramer(BikeShot.drivetrain, previous: luma(before));
-      final same = run(framer, before, 30);
-      expect(same.hint, FramingHint.closer);
-      expect(same.shoot, isFalse);
-      final near = run(framer, view(photo, .21, .72, .3, 4 / 3), 25, from: 30);
-      expect(near.shoot, isTrue);
-    });
-
     test('a oscuras pide luz en vez de sacar una foto negra', () {
       final dark = view(scene('mtb-oxford'), .505, .55, 1.06, 4 / 3, light: .1);
-      expect(run(BikeFramer(BikeShot.full), dark, 20).shoot, isFalse);
-      expect(run(BikeFramer(BikeShot.full), dark, 20).hint, FramingHint.light);
+      expect(run(BikeFramer(), dark, 20).shoot, isFalse);
+      expect(run(BikeFramer(), dark, 20).hint, FramingHint.light);
     });
   });
 }

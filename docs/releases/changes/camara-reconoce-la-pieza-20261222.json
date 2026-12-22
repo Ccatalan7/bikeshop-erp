@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "camara-reconoce-la-pieza-20261222",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "android",
+    "ios"
+  ],
+  "module": "workshop",
+  "title": "La cámara espera a ver la pieza",
+  "summary": "La foto del cambio trasero y la de la manilla salen solas sólo cuando esa pieza se ve de cerca. Antes bastaba con quedarse quieto y salían fotos de cualquier cosa.",
+  "items": [
+    "En vez del manubrio entero se fotografía la manilla derecha: de ahí se leen la marca de la manilla y la del mando.",
+    "Si la pieza está lejos, pide acercarse. Si apunta a otra cosa, dice a qué apuntar.",
+    "El botón para sacar la foto a mano sigue siempre."
+  ],
+  "evidence": [
+    {
+      "path": "assets/images/bike_camera/guia-mando-buscando.webp",
+      "sha256": "b734b42c7a5c74f459a4937e2bea3e0e142a8a9df762d53db2e720547e3cf305"
+    },
+    {
+      "path": "assets/images/bike_camera/guia-mando-calza.webp",
+      "sha256": "fc7640d8bb10ac2983a13cd92901f14b68b02c25406b61795130f75ba1eaefd0"
+    },
+    {
+      "path": "assets/images/bike_camera/paso-mando.webp",
+      "sha256": "592944bd74fc672964174ea98298112fa02b7d8de575c19400404b9ac3cc0fa5"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_guided_camera_page.dart",
+      "sha256": "97e7e246e2b95212d841a0356740670e8e7055ad079d4fc4b5a2cdc7f0531f8d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_camera.dart",
+      "sha256": "ee2290a09506e400c971cd5b122828d700f66342afc174a4861d3b78a50930c8"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_close_up.dart",
+      "sha256": "52c5b1f80fbe4c6b4c289e7a1fdf400d5241b70eb4f3ea213436ac560ad2f35e"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_framing.dart",
+      "sha256": "e9ec409394171931c49f5699756109fe32ab8f8a08ec438d7534178449ad66df"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_framing_eye.dart",
+      "sha256": "97eaef0096ea6ce343f953ce717dd00f6a3cddf6126b41bc4c7bdcfb59892f0b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "d7ab8d2c38b94f9db84b376ea0f2f7f88ee0f1a902dfc650cf15a1ec036e67b2"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_photo_analysis.dart",
+      "sha256": "068b056a7dbcf4defb949a5504e913dd3320c0f1f8051b71fd24d0f03681af1a"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_wheels.dart",
+      "sha256": "84a43011a0306dd276d176d863fc2db3b2fd427ef186969ffd5407842b3efb86"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_camera_look.ts",
+      "sha256": "d87a6d6db628a3e6dce5d419420797cf6cdf39c2b3c09b1c93f1a0b1d586335f"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_camera_look_test.ts",
+      "sha256": "2903e7ff3ec1e6d48a620265eb7e8aa1101850a900b8da8fdc876fe0df1fc16e"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_intake_read.ts",
+      "sha256": "f2d3f58544bcaef57b9659e29b196fe7b948d797cdd04e919a09d814e3970f34"
+    },
+    {
+      "path": "supabase/functions/bike-camera-look/index.ts",
+      "sha256": "d147bd60bd4319f7e593c0505ef368ae7997966aa87784c5f2020df47d1a40cd"
+    },
+    {
+      "path": "supabase/migrations/20261222190000_the_camera_looks_at_the_part.sql",
+      "sha256": "ba8d00cdad8870ef2decb772cadc9e58c395be0ccfdc5d86e14c5cb8f9f9382f"
+    },
+    {
+      "path": "supabase/tests/bike_photo_sets.sql",
+      "sha256": "e89822b6fe0a0bca45fb088680b52280b350c0c8fe4ce772bac23242728abea2"
+    },
+    {
+      "path": "test/unit/bike_close_up_test.dart",
+      "sha256": "a195361f7445262742e67fa3f745d249430179d7aefa7ac7875689fde1444d57"
+    },
+    {
+      "path": "test/unit/bike_wheels_test.dart",
+      "sha256": "17516a6eef1ccbd36b273a486b40ed78097e8540e757ad461f1a0cb03af203c5"
+    },
+    {
+      "path": "test/widget/bike_guided_camera_page_test.dart",
+      "sha256": "3c07547d93f2e061017c83d881d4036890511209aa962648af80deae8bcc1438"
+    }
+  ]
+}

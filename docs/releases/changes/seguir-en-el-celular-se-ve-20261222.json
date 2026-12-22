@@ -23,7 +23,7 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
-      "sha256": "d90d3d6b3122ef7e4fda739715b42a4e0fc5a1cda0cd4f98ca0d1b9fabce0201"
+      "sha256": "c7a3c01224acd13e8c63e8cd9dee48131ce55f9b2d6cbcbe8794b72f391d96ee"
     },
     {
       "path": "lib/modules/bikeshop/widgets/job_intake_quick_review.dart",

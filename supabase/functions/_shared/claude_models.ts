@@ -25,6 +25,7 @@ export const claudeRoutes = [
   "task_read",
   "transfer_receipt",
   "bike_photo_read",
+  "bike_camera_look",
 ] as const;
 export type ClaudeRoute = typeof claudeRoutes[number];
 export type ClaudeModels = Readonly<Record<ClaudeRoute, string>>;

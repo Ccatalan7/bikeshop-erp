@@ -550,7 +550,9 @@ Future<BikePhotoFiles> bikePhotoFiles(BikeCapture capture) async {
     final photo = await _open(bytes);
     try {
       final size = ui.Size(photo.width.toDouble(), photo.height.toDouble());
-      await add(shot.file, photo, ui.Offset.zero & size, 1400);
+      // Lo más grande que mira el lector: lo que se busca son letras de pocos
+      // milímetros en una manilla o en el cambio.
+      await add(shot.file, photo, ui.Offset.zero & size, 2200);
     } finally {
       photo.dispose();
     }

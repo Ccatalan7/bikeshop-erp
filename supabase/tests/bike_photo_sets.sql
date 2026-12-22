@@ -34,10 +34,10 @@ select ok(has_column_privilege('authenticated', 'public.bike_photo_sets', 'readi
 select is((select string_agg(routine.proname || ':' || role_name, ', ' order by routine.proname, role_name)
              from pg_proc routine cross join unnest(array['anon', 'authenticated', 'service_role']) role_name
             where routine.pronamespace = 'public'::regnamespace
-              and routine.proname in ('bike_camera_mode_internal', 'bike_photo_set_json_internal', 'bike_photo_shop_internal', 'bike_photo_set_start_v1',
+              and routine.proname in ('bike_camera_mode_internal', 'bike_camera_shop_v1', 'bike_photo_set_json_internal', 'bike_photo_shop_internal', 'bike_photo_set_start_v1',
                                       'bike_photo_set_attach_v1', 'bike_photo_set_v1', 'bike_photo_read_begin_v1', 'bike_photo_read_finish_v1')
               and has_function_privilege(role_name, routine.oid, 'execute')),
-  'bike_photo_read_begin_v1:service_role, bike_photo_read_finish_v1:service_role, bike_photo_set_attach_v1:authenticated, '
+  'bike_camera_shop_v1:authenticated, bike_photo_read_begin_v1:service_role, bike_photo_read_finish_v1:service_role, bike_photo_set_attach_v1:authenticated, '
   || 'bike_photo_set_start_v1:authenticated, bike_photo_set_v1:authenticated', 'cada orden, sólo para quien la llama');
 select is((select count(*)::integer from public.workshop_backup_policy_issues_internal() issue where issue::text like '%bike_photo_sets%'), 0,
           'el respaldo del taller sabe qué hacer con ella');
@@ -67,13 +67,16 @@ set local session_replication_role = origin;
 select throws_ok($$ select public.bike_photo_set_start_v1(pg_temp.id(41), array['full']) $$, '42501', 'bike_photo_forbidden', 'sin sesión, nada');
 select pg_temp.as_person(13);
 select throws_ok($$ select public.bike_photo_set_start_v1(pg_temp.id(41), array['full']) $$, '42501', 'bike_photo_forbidden', 'quien ya no trabaja aquí, tampoco');
+select throws_ok($$ select public.bike_camera_shop_v1() $$, '42501', 'bike_photo_forbidden', 'ni pregunta qué ve la cámara');
 select pg_temp.as_person(11);
+select is(public.bike_camera_shop_v1(), null, 'apagada, la cámara no mira nada');
 select is(public.bike_photo_set_start_v1(pg_temp.id(41), array['full']), '{"error":"off"}', 'sin interruptor está apagada');
 select is((select count(*)::integer from public.bike_photo_sets), 0, 'y no guarda nada');
 
 insert into public.company_settings (tenant_id, key, value) values (pg_temp.id(1), 'bike_camera_mode', 'test'), (pg_temp.id(2), 'bike_camera_mode', 'on')
   on conflict (tenant_id, key) do update set value = excluded.value;
 select is(public.bike_camera_mode_internal(pg_temp.id(1)) || ' ' || public.bike_camera_mode_internal(pg_temp.id(2)), 'test on', 'en prueba y encendida');
+select is(public.bike_camera_shop_v1(), pg_temp.id(1), 'encendida, mira por el taller de esa persona');
 update public.company_settings set value = 'cualquiera' where tenant_id = pg_temp.id(2) and key = 'bike_camera_mode';
 select is(public.bike_camera_mode_internal(pg_temp.id(2)), 'off', 'lo que no se entiende es apagada');
 

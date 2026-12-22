@@ -12,7 +12,7 @@ un ingreso.
 
 `BikeGuidedCameraPage`, con el diseño de GPT que aprobó el dueño. «No lo hagas muy
 complicado… si es muy complicado no lo van a usar»: dice una cosa a la vez, dispara
-sola y con una foto basta. El cambio y el manubrio se ofrecen después y no son
+sola y con una foto basta. El cambio y la manilla derecha se ofrecen después y no son
 obligación. El botón de disparo funciona siempre, también si la guía no reconoce
 nada.
 
@@ -27,15 +27,29 @@ nada.
   todavía no hay fotos reales del taller. Para medir otras:
   `dart run tool/bike_wheels/measure.dart <con bici> <sin bici>`, y para ver los
   círculos encima, `tool/bike_wheels/look.dart`.
-- **Un acercamiento espera a que la persona se mueva**, comparando la escena con la de
-  la foto anterior. Sin eso, la segunda foto salía sola al segundo de la primera.
+- **Un acercamiento sale solo cuando se ve la pieza** (`CloseUpGuide`). Al principio
+  bastaba con quedarse quieto, para no dejar afuera un freno de tambor o un motor en la
+  maza, y salían fotos de cualquier cosa. El dueño, 2026-12-22: «uno apunta cualquier
+  cosa y si uno se queda quieto después saca la foto igual». Ahora la app manda un cuadro
+  gris de 480 a `bike-camera-look` (20261222190000), que contesta `part`, `far` u `other`
+  en cerca de 1,3 segundos: dispara, «Acércate» o «Apunta al cambio trasero». Lo mira
+  Haiku, a US$0,00005 por cuadro, y no se guarda. Sin internet dice «Toca el botón».
+- **Medido con 91 fotos** (las pruebas del dueño, las reales del taller en Instagram y las
+  inventadas): ninguna del piso, del local, de gente ni de otra parte de la bici disparó,
+  y la bici entera o el manubrio entero piden acercarse. Pedirle que la pieza se viera
+  «entera» salió mal: con esa palabra la bici completa contaba como de cerca. Lo que
+  funciona es el tamaño: más de un tercio del ancho del cuadro.
+- **La tercera es la manilla derecha, no el manubrio.** Con el manubrio entero, que fue lo
+  primero, las letras de la manilla quedaban en seis pixeles («¿de qué sirve esa foto?»).
+  De cerca se lee la marca del freno y del mando, y el derecho lleva el del cambio
+  trasero.
 - **Una foto automática se revisa después de sacarla.** Si quedó sin la bici entera se
   bota y sigue mirando, una sola vez: peor que una foto regular es no poder avanzar.
 - **En Android no se le pide un tamaño al complemento** (`_OwnSizes`). Así la foto sale
   en la mejor calidad y el video que se analiza en 640 x 480. Con cualquiera de sus
   tamaños, los dos salían iguales.
 
-La app manda la completa a 1600 y cinco recortes a tamaño real, elegidos por dónde
+La app manda la completa a 1600, los dos acercamientos a 2200 y cinco recortes a tamaño real, elegidos por dónde
 quedaron las ruedas (`bikeCloseUps`): el cuadro, el piñón, los platos, la horquilla y
 el manubrio. Se redibujan antes de salir, así que no llevan ni el lugar ni los datos
 del teléfono.
@@ -47,7 +61,7 @@ pone la app y nace antes que la bici: `bike_id` se llena al guardarla.
 
 - **Las fotos** van al depósito privado `vinabike-files`, en
   `<taller>/bike-intake/<juego>/<nombre>.jpg`. Los nombres son `full` (siempre),
-  `drivetrain`, `cockpit` y `zoom-1` a `zoom-5`, que son recortes de `full` a tamaño
+  `drivetrain`, `cockpit` (la manilla derecha) y `zoom-1` a `zoom-5`, que son recortes de `full` a tamaño
   real: al achicar la completa se pierden las letras chicas.
 - **Volver a sacar la completa** es otro juego. Subir otra con el mismo nombre no
   borra lo ya leído.
@@ -82,6 +96,9 @@ ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
 - **La foto manda** donde se vio con claridad. La ficha llena lo que falta, lo dudoso
   y el nombre completo de lo leído a medias («Carve» → «Carve Comp 29»). Una pieza
   leída que no calza con la ficha es una pieza cambiada: queda la leída.
+- **De la manilla derecha salen `brake_levers` y `shifters`** (2026-12-22). Van con las
+  observaciones de la foto, como «Manillas» y «Mandos». El lector los anota sólo si la foto
+  es de la misma bici: con la manilla de otra, no los puso.
 - **Un modelo a medio leer no se adivina.** Con «Reba» adivinado en una horquilla que
   era Recon, la búsqueda llegó a la ficha de otra versión.
 - A Claude van las fotos y ese formulario: ni el cliente, ni el trabajo, ni el taller.

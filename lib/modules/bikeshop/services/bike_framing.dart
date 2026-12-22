@@ -8,7 +8,11 @@ import 'bike_wheels.dart';
 enum BikeShot {
   full('Bici completa', 'full'),
   drivetrain('Cambio trasero', 'drivetrain'),
-  cockpit('Manubrio', 'cockpit');
+
+  /// La manilla y el mando de ese lado, de cerca. El manubrio entero, que fue lo
+  /// primero, dejaba las letras en seis pixeles (el dueño, 2026-12-22: «¿de qué
+  /// sirve esa foto?»). El derecho lleva el mando del cambio trasero.
+  cockpit('Manilla derecha', 'cockpit');
 
   const BikeShot(this.label, this.file);
   final String label;
@@ -29,7 +33,10 @@ enum FramingHint {
   down('Baja el teléfono'),
   level('Endereza'),
   light('Más luz'),
-  still('Quieto');
+  still('Quieto'),
+
+  /// Sin respuesta de lo que hay en el cuadro: la foto se saca a mano.
+  tap('Toca el botón');
 
   const FramingHint(this.label);
   final String label;
@@ -49,27 +56,14 @@ class FramingState {
   bool get shoot => hold >= 1;
 }
 
-/// Mira los cuadros de la cámara y dice qué falta para una buena foto. No sabe
-/// de cámaras ni de pantallas: recibe grises y la hora de cada cuadro.
+/// Mira los cuadros de la cámara y dice qué falta para una buena foto de la bici
+/// entera. No sabe de cámaras ni de pantallas: recibe grises y la hora de cada
+/// cuadro. Los acercamientos los guía `CloseUpGuide`.
 class BikeFramer {
-  BikeFramer(this.shot, {this.previous});
-
-  final BikeShot shot;
-
-  /// El cuadro de la foto anterior: un acercamiento no parte hasta que la
-  /// persona se movió de donde estaba.
-  final LumaFrame? previous;
-
   /// Lo que se sostiene quieto antes de disparar.
-  static const _holdFull = Duration(milliseconds: 650);
-  static const _holdClose = Duration(milliseconds: 750);
-
-  /// Un acercamiento en que no se reconoce el piñón igual sale, un poco después:
-  /// un freno de tambor o un motor en la maza no tienen piñón a la vista.
-  static const _holdUnseen = Duration(milliseconds: 1700);
+  static const _hold = Duration(milliseconds: 650);
 
   WheelFinder? _finder;
-  LumaFrame? _last;
   WheelPair? _wheels;
   Duration? _started, _since, _hintSince;
   FramingHint _shown = FramingHint.aim, _wanted = FramingHint.aim;
@@ -79,28 +73,19 @@ class BikeFramer {
     _started ??= at;
     if (_finder?.width != frame.width || _finder?.height != frame.height) {
       _finder = WheelFinder(frame.width, frame.height);
-      _last = null;
       _wheels = null;
     }
-    final moved = _last == null ? 1.0 : change(_last!, frame);
-    final dark = _mean(frame) < 34;
-    _last = frame;
-    final (hint, hold) = switch (shot) {
-      BikeShot.full => _full(frame, dark),
-      BikeShot.drivetrain => _close(frame, moved, dark, seek: true),
-      BikeShot.cockpit => _close(frame, moved, dark, seek: false),
-    };
-    return _settle(hint, hold, at);
+    return _settle(_full(frame, isDark(frame)), at);
   }
 
-  /// La bici completa: qué falta, o nulo y cuánto sostenerla si calza.
-  (FramingHint?, Duration) _full(LumaFrame frame, bool dark) {
+  /// Qué le falta a la bici completa, o nulo si calza.
+  FramingHint? _full(LumaFrame frame, bool dark) {
     final seen = _finder!.find(frame);
     final before = _wheels;
     if (seen == null || !seen.sure) {
       // Un cuadro perdido no borra lo que se venía viendo.
       if (++_lost > 2) _wheels = null;
-      return (dark ? FramingHint.light : FramingHint.aim, _holdFull);
+      return dark ? FramingHint.light : FramingHint.aim;
     }
     _lost = 0;
     final drift = before == null
@@ -111,9 +96,9 @@ class BikeFramer {
     // Lo que ya calzaba no se suelta por un pelo: la mano siempre se mueve algo.
     final hint = fit(_wheels!, frame.height / frame.width,
         slack: _since == null ? 0 : .014);
-    if (hint != null) return (hint, _holdFull);
-    if (dark) return (FramingHint.light, _holdFull);
-    return (drift > .016 ? FramingHint.still : null, _holdFull);
+    if (hint != null) return hint;
+    if (dark) return FramingHint.light;
+    return drift > .016 ? FramingHint.still : null;
   }
 
   /// Qué le falta a la bici para quedar entera, grande y derecha en un cuadro de
@@ -141,30 +126,7 @@ class BikeFramer {
     return null;
   }
 
-  (FramingHint?, Duration) _close(LumaFrame frame, double moved, bool dark,
-      {required bool seek}) {
-    final from = previous;
-    if (from != null &&
-        from.width == frame.width &&
-        from.height == frame.height &&
-        alike(from, frame) > .74) {
-      return (FramingHint.closer, _holdClose);
-    }
-    if (dark) return (FramingHint.light, _holdClose);
-    var hold = seek ? _holdUnseen : _holdClose;
-    if (seek) {
-      final center = _finder!.findCenter(frame);
-      if (center != null && center.score >= centerEnough) {
-        if (center.at.r < .15) return (FramingHint.closer, _holdClose);
-        hold = _holdClose;
-      }
-    }
-    return (moved > .42 ? FramingHint.still : null, hold);
-  }
-
-  static const centerEnough = 1.4;
-
-  FramingState _settle(FramingHint? hint, Duration hold, Duration at) {
+  FramingState _settle(FramingHint? hint, Duration at) {
     if (hint == null) {
       // Lo que se mostraba no cuenta: a la foto le falta sólo que no se mueva.
       _shown = _wanted = FramingHint.still;
@@ -174,7 +136,7 @@ class BikeFramer {
       return FramingState(FramingHint.still,
           fits: true,
           hold: settled
-              ? (waited.inMicroseconds / hold.inMicroseconds).clamp(0.0, 1.0)
+              ? (waited.inMicroseconds / _hold.inMicroseconds).clamp(0.0, 1.0)
               : 0,
           wheels: _wheels);
     }
@@ -204,12 +166,13 @@ class BikeFramer {
         rim: b.rim);
   }
 
-  static double _mean(LumaFrame f) {
+  /// Muy oscuro para leer algo en la foto.
+  static bool isDark(LumaFrame f) {
     var sum = 0;
     for (var i = 0; i < f.luma.length; i += 7) {
       sum += f.luma[i];
     }
-    return sum / (f.luma.length / 7);
+    return sum / (f.luma.length / 7) < 34;
   }
 
   /// Cuánto cambió entre dos cuadros, medido contra el contraste de la escena:

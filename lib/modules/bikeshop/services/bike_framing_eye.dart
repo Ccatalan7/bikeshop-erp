@@ -13,9 +13,8 @@ abstract class FramingEye {
 
   void Function(FramingState state)? onState;
 
-  /// Pasa a otra foto. Un acercamiento recuerda la escena de la anterior, para
-  /// no partir antes de que la persona se mueva.
-  void aim(BikeShot shot);
+  /// Empieza de nuevo con la bici entera.
+  void restart();
 
   /// Un cuadro que llega mientras se mira otro se bota: importa el de ahora.
   void look(LumaFrame frame, Duration at);
@@ -26,17 +25,14 @@ abstract class FramingEye {
 class InlineFramingEye implements FramingEye {
   @override
   void Function(FramingState state)? onState;
-  BikeFramer _framer = BikeFramer(BikeShot.full);
-  LumaFrame? _scene;
+  BikeFramer _framer = BikeFramer();
 
   @override
-  void aim(BikeShot shot) => _framer = BikeFramer(shot, previous: _scene);
+  void restart() => _framer = BikeFramer();
 
   @override
-  void look(LumaFrame frame, Duration at) {
-    _scene = frame;
-    onState?.call(_framer.look(frame, at));
-  }
+  void look(LumaFrame frame, Duration at) =>
+      onState?.call(_framer.look(frame, at));
 
   @override
   void dispose() => onState = null;
@@ -52,10 +48,9 @@ class _IsolateEye implements FramingEye {
   final _inbox = ReceivePort();
   Isolate? _isolate;
   SendPort? _eye;
-  BikeShot? _waiting;
   bool _busy = false, _gone = false;
 
-  /// Un estado pedido antes de cambiar de foto habla de la anterior.
+  /// Un estado pedido antes de empezar de nuevo habla de lo anterior.
   int _turn = 0;
 
   Future<void> _start() async {
@@ -63,8 +58,7 @@ class _IsolateEye implements FramingEye {
       if (_gone) return;
       if (message is SendPort) {
         _eye = message;
-        final shot = _waiting;
-        if (shot != null) message.send((shot, _turn));
+        message.send(_turn);
       } else if (message is (FramingState, int)) {
         _busy = false;
         if (message.$2 == _turn) onState?.call(message.$1);
@@ -80,11 +74,7 @@ class _IsolateEye implements FramingEye {
   }
 
   @override
-  void aim(BikeShot shot) {
-    _turn++;
-    _waiting = shot;
-    _eye?.send((shot, _turn));
-  }
+  void restart() => _eye?.send(++_turn);
 
   @override
   void look(LumaFrame frame, Duration at) {
@@ -114,9 +104,9 @@ class _IsolateEye implements FramingEye {
     var turn = 0;
     inline.onState = (state) => out.send((state, turn));
     inbox.listen((message) {
-      if (message is (BikeShot, int)) {
-        turn = message.$2;
-        inline.aim(message.$1);
+      if (message is int) {
+        turn = message;
+        inline.restart();
       } else if (message is (TransferableTypedData, int, int, int)) {
         try {
           inline.look(

@@ -304,31 +304,6 @@ class WheelFinder {
     final a = rim(best.left), b = rim(best.right);
     return WheelPair(best.left, best.right, best.score, rim: math.min(a, b));
   }
-
-  /// Un solo juego de círculos con el mismo centro, cerca del medio: el piñón,
-  /// cuando la cámara se acerca al cambio.
-  ({Wheel at, double score})? findCenter(LumaFrame frame) {
-    _edges(frame.luma);
-    _vote();
-    ({Wheel at, double score})? best;
-    for (var outer = math.max(minRadius / .5, width * .13);
-        outer <= maxRadius;
-        outer *= 1.15) {
-      for (final p in _peaks(_scale(outer, .45), outer, 3)) {
-        final off = math.sqrt(math.pow(p.x / width - .5, 2) +
-            math.pow((p.y - height / 2) / width, 2));
-        if (off > .34) continue;
-        final score = p.score * (1 - off * .6);
-        if (best == null || score > best.score) {
-          best = (
-            at: (x: p.x / width, y: p.y / width, r: p.r / width),
-            score: score
-          );
-        }
-      }
-    }
-    return best;
-  }
 }
 
 class _Peak {

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'bike_close_up.dart';
 import 'bike_wheels.dart';
 
 /// De dónde salen los cuadros y la foto. La pantalla no sabe si es la cámara del
@@ -28,6 +29,10 @@ abstract class BikeCamera extends ChangeNotifier {
 
   /// Cada cuadro, en grises, derecho y chico.
   void Function(LumaFrame frame, Duration at)? onFrame;
+
+  /// Lo que se ve ahora, con más detalle, para que lo mire el servidor. Nulo si
+  /// todavía no hay cuadro.
+  Future<Uint8List?> glimpse();
 
   Widget preview();
   Future<void> open();
@@ -61,6 +66,7 @@ class DeviceBikeCamera extends BikeCamera with WidgetsBindingObserver {
   String? _problem;
   bool _torch = false, _closed = false, _opening = false;
   final _clock = Stopwatch()..start();
+  _SensorFrame? _seen;
 
   /// Unos diez cuadros por segundo: más no guía mejor y calienta el teléfono.
   static const _pace = Duration(milliseconds: 95);
@@ -139,10 +145,20 @@ class DeviceBikeCamera extends BikeCamera with WidgetsBindingObserver {
     final controller = _controller;
     if (controller == null) return;
     final plane = image.planes.first;
-    listener(
-        uprightLuma(plane.bytes, image.width, image.height, plane.bytesPerRow,
-            _turns(controller)),
-        at);
+    final seen = _seen = (
+      plane.bytes,
+      image.width,
+      image.height,
+      plane.bytesPerRow,
+      _turns(controller)
+    );
+    listener(uprightLuma(seen.$1, seen.$2, seen.$3, seen.$4, seen.$5), at);
+  }
+
+  @override
+  Future<Uint8List?> glimpse() async {
+    final seen = _seen;
+    return seen == null ? null : compute(_glimpseOf, seen);
   }
 
   /// Cuartos de vuelta a la derecha que hay que darle al sensor para que la
@@ -210,6 +226,13 @@ class DeviceBikeCamera extends BikeCamera with WidgetsBindingObserver {
     await _release();
   }
 }
+
+/// El plano de grises tal como lo entrega el sensor: bytes, ancho, alto, largo de
+/// cada línea y cuartos de vuelta.
+typedef _SensorFrame = (Uint8List, int, int, int, int);
+
+Uint8List _glimpseOf(_SensorFrame seen) => glimpseJpeg(
+    uprightLuma(seen.$1, seen.$2, seen.$3, seen.$4, seen.$5, short: 480));
 
 /// El plano de grises del sensor, girado y achicado a [short] por el lado corto.
 /// Cada pixel es el promedio de cuatro muestras: el grano no parece un borde.

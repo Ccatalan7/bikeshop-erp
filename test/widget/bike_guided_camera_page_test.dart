@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/bike_guided_camera_page.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_close_up.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_framing.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_framing_eye.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
@@ -25,6 +26,10 @@ class _Bench {
   Duration _now = Duration.zero;
   BikeCapture? answer;
   bool closed = false;
+
+  /// Lo que contesta el servidor sobre el cuadro.
+  PartView? sees = PartView.other;
+  final asked = <BikeShot>[];
 
   static Future<_Bench> open(
     WidgetTester tester, {
@@ -59,6 +64,11 @@ class _Bench {
                     builder: (_) => BikeGuidedCameraPage(
                         camera: camera,
                         eye: bench.eye,
+                        look: (shot, jpeg) async {
+                          if (jpeg == null) return null;
+                          bench.asked.add(shot);
+                          return bench.sees;
+                        },
                         wheelsIn: (Uint8List _) async =>
                             wheels[asked++ % wheels.length])));
             bench.closed = true;
@@ -85,7 +95,7 @@ class _Bench {
     final frame = (await tester.runAsync(camera.luma))!;
     for (var i = 0; i < frames; i++) {
       _now += const Duration(milliseconds: 100);
-      eye.look(frame, _now);
+      camera.onFrame?.call(frame, _now);
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
@@ -110,11 +120,15 @@ void main() {
     await captureFrame('camara-calza');
     await bench.whole(8);
     expect(bench.camera.shots, 1);
-    // Pasa al acercamiento y espera a que la persona se mueva.
-    expect(find.text('Acércate'), findsOneWidget);
+    // Pasa al acercamiento: quedarse quieto frente a otra cosa no lo dispara.
     await bench.whole(25);
     expect(bench.camera.shots, 1);
+    expect(find.text('Apunta al cambio trasero'), findsOneWidget);
     await captureFrame('camara-sigue');
+    bench.sees = PartView.far;
+    await bench.whole(25);
+    expect(bench.camera.shots, 1);
+    expect(find.text('Acércate'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('bike-camera-done')));
     await tester.pumpAndSettle();
@@ -125,12 +139,35 @@ void main() {
   testWidgets('con las tres fotos termina sola', (tester) async {
     final bench = await _Bench.open(tester);
     await bench.whole(12);
-    await bench.aim(.22, .66, .32, 25);
+    bench.sees = PartView.part;
+    await bench.aim(.22, .66, .32, 6);
     expect(bench.camera.shots, 2);
-    await bench.aim(.8, .52, .3, 16);
+    expect(find.text('Apunta a la manilla derecha'), findsOneWidget);
+    await captureFrame('camara-manilla');
+    bench.sees = PartView.other;
+    await bench.aim(.22, .66, .32, 30);
+    expect(bench.camera.shots, 2, reason: 'sigue apuntando al cambio');
+    bench.sees = PartView.part;
+    await bench.aim(.8, .52, .3, 6);
     await tester.pumpAndSettle();
     expect(bench.camera.shots, 3);
+    expect(bench.asked.first, BikeShot.drivetrain);
+    expect(bench.asked.last, BikeShot.cockpit);
     expect(bench.answer!.photos.keys, BikeShot.values);
+  });
+
+  testWidgets('sin internet queda el botón, y no dispara sola', (tester) async {
+    final bench = await _Bench.open(tester);
+    await bench.whole(12);
+    bench.sees = null;
+    await bench.aim(.22, .66, .32, 30);
+    expect(bench.camera.shots, 1);
+    expect(find.text('Toca el botón'), findsOneWidget);
+    await captureFrame('camara-sin-respuesta');
+    await tester.tap(find.byKey(const ValueKey('bike-camera-shutter')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(bench.camera.shots, 2);
+    expect(find.text('Apunta a la manilla derecha'), findsOneWidget);
   });
 
   testWidgets('el botón saca la foto aunque la guía no reconozca nada',

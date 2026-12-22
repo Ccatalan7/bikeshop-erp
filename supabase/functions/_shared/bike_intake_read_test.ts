@@ -279,6 +279,6 @@ Deno.test("lo guardado se vuelve a leer, y buscar de nuevo parte de lo visto", (
 });
 
 Deno.test("los campos son los del contrato con la app", () => {
-  assertEquals(bikePhotoFields.length, 19);
-  assertEquals(new Set(bikePhotoFields).size, 19);
+  assertEquals(bikePhotoFields.length, 21);
+  assertEquals(new Set(bikePhotoFields).size, 21);
 });

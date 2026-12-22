@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../services/bike_camera.dart';
+import '../services/bike_close_up.dart';
 import '../services/bike_framing.dart';
 import '../services/bike_framing_eye.dart';
 import '../services/bike_intake_photos.dart';
@@ -22,6 +23,7 @@ class BikeGuidedCameraPage extends StatefulWidget {
     this.camera,
     this.eye,
     this.wheelsIn = wheelsInPhoto,
+    this.look = askPartLook,
   });
 
   final BikeCamera? camera;
@@ -29,6 +31,9 @@ class BikeGuidedCameraPage extends StatefulWidget {
 
   /// Busca las ruedas en la foto ya tomada.
   final Future<WheelPair?> Function(Uint8List photo) wheelsIn;
+
+  /// Pregunta si en un acercamiento está la pieza.
+  final PartLook look;
 
   /// Si este equipo puede guiar. En el computador se elige un archivo.
   static bool get supported => DeviceBikeCamera.supported;
@@ -51,6 +56,9 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
   late final FramingEye _eye = widget.eye ?? FramingEye();
   final _photos = <BikeShot, Uint8List>{};
   BikeShot _shot = BikeShot.full;
+
+  /// Quien guía el cambio y la manilla. Nulo con la bici entera.
+  CloseUpGuide? _closeUp;
   FramingState _framing = const FramingState(FramingHint.aim);
   bool _shooting = false, _flash = false, _leaving = false;
 
@@ -63,11 +71,16 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
     super.initState();
     _camera
       ..addListener(_refresh)
-      ..onFrame = _eye.look;
-    _eye
-      ..onState = _onFraming
-      ..aim(_shot);
+      ..onFrame = _onFrame;
+    _eye.onState = _onFraming;
     unawaited(_camera.open());
+    // Que la función ya esté despierta cuando llegue el primer acercamiento.
+    unawaited(widget.look(BikeShot.drivetrain, null));
+  }
+
+  void _onFrame(LumaFrame frame, Duration at) {
+    final closeUp = _closeUp;
+    closeUp == null ? _eye.look(frame, at) : _onFraming(closeUp.see(frame, at));
   }
 
   @override
@@ -134,8 +147,11 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
     setState(() {
       _shot = shot;
       _framing = const FramingState(FramingHint.aim);
+      _closeUp = shot == BikeShot.full
+          ? null
+          : CloseUpGuide(shot, glimpse: _camera.glimpse, look: widget.look);
     });
-    _eye.aim(shot);
+    if (shot == BikeShot.full) _eye.restart();
   }
 
   void _next() {
@@ -153,7 +169,7 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
     final part = switch (shot) {
       BikeShot.full => 'bici',
       BikeShot.drivetrain => 'cambio',
-      BikeShot.cockpit => 'manubrio',
+      BikeShot.cockpit => 'mando',
     };
     return 'assets/images/bike_camera/guia-$part-${fits ? 'calza' : 'buscando'}.webp';
   }
@@ -311,13 +327,16 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
   }
 
   Widget _hint(_Look look) {
-    final close = _shot != BikeShot.full;
     final hint = _framing.hint;
     final text = _shooting
         ? 'Quieto'
-        : hint == FramingHint.aim && close
-            ? 'Acércate'
-            : hint.label;
+        : hint != FramingHint.aim
+            ? hint.label
+            : switch (_shot) {
+                BikeShot.full => hint.label,
+                BikeShot.drivetrain => 'Apunta al cambio trasero',
+                BikeShot.cockpit => 'Apunta a la manilla derecha',
+              };
     final fits = _framing.fits || _shooting;
     return Semantics(
       liveRegion: true,
@@ -335,7 +354,6 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
                 fits
                     ? Icons.check_rounded
                     : switch (hint) {
-                        FramingHint.aim when close => Icons.zoom_in_map_rounded,
                         FramingHint.aim => Icons.center_focus_strong_rounded,
                         FramingHint.closer => Icons.zoom_in_map_rounded,
                         FramingHint.back => Icons.zoom_out_map_rounded,
@@ -346,6 +364,7 @@ class _BikeGuidedCameraPageState extends State<BikeGuidedCameraPage> {
                         FramingHint.level => Icons.screen_rotation_alt_rounded,
                         FramingHint.light => Icons.wb_sunny_outlined,
                         FramingHint.still => Icons.back_hand_outlined,
+                        FramingHint.tap => Icons.touch_app_outlined,
                       },
                 size: 24,
                 color: fits ? look.green : look.ink,
@@ -497,7 +516,7 @@ class _StepButton extends StatelessWidget {
     final icon = switch (shot) {
       BikeShot.full => 'bici',
       BikeShot.drivetrain => 'cambio',
-      BikeShot.cockpit => 'manubrio',
+      BikeShot.cockpit => 'mando',
     };
     return Semantics(
       button: true,

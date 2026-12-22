@@ -611,6 +611,11 @@ verify_jwt = false
 # (bike_photo_set_v1); the private photos are read here, never sent by the app.
 verify_jwt = true
 
+[functions.bike-camera-look]
+# Staff JWT required. The person's own session decides their shop and whether its
+# camera is on (bike_camera_shop_v1). The frame is looked at and never stored.
+verify_jwt = true
+
 [functions.bike-portrait]
 # The database asks for each picture with a one-time ticket (dispatch_bike_portraits);
 # the function redeems it before it spends anything.

@@ -81,6 +81,9 @@ class StillBikeCamera extends BikeCamera {
   }
 
   @override
+  Future<Uint8List?> glimpse() async => still;
+
+  @override
   Widget preview() => CustomPaint(painter: _View(photo, view));
 
   @override

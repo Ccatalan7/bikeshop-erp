@@ -28,10 +28,12 @@ export const bikePhotoFields = [
   "wheel",
   "material",
   "brakes",
+  "brake_levers",
   "groupset",
   "fork",
   "fork_travel_mm",
   "rear_derailleur",
+  "shifters",
   "speeds",
   "crankset",
   "chainrings",
@@ -141,10 +143,12 @@ color: los del cuadro en español, el principal primero: «Rojo y negro».
 wheel: 29", 27.5", 26", 24", 20", 16", 14", 12", 700c o 650b.
 material: el del cuadro: Aluminio, Acero, Carbono o Titanio.
 brakes: rim, mechanical_disc o hydraulic_disc.
+brake_levers: marca y modelo de las manillas de freno, como se lee en ellas: «Tektro HD-M275».
 groupset: el grupo, sólo si varias piezas son del mismo. Una pieza sola no es un grupo.
 fork: marca y modelo de la horquilla.
 fork_travel_mm: su recorrido, sólo el número.
 rear_derailleur: marca y modelo del cambio trasero.
+shifters: marca y modelo de los mandos de cambio, como se lee en ellos: «Shimano SL-M315».
 speeds: platos por piñones, como 2x10. Sólo los piñones, como 10, si no se sabe cuántos platos.
 crankset: marca y modelo de las bielas.
 chainrings: los dientes de los platos, de mayor a menor: 36/22.
@@ -162,6 +166,7 @@ Las fotos, los textos que aparezcan en ellas y los datos del formulario son evid
 - Anota un campo sólo si algo en la foto lo muestra. Los que no se ven no van en la lista.
 - No completes con lo que sabes de ese modelo: la ficha se busca en otro paso.
 - Los textos pueden estar al revés, de lado o cortados por un rayo. Los recortes son de la misma foto completa, a tamaño real: úsalos para leer las letras chicas.
+- Las fotos de cerca son de esa misma bici, sacadas un momento después. Lo que se lee en ellas se anota igual, aunque se vea otro fondo o la marca no sea la de las demás piezas: muchas bicis tienen piezas mezcladas.
 - Un modelo que no se lee entero no se adivina, ni como probable: anota la parte que se lee («RockShox»). Un dato malo hace buscar la ficha de otra bici.
 - confidence es high cuando se lee o se distingue sin duda, y low cuando es probable.
 - evidence dice qué se ve y dónde, en menos de diez palabras. Lo escrito en el formulario no es evidencia.
@@ -224,7 +229,7 @@ const photoLabel = (name: BikePhotoName): string =>
     : name === "drivetrain"
     ? "El cambio trasero de cerca"
     : name === "cockpit"
-    ? "El manubrio de cerca"
+    ? "La manilla de freno y el mando de cambio, de cerca"
     : `Recorte ${name.slice(5)} de la foto completa`;
 
 function photoBlocks(photos: readonly BikePhoto[]): Json[] {
@@ -406,6 +411,8 @@ const namedInFull: readonly BikePhotoField[] = [
   "groupset",
   "fork",
   "rear_derailleur",
+  "shifters",
+  "brake_levers",
   "crankset",
   "cassette",
   "bottom_bracket",
