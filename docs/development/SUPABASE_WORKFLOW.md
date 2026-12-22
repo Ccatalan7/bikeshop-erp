@@ -847,6 +847,12 @@ the cache. If the next deploy fails on this line again, check which of the
 two is being served before changing it; a third hash is a different file and
 needs reading.
 
+**`ENAMETOOLONG: name too long, open` while bundling (2026-12-22).** The CLI finds
+imports with a pattern that takes the first string after an `export const … =` for
+a path. A string longer than 255 characters there stops the deploy, although
+`deno check` and the tests pass. Split it into short pieces joined with `+`, as
+`cited_records.ts` does, or do not export it.
+
 **It flipped again on 2026-11-26.** `functions deploy meta-send` failed with
 «Expected: c38da5… Actual: ebce3c…»; Seattle served `ebce3c…` three times out
 of three, and the diff against the cached copy was again the six parentheses
