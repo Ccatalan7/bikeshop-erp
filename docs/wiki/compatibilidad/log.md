@@ -3,6 +3,9 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-22 — corrección — [modelo de Vinabike](paginas/modelo-vinabike.md): la memoria de la bici
+  se calcula al leer, con la familia técnica de cada repuesto; lo que leyó la foto se confirma o se
+  cambia a mano; y el motor nuevo parte por cámaras, con diez casos en el Master Schema §6.7.
 - 2026-12-20 — ingesta — [modelo de Vinabike](paginas/modelo-vinabike.md) distingue las citas de la variante, la marca y el calce con lo que se repone.
 - 2026-12-20 — ingesta — [modelo de Vinabike](paginas/modelo-vinabike.md) explica cómo Compras resume medidas compartidas y datos sin confirmar.
 - 2026-12-15 — ingesta — [modelo de Vinabike](paginas/modelo-vinabike.md): la estatura

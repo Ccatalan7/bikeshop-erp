@@ -1,0 +1,901 @@
+# Hoy, stock y precios
+
+La lista del día, el cierre, lo que no puede faltar, la bodega, la caja que llega y los precios de los servicios.
+
+Salió del Master Schema el 2026-12-22, con su texto completo. La arquitectura de la bici
+(capas, datos, compatibilidad, memoria) está en
+[`BIKE_WORKSHOP_MASTER_SCHEMA.md`](../../BIKE_WORKSHOP_MASTER_SCHEMA.md) y manda sobre esto.
+
+Un «en sombra», «apagado» o «en el espejo» del texto es de la fecha de esa sección. Lo que
+está encendido hoy se lee en la base (`app.*`, ajustes del taller), no aquí.
+
+## «Hoy»: lo que toca hacer, en orden y con su botón (2026-12-16)
+
+El dueño: «una sección activa, que no que se le tenga que estar preguntando…
+que pueda ir al ritmo diario del día a día con lo que hay que hacer… con las
+acciones listas para simplemente aprobarlas… gastando la menor cantidad de
+tokens posible». Migración `20261216150000`; pgTAP
+`supabase/tests/agent_today.sql`.
+
+**La lista se calcula al leerla, con reglas.** `agent_today_v1()` no llama a
+ningún modelo. Lo que aporta Claude es lo que ya leyó en los chats.
+
+**Cuándo se lee (R-152, 2026-12-20).** El número y la lista comparten
+`AgentTodayController`. Las acciones locales de taller, caja, bodega,
+manual y banco se agrupan durante 900 ms. El primer aviso remoto fija un
+desfase de 0 a 10 s. Los siguientes no mueven el plazo. Dos lecturas por
+aviso remoto se separan al menos un minuto con lista o cinco con sólo el
+número. Cualquier lectura absorbe los avisos que ya llegaron. `nextAgentTodayRead` calcula el
+próximo cambio conocido, incluida la medianoche de Chile. Los minutos en
+pantalla se actualizan localmente. Para cambios sin aviso ni fecha visible
+queda una lectura de respaldo cada 15 minutos de uso. Tras cinco minutos sin
+actividad o en segundo plano se guarda el aviso para la vuelta.
+
+- **Las fuentes van separadas** en `agent_today_list_internal`, entre ellas
+  trabajos, bicicletas, pedidos, tareas, existencias y banco.
+  Si una falla, las demás salen y la lista trae
+  una fila `source_down` que la nombra; ese día nada suyo se da por hecho.
+- **Un trabajo sale una sola vez**, con lo que le toca ahora. Su paso es el de
+  `mechanic_job_next_steps_v1`: la misma regla de la tabla y del formulario. Si
+  el chat va más adelante, la fila trae `said` (qué paso, quién lo dijo, cuándo y
+  con qué palabras) y manda ese paso (`20261217040000`).
+- **Ningún trabajo con alguien que viene hoy queda afuera**, esté en la etapa que
+  esté, y lo que Claude leyó aparte de su trabajo va en su propia fila. Hasta el
+  2026-12-16 quien avisaba que no seguía y pasaba ese día no salía en ninguna
+  parte.
+- **Una visita que ya pasó deja de mandar** (`20261217080000`): una hora después de
+  la que dijo, el trabajo vuelve a su lugar y la fila dice «quedó de venir». Si su
+  trabajo se cerró después de que lo dijo, se da por cumplida, también cuando se
+  llevó la bici sin arreglar. «Voy en camino» se lee «antes de las 19:00»: la hora
+  en que lo escribió no la dijo la persona.
+- **Una tarea de un trabajo va justo antes que él**, y la fila del trabajo la trae
+  en `tasks`: son pasos de lo mismo. Nunca baja una que apura más: en su grupo, el
+  que sube es el trabajo (`20261217170000`). Lo demás que Claude leyó de ese trabajo
+  va igual, en `asks`; un reclamo no se esconde dentro de una fila de más abajo
+  (`20261217060000`).
+- **Un presupuesto que salió sin algo que pide el diagnóstico vuelve a la lista**
+  (`job_quote` con `data.missing.sent`) por cuatro días, para completarlo. Un
+  trabajo en curso o por enviar lo dice en su misma fila.
+- **El presupuesto que le pareció caro a su dueño va con lo urgente**, antes que
+  «Responder»: ajustarlo es contestarle. `ask.leaves` y `ask.total_after` dicen qué
+  quedaría para después y en cuánto, y a esa fila no se le suma lo que pide el
+  diagnóstico (`20261217200000`).
+- **Cada lectura trae los mensajes que la sostienen** (`chat_review_evidence_internal`):
+  el citado y los últimos, hasta tres, en orden, con quién los escribió y cuándo.
+  La cita sola la escribe un modelo, y ese día otra herramienta le había puesto
+  a un cliente palabras que no dijo.
+- **En cuánto queda un trabajo** (`total_after`) sale sólo si su total es la suma
+  de sus líneas; con un descuento o un precio a mano no se dice una cifra que
+  después no calza.
+- **«No corresponde» sobre algo leído en un chat** lo descarta también en «Claude
+  en los chats»; «Deshacer» lo devuelve en las dos.
+- **El orden** es por partes del día: `first` (no espera), `pickup` (retiros,
+  por la hora en que dijeron que vienen), `workshop`, `calm` y `coming`.
+  `agent_today_rhythm_internal` mide en 120 días hasta qué hora casi no llega
+  nadie y a qué hora se retira más, separando el sábado.
+- **Una pregunta sin respuesta** (`agent_today_chats_internal`) se mira en
+  todos los canales. Un aviso automático no contesta; un «gracias» no es
+  pregunta; lo que Claude contestó fuera de horario sí cuenta, salvo que haya
+  prometido que el equipo respondería.
+- **«Transferir» exige prueba en el chat:** el proveedor pidió ese total exacto
+  y después no salió ningún comprobante. La primera versión, que sólo miraba si
+  el pedido figuraba sin pagar, habría pedido transferir uno ya pagado. Lo ve
+  quien dice `company_settings.agent_today_owner`; sin elegir, todo el equipo.
+- **Los pagos** (`agent_today_bills_internal`, `20261218010000`) son para quien
+  manda: lo que vence en cinco días y lo que venció sin que aparezca pagado. Una
+  fila abierta no se da por hecha: sale cuando el pago aparece en el libro o
+  alguien dice de dónde salió (`docs/architecture/cash-ahead-contract.md`).
+- **El mes que cerró** (`agent_today_month_internal`, `20261218013000`) también es
+  para quien manda: cuánto quedó y cuánto el anterior, hasta veinte días. Abrirlo lo
+  saca de la lista (`docs/architecture/month-review-contract.md`).
+
+**Tres tablas**, sin acceso directo desde la app y fuera del respaldo:
+
+| Tabla | Guarda |
+|---|---|
+| `customer_visits` | Cuándo dijo un cliente que viene, a qué (`pickup`, `dropoff`, `other`) y con qué palabras. Lo anota Claude en la misma lectura del chat (`visitas` en `_shared/chat_review.ts`, `save_chat_review_visits`); la lectura más nueva reemplaza a la anterior |
+| `agent_today_items` | Lo que se mostró cada día y en qué terminó: `done`, `moved` (dejó de tocar sin que se hiciera) o `dismissed` |
+| `agent_today_marks` | Lo que una persona hizo con cada cosa (`agent_today_mark_v1`): la tomó, la dejó para después, dijo que no corresponde o se arrepintió |
+
+Nada de esto cambia un trabajo, una factura ni el stock: cada botón corre el
+comando de siempre. Con las dos últimas se mide si la lista sirve: cuántas
+propuestas se aceptan sin cambios, cuánto se demora cada cosa y cuánto cuesta.
+
+**El asistente lee la misma lista** (`assistant_list_today_v2` conserva la agenda de v1,
+`20261216220000`): `agent_today_rows_internal` es la lectura común y
+`agent_today_line_internal` la escribe en renglones cortos —qué hacer, con quién
+y lo que apura—, unas veinte líneas en vez de toda la pantalla. Cuándo viene un
+cliente sale de la ventana que anotó la lectura del chat, no de sus palabras: un
+«mañana» dicho ayer ya es hoy (`20261216230000`). Con lo mismo se contestan lo
+que falta pedir (`assistant_list_stock_needs_v1`) y las ventas con sus puntos
+para el gráfico (`assistant_analyze_sales_period_v3`). Reemplazaron a
+`list_attention_items` y `find_inventory_risks`, que tenían regla propia.
+
+**Pendientes del taller** (`20261219064000`). El resumen, los libros, «Hoy», la
+búsqueda y el detalle de trabajos llevan aparte `workshopBoard`. Una lectura de
+`workshop_board_v1()` por consulta agrupa los activos por primer paso y por cada
+condición pendiente, con recuentos completos y folios acotados. Un mismo folio
+puede necesitar diagnóstico y presupuesto. Se distinguen los presupuestos que
+faltan por armar, enviar o reenviar de aquellos que esperan al cliente. Los filtros
+de la página, el mes y la postergación de la agenda se aplican sólo a sus filas.
+
+**Recepción en «Hoy»** (`20261219057000`). La tabla `workshop_board_v1()` y
+`agent_today_work_internal` leen el primer paso de `mechanic_job_step_plans_internal`.
+`workshop_step_label_internal` comparte el nombre del paso con la frase que
+recibe el asistente. La tarjeta se elige por el paso, respetando las prioridades
+del chat y las visitas. La llave de la fila se conserva para que siga vigente
+una postergación. Un envío antiguo sólo indica falta de respuesta en recepción
+si todavía se espera la aprobación. El recuento por condición se hace sobre la
+tabla completa, incluidas las prioridades postergadas. Se prueba en
+`supabase/tests/today_follows_the_workshop_board.sql`. En la app, `agentTodayLine` lee
+`job.step` para la tarjeta y la fila. El primer paso prevalece sobre el estado.
+La antigüedad de la recepción se muestra como llegada. Registrar una aprobación
+vuelve a consultar el plan con `runJobStepByCode` y requiere elegir el canal.
+
+**Alcance de los saldos de venta** (2026-12-19). La vista sin filtros de Facturas
+suma los saldos guardados positivos de ventas y enviadas sin confirmar. El asistente
+lee ese total en `invoiceListBalance` y su parte enviada en `sentBalance` (058000).
+`receivablesTotal` reconstruye el saldo de ventas asentadas con pagos, notas de
+crédito y devoluciones. El resumen, gráfico y comparación de ventas del período
+usan `sales_invoice_state_internal` (059000). Una enviada aún no es una venta.
+
+`assistant_shop_clock_v1` le dice además qué día y hora es en el taller y cuándo
+abre, con su calendario (`workshop_open_periods_internal`).
+
+**La semana que terminó** (`20261217010000`, pgTAP
+`supabase/tests/week_review.sql`): una fila por semana en `week_reviews` —lo
+cobrado, los trabajos que entraron y se entregaron, la web y el Instagram— y,
+desde cada lunes, una en «Hoy» para quien manda.
+
+- **Lo normal** es la semana del medio de las ocho anteriores, con cuatro como
+  mínimo. Lo que depende de tener abierto se compara por hora abierta
+  (`workshop_open_hours_internal`): si no, una semana con feriado parece peor
+  de lo que fue.
+- **Lo que no se medía va nulo, no cero.** La web cuenta desde que Analytics
+  tiene datos, y Instagram desde la primera historia que anotó el barrido.
+- Se recalculan diez semanas cada mañana (`vinabike_week_review`, 10:03 UTC,
+  después de las cifras de Google): un pago anulado después cambia la suya. Los
+  trabajos salen de `mechanic_job_milestones_internal_v1`, sin los de prueba.
+- `week_reviews` trae plata: nadie la lee directo.
+
+**Un equipo que se quedó atrás** (`20261217013000`, pgTAP
+`supabase/tests/app_installations.sql`): cada Mac dice qué versión corre, cuál
+tiene bajada y qué la detiene (`app_installation_checkin_v1` →
+`app_installations`), y `app_versions_seen` guarda cuándo se vio cada una por
+primera vez. Con cinco versiones en un día la última siempre es de hace un rato,
+así que el atraso se cuenta desde la primera que no instaló. A quien manda le
+aparece si esa persona la siguió usando un día entero después; un equipo apagado
+no está atrasado. Los anteriores a la 1.0.120 no se anotan: su versión sale de
+`workshop_command_attempts`.
+
+**La caja y los fletes** (`20261218008000`, pgTAP
+`supabase/tests/the_cash_is_counted.sql`): `agent_today_cash_internal` trae una
+fila por día para contar la caja —con calma si el último cierre quedó sin contar,
+primero desde 45 minutos antes de cerrar— y una por cada flete que el taller pagó
+al recibir y nadie anotó. Las reglas están en
+`docs/architecture/cash-count-contract.md`.
+
+Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Hoy»).
+
+## El cierre del día (2026-12-19)
+
+`20261220020000_day_close.sql` suma `day_close` al reloj de `run_due_work_v1`.
+`company_settings.day_close_mode` vale `off` por omisión. `shadow` registra
+en silencio. `on` habilita la franja de «Hoy» y el aviso al responsable de
+`agent_today_owner_internal`. El rechazo de una respuesta importa en «Hoy»
+también con el cierre apagado.
+
+- Se usa el último turno del día local. Tras su fin se espera la última salida
+  válida, como máximo una hora. Sin marcas se requiere un pago o una entrega.
+  Una jornada cerrada por calendario queda fuera. Horario, calendario, marcas,
+  ajustes, pagos y entregas despiertan el mismo reloj.
+- Sólo quien inserta la fila única de `day_closes` por taller y fecha puede
+  generar `day_closed`. El aviso conserva las cifras originales. El ajuste de una
+  marca no lo repite. La vuelta atrás conserva el historial privado si lo hay.
+- `day_close_v1(date)` usa la autorización de Caja y el taller de la sesión.
+  Con fecha nula abre el último cierre. La página y el asistente vuelven a leer
+  `sales_payments.date` y los hitos de la semana para incluir anotaciones
+  tardías. Lo habitual es la mediana de las ocho jornadas abiertas anteriores
+  del mismo día semanal, incluidos los días sin cobros.
+- La foto conserva caja, respuestas pendientes o aplazadas y compromisos de
+  la próxima apertura. Una pregunta corresponde a una conversación aunque
+  incluya varias bicis. Se excluyen tareas privadas, cuerpos de mensajes y
+  teléfonos. `closing` ordena las claves de «Hoy» en la última media hora y
+  hasta el cierre. Las citas que salieron de la agenda y los plazos sin tarjeta
+  se agregan sólo en ese bloque. Un mensaje nuevo deja sin efecto «Después».
+
+## El manual del taller (2026-12-16, contestado con los registros el 2026-12-17)
+
+Cómo se hace cada cosa aquí, con su porqué, de dónde salió y cuándo, para quien
+atiende, para el Asistente IA y para quien recién llega. Migraciones
+`20261216130000`, `20261217233000`, `20261217234000` y `20261217235000`; pgTAP
+`supabase/tests/shop_manual.sql` y
+`supabase/tests/the_manual_answers_from_the_records.sql`. Ninguna regla va en
+este repositorio, que es público: viven en la base.
+
+| Tabla | Guarda |
+|---|---|
+| `shop_manual_entries` | Una regla: tema, título, texto, porqué, palabras con que se pregunta y quién la dijo (`owner`, `team`, `records`, `research`). Corregir crea otra y retira la anterior (`supersedes`); nada se borra |
+| `shop_manual_questions` | Lo que los registros no contestan. Con `title`, la respuesta entra al manual como se dijo |
+
+Hay tres clases de regla, y cada una se mantiene distinto:
+
+- **Una cifra** (`fact_key`): cuánto demora un trabajo según su tamaño, qué sale
+  en el día, en cuánto terminan, cuántas bicis hay a la vez, qué queda fuera
+  cuando parece caro, qué se usa al mes, qué lleva un año parado, cuánto demora
+  cada pedido. `shop_manual_facts_internal` la calcula y
+  `refresh_shop_manual_facts_internal` la reemplaza cada lunes
+  (`vinabike_shop_manual_facts`, 09:40 UTC). Los plazos cuentan **días con el
+  taller abierto**, sin trabajos de prueba, y sólo se dice lo que tiene historia
+  suficiente. No espera confirmación. Corregirla a mano la deja fija: lo que dijo
+  una persona manda.
+- **Lo que los registros sugieren** (`records`, `research`): llega escrita con su
+  evidencia en `source_note` y espera un «Así es»
+  (`review_shop_manual_entry_v1`) o una corrección
+  (`save_shop_manual_entry_v1`, con su `p_operation_key`).
+- **Lo que dijo alguien** (`owner`, `team`): ya vale.
+
+**Una a la vez** (`shop_manual_next_internal`): «Hoy» pone delante la que más
+importa (`priority`), entera. Son tres decisiones por día **de cada persona**; lo
+que cierran los registros o decide otra no gasta las suyas. «Otra»
+(`skip_shop_manual_v1`) la deja detrás de las demás por una semana. Se ofrece
+cuando marcó la entrada quien más sabe (`company_settings.shop_manual_teacher`,
+el id de su ficha de empleado; vacío, a cualquiera) y siempre a quien manda: la
+sesión del equipo del mesón la usan todos, así que no dice quién está. Por lo
+mismo no se sigue en `agent_today_items`: que esa persona salga no es que
+alguien lo hizo.
+
+`shop_manual_search_internal` busca por palabras sueltas, cada una según lo rara
+que es en el manual. El Asistente lo lee con `assistant_search_shop_manual_v1`,
+que dice quién lo dijo y si está confirmado.
+
+## Lo que no puede faltar: stock por necesidad (2026-12-16)
+
+El concepto es del dueño: «el concepto detrás es si tenemos ejes traseros o
+delanteros perforados QR… más allá de la marca, más allá de qué proveedor se
+compra»; «hay productos que simplemente se compran para clientes en un momento
+dado… pero hay cosas que sí o sí no pueden faltar». Migraciones
+`20261216190000`, `20261216193000` y `20261216201500`; pgTAP
+`supabase/tests/stock_needs.sql`. Nada de esto llama a un modelo.
+
+- **Qué sirve para lo mismo** lo decide `stock_need_internal(familia, nombre,
+  ficha)`: la familia y las medidas de `spec_facts` que hacen que calce; el
+  nombre sólo si la ficha no lo dice. Sin necesidad clara, el producto no entra.
+  Una pastilla de disco se agrupa por su forma (`pad_shape_code`, K25), nunca por
+  la marca del freno: «Avid y SRAM» juntaba tres formas que no se intercambian
+  (`20261220090000`). Lo que va entre paréntesis en ese dato es explicación. Esa
+  forma manda sobre el código del nombre: DUST y ZTTO numeran distinto y el «11» de
+  una no es el de la otra (`20261220095000`). Sin ficha, el código vale sólo dentro
+  de su marca.
+  El neumático 26 de cerro va en dos gamas, por precio (decisión del dueño).
+- **Desde 2026-12-20** · `20261220120000`. El recálculo de cada taller
+  guarda 56 semanas móviles de siete días hasta hoy, en su huso. Para el
+  pronóstico cuentan las últimas 52, desde la primera venta del ERP y la
+  primera ficha vigente de la necesidad. Las fichas unidas aportan sus ventas
+  a la que quedó. Se conservan los ceros y un piso de ocho semanas en el divisor.
+  Se excluyen las semanas tocadas por eventos y hasta la mitad de las demás por
+  agotamiento. Esto último exige siete días sin venta y saldos de movimientos
+  que acrediten que no quedaba ninguna alternativa. Antes del primer saldo se
+  conserva la semana. La tasa mensual es la media semanal por 4,345.
+- **Ritmo** · `always` si se usó en seis meses distintos o doce unidades en el
+  año, `sometimes` si en tres meses. El resto es `order`. Lo que eligió una
+  persona manda. A pedido no se propone, salvo para completar el mínimo que puso
+  una persona.
+- **Cuánto pedir** · `stock_needs_now_internal` vuelve a descontar las reservas
+  y las necesidades de trabajos. Suma lo libre en el estante, en cajas y en
+  camino. Cubre el ciclo de compra más la demora, por defecto 14 y 7 días.
+  La demanda de ese período usa la media y la varianza muestral semanales
+  multiplicadas por el número de semanas. Poisson cuando la varianza no supera
+  la media, binomial negativa en otro caso.
+- Cada unidad adicional vale la probabilidad de venderla por el margen neto
+  dividido por el costo. El margen es precio / 1,19 menos costo, con piso cero.
+  Sin precio o costo se usa la mediana de las necesidades de su familia, o uno
+  si falta. Se toman hasta 60 unidades con valor de al menos 0,05. El de la
+  primera (`worth`) ordena «Falta». Desde 0,10 se propone pedir, por debajo
+  se suma de paso. Un mínimo descubierto o evento que vence antes de la próxima
+  compra se propone por el mayor de los objetivos, sin sumar dos veces.
+- **A ojo** · Si todas las fichas tienen `track_stock = false`, se usa la
+  misma revisión del estante que en insumos. Lo visto vale 30 días. Con poco
+  o nada y sin reposición pendiente se sugieren tres meses para los habituales.
+- **Eventos** · Se separa la semana completa del ritmo. Sólo se atribuye el
+  pico de la ventana exacta con tres boletas distintas y al menos tres veces
+  lo habitual. En la siguiente edición se suma el exceso de la última a lo
+  normal para los días nuevos, menos lo que quedará al inicio. Fecha límite
+  de compra siete días más la demora antes de empezar a vender. Si con esa demora
+  ya no llega antes del día, el evento no suma al pedido. Una fila del
+  mismo nombre y año reemplaza la anual, incluso si se descartó. Con cuatro
+  boletas y probabilidad inferior a 1/100.000 frente a las demás semanas
+  se muestra una pregunta. Hasta que el equipo la explique sigue en el ritmo.
+- **Detalle técnico** · `stock_need_fit_internal` toma las fichas de la
+  necesidad y cuenta un voto por campo y producto. Al menos la mitad tiene
+  dato y tres cuartas partes de quienes lo tienen coinciden. Opciones y
+  configuraciones se comparan completas. La plantilla marca lo decisivo, con
+  la definición como respaldo. Las fichas sin información se distinguen de
+  las discrepancias. Esto orienta la compra sin certificar el montaje.
+  `differs` trae lo que decide y no coincide, con sus valores y cuántas fichas
+  tiene cada uno: un grupo puede juntar cámaras de válvula de 48 y de 60 mm, o
+  cassettes de 12 v con núcleos distintos, y quien compra elige (`20261220123000`).
+- **Lo que lee el asistente** · `assistant_list_stock_needs_v1` escribe todo eso
+  en `detail`: qué medida manda, en qué no coinciden, que la cantidad ya cuenta la
+  compra siguiente y la demora del proveedor y, al buscar algo, las fichas del
+  grupo con lo que queda de cada una. Con el nombre solo confundió la pastilla de
+  un freno con la de otro y subió la cantidad por una demora que ya estaba contada.
+  En un pedido parcial el servidor sólo dibuja las necesidades citadas y
+  verificadas. El panel editable requiere una petición del conjunto.
+  `read_fitment_guide` trae de uno a tres capítulos locales del wiki. No
+  actualiza cantidades ni reemplaza la ficha del modelo y la revisión.
+- **Retorno** · En `company_settings`, `stock_forecast_mode=off` recupera
+  el mayor ritmo mensual entre año y trimestre y la compra a dos meses bajo
+  1,25 meses. Al faltar la opción, o con `on`, rige el pronóstico desde el
+  primer recálculo completo. El cron vuelve a calcular al cambiar el día local.
+- **Qué pedir** es el producto que más se vendió entre los comprados en el
+  último año y medio, a su último proveedor y a ese costo.
+- **Pedido compartido (2026-12-20)** · `20261220142000` mantiene las cantidades
+  elegidas, las exclusiones (cero), las variantes y las fichas agregadas junto
+  al cálculo de `stock_needs_v1`. Una necesidad tiene una decisión aunque
+  cambie de producto. Un repuesto se identifica por su `supply_need`, una
+  adición por proveedor y producto y una publicación por proveedor, artículo y
+  variante. La propuesta sigue viva. Una adición cuenta una vez a su favor
+  si corresponde a la misma necesidad. En publicaciones exige calce y envase
+  conocidos. Dos decisiones explícitas se muestran por separado.
+  `stock_cart_save_v1` compara la revisión dentro del cerrojo del taller.
+  La segunda pantalla ve el total y quién lo eligió antes de reemplazarlo.
+  `stock_cart_remove_v1` y `stock_cart_ask_v1` aplican esta condición al
+  grupo entero. Los cambios salen por el canal privado de tablas. La espera
+  por un texto de pedido se acota a los chats con borrador.
+- **Publicación y compra** · El lector de la pestaña pide a
+  `stock_cart_identify_v1` dos datos independientes, el destino comprado
+  y el grupo de la medida ofrecida. Se respeta primero el carro, la compra
+  anterior y la búsqueda. Sin ellas, se pide una propuesta con cita antes
+  de usar la clasificación de la variante o del título. La medida elegida
+  manda sobre el surtido. `stock_cart_group_internal` usa `stock_need_internal`
+  incluso si el taller carece de esa medida. Un aro o ancho contradictorio
+  descarta el calce aunque coincida la válvula. Las alternativas de
+  `differs` orientan la elección sin decidir el calce.
+  La dirección conserva su número local. El carro y las compras traducen
+  el alias estadounidense al identificador 1005… de 16 cifras sólo si la
+  diferencia es 2^51. Entre claves de tipo distinto (`sku`, `props`) la
+  compra anterior requiere la etiqueta completa y un destino inequívoco.
+  Un juego delantero y trasero sigue como juego hasta resolver sus fichas.
+  Sólo al importar las compras del día, `stock_cart_paid_v1` recibe números
+  de pedidos con pago reconocido, fecha del taller, artículos, variantes y
+  paquetes, antes de consolidarlos. Una lectura repetida no descuenta dos
+  veces. Un pago parcial deja el resto del pedido abierto. Con envase
+  desconocido o varias candidatas se espera revisión. La factura sigue
+  siendo la que ingresa la compra y el inventario.
+- **Lo que viene** tiene un solo dueño, `supplier_incoming_lines_internal`: los
+  pedidos leídos del correo y del portal, y lo que se pidió desde esta lista
+  (`stock_need_asks`). Lo pedido por chat cuenta cuando sale el mensaje con su
+  texto, no con el saludo que WhatsApp manda primero; a los 21 días se olvida
+  (60 si no se pidió por chat) y lo cierra la factura o un pedido leído después.
+
+| Tabla | Guarda |
+|---|---|
+| `stock_needs`, `stock_need_products` | El cálculo: cada necesidad con su uso, y qué productos la cubren. Se rehacen cada hora si algo cambió (`vinabike_stock_needs`) |
+| `stock_need_choices` | Lo que una persona decidió: siempre, a veces o a pedido, y un mínimo. Manda sobre el cálculo |
+| `stock_supplier_cycles` | Ciclo, demora, quién y cuándo por taller y proveedor |
+| `stock_events` | Día, ventana de ventas, repetición anual, fuente, responsable y descarte. El equipo anota, corrige y descarta. El asistente sólo prepara una propuesta que se guarda con confirmación y relectura |
+| `stock_need_checks` | Lo que alguien vio en el estante |
+| `stock_need_asks` | Solicitudes, incluida una necesidad sin producto. Una compra pagada se sustituye por su pedido o su factura correspondiente |
+| `stock_cart_lines` | Decisiones por taller con autor, momento, revisión y evidencia. Acceso sólo por las funciones del equipo. Restaurar el historial de taller deja intacto el pedido actual |
+
+Ninguna mueve stock ni plata: contar es el ajuste de Inventario y comprar sigue
+siendo la factura. `smart_purchase_list`, la lista que se llenaba por código con
+cinco disparadores, se retiró en `20261216200000`: en cada venta de algo bajo su
+mínimo recorría las compras y las ventas del mes enteras.
+
+Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Lo que no
+puede faltar»).
+
+## Contar la bodega (2026-12-17)
+
+`20261218014700`; el porqué, el orden y las trampas, en
+`docs/architecture/stock-count-contract.md`. Se cuenta de a un grupo: una necesidad
+con todas sus marcas, o la categoría (`stock_count_items_internal`).
+
+| Dueño | Qué hace |
+|---|---|
+| `stock_counts` | Cada conteo, también el que no cambió nada: cuánto decía la ficha, cuánto había, quién, cuándo y el ajuste que dejó. RLS de lectura; sólo la escribe el comando. Una vez por envío y producto (`stock_counts_once`) |
+| `stock_count_v1(p_group)` | La hoja: el grupo pedido o el que toca, sus productos, lo agotado aparte y los grupos que siguen |
+| `stock_count_save_v1(p_group, p_counts, p_operation_key)` | Corrige la ficha con `private.apply_inventory_stock_adjustment_v1` (motivo `count`, con su asiento). No guarda lo que se movió mientras contaban, y devuelve a la tienda lo que estaba y está listo para venderse |
+| `stock_count_jobs_internal` | Las piezas de los trabajos abiertos: las que ya están puestas sin facturar (la ficha las cuenta) y las facturadas que siguen en el estante (ya las restó) |
+| `agent_today_counts_internal` | Un grupo por día en «Hoy»; se apaga con `company_settings.stock_count_daily = off` |
+
+Deshacer o borrar una factura de compra resta completo desde `20261218014500`
+(`restore_purchase_invoice_inventory`, `handle_purchase_invoice_deletion`): toparlo
+en cero revivía lo vendido al volver a ingresarla.
+
+## Llegó la caja (2026-12-17)
+
+`20261218020000` y `20261218021000`; el porqué, las reglas y las trampas, en
+`docs/architecture/supplier-box-contract.md`. Un pedido a proveedor
+(`supplier_orders`, `20261216104123`) se revisa contra lo que viene y entra de una vez.
+
+| Dueño | Qué hace |
+|---|---|
+| `supplier_order_box_v1(p_order_id)` | La caja lista para revisar: cada línea con su producto o con los que se le parecen, el pago que está en el banco, el número que llegó por correo y las otras cajas que esperan |
+| `supplier_order_receive_v1(p_order_id, p_lines, p_document)` | La ingresa entera o nada: compra con su asiento, pago con la fecha del banco, recepción (`create_purchase_goods_receipt`) y stock. Un pedido entra una vez: repetirlo devuelve la compra que ya existe |
+| `supplier_box_products_v1(p_text)` | Busca un producto para una línea: por palabras, sin tildes, en la ficha, la tienda y los códigos |
+| `supplier_box_jobs_v1(p_purchase_id)` | Los trabajos en curso, con el sí del cliente, que llevan algo que no había y llegó en esa compra |
+| `supplier_order_payment_internal` | El movimiento del banco que pagó un pedido, por el monto y el nombre con que ese proveedor sale en los pagos ya conciliados |
+| `supplier_order_purchase_internal` | En qué compra quedó, también la que alguien acaba de guardar a mano |
+| `supplier_order_lines.product_id` | Lo que se eligió para un código queda para la próxima caja de ese proveedor |
+
+## Precios de servicios (2026-12-16)
+
+El dueño: «hace mucho no hacemos reestructuración de precios, muchos precios
+deben estar obsoletos». Migraciones `20261216234000` a `20261216235500`; pgTAP
+`supabase/tests/service_prices.sql`. Nada de esto llama a un modelo, y ningún
+precio cambia solo.
+
+- **Lo que se cobra** sale de las facturas de 183 días, sin borradores ni
+  anuladas. Si la mayoría de las ventas va sobre la lista, la lista quedó atrás.
+- **Lo que cobran otros** se anota con su fuente, su enlace y el día en que se
+  leyó, uno por taller y servicio. Se compara lo mismo con lo mismo: si otro
+  cobra los dos frenos juntos va la mitad, y `note` dice de dónde sale
+  («$8.000 los dos frenos»). `market_price` es el del medio.
+- **El precio propuesto** es un criterio y no una fórmula. Lo escribe quien hace
+  el análisis, con su motivo; uno abierto por servicio.
+- **Cuánto suma** cuenta contra lo mayor entre la lista y lo que ya se cobra:
+  subir la lista hasta lo que ya se cobra no suma nada, y un descuento de
+  costumbre no la infla. Supone que se hacen los mismos trabajos. La app hace la
+  misma cuenta (`ServicePrice.gainAt`) para lo que se escribe en la pantalla.
+- **Aprobar** (`service_prices_apply_v1`) cambia `products.price` de todos o de
+  ninguno, sólo si la lista sigue como la persona la vio (`PT409` si no). La
+  tienda web toma ese mismo precio. Las facturas y los presupuestos ya hechos no
+  cambian: cada línea guarda el suyo.
+- **Quién decide** (`service_prices_decides_internal`): la persona de
+  `company_settings.agent_today_owner`. Todas las cuentas del taller son de
+  administrador, así que «puede editar la configuración» dejaba aprobar a
+  cualquiera. A los demás `service_prices_v1` no les manda la propuesta ni lo
+  que suma.
+
+| Tabla | Guarda |
+|---|---|
+| `service_market_prices` | Lo que cobra otro taller por lo mismo |
+| `service_price_proposals` | El precio propuesto, su motivo y cómo terminó: aprobado (y a cuánto), descartado |
+| `product_price_changes` | Cada cambio de precio de cualquier producto, con su antes y quién lo hizo (`zzz_product_price_change_note`). Sin el antes no se puede saber si subirlo salió bien |
+
+Las pantallas están en `docs/architecture/canonical-ui-surfaces.md` («Precios de
+servicios»).
+
+## Supply needs and pre-invoice commitments (2026-08-16)
+
+A missing workshop part is now represented by `supply_needs`, not by a status
+name, a `mechanic_job_items` placeholder or an unstructured expense note. A
+need preserves its original description verbatim, optional confirmed catalog
+product, quantity/unit, identity state, sourcing state, optimistic version and
+exact `mechanic_job_id` / optional `mechanic_job_bikes.id` provenance. A null
+`job_bike_id` remains intentional `General` scope; it is never filled from a
+primary-bike guess.
+
+`job_statuses_custom.prompts_supply_need_capture` is a semantic UI capability.
+The audited `set_job_status_supply_need_capability_v1` command owns changes to
+that flag, and `mechanic_job_supply_attention_v1` derives whether a job whose
+current state requests parts still has no active need. Renaming or recoloring a
+status cannot change this behavior. Selecting such a status first completes
+the canonical job transition; only after success may its anchored surface
+offer product-autocomplete or verbatim-description capture.
+
+**Jobs traceability correction (2026-08-24).** The status is only an invitation
+to capture demand; it is never the demand record. Jobs now reads the exact live
+`mechanic_job_supply_attention_v1.requires_supply_definition` projection,
+keeps the active-need count visible even after the job leaves the prompting
+status, and exposes the complete job-origin history (including covered and
+cancelled rows) with product/SKU or verbatim description, quantity, bicycle
+scope, lifecycle state and timestamps. One linked bicycle is selected
+automatically and shown as read-only context. Two or more linked bicycles have
+no honest default: the operator must choose one exact
+`mechanic_job_bikes.id` or intentional `General` scope before save. The same
+status writer is used by the Jobs list, embedded calendar and per-bike status
+host; a per-bike transition starts with that exact bike selected.
+
+`20260824720000_workshop_supply_need_traceability.sql` adds
+`update_workshop_supply_need_v1`. It is the only Jobs-origin editor for product
+identity, original description, quantity/unit and job-bike attribution. The
+command validates tenant, optimistic version, editable lifecycle, same-job
+bicycle and active physical product, serializes its replay key, appends the
+normal `supply_need_events` receipt, and creates an interpretation revision only
+when interpretation actually changed. A bike-only correction therefore leaves
+the product interpretation history honest. Jobs and Intelligent Purchasing
+read the same `supply_needs` row; `/purchases/assistant?need=<id>&job=<id>` is
+only a context-preserving handoff, not a copy. The legacy
+`smart_purchase_list` was retired on 2026-12-16 (`20261216200000`; only its
+table and history stay) and must not become a second owner of workshop demand. The migration was applied, read back and
+registered in Viñabike production on 2026-08-24; the live function grants
+execute only to `authenticated` and its definition contains the same-job bike,
+optimistic-version, durable-receipt and replay-serialization guards.
+
+**El ERP lleva la lista, no la persona (2026-12-18, `20261218030000`).** Corrige
+las dos partes de arriba en lo que toca a Trabajos: `supply_needs` sigue siendo
+el único registro, pero lo que le falta a un trabajo **lo anota la base** (con
+`created_by` nulo), lo une al pedido que lo trae (`supply_need_links`), lo da
+por recibido cuando entra al stock y por puesto cuando el trabajo termina. La
+tabla lee `job_parts_v1` y ya no `mechanic_job_supply_attention_v1`; una persona
+decide con `job_part_decide_v1` y la app no llama más a
+`update_workshop_supply_need_v1`. Lo que falta y no es una línea del trabajo se
+sigue anotando a mano con `create_supply_need_v1`. Reglas, plazos, reparto y
+el interruptor que mueve el trabajo a REPUESTOS:
+`docs/architecture/job-parts-contract.md`.
+
+`workshop_inventory_commitments` is the pre-invoice physical promise for a
+confirmed need. It is versioned by append-only
+`workshop_inventory_commitment_events`, reduces common ATP, and never writes
+`products.stock_quantity`, `stock_movements`, COGS, revenue or journals.
+`active_inventory_commitments_v1` combines workshop commitments with active
+online reservations, while `inventory_available_quantity_v1` and
+`inventory_availability_v1` are the shared ATP authority. Product edits,
+set-component edits and every physical consumer protect that combined reserved
+floor.
+
+**Purchase-priority provenance correction (2026-08-25).** A workshop entry in
+`purchase_priority_feed_v1` is the existing `supply_needs` row, never a loose
+product suggestion. Its `jobContext` carries the exact `mechanic_job_id`, job
+number, intentional `whole_job` or exact-bike scope, `job_bike_id`, underlying
+bike id and the bicycle identity fields read through the tenant-safe
+`mechanic_job_bikes → bikes` graph. Purchasing renders that job/bicycle scope
+as separate `Trabajo` and `Bicicleta` columns beside the product; `signalAt`
+for this source is the need's immutable `created_at`, shown as `Ingresado`.
+Taking one row rereads and opens the same need; it must not call the ad-hoc
+create command, duplicate demand or sever the provenance that Jobs owns. A
+NULL `job_bike_id` remains `Todo el trabajo` and is never replaced with the
+job's primary bicycle.
+
+`take_purchase_priority_batch_v1` is the 1..8-row handoff from that priority
+table to the existing Purchasing basket. It accepts only opaque
+`source + entityId` pairs and re-reads the authoritative feed in one
+transaction. Workshop rows are returned unchanged; current stock signals use
+the canonical ad-hoc need writer with manual/system provenance rather than an
+AI batch. One immutable receipt makes a lost response replay-safe, and a
+per-product transaction lock makes concurrent priority batches converge on one
+open need. Checking rows performs no write; only `Buscar juntos` invokes this
+command, then the normal basket coverage/scenario workflow continues.
+
+`assign_supply_need_from_stock_v1` atomically proves capacity and creates the
+commitment. `release_supply_need_stock_v1` releases it without a stock
+movement. If assignable stock is deliberately unsuitable, the operator records
+a reason through `reject_supply_need_internal_stock_v1` before external
+alternatives become eligible. The reason is workflow evidence, not technical
+truth about the bicycle or product.
+
+**Family-lane resolution (Fase B1, 2026-08-17 — in the working tree, tested
+locally, NOT deployed).** `reject_supply_need_internal_stock_v1` requires a
+confirmed exact product, so a need resolved only to a category could never
+record the rejection that opens external alternatives: it was stuck with
+neither stock nor purchase.
+`20260817160000_supply_need_family_resolution_b1.sql` closes that lane without
+touching v1. `supply_need_resolution_context_internal_v1` is the single owner of
+which interpretation revision governs — the highest `revision_no`, never the
+latest clock time. `supply_need_eligible_products_internal_v1` resolves
+technical eligibility over **active catalog products of the category and its
+active descendants**, not over `purchase_candidate_metrics_v1`, which only knows
+what the shop already bought; it evaluates every predicate through the shared
+inventory evaluator **before any cut**, because cutting first would let a run of
+contradictions hide the valid product behind them, and it answers
+`needs_refinement` with counts and the template fields that can narrow the set
+rather than truncating silently. Evidence aggregates strictest-wins: a
+contradiction excludes the product entirely, ficha evidence is strong, a value
+read from the name is weak, and an unanswerable criterion is `unverified` —
+unknown, never compatible. `get_supply_need_stock_resolution_v1` is the
+stock-first read: per-product ATP through `inventory_available_quantity_v1`,
+coverage against the need's quantity, full counts beside a bounded page, and one
+blocking rule — only a full candidate with usable evidence forces the operator
+to look before comparing suppliers. `unverified` is shown but never blocks,
+since charging the operator for a gap in the ERP would invent a decision. The
+family ATP aggregate is informational and explicitly does not prove coverage:
+combining two variants is a workshop decision, not a property of inventory.
+`reject_supply_need_internal_stock_v2` keeps v1 semantics for the exact lane and
+adds the family one, bound to both the need version and the governing revision.
+`confirm_supply_need_family_choice_v1` converges an explicitly chosen
+non-contradicting alternative — `unverified` included, because the choice is a
+person's — revalidating tenant, category and eligibility under lock, and copying
+`category_id`, `constraints` and `clarifications` into the new interpretation.
+That copy is the point: `update_supply_need_v1` writes its manual revision with
+empty constraints and no category, so converging through it would have erased
+the Fase A provenance and left the next family calculation blind. The new
+revision stores only stable match evidence, keeps an earlier family rejection
+standing, adds a typed ledger action, and neither assigns stock nor creates a
+plan. External scoring, typed commercial preference and the UI are not part of
+this cut.
+
+The linked `sales_invoices` document remains the only owner of physical
+consumption and accounting. Its posting path transitions matching commitments
+`active -> consuming -> consumed` around the exact invoice-owned stock
+movements; reopening the invoice reactivates the commitment. A mismatch or
+partial consumption aborts the transaction instead of leaving ATP and on-hand
+truth divergent.
+
+**Category provenance on the interpretation revision (Fase A, 2026-08-17 — in
+the working tree, tested locally, NOT deployed).**
+`supply_need_interpretation_revisions.category_id` existed from the kernel and
+was never written: a category the assistant had already resolved from the
+operator's phrase died at capture, so a need without an exact product carried no
+family at all. `20260817150000_supply_request_category_provenance.sql` closes
+that: `assistant_inspect_inventory_schema_v3` publishes the resolved category
+identity, `assistant_prepare_supply_request_v2` accepts it as a turn-scoped
+opaque reference, and `create_supply_need_batch_v2` persists it.
+
+Authority is explicit and does not change the layers above. **An exact catalog
+product owns its category**, derived server-side from the ficha; a category sent
+alongside it that disagrees is an error, not a preference. Only a line without a
+product may carry a model-resolved category, and **a technical predicate needs
+complete grounding**: a resolved category, an active spec template for it, and
+membership of every field in that template. With no active mapping or no
+resolvable template the line is admitted only with empty predicates — the need
+and its category survive, no unfounded criterion does. There is no fallback to a
+global `is_filterable` rule: that let any filterable definition of the catalog
+bound any category, so a tyre width could constrain a chain, and such a criterion
+would later govern a ranking with nobody able to say where it came from.
+
+Derived labels never reach durable storage. `technical_family` and the category
+path come from `category_tech_mappings` and `product_categories` and move when
+someone reorganizes the tree, so the command strips them before building any
+snapshot: they are absent from the interpretation evidence, from the durable
+event, and from `supply_need_batch_receipts.request_snapshot`. **The idempotency
+snapshot rests on stable identities**, because a glossed one would break replay
+the moment a category is renamed. They travel transiently inside the closed card
+so a surface can label them, and the durable command sends only `category_id`.
+Rewriting a line's description clears product, category, family and predicates
+together, because all of them came from interpreting the previous phrase.
+
+Nothing here reaches ranking: `rank_purchase_candidates_v1` and its `p_query`
+lexical fallback are untouched, and the purchasing capture stage still advertises
+only schema inspection, inventory search, capability gap and supply-request
+preparation.
+
+**Typed commercial target (Fase B2 cut, 2026-08-17 — in the working tree, tested
+locally, NOT deployed).** A supply need's commercial preference used to be a
+free-text `commercial_preference` entry inside `constraints` that nothing read
+and nothing validated, and the ranking's `gama` argument was fed only by a UI
+selector, never by the need. `supply_need_commercial_revisions` replaces that
+with an append-only stream of typed preferences: band, preferred brand identity,
+maximum landed unit cost and minimum gross margin ratio.
+
+It is a **separate stream, not columns on the interpretation revision**, and the
+reason is demonstrated in this schema: `update_supply_need_v1` writes its manual
+revision with empty constraints and no category. A writer that drops fields
+already exists, so nullable columns there would force every writer to copy them
+forward and the first one that forgets erases the preference silently. One
+stream, one writer, no such surface — proven by regressions that run the generic
+update and the family confirmation and assert the target survives both.
+
+The currency is **server-owned** from `tenants.currency` and is not
+representable in the input: a payload carrying `currencyCode` is rejected rather
+than ignored. It is also **denominated per revision, not per read**: a target
+reads back in the currency it was set in, with today's shop currency reported
+separately, so a shop that switches from CLP to USD cannot silently reinterpret
+a stored ceiling. When the currency did change and a ceiling exists, an edit
+that does not explicitly replace or clear that ceiling is refused, and
+explicitly re-entering it **re-denominates even when the number is identical**,
+because the explicit act is what changes what the number means. No number is
+ever converted: there is no exchange rate to convert it with. There is no FX in this system, so a target only ever states the
+shop's own currency, and comparing it against a candidate in another one is a
+question the future evaluation answers `unknown` — never a conversion. A
+preferred brand must be **active and visible** to the tenant, global or its own;
+a foreign or retired brand is refused, because the operator believes they chose
+something. No derived gloss is stored: brand names and category paths are
+resolved at read time from their owners.
+
+A payload is a patch: an absent key preserves, an explicit null clears that
+field, and a null target clears everything and leaves a revision marked
+`cleared`, which is not the same fact as never having had one. Setting serializes on its
+operation key before reading its receipt, so two identical concurrent requests
+end in a replay rather than a version conflict or a raw unique violation. It is
+optimistic on both the need version and the commercial revision, an effective
+change bumps the need version so in-flight reads are invalidated, and a no-op
+writes no revision and moves no version but still **consumes its operation
+key**, so replay and collision keep meaning. The read is self-contained: it
+carries the need version and supply state the command demands, and a covered or
+cancelled need takes no further commercial decisions. `create_supply_need_batch_v3` creates needs and their
+first target atomically while delegating every existing rule to v2. Its internal delegation key is derived from a
+seed generated inside the transaction after the external lock — never from the
+public key, which a same-tenant actor could pre-seed to make v3 replay someone
+else's batch and hang new targets on it — and that seed is the receipt identity,
+so internal keys trace back without being guessable. It owns its
+receipt in the shared batch namespace, keyed on the **normalized** request —
+v2-normalized items without derived glosses, plus only actionable targets
+indexed by the real line reference — so a cosmetic difference replays and a real
+one collides, and its internal keys are fixed size so the public 160-byte
+operation-key limit is untouched. a line with
+no actionable target writes no empty revision and still reads back the
+server-owned currency with revision zero. Targets are soft preferences: none of
+them removes a candidate, which stays reserved for demonstrated technical
+contradiction.
+
+**External supply candidates (Fase B2 cut 5, 2026-08-17 — in the working tree,
+tested locally, NOT deployed).** `get_supply_need_external_candidates_v1` is the
+first server-owned read that carries one `SupplyNeed` from its governing
+technical interpretation and ATP state into historical supplier alternatives.
+It calls `supply_need_stock_bundle_internal_v1` exactly once. If a known internal
+alternative covers the requested quantity and no operator has recorded why it
+is unsuitable, the read raises `P0001 stock_first_required` before scoring; an
+empty list must never let a UI describe that case as “no suppliers”. Closed,
+unresolved, refinement, technical-conflict, no-eligible-product, no-history and
+excessive-fanout states remain distinct because they require different next
+actions. Historical purchase evidence never claims current supplier
+availability.
+
+**Need-scoped supplier portal search (2026-08-28).** Supplier history and a
+live portal lookup remain different evidence. The historical supplier row may
+search the open `supply_need` only through a provider-specific
+`need_search_url_template`; it must never substitute the global low-stock
+`supplier_availability_targets_v1` sweep. An exact catalog product keeps the
+separate code/SKU probe. For an unresolved need, `category_id` resolves the
+authoritative `SpecTemplate`; its `technical_family`, field definitions and the
+already validated typed predicates become the request contract. The provider's
+versioned `need_search_adapter` then supplies its search vocabulary, optional
+native navigation, result columns, value aliases and observed composite
+patterns. A provider-wide word search may be enabled only by the reviewed
+`generic_family_search` capability. It requires the durable category and
+technical family, derives the family head from the canonical taxonomy, tries
+that head plus one compact typed identity predicate first, and falls back to
+the head alone only when the narrower query yields no non-conflicting
+candidate. Product names and SKUs never become need-search terms. The portal
+returns catalog rows, and the shared identity extractor
+plus deterministic predicate evaluator eliminate explicit contradictions
+before ranking. `exact` requires every requested predicate to be visible in
+the structured columns or supplier text; an omitted measurement remains
+`possible`. The durable
+`supplier_need_portal_searches` record is tenant-, supplier- and need-scoped,
+so revisiting another need cannot inherit the answer. RBX exposes catalog
+presence and price but not quantity, therefore this result never claims live
+units or stock availability.
+
+This capability is adapter-backed, not a universal promise about arbitrary
+websites. The runner and matcher contain no supplier-hostname or product-family
+branch: a new explicit route/provider-wide word-search is enabled by a reviewed
+adapter row, while a missing or malformed capability fails closed and the
+action is not offered. RBX's legacy empty-result JavaScript alert is
+acknowledged only for its exact known phrase and origin and becomes
+`no_matches`; all other JavaScript alerts remain visible. For
+RBX the configured `bottom_bracket` family navigates the native `TRANSMISION Y
+PARTES > MOTOR (MOVIMIENTO CENTRAL)` category and maps the catalog's composite
+`ancho x largo` notation to its two registered spec keys. The legacy
+catalog requires an authenticated customer session. Its logged-out state does
+not redirect: `Sesion:` is empty and the price query fails near `=`. Both
+signals are classified as `session_expired` before any result is interpreted.
+The modern RBX login page ultimately submits to the supplier's HTTP legacy
+endpoint, so the ERP may prefill but must not silently submit credentials over
+that downgrade; the operator re-establishes the portal session explicitly and
+then retries the need search.
+
+Candidate identity remains product + supplier + currency. The orchestrator
+resolves the complete historical candidate set for every non-conflicting
+eligible product in one view read, then calls the shared scoring kernel once and
+scores before reranking, splitting or pagination. A server-owned fanout ceiling
+protects the analysis budget. Strong/weak/no-criteria candidates are actionable;
+technically unverified ones remain visible in a separately counted and paged
+lane. This preserves access to plausible alternatives without presenting an
+unknown ficha result as compatibility.
+
+Commercial targets only rerank. Preferred brand, landed-cost ceiling and gross
+margin floor contribute only when their evidence is known; `gama` is already
+owned by the kernel and is not counted twice. With no known signal, the legacy
+score is returned exactly. With known signals, the blend is 75% kernel and 25%
+their mean, ordered at full precision before the public number is rounded.
+Currency mismatch has no FX fallback. Landed cost, projected profit and margin
+are not considered comparable unless purchase cost and catalog price share a
+currency and freight evidence is `complete` or `none`; incomplete freight makes
+the economic signal unknown rather than optimistic. This cut changes neither
+bike truth, ficha authority, visit diagnosis nor stock. Its focused database
+regressions pass 110/110, and the seven-file supply suite passes 439/439; the
+entire migration chain remains undeployed at this checkpoint.
+
+**Client decision coherence (Fase B2 cut 6, 2026-08-17 — in the working tree,
+tested locally, NOT deployed).** The purchasing workspace consumes the stock
+resolution, commercial target and external-candidate envelopes as one decision,
+but it does not pretend they were one database snapshot. It commits them to the
+visible state only when need identity, need version, supply state, technical
+revision and commercial revision agree. A mismatch is a recoverable concurrency
+conflict; an initial conflict owns one reload notice, while an incremental
+conflict preserves the last coherent decision. A generic initial read failure
+owns one dedicated failure surface. Neither condition may fall through to an
+empty-history conclusion or an identity-confirmation action, because no coherent
+evidence was committed.
+
+`stock_first_required` is accepted as a workflow state only when the stock
+resolution already read by the client independently corroborates blocking
+coverage and a closed external lane. Otherwise the two reads describe different
+moments and the client reloads. Technical compatibility is always derived from
+the server-authored `matchState`; purchase/freight evidence quality remains a
+separate economic axis and can never promote an unverified technical match to
+compatible. Stock, supplier and target commands are optimistic, and a failed
+command preserves the last coherent read while exposing its own retry path.
+The focused client suite passes 231/231 tests, but this does not constitute a
+production smoke: migrations `20260817150000` through `20260817220000` remain
+undeployed at this checkpoint.
+
+This addition strengthens the existing backbone without moving facts between
+its technical layers:
+
+- `bike_catalog` and `bike_profiles.technical_profile.values` still own durable
+  baseline technical truth;
+- `mechanic_job_bikes.diagnosis_sheet_data` still owns visit findings;
+- ficha fields in `product_spec_values` remain the authority used to interpret
+  and filter a requested part;
+- `mechanic_job_items` still represents billable/executed work, not unmet
+  demand; and
+- bike memory remains derived from confirmed profile, diagnosis and executed
+  work, never from an unconfirmed supply description.
+
+The purchasing workspace can use the need's workshop provenance as fitment
+context, but it must keep request compliance distinct from compatibility. It
+may ask a schema-derived clarification when one phrase or measurement admits
+materially different technical meanings; it must not encode per-product
+branches such as a dedicated spoke workflow.
+
+The first purchasing-driven extension of the product ficha backbone is the
+system `tire` template. It reuses canonical `wheel_size` and adds filterable
+`tire_width_in`, `tire_width_mm`, `tire_etrto`, `tire_bead_type` and
+`tire_tubeless_ready` facts. The exact active category
+`Componentes / Ruedas / Neumáticos` maps to that template for every tenant that
+owns it. Existing commercial names are deliberately not backfilled into
+`product_spec_values`: until an operator or an authoritative import confirms a
+fact, schema inspection must report zero coverage and the assistant must offer
+a broader search instead of claiming that a range or fitment was proven.
+
+The production AI runtime consumes this backbone through the governed
+`inspect_inventory_schema`, `search_inventory`,
+`rank_purchase_candidates` and `build_purchase_scenarios` tools. Schema and
+catalog references exposed to the model remain opaque; the server resolves
+them to tenant-scoped product IDs, ATP, ficha predicates and purchase evidence.
+Every advertised purchasing tool must also exist in the durable receipt
+contract. A ranked supplier candidate hash is evidence for one calculation,
+not product identity; receipts and navigation use the exact canonical product
+UUID. This keeps flexible model planning separate from authoritative identity,
+fitment, economics and writes.
+
+A local or emergency purchase opened from this workspace remains a canonical
+purchase document. `purchase_invoices.source_document_kind` cites the
+server-owned `purchase_source_document_kinds` vocabulary; a boleta, ticket,
+no-tax document or other direct evidence skips the fictional supplier-send
+step but does not bypass confirmation, receiving or payment ownership. The
+seeded line carries the exact need through
+`purchase_invoice_lines.source_need_id`, whose composite tenant FK and
+immutable trigger guard preserve provenance after normalization. This link does
+not transition `supply_needs`, receive stock, pay the supplier or post
+accounting implicitly. Those remain separate explicit commands. An unresolved
+description stays reviewable; a confirmed product remains a canonical product
+link. Locality is also explicit supplier-relationship evidence through
+`local_workshop` / `emergency_local`; no legacy supplier default or document
+kind silently creates that assignment. Merchandise bought for resale or a
+workshop job is therefore never hidden in a generic expense note.
+
+## Invoice-linked inventory integrity (current rule)
+
+- A posted sales invoice item edit must replace the previously posted inventory snapshot atomically; leaving an invoice confirmed/paid is not a reason to ignore product or quantity changes.
+- Price, tax, cost, notes, and line-order-only edits must not create stock reversal/reapply noise.
+- Automatic invoice restore/reapply functions must suppress the generic manual-adjustment trigger so invoice activity never appears as `Ajuste Manual`.
+- The shared inventory/accounting trace kernel records one operation root per invoice action and connects its ordered checkpoints, persisted movement balances, actor, source document, and journal entries. This schema was deployed to production on 2026-07-10.
+- Invoice/payment trace context is row-scoped, not merely transaction-scoped. `20260716020000_repair_nested_invoice_trace_context.sql` wraps every traced invoice/payment row in ordered push/capture/activate/restore frames because PostgreSQL queues multi-row `AFTER` triggers after all `BEFORE` rows. The alphabetical trigger names are a database contract: business effects must run only after the row context is activated, completion must target that row's exact operation identity, and restoration must return to the proven parent. A nested invoice that reuses its parent must never complete or clear that parent.
+- The primary stock history is a continuous posting ledger ordered by `stock_movements.created_at, id`, anchored to current product stock. Every row must satisfy `Inicial + Cambio = Final`, and every older row's `Final` must equal the newer row's `Inicial` directly above it. Effective document dates and original source balances remain separate audit evidence.
+- New movement details must resolve `operation_id` through `inventory_accounting_operation_trace_view` to show the exact document action, old/new status, actor, checkpoints, stock effects, and journals. Legacy movements with no operation ID must say that the historical trigger was not recorded; correlations must never be presented as proven actions.
+- Posted sales and purchase invoices cannot be deleted. Drafts may be deleted. Any legacy invoice/payment journal replacement must first persist its full header and all journal lines in `journal_supersession_evidence` and connect that evidence to the source operation's `journal_reversed` checkpoint.
+
+## Purchase custody, returns, and credit-note ownership (deployed inactive path)
+
+- Supplier invoice/accounting state, payment settlement, physical receipt, supplier return, and credit note are separate documents. No status transition may silently stand in for another event.
+- The disabled-by-default receipt kernel owns accepted physical quantity. It supports partial receipts, keeps damaged/rejected/short quantities out of available stock, and maps one purchased set line to each exact component movement without stocking the set header.
+- A supplier return owns only quantity physically shipped back. Each return movement points to its original receipt movement; partial and cumulative quantities cannot exceed the accepted receipt quantity.
+- Supplier returns do not alter the invoice, payment, AP, or tax balance. Those effects require a separately approved purchase credit note. The physical return reclassifies inventory value to a supplier claim; the linked credit note clears that claim without crediting inventory twice.
+- Voids append linked reversal movements and preserve the original documents. A receipt with a posted downstream return cannot be voided until the return is voided.
+- Customer returns are separate from sales credit notes. Inspected restock reverses COGS into available inventory; quarantine holds valued inventory outside available stock; release or scrap resolves it with a linked reclassification. The financial credit owns AR/revenue/tax and must not duplicate inventory/COGS.
+- Sales and purchase credit notes enforce original-document and cumulative line limits, balanced journals, explicit reason, idempotency, and append-only void. They are internal accounting documents until an approved SII DTE integration issues the official tax document.
+- These commands and tables were installed in production on 2026-07-11. The verified web client and Windows build 37 are published. Viñabike sales returns and both credit-note families are enforced; purchase receipt remains `shadow` so receipt-capable older clients are not blocked. Activation created zero business documents or ledger rows.
+- Guided UI covers receipt, supplier return, customer return/disposition, quarantine resolution, and both credit-note families. Compatibility guards preserve old-client receiving while disabled and block that writer before stock effects once the tenant is explicitly enforced.
+- Receipt `shadow` mode is now measurable: every legacy status-to-received transition appends actor/invoice/transaction evidence linked to the invoice trace operation without changing routing. A legacy event resets the enforcement observation window.
+- POS and Quick Sale delegate stock ownership to the sales invoice and now use one atomic invoice-plus-split-payment command with a checkout idempotency key; Quick Sale retains `quick_sale` as its distinct trace channel.
+- Online orders also delegate stock/accounting ownership exclusively to the sales invoice. Manual transfer confirmation locks order then invoice, requires a bank reference/effective date, posts one whole-CLP payment, and connects its parent operation to invoice/payment children; concurrent replay returns that same payment. Unpaid cancellation preserves the order-to-invoice link and records a parent operation connected to the invoice-owned reversal; it never records a cash refund. Paid orders must use Correcciones (return, credit note, and separately evidenced refund). Historical link gaps must not be auto-repaired.
+- Professional ERP ownership rule: `mechanic_jobs` is the operational/reservation document; its linked `sales_invoices` row is the exclusive owner of on-hand stock, revenue, COGS, receivable, and payment posting. Job status changes must not independently post those ledgers.
+- Live production inspection on 2026-07-10 found 398 jobs, 396 linked invoices, zero persisted `mechanic_job:<id>` stock movements, and zero `mechanic_jobs` revenue journals. The legacy job posting helpers remain dangerous because they are `SECURITY DEFINER`; direct client execution must be revoked and any future attempt observed/blocked by the ownership control.
+- The existing job restore helper deletes original OUT movement rows. It is not an acceptable future posting path; corrections must use append-only linked reversals.
+- Stock needed before invoicing belongs in a reservation/available-to-promise layer. Online checkout now implements that contract in `online_order_inventory_reservations`: tracked products and set components reduce online availability without reducing on-hand stock or posting COGS/revenue; services and non-tracked products never invent a physical reservation.
+- Posting the linked sales invoice converts each online reservation through `active -> consuming -> consumed` in the same transaction as its exact negative stock movements. The consumed projection retains those movement UUIDs and an append-only event trail. A posted Mercado Pago invoice created inside a nested payment trigger may defer only the zero-movement insert phase; `process_online_order` then runs the same reconciliation kernel strictly after its internal stock write, so partial or missing consumption still aborts the transaction.
+- Unpaid cancellation and expiry terminalize the commitment as `released` or `expired` without a stock movement. POS, manual adjustments, catalog availability, set-recipe edits, and later checkouts all respect the live reserved floor; failed or ambiguous payment acknowledgements replay durable order/reservation identities instead of reserving or consuming twice.
+- The original 2026-07-10 reconciliation had 117 legacy linked-invoice product
+  variances across 82 jobs. On 2026-07-15 the one fully proven FV-00809 pedal
+  gap was repaired through a traced append-only movement. A refined audit of
+  current paid invoice truth now has 114 review candidates across 68 jobs (90
+  invoice-only, 23 movement-only, one quantity mismatch). The remainder stays
+  `legacy_unresolved`; controls must never bulk-backfill it implicitly.
+- The workshop ownership control was deployed in shadow mode on 2026-07-10. No enforcement setting was inserted, all 398 current jobs evaluated compliant, and the exact inventory/accounting baseline remained unchanged. Enforce mode requires a separate reviewed activation after observation.

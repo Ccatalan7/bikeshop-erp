@@ -750,7 +750,8 @@ Perdía el sí en los dos casos probados (mostrado y enviado). Ahora usa
 Quedó excluida en la versión vigente del registro. Al reabrir tras perder
 la confirmación de «Sólo cobrar», la bandeja reenviaba la misma llave aun
 con el recibo visible. Ahora lo coteja antes de reintentar y recupera el
-plan y Deshacer del evento v3. Ver el Master Schema, «Flujo unificado».
+plan y Deshacer del evento v3. Ver
+`docs/architecture/claude-en-los-chats.md`, «Flujo unificado».
 
 **Deshacer Sigue (2026-12-21, aplicado).** Abrir el cobro también puede
 convertir y sincronizar sin cambiar de estado. Volver a borrador deja otro
@@ -3180,6 +3181,11 @@ Medido el mismo día, pesa menos de lo que parece en el código:
   tres horas antes la última noche: un pedido web del 31 a las 21:30 habría salido `WEB-27`.
   Corregido antes de que pasara (`20261220050000`), con una guardia en
   `numbers_take_the_shop_year.sql` para la próxima función que numere.
+- El asistente decía el día anterior en 174 de 347 gastos al preguntarle por los recientes.
+  Corregido con `accounting_day_internal` (`20261223040000`, 2026-12-22). Sus otras
+  herramientas mandaban las horas en UTC, y la tarjeta de una conversación decía «Último
+  mensaje» tres horas adelantado. Ahora las pasa a la hora del taller `shop_time.ts`, en un
+  solo punto. Comparado con la regla de la base en 1.600 fechas reales, sin diferencias.
 - Siguen el vencimiento de una liquidación y la reposición (540 días), donde un día más o
   menos no cambia lo que se hace.
 
@@ -3275,28 +3281,59 @@ propio (2026-12-21).** `customerBikeSilhouette` tiene cuatro trazos y manda a
 se nota: los 20 clientes con cuenta suman 11 bicis, diez rígidas o de paseo y una
 eléctrica. Los dibujos que falten los hace GPT.
 
-**R-168 · El asistente de servicios anota mediciones que nadie hizo (2026-12-22, abierto).**
-Marcar «cadena gastada» en «Configurar» escribe 60 % en la hoja de diagnóstico, y
-«reemplazar», 85 % (`_chainWearPercentFromWizardAnswer`); el asistente viejo ponía 10 %
-con un «bien». De los 48 desgastes guardados, 22 son uno de esos tres números. De raíz: la
-apreciación y la medición son dos datos, como ya hace la revisión rápida con su intervalo.
-
-**R-169 · La memoria de la bici puede dar por instalado lo que quedó pendiente (2026-12-22,
-abierto).** Con «Sigue», un trabajo termina aunque falte un repuesto. La ficha técnica no lo
-anota (`apply_job_installed_bike_facts_internal` mira `supply_needs.job_move_left_open`),
-pero la memoria arma su plan con todas las líneas del trabajo
-(`_planCompletedJobBikeItems`). Todavía no pasa: al 22-dic no hay ningún pendiente dejado
-así. De raíz: qué quedó instalado se decide una vez, en la base, y lo leen las dos.
-
 **R-170 · El motor de compatibilidad trata como cierto todo lo escrito (2026-12-22,
 abierto; apagado desde el 2026-11-30).** `_hasConfirmedValue` acepta cualquier valor que no
 diga «desconocido», también lo supuesto por el tipo de bici, y con eso declaraba
 incompatible un cassette. Además hay cinco lugares que juzgan lo mismo con reglas propias
 (el motor, `part_bike_fact_change.dart`, SQL, el asistente y las necesidades). Se rehace,
-no se parcha: ver la evaluación del Master Schema del 2026-12-22.
+no se parcha: el contrato del motor nuevo, su examen, el orden y los diez casos del primer
+corte (cámaras) están en `BIKE_WORKSHOP_MASTER_SCHEMA.md` §6. Lo primero que falta:
+`get_product_spec_contexts_v1` entrega los valores sin su origen ni su certeza.
+
+**R-175 · Botones que el lector de pantalla nombra y no puede apretar (2026-12-22, abierto).**
+Un `Semantics` con `button: true` y `excludeSemantics: true` borra la acción del botón que
+envuelve; si no repite el suyo en `onTap`, TalkBack y VoiceOver lo leen y no lo activan. Son 88
+de 189, en 58 archivos, también en el portal del cliente. Los tres de la caja del asistente ya
+quedaron. Arreglo: el `onTap` en cada uno, y una prueba que recorra `lib/` y no deje entrar otro.
+
+**R-176 · El mapa de la bici corta sus rótulos a mitad de palabra (2026-12-22, abierto).** En un
+panel de 320 px se lee «Rued a tra sera»: `BikeSystemController` le da al rótulo sólo lo que queda
+hasta el borde, aunque no quepa la palabra más larga. Se ve en «Ficha técnica» del formulario de la
+bici. Llevarlo hacia adentro lo monta sobre «Pedalier / BB»; la salida es que en ese espacio el
+rótulo reemplace al punto en vez de ir a su lado.
+
+**R-177 · La ficha guarda la suspensión que supone por el tipo de bici (2026-12-22, abierto).**
+`bike_form_dialog.dart` y `bike_spec_draft.dart` la escriben con origen `bike_type`: 259 de 326
+fichas. Ya no esconde la horquilla en Diagnóstico, y se lee «Sugerido por el tipo de bici · sin
+confirmar». De raíz: proponerla sin guardarla, y borrar las 259.
+
+**R-178 · Dos repuestos iguales y uno pendiente: el ERP da los dos por no puestos (2026-12-22,
+abierto).** `job_part_left_pending_v1` contesta por producto y bici, no por línea ni cantidad. No ha
+pasado todavía. De raíz: `supply_needs` guarda la línea y cuántas unidades faltan.
 
 ### Cerrado
 
+- 2026-12-22 · **La memoria de la bici decía cosas que no eran (R-173).** La app la armaba al
+  guardar cada trabajo y la dejaba escrita en cuatro tablas: decidía qué era un repuesto por su
+  nombre (de unas 740 piezas puestas había 180), ponía «Atención» porque alguien había escrito
+  algo, y dependía del orden en que se guardaran los trabajos. → `bike_memory_v1` la calcula al
+  abrir la bici, con la ficha de cada repuesto y la hoja de cada visita; no hay copia que se
+  atrase (20261222232000 y 20261222233000). Quedaron 735 piezas en 341 bicis, y 26 sistemas
+  críticos y 96 en atención, todos con su motivo. **Falta retirar** `bike_component_lifecycles`,
+  `bike_system_states`, `bike_interventions`, `bike_observations`, `apply_job_bike_memory_v1` y su
+  disparador de lo rechazado, cuando ningún equipo tenga una versión anterior a la 1.4.0.
+- 2026-12-22 · **Lo que leía la foto no se podía confirmar ni cambiar (R-174).** Neumáticos,
+  horquilla, cambio, bielas y piñón quedaban «· Foto» para siempre: no tenían dónde decir «sí» ni
+  «no, son Maxxis». → «Confirmar» y un lápiz al recibir la bici, en el celular y en «Editar»
+  (20261222234000). Lo confirmado vale hasta que el taller cambie esa pieza; el modelo del
+  catálogo no se toca. En la misma vuelta, «Guardar» dejó de exigir transmisión, núcleo y motor.
+- 2026-12-22 · **«Configurar» anotaba mediciones que nadie hizo (R-168).** Marcar «cadena gastada»
+  escribía 60 % y «reemplazar», 85 %: 22 de los 48 desgastes guardados eran inventados. → La
+  apreciación y la medición son dos datos (`chain_wear_band` y `chain_wear_percent`,
+  20261222230000). Las 22 se corrigen con la 1.4.0 ya instalada: una versión anterior no lee la
+  apreciación.
+- 2026-12-22 · **La memoria podía dar por puesto un repuesto pendiente (R-169).** → La ficha y la
+  memoria le preguntan a la misma función, `job_part_left_pending_v1` (20261222231000).
 - 2026-12-22 · **La publicación creyó que no había salido nada en dos días (R-171).** La
   1.2.0 no se preparó: el listado de corridas de GitHub, pedido con filtros, contestó como
   si la última publicación de Android fuera la del 20-dic, así que 28 cambios ya publicados
@@ -3377,7 +3414,7 @@ no se parcha: ver la evaluación del Master Schema del 2026-12-22.
   el tipo se va lo que se supuso desde el anterior. Corregidos en producción 148 tipos, 26 aros
   y 62 suspensiones, y 180 aros escritos de 24 formas, ahora 12. La regla marca hoy 0 de 589.
   Antes la revisión era una lista cerrada de 63 huellas: no veía la bici de mañana. Contrato:
-  `BIKE_WORKSHOP_MASTER_SCHEMA.md`, «A default is not a value».
+  `BIKE_WORKSHOP_MASTER_SCHEMA.md` §3.3 y §4.3.
 - 2026-12-21 · **La ruta de Correo leía la vista antes de que el menú cargara
   la preferencia.** Al abrir en frío, una de las dos elecciones quedaba
   ignorada según cuál fuera el valor inicial. Con Normal como valor inicial,
@@ -3510,7 +3547,7 @@ no se parcha: ver la evaluación del Master Schema del 2026-12-22.
   ordena las filas por el valor de la primera unidad. El corte compara el acumulado
   con IVA contra la misma proyección del panel. La asignación unidad por unidad
   del ensayo y el orden de filas son distintos. Ver «Lo que no puede faltar» en
-  el Master Schema y `supabase/tests/stock_needs.sql`.
+  `docs/architecture/hoy-stock-y-precios.md` y `supabase/tests/stock_needs.sql`.
 
 - 2026-12-19 · **De noche, un asiento quedaba con la fecha de mañana (R-143).** La base
   trabaja en UTC y `entry_date` es una fecha: al recibir un instante tomaba el día de
@@ -3758,7 +3795,7 @@ no se parcha: ver la evaluación del Master Schema del 2026-12-22.
   final de «Con calma», detrás de «Ver 14 más», y pedían escribir la respuesta desde cero:
   ninguna llegó a mostrarse. Y casi todas las contestaba el propio ERP. → Antes de
   preguntarle algo a una persona se busca en los registros; lo que es una cifra se calcula
-  solo y lo demás llega escrito para decir «Así es» (`20261217233000`, Master Schema «El
+  solo y lo demás llega escrito para decir «Así es» (`20261217233000`, `hoy-stock-y-precios.md` «El
   manual del taller»). Antes de decir que nadie contesta, se mira si alguien lo vio.
 - 2026-12-17 · «Hecho hoy» daba por hecho lo que sólo dejó de mostrarse. `agent_today_v1`
   cuenta como hecho lo que sale de la lista, y lo del manual depende de quién está en el
@@ -3782,7 +3819,7 @@ no se parcha: ver la evaluación del Master Schema del 2026-12-22.
   leía. → Usa la tinta de la burbuja (`_buildActionRequestCard`).
 - 2026-12-17 · Se mostraba una medida que nadie tomó. «Gastada al 60 %» parecía un
   calibre y era el número que el formulario guarda cuando alguien marca «Desgastada».
-  → El motivo va en palabras (`20261217140000`, Master Schema «El desgaste se dice en
+  → El motivo va en palabras (`20261217140000`, `claude-en-los-chats.md` «El desgaste se dice en
   palabras»). Antes de mostrar una cifra de la hoja hay que mirar quién la escribe.
 - 2026-12-17 · Corregir el título, el detalle, la fecha o la prioridad de una tarea
   por la base fallaba siempre con «malformed array literal», y sólo el camino de la app
@@ -4661,7 +4698,7 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
      - AS-01303, el asiento de un gasto de Aliexpress borrado sin
        reemplazo.
 7. **Los precios de servicios**, en la primera revisión de cada mes
-   (Master Schema «Precios de servicios»):
+   (`docs/architecture/hoy-stock-y-precios.md` «Precios de servicios»):
    - Leer las páginas anotadas en `service_market_prices.url` y decir cuáles
      cambiaron de precio.
    - Por cada cambio con más de 30 días (`product_price_changes`), cuántas

@@ -95,8 +95,7 @@ olvidada». Hay cuatro capas, de la más suave a la que no se puede saltar:
 
 1. **Al empezar cada sesión de Claude**, `.claude/hooks/session-context.sh` dice
    que la compatibilidad pasa por la skill `compatibilidad`; también lo dicen
-   la tabla de rutas de `CLAUDE.md` y el protocolo de investigación del Master
-   Schema.
+   la tabla de rutas de `CLAUDE.md` y el §10.3 del Master Schema.
 2. **Cuando el pedido trata de compatibilidad**, el hook
    `.claude/hooks/compat_wiki_router.py` (UserPromptSubmit) le recuerda a Claude
    usar la skill, una vez por sesión. La skill misma se invoca sola por su

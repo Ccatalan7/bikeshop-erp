@@ -165,6 +165,10 @@ recovery evidence are retained until separately classified.
   `BIKE_WORKSHOP_MASTER_SCHEMA.md`, and
   `BIKE_WORKSHOP_COMPATIBILITY_CONCEPTS.md` remain as root Markdown because they
   are repository entry points or mandated workshop doctrine.
+  **2026-12-22:** the compatibility companion was merged into the Master Schema §6
+  and the compatibility wiki, and archived in `docs/archive/2026-12/`; `PLANS.md`
+  went to `docs/archive/2026-10/`. The root keeps `README.md`, `AGENTS.md`,
+  `CLAUDE.md` and `BIKE_WORKSHOP_MASTER_SCHEMA.md`.
 - **References:** updated root pointers, cross-directory archive links, OCR
   entry points, and archived Smart Tasks provenance. Same-directory architecture
   and guide links remain valid after their groups moved together.

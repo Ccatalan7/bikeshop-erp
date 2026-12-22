@@ -5,7 +5,7 @@ fuentes: [bike-matrix]
 k: [K36, K51]
 claves_bici: [drivetrainPlatform, drivetrainPlatformFamily, shiftActuationFamily, largestCogTeeth, rearLargestCogTeeth, chainWidthFamily, bikeType, wheelSize, brakeType, rimBrakeFamily, suspensionLayout, frontHubSpacingMm, rearHubSpacingMm, freehubType, drivetrainSpeeds, drivetrainConfig, frontSpokeHoles, rearSpokeHoles, valveType, bottomBracketFamily, bbShellWidthMm, bbShellDiameterMm, spindleInterface, frontAxleInterface, rearAxleInterface, frontBrakeFluidType, rearBrakeFluidType, frontRotorSizeMm, rearRotorSizeMm, steererFit, headsetUpperShis, headsetLowerShis, handlebarClampMm, controlsBarDiameterMm, seatpostDiameterMm, seatpostKind]
 claves_producto: [bead_seat_diameter_mm, hub_old_mm, axle_type, spoke_hole_count, freehub_type, cassette_spline_standard, chain_speeds, shift_actuation_family, bb_shell_standard, crank_axle_interface_declarations, brake_type, rotor_diameter_mm, fluid_type, valve_type, steerer_fit, bar_clamp_diameter_mm, grip_area_diameter_mm, handlebar_clamp_mm, grip_bar_nominal_diameter_mm, stem_steerer_clamp_diameter_mm, seatpost_diameter_mm, seatpost_kind, rider_height_min_cm, rider_height_max_cm, frame_geometry_measurements]
-revisado: 2026-11-30
+revisado: 2026-12-22
 ---
 
 # Cómo guarda y juzga Vinabike la compatibilidad
@@ -42,23 +42,56 @@ Apagado quiere decir esto:
 - La línea ya no dice si la pieza calza.
 - La ficha de la bici sigue tomando lo instalado cuando calza limpio. Lo
   demás queda como aviso en la historia de la bici.
-- Borrar un trabajo saca de la memoria de la bici sus intervenciones y la
-  parte que instaló, y devuelve la que reemplazó (2026-12-09); lo que ya
-  pasó a la ficha técnica se queda.
+- Qué pieza tiene puesta la bici se calcula al abrirla (`bike_memory_v1`), con la
+  ficha técnica de cada repuesto y no con su nombre. Borrar un trabajo devuelve la
+  pieza anterior; lo que ya pasó a la ficha técnica se queda.
+- Horquilla, cambio, bielas, piñón y neumáticos se leen de la foto o de la ficha de
+  fábrica y se confirman o se cambian a mano (`confirmedObservations`). Todavía son
+  texto: el motor no los compara.
 
 Hay dos interruptores, uno en la base y otro en la app.
 `workshop_compatibility_checks_enabled()` está en la base
 (`20261130210000_workshop_compatibility_checks_off.sql`) y
-`kWorkshopCompatibilityChecks` en la app. El detalle de cada uno está en el
-Master Schema, en la sección de lo instalado al terminar. Las pruebas del
-motor lo encienden en su transacción. Rehacer el motor es otro proyecto, y el dueño quiere dejarle la puerta
-abierta: «tenemos que dejar la puerta abierta para retomar este tema más
-adelante, cuando los agentes de IA sean más avanzados». Para encenderlo de
-nuevo no basta con cambiar los interruptores. El plan para retomarlo está en el
-Master Schema, en «La compatibilidad está apagada en el taller: para
-retomarla»: los cuatro trabajos reales que el motor frenó (tres transmisiones
-de 7 velocidades y un Enrayado) y lo que un motor nuevo tiene que cumplir
-antes de encenderse.
+`kWorkshopCompatibilityChecks` en la app. Las pruebas del motor lo encienden en
+su transacción.
+
+**No se vuelve a encender ese motor: se hace uno nuevo**, por familia, empezando
+por cámaras. Qué recibe, qué contesta, con qué certeza puede hablar,
+su examen (con los cuatro trabajos reales que el anterior frenó) y cuándo se
+enciende una familia están en el Master Schema §6.
+
+## Lo que el motor anterior ya sabía
+
+Para que el nuevo no lo vuelva a aprender:
+
+- **El orden.** Primero lo que parte aguas (rosca o cassette, disco o herradura),
+  después la familia, después la medida. Sólo la interfaz real resuelta da un
+  «calza».
+- **Piñones.** Núcleo y cantidad no bastan: quedan el rango, el separador y la
+  generación del cuerpo. HG, HG Road 11, Micro Spline, XD, XDR, Campagnolo y N3W
+  son cuerpos distintos ([núcleos](nucleos-y-cassettes.md)).
+- **Qué recibe la maza.** `hub_drive_receiver_kind` dice núcleo de cassette, rosca
+  para rueda libre, rosca fija o driver BMX; no dice el estriado. Un núcleo de
+  cassette descarta una bici de rueda libre; frente a una de cassette, el estriado
+  sigue sin confirmar.
+- **Juegos y kits.** Un juego de mazas describe cada una en su fila, y un kit se
+  juzga pieza por pieza. Uno que no dice qué trae queda sin confirmar.
+- **Cambio trasero.** Además de las velocidades: tiro, piñón mayor, capacidad, largo
+  de la caja y montaje. **Desviador:** montaje, sentido del tiro y tamaño del plato,
+  y sólo en 2× o 3×.
+- **Mandos.** El lado dice si su número son platos (2 o 3) o piñones (5 a 13). Un par
+  se mira por los dos lados. Uno de fricción acepta cualquier tiro
+  ([cambios](cambios-y-mandos.md)).
+- **Las tablas del fabricante.** Si trae configuraciones y ninguna calza, es una duda
+  con su lista, no una aprobación. Una negación escrita («Incompatible declarado»)
+  descarta aunque las medidas coincidan.
+- **Diámetros.** 29" y 700c son 622; 27,5" es 584. Las etiquetas 26", 24", 20" y 16"
+  cubren varios: un producto fuera del conjunto no calza, y uno dentro falta
+  confirmarlo ([ruedas](ruedas-y-neumaticos.md)).
+- **Pedalier y bielas.** Con familia, ancho y eje iguales todavía faltan la línea de
+  cadena, el montaje y el largo de biela.
+- **Un nombre en el campo equivocado** («Shimano» en la familia de tiro) no es la
+  plataforma exacta.
 
 **Al consultar la ficha de la bici en la base:** cada dato vive en
 `technical_profile -> 'values'`, su origen en `-> 'sources'` y si está
@@ -154,16 +187,14 @@ Ver `test/unit/ali_listing_advisor_test.dart`.
 
 ## Antes de cambiar el motor o una ficha
 
-El Master Schema exige (sección «Mandatory External Technical Research
-Protocol»): mirar Sheldon Brown y Park Tool, los datos vivos de producción y el
-esquema actual. Este wiki es el primer paso de esa investigación; lo nuevo que se
-aprenda se escribe aquí antes de cerrar la tarea.
+El Master Schema (§10.3) pide mirar los datos vivos de producción, este wiki, y
+después Sheldon Brown, Park Tool y la tabla del fabricante. Lo nuevo que se aprenda
+se escribe aquí antes de cerrar la tarea.
 
 ## Fuentes
 
-- `BIKE_WORKSHOP_MASTER_SCHEMA.md` («V1 mandatory base compatibility kernel»,
-  «Mandatory External Technical Research Protocol», «La ficha es el estado real de
-  la bici»).
+- `BIKE_WORKSHOP_MASTER_SCHEMA.md` (§3 certeza, §5.2 relaciones, §6 motor, §8.2
+  confirmar y cambiar).
 - `docs/architecture/product-technical-specifications-contract.md` (§7–§8).
 - `lib/modules/bikeshop/services/bike_product_compatibility_service.dart` y
   `lib/shared/models/product_compatibility.dart`.

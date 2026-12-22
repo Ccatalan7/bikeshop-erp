@@ -14,9 +14,15 @@ architecture document, and the current code/schema.
 - `2026-01/`: website editor refactor handoff and completed Firebase loading-screen fix.
 - `2026-02/`: historical Smart Tasks remaining-work handoff.
 - `2026-03/`: accounting incident, supplier portal, WhatsApp Cloud API, and historical sync context.
-- `2026-04/`: workshop timeline, inventory movements, consumables, egress, and completed bike-record redesign context.
+- `2026-04/`: workshop timeline, inventory movements, consumables, egress, and completed bike-record redesign context;
+  the April plans for the bike memory, component intelligence, V1 implementation and smart catalog.
 - `2026-05/`: online orders and internal messaging handoff.
 - `2026-06/`: WhatsApp catalog and commerce handoff.
+- `2026-10/`: closing plan of the previous workshop Master Schema (C1–C5, closed 2026-10-01) with
+  its handoff, client cut and production deployment records.
+- `2026-12/`: the workshop Master Schema (11,939 lines), its compatibility companion and the
+  workshop section of `.github/copilot-instructions.md`, exactly as they were on 2026-12-22,
+  before the document was rewritten.
 
 Living setup, testing, release, security, and architecture documentation belongs
 under `docs/development`, `docs/guides`, `docs/runbooks`, or

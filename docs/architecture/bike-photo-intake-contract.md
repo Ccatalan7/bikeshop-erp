@@ -92,7 +92,12 @@ ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
 (`bikePhotoFields`, `cleanValue`).
 
 - **Lo que sale de la ficha va siempre `low`**: dice con qué salió de fábrica, no
-  qué tiene puesto hoy. La app lo muestra «Por confirmar».
+  qué tiene puesto hoy. La app lo muestra con «Confirmar» al lado.
+- **Lo dudoso se confirma y lo equivocado se cambia** (`bike_part_rows.dart`): un toque en
+  «Confirmar», o el lápiz para escribir lo que de verdad trae («Maxxis Ardent» donde la ficha
+  dice WTB). Está al recibir, en el celular y en «Editar» de la bici. Queda en la ficha de esa bici
+  (`confirmedObservations`) y vale hasta que el taller cambie la pieza; el modelo del catálogo no
+  se toca.
 - **La foto manda** donde se vio con claridad. La ficha llena lo que falta, lo dudoso
   y el nombre completo de lo leído a medias («Carve» → «Carve Comp 29»). Una pieza
   leída que no calza con la ficha es una pieza cambiada: queda la leída.
@@ -257,9 +262,11 @@ volvió al computador: con el formulario de la bici ya cerrado, apretar «Recibi
 persona. Si falta la marca o algo obligatorio, el formulario queda abierto y el teléfono
 dice «Falta guardar en el computador».
 
-- **El traspaso** (`phone_handoffs`, 20261222130000) no lleva datos: dice qué bici, qué
-  juego de fotos, qué trabajo y en qué va. Dura medio día. Uno nuevo para la misma bici
-  deja sin efecto el anterior, y uno terminado ya no se mueve.
+- **El traspaso** (`phone_handoffs`, 20261222130000) dice qué bici, qué juego de fotos, qué
+  trabajo y en qué va. Dura medio día. Uno nuevo para la misma bici deja sin efecto el
+  anterior, y uno terminado ya no se mueve. Lo único de la bici que lleva es lo que la
+  persona confirmó o escribió en el celular (`said`, `phone_handoff_say_v1`,
+  20261222234000), porque el que guarda es el computador.
 - **Las dos pantallas se enteran** por el aviso de cambios de la tabla. Un reloj de seis
   segundos lo asegura si ese aviso se pierde.
 - **A quién se puede mandar** lo dice `phone_handoff_targets_v1`: cuentas activas del

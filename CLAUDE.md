@@ -22,7 +22,8 @@ before the first command of a task, not to restate it.
 | Duplicados, matching de catálogo, «¿ya existe este producto?» | `docs/architecture/product-identity-matching-contract.md` |
 | **Compatibilidad de partes** («¿calza?», estándares de bicicleta, fichas y motor de compatibilidad) | `docs/wiki/compatibilidad/index.md` y la skill `compatibilidad` |
 | **Sitio web y su editor** (vinabike.cl, tienda, editor del sitio, SEO, checkout, portal, Merchant, GA4, rendimiento) | `docs/wiki/sitio-web/index.md` y la skill `sitio-web` |
-| Bike workshop architecture | `BIKE_WORKSHOP_MASTER_SCHEMA.md`, updated in the same task when behavior/schema/data-flow changes |
+| **Lo que el taller sabe de una bici** (catálogo, ficha, diagnóstico, fichas de productos, motor de compatibilidad, memoria) | `BIKE_WORKSHOP_MASTER_SCHEMA.md`: rehecho el 2026-12-22 y sin diario; se corrige la frase cuando cambia una capa o una regla, y el avance va al registro vivo |
+| **Los trabajos del taller** (pantallas, tablas, modos, bandeja, servicios, guardado, avisos, entrega, Hoy) | `docs/architecture/trabajos-del-taller.md` y sus vecinos; la lista está en el §12 del Master Schema |
 | **Métricas y reportes del taller** (tiempos por etapa, rotación, presupuestos, rendimiento por hora) | `docs/architecture/metricas-de-operacion-del-taller.md`: qué mide cada tramo, de dónde sale cada hora y la auditoría de «Flujo» |
 | **Rendimiento, guardados, avisos, caché, listas, funciones; o cualquier cosa mal hecha de raíz que encuentres** | `docs/development/AGENT_ROOT_FIX_PLAN.md` — el registro vivo, la regla de horario y la revisión periódica |
 | **Contabilidad, plata, ventas, gastos, pagos** (arreglos de lógica o de datos) | la sección «Claude es el único agente» de abajo y `docs/development/AGENT_SESSIONS.md`: cómo se prueba un arreglo de plata |

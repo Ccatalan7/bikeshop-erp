@@ -45,7 +45,7 @@ proveedor se compra».
 - Por código, el ERP ve quiebres que no existen: una cámara «agotada» con otras
   cuatro equivalentes en el estante. La plata perdida por quiebres, contada así,
   salía cinco veces más grande que la real.
-- **Cómo quedó** (`20261216190000`, Master Schema «Lo que no puede faltar»): la
+- **Cómo quedó** (`20261216190000`, `hoy-stock-y-precios.md` «Lo que no puede faltar»): la
   necesidad sale de la familia y la ficha. Es «siempre» si se usó en seis meses
   distintos o doce veces en el año; «a veces» o «a pedido» si no. Una persona
   puede corregirlo y poner su mínimo, y su decisión manda.
@@ -113,7 +113,7 @@ resto.
   aceptado recibir mensajes, y puede limitar un número por quejas. El taller vive
   de ese número: una lista larga de clientes antiguos no se escribe de una vez.
 - **El permiso se pide al entregar, en el mismo comprobante** (`20261218015000`,
-  Master Schema «El aviso de mantención que pide el cliente»). Corregido el
+  `avisos-del-taller.md` «El aviso de mantención que pide el cliente»). Corregido el
   2026-12-17: aquí decía que iba en un mensaje aparte y que Meta lo cobraría como
   publicidad. Como pregunta al final del comprobante y sobre esa bicicleta, Meta la
   recibió como aviso de servicio. Pocos leen el comprobante, así que juntar
@@ -229,7 +229,7 @@ usarse. Son cuatro capas, de la más barata a la más cara:
    sólo el que cambió, no todo el cliente. Cada cierre dice con qué dato y se
    puede reabrir.
 4. **Leer el chat también cuando escribe el taller**: lo que ya se dijo ahí y la
-   tabla no muestra queda con su botón (Master Schema, «El chat va adelante de la
+   tabla no muestra queda con su botón (`claude-en-los-chats.md`, «El chat va adelante de la
    tabla»).
 
 Lo que se dice de palabra o por teléfono, y lo que pasa en el piso sin que nadie
@@ -416,10 +416,10 @@ resolver un reclamo o una garantía, borrar.
   misma cuenta. «Resultado del mes» cierra cada mes solo, dice cuánto quedó y por qué,
   qué falta para creerle y qué cambió después de cerrarlo (`month-review-contract.md`).
 - 2026-12-16 · Reglas 1, 3 y 4 prendidas en los chats (`20261216080000`,
-  Master Schema «Claude en los chats»). Falta que un reclamo quede primero y
+  `claude-en-los-chats.md`). Falta que un reclamo quede primero y
   que una promesa («lo reviso y te aviso») se siga aunque el cliente no vuelva a
   escribir: hoy una revisión sólo parte con un mensaje nuevo del cliente.
-- 2026-12-16 · «Hoy» (`20261216150000`, Master Schema «Hoy»): la lista del día
+- 2026-12-16 · «Hoy» (`20261216150000`, `hoy-stock-y-precios.md`): la lista del día
   con su botón, en la primera pestaña del Asistente IA; se abre sola cuando
   alguien marca su entrada. Claude anota quién quedó de venir y a qué hora.
   El cierre del día llegó el 2026-12-19, más abajo.
@@ -472,16 +472,16 @@ resolver un reclamo o una garantía, borrar.
   sigue un día entero en una anterior. Antes un Mac podía llevar una semana sin
   nada de esto y no se sabía.
 - 2026-12-17 · Presupuestos, primera parte (`20261217110000` a `20261217130000`,
-  Master Schema «Lo que se saca de un trabajo queda en la bici»): toda línea que
+  `claude-en-los-chats.md` «Lo que se saca de un trabajo queda en la bici»): toda línea que
   sale de un trabajo se guarda sola, con su motivo. Aparece en el trabajo, al
   retirar la bicicleta en «Hoy», en su ficha y arriba del próximo presupuesto, con
   «Agregar».
 - 2026-12-17 · Presupuestos, segunda parte (`20261217140000` a `20261217170000`,
-  Master Schema «Lo que el diagnóstico pide y nadie puso»): el trabajo dice, mientras
+  `claude-en-los-chats.md` «Lo que el diagnóstico pide y nadie puso»): el trabajo dice, mientras
   se arma, qué marcó el diagnóstico que nadie puso, y con qué se resuelve: lo que
   calza con esa bicicleta y hay en stock. Un presupuesto que salió sin eso vuelve a
   «Hoy» para completarlo. Avisa y no frena nada.
-- 2026-12-17 · Presupuestos, tercera parte (`20261217180000`, Master Schema «Ajustar un
+- 2026-12-17 · Presupuestos, tercera parte (`20261217180000`, `claude-en-los-chats.md` «Ajustar un
   presupuesto cuando el cliente duda»): una hoja para dejar algo para después, desde el
   chat o desde el trabajo. Se ve el total nuevo, se envía con el detalle escrito y sus
   botones, o se anota que ya aprobó.
@@ -491,13 +491,13 @@ resolver un reclamo o una garantía, borrar.
   qué puede esperar y lo deja en «Hoy» con «Ajustar». Lo envía una persona. La lectura de
   los chats tiene desde ese día su propio examen, con conversaciones reales. Falta mirar en
   unas semanas qué cambió la gente de lo que Claude propuso: es el examen del módulo.
-- 2026-12-17 · Presupuestos, quinta parte (`20261217230000`, Master Schema «Los papeles que
+- 2026-12-17 · Presupuestos, quinta parte (`20261217230000`, `entrega-y-garantia.md` «Los papeles que
   recibe el cliente»): el PDF del presupuesto y el comprobante de entrega nombran cada cosa
   como se conversa, dicen cómo está según el diagnóstico y qué quedó para más adelante, y
   ninguno imprime una nota del taller. Los correos y «Mi cuenta», igual. Con esto el
   presupuesto habla con las mismas palabras de punta a punta: en el mensaje, en el papel y
   en la cuenta del cliente.
-- 2026-12-17 · Lo que el taller sabe (`20261217233000` a `20261217235000`, Master Schema
+- 2026-12-17 · Lo que el taller sabe (`20261217233000` a `20261217235000`, `hoy-stock-y-precios.md`
   «El manual del taller»): las preguntas del manual esperaban una respuesta escrita desde
   cero y nadie las llegó a ver. Casi todas se contestaron con lo que ya estaba guardado.
   Lo que es una cifra se calcula solo cada lunes; lo demás llega escrito, con su evidencia,
@@ -544,7 +544,7 @@ resolver un reclamo o una garantía, borrar.
   lista» aceptan también otra pantalla; lo desconocido no cuenta. Una tarea no se cierra
   con un mensaje sólo encolado. Diseñado y revisado con GPT en tres vueltas; las dos
   primeras encontraron fallas que las pruebas no veían.
-- 2026-12-19 · El cierre del día (`20261220020000`, Master Schema «El cierre del día»,
+- 2026-12-19 · El cierre del día (`20261220020000`, `hoy-stock-y-precios.md` «El cierre del día»,
   construido con GPT). Media hora antes de cerrar, «Hoy» junta lo que no puede quedar en
   el aire: los clientes que esperan respuesta («Responder» o «Dejar para el lunes») y lo
   prometido para ese día. Cuando sale el último, a quien manda le llega un aviso con lo

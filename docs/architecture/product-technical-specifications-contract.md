@@ -1127,3 +1127,98 @@ sea una contraparte administrativa. Los servicios con materiales y los kits
 conservan su unidad comercial durante el saneamiento, con atributos del
 material y ejecución del trabajo en sus respectivos dueños. Inactivo cambia
 la prioridad operativa, no la pertenencia al alcance de revisión del catálogo.
+
+<!-- Vino del Master Schema el 2026-12-22. -->
+
+## Ficha de pedalier: cascada guiada y registro unificado (2026-08-21)
+
+Esta sección reemplaza la idea de que la ficha técnica es una lista plana de
+campos independientes. Un pedalier no se describe con campos sueltos: la caja
+del cuadro decide qué preguntas existen, y algunas respuestas **agregan**
+campos en vez de sólo esconderlos.
+
+### Dos mecanismos distintos, no uno
+
+- `spec_template_fields.visibility_rules` decide **si el campo existe**.
+- `spec_template_fields.option_rules` decide **qué opciones quedan** dentro de
+  un campo que sí existe. Es columna nueva; antes esto no se podía expresar y
+  por eso se podía elegir «Rodamiento sellado» en una caja *a presión*, que es
+  imposible.
+
+El evaluador de Dart (`SpecEngineService.allowedOptionsFor`) intersecta las
+reglas que calzan y entiende `is_set` / `not_set`, para poder preguntar por el
+orden de la cascada y no sólo por valores.
+
+### La cascada empieza por la caja, no por el producto
+
+`bb_shell_standard` («Caja de motor») es la primera pregunta y gobierna a las
+demás. Elegir `BSA / Caja inglesa 34,8 mm (1.37") x 24` con construcción
+`Cubetas y canastillo` lleva la ficha de 3 a 8 campos: aparecen mano de la
+rosca, diámetro exterior de cubeta, tamaño y cantidad de bolitas. Elegir
+`A presión` elimina la rosca por completo.
+
+Las combinaciones están simuladas: 15 cajas × las construcciones que cada una
+admite, 70 combinaciones verificadas en `test/unit/spec_cascade_bottom_bracket_test.dart`.
+
+### Un campo se esconde sólo cuando se sabe que no aplica
+
+`spindle_length_mm` **no** se esconde mientras la interfaz del eje esté sin
+responder. La razón es concreta: `saveProductSpecValues` borra las
+definiciones de la plantilla que no vienen en el payload, así que esconder un
+campo por «todavía no sé» habría borrado 118 mm de 29 productos en el primer
+guardado. La regla usa una lista `not_in` de paso: se esconde ante una
+interfaz que lo hace inaplicable, nunca ante el desconocimiento.
+
+### El vocabulario es chileno y sale del catálogo real
+
+`Rodamiento sellado`, `Cubetas y canastillo`, `Integrado`, `A presión`,
+`Caja de motor`. Las medidas van en milímetros con la pulgada entre
+paréntesis y sólo en la caja: `BSA / Caja inglesa 34,8 mm (1.37") x 24`.
+
+Los valores acotados de las medidas se derivaron del catálogo, no de memoria:
+una lista escrita a mano rechazaba 12 de 34 pedaliers reales (110,5 · 113,5 ·
+118,5 · 124 · 124,5 · 125 · 125,5 · 127). Misma causa detrás del defecto ya
+corregido de `valve_length_mm`, que no admitía 40 ni 48 —las dos longitudes
+Presta más comunes del catálogo— y por eso el asistente no las podía buscar.
+
+### La migración terminada (2026-08-21)
+
+**Los seis lectores y la escritura leen y escriben el registro.**
+
+| capa | estado | cómo se comprobó |
+|---|---|---|
+| `get_public_product_technical_specs` (tienda) | movido | 5 filas correctas + la página real |
+| `assistant_inspect_inventory_schema_v3` | movido | cobertura y vocabulario del registro |
+| `assistant_inventory_technical_predicate_source_internal_v1` | movido | calza por construcción y largo, rechaza lo que no |
+| `SpecEngineService.getProductSpecValues` | movido | forma de la consulta contra producción |
+| `BikeProductCompatibilityService` | movido | 49/49 tests |
+| `BulkProductEditService` | movido | analizador limpio |
+| `service_profile_questions_resolved_v1` (wizard) | movido | opciones del registro, preguntas de visita intactas |
+| **escritura** | movida | `save_product_spec_facts_v1`, transacción única |
+
+**El espejo se dio vuelta.** La app escribe `spec_facts` y un trigger mantiene
+`product_spec_values` al día como copia. No hay trigger en las dos direcciones,
+así que no hay ciclo posible; el read-back lo afirma.
+
+**`display_value` desapareció del camino de escritura.** Era una copia
+congelada de la etiqueta y era justo lo que obligaba a reescribir productos al
+renombrar un valor.
+
+### La prueba, hecha en producción
+
+Un `UPDATE 1` sobre `spec_definition_values.label` cambió al instante lo que
+muestran **la tienda, la ficha del producto y el vocabulario que ve el
+asistente**, sin tocar un producto, una regla ni una migración. Esa misma
+operación esa mañana costó cuatro lugares y se escapó uno.
+
+Y escribir un hecho en el registro actualizó la copia sola, verificado con un
+antes y un después.
+
+### Lo que queda, y por qué no se hizo hoy
+
+- **Los siete canonizadores de Dart** siguen en pie porque el lado de la bici y
+  el wizard aún guardan su vocabulario en blobs y `options_json`. Borrarlos
+  exige migrar la escritura de esas dos capas, que es otra fase.
+- **`product_spec_values` y los blobs siguen existiendo** como copia. Retirarlos
+  es seguro sólo cuando nada los lea; hoy ya nada de la app lo hace, pero
+  conviene dejar la copia viva un tiempo antes de borrar la tabla.

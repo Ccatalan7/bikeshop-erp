@@ -4,7 +4,8 @@ Estado: activo, desde el 2026-12-06.
 Diseño: lienzo de Claude Design «Ciclo del trabajo, rediseñado» y recorrido
 «Del mesón a la entrega».
 Raíz: R-25, R-26 y R-27 de `docs/development/AGENT_ROOT_FIX_PLAN.md`.
-Arquitectura del taller: `BIKE_WORKSHOP_MASTER_SCHEMA.md`.
+Las capas de la bici: `BIKE_WORKSHOP_MASTER_SCHEMA.md`. Pantallas y tablas del trabajo:
+`docs/architecture/trabajos-del-taller.md`.
 
 El dueño pidió rediseñar entero el ciclo del trabajo, no parcharlo. Lo pidió
 «conectado al lado contable… al lado de trabajo… al lado de diagnóstico de las
@@ -79,7 +80,7 @@ vuelve aquí.
 - **Cada bloque cierra completo:**
   - prueba pgTAP o de Dart;
   - migración con su `--verify` y read-back en producción;
-  - Master Schema al día y, si cambia una pantalla,
+  - el contrato que corresponda al día y, si cambia una pantalla,
     `canonical-ui-surfaces.md` y su registro de cambios.
 
 ## 3. Etapas y bloques

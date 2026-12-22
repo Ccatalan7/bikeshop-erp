@@ -106,9 +106,8 @@ línea de cadena unos 3 mm, por eso los platos «Boost» tienen otro desplazamie
 - **Motor:** `_assessHubFamilyCompatibility`, `_assessRimFamilyCompatibility` y
   `_assessSpokeFamilyCompatibility`; desde el bloque F.2 (2026-09-27) compara el
   eje de la maza con el de la bici.
-- Master Schema: «V1 mandatory base compatibility kernel» (espaciados y rayos) y
-  la nota del dueño «La ficha es el estado real de la bici» (cambiar una llanta de
-  32H por una de 28H cambia la ficha).
+- Master Schema: §5.2 (qué pieza cambia la bici y cuál tiene que calzar) y §8.2 (cambiar
+  una llanta de 32H por una de 28H cambia la ficha al terminar el trabajo).
 
 ## Fuentes
 

@@ -31,9 +31,9 @@ está en `docs/wiki/compatibilidad/README.md`.
 ## Cambiar fichas, opciones o el motor
 
 - Antes: leer las páginas del tema y `paginas/modelo-vinabike.md`, mirar
-  producción (forma real de los datos) y cumplir el «Mandatory External Technical
-  Research Protocol» del Master Schema. El wiki es el primer paso de esa
-  investigación, no un reemplazo de mirar los datos.
+  producción (forma real de los datos) y cumplir el §10.3 del Master Schema. El wiki es el
+  primer paso de esa investigación, no un reemplazo de mirar los datos. El motor nuevo, su
+  examen y cuándo se enciende una familia: Master Schema §6.
 - Después: actualizar la sección «En Vinabike» de cada página tocada y la tabla
   del mapa en `modelo-vinabike.md`; correr el lint.
 

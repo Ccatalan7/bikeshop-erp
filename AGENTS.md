@@ -96,7 +96,7 @@ en `docs/development/AGENT_SESSIONS.md`.
   needed (owner, 2026-10-04) — to build the missing reusable capability in the
   editor first (block, layer, inspector control, function, theme field, with all
   its consumers) and then apply the request through it.
-- For bike workshop architecture work, read `BIKE_WORKSHOP_MASTER_SCHEMA.md` first and update it in the same task when behavior/schema/data-flow changes.
+- For bike workshop architecture work (catalog, bike sheet, diagnosis, product specs, compatibility, bike memory), read `BIKE_WORKSHOP_MASTER_SCHEMA.md` first. It was rewritten on 2026-12-22 (from ~12,000 lines to under 1,000) and carries no diary: edit the sentence when a layer, a rule or a contract it names changes, and log progress in `docs/development/AGENT_ROOT_FIX_PLAN.md`. Its §12 says where every older section went. Guard: `test/unit/master_schema_contract_test.dart`.
 - **Lo mal hecho se arregla de raíz (dueño, 2026-12-04).** Antes de tocar
   rendimiento, guardados, avisos, caché, cargas de listas, funciones, la base
   o la tienda, lee `docs/development/AGENT_ROOT_FIX_PLAN.md`: el registro vivo

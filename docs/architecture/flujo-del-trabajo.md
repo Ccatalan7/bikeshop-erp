@@ -7,8 +7,8 @@ Diseño: lienzo de Claude Design «Flujo del trabajo, de raíz» (Hoy, Corregido
 Qué cambia y Paso a paso), aprobado entero por el dueño el 2026-12-14, y
 «Fases del trabajo», aprobado el 2026-12-15.
 Sigue a `docs/architecture/ciclo-del-trabajo-por-etapas.md` (etapas, aprobación
-como hecho, puertas contables). Arquitectura: `BIKE_WORKSHOP_MASTER_SCHEMA.md`,
-sección «El siguiente paso».
+como hecho, puertas contables). Arquitectura:
+`docs/architecture/claude-en-los-chats.md`, sección «El siguiente paso».
 
 El dueño pidió arreglar la raíz de la tabla de trabajos antes de planificar que
 Claude participe en la operación: «está todo vomitado en una pura lista». La
@@ -91,7 +91,7 @@ una con sus estados y sus pasos, y el resto de las columnas muestra lo que
 corresponde a la fase.
 
 Hecho (`20261215100000_job_phases`, aplicada el 2026-12-15 con su verificación
-y su vuelta atrás; el detalle está en el Master Schema y en la fila «Las fases
+y su vuelta atrás; el detalle está en `metricas-de-operacion-del-taller.md` y en la fila «Las fases
 del trabajo» de `docs/architecture/canonical-ui-surfaces.md`):
 
 | Fase | Pasos | Estados |
@@ -293,7 +293,7 @@ cuadres (`just db-accounting`, documento por documento) y su relectura:
 
 ### Tramo 1, aplicado (20261215070000, prendido el 2026-12-15)
 
-El detalle está en `BIKE_WORKSHOP_MASTER_SCHEMA.md` («La factura nace al
+El detalle está en `docs/architecture/claude-en-los-chats.md` («La factura nace al
 terminar»).
 
 **Prueba.** `supabase/tests/job_invoice_at_finish.sql` pasa sus 33 casos. Las
@@ -341,7 +341,7 @@ volver el trabajo al taller los deja corregir en su formulario.
 
 ### Tramos 2 y 3, aplicados (20261215220000, 2026-12-15)
 
-El detalle está en `BIKE_WORKSHOP_MASTER_SCHEMA.md` («La factura sigue al
+El detalle está en `docs/architecture/claude-en-los-chats.md` («La factura sigue al
 trabajo»). Es sólo base: rige para cualquier versión de la app.
 
 **Lo medido, en 120 días:**

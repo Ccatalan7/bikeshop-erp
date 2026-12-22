@@ -1,3 +1,8 @@
+> **Historia, no instrucciones.** Era la doctrina de compatibilidad que acompañaba al Master
+> Schema. Lo que sigue valiendo está en el §6 de
+> [`BIKE_WORKSHOP_MASTER_SCHEMA.md`](../../../BIKE_WORKSHOP_MASTER_SCHEMA.md) y en
+> [`modelo-vinabike.md`](../../wiki/compatibilidad/paginas/modelo-vinabike.md).
+
 # Bike Workshop Compatibility Concepts
 
 Last updated: 2026-09-06 (versioned ficha baseline and scoped chain evaluation)
@@ -13,7 +18,7 @@ explicit binding yields caution, never a fallback to a different category
 family. Numeric validity, nominal identity, completeness of purchase criteria
 and OEM mechanical approval are separate conclusions. Global sanitation of all
 catalogue families precedes product fill; see
-[the audited scope](docs/development/product-specs-research-2026-09-05/global-audit-and-sanitation-2026-09-06.md).
+[the audited scope](../../development/product-specs-research-2026-09-05/global-audit-and-sanitation-2026-09-06.md).
 
 ## Why This File Exists
 
@@ -57,14 +62,14 @@ for exact claims. Compare scope and revision before resolving disagreement;
 do not promote a historical interchangeability tip into universal approval.
 
 The current source-backed learning is
-[bicycle compatibility knowledge](docs/architecture/bicycle-compatibility-knowledge.md).
-The [ficha architecture](docs/architecture/product-technical-specifications-contract.md)
-and [family matrix](docs/architecture/product-spec-family-matrix.md) define the
+[bicycle compatibility knowledge](../../architecture/bicycle-compatibility-knowledge.md).
+The [ficha architecture](../../architecture/product-technical-specifications-contract.md)
+and [family matrix](../../architecture/product-spec-family-matrix.md) define the
 target contract. They supersede older universal singular-ecosystem and
 width-derived-speed doctrine in this file. KMC may support multiple brands;
 store the supported combinations and conditions without inventing cross-products.
 Unknown coverage stays unknown. Delivered scope and runtime proof are recorded
-in the [implementation result](docs/development/product-specs-research-2026-09-05/implementation-result.md).
+in the [implementation result](../../development/product-specs-research-2026-09-05/implementation-result.md).
 
 Generic search snippets, reseller copy and forum reports do not establish a
 confirmed mechanical rule. Preserve source, scope, limitations and unresolved
@@ -99,7 +104,7 @@ installed chain identity; missing identity cannot produce a green fit result.
 Model-specific reuse/direction and complete connector counts are separate facts.
 Linking a reference preserves independent matching observations and evidence;
 it must not reattribute them to catalog and erase them on later detach. See the
-[second delivery](docs/development/product-specs-research-2026-09-05/chain-connector-implementation-2026-09-06.md).
+[second delivery](../../development/product-specs-research-2026-09-05/chain-connector-implementation-2026-09-06.md).
 
 ## Core Doctrine
 
@@ -208,7 +213,7 @@ far as evidence allows, then ask the component's actual interface questions.
 Keep drivetrain mode, exact platform, control actuation and chain geometry
 distinct. A supported combination binds system, generations/speeds and
 conditions together; independent multi-selects must not create their cross-product.
-The [family matrix](docs/architecture/product-spec-family-matrix.md) defines
+The [family matrix](../../architecture/product-spec-family-matrix.md) defines
 family-specific prerequisites. There is no universal ecosystem-first stack.
 
 #### Core drivetrain rules

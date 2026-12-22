@@ -577,3 +577,164 @@ hora parte el 22 de julio, y lo anterior va a «Sin hora» (`business_cut_intern
   primer presupuesto enviado. Revisado con GPT antes de construirlo: separar
   la decisión de la línea, congelar las entradas y las líneas reales, contar
   los fallos y elegir la hoja de una transacción anterior. Nada se muestra.
+
+<!-- Vino del Master Schema el 2026-12-22. -->
+
+## Strategic workshop KPI read model (2026-07-17)
+
+The dashboard consumes one tenant-scoped database read model,
+`get_strategic_dashboard_metrics(start, end)`. It does not copy workshop truth
+into a reporting table and it does not infer missing historical events. Every
+ratio returns its sample or coverage so the UI can render `sin muestra` rather
+than a false zero.
+
+Until 2026-12-10 the workshop table and every shared job-detail host consumed
+a second read-only projection, `get_mechanic_job_time_metrics(job_ids)`. Since
+then they read the tramos of the shadow milestones (below), only for the open
+jobs and, in detail, only for the job that is opened (R-04); the function stays
+in the base while apps installed before that version still call it. It resolves the earliest
+credible start and completion from recorded timestamps or the historical
+status bitácora and stops the full cycle only at the first append-only delivery
+event. Every milestone carries its source and quality flags. This is
+non-destructive reconstruction: it never backfills `started_at`, `completed_at`
+or `delivered_at`, never uses reception as a fake workshop start, and never
+turns `diagnosis_added` into proof that a diagnostic was sent. A terminal job
+without enough evidence remains `Sin dato`; a later reopened job still exposes
+its first delivery.
+
+### Milestone capture and the status-transition ledger (2026-08-05)
+
+Reconstruction was honest but starved: the `job_statuses` semantic flags
+(`triggers_start`, `triggers_completion`, `triggers_delivery`) were stored and
+edited in the statuses admin UI yet **nothing executed `triggers_start`** —
+`started_at` sat at 49% coverage, `completed_at` at 11%, and the only durable
+transition evidence was a name-based timeline entry plus a self-overwriting
+`status_updated_at`. Delivery alone had the correct shape (semantic resolver +
+immutable `mechanic_job_delivery_events` + server-side capture). Migration
+`20260805210000` completes that pattern for the whole lifecycle:
+
+- `mechanic_job_resolves_start(status, status_id)` mirrors the delivery and
+  completion resolvers (flag first, canonical code fallback, legacy
+  `EN_CURSO` text).
+- `normalize_mechanic_job_lifecycle_timestamps()` (the BEFORE lifecycle guard)
+  now also stamps `started_at`, first-wins and never cleared: moving to
+  `En Pausa` or `REPUESTOS` does not un-start a job, and reaching a
+  completion or delivery status implies a start even when nobody passed
+  through `En Curso`. Delivery keeps its existing clear-on-reopen semantics;
+  completion keeps first-wins. The one exception is «Deshacer»
+  (20261222040000): the job gets back the dates it had before the undone move.
+- `mechanic_job_status_transitions` is the append-only ledger: every status
+  write from every writer (form, table quick-change, POS, future automations)
+  records from/to status, **phase and flags frozen at the moment of the
+  change** (renaming a status later cannot rewrite history), the acting
+  `auth.uid()` and a `clock_timestamp()`. The only writer is the AFTER trigger
+  (`security definer`); clients hold a tenant-scoped SELECT policy and no
+  insert/update/delete path. Jobs with text-only statuses (no `status_id`)
+  still record with `false` flags and a null phase.
+- Per-status residence time — the diff between consecutive ledger rows —
+  becomes computable from the ledger's first day forward. This is the data
+  source for bottleneck analysis (time sitting in `Presupuesto`,
+  `REPUESTOS`, `Contactar`…) that the Flujo column and dashboard could never
+  derive from a mutable `status_updated_at`. History before 2026-08-05 stays
+  under non-destructive reconstruction; the ledger is never backfilled.
+
+The operational clocks remain deliberately distinct:
+
+- business open hours come from the database-backed
+  `website_settings.business_hours_json` week in the tenant's zone, minus the
+  days the workshop calendar closes (`workshop_calendar_days`, R-48,
+  20261209214700). `workshop_open_hours_internal(tenant, from, to)` is the one
+  function that counts them, and `workshop_open_periods_internal` lists the
+  open shifts day by day;
+- mechanic attendance person-hours come from `attendances`, limited to active
+  employees whose job title begins with `Mecánico`;
+- productive hours come only from the nullable
+  `mechanic_jobs.actual_labor_hours` entered on the canonical routed/embedded
+  job form. Historical nulls are preserved and are not replaced with status
+  elapsed time;
+- lifecycle cycle time continues to use the canonical proposal decision,
+  started/completed fields and first immutable delivery event. Time in the
+  process includes waiting; it is not presented as technician labor;
+- the milestones with their source, in shadow (R-47, 20261210004300):
+  `mechanic_job_milestones_internal_v1(tenant, job_ids)` reads them from the
+  ledger, the sent customer notices and `mechanic_job_approvals`, and invents
+  none. The start is the first `En Curso` before ready (measured) or, after a
+  `COMENZAR` marked from 17:00 and already approved, the next open shift of
+  the workshop calendar (estimated); otherwise unknown. Ready and delivered
+  are the first status with the completion or delivery flag. The stored
+  `started_at` (filled at completion when nobody passed through `En Curso`)
+  and the stored `approved_at` come back apart as legacy values; a stored
+  approval within 2 minutes of ready or delivery is the closing stamp, not
+  the customer's decision, and the milestone leaves it unknown
+  (20261210021700). Its readers (20261210081853):
+  `mechanic_job_tramos_internal_v1` cuts each job into contiguous tramos
+  (respuesta, decisión, con el cliente, sin repartir, por diagnosticar, por
+  enviar presupuesto, cola, en curso, en el taller, pausa, por retirar), each
+  with its owner (taller, cliente or both), open-shop hours and source, pauses
+  cut out of the workshop's time; `workshop_job_tramos_v1(job_ids)` gives the
+  running tramo of each open job to «Estado ▾ → Pasos del trabajo» in the
+  table and phone card, `workshop_job_stage_detail_v1(job)` the milestones
+  of one job to the expanded phone card and «Tiempos del trabajo», and
+  `workshop_operation_metrics_v1(from, to)` the aggregates to
+  `/taller/metricas`. The three take the tenant from the session
+  (`user_tenant_id`), refuse anything but an employee session and carry no
+  money; the rules and the live figures are in
+  `docs/architecture/metricas-de-operacion-del-taller.md`. The 17 readers of
+  `started_at` are unchanged until each one is compared and moved. The test-job rule of the
+  database is `mechanic_job_is_test_fixture_internal`
+  (`mechanicJobMatchesTestFixture`), read by it and by
+  `workshop_active_jobs_internal_v1`.
+
+`actual_labor_hours` is an operational total only. It does not post payroll,
+revenue, tax, accounting or inventory, and it remains editable as an
+operational field even when a linked invoice has payment evidence. Estimated
+and real hours are entered together under `Recepción y compromiso` so future
+estimate accuracy and productive utilization have an explicit source.
+
+Economic classification is line-based:
+
+- service lines are those explicitly marked with `is_service=true` or
+  `item_type=service` and represent the work delivered by the mechanic;
+- product/repuesto/accesorio lines require an explicit false service flag or a
+  product-like `item_type`;
+- a line without either piece of evidence remains `Sin clasificar`, contributes
+  to the total and classification-coverage denominator, and is never silently
+  counted as a product or service;
+- tax-included invoices allocate their authoritative net amount across lines
+  before comparing categories;
+- product gross margin uses the historical `cost` snapshot stored on each
+  invoice line and reports cost coverage. Missing-cost lines are excluded from
+  the margin instead of being treated as free inventory;
+- service contribution is workshop service sales minus mechanic cost. Mechanic
+  cost prefers included `payroll_voucher_lines`, separates paid and pending
+  payroll, and falls back to attendance multiplied by the configured employee
+  hourly rate only when no payroll line covers the period. This is explicitly
+  a labor contribution, not net business profit: products, IVA, general
+  expenses and owner compensation remain outside it.
+
+The capacity KPI therefore compares three different denominators without
+collapsing them: store clock-hours, mechanic person-hours and job labor-hours.
+Per-mechanic attribution is shown only when `mechanic_jobs.assigned_to` actually
+links to an active mechanic; otherwise the dashboard labels the result as a
+team-level reading.
+
+Expense accrual/payment journals share the same tenant boundary as the source
+expense. The legacy-compatible UUID entry points keep their public names, but
+only `rebuild_expense_journal_entry` and `recalculate_expense_totals` are
+executable by an authenticated client; both first prove the expense belongs to
+`user_tenant_id()` and return the same access-denied result for a missing or
+foreign UUID. The four create/delete
+compatibility names are service/trigger-only, and the retained accounting
+implementations, four untraced helpers and tenant assertion helper are
+owner-only. Journal replacement/deletion scopes a mutable `expense_number` by
+tenant and uses the immutable expense UUID/source-document identity for cleanup
+after source deletion. Trigger-driven
+cleanup may finish after an `expense_payments` source row has already been
+deleted; this narrow trigger exception grants no direct employee mutation path.
+Deleting a parent expense is also safe when it still owns live payments: the
+payment row trigger proves `OLD.tenant_id`, skips total recalculation only after
+the exact parent has disappeared, and removes the UUID-linked payment journal
+through an owner-only implementation. This convergence is recorded by
+`20260719217000_finalize_expense_journal_rpc_hardening.sql`; the fresh version
+is deliberate because an earlier production migration record existed before
+the final RPC/ACL state had converged.

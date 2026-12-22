@@ -220,7 +220,7 @@ viaje menos) y las bicicletas por `list_my_bikes_v1`; algo nuevo que mostrar se
 agrega ahí, nunca leyendo la fila `[Repo 2026-12-17]`.
 
 Los dos PDF dicen además cómo está cada cosa según el diagnóstico y lo que quedó
-**para más adelante**; qué entra y por qué, en `BIKE_WORKSHOP_MASTER_SCHEMA.md`,
+**para más adelante**; qué entra y por qué, en `docs/architecture/entrega-y-garantia.md`,
 «Los papeles que recibe el cliente».
 
 ## Los avisos del taller y lo que elige el cliente (2026-11-05)
@@ -228,7 +228,7 @@ Los dos PDF dicen además cómo está cada cosa según el diagnóstico y lo que 
 Desde la 1.0.48 el taller avisa solo en cuatro momentos: la bici recibida, el
 presupuesto listo, la bici lista para retirar y la entrega con su comprobante
 y su garantía (20261105130000; cómo y cuándo, en
-`BIKE_WORKSHOP_MASTER_SCHEMA.md` «Avisos del taller al cliente»). Cada aviso
+`docs/architecture/avisos-del-taller.md` «Avisos del taller al cliente»). Cada aviso
 lleva a `/cuenta/servicios` a quien ya tiene cuenta, o a
 `/cuenta/vincular#c=…` con un código nuevo a quien todavía no: el aviso de la
 recepción es la otra puerta del QR, y la que llega a quien no estaba en el
