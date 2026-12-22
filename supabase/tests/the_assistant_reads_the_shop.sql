@@ -269,6 +269,19 @@ select cmp_ok(
     cross join lateral assistant_runtime.data_table_internal_v1(c.relname::text) offered
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v')), '>', 200, 'y son casi todas las del negocio');
 
+-- Lo que lee fuera de `public` se rechaza al consultar, así que tampoco se ofrece: ni directo ni por
+-- medio de otra vista.
+create view public.lee_archivos with (security_invoker = true) as select o.name from storage.objects o;
+create view public.lee_archivos_de_paso with (security_invoker = true) as select name from public.lee_archivos;
+create view public.lee_lo_propio with (security_invoker = true) as select id, tenant_id from public.products;
+grant select on public.lee_archivos, public.lee_archivos_de_paso, public.lee_lo_propio to authenticated;
+select is(
+  (select string_agg(v.name || ' ' || (select count(*) from assistant_runtime.data_table_internal_v1(v.name)), ', ' order by v.name)
+     from unnest(array['lee_archivos', 'lee_archivos_de_paso', 'lee_lo_propio', 'bike_model_reference_images']) v(name)),
+  'bike_model_reference_images 0, lee_archivos 0, lee_archivos_de_paso 0, lee_lo_propio 1',
+  'una vista de los archivos no se ofrece, y una de lo propio sí');
+drop view public.lee_archivos_de_paso, public.lee_archivos, public.lee_lo_propio;
+
 -- Una tabla que no dice qué es obliga a adivinar. El número sólo puede bajar (R-138).
 select cmp_ok(
   (select count(*)::integer from pg_class c
