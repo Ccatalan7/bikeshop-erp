@@ -3191,33 +3191,6 @@ así quedó suelta (R-125). Son 19 de 709 trabajos, 3 de cada 100. Arreglo: el d
 cada una, en el PDF, en el mensaje y en «Mi cuenta»; con una sola queda igual. Lo que ve el
 cliente pasa primero por un lienzo.
 
-**R-152 · «Hoy» se relee con reloj, de día y de noche (2026-12-20).**
-`AgentTodayController` lee `agent_today_v1` cada minuto con la lista a la vista
-y cada cinco mientras sólo se ve el número, y sólo calla si la app queda oculta
-o en pausa; un computador con la ventana abierta sigue leyendo toda la noche.
-Entre las 10:00 del 12-19 y las 04:00 del 12-20 en Chile: 23 a 70 pedidos por
-hora, también de madrugada, con mediana de 811 ms desde el taller (percentil 90:
-1,5 s) y 747 ms de media dentro de la base: es lo que más tiempo suma en
-`pg_stat_statements` (reiniciadas esa madrugada, así que la proporción no sirve
-todavía). La base tiene 904 MB y la mayor parte de lo que lee del disco es
-intercambio. Arreglo: releer cuando llega el aviso del taller de lo que la mueve
-(trabajo, pedido, mensaje) y dejar el reloj sólo como red, largo y sin correr
-con la ventana sin uso; y medir por dentro por qué cuesta casi un segundo
-(R-135 ya le sacó las expresiones). Dónde:
-`lib/modules/ai_assistant/services/agent_today_controller.dart` y
-`agent_today_v1`. Mediano; sólo lecturas, no brusco.
-**Avance 2026-12-20.** Con avisos agrupados, umbrales y respaldo sólo en uso,
-ocho horas simuladas con la lista abierta y sin tocar el equipo pasaron de
-481 lecturas a una, la inicial. Con un aviso cada 5 s, reiniciar siempre el
-plazo de 900 ms daba 721 lecturas por hora. Ahora el primer aviso fija el
-turno, separado del anterior por al menos 1 min con lista o 5 min con
-número. Las acciones locales conservan su respuesta rápida. Medido el
-20-12 con la cuenta del taller: 722 ms en `agent_today_rows_internal` y 30 recorridos completos de
-`mechanic_job_items` (63.510 filas). Falta contrastar el borrador de la base.
-**Medido el 2026-12-22:** 502 lecturas en 48 horas, un lunes de trabajo incluido
-(`pg_stat_statements` desde el 12-20 a las 01:45 de Chile): unas 10 por hora contra 23 a
-70. Cada una sigue costando 900 ms: queda la mitad de la base.
-
 **R-157 · El código de un producto es único entre todos los talleres
 (2026-12-21).** `products_sku_key` es un índice único sobre `sku` solo, sin
 `tenant_id`. Un segundo taller no puede usar un código que ya tiene otro, y el
@@ -3281,6 +3254,13 @@ eléctrica. Los dibujos que falten los hace GPT.
 
 ### Cerrado
 
+- 2026-12-22 · **«Hoy» se releía con reloj, de día y de noche (R-152).** De 23 a 70
+  lecturas por hora, también con el taller cerrado, a unos 900 ms cada una. → La app relee
+  cuando llega el aviso de lo que la mueve, con un tope por minuto, y no lee sin uso
+  (1.0.146): en 48 horas, un lunes incluido, fueron unas 10 por hora. La base se dejó como
+  está: el borrador que la acorta ahorraba 100 de 722 ms a cambio de 560 líneas que copian
+  las reglas de los trabajos, y toda la base trabaja el 2,3 % del tiempo. Se retoma si
+  `agent_today_v1` pasa de 1,5 s de media en `pg_stat_statements`.
 - 2026-12-22 · **La publicación de Android dependía de que Maven contestara ese minuto
   (R-166).** La 1.0.151 cayó antes de compilar: Maven Central le respondió 429 a GitHub al
   bajar Kotlin. La copia que evita esa descarga se había perdido entre dos publicaciones: el
