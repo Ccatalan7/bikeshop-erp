@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "two-new-reads-are-reads",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "8e8f76dc74875991518d3bed997b0aaf2f4f2e5cf5a26bcc7753b7b77352f8a6"
+    }
+  ]
+}
