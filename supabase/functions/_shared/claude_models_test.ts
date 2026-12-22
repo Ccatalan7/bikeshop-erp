@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import {
   type ClaudeModelsRpc,
   ClaudeModelsUnavailableError,
@@ -34,26 +34,74 @@ function base(...answers: unknown[]): { rpc: ClaudeModelsRpc; calls: unknown[][]
   };
 }
 
+/// Las rutas que siembran las migraciones: la primera y las que se agregaron
+/// después, cada una en la migración de su función.
+async function seededRoutes(): Promise<string[]> {
+  const folder = new URL("../../migrations/", import.meta.url);
+  const routes = new Set<string>();
+  for await (const entry of Deno.readDir(folder)) {
+    if (!entry.name.endsWith(".sql") || entry.name < "20261222070000") continue;
+    const sql = await Deno.readTextFile(new URL(entry.name, folder));
+    for (const insert of sql.matchAll(/insert into public\.claude_model_routes\b[^;]*;/gu)) {
+      for (
+        const row of insert[0].matchAll(
+          /\(\s*'([a-z_]+)',\s*'[^']+',\s*'(?:haiku|sonnet|opus|fable)'/gu,
+        )
+      ) {
+        routes.add(row[1]);
+      }
+    }
+  }
+  return [...routes].sort();
+}
+
 Deno.test("las rutas del código son las de la tabla", async () => {
-  const sql = await Deno.readTextFile(
-    new URL("../../migrations/20261222070000_claude_models_in_one_place.sql", import.meta.url),
-  );
-  const seeded = [
-    ...sql.matchAll(/^ {2}\('([a-z_]+)', '[^']+', '(?:haiku|sonnet|opus|fable)', 'claude-/gmu),
-  ]
-    .map((match) => match[1]);
-  assertEquals([...seeded].sort(), [...claudeRoutes].sort());
+  assertEquals(await seededRoutes(), [...claudeRoutes].sort());
 });
 
-Deno.test("el mapa se lee entero o no se lee", () => {
+/// Los archivos de las funciones, sin las pruebas.
+async function* sources(folder: URL): AsyncGenerator<URL> {
+  for await (const entry of Deno.readDir(folder)) {
+    if (entry.isDirectory) yield* sources(new URL(`${entry.name}/`, folder));
+    else if (entry.name.endsWith(".ts") && !entry.name.endsWith("_test.ts")) {
+      yield new URL(entry.name, folder);
+    }
+  }
+}
+
+// Un modelo escrito en una función no cambia cuando cambia la tabla: hasta el
+// 2026-12-22 había que buscarlo en siete lugares. La lista de precios sí los
+// nombra, porque es de precios.
+Deno.test("ninguna función nombra un modelo a mano", async () => {
+  const named: string[] = [];
+  for await (const file of sources(new URL("../", import.meta.url))) {
+    if (file.pathname.endsWith("/_shared/claude_pricing.ts")) continue;
+    const found = (await Deno.readTextFile(file)).match(/["'`]claude-[a-z]+-\d[\d-]*["'`]/gu);
+    if (found) named.push(`${file.pathname.split("/functions/")[1]}: ${found.join(", ")}`);
+  }
+  assertEquals(named, []);
+});
+
+Deno.test("cada función lee su modelo, y un mapa ajeno no se lee", () => {
   assertEquals(
     parseClaudeModels(map({ chat_review: "claude-opus-5-5" }))?.chat_review,
     "claude-opus-5-5",
   );
-  assertEquals(parseClaudeModels(map({ chat_review: "gpt-5" })), null);
-  assertEquals(parseClaudeModels(map({ chat_review: undefined })), null);
   assertEquals(parseClaudeModels({ ...map(), version: 2 }), null);
+  assertEquals(parseClaudeModels({ version: 1, models: {}, prices: {} }), null);
   assertEquals(parseClaudeModels(null), null);
+});
+
+// Una ruta nueva viaja con el código de todas las funciones: si alguna se
+// publica antes que su migración, no puede botar al asistente.
+Deno.test("una ruta que la base no trae falla sólo a quien la usa", () => {
+  for (const missing of ["gpt-5", undefined]) {
+    const models = parseClaudeModels(map({ transfer_receipt: missing }))!;
+    assertEquals(models.assistant_fast, "claude-haiku-5-5");
+    const { chat_review } = models;
+    assertEquals(chat_review, "claude-haiku-5-5");
+    assertThrows(() => models.transfer_receipt, ClaudeModelsUnavailableError);
+  }
 });
 
 Deno.test("con el mapa llega el precio de un modelo que el código no trae", () => {

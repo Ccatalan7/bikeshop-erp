@@ -45,6 +45,35 @@ select is((select string_agg(routine.proname || ':' || role_name, ', ' order by 
 -- ---------------------------------------------------------------------------
 -- El mapa y el cambio
 -- ---------------------------------------------------------------------------
+-- Las filas con que partió la migración. La copia de producción trae la forma
+-- sin filas, y las de producción cambian solas cuando pasa un modelo nuevo.
+delete from public.claude_model_trials;
+delete from public.claude_model_changes;
+delete from public.claude_model_routes where follows is not null;
+delete from public.claude_model_routes;
+insert into public.claude_model_routes (route, label, line, model, switching, exam) values
+  ('assistant_fast', 'Asistente, rápido', 'sonnet', 'claude-sonnet-5-5', 'auto', 'assistant'),
+  ('assistant_deep', 'Asistente, a fondo', 'opus', 'claude-opus-5-5', 'auto', 'assistant'),
+  ('assistant_light', 'Asistente, económico', 'haiku', 'claude-haiku-5-5', 'auto', 'assistant'),
+  ('assistant_frontier', 'Asistente, el más capaz', 'fable', 'claude-fable-5-2', 'auto', 'assistant'),
+  ('assistant_research', 'Búsqueda en internet', 'haiku', 'claude-haiku-5-5', 'auto', 'fixtures'),
+  ('chat_review', 'Revisión de chats', 'opus', 'claude-opus-5-5', 'auto', 'chat_review'),
+  ('open_checks', 'Lo que sigue pendiente', 'haiku', 'claude-haiku-5-5', 'auto', 'open_checks'),
+  ('chat_after_hours', 'Respuestas fuera de horario', 'opus', 'claude-opus-5-5', 'auto', 'after_hours'),
+  ('search_interpret', 'Buscador', 'haiku', 'claude-haiku-5-5', 'auto', 'fixtures'),
+  ('task_text', 'Textos del ERP', 'haiku', 'claude-haiku-5-5', 'auto', 'fixtures'),
+  ('task_read', 'Documentos y fotos', 'sonnet', 'claude-sonnet-5-5', 'auto', 'fixtures'),
+  ('transfer_receipt', 'Comprobantes de transferencia', 'haiku', 'claude-haiku-5-5', 'auto', 'fixtures');
+insert into public.claude_model_routes (route, label, line, model, switching, follows) values
+  ('assistant_vision', 'Asistente, pantallazos', 'sonnet', 'claude-sonnet-5-5', 'auto', 'assistant_fast');
+insert into public.claude_model_changes (route, to_model, kind, reason, at)
+select route.route, route.model, 'start', 'el que ya se usaba', route.changed_at
+  from public.claude_model_routes route
+ where not exists (select 1 from public.claude_model_changes change where change.route = route.route);
+insert into public.claude_model_watch (endpoint, money_next_at)
+values ('https://example.supabase.co/functions/v1/claude-model-watch', public.claude_next_at_internal(clock_timestamp(), '14:00'))
+on conflict (singleton) do nothing;
+
 select is((select count(*)::integer from public.claude_model_routes), 13, 'trece funciones con su modelo');
 select is(public.claude_models_v1() #>> '{models,assistant_fast}', 'claude-sonnet-5-5', 'parte con lo que ya estaba en uso');
 select is(public.claude_model_name_internal('claude-sonnet-5-6'), 'Sonnet 5.6', 'el nombre corto sale del id');
@@ -345,6 +374,22 @@ update public.claude_model_watch set catalog = (select jsonb_agg(case when m ->>
 select public.claude_trials_open_internal('2026-12-22 03:03-03');
 select is((select string_agg(route, ' ' order by route) from public.claude_model_routes where model = 'claude-sonnet-5-6'), 'assistant_fast assistant_vision task_read', 'si el que se usa se apaga en días, se cambia igual');
 select is((select distinct kind from public.claude_model_changes where to_model = 'claude-sonnet-5-6'), 'retired', 'y se dice que fue por eso');
+-- Tampoco si el nuevo no había pasado su examen: sin ninguno, la función se apaga ese día.
+update public.claude_model_routes set previous_model = null, model = 'claude-sonnet-5-5', rejected = '[{"model":"claude-sonnet-5-6","why":"acierta_menos"}]' where line = 'sonnet';
+select is((select candidate from public.claude_model_candidates_internal() where route = 'task_read'), 'claude-sonnet-5-6', 'uno que no pasó es mejor que ninguno');
+select public.claude_trials_open_internal('2026-12-22 03:04-03');
+select is((select model from public.claude_model_routes where route = 'task_read'), 'claude-sonnet-5-6', 'y se pone sin esperar');
+update public.claude_model_routes set previous_model = null, model = 'claude-sonnet-5-5' where line = 'sonnet';
+update public.claude_model_watch set catalog = (select jsonb_agg(m - 'retires_at') from jsonb_array_elements(catalog) m);
+select is((select candidate from public.claude_model_candidates_internal() where route = 'task_read'), null, 'mientras el suyo siga, no se vuelve a probar');
+-- Si el suyo ya ni sale en la lista, sólo cuando de verdad dejó de contestar.
+update public.claude_model_watch set catalog = (select jsonb_agg(m) from jsonb_array_elements(catalog) m where m ->> 'id' <> 'claude-sonnet-5-5');
+select is((select candidate from public.claude_model_candidates_internal() where route = 'task_read'), null, 'fuera de la lista pero contestando, sigue');
+insert into public.claude_model_calls (route, model, ok, code, at)
+select 'task_read', 'claude-sonnet-5-5', false, 'modelo_no_disponible', clock_timestamp() - make_interval(secs => n) from generate_series(1, 3) n;
+select is((select candidate from public.claude_model_candidates_internal() where route = 'task_read'), 'claude-sonnet-5-6', 'fuera de la lista y sin contestar, se reemplaza');
+delete from public.claude_model_calls;
+update public.claude_model_routes set rejected = '[]' where line = 'sonnet';
 
 -- ---------------------------------------------------------------------------
 -- Una prueba entera del asistente

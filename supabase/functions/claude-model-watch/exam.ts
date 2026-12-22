@@ -222,11 +222,14 @@ function examFetch(deps: ExamDependencies, asked: Asked, supabaseUrl: string): t
     if (!url.startsWith(rpcRoot)) return json({ message: "unavailable" }, 503);
     const name = url.slice(rpcRoot.length);
     if (name === "claude_models_v1") {
-      const models = await loadClaudeModels(deps.rpc);
+      const { data, error } = await deps.rpc("claude_models_v1", {});
+      if (error || !isRecord(data) || !isRecord(data.models)) {
+        return json({ message: "unavailable" }, 503);
+      }
       const tested = asked.route === "assistant_fast"
         ? { assistant_fast: asked.model, assistant_vision: asked.model }
         : { [asked.route]: asked.model };
-      return json({ version: 1, models: { ...models, ...tested }, prices: {} });
+      return json({ version: 1, models: { ...data.models, ...tested }, prices: {} });
     }
     const { data, error } = await deps.rpc("claude_exam_call_v1", {
       p_answer_id: asked.answerId,

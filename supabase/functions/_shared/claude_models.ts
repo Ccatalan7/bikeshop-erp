@@ -51,17 +51,27 @@ export function isClaudeModelId(value: unknown): value is string {
   return typeof value === "string" && MODEL_ID.test(value);
 }
 
-/// El mapa que contesta `claude_models_v1`, entero o nada: una función con la
-/// mitad de sus rutas fallaría a mitad de un trabajo. De paso anota los precios
-/// de los modelos que el código todavía no trae.
+/// El mapa que contesta `claude_models_v1`. Una ruta que la base todavía no trae
+/// falla al usarla, y sólo a quien la usa: publicar una función antes que la
+/// migración de su ruta no bota a las demás. De paso anota los precios de los
+/// modelos que el código todavía no trae.
 export function parseClaudeModels(value: unknown): ClaudeModels | null {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.models)) return null;
   const models = value.models;
-  if (!claudeRoutes.every((route) => isClaudeModelId(models[route]))) return null;
+  if (!claudeRoutes.some((route) => isClaudeModelId(models[route]))) return null;
   registerClaudePrices(value.prices);
-  return Object.freeze(
-    Object.fromEntries(claudeRoutes.map((route) => [route, models[route]])),
-  ) as ClaudeModels;
+  return Object.freeze(Object.defineProperties(
+    {},
+    Object.fromEntries(claudeRoutes.map((route) => [route, {
+      enumerable: true,
+      get: () => {
+        const model = models[route];
+        if (isClaudeModelId(model)) return model;
+        console.error(`[CLAUDE-MODELS] ${route} is not in claude_model_routes`);
+        throw new ClaudeModelsUnavailableError();
+      },
+    }])),
+  )) as ClaudeModels;
 }
 
 /// Quien lee el mapa. Recuerda la última respuesta un minuto y, si la base no
