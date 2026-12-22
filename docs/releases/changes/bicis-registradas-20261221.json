@@ -20,26 +20,6 @@
   ],
   "evidence": [
     {
-      "path": "assets/images/bike_profile_scooter.webp",
-      "sha256": "2cfec8e7c7dd1acdc5f1469442faf5674fd14bfb70223ecaf3952f5b15d37410"
-    },
-    {
-      "path": "assets/images/bike_profile_wheel.webp",
-      "sha256": "ebe985d4cb2a908fdca52a262036b365576006c571ad7d641f7dac7688ccb91b"
-    },
-    {
-      "path": "assets/images/bike_profile_wheelchair.webp",
-      "sha256": "69893d5bc5145e0c2ec1f24825f10c3e593891473c89b888420d36a753f97a6c"
-    },
-    {
-      "path": "assets/images/bike_profile_youth.webp",
-      "sha256": "f8dc87373fb3a2be2a9ae5cd55f273237111cb3afd725afca95b09a8fc4b376e"
-    },
-    {
-      "path": "assets/images/bike_profile_youth_mtb.webp",
-      "sha256": "504963d14db765d16845df896489fa5828f8c2579c26055529cc97fe3a02bb89"
-    },
-    {
       "path": "lib/modules/bikeshop/models/bike_fact_origin.dart",
       "sha256": "4cc11efac7eb3d468926776bfa81670f3a55a4ce6bd10c66f3957829522acf7f"
     },
