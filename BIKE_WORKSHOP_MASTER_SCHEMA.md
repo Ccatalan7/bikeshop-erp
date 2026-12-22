@@ -1677,21 +1677,29 @@ The following matrix defines the intended v1 behavior.
 | `bmx` | `rigid` | default drivetrain expectation should bias to `singlespeed`; brake kernel still required; wheel and spoke kernel still required | front-derailleur-specific fields and all suspension fields |
 | `electric` | depends on actual platform | no automatic drivetrain simplification; electric overlay detail can grow later, but the normal base kernel still applies first | none beyond what the confirmed physical platform suppresses |
 | `other` | unknown until confirmed | collect only the small base kernel, avoid aggressive assumptions | any advanced subtype-specific fields until the mechanic confirms them |
+| `fixie` | confirm actual build | fixed gear classification, separate from BMX and Other | keep brakes, wheels and geometry available for confirmation |
+| `child` | confirm actual build | no inferred wheel, brake or transmission from age group | no automatic restrictions from wheel size |
 
-### Special rule for fixie-like bikes
+### Workshop type review (2026-12-21)
 
-The current `BikeType` enum does not yet contain a first-class `fixie` value.
+Migration `20261222000600` widens the validated `bikes.bike_type` check to
+13 codes. The type stays nullable without a default. Fixie and Infantil are
+`fixie` and `child` in the shared enum, form, technical sheet, photo response
+and directory. Both have their own silhouettes. Other and missing types use
+the neutral asset.
 
-At the moment, fixie-like bikes fall through the broader `other` family in the data model while the workshop UI can still render a fixie-style diagram variant.
-
-For v1 behavior, a fixie-like preset under `other` should:
-
-- default `suspensionLayout` to `rigid`
-- bias the drivetrain kernel toward singlespeed-style expectations while still storing the canonical upstream outputs in `drivetrainConfig` and `drivetrainSpeeds`
-- suppress front-derailleur-specific fields
-- keep wheel, spoke count, valve, brake, and rear spacing fields available because those still matter operationally
-
-If a future migration adds a first-class `BikeType.fixie`, it should reuse these rules instead of creating a second subtype system.
+The owner authorized a specific 25-record correction (9 Fixie, 16 Infantil).
+The separate 63-record review is a closed list of tenant/bike fingerprints
+and audit reasons in `bike_type_review_batch.dart`. It contains no target
+types. New records never enter this list. The directory retrieves confirmed
+IDs in one tenant-scoped query. Detail reads the aggregate. A human confirms
+the displayed type or chooses another in the detail panel. Only that action
+submits a sparse `save_bike_aggregate` command through the existing outbox,
+with fresh bike/profile versions and the existing technical profile plus
+`sources.bikeType = mechanic` and `confirmed.bikeType = true`. A manually
+confirmed technical edit resolves the same flag. Photo suggestions are
+unconfirmed. Keep the marker on failed saves. Retire the snapshot when all
+reviews have been resolved.
 
 ## V1 Product Compatibility Scope
 
@@ -2186,8 +2194,8 @@ Canonical command/read contract:
   texto en la bici. La lectura no crea productos ni modelos de catálogo.
   El tipo de una bici nueva parte sin definir. `mountain` lleva doble
   suspensión y `mountain_hardtail` carece de amortiguador trasero.
-  `folding` ya existe. Las imágenes de `fixie` y `child` están preparadas
-  para lectura, pero la restricción de producción aún no admite esos códigos.
+  `folding`, `fixie` y `child` tienen códigos y siluetas propias.
+  Una medida por sí sola nunca asigna el tipo en el ingreso.
 - **Model image, 2026-12-21.** Marcas y modelos owns the image for a
   catalog model and a specific paint variant. In the public `bike-images`
   bucket only catalog pictures belong under

@@ -32,7 +32,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
-      "sha256": "2ff1f1fc45eb84f174e64f21c318e13c67c653e19209e07e11421fdce03668b8"
+      "sha256": "77850b3c8d576fe180303f35bc1e6ff37186822c3c99e55fade4bd0fa9df0ce7"
     },
     {
       "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
@@ -44,19 +44,15 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bike_photo_analysis.dart",
-      "sha256": "66615c10ef62e40540629e2868fde75354aa6eefc7e10237ef608ea88a73eafd"
+      "sha256": "4be86b2e5bd71648942e8fa9bcc882829ffda7825c52b35a97b85b5935704a74"
     },
     {
       "path": "lib/modules/bikeshop/services/bike_photo_studio.dart",
       "sha256": "1e712e2b451bed7637f2962e272a447aaa5c2f9b9d915bea26ed2b5e1ff494fd"
     },
     {
-      "path": "lib/modules/bikeshop/services/bike_spec_draft.dart",
-      "sha256": "12ddcec87e6cc7f993b6da9ddee0d6197e73178794d350e9b1707cd55d3a2ab7"
-    },
-    {
       "path": "lib/modules/bikeshop/widgets/bike_diagram_illustration.dart",
-      "sha256": "25397a574e0b39d23383022871b58c0892ae5c10f4d1d42e3d915a4c4504fa1a"
+      "sha256": "500817befd023764fd2591d2c863c2cac07282532646536a22f0fae1e889270c"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_photo_capture.dart",
@@ -68,7 +64,7 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
-      "sha256": "68aa394c4e6b008c42b744d99058c66658db0d000a8114073e2182cffba0ca84"
+      "sha256": "49ce108329f67725b7e5d36a66b519ea1decdb619c2d95b3bab13006d7ba1a10"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_silhouette.dart",
@@ -88,7 +84,7 @@
     },
     {
       "path": "packages/vinabike_public_core/lib/modules/bikeshop/models/bike_type.dart",
-      "sha256": "04ee237dd78d5d14cf9207fc48231dc551c419dfcea33a724af359d9c07253bb"
+      "sha256": "4104af5de2ccb6d160c717ea928aa7fc8aefe3ce5b5a201ec79d4622f7c7efda"
     }
   ]
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/responsive_viewport.dart';
@@ -17,6 +18,7 @@ import '../../bikeshop/services/bike_directory_entries.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/widgets/bike_module_style.dart';
 import '../../bikeshop/widgets/bike_portrait.dart';
+import '../../bikeshop/widgets/bike_type_review_action.dart';
 import '../models/crm_models.dart';
 import '../services/customer_service.dart';
 
@@ -36,6 +38,12 @@ class CustomerBikeDirectoryPage extends StatefulWidget {
   State<CustomerBikeDirectoryPage> createState() =>
       _CustomerBikeDirectoryPageState();
 }
+
+typedef _DirectoryBikes = ({
+  List<Bike> bikes,
+  Map<String, String> reviews,
+  bool reviewFailed
+});
 
 enum _DirectoryView { all, workshop }
 
@@ -60,11 +68,15 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
   Map<String, List<MechanicJobBike>> _jobBikes = const {};
   List<BikeDirectoryEntry> _rows = const [];
 
+  bool _reviewOnly = false;
+  Map<String, String> _typeReviews = const {};
+  final _savingTypes = <String>{};
   bool _isLoading = true;
   String? _error;
 
   /// Sólo publica la carga más reciente (dos «Actualizar» seguidos).
   int _loadGeneration = 0;
+  int _imageRefresh = 0;
   String _query = '';
   _DirectoryView _view = _DirectoryView.all;
 
@@ -106,6 +118,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       customersById: _customersById,
       jobs: _jobs,
       jobBikesByJobId: _jobBikes,
+      typeReviews: _typeReviews,
     );
   }
 
@@ -113,13 +126,14 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
     final generation = ++_loadGeneration;
     setState(() {
       _error = null;
+      if (forceRefresh) _imageRefresh++;
       if (_bikes.isEmpty) _isLoading = true;
     });
     try {
       final bikeshop = context.read<BikeshopService>();
       final customers = context.read<CustomerService>();
       final results = await Future.wait<Object>([
-        bikeshop.getBikes(forceRefresh: forceRefresh),
+        _readBikes(bikeshop, forceRefresh: forceRefresh),
         customers.getCustomersForList(forceRefresh: forceRefresh),
         bikeshop.getJobs(forceRefresh: forceRefresh),
         bikeshop.getAllJobBikes(
@@ -129,7 +143,12 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       ]);
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
-        _bikes = results[0] as List<Bike>;
+        final loaded = results[0] as _DirectoryBikes;
+        _bikes = loaded.bikes;
+        _typeReviews = loaded.reviews;
+        if (loaded.reviewFailed) {
+          _error = 'Sin conexión a los tipos por revisar';
+        }
         _customersById = _indexCustomers(results[1] as List<Customer>);
         _jobs = results[2] as List<MechanicJob>;
         _jobBikes = results[3] as Map<String, List<MechanicJobBike>>;
@@ -157,10 +176,69 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
     _setQuery('');
   }
 
-  void _openBike(Bike bike) {
+  Future<_DirectoryBikes> _readBikes(BikeshopService service,
+      {bool forceRefresh = false}) async {
+    final bikes = await service.getBikes(forceRefresh: forceRefresh);
+    try {
+      return (
+        bikes: bikes,
+        reviews: await service.pendingTypeReviews(bikes),
+        reviewFailed: false
+      );
+    } on AuthorityScopeChangedException {
+      rethrow;
+    } catch (_) {
+      // Una lectura de perfiles fallida no impide abrir el directorio.
+      return (bikes: bikes, reviews: <String, String>{}, reviewFailed: true);
+    }
+  }
+
+  Future<void> _confirmType(Bike bike, BikeType type) async {
+    final id = bike.id!;
+    if (!_savingTypes.add(id)) return;
+    try {
+      final saved =
+          await context.read<BikeshopService>().confirmBikeType(bike, type);
+      if (!mounted ||
+          !_bikes.any((b) => b.id == id && b.tenantId == saved.tenantId)) {
+        return;
+      }
+      setState(() {
+        ++_loadGeneration;
+        _bikes = [
+          for (final item in _bikes)
+            if (item.id == id) saved else item
+        ];
+        _typeReviews = Map.of(_typeReviews)..remove(id);
+        _rebuildRows();
+      });
+    } finally {
+      _savingTypes.remove(id);
+    }
+  }
+
+  Future<void> _openBike(Bike bike) async {
     final id = bike.id;
     if (id == null || id.isEmpty) return;
-    context.push('/taller/bicicletas/$id');
+    await context.push('/taller/bicicletas/$id');
+    if (!mounted || !_typeReviews.containsKey(id)) return;
+    // Al volver de una revisión se conserva la posición, la vista y la búsqueda.
+    final generation = ++_loadGeneration;
+    try {
+      final loaded = await _readBikes(context.read<BikeshopService>());
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _bikes = loaded.bikes;
+        _typeReviews = loaded.reviews;
+        _error =
+            loaded.reviewFailed ? 'Sin conexión a los tipos por revisar' : null;
+        _rebuildRows();
+      });
+    } catch (_) {
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _error = 'Actualización pendiente');
+      }
+    }
   }
 
   void _openOwner(Customer owner) {
@@ -192,6 +270,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       _query = '';
       _stage = null;
       _type = null;
+      _reviewOnly = false;
     });
   }
 
@@ -201,8 +280,13 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
   Widget build(BuildContext context) {
     final compact = ResponsiveViewport.usesCompactShell(context);
     final found = selectDirectoryRows(_rows,
-        query: _query, type: _type, workshop: _inShop, stage: _stage);
-    final filtering = _query.isNotEmpty || _stage != null || _type != null;
+        query: _query,
+        type: _type,
+        workshop: _inShop,
+        stage: _stage,
+        reviewOnly: _reviewOnly);
+    final filtering =
+        _reviewOnly || _query.isNotEmpty || _stage != null || _type != null;
     final summary = filtering
         ? (found.length == 1 ? '1 resultado' : '${found.length} resultados')
         : '$_activeCount registradas · $_workshopCount en el taller';
@@ -224,7 +308,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
           : null,
       body: BikeImageScope(
         tenantId: _bikes.firstOrNull?.tenantId,
-        refresh: _loadGeneration,
+        refresh: _imageRefresh,
         child: ColoredBox(
           color: Theme.of(context).colorScheme.surfaceContainer,
           child: LayoutBuilder(builder: (context, box) {
@@ -249,11 +333,12 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
               filtering: filtering,
               loading: _isLoading && _rows.isEmpty,
               onOpen: _openBike,
+              onConfirm: _confirmType,
               onOwner: _openOwner,
               onClear: _clearFilters,
               onRefresh: () => _load(forceRefresh: true),
               scrollHeader: compact || box.maxHeight < 430 ? header : null,
-              selection: (_query, _type, _stage, _view),
+              selection: (_query, _type, _stage, _view, _reviewOnly),
             );
             return Padding(
               padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -292,6 +377,27 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       for (final row in _rows)
         if (row.bike.bikeType case final type?) type
     };
+    final review = Semantics(
+        selected: _reviewOnly,
+        child: OutlinedButton.icon(
+            key: const ValueKey('bike-filter-review'),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                backgroundColor: _reviewOnly ? scheme.primary : scheme.surface,
+                foregroundColor:
+                    _reviewOnly ? scheme.onPrimary : scheme.onSurface,
+                side: BorderSide(
+                    color:
+                        _reviewOnly ? scheme.primary : scheme.outlineVariant),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12))),
+            icon: Icon(_reviewOnly ? Icons.check : Icons.fact_check_outlined,
+                size: 19),
+            label: Text('Tipo por revisar · ${_typeReviews.length}'),
+            onPressed: () => setState(() => _reviewOnly = !_reviewOnly)));
+    final showReview = _typeReviews.isNotEmpty || _reviewOnly;
+    final inline = roomy && !compact && width >= 1210;
     final filters = Row(children: [
       Expanded(
           child: _FilterMenu<BikeType>(
@@ -365,6 +471,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
             Row(children: [
               Expanded(child: _buildSearchField(context)),
               const SizedBox(width: 12),
+              if (showReview && inline) ...[review, const SizedBox(width: 12)],
               SizedBox(width: 340, child: filters),
               const SizedBox(width: 12),
               SizedBox(width: 302, child: selector)
@@ -381,6 +488,10 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
                 Expanded(child: filters)
               ])
             else ...[selector, const SizedBox(height: 8), filters],
+          ],
+          if (showReview && !inline) ...[
+            const SizedBox(height: 8),
+            Align(alignment: Alignment.centerLeft, child: review)
           ],
           if (_error != null) ...[
             const SizedBox(height: 10),
@@ -434,7 +545,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _rows.isEmpty ? _error! : 'Actualización pendiente',
+                _error!,
                 style: TextStyle(color: roles.warning.onContainer),
               ),
             ),
@@ -535,6 +646,7 @@ class BikeDirectoryResults extends StatelessWidget {
       required this.onOwner,
       required this.onClear,
       required this.onRefresh,
+      this.onConfirm,
       this.scrollHeader,
       required this.selection});
   final List<BikeDirectoryEntry> rows;
@@ -546,12 +658,25 @@ class BikeDirectoryResults extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final Widget? scrollHeader;
   final Object selection;
+  final ReviewBikeType? onConfirm;
+  Widget? _reviewFor(BikeDirectoryEntry row) {
+    final reason = row.typeReviewReason;
+    if (reason == null) return null;
+    return BikeTypeReviewAction(
+        key: ValueKey('bike-review-${row.bike.id}'),
+        bike: row.bike,
+        reason: reason,
+        onConfirm: onConfirm);
+  }
 
   @override
   Widget build(BuildContext context) {
     if (board && scrollHeader == null) {
       return _WorkshopBoard(
-          groups: groupInWorkshop(rows), today: today, onOpen: onOpen);
+          groups: groupInWorkshop(rows),
+          today: today,
+          onOpen: onOpen,
+          reviewFor: _reviewFor);
     }
     final counts = <BikeWorkshopStage, int>{};
     if (showGroups) {
@@ -636,6 +761,7 @@ class BikeDirectoryResults extends StatelessWidget {
                             child: table
                                 ? _WideRow(
                                     row: row,
+                                    review: _reviewFor(row),
                                     workshopView: workshop,
                                     today: today,
                                     onOpen: () => onOpen(row.bike),
@@ -644,6 +770,7 @@ class BikeDirectoryResults extends StatelessWidget {
                                         : () => onOwner(row.owner!))
                                 : _CompactRow(
                                     row: row,
+                                    review: _reviewFor(row),
                                     workshopView: workshop,
                                     today: today,
                                     onOpen: () => onOpen(row.bike)),
@@ -731,13 +858,11 @@ class _WideGrid extends StatelessWidget {
 
 String _bikeSubtitle(Bike bike) {
   final parts = <String>[
+    if (bike.bikeType case final type?) type.displayName,
     if (bike.color?.trim().isNotEmpty == true) _capitalize(bike.color!.trim()),
     if (wheelSizeLabel(bike.wheelSize) case final wheel?) wheel,
     if (!bike.isActive) 'Archivada',
   ];
-  if (bike.bikeType != null) {
-    parts.add(bike.bikeType!.displayName);
-  }
   return parts.join(' · ');
 }
 
@@ -793,6 +918,7 @@ bool _isOpenJob(MechanicJob job) {
 class _WideRow extends StatelessWidget {
   const _WideRow({
     required this.row,
+    required this.review,
     required this.workshopView,
     required this.today,
     required this.onOpen,
@@ -800,6 +926,7 @@ class _WideRow extends StatelessWidget {
   });
 
   final BikeDirectoryEntry row;
+  final Widget? review;
   final bool workshopView;
   final DateTime today;
   final VoidCallback onOpen;
@@ -909,6 +1036,7 @@ class _WideRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: faint),
                   ),
+                if (review != null) review!,
               ],
             ),
             owner: Column(
@@ -1087,6 +1215,7 @@ class _StageCounter extends StatelessWidget {
 class _WorkshopBoard extends StatelessWidget {
   const _WorkshopBoard({
     required this.groups,
+    required this.reviewFor,
     required this.today,
     required this.onOpen,
   });
@@ -1094,6 +1223,7 @@ class _WorkshopBoard extends StatelessWidget {
   final List<({BikeWorkshopStage stage, List<BikeDirectoryEntry> rows})> groups;
   final DateTime today;
   final void Function(Bike bike) onOpen;
+  final Widget? Function(BikeDirectoryEntry row) reviewFor;
 
   @override
   Widget build(BuildContext context) {
@@ -1158,6 +1288,7 @@ class _WorkshopBoard extends StatelessWidget {
                                   const SizedBox(height: 10),
                               itemBuilder: (context, index) => _BoardCard(
                                 row: rows[index],
+                                review: reviewFor(rows[index]),
                                 today: today,
                                 onOpen: () => onOpen(rows[index].bike),
                               ),
@@ -1177,11 +1308,13 @@ class _WorkshopBoard extends StatelessWidget {
 class _BoardCard extends StatelessWidget {
   const _BoardCard({
     required this.row,
+    required this.review,
     required this.today,
     required this.onOpen,
   });
 
   final BikeDirectoryEntry row;
+  final Widget? review;
   final DateTime today;
   final VoidCallback onOpen;
 
@@ -1238,6 +1371,7 @@ class _BoardCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (review != null) review!,
               if (request != null && request.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(
@@ -1326,10 +1460,12 @@ class _OwnerLink extends StatelessWidget {
 class _CompactRow extends StatelessWidget {
   const _CompactRow(
       {required this.row,
+      required this.review,
       required this.workshopView,
       required this.today,
       required this.onOpen});
   final BikeDirectoryEntry row;
+  final Widget? review;
   final bool workshopView;
   final DateTime today;
   final VoidCallback onOpen;
@@ -1396,6 +1532,7 @@ class _CompactRow extends StatelessWidget {
                                     color: roles.warning.accent)
                                 : muted),
                       ]),
+                      if (review != null) review!,
                     ])),
                 if (tablet) ...[
                   const SizedBox(width: 16),

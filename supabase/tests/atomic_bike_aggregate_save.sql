@@ -1,7 +1,7 @@
 begin;
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
-select plan(56);
+select plan(59);
 
 insert into public.tenants(id, shop_name) values
   ('99941000-0000-4000-8000-000000000001', 'Atomic Bike Tenant'),
@@ -792,6 +792,46 @@ select is(
   ),
   0,
   'late receipt failure leaves no false success receipt'
+);
+
+-- Same sparse command as the pending review, including a bike without a
+-- prior profile. A confirmation never has to send the rest of the identity.
+create temp table review_original on commit drop as
+select public.save_bike_aggregate(
+  'review-new-test', '99941000-0000-4000-8000-000000000090',
+  '99941000-0000-4000-8000-000000000010', null, null,
+  '{"brand":"Review","model":"Test","color":"Verde","bike_type":"fixie"}', null
+) as result;
+
+create temp table review_confirmed on commit drop as
+select public.save_bike_aggregate(
+  'review-keep-test', '99941000-0000-4000-8000-000000000090',
+  '99941000-0000-4000-8000-000000000010',
+  (result->'bike'->>'updated_at')::timestamptz, null,
+  '{"bike_type":"fixie"}',
+  '{"technical_profile":{"values":{},"sources":{"bikeType":"mechanic"},"confirmed":{"bikeType":true}}}'
+) as result from review_original;
+select is(
+  (select result#>>'{profile,technical_profile,confirmed,bikeType}' from review_confirmed),
+  'true', 'keeping a type also resolves a review without an existing profile'
+);
+create temp table review_changed on commit drop as
+select public.save_bike_aggregate(
+  'review-edit-test', '99941000-0000-4000-8000-000000000090',
+  '99941000-0000-4000-8000-000000000010',
+  (result->'bike'->>'updated_at')::timestamptz,
+  (result->'profile'->>'updated_at')::timestamptz,
+  '{"bike_type":"child"}',
+  jsonb_build_object('technical_profile', result#>'{profile,technical_profile}')
+) as result from review_confirmed;
+select is(
+  (select result#>>'{bike,bike_type}' from review_changed),
+  'child', 'a workshop correction persists the selected type'
+);
+select is(
+  (select (result->'bike') - 'updated_at' - 'bike_type' from review_changed),
+  (select (result->'bike') - 'updated_at' - 'bike_type' from review_original),
+  'the review preserves every other bicycle field'
 );
 
 select * from finish();

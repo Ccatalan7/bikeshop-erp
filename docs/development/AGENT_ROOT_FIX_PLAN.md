@@ -287,7 +287,16 @@ medir.
 De 590 registros, 528 figuraban como hardtail. El alta y la edición de
 una bici sin tipo ahora conservan el valor nulo. El saneamiento puntual
 corrigió 51 tipos, 13 por nombre inequívoco y 38 por modelo documentado.
-Quedaron 63 casos dudosos y 25 sin código admitido por la base.
+La segunda pasada amplió la restricción de tipos y corrigió 9 Fixie y
+16 Infantiles. Se releyeron las 25 y las 63 dudosas. Estas últimas
+conservaron tipo y versión. La lista consulta las confirmaciones del lote
+en una sola lectura. El botón del tipo consume también un segundo toque
+mientras espera la respuesta. Desactivarlo hacía que la fila recibiera ese
+toque y abriera la ficha, reproducido en cuatro anchos y ambos temas.
+Para probar el guardado del perfil con la base histórica, cargar dentro
+del rollback las migraciones 20260927030000, 20260928040000 y
+20260928052000 antes de la de tipos. Sin la última la prueba de edición
+simultánea recibe el antiguo 40001 en lugar de PT409.
 La Dahon plegable de aro 20 muestra por qué una medida sola no identifica
 la familia. El ingreso no clasifica por medidas. La lectura de una foto
 es opcional y no bloquea el guardado al caer la red. Se descarta si cambia

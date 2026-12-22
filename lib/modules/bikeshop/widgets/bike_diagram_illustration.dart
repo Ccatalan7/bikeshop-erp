@@ -10,6 +10,8 @@ enum BikeDiagramVariant {
   commuter,
   paseo,
   fixie,
+  child,
+  neutral,
   bmx,
   electric,
 }
@@ -31,6 +33,10 @@ extension BikeDiagramVariantX on BikeDiagramVariant {
         return 'Paseo / urbana';
       case BikeDiagramVariant.fixie:
         return 'Fixie / track';
+      case BikeDiagramVariant.neutral:
+        return 'Sin tipo específico';
+      case BikeDiagramVariant.child:
+        return 'Infantil';
       case BikeDiagramVariant.bmx:
         return 'BMX';
       case BikeDiagramVariant.electric:
@@ -83,11 +89,13 @@ BikeDiagramVariant resolveBikeDiagramVariant({
       return BikeDiagramVariant.commuter;
     case BikeType.paseo:
       return BikeDiagramVariant.paseo;
-    case BikeType.fixie:
     case BikeType.child:
+      return BikeDiagramVariant.child;
+    case BikeType.fixie:
+      return BikeDiagramVariant.fixie;
     case BikeType.other:
     case null:
-      return BikeDiagramVariant.fixie;
+      return BikeDiagramVariant.neutral;
   }
 }
 
@@ -101,10 +109,12 @@ BikeDiagramPinPlacement? resolveBikeDiagramPinPlacement({
     BikeDiagramVariant.road => _roadPlacements,
     BikeDiagramVariant.gravel => _roadPlacements,
     BikeDiagramVariant.fixie => _roadPlacements,
-    BikeDiagramVariant.commuter => _commuterPlacements,
+    BikeDiagramVariant.neutral ||
+    BikeDiagramVariant.commuter =>
+      _commuterPlacements,
     BikeDiagramVariant.paseo => _commuterPlacements,
     BikeDiagramVariant.electric => _commuterPlacements,
-    BikeDiagramVariant.bmx => _bmxPlacements,
+    BikeDiagramVariant.child || BikeDiagramVariant.bmx => _bmxPlacements,
   };
   return placements[systemKey];
 }
@@ -138,6 +148,14 @@ const Map<BikeDiagramVariant, _BikeDiagramAssetSpec> _variantAssets = {
   BikeDiagramVariant.fixie: _BikeDiagramAssetSpec(
     assetPath: 'assets/images/fixie_diagnostic_bg.png',
     padding: EdgeInsets.all(20),
+  ),
+  BikeDiagramVariant.neutral: _BikeDiagramAssetSpec(
+    assetPath: 'assets/images/bike_profile_neutral.webp',
+    padding: EdgeInsets.all(14),
+  ),
+  BikeDiagramVariant.child: _BikeDiagramAssetSpec(
+    assetPath: 'assets/images/bike_profile_child.webp',
+    padding: EdgeInsets.all(14),
   ),
   BikeDiagramVariant.bmx: _BikeDiagramAssetSpec(
     assetPath: 'assets/images/bmx_diagnostic_bg.png',
@@ -360,6 +378,10 @@ class BikeDiagramIllustration extends StatelessWidget {
       padding: spec.padding,
       child: Image.asset(
         spec.assetPath,
+        color: variant == BikeDiagramVariant.child ||
+                variant == BikeDiagramVariant.neutral
+            ? Theme.of(context).colorScheme.onSurfaceVariant
+            : null,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.high,
       ),

@@ -933,26 +933,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       .toSet()
       .length;
 
-  BikeType? _mapCatalogBikeType(String? value) {
-    switch (value) {
-      case 'road':
-        return BikeType.road;
-      case 'mountain_hardtail':
-        return BikeType.mountainHardtail;
-      case 'mountain':
-        return BikeType.mountain;
-      case 'hybrid':
-        return BikeType.hybrid;
-      case 'electric':
-        return BikeType.electric;
-      case 'bmx':
-        return BikeType.bmx;
-      case 'gravel':
-        return BikeType.gravel;
-      default:
-        return null;
-    }
-  }
+  BikeType? _mapCatalogBikeType(String? value) =>
+      BikeType.values.where((type) => type.dbValue == value).firstOrNull;
 
   void _applyCatalogMatch(BikeCatalogEntry entry) {
     setState(() {
@@ -1567,7 +1549,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       case BikeType.electric:
         return 'Electrica no simplifica la plataforma por si sola. Confirma la base fisica real antes de asumir suspension o transmision.';
       case BikeType.fixie:
+        return 'Fixie · Verifica la transmisión y los frenos.';
       case BikeType.child:
+        return 'Infantil · Verifica el aro y los frenos.';
       case BikeType.other:
         return 'En "Otra" captura solo el kernel base y deja el resto como desconocido hasta confirmar la plataforma real.';
     }
@@ -4186,9 +4170,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         helperText: _technicalOriginCaption(const ['bikeType']),
         helperMaxLines: 2,
       ),
-      items: BikeType.values
-          .where((t) => t.supportedByWorkshop || t == _selectedType)
-          .map((type) {
+      items: BikeType.values.map((type) {
         return DropdownMenuItem(
           value: type,
           child: Text(

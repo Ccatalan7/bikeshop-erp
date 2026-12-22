@@ -16,10 +16,6 @@ enum BikeType {
   child,
   other;
 
-  // Read and render both codes now. The hosted bikes_bike_type_check
-  // must accept them before editors can submit them as bike_type.
-  bool get supportedByWorkshop => this != fixie && this != child;
-
   String get displayName {
     switch (this) {
       case BikeType.road:

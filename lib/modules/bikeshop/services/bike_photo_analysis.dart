@@ -128,9 +128,8 @@ Map<String, String> photoObservations(BikeProfile? profile) {
 }
 
 extension PhotoDestination on BikePhotoFact {
-  BikeType? get persistableType => BikeType.values
-      .where((t) => t.supportedByWorkshop && t.dbValue == value)
-      .firstOrNull;
+  BikeType? get persistableType =>
+      BikeType.values.where((t) => t.dbValue == value).firstOrNull;
   bool get canonicalBrake =>
       const {'hydraulic_disc', 'mechanical_disc', 'rim'}.contains(value);
 }

@@ -36,6 +36,7 @@ import '../services/bike_photo_analysis.dart';
 import 'bike_photo_capture.dart';
 import '../services/bike_pending_work.dart';
 import '../services/bike_spec_draft.dart';
+import '../services/bike_type_review.dart';
 import '../services/bike_visit_history.dart';
 import '../services/bikeshop_service.dart';
 import '../services/job_line_systems.dart';
@@ -48,6 +49,7 @@ import 'bike_pending_work_block.dart';
 import 'bike_silhouette.dart';
 import 'bike_portrait.dart';
 import 'bike_system_controller.dart';
+import 'bike_type_review_action.dart';
 import 'job_visit_card.dart';
 
 /// La ficha de una bicicleta: quién es, qué se le ha hecho y qué se sabe de
@@ -1106,7 +1108,12 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   BikeProfile? _profileWithPhoto(BikeIdentityDraft draft) {
     final extra = _photoSession.observations;
-    if (extra.isEmpty &&
+    final manualType = draft.isChanged(BikeIdentityField.bikeType) &&
+        draft.text(BikeIdentityField.bikeType) != null &&
+        !_fromPhoto.contains(BikeIdentityField.bikeType) &&
+        workshopTypeReview.reason(draft.bike, _photoBase) != null;
+    if (!manualType &&
+        extra.isEmpty &&
         !_fromPhoto.contains(BikeIdentityField.wheelSize) &&
         !_fromPhoto.contains(BikeIdentityField.bikeType)) {
       return null;
@@ -1134,6 +1141,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         sources[field.name] = 'photo';
         confirmed[field.name] = false;
       }
+    }
+    if (manualType) {
+      sources['bikeType'] = 'mechanic';
+      confirmed['bikeType'] = true;
     }
     return original.copyWith(technicalProfile: {
       ...original.technicalProfile,
@@ -1666,6 +1677,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               _buildTitle(context, narrow: false),
               const SizedBox(height: 2),
               _buildOwner(context, narrow: false),
+              if (!_editing) _buildTypeReview(),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -1915,6 +1927,36 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     );
   }
 
+  Widget _buildTypeReview() {
+    final bike = widget.snapshot.bike;
+    final reason = workshopTypeReview.reason(bike, widget.snapshot.profile);
+    if (reason == null) return const SizedBox.shrink();
+    return BikeTypeReviewAction(
+      key: ValueKey('bike-review-${bike.id}'),
+      bike: bike,
+      reason: reason,
+      detail: true,
+      onConfirm:
+          _editBusy || widget.onRecordSaved == null ? null : _confirmType,
+    );
+  }
+
+  Future<void> _confirmType(Bike bike, BikeType chosen) async {
+    if (_editing || _editBusy || bike.id != widget.snapshot.bike.id) return;
+    final service = context.read<BikeshopService>();
+    setState(() => _editBusy = true);
+    try {
+      await service.confirmBikeType(bike, chosen);
+      if (mounted && widget.snapshot.bike.id == bike.id) {
+        await widget.onRecordSaved?.call();
+      }
+    } finally {
+      if (mounted && widget.snapshot.bike.id == bike.id) {
+        setState(() => _editBusy = false);
+      }
+    }
+  }
+
   Widget _buildOwner(BuildContext context, {required bool narrow}) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
@@ -2142,6 +2184,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                       _buildTitle(context, narrow: false),
                       const SizedBox(height: 4),
                       _buildOwner(context, narrow: false),
+                      if (!_editing) _buildTypeReview(),
                       const SizedBox(height: 12),
                       Wrap(
                           spacing: 10,
@@ -2228,6 +2271,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         _buildTitle(context, narrow: true),
         const SizedBox(height: 16),
         _buildOwner(context, narrow: true),
+        if (!_editing) _buildTypeReview(),
         const SizedBox(height: 12),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -4598,9 +4642,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
             decoration: _inputDecoration(context),
             isExpanded: true,
             items: [
-              for (final type in BikeType.values.where((t) =>
-                  t.supportedByWorkshop ||
-                  t.dbValue == draft.text(BikeIdentityField.bikeType)))
+              for (final type in BikeType.values)
                 DropdownMenuItem(
                     value: type.dbValue,
                     child:

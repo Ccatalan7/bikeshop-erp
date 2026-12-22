@@ -67,6 +67,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Agregar foto'), findsOneWidget);
       expect(find.text('Sin definir'), findsOneWidget);
+      final selector = tester.widget<DropdownButton<BikeType>>(
+          find.byType(DropdownButton<BikeType>));
+      expect(selector.value, isNull);
+      expect(selector.items!.map((item) => item.value),
+          containsAll([BikeType.fixie, BikeType.child]));
       final year = find.widgetWithText(TextFormField, 'Año');
       await tester.enterText(year, '2020');
       await tester.pump();

@@ -15,6 +15,7 @@ import '../utils/job_row_search.dart';
 import '../models/job_stage.dart';
 import '../models/workshop_operation_metrics.dart';
 import 'bike_technical_fact_patch.dart';
+import 'bike_type_review.dart';
 import 'job_attachments.dart';
 import 'job_line_save.dart';
 import 'job_completion_blocked.dart';
@@ -684,6 +685,72 @@ class BikeshopService extends ChangeNotifier {
     }
   }
 
+  /// Una lectura para todo el lote, sin descargar fichas técnicas.
+  Future<Map<String, String>> pendingTypeReviews(List<Bike> bikes) async {
+    final candidates = <String, String>{
+      for (final bike in bikes)
+        if (workshopTypeReview.reason(bike, null) case final reason?)
+          bike.id!: reason,
+    };
+    if (candidates.isEmpty) return candidates;
+    if (!await _ensureAuthorityScope()) {
+      throw const AuthorityScopeChangedException();
+    }
+    final lease = _cacheScope.capture();
+    if (lease == null || bikes.any((b) => b.tenantId != lease.scope.tenantId)) {
+      throw const AuthorityScopeChangedException();
+    }
+    final confirmed = await Supabase.instance.client
+        .from('bike_profiles')
+        .select('bike_id')
+        .eq('tenant_id', lease.scope.tenantId)
+        .inFilter('bike_id', candidates.keys.toList())
+        .eq('technical_profile->confirmed->>bikeType', 'true');
+    if (!_cacheScope.owns(lease)) throw const AuthorityScopeChangedException();
+    for (final row in confirmed) {
+      candidates.remove(row['bike_id']);
+    }
+    return candidates;
+  }
+
+  /// Sólo por acción expresa del taller. Vuelve a leer antes de confirmar y
+  /// deja que el comando atómico compruebe ambas versiones al escribir.
+  Future<Bike> confirmBikeType(Bike seen, BikeType chosen) async {
+    if (workshopTypeReview.reason(seen, null) == null) {
+      throw StateError('Outside review batch');
+    }
+    final id = seen.id!;
+    final pending = await pendingBikeSaveState(id);
+    if (pending.pendingSaveKey != null || pending.unreadable) {
+      throw StateError('Pending bike save');
+    }
+    final current = await getBikeAggregate(id);
+    final bike = current.bike;
+    if (bike.id != id ||
+        bike.tenantId != seen.tenantId ||
+        bike.customerId != seen.customerId ||
+        !bike.isActive ||
+        bike.bikeType != seen.bikeType ||
+        !bike.updatedAt.isAtSameMomentAs(seen.updatedAt)) {
+      throw StateError('Bike changed');
+    }
+    if (current.profile?.technicalConfirmed['bikeType'] == true) return bike;
+    final profile = confirmTypeProfile(bike, current.profile);
+    final saved = await _submitBikeAggregate(
+      bike: bike,
+      operationKey: const Uuid().v4(),
+      bikePayload: {'bike_type': chosen.dbValue},
+      profilePayload: {'technical_profile': profile.technicalProfile},
+      expectedBikeUpdatedAt: bike.updatedAt,
+      expectedProfileUpdatedAt: current.profile?.updatedAt,
+    );
+    if (saved.bike.bikeType != chosen ||
+        saved.profile?.technicalConfirmed['bikeType'] != true) {
+      throw StateError('Missing type confirmation');
+    }
+    return saved.bike;
+  }
+
   /// Lo que `save_bike_aggregate` recibe de [bike]. `Bike.toJson` omite
   /// `brand_id` y `model_id` nulos y, sin la clave, el servidor conserva el
   /// enlace que había: [clearCatalogLinks] nombra los que este guardado vacía
@@ -724,24 +791,40 @@ class BikeshopService extends ChangeNotifier {
     Set<String>? acknowledgedPendingCreations,
     Set<String> clearCatalogLinks = const {},
   }) async {
-    try {
-      final bikeId = bike.id;
-      if (bikeId == null || bikeId.isEmpty) {
-        throw ArgumentError('Atomic bicycle save requires a stable bike id');
-      }
-
-      final bikePayload = bikeAggregatePayload(
-        bike,
-        clearCatalogLinks: clearCatalogLinks,
-      );
-      final profilePayload = profile == null
+    return _submitBikeAggregate(
+      bike: bike,
+      operationKey: operationKey,
+      trigger: trigger,
+      acknowledgedPendingCreations: acknowledgedPendingCreations,
+      expectedBikeUpdatedAt: expectedBikeUpdatedAt,
+      expectedProfileUpdatedAt: expectedProfileUpdatedAt,
+      bikePayload:
+          bikeAggregatePayload(bike, clearCatalogLinks: clearCatalogLinks),
+      profilePayload: profile == null
           ? null
           : (Map<String, dynamic>.from(profile.toJson())
             ..remove('tenant_id')
             ..remove('bike_id')
             ..remove('created_at')
-            ..remove('updated_at'));
+            ..remove('updated_at')),
+    );
+  }
 
+  Future<BikeAggregateSaveResult> _submitBikeAggregate({
+    required Bike bike,
+    required String operationKey,
+    required Map<String, dynamic> bikePayload,
+    required Map<String, dynamic>? profilePayload,
+    required DateTime? expectedBikeUpdatedAt,
+    required DateTime? expectedProfileUpdatedAt,
+    WorkshopCommandTrigger trigger = WorkshopCommandTrigger.save,
+    Set<String>? acknowledgedPendingCreations,
+  }) async {
+    try {
+      final bikeId = bike.id;
+      if (bikeId == null || bikeId.isEmpty) {
+        throw ArgumentError('Atomic bicycle save requires a stable bike id');
+      }
       final run = await WorkshopCommandOutbox.shared.submit(
         await workshopCommandScope(),
         PendingWorkshopCommand(

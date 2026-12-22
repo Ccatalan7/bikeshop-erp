@@ -31,6 +31,7 @@ class BikeDirectoryEntry {
     required this.workshopJob,
     required this.visits,
     required this.lastVisitAt,
+    this.typeReviewReason,
   });
 
   final Bike bike;
@@ -46,6 +47,7 @@ class BikeDirectoryEntry {
   final int visits;
 
   final DateTime? lastVisitAt;
+  final String? typeReviewReason;
 
   bool get inWorkshop => workshopJob != null;
 
@@ -155,6 +157,7 @@ List<BikeDirectoryEntry> buildBikeDirectoryEntries({
   required Map<String, Customer> customersById,
   required List<MechanicJob> jobs,
   required Map<String, List<MechanicJobBike>> jobBikesByJobId,
+  Map<String, String> typeReviews = const {},
 }) {
   final bikesById = {
     for (final bike in bikes)
@@ -187,6 +190,7 @@ List<BikeDirectoryEntry> buildBikeDirectoryEntries({
         bike,
         customersById[bike.customerId],
         jobsByBikeId[bike.id] ?? const [],
+        typeReviews[bike.id],
       ),
   ];
 }
@@ -195,6 +199,7 @@ BikeDirectoryEntry _entryFor(
   Bike bike,
   Customer? owner,
   List<MechanicJob> jobs,
+  String? typeReviewReason,
 ) {
   MechanicJob? latest;
   MechanicJob? inWorkshop;
@@ -225,6 +230,7 @@ BikeDirectoryEntry _entryFor(
     workshopJob: inWorkshop,
     visits: visits,
     lastVisitAt: lastVisit,
+    typeReviewReason: typeReviewReason,
   );
 }
 
@@ -317,11 +323,13 @@ List<BikeDirectoryEntry> selectDirectoryRows(
   List<BikeDirectoryEntry> rows, {
   String query = '',
   bool workshop = false,
+  bool reviewOnly = false,
   BikeWorkshopStage? stage,
   BikeType? type,
 }) {
   final text = query.trim();
   final candidates = rows.where((row) =>
+      (!reviewOnly || row.typeReviewReason != null) &&
       (type == null || row.bike.bikeType == type) &&
       (stage == null || row.stage == stage) &&
       (workshop || stage != null
