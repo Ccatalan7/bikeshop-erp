@@ -1,5 +1,8 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
+import { decodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { type BikePhotoField, bikePhotoFields, cleanValue } from "../_shared/bike_intake_read.ts";
 import { claudeRoutes } from "../_shared/claude_models.ts";
+import { sampleBikePhotos } from "./bike_photos.ts";
 import { type ExamDependencies, runExamAnswer } from "./exam.ts";
 import { sampleDocuments } from "./fixtures.ts";
 
@@ -219,6 +222,59 @@ Deno.test("los ejemplos pasan por la función de verdad, con el modelo de la pru
   });
   await runExamAnswer(refused.value, TICKET);
   assertEquals(refused.finished().p_error_code, "rechazo");
+});
+
+Deno.test("la foto de una bici se lee como al recibirla", async () => {
+  const photo = deps(sample("bike_photo_read", { image: "catalogo" }, "claude-sonnet-5-6"), {
+    message: () =>
+      Promise.resolve(said({
+        clear: true,
+        facts: [
+          { field: "brand", value: "Specialized", evidence: "letras del tubo", confidence: "high" },
+          { field: "wheel", value: "29", evidence: "se ve grande", confidence: "low" },
+        ],
+      })),
+  });
+  await runExamAnswer(photo.value, TICKET);
+  assertEquals(photo.finished().p_output, {
+    clear: true,
+    facts: { brand: "Specialized", wheel: '29"' },
+    probable: ["wheel"],
+  });
+  assertEquals(photo.asked.map((body) => body.model), ["claude-sonnet-5-6"], "sin buscar la ficha");
+  assert(JSON.stringify(photo.asked[0].messages).includes(sampleBikePhotos.catalogo));
+
+  const cut = deps(sample("bike_photo_read", { image: "taller" }), {
+    message: () => Promise.resolve({ stop_reason: "refusal", content: [], usage: {} }),
+  });
+  await runExamAnswer(cut.value, TICKET);
+  assertEquals([cut.finished().p_output, cut.finished().p_error_code], [null, "rechazo"]);
+});
+
+Deno.test("lo que se espera de cada foto se puede contestar", async () => {
+  const sql = await Deno.readTextFile(
+    new URL(
+      "../../migrations/20261222115000_bike_photo_read_has_its_exam.sql",
+      import.meta.url,
+    ),
+  );
+  const expected = Object.fromEntries(
+    [...sql.matchAll(/\('([a-z_]+)', '(\{"contains":\{"clear"[^']*)'\)/gu)]
+      .map(([, name, answer]) => [name, JSON.parse(answer) as Record<string, Json>]),
+  );
+  assertEquals(Object.keys(expected).sort(), Object.keys(sampleBikePhotos).sort());
+  for (const [name, photo] of Object.entries(sampleBikePhotos)) {
+    assertEquals([...decodeBase64(photo).slice(0, 2)], [0xff, 0xd8], `${name} es un JPEG`);
+    const { facts, words = {}, never = {}, absent = [] } = expected[name];
+    const named = [facts, words, never].flatMap((part) => Object.keys(part));
+    for (const field of [...named, ...absent as unknown as string[]]) {
+      assert(bikePhotoFields.includes(field as BikePhotoField), `${name}: ${field}`);
+    }
+    // Un valor que la lectura descarta sería un ejemplo que nadie puede acertar.
+    for (const [field, values] of Object.entries(facts) as [BikePhotoField, string[]][]) {
+      for (const value of values) assert(cleanValue(field, value), `${name}: ${field} ${value}`);
+    }
+  }
 });
 
 Deno.test("cada imagen y cada ruta que nombra la base existe aquí", async () => {

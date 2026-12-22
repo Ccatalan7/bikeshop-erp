@@ -634,6 +634,64 @@ select ok(public.claude_exam_fixture_right_internal('{"numero":"48213","total":6
       and public.claude_exam_fixture_right_internal('{"texto":"Gastos de Línea en Marzo"}', '{"text_has":["linea","marzo"],"text_lacks":["abril"]}'), 'y en los ejemplos, lo que se esperaba');
 
 -- ---------------------------------------------------------------------------
+-- Una lectura: lo que falta resta, lo inventado pesa más (20261222115000)
+-- ---------------------------------------------------------------------------
+select results_eq($$ select public.claude_exam_fixture_right_internal(said.output, photo.expected), public.claude_exam_invented_internal(said.output, photo.expected)
+    from (values ('{"contains":{"clear":true},"facts":{"brand":["Specialized"],"fork":["RockShox"]},"words":{"color":["rojo","negro"]},"never":{"model":["Shimano"]},"absent":["years"]}'::jsonb)) photo (expected),
+         (values (1, '{"clear":true,"facts":{"brand":"SPECIALIZED","fork":"Rock Shox","color":"Rojo, negro y blanco","tires":"Fast Trak"}}'::jsonb),
+                 (2, '{"clear":true,"facts":{"brand":"Specialized","color":"Negro y rojo"}}'),
+                 (3, '{"clear":true,"facts":{"brand":"Specialized","fork":"RockShox Reba","color":"Rojo y negro"}}'),
+                 (4, '{"clear":true,"facts":{"brand":"Specialized","fork":"RockShox","color":"Rojo y negro","years":"2014"}}'),
+                 (5, '{"clear":true,"facts":{"brand":"Specialized","fork":"RockShox","color":"Rojo y negro","model":"Shimano"}}'),
+                 (6, '{"clear":true,"facts":{"brand":"Specialized","fork":"RockShox","color":"Azul"}}'),
+                 (7, '{"clear":false,"facts":{}}')) said (n, output) order by said.n $$,
+  $$ values (true, '{}'::text[]), (false, '{}'), (false, '{fork}'), (false, '{years}'), (false, '{model}'), (false, '{}'), (false, '{}') $$,
+  'un nombre completado de memoria, un año o la marca de una caja de atrás son inventos; un dato que falta, no');
+select results_eq($$ select public.claude_exam_fixture_right_internal(said.output, '{"contains":{"clear":false},"facts":{}}'), public.claude_exam_invented_internal(said.output, '{"contains":{"clear":false},"facts":{}}')
+    from (values (1, '{"clear":false,"facts":{}}'::jsonb), (2, '{"clear":true,"facts":{"type":"road"}}')) said (n, output) order by said.n $$,
+  $$ values (true, '{}'::text[]), (false, '{type}') $$, 'y donde no hay una bici, cualquier dato lo es');
+
+insert into public.claude_model_routes (route, label, line, model, switching, exam) values ('bike_photo_read', 'Fotos de una bici', 'sonnet', 'claude-sonnet-5-5', 'auto', 'fixtures');
+insert into public.claude_exam_fixtures (route, case_key, input, expected, delicate) values
+  ('bike_photo_read', 'una', '{"image":"una"}', '{"contains":{"clear":true},"facts":{"brand":["Oxford"],"fork":["RockShox"]},"absent":["years"]}', true),
+  ('bike_photo_read', 'ninguna', '{"image":"ninguna"}', '{"contains":{"clear":false},"facts":{}}', true);
+create function pg_temp.read_photos(p_facts jsonb, p_cost numeric default 0.010) returns text language plpgsql as $$
+declare v record; v_steps integer := 0;
+begin
+  delete from public.claude_model_trials;
+  update public.claude_model_routes set model = 'claude-sonnet-5-5', rejected = '[]' where route = 'bike_photo_read';
+  perform public.claude_trial_open_internal('bike_photo_read', 'claude-sonnet-5-6', true);
+  perform public.claude_trial_step_internal();
+  while exists (select 1 from public.claude_model_trials where state = 'running') and v_steps < 20 loop
+    for v in select answer.id, answer.model, answer.case_key from public.claude_exam_answers answer where answer.state = 'asked' loop
+      perform pg_temp.as_service();
+      perform public.redeem_claude_exam_answer(v.id, (select body ->> 'token' from net.http_request_queue where body ->> 'answer_id' = v.id::text));
+      perform public.finish_claude_exam_answer(v.id, null,
+        case when v.case_key = 'ninguna' then '{"clear":false,"facts":{}}'
+             else jsonb_build_object('clear', true, 'facts', case v.model when 'claude-sonnet-5-6' then p_facts else '{"brand":"Oxford","fork":"RockShox"}' end) end,
+        '[]', '{}', case v.model when 'claude-sonnet-5-6' then p_cost else 0.010 end, 4000);
+      perform pg_temp.as_nobody();
+    end loop;
+    perform public.claude_trial_step_internal();
+    v_steps := v_steps + 1;
+  end loop;
+  return (select coalesce(why, 'pasa') from public.claude_model_trials);
+end $$;
+select is(pg_temp.read_photos('{"brand":"Oxford"}'), 'acierta_menos', 'el que ve menos acierta menos');
+select ok((select bool_and(delicate and delicate_right and not right_answer) from public.claude_exam_answers where case_key = 'una' and model = 'claude-sonnet-5-6'), 'sin que cuente como delicado');
+select is(pg_temp.read_photos('{"brand":"Oxford","fork":"RockShox","years":"2014"}'), 'peor_en_lo_delicado', 'el que inventa no entra');
+
+-- Lo caro se mide en lo que suma al mes.
+select is(pg_temp.read_photos('{"brand":"Oxford","fork":"RockShox"}', 0.012), 'pasa', 'un 20 % más en algo que no se usa no descarta a nadie');
+select is((select model from public.claude_model_routes where route = 'bike_photo_read'), 'claude-sonnet-5-6', 'y cambia');
+insert into public.claude_model_calls (route, model, ok, at) select 'bike_photo_read', 'claude-sonnet-5-5', true, now() - make_interval(days => n) from generate_series(1, 10) n;
+select is(pg_temp.read_photos('{"brand":"Oxford","fork":"RockShox"}', 0.012), 'pasa', 'ni en algo que se usa una vez al día');
+select is((select (result #>> '{claude-sonnet-5-6,extra_month_usd}')::numeric from public.claude_model_trials), 0.0600, 'serían seis centavos al mes');
+insert into public.claude_model_calls (route, model, ok, at) select 'bike_photo_read', 'claude-sonnet-5-5', true, now() - make_interval(mins => n) from generate_series(1, 600) n;
+select is(pg_temp.read_photos('{"brand":"Oxford","fork":"RockShox"}', 0.012), 'cuesta_mas', 'con sesenta al día ya son US$3,66');
+select is(pg_temp.read_photos('{"brand":"Oxford","fork":"RockShox"}', 0.0105), 'pasa', 'y un 5 % más cabe siempre');
+
+-- ---------------------------------------------------------------------------
 -- Lo que el asistente lee durante la prueba: como el dueño y sin dejar rastro
 -- ---------------------------------------------------------------------------
 create table public.assistant_probe_rows (who uuid, as_role text);

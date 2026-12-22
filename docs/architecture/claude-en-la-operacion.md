@@ -290,7 +290,8 @@ diciéndote manualmente cada vez que lo cambies». Migración `20261222070000`.
 **Un solo lugar.** `claude_model_routes` tiene una fila por función (el asistente
 con sus cuatro opciones, los pantallazos, la búsqueda en internet, la revisión de
 chats, lo que sigue pendiente, las respuestas fuera de horario, el buscador, los
-textos, los documentos y los comprobantes), con el modelo en uso y el anterior.
+textos, los documentos, los comprobantes y la foto de una bici), con el modelo en uso
+y el anterior.
 Antes estaba repartido entre secretos (`AI_AGENT_*_MODEL`, que ya no lee nadie) y
 constantes de seis funciones. Una función lo pide con `loadClaudeModels`
 (`_shared/claude_models.ts`, `claude_models_v1`): un cambio llega en un minuto sin
@@ -307,7 +308,7 @@ sin precio no prueba nada: avisa.
 otro, sin escribir nada: cada consulta corre como el dueño y se deshace al
 terminar (`claude_exam_call_v1`). El vigilante lleva dentro el código de las
 funciones que examina, para que conteste lo mismo que en la vida real: la que
-cambie se publica junto con `claude-model-watch` (`scripts/supabase_cli.sh` lo exige).
+cambie se publica junto con `claude-model-watch`, y `scripts/supabase_cli.sh` lo exige.
 
 | Función | Con qué se examina |
 |---|---|
@@ -315,11 +316,15 @@ cambie se publica junto con `claude-model-watch` (`scripts/supabase_cli.sh` lo e
 | Chats y pendientes | Los casos que una persona ya corrigió |
 | Fuera de horario | Chats reales ya contestados: al menos 20, con 90 % de acierto y ninguna regla rota |
 | Buscador, textos, documentos, comprobantes, internet | Ejemplos inventados con una sola respuesta correcta |
+| Foto de una bici | Cuatro fotos inventadas (`bike_photos.ts`), una sin bici. Un dato que no vio resta aciertos; uno inventado cuenta como delicado, porque hace buscar la ficha de otra bici |
 
 Cambia solo si acierta igual o más, no rompe una regla que el anterior no rompía,
-no tiene **ni un caso peor** donde hay plata o lo que lee un cliente, no cuesta
-sobre un 10 % más y no demora más de vez y media (tres veces donde nadie espera).
-Si no pasa, queda anotado por qué y no se vuelve a probar ese modelo en esa función.
+no tiene **ni un caso peor** en lo delicado (la plata, lo que lee un cliente), no
+demora más de vez y media (tres veces donde nadie espera) y no sale más caro: sobre un
+10 % por respuesta, si con el uso real de esa función suma más de US$1 al mes. Si no
+pasa, queda anotado por qué y no se vuelve a probar ese modelo en esa función. La
+excepción es cuando el modelo en uso se retira en menos de una semana: ahí entra el más
+nuevo que haya, de preferencia uno que no haya fallado.
 
 **La plata del examen.** Primero van tres preguntas por modelo; con ese costo real
 se estima el resto, y sigue sólo si alcanza para el examen y para el uso de siempre
@@ -363,6 +368,15 @@ resolver un reclamo o una garantía, borrar.
 
 ## Estado
 
+- 2026-12-22 · Modelos nuevos, solos (`20261222070000`, «El modelo de cada función»).
+  Primer examen, con Opus 5.6 y Sonnet 5.6 el día que salieron: el asistente pasó a los
+  dos (14 de 14 en ambos, Opus en 7,0 segundos contra 9,9) y la lectura de documentos a
+  Sonnet 5.6. Siguen con Opus 5.5 las respuestas fuera de horario (el nuevo 23 de 24, el
+  anterior 24: le escribió, las dos veces que se le preguntó, a un cliente que ya había
+  dicho cuándo pasaba) y la revisión de chats (24 de 26 contra 26: leyó la aprobación de
+  una parte como si fuera de todo el presupuesto). Los documentos habían quedado fuera por
+  US$0,0004 más en cada uno: desde ahí pesa lo que suma al mes (`20261222115000`), y la
+  foto de una bici tiene su examen.
 - 2026-12-20 · El comprador, segunda parte: cuánto pedir (`20261220120000`, Master
   Schema «Lo que no puede faltar»). La cantidad sale de la venta, del tiempo que
   demora cada proveedor y del margen; los eventos van aparte y se anotan en la lista o

@@ -7,6 +7,7 @@
 /// `claude_exam_call_v1`, que deshace cada llamada, y guarda su corrida en
 /// memoria. Tampoco sale a ninguna parte que no sea la API de Claude.
 
+import { decodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { createProductionOptions } from "../ai-agent-gateway/index.ts";
 import { answerPieces } from "../_shared/ai_agent/answer_pieces.ts";
 import type { AgentUsage, LogicalModelRole } from "../_shared/ai_agent/contracts.ts";
@@ -19,6 +20,7 @@ import {
 import type { AgentRunLease, AgentRunStore } from "../_shared/ai_agent/run_store.ts";
 import { AgentRuntimeError, executeAgentRun } from "../_shared/ai_agent/runtime.ts";
 import { createDefaultAgentToolRegistry } from "../_shared/ai_agent/tool_registry.ts";
+import { readBikePhotos } from "../_shared/bike_intake_read.ts";
 import {
   type ClaudeModelsRpc,
   isClaudeModelId,
@@ -42,6 +44,7 @@ import {
   wantsJson,
 } from "../gemini-proxy/claude_translation.ts";
 import { readReceipt } from "../mail-sync/transfer_receipt.ts";
+import { sampleBikePhotos } from "./bike_photos.ts";
 import { sampleDestinations, sampleDocuments } from "./fixtures.ts";
 
 type Json = Record<string, unknown>;
@@ -385,6 +388,12 @@ async function answerSample(
     case "transfer_receipt":
       output = await transferReceipt(ask, asked);
       break;
+    case "bike_photo_read": {
+      const read = await bikePhoto(ask, asked);
+      output = read.output;
+      error = read.failure;
+      break;
+    }
     default:
       return failed("sin_prueba");
   }
@@ -455,6 +464,27 @@ async function transferReceipt(ask: (params: Json) => Promise<Json>, asked: Aske
   });
   // La función no devuelve nada cuando no hay una transferencia hecha.
   return { completed: false, ...read };
+}
+
+/// Lo que se anota al mirar la foto, sin buscar la ficha en internet: ahí es
+/// donde un dato inventado hace buscar la ficha de otra bici.
+async function bikePhoto(ask: (params: Json) => Promise<Json>, asked: Asked) {
+  const bytes = decodeBase64(sampleBikePhotos[String(asked.input.image ?? "")] ?? "");
+  const { reading, failure } = await readBikePhotos({ ask }, {
+    stage: "see",
+    photos: [{ name: "full", bytes }],
+    facts: {},
+    seen: null,
+  });
+  const facts = Object.entries(reading?.facts ?? {});
+  return {
+    output: reading && {
+      clear: reading.clear,
+      facts: Object.fromEntries(facts.map(([field, fact]) => [field, fact.value])),
+      probable: facts.filter(([, fact]) => fact.confidence === "low").map(([field]) => field),
+    },
+    failure,
+  };
 }
 
 async function searchTheWeb(deps: ExamDependencies, asked: Asked): Promise<Answered> {
