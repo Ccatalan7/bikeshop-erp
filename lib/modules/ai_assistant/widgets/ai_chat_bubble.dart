@@ -29,15 +29,18 @@ import '../../../shared/services/right_toolbar_service.dart';
 import '../models/ai_assistant_answer_blocks.dart';
 import '../models/ai_assistant_destination.dart';
 import '../models/ai_assistant_image_attachment.dart';
+import '../models/ai_assistant_reference.dart';
 import '../models/ai_assistant_session_state.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../services/ai_assistant_context_service.dart';
+import '../services/ai_assistant_reference_picker.dart';
 import '../services/ai_assistant_session_service.dart';
 import '../services/ai_service.dart';
 import 'ai_assistant_action_cards.dart';
 import 'ai_assistant_answer_body.dart';
 import 'ai_assistant_answer_pieces.dart';
 import 'ai_assistant_attachments.dart';
+import 'ai_assistant_references.dart';
 
 /// La app Debug se abrió con `open` y pide sus propios permisos de macOS
 /// (`--dart-define=VINABIKE_OWN_PERMISSIONS=true`, 2026-12-04).
@@ -68,6 +71,7 @@ class AIChatPanel extends StatefulWidget {
   final String? jobsScopeLabel;
   final bool allowJobCacheFallback;
   final AIAssistantTurnServices? turnServicesOverride;
+  final AIAssistantReferenceSearch referenceSearch;
 
   const AIChatPanel({
     super.key,
@@ -76,6 +80,7 @@ class AIChatPanel extends StatefulWidget {
     this.jobsScopeLabel,
     this.allowJobCacheFallback = true,
     @visibleForTesting this.turnServicesOverride,
+    @visibleForTesting this.referenceSearch = searchAIAssistantReferences,
   });
 
   @override
@@ -83,7 +88,16 @@ class AIChatPanel extends StatefulWidget {
 }
 
 class _AIChatPanelState extends State<AIChatPanel> {
-  final TextEditingController _controller = TextEditingController();
+  final AIAssistantReferenceTextController _controller =
+      AIAssistantReferenceTextController();
+
+  /// La lista que se abre con «#» o con su botón.
+  late final AIAssistantReferencePicker _picker =
+      AIAssistantReferencePicker(search: widget.referenceSearch);
+
+  /// Dónde está el «#» cuya lista se cerró con Esc: no se vuelve a abrir sola
+  /// mientras se siga escribiendo ahí.
+  int? _dismissedCitation;
   final FocusNode _inputFocus = FocusNode(debugLabel: 'ai-assistant-input');
   final ScrollController _scrollController = ScrollController();
 
@@ -92,11 +106,20 @@ class _AIChatPanelState extends State<AIChatPanel> {
   final GlobalKey _questionKey = GlobalKey();
   bool _followsQuestion = true;
 
+  /// Se está buscando la última pregunta hacia arriba. Mientras tanto la lista
+  /// no se acomoda sola: sin la pregunta dibujada volvía al final, y los dos
+  /// movimientos se deshacían hasta rendirse (2026-12-22, según el alto).
+  bool _seekingQuestion = false;
+
   final SpeechToText _speechToText = SpeechToText();
 
   bool _isListening = false;
   bool _speechAvailable = false;
   bool _voiceSubmitPending = false;
+
+  /// Lo que ya había en la caja al empezar a dictar: lo dictado va después, y
+  /// una cita puesta antes no se pierde.
+  String _dictationStart = '';
   String? _speechLocaleId;
 
   /// Los pantallazos del mensaje que se está escribiendo (20261213010000),
@@ -153,6 +176,100 @@ class _AIChatPanelState extends State<AIChatPanel> {
     if (hasText != _draftHasText && mounted) {
       setState(() => _draftHasText = hasText);
     }
+    _syncPicker();
+  }
+
+  /// Abre, actualiza o cierra la lista según dónde está el cursor.
+  void _syncPicker() {
+    if (!mounted) return;
+    final open = _inputFocus.hasFocus ? _controller.openCitation : null;
+    if (open == null) {
+      if (_inputFocus.hasFocus) _dismissedCitation = null;
+      _picker.close();
+      return;
+    }
+    if (open.start == _dismissedCitation) return;
+    _dismissedCitation = null;
+    final session = context.read<AIAssistantSessionService>();
+    if (!session.canSend || !session.canCiteRecords) return _picker.close();
+    _picker.show(open.query, open: _openRecords());
+  }
+
+  /// Los registros abiertos: el que se está mirando y después los de las otras
+  /// pestañas.
+  List<AIAssistantReference> _openRecords() {
+    final manager = context.read<WorkspaceManager>();
+    final found = <AIAssistantReference>[];
+    for (final workspace in [
+      if (manager.activeWorkspace case final active?) active,
+      ...manager.workspaces,
+    ]) {
+      final record = AIAssistantReference.fromRoute(workspace.currentRoute);
+      if (record != null && !found.any(record.sameRecord)) found.add(record);
+      if (found.length == 6) break;
+    }
+    return found;
+  }
+
+  void _dismissPicker() {
+    _dismissedCitation = _controller.openCitation?.start;
+    _picker.close();
+  }
+
+  /// El botón: escribe el «#» que abre la lista, o la cierra.
+  void _toggleCitation() {
+    if (_picker.isVisible) return _dismissPicker();
+    _inputFocus.requestFocus();
+    _dismissedCitation = null;
+    if (_controller.openCitation == null) {
+      final value = _controller.value;
+      final at = value.selection.isValid
+          ? value.selection
+          : TextSelection.collapsed(offset: value.text.length);
+      final before = value.text.substring(0, at.start);
+      final mark =
+          before.isEmpty || before.endsWith(' ') || before.endsWith('\n')
+              ? '#'
+              : ' #';
+      _insertText(mark);
+    }
+    // El foco se concede después de este cuadro.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncPicker());
+  }
+
+  void _cite(AIAssistantReferenceOption option) {
+    if (!_controller.cite(option.reference)) {
+      _dismissPicker();
+      _showComposerNotice(
+          'Caben ${AIAssistantReference.maxPerMessage} registros por mensaje.');
+      return;
+    }
+    _inputFocus.requestFocus();
+  }
+
+  /// Enter o el «enviar» del teclado: con la lista abierta elige la fila
+  /// marcada; si no, manda el mensaje.
+  void _submitComposer() {
+    if (_picker.submit()) {
+      _inputFocus.requestFocus();
+      return;
+    }
+    unawaited(_sendMessage());
+  }
+
+  void _openReference(AIAssistantReference reference) {
+    unawaited(
+      context.read<WorkspaceManager>().pushActiveWorkspace(reference.route),
+    );
+  }
+
+  /// Lo citado es de una cuenta y un taller: si dejan de ser los mismos, se va.
+  AIAssistantSessionService? _watchedSession;
+
+  void _onSessionChanged() {
+    if (_watchedSession?.status == AIAssistantSessionStatus.ready) return;
+    _picker.close();
+    _controller.dropReferences();
   }
 
   /// Lo que otra pantalla dejó para preguntar (`RightToolbarService`).
@@ -174,6 +291,10 @@ class _AIChatPanelState extends State<AIChatPanel> {
   void initState() {
     super.initState();
     _controller.addListener(_onDraftChanged);
+    _inputFocus.addListener(_syncPicker);
+    _picker.onPick = _cite;
+    _watchedSession = context.read<AIAssistantSessionService>()
+      ..addListener(_onSessionChanged);
     _showLastQuestion();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -762,7 +883,13 @@ class _AIChatPanelState extends State<AIChatPanel> {
     // Una imagen que todavía se está reduciendo no se deja atrás.
     if (fromComposer && _preparingImages > 0) return;
 
-    final text = (overrideText ?? _controller.text).trim();
+    final composed = fromComposer
+        ? _controller.compose()
+        : (
+            text: overrideText?.trim() ?? '',
+            mentions: const <AIAssistantReferenceMention>[],
+          );
+    final text = composed.text;
     final images = fromComposer
         ? List<AIAssistantImageAttachment>.of(_pendingImages)
         : const <AIAssistantImageAttachment>[];
@@ -801,6 +928,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
       jobsAreCurrentView: widget.jobsAreCurrentView,
       allowJobCacheFallback: widget.allowJobCacheFallback,
       images: images,
+      mentions: composed.mentions,
     );
 
     if (mounted) {
@@ -874,6 +1002,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
       return;
     }
 
+    final written = _controller.text.trimRight();
+    _dictationStart = written.isEmpty ? '' : '$written ';
     final started = await _speechToText.listen(
       onResult: _handleSpeechResult,
       pauseFor: const Duration(seconds: 3),
@@ -954,8 +1084,9 @@ class _AIChatPanelState extends State<AIChatPanel> {
   }
 
   void _handleSpeechResult(SpeechRecognitionResult result) {
-    final spokenText = result.recognizedWords.trim();
-    if (spokenText.isEmpty) return;
+    final recognized = result.recognizedWords.trim();
+    if (recognized.isEmpty) return;
+    final spokenText = '$_dictationStart$recognized';
 
     _controller.value = TextEditingValue(
       text: spokenText,
@@ -973,12 +1104,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
 
     _voiceSubmitPending = false;
-    final transcript = _controller.text.trim();
-    if (transcript.isEmpty) {
-      return;
-    }
-
-    unawaited(_sendMessage(overrideText: transcript));
+    if (_controller.text.trim().isEmpty) return;
+    unawaited(_sendMessage());
   }
 
   String? _pickPreferredLocale(List<LocaleName> locales) {
@@ -1019,6 +1146,9 @@ class _AIChatPanelState extends State<AIChatPanel> {
     _handedDraft?.removeListener(_takeHandedDraft);
     _webPasteEvents?.unregisterPasteEventListener(_onWebPaste);
     _controller.removeListener(_onDraftChanged);
+    _inputFocus.removeListener(_syncPicker);
+    _watchedSession?.removeListener(_onSessionChanged);
+    _picker.dispose();
     _speechToText.stop();
     _scrollController.dispose();
     _inputFocus.dispose();
@@ -1069,7 +1199,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
   /// Una tabla ancha se desplaza adentro de su respuesta y no cuenta.
   bool _onListNotification(Notification notification) {
     switch (notification) {
-      case ScrollMetricsNotification(depth: 0):
+      case ScrollMetricsNotification(depth: 0) when !_seekingQuestion:
         _followQuestion();
       case UserScrollNotification(depth: 0, :final direction)
           when direction != ScrollDirection.idle:
@@ -1095,12 +1225,14 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
 
     void seek(int steps) {
+      _seekingQuestion = false;
       if (!mounted || !_followsQuestion || !_scrollController.hasClients) {
         return;
       }
       if (_questionKey.currentContext != null) return _followQuestion();
       final position = _scrollController.position;
       if (steps == 0 || position.pixels <= position.minScrollExtent) return;
+      _seekingQuestion = true;
       position.jumpTo(
         math.max(
           position.minScrollExtent,
@@ -1189,6 +1321,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
                               firstScreenshotNumber:
                                   _firstScreenshotNumber(transcript, index),
                               onOpenImage: _openImage,
+                              onOpenReference: _openReference,
                             );
                             return index == lastQuestion
                                 ? KeyedSubtree(key: _questionKey, child: turn)
@@ -1286,6 +1419,30 @@ class _AIChatPanelState extends State<AIChatPanel> {
                     ),
                   ),
                 ),
+                Positioned.fill(
+                  child: ListenableBuilder(
+                    listenable: _picker,
+                    builder: (context, _) => !_picker.isVisible
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxHeight: 392),
+                                child: TextFieldTapRegion(
+                                  child: AIAssistantReferenceList(
+                                    picker: _picker,
+                                    touch: touch,
+                                    onPick: _cite,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
                 if (_dragging && canAttach)
                   const Positioned.fill(
                     child: Padding(
@@ -1335,42 +1492,64 @@ class _AIChatPanelState extends State<AIChatPanel> {
                         ),
                       ),
                     ),
-                  AIAssistantComposer(
-                    controller: _controller,
-                    focusNode: _inputFocus,
-                    enabled: session.canSend,
-                    canSend: canSendDraft,
-                    hintText: !session.canSend
-                        ? _composerBlockedHint(session.status)
-                        : pasteShortcut != null && canAttach
-                            ? 'Mensaje o $pasteShortcut para pegar'
-                            : 'Mensaje',
-                    images: List<AIAssistantImageAttachment>.unmodifiable(
-                        _pendingImages),
-                    canAttach: canAttach,
-                    attachOptionsOpen: _attachOptionsOpen,
-                    preparingImages: _preparingImages > 0,
-                    isListening: _isListening,
-                    voiceLabel: _isListening
-                        ? 'Detener el dictado y enviar el audio'
-                        : 'Dictar un mensaje al asistente',
-                    voiceTooltip: _isListening
-                        ? 'Detener y enviar audio'
-                        : (_voiceInputBlockedReason ??
-                            'Hablar con el asistente'),
-                    voiceBlocked: _voiceInputBlockedReason != null,
-                    onSend: () => unawaited(_sendMessage()),
-                    onToggleVoice: () => unawaited(_toggleVoiceInput()),
-                    onAttach: () => unawaited(_onAttachPressed()),
-                    onPickGallery: () => unawaited(_pickFromGallery()),
-                    onPickCamera: () => unawaited(_pickFromCamera()),
-                    onRemoveImage: _removePendingImage,
-                    onOpenImage: (image) => _openImage(
-                      image,
-                      'Pantallazo ${_pendingImages.indexOf(image) + 1}',
+                  ListenableBuilder(
+                    listenable: Listenable.merge([_picker, _controller]),
+                    builder: (context, _) => AIAssistantComposer(
+                      onCite: session.canCiteRecords ? _toggleCitation : null,
+                      citing: _picker.isVisible,
+                      citedLabels: [
+                        for (final reference in _controller.references)
+                          reference.label,
+                      ],
+                      listKeys: !_picker.isVisible
+                          ? const <ShortcutActivator, VoidCallback>{}
+                          : <ShortcutActivator, VoidCallback>{
+                              const SingleActivator(
+                                      LogicalKeyboardKey.arrowDown):
+                                  () => _picker.move(1),
+                              const SingleActivator(LogicalKeyboardKey.arrowUp):
+                                  () => _picker.move(-1),
+                              const SingleActivator(LogicalKeyboardKey.tab):
+                                  _picker.submit,
+                              const SingleActivator(LogicalKeyboardKey.escape):
+                                  _dismissPicker,
+                            },
+                      controller: _controller,
+                      focusNode: _inputFocus,
+                      enabled: session.canSend,
+                      canSend: canSendDraft,
+                      hintText: !session.canSend
+                          ? _composerBlockedHint(session.status)
+                          : pasteShortcut != null && canAttach
+                              ? 'Mensaje o $pasteShortcut para pegar'
+                              : 'Mensaje',
+                      images: List<AIAssistantImageAttachment>.unmodifiable(
+                          _pendingImages),
+                      canAttach: canAttach,
+                      attachOptionsOpen: _attachOptionsOpen,
+                      preparingImages: _preparingImages > 0,
+                      isListening: _isListening,
+                      voiceLabel: _isListening
+                          ? 'Detener el dictado y enviar el audio'
+                          : 'Dictar un mensaje al asistente',
+                      voiceTooltip: _isListening
+                          ? 'Detener y enviar audio'
+                          : (_voiceInputBlockedReason ??
+                              'Hablar con el asistente'),
+                      voiceBlocked: _voiceInputBlockedReason != null,
+                      onSend: _submitComposer,
+                      onToggleVoice: () => unawaited(_toggleVoiceInput()),
+                      onAttach: () => unawaited(_onAttachPressed()),
+                      onPickGallery: () => unawaited(_pickFromGallery()),
+                      onPickCamera: () => unawaited(_pickFromCamera()),
+                      onRemoveImage: _removePendingImage,
+                      onOpenImage: (image) => _openImage(
+                        image,
+                        'Pantallazo ${_pendingImages.indexOf(image) + 1}',
+                      ),
+                      onPasteImages: _pasteImagesFromClipboard,
+                      onInsertedContent: _onInsertedContent,
                     ),
-                    onPasteImages: _pasteImagesFromClipboard,
-                    onInsertedContent: _onInsertedContent,
                   ),
                   if (!touch && canAttach && _pendingImages.isNotEmpty)
                     Padding(
@@ -1437,9 +1616,11 @@ class _UserTurn extends StatelessWidget {
     required this.message,
     required this.firstScreenshotNumber,
     required this.onOpenImage,
+    required this.onOpenReference,
   });
 
   final int index;
+  final ValueChanged<AIAssistantReference> onOpenReference;
   final AIAssistantTranscriptEntry message;
   final int firstScreenshotNumber;
   final void Function(AIAssistantImageAttachment image, String title)
@@ -1500,8 +1681,14 @@ class _UserTurn extends StatelessWidget {
               if (images.isNotEmpty && message.text.trim().isNotEmpty)
                 const SizedBox(height: 9),
               if (message.text.trim().isNotEmpty)
-                Text(
-                  message.text,
+                Text.rich(
+                  aiAssistantCitedText(
+                    message.text,
+                    message.mentions,
+                    onOpen: onOpenReference,
+                    foreground: shell.foreground,
+                    background: shell.foreground.withValues(alpha: 0.14),
+                  ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: shell.foreground,
                     height: 1.4,

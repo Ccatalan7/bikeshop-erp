@@ -190,6 +190,7 @@ const Set<String> _readsWithoutReadName = {
   // `request_safety_database_reads_test.dart` lee las migraciones y exige
   // que toda función así que la app llama esté aquí.
   'assistant_preferences_v1',
+  'assistant_reference_search_v1',
   'assistant_run_meta_v1',
   'bike_job_parts_v1',
   'bike_maintenance_reminder_v1',

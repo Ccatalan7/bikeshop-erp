@@ -161,6 +161,26 @@ export interface AgentGatewayRequest {
   /// Hasta cuatro pantallazos del turno. Sólo los manda una app que lo dice
   /// con la cabecera `x-vinabike-ai-screenshots`.
   images?: readonly AgentImageInput[];
+  /// Lo que la persona citó con «#», en el orden en que aparece (20261223010000).
+  /// Falta en las apps anteriores y en un mensaje que no cita nada.
+  references?: readonly AgentRecordReference[];
+}
+
+export const agentRecordReferenceKinds = [
+  "workshopJob",
+  "salesInvoice",
+  "customerQuote",
+  "purchaseInvoice",
+  "expense",
+  "customer",
+  "product",
+  "bike",
+  "onlineOrder",
+] as const;
+
+export interface AgentRecordReference {
+  kind: (typeof agentRecordReferenceKinds)[number];
+  id: string;
 }
 
 export type AgentViewContext =

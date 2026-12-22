@@ -1,0 +1,169 @@
+-- Citar registros en el asistente (20261223010000).
+begin;
+
+select no_plan();
+
+select ok(not exists (
+  select 1 from unnest(array[
+    'public.assistant_reference_rows_internal_v1(uuid,jsonb,jsonb)',
+    'public.assistant_references_numbered_internal_v1(uuid,jsonb,text,text)',
+    'public.assistant_reference_facts_internal_v1(uuid,jsonb,text,uuid)']) fn
+  cross join unnest(array['anon', 'authenticated', 'service_role']) role_name
+  where has_function_privilege(role_name, fn, 'EXECUTE')),
+  'nobody reaches the pieces that take a shop as an argument');
+select ok(has_function_privilege('authenticated',
+    'public.assistant_reference_search_v1(text,jsonb,integer)', 'EXECUTE')
+  and has_function_privilege('authenticated',
+    'public.assistant_turn_references_v1(uuid,jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon',
+    'public.assistant_reference_search_v1(text,jsonb,integer)', 'EXECUTE')
+  and not has_function_privilege('anon',
+    'public.assistant_turn_references_v1(uuid,jsonb)', 'EXECUTE'),
+  'only who is signed in searches and cites');
+
+select is(public.assistant_document_key_internal_v1(written), 'PG-764', written || ' is PG-764')
+  from unnest(array['PG-00764', 'pg 764', 'PG764', 'pg-764']) written;
+select is(public.assistant_document_key_internal_v1('COT-26-00001'), 'COT-26-1', 'a dated number keeps its year');
+
+insert into public.tenants(id, shop_name, owner_email) values
+('c1700000-0000-4000-8000-000000000001', 'Citas A', 'cites-a@example.invalid'),
+('c1700000-0000-4000-8000-000000000002', 'Citas B', 'cites-b@example.invalid');
+insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at) values
+('c1700000-0000-4000-8000-000000000011', 'authenticated', 'authenticated',
+ 'cites-admin@example.invalid', '', now(), '{}', '{}', now(), now()),
+('c1700000-0000-4000-8000-000000000012', 'authenticated', 'authenticated',
+ 'cites-mechanic@example.invalid', '', now(), '{}', '{}', now(), now());
+insert into public.user_profiles(user_id, tenant_id, role, permissions) values
+('c1700000-0000-4000-8000-000000000011', 'c1700000-0000-4000-8000-000000000001', 'admin', '{}'),
+('c1700000-0000-4000-8000-000000000012', 'c1700000-0000-4000-8000-000000000001', 'mechanic', '{}');
+
+insert into public.customers(id, tenant_id, name) values
+('c1700000-0000-4000-8000-000000000021', 'c1700000-0000-4000-8000-000000000001', 'Rosalía Inventada'),
+('c1700000-0000-4000-8000-000000000022', 'c1700000-0000-4000-8000-000000000002', 'Rosalía Ajena');
+insert into public.mechanic_jobs(id, tenant_id, customer_id, job_number, client_request) values
+('c1700000-0000-4000-8000-000000000031', 'c1700000-0000-4000-8000-000000000001',
+ 'c1700000-0000-4000-8000-000000000021', 'PG-0987654', 'Suena la caja'),
+('c1700000-0000-4000-8000-000000000032', 'c1700000-0000-4000-8000-000000000002',
+ 'c1700000-0000-4000-8000-000000000022', 'PG-0987655', 'De otro taller');
+insert into public.sales_invoices(id, tenant_id, customer_id, customer_name, invoice_number,
+  status, date, subtotal, iva_amount, total, items) values
+('c1700000-0000-4000-8000-000000000041', 'c1700000-0000-4000-8000-000000000001',
+ 'c1700000-0000-4000-8000-000000000021', 'Rosalía Inventada', 'FV-0987601',
+ 'draft', now(), 1000, 190, 1190, '[]');
+insert into public.customer_quotes(id, tenant_id, quote_number, customer_name, status,
+  source, request_idempotency_key, customer_email, notify_email, notify_whatsapp) values
+('c1700000-0000-4000-8000-000000000051', 'c1700000-0000-4000-8000-000000000001',
+ 'COT-26-98765', 'Rosalía Inventada', 'confirming', 'staff', 'cites-quote-1',
+ 'rosalia@example.invalid', true, false);
+
+insert into public.purchase_invoices(id, tenant_id, invoice_number, supplier_name, status, date,
+  subtotal, iva_amount, total, items) values
+('c1700000-0000-4000-8000-000000000061', 'c1700000-0000-4000-8000-000000000001', '987601',
+ 'Proveedor Inventado', 'draft', now(), 1000, 190, 1190, '[]');
+insert into public.customers(id, tenant_id, name, phone) values
+('c1700000-0000-4000-8000-000000000023', 'c1700000-0000-4000-8000-000000000001',
+ 'Teléfono Parecido', '+56998760155');
+
+create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', p_user::text, true);
+end $$;
+create function pg_temp.kinds(p_answer jsonb) returns text language sql as $$
+  select string_agg(item ->> 'label', ' | ' order by ordinality)
+    from jsonb_array_elements(p_answer -> 'items') with ordinality t(item, ordinality) $$;
+
+select pg_temp.act_as('c1700000-0000-4000-8000-000000000011');
+set local role authenticated;
+
+select is(public.assistant_reference_search_v1('987654') #>> '{items,0,label}',
+  'Trabajo PG-0987654', 'the bare number finds the job');
+select is(pg_temp.kinds(public.assistant_reference_search_v1('987601')),
+  'Factura FV-0987601 | Compra 987601 | Cliente Teléfono Parecido',
+  'the exact number goes first in every kind, before a phone that contains it');
+select is(public.assistant_reference_search_v1('#pg-987654') #>> '{items,0,id}',
+  'c1700000-0000-4000-8000-000000000031', 'the code without its zeros finds the job');
+select is(jsonb_array_length(public.assistant_reference_search_v1('987655') -> 'items'), 0,
+  'the number of another shop finds nothing');
+select matches(pg_temp.kinds(public.assistant_reference_search_v1('rosalia')),
+  'Trabajo PG-0987654.*Cliente Rosalía Inventada.*Factura FV-0987601.*Cotización COT-26-98765',
+  'a name without its accent brings what belongs to that person');
+select matches(pg_temp.kinds(public.assistant_reference_search_v1('rosalai')),
+  'Cliente Rosalía Inventada', 'two letters swapped still find it');
+select is(public.assistant_reference_search_v1('',
+  '[{"kind":"salesInvoice","id":"c1700000-0000-4000-8000-000000000041"}]') #>> '{items,0,group}',
+  'open', 'what is open goes first');
+select is((select count(*) from jsonb_array_elements(public.assistant_reference_search_v1('',
+  '[{"kind":"salesInvoice","id":"c1700000-0000-4000-8000-000000000041"}]') -> 'items') item
+  where item ->> 'id' = 'c1700000-0000-4000-8000-000000000041'), 1::bigint,
+  'and it is not repeated among the recent ones');
+select is((select count(*) from jsonb_array_elements(public.assistant_reference_search_v1('',
+  '[{"kind":"workshopJob","id":"c1700000-0000-4000-8000-000000000032"}]') -> 'items') item
+  where item ->> 'group' = 'open'), 0::bigint, 'a job of another shop is not offered as open');
+select throws_ok($$select public.assistant_reference_search_v1('', '[{"kind":"payroll","id":"c1700000-0000-4000-8000-000000000041"}]')$$,
+  '22023', null, 'an unknown kind is refused');
+
+create temp table first_run as select public.assistant_begin_run_v1(
+  'c1700000-0000-4000-8000-000000000101', repeat('a', 64),
+  'mira la Factura FV-0987601 y el #987654', 'fast', null, 5, 8, 2048,
+  'ai-agent-gateway-v1', 110) payload;
+create temp table first_turn as select public.assistant_turn_references_v1(
+  (select (payload ->> 'runId')::uuid from first_run),
+  '[{"kind":"salesInvoice","id":"c1700000-0000-4000-8000-000000000041"}]') payload;
+select is((select string_agg((item ->> 'source') || ' ' || (item ->> 'label'), ' | ' order by n)
+    from first_turn, jsonb_array_elements(payload -> 'items') with ordinality t(item, n)),
+  'cited Factura FV-0987601 | named Trabajo PG-0987654',
+  'the chosen record goes first and the written number is found, each once');
+select is((select (payload #>> '{items,0,facts,total}')::numeric from first_turn), 1190::numeric,
+  'the cited record brings what it says today');
+select ok((select payload::text !~ 'phone|email' from first_turn), 'without contact data');
+select lives_ok(format($$select public.assistant_turn_references_v1(%L,
+  '[{"kind":"salesInvoice","id":"c1700000-0000-4000-8000-000000000041"}]')$$,
+  (select payload ->> 'runId' from first_run)), 'repeating the same turn changes nothing');
+select throws_ok(format($$select public.assistant_turn_references_v1(%L,
+  '[{"kind":"customer","id":"c1700000-0000-4000-8000-000000000021"}]')$$,
+  (select payload ->> 'runId' from first_run)), '22023', null,
+  'other references cannot replace the ones of the message');
+select throws_ok(format($$select public.assistant_turn_references_v1(%L, (
+  select jsonb_agg(jsonb_build_object('kind', 'customer', 'id', gen_random_uuid()))
+    from generate_series(1, 9)))$$, (select payload ->> 'runId' from first_run)),
+  '22023', null, 'nine references in one message are refused');
+
+-- El turno siguiente recuerda lo citado, y una cita ajena vuelve sin datos.
+reset role;
+update public.assistant_runs set status = 'succeeded', completed_at = now()
+ where id = (select (payload ->> 'runId')::uuid from first_run);
+delete from public.assistant_run_leases
+ where run_id = (select (payload ->> 'runId')::uuid from first_run);
+set local role authenticated;
+create temp table second_run as select public.assistant_begin_run_v1(
+  'c1700000-0000-4000-8000-000000000102', repeat('b', 64), 'y esa factura?', 'fast',
+  (select (payload ->> 'threadId')::uuid from first_run), 5, 8, 2048,
+  'ai-agent-gateway-v1', 110) payload;
+create temp table second_turn as select public.assistant_turn_references_v1(
+  (select (payload ->> 'runId')::uuid from second_run),
+  '[{"kind":"workshopJob","id":"c1700000-0000-4000-8000-000000000032"}]') payload;
+select is((select string_agg((item ->> 'source') || ' ' || coalesce(item ->> 'label', '-'), ' | ' order by n)
+    from second_turn, jsonb_array_elements(payload -> 'items') with ordinality t(item, n)),
+  'cited - | earlier Factura FV-0987601 | earlier Trabajo PG-0987654',
+  'the next turn still knows what was cited');
+select is((select payload #> '{items,0,facts}' from second_turn), 'null'::jsonb,
+  'a record of another shop says nothing');
+
+-- Quien trabaja en el taller no ve ventas en el asistente: tampoco las cita.
+reset role;
+select pg_temp.act_as('c1700000-0000-4000-8000-000000000012');
+set local role authenticated;
+select is(public.assistant_reference_search_v1('987654') #>> '{items,0,label}',
+  'Trabajo PG-0987654', 'a mechanic finds the job');
+select ok(coalesce(pg_temp.kinds(public.assistant_reference_search_v1('rosalia')), '')
+  !~ 'Factura|Cotización', 'but neither its invoice nor its quote');
+select throws_ok(format($$select public.assistant_turn_references_v1(%L)$$,
+  (select payload ->> 'runId' from second_run)), '42501', null,
+  'the run of another person is out of reach');
+reset role;
+
+select * from finish();
+rollback;

@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'ai_assistant_destination.dart';
 import 'ai_assistant_image_attachment.dart';
+import 'ai_assistant_reference.dart';
 import 'ai_assistant_turn_contracts.dart';
 import 'ai_assistant_usage.dart';
 
@@ -201,11 +202,13 @@ class AIAgentGatewayRequest {
     AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
     List<AIAssistantImageAttachment> images =
         const <AIAssistantImageAttachment>[],
+    List<AIAssistantReference> references = const <AIAssistantReference>[],
   }) {
     final normalizedMessage = message.trim();
     if (normalizedMessage.isEmpty ||
         utf8.encode(normalizedMessage).length > aiAgentGatewayMaxMessageBytes ||
         images.length > AIAssistantImageAttachment.maxPerMessage ||
+        references.length > AIAssistantReference.maxPerMessage ||
         images.any((image) =>
             image.bytes.length > AIAssistantImageAttachment.maxBytes ||
             (image.mediaType != 'image/jpeg' &&
@@ -219,6 +222,7 @@ class AIAgentGatewayRequest {
       viewContext: viewContext,
       modelChoice: modelChoice,
       images: List<AIAssistantImageAttachment>.unmodifiable(images),
+      references: List<AIAssistantReference>.unmodifiable(references),
     );
   }
 
@@ -229,6 +233,7 @@ class AIAgentGatewayRequest {
     required this.viewContext,
     required this.modelChoice,
     required this.images,
+    required this.references,
   });
 
   final String clientRequestId;
@@ -240,6 +245,10 @@ class AIAgentGatewayRequest {
   /// Los pantallazos del turno (20261213010000). Sin ellos, la clave no va y
   /// el pedido es el de siempre.
   final List<AIAssistantImageAttachment> images;
+
+  /// Lo que cita el mensaje, sólo tipo e id (20261223010000). Sin citas, la
+  /// clave no va y el pedido es el de siempre.
+  final List<AIAssistantReference> references;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'version': aiAgentGatewayContractVersion,
@@ -253,6 +262,10 @@ class AIAgentGatewayRequest {
         'viewContext': viewContext.toJson(),
         if (images.isNotEmpty)
           'images': images.map((image) => image.toWireJson()).toList(),
+        if (references.isNotEmpty)
+          'references': [
+            for (final reference in references) reference.toWireJson(),
+          ],
       };
 }
 

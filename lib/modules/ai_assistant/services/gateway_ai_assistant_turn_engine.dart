@@ -14,6 +14,7 @@ import '../../tasks/services/task_service.dart';
 import '../models/ai_agent_gateway_contracts.dart';
 import '../models/ai_assistant_client_tool.dart';
 import '../models/ai_assistant_image_attachment.dart';
+import '../models/ai_assistant_reference.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../models/ai_assistant_usage.dart';
 import 'ai_agent_gateway_client.dart';
@@ -23,6 +24,7 @@ class GatewayAIAssistantTurnEngine
     implements
         AIAssistantTurnEngine,
         AIAssistantImageTurnEngine,
+        AIAssistantReferenceTurnEngine,
         AIAssistantApprovalTurnEngine,
         AIAssistantModelCatalog,
         AIAssistantTurnProgressSource {
@@ -116,9 +118,34 @@ class GatewayAIAssistantTurnEngine
         modelChoice: modelChoice,
       );
 
+  @override
+  Future<AIAssistantResponse> sendMessageWithReferences(
+    String message, {
+    required List<AIAssistantReference> references,
+    required List<AIAssistantImageAttachment> images,
+    required AIAssistantTurnAuthority authority,
+    List<MechanicJob>? jobs,
+    bool jobsAreCurrentView = false,
+    bool visibleJobsSourceUnavailable = false,
+    AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
+  }) =>
+      _send(
+        message,
+        images: images,
+        references: references,
+        authority: authority,
+        jobs: jobs,
+        jobsAreCurrentView: jobsAreCurrentView,
+        visibleJobsSourceUnavailable: visibleJobsSourceUnavailable,
+        reportContext: reportContext,
+        modelChoice: modelChoice,
+      );
+
   Future<AIAssistantResponse> _send(
     String message, {
     required List<AIAssistantImageAttachment> images,
+    List<AIAssistantReference> references = const <AIAssistantReference>[],
     required AIAssistantTurnAuthority authority,
     required List<MechanicJob>? jobs,
     required bool jobsAreCurrentView,
@@ -163,6 +190,12 @@ class GatewayAIAssistantTurnEngine
       // Otras imágenes con el mismo texto son otra pregunta.
       if (images.isNotEmpty)
         'images': images.map((image) => image.sha256).toList(),
+      // Dos clientes con el mismo nombre dan el mismo texto y no la misma
+      // pregunta.
+      if (references.isNotEmpty)
+        'references': [
+          for (final reference in references) reference.toWireJson(),
+        ],
     });
     final String clientRequestId;
     if (_replaySignature == replaySignature && _replayRequestId != null) {
@@ -179,6 +212,7 @@ class GatewayAIAssistantTurnEngine
       viewContext: viewContext,
       modelChoice: modelChoice,
       images: images,
+      references: references,
     );
     // El turno se marca en curso recién con el pedido armado: un pedido
     // inválido (más imágenes de las que caben) no deja al motor creyendo que

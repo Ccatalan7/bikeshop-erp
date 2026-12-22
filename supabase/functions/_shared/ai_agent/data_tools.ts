@@ -125,12 +125,22 @@ export class InvestigationEvidence {
   #emptyTextSearch = false;
   #current = false;
 
-  constructor(messages: readonly AgentMessage[], summary: string | null) {
+  /// [cited] es lo que la persona citó, leído en este turno: una cifra de ahí
+  /// está al día aunque también se haya dicho antes.
+  constructor(
+    messages: readonly AgentMessage[],
+    summary: string | null,
+    cited: readonly JsonObject[] = [],
+  ) {
     this.#previous = new Set(quantities(summary ?? ""));
     for (const message of messages) {
       if (message.role !== "assistant") continue;
       for (const n of quantities(message.text)) this.#previous.add(n);
     }
+    if (cited.length === 0) return;
+    // Con espacio después de los dos puntos: pegada a ellos, una cifra se lee como hora.
+    const fresh = new Set(quantities(JSON.stringify(cited, null, 1)).map(digits));
+    for (const n of this.#previous) if (fresh.has(digits(n))) this.#previous.delete(n);
   }
 
   record(call: AgentToolCall, execution: AgentToolExecution): void {
@@ -206,6 +216,8 @@ export class InvestigationEvidence {
     };
   }
 }
+
+const digits = (quantity: string) => quantity.replace(/[.,]/g, "");
 
 // Excluye folios con guion, horas y medidas pegadas a una unidad.
 function quantities(text: string): string[] {

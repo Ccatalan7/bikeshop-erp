@@ -66,6 +66,7 @@ import {
   THINKING_STATUS,
 } from "./run_events.ts";
 import { createClientToolBridge } from "./client_tools.ts";
+import { CITED_RECORDS_INSTRUCTION, type CitedContext, citedContext } from "./cited_records.ts";
 import {
   type PublicResearchEvidenceCompleteness,
   type PublicResearchEvidencePosition,
@@ -359,9 +360,10 @@ export async function executeAgentRun(
         : [];
     const hasImages = turnImages.length > 0 || threadImages.length > 0;
 
-    const [viewContext, shopClock] = await Promise.all([
+    const [viewContext, shopClock, cited] = await Promise.all([
       resolveViewContext(request, authority, options.toolExecutor, signal),
       options.toolExecutor.shopClock?.(signal),
+      resolveCitedRecords(request, lease, options.runStore, signal),
     ]);
     // La superficie viaja a TODA proyección de tarjetas, incluida la que se
     // persiste: una tarjeta guardada se vuelve a entregar en el replay.
@@ -377,6 +379,7 @@ export async function executeAgentRun(
     const messages = [
       ...(reportContext ? [reportContextMessage(reportContext)] : []),
       ...contextDataMessages(lease.canonicalSummary, viewContext, shopClock),
+      ...cited.messages,
       ...renderedClarificationRounds(
         boundedVisibleHistory(lease, threadImages, turnImages.length),
         purchasingDraftMode,
@@ -384,12 +387,13 @@ export async function executeAgentRun(
     ];
     const searchPrivacy = new SearchPrivacy();
     searchPrivacy.remember("workshop_view", viewContext.items);
+    searchPrivacy.remember("cited_records", cited.facts);
     // Compras y «Reportar un problema» dibujan sus propias tarjetas.
     const pieces: ReadonlySet<AnswerPiece> = purchasingDraftMode || reportContext || !options.pieces
       ? new Set()
       : options.pieces;
     const investigation = investigates && !reportContext
-      ? new InvestigationEvidence(messages, lease.canonicalSummary)
+      ? new InvestigationEvidence(messages, lease.canonicalSummary, cited.facts)
       : undefined;
     let reviewed = false;
     const pieceEvidence = new AnswerPieceEvidence();
@@ -398,6 +402,7 @@ export async function executeAgentRun(
         pieceEvidence.remember(message.content, !investigates || message.role === "user");
       }
       pieceEvidence.remember(request.message);
+      if (cited.facts.length > 0) pieceEvidence.remember(JSON.stringify(cited.facts, null, 1));
     }
     options.pricingCatalog.requireModel(provider.modelFor(request.modelRole));
     const systemInstruction = buildSystemInstruction(
@@ -408,7 +413,8 @@ export async function executeAgentRun(
       pieces,
     ) + (investigates ? INVESTIGATE_RULE : "") +
       (reportContext ? REPORT_MODE_INSTRUCTION + ERP_USAGE_GUIDE : "") +
-      (hasImages || reportContext ? SCREENSHOTS_INSTRUCTION : "");
+      (hasImages || reportContext ? SCREENSHOTS_INSTRUCTION : "") +
+      (cited.messages.length > 0 ? CITED_RECORDS_INSTRUCTION : "");
     let continuationToken: string | undefined;
     let cards: readonly AgentActionCard[] = [];
     // Los resultados de búsqueda no compiten por los cupos con borradores
@@ -448,7 +454,9 @@ export async function executeAgentRun(
     let announcedRequiredTool: string | undefined;
     let inventorySchemaSnapshot: InventorySchemaSnapshot | undefined;
     let lastCapabilityFailureCode: string | undefined;
-    const entityReferences = new Map<string, AgentToolEntityReference>();
+    const entityReferences = new Map<string, AgentToolEntityReference>(
+      cited.entityReferences.map((reference) => [reference.ref, reference]),
+    );
     const usage: AgentUsage = {
       inputTokens: 0,
       outputTokens: 0,
@@ -2269,6 +2277,30 @@ function abortableDelay(
     };
     signal.addEventListener("abort", onAbort, { once: true });
   });
+}
+
+/// Lo citado en el mensaje y antes en el hilo. Un fallo no bota la pregunta: si
+/// la persona citó algo, el modelo sabe que no se pudo abrir. El Asistente de
+/// compras arma su necesidad en otra parte y no cita.
+async function resolveCitedRecords(
+  request: AgentGatewayRequest,
+  lease: AgentRunLease,
+  runStore: AgentRunStore,
+  signal: AbortSignal,
+): Promise<CitedContext> {
+  const references = request.references ?? [];
+  if (request.viewContext.kind === "intelligent_purchasing" || !runStore.turnReferences) {
+    return citedContext(references.length > 0 ? null : [], references.length);
+  }
+  try {
+    return citedContext(
+      await runStore.turnReferences({ lease, references }, signal),
+      references.length,
+    );
+  } catch (_) {
+    throwIfAborted(signal);
+    return citedContext(null, references.length);
+  }
 }
 
 async function resolveViewContext(

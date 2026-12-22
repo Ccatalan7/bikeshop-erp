@@ -3,6 +3,7 @@ import type {
   AgentAuthority,
   AgentImageInput,
   AgentImageMediaType,
+  AgentRecordReference,
   AgentUsage,
   JsonObject,
   LogicalModelRole,
@@ -10,6 +11,7 @@ import type {
 import type { AgentRpcClient, AssistantQuota } from "./supabase_user_data.ts";
 import { SupabaseUserDataError } from "./supabase_user_data.ts";
 import { validateStoredCards } from "./cards.ts";
+import { type CitedRecord, parseCitedRecords } from "./cited_records.ts";
 import type { PublicResearchAccounting } from "./public_research.ts";
 
 export type RunTerminalStatus = "succeeded" | "failed" | "cancelled" | "timed_out";
@@ -97,6 +99,12 @@ export interface AgentRunStore {
   }, signal: AbortSignal): Promise<void>;
   /// Los ocho pantallazos más recientes del hilo, para el modelo.
   threadImages?(lease: AgentRunLease, signal: AbortSignal): Promise<readonly StoredThreadImage[]>;
+  /// Deja en el mensaje lo que citó y devuelve cada registro leído ahora, más
+  /// lo citado antes en el hilo. Opcional como los pantallazos.
+  turnReferences?(input: {
+    lease: AgentRunLease;
+    references: readonly AgentRecordReference[];
+  }, signal: AbortSignal): Promise<readonly CitedRecord[]>;
   recordProviderAttempt(input: {
     lease: AgentRunLease;
     attemptNo: number;
@@ -303,6 +311,18 @@ export function createSupabaseAgentRunStore(
           data,
         });
       });
+    },
+
+    async turnReferences(input, signal) {
+      const records = parseCitedRecords(
+        await callerClient.rpc("assistant_turn_references_v1", {
+          p_run_id: input.lease.runId,
+          p_references: input.references.map(({ kind, id }) => ({ kind, id })),
+        }, signal),
+        input.lease.authorityTenantId,
+      );
+      if (!records) throw invalidStoreResponse();
+      return records;
     },
 
     async heartbeat(lease, signal) {

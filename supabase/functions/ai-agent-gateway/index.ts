@@ -4,6 +4,7 @@ import {
   type AgentImageInput,
   type AgentImageMediaType,
   agentImageMediaTypes,
+  type AgentRecordReference,
   type AgentReportContext,
   agentReportPlatforms,
   type JsonObject,
@@ -35,6 +36,7 @@ import {
   ProviderError,
 } from "../_shared/ai_agent/providers/provider.ts";
 import { AgentRuntimeError, executeAgentRun } from "../_shared/ai_agent/runtime.ts";
+import { isRecordReferenceKind, MAX_TURN_REFERENCES } from "../_shared/ai_agent/cited_records.ts";
 import type { AgentRunEvents } from "../_shared/ai_agent/run_events.ts";
 import { parsePiecesHeader } from "../_shared/ai_agent/answer_pieces.ts";
 import { parseClientToolsHeader } from "../_shared/ai_agent/client_tools.ts";
@@ -712,6 +714,7 @@ export function parseGatewayRequest(
     "viewContext",
     // Las imágenes sólo las trae una app que avisó que sabe adjuntarlas.
     ...(options.acceptsScreenshots === true && value.images !== undefined ? ["images"] : []),
+    ...(value.references === undefined ? [] : ["references"]),
   ];
   if (!hasExactKeys(value, allowedKeys) || value.version !== 1) {
     return invalidRequest();
@@ -734,6 +737,9 @@ export function parseGatewayRequest(
   }
   const viewContext = parseViewContext(value.viewContext);
   const images = value.images === undefined ? undefined : parseGatewayImages(value.images);
+  const references = value.references === undefined
+    ? undefined
+    : parseRecordReferences(value.references);
   return {
     version: 1,
     clientRequestId: value.clientRequestId,
@@ -742,7 +748,27 @@ export function parseGatewayRequest(
     message,
     viewContext,
     ...(images ? { images } : {}),
+    ...(references ? { references } : {}),
   };
+}
+
+/// Lo citado en el mensaje: sólo tipo e id. Si es de este taller y si quien
+/// pregunta lo puede ver lo revisa la base al resolverlo.
+function parseRecordReferences(value: unknown): readonly AgentRecordReference[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_TURN_REFERENCES) {
+    return invalidRequest();
+  }
+  const seen = new Set<string>();
+  return value.map((item) => {
+    if (
+      !isRecord(item) || !hasExactKeys(item, ["kind", "id"]) ||
+      !isRecordReferenceKind(item.kind) || !validUuid(item.id)
+    ) return invalidRequest();
+    const id = item.id.toLowerCase();
+    if (seen.has(`${item.kind}:${id}`)) return invalidRequest();
+    seen.add(`${item.kind}:${id}`);
+    return { kind: item.kind, id };
+  });
 }
 
 /// Los pantallazos del turno, revisados antes de tocar la base: tipo por sus

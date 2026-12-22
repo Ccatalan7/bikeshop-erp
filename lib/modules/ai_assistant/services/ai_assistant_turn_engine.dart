@@ -6,6 +6,7 @@ import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
 import '../../tasks/services/task_service.dart';
 import '../models/ai_assistant_image_attachment.dart';
+import '../models/ai_assistant_reference.dart';
 import '../models/ai_assistant_turn_contracts.dart';
 import '../models/ai_assistant_usage.dart';
 
@@ -51,6 +52,22 @@ abstract interface class AIAssistantTurnEngine {
 abstract interface class AIAssistantImageTurnEngine {
   Future<AIAssistantResponse> sendMessageWithImages(
     String message, {
+    required List<AIAssistantImageAttachment> images,
+    required AIAssistantTurnAuthority authority,
+    List<MechanicJob>? jobs,
+    bool jobsAreCurrentView = false,
+    bool visibleJobsSourceUnavailable = false,
+    AIAssistantReportContext? reportContext,
+    AIAssistantModelChoice modelChoice = AIAssistantModelChoice.deep,
+  });
+}
+
+/// Un motor que lleva registros citados al servidor (20261223010000). El panel
+/// sólo ofrece citar cuando el motor de la sesión lo es.
+abstract interface class AIAssistantReferenceTurnEngine {
+  Future<AIAssistantResponse> sendMessageWithReferences(
+    String message, {
+    required List<AIAssistantReference> references,
     required List<AIAssistantImageAttachment> images,
     required AIAssistantTurnAuthority authority,
     List<MechanicJob>? jobs,

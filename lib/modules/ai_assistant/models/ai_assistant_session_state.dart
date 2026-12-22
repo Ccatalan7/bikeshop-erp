@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../services/ai_service.dart';
 import 'ai_assistant_image_attachment.dart';
+import 'ai_assistant_reference.dart';
 
 /// Lifecycle of the assistant session as far as the operator is concerned.
 ///
@@ -81,13 +82,15 @@ class AIAssistantTranscriptEntry {
     this.cards = const <AIAssistantActionCard>[],
     this.runId,
     this.images = const <AIAssistantImageAttachment>[],
+    this.mentions = const <AIAssistantReferenceMention>[],
   });
 
   const AIAssistantTranscriptEntry.notice(this.text)
       : role = AIAssistantTranscriptRole.notice,
         cards = const <AIAssistantActionCard>[],
         runId = null,
-        images = const <AIAssistantImageAttachment>[];
+        images = const <AIAssistantImageAttachment>[],
+        mentions = const <AIAssistantReferenceMention>[];
 
   final AIAssistantTranscriptRole role;
   final String text;
@@ -97,6 +100,9 @@ class AIAssistantTranscriptEntry {
   /// conversación vive en memoria: se dibujan desde aquí, sin volver a
   /// pedirlos al servidor.
   final List<AIAssistantImageAttachment> images;
+
+  /// Los registros que la persona citó, con su lugar en [text].
+  final List<AIAssistantReferenceMention> mentions;
 
   /// La corrida del servidor que produjo esta respuesta (ver
   /// [AIAssistantResponse.runId]).

@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "id": "citar-registros-en-el-asistente-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "general",
+  "title": "El asistente permite citar registros con «#»",
+  "summary": "Al escribir «#» en el asistente, o con su botón, se abre una lista para elegir un trabajo, una factura, una compra, un cliente o un producto. El asistente va directo a ese registro.",
+  "items": [
+    "La lista parte con lo que está abierto y sigue con lo reciente. Se filtra por número, cliente, bicicleta o marca. También trae gastos, cotizaciones, bicicletas y pedidos web, según lo que ve cada persona.",
+    "Lo elegido queda dentro del mensaje: se quita con un toque y, ya enviado, abre el registro. Escribir «PG-764» o «#764» sin elegir nada también encuentra el trabajo.",
+    "En pantallas bajas, la conversación vuelve a quedar en la última pregunta. Antes podía saltar al final de la respuesta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_agent_gateway_contracts.dart",
+      "sha256": "4c16e8cf94f462b9a24f2966853368735c1abf56f586d7f520bfb130f0b8ee32"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_reference.dart",
+      "sha256": "2ef1c2593410c1cc13cdb9cce87e02dda5a9b92d528d059b6a5b371e3ce6fa63"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_session_state.dart",
+      "sha256": "d21e0ab7a2f81a4792dc643c5b9a1a412f803dc865f7bed5ad8102bba6d55b9a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_reference_picker.dart",
+      "sha256": "d41895198a0cfeb5b25d7c4f09665899e351b22d574be89aa6e86c9b8958bfa1"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "c6cc93920aac5ec52a11ef23de0396e4005f6a9c7ef4b37c4a268fd9be2321a7"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_turn_engine.dart",
+      "sha256": "38134887b3b186e0a1e989ed0ed09f607467a9215af1637d585bf6cab21a1b32"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/gateway_ai_assistant_turn_engine.dart",
+      "sha256": "9d6ec62e9b851cdcfd236c32463337e7021e5ecb476fba1c27591b2f976c978b"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_attachments.dart",
+      "sha256": "5b0b03d4779d976a3e2b0de351677b3c2df2b9d7ca8ed2e8be0cdb09b29e9118"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_references.dart",
+      "sha256": "371a833cca002b6d9fbeb9b5a6fccc38213f83494b921ebd5e410d37e15a952d"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
+      "sha256": "5b6c4500ddec887bb17e94234c9a94de1cbb743f42df2bd7a3a48082a759673a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "93397bd1e965817aa320b653ef49ab9bacb3192d7f93104e735f254b2a7cfb14"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/cited_records.ts",
+      "sha256": "80b01c366d591d59da3e841212703ef75e025301fa8a783759c8f3ea9934a23e"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/cited_records_test.ts",
+      "sha256": "9953d78fd4a2df8a3b2073af92eeb68c6cfe8b69c5e51fcc85e7633b3af67ae8"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/contracts.ts",
+      "sha256": "9930682b2db1ca87a9a919cf8cec8fbe82a33c767b75f8ccac8e766ac369c16c"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/data_tools.ts",
+      "sha256": "71584da4683c22e05094dcae53a217cedcafb60a536a8f0af1afef663352f592"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/run_store.ts",
+      "sha256": "09bca08bc68d018a3cd3daf9f5f6ba0cefa8cc98063807097e2b162cc950aac2"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime.ts",
+      "sha256": "a61907eaf6425fb11c43e224fbc6e342d2427c134e4d239ddf866ce1cb989c24"
+    },
+    {
+      "path": "supabase/functions/ai-agent-gateway/index.ts",
+      "sha256": "d0c22581542662bd62062015d755da929bd602d3ad3e864289802139b35946fd"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261223010000_the_assistant_cites_records.sql",
+      "sha256": "3a8b5fb3ab236757a554b5463e5fdeceae90993bb5238be749c4c4a4f0ac6e01"
+    },
+    {
+      "path": "supabase/manual_checks/verification/verify_20261223020000_the_exact_number_goes_first.sql",
+      "sha256": "8017b382a62751ee14bec40f46f29d5286de89833e984e4e728273367a480e94"
+    },
+    {
+      "path": "supabase/migrations/20261223010000_the_assistant_cites_records.sql",
+      "sha256": "8e419b67069092a578b79b1fcf525c7c674d0523c1503c7de1863d59e57b8afc"
+    },
+    {
+      "path": "supabase/migrations/20261223020000_the_exact_number_goes_first.sql",
+      "sha256": "ed46ff5502e2727a9f404f99d5741e5f224634f0ec60287b54715e8625660fcb"
+    },
+    {
+      "path": "supabase/tests/the_assistant_cites_records.sql",
+      "sha256": "8626ebf413e97cb6bd71647c76f6cd30cc780fddeac9d9403ac05c1b38cab930"
+    },
+    {
+      "path": "test/widget/ai_assistant_answer_pieces_test.dart",
+      "sha256": "7ac9847d889f11958fcce9b8bfb8fd82e015b8e4976b071230d3b668c56d2d6d"
+    },
+    {
+      "path": "test/widget/ai_assistant_references_test.dart",
+      "sha256": "fb14939d0677bf7848530bc72e19eb60cdc53c018b5e1f48a5fda7d2299d691f"
+    },
+    {
+      "path": "test/widget/ai_assistant_screenshots_widget_test.dart",
+      "sha256": "726b5d792e21c34764e98082eaf6d6a33568bfd9f852433b7e8562b8ba00ff41"
+    }
+  ]
+}

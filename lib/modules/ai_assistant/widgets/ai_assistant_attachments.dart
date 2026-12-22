@@ -56,6 +56,10 @@ class AIAssistantComposer extends StatelessWidget {
     required this.onOpenImage,
     required this.onPasteImages,
     required this.onInsertedContent,
+    this.onCite,
+    this.citing = false,
+    this.citedLabels = const <String>[],
+    this.listKeys = const <ShortcutActivator, VoidCallback>{},
   });
 
   final TextEditingController controller;
@@ -87,6 +91,19 @@ class AIAssistantComposer extends StatelessWidget {
   /// portapapeles llega como contenido insertado, no como texto.
   final void Function(KeyboardInsertedContent content) onInsertedContent;
 
+  /// Abre o cierra la lista para citar; null si este motor no lleva citas.
+  final VoidCallback? onCite;
+
+  /// La lista está abierta.
+  final bool citing;
+
+  /// Lo citado en la caja, para el lector de pantalla: en el campo es una pieza
+  /// y no texto.
+  final List<String> citedLabels;
+
+  /// Las teclas de la lista mientras está abierta (flechas, Tab y Esc).
+  final Map<ShortcutActivator, VoidCallback> listKeys;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -104,6 +121,7 @@ class AIAssistantComposer extends StatelessWidget {
         bindings: <ShortcutActivator, VoidCallback>{
           const SingleActivator(LogicalKeyboardKey.enter): onSend,
           const SingleActivator(LogicalKeyboardKey.numpadEnter): onSend,
+          ...listKeys,
         },
         child: TextField(
           key: const ValueKey<String>('ai-assistant-message-input'),
@@ -151,183 +169,194 @@ class AIAssistantComposer extends StatelessWidget {
       ),
     );
 
-    return Container(
-      key: const ValueKey<String>('ai-assistant-composer'),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: highlighted ? scheme.primary : scheme.outlineVariant,
-          width: highlighted ? 1.5 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (images.isNotEmpty || preparingImages)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(2, 2, 2, 6),
-              child: Semantics(
-                container: true,
-                label: 'Pantallazos adjuntos',
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (var index = 0; index < images.length; index++)
-                      AIAssistantImageThumb(
-                        key: ValueKey<String>(
-                            'ai-assistant-pending-image-$index'),
-                        image: images[index],
-                        width: touch ? 112 : 132,
-                        height: touch ? 63 : 76,
-                        semanticLabel: 'Pantallazo ${index + 1}',
-                        onOpen: () => onOpenImage(images[index]),
-                        onRemove: () => onRemoveImage(index),
-                        removeLabel: 'Quitar pantallazo ${index + 1}',
-                        touch: touch,
-                      ),
-                    if (preparingImages)
-                      SizedBox(
-                        width: touch ? 112 : 132,
-                        height: touch ? 63 : 76,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(color: scheme.outlineVariant),
-                          ),
-                          child: const Center(
-                            child: SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
+    // Los botones de la caja son parte del campo: tocarlos no le quita el foco
+    // ni cierra el teclado.
+    return TextFieldTapRegion(
+        child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: citedLabels.isEmpty
+                ? null
+                : 'Citado: ${citedLabels.join(', ')}',
+            child: Container(
+              key: const ValueKey<String>('ai-assistant-composer'),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: highlighted ? scheme.primary : scheme.outlineVariant,
+                  width: highlighted ? 1.5 : 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (images.isNotEmpty || preparingImages)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 2, 2, 6),
+                      child: Semantics(
+                        container: true,
+                        label: 'Pantallazos adjuntos',
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (var index = 0; index < images.length; index++)
+                              AIAssistantImageThumb(
+                                key: ValueKey<String>(
+                                    'ai-assistant-pending-image-$index'),
+                                image: images[index],
+                                width: touch ? 112 : 132,
+                                height: touch ? 63 : 76,
+                                semanticLabel: 'Pantallazo ${index + 1}',
+                                onOpen: () => onOpenImage(images[index]),
+                                onRemove: () => onRemoveImage(index),
+                                removeLabel: 'Quitar pantallazo ${index + 1}',
+                                touch: touch,
+                              ),
+                            if (preparingImages)
+                              SizedBox(
+                                width: touch ? 112 : 132,
+                                height: touch ? 63 : 76,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(9),
+                                    border: Border.all(
+                                        color: scheme.outlineVariant),
+                                  ),
+                                  child: const Center(
+                                    child: SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                  ],
-                ),
-              ),
-            ),
-          if (touch && attachOptionsOpen && canAttach)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _AttachOption(
-                      key:
-                          const ValueKey<String>('ai-assistant-attach-gallery'),
-                      icon: Icons.image_outlined,
-                      label: 'Galería',
-                      onPressed:
-                          count < AIAssistantImageAttachment.maxPerMessage
-                              ? onPickGallery
-                              : null,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _AttachOption(
-                      key: const ValueKey<String>('ai-assistant-attach-camera'),
-                      icon: Icons.photo_camera_outlined,
-                      label: 'Cámara',
-                      onPressed:
-                          count < AIAssistantImageAttachment.maxPerMessage
-                              ? onPickCamera
-                              : null,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (!touch) field,
-          Row(
-            children: [
-              if (canAttach)
-                _ComposerIconButton(
-                  key: const ValueKey<String>('ai-assistant-attach'),
-                  size: target,
-                  tooltip: touch
-                      ? (attachOptionsOpen
-                          ? 'Cerrar adjuntar'
-                          : 'Adjuntar pantallazo')
-                      : 'Adjuntar pantallazo',
-                  icon: Icons.attach_file_rounded,
-                  outlined: true,
-                  active: touch && attachOptionsOpen,
-                  onPressed: enabled &&
-                          (touch ||
-                              count < AIAssistantImageAttachment.maxPerMessage)
-                      ? onAttach
-                      : null,
-                ),
-              if (touch)
-                Expanded(child: field)
-              else ...[
-                if (count > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text(
-                      '$count de ${AIAssistantImageAttachment.maxPerMessage}',
-                      key: const ValueKey<String>('ai-assistant-image-count'),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
+                  if (touch && attachOptionsOpen && canAttach)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _AttachOption(
+                              key: const ValueKey<String>(
+                                  'ai-assistant-attach-gallery'),
+                              icon: Icons.image_outlined,
+                              label: 'Galería',
+                              onPressed: count <
+                                      AIAssistantImageAttachment.maxPerMessage
+                                  ? onPickGallery
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _AttachOption(
+                              key: const ValueKey<String>(
+                                  'ai-assistant-attach-camera'),
+                              icon: Icons.photo_camera_outlined,
+                              label: 'Cámara',
+                              onPressed: count <
+                                      AIAssistantImageAttachment.maxPerMessage
+                                  ? onPickCamera
+                                  : null,
+                            ),
+                          ),
                         ],
                       ),
                     ),
+                  field,
+                  Row(
+                    children: [
+                      if (canAttach)
+                        _ComposerIconButton(
+                          key: const ValueKey<String>('ai-assistant-attach'),
+                          size: target,
+                          tooltip: touch
+                              ? (attachOptionsOpen
+                                  ? 'Cerrar adjuntar'
+                                  : 'Adjuntar pantallazo')
+                              : 'Adjuntar pantallazo',
+                          icon: Icons.attach_file_rounded,
+                          outlined: true,
+                          active: touch && attachOptionsOpen,
+                          onPressed: enabled &&
+                                  (touch ||
+                                      count <
+                                          AIAssistantImageAttachment
+                                              .maxPerMessage)
+                              ? onAttach
+                              : null,
+                        ),
+                      if (onCite case final cite?) ...[
+                        if (canAttach) const SizedBox(width: 8),
+                        _ComposerIconButton(
+                          key: const ValueKey<String>('ai-assistant-cite'),
+                          size: target,
+                          tooltip:
+                              citing ? 'Cerrar la lista' : 'Citar un registro',
+                          icon: Icons.tag_rounded,
+                          outlined: true,
+                          active: citing,
+                          onPressed: enabled ? cite : null,
+                        ),
+                      ],
+                      if (count > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Text(
+                            '$count de ${AIAssistantImageAttachment.maxPerMessage}',
+                            key: const ValueKey<String>(
+                                'ai-assistant-image-count'),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      const Spacer(),
+                      _ComposerIconButton(
+                        key: const ValueKey<String>('ai-assistant-voice-input'),
+                        size: target,
+                        tooltip: voiceTooltip,
+                        semanticLabel: voiceLabel,
+                        icon: isListening
+                            ? Icons.stop_circle_outlined
+                            : Icons.mic_none_rounded,
+                        color: isListening
+                            ? scheme.error
+                            : voiceBlocked
+                                ? theme.disabledColor
+                                : scheme.onSurfaceVariant,
+                        onPressed: enabled ? onToggleVoice : null,
+                      ),
+                      const SizedBox(width: 4),
+                      Semantics(
+                        button: true,
+                        enabled: enabled,
+                        label: 'Enviar mensaje al asistente',
+                        child: _SendButton(
+                          size: target,
+                          enabled: enabled,
+                          ready: canSend,
+                          onPressed: onSend,
+                        ),
+                      ),
+                    ],
                   ),
-                const Spacer(),
-              ],
-              _ComposerIconButton(
-                key: const ValueKey<String>('ai-assistant-voice-input'),
-                size: target,
-                tooltip: voiceTooltip,
-                semanticLabel: voiceLabel,
-                icon: isListening
-                    ? Icons.stop_circle_outlined
-                    : Icons.mic_none_rounded,
-                color: isListening
-                    ? scheme.error
-                    : voiceBlocked
-                        ? theme.disabledColor
-                        : scheme.onSurfaceVariant,
-                onPressed: enabled ? onToggleVoice : null,
+                ],
               ),
-              const SizedBox(width: 4),
-              Semantics(
-                button: true,
-                enabled: enabled,
-                label: 'Enviar mensaje al asistente',
-                child: _SendButton(
-                  size: target,
-                  enabled: enabled,
-                  ready: canSend,
-                  onPressed: onSend,
-                ),
-              ),
-            ],
-          ),
-          if (touch && count > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-              child: Text(
-                '$count de ${AIAssistantImageAttachment.maxPerMessage}',
-                key: const ValueKey<String>('ai-assistant-image-count'),
-                textAlign: TextAlign.end,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+            )));
   }
 }
 

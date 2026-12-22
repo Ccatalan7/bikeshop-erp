@@ -584,10 +584,11 @@ void main() {
       WidgetTester tester,
       List<String> answers, {
       String role = 'owner',
+      double height = 900,
     }) async {
       tester.view
         ..devicePixelRatio = 1
-        ..physicalSize = const Size(1440, 900);
+        ..physicalSize = Size(1440, height);
       addTearDown(tester.view.reset);
       engine = _Engine(answers);
       session = await boundAiSession(
@@ -698,40 +699,45 @@ void main() {
       expect(option('Cuánto se cobró'), findsNothing);
     });
 
-    testWidgets('una respuesta larga se lee desde la pregunta', (tester) async {
-      final long =
-          [for (var at = 1; at <= 60; at += 1) '- Línea $at'].join('\n');
-      await open(tester, ['Corta.', long, long]);
-      double gap(int turn) =>
-          tester
-              .getTopLeft(find.byKey(ValueKey('ai-chat-user-turn-$turn')))
-              .dy -
-          tester.getTopLeft(find.byType(ListView)).dy;
+    // A más de un alto: con 852 la búsqueda de la pregunta y el acomodo de la
+    // lista se deshacían entre sí y no quedaba a la vista (2026-12-22).
+    for (final height in <double>[640, 852, 900, 948]) {
+      testWidgets('una respuesta larga se lee desde la pregunta (alto $height)',
+          (tester) async {
+        final long =
+            [for (var at = 1; at <= 60; at += 1) '- Línea $at'].join('\n');
+        await open(tester, ['Corta.', long, long], height: height);
+        double gap(int turn) =>
+            tester
+                .getTopLeft(find.byKey(ValueKey('ai-chat-user-turn-$turn')))
+                .dy -
+            tester.getTopLeft(find.byType(ListView)).dy;
 
-      // Cabe entera: no se mueve.
-      await ask(tester, 'una corta');
-      expect(gap(1), greaterThan(5));
+        // Cabe entera: no se mueve.
+        await ask(tester, 'una corta');
+        expect(gap(1), greaterThan(5));
 
-      await ask(tester, 'una larga');
-      expect(gap(3), closeTo(0, 1));
-      expect(find.text('Línea 1'), findsOneWidget);
+        await ask(tester, 'una larga');
+        expect(gap(3), closeTo(0, 1));
+        expect(find.text('Línea 1'), findsOneWidget);
 
-      // Quien baja a leer se queda donde estaba, y la siguiente pregunta
-      // vuelve a quedar arriba.
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('ai-chat-user-turn-3')).hitTestable(),
-        findsNothing,
-      );
-      await ask(tester, 'otra larga');
-      expect(gap(5), closeTo(0, 1));
+        // Quien baja a leer se queda donde estaba, y la siguiente pregunta
+        // vuelve a quedar arriba.
+        await tester.drag(find.byType(ListView), const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('ai-chat-user-turn-3')).hitTestable(),
+          findsNothing,
+        );
+        await ask(tester, 'otra larga');
+        expect(gap(5), closeTo(0, 1));
 
-      // Y al volver a abrir el panel sigue ahí, no en el comienzo del hilo.
-      await mount(tester);
-      await tester.pumpAndSettle();
-      expect(gap(5), closeTo(0, 1));
-    });
+        // Y al volver a abrir el panel sigue ahí, no en el comienzo del hilo.
+        await mount(tester);
+        await tester.pumpAndSettle();
+        expect(gap(5), closeTo(0, 1));
+      });
+    }
   });
 }
 

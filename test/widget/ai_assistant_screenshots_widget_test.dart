@@ -123,6 +123,12 @@ void main() {
     testWidgets(
         'la conversación muestra los pantallazos y el bloque «Revisado» '
         '(${brightness.name})', (tester) async {
+      // La caja del teléfono tiene el texto en su propia línea desde el
+      // 2026-12-22 y es más alta.
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(800, 960);
+      addTearDown(tester.view.reset);
       final engine = _ScreenshotEngine();
       final session = await boundAiSession(engineFactory: () => engine);
       addTearDown(session.dispose);
