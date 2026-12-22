@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "accounting-ledger-and-entry-search-whole",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "accounting",
+  "title": "Saldo de cada cuenta y buscador de asientos",
+  "summary": "En Plan de cuentas, el saldo suma todos los movimientos y no sólo los últimos 100. El buscador de asientos revisa el libro entero.",
+  "items": [
+    "En Plan de cuentas, el saldo de una cuenta suma todos sus movimientos; el filtro por fecha funciona y se ven la fecha y el número de cada asiento.",
+    "En Asientos contables, el buscador y el tipo revisan todo el libro, no sólo los 100 más nuevos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/models/account_ledger.dart",
+      "sha256": "1fc4b6b4ad9c2b83e6f2a0717ee0834b8270eaaa97452fb094179729b1361146"
+    },
+    {
+      "path": "lib/modules/accounting/pages/account_ledger_page.dart",
+      "sha256": "530ce5ba9572705de2128da36dc93cf5ce9726936240c2fad8776a57e3b9e8e8"
+    },
+    {
+      "path": "lib/modules/accounting/pages/journal_entry_list_page.dart",
+      "sha256": "fc646da76446588ca50a6b8e3b035b093248e9f22499aecd4a787903b6aa612d"
+    },
+    {
+      "path": "lib/modules/accounting/services/accounting_service.dart",
+      "sha256": "5faa6648e9aa60ea405ff7e6027967cb92f8ac768a0eb1da638b02251b69ba74"
+    },
+    {
+      "path": "lib/modules/accounting/services/journal_entry_service.dart",
+      "sha256": "5d1c85dc5f69b33d7c158961a7d1ccbd56f96291256ba7aebe62327c4df73445"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "47ac62a06fed7a6ce980632f00f583861d79dce72d58d74ac3f4d4722b4a5f55"
+    }
+  ]
+}

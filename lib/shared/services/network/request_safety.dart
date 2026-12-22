@@ -169,6 +169,7 @@ const Set<String> _readsWithoutReadName = {
   'inventory_catalog_page_v1',
   'sales_invoice_page_v1',
   'customer_directory_page_v1',
+  'account_ledger_v1',
   'customer_quote_sold_out_summary_v1',
   // Lo que sigue en cada trabajo (20261215003000), los trabajos de un chat y
   // el contexto de un cambio: leen, y un corte no los deja como «Sin

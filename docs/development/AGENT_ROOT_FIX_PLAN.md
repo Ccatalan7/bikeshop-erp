@@ -3246,6 +3246,19 @@ entregue las de más de ese plazo sin bici, y `bike-portrait`, que ya tiene la l
 depósito y corre una vez por ingreso, las borra. La lectura demora 1 ms con los 47
 archivos de hoy. Hay tres juegos de prueba míos ahí.
 
+**R-167 · El Balance muestra IVA a favor cuando se debe (2026-12-22).** Las compras
+suman el crédito en 2120 y las ventas el débito en 2150, y nadie cruza las dos al
+cerrar el mes: el crédito sigue entero como activo aunque ya se usó. Además, el IVA de
+lo cobrado con tarjeta sin factura se paga contra 2150 y nunca se anotó ahí (el libro
+lo tiene como vendido; «Resultado del mes» lo aparta, el Balance y el Estado de
+Resultados no). El 2026-12-22 el libro daba un saldo neto a favor y
+`vat_months_internal` dos meses por pagar. La plata está bien («Disponible» no lee
+esas cuentas): lo malo es el informe. Arreglo de raíz: un asiento mensual que salga de
+`vat_months_internal`, anote el débito que falta contra las ventas y cruce crédito y
+débito, con su reverso si el mes cambia; los meses pasados, uno por mes. Antes de
+hacerlo, el resultado del mes tiene que dejar de restar aparte ese mismo IVA, o lo
+descontaría dos veces. Se ensaya con el examen de `month-review-contract.md`.
+
 **R-162 · El portal del cliente dibuja una MTB rígida para todo tipo sin dibujo
 propio (2026-12-21).** `customerBikeSilhouette` tiene cuatro trazos y manda a
 «rígida» las de niño, BMX, fixie, eléctricas, ruedas y sillas de ruedas. Hoy no

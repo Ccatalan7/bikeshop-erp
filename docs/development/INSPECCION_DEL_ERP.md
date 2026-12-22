@@ -1206,3 +1206,92 @@ Propuestas:
    una cifra que se ve: va con lienzo.
 2. **Que la revisión de precios de cada noche mire también lo que hay en el
    estante.** Nace de las 18 fichas con stock bajo su costo con IVA.
+
+### 2026-12-22 · Contabilidad: libro, IVA y conciliación (tarea nocturna)
+
+Medido desde las 02:42 de Chile: 4.125 asientos, 59 cuentas activas (13 sin un
+movimiento), 1.096 filas de cartola, 346 gastos y 12 meses cerrados.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Con menos de 15 % de margen sigue sólo la rodillera Leatt 3DF XXL (dos
+  colores, 9,8 %), que se dejó así el 2026-12-14.
+- Ningún terminado sin factura.
+- La suite de la base: 570 archivos en tres relojes, con un rojo
+  (`claude_models_in_one_place`). Era la prueba: comparaba fechas fijas del 22 y
+  23 de diciembre contra el reloj, y dejó de pasar esa misma noche. **Corregida.**
+
+Lo que calza:
+- `just db-accounting` sin filas; ningún asiento sin líneas, con número repetido
+  ni con fecha futura; cada línea lleva el código de su cuenta.
+- Los 12 asientos revertidos y sus 12 reversos siguen contabilizados los dos:
+  los saldos se anulan solos.
+- Toda fila de la cartola tiene su decisión o su documento; quedan 2 apartadas
+  para después, y ninguna apunta a un pago borrado.
+- El IVA de un mes da lo mismo mirando 3, 6 o 12 meses atrás, que es lo que
+  piden «Disponible», el F29 y el resultado del mes.
+- Las ventas y los cobros con su asiento en otro día son 20, ninguno escrito
+  después del 13 de octubre.
+
+Encontrado:
+- **El saldo de una cuenta era la suma de sus últimas 100 líneas.** En Plan de
+  cuentas, la página de una cuenta traía 100 y las sumaba: falso en las 15
+  cuentas con más movimiento, y de otro signo en Caja, Bancos y Por cobrar. El
+  filtro por fecha guardaba las fechas y no las usaba, la fecha y el número del
+  asiento salían vacíos y, en escritorio, la tabla no se podía bajar. Estaba así
+  al menos desde el 2025-12-23. **Arreglado:** `account_ledger_v1` trae los
+  totales de todo el período y el saldo con el signo del balance.
+- **El buscador de Asientos miraba sólo lo cargado:** 100 de 4.125. Lo mismo el
+  filtro por tipo. **Arreglado:** los contesta la base.
+- **En efectivo, un pago borrado seguía contando.** El gráfico de Inicio y el
+  detalle sumaban los pagos a proveedor borrados; el Estado de Resultados,
+  también los cobros. Son dos pagos (junio y julio) y un cobro (julio): una
+  compra contaba dos veces. **Arreglado.**
+- **Cualquier sesión podía reescribir un asiento por su id, de cualquier
+  taller** (`normalize_journal_entry_to_clp`, sin llamador). **Cerrada.**
+- **«Cuánto quedó» tiene dos respuestas.** El Estado de Resultados en Devengado
+  y «Resultado del mes» difieren en 10 de los 12 meses de 2026, y en diciembre
+  uno dice pérdida y el otro ganancia. No es un error de suma: el segundo aparta
+  los ajustes de bodega y el IVA de las tarjetas, y el primero no lo dice.
+- **El Balance muestra IVA a favor cuando se debe.** El crédito (2120) y el
+  débito (2150) nunca se cruzan, y el IVA de lo cobrado con tarjeta sin factura
+  se paga contra 2150 sin haberse anotado ahí. Va a `AGENT_ROOT_FIX_PLAN.md`,
+  R-167.
+- **El F29 suma un PPM de 1 % que «Disponible» no cuenta.** Los dos leen el mismo
+  IVA, pero el total a pagar difiere cada mes. La tasa es fija en la función y
+  nadie la ha confirmado.
+- **El F29 no se usa:** una sola declaración guardada, un borrador de marzo con
+  la cuenta vieja, que mostraba crédito a favor en un mes en que se debía.
+- **Un asiento cuyo tipo la app no conoce se muestra como «Manual»:** 12, entre
+  notas de crédito y reversos.
+- **Vivo sin uso:**
+  - cinco lecturas de saldos (`get_account_balance`, `get_balances_by_type`,
+    `get_balances_by_category`, `get_cumulative_balance` y
+    `get_cumulative_balances_by_type`), la versión vieja de
+    `get_income_statement_data` y de `get_income_expense_timeseries`,
+    `create_mechanic_job_journal_entry` y `create_prepaid_purchase_confirmation_entry`.
+    Ninguna está abierta a una sesión;
+  - en la app, `PurchaseServiceExtensions` entera y
+    `PurchaseService.undoLastPayment`, que además tomaría un pago ya borrado.
+
+Arreglado esa noche:
+- Base, `20261222150000_a_deleted_payment_is_not_cash`: ensayado con la
+  sesión de la app en `begin … rollback` (cambian sólo junio y julio, por esos
+  tres pagos). Prueba: `supabase/tests/a_deleted_payment_is_not_cash.sql`.
+- Base, `20261222151000_the_ledger_shows_every_line`: ensayado igual; el
+  saldo de seis cuentas da lo mismo que el libro. Prueba:
+  `supabase/tests/the_ledger_shows_every_line.sql`.
+- Las dos se aplicaron a las 03:12 de Chile con su `--verify`. Antes pasó la
+  suite entera con ellas puestas: 572 archivos en los tres relojes, 0 rojos.
+  `just db-accounting` sigue sin filas.
+- App: la página de la cuenta y la lista de asientos. Pasan las 1.074 pruebas de
+  los 93 archivos que leen lo cambiado o `lib/` entero. Nota de versión:
+  `accounting-ledger-and-entry-search-whole`. Vista en
+  la app con datos reales, en escritorio y a ancho de teléfono, en claro.
+
+Propuestas:
+1. **Que el Estado de Resultados aparte los ajustes de bodega,** como el
+   resultado del mes. Nace de los 10 meses en que no dicen lo mismo. Cambia una
+   cifra que se ve: va con lienzo.
+2. **Que el F29 salga solo cada mes** con la cuenta que ya usa «Disponible», en
+   vez de un botón que nadie aprieta. Antes hay que saber la tasa del PPM.

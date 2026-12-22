@@ -1,8 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/search_widget.dart';
@@ -21,11 +22,11 @@ class JournalEntryListPage extends StatefulWidget {
 
 class _JournalEntryListPageState extends State<JournalEntryListPage> {
   late AccountingService _accountingService;
-  List<JournalEntry> _journalEntries = [];
-  List<JournalEntry> _filteredEntries = [];
   bool _isLoading = true;
   String _searchTerm = '';
   JournalEntryType? _selectedType;
+  Timer? _searchDelay;
+  int _loads = 0;
   final DateFormat _dateFormat = ChileanUtils.dateFormat;
   final NumberFormat _currencyFormat = ChileanUtils.currencyFormat;
 
@@ -39,79 +40,63 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
     });
   }
 
+  @override
+  void dispose() {
+    _searchDelay?.cancel();
+    super.dispose();
+  }
+
+  /// Lee desde el principio lo que se está buscando. La búsqueda y el tipo los
+  /// contesta la base: el libro tiene miles de asientos y aquí hay una página.
   Future<void> _loadJournalEntries() async {
+    _searchDelay?.cancel();
     if (!mounted) return;
+    final load = ++_loads;
     setState(() => _isLoading = true);
 
     try {
-      // Force reload from database to get fresh data
-      await _accountingService.reloadJournalEntries();
-      final entries = await _accountingService.getJournalEntries();
-
-      if (!mounted) return;
-      setState(() {
-        _journalEntries = entries;
-        _filteredEntries = entries;
-        _isLoading = false;
-      });
-      return;
+      await _accountingService.journalEntries
+          .find(text: _searchTerm, type: _selectedType);
     } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error cargando asientos: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (!mounted || load != _loads) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error cargando asientos: $e'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
     }
-  }
-
-  void _filterEntries() {
-    if (!mounted) return;
-    setState(() {
-      final search = RowSearch(_searchTerm);
-      _filteredEntries = _journalEntries.where((entry) {
-        final matchesSearch = search.matches([
-          entry.entryNumber,
-          entry.description,
-          entry.sourceModule,
-          entry.sourceReference,
-        ]);
-
-        final matchesType =
-            _selectedType == null || entry.type == _selectedType;
-
-        return matchesSearch && matchesType;
-      }).toList();
-    });
+    if (!mounted || load != _loads) return;
+    setState(() => _isLoading = false);
   }
 
   void _onSearchChanged(String value) {
     if (!mounted) return;
     setState(() => _searchTerm = value);
-    _filterEntries();
+    _searchDelay?.cancel();
+    _searchDelay =
+        Timer(const Duration(milliseconds: 300), _loadJournalEntries);
   }
 
   void _onTypeFilterChanged(JournalEntryType? type) {
     if (!mounted) return;
-    setState(() => _selectedType = type);
-    _filterEntries();
+    _selectedType = type;
+    _loadJournalEntries();
   }
 
   /// Trae la siguiente página del libro y la agrega a lo mostrado.
   Future<void> _loadMoreEntries() async {
-    final service = _accountingService.journalEntries;
-    await service.loadMore();
-    if (!mounted) return;
-    final entries = await _accountingService.getJournalEntries();
-    if (!mounted) return;
-    setState(() {
-      _journalEntries = entries;
-      _filterEntries();
-    });
+    try {
+      await _accountingService.journalEntries.loadMore();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error cargando asientos: $e'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
   }
 
   /// Un asiento manual se corrige con otro que lo da vuelta. Los que hizo un
@@ -150,6 +135,8 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final service = context.watch<AccountingService>().journalEntries;
+    final entries = service.journalEntries;
     return LayoutBuilder(builder: (context, constraints) {
       final isMobile = constraints.maxWidth < 800;
 
@@ -216,7 +203,9 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
                         Row(
                           children: [
                             Text(
-                              '${_filteredEntries.length} resultados',
+                              service.hasMore
+                                  ? '${entries.length} cargados'
+                                  : '${entries.length} resultados',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             const Spacer(),
@@ -319,7 +308,7 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
             Expanded(
               child: _isLoading
                   ? const Center(child: BrandedLoading())
-                  : _filteredEntries.isEmpty
+                  : entries.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -360,23 +349,22 @@ class _JournalEntryListPageState extends State<JournalEntryListPage> {
                       : ListView.separated(
                           padding: const EdgeInsets.all(16),
                           // Una fila extra al final: el control de "traer más".
-                          itemCount: _filteredEntries.length + 1,
+                          itemCount: entries.length + 1,
                           separatorBuilder: (context, index) =>
                               const SizedBox(height: 12),
                           itemBuilder: (context, index) {
-                            if (index == _filteredEntries.length) {
+                            if (index == entries.length) {
                               return _LoadMoreFooter(
-                                loaded: _filteredEntries.length,
+                                loaded: entries.length,
                                 onLoadMore: _loadMoreEntries,
                               );
                             }
-                            final entry = _filteredEntries[index];
+                            final entry = entries[index];
                             return _JournalEntryCard(
                               entry: entry,
                               dateFormat: _dateFormat,
                               currencyFormat: _currencyFormat,
-                              isReversed: _journalEntries.any(
-                                  (other) => other.reversalOfId == entry.id),
+                              isReversed: service.isReversed(entry.id),
                               onReverse: () => _reverseEntry(entry),
                             );
                           },

@@ -121,34 +121,6 @@ class AccountingService extends ChangeNotifier {
     await _chartOfAccountsService.deleteAccount(accountId);
   }
 
-  // Journal Entry methods
-  Future<List<JournalEntry>> getJournalEntries({
-    String? searchTerm,
-    JournalEntryType? type,
-    DateTime? startDate,
-    DateTime? endDate,
-  }) async {
-    await initialize();
-
-    await _journalEntryService.ensureLoaded();
-
-    var entries = _journalEntryService.journalEntries;
-
-    if (type != null) {
-      entries = _journalEntryService.getEntriesByType(type);
-    }
-
-    if (startDate != null && endDate != null) {
-      entries = _journalEntryService.getEntriesByDateRange(startDate, endDate);
-    }
-
-    if (searchTerm != null && searchTerm.isNotEmpty) {
-      entries = _journalEntryService.searchEntries(searchTerm);
-    }
-
-    return entries;
-  }
-
   /// Force reload of journal entries from database
   Future<void> reloadJournalEntries({int limit = 100}) async {
     await _journalEntryService.reload(limit: limit);

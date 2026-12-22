@@ -364,7 +364,8 @@ select results_eq($$ select route, candidate, priced from public.claude_model_ca
 select is(public.claude_models_v1() #>> '{prices,claude-sonnet-5-6,input}', '2000000', 'el precio viaja con el mapa');
 
 select pg_temp.as_person(11);
-select is(public.claude_model_notices_v1() #>> '{0,text}', 'Opus 5.6: sin precio', 'sin precio no cambia: avisa');
+-- Por su clase y no por su lugar: van por fecha, y ésta es fija mientras la vuelta de Haiku 9 es de ahora.
+select is((select notice ->> 'text' from jsonb_array_elements(public.claude_model_notices_v1()) notice where notice ->> 'kind' = 'unpriced'), 'Opus 5.6: sin precio', 'sin precio no cambia: avisa');
 select pg_temp.as_nobody();
 select is(public.claude_trials_open_internal('2026-12-22 03:01-03'), 2, 'con precio, se abre la prueba de cada función');
 select is(public.claude_trials_open_internal('2026-12-22 03:02-03'), 0, 'una sola por función');
@@ -421,7 +422,8 @@ select is(public.claude_model_notices_v1(), '[]'::jsonb, 'sin sesión tampoco');
 update public.ai_credit_settings set workspace_cap_microusd = 60000000 where tenant_id = pg_temp.k(1);
 update public.claude_model_trials set not_before = now();
 
-select is(public.claude_models_next_due_internal(now()), now(), 'con plata, toca ahora');
+-- «Ya toca»: después del 23, la próxima mirada a la lista (fecha fija, más arriba) también está vencida.
+select ok(public.claude_models_next_due_internal(now()) <= now(), 'con plata, toca ahora');
 select is(public.claude_models_run_internal(now()) ->> 'asked', '2', 'parte con una pregunta a cada modelo');
 select is((select count(*)::integer from public.claude_exam_answers), 26, 'trece preguntas a cada uno');
 select is((select count(distinct (case_key, question, args))::integer from public.claude_exam_answers), 13, 'las mismas');

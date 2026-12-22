@@ -19,6 +19,17 @@ class JournalEntryService extends ChangeNotifier {
   bool _hasMore = true;
   bool _isLoadingMore = false;
 
+  /// Lo que se está buscando. Lo contesta la base, con el libro entero: la
+  /// lista sólo tiene cargadas sus primeras páginas.
+  RowSearch _search = RowSearch('');
+  JournalEntryType? _type;
+
+  /// Sube con cada lectura desde cero: una respuesta atrasada no pisa a la que
+  /// se pidió después.
+  int _generation = 0;
+
+  final Set<String> _reversedIds = {};
+
   JournalEntryService(
     this._databaseService, {
     FinancialProjectionRefreshCoordinator? financialProjectionRefresh,
@@ -31,6 +42,16 @@ class JournalEntryService extends ChangeNotifier {
   bool get hasMore => _hasMore;
   bool get isLoadingMore => _isLoadingMore;
   int get loadedCount => _journalEntries.length;
+
+  /// Otro asiento ya dio vuelta éste, esté o no en lo cargado.
+  bool isReversed(String? entryId) => _reversedIds.contains(entryId);
+
+  /// Muestra los asientos que contestan [text] y [type], de todo el libro.
+  Future<void> find({String text = '', JournalEntryType? type}) async {
+    _search = RowSearch(text);
+    _type = type;
+    await reload();
+  }
 
   Future<void> ensureLoaded() async {
     if (_isLoaded) return;
@@ -65,18 +86,13 @@ class JournalEntryService extends ChangeNotifier {
     int offset = 0,
     bool append = false,
   }) async {
+    final generation = append ? _generation : ++_generation;
     try {
       debugPrint('🔍 Loading journal entries with limit: $limit');
       final startTime = DateTime.now();
 
-      // Load only recent entries with limit and ordering
-      final entryDocs = await _databaseService.select(
-        'journal_entries',
-        orderBy: 'entry_date', // Use new column name
-        descending: true,
-        limit: limit,
-        offset: offset,
-      );
+      final entryDocs = await _readEntries(limit: limit, offset: offset);
+      if (generation != _generation) return;
 
       final entriesLoadTime =
           DateTime.now().difference(startTime).inMilliseconds;
@@ -86,7 +102,10 @@ class JournalEntryService extends ChangeNotifier {
       if (entryDocs.isEmpty) {
         // Una página vacía significa que se acabó el libro, no que no haya
         // nada: al paginar, vaciar la lista borraría lo ya cargado.
-        if (!append) _journalEntries.clear();
+        if (!append) {
+          _journalEntries.clear();
+          _reversedIds.clear();
+        }
         _hasMore = false;
         _isLoaded = true;
         notifyListeners();
@@ -162,6 +181,11 @@ class JournalEntryService extends ChangeNotifier {
         entries.add(_mapEntryFromFirestore(hydratedEntry, entryId, lines));
       }
 
+      final reversedIds = await _readReversedIds(entryDocs);
+      if (generation != _generation) return;
+      if (!append) _reversedIds.clear();
+      _reversedIds.addAll(reversedIds);
+
       // Already sorted by date DESC from query
       if (append) {
         final known = _journalEntries.map((e) => e.id).toSet();
@@ -184,6 +208,64 @@ class JournalEntryService extends ChangeNotifier {
       debugPrint('❌ Error loading journal entries: $e');
       rethrow;
     }
+  }
+
+  /// Una página del libro, lo más nuevo primero, con lo que se está buscando.
+  Future<List<Map<String, dynamic>>> _readEntries({
+    required int limit,
+    required int offset,
+  }) async {
+    final tenantId = await _databaseService.requireSessionTenantId();
+    var query = _databaseService.supabase
+        .from('journal_entries')
+        .select()
+        .eq('tenant_id', tenantId);
+    for (final pattern in _search.patterns) {
+      query = query.matchRegex('search_text', pattern);
+    }
+    final type = _type;
+    if (type != null) query = query.or(_typeFilter(type));
+    final rows = await query
+        .order('entry_date', ascending: false)
+        // Un día tiene muchos asientos: sin un orden entre ellos, uno podría
+        // quedar entre dos páginas.
+        .order('entry_number', ascending: false)
+        .order('id', ascending: false)
+        .range(offset, offset + limit - 1);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// El tipo como lo lee [JournalEntry.fromJson]: manda `entry_type`, y uno que
+  /// la app no conoce se muestra como manual.
+  static String _typeFilter(JournalEntryType type) {
+    if (type != JournalEntryType.manual) {
+      return 'entry_type.eq.${type.name},'
+          'and(entry_type.is.null,type.eq.${type.name})';
+    }
+    final others = JournalEntryType.values
+        .where((other) => other != JournalEntryType.manual)
+        .map((other) => other.name)
+        .join(',');
+    return 'entry_type.not.in.($others),'
+        'and(entry_type.is.null,type.not.in.($others)),'
+        'and(entry_type.is.null,type.is.null)';
+  }
+
+  /// De los manuales mostrados, los que ya tienen su reverso. Al buscar, el
+  /// reverso puede no estar en la lista.
+  Future<Set<String>> _readReversedIds(List<Map<String, dynamic>> rows) async {
+    final manualIds = [
+      for (final row in rows)
+        if (row['source_module'] == 'Manual') row['id'].toString(),
+    ];
+    if (manualIds.isEmpty) return const {};
+    final tenantId = await _databaseService.requireSessionTenantId();
+    final reversals = await _databaseService.supabase
+        .from('journal_entries')
+        .select('reversal_of_id')
+        .eq('tenant_id', tenantId)
+        .inFilter('reversal_of_id', manualIds);
+    return {for (final row in reversals) row['reversal_of_id'].toString()};
   }
 
   /// Un asiento escrito a mano entra entero por la base: cuadrado, con el
@@ -257,41 +339,6 @@ class JournalEntryService extends ChangeNotifier {
   static String? _blankToNull(String? text) {
     final trimmed = text?.trim() ?? '';
     return trimmed.isEmpty ? null : trimmed;
-  }
-
-  List<JournalEntry> getEntriesByType(JournalEntryType type) {
-    return _journalEntries.where((entry) => entry.type == type).toList();
-  }
-
-  List<JournalEntry> getEntriesByDateRange(
-      DateTime startDate, DateTime endDate) {
-    return _journalEntries
-        .where((entry) =>
-            entry.date.isAfter(startDate.subtract(const Duration(days: 1))) &&
-            entry.date.isBefore(endDate.add(const Duration(days: 1))))
-        .toList();
-  }
-
-  List<JournalEntry> getEntriesBySource(
-      String sourceModule, String sourceReference) {
-    return _journalEntries
-        .where((entry) =>
-            entry.sourceModule == sourceModule &&
-            entry.sourceReference == sourceReference)
-        .toList();
-  }
-
-  List<JournalEntry> searchEntries(String query) {
-    final search = RowSearch(query);
-    if (search.isEmpty) return _journalEntries;
-    return _journalEntries
-        .where((entry) => search.matches([
-              entry.entryNumber,
-              entry.description,
-              entry.sourceModule,
-              entry.sourceReference,
-            ]))
-        .toList();
   }
 
   void _recordCommittedJournalEntry(String? entityId) {
