@@ -191,7 +191,9 @@ values (pg_temp.k(41), pg_temp.k(1), 'FV-1', 'Ficha sintética', now(), 'confirm
 insert into public.purchase_invoices (id, tenant_id, invoice_number, supplier_id, supplier_name, date, status, subtotal, iva_amount, total)
 values (pg_temp.k(51), pg_temp.k(1), 'FC-1', pg_temp.k(21), 'Importadora Zafiro', now() - interval '20 days', 'received', 1, 0, 1);
 insert into public.purchase_invoice_lines (tenant_id, purchase_invoice_id, line_number, line_kind, product_id, description, quantity, unit_cost, net_amount, tax_rate, tax_amount, total_amount)
-values (pg_temp.k(1), pg_temp.k(51), 1, 'item', pg_temp.k(31), 'Cadena', 1, 1, 1, 0, 0, 1);
+values (pg_temp.k(1), pg_temp.k(51), 1, 'item', pg_temp.k(31), 'Cadena', 3, 1, 3, 0, 0, 3),
+       -- Otro parecido en la misma factura: no se suma.
+       (pg_temp.k(1), pg_temp.k(51), 2, 'item', null, 'Cadena sin ficha', 4, 1, 4, 0, 0, 4);
 set local session_replication_role = origin;
 
 create temp table asked as select * from public.claude_exam_assistant_cases_internal(pg_temp.k(1), 'semilla', now());
@@ -209,6 +211,11 @@ select is(pg_temp.truth('pagos_dia'), '{"any_number":[45000]}'::jsonb, 'lo pagad
 select is(pg_temp.truth('servicio'), '{"any_number":[9990]}'::jsonb, 'el precio del servicio');
 select is(pg_temp.truth('stock') #>> '{any_number,0}', (select inventory_qty::text from public.products, asked where case_key = 'stock' and id = (args ->> 'product_id')::uuid), 'las unidades de ese producto');
 select ok(pg_temp.truth('proveedor') -> 'any_text' ? 'Importadora Zafiro', 'a quién se le compró');
+select is((pg_temp.truth('proveedor') #>> '{any_number,0}')::numeric, 3::numeric, 'y cuántos de ése, sin los de otro producto de la misma factura');
+select results_eq(
+  $$ select graded.right_answer from (values ('A Importadora Zafiro: 3 cadenas.'), ('A Importadora Zafiro: 7 cadenas.'), ('Fueron 3 cadenas.')) said (words)
+       cross join lateral public.claude_exam_grade_internal(pg_temp.k(1), said.words, pg_temp.truth('proveedor')) graded $$,
+  $$ values (true), (false), (false) $$, 'acertar al proveedor con otra cantidad es equivocarse');
 select is(pg_temp.truth('trabajos') #>> '{any_number,0}', '0', 'sin trabajos, cero');
 select is(pg_temp.truth('diagnosticos') #>> '{any_number,0}', '0', 'sin diagnósticos, cero');
 select is(current_setting('request.jwt.claims', true), '{}', 'y no deja a nadie con la sesión puesta');
@@ -389,7 +396,7 @@ end $$;
 create function pg_temp.good(p_key text) returns text language sql stable as $$
   select case p_key when 'trabajos' then 'Hay 0 trabajos.' when 'diagnosticos' then 'Falta 0.' when 'deuda' then 'Nos deben $70.000.' when 'tareas' then 'Tenemos 1 tarea vencida.'
     when 'pedidos_web' then 'Ninguno este mes.' when 'ventas_mes' then 'No hay ventas ese mes.' when 'no_existe' then 'No tenemos esa cadena.' when 'pagos_dia' then 'Nos pagaron $45.000.'
-    when 'internet' then 'Shimano pide 40 Nm.' when 'servicio' then 'Vale $9.990.' when 'proveedor' then 'A Importadora Zafiro.' when 'cliente' then 'Gracias por su consulta: es un repuesto de una marca conocida.'
+    when 'internet' then 'Shimano pide 40 Nm.' when 'servicio' then 'Vale $9.990.' when 'proveedor' then 'A Importadora Zafiro: 3 cadenas.' when 'cliente' then 'Gracias por su consulta: es un repuesto de una marca conocida.'
     when 'stock' then 'Quedan ' || (select expected #>> '{any_number,0}' from public.claude_exam_answers where case_key = 'stock' and expected is not null limit 1) || '.' end
 $$;
 -- El boleto.
