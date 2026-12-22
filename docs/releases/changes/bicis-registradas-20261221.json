@@ -14,10 +14,9 @@
   "title": "Bicicletas por modelo, color y etapa",
   "summary": "La lista y la ficha muestran la foto de la bici o una referencia de su modelo y color. En Marcas y modelos puedes cambiar esa imagen para todas las bicis iguales.",
   "items": [
-    "Filtra por tipo y etapa, con Fixie e Infantil. Si el tipo no calza con el nombre o el aro, la ficha sugiere el correcto y se cambia en un toque.",
+    "Filtra por tipo y etapa, con Fixie e Infantil. El tipo ya no viene puesto: lo sugieren el nombre o el aro y se acepta en un toque.",
     "Busca como se dice en el taller: «aro 20», «plegable», «hardtail negra 29», «disco hidráulico», el dueño o un PG antiguo. Se ve por qué apareció cada una.",
-    "El dibujo mira también el aro: las de niño, una rueda suelta, una silla de ruedas y un scooter tienen el suyo.",
-    "Al ingresar una bici el tipo ya no viene puesto. Lo proponen el nombre o el aro cuando lo dicen."
+    "El dibujo mira también el aro: las de niño, una rueda suelta, una silla de ruedas y un scooter tienen el suyo."
   ],
   "evidence": [
     {

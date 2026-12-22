@@ -14,10 +14,9 @@
   "title": "Gráficos ajustables en Finanzas",
   "summary": "Cuando los dos gráficos de Inicio están lado a lado, puedes repartir el ancho y cambiar la altura de ambos. Cada persona conserva sus medidas en este dispositivo.",
   "items": [
-    "Arrastra la línea entre los gráficos para repartir el ancho o la de abajo para cambiar la altura. También puedes usar las flechas.",
-    "Con menos espacio, la lista de categorías se acomoda debajo del anillo.",
-    "El doble clic en una línea recupera la medida original de ese eje.",
-    "El primer clic en una barra elige el mes y el Inicio muestra sus cifras. El segundo abre el detalle."
+    "Arrastra la línea entre los gráficos para repartir el ancho o la de abajo para cambiar la altura. Con doble clic vuelven a su medida.",
+    "El primer clic en una barra elige el mes y el Inicio muestra sus cifras. El segundo abre el detalle.",
+    "Con menos espacio, la lista de categorías se acomoda debajo del anillo."
   ],
   "evidence": [
     {
