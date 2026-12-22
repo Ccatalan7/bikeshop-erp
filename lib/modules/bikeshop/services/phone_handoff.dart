@@ -1,0 +1,433 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../shared/services/tenant_service.dart';
+import '../../../shared/services/tenant_table_changes.dart';
+import '../../../shared/utils/notification_deep_link.dart';
+
+/// Un teléfono al que se le puede pasar una tarea. [mine] es el de la misma
+/// cuenta que está abierta en este equipo.
+@immutable
+class PhoneTarget {
+  const PhoneTarget(
+      {required this.userId,
+      required this.name,
+      this.device,
+      required this.mine});
+
+  factory PhoneTarget.fromJson(Map json) => PhoneTarget(
+      userId: json['userId'] as String,
+      name: json['name'] as String? ?? 'Equipo',
+      device: json['device'] as String?,
+      mine: json['mine'] == true);
+
+  final String userId, name;
+  final String? device;
+  final bool mine;
+
+  String get label => mine ? device ?? 'Tu celular' : 'Celular de $name';
+}
+
+enum PhoneHandoffState {
+  /// Salió del computador; nadie lo ha abierto.
+  sent,
+
+  /// Abierto en el teléfono.
+  open,
+
+  /// Las fotos ya están arriba.
+  photo,
+
+  /// En el teléfono pidieron el diagnóstico: falta guardar el trabajo.
+  review,
+  done,
+
+  /// Se trajo de vuelta al computador, o venció.
+  back;
+
+  bool get over => this == done || this == back;
+}
+
+/// Una tarea que pasó del computador al teléfono (`phone_handoffs`,
+/// 20261222130000).
+@immutable
+class PhoneHandoff {
+  const PhoneHandoff({
+    required this.id,
+    required this.bikeId,
+    required this.state,
+    this.customerName,
+    this.setId,
+    this.jobBikeId,
+    this.canReview = false,
+    this.isReview = false,
+  });
+
+  factory PhoneHandoff.fromJson(Map json) => PhoneHandoff(
+      id: json['id'] as String,
+      bikeId: json['bikeId'] as String,
+      state: PhoneHandoffState.values.asNameMap()[json['state']] ??
+          PhoneHandoffState.back,
+      customerName: json['customerName'] as String?,
+      setId: json['setId'] as String?,
+      jobBikeId: json['jobBikeId'] as String?,
+      canReview: json['canReview'] == true,
+      isReview: json['kind'] == 'quick_review');
+
+  final String id, bikeId;
+  final PhoneHandoffState state;
+  final String? customerName;
+
+  /// Las fotos que sacó el teléfono (`bike_photo_sets`).
+  final String? setId;
+
+  /// La bici del trabajo, cuando el computador ya lo guardó.
+  final String? jobBikeId;
+  final bool canReview;
+
+  /// Va directo al diagnóstico de un trabajo ya guardado.
+  final bool isReview;
+
+  String get route => '$phoneHandoffRoutePrefix$id';
+}
+
+abstract class PhoneHandoffGateway {
+  Future<List<PhoneTarget>> targets();
+
+  /// Con [jobBikeId] va directo al diagnóstico, y la bici y el cliente salen de
+  /// ese trabajo.
+  Future<PhoneHandoff> start(String id,
+      {required String toUser,
+      String? bikeId,
+      String? customerId,
+      bool canReview = false,
+      String? jobBikeId});
+  Future<PhoneHandoff?> look(String id);
+
+  /// [to] es un estado, o `saved` con [jobBikeId] cuando el computador guardó.
+  Future<PhoneHandoff> move(String id, String to,
+      {String? setId, String? jobBikeId});
+
+  /// Avisa cuando algo de [id] cambió en el servidor. Devuelve cómo dejar de
+  /// escuchar.
+  Future<Future<void> Function()> listen(String id, VoidCallback changed);
+}
+
+class SupabasePhoneHandoffGateway implements PhoneHandoffGateway {
+  const SupabasePhoneHandoffGateway();
+  SupabaseClient get _client => Supabase.instance.client;
+
+  @override
+  Future<List<PhoneTarget>> targets() async => [
+        for (final phone
+            in await _client.rpc<List<dynamic>>('phone_handoff_targets_v1'))
+          PhoneTarget.fromJson(phone as Map)
+      ];
+
+  @override
+  Future<PhoneHandoff> start(String id,
+          {required String toUser,
+          String? bikeId,
+          String? customerId,
+          bool canReview = false,
+          String? jobBikeId}) =>
+      _call('phone_handoff_start_v1', {
+        'p_id': id,
+        'p_to_user': toUser,
+        'p_bike_id': bikeId,
+        'p_customer_id': customerId,
+        'p_can_review': canReview,
+        'p_job_bike_id': jobBikeId,
+      });
+
+  @override
+  Future<PhoneHandoff?> look(String id) async {
+    final answer = await _client
+        .rpc<Map<String, dynamic>?>('phone_handoff_v1', params: {'p_id': id});
+    return answer == null ? null : PhoneHandoff.fromJson(answer);
+  }
+
+  @override
+  Future<PhoneHandoff> move(String id, String to,
+          {String? setId, String? jobBikeId}) =>
+      _call('phone_handoff_move_v1', {
+        'p_id': id,
+        'p_to': to,
+        'p_set_id': setId,
+        'p_job_bike_id': jobBikeId,
+      });
+
+  Future<PhoneHandoff> _call(String name, Map<String, dynamic> params) async {
+    final answer =
+        await _client.rpc<Map<String, dynamic>>(name, params: params);
+    if (answer['error'] case final String error) throw StateError(error);
+    return PhoneHandoff.fromJson(answer);
+  }
+
+  @override
+  Future<Future<void> Function()> listen(
+      String id, VoidCallback changed) async {
+    final tenant = await TenantService().getTenantId();
+    if (tenant == null) throw StateError('Sin taller');
+    final subscription = await TenantTableChanges.instance.listen(
+      client: _client,
+      tenantId: tenant,
+      table: 'phone_handoffs',
+      readRows: false,
+      onChange: (payload) {
+        final row = payload.newRecord['id'];
+        if (row == null || row == id) changed();
+      },
+      onReload: changed,
+    );
+    return subscription.unsubscribe;
+  }
+}
+
+/// Un traspaso, visto desde cualquiera de las dos pantallas. El aviso en vivo
+/// adelanta la noticia; el reloj la asegura si el aviso se pierde.
+class PhoneHandoffSession extends ChangeNotifier {
+  PhoneHandoffSession(
+      {PhoneHandoffGateway? gateway,
+      this.patience = const Duration(seconds: 6)})
+      : gateway =
+            gateway ?? debugGateway ?? const SupabasePhoneHandoffGateway();
+
+  @visibleForTesting
+  static PhoneHandoffGateway? debugGateway;
+
+  final PhoneHandoffGateway gateway;
+  final Duration patience;
+
+  static const _lastPhone = 'phone_handoff_last_target';
+
+  List<PhoneTarget> targets = const [];
+
+  /// El último al que se le mandó, o el propio, o el único que hay. Nulo si hay
+  /// que elegir.
+  PhoneTarget? target;
+  PhoneHandoff? current;
+  bool sending = false;
+  String? problem;
+
+  bool get waiting => current != null && !current!.state.over;
+
+  Timer? _clock;
+  Future<void> Function()? _silence;
+  bool _closed = false, _looking = false;
+
+  Future<void> loadTargets() async {
+    try {
+      final found = await gateway.targets();
+      final last =
+          (await SharedPreferences.getInstance()).getString(_lastPhone);
+      if (_closed) return;
+      targets = found;
+      target = found.where((phone) => phone.userId == last).firstOrNull ??
+          found.where((phone) => phone.mine).firstOrNull ??
+          (found.length == 1 ? found.single : null);
+      notifyListeners();
+    } on Object catch (error) {
+      debugPrint('No se supo a qué teléfonos se puede mandar: $error');
+    }
+  }
+
+  Future<void> send(PhoneTarget phone,
+      {String? bikeId,
+      String? customerId,
+      bool canReview = false,
+      String? jobBikeId}) async {
+    if (sending) return;
+    sending = true;
+    problem = null;
+    target = phone;
+    notifyListeners();
+    try {
+      final id = const Uuid().v4();
+      final sent = await gateway.start(id,
+          toUser: phone.userId,
+          bikeId: bikeId,
+          customerId: customerId,
+          canReview: canReview,
+          jobBikeId: jobBikeId);
+      unawaited(SharedPreferences.getInstance()
+          .then((prefs) => prefs.setString(_lastPhone, phone.userId)));
+      if (_closed) return;
+      _take(sent);
+      // De un trabajo ya guardado el computador no espera nada.
+      if (jobBikeId == null) _follow(id);
+    } on Object catch (error) {
+      debugPrint('No se pasó la tarea al teléfono: $error');
+      problem = 'No se pudo enviar al celular';
+    } finally {
+      sending = false;
+      if (!_closed) notifyListeners();
+    }
+  }
+
+  /// El teléfono abre lo que le mandaron. Falso si ya no está esperando.
+  Future<bool> open(String id) async {
+    final found = await gateway.look(id);
+    if (_closed) return false;
+    if (found == null || found.state.over) {
+      current = found;
+      notifyListeners();
+      return false;
+    }
+    _take(await gateway.move(id, PhoneHandoffState.open.name));
+    _follow(id);
+    return waiting;
+  }
+
+  Future<void> move(PhoneHandoffState to, {String? setId}) =>
+      _move(to.name, setId: setId);
+
+  /// El computador guardó el trabajo: el teléfono ya puede revisar esa bici.
+  Future<void> saved(String jobBikeId) => _move('saved', jobBikeId: jobBikeId);
+
+  Future<void> _move(String to, {String? setId, String? jobBikeId}) async {
+    final id = current?.id;
+    if (id == null || !waiting) return;
+    _take(await gateway.move(id, to, setId: setId, jobBikeId: jobBikeId));
+  }
+
+  /// La tarea vuelve al computador.
+  void bringBack() => _end(PhoneHandoffState.back);
+
+  /// El computador terminó con la bici: la guardó, o la dejó.
+  void close({required bool saved}) =>
+      _end(saved ? PhoneHandoffState.done : PhoneHandoffState.back);
+
+  /// Aquí vale al tiro, aunque el servidor no conteste: el traspaso vence solo.
+  void _end(PhoneHandoffState how) {
+    final id = current?.id;
+    if (id == null || !waiting) return;
+    _stop();
+    current = null;
+    if (!_closed) notifyListeners();
+    unawaited(gateway.move(id, how.name).then<void>((_) {},
+        onError: (Object error) =>
+            debugPrint('El teléfono no supo que terminó: $error')));
+  }
+
+  void _follow(String id) {
+    _stop();
+    _clock = Timer.periodic(patience, (_) => _look(id));
+    unawaited(gateway.listen(id, () => _look(id)).then((silence) {
+      if (_closed || current?.id != id || !waiting) {
+        unawaited(silence());
+      } else {
+        _silence = silence;
+      }
+    }, onError: (Object error) {
+      debugPrint('Sin aviso en vivo del traspaso: $error');
+    }));
+  }
+
+  Future<void> _look(String id) async {
+    if (_closed || _looking || current?.id != id) return;
+    _looking = true;
+    try {
+      final now = await gateway.look(id);
+      if (!_closed && current?.id == id && now != null) _take(now);
+    } on Object catch (error) {
+      debugPrint('No se supo del traspaso: $error');
+    } finally {
+      _looking = false;
+    }
+  }
+
+  void _take(PhoneHandoff now) {
+    final before = current;
+    current = now;
+    if (now.state.over) _stop();
+    if (!_closed &&
+        (before?.id != now.id ||
+            before?.state != now.state ||
+            before?.setId != now.setId ||
+            before?.jobBikeId != now.jobBikeId)) {
+      notifyListeners();
+    }
+  }
+
+  void _stop() {
+    _clock?.cancel();
+    _clock = null;
+    final silence = _silence;
+    _silence = null;
+    if (silence != null) unawaited(silence());
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _stop();
+    super.dispose();
+  }
+}
+
+/// Los celulares que siguen con una bici de un ingreso que todavía no se guarda.
+/// Cuando el computador lo guarda, les contesta con qué bici de qué trabajo.
+class IntakePhones {
+  final _byBike = <String, PhoneHandoffSession>{};
+  bool _saved = false;
+
+  /// Se queda con [phone] si sigue esperando por la bici que se acaba de
+  /// guardar, y si no, lo termina. [bikeId] es nulo cuando no se guardó ninguna.
+  void keep(PhoneHandoffSession phone,
+      {required String? bikeId, required bool canReview}) {
+    if (bikeId != null &&
+        canReview &&
+        phone.waiting &&
+        phone.current!.bikeId == bikeId) {
+      _byBike.remove(bikeId)?.dispose();
+      _byBike[bikeId] = phone;
+    } else {
+      phone
+        ..close(saved: bikeId != null)
+        ..dispose();
+    }
+  }
+
+  /// En el celular de esa bici pidieron el diagnóstico y están esperando.
+  bool wantsReview(String? bikeId) =>
+      _byBike[bikeId]?.current?.state == PhoneHandoffState.review;
+
+  /// El trabajo quedó guardado. Devuelve las bicis del trabajo que ya se están
+  /// abriendo en un celular que las esperaba.
+  Future<Set<String>> jobSaved(
+      Future<Iterable<({String bikeId, String? jobBikeId})>> Function()
+          jobBikes) async {
+    final reviewing = <String>{};
+    if (_byBike.isEmpty) return reviewing;
+    _saved = true;
+    try {
+      for (final (:bikeId, :jobBikeId) in await jobBikes()) {
+        final phone = _byBike[bikeId];
+        if (phone == null || jobBikeId == null) continue;
+        try {
+          await phone.saved(jobBikeId);
+          if (wantsReview(bikeId)) reviewing.add(jobBikeId);
+        } on Object catch (error) {
+          debugPrint('Un celular no supo que el trabajo se guardó: $error');
+        }
+      }
+    } on Object catch (error) {
+      debugPrint('No se supo qué bicis quedaron en el trabajo: $error');
+    }
+    return reviewing;
+  }
+
+  /// El formulario se cerró. Al que ya tiene su bici del trabajo no se le quita.
+  void release() {
+    for (final phone in _byBike.values) {
+      if (phone.current?.jobBikeId == null) phone.close(saved: _saved);
+      phone.dispose();
+    }
+    _byBike.clear();
+  }
+}

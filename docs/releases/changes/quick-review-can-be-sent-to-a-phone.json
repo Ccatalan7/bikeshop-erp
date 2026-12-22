@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "quick-review-can-be-sent-to-a-phone",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/job_intake_quick_review.dart",
+      "sha256": "9f0e47de26757ce6e7588dc5d4699da1e862a233c1b3ebe028506c0e845068cb"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "91996c69e058cc1268767b9f600a4efeeb2c401cda4debeadcf4e06e6a605b21"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "8a1a26e8df058797f330c50af6225e6ff2b211a3429fac70ccdb6ef97ddbf7f4"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "55130524e2cdc50f53cc988f6cd1838476f424342c748fdbee9752e872191be0"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "c848b1fdcc52112ef19f7fbfe0d75b0f14ea9686c41e2f8015e19b3c5dd54563"
+    }
+  ]
+}

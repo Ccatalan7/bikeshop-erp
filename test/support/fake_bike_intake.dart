@@ -65,6 +65,12 @@ class FakeBikeIntake implements BikeIntakeGateway {
   Future<Map<String, dynamic>?> look(String setId) async =>
       onLook == null ? set : onLook!();
 
+  /// La foto que subió otro equipo.
+  Uint8List remotePhoto = Uint8List.fromList([1, 2, 3]);
+
+  @override
+  Future<Uint8List> photo(String setId) async => remotePhoto;
+
   @override
   ImageProvider portrait(String path) => MemoryImage(portraitBytes);
 

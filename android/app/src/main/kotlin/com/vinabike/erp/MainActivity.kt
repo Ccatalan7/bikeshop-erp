@@ -40,6 +40,13 @@ class MainActivity : FlutterActivity() {
                     result.success(installedVersionCode())
                 }
 
+                "getDeviceName" -> {
+                    result.success(
+                        Settings.Global.getString(contentResolver, "device_name")
+                            ?: Build.MODEL,
+                    )
+                }
+
                 "installApk" -> {
                     val apkPath = call.argument<String>("path")
                     if (apkPath.isNullOrBlank()) {

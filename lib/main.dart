@@ -1771,6 +1771,22 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
       return;
     }
 
+    // Alguien mandó una tarea a este teléfono y viene en camino a la bici.
+    if (data['kind'] == 'phone_handoff') {
+      final route = data['route']?.toString();
+      if (route == null) return;
+      _showWorkspaceAlert(
+        title: data['title']?.toString() ?? 'Foto de la bici',
+        body: data['body']?.toString() ?? '',
+        icon: Icons.photo_camera_outlined,
+        route: route,
+        category: NotificationCategory.general,
+        showSystemNotification: !kIsWeb,
+        notificationId: route.hashCode,
+      );
+      return;
+    }
+
     final staffAlert = StaffAlertPush.fromPushData(
       data,
       notificationTitle: message.notification?.title,
@@ -2040,7 +2056,7 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
                           },
                         ),
                       );
-                    } else if (isDayCloseRoute(route)) {
+                    } else if (opensOverCurrentPage(route)) {
                       unawaited(
                           _workspaceManager.pushActiveWorkspace<void>(route));
                     } else {
@@ -2424,7 +2440,7 @@ class _WorkspaceRouterViewState extends State<_WorkspaceRouterView>
     debugPrint(
         '🔔 [WorkspaceRouterView] Notification tap → navigating to: $route');
     try {
-      if (isDayCloseRoute(route)) {
+      if (opensOverCurrentPage(route)) {
         unawaited(
             context.read<WorkspaceManager>().pushActiveWorkspace<void>(route));
         return;

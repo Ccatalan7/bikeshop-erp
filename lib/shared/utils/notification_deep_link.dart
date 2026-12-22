@@ -62,6 +62,13 @@ const dayCloseRoute = '/accounting/cash/day-close';
 bool isDayCloseRoute(String route) =>
     route == dayCloseRoute || route.startsWith('$dayCloseRoute?');
 
+/// A bike intake that somebody passed to this phone («Seguir en el celular»).
+const phoneHandoffRoutePrefix = '/taller/bicicletas/celular/';
+
+/// What opens over the page the person had, and returns to it when it ends.
+bool opensOverCurrentPage(String route) =>
+    isDayCloseRoute(route) || route.startsWith(phoneHandoffRoutePrefix);
+
 String resolveErpNotificationRoute(Map<String, dynamic> row) {
   final type = _text(row['type']);
   final entityType = _text(row['entity_type']);

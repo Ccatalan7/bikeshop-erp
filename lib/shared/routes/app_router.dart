@@ -87,6 +87,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         LabelPrinterPage,
         LoginScreen,
         MechanicJobFormPage,
+        PhoneIntakePage,
         QuickReviewPage,
         MedicalLeavesPage,
         MonthReviewPage,
@@ -1929,6 +1930,17 @@ class AppRouter {
             context,
             state,
             () => erp.CustomerBikeDirectoryPage(),
+          ),
+        ),
+        GoRoute(
+          path: '/taller/bicicletas/celular/:handoffId',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.PhoneIntakePage(
+              key: ValueKey(state.pathParameters['handoffId']),
+              handoffId: state.pathParameters['handoffId']!,
+            ),
           ),
         ),
         GoRoute(

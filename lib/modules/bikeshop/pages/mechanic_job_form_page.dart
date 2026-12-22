@@ -97,6 +97,7 @@ import '../services/job_next_step_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../models/job_intake.dart';
 import '../services/job_intake_service.dart';
+import '../services/phone_handoff.dart';
 import '../services/quick_review_service.dart';
 import '../widgets/job_intake_parts.dart';
 import '../widgets/job_intake_quick_review.dart';
@@ -111,6 +112,7 @@ import '../../messaging/providers/chat_provider.dart';
 import '../../messaging/services/messaging_service.dart';
 import '../../messaging/widgets/entity_chat_sidebar.dart';
 import 'bike_form_dialog.dart';
+import 'bike_guided_camera_page.dart';
 import '../widgets/bike_diagram_illustration.dart';
 import '../widgets/bike_system_controller.dart';
 import '../../../shared/widgets/form_draft_scope.dart';
@@ -2404,6 +2406,7 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     if (exitGuardScope != null) {
       RouteExitGuard.unregister(exitGuardScope, this);
     }
+    _phones.release();
     JobNextStepService.shared.removeListener(_onNextStepsChanged);
     JobQuoteVersionsService.shared.removeListener(_onNextStepsChanged);
     _unbindWorkspaceCloseGuard();
@@ -3835,13 +3838,18 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     final customerId = _selectedCustomer?.id;
     if (customerId == null) return null;
 
+    final phone = PhoneHandoffSession();
     final result = await showDialog<Bike?>(
       context: context,
       builder: (dialogContext) => BikeFormDialog(
         customerId: customerId,
         bike: bike,
+        phone: phone,
+        canReviewOnPhone: _quickReviewIntake,
       ),
     );
+    _phones.keep(phone,
+        bikeId: result?.id, canReview: mounted && _quickReviewIntake);
 
     if (!mounted) return result;
 
@@ -6250,14 +6258,29 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
         // El alta ya tiene recibo y el guardado sigue bloqueado. La misma
         // lectura de Hoy decide si queda una revisión, también tras un sí
         // en el mesón. Saltar no escribe nada.
+        final bikeshop = context.read<BikeshopService>();
+        final onPhones = await _phones.jobSaved(() async => [
+              for (final bike
+                  in await bikeshop.getJobBikes(jobId, forceRefresh: true))
+                (bikeId: bike.bikeId, jobBikeId: bike.id)
+            ]);
+        if (!mounted) return;
         if (_quickReviewIntake) {
+          final phone =
+              BikeGuidedCameraPage.supported ? null : PhoneHandoffSession();
           await offerIntakeQuickReview(
             context,
             jobId: jobId,
-            pendingForJob: QuickReviewService.shared.pendingForJob,
+            pendingForJob: (jobId) async => [
+              for (final task
+                  in await QuickReviewService.shared.pendingForJob(jobId))
+                if (!onPhones.contains(task.jobBikeId)) task
+            ],
             open: (context, jobBikeId) =>
                 openQuickReview(context, jobBikeId, fromIntake: true),
+            phone: phone,
           );
+          phone?.dispose();
           if (!mounted) return;
         }
         if (widget.isEmbedded) {
@@ -8022,7 +8045,13 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final newBike = await _openBikeDialog(selectSavedBike: true);
     if (!mounted || newBike == null) return;
     _addBikeTab(newBike);
+    // La persona se fue a la bici con el celular y pidió el diagnóstico: aquí no
+    // hay nadie que apriete «Recibir».
+    if (_phones.wantsReview(newBike.id)) await _submitIntake();
   }
+
+  /// Los celulares que siguen con una bici de este ingreso.
+  final _phones = IntakePhones();
 
   Future<void> _selectIntakeLeaves(JobIntakeLeaves leaves) async {
     if (leaves == _intakeLeaves) return;

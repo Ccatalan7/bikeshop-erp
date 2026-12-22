@@ -3260,6 +3260,17 @@ modelo grande, sin detalle en los registros): **falta medir** si se repite. El
 disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 `.claude/worktrees` de sesiones en curso o ya terminadas.
 
+**R-165 · Las fotos de un ingreso que nadie guardó no se van nunca (2026-12-22,
+espera la palabra del dueño).** La foto de la bici sube antes que la bici. Si el ingreso
+se deja, o si la subida se corta y se saca otra, quedan en `vinabike-files`
+(`<taller>/bike-intake/<juego>/`, unos 2 MB cada una) sin que ninguna bici las mencione,
+y su imagen de catálogo en el depósito público si alcanzó a hacerse. Borrarlas es sin
+vuelta atrás, así que el plazo lo decide el dueño: se le propuso una semana. De raíz: una
+función que lea `storage.objects` y no la tabla (una subida cortada no tiene fila) y
+entregue las de más de ese plazo sin bici, y `bike-portrait`, que ya tiene la llave del
+depósito y corre una vez por ingreso, las borra. La lectura demora 1 ms con los 47
+archivos de hoy. Hay tres juegos de prueba míos ahí.
+
 **R-162 · El portal del cliente dibuja una MTB rígida para todo tipo sin dibujo
 propio (2026-12-21).** `customerBikeSilhouette` tiene cuatro trazos y manda a
 «rígida» las de niño, BMX, fixie, eléctricas, ruedas y sillas de ruedas. Hoy no

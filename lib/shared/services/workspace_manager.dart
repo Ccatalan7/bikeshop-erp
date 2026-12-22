@@ -506,6 +506,9 @@ String getRouteTitle(String path) {
   if (cleanPath.startsWith('/taller/pegas/revision/')) {
     return 'Diagnóstico rápido';
   }
+  if (cleanPath.startsWith('/taller/bicicletas/celular/')) {
+    return 'Ficha de bicicleta';
+  }
   // `/taller/pegas/:id` is canonical. Keep the former singular spelling in
   // this presentation helper so restored workspace history still gets a
   // useful title even though new navigation always emits the canonical route.

@@ -219,6 +219,70 @@ void main() {
     expect(session.portrait, isNotNull);
   });
 
+  test('el computador adopta las fotos del teléfono y se llena igual',
+      () async {
+    final states = <Map<String, dynamic>>[
+      {'readingStatus': 'pending'},
+      {
+        'readingStatus': 'seen',
+        'reading': FakeBikeIntake.facts({'brand': 'Trek', 'model': 'Marlin'})
+      },
+      {
+        'readingStatus': 'done',
+        'reading': FakeBikeIntake.facts({'brand': 'Trek'},
+            low: {'model': 'Marlin 5', 'years': '2021'})
+      },
+    ];
+    server.onLook = () => states.length > 1 ? states.removeAt(0) : states.first;
+    write(PhotoField.color, 'Azul');
+    await session.follow('del-telefono', form: () => form, fill: fill);
+    await pumpEventQueue();
+    expect(form, {
+      'color': 'Azul',
+      'brand': 'Trek',
+      'model': 'Marlin 5',
+      'years': '2021'
+    });
+    expect(session.step, BikeIntakeStep.done);
+    expect(session.photo, server.remotePhoto);
+    expect(server.asked, isEmpty, reason: 'lo manda a leer quien la sacó');
+    await session.attach('bici');
+    expect(server.attached, [('del-telefono', 'bici')]);
+  });
+
+  test('una foto del teléfono que no sirve pide otra', () async {
+    server.onLook = () => {
+          'readingStatus': 'done',
+          'reading': {'clear': false, 'facts': <String, dynamic>{}}
+        };
+    await session.follow('x', form: () => form, fill: fill);
+    expect(session.unclear, isTrue);
+    expect(form, isEmpty);
+  });
+
+  test('el teléfono termina de leer aunque la persona ya haya salido',
+      () async {
+    final seen = Completer<Map<String, dynamic>>();
+    server.answer = (stage) async => stage == 'see'
+        ? await seen.future
+        : FakeBikeIntake.facts({'brand': 'Trek'});
+    final told = <String>[];
+    final reading = session.begin(capture,
+        bikeId: 'bici',
+        form: () => form,
+        fill: fill,
+        onStarted: (set) async => told.add(set),
+        outlives: true);
+    await pumpEventQueue();
+    expect(told, server.started);
+    session.dispose();
+    seen.complete(FakeBikeIntake.facts({'brand': 'Trek'}));
+    await reading;
+    expect(server.asked.map((call) => call.$1), ['see', 'lookup']);
+    expect(form, isEmpty, reason: 'su pantalla ya no está');
+    session = BikeIntakeSession(gateway: server);
+  });
+
   test('otra foto deja atrás la respuesta de la anterior', () async {
     final slow = Completer<Map<String, dynamic>>();
     var calls = 0;

@@ -154,3 +154,53 @@ ChatGPT, con saldo propio.
 
 **Para repetir una** que salió mal, sacar la foto otra vez: la nueva reemplaza a la
 anterior.
+
+## Seguir en el celular
+
+El dueño (2026-12-21): «cuando uno esté haciendo el ingreso por desktop, que uno pueda
+llevar la tarea de subir la foto al celular… y que me dé la opción de terminar ahí en el
+celular con el diagnóstico rápido». El diseño es de GPT, láminas 3 y 4
+(`~/Dev/plan-del-taller/bicis/celular-gpt/`).
+
+1. **En el computador**, donde iba «Elegir foto de la bici», la tarjeta ofrece «Seguir en
+   el celular». Va al teléfono de la misma cuenta, o al último que se eligió.
+2. **Suena ese teléfono.** Al tocar el aviso se abre `PhoneIntakePage`
+   (`/taller/bicicletas/celular/<traspaso>`), directo en la cámara. El código QR de la
+   tarjeta abre lo mismo, por si el aviso no llegó.
+3. **La ficha se llena en las dos pantallas.** El teléfono manda las fotos a leer; el
+   computador mira el mismo juego (`BikeIntakeSession.follow`) y llena su formulario, sin
+   tocar lo que alguien escribió.
+4. **En el teléfono hay dos salidas:** «Listo», y «Diagnóstico rápido» cuando el ingreso
+   es de un trabajo y la revisión rápida está encendida.
+
+**El formulario del computador es el único que guarda.** Al pedir el diagnóstico guarda
+la bici cuando termina de leerse, después el trabajo, y contesta con la bici de ese
+trabajo; ahí el teléfono abre la revisión de siempre. Guarda solo únicamente si nadie
+volvió al computador: con el formulario de la bici ya cerrado, apretar «Recibir» es de la
+persona. Si falta la marca o algo obligatorio, el formulario queda abierto y el teléfono
+dice «Falta guardar en el computador».
+
+- **El traspaso** (`phone_handoffs`, 20261222130000) no lleva datos: dice qué bici, qué
+  juego de fotos, qué trabajo y en qué va. Dura medio día. Uno nuevo para la misma bici
+  deja sin efecto el anterior, y uno terminado ya no se mueve.
+- **Las dos pantallas se enteran** por el aviso de cambios de la tabla. Un reloj de seis
+  segundos lo asegura si ese aviso se pierde.
+- **A quién se puede mandar** lo dice `phone_handoff_targets_v1`: cuentas activas del
+  taller con un teléfono que abrió la app en los últimos 45 días. El nombre del teléfono
+  es el de sus ajustes (`user_fcm_tokens.device_name`) y lo escribe la app al registrarse,
+  desde la primera versión que sabe abrir un traspaso. Uno sin nombre no se ofrece: le
+  llegaría un aviso que no abre nada.
+- **El aviso** es `PHONE_HANDOFF` en `push-notification`. Va sólo a los teléfonos de esa
+  persona, nunca al computador donde apretó el botón. Suena los primeros cinco minutos y
+  si nadie lo abrió. Con la app abierta aparece adentro, sin sacar a la persona de donde
+  está.
+- **Quién espera a quién** en el ingreso lo lleva `IntakePhones` (`phone_handoff.dart`):
+  se queda con el celular que sigue con una bici, le contesta cuando el trabajo se guarda
+  y lo suelta si el ingreso se deja.
+
+| Orden | Quién | Qué hace |
+|---|---|---|
+| `phone_handoff_targets_v1()` | la persona | Los teléfonos, el propio primero |
+| `phone_handoff_start_v1(id, a quién, bici, cliente, si se puede revisar, bici del trabajo)` | el computador | Lo manda y suena. Con la bici de un trabajo ya guardado va directo al diagnóstico |
+| `phone_handoff_v1(id)` | los dos | Cómo va |
+| `phone_handoff_move_v1(id, paso, fotos, bici del trabajo)` | los dos | `open`, `photo`, `review` y `done` desde el teléfono; `saved` y `back` desde el computador |

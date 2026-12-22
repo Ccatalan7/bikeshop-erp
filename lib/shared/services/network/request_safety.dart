@@ -194,6 +194,8 @@ const Set<String> _readsWithoutReadName = {
   'bike_maintenance_reminder_v1',
   'bike_pending_work_v1',
   'bike_photo_set_v1',
+  'phone_handoff_targets_v1',
+  'phone_handoff_v1',
   'job_diagnosis_gaps_v1',
   'job_diagnosis_gap_options_v1',
   'job_quote_adjust_v1',
@@ -313,6 +315,10 @@ const Set<String> _notChangeRpcs = {
   // Avisa que llegaron las fotos del ingreso. Si no sale, la ficha lo dice y las
   // manda de nuevo desde ahí: en «Sin guardar» sería repetir el aviso.
   'bike_photo_set_start_v1',
+  // Pasar el ingreso al celular y lo que va pasando con él: la tarjeta dice cómo va, y
+  // un traspaso que no salió se manda de nuevo.
+  'phone_handoff_start_v1',
+  'phone_handoff_move_v1',
   // «Otra» en una regla del manual: la deja para otro día, sin decidir nada.
   'skip_shop_manual_v1',
 };

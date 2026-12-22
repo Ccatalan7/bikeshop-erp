@@ -75,6 +75,8 @@ import {
 } from "./cash_counted_push.ts";
 import type { CashCountedNoticeRow } from "./cash_counted_push.ts";
 
+import { buildPhoneHandoffPush } from "./phone_handoff_push.ts";
+import type { PhoneHandoffRow } from "./phone_handoff_push.ts";
 import {
   buildDayClosedPush,
   DAY_CLOSED_NOTICE_TYPE,
@@ -174,6 +176,14 @@ interface DatabaseStrainPayload {
 interface ErpNoticePayload {
   type: "ERP_NOTICE";
   table: "erp_notifications";
+  record: { id?: string; tenant_id?: string };
+  schema: "public";
+}
+
+/** A task passed to a phone (20261222130000): ring that person's. */
+interface PhoneHandoffPayload {
+  type: "PHONE_HANDOFF";
+  table: "phone_handoffs";
   record: { id?: string; tenant_id?: string };
   schema: "public";
 }
@@ -286,7 +296,8 @@ Deno.serve(async (req) => {
     | PayrollVoucherPayload
     | SupplierOrderDispatchPayload
     | DatabaseStrainPayload
-    | ErpNoticePayload;
+    | ErpNoticePayload
+    | PhoneHandoffPayload;
   try {
     payload = await req.json();
   } catch (_) {
@@ -325,6 +336,9 @@ Deno.serve(async (req) => {
   }
   if (payload.type === "ERP_NOTICE" && payload.table === "erp_notifications") {
     return await handleErpNotice(payload);
+  }
+  if (payload.type === "PHONE_HANDOFF" && payload.table === "phone_handoffs") {
+    return await handlePhoneHandoff(payload);
   }
 
   if (payload.type !== "INSERT" || payload.table !== "messages") {
@@ -1253,6 +1267,41 @@ async function handleDatabaseStrain(payload: DatabaseStrainPayload) {
   });
 }
 
+async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
+  const id = payload.record?.id;
+  if (!id) return jsonResponse({ error: "Handoff id is required" }, 400);
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const { data, error } = await supabase
+    .from("phone_handoffs")
+    .select(
+      "id, tenant_id, to_user, kind, job_bike_id, state, created_at, customer:customers(name)",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    console.error("Phone handoff lookup failed", error);
+    return jsonResponse({ error: "Could not resolve handoff" }, 500);
+  }
+  const handoff = data as PhoneHandoffRow | null;
+  const push = handoff ? buildPhoneHandoffPush(handoff, new Date()) : null;
+  if (!handoff || !push) {
+    return jsonResponse({ message: "Ignored handoff that is not news", id });
+  }
+  return await deliverStaffAlert(supabase, handoff.tenant_id, push, {
+    subject: "Phone handoff",
+    ids: { handoff_id: handoff.id },
+    recipientIds: [handoff.to_user],
+    phonesOnly: true,
+  });
+}
+
 async function handleErpNotice(payload: ErpNoticePayload) {
   const noticeId = payload.record?.id;
   if (!noticeId) {
@@ -1383,10 +1432,17 @@ async function deliverStaffAlert(
       | "Report"
       | "Claude stopped"
       | "Cash count"
-      | "Day closed";
+      | "Day closed"
+      | "Phone handoff";
     ids: Record<string, string>;
     roles?: string[];
     recipientIds?: string[];
+    /**
+     * Only the phones in a pocket, and only with an app that can open a task
+     * passed to it: that version is the one that writes its phone's name
+     * (20261222130000). A computer already shows it.
+     */
+    phonesOnly?: boolean;
     priority?: "high" | "normal";
   },
 ) {
@@ -1415,10 +1471,15 @@ async function deliverStaffAlert(
     return jsonResponse({ message: "No staff to alert" });
   }
 
-  const { data: tokens, error: tokenError } = await supabase
+  let deviceQuery = supabase
     .from("user_fcm_tokens")
     .select("fcm_token, user_id")
     .in("user_id", staffIds);
+  if (context.phonesOnly) {
+    deviceQuery = deviceQuery.in("device_type", ["android", "ios"])
+      .not("device_name", "is", null);
+  }
+  const { data: tokens, error: tokenError } = await deviceQuery;
   if (tokenError) {
     console.error(`${context.subject} alert token lookup failed`, tokenError);
     return jsonResponse({ error: "Could not resolve devices" }, 500);

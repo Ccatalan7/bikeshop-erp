@@ -83,6 +83,9 @@ abstract class BikeIntakeGateway {
       String setId, String stage, Map<String, String> facts);
   Future<Map<String, dynamic>?> look(String setId);
   Future<void> attach(String setId, String bikeId);
+
+  /// La foto completa de un juego que subió otro equipo.
+  Future<Uint8List> photo(String setId);
   ImageProvider portrait(String path);
 }
 
@@ -112,6 +115,15 @@ class SupabaseBikeIntakeGateway implements BikeIntakeGateway {
           String setId, List<String> names, String bikeId) =>
       _call('bike_photo_set_start_v1',
           {'p_set_id': setId, 'p_files': names, 'p_bike_id': bikeId});
+
+  @override
+  Future<Uint8List> photo(String setId) async {
+    final tenant = await TenantService().getTenantId();
+    if (tenant == null) throw StateError('Sin taller');
+    return _client.storage
+        .from(_bucket)
+        .download('$tenant/bike-intake/$setId/full.jpg');
+  }
 
   @override
   ImageProvider portrait(String path) =>
@@ -210,6 +222,9 @@ class BikeIntakeSession extends ChangeNotifier {
   WheelPair? wheels;
   BikeCapture? get capture => _capture;
   Uint8List? get photo => _capture?.full;
+
+  /// El juego de fotos de este ingreso, desde que se elige.
+  String? get setId => _setId;
   bool get working =>
       step != BikeIntakeStep.idle && step != BikeIntakeStep.done;
 
@@ -258,23 +273,22 @@ class BikeIntakeSession extends ChangeNotifier {
   /// Manda las fotos y las lee: primero lo que se ve y después la ficha de ese
   /// modelo. [form] dice lo que hay escrito y [fill] pone un dato en su campo;
   /// [bikeId] es el número que tiene o tendrá la bici.
+  ///
+  /// En el teléfono que sigue un ingreso del computador, [onStarted] cuenta qué
+  /// juego es y [outlives] termina de leer aunque la persona ya haya salido: lo
+  /// está esperando la otra pantalla.
   Future<void> begin(
     BikeCapture capture, {
     required String bikeId,
     required Map<String, String> Function() form,
     required bool Function(BikePhotoFact fact) fill,
+    Future<void> Function(String setId)? onStarted,
+    bool outlives = false,
   }) async {
     final turn = ++_turn;
-    bool gone() => turn != _turn || (_closed && _bikeId == null);
+    bool gone() => turn != _turn || (_closed && _bikeId == null && !outlives);
     final id = _setId = const Uuid().v4();
-    _capture = capture;
-    _started = false;
-    wheels = null;
-    problem = null;
-    unclear = false;
-    facts = const {};
-    drawing = false;
-    portrait = null;
+    _reset(capture);
     _go(BikeIntakeStep.sending);
     try {
       final ready = await prepare(capture);
@@ -289,6 +303,7 @@ class BikeIntakeSession extends ChangeNotifier {
       await gateway.start(id, ready.jpegs.keys.toList(), bikeId);
       _started = true;
       if (_bikeId case final bike?) await gateway.attach(id, bike);
+      if (onStarted != null) await onStarted(id);
       if (gone()) return;
     } on Object catch (error) {
       debugPrint('Las fotos del ingreso no se enviaron: $error');
@@ -317,6 +332,73 @@ class BikeIntakeSession extends ChangeNotifier {
       if (turn != _turn) return;
       _stop(facts.isEmpty ? 'No se pudo leer la foto' : null);
     }
+  }
+
+  /// Las fotos que sacó otro equipo (`phone_handoffs`): se ven y llenan el
+  /// formulario igual que si fueran de aquí. El que las sacó las manda a leer.
+  Future<void> follow(
+    String setId, {
+    required Map<String, String> Function() form,
+    required bool Function(BikePhotoFact fact) fill,
+  }) async {
+    final turn = ++_turn;
+    bool gone() => turn != _turn || (_closed && _bikeId == null);
+    _setId = setId;
+    _reset(null);
+    _started = true;
+    _go(BikeIntakeStep.seeing);
+    unawaited(gateway.photo(setId).then((photo) async {
+      if (gone()) return;
+      _capture = BikeCapture.single(photo);
+      _tell();
+      final found = await wheelsInPhoto(photo);
+      if (gone() || found == null) return;
+      wheels = found;
+      _tell();
+    }).catchError((Object error) {
+      debugPrint('No se vio la foto del teléfono: $error');
+    }));
+    if (_bikeId case final bike?) unawaited(attach(bike));
+    // Entre ver y buscar pasan unos 30 segundos; a los 5 minutos ya no viene.
+    for (var i = 0; i < 150; i++) {
+      try {
+        final set = await gateway.look(setId);
+        if (gone()) return;
+        final reading = set?['reading'];
+        final status = set?['readingStatus'];
+        if (reading is Map && (status == 'seen' || status == 'done')) {
+          final seen = BikePhotoReading.parse(reading);
+          if (!seen.clear) {
+            unclear = true;
+            return _stop('Foto poco clara');
+          }
+          if (step == BikeIntakeStep.seeing) {
+            unawaited(_followPortrait(setId, gone));
+          }
+          _take(seen, form, fill);
+          if (status == 'done') return _go(BikeIntakeStep.done);
+          if (step != BikeIntakeStep.searching) _go(BikeIntakeStep.searching);
+        } else if (status == 'failed') {
+          return _stop(facts.isEmpty ? 'No se pudo leer la foto' : null);
+        }
+      } on Object catch (error) {
+        debugPrint('No se supo de la foto del teléfono: $error');
+      }
+      await Future<void>.delayed(patience ~/ 2);
+      if (gone()) return;
+    }
+    _stop(facts.isEmpty ? 'No se pudo leer la foto' : null);
+  }
+
+  void _reset(BikeCapture? capture) {
+    _capture = capture;
+    _started = false;
+    wheels = null;
+    problem = null;
+    unclear = false;
+    facts = const {};
+    drawing = false;
+    portrait = null;
   }
 
   Future<BikePhotoReading?> _search(
@@ -412,15 +494,8 @@ class BikeIntakeSession extends ChangeNotifier {
 
   void forget() {
     _turn++;
-    _capture = null;
     _setId = null;
-    _started = false;
-    wheels = null;
-    problem = null;
-    unclear = false;
-    facts = const {};
-    drawing = false;
-    portrait = null;
+    _reset(null);
     _go(BikeIntakeStep.idle);
   }
 

@@ -2,12 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_intake_quick_review.dart';
 import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/widgets/vb_button.dart';
+
+import '../support/fake_phone_handoff.dart';
+import '../support/frame_capture.dart';
 
 QuickReviewTask _task(
   String bike, {
@@ -34,6 +39,7 @@ Future<BuildContext> _intake(
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
+    debugShowCheckedModeBanner: false,
     theme: AppTheme.resolve(
       preset: AppearancePresets.all.first,
       brightness: brightness,
@@ -44,6 +50,105 @@ Future<BuildContext> _intake(
 }
 
 void main() {
+  setUpAll(prepareFrameCapture);
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('en el celular', () {
+    late FakePhoneHandoffs server;
+    late PhoneHandoffSession phone;
+    late Future<void> step;
+    final opened = <String>[];
+    setUp(() {
+      server = FakePhoneHandoffs();
+      opened.clear();
+    });
+
+    Future<void> offer(WidgetTester tester, List<QuickReviewTask> tasks,
+        {Brightness brightness = Brightness.light}) async {
+      final context = await _intake(tester, brightness: brightness);
+      phone = PhoneHandoffSession(gateway: server);
+      addTearDown(phone.dispose);
+      step = offerIntakeQuickReview(
+        context,
+        jobId: 'alta',
+        pendingForJob: (_) async => tasks,
+        open: (_, id) async => opened.add(id),
+        phone: phone,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder button(String bike) =>
+        find.byKey(ValueKey('intake-review-phone-bici-$bike'));
+
+    testWidgets('con uno solo, un toque: suena y aquí no se abre nada',
+        (tester) async {
+      server.phones = [server.phones.first];
+      await offer(tester, [_task('Bianchi')]);
+      await captureFrame('diagnostico-un-celular');
+      await tester.tap(button('Bianchi'));
+      await tester.pumpAndSettle();
+      await step;
+      expect(server.sentTo, ['yo']);
+      expect(server.rows.values.single.jobBikeId, 'bici-Bianchi');
+      expect(server.rows.values.single.isReview, isTrue);
+      expect(opened, isEmpty);
+      expect(find.text('Diagnóstico rápido'), findsNothing);
+      expect(find.text('Enviado · Galaxy S23'), findsOneWidget);
+    });
+
+    testWidgets('con varios se elige, y la otra bici sigue pendiente',
+        (tester) async {
+      await offer(
+          tester, [_task('Specialized Rockhopper Comp 29'), _task('Bianchi')],
+          brightness: Brightness.dark);
+      final buttons = [
+        for (final element in find.byType(VbButton).evaluate())
+          if ((element.widget as VbButton).variant != VbButtonVariant.text)
+            element.size!
+      ];
+      expect({for (final size in buttons) size.width}, hasLength(1),
+          reason: 'todos los botones del mismo ancho');
+      await tester.tap(button('Bianchi'));
+      await tester.pumpAndSettle();
+      await captureFrame('diagnostico-varios-celulares');
+      await tester.tap(find.text('Celular de Braulio'));
+      await tester.pumpAndSettle();
+      expect(server.sentTo, ['otro']);
+      expect(find.text('Bianchi'), findsNothing);
+      expect(find.text('Specialized Rockhopper Comp 29'), findsOneWidget);
+      await tester.tap(find.text('Hacer ahora'));
+      await tester.pumpAndSettle();
+      await step;
+      expect(opened, ['bici-Specialized Rockhopper Comp 29']);
+    });
+
+    testWidgets('si no salió lo dice, y se puede hacer aquí', (tester) async {
+      server
+        ..phones = [server.phones.first]
+        ..failure = StateError('sin red');
+      await offer(tester, [_task('Bianchi')]);
+      await tester.tap(button('Bianchi'));
+      await tester.pumpAndSettle();
+      expect(find.text('No se pudo enviar al celular'), findsOneWidget);
+      await tester.tap(find.text('Hacer ahora'));
+      await tester.pumpAndSettle();
+      await step;
+      expect(opened, ['bici-Bianchi']);
+    });
+
+    testWidgets('sin celulares queda como antes', (tester) async {
+      server.phones = const [];
+      await offer(tester, [_task('Bianchi')]);
+      expect(find.text('En el celular'), findsNothing);
+      expect(find.text('Hacer ahora'), findsOneWidget);
+      await tester.tap(find.text('Saltar'));
+      await tester.pumpAndSettle();
+      await step;
+      expect(opened, isEmpty);
+    });
+  });
+
   for (final (width, desk) in [(1440.0, true), (390.0, false)]) {
     testWidgets('a $width px la bici queda junto a su botón', (tester) async {
       final context = await _intake(tester, width: width);

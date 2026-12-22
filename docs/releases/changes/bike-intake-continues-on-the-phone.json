@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "bike-intake-continues-on-the-phone",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El ingreso de la bici sigue en el celular",
+  "summary": "Al recibir una bici en el computador, la foto se saca con el celular y la ficha se llena en las dos pantallas. Antes había que pasar la foto al computador y elegir el archivo.",
+  "items": [
+    "En el computador, «Seguir en el celular» hace sonar tu teléfono y abre ahí la cámara de esa bici; antes sólo se podía elegir un archivo.",
+    "Lo leído llena el formulario del computador sin tocar lo ya escrito. Si el aviso no llega, el código de la pantalla abre lo mismo."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "49f5ca7d0d73bdfef2a805e52c324b97e5d12dab8e47b81ad0e6513b4f7c39d7"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "c3ac76009ceba20b37b51ea3a8bf2e30545884a6d6f9157d65e8d86fd5f6f193"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "22fd871a368d1313958b338a03d1bcd752bd45cbbe24601fc3bf8ebee2dd14f0"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "82fe81b03a742c3637571c0deee44c8d21527afd8315cf8f5eaede797418c967"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/phone_intake_page.dart",
+      "sha256": "68cfba9e769e79db06962778bc428323b0da6e5e8e7835128f0d1b0de4a5279a"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "3266be370e2afdd161e578eda9d98762c0626ffedbca4cc8153f8650fb823b65"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "5517422ca9450373b80c938c573ad2384b3926873427a52c9e61d783c9150740"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "efb5cd631508fa31d26b8e0203fbc0bc67b7cf383ed8adb66b1026b767908ae6"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "aac1f38239bf4bf3863ce710e603aa7ac130ad62fa04fcca5ab9dc3207337369"
+    },
+    {
+      "path": "lib/shared/utils/notification_deep_link.dart",
+      "sha256": "5d238f4df05ca631bfee98b4e18644d7964a5034a583d921a78aba8827aa7ea6"
+    }
+  ]
+}

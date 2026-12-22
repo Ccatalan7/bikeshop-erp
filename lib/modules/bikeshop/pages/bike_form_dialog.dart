@@ -22,6 +22,7 @@ import '../services/bikeshop_service.dart';
 import '../services/bike_photo_analysis.dart';
 import '../services/bike_type_review.dart';
 import '../services/bike_intake_photos.dart';
+import '../services/phone_handoff.dart';
 import '../widgets/bike_intake_card.dart';
 import '../widgets/bike_photo_capture.dart';
 import 'bike_guided_camera_page.dart';
@@ -190,6 +191,14 @@ class BikeFormDialog extends StatefulWidget {
   final BikeCatalogService? catalogService;
   final BikeIntakeSession? intakeSession;
 
+  /// «Seguir en el celular». Lo pone quien abre el formulario cuando lo sigue
+  /// usando después (el ingreso de un trabajo); si no, es del formulario.
+  final PhoneHandoffSession? phone;
+
+  /// Al guardar la bici se guarda también su trabajo: en el celular se puede
+  /// pedir el diagnóstico.
+  final bool canReviewOnPhone;
+
   const BikeFormDialog({
     super.key,
     required this.customerId,
@@ -201,6 +210,8 @@ class BikeFormDialog extends StatefulWidget {
     this.onBikePickerSelected,
     @visibleForTesting this.catalogService,
     @visibleForTesting this.intakeSession,
+    this.phone,
+    this.canReviewOnPhone = false,
   });
 
   @override
@@ -254,6 +265,11 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   /// Las fotos con que se ingresa la bici y lo que se lee en ellas.
   late final _intake = widget.intakeSession ?? BikeIntakeSession();
+
+  /// El ingreso que sigue en el celular. Sus fotos llenan este formulario.
+  late final _phone = widget.phone ?? PhoneHandoffSession();
+  String? _phoneSetId;
+  bool _phoneAskedToSave = false, _savedHere = false;
 
   /// La foto que alguien quiere dejar en la ficha, desde «Notas y fotos».
   final _photos = BikePhotoSession();
@@ -407,7 +423,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       _applyBikeTypeDefaults();
     }
 
-    BikeCameraSwitch.instance.addListener(_refresh);
+    BikeCameraSwitch.instance.addListener(_cameraSwitched);
+    _phone.addListener(_phoneMoved);
+    _intake.addListener(_phoneMoved);
+    _cameraSwitched();
     unawaited(BikeCameraSwitch.instance.load());
     if (widget.bike?.id != null) {
       _loadBikeAggregate();
@@ -2135,7 +2154,14 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   @override
   void dispose() {
-    BikeCameraSwitch.instance.removeListener(_refresh);
+    BikeCameraSwitch.instance.removeListener(_cameraSwitched);
+    _phone.removeListener(_phoneMoved);
+    _intake.removeListener(_phoneMoved);
+    if (widget.phone == null) {
+      _phone
+        ..close(saved: _savedHere)
+        ..dispose();
+    }
     _intake.dispose();
     // Fotos subidas que ningún guardado se llevó: nadie más las reclama. Las
     // que van en un guardado pendiente se quedan con él en la bandeja.
@@ -2526,6 +2552,46 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         bikeId: _draftBikeId, form: _intakeForm, fill: _fillFromPhoto));
   }
 
+  /// Sin cámara que guiar, la foto se saca con el celular.
+  void _cameraSwitched() {
+    if (BikeCameraSwitch.instance.on &&
+        !BikeGuidedCameraPage.supported &&
+        _phone.targets.isEmpty) {
+      unawaited(_phone.loadTargets());
+    }
+    _refresh();
+  }
+
+  void _sendToPhone(PhoneTarget to) => unawaited(_phone.send(to,
+      bikeId: _draftBikeId,
+      customerId: widget.customerId,
+      canReview: widget.canReviewOnPhone));
+
+  /// El celular sacó la foto: se llena esto. Si pidió el diagnóstico, nadie está
+  /// aquí: se guarda solo cuando termina de leerse.
+  void _phoneMoved() {
+    if (!mounted) return;
+    final now = _phone.current;
+    if (now == null || now.bikeId != _draftBikeId) return;
+    if (now.setId case final set? when set != _phoneSetId) {
+      _phoneSetId = set;
+      unawaited(_intake.follow(set, form: _intakeForm, fill: _fillFromPhoto));
+    }
+    if (now.state == PhoneHandoffState.review &&
+        now.jobBikeId == null &&
+        !_phoneAskedToSave &&
+        !_isSaving &&
+        _phoneSetId != null &&
+        _intake.step == BikeIntakeStep.done) {
+      _phoneAskedToSave = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_saveBike(allowIncompleteTechnicalKernel: true));
+        }
+      });
+    }
+  }
+
   Future<void> _photographBike() async {
     final capture = await BikeGuidedCameraPage.open(context);
     if (capture != null && mounted) _readPhotos(capture);
@@ -2542,6 +2608,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         form: _intakeForm(),
         enabled: !_isSaving && !_aggregateLoadBlocksEditing,
         onCamera: BikeGuidedCameraPage.supported ? _photographBike : null,
+        phone: _phone,
+        onPhone: _sendToPhone,
         onPick: _pickBikePhoto,
         onRetry: () {
           final capture = _intake.capture;
@@ -2810,6 +2878,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       }
 
       final savedBike = saveResult.bike;
+      _savedHere = true;
       unawaited(_intake.attach(_draftBikeId));
       _authoritativeBike = savedBike;
       _existingProfile = saveResult.profile;

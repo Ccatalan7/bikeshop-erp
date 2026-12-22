@@ -1,0 +1,134 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
+import 'package:vinabike_erp/shared/services/route_share_service.dart';
+import 'package:vinabike_erp/shared/utils/notification_deep_link.dart';
+
+import '../support/fake_phone_handoff.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late FakePhoneHandoffs server;
+  late PhoneHandoffSession desk, phone;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    server = FakePhoneHandoffs();
+    desk = PhoneHandoffSession(gateway: server);
+    phone = PhoneHandoffSession(gateway: server);
+  });
+  tearDown(() {
+    desk.dispose();
+    phone.dispose();
+  });
+
+  Future<void> send({bool canReview = true}) async {
+    await desk.loadTargets();
+    await desk.send(desk.target!, bikeId: 'bici', canReview: canReview);
+    await pumpEventQueue();
+  }
+
+  test('las dos pantallas ven lo mismo, sin que nadie recargue', () async {
+    await send();
+    expect(server.sentTo, ['yo']);
+    expect(desk.current!.state, PhoneHandoffState.sent);
+    expect(await phone.open(desk.current!.id), isTrue);
+    await pumpEventQueue();
+    expect(desk.current!.state, PhoneHandoffState.open);
+    await phone.move(PhoneHandoffState.photo, setId: 'fotos');
+    await pumpEventQueue();
+    expect(desk.current!.setId, 'fotos');
+    await phone.move(PhoneHandoffState.review);
+    await pumpEventQueue();
+    expect(desk.current!.state, PhoneHandoffState.review);
+    await desk.saved('bici-del-trabajo');
+    await pumpEventQueue();
+    expect(phone.current!.jobBikeId, 'bici-del-trabajo');
+    await phone.move(PhoneHandoffState.done);
+    await pumpEventQueue();
+    expect(desk.waiting, isFalse);
+    expect(server.listening, 0, reason: 'terminado, nadie sigue preguntando');
+  });
+
+  test('parte en el propio y recuerda al último que se eligió', () async {
+    await desk.loadTargets();
+    expect(desk.target!.label, 'Galaxy S23');
+    expect(desk.targets.last.label, 'Celular de Braulio');
+    await desk.send(desk.targets.last, bikeId: 'bici');
+    await pumpEventQueue();
+    await phone.loadTargets();
+    expect(phone.target!.userId, 'otro');
+  });
+
+  test('sin teléfono propio hay que elegir, salvo que haya uno solo', () async {
+    const others = [
+      PhoneTarget(userId: 'otro', name: 'Braulio', mine: false),
+      PhoneTarget(userId: 'mas', name: 'Vicente', mine: false),
+    ];
+    server.phones = others;
+    await desk.loadTargets();
+    expect(desk.target, isNull);
+    server.phones = [others.first];
+    await desk.loadTargets();
+    expect(desk.target!.label, 'Celular de Braulio');
+  });
+
+  test('si no se pudo enviar lo dice y deja intentar de nuevo', () async {
+    server.failure = StateError('no_phone');
+    await send();
+    expect(desk.problem, 'No se pudo enviar al celular');
+    expect(desk.waiting, isFalse);
+    server.failure = null;
+    await send();
+    expect(desk.problem, isNull);
+    expect(desk.waiting, isTrue);
+  });
+
+  test('«Seguir aquí» vale al tiro, y el teléfono se entera', () async {
+    await send();
+    final id = desk.current!.id;
+    await phone.open(id);
+    desk.bringBack();
+    expect(desk.waiting, isFalse);
+    await pumpEventQueue();
+    expect(phone.current!.state, PhoneHandoffState.back);
+    expect(await PhoneHandoffSession(gateway: server).open(id), isFalse,
+        reason: 'tocar el aviso después ya no lo abre');
+  });
+
+  test('guardar la bici en el computador termina lo del teléfono', () async {
+    await send();
+    await phone.open(desk.current!.id);
+    desk.close(saved: true);
+    await pumpEventQueue();
+    expect(phone.current!.state, PhoneHandoffState.done);
+  });
+
+  test('el código abre en la app la misma pantalla que el aviso', () {
+    const handoff = PhoneHandoff(
+        id: 'b1e30000-0000-4000-8000-000000000071',
+        bikeId: 'bici',
+        state: PhoneHandoffState.sent);
+    final scanned =
+        Uri.parse('https://vinabike.cl/app/open?route=${handoff.route}');
+    expect(RouteShareService.routeFromUri(scanned), handoff.route);
+    expect(handoff.route,
+        '/taller/bicicletas/celular/b1e30000-0000-4000-8000-000000000071');
+    expect(opensOverCurrentPage(handoff.route), isTrue,
+        reason: 'al terminar vuelve a donde estaba');
+    expect(opensOverCurrentPage('/taller/bicicletas'), isFalse);
+  });
+
+  test('un aviso perdido lo recupera el reloj', () async {
+    final slow = PhoneHandoffSession(
+        gateway: server, patience: const Duration(milliseconds: 5));
+    addTearDown(slow.dispose);
+    await slow.send(server.phones.first, bikeId: 'bici');
+    final id = slow.current!.id;
+    // Cambia en el servidor sin que nadie avise.
+    server.rows[id] = PhoneHandoff(
+        id: id, bikeId: 'bici', state: PhoneHandoffState.photo, setId: 'f');
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    expect(slow.current!.setId, 'f');
+  });
+}

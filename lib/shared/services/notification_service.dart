@@ -2385,6 +2385,27 @@ class NotificationService {
     }
   }
 
+  /// Cómo se llama este teléfono en sus ajustes («Galaxy S23»): así se elige a
+  /// cuál pasarle una tarea. Decirlo también cuenta que esta versión sabe abrirla:
+  /// a un teléfono sin nombre no se le manda (`phone_handoff_targets_v1`). Un
+  /// computador no lo dice.
+  Future<String?> _phoneName() async {
+    if (kIsWeb) return null;
+    if (defaultTargetPlatform == TargetPlatform.iOS) return 'iPhone';
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      final name = await const MethodChannel('com.vinabike.erp/android_update')
+          .invokeMethod<String>('getDeviceName');
+      final clean = name?.trim() ?? '';
+      return clean.isEmpty
+          ? 'Android'
+          : clean.substring(0, clean.length.clamp(0, 60));
+    } on Object catch (error) {
+      debugPrint('Sin el nombre del teléfono: $error');
+      return 'Android';
+    }
+  }
+
   Future<void> _saveTokenToDatabase(String token) async {
     final userId = _supabase.auth.currentUser?.id;
     if (userId == null) return;
@@ -2397,6 +2418,7 @@ class NotificationService {
         // no puede recibir un aviso silencioso sin mostrar algo, y la app
         // publicada antes del 2026-10-08 no manda este campo.
         'device_type': fcmDeviceType(),
+        'device_name': await _phoneName(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id, fcm_token');
 
