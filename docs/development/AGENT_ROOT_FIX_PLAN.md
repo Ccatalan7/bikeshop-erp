@@ -3219,8 +3219,8 @@ en sombra.
   hardtail» (R-159).** El formulario abría con ese tipo puesto desde el 20 de abril y dejaba
   guardar con lo mínimo; 171 fichas más quedaron así en un mismo segundo del 14 de abril. El
   tipo, a su vez, escribía la suspensión en los valores de la ficha, donde el Master Schema
-  sólo admite lo confirmado. Había ruteras, fixies, bicis de niño aro 20, 17 ruedas y sillas de
-  ruedas con silueta de MTB grande. → El tipo no viene puesto. `bikeTypeDoubt` compara cada
+  sólo admite lo confirmado. Había ruteras, fixies, bicis de niño aro 20 y 19 ruedas, sillas de
+  ruedas y un scooter, todos con silueta de bici grande. → El tipo no viene puesto. `bikeTypeDoubt` compara cada
   ficha consigo misma (tipo contra nombre y aro) y propone el arreglo en un toque; al cambiar
   el tipo se va lo que se supuso desde el anterior. Corregidos en producción 147 tipos, 23 aros
   y 62 suspensiones, y 180 aros escritos de 24 formas, ahora 12. La regla marca hoy 0 de 589.
