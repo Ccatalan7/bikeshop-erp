@@ -12,18 +12,13 @@
 // contesta bien. Medido con los pendientes reales del taller en
 // docs/architecture/claude-en-la-operacion.md.
 
-import { type ChatReviewErrorCode, chatReviewErrorCode } from "./chat_review.ts";
+import type { ChatReviewErrorCode } from "./chat_review.ts";
+import { splitAskedModel } from "./claude_models.ts";
 import { claudeCostMicrousd } from "./claude_pricing.ts";
+import { claudeCallError, claudeStopReasonError } from "./claude_stop.ts";
 
-export const AGENT_OPEN_CHECK_DEFAULT_MODEL = "claude-haiku-5-5";
 export const AGENT_OPEN_CHECK_DEFAULT_EFFORT = "medium";
 const AGENT_OPEN_CHECK_MAX_TOKENS = 8000;
-/// Los que la base puede pedir para comparar; otro nombre usa el de siempre.
-const AGENT_OPEN_CHECK_MODELS: ReadonlySet<string> = new Set([
-  "claude-haiku-5-5",
-  "claude-sonnet-5-5",
-  "claude-opus-5-5",
-]);
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
@@ -152,6 +147,7 @@ export interface AgentOpenCheckDependencies {
   rpc: RpcCall;
   /// `null` cuando falta la clave de API.
   createMessage: ((params: Record<string, unknown>) => Promise<AgentOpenCheckMessage>) | null;
+  /// El que rige (`claude_models.ts`). El boleto de una prueba puede pedir otro.
   model: string;
   effort: string;
 }
@@ -198,8 +194,7 @@ export async function runAgentOpenCheck(
     return { state: "ignored" };
   }
   const context = redeemed.data as Record<string, unknown>;
-  const asked = typeof context.modelo === "string" ? context.modelo : "";
-  const model = AGENT_OPEN_CHECK_MODELS.has(asked) ? asked : deps.model;
+  const model = splitAskedModel(context).asked ?? deps.model;
   let usage = usageOf(null);
 
   const finish = async (
@@ -253,11 +248,11 @@ export async function runAgentOpenCheck(
       },
     });
   } catch (error) {
-    return await finish(null, chatReviewErrorCode(error));
+    return await finish(null, claudeCallError(error));
   }
   usage = usageOf(message.usage);
-  if (message.stop_reason === "refusal") return await finish(null, "rechazo");
-  if (message.stop_reason === "max_tokens") return await finish(null, "respuesta_cortada");
+  const stopped = claudeStopReasonError(message.stop_reason);
+  if (stopped) return await finish(null, stopped);
   const text = message.content
     .filter((block) => block.type === "text" && typeof block.text === "string")
     .map((block) => block.text)

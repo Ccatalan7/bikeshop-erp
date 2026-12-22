@@ -729,10 +729,10 @@ export function createGeminiGoogleSearchPublicResearchClient(config: {
 
 const ANTHROPIC_MESSAGES_ENDPOINT = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_RESEARCH_API_VERSION = "2023-06-01";
-// Busca Haiku: leer resultados es casi todo entrada, y la primera búsqueda
-// real con Sonnet (2026-12-05) costó US$0,19 sólo en buscar. La respuesta
-// final la sigue escribiendo el modelo que eligió la persona.
-const CLAUDE_RESEARCH_DEFAULT_MODEL = "claude-haiku-5-5";
+// Busca un modelo barato (`assistant_research` en `claude_models.ts`): leer
+// resultados es casi todo entrada, y la primera búsqueda real con Sonnet
+// (2026-12-05) costó US$0,19 sólo en buscar. La respuesta final la sigue
+// escribiendo el modelo que eligió la persona.
 const CLAUDE_RESEARCH_MAX_SEARCHES = 5;
 const CLAUDE_RESEARCH_MAX_OUTPUT_TOKENS = 2_048;
 // Un turno de búsqueda largo puede volver con `pause_turn`: se reenvía tal
@@ -760,14 +760,14 @@ const CLAUDE_RESEARCH_SYSTEM = [
 
 export function createClaudeWebSearchPublicResearchClient(config: {
   apiKey: string;
+  model: string;
   fetchImpl?: typeof fetch;
-  model?: string;
   endpoint?: string;
   timeoutMs?: number;
 }): AgentPublicResearchClient {
   const apiKey = typeof config.apiKey === "string" ? config.apiKey.trim() : "";
   if (!apiKey) throw new Error("Claude public research requires an API key");
-  const model = config.model?.trim() || CLAUDE_RESEARCH_DEFAULT_MODEL;
+  const model = config.model;
   // Sin precio publicado no se puede anotar lo que costó: no se busca.
   if (!isPricedClaudeModel(model)) {
     throw new Error("Claude public research model has no published price");

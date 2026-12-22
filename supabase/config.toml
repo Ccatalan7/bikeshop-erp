@@ -573,6 +573,13 @@ verify_jwt = false
 # redeem RPC before the conversation is read or Claude is asked.
 verify_jwt = false
 
+[functions.claude-model-watch]
+# Started by the database (the claude_models worker of the one-minute pass),
+# which cannot attach a Supabase JWT. Its DB-generated, hashed, single-use
+# ticket is verified by the service-only redeem RPC before the model list is
+# read or a test question is answered.
+verify_jwt = false
+
 [functions.chat-after-hours]
 # Started by the database (the chat_after_hours worker of the one-minute
 # pass), which cannot attach a Supabase JWT. Its DB-generated, hashed,

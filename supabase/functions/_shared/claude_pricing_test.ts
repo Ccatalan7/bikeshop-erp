@@ -4,6 +4,8 @@ import {
   claudePriceFor,
   claudeTokenUsage,
   isPricedClaudeModel,
+  knownClaudePrice,
+  registerClaudePrices,
 } from "./claude_pricing.ts";
 
 const usage = (overrides: Partial<ReturnType<typeof claudeTokenUsage>> = {}) => ({
@@ -42,7 +44,10 @@ Deno.test("each kind of token pays its own rate", () => {
     claudeCostMicrousd("claude-sonnet-5-5", usage({ cacheReadTokens: million })),
     100_000,
   );
-  assertEquals(claudeCostMicrousd("claude-sonnet-5-5", usage({ outputTokens: million })), 10_000_000);
+  assertEquals(
+    claudeCostMicrousd("claude-sonnet-5-5", usage({ outputTokens: million })),
+    10_000_000,
+  );
   // Sonnet 5 lee el caché a 1/10, no a 1/20.
   assertEquals(claudeCostMicrousd("claude-sonnet-5", usage({ cacheReadTokens: million })), 200_000);
 });
@@ -96,4 +101,49 @@ Deno.test("the API usage splits five-minute and one-hour cache writes", () => {
     claudeTokenUsage({ cache_creation_input_tokens: 50, output_tokens: -3, input_tokens: "x" }),
     usage({ cacheWrite5mTokens: 50 }),
   );
+});
+
+Deno.test("Opus and Sonnet 5.6 cost what the 5.5 ones do", () => {
+  assertEquals(claudePriceFor("claude-opus-5-6"), claudePriceFor("claude-opus-5-5"));
+  assertEquals(claudePriceFor("claude-sonnet-5-6"), claudePriceFor("claude-sonnet-5-5"));
+});
+
+Deno.test("a model released after this list is priced by what the watcher learned", () => {
+  const rates = {
+    input: 3_000_000,
+    cacheWrite5m: 3_750_000,
+    cacheWrite1h: 6_000_000,
+    cacheRead: 300_000,
+    output: 15_000_000,
+  };
+  assertEquals(isPricedClaudeModel("claude-sonnet-9"), false);
+  registerClaudePrices({
+    "claude-sonnet-9": rates,
+    "claude-haiku-9": {
+      ...rates,
+      longPrompt: { aboveTokens: 100_000, price: { ...rates, input: 9_000_000 } },
+    },
+    // Lo que está escrito en el código manda, y lo que viene mal no cuenta.
+    "claude-opus-5-5": { ...rates, input: 1 },
+    "claude-opus-9": { ...rates, output: "15" },
+    "claude-fable-9": { ...rates, longPrompt: { aboveTokens: 5 } },
+  });
+  assertEquals(claudeCostMicrousd("claude-sonnet-9", usage({ inputTokens: 1_000 })), 3_000);
+  assertEquals(claudePriceFor("claude-haiku-9", 100_001)?.input, 9_000_000);
+  assertEquals(claudePriceFor("claude-opus-5-5")?.input, 4_000_000);
+  assertEquals(isPricedClaudeModel("claude-opus-9"), false);
+  assertEquals(isPricedClaudeModel("claude-fable-9"), false);
+  registerClaudePrices(null);
+});
+
+Deno.test("the price of a known model travels whole, long prompts included", () => {
+  assertEquals(knownClaudePrice("claude-sonnet-5-6"), {
+    input: 2_000_000,
+    cacheWrite5m: 2_500_000,
+    cacheWrite1h: 4_000_000,
+    cacheRead: 100_000,
+    output: 10_000_000,
+  });
+  assertEquals(knownClaudePrice("claude-haiku-5-5")?.longPrompt?.aboveTokens, 100_000);
+  assertEquals(knownClaudePrice("claude-sonnet-9"), null);
 });

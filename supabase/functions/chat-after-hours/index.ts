@@ -8,17 +8,16 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
 import {
   CHAT_AFTER_HOURS_DEFAULT_EFFORT,
-  CHAT_AFTER_HOURS_DEFAULT_MODEL,
   type ChatAfterHoursMessage,
   parseChatAfterHoursTicket,
   runChatAfterHours,
 } from "../_shared/chat_after_hours.ts";
+import { loadClaudeModels } from "../_shared/claude_models.ts";
 import { deliverPreparedMetaSend } from "../_shared/meta_send_delivery.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
-const MODEL = Deno.env.get("CHAT_AFTER_HOURS_MODEL") || CHAT_AFTER_HOURS_DEFAULT_MODEL;
 const EFFORT = Deno.env.get("CHAT_AFTER_HOURS_EFFORT") || CHAT_AFTER_HOURS_DEFAULT_EFFORT;
 const configuredVersion = Deno.env.get("META_GRAPH_VERSION") ?? "v25.0";
 const META_GRAPH_VERSION = /^v\d+\.\d+$/.test(configuredVersion) ? configuredVersion : "v25.0";
@@ -61,35 +60,37 @@ serve(async (request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const rpc = (fn: string, args: Record<string, unknown>) => client.rpc(fn, args);
-  const work = runChatAfterHours({
-    rpc,
-    createMessage: anthropic
-      ? (params) =>
-        anthropic.messages.create(
-          params as unknown as Parameters<typeof anthropic.messages.create>[0],
-        ) as unknown as Promise<ChatAfterHoursMessage>
-      : null,
-    deliverMeta: async ({ prepared, text }) => {
-      const delivered = await deliverPreparedMetaSend({
-        rpc,
-        prepared,
-        message: text,
-        graphVersion: META_GRAPH_VERSION,
-      });
-      const body = delivered.body;
-      const error = body.error && typeof body.error === "object"
-        ? body.error as Record<string, unknown>
-        : {};
-      return {
-        ok: body.ok === true && delivered.status < 300,
-        message_id: body.message_id ?? null,
-        outcome_unknown: body.outcome_unknown === true,
-        error_code: typeof error.code === "string" ? error.code : null,
-      };
-    },
-    model: MODEL,
-    effort: EFFORT,
-  }, ticket).then((outcome) => {
+  const work = loadClaudeModels(rpc).then((models) =>
+    runChatAfterHours({
+      rpc,
+      createMessage: anthropic
+        ? (params) =>
+          anthropic.messages.create(
+            params as unknown as Parameters<typeof anthropic.messages.create>[0],
+          ) as unknown as Promise<ChatAfterHoursMessage>
+        : null,
+      deliverMeta: async ({ prepared, text }) => {
+        const delivered = await deliverPreparedMetaSend({
+          rpc,
+          prepared,
+          message: text,
+          graphVersion: META_GRAPH_VERSION,
+        });
+        const body = delivered.body;
+        const error = body.error && typeof body.error === "object"
+          ? body.error as Record<string, unknown>
+          : {};
+        return {
+          ok: body.ok === true && delivered.status < 300,
+          message_id: body.message_id ?? null,
+          outcome_unknown: body.outcome_unknown === true,
+          error_code: typeof error.code === "string" ? error.code : null,
+        };
+      },
+      model: models.chat_after_hours,
+      effort: EFFORT,
+    }, ticket)
+  ).then((outcome) => {
     // Estados y conteos solamente: nunca un nombre, un mensaje ni un id.
     console.log("[CHAT-AFTER-HOURS] Reply", JSON.stringify(outcome));
   }).catch((_) => {

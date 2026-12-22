@@ -20,16 +20,21 @@ export class UnsupportedGeminiRequest extends Error {
 
 type Json = Record<string, unknown>;
 
-/// El modelo de Claude que atiende cada modelo que pide la app. Los `lite`
-/// son texto simple; el resto incluye visión y salida JSON.
-const modelByGeminiModel: Readonly<Record<string, string>> = {
-  "gemini-2.5-flash-lite": "claude-haiku-5-5",
-};
-const defaultClaudeModel = "claude-sonnet-5-5";
+/// Quién atiende lo que pide la app con un nombre de Gemini: los `lite` son
+/// texto simple; el resto incluye visión y salida JSON. Con qué modelo de Claude
+/// contesta cada uno lo dice la base (`claude_models.ts`).
+export type TaskRoute = "task_text" | "task_read";
 
-export function claudeModelFor(geminiModel: string): string {
-  return modelByGeminiModel[geminiModel] ?? defaultClaudeModel;
+export function claudeRouteFor(geminiModel: string): TaskRoute {
+  return geminiModel === "gemini-2.5-flash-lite" ? "task_text" : "task_read";
 }
+
+/// Cuánto piensa. Se dice siempre: el que viene por omisión cambió de Sonnet 5.5
+/// («high») a 5.6 («medium»), y un modelo nuevo no debe cambiar esto solo.
+const effortByRoute: Readonly<Record<TaskRoute, "medium" | "high">> = {
+  task_text: "medium",
+  task_read: "high",
+};
 
 const imageTypes = new Set([
   "image/jpeg",
@@ -46,10 +51,11 @@ const defaultOutputTokens = 4096;
 // función responde de una vez.
 const maxOutputTokens = 16000;
 
+/// El pedido entero salvo el modelo, que lo pone quien llama.
 export interface ClaudeMessagesRequest {
-  model: string;
   max_tokens: number;
   system?: string;
+  output_config: { effort: "medium" | "high" };
   messages: { role: "user" | "assistant"; content: Json[] }[];
 }
 
@@ -89,12 +95,12 @@ export function geminiRequestToClaude(body: Json): ClaudeMessagesRequest {
     .join("\n\n");
 
   return {
-    model: claudeModelFor(String(body.model ?? "")),
     max_tokens: Math.min(
       maxOutputTokens,
       outputTokens + thinkingHeadroomTokens,
     ),
     ...(system ? { system } : {}),
+    output_config: { effort: effortByRoute[claudeRouteFor(String(body.model ?? ""))] },
     messages,
   };
 }

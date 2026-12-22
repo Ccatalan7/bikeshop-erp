@@ -1,6 +1,4 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { claudeModelFor } from "./claude_translation.ts";
-import { isPricedClaudeModel } from "../_shared/claude_pricing.ts";
 import { recordStop, recordUsage, USAGE_SOURCE, usageLedgerArgs } from "./usage_ledger.ts";
 
 const userId = "11111111-1111-4111-8111-111111111111";
@@ -48,12 +46,6 @@ Deno.test("a model without a published price is not recorded with an invented co
   );
 });
 
-Deno.test("every Claude model the translator can pick has a published price", () => {
-  for (const model of ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.6-flash", ""]) {
-    assertEquals(isPricedClaudeModel(claudeModelFor(model)), true, model);
-  }
-});
-
 Deno.test("a ledger failure never breaks the answer", async () => {
   const args = usageLedgerArgs(userId, "claude-sonnet-5-5", { usage: { output_tokens: 1 } })!;
   const warn = console.warn;
@@ -81,13 +73,20 @@ Deno.test("a ledger failure never breaks the answer", async () => {
 Deno.test("a money stop asks the database to tell the owner, and never throws", async () => {
   const calls: unknown[] = [];
   assertEquals(
-    await recordStop((fn, sent) => {
-      calls.push([fn, sent]);
-      return Promise.resolve({ error: null });
-    }, userId, "spend_limit_reached"),
+    await recordStop(
+      (fn, sent) => {
+        calls.push([fn, sent]);
+        return Promise.resolve({ error: null });
+      },
+      userId,
+      "spend_limit_reached",
+    ),
     true,
   );
-  assertEquals(calls, [["ai_claude_stopped_v1", { p_user_id: userId, p_stop: "spend_limit_reached" }]]);
+  assertEquals(calls, [["ai_claude_stopped_v1", {
+    p_user_id: userId,
+    p_stop: "spend_limit_reached",
+  }]]);
   const warn = console.warn;
   console.warn = () => {};
   try {

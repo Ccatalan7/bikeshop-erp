@@ -7,6 +7,14 @@ import type {
 import { createAnthropicMessagesProvider } from "./anthropic.ts";
 import { ProviderError } from "./provider.ts";
 
+const modelByRole = {
+  fast: "claude-sonnet-5",
+  deep: "claude-opus-5",
+  vision: "claude-sonnet-5",
+  light: "claude-haiku-5-5",
+  frontier: "claude-fable-5-2",
+} as const;
+
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
@@ -111,6 +119,7 @@ Deno.test("Anthropic keeps model routing, effort, strict tools, and abort owners
   let capturedInput: URL | Request | string | undefined;
   let capturedInit: RequestInit | undefined;
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: (input, init) => {
       capturedInput = input;
@@ -191,6 +200,7 @@ Deno.test("Anthropic keeps model routing, effort, strict tools, and abort owners
 Deno.test("Anthropic raises fast effort only while the run can query ERP data", async () => {
   const efforts: string[] = [];
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: (_input, init) => {
       const payload = JSON.parse(String(init?.body));
@@ -222,6 +232,7 @@ Deno.test("Anthropic raises fast effort only while the run can query ERP data", 
 Deno.test("Anthropic keeps the policy cached for an hour and screenshots for five minutes", async () => {
   let payload: Record<string, unknown> | undefined;
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: (_input, init) => {
       payload = JSON.parse(init?.body as string);
@@ -277,6 +288,7 @@ Deno.test("Anthropic keeps the policy cached for an hour and screenshots for fiv
 Deno.test("Anthropic protocol-forces one named tool with adaptive thinking", async () => {
   const payloads: Array<Record<string, unknown>> = [];
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: (_input, init) => {
       payloads.push(JSON.parse(String(init?.body)));
@@ -351,6 +363,7 @@ Deno.test("Anthropic replays exact thinking, signatures, redactions, calls, and 
   ];
   const payloads: Array<Record<string, unknown>> = [];
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: (_input, init) => {
       payloads.push(JSON.parse(init?.body as string));
@@ -450,6 +463,7 @@ Deno.test("Anthropic groups parallel tool results first and preserves thinking-o
   ];
   const payloads: Array<Record<string, unknown>> = [];
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: (_input, init) => {
       payloads.push(JSON.parse(init?.body as string));
@@ -507,6 +521,7 @@ Deno.test("Anthropic groups parallel tool results first and preserves thinking-o
 Deno.test("Anthropic rejects mismatched or incomplete tool-result chronology before fetch", async () => {
   let fetchCount = 0;
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: () => {
       fetchCount++;
@@ -577,6 +592,7 @@ Deno.test("Anthropic rejects mismatched or incomplete tool-result chronology bef
 
 Deno.test("Anthropic rejects oversized private continuation before releasing tool calls", async () => {
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: () =>
       Promise.resolve(
@@ -608,6 +624,7 @@ Deno.test("Anthropic rejects oversized private continuation before releasing too
 Deno.test("Anthropic rejects open schemas and unadvertised calls before execution", async () => {
   let fetchCount = 0;
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: () => {
       fetchCount++;
@@ -656,6 +673,7 @@ Deno.test("Anthropic rejects open schemas and unadvertised calls before executio
 
 Deno.test("Anthropic rejects duplicate tool-use ids before releasing ambiguous calls", async () => {
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: () =>
       Promise.resolve(
@@ -694,6 +712,7 @@ Deno.test("Anthropic rejects duplicate tool-use ids before releasing ambiguous c
 Deno.test("Anthropic binds private continuation to its server-selected model", async () => {
   let fetchCount = 0;
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: () => {
       fetchCount++;
@@ -743,6 +762,7 @@ Deno.test("Anthropic binds private continuation to its server-selected model", a
 Deno.test("Anthropic turns aborted fetches into a fixed sanitized provider failure", async () => {
   let seenSignal: AbortSignal | null = null;
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: (_input, init) => {
       seenSignal = init?.signal as AbortSignal;
@@ -774,6 +794,7 @@ Deno.test("Anthropic turns aborted fetches into a fixed sanitized provider failu
 
 Deno.test("Anthropic discards upstream rejection bodies and exposes only fixed metadata", async () => {
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: () =>
       Promise.resolve(
@@ -820,6 +841,7 @@ Deno.test("Anthropic names a money stop and never retries it, even as a 429", as
   ] as const;
   for (const [status, error, reason] of cases) {
     const provider = createAnthropicMessagesProvider({
+      modelByRole,
       apiKey: "anthropic-test-key",
       fetchImpl: () =>
         Promise.resolve(new Response(JSON.stringify({ type: "error", error }), { status })),
@@ -840,6 +862,7 @@ Deno.test("Anthropic names a money stop and never retries it, even as a 429", as
 
 Deno.test("Anthropic still retries a per-minute 429 without a reason", async () => {
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: () =>
       Promise.resolve(

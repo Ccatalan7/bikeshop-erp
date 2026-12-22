@@ -3,15 +3,23 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
 import {
   claudeResponseToGemini,
+  claudeRouteFor,
   geminiRequestToClaude,
   UnsupportedGeminiRequest,
   wantsJson,
 } from "./claude_translation.ts";
 import { recordStop, recordUsage, usageLedgerArgs, type UsageRpc } from "./usage_ledger.ts";
 import {
+  type ClaudeModelsRpc,
+  loadClaudeModels,
+  noteClaudeCall,
+} from "../_shared/claude_models.ts";
+import {
+  claudeCallError,
   claudeErrorFactsFromSdkError,
   type ClaudeStop,
   claudeStopFor,
+  claudeStopReasonError,
 } from "../_shared/claude_stop.ts";
 
 const corsHeaders = {
@@ -125,9 +133,32 @@ function afterResponse(work: Promise<unknown>) {
   runtime?.waitUntil?.(work);
 }
 
+/// Con qué modelo contestar, según la base.
+async function modelFor(route: "task_text" | "task_read"): Promise<string> {
+  const client = ledger();
+  if (!client) throw new ProxyError(500, "proxy_not_configured", "AI service is unavailable");
+  try {
+    return (await loadClaudeModels(serviceRpc(client)))[route];
+  } catch (_) {
+    throw new ProxyError(502, "provider_unavailable", "AI provider is unavailable");
+  }
+}
+
+function serviceRpc(client: { rpc: UsageRpc }): ClaudeModelsRpc {
+  return client.rpc.bind(client) as unknown as ClaudeModelsRpc;
+}
+
 async function callClaude(body: Record<string, unknown>, userId: string) {
   // Lanza `UnsupportedGeminiRequest` antes de tocar la red.
-  const params = geminiRequestToClaude(body);
+  const translated = geminiRequestToClaude(body);
+  const route = claudeRouteFor(String(body.model ?? ""));
+  const model = await modelFor(route);
+  const params = { model, ...translated };
+  // Cómo salió, para notar si un modelo nuevo empezó a fallar.
+  const note = (error: string | null) => {
+    const client = ledger();
+    if (client) afterResponse(noteClaudeCall(serviceRpc(client), { route, model, error }));
+  };
   anthropicClient ??= new Anthropic({
     apiKey: requireEnv("ANTHROPIC_API_KEY"),
     maxRetries: 2,
@@ -139,6 +170,7 @@ async function callClaude(body: Record<string, unknown>, userId: string) {
       params as unknown as Parameters<typeof anthropicClient.messages.create>[0],
     );
   } catch (error) {
+    note(claudeCallError(error));
     // Sin crédito o con el tope del mes alcanzado no hay reintento que sirva:
     // se dice con su código y se avisa al dueño. Va sin `upstreamStatus` a
     // propósito: la app 1.0.73 leía un 402 de arriba como «sin saldo en
@@ -167,8 +199,10 @@ async function callClaude(body: Record<string, unknown>, userId: string) {
     );
   }
   if (!message || typeof message !== "object" || Array.isArray(message)) {
+    note("respuesta_invalida");
     throw new ProxyError(502, "provider_invalid_response", "AI provider response is invalid");
   }
+  note(claudeStopReasonError((message as Record<string, unknown>).stop_reason));
   scheduleUsage(userId, params.model, message as Record<string, unknown>);
   return claudeResponseToGemini(message as Record<string, unknown>, { json: wantsJson(body) });
 }

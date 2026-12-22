@@ -27,6 +27,7 @@ import {
   resolveSupabasePublishableKey,
 } from "./index.ts";
 import { AgentPricingCatalog } from "../_shared/ai_agent/pricing.ts";
+import { type ClaudeRoute, claudeRoutes } from "../_shared/claude_models.ts";
 
 const endpoint = "https://project.supabase.co/functions/v1/ai-agent-gateway";
 const origin = "https://erp.example.test";
@@ -62,6 +63,25 @@ function body(extra: Record<string, unknown> = {}) {
     message: "¿Qué debo priorizar hoy?",
     viewContext: { kind: "none", jobIds: [], truncated: false },
     ...extra,
+  };
+}
+/// El mapa que contesta `claude_models_v1`.
+function modelMap(overrides: Partial<Record<ClaudeRoute, string>> = {}) {
+  const byDefault = (route: ClaudeRoute) =>
+    route === "assistant_fast" || route === "assistant_vision" || route === "task_read"
+      ? "claude-sonnet-5-5"
+      : route === "assistant_deep" || route === "chat_review" || route === "chat_after_hours"
+      ? "claude-opus-5-5"
+      : route === "assistant_frontier"
+      ? "claude-fable-5-2"
+      : "claude-haiku-5-5";
+  return {
+    version: 1,
+    models: {
+      ...Object.fromEntries(claudeRoutes.map((route) => [route, byDefault(route)])),
+      ...overrides,
+    },
+    prices: {},
   };
 }
 function httpRequest(
@@ -1252,7 +1272,10 @@ Deno.test("production provider effort remains a closed server-owned route", asyn
         ? { OPENAI_API_KEY: "provider-key", AI_AGENT_OPENAI_DEEP_EFFORT: "max" }
         : { ANTHROPIC_API_KEY: "provider-key", AI_AGENT_ANTHROPIC_DEEP_EFFORT: "max" }),
     };
-    const fetchImpl: typeof fetch = (_input, init = {}) => {
+    const fetchImpl: typeof fetch = (input, init = {}) => {
+      if (String(input).endsWith("/rpc/claude_models_v1")) {
+        return Promise.resolve(new Response(JSON.stringify(modelMap())));
+      }
       const request = JSON.parse(String(init.body));
       bodies.push(request);
       return Promise.resolve(
@@ -1284,13 +1307,17 @@ Deno.test("production provider effort remains a closed server-owned route", asyn
       canQueryData: true,
     };
     const signal = new AbortController().signal;
-    await production.providerRouter.providerFor("deep").generate(request, signal);
+    const services = production.requestServices(
+      new Request(endpoint, { headers: { authorization: "Bearer caller.jwt.value" } }),
+    );
+    const router = await services.providerRouter?.(signal) ?? production.providerRouter!;
+    await router.providerFor("deep").generate(request, signal);
     assertEquals(
       providerId === "openai" ? bodies[0].reasoning : bodies[0].output_config,
       { effort: "max" },
       `${providerId} deep effort is selected only from server configuration`,
     );
-    const fast = production.providerRouter.providerFor("fast");
+    const fast = router.providerFor("fast");
     await fast.generate({ ...request, modelRole: "fast" }, signal);
     await fast.generate({ ...request, modelRole: "fast", canQueryData: false }, signal);
     assertEquals(
@@ -1299,6 +1326,74 @@ Deno.test("production provider effort remains a closed server-owned route", asyn
       `${providerId} fast effort with and without a database investigation`,
     );
   }
+});
+
+Deno.test("each question is answered by the model the base names at that moment", async () => {
+  const env: Record<string, string> = {
+    ANTHROPIC_API_KEY: "provider-key",
+    SUPABASE_URL: "https://project.supabase.co",
+    SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: "sb_publishable_hosted_test" }),
+    AI_AGENT_RUNTIME_ATTESTATION_KID: "runtime-test",
+    AI_AGENT_RUNTIME_ATTESTATION_KEY_HEX: "11".repeat(32),
+    AI_AGENT_RUNTIME_ATTESTATION_AUDIENCE: "supabase:projectref:assistant-runtime",
+    AI_AGENT_AUDIT_HMAC_KEY: hmacKey,
+    AI_AGENT_MODEL_PRICING_JSON: JSON.stringify({
+      "claude-sonnet-5": { inputMicrousdPerMillionTokens: 1, outputMicrousdPerMillionTokens: 2 },
+    }),
+    // Lo que quedara de antes en el entorno ya no manda.
+    AI_AGENT_ANTHROPIC_FAST_MODEL: "claude-sonnet-5",
+  };
+  let served: unknown = modelMap({ assistant_fast: "claude-sonnet-5-6" });
+  const authorizations: (string | null)[] = [];
+  const fetchImpl: typeof fetch = (input, init = {}) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith("/rpc/claude_models_v1")) {
+      authorizations.push(new Headers(init.headers).get("authorization"));
+      return Promise.resolve(
+        served ? new Response(JSON.stringify(served)) : new Response("{}", { status: 503 }),
+      );
+    }
+    if (path.endsWith("/rpc/assistant_get_authority_v1")) {
+      return Promise.resolve(
+        new Response(JSON.stringify({
+          authorityTenantId: tenantId,
+          actorUserId: userId,
+          role: "admin",
+          permissions: {},
+          capabilities: ["ai.read.operational"],
+          authorityFingerprint,
+          asOf: "2026-12-22T12:00:00Z",
+        })),
+      );
+    }
+    return Promise.reject(new Error(`unexpected ${path}`));
+  };
+  const ask = async () => {
+    const response = await handler(
+      new Request(endpoint, {
+        method: "POST",
+        headers: { authorization: "Bearer caller.jwt.value", "content-type": "application/json" },
+        body: JSON.stringify({ version: 1, operation: "models" }),
+      }),
+      createProductionOptions((name) => env[name], fetchImpl),
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  const named = await ask();
+  assertEquals(named.status, 200, "the picker is answered");
+  assertEquals(
+    named.body.models.map((option: { role: string; model: string }) => [option.role, option.model]),
+    [["deep", "claude-opus-5-5"], ["fast", "claude-sonnet-5-6"]],
+    "with the models of the base, never those of the environment",
+  );
+  assertEquals(
+    named.body.models[1].inputMicrousdPerMTok,
+    2_000_000,
+    "and the price of the new one",
+  );
+  assertEquals(authorizations, ["Bearer caller.jwt.value"], "read as the person who asks");
+  served = null;
+  assertEquals((await ask()).status, 500, "without a map there is no model to guess");
 });
 
 Deno.test("hosted publishable JSON map supports an explicit safe key name", () => {

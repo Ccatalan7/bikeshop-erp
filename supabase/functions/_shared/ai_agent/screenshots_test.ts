@@ -287,6 +287,13 @@ Deno.test("el hash del turno cambia con las imágenes pero no con su base64", as
 Deno.test("Claude recibe cada pantallazo como bloque de imagen, con su número antes", async () => {
   let payload: Record<string, unknown> | undefined;
   const provider = createAnthropicMessagesProvider({
+    modelByRole: {
+      fast: "claude-sonnet-5",
+      deep: "claude-opus-5",
+      vision: "claude-sonnet-5",
+      light: "claude-haiku-5-5",
+      frontier: "claude-fable-5-2",
+    },
     apiKey: "anthropic-test-key",
     fetchImpl: (_input, init) => {
       payload = JSON.parse(init?.body as string);

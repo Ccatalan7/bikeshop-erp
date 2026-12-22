@@ -3,6 +3,14 @@ import { createAnthropicMessagesProvider } from "./anthropic.ts";
 import { readAnthropicMessageStream } from "./anthropic_stream.ts";
 import { ProviderError } from "./provider.ts";
 
+const modelByRole = {
+  fast: "claude-sonnet-5",
+  deep: "claude-opus-5",
+  vision: "claude-sonnet-5",
+  light: "claude-haiku-5-5",
+  frontier: "claude-fable-5-2",
+} as const;
+
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
@@ -334,6 +342,7 @@ Deno.test("el proveedor pide por partes sólo cuando alguien mira, y el turno es
     },
   };
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: (_input, init) => {
       const payload = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -366,6 +375,7 @@ Deno.test("el proveedor pide por partes sólo cuando alguien mira, y el turno es
 
 Deno.test("una respuesta que no viene por partes cuando se pidió así no se acepta", async () => {
   const provider = createAnthropicMessagesProvider({
+    modelByRole,
     apiKey: "anthropic-test-key",
     fetchImpl: () =>
       Promise.resolve(

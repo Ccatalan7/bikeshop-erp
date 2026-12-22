@@ -6,6 +6,7 @@ import {
   agentImageMediaTypes,
   type AgentReportContext,
   agentReportPlatforms,
+  type JsonObject,
   type LogicalModelRole,
 } from "../_shared/ai_agent/contracts.ts";
 import {
@@ -28,6 +29,7 @@ import {
 import { createOpenAIResponsesProvider } from "../_shared/ai_agent/providers/openai_responses.ts";
 import { createAnthropicMessagesProvider } from "../_shared/ai_agent/providers/anthropic.ts";
 import {
+  type AgentModelProvider,
   type AgentProviderId,
   AgentProviderRouter,
   ProviderError,
@@ -42,12 +44,21 @@ import {
   createSupabaseAgentToolExecutor,
 } from "../_shared/ai_agent/tool_executor.ts";
 import {
+  type AgentRpcClient,
   createSupabaseRuntimeStoreClient,
   createSupabaseUserDataClient,
 } from "../_shared/ai_agent/supabase_user_data.ts";
 import { AgentPricingCatalog } from "../_shared/ai_agent/pricing.ts";
-import { createClaudeWebSearchPublicResearchClient } from "../_shared/ai_agent/public_research.ts";
+import {
+  type AgentPublicResearchClient,
+  createClaudeWebSearchPublicResearchClient,
+} from "../_shared/ai_agent/public_research.ts";
 import { createSupplierStoreReader } from "../_shared/supplier_catalog/store_reader.ts";
+import {
+  type ClaudeModels,
+  type ClaudeModelsRpc,
+  createClaudeModelsReader,
+} from "../_shared/claude_models.ts";
 import { claudePriceFor } from "../_shared/claude_pricing.ts";
 
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -94,10 +105,14 @@ export interface AgentRequestServices {
   runStore: AgentRunStore;
   toolExecutor: AgentToolExecutor;
   approvalActionExecutor?: AgentApprovalActionExecutor;
+  /// Con qué modelo contesta cada opción en este momento, según la base. Queda
+  /// fijo mientras dura la respuesta.
+  providerRouter?(signal: AbortSignal): Promise<AgentProviderRouter>;
 }
 
 export interface AgentGatewayOptions {
-  providerRouter: AgentProviderRouter;
+  /// Sólo si ninguna opción la atiende Claude, o en las pruebas.
+  providerRouter?: AgentProviderRouter;
   requestServices(request: Request): AgentRequestServices;
   toolRegistry?: AgentToolRegistry;
   allowedOrigins?: readonly string[];
@@ -340,11 +355,20 @@ async function prepareGatewayTurn(
     throw new AuthorityError(401, "invalid_session", "Authentication required");
   }
   const services = options.requestServices(request);
+  // Se pide junto con los permisos, para no alargar la respuesta. Si la sesión
+  // no vale, lo que se contesta es eso.
+  const routing = services.providerRouter?.(signal);
+  routing?.catch(() => {});
   const authority = await resolveAgentAuthority(
     request,
     services.authoritySource,
     signal,
   );
+  const providerRouter = async () => {
+    const router = await routing ?? options.providerRouter;
+    if (!router) throw new Error("AI provider routes are not configured");
+    return router;
+  };
   const acceptsScreenshots = request.headers.get(SCREENSHOTS_CAPABILITY_HEADER) === "1";
   const body = await readBoundedJson(
     request,
@@ -359,7 +383,7 @@ async function prepareGatewayTurn(
   if (isRecord(body) && body.operation === "models") {
     return {
       kind: "done",
-      result: describeAssistantModels(body, options.providerRouter),
+      result: describeAssistantModels(body, await providerRouter()),
     };
   }
   if (isRecord(body) && body.operation === "approval_action") {
@@ -382,10 +406,11 @@ async function prepareGatewayTurn(
   }
   const parsed = parseGatewayRequest(body, { acceptsScreenshots });
   const digested = await digestGatewayImages(parsed);
+  const router = await providerRouter();
   return {
     kind: "run",
     run: (events) =>
-      runAgent(digested, authority, services, request, options, signal, events, deadlineAt),
+      runAgent(digested, authority, services, router, request, options, signal, events, deadlineAt),
   };
 }
 
@@ -393,6 +418,7 @@ function runAgent(
   parsed: AgentGatewayRequest,
   authority: Awaited<ReturnType<typeof resolveAgentAuthority>>,
   services: AgentRequestServices,
+  providerRouter: AgentProviderRouter,
   request: Request,
   options: AgentGatewayOptions,
   signal: AbortSignal,
@@ -400,7 +426,7 @@ function runAgent(
   deadlineAt: number,
 ): Promise<AgentGatewayResponse> {
   return executeAgentRun(parsed, authority, {
-    providerRouter: options.providerRouter,
+    providerRouter,
     toolRegistry: options.toolRegistry ?? createDefaultAgentToolRegistry(),
     toolExecutor: services.toolExecutor,
     runStore: services.runStore,
@@ -448,7 +474,7 @@ export function createProductionOptions(
   const selectedProviders = new Set(
     Object.values(providerRoutes).map((route) => route.provider),
   );
-  const providers = [];
+  const providers: AgentModelProvider[] = [];
   if (selectedProviders.has("openai")) {
     const allowedModels = csvValues(getEnv("AI_AGENT_OPENAI_MODEL_ALLOWLIST"));
     providers.push(createOpenAIResponsesProvider({
@@ -486,52 +512,46 @@ export function createProductionOptions(
       },
     }));
   }
-  if (selectedProviders.has("anthropic")) {
-    const allowedModels = csvValues(
-      getEnv("AI_AGENT_ANTHROPIC_MODEL_ALLOWLIST"),
-    );
-    providers.push(createAnthropicMessagesProvider({
-      apiKey: requiredEnv(getEnv, "ANTHROPIC_API_KEY"),
-      fetchImpl,
-      allowedModels: allowedModels.length ? allowedModels : undefined,
-      modelByRole: {
-        fast: getEnv("AI_AGENT_ANTHROPIC_FAST_MODEL")?.trim() ||
-          "claude-sonnet-5",
-        deep: getEnv("AI_AGENT_ANTHROPIC_DEEP_MODEL")?.trim() ||
-          "claude-opus-5",
-        vision: getEnv("AI_AGENT_ANTHROPIC_VISION_MODEL")?.trim() ||
-          "claude-sonnet-5",
-        // Las dos opciones del selector agregadas el 2026-12-05: el más
-        // barato y el más capaz.
-        light: getEnv("AI_AGENT_ANTHROPIC_LIGHT_MODEL")?.trim() ||
-          "claude-haiku-5-5",
-        frontier: getEnv("AI_AGENT_ANTHROPIC_FRONTIER_MODEL")?.trim() ||
-          "claude-fable-5-2",
-      },
-      effortByRole: {
-        fast: configuredProviderEffort(
-          getEnv("AI_AGENT_ANTHROPIC_FAST_EFFORT"),
-          "low",
-        ),
-        deep: configuredProviderEffort(
-          getEnv("AI_AGENT_ANTHROPIC_DEEP_EFFORT"),
-          "high",
-        ),
-        vision: configuredProviderEffort(
-          getEnv("AI_AGENT_ANTHROPIC_VISION_EFFORT"),
-          "medium",
-        ),
-        light: configuredProviderEffort(
-          getEnv("AI_AGENT_ANTHROPIC_LIGHT_EFFORT"),
-          "medium",
-        ),
-        frontier: configuredProviderEffort(
-          getEnv("AI_AGENT_ANTHROPIC_FRONTIER_EFFORT"),
-          "high",
-        ),
-      },
-    }));
-  }
+  // El modelo de cada opción lo dice la base (`claude_models.ts`), así que el de
+  // Claude se arma con el mapa que rige y se guarda mientras no cambie.
+  const claudeKey = selectedProviders.has("anthropic")
+    ? requiredEnv(getEnv, "ANTHROPIC_API_KEY")
+    : undefined;
+  const effortByRole = {
+    fast: configuredProviderEffort(getEnv("AI_AGENT_ANTHROPIC_FAST_EFFORT"), "low"),
+    deep: configuredProviderEffort(getEnv("AI_AGENT_ANTHROPIC_DEEP_EFFORT"), "high"),
+    vision: configuredProviderEffort(getEnv("AI_AGENT_ANTHROPIC_VISION_EFFORT"), "medium"),
+    light: configuredProviderEffort(getEnv("AI_AGENT_ANTHROPIC_LIGHT_EFFORT"), "medium"),
+    frontier: configuredProviderEffort(getEnv("AI_AGENT_ANTHROPIC_FRONTIER_EFFORT"), "high"),
+  };
+  const readClaudeModels = createClaudeModelsReader();
+  let routed: { models: ClaudeModels; router: AgentProviderRouter } | undefined;
+  const routerWith = (models: ClaudeModels, apiKey: string): AgentProviderRouter => {
+    if (routed?.models !== models) {
+      routed = {
+        models,
+        router: new AgentProviderRouter({
+          providers: [
+            ...providers,
+            createAnthropicMessagesProvider({
+              apiKey,
+              fetchImpl,
+              modelByRole: {
+                fast: models.assistant_fast,
+                deep: models.assistant_deep,
+                vision: models.assistant_vision,
+                light: models.assistant_light,
+                frontier: models.assistant_frontier,
+              },
+              effortByRole,
+            }),
+          ],
+          routes: providerRoutes,
+        }),
+      };
+    }
+    return routed.router;
+  };
   const supabaseUrl = requiredEnv(getEnv, "SUPABASE_URL");
   const publishableKey = resolveSupabasePublishableKey(getEnv, supabaseUrl);
   const runtimeAttestationKeyId = requiredEnv(
@@ -564,19 +584,23 @@ export function createProductionOptions(
   // con el sitio guardado en la ficha de cada uno.
   const supplierStore = createSupplierStoreReader({ fetchImpl });
   const anthropicResearchKey = getEnv("ANTHROPIC_API_KEY")?.trim();
-  const publicResearch = anthropicResearchKey
-    ? createClaudeWebSearchPublicResearchClient({
-      apiKey: anthropicResearchKey,
-      fetchImpl,
-      model: getEnv("AI_AGENT_ANTHROPIC_RESEARCH_MODEL")?.trim() || undefined,
-      timeoutMs: optionalInteger(getEnv("AI_AGENT_RESEARCH_TIMEOUT_MS")),
-    })
-    : undefined;
+  const researchTimeoutMs = optionalInteger(getEnv("AI_AGENT_RESEARCH_TIMEOUT_MS"));
+  const publicResearchFor = (client: AgentRpcClient): AgentPublicResearchClient | undefined =>
+    anthropicResearchKey
+      ? {
+        research: async (researchRequest, signal) =>
+          await createClaudeWebSearchPublicResearchClient({
+            apiKey: anthropicResearchKey,
+            fetchImpl,
+            model: (await readClaudeModels(modelsRpc(client, signal))).assistant_research,
+            timeoutMs: researchTimeoutMs,
+          }).research(researchRequest, signal),
+      }
+      : undefined;
   return {
-    providerRouter: new AgentProviderRouter({
-      providers,
-      routes: providerRoutes,
-    }),
+    providerRouter: claudeKey
+      ? undefined
+      : new AgentProviderRouter({ providers, routes: providerRoutes }),
     requestServices(request) {
       const authorization = request.headers.get("authorization") ?? "";
       const client = createSupabaseUserDataClient({
@@ -598,17 +622,21 @@ export function createProductionOptions(
         authoritySource: createSupabaseAuthorityDataSource(client),
         runStore: createSupabaseAgentRunStore(client, runtimeClient),
         toolExecutor: createSupabaseAgentToolExecutor(client, {
-          publicResearch,
+          publicResearch: publicResearchFor(client),
           supplierStore,
           signedClient: runtimeClient,
         }),
         approvalActionExecutor: createSupabaseAgentApprovalActionExecutor(
           client,
         ),
+        providerRouter: claudeKey
+          ? async (signal) =>
+            routerWith(await readClaudeModels(modelsRpc(client, signal)), claudeKey)
+          : undefined,
       };
     },
     toolRegistry: createDefaultAgentToolRegistry({
-      publicResearch: Boolean(publicResearch),
+      publicResearch: Boolean(anthropicResearchKey),
     }),
     allowedOrigins: [
       ...DEFAULT_ALLOWED_ORIGINS,
@@ -623,17 +651,28 @@ export function createProductionOptions(
   };
 }
 
+/// El mapa de modelos leído con la sesión de quien pregunta.
+function modelsRpc(client: AgentRpcClient, signal: AbortSignal): ClaudeModelsRpc {
+  return async (fn, args) => {
+    try {
+      return { data: await client.rpc(fn, args as JsonObject, signal), error: null };
+    } catch (error) {
+      return { data: null, error };
+    }
+  };
+}
+
 /// Las opciones del selector del asistente, del más capaz al más barato.
 export const pickerModelRoles = ["frontier", "deep", "fast", "light"] as const;
 type PickerModelRole = (typeof pickerModelRoles)[number];
 
 /// Qué modelo atiende cada opción del selector del asistente y cuánto cuesta.
 /// La app lo pide al abrir el panel para rotular «Opus 5.5» o «Sonnet 5.5»
-/// con lo que el servidor de verdad usa (AI_AGENT_*_MODEL), no con un nombre
-/// escrito en la app; el precio sale de la única lista (`claude_pricing.ts`).
+/// con lo que el servidor de verdad usa, no con un nombre escrito en la app; el
+/// precio sale de la única lista (`claude_pricing.ts`).
 export function describeAssistantModels(
   value: Record<string, unknown>,
-  router: AgentGatewayOptions["providerRouter"],
+  router: AgentProviderRouter,
 ) {
   if (
     !hasExactKeys(value, ["version", "operation"]) ||

@@ -23,20 +23,13 @@ import {
 } from "./provider.ts";
 import { discardProviderBody, readProviderJson } from "./http.ts";
 import { readAnthropicMessageStream } from "./anthropic_stream.ts";
+import { isClaudeModelId } from "../../claude_models.ts";
 import { claudeErrorFactsFromBody, claudeStopFor } from "../../claude_stop.ts";
 
 const DEFAULT_ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_API_VERSION = "2023-06-01";
 const MAX_CONTINUATION_TOKEN_LENGTH = 512 * 1024;
 const TOOL_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
-
-const defaultModels: Readonly<Record<LogicalModelRole, string>> = {
-  fast: "claude-sonnet-5",
-  deep: "claude-opus-5",
-  vision: "claude-sonnet-5",
-  light: "claude-haiku-5-5",
-  frontier: "claude-fable-5-2",
-};
 
 export type AnthropicEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -52,8 +45,8 @@ export interface AnthropicMessagesProviderConfig {
   apiKey: string;
   fetchImpl?: typeof fetch;
   endpoint?: string;
-  modelByRole?: Readonly<Record<LogicalModelRole, string>>;
-  allowedModels?: readonly string[];
+  /// Qué modelo atiende cada opción: lo dice la base (`claude_models.ts`).
+  modelByRole: Readonly<Record<LogicalModelRole, string>>;
   effortByRole?: Readonly<Record<LogicalModelRole, AnthropicEffort>>;
 }
 
@@ -76,17 +69,11 @@ export function createAnthropicMessagesProvider(
   const apiKey = requireValue(config.apiKey, "Anthropic API key");
   const fetchImpl = config.fetchImpl ?? fetch;
   const endpoint = validateEndpoint(config.endpoint ?? DEFAULT_ANTHROPIC_ENDPOINT);
-  const modelByRole = Object.freeze({
-    ...(config.modelByRole ?? defaultModels),
-  });
-  const allowedModels = new Set(
-    config.allowedModels ??
-      ["claude-sonnet-5", "claude-opus-5", "claude-haiku-5-5", "claude-fable-5-2"],
-  );
+  const modelByRole = Object.freeze({ ...config.modelByRole });
   const effortByRole = Object.freeze({
     ...(config.effortByRole ?? defaultEffort),
   });
-  assertServerModelConfiguration(modelByRole, allowedModels);
+  assertServerModelConfiguration(modelByRole);
   assertServerEffortConfiguration(effortByRole);
 
   return {
@@ -650,12 +637,10 @@ async function anthropicRejectionReason(
 
 function assertServerModelConfiguration(
   models: Readonly<Record<LogicalModelRole, string>>,
-  allowlist: ReadonlySet<string>,
 ): void {
   for (const role of logicalModelRoles) {
-    const model = models[role];
-    if (!model || !allowlist.has(model)) {
-      throw new Error("Anthropic model route is outside the server allowlist");
+    if (!isClaudeModelId(models[role])) {
+      throw new Error("Anthropic model route is not a Claude model");
     }
   }
 }

@@ -221,6 +221,7 @@ Deno.test("a paused search resumes with the paused content and bills both calls"
 Deno.test("a rejected call is unavailable and its body is never used", async () => {
   const client = createClaudeWebSearchPublicResearchClient({
     apiKey: "claude-key",
+    model: "claude-haiku-5-5",
     fetchImpl: scriptedFetch([json({ error: { message: "echo" } }, 429)], []),
   });
   try {
@@ -268,6 +269,7 @@ Deno.test("an answer written without searching is not evidence, but is billed", 
 Deno.test("searches that find nothing are a verified empty answer", async () => {
   const client = createClaudeWebSearchPublicResearchClient({
     apiKey: "claude-key",
+    model: "claude-haiku-5-5",
     fetchImpl: scriptedFetch([
       json({
         content: [
@@ -296,6 +298,7 @@ Deno.test("searches that find nothing are a verified empty answer", async () => 
 Deno.test("pages found but never cited are returned as partial, without backing", async () => {
   const client = createClaudeWebSearchPublicResearchClient({
     apiKey: "claude-key",
+    model: "claude-haiku-5-5",
     fetchImpl: scriptedFetch([
       json({
         content: [searchUse, searchResults, { type: "text", text: "Hay opiniones." }],
@@ -341,6 +344,7 @@ Deno.test("a topic that names no site searches the whole web", async () => {
   const captured: CapturedRequest[] = [];
   const client = createClaudeWebSearchPublicResearchClient({
     apiKey: "claude-key",
+    model: "claude-haiku-5-5",
     fetchImpl: scriptedFetch([
       json({
         content: [searchUse, searchResults, ...citedAnswer],
@@ -354,7 +358,9 @@ Deno.test("a topic that names no site searches the whole web", async () => {
     ], captured),
   });
   await client.research(
-    createPublicResearchRequest("cual es la presion recomendada para un neumatico tubeless 29 x 2.4?"),
+    createPublicResearchRequest(
+      "cual es la presion recomendada para un neumatico tubeless 29 x 2.4?",
+    ),
     new AbortController().signal,
   );
   const tools = captured[0].body.tools as Array<Record<string, unknown>>;

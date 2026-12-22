@@ -20,10 +20,10 @@
 // seguridad. Si Claude no responde (sin saldo, clave inválida, proveedor
 // caído), la revisión queda fallida con su código para que el ERP lo diga.
 
+import { splitAskedModel } from "./claude_models.ts";
 import { claudeCostMicrousd } from "./claude_pricing.ts";
-import { claudeErrorFactsFromSdkError, claudeStopFor } from "./claude_stop.ts";
+import { type ClaudeCallError, claudeCallError, claudeStopReasonError } from "./claude_stop.ts";
 
-export const CHAT_REVIEW_DEFAULT_MODEL = "claude-opus-5-5";
 export const CHAT_REVIEW_DEFAULT_EFFORT = "high";
 const CHAT_REVIEW_MAX_TOKENS = 16000;
 /// Vueltas en que Claude puede consultar el ERP. En la vuelta siguiente cada
@@ -413,8 +413,8 @@ export function addChatReviewUsage(a: ChatReviewUsage, b: ChatReviewUsage): Chat
   };
 }
 
-/// La revisión usa un solo modelo sin tarifa por tamaño (Opus 5.5), así que
-/// cobrar el uso ya sumado da lo mismo que cobrar llamada por llamada.
+/// La revisión va con Opus, que no tiene tarifa por tamaño: cobrar el uso ya
+/// sumado da lo mismo que cobrar llamada por llamada.
 export function chatReviewCostUsd(model: string, usage: ChatReviewUsage): number | null {
   const microusd = claudeCostMicrousd(model, {
     inputTokens: usage.input_tokens,
@@ -426,42 +426,7 @@ export function chatReviewCostUsd(model: string, usage: ChatReviewUsage): number
   return microusd === null ? null : Math.round(microusd / 100) / 10_000;
 }
 
-export type ChatReviewErrorCode =
-  | "sin_configuracion"
-  | "sin_saldo"
-  | "tope_mensual"
-  | "clave_invalida"
-  | "sin_permiso"
-  | "modelo_no_disponible"
-  | "peticion_invalida"
-  | "limite"
-  | "proveedor_caido"
-  | "sin_conexion"
-  | "rechazo"
-  | "respuesta_cortada"
-  | "respuesta_invalida"
-  | "demasiadas_consultas";
-
-/// El código con el que queda una revisión fallida. Sólo mira el estado HTTP y
-/// el tipo de error del proveedor; el texto de la API sólo sirve para
-/// reconocer que Claude se detuvo por plata (`claude_stop.ts`): sin crédito
-/// («sin_saldo») o con el tope del mes alcanzado («tope_mensual»). Hasta el
-/// 2026-12-05 el tope caía en «peticion_invalida» o «limite»: se reintentaba
-/// cada media hora y nadie se enteraba de por qué.
-export function chatReviewErrorCode(error: unknown): ChatReviewErrorCode {
-  const facts = claudeErrorFactsFromSdkError(error);
-  const status = facts.status ?? undefined;
-  if (status === undefined) return "sin_conexion";
-  const stop = claudeStopFor(facts);
-  if (stop === "credit_exhausted") return "sin_saldo";
-  if (stop === "spend_limit_reached") return "tope_mensual";
-  if (status === 401) return "clave_invalida";
-  if (status === 403) return "sin_permiso";
-  if (status === 404) return "modelo_no_disponible";
-  if (status === 429) return "limite";
-  if (status >= 500) return "proveedor_caido";
-  return "peticion_invalida";
-}
+export type ChatReviewErrorCode = ClaudeCallError | "sin_configuracion" | "demasiadas_consultas";
 
 export interface ChatReviewResult {
   resumen: string;
@@ -522,6 +487,7 @@ export interface ChatReviewDependencies {
   createMessage: ((params: Record<string, unknown>) => Promise<ChatReviewMessage>) | null;
   /// Baja un adjunto del chat desde su bucket privado. `null` si no está.
   downloadAttachment?: (bucket: string, path: string) => Promise<Uint8Array | null>;
+  /// El que rige (`claude_models.ts`). El boleto de una prueba puede pedir otro.
   model: string;
   effort: string;
   /// El reloj, para el plazo de las consultas.
@@ -658,7 +624,8 @@ export async function runChatReview(
   if (redeemed.error || !redeemed.data || typeof redeemed.data !== "object") {
     return { state: "ignored" };
   }
-  const context = redeemed.data;
+  const { asked, context } = splitAskedModel(redeemed.data);
+  const model = asked ?? deps.model;
   const now = deps.now ?? (() => Date.now());
   const startedAt = now();
 
@@ -675,8 +642,8 @@ export async function runChatReview(
       p_review_id: ticket.reviewId,
       p_result: result ? { resumen: result.resumen, acciones: result.acciones } : {},
       p_usage: { ...usage, llamadas: calls, consultas: lookups },
-      p_model: deps.model,
-      p_cost_usd: chatReviewCostUsd(deps.model, usage),
+      p_model: model,
+      p_cost_usd: chatReviewCostUsd(model, usage),
       p_error_code: code,
     });
     if (code) return { state: "failed", code, calls, lookups: lookupCount() };
@@ -727,7 +694,7 @@ export async function runChatReview(
     let message: ChatReviewMessage;
     try {
       message = await deps.createMessage({
-        model: deps.model,
+        model,
         max_tokens: CHAT_REVIEW_MAX_TOKENS,
         // Las instrucciones y las consultas son las mismas todo el día y las
         // revisiones llegan con 5 minutos o más entre tandas: una hora de
@@ -746,13 +713,12 @@ export async function runChatReview(
         },
       });
     } catch (error) {
-      return await finish(null, chatReviewErrorCode(error));
+      return await finish(null, claudeCallError(error));
     }
     calls += 1;
     usage = addChatReviewUsage(usage, chatReviewUsage(message.usage));
-    // Un rechazo o un corte pueden dejar una consulta a medias: no se corre.
-    if (message.stop_reason === "refusal") return await finish(null, "rechazo");
-    if (message.stop_reason === "max_tokens") return await finish(null, "respuesta_cortada");
+    const stopped = claudeStopReasonError(message.stop_reason);
+    if (stopped) return await finish(null, stopped);
 
     const toolUses = message.content.filter((block) => block.type === "tool_use");
     if (message.stop_reason !== "tool_use" || toolUses.length === 0) {

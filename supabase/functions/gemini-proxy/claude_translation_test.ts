@@ -1,6 +1,6 @@
 import {
-  claudeModelFor,
   claudeResponseToGemini,
+  claudeRouteFor,
   geminiRequestToClaude,
   stripJsonFences,
   UnsupportedGeminiRequest,
@@ -37,7 +37,7 @@ Deno.test("un pedido de texto con instrucción de sistema", () => {
     }],
     generationConfig: { temperature: 0.2, maxOutputTokens: 800 },
   });
-  assertEquals(request.model, "claude-sonnet-5-5");
+  assertEquals(request.output_config, { effort: "high" }, "el esfuerzo se dice siempre");
   assertEquals(request.system, "Eres un asistente de taller.");
   assertEquals(request.messages, [{
     role: "user",
@@ -55,10 +55,10 @@ Deno.test("un pedido de texto con instrucción de sistema", () => {
   );
 });
 
-Deno.test("el modelo lite va al modelo chico; el resto, al mediano", () => {
-  assertEquals(claudeModelFor("gemini-2.5-flash-lite"), "claude-haiku-5-5");
-  assertEquals(claudeModelFor("gemini-3.6-flash"), "claude-sonnet-5-5");
-  assertEquals(claudeModelFor("otro"), "claude-sonnet-5-5");
+Deno.test("lo simple va por una ruta y lo que lee documentos por otra", () => {
+  assertEquals(claudeRouteFor("gemini-2.5-flash-lite"), "task_text");
+  assertEquals(claudeRouteFor("gemini-3.6-flash"), "task_read");
+  assertEquals(claudeRouteFor("otro"), "task_read");
 });
 
 Deno.test("salida JSON con esquema se pide por instrucción", () => {

@@ -3,6 +3,7 @@ import {
   claudeErrorFactsFromBody,
   claudeErrorFactsFromSdkError,
   claudeStopFor,
+  claudeStopReasonError,
 } from "./claude_stop.ts";
 
 const body = (type: string, message: string, errorCode?: string) =>
@@ -50,15 +51,30 @@ Deno.test("the workspace cap and the organization cap stop Claude until the 1st"
 
 Deno.test("a per-minute limit or an invalid field is not a money stop", () => {
   assertEquals(
-    claudeStopFor(claudeErrorFactsFromBody(429, body("rate_limit_error", "Number of request tokens has exceeded your per-minute rate limit"))),
+    claudeStopFor(
+      claudeErrorFactsFromBody(
+        429,
+        body(
+          "rate_limit_error",
+          "Number of request tokens has exceeded your per-minute rate limit",
+        ),
+      ),
+    ),
     null,
   );
   assertEquals(
-    claudeStopFor(claudeErrorFactsFromBody(429, body("rate_limit_error", "ramp", "ramp_limit_exceeded"))),
+    claudeStopFor(
+      claudeErrorFactsFromBody(429, body("rate_limit_error", "ramp", "ramp_limit_exceeded")),
+    ),
     null,
   );
   assertEquals(
-    claudeStopFor(claudeErrorFactsFromBody(400, body("invalid_request_error", "messages.0.content: Input should be a valid list"))),
+    claudeStopFor(
+      claudeErrorFactsFromBody(
+        400,
+        body("invalid_request_error", "messages.0.content: Input should be a valid list"),
+      ),
+    ),
     null,
   );
   assertEquals(claudeStopFor(claudeErrorFactsFromBody(400, "not json")), null);
@@ -89,4 +105,12 @@ Deno.test("the SDK error is read by shape: status, type, API message and code", 
     "credit_exhausted",
   );
   assertEquals(claudeErrorFactsFromSdkError(null), {});
+});
+
+Deno.test("a reply that came back but is of no use says why", () => {
+  assertEquals(claudeStopReasonError("refusal"), "rechazo");
+  assertEquals(claudeStopReasonError("max_tokens"), "respuesta_cortada");
+  assertEquals(claudeStopReasonError("schema_enforcement_failed"), "respuesta_invalida");
+  assertEquals(claudeStopReasonError("end_turn"), null);
+  assertEquals(claudeStopReasonError("tool_use"), null);
 });

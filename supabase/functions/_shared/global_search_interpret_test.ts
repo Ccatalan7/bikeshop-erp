@@ -211,7 +211,13 @@ Deno.test("pregunta con el catálogo en caché y devuelve la lectura", async () 
 });
 
 Deno.test("un rechazo o una respuesta cortada no es una lectura", async () => {
-  for (const stop of ["refusal", "max_tokens"]) {
+  for (
+    const [stop, failure] of [
+      ["refusal", "rechazo"],
+      ["max_tokens", "respuesta_cortada"],
+      ["schema_enforcement_failed", "respuesta_invalida"],
+    ]
+  ) {
     const result = await runGlobalSearchInterpret(
       {
         createMessage: () => Promise.resolve(answer({}, stop)),
@@ -223,8 +229,25 @@ Deno.test("un rechazo o una respuesta cortada no es una lectura", async () => {
       true,
     );
     assertEquals(result.body, { ok: true, interpretation: null });
-    assertEquals(result.log.state, stop);
+    assertEquals(result.log.state, failure);
+    assertEquals(result.failure, failure);
   }
+});
+
+Deno.test("si Claude no contesta se dice por qué, para el registro del modelo", async () => {
+  const result = await runGlobalSearchInterpret(
+    {
+      createMessage: () => Promise.reject(Object.assign(new Error("x"), { status: 404 })),
+      model: "claude-haiku-5-5",
+      effort: "low",
+      today: "2026-12-18",
+    },
+    request(),
+    true,
+  );
+  assertEquals(result.status, 502);
+  assertEquals(result.body, { ok: false, error: "sin_respuesta" });
+  assertEquals(result.failure, "modelo_no_disponible");
 });
 
 Deno.test("sin clave del modelo se dice, no se inventa", async () => {

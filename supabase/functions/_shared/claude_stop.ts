@@ -60,9 +60,7 @@ export function claudeErrorFactsFromBody(
       status,
       type: typeof error?.type === "string" ? error.type : null,
       message: typeof error?.message === "string" ? error.message : null,
-      errorCode: typeof error?.details?.error_code === "string"
-        ? error.details.error_code
-        : null,
+      errorCode: typeof error?.details?.error_code === "string" ? error.details.error_code : null,
     };
   } catch (_) {
     return { status };
@@ -83,4 +81,55 @@ export function claudeErrorFactsFromSdkError(error: unknown): ClaudeErrorFacts {
     message: text(record.apiMessage) ?? text(record.message),
     errorCode: text(record.errorCode),
   };
+}
+
+/// Por qué no sirvió una llamada a Claude, con el código que guarda la base. Lo
+/// usan las funciones que atienden los chats, el buscador y las tareas del ERP.
+export type ClaudeCallError =
+  | "sin_saldo"
+  | "tope_mensual"
+  | "clave_invalida"
+  | "sin_permiso"
+  | "modelo_no_disponible"
+  | "peticion_invalida"
+  | "limite"
+  | "proveedor_caido"
+  | "sin_conexion"
+  | "rechazo"
+  | "respuesta_cortada"
+  | "respuesta_invalida";
+
+/// El código de un error del SDK. Sólo mira el estado HTTP y el tipo de error;
+/// el texto de la API sirve únicamente para reconocer que Claude se detuvo por
+/// plata. Hasta el 2026-12-05 el tope caía en «peticion_invalida» o «limite»: se
+/// reintentaba cada media hora y nadie se enteraba de por qué.
+export function claudeCallError(error: unknown): ClaudeCallError {
+  const facts = claudeErrorFactsFromSdkError(error);
+  const status = facts.status ?? undefined;
+  if (status === undefined) return "sin_conexion";
+  const stop = claudeStopFor(facts);
+  if (stop === "credit_exhausted") return "sin_saldo";
+  if (stop === "spend_limit_reached") return "tope_mensual";
+  if (status === 401) return "clave_invalida";
+  if (status === 403) return "sin_permiso";
+  if (status === 404) return "modelo_no_disponible";
+  if (status === 429) return "limite";
+  if (status >= 500) return "proveedor_caido";
+  return "peticion_invalida";
+}
+
+/// Una respuesta con estado 200 que igual no sirve, por su `stop_reason`. Puede
+/// traer una consulta a medias: no se corre. `schema_enforcement_failed` es de
+/// los modelos 5.6: la salida no calzó con el esquema que se pidió.
+export function claudeStopReasonError(stopReason: unknown): ClaudeCallError | null {
+  switch (stopReason) {
+    case "refusal":
+      return "rechazo";
+    case "max_tokens":
+      return "respuesta_cortada";
+    case "schema_enforcement_failed":
+      return "respuesta_invalida";
+    default:
+      return null;
+  }
 }

@@ -1,7 +1,6 @@
 import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import type { ChatReviewErrorCode } from "./chat_review.ts";
 import {
-  AGENT_OPEN_CHECK_DEFAULT_MODEL,
   agentOpenCheckOutputSchema,
   openCheckFacts,
   parseAgentOpenCheckResult,
@@ -25,7 +24,7 @@ function deps(options: {
     calls,
     asked,
     deps: {
-      model: AGENT_OPEN_CHECK_DEFAULT_MODEL,
+      model: "claude-haiku-5-5",
       effort: "medium",
       rpc: (fn: string, args: Record<string, unknown>) => {
         calls.push({ fn, args });
@@ -97,13 +96,13 @@ Deno.test("pregunta con los hechos y entrega lo que vio, con su costo", async ()
   assertEquals(finish.args.p_model, "claude-haiku-5-5");
 });
 
-Deno.test("la base puede pedir otro modelo para comparar, sólo de los conocidos", async () => {
+Deno.test("la base puede pedir otro modelo para comparar; un nombre raro usa el de siempre", async () => {
   const opus = deps({ redeemed: { hechos: FACTS, modelo: "claude-opus-5-5" } });
   await runAgentOpenCheck(opus.deps, TICKET);
   assertEquals(opus.asked[0].model, "claude-opus-5-5");
   const other = deps({ redeemed: { hechos: FACTS, modelo: "otro-modelo" } });
   await runAgentOpenCheck(other.deps, TICKET);
-  assertEquals(other.asked[0].model, AGENT_OPEN_CHECK_DEFAULT_MODEL);
+  assertEquals(other.asked[0].model, "claude-haiku-5-5");
 });
 
 Deno.test("un boleto que ya no sirve no gasta nada", async () => {
@@ -117,6 +116,10 @@ Deno.test("lo que falla queda como falla, con su motivo", async () => {
   const cases: [() => Promise<Record<string, unknown>>, ChatReviewErrorCode][] = [
     [() => Promise.resolve({ stop_reason: "refusal", content: [] }), "rechazo"],
     [() => Promise.resolve({ stop_reason: "max_tokens", content: [] }), "respuesta_cortada"],
+    [
+      () => Promise.resolve({ stop_reason: "schema_enforcement_failed", content: [] }),
+      "respuesta_invalida",
+    ],
     [
       () =>
         Promise.resolve({ stop_reason: "end_turn", content: [{ type: "text", text: "no sé" }] }),

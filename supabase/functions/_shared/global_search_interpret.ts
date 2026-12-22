@@ -13,8 +13,8 @@
 // más barato que la contesta bien, como `agent_open_check.ts`.
 
 import { claudeCostMicrousd, claudeTokenUsage } from "./claude_pricing.ts";
+import { type ClaudeCallError, claudeCallError, claudeStopReasonError } from "./claude_stop.ts";
 
-export const GLOBAL_SEARCH_INTERPRET_DEFAULT_MODEL = "claude-haiku-5-5";
 export const GLOBAL_SEARCH_INTERPRET_DEFAULT_EFFORT = "low";
 const MAX_TOKENS = 2000;
 
@@ -355,6 +355,7 @@ export interface InterpretMessage {
 
 export interface InterpretDeps {
   createMessage: ((params: Record<string, unknown>) => Promise<InterpretMessage>) | null;
+  /// El que rige (`claude_models.ts`).
   model: string;
   effort: string;
   /// La fecha de hoy en Chile, «2026-12-18».
@@ -366,6 +367,8 @@ export interface InterpretAnswer {
   body: Record<string, unknown>;
   /// Para el registro: conteos y estados, nunca lo escrito.
   log: Record<string, unknown>;
+  /// Por qué el modelo no contestó algo que sirva; null si contestó.
+  failure: ClaudeCallError | "sin_configuracion" | null;
 }
 
 export async function runGlobalSearchInterpret(
@@ -378,6 +381,7 @@ export async function runGlobalSearchInterpret(
       status: 503,
       body: { ok: false, error: "sin_configuracion" },
       log: { state: "sin_configuracion" },
+      failure: "sin_configuracion",
     };
   }
   const kinds = allowedKinds(finance);
@@ -405,11 +409,13 @@ export async function runGlobalSearchInterpret(
         format: { type: "json_schema", schema: interpretOutputSchema },
       },
     });
-  } catch (_) {
+  } catch (error) {
+    const failure = claudeCallError(error);
     return {
       status: 502,
       body: { ok: false, error: "sin_respuesta" },
-      log: { state: "sin_respuesta", ms: Date.now() - started },
+      log: { state: "sin_respuesta", code: failure, ms: Date.now() - started },
+      failure,
     };
   }
   const usage = claudeTokenUsage(message.usage);
@@ -421,17 +427,20 @@ export async function runGlobalSearchInterpret(
     cache_write: usage.cacheWrite5mTokens + usage.cacheWrite1hTokens,
     microusd: claudeCostMicrousd(deps.model, usage),
   };
-  if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") {
-    return {
-      status: 200,
-      body: { ok: true, interpretation: null },
-      log: { ...log, state: message.stop_reason },
-    };
-  }
   const text = message.content
     .filter((block) => block.type === "text" && typeof block.text === "string")
     .map((block) => block.text)
     .join("");
+  const failure = claudeStopReasonError(message.stop_reason) ??
+    (isJson(text) ? null : "respuesta_invalida");
+  if (failure) {
+    return {
+      status: 200,
+      body: { ok: true, interpretation: null },
+      log: { ...log, state: failure },
+      failure,
+    };
+  }
   const interpretation = parseInterpretOutput(text, { keys, kinds, query: request.query });
   return {
     status: 200,
@@ -448,7 +457,17 @@ export async function runGlobalSearchInterpret(
       destination: interpretation?.destination?.confidence ?? null,
       search: interpretation?.search?.confidence ?? null,
     },
+    failure: null,
   };
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// La fecha de hoy en Chile, que es la que entiende quien escribe «este mes».

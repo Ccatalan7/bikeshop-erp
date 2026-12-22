@@ -13,24 +13,21 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
 import {
   AGENT_OPEN_CHECK_DEFAULT_EFFORT,
-  AGENT_OPEN_CHECK_DEFAULT_MODEL,
   parseAgentOpenCheckTicket,
   runAgentOpenCheck,
 } from "../_shared/agent_open_check.ts";
 import {
   CHAT_REVIEW_DEFAULT_EFFORT,
-  CHAT_REVIEW_DEFAULT_MODEL,
   type ChatReviewMessage,
   parseChatReviewTicket,
   runChatReview,
 } from "../_shared/chat_review.ts";
+import { loadClaudeModels } from "../_shared/claude_models.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
-const MODEL = Deno.env.get("CHAT_REVIEW_MODEL") || CHAT_REVIEW_DEFAULT_MODEL;
 const EFFORT = Deno.env.get("CHAT_REVIEW_EFFORT") || CHAT_REVIEW_DEFAULT_EFFORT;
-const CHECK_MODEL = Deno.env.get("AGENT_OPEN_CHECK_MODEL") || AGENT_OPEN_CHECK_DEFAULT_MODEL;
 const CHECK_EFFORT = Deno.env.get("AGENT_OPEN_CHECK_EFFORT") || AGENT_OPEN_CHECK_DEFAULT_EFFORT;
 
 // Un boleto es un uuid y 64 caracteres hexadecimales.
@@ -78,8 +75,8 @@ serve(async (request) => {
         params as unknown as Parameters<typeof anthropic.messages.create>[0],
       ) as unknown as Promise<ChatReviewMessage>
     : null;
-  const review = () =>
-    runChatReview({
+  const review = async () =>
+    await runChatReview({
       rpc,
       createMessage,
       downloadAttachment: async (bucket, path) => {
@@ -87,11 +84,16 @@ serve(async (request) => {
         if (error || !data) return null;
         return new Uint8Array(await data.arrayBuffer());
       },
-      model: MODEL,
+      model: (await loadClaudeModels(rpc)).chat_review,
       effort: EFFORT,
     }, ticket!);
-  const openCheck = () =>
-    runAgentOpenCheck({ rpc, createMessage, model: CHECK_MODEL, effort: CHECK_EFFORT }, check!);
+  const openCheck = async () =>
+    await runAgentOpenCheck({
+      rpc,
+      createMessage,
+      model: (await loadClaudeModels(rpc)).open_checks,
+      effort: CHECK_EFFORT,
+    }, check!);
   const label = ticket ? "Review" : "Open check";
   const work = (ticket ? review() : openCheck()).then((outcome) => {
     // Estados y conteos solamente: nunca un nombre, un mensaje ni un id.

@@ -1,11 +1,9 @@
 import { assert, assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import {
   catalogResultsForClaude,
-  CHAT_AFTER_HOURS_DEFAULT_MODEL,
   CHAT_AFTER_HOURS_LOOKUP_ROUNDS,
   type ChatAfterHoursBlock,
   chatAfterHoursCostUsd,
-  chatAfterHoursErrorCode,
   type ChatAfterHoursMessage,
   chatAfterHoursOutputSchema,
   chatAfterHoursSystemPrompt,
@@ -15,7 +13,9 @@ import {
   parseChatAfterHoursTicket,
   runChatAfterHours,
 } from "./chat_after_hours.ts";
+import { claudeCallError } from "./claude_stop.ts";
 
+const MODEL = "claude-opus-5-5";
 const REPLY_ID = "9f121100-0000-4000-8000-000000000001";
 const TOKEN = "b".repeat(64);
 const TICKET = { replyId: REPLY_ID, token: TOKEN };
@@ -110,7 +110,7 @@ Deno.test("un boleto que la base no canjea no despierta a Claude", async () => {
   const { calls, rpc } = fakeRpc(null);
   const { params, createMessage } = scripted(answer(REPLY));
   const outcome = await runChatAfterHours(
-    { rpc, createMessage, model: CHAT_AFTER_HOURS_DEFAULT_MODEL, effort: "medium" },
+    { rpc, createMessage, model: MODEL, effort: "medium" },
     TICKET,
   );
   assertEquals(outcome.state, "ignored");
@@ -118,16 +118,28 @@ Deno.test("un boleto que la base no canjea no despierta a Claude", async () => {
   assertEquals(calls.map((call) => call.fn), ["redeem_chat_after_hours"]);
 });
 
+Deno.test("en una prueba contesta el modelo que pide el boleto, y Claude no lo lee", async () => {
+  const { calls, rpc } = fakeRpc({ ...CONTEXT, modelo: "claude-opus-5-6" });
+  const { params, createMessage } = scripted(answer(REPLY));
+  await runChatAfterHours({ rpc, createMessage, model: MODEL, effort: "medium" }, TICKET);
+  assertEquals(params[0].model, "claude-opus-5-6");
+  assert(!JSON.stringify(params[0].messages).includes("claude-opus"));
+  assertEquals(
+    calls.find((call) => call.fn === "finish_chat_after_hours")!.args.p_model,
+    "claude-opus-5-6",
+  );
+});
+
 Deno.test("la respuesta vuelve a la base con su costo y su esquema", async () => {
   const { calls, rpc } = fakeRpc(CONTEXT);
   const { params, createMessage } = scripted(answer(REPLY));
   const outcome = await runChatAfterHours(
-    { rpc, createMessage, model: CHAT_AFTER_HOURS_DEFAULT_MODEL, effort: "medium" },
+    { rpc, createMessage, model: MODEL, effort: "medium" },
     TICKET,
   );
   assertEquals(outcome, { state: "drafted", calls: 1, lookups: 0 });
   const request = params[0];
-  assertEquals(request.model, CHAT_AFTER_HOURS_DEFAULT_MODEL);
+  assertEquals(request.model, MODEL);
   assertEquals(request.system, chatAfterHoursSystemPrompt);
   assertEquals(request.tools, chatAfterHoursTools);
   assertEquals(request.output_config, {
@@ -146,7 +158,7 @@ Deno.test("la respuesta vuelve a la base con su costo y su esquema", async () =>
   assertEquals(finish.args.p_error_code, null);
   assertEquals(
     finish.args.p_cost_usd,
-    chatAfterHoursCostUsd(CHAT_AFTER_HOURS_DEFAULT_MODEL, USAGE),
+    chatAfterHoursCostUsd(MODEL, USAGE),
   );
   assertEquals((finish.args.p_usage as Record<string, unknown>).llamadas, 1);
 });
@@ -174,7 +186,7 @@ Deno.test("buscar en el catálogo: la base contesta y el enlace sale de la regla
   const { calls, rpc } = fakeRpc(CONTEXT, { lookup });
   const { params, createMessage } = scripted(asksCatalog("cámara 29"), answer(REPLY));
   const outcome = await runChatAfterHours(
-    { rpc, createMessage, model: CHAT_AFTER_HOURS_DEFAULT_MODEL, effort: "medium" },
+    { rpc, createMessage, model: MODEL, effort: "medium" },
     TICKET,
   );
   assertEquals(outcome.lookups, 1);
@@ -210,7 +222,7 @@ Deno.test("una búsqueda que falla vuelve como error y Claude sigue", async () =
   const { rpc } = fakeRpc(CONTEXT);
   const { params, createMessage } = scripted(asksCatalog("casco"), answer(REPLY));
   const outcome = await runChatAfterHours(
-    { rpc, createMessage, model: CHAT_AFTER_HOURS_DEFAULT_MODEL, effort: "medium" },
+    { rpc, createMessage, model: MODEL, effort: "medium" },
     TICKET,
   );
   assertEquals(outcome.state, "drafted");
@@ -225,7 +237,7 @@ Deno.test("buscar sin fin termina en «demasiadas_consultas»", async () => {
   const { calls, rpc } = fakeRpc(CONTEXT, { lookup: { resultados: [] } });
   const { createMessage } = scripted(asksCatalog("algo"));
   const outcome = await runChatAfterHours(
-    { rpc, createMessage, model: CHAT_AFTER_HOURS_DEFAULT_MODEL, effort: "medium" },
+    { rpc, createMessage, model: MODEL, effort: "medium" },
     TICKET,
   );
   assertEquals(outcome.code, "demasiadas_consultas");
@@ -248,7 +260,7 @@ Deno.test("un rechazo, un corte o un texto sin forma no dejan respuesta", async 
     const { calls, rpc } = fakeRpc(CONTEXT);
     const { createMessage } = scripted(reply);
     await runChatAfterHours(
-      { rpc, createMessage, model: CHAT_AFTER_HOURS_DEFAULT_MODEL, effort: "medium" },
+      { rpc, createMessage, model: MODEL, effort: "medium" },
       TICKET,
     );
     const finish = calls.find((call) => call.fn === "finish_chat_after_hours")!;
@@ -260,7 +272,7 @@ Deno.test("un rechazo, un corte o un texto sin forma no dejan respuesta", async 
 Deno.test("sin clave de API queda «sin_configuracion» sin llamar a nadie", async () => {
   const { calls, rpc } = fakeRpc(CONTEXT);
   const outcome = await runChatAfterHours(
-    { rpc, createMessage: null, model: CHAT_AFTER_HOURS_DEFAULT_MODEL, effort: "medium" },
+    { rpc, createMessage: null, model: MODEL, effort: "medium" },
     TICKET,
   );
   assertEquals(outcome.code, "sin_configuracion");
@@ -285,7 +297,7 @@ Deno.test("Instagram prendido: la base prepara, la función entrega y anota", as
       deliveries.push(delivery);
       return Promise.resolve({ ok: true, message_id: "m1" });
     },
-    model: CHAT_AFTER_HOURS_DEFAULT_MODEL,
+    model: MODEL,
     effort: "medium",
   }, TICKET);
   assertEquals(outcome.state, "sent");
@@ -304,7 +316,7 @@ Deno.test("si la entrega a Meta revienta, queda como resultado incierto", async 
     rpc,
     createMessage,
     deliverMeta: () => Promise.reject(new Error("caído")),
-    model: CHAT_AFTER_HOURS_DEFAULT_MODEL,
+    model: MODEL,
     effort: "medium",
   }, TICKET);
   assertEquals(outcome.state, "failed");
@@ -313,21 +325,21 @@ Deno.test("si la entrega a Meta revienta, queda como resultado incierto", async 
 });
 
 Deno.test("los errores del proveedor se nombran como en la revisión de los chats", () => {
-  assertEquals(chatAfterHoursErrorCode(new Error("sin red")), "sin_conexion");
-  assertEquals(chatAfterHoursErrorCode({ status: 401 }), "clave_invalida");
-  assertEquals(chatAfterHoursErrorCode({ status: 429 }), "limite");
-  assertEquals(chatAfterHoursErrorCode({ status: 529 }), "proveedor_caido");
+  assertEquals(claudeCallError(new Error("sin red")), "sin_conexion");
+  assertEquals(claudeCallError({ status: 401 }), "clave_invalida");
+  assertEquals(claudeCallError({ status: 429 }), "limite");
+  assertEquals(claudeCallError({ status: 529 }), "proveedor_caido");
   assertEquals(
-    chatAfterHoursErrorCode({ status: 400, message: "Your credit balance is too low" }),
+    claudeCallError({ status: 400, message: "Your credit balance is too low" }),
     "sin_saldo",
   );
-  assertEquals(chatAfterHoursErrorCode({ status: 402, message: "" }), "sin_saldo");
+  assertEquals(claudeCallError({ status: 402, message: "" }), "sin_saldo");
 });
 
 Deno.test("el uso se suma y el costo sale del precio publicado", () => {
   const usage = chatAfterHoursUsage({ ...USAGE, cache_creation: { ephemeral_1h_input_tokens: 0 } });
   assertEquals(usage.cache_creation_input_tokens, 3000);
-  const cost = chatAfterHoursCostUsd(CHAT_AFTER_HOURS_DEFAULT_MODEL, usage);
+  const cost = chatAfterHoursCostUsd(MODEL, usage);
   assert(cost !== null && cost > 0 && cost < 0.1);
   assertEquals(chatAfterHoursCostUsd("modelo-sin-precio", usage), null);
 });

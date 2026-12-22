@@ -1,10 +1,8 @@
 import { assertEquals } from "https://deno.land/std@0.168.0/testing/asserts.ts";
 import {
-  CHAT_REVIEW_DEFAULT_MODEL,
   CHAT_REVIEW_LOOKUP_ROUNDS,
   type ChatReviewBlock,
   chatReviewCostUsd,
-  chatReviewErrorCode,
   type ChatReviewMessage,
   chatReviewOutputSchema,
   chatReviewSystemPrompt,
@@ -14,6 +12,7 @@ import {
   parseChatReviewTicket,
   runChatReview,
 } from "./chat_review.ts";
+import { claudeCallError } from "./claude_stop.ts";
 
 const REVIEW_ID = "9f032600-0000-4000-8000-000000000001";
 const MESSAGE_ID = "9f032600-0000-4000-8000-0000000000aa";
@@ -85,19 +84,19 @@ Deno.test("a ticket is a review uuid and 64 hex characters", () => {
 
 Deno.test("a failed call is filed by status, and a 400 about credits is no balance", () => {
   assertEquals(
-    chatReviewErrorCode({ status: 400, message: "Your credit balance is too low" }),
+    claudeCallError({ status: 400, message: "Your credit balance is too low" }),
     "sin_saldo",
   );
-  assertEquals(chatReviewErrorCode({ status: 402, message: "" }), "sin_saldo");
+  assertEquals(claudeCallError({ status: 402, message: "" }), "sin_saldo");
   assertEquals(
-    chatReviewErrorCode({ status: 401, message: "invalid x-api-key" }),
+    claudeCallError({ status: 401, message: "invalid x-api-key" }),
     "clave_invalida",
   );
-  assertEquals(chatReviewErrorCode({ status: 404, message: "model" }), "modelo_no_disponible");
-  assertEquals(chatReviewErrorCode({ status: 429, message: "" }), "limite");
+  assertEquals(claudeCallError({ status: 404, message: "model" }), "modelo_no_disponible");
+  assertEquals(claudeCallError({ status: 429, message: "" }), "limite");
   // El tope del mes no es un límite por minuto: se dice con su nombre.
   assertEquals(
-    chatReviewErrorCode({
+    claudeCallError({
       status: 400,
       type: "invalid_request_error",
       apiMessage:
@@ -106,7 +105,7 @@ Deno.test("a failed call is filed by status, and a 400 about credits is no balan
     "tope_mensual",
   );
   assertEquals(
-    chatReviewErrorCode({
+    claudeCallError({
       status: 429,
       type: "rate_limit_error",
       apiMessage: "monthly API usage threshold",
@@ -114,9 +113,9 @@ Deno.test("a failed call is filed by status, and a 400 about credits is no balan
     }),
     "tope_mensual",
   );
-  assertEquals(chatReviewErrorCode({ status: 529, message: "overloaded" }), "proveedor_caido");
-  assertEquals(chatReviewErrorCode({ status: 400, message: "bad schema" }), "peticion_invalida");
-  assertEquals(chatReviewErrorCode(new Error("fetch failed")), "sin_conexion");
+  assertEquals(claudeCallError({ status: 529, message: "overloaded" }), "proveedor_caido");
+  assertEquals(claudeCallError({ status: 400, message: "bad schema" }), "peticion_invalida");
+  assertEquals(claudeCallError(new Error("fetch failed")), "sin_conexion");
 });
 
 Deno.test("the cost uses the model's prices and is empty for an unknown model", () => {
@@ -191,9 +190,8 @@ Deno.test("what the job card says about a part on its way is explained", async (
   const card = (await Promise.all([
     "20261218030000_the_part_each_job_waits_for",
     "20261218032000_the_customer_knows_when_the_part_arrives",
-  ].map((name) =>
-    Deno.readTextFile(new URL(`../../migrations/${name}.sql`, import.meta.url))
-  ))).join("\n");
+  ].map((name) => Deno.readTextFile(new URL(`../../migrations/${name}.sql`, import.meta.url)))))
+    .join("\n");
   for (const key of ["estado", "llega", "a_mas_tardar", "se_le_dijo_a_mas_tardar"]) {
     assertEquals(card.includes(`'${key}'`), true, `the card sends ${key}`);
     assertEquals(chatReviewSystemPrompt.includes(`"${key}"`), true, `the prompt explains ${key}`);
@@ -228,7 +226,7 @@ Deno.test("an unredeemable ticket asks nothing of Claude and finishes nothing", 
       asked = true;
       return Promise.resolve(answer("{}"));
     },
-    model: CHAT_REVIEW_DEFAULT_MODEL,
+    model: "claude-opus-5-5",
     effort: "high",
   }, TICKET);
   assertEquals(outcome, { state: "ignored" });
@@ -294,6 +292,24 @@ Deno.test("a review asks for the structured answer and hands it to the database"
     "save_chat_review_visits",
   ]);
   assertEquals(calls[2].args, { p_review_id: REVIEW_ID, p_visits: visitas });
+});
+
+Deno.test("a trial review answers with the model its ticket asks for", async () => {
+  const { calls, rpc } = fakeRpc({ ...CONTEXT, modelo: "claude-opus-5-6" });
+  let params: Record<string, unknown> = {};
+  await runChatReview({
+    rpc,
+    createMessage: (sent) => {
+      params = sent;
+      return Promise.resolve(answer(JSON.stringify({ resumen: "", acciones: [], visitas: [] })));
+    },
+    model: "claude-opus-5-5",
+    effort: "high",
+  }, TICKET);
+  assertEquals(params.model, "claude-opus-5-6");
+  assertEquals(JSON.stringify(params.messages).includes("claude-opus"), false);
+  const finish = calls.find((call) => call.fn === "finish_chat_review");
+  assertEquals(finish?.args.p_model, "claude-opus-5-6");
 });
 
 Deno.test("a visit that cannot be saved never undoes the review", async () => {

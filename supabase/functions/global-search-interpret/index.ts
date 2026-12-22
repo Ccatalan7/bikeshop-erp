@@ -11,18 +11,17 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
 import {
   chileToday,
   GLOBAL_SEARCH_INTERPRET_DEFAULT_EFFORT,
-  GLOBAL_SEARCH_INTERPRET_DEFAULT_MODEL,
   type InterpretMessage,
   MAX_REQUEST_BYTES,
   parseInterpretRequest,
   runGlobalSearchInterpret,
 } from "../_shared/global_search_interpret.ts";
+import { loadClaudeModels, noteClaudeCall } from "../_shared/claude_models.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
-const MODEL = Deno.env.get("GLOBAL_SEARCH_INTERPRET_MODEL") ||
-  GLOBAL_SEARCH_INTERPRET_DEFAULT_MODEL;
 const EFFORT = Deno.env.get("GLOBAL_SEARCH_INTERPRET_EFFORT") ||
   GLOBAL_SEARCH_INTERPRET_DEFAULT_EFFORT;
 
@@ -73,15 +72,20 @@ serve(async (request) => {
     auth: { autoRefreshToken: false, persistSession: false },
     global: { headers: { Authorization: authorization } },
   });
-  const { data: scope, error: scopeError } = await userClient.rpc("global_search_v1", {
-    p_tenant_id: parsed.tenantId,
-    p_query: "facturas",
-    p_limit: 1,
-    p_kinds: [],
-  });
+  const [{ data: scope, error: scopeError }, models] = await Promise.all([
+    userClient.rpc("global_search_v1", {
+      p_tenant_id: parsed.tenantId,
+      p_query: "facturas",
+      p_limit: 1,
+      p_kinds: [],
+    }),
+    loadClaudeModels((fn, args) => userClient.rpc(fn, args)).catch(() => null),
+  ]);
   if (scopeError || !scope || typeof scope !== "object") {
     return json({ ok: false, error: "forbidden" }, 403);
   }
+  if (!models) return json({ ok: false, error: "sin_respuesta" }, 503);
+  const model = models.search_interpret;
   const finance = (scope as Record<string, unknown>).finance === true;
 
   const createMessage = anthropic
@@ -91,11 +95,23 @@ serve(async (request) => {
       ) as unknown as Promise<InterpretMessage>
     : null;
   const answer = await runGlobalSearchInterpret(
-    { createMessage, model: MODEL, effort: EFFORT, today: chileToday() },
+    { createMessage, model, effort: EFFORT, today: chileToday() },
     parsed,
     finance,
   );
   // Conteos, costo y estado: nunca lo que se escribió.
   console.log("[GLOBAL-SEARCH-INTERPRET]", JSON.stringify(answer.log));
+  if (SUPABASE_SERVICE_ROLE_KEY) {
+    const service = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    // Después de contestar: quien busca no espera esta anotación.
+    (globalThis as { EdgeRuntime?: { waitUntil?: (work: Promise<unknown>) => void } })
+      .EdgeRuntime?.waitUntil?.(noteClaudeCall((fn, args) => service.rpc(fn, args), {
+        route: "search_interpret",
+        model,
+        error: answer.failure,
+      }));
+  }
   return json(answer.body, answer.status);
 });

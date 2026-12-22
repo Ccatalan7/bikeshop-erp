@@ -12,11 +12,11 @@
 // guarda; prendida la manda por WhatsApp (la bandeja) o devuelve el envío de
 // Instagram preparado para entregarlo a Meta.
 
+import { splitAskedModel } from "./claude_models.ts";
 import { claudeCostMicrousd } from "./claude_pricing.ts";
-import { claudeErrorFactsFromSdkError, claudeStopFor } from "./claude_stop.ts";
+import { type ClaudeCallError, claudeCallError, claudeStopReasonError } from "./claude_stop.ts";
 import { publicProductUrl } from "./product_url.ts";
 
-export const CHAT_AFTER_HOURS_DEFAULT_MODEL = "claude-opus-5-5";
 export const CHAT_AFTER_HOURS_DEFAULT_EFFORT = "medium";
 const CHAT_AFTER_HOURS_MAX_TOKENS = 8000;
 /// Vueltas en que Claude puede buscar en el catálogo. En la siguiente cada
@@ -193,37 +193,9 @@ export function chatAfterHoursCostUsd(model: string, usage: ChatAfterHoursUsage)
 }
 
 export type ChatAfterHoursErrorCode =
+  | ClaudeCallError
   | "sin_configuracion"
-  | "sin_saldo"
-  | "tope_mensual"
-  | "clave_invalida"
-  | "sin_permiso"
-  | "modelo_no_disponible"
-  | "peticion_invalida"
-  | "limite"
-  | "proveedor_caido"
-  | "sin_conexion"
-  | "rechazo"
-  | "respuesta_cortada"
-  | "respuesta_invalida"
   | "demasiadas_consultas";
-
-/// El mismo clasificador que la revisión de los chats: sólo el estado HTTP y
-/// la señal de plata de `claude_stop.ts`.
-export function chatAfterHoursErrorCode(error: unknown): ChatAfterHoursErrorCode {
-  const facts = claudeErrorFactsFromSdkError(error);
-  const status = facts.status ?? undefined;
-  if (status === undefined) return "sin_conexion";
-  const stop = claudeStopFor(facts);
-  if (stop === "credit_exhausted") return "sin_saldo";
-  if (stop === "spend_limit_reached") return "tope_mensual";
-  if (status === 401) return "clave_invalida";
-  if (status === 403) return "sin_permiso";
-  if (status === 404) return "modelo_no_disponible";
-  if (status === 429) return "limite";
-  if (status >= 500) return "proveedor_caido";
-  return "peticion_invalida";
-}
 
 export interface ChatAfterHoursResult {
   tipo: string;
@@ -391,7 +363,9 @@ export async function runChatAfterHours(
   if (redeemed.error || !redeemed.data || typeof redeemed.data !== "object") {
     return { state: "ignored" };
   }
-  const context = redeemed.data as Record<string, unknown>;
+  const split = splitAskedModel(redeemed.data);
+  const context = split.context as Record<string, unknown>;
+  const model = split.asked ?? deps.model;
   const taller = context.taller && typeof context.taller === "object"
     ? context.taller as Record<string, unknown>
     : {};
@@ -413,8 +387,8 @@ export async function runChatAfterHours(
       p_reply_id: ticket.replyId,
       p_result: result ?? {},
       p_usage: { ...usage, llamadas: calls, consultas: lookups },
-      p_model: deps.model,
-      p_cost_usd: chatAfterHoursCostUsd(deps.model, usage),
+      p_model: model,
+      p_cost_usd: chatAfterHoursCostUsd(model, usage),
       p_error_code: code,
     });
     const body = finished.data && typeof finished.data === "object"
@@ -470,7 +444,7 @@ export async function runChatAfterHours(
     let message: ChatAfterHoursMessage;
     try {
       message = await deps.createMessage({
-        model: deps.model,
+        model,
         max_tokens: CHAT_AFTER_HOURS_MAX_TOKENS,
         system: chatAfterHoursSystemPrompt,
         tools: chatAfterHoursTools,
@@ -481,15 +455,15 @@ export async function runChatAfterHours(
         },
       });
     } catch (error) {
-      return await finish(null, chatAfterHoursErrorCode(error));
+      return await finish(null, claudeCallError(error));
     }
     calls += 1;
     usage = addUsage(usage, chatAfterHoursUsage(message.usage));
     // Un rechazo no deja respuesta: el equipo contesta al abrir, como si
     // Claude no estuviera. No se pasa a otro modelo: otra voz al cliente es
     // peor que esperar.
-    if (message.stop_reason === "refusal") return await finish(null, "rechazo");
-    if (message.stop_reason === "max_tokens") return await finish(null, "respuesta_cortada");
+    const stopped = claudeStopReasonError(message.stop_reason);
+    if (stopped) return await finish(null, stopped);
 
     const toolUses = message.content.filter((block) => block.type === "tool_use");
     if (message.stop_reason !== "tool_use" || toolUses.length === 0) {
