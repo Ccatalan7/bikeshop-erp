@@ -194,7 +194,8 @@ celular con el diagnóstico rápido». El diseño es de GPT, láminas 3 y 4
 (`~/Dev/plan-del-taller/bicis/celular-gpt/`).
 
 1. **En el computador**, donde iba «Elegir foto de la bici», la tarjeta ofrece «Seguir en
-   el celular». Va al teléfono de la misma cuenta, o al último que se eligió.
+   el celular». Va al último que se eligió en ese computador, al vinculado, o al teléfono
+   de la misma cuenta.
 2. **Suena ese teléfono.** Al tocar el aviso se abre `PhoneIntakePage`
    (`/taller/bicicletas/celular/<traspaso>`), directo en la cámara.
    **En el computador se ve que sonó** (`PhoneSentDialog`, lámina 5 de GPT). La primera
@@ -245,10 +246,49 @@ dice «Falta guardar en el computador».
   se queda con el celular que sigue con una bici, le contesta cuando el trabajo se guarda
   y lo suelta si el ingreso se deja.
 
+### Vincular un celular
+
+El dueño (2026-12-22): «que al apretar pasarlo al celular, me abra solo la aplicación…
+alguna especie de vinculación previa entre la aplicación de desktop y el celular mismo… y
+que después esas vinculaciones uno las pueda administrar en settings».
+
+1. **El código** (`PhoneLinkDialog`) sale desde Configuración › Celulares vinculados
+   (`/settings/phones`), y desde «Seguir en el celular» cuando no hay ningún teléfono o se
+   elige otro. El celular lo lee con su cámara, una vez.
+2. **El sí se da en el celular** (`PhoneLinkAcceptPage`, `/settings/phones/<vínculo>`):
+   con qué computador, y si las tareas se abren automáticamente. El cuadro del computador
+   se cierra solo; si venía de «Seguir en el celular», la tarea parte a ese teléfono.
+3. **Se administra en los dos lados:** el computador ve sus celulares y el celular sus
+   computadores, con «Abrir automáticamente» y «Desvincular».
+
+- **El vínculo es entre dos instalaciones de la app, no entre cuentas** (`phone_links`,
+  20261222200000). Cada una tiene su número (`DeviceIdentity.key`), que viaja con su
+  dirección de avisos (`user_fcm_tokens.device_key`). La tarea va a quien use hoy ese
+  celular. Reinstalar la app la hace otra: se vincula de nuevo.
+- **Abrirse sola es cosa de Android** (`PhoneHandoffReceiver.kt`). Al celular que lo
+  aceptó, `push-notification` le manda sólo datos y la app pone lo demás. Con el teléfono
+  en uso la abre al tiro, si la persona dio «Mostrar sobre otras apps»: sin ese permiso
+  Android no deja que una app se abra desde el segundo plano. Bloqueado, suena y la tarea
+  está adelante al desbloquearlo. Si a los tres segundos no abrió, queda la notificación.
+- **El permiso puede venir trabado** desde Android 15 en una app que no se instaló desde
+  la tienda: la primera vez dice que no, y se destraba en los ajustes de la app, menú ⋮,
+  «Permitir ajustes restringidos». La pantalla lo dice después de ese primer no, y al
+  volver lo pide otra vez. Android abre la lista de todas las apps, no la nuestra: por
+  eso la pantalla dice cuál buscar («vb-ERP»).
+- **Probado en Android 16 simulado** (2026-12-22, `tool/camera_bench`): en uso con y sin
+  el permiso, bloqueado con y sin clave, y con la app cerrada. El encendido va sólo si el
+  teléfono ya estaba bloqueado: con él en uso, Android lo volvía a encender cuando la
+  persona, que no quiso abrirla, apagaba la pantalla.
+
 | Orden | Quién | Qué hace |
 |---|---|---|
+| `phone_link_offer_v1(computador, nombre)` | el computador | Un código nuevo. Dura diez minutos y bota el anterior que nadie leyó |
+| `phone_link_v1(id)` | los dos | El código, o el vínculo que ya es |
+| `phone_link_accept_v1(id, celular, nombre, si se abre sola)` | el celular | Los vincula. Leerlo dos veces no cambia nada; los mismos dos aparatos quedan una sola vez |
+| `phone_links_v1(aparato)` | los dos | Los suyos, con quién usa hoy cada celular. Sin nadie, no se le puede mandar |
+| `phone_link_change_v1(id, si se abre sola, desvincular)` | los dos | |
 | `phone_handoff_targets_v2()` | la persona | Los teléfonos: el propio primero, el de quien vive afuera al final y marcado. La `v1` es de las versiones que no conocen la marca, y no lo trae |
-| `phone_handoff_start_v1(id, a quién, bici, cliente, si se puede revisar, bici del trabajo)` | el computador | Lo manda y suena. Con la bici de un trabajo ya guardado va directo al diagnóstico |
+| `phone_handoff_start_v2(id, a quién, bici, cliente, si se puede revisar, bici del trabajo, vínculo)` | el computador | Lo manda y suena. Con la bici de un trabajo ya guardado va directo al diagnóstico. Con un vínculo, sólo a ese aparato. La `v1` es de las versiones que no saben de vínculos |
 | `phone_handoff_v1(id)` | los dos | Cómo va |
 | `phone_handoff_rang_v1(id, teléfonos)` | quien manda el aviso | A cuántos les llegó. Sólo el servidor |
 | `phone_handoff_move_v1(id, paso, fotos, bici del trabajo)` | los dos | `open`, `photo`, `review` y `done` desde el teléfono; `saved` y `back` desde el computador |

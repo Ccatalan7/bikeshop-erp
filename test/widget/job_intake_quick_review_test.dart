@@ -7,11 +7,14 @@ import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/job_intake_quick_review.dart';
 import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
+import 'package:vinabike_erp/shared/services/phone_links.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/widgets/phone_link_dialog.dart';
 import 'package:vinabike_erp/shared/widgets/vb_button.dart';
 
 import '../support/fake_phone_handoff.dart';
+import '../support/fake_phone_links.dart';
 import '../support/frame_capture.dart';
 
 QuickReviewTask _task(
@@ -171,8 +174,32 @@ void main() {
       expect(opened, ['bici-Bianchi']);
     });
 
-    testWidgets('sin celulares queda como antes', (tester) async {
+    testWidgets('sin ninguno lo vincula ahí mismo, y sigue en él',
+        (tester) async {
+      final links = FakePhoneLinks();
+      SupabasePhoneLinks.debugGateway = links;
+      addTearDown(() => SupabasePhoneLinks.debugGateway = null);
       server.phones = const [];
+      await offer(tester, [_task('Bianchi')]);
+      await tester.tap(button('Bianchi'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PhoneLinkDialog), findsOneWidget);
+
+      server.phones = [PhoneTarget.linked(links.known('codigo-1'))!];
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(server.sentTo, ['codigo-1']);
+      expect(server.rows.values.single.jobBikeId, 'bici-Bianchi');
+      expect(find.byType(PhoneLinkDialog), findsNothing);
+      await closeSent(tester);
+      await step;
+      expect(opened, isEmpty);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('si no se supo de los celulares, sólo se hace aquí',
+        (tester) async {
+      server.blind = true;
       await offer(tester, [_task('Bianchi')]);
       expect(find.text('En el celular'), findsNothing);
       expect(find.text('Hacer ahora'), findsOneWidget);

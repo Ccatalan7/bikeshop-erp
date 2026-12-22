@@ -65,9 +65,14 @@ bool isDayCloseRoute(String route) =>
 /// A bike intake that somebody passed to this phone («Seguir en el celular»).
 const phoneHandoffRoutePrefix = '/taller/bicicletas/celular/';
 
+/// The code a computer shows to link a phone (Configuración › Celulares).
+const phoneLinkRoutePrefix = '/settings/phones/';
+
 /// What opens over the page the person had, and returns to it when it ends.
 bool opensOverCurrentPage(String route) =>
-    isDayCloseRoute(route) || route.startsWith(phoneHandoffRoutePrefix);
+    isDayCloseRoute(route) ||
+    route.startsWith(phoneHandoffRoutePrefix) ||
+    route.startsWith(phoneLinkRoutePrefix);
 
 String resolveErpNotificationRoute(Map<String, dynamic> row) {
   final type = _text(row['type']);

@@ -134,6 +134,8 @@ import 'erp_routes_barrel.dart' deferred as erp
         PurchasePaymentFormPage,
         PurchasePaymentsListPage,
         PurchaseReceiptDetailPage,
+        PhoneLinkAcceptPage,
+        PhoneLinksPage,
         RemoteScannerPage,
         ResetPasswordScreen,
         SalesByCustomerPage,
@@ -2938,6 +2940,28 @@ class AppRouter {
             state,
             () => MainLayout(
               child: erp.RemoteScannerPage(),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/settings/phones',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => MainLayout(child: erp.PhoneLinksPage()),
+          ),
+        ),
+        // Lo que abre el código que muestra un computador (`phone_links`).
+        GoRoute(
+          path: '/settings/phones/:linkId',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => MainLayout(
+              child: erp.PhoneLinkAcceptPage(
+                key: ValueKey(state.pathParameters['linkId']),
+                linkId: state.pathParameters['linkId']!,
+              ),
             ),
           ),
         ),

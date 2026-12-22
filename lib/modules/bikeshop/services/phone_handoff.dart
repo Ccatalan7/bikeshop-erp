@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/services/device_identity.dart';
+import '../../../shared/services/phone_links.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
 import '../../../shared/utils/notification_deep_link.dart';
@@ -12,7 +14,8 @@ import '../../../shared/utils/notification_deep_link.dart';
 /// Un teléfono al que se le puede pasar una tarea. [mine] es el de la misma
 /// cuenta que está abierta en este equipo. [away] es el de quien manda, que vive
 /// afuera: se puede elegir, pero nunca viene puesto, porque un ingreso del taller
-/// le sonaría de madrugada.
+/// le sonaría de madrugada. Con [linkId] es un aparato vinculado con este
+/// computador (`phone_links`), con la cuenta que tenga.
 @immutable
 class PhoneTarget {
   const PhoneTarget(
@@ -20,7 +23,8 @@ class PhoneTarget {
       required this.name,
       this.device,
       required this.mine,
-      this.away = false});
+      this.away = false,
+      this.linkId});
 
   factory PhoneTarget.fromJson(Map json) => PhoneTarget(
       userId: json['userId'] as String,
@@ -29,11 +33,25 @@ class PhoneTarget {
       mine: json['mine'] == true,
       away: json['away'] == true);
 
+  /// Nulo si a ese celular hoy no se le puede mandar nada.
+  static PhoneTarget? linked(PhoneLink link) => link.person == null
+      ? null
+      : PhoneTarget(
+          userId: link.person!,
+          name: link.personName ?? 'Equipo',
+          device: link.phoneName,
+          mine: false,
+          linkId: link.id);
+
   final String userId, name;
-  final String? device;
+  final String? device, linkId;
   final bool mine, away;
 
-  String get label => mine ? device ?? 'Tu celular' : 'Celular de $name';
+  String get id => linkId ?? userId;
+
+  String get label => mine || linkId != null
+      ? device ?? (mine ? 'Tu celular' : 'Celular')
+      : 'Celular de $name';
 }
 
 enum PhoneHandoffState {
@@ -121,7 +139,7 @@ abstract class PhoneHandoffGateway {
   /// Con [jobBikeId] va directo al diagnóstico, y la bici y el cliente salen de
   /// ese trabajo.
   Future<PhoneHandoff> start(String id,
-      {required String toUser,
+      {required PhoneTarget to,
       String? bikeId,
       String? customerId,
       bool canReview = false,
@@ -141,23 +159,34 @@ class SupabasePhoneHandoffGateway implements PhoneHandoffGateway {
   const SupabasePhoneHandoffGateway();
   SupabaseClient get _client => Supabase.instance.client;
 
+  /// Los vinculados con este computador, y después los de quienes no tienen uno.
   @override
-  Future<List<PhoneTarget>> targets() async => [
-        for (final phone
-            in await _client.rpc<List<dynamic>>('phone_handoff_targets_v2'))
-          PhoneTarget.fromJson(phone as Map)
-      ];
+  Future<List<PhoneTarget>> targets() async {
+    final (links, people) = await (
+      DeviceIdentity.key().then(SupabasePhoneLinks.shared.of),
+      _client.rpc<List<dynamic>>('phone_handoff_targets_v2'),
+    ).wait;
+    final linked = links.map(PhoneTarget.linked).nonNulls.toList();
+    final known = {for (final phone in linked) phone.userId};
+    return [
+      ...linked,
+      for (final phone in people)
+        if (!known.contains((phone as Map)['userId']))
+          PhoneTarget.fromJson(phone),
+    ];
+  }
 
   @override
   Future<PhoneHandoff> start(String id,
-          {required String toUser,
+          {required PhoneTarget to,
           String? bikeId,
           String? customerId,
           bool canReview = false,
           String? jobBikeId}) =>
-      _call('phone_handoff_start_v1', {
+      _call('phone_handoff_start_v2', {
         'p_id': id,
-        'p_to_user': toUser,
+        'p_to_user': to.userId,
+        'p_link_id': to.linkId,
         'p_bike_id': bikeId,
         'p_customer_id': customerId,
         'p_can_review': canReview,
@@ -227,12 +256,13 @@ class PhoneHandoffSession extends ChangeNotifier {
   /// Pasado esto sin saber si la notificación llegó, se da por perdida.
   final Duration ringPatience;
 
-  static const _lastPhone = 'phone_handoff_last_target';
-
   List<PhoneTarget> targets = const [];
 
-  /// El último al que se le mandó desde este equipo, o el propio, o el único que
-  /// está en el taller. Nulo si hay que elegir.
+  /// Ya se supo a qué celulares se puede mandar, aunque sea a ninguno.
+  bool loaded = false;
+
+  /// El último al que se le mandó desde este equipo, o el vinculado, o el propio, o
+  /// el único que está en el taller. Nulo si hay que elegir.
   PhoneTarget? target;
   PhoneHandoff? current;
   bool sending = false;
@@ -262,17 +292,21 @@ class PhoneHandoffSession extends ChangeNotifier {
   Future<void> Function()? _silence;
   bool _closed = false, _looking = false;
 
-  Future<void> loadTargets() async {
+  /// Con [link], el recién vinculado queda puesto.
+  Future<void> loadTargets({PhoneLink? link}) async {
     try {
       final found = await gateway.targets();
       final last =
-          (await SharedPreferences.getInstance()).getString(_lastPhone);
+          (await SharedPreferences.getInstance()).getString(lastPhoneKey);
       if (_closed) return;
       targets = found;
+      loaded = true;
       final here = found.where((phone) => !phone.away);
-      target = found.where((phone) => phone.userId == last).firstOrNull ??
-          here.where((phone) => phone.mine).firstOrNull ??
-          (here.length == 1 ? here.single : null);
+      target =
+          found.where((phone) => phone.id == (link?.id ?? last)).firstOrNull ??
+              here.where((phone) => phone.linkId != null).firstOrNull ??
+              here.where((phone) => phone.mine).firstOrNull ??
+              (here.length == 1 ? here.single : null);
       notifyListeners();
     } on Object catch (error) {
       debugPrint('No se supo a qué teléfonos se puede mandar: $error');
@@ -290,7 +324,7 @@ class PhoneHandoffSession extends ChangeNotifier {
     _again = () => _send(
         phone,
         (id) => gateway.start(id,
-            toUser: phone.userId,
+            to: phone,
             bikeId: bikeId,
             customerId: customerId,
             canReview: canReview,
@@ -310,7 +344,7 @@ class PhoneHandoffSession extends ChangeNotifier {
       final id = const Uuid().v4();
       final sent = await start(id);
       unawaited(SharedPreferences.getInstance()
-          .then((prefs) => prefs.setString(_lastPhone, phone.userId)));
+          .then((prefs) => prefs.setString(lastPhoneKey, phone.id)));
       if (_closed) return;
       _take(sent);
       // También el de un trabajo ya guardado: hay que saber si sonó.

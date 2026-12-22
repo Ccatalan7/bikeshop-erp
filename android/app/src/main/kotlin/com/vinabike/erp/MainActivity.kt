@@ -24,6 +24,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        PhoneHandoffReceiver.arrived(this, intent)
 
         configureHtmlPdfRenderer(flutterEngine)
         configureIncomingShare(flutterEngine)
@@ -276,12 +277,18 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        PhoneHandoffReceiver.arrived(this, intent)
         if (
             intent.action == IncomingShareStore.ACTION_INCOMING_SHARE &&
             IncomingShareStore.hasPending()
         ) {
             incomingShareChannel?.invokeMethod("shareReceived", null)
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) PhoneHandoffReceiver.seen(this)
     }
 
     override fun onResume() {

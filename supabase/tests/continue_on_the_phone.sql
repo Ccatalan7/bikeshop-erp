@@ -19,7 +19,7 @@ select is((select string_agg(routine.proname || ':' || role_name, ', ' order by 
              from pg_proc routine cross join unnest(array['anon', 'authenticated', 'service_role']) role_name
             where routine.pronamespace = 'public'::regnamespace and routine.proname like 'phone_handoff%'
               and has_function_privilege(role_name, routine.oid, 'execute')),
-  'phone_handoff_move_v1:authenticated, phone_handoff_rang_v1:service_role, phone_handoff_start_v1:authenticated, phone_handoff_targets_v1:authenticated, phone_handoff_targets_v2:authenticated, phone_handoff_v1:authenticated',
+  'phone_handoff_move_v1:authenticated, phone_handoff_rang_v1:service_role, phone_handoff_start_v1:authenticated, phone_handoff_start_v2:authenticated, phone_handoff_targets_v1:authenticated, phone_handoff_targets_v2:authenticated, phone_handoff_v1:authenticated',
   'las órdenes son del equipo, y ninguna para afuera');
 select is((select string_agg(role_name || ':' || priv, ', ' order by role_name, priv)
              from unnest(array['anon', 'authenticated', 'service_role']) role_name, unnest(array['select', 'insert', 'update', 'delete']) priv

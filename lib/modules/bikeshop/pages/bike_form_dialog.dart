@@ -2556,7 +2556,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   void _cameraSwitched() {
     if (BikeCameraSwitch.instance.on &&
         !BikeGuidedCameraPage.supported &&
-        _phone.targets.isEmpty) {
+        !_phone.loaded) {
       unawaited(_phone.loadTargets());
     }
     _refresh();

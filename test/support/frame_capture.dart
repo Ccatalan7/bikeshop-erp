@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -93,10 +95,26 @@ Future<void> captureFrame(String name, {Finder? of}) async {
   final dir = frameCaptureDir;
   if (dir == null) return;
   await _decodeImages();
-  await expectLater(
-    of ?? find.byType(MaterialApp).first,
-    matchesGoldenFile(Uri.file('$dir/$name.png')),
-  );
+  final target = of ?? find.byType(MaterialApp).first;
+  final scale =
+      double.tryParse(Platform.environment['VINABIKE_CAPTURE_SCALE'] ?? '') ??
+          1;
+  if (scale == 1) {
+    await expectLater(target, matchesGoldenFile(Uri.file('$dir/$name.png')));
+    return;
+  }
+  // `matchesGoldenFile` siempre dibuja a 1×: agrandada para mostrarla sale borrosa.
+  var drawn = target.evaluate().single.renderObject!;
+  while (!drawn.isRepaintBoundary) {
+    drawn = drawn.parent!;
+  }
+  final layer = drawn.debugLayer! as OffsetLayer;
+  await TestWidgetsFlutterBinding.instance.runAsync(() async {
+    final image = await layer.toImage(drawn.paintBounds, pixelRatio: scale);
+    final bytes = await image.toByteData(format: ImageByteFormat.png);
+    image.dispose();
+    File('$dir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
 }
 
 /// Una imagen (`Image.memory`, `Image.file`) se decodifica fuera del reloj

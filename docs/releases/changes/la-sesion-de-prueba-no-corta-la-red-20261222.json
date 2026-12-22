@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "la-sesion-de-prueba-no-corta-la-red-20261222",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/native_session.sh",
+      "sha256": "188b667ce3cca6a6e65f85fecb96025ec8cef7796fc14181d0b96c1437006466"
+    },
+    {
+      "path": "scripts/dev/capture_widget.sh",
+      "sha256": "2322e9cb8bb2a95d4ae2b9bee04605faf756b8bc94f87ba846f643b9fc00400a"
+    },
+    {
+      "path": "test/support/frame_capture.dart",
+      "sha256": "f2937e433f0568478110f11036eeece2865a2569b1939c280836ba19bd8d4832"
+    },
+    {
+      "path": "tool/camera_bench/main.dart",
+      "sha256": "42a598b4a4a504fa12acfb53375a3898c9f0de61da773f905ed7c746fac42f55"
+    }
+  ]
+}

@@ -6,6 +6,8 @@ import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 /// El servidor de los traspasos, de mentira y compartido: el computador y el
 /// teléfono de una prueba miran el mismo, como en la vida real.
 class FakePhoneHandoffs implements PhoneHandoffGateway {
+  /// No se pudo saber a qué celulares se puede mandar.
+  bool blind = false;
   List<PhoneTarget> phones = const [
     PhoneTarget(
         userId: 'yo', name: 'Vicente', device: 'Galaxy S23', mine: true),
@@ -40,17 +42,18 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
   }
 
   @override
-  Future<List<PhoneTarget>> targets() async => phones;
+  Future<List<PhoneTarget>> targets() async =>
+      blind ? throw StateError('sin red') : phones;
 
   @override
   Future<PhoneHandoff> start(String id,
-      {required String toUser,
+      {required PhoneTarget to,
       String? bikeId,
       String? customerId,
       bool canReview = false,
       String? jobBikeId}) async {
     _check();
-    sentTo.add(toUser);
+    sentTo.add(to.id);
     // Como el servidor: el que ya había de esa bici queda sin efecto.
     for (final old in List.of(rows.values)) {
       if (!old.state.over && old.bikeId == (bikeId ?? 'bici-de-$jobBikeId')) {

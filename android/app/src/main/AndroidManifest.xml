@@ -17,6 +17,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- «Abrir sola» en un celular vinculado (PhoneHandoffReceiver.kt): el primero, con
+         el teléfono en uso, lo da la persona; el segundo, al desbloquearlo. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
 
     <application
         android:label="vb-ERP"
@@ -169,6 +173,16 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Una tarea que un computador vinculado manda a este celular y se abre
+             sola (PhoneHandoffReceiver.kt). Sólo los avisos de Google llegan aquí. -->
+        <receiver
+            android:name=".PhoneHandoffReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+            </intent-filter>
+        </receiver>
         <!-- Ingresos y gastos en la pantalla de inicio (FinanceWidget.kt). -->
         <receiver
             android:name=".FinanceWidget"

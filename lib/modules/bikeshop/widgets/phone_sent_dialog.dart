@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../shared/services/route_share_service.dart';
+import '../../../shared/widgets/phone_frame.dart';
 import '../services/phone_handoff.dart';
 
 /// Muestra que algo salió hacia el celular y lo sigue hasta que allá lo abren
@@ -107,7 +106,6 @@ class _PhoneSentDialogState extends State<PhoneSentDialog>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final phone = widget.phone, now = phone.current, stage = _stage;
     final device = phone.target?.label ?? 'Celular';
     final scan = stage == _Stage.code || stage == _Stage.lost;
@@ -128,10 +126,12 @@ class _PhoneSentDialogState extends State<PhoneSentDialog>
       _Stage.failed => ('No se pudo enviar', Icons.cloud_off_rounded, device),
     };
     final Widget picture = switch (stage) {
-      _Stage.opened when now!.isReview => const _Phone(
-          key: ValueKey('opened'), bar: _body, child: _ReviewScreen()),
+      _Stage.opened when now!.isReview => const PhoneFrame(
+          key: ValueKey('opened'),
+          bar: PhoneFrame.body,
+          child: _ReviewScreen()),
       _Stage.opened =>
-        const _Phone(key: ValueKey('opened'), child: _CameraScreen()),
+        const PhoneFrame(key: ValueKey('opened'), child: _CameraScreen()),
       _ when scan =>
         _Scan(key: const ValueKey('scan'), handoff: now!, title: now.title),
       _ => _Ringing(
@@ -141,152 +141,33 @@ class _PhoneSentDialogState extends State<PhoneSentDialog>
           time: MaterialLocalizations.of(context)
               .formatTimeOfDay(_now, alwaysUse24HourFormat: true)),
     };
-    final again = _Action(
+    final again = PhoneDialogAction(
         key: const ValueKey('phone-sent-again'),
         icon: Icons.refresh_rounded,
         label: 'Enviar de nuevo',
         onPressed: phone.sending ? null : () => unawaited(phone.again()));
     final other = scan || stage == _Stage.failed
-        ? _Action(
+        ? PhoneDialogAction(
             key: const ValueKey('phone-sent-here'),
             icon: Icons.reply_rounded,
             label: 'Seguir aquí',
             onPressed: () => _leave(true))
-        : _Action(
+        : PhoneDialogAction(
             key: const ValueKey('phone-sent-code'),
             icon: Icons.qr_code_2_rounded,
             label: 'Código QR',
             onPressed: now == null || phone.sending
                 ? null
                 : () => setState(() => _code = true));
-    return Dialog(
-      insetPadding: const EdgeInsets.all(16),
-      backgroundColor: scheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: 464,
-        height: 624,
-        child: Stack(children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(56, 24, 56, 14),
-              child: Semantics(
-                container: true,
-                liveRegion: true,
-                child: Column(children: [
-                  Text(title,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 26,
-                          height: 1.2,
-                          letterSpacing: 0,
-                          fontWeight: FontWeight.w800,
-                          color: scheme.onSurface)),
-                  const SizedBox(height: 8),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (icon == null)
-                      const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2.5))
-                    else
-                      Icon(icon, size: 23, color: scheme.primary),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.primary)),
-                    ),
-                  ]),
-                ]),
-              ),
-            ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                child: FittedBox(
-                    key: picture.key, fit: BoxFit.scaleDown, child: picture),
-              ),
-            ),
-            const SizedBox(height: 18),
-            if (stage != _Stage.opened)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                    border:
-                        Border(top: BorderSide(color: scheme.outlineVariant))),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
-                  child: LayoutBuilder(
-                    builder: (context, box) => box.maxWidth <
-                            MediaQuery.textScalerOf(context).scale(380)
-                        ? Column(children: [
-                            again,
-                            const SizedBox(height: 8),
-                            other,
-                          ])
-                        : Row(children: [
-                            Expanded(child: again),
-                            const SizedBox(width: 12),
-                            Expanded(child: other),
-                          ]),
-                  ),
-                ),
-              ),
-          ]),
-          if (stage != _Stage.opened)
-            Positioned(
-              top: 6,
-              right: 6,
-              child: IconButton(
-                key: const ValueKey('phone-sent-close'),
-                tooltip: 'Cerrar',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: _leave,
-                icon: const Icon(Icons.close_rounded, size: 26),
-              ),
-            ),
-        ]),
-      ),
+    return PhoneDialog(
+      title: title,
+      icon: icon,
+      detail: detail,
+      picture: picture,
+      actions: stage == _Stage.opened ? const [] : [again, other],
+      onClose: stage == _Stage.opened ? null : _leave,
     );
   }
-}
-
-class _Action extends StatelessWidget {
-  const _Action(
-      {super.key,
-      required this.icon,
-      required this.label,
-      required this.onPressed});
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            textStyle: Theme.of(context)
-                .textTheme
-                .labelLarge
-                ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
-            side: BorderSide(
-                width: 1.5,
-                color: onPressed == null
-                    ? Theme.of(context).colorScheme.outlineVariant
-                    : Theme.of(context).colorScheme.primary),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12))),
-        onPressed: onPressed,
-        icon: Icon(icon, size: 21),
-        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      );
 }
 
 // ── Los dibujos ──────────────────────────────────────────────────────────────
@@ -294,90 +175,8 @@ class _Action extends StatelessWidget {
 // tema. Lo que queda afuera del teléfono (ondas, esquinas) sí usa el del tema.
 
 const _ink = Color(0xFF04143B);
-const _body = Color(0xFF0C1A35);
 const _link = Color(0xFF007CA8);
 const _badge = Color(0xFF00A3CF);
-
-/// Dibujado a 224 × 406; [child] es la pantalla.
-class _Phone extends StatelessWidget {
-  const _Phone({super.key, required this.child, this.bar = Colors.white});
-  final Widget child;
-  final Color bar;
-
-  static Widget _button(double top, double height, {required bool left}) =>
-      Positioned(
-        top: top,
-        left: left ? 0 : null,
-        right: left ? null : 0,
-        child: Container(
-            width: 5,
-            height: height,
-            decoration: BoxDecoration(
-                color: _body, borderRadius: BorderRadius.circular(2))),
-      );
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        // Es un dibujo: con la letra grande del sistema no crece por dentro.
-        child: MediaQuery.withNoTextScaling(
-            child: DefaultTextStyle.merge(
-          style: const TextStyle(letterSpacing: 0),
-          child: SizedBox(
-            width: 230,
-            height: 406,
-            child: Stack(children: [
-              _button(66, 27, left: true),
-              _button(100, 27, left: true),
-              _button(90, 46, left: false),
-              Positioned(
-                left: 3,
-                right: 3,
-                top: 0,
-                bottom: 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                      color: _body,
-                      borderRadius: BorderRadius.circular(35),
-                      border: Border.all(color: const Color(0xFF2B3C5E))),
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: ClipRRect(
-                        borderRadius: BorderRadius.circular(29), child: child),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 14,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                          color: Colors.black,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: const Color(0xFF22304C), width: 2))),
-                ),
-              ),
-              Positioned(
-                bottom: 17,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                      width: 72,
-                      height: 4,
-                      decoration: BoxDecoration(
-                          color: bar, borderRadius: BorderRadius.circular(2))),
-                ),
-              ),
-            ]),
-          ),
-        )),
-      );
-}
 
 /// El teléfono bloqueado; con [title], la notificación recién llegada.
 class _Ringing extends StatelessWidget {
@@ -408,7 +207,7 @@ class _Ringing extends StatelessWidget {
             child: Center(
               child: Transform.rotate(
                 angle: math.sin(shake * math.pi * 12) * (1 - shake) * .028,
-                child: _Phone(
+                child: PhoneFrame(
                   child: CustomPaint(
                     painter: const _Wallpaper(),
                     child: Stack(children: [
@@ -590,7 +389,8 @@ class _CameraScreen extends StatelessWidget {
                   colors: [Color(0xFFD5EAF5), Color(0xFFA7C7D8)])),
           child: Center(
             child: CustomPaint(
-              painter: const _Corners(white, length: 22, radius: 6, stroke: 3),
+              painter:
+                  const FrameCorners(white, length: 22, radius: 6, stroke: 3),
               child: SizedBox(
                 width: 192,
                 height: 150,
@@ -634,7 +434,7 @@ class _ReviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: _body,
+        color: PhoneFrame.body,
         child: Column(children: [
           const SizedBox(
             height: 62,
@@ -685,86 +485,27 @@ class _Scan extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    // El enlace con que el ERP se abre en el teléfono, sin el título: mientras
-    // más corto, más grandes los cuadros del código.
-    final link = Uri(
-        scheme: RouteShareService.publicScheme,
-        host: RouteShareService.publicHost,
-        path: RouteShareService.publicOpenPath,
-        query: 'route=${handoff.route}');
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      CustomPaint(
-        painter: _Corners(scheme.primary, length: 38, radius: 18, stroke: 4),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          // Siempre negro sobre blanco: en oscuro la cámara no lo lee.
-          child: Container(
-            width: 268,
-            height: 268,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(10)),
-            child: QrImageView(
-                data: link.toString(),
-                padding: EdgeInsets.zero,
-                semanticsLabel: 'Código para abrirlo en el celular'),
-          ),
+  Widget build(BuildContext context) =>
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        ScanCode(route: handoff.route),
+        const SizedBox(height: 24),
+        SizedBox(
+          width: 400,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const _BikeBadge(32),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.onSurface)),
+            ),
+          ]),
         ),
-      ),
-      const SizedBox(height: 24),
-      SizedBox(
-        width: 400,
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const _BikeBadge(32),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface)),
-          ),
-        ]),
-      ),
-    ]);
-  }
-}
-
-/// Las esquinas de un marco.
-class _Corners extends CustomPainter {
-  const _Corners(this.color,
-      {required this.length, required this.radius, required this.stroke});
-  final Color color;
-  final double length, radius, stroke;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final brush = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    final corner = Path()
-      ..moveTo(0, length)
-      ..lineTo(0, radius)
-      ..arcToPoint(Offset(radius, 0), radius: Radius.circular(radius))
-      ..lineTo(length, 0);
-    for (final (x, y) in const [(0, 0), (1, 0), (0, 1), (1, 1)]) {
-      canvas
-        ..save()
-        ..translate(x * size.width, y * size.height)
-        ..scale(1 - 2.0 * x, 1 - 2.0 * y)
-        ..drawPath(corner, brush)
-        ..restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Corners old) => old.color != color;
+      ]);
 }
 
 /// Tres ondas a cada lado, a la altura de la notificación. Parten dos veces y

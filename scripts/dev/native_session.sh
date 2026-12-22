@@ -178,6 +178,24 @@ marker_count() { # marker_count <pattern>
   printf '%s' "${n:-0}"
 }
 
+# Un dibujo que la app lleva y que ya no está en el repositorio.
+missing_asset() {
+  local bundle="$REPO_ROOT/build/macos/Build/Products/Debug/vinabike_erp.app/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets" file
+  [ -d "$bundle/assets" ] || return 0
+  while IFS= read -r file; do
+    [ -e "$REPO_ROOT/$file" ] || { printf '%s' "$file"; return 0; }
+  done < <(cd "$bundle" && find assets -type f)
+}
+
+# Con un archivo así, Flutter reintenta copiarlo sin pausa y sin fin: en `devfs.dart`
+# (`_startWrite`) el ciclo sigue después de darse por vencido. El 2026-12-22 agotó en
+# medio minuto los 16.000 puertos del Mac: ninguna app podía conectarse, y se cayeron el
+# seguimiento de una publicación y 31 pruebas. No se arregla recargando: se parte de nuevo.
+start_over() {
+  echo "$1: la sesión parte de nuevo (~1-2 min)" >&2
+  "$0" stop && exec "$0" start
+}
+
 send_key() {
   session_alive || { echo "no hay sesión '$SESSION'; usa start" >&2; return 1; }
   screen -S "$SESSION" -p 0 -X stuff "$1"
@@ -258,10 +276,16 @@ case "${1:-}" in
   reload|restart)
     key='r'; label='Reloaded'
     [ "$1" = "restart" ] && { key='R'; label='Restarted application in'; }
+    gone="$(missing_asset)"
+    [ -n "$gone" ] && start_over "$gone ya no existe"
+    stuck='Could not update files on device'
+    stuck_before=$(marker_count "$stuck")
     before=$(marker_count "$label")
     send_key "$key" || exit 1
     start=$(date +%s)
     while [ "$(marker_count "$label")" -le "$before" ]; do
+      [ "$(marker_count "$stuck")" -gt "$stuck_before" ] &&
+        start_over "Flutter no pudo copiar un archivo"
       if [ $(( $(date +%s) - start )) -ge 90 ]; then
         # "sin respuesta" no dice nada: la causa hay que nombrarla. Las tres
         # que existen se distinguen sin ambigüedad desde acá.

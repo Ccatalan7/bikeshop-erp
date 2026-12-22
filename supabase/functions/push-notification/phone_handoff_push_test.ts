@@ -54,3 +54,25 @@ Deno.test("no suena por uno que ya se abrió, se trajo de vuelta o llegó tarde"
     null,
   );
 });
+
+Deno.test("con un celular vinculado va a ése, y se abre sola sólo si lo aceptó", () => {
+  const free = buildPhoneHandoffPush(row, now)!;
+  assertEquals([free.deviceKey, free.opens], [null, false]);
+  const link = { phone_key: "celular", opens: false, ended_at: null };
+  const linked = buildPhoneHandoffPush({ ...row, link }, now)!;
+  assertEquals([linked.deviceKey, linked.opens], ["celular", false]);
+  assertEquals(linked.data, free.data);
+  const alone = buildPhoneHandoffPush(
+    { ...row, link: { ...link, opens: true } },
+    now,
+  )!;
+  assertEquals(alone.opens, true);
+  // Android recibe sólo datos: la app dibuja la notificación con ellos.
+  assertEquals(
+    [alone.data.opens, alone.data.tag, alone.data.title, alone.data.body],
+    ["1", alone.tag, alone.title, alone.body],
+  );
+  // Se desvinculó entre que se mandó y que salió: suena como siempre.
+  const ended = { ...link, opens: true, ended_at: "2026-12-22T14:59:59Z" };
+  assertEquals(buildPhoneHandoffPush({ ...row, link: ended }, now), free);
+});

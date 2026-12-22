@@ -1281,7 +1281,7 @@ async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
   const { data, error } = await supabase
     .from("phone_handoffs")
     .select(
-      "id, tenant_id, to_user, kind, bike_id, job_bike_id, state, created_at, customer:customers(name)",
+      "id, tenant_id, to_user, kind, bike_id, job_bike_id, state, created_at, customer:customers(name), link:phone_links(phone_key, opens, ended_at)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -1299,6 +1299,8 @@ async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
     ids: { handoff_id: handoff.id },
     recipientIds: [handoff.to_user],
     phonesOnly: true,
+    deviceKey: push.deviceKey,
+    dataOnly: push.opens,
   });
   // The computer says «Notificación enviada» only once a phone got it, and
   // offers the QR code when none did (20261222180000).
@@ -1452,6 +1454,10 @@ async function deliverStaffAlert(
      * (20261222130000). A computer already shows it.
      */
     phonesOnly?: boolean;
+    /** Only this installation of the app, at its newest address (20261222200000). */
+    deviceKey?: string | null;
+    /** Android shows nothing by itself: the app does (PhoneHandoffReceiver.kt). */
+    dataOnly?: boolean;
     priority?: "high" | "normal";
   },
 ) {
@@ -1487,6 +1493,10 @@ async function deliverStaffAlert(
   if (context.phonesOnly) {
     deviceQuery = deviceQuery.in("device_type", ["android", "ios"])
       .not("device_name", "is", null);
+  }
+  if (context.deviceKey) {
+    deviceQuery = deviceQuery.eq("device_key", context.deviceKey)
+      .order("updated_at", { ascending: false }).limit(1);
   }
   const { data: tokens, error: tokenError } = await deviceQuery;
   if (tokenError) {
@@ -1526,13 +1536,15 @@ async function deliverStaffAlert(
           // quote cannot.
           priority: context.priority ?? "high",
           collapse_key: push.tag,
-          notification: {
-            title: push.title,
-            body: push.body,
-            // The app's loud channel; an unknown one would land silent.
-            channel_id: "chat_messages",
-            tag: push.tag,
-          },
+          ...(context.dataOnly ? {} : {
+            notification: {
+              title: push.title,
+              body: push.body,
+              // The app's loud channel; an unknown one would land silent.
+              channel_id: "chat_messages",
+              tag: push.tag,
+            },
+          }),
         },
         apns: {
           headers: { "apns-collapse-id": push.tag },

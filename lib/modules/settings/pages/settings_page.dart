@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/models/current_user_profile.dart';
 import '../../../shared/services/current_user_profile_navigation.dart';
 import '../../../shared/services/current_user_profile_service.dart';
+import '../../../shared/services/device_identity.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
@@ -440,10 +441,17 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       ModuleStartGroup(
         title: 'Operación y dispositivos',
-        description: 'Lectores, escáner e impresora',
+        description: 'Celulares, lectores e impresora',
         icon: Icons.qr_code_scanner_rounded,
         tone: ModuleStartTone.c,
         entries: [
+          entry(
+              DeviceIdentity.isPhone
+                  ? 'Computadores vinculados'
+                  : 'Celulares vinculados',
+              'Fotos y diagnósticos en el celular',
+              Icons.phonelink_ring_rounded,
+              '/settings/phones'),
           entry(
               'Lector USB o teclado',
               'Captura de códigos desde un lector tipo teclado',

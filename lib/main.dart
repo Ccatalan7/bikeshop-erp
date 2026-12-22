@@ -14,6 +14,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'firebase_options.dart';
 import 'shared/navigation/open_over_app_watch.dart';
 import 'shared/services/deferred_load_failure.dart';
+import 'shared/services/device_identity.dart';
 import 'shared/services/memory_hygiene.dart';
 import 'shared/services/notification_service.dart';
 import 'shared/services/tenant_broadcast_channel.dart';
@@ -1774,7 +1775,9 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
     // Alguien mandó una tarea a este teléfono y viene en camino a la bici.
     if (data['kind'] == 'phone_handoff') {
       final route = data['route']?.toString();
-      if (route == null) return;
+      // En un celular vinculado la abre Android solo (PhoneHandoffReceiver.kt).
+      final opens = data['opens'] == '1' && DeviceIdentity.opensByItself;
+      if (route == null || opens) return;
       _showWorkspaceAlert(
         title: data['title']?.toString() ?? 'Foto de la bici',
         body: data['body']?.toString() ?? '',

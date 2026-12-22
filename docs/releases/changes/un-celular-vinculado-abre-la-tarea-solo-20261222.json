@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "id": "un-celular-vinculado-abre-la-tarea-solo-20261222",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Un celular vinculado abre la tarea solo",
+  "summary": "Se vincula una vez, leyendo un código en el computador, y desde ahí «Seguir en el celular» abre la foto o el diagnóstico en ese teléfono. Antes había que tocar la notificación o leer un código cada vez.",
+  "items": [
+    "Con el teléfono bloqueado, suena y la tarea está lista al desbloquearlo.",
+    "Se vincula desde Configuración › Celulares vinculados, o ahí mismo al apretar «Seguir en el celular». Va a ese aparato aunque el computador use otra cuenta.",
+    "Para que se abra sola con el teléfono en uso, Android pide un permiso: la pantalla del celular lleva a él. Sin ese permiso llega la notificación de siempre."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "ab7a4f5132e50ddaf5053cd303723939e8bd603938c00168c1d8d0f31c8fbe46"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "ff076ca9e5e1083750755bb941129b392400dbffc8941ce8363945d9b20ad692"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/PhoneHandoffReceiver.kt",
+      "sha256": "99eec2bd74b16ecad59cead7cf4317372466f6e8389dc468bebe3fbc12de06f7"
+    },
+    {
+      "path": "lib/main.dart",
+      "sha256": "4e46cd339826cb2c303a3b991a48b84138f457fb868f464afb60ef946eb0c067"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "755d8d0220339a5d2fd3f6a2e3e6062a9de16b84d0f125c22d110fa63b833472"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "0961a53e8f56f00d04b854dbbfc8ff1e5164c80b989f60dafb6d1d89c057e521"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "c3b02b73c8219b2d08604cafb90fde58e102a3e70a0d4cfe860c702cf0edfee4"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_intake_quick_review.dart",
+      "sha256": "3b80501c1e217f208ea2f307bb20434cb14f1369b537afefa1521cc13e08ea49"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/phone_menu.dart",
+      "sha256": "f8e51a4d79616118a7597976e9eb5030a41b72b20d313bad8336979414393c59"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/phone_sent_dialog.dart",
+      "sha256": "d0b577cbc5fbfb2a61e25006cd8e907d0a7777c3af338d6f0ec2b741e97038f5"
+    },
+    {
+      "path": "lib/modules/settings/pages/phone_link_accept_page.dart",
+      "sha256": "e59041c37bb95b88b0c2496a40bd006f4220d92a2bc141567dad81b17c172010"
+    },
+    {
+      "path": "lib/modules/settings/pages/phone_links_page.dart",
+      "sha256": "7879996cebafdf50d75c0c1d15698ba0050c4454b3c0bd60085fbc8a1c2981d1"
+    },
+    {
+      "path": "lib/modules/settings/pages/settings_page.dart",
+      "sha256": "fffe2d0286a87bbef6a14d2ff01e4712c257fe74047f577317d1602bc35e8e85"
+    },
+    {
+      "path": "lib/modules/settings/widgets/open_alone_switch.dart",
+      "sha256": "37a84455f54c6218c1576cd0905d371608eee7af9d5db60f328e8fd78950a9bf"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "2c25adbaf9c6331da928fc5211ba2f2c339c2085a1a1b2ea7b454404d65a66f3"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "fcb7dd66abc3b10aeb2e5e7103fce516a4b7750589414371d673eac885e97a62"
+    },
+    {
+      "path": "lib/shared/services/device_identity.dart",
+      "sha256": "9e99509fcb400bd5cce523b53b4f33ce52406343977670629911fba761fe2717"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "23c80b25ba57c0bd35d0447c7b07314a0d7ca1f17a29476fa3df001d4e8cc30e"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "2f112a9398dc47c8f4d5c3f978e608ed4bf4c31f6f3356798897703c4aebba56"
+    },
+    {
+      "path": "lib/shared/services/phone_links.dart",
+      "sha256": "ff29d1861e81713ec89b1009a476ace794f1c96cfb6ae90fbd63d27414db84f9"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "1d0ba6040b929b450ed1a57400ad58d41d0da7c821c3aadcb4b2cca6f400abaf"
+    },
+    {
+      "path": "lib/shared/utils/notification_deep_link.dart",
+      "sha256": "8407515721d5bf6a08975f1ee3a9ae89033ee336f4971247be4d889dcce059b6"
+    },
+    {
+      "path": "lib/shared/widgets/phone_frame.dart",
+      "sha256": "03df05476a1b488abf9cae8ec58ae88cfeb6cc67dfe6d4ae7da79bf31bfef929"
+    },
+    {
+      "path": "lib/shared/widgets/phone_link_dialog.dart",
+      "sha256": "e08e14be0fe7b502b4e2a60c73c78347ba275eafb2dafe97ba7afa8a38ee19f0"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "caf6adaa836a653c873638819258ee3f85e58f9a6d00bacb157624f846d1bd70"
+    },
+    {
+      "path": "supabase/functions/push-notification/phone_handoff_push.ts",
+      "sha256": "74dbfa6dad31fae4044a2d928b4c80b5996bc67a2f5b62d54f36a3f39cf0ebbd"
+    },
+    {
+      "path": "supabase/functions/push-notification/phone_handoff_push_test.ts",
+      "sha256": "305a46e27ab45ecbd03753c3207c81af6db87150869befad5473fe664d5488f9"
+    },
+    {
+      "path": "supabase/migrations/20261222200000_a_computer_and_a_phone_are_linked.sql",
+      "sha256": "43c219fd739f38fd8c4a7eccf2a17ce8f5c4f271e29b7b855815313e14f5b3de"
+    },
+    {
+      "path": "supabase/tests/a_computer_and_a_phone_are_linked.sql",
+      "sha256": "4b5c469a1208bd902185a4219d95b14398684e585114b9a35eb7c41e48e53f05"
+    },
+    {
+      "path": "supabase/tests/continue_on_the_phone.sql",
+      "sha256": "90a502a11184163ab2d4ac79089d0832005b22039ce4b705ba77c84eb5809764"
+    },
+    {
+      "path": "test/support/fake_phone_handoff.dart",
+      "sha256": "b07407e03f5c7f69b6d06472d677b6dde7afd17535055273093a47ed581ef4e2"
+    },
+    {
+      "path": "test/support/fake_phone_links.dart",
+      "sha256": "e233971ca7d879764db8a873f19731f917db43e11363ef6ef754fe8b89e598b5"
+    },
+    {
+      "path": "test/widget/job_intake_quick_review_test.dart",
+      "sha256": "99336d0e0e3bf32469331f7c94cbb0d441fdd32629193aa4c6f78d6a1b6e99dd"
+    },
+    {
+      "path": "test/widget/phone_links_test.dart",
+      "sha256": "9198c08350757ef3a7301d444a4e06091f8b2189c04580ac3c00f8f4bbba0945"
+    }
+  ]
+}

@@ -83,6 +83,15 @@ service no responde — `stop` + `start`, sin repetir el reinicio.
 
 ## The three surfaces, and when to use each
 
+**Borrar o renombrar un dibujo con la sesión abierta deja al Mac sin red (2026-12-22).**
+La sesión sigue teniendo el archivo en su lista; al recargar, Flutter no lo encuentra y
+reintenta sin pausa ni fin (un ciclo sin salida en su `devfs.dart`). En medio minuto gastó
+los 16.000 puertos locales: ninguna app del Mac podía conectarse, el seguimiento de una
+publicación murió y 31 pruebas «fallaron». Señal: `can't assign requested address`
+(errno 49) en cualquier parte, y miles de `TIME_WAIT` en `netstat -an -p tcp`.
+`native_session.sh reload|restart` ahora lo detecta y parte la sesión de nuevo; si pasa
+por otro camino, `native_session.sh stop` devuelve la red en unos segundos.
+
 **2026-09-06 — model and draft transitions during hot reload.** The product ficha
 introduced constructor fields and controller listeners while an older editor
 was open. Reload does not rerun constructors or `initState`: old instances

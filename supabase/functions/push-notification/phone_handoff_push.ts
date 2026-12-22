@@ -18,6 +18,23 @@ export interface PhoneHandoffRow {
   state: string;
   created_at: string;
   customer?: { name?: string | null } | null;
+  /** The phone it goes to, when the computer is linked to one (20261222200000). */
+  link?: {
+    phone_key: string | null;
+    opens: boolean;
+    ended_at: string | null;
+  } | null;
+}
+
+/** A push for one phone. */
+export interface PhoneHandoffPush extends NoticePush {
+  /** Only that installation of the app. Null rings every phone of the person. */
+  deviceKey: string | null;
+  /**
+   * That phone agreed to open it by itself: Android gets data only, and the app
+   * shows the notification and opens the task (PhoneHandoffReceiver.kt).
+   */
+  opens: boolean;
 }
 
 /** Later than this the person is no longer waiting for it. */
@@ -26,7 +43,7 @@ export const PHONE_HANDOFF_FRESH_MS = 5 * 60 * 1000;
 export function buildPhoneHandoffPush(
   row: PhoneHandoffRow,
   now: Date,
-): NoticePush | null {
+): PhoneHandoffPush | null {
   const age = now.getTime() - Date.parse(row.created_at);
   if (
     row.state !== "sent" ||
@@ -43,13 +60,25 @@ export function buildPhoneHandoffPush(
   const title = name ? `${task} · ${name}` : task;
   const body = "Seguir en el celular";
   const route = `/taller/bicicletas/celular/${row.id}`;
+  // By bike, not by send: sending it again replaces the one on the phone,
+  // which would open a task that no longer waits.
+  const tag = `phone-handoff-${row.bike_id}`;
+  const link = row.link?.ended_at ? null : row.link;
+  const opens = link?.opens === true;
   return {
     title,
     body,
     route,
-    // By bike, not by send: sending it again replaces the one on the phone,
-    // which would open a task that no longer waits.
-    tag: `phone-handoff-${row.bike_id}`,
-    data: { kind: "phone_handoff", handoff_id: row.id, route, title, body },
+    tag,
+    deviceKey: link?.phone_key ?? null,
+    opens,
+    data: {
+      kind: "phone_handoff",
+      handoff_id: row.id,
+      route,
+      title,
+      body,
+      ...(opens ? { opens: "1", tag } : {}),
+    },
   };
 }

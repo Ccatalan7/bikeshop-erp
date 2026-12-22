@@ -197,6 +197,8 @@ const Set<String> _readsWithoutReadName = {
   'bike_photo_set_v1',
   'phone_handoff_targets_v2',
   'phone_handoff_v1',
+  'phone_link_v1',
+  'phone_links_v1',
   'job_diagnosis_gaps_v1',
   'job_diagnosis_gap_options_v1',
   'job_quote_adjust_v1',
@@ -318,8 +320,13 @@ const Set<String> _notChangeRpcs = {
   'bike_photo_set_start_v1',
   // Pasar el ingreso al celular y lo que va pasando con él: la tarjeta dice cómo va, y
   // un traspaso que no salió se manda de nuevo.
-  'phone_handoff_start_v1',
+  'phone_handoff_start_v2',
   'phone_handoff_move_v1',
+  // Vincular un celular: el código que no salió se muestra de nuevo, y en
+  // Configuración se ve lo que quedó.
+  'phone_link_offer_v1',
+  'phone_link_accept_v1',
+  'phone_link_change_v1',
   // «Otra» en una regla del manual: la deja para otro día, sin decidir nada.
   'skip_shop_manual_v1',
 };

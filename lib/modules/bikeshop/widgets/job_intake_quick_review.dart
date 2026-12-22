@@ -8,6 +8,7 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../services/phone_handoff.dart';
 import '../services/quick_review_service.dart';
+import 'phone_menu.dart';
 import 'phone_sent_dialog.dart';
 
 /// Paso posterior al recibo de un alta. La tarea ya existe en Hoy, aunque
@@ -69,7 +70,7 @@ typedef _Choice = ({String id, PhoneTarget? to});
 Future<_Choice?> _ask(BuildContext context, List<QuickReviewTask> pending,
     PhoneHandoffSession? phone) {
   final surface = Theme.of(context).colorScheme.surface;
-  final withPhones = phone != null && phone.targets.isNotEmpty;
+  final withPhones = phone != null && phone.loaded;
   Widget offer(BuildContext host) => _QuickReviewOffer(
         tasks: pending,
         phone: withPhones ? phone : null,
@@ -189,7 +190,8 @@ class _QuickReviewOffer extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   if (phone != null) ...[
-                    SizedBox(width: width, child: _onPhone(task, phone)),
+                    SizedBox(
+                        width: width, child: _onPhone(context, task, phone)),
                     const SizedBox(width: 8),
                   ],
                   SizedBox(
@@ -212,10 +214,13 @@ class _QuickReviewOffer extends StatelessWidget {
   }
 
   /// Con un solo celular no hay nada que elegir, salvo que sea el de quien vive
-  /// afuera.
-  Widget _onPhone(QuickReviewTask task, PhoneHandoffSession phone) {
+  /// afuera. Sin ninguno, se vincula el que se tiene en la mano.
+  Widget _onPhone(
+      BuildContext context, QuickReviewTask task, PhoneHandoffSession phone) {
     final id = task.jobBikeId;
-    final several = phone.targets.length > 1 || phone.target == null;
+    final several = phone.targets.length > 1 ||
+        phone.targets.isNotEmpty && phone.target == null;
+    void send(PhoneTarget to) => choose((id: id, to: to));
     Widget button(VoidCallback onPressed) => VbButton(
           key: ValueKey('intake-review-phone-$id'),
           label: 'En el celular',
@@ -228,20 +233,13 @@ class _QuickReviewOffer extends StatelessWidget {
           onPressed: onPressed,
         );
     if (!several) {
-      return button(() => choose((id: id, to: phone.targets.single)));
+      return button(() => phone.targets.isEmpty
+          ? linkPhone(context, phone, send)
+          : send(phone.targets.single));
     }
     return MenuAnchor(
-      menuChildren: [
-        for (final to in phone.targets)
-          MenuItemButton(
-            leadingIcon: Icon(to.userId == phone.target?.userId
-                ? Icons.check_rounded
-                : Icons.smartphone_rounded),
-            onPressed: () => choose((id: id, to: to)),
-            child: Text(to.label),
-          ),
-      ],
-      builder: (context, menu, _) =>
+      menuChildren: phoneMenu(context, phone, send),
+      builder: (_, menu, __) =>
           button(() => menu.isOpen ? menu.close() : menu.open()),
     );
   }

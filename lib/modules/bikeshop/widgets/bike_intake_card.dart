@@ -8,6 +8,7 @@ import '../services/bike_photo_analysis.dart';
 import '../services/bike_wheels.dart';
 import '../services/phone_handoff.dart';
 import 'bike_silhouette.dart';
+import 'phone_menu.dart';
 import 'phone_sent_dialog.dart';
 
 /// La foto del ingreso y lo que se va leyendo en ella (lámina 2 de GPT, aprobada
@@ -64,10 +65,9 @@ class BikeIntakeCard extends StatelessWidget {
 
   Widget _start(BuildContext context) {
     final camera = onCamera;
-    final phones = camera == null && onPhone != null
-        ? phone?.targets ?? const <PhoneTarget>[]
-        : const <PhoneTarget>[];
-    if (phones.isNotEmpty) return _startOnPhone(context, phones);
+    if (camera == null && onPhone != null && (phone?.loaded ?? false)) {
+      return _startOnPhone(context);
+    }
     final label =
         camera == null ? 'Elegir foto de la bici' : 'Fotografiar bici';
     final icon = camera == null
@@ -143,7 +143,7 @@ class BikeIntakeCard extends StatelessWidget {
   }
 
   /// En el computador la foto la saca el celular; una guardada es lo segundo.
-  Widget _startOnPhone(BuildContext context, List<PhoneTarget> phones) {
+  Widget _startOnPhone(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final target = phone!.target;
@@ -153,19 +153,9 @@ class BikeIntakeCard extends StatelessWidget {
       if (await showPhoneSent(context, phone!)) phone!.bringBack();
     }
 
-    /// Con uno solo no hay nada que elegir.
     Widget choice(Widget Function(VoidCallback? open) builder) => MenuAnchor(
-          menuChildren: [
-            for (final to in phones)
-              MenuItemButton(
-                leadingIcon: Icon(to.userId == target?.userId
-                    ? Icons.check_rounded
-                    : Icons.smartphone_rounded),
-                onPressed: () => send(to),
-                child: Text(to.label),
-              ),
-          ],
-          builder: (context, menu, _) => builder(!enabled || busy
+          menuChildren: phoneMenu(context, phone!, send),
+          builder: (_, menu, __) => builder(!enabled || busy
               ? null
               : () => menu.isOpen ? menu.close() : menu.open()),
         );
@@ -188,9 +178,11 @@ class BikeIntakeCard extends StatelessWidget {
               key: const ValueKey('bike-intake-phone'),
               onTap: !enabled || busy
                   ? null
-                  : target == null
-                      ? open
-                      : () => send(target),
+                  : target != null
+                      ? () => send(target)
+                      : phone!.targets.isEmpty
+                          ? () => linkPhone(context, phone!, send)
+                          : open,
               child: SizedBox(
                 height: roomy ? 200 : 112,
                 child: Column(
@@ -209,7 +201,14 @@ class BikeIntakeCard extends StatelessWidget {
                           style: theme.textTheme.titleMedium?.copyWith(
                               color: scheme.primary,
                               fontWeight: FontWeight.w700)),
-                      if (phones.length > 1 || target == null)
+                      if (phone!.targets.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('Vincular celular',
+                              style: theme.textTheme.bodyMedium
+                                  ?.copyWith(color: scheme.onSurfaceVariant)),
+                        )
+                      else
                         TextButton.icon(
                           key: const ValueKey('bike-intake-other-phone'),
                           iconAlignment: IconAlignment.end,
@@ -219,13 +218,6 @@ class BikeIntakeCard extends StatelessWidget {
                           onPressed: open,
                           icon: const Icon(Icons.expand_more_rounded, size: 18),
                           label: Text(target?.label ?? 'Elegir celular'),
-                        )
-                      else
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(target.label,
-                              style: theme.textTheme.bodyMedium
-                                  ?.copyWith(color: scheme.onSurfaceVariant)),
                         ),
                     ]),
               ),
