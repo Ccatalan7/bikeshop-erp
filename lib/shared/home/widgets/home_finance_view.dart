@@ -157,8 +157,7 @@ class HomeFinanceView extends StatelessWidget {
             : homeMonthLong(month);
         final spendingCard = HomeSpendingCard(
           title: labels.spending,
-          subtitle:
-              '$monthText · ${controller.cash ? 'lo pagado' : 'sin IVA'}',
+          subtitle: '$monthText · ${controller.cash ? 'lo pagado' : 'sin IVA'}',
           spending: controller.spending,
           loading: controller.loadingSpending,
           failed: controller.spendingFailed,
@@ -196,7 +195,8 @@ class HomeFinanceView extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: homeChartCardHeight(width), child: chartCard()),
+                  SizedBox(
+                      height: homeChartCardHeight(width), child: chartCard()),
                   const SizedBox(height: 16),
                   HomeSpendingCard(
                     title: spendingCard.title,
@@ -256,12 +256,19 @@ class HomeFinanceView extends StatelessWidget {
     ));
   }
 
-  /// Tocar una barra: sus cifras pasan a su mes y se abre su detalle.
+  /// Tocar la barra de un mes lo elige, y el Inicio muestra sus cifras. El
+  /// detalle se abre al tocarla ya elegida (dueño, 2026-12-21: «a veces
+  /// simplemente quiero seleccionar un mes»). Por día u hora no hay mes que
+  /// elegir: abre directo.
   void _openPoint(BuildContext context, int index, bool income) {
     final points = controller.points;
     if (points == null || index >= points.length) return;
     final point = points[index];
+    final chosen = point.month == controller.selectedMonth;
     controller.selectMonth(point.month);
+    if (point.unit == HomeChartUnit.month && !chosen) {
+      return;
+    }
     unawaited(showHomePeriodDetail(
       context,
       phone: _phone,
@@ -280,7 +287,8 @@ String homeWindowSpan(HomeChartWindow window) {
   if (window.unit == HomeChartUnit.month) {
     final first = homeMonthShort(from.month).toLowerCase();
     final last = homeMonthShort(to.month).toLowerCase();
-    if (from.year == to.year && from.month == to.month) return '$last ${to.year}';
+    if (from.year == to.year && from.month == to.month)
+      return '$last ${to.year}';
     return from.year == to.year
         ? '$first – $last ${to.year}'
         : '$first ${from.year} – $last ${to.year}';
@@ -316,7 +324,8 @@ class _ChartCard extends StatelessWidget {
               title: labels.title,
               subtitle:
                   '${homeWindowSpan(window)} · ${controller.cash ? 'cobrado y pagado' : 'sin IVA'}',
-              trailing: HomeFinanceControls(controller: controller, phone: false),
+              trailing:
+                  HomeFinanceControls(controller: controller, phone: false),
             ),
           ),
           const SizedBox(height: 14),
@@ -579,7 +588,11 @@ class _ChartFoot extends StatelessWidget {
     );
     Widget key(Widget swatch, String text) => Row(
           mainAxisSize: MainAxisSize.min,
-          children: [swatch, const SizedBox(width: 6), Text(text, style: style)],
+          children: [
+            swatch,
+            const SizedBox(width: 6),
+            Text(text, style: style)
+          ],
         );
 
     String? total;
@@ -623,7 +636,8 @@ class _ChartFoot extends StatelessWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                key(HomeSwatch(color: roles.chart.sales, round: true), labels.income),
+                key(HomeSwatch(color: roles.chart.sales, round: true),
+                    labels.income),
                 if (hasExpense)
                   key(HomeSwatch(color: roles.chart.spend), labels.expense),
                 key(
@@ -723,7 +737,8 @@ class _PhoneChartCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: points.isEmpty
-                    ? SizedBox(height: half * 2 + 34, child: const _NoMovements())
+                    ? SizedBox(
+                        height: half * 2 + 34, child: const _NoMovements())
                     : HomeMirrorChart(
                         model: HomeChartModel(
                           points: points,
@@ -795,7 +810,8 @@ class _PhoneFigures extends StatelessWidget {
         final label = income ? labels.income : labels.expense;
         return Semantics(
           button: true,
-          label: '$label, ${amount == null ? '—' : homeMoney(amount)}. Ver detalle',
+          label:
+              '$label, ${amount == null ? '—' : homeMoney(amount)}. Ver detalle',
           excludeSemantics: true,
           onTap: () => onOpen(income),
           child: InkWell(
@@ -869,7 +885,8 @@ class _PhoneFigures extends StatelessWidget {
                 onTap: controller.backToCurrentMonth,
                 borderRadius: BorderRadius.circular(8),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                  constraints:
+                      const BoxConstraints(minHeight: 48, minWidth: 48),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,

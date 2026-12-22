@@ -16,7 +16,8 @@
   "items": [
     "Arrastra la línea entre los gráficos para repartir el ancho o la de abajo para cambiar la altura. También puedes usar las flechas.",
     "Con menos espacio, la lista de categorías se acomoda debajo del anillo.",
-    "El doble clic en una línea recupera la medida original de ese eje."
+    "El doble clic en una línea recupera la medida original de ese eje.",
+    "El primer clic en una barra elige el mes y el Inicio muestra sus cifras. El segundo abre el detalle."
   ],
   "evidence": [
     {
@@ -25,11 +26,11 @@
     },
     {
       "path": "lib/shared/home/widgets/home_finance_view.dart",
-      "sha256": "ba021ebdd1a50530ddb945be7acba601043ff796959835edc413f309d32e0492"
+      "sha256": "be226355d173f889a77f7dc659e86ec0ed45558f96451fccb972572077bd5e06"
     },
     {
       "path": "lib/shared/home/widgets/home_money_chart.dart",
-      "sha256": "33dd7c4ecdf8cffa5b6f4aa1caa6787e074e27cd0faaa112946b4ad1ee648258"
+      "sha256": "59f8e485060212200508af96e00359211e52ad2d61cf9d10fe69ee31952259b2"
     },
     {
       "path": "lib/shared/home/widgets/home_spending.dart",

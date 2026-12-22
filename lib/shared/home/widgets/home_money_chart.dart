@@ -52,8 +52,8 @@ class HomeChartModel {
 typedef HomeOpenPoint = void Function(int index, bool income);
 
 /// Escritorio: ventas y gastos lado a lado, con su eje, su ayuda al pasar y el
-/// mes elegido resaltado. Tocar una barra abre su detalle; tocar el nombre del
-/// mes, sus cifras.
+/// mes elegido resaltado. Tocar una barra o el nombre elige el mes; tocar la
+/// barra del mes ya elegido abre su detalle.
 class HomePairedChart extends StatefulWidget {
   const HomePairedChart({
     super.key,
@@ -470,8 +470,8 @@ class _DashPainter extends CustomPainter {
       ..color = color
       ..strokeWidth = 1;
     for (double x = 0; x < size.width; x += 7) {
-      canvas.drawLine(Offset(x, 0.5), Offset(math.min(x + 3.5, size.width), 0.5),
-          paint);
+      canvas.drawLine(
+          Offset(x, 0.5), Offset(math.min(x + 3.5, size.width), 0.5), paint);
     }
   }
 
@@ -565,8 +565,7 @@ class _HomeMirrorChartState extends State<HomeMirrorChart> {
       final axis = width < 390 ? 31.0 : 36.0;
       final available = width - axis;
       final many = points.length > 12;
-      final column =
-          many ? _minColumn : available / math.max(1, points.length);
+      final column = many ? _minColumn : available / math.max(1, points.length);
       final plotWidth = column * points.length;
       final axisStyle = theme.textTheme.bodySmall?.copyWith(
         fontSize: width < 390 ? 10 : 11,
@@ -709,11 +708,9 @@ class _HomeMirrorChartState extends State<HomeMirrorChart> {
                           letterSpacing: -0.4,
                           fontWeight:
                               chosen ? FontWeight.w700 : FontWeight.w500,
-                          color: chosen
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                          decoration:
-                              chosen ? TextDecoration.underline : null,
+                          color:
+                              chosen ? scheme.primary : scheme.onSurfaceVariant,
+                          decoration: chosen ? TextDecoration.underline : null,
                           decorationColor: scheme.primary,
                           fontFeatures: homeTabular,
                         ),
