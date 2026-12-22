@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "dev-local-shop",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/dev/local_shop/drive.cjs",
+      "sha256": "475b9a8f87436dbcd737494af29a0cffe371bdea81b1b74b58dcc48c94e4058d"
+    },
+    {
+      "path": "scripts/dev/local_shop/seed.sql",
+      "sha256": "539abceab8480b64db819cfabd9fd818f8a86f826a23e352a96b3c0c7e004214"
+    },
+    {
+      "path": "scripts/dev/local_shop/up.py",
+      "sha256": "3b4103caba46669c701d3039054a62cdf98dc79c7bb4f43ee770bfe2b1acc01d"
+    }
+  ]
+}

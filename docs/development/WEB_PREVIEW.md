@@ -197,6 +197,36 @@ scripts/dev/web_preview.sh stop --local    # (stop --all also stops it)
 This is the web client. A narrow window proves the compact web layout, not the
 native phone client.
 
+### Ver una pantalla con las funciones reales (`scripts/dev/local_shop`, 2026-12-21)
+
+Cuando lo nuevo es una pantalla **más sus funciones de base**, contestar a mano
+cada llamada (la receta de abajo) prueba lo que uno supuso, no lo que hace la
+base. `local_shop` levanta un taller inventado sobre la estructura de
+producción, con las migraciones pendientes aplicadas, y recorre la app real:
+
+```bash
+scripts/db/test_production_shape.sh --reuse supabase/tests/quick_review_tasks.sql  # deja la plantilla (~9 min si cambió producción)
+python3 -B scripts/dev/local_shop/up.py up supabase/migrations/<pendiente>.sql     # base y REST, segundos
+scripts/dev/web_preview.sh build --local && scripts/dev/web_preview.sh start --local
+node scripts/dev/local_shop/drive.cjs '{"route":"/taller/pegas","width":390,"height":844,"touch":true}' \
+  '[["tap","Hoy",{"exact":true}],["wait",2500],["shot","hoy"],["read","Falta|Llegó"]]'
+python3 -B scripts/dev/local_shop/up.py down
+```
+
+- Entra con la sesión de una usuaria inventada y nada sale del equipo. No usa
+  la app de debug, que es una sola para todas las sesiones, ni producción.
+- `seed.sql` trae tres bicis en recepción. Para otro caso, otra semilla con
+  `--seed`. `"dark":true` abre en oscuro. `up` parte siempre de cero.
+- Mostró en una hora lo que 700 pruebas en verde no decían: la bici del color
+  equivocado, dos flechas de volver, un ofrecimiento de lado a lado de la
+  ventana y un presupuesto que al pasar no agregaba nada sin explicarlo.
+- Si la app abre en el inicio de sesión, la base copiada está vacía: alguien
+  rehacía la plantilla. `up.py` pide el mismo turno que las pruebas y no copia
+  una plantilla sin sello.
+- La semilla no trae chats ni avisos: lo que dependa de poder escribirle al
+  cliente se ve distinto («Aprobación pendiente» en vez de «Presupuesto por
+  enviar»).
+
 ### The whole ERP with made-up data, without a login or a database (2026-12-10)
 
 Para ver o capturar una pantalla del ERP sin la cuenta del dueño, sin tocar
