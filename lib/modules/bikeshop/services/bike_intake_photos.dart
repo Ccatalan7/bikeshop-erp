@@ -1,0 +1,478 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../shared/services/image_service.dart';
+import '../../../shared/services/tenant_service.dart';
+import 'bike_framing.dart';
+import 'bike_photo_analysis.dart';
+import 'bike_photo_luma.dart';
+import 'bike_wheels.dart';
+
+/// Si el ingreso ofrece la cámara: `company_settings.bike_camera_mode`. `on` la
+/// muestra a todos; `test`, sólo en la app de prueba; sin fila, apagada.
+class BikeCameraSwitch extends ChangeNotifier {
+  BikeCameraSwitch._();
+  static final instance = BikeCameraSwitch._();
+
+  static const settingKey = 'bike_camera_mode';
+
+  /// Lo fija una prueba, sin leer la base.
+  @visibleForTesting
+  static bool? forced;
+
+  bool _on = false;
+  String? _tenant;
+  bool get on => forced ?? (_on && _tenant == TenantService().currentTenantId);
+
+  static bool shows(Object? mode, {bool debug = kDebugMode}) =>
+      mode == 'on' || (mode == 'test' && debug);
+
+  /// Se relee cada vez que se abre una ficha: es una fila, y así apagarla vale al
+  /// tiro. Si no se puede leer, queda como estaba.
+  Future<void> load() async {
+    if (forced != null) return;
+    try {
+      final tenant = await TenantService().getTenantId();
+      if (tenant == null) return;
+      final row = await Supabase.instance.client
+          .from('company_settings')
+          .select('value')
+          .eq('tenant_id', tenant)
+          .eq('key', settingKey)
+          .maybeSingle();
+      final next = shows(row?['value']);
+      if (next == _on && tenant == _tenant) return;
+      _on = next;
+      _tenant = tenant;
+      notifyListeners();
+    } on Object catch (error) {
+      debugPrint('No se leyó si la cámara está encendida: $error');
+    }
+  }
+}
+
+/// Lo que salió de la cámara, o la foto elegida de la galería.
+class BikeCapture {
+  const BikeCapture(this.photos);
+  BikeCapture.single(Uint8List photo) : photos = {BikeShot.full: photo};
+  final Map<BikeShot, Uint8List> photos;
+  Uint8List get full => photos[BikeShot.full]!;
+}
+
+/// Las fotos listas para mandar, por nombre, y dónde quedó la bici.
+typedef BikePhotoFiles = ({Map<String, Uint8List> jpegs, WheelPair? wheels});
+
+/// El servidor de las fotos del ingreso (20261222110000).
+abstract class BikeIntakeGateway {
+  Future<void> upload(String setId, String name, Uint8List jpeg);
+  Future<Map<String, dynamic>> start(String setId, List<String> names);
+  Future<Map<String, dynamic>> read(
+      String setId, String stage, Map<String, String> facts);
+  Future<Map<String, dynamic>?> look(String setId);
+  Future<void> attach(String setId, String bikeId);
+}
+
+class SupabaseBikeIntakeGateway implements BikeIntakeGateway {
+  const SupabaseBikeIntakeGateway();
+  static const _bucket = 'vinabike-files';
+  SupabaseClient get _client => Supabase.instance.client;
+
+  /// Van al depósito privado del taller: en la foto cruda puede salir una
+  /// persona.
+  @override
+  Future<void> upload(String setId, String name, Uint8List jpeg) async {
+    final tenant = await TenantService().getTenantId();
+    if (tenant == null) throw StateError('Sin taller');
+    try {
+      await _client.storage.from(_bucket).uploadBinary(
+          '$tenant/bike-intake/$setId/$name.jpg', jpeg,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'));
+    } on StorageException catch (error) {
+      // Ya había llegado: la respuesta se perdió en el camino.
+      if (error.statusCode != '409') rethrow;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> start(String setId, List<String> names) =>
+      _call('bike_photo_set_start_v1', {'p_set_id': setId, 'p_files': names});
+
+  @override
+  Future<Map<String, dynamic>?> look(String setId) =>
+      _client.rpc<Map<String, dynamic>?>('bike_photo_set_v1',
+          params: {'p_set_id': setId});
+
+  @override
+  Future<void> attach(String setId, String bikeId) async {
+    await _call(
+        'bike_photo_set_attach_v1', {'p_set_id': setId, 'p_bike_id': bikeId});
+  }
+
+  Future<Map<String, dynamic>> _call(
+      String name, Map<String, dynamic> params) async {
+    final answer =
+        await _client.rpc<Map<String, dynamic>>(name, params: params);
+    if (answer['error'] case final String error) throw StateError(error);
+    return answer;
+  }
+
+  @override
+  Future<Map<String, dynamic>> read(
+      String setId, String stage, Map<String, String> facts) async {
+    final response = await _client.functions.invoke('bike-intake-read', body: {
+      'setId': setId,
+      'stage': stage,
+      'facts': facts,
+    }).timeout(const Duration(seconds: 150));
+    final data = response.data;
+    if (data is! Map) throw StateError('Sin lectura');
+    if (data['error'] case final String error) throw StateError(error);
+    return Map<String, dynamic>.from(data);
+  }
+}
+
+enum BikeIntakeStep {
+  idle(''),
+  sending('Enviando foto'),
+  seeing('Leyendo la foto'),
+  searching('Buscando la ficha'),
+  done('');
+
+  const BikeIntakeStep(this.label);
+  final String label;
+}
+
+/// Las fotos de un ingreso, desde que se sacan hasta que quedan con su bici. La
+/// tiene el formulario y no la pantalla: nada de esto se espera para guardar.
+class BikeIntakeSession extends ChangeNotifier {
+  BikeIntakeSession(
+      {BikeIntakeGateway? gateway,
+      Future<BikePhotoFiles> Function(BikeCapture capture)? prepare,
+      this.patience = const Duration(seconds: 4)})
+      : gateway = gateway ?? debugGateway ?? const SupabaseBikeIntakeGateway(),
+        prepare = prepare ?? debugPrepare ?? bikePhotoFiles;
+
+  /// Lo que pone una prueba en las sesiones que abre una pantalla.
+  @visibleForTesting
+  static BikeIntakeGateway? debugGateway;
+  @visibleForTesting
+  static Future<BikePhotoFiles> Function(BikeCapture capture)? debugPrepare;
+  @visibleForTesting
+  static Future<Uint8List?> Function()? debugPick;
+
+  /// Una foto elegida en este equipo.
+  static Future<Uint8List?> pick() async {
+    final choose = debugPick;
+    if (choose != null) return choose();
+    return (await ImageService.pickImage())?.bytes;
+  }
+
+  final BikeIntakeGateway gateway;
+  final Future<BikePhotoFiles> Function(BikeCapture capture) prepare;
+
+  /// Cada cuánto se pregunta por una búsqueda que sigue en el servidor.
+  final Duration patience;
+
+  BikeCapture? _capture;
+  String? _setId, _bikeId;
+  int _turn = 0;
+  bool _started = false, _closed = false;
+
+  BikeIntakeStep step = BikeIntakeStep.idle;
+  String? problem;
+
+  /// La foto poco clara se repite; una lectura que falló se reintenta.
+  bool unclear = false;
+  WheelPair? wheels;
+  BikeCapture? get capture => _capture;
+  Uint8List? get photo => _capture?.full;
+  bool get working =>
+      step != BikeIntakeStep.idle && step != BikeIntakeStep.done;
+
+  Map<PhotoField, BikePhotoFact> facts = const {};
+
+  /// Lo que la foto puso en el formulario y sigue ahí.
+  final _put = <PhotoField, String>{};
+
+  /// Lo que tocó una persona: la foto no lo vuelve a tocar.
+  final _touched = <PhotoField>{};
+  Set<PhotoField> get applied => _put.keys.toSet();
+
+  /// Lo visto que no tiene campo propio en el formulario; va a la ficha.
+  final observations = <String, String>{};
+
+  void edited(PhotoField field) {
+    _touched.add(field);
+    _put.remove(field);
+    observations.remove(field.code);
+  }
+
+  /// Si el dato llena algo vacío o corrige lo que puso la misma foto.
+  bool canFill(BikePhotoFact fact, Map<String, String> form) {
+    if (_touched.contains(fact.field)) return false;
+    final now = form[fact.field.code]?.trim() ?? '';
+    // Ya está escrito, igual o distinto: no hay nada que poner.
+    if (now == fact.value) return false;
+    if (now.isNotEmpty && now != _put[fact.field]) return false;
+    final brand = form[PhotoField.brand.code]?.trim().toLowerCase() ?? '';
+    return switch (fact.field) {
+      // El modelo es de una marca: sin ella, o con otra escrita, no se pone.
+      PhotoField.model => brand.isNotEmpty &&
+          brand == (facts[PhotoField.brand]?.value.toLowerCase() ?? brand),
+      PhotoField.brand => (form[PhotoField.model.code] ?? '').trim().isEmpty ||
+          _put.containsKey(PhotoField.model),
+      _ => true,
+    };
+  }
+
+  /// Manda las fotos y las lee: primero lo que se ve y después la ficha de ese
+  /// modelo. [form] dice lo que hay escrito y [fill] pone un dato en su campo.
+  Future<void> begin(
+    BikeCapture capture, {
+    required Map<String, String> Function() form,
+    required bool Function(BikePhotoFact fact) fill,
+  }) async {
+    final turn = ++_turn;
+    bool gone() => turn != _turn || (_closed && _bikeId == null);
+    final id = _setId = const Uuid().v4();
+    _capture = capture;
+    _started = false;
+    wheels = null;
+    problem = null;
+    unclear = false;
+    facts = const {};
+    _go(BikeIntakeStep.sending);
+    try {
+      final ready = await prepare(capture);
+      if (gone()) return;
+      wheels = ready.wheels;
+      _tell();
+      await Future.wait([
+        for (final photo in ready.jpegs.entries)
+          gateway.upload(id, photo.key, photo.value)
+      ]);
+      if (gone()) return;
+      await gateway.start(id, ready.jpegs.keys.toList());
+      _started = true;
+      if (_bikeId case final bike?) await gateway.attach(id, bike);
+      if (gone()) return;
+    } on Object catch (error) {
+      debugPrint('Las fotos del ingreso no se enviaron: $error');
+      if (turn == _turn) _stop('No se pudo enviar la foto');
+      return;
+    }
+    try {
+      _go(BikeIntakeStep.seeing);
+      final seen = BikePhotoReading.parse(
+          await gateway.read(id, 'see', _written(form())));
+      if (gone()) return;
+      if (!seen.clear) {
+        unclear = true;
+        return _stop('Foto poco clara');
+      }
+      _take(seen, form, fill);
+      _go(BikeIntakeStep.searching);
+      final found = await _search(id, _written(form()), gone);
+      if (gone()) return;
+      if (found != null) _take(found, form, fill);
+      _go(BikeIntakeStep.done);
+    } on Object catch (error) {
+      debugPrint('No se leyeron las fotos del ingreso: $error');
+      // Con lo que se vio basta para seguir: la búsqueda es un extra.
+      if (turn != _turn) return;
+      _stop(facts.isEmpty ? 'No se pudo leer la foto' : null);
+    }
+  }
+
+  Future<BikePhotoReading?> _search(
+      String id, Map<String, String> form, bool Function() gone) async {
+    final answer = await gateway.read(id, 'lookup', form);
+    if (answer['pending'] != true) return BikePhotoReading.parse(answer);
+    for (var i = 0; i < 60 && !gone(); i++) {
+      await Future<void>.delayed(patience);
+      final set = await gateway.look(id);
+      switch (set?['readingStatus']) {
+        case 'done' when set?['reading'] is Map:
+          return BikePhotoReading.parse(set!['reading'] as Map);
+        case 'failed' || null:
+          return null;
+      }
+    }
+    return null;
+  }
+
+  /// Sólo lo que escribió una persona: lo que puso la foto no es evidencia de sí
+  /// mismo.
+  Map<String, String> _written(Map<String, String> form) => {
+        for (final field in PhotoField.values)
+          if (form[field.code]?.trim() case final value?
+              when value.isNotEmpty && value != _put[field])
+            field.code: value
+      };
+
+  void _take(BikePhotoReading reading, Map<String, String> Function() form,
+      bool Function(BikePhotoFact fact) fill) {
+    facts = {for (final fact in reading.values) fact.field: fact};
+    if (_closed) return;
+    for (final fact in reading.values) {
+      if (canFill(fact, form()) && fill(fact)) _put[fact.field] = fact.value;
+    }
+  }
+
+  /// La bici se guardó. Si las fotos todavía van en camino, quedan con ella al
+  /// llegar.
+  Future<void> attach(String bikeId) async {
+    _bikeId = bikeId;
+    final id = _setId;
+    if (id == null || !_started) return;
+    try {
+      await gateway.attach(id, bikeId);
+    } on Object catch (error) {
+      debugPrint('Las fotos no quedaron con su bici: $error');
+    }
+  }
+
+  void forget() {
+    _turn++;
+    _capture = null;
+    _setId = null;
+    _started = false;
+    wheels = null;
+    problem = null;
+    unclear = false;
+    facts = const {};
+    _go(BikeIntakeStep.idle);
+  }
+
+  void _go(BikeIntakeStep next) {
+    step = next;
+    _tell();
+  }
+
+  void _stop(String? why) {
+    problem = why;
+    _go(BikeIntakeStep.done);
+  }
+
+  void _tell() {
+    if (!_closed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
+}
+
+/// Deja las fotos listas para mandar: derechas, sin datos del teléfono ni del
+/// lugar, la completa a 1600 y recortes a tamaño real de donde van las letras. Al
+/// achicar la completa se pierde justo lo que dice el modelo.
+Future<BikePhotoFiles> bikePhotoFiles(BikeCapture capture) async {
+  final wheels = await wheelsInPhoto(capture.full);
+  final jpegs = <String, Future<Uint8List>>{};
+  // Comprimir va aparte y varias a la vez; dibujar los recortes, de a uno.
+  Future<void> add(String name, ui.Image photo, ui.Rect from, int side) async {
+    final cut = await _cut(photo, from, side);
+    jpegs[name] = compute(_jpeg, cut);
+  }
+
+  final full = await _open(capture.full);
+  try {
+    final size = ui.Size(full.width.toDouble(), full.height.toDouble());
+    await add('full', full, ui.Offset.zero & size, 1600);
+    if (size.longestSide > 1900) {
+      for (final (i, zoom) in bikeCloseUps(wheels, size).indexed) {
+        await add('zoom-${i + 1}', full, zoom, 1200);
+      }
+    }
+  } finally {
+    full.dispose();
+  }
+  for (final shot in const [BikeShot.drivetrain, BikeShot.cockpit]) {
+    final bytes = capture.photos[shot];
+    if (bytes == null) continue;
+    final photo = await _open(bytes);
+    try {
+      final size = ui.Size(photo.width.toDouble(), photo.height.toDouble());
+      await add(shot.file, photo, ui.Offset.zero & size, 1400);
+    } finally {
+      photo.dispose();
+    }
+  }
+  final names = jpegs.keys.toList();
+  final ready = await Future.wait(jpegs.values);
+  return (jpegs: Map.fromIterables(names, ready), wheels: wheels);
+}
+
+/// Dónde se lee una bici de lado: el cuadro, el piñón, los platos, la horquilla y
+/// el manubrio. Sin ruedas a la vista, la foto en cinco partes.
+List<ui.Rect> bikeCloseUps(WheelPair? wheels, ui.Size size) {
+  final page = ui.Offset.zero & size;
+  ui.Rect box(double x, double y, double w, double h) =>
+      ui.Rect.fromCenter(center: ui.Offset(x, y), width: w, height: h)
+          .intersect(page);
+  final w = size.width, h = size.height;
+  if (wheels == null) {
+    return [
+      box(w * .5, h * .5, w * .5, h * .5),
+      for (final y in const [.29, .71])
+        for (final x in const [.27, .73]) box(w * x, h * y, w * .54, h * .54),
+    ];
+  }
+  final r = wheels.radius * w, span = wheels.span * w;
+  final ax = wheels.left.x * w, ay = wheels.left.y * w;
+  final bx = wheels.right.x * w, by = wheels.right.y * w;
+  final mx = (ax + bx) / 2, my = (ay + by) / 2;
+  return [
+    box(mx, my - r * .75, span * .95, r * 1.9),
+    box(ax + r * .15, ay + r * .1, r * 1.7, r * 1.7),
+    box(mx - span * .03, my + r * .15, r * 1.7, r * 1.4),
+    box(bx - r * .15, by - r * .6, r * 1.7, r * 2.1),
+    box(bx - r * .7, by - r * 1.95, r * 2.1, r * 1.5),
+  ];
+}
+
+Future<ui.Image> _open(Uint8List bytes) async {
+  final codec = await ui.instantiateImageCodec(bytes);
+  try {
+    return (await codec.getNextFrame()).image;
+  } finally {
+    codec.dispose();
+  }
+}
+
+/// Un pedazo de la foto. Lo dibuja el teléfono, que es rápido.
+Future<(Uint8List, int, int)> _cut(
+    ui.Image photo, ui.Rect from, int side) async {
+  final k = math.min(1.0, side / from.longestSide);
+  final w = math.max(1, (from.width * k).round());
+  final h = math.max(1, (from.height * k).round());
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder)
+    ..drawColor(const ui.Color(0xFFFFFFFF), ui.BlendMode.src)
+    ..drawImageRect(
+        photo,
+        from,
+        ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+        ui.Paint()..filterQuality = ui.FilterQuality.medium);
+  final picture = recorder.endRecording();
+  final cut = await picture.toImage(w, h);
+  picture.dispose();
+  try {
+    return ((await cut.toByteData())!.buffer.asUint8List(), w, h);
+  } finally {
+    cut.dispose();
+  }
+}
+
+Uint8List _jpeg((Uint8List, int, int) cut) => img.encodeJpg(
+    img.Image.fromBytes(
+        width: cut.$2, height: cut.$3, bytes: cut.$1.buffer, numChannels: 4),
+    quality: 88);

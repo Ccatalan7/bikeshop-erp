@@ -193,6 +193,7 @@ const Set<String> _readsWithoutReadName = {
   'bike_job_parts_v1',
   'bike_maintenance_reminder_v1',
   'bike_pending_work_v1',
+  'bike_photo_set_v1',
   'job_diagnosis_gaps_v1',
   'job_diagnosis_gap_options_v1',
   'job_quote_adjust_v1',
@@ -309,6 +310,9 @@ const Set<String> _notChangeRpcs = {
   'issue_customer_portal_claim_code_v1',
   // Qué versión corre en este equipo: se dice de nuevo en la próxima revisión.
   'app_installation_checkin_v1',
+  // Avisa que llegaron las fotos del ingreso. Si no sale, la ficha lo dice y las
+  // manda de nuevo desde ahí: en «Sin guardar» sería repetir el aviso.
+  'bike_photo_set_start_v1',
   // «Otra» en una regla del manual: la deja para otro día, sin decidir nada.
   'skip_shop_manual_v1',
 };
@@ -363,6 +367,7 @@ const Map<String, String> _rpcLabels = {
   'create_sales_credit_note': 'Nota de crédito',
   'create_sales_return': 'Devolución',
   'create_billable_invoice_from_mechanic_job': 'Factura del trabajo',
+  'bike_photo_set_attach_v1': 'Fotos de la bici',
   'convert_mechanic_job_to_billable': 'Factura del trabajo',
   'adjust_job_quote_v1': 'Presupuesto ajustado',
   'save_product_with_specs_v1': 'Producto',
@@ -428,6 +433,9 @@ RequestSafety classifyRequest(
       effect: effect,
       resourceKey: resourceKey,
       label: 'Archivo',
+      // Las seis fotos de un ingreso se mandan juntas y la ficha ofrece
+      // reintentar: un corte no puede decir «6 cambios sin guardar».
+      notAChange: path.contains('/bike-intake/'),
     );
   }
 

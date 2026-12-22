@@ -33,6 +33,9 @@ import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
 import '../services/bike_identity_draft.dart';
 import '../services/bike_photo_analysis.dart';
+import '../pages/bike_guided_camera_page.dart';
+import '../services/bike_intake_photos.dart';
+import 'bike_intake_card.dart';
 import 'bike_photo_capture.dart';
 import '../services/bike_pending_work.dart';
 import '../services/bike_spec_draft.dart';
@@ -212,6 +215,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   @override
   void initState() {
     super.initState();
+    BikeCameraSwitch.instance.addListener(_refresh);
+    unawaited(BikeCameraSwitch.instance.load());
     _reloadHistory();
   }
 
@@ -238,6 +243,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   @override
   void dispose() {
     _pending.dispose();
+    _intake.dispose();
+    BikeCameraSwitch.instance.removeListener(_refresh);
     _releasePhotos();
     for (final controller in _bikeText.values) {
       controller.dispose();
@@ -720,6 +727,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   BikeIdentityDraft? _bikeDraft;
   BikeProfile? _photoBase;
   BikePhotoSession _photoSession = BikePhotoSession();
+
+  /// Las fotos con que se completa la bici y lo que se lee en ellas.
+  BikeIntakeSession _intake = BikeIntakeSession();
   static const _identityByPhoto = {
     PhotoField.brand: BikeIdentityField.brand,
     PhotoField.model: BikeIdentityField.model,
@@ -733,7 +743,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     _fromPhoto.remove(field);
     if (field == BikeIdentityField.photos) _photoSession.invalidate();
     for (final e in _identityByPhoto.entries) {
-      if (e.value == field) _photoSession.edited(e.key);
+      if (e.value == field) _intake.edited(e.key);
     }
   }
 
@@ -760,7 +770,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   WorkshopCommandScope? _imageScope;
   bool _photosUploaded = false;
 
-  bool get _bikeDirty => _bikeDraft?.hasChanges ?? false;
+  bool get _bikeDirty =>
+      _bikeDraft != null && (_bikeDraft!.hasChanges || _intake.photo != null);
   bool get _editing => _specDraft != null || _bikeDraft != null;
   bool get _dirty => _specDirty || _bikeDirty;
   bool get _archived => !widget.snapshot.bike.isActive;
@@ -797,6 +808,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     setState(() {
       _photoBase = aggregate.profile;
       _photoSession = BikePhotoSession();
+      _intake.dispose();
+      _intake = BikeIntakeSession();
       _fromPhoto.clear();
       _bikeDraft = draft;
       _editBusy = false;
@@ -1062,25 +1075,25 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   Map<String, String> _currentFacts(BikeIdentityDraft draft) => {
         ...photoObservations(_photoBase),
-        ..._photoSession.observations,
+        ..._intake.observations,
         'brand': draft.brand?.name ?? '',
         'model': draft.model?.name ?? '',
         for (final e in _identityByPhoto.entries)
           if (e.key != PhotoField.brand &&
               e.key != PhotoField.model &&
               draft.text(e.value) != null)
-            e.key.name: draft.text(e.value)!,
+            e.key.code: draft.text(e.value)!,
         if (_photoBase?.technicalValues['brakeType'] != null)
           'brakes': _photoBase!.technicalValues['brakeType'].toString(),
       };
 
   bool _applyPhotoFact(BikeIdentityDraft draft, BikePhotoFact fact) {
-    if (!_photoSession.canFill(fact, _currentFacts(draft))) return false;
+    if (!mounted || _bikeDraft != draft || _editBusy) return false;
     final field = _identityByPhoto[fact.field];
     if (field == null ||
         fact.range ||
         fact.field == PhotoField.type && fact.persistableType == null) {
-      _photoSession.observations[fact.field.name] = fact.value;
+      setState(() => _intake.observations[fact.field.code] = fact.value);
       return true;
     }
     final text = fact.value;
@@ -1102,7 +1115,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       draft.setText(field, text);
       _bikeText[field]?.text = text;
     }
-    _fromPhoto.add(field);
+    setState(() => _fromPhoto.add(field));
     return true;
   }
 
@@ -1117,7 +1130,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       );
 
   BikeProfile? _profileWithPhoto(BikeIdentityDraft draft) {
-    final extra = _photoSession.observations;
+    final extra = _intake.observations;
     final typeChanged = draft.isChanged(BikeIdentityField.bikeType);
     // Elegir a mano un tipo que la ficha contradice es confirmarlo.
     final manualType = typeChanged &&
@@ -1174,26 +1187,48 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   Widget _captureFor(BikeIdentityDraft draft) => BikePhotoCapture(
         session: _photoSession,
-        showPreview: false,
         pick: (camera) => _photoSession.pick(
           camera: camera,
-          refresh: () {
-            if (mounted) setState(() {});
-          },
+          refresh: _refresh,
           current: () => mounted && _bikeDraft == draft && !_editBusy,
-          contextFacts: () => _currentFacts(draft),
           attach: (bytes) =>
               draft.addPhoto(BikeNewPhoto(bytes: bytes, name: 'bicicleta.jpg')),
-          accept: (fact) => _applyPhotoFact(draft, fact),
         ),
         disabled: _editBusy || _catalogCreating,
-        contextFacts: _currentFacts(draft),
-        accept: (fact) => setState(() {
-          if (_applyPhotoFact(draft, fact)) {
-            _photoSession.applied.add(fact.field);
-          }
-        }),
       );
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  /// Completa la bici con una foto: llena lo que falta y le hace su imagen.
+  Widget _intakeFor(BikeIdentityDraft draft) {
+    void read(BikeCapture capture) => unawaited(_intake.begin(capture,
+        form: () => _currentFacts(draft),
+        fill: (fact) => _applyPhotoFact(draft, fact)));
+    return BikeIntakeCard(
+      session: _intake,
+      form: _currentFacts(draft),
+      showFacts: false,
+      enabled: !_editBusy && !_catalogCreating,
+      onCamera: !BikeGuidedCameraPage.supported
+          ? null
+          : () async {
+              final capture = await BikeGuidedCameraPage.open(context);
+              if (capture != null && _bikeDraft == draft) read(capture);
+            },
+      onPick: () async {
+        final photo = await BikeIntakeSession.pick();
+        if (photo != null && _bikeDraft == draft) {
+          read(BikeCapture.single(photo));
+        }
+      },
+      onRetry: () {
+        final capture = _intake.capture;
+        if (capture != null) read(capture);
+      },
+    );
+  }
 
   /// Sube las fotos nuevas antes del guardado: cada una se anota en la
   /// bandeja antes de subirla, y si la bici no se guarda la bandeja la
@@ -1239,13 +1274,13 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       setState(() => _bikeNotice = blocking);
       return;
     }
-    if (!draft.hasChanges) {
+    if (!draft.hasChanges && _intake.observations.isEmpty) {
+      if (_intake.photo != null) unawaited(_intake.attach(draft.bike.id!));
       setState(_leaveBikeEdit);
       return;
     }
     final service = context.read<BikeshopService>();
     setState(() {
-      _photoSession.finishReading();
       _editBusy = true;
       _bikeNotice = null;
     });
@@ -1283,6 +1318,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         expectedBikeUpdatedAt: draft.bike.updatedAt,
         clearCatalogLinks: built.clearCatalogLinks,
       );
+      unawaited(_intake.attach(draft.bike.id!));
       if (!mounted) return;
       setState(() {
         _editBusy = false;
@@ -1357,9 +1393,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       final next = draft.rebasedOn(aggregate.bike, fromPhoto: _fromPhoto);
       _fromPhoto.removeAll(next.droppedOnRebase);
       _photoBase = aggregate.profile;
-      _photoSession.invalidate(reset: false);
+      _photoSession.invalidate();
       final taken = _currentFacts(next);
-      _photoSession.observations.removeWhere((key, value) =>
+      _intake.observations.removeWhere((key, value) =>
           photoObservations(_photoBase).containsKey(key) ||
           taken[key] != value);
       setState(() {
@@ -2096,10 +2132,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       (label: 'N° de serie', value: clean(bike.serialNumber)),
       for (final entry in photoObservations(widget.snapshot.profile).entries)
         (
-          label: '${PhotoField.values.byName(entry.key).label} · Foto',
-          value: BikePhotoFact(
-                  PhotoField.values.byName(entry.key), entry.value, false, '')
-              .display
+          label: '${PhotoField.byCode(entry.key)!.label} · Foto',
+          value: photoValueLabel(PhotoField.byCode(entry.key)!, entry.value)
         ),
       (
         label: 'Visitas',
@@ -4857,6 +4891,10 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               draft.removeNewPhoto(photo);
             }),
           ),
+        if (BikeCameraSwitch.instance.on) ...[
+          _intakeFor(draft),
+          const SizedBox(height: 10),
+        ],
         _captureFor(draft),
       ],
     );

@@ -90,6 +90,12 @@ El árbol, el índice y `main` local son compartidos:
   un worktree para desarrollar: todo va directo en `main` (dueño, 2026-09-25 y
   2026-12-21). Hasta esa fecha este punto mandaba a un worktree y contradecía
   «Trabajar directamente en `main`» de `.github/copilot-instructions.md`.
+- **`spawn_task` no se usa para repartir trabajo.** El chat que abre parte siempre
+  en una copia (`.claude/worktrees/…`) con su rama, y su sesión no puede escribir en
+  el checkout principal. El 2026-12-21 el dueño encontró cuatro chats así, abiertos
+  por Claude, después de haber pedido tres veces que todo fuera en `main`. Lo que una
+  copia terminó se trae archivo por archivo cuando ese chat dice que ya no edita, y
+  se commitea desde `main`.
 - **Del worktree al checkout se copia sin conservar la fecha** (`cp`, no
   `cp -p`). El hot restart de la app de prueba decide qué recompilar por la hora
   del archivo: con una anterior a su última compilación sigue dibujando el código

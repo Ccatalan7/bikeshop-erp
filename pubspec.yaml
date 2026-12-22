@@ -119,6 +119,8 @@ dependencies:
   record: ^6.2.1
   file: ^7.0.1
   share_plus: ^12.0.2
+  camera: ^0.12.0+2
+  camera_platform_interface: ^2.14.0
 dependency_overrides:
   # Security-patched Android WebView bridge. Returning false from
   # onConsoleMessage makes Chromium mirror console source URLs (including
@@ -151,6 +153,7 @@ flutter:
   
   assets:
     - assets/images/
+    - assets/images/bike_camera/
     - assets/images/supplier_categories/
     - assets/images/campaigns/products/10ten-butyl-26-cutout.png
     - assets/images/campaigns/products/maxxis-welter-weight-29-cutout.png

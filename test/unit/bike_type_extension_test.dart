@@ -26,10 +26,12 @@ void main() {
       expect(result.profile!.technicalConfirmed['bikeType'], true);
       final reading = BikePhotoReading.parse({
         'clear': true,
-        'type': {
-          'value': type.dbValue,
-          'confidence': 'high',
-          'evidence': 'Cuadro'
+        'facts': {
+          'type': {
+            'value': type.dbValue,
+            'confidence': 'high',
+            'evidence': 'Cuadro'
+          }
         }
       });
       expect(reading.values.single.persistableType, type);

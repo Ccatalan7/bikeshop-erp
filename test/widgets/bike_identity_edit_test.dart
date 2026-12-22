@@ -2,18 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_record_panel.dart';
-import 'package:vinabike_erp/modules/bikeshop/widgets/bike_photo_capture.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/bike_intake_card.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/widgets/vb_button.dart';
 import 'package:vinabike_erp/shared/widgets/vb_searchable_select.dart';
+import '../support/fake_bike_intake.dart';
 
 final _bikeUpdatedAt = DateTime.utc(2026, 9, 30, 12);
 final _profileUpdatedAt = DateTime.utc(2026, 9, 30, 12, 5);
@@ -297,21 +300,31 @@ void main() {
       'la ficha conserva datos de taller y guarda el intervalo sin inventar un año',
       (tester) async {
     _setSize(tester, const Size(1440, 980));
+    final server = FakeBikeIntake()
+      ..answer = (_) => FakeBikeIntake.facts(
+          {'brakes': 'hydraulic_disc', 'material': 'Acero'},
+          low: {'years': '2019-2021'});
+    BikeCameraSwitch.forced = true;
+    BikeIntakeSession.debugGateway = server;
+    BikeIntakeSession.debugPrepare = plainPhotos;
+    BikeIntakeSession.debugPick =
+        () async => img.encodePng(img.Image(width: 24, height: 16));
+    addTearDown(() {
+      BikeCameraSwitch.forced = null;
+      BikeIntakeSession.debugGateway = null;
+      BikeIntakeSession.debugPrepare = null;
+      BikeIntakeSession.debugPick = null;
+    });
     final service = _SpecService();
     addTearDown(service.dispose);
     await _pump(tester, service, Brightness.dark);
     await tester.tap(find.bySemanticsLabel('Editar bicicleta'));
     await tester.pumpAndSettle();
-    final capture =
-        tester.widget<BikePhotoCapture>(find.byType(BikePhotoCapture));
-    expect(capture.contextFacts['brakes'], 'rim');
-    expect(capture.contextFacts['brand'], 'Trek');
-    capture.accept(const BikePhotoFact(
-        PhotoField.brakes, 'hydraulic_disc', true, 'Disco'));
-    capture.accept(
-        const BikePhotoFact(PhotoField.years, '2019-2021', false, 'Serie'));
-    capture.accept(
-        const BikePhotoFact(PhotoField.material, 'Acero', true, 'Rótulo'));
+    final card = tester.widget<BikeIntakeCard>(find.byType(BikeIntakeCard));
+    expect(card.form['brakes'], 'rim');
+    expect(card.form['brand'], 'Trek');
+    card.onPick();
+    await tester.pumpAndSettle();
     await _type(tester, 'Color', 'Azul');
     await tester.tap(find.bySemanticsLabel('Guardar bicicleta'));
     await tester.pumpAndSettle();
@@ -321,6 +334,8 @@ void main() {
     expect(service.savedProfile?.technicalSources['brakeType'], 'catalog');
     expect(photoObservations(service.savedProfile),
         {'years': '2019-2021', 'material': 'Acero'});
+    expect(server.attached, hasLength(1),
+        reason: 'las fotos quedan con la bici guardada');
     expect(tester.takeException(), isNull);
   });
 

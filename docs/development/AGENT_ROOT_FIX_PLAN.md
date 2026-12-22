@@ -3268,6 +3268,12 @@ eléctrica. Los dibujos que falten los hace GPT.
 
 ### Cerrado
 
+- 2026-12-21 · **«Guardando… La conexión está lenta» mientras una IA leía una foto (R-163).**
+  El aviso cuenta todo lo que no es lectura, y una función del borde demora lo suyo: de 10 a 150
+  segundos con la conexión perfecta. → Las funciones ya no cuentan como guardado lento
+  (`resilient_http_client.dart`). Alcanza a todas: también a la lectura de facturas y a los
+  textos con IA. Las fotos de un ingreso tampoco van a «Sin guardar»: son seis y su ficha ofrece
+  reintentar.
 - 2026-12-21 · **Lo que el taller le puso a una bici no servía para encontrarla (R-160).**
   `apply_job_installed_bike_facts_internal` sólo aprende de las líneas donde el mecánico marcó
   la rueda: 39 de 1.016. El resto lo sabía el trabajo y no la ficha, y el buscador sólo lo

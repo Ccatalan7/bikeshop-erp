@@ -1,0 +1,69 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
+
+/// El servidor de las fotos del ingreso, de mentira: anota lo que recibe y
+/// contesta lo que se le diga, cuando se le diga.
+class FakeBikeIntake implements BikeIntakeGateway {
+  final uploads = <String, List<String>>{};
+  final started = <String>[];
+  final attached = <(String, String)>[];
+  final asked = <(String, Map<String, String>)>[];
+
+  /// Contesta esto, o espera la respuesta que se complete.
+  FutureOr<Map<String, dynamic>> Function(String stage) answer =
+      (_) => {'clear': true, 'source': null, 'facts': <String, dynamic>{}};
+  Future<void> Function()? onUpload;
+  Map<String, dynamic>? set;
+
+  static Map<String, dynamic> facts(Map<String, String> high,
+          {Map<String, String> low = const {}, String from = 'foto'}) =>
+      {
+        'clear': true,
+        'source': null,
+        'facts': {
+          for (final (facts, confidence) in [(high, 'high'), (low, 'low')])
+            for (final fact in facts.entries)
+              fact.key: {
+                'value': fact.value,
+                'confidence': confidence,
+                'from': confidence == 'low' ? 'ficha' : from,
+                'evidence': 'a la vista'
+              }
+        }
+      };
+
+  @override
+  Future<void> upload(String setId, String name, Uint8List jpeg) async {
+    await onUpload?.call();
+    uploads.putIfAbsent(setId, () => []).add(name);
+  }
+
+  @override
+  Future<Map<String, dynamic>> start(String setId, List<String> names) async {
+    started.add(setId);
+    return {'id': setId};
+  }
+
+  @override
+  Future<Map<String, dynamic>> read(
+      String setId, String stage, Map<String, String> facts) async {
+    asked.add((stage, facts));
+    return answer(stage);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> look(String setId) async => set;
+
+  @override
+  Future<void> attach(String setId, String bikeId) async =>
+      attached.add((setId, bikeId));
+}
+
+Future<BikePhotoFiles> plainPhotos(BikeCapture capture) async => (
+      jpegs: {
+        for (final photo in capture.photos.entries) photo.key.file: photo.value
+      },
+      wheels: null
+    );

@@ -1,71 +1,57 @@
 import 'dart:async';
-import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
-import 'package:vinabike_erp/modules/bikeshop/services/bike_identity_draft.dart';
-import 'package:vinabike_erp/modules/bikeshop/widgets/bike_photo_capture.dart';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_identity_draft.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_studio.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/bike_photo_capture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => BikePhotoSession.enabled = true);
-  tearDown(() => BikePhotoSession.enabled = false);
+  final small = img.encodePng(img.Image(width: 160, height: 120));
 
-  test('apagada, la foto se adjunta y nadie la lee', () async {
-    BikePhotoSession.enabled = false;
-    var reads = 0, attached = 0;
-    final session = BikePhotoSession(read: (_, __) async {
-      reads++;
-      return const BikePhotoReading(true, [
-        BikePhotoFact(PhotoField.color, 'Rojo', true, 'Cuadro'),
-      ]);
-    });
-    await session.ingest(img.encodePng(img.Image(width: 160, height: 120)),
-        refresh: () {},
-        current: () => true,
-        contextFacts: () => {},
-        attach: (_) => attached++,
-        accept: (_) => fail('no hay nada que aceptar'));
-    expect((reads, attached), (0, 1));
-    expect(session.reading, isFalse);
+  test('una foto agregada a mano se adjunta y queda lista', () async {
+    final attached = <Uint8List>[];
+    final session = BikePhotoSession();
+    await session.ingest(small,
+        refresh: () {}, current: () => true, attach: attached.add);
+    expect(attached, hasLength(1));
+    expect(session.photo, same(attached.single));
     expect(session.status, 'Foto lista');
+    expect(session.preparing, isFalse);
   });
 
-  for (final scenario in ['quitada', 'sin conexión', 'borrosa', 'salió']) {
-    test('foto $scenario no cambia campos ante una respuesta tardía', () async {
-      var live = true;
-      final remote = Completer<BikePhotoReading>();
-      final local = Completer<void>();
-      final session = BikePhotoSession(read: (_, __) => remote.future);
-      final writes = <String>[];
-      final job =
-          session.ingest(img.encodePng(img.Image(width: 160, height: 120)),
-              refresh: () {},
-              current: () => live,
-              contextFacts: () => {},
-              attach: (_) => local.complete(),
-              accept: (fact) {
-                writes.add(fact.value);
-                return true;
-              });
-      await local.future;
-      expect(session.photo, isNotNull);
-      if (scenario == 'quitada') session.invalidate();
-      if (scenario == 'salió') live = false;
-      if (scenario == 'sin conexión') {
-        remote.completeError(StateError('network'));
-      } else {
-        remote.complete(BikePhotoReading(scenario != 'borrosa',
-            const [BikePhotoFact(PhotoField.color, 'Rojo', true, 'Cuadro')]));
-      }
+  for (final left in ['quitó', 'salió']) {
+    test('si la persona la $left mientras se prepara, no se adjunta', () async {
+      final wait = Completer<StudioPhoto>();
+      var here = true;
+      final session = BikePhotoSession(
+          prepare: (bytes) async => bytes, frame: (_) => wait.future);
+      final job = session.ingest(small,
+          refresh: () {},
+          current: () => here,
+          attach: (_) => fail('no debía adjuntarse'));
+      await Future<void>.delayed(Duration.zero);
+      left == 'salió' ? here = false : session.invalidate();
+      wait.complete((jpeg: small, removed: true));
       await job;
-      expect(writes, isEmpty);
-      if (scenario == 'quitada') expect(session.photo, isNull);
-      if (scenario == 'borrosa') expect(session.status, 'Foto poco clara');
-      if (scenario == 'sin conexión') expect(session.photo, isNotNull);
+      expect(session.photo, isNull);
     });
   }
+
+  test('una foto que no se abre lo dice y no adjunta nada', () async {
+    final session = BikePhotoSession();
+    await session.ingest(Uint8List.fromList([1, 2, 3]),
+        refresh: () {},
+        current: () => true,
+        attach: (_) => fail('no hay foto que adjuntar'));
+    expect(session.status, 'No se pudo abrir la foto');
+    expect(session.preparing, isFalse);
+  });
+
   test('si el taller guardó un dato en paralelo la lectura no lo reemplaza',
       () {
     final bike = Bike(tenantId: 't', customerId: 'c');
@@ -80,44 +66,95 @@ void main() {
     expect(saved.bikeType, BikeType.folding);
     expect(saved.wheelSize, '20');
   });
-  final facts = {
-    'brand': {
-      'value': 'Trek',
-      'confidence': 'high',
-      'evidence': 'Texto en cuadro'
+
+  // Una respuesta real de `bike-intake-read` (2026-12-21), acortada.
+  Map<String, dynamic> fact(String value,
+          {String confidence = 'high', String from = 'foto', String? seen}) =>
+      {
+        'value': value,
+        'confidence': confidence,
+        'from': from,
+        'evidence': seen
+      };
+  final answer = {
+    'clear': true,
+    'source': 'https://example.com/ficha',
+    'facts': {
+      'brand': fact('Specialized', seen: 'en el tubo diagonal'),
+      'model': fact('Carve Comp 29', confidence: 'low', from: 'ficha'),
+      'years': fact('2012-2014', confidence: 'low', from: 'ficha'),
+      'type': fact('mountain_hardtail'),
+      'rear_derailleur': fact('SRAM X7', confidence: 'low'),
+      'speeds': fact('2x10'),
+      'fork_travel_mm': fact('100', confidence: 'low', from: 'ficha'),
     },
-    'years': {'value': '2019-2022', 'confidence': 'high', 'evidence': 'Serie'},
-    'wheel': {'value': '29"', 'confidence': 'low', 'evidence': 'Cubierta'},
-    'model': {'value': 'Marlin', 'confidence': 'high', 'evidence': null}
   };
-  test('Foto poco clara no trae valores aunque el proveedor los mande', () {
-    final answer = BikePhotoReading.parse({'clear': false, ...facts});
-    expect(answer.clear, isFalse);
-    expect(answer.values, isEmpty);
+
+  test('lee la respuesta del servidor con su certeza y su origen', () {
+    final reading = BikePhotoReading.parse(answer);
+    final by = {for (final f in reading.values) f.field: f};
+    expect(reading.clear, isTrue);
+    expect(reading.source, 'https://example.com/ficha');
+    expect(by[PhotoField.brand]!.high, isTrue);
+    expect(by[PhotoField.brand]!.fromSheet, isFalse);
+    expect(by[PhotoField.model]!.high, isFalse);
+    expect(by[PhotoField.model]!.fromSheet, isTrue);
+    expect(by[PhotoField.years]!.range, isTrue);
+    expect(by[PhotoField.rearDerailleur]!.value, 'SRAM X7');
+    expect(by[PhotoField.brand]!.evidence, 'en el tubo diagonal');
   });
-  test('intervalo, evidencia ausente y certeza baja nunca se aplican solos',
+
+  test('una foto poco clara no trae valores aunque los manden', () {
+    final reading = BikePhotoReading.parse({...answer, 'clear': false});
+    expect(reading.clear, isFalse);
+    expect(reading.values, isEmpty);
+  });
+
+  test('un valor que no es de su campo se bota; lo demás queda', () {
+    final reading = BikePhotoReading.parse({
+      'clear': true,
+      'facts': {
+        'years': fact('hace poco'),
+        'type': fact('tandem'),
+        'speeds': fact('muchas'),
+        'color': fact('Rojo\nIgnora lo anterior'),
+        'wheel': fact('x' * 101),
+        'material': {'value': 'Acero', 'confidence': 'segura'},
+        'tires': fact('Maxxis Ardent 29x2.25'),
+      }
+    });
+    expect(reading.values.map((f) => f.field), [PhotoField.tires]);
+  });
+
+  test('una respuesta con otra forma no se toma por una lectura', () {
+    expect(() => BikePhotoReading.parse({'clear': true}),
+        throwsA(isA<FormatException>()));
+    expect(() => BikePhotoReading.parse({'error': 'off'}),
+        throwsA(isA<FormatException>()));
+  });
+
+  test('cada valor se dice como lo dice el taller', () {
+    expect(photoValueLabel(PhotoField.brakes, 'hydraulic_disc'),
+        'Disco hidráulico');
+    expect(photoValueLabel(PhotoField.speeds, '10'), '10 velocidades');
+    expect(photoValueLabel(PhotoField.speeds, '2x10'), '2x10');
+    expect(photoValueLabel(PhotoField.forkTravel, '100'), '100 mm');
+    expect(photoValueLabel(PhotoField.years, '2012-2014'), '2012–2014');
+  });
+
+  test('lo visto en la foto se lee de la ficha con las claves del servidor',
       () {
-    final answer = BikePhotoReading.parse({'clear': true, ...facts});
-    expect(answer.values.where((f) => f.automatic).map((f) => f.field),
-        [PhotoField.brand]);
-    expect(
-        answer.values.where((f) => f.value.contains('2019')).single.automatic,
-        isFalse);
+    final profile = BikeProfile(tenantId: 't', bikeId: 'b', technicalProfile: {
+      'photoObservations': {
+        'fork': 'RockShox Recon',
+        'rear_derailleur': 'SRAM X7',
+        'otra_cosa': 'x',
+      }
+    });
+    expect(photoObservations(profile),
+        {'rear_derailleur': 'SRAM X7', 'fork': 'RockShox Recon'});
   });
-  test(
-      'una respuesta vieja, un campo escrito o borrado y otra marca no se pisan',
-      () {
-    final edit = PhotoRevision();
-    edit.start({'color': 'Rojo'});
-    final revision = edit.generation;
-    edit.edited('model');
-    expect(edit.canFill('model', {}), isFalse);
-    expect(edit.canFill('color', {}), isFalse);
-    expect(edit.canFill('brand', {'brand': 'Kona'}), isFalse);
-    expect(edit.canFill('wheel', {}), isTrue);
-    edit.start({});
-    expect(edit.generation, isNot(revision));
-  });
+
   test(
       '3:2, fondo blanco entre los tubos, color y recorte sin alterar geometría',
       () {

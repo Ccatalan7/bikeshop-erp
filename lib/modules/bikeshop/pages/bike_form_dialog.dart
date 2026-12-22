@@ -21,7 +21,10 @@ import '../services/bike_identity_draft.dart'
 import '../services/bikeshop_service.dart';
 import '../services/bike_photo_analysis.dart';
 import '../services/bike_type_review.dart';
+import '../services/bike_intake_photos.dart';
+import '../widgets/bike_intake_card.dart';
 import '../widgets/bike_photo_capture.dart';
+import 'bike_guided_camera_page.dart';
 import '../services/workshop_command_notices.dart';
 import '../services/workshop_command_outbox.dart';
 import '../widgets/bike_system_controller.dart';
@@ -42,10 +45,7 @@ enum _BikeAggregateLoadState {
   outcomeUnknown,
 }
 
-enum _BikeMobileAction {
-  quickSave,
-  delete,
-}
+enum _BikeMobileAction { next, quickSave, delete }
 
 bool _isKnownAxleInterface(String? value) =>
     value != null && kAxleInterfaceLabels.containsKey(value);
@@ -188,7 +188,7 @@ class BikeFormDialog extends StatefulWidget {
 
   /// El catálogo de modelos; sólo las pruebas lo reemplazan.
   final BikeCatalogService? catalogService;
-  final BikePhotoSession? photoSession;
+  final BikeIntakeSession? intakeSession;
 
   const BikeFormDialog({
     super.key,
@@ -200,7 +200,7 @@ class BikeFormDialog extends StatefulWidget {
     this.bikePickerOptions = const [],
     this.onBikePickerSelected,
     @visibleForTesting this.catalogService,
-    @visibleForTesting this.photoSession,
+    @visibleForTesting this.intakeSession,
   });
 
   @override
@@ -251,7 +251,16 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   BikeType _selectedType = BikeType.other;
   bool _typeProvided = false;
   String _typedBrand = '', _typedModel = '';
-  late final _photos = widget.photoSession ?? BikePhotoSession();
+
+  /// Las fotos con que se ingresa la bici y lo que se lee en ellas.
+  late final _intake = widget.intakeSession ?? BikeIntakeSession();
+
+  /// La foto que alguien quiere dejar en la ficha, desde «Notas y fotos».
+  final _photos = BikePhotoSession();
+
+  /// En el teléfono, con la foto a la vista los campos quedan guardados detrás
+  /// de «Editar datos» (lámina 2 de GPT).
+  bool _showFields = false;
   DateTime? _purchaseDate;
   DateTime? _warrantyUntil;
 
@@ -398,6 +407,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       _applyBikeTypeDefaults();
     }
 
+    BikeCameraSwitch.instance.addListener(_refresh);
+    unawaited(BikeCameraSwitch.instance.load());
     if (widget.bike?.id != null) {
       _loadBikeAggregate();
     } else {
@@ -1195,7 +1206,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   void _handleBikeTypeChanged(BikeType value) {
     setState(() {
-      _photos.edited(PhotoField.type);
+      _intake.edited(PhotoField.type);
       _typeProvided = true;
       _selectedType = value;
       _markBaseFactEdited('bikeType', hasValue: true);
@@ -1205,7 +1216,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   void _handleBrakeTypeChanged(String? value) {
     setState(() {
-      _photos.edited(PhotoField.brakes);
+      _intake.edited(PhotoField.brakes);
       _brakeType = value;
       _markTechnicalFieldManual('brakeType');
       if (value == 'rim') {
@@ -1901,7 +1912,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       final proposed = _selectedModel;
       if (proposed != null &&
           proposed.id == null &&
-          _photos.applied.contains(PhotoField.model) &&
+          _intake.applied.contains(PhotoField.model) &&
           !_isSaving) {
         final exact = fetched
             .where((m) =>
@@ -2011,7 +2022,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       );
 
       setState(() {
-        _photos.edited(PhotoField.brand);
+        _intake.edited(PhotoField.brand);
         _typedModel = '';
         _selectedBrand = createdBrand;
         _selectedModel = null;
@@ -2096,7 +2107,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       );
 
       setState(() {
-        _photos.edited(PhotoField.model);
+        _intake.edited(PhotoField.model);
         _selectedModel = createdModel;
         _modelFieldKey = UniqueKey();
         _suggestType();
@@ -2118,8 +2129,14 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     }
   }
 
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    BikeCameraSwitch.instance.removeListener(_refresh);
+    _intake.dispose();
     // Fotos subidas que ningún guardado se llevó: nadie más las reclama. Las
     // que van en un guardado pendiente se quedan con él en la bandeja.
     final imageScope = _imageScope;
@@ -2147,7 +2164,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   }
 
   bool _hasProfileData() {
-    return _photos.observations.isNotEmpty ||
+    return _intake.observations.isNotEmpty ||
         _technicalSources.containsValue('photo') ||
         _selectedCatalogBike != null ||
         _suspensionLayout != null ||
@@ -2333,10 +2350,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       ..['values'] = technicalValues
       ..['sources'] = technicalSources
       ..['confirmed'] = technicalConfirmed;
-    if (_photos.observations.isNotEmpty) {
+    if (_intake.observations.isNotEmpty) {
       technicalProfile['photoObservations'] = {
         ...photoObservations(_existingProfile),
-        ..._photos.observations,
+        ..._intake.observations,
       };
     }
 
@@ -2417,73 +2434,122 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     }
   }
 
-  Map<String, String> _photoContext() => {
+  /// Lo escrito en el formulario, con las claves de la lectura.
+  Map<String, String> _intakeForm() => {
         ...photoObservations(_existingProfile),
-        ..._photos.observations,
-        'brand': _selectedBrand?.name ?? _typedBrand,
-        'model': _selectedModel?.name ?? _typedModel,
-        if (_yearController.text.isNotEmpty) 'years': _yearController.text,
+        ..._intake.observations,
+        PhotoField.brand.code: _selectedBrand?.name ?? _typedBrand,
+        PhotoField.model.code: _selectedModel?.name ?? _typedModel,
+        if (_yearController.text.isNotEmpty)
+          PhotoField.years.code: _yearController.text,
         // Un tipo supuesto por el nombre o el aro no frena al que vio la foto.
         if (_typeProvided && _technicalSources['bikeType'] != 'record')
-          'type': _selectedType.dbValue,
-        'color': _colorController.text,
-        'wheel': _wheelSizeController.text,
-        if (_brakeType != null) 'brakes': _brakeType!,
+          PhotoField.type.code: _selectedType.dbValue,
+        PhotoField.color.code: _colorController.text,
+        PhotoField.wheel.code: _wheelSizeController.text,
+        if (_brakeType != null) PhotoField.brakes.code: _brakeType!,
+        if (_technicalSources['drivetrainConfig'] != 'bike_type' &&
+            _effectiveDrivetrainConfig != null)
+          PhotoField.speeds.code: _effectiveDrivetrainConfig!,
       };
 
-  bool _applyPhotoFact(BikePhotoFact fact) {
-    if (!_photos.canFill(fact, _photoContext())) return false;
+  /// Pone en su campo un dato leído en la foto. Lo que no tiene campo propio
+  /// queda en la ficha como visto en la foto.
+  bool _fillFromPhoto(BikePhotoFact fact) {
+    if (!mounted || _isSaving || _aggregateLoadBlocksEditing) return false;
     final text = fact.value;
+    var filled = true;
     void origin(String key) {
       _technicalSources[key] = 'photo';
       _technicalConfirmed[key] = false;
     }
 
-    switch (fact.field) {
-      case PhotoField.brand:
-        final found = _brands
-            .where((b) => b.name.trim().toLowerCase() == text.toLowerCase())
-            .singleOrNull;
-        _selectedBrand = found ??
-            BikeBrand(tenantId: widget.bike?.tenantId ?? '', name: text);
-        _brandFieldKey = UniqueKey();
-        _models = [];
-        if (found?.id != null) unawaited(_loadModels(found!.id!));
-      case PhotoField.model:
-        final brand = _selectedBrand;
-        if (brand == null) return false;
-        _selectedModel = _models
-                .where((m) =>
-                    m.brandId == brand.id &&
-                    m.name.trim().toLowerCase() == text.toLowerCase())
-                .singleOrNull ??
-            BikeModel(
-                tenantId: brand.tenantId, brandId: brand.id ?? '', name: text);
-        _modelFieldKey = UniqueKey();
-      case PhotoField.years when !fact.range:
-        _yearController.text = text;
-      case PhotoField.color:
-        _colorController.text = text;
-      case PhotoField.wheel:
-        _wheelSizeController.text = text;
-        origin('wheelSize');
-      case PhotoField.type when fact.persistableType != null:
-        _selectedType = fact.persistableType!;
-        _typeProvided = true;
-        origin('bikeType');
-      case PhotoField.brakes when fact.canonicalBrake:
-        _brakeType = text;
-        origin('brakeType');
-      default:
-        _photos.observations[fact.field.name] = text;
-    }
-    _suggestType();
-    return true;
+    setState(() {
+      switch (fact.field) {
+        case PhotoField.brand:
+          final found = _brands
+              .where((b) => b.name.trim().toLowerCase() == text.toLowerCase())
+              .singleOrNull;
+          _selectedBrand = found ??
+              BikeBrand(tenantId: widget.bike?.tenantId ?? '', name: text);
+          _brandFieldKey = UniqueKey();
+          _models = [];
+          if (found?.id != null) unawaited(_loadModels(found!.id!));
+        case PhotoField.model:
+          final brand = _selectedBrand;
+          if (brand == null) {
+            filled = false;
+            return;
+          }
+          _selectedModel = _models
+                  .where((m) =>
+                      m.brandId == brand.id &&
+                      m.name.trim().toLowerCase() == text.toLowerCase())
+                  .singleOrNull ??
+              BikeModel(
+                  tenantId: brand.tenantId,
+                  brandId: brand.id ?? '',
+                  name: text);
+          _modelFieldKey = UniqueKey();
+        case PhotoField.years when !fact.range:
+          _yearController.text = text;
+        case PhotoField.color:
+          _colorController.text = text;
+        case PhotoField.wheel:
+          _wheelSizeController.text = text;
+          origin('wheelSize');
+        case PhotoField.type when fact.persistableType != null:
+          _selectedType = fact.persistableType!;
+          _typeProvided = true;
+          origin('bikeType');
+        case PhotoField.brakes when fact.canonicalBrake:
+          _brakeType = text;
+          origin('brakeType');
+        case PhotoField.speeds when text.contains('x'):
+          final [front, rear] = text.split('x').map(int.parse).toList();
+          _frontChainringCount = front;
+          _rearCogCount = rear;
+          _legacyDrivetrainConfig = null;
+          _legacyDrivetrainSpeeds = null;
+          _setDrivetrainTechnicalSource('photo', confirmed: false);
+        default:
+          _intake.observations[fact.field.code] = text;
+      }
+      _suggestType();
+    });
+    return filled;
   }
 
-  Widget _photoCapture({required bool preview}) => BikePhotoCapture(
+  void _readPhotos(BikeCapture capture) {
+    setState(() => _showFields = false);
+    unawaited(_intake.begin(capture, form: _intakeForm, fill: _fillFromPhoto));
+  }
+
+  Future<void> _photographBike() async {
+    final capture = await BikeGuidedCameraPage.open(context);
+    if (capture != null && mounted) _readPhotos(capture);
+  }
+
+  Future<void> _pickBikePhoto() async {
+    final photo = await BikeIntakeSession.pick();
+    if (photo != null && mounted) _readPhotos(BikeCapture.single(photo));
+  }
+
+  Widget _intakeCard({bool roomy = false}) => BikeIntakeCard(
+        session: _intake,
+        roomy: roomy,
+        form: _intakeForm(),
+        enabled: !_isSaving && !_aggregateLoadBlocksEditing,
+        onCamera: BikeGuidedCameraPage.supported ? _photographBike : null,
+        onPick: _pickBikePhoto,
+        onRetry: () {
+          final capture = _intake.capture;
+          if (capture != null) _readPhotos(capture);
+        },
+      );
+
+  Widget _photoCapture() => BikePhotoCapture(
         session: _photos,
-        showPreview: preview,
         remove: _photos.photo == null
             ? null
             : () {
@@ -2491,22 +2557,14 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
                     (entry) => identical(entry.bytes, _photos.photo));
                 if (index >= 0) _removeImage(index, true);
               },
-        contextFacts: _photoContext(),
         disabled: _isSaving || _isUploadingImage || _aggregateLoadBlocksEditing,
         pick: (camera) => _photos.pick(
           camera: camera,
-          refresh: () {
-            if (mounted) setState(() {});
-          },
+          refresh: _refresh,
           current: () => mounted && !_isSaving && !_aggregateLoadBlocksEditing,
-          contextFacts: _photoContext,
           attach: (bytes) =>
               _newImages.add((bytes: bytes, name: 'bicicleta.jpg')),
-          accept: _applyPhotoFact,
         ),
-        accept: (fact) => setState(() {
-          if (_applyPhotoFact(fact)) _photos.applied.add(fact.field);
-        }),
       );
 
   void _removeImage(int index, bool isNew) {
@@ -2581,7 +2639,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     final navigator = Navigator.of(context);
 
     setState(() {
-      _photos.finishReading();
       _isSaving = true;
     });
 
@@ -2752,6 +2809,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       }
 
       final savedBike = saveResult.bike;
+      unawaited(_intake.attach(_draftBikeId));
       _authoritativeBike = savedBike;
       _existingProfile = saveResult.profile;
       _pendingUploadedImageUrls.clear();
@@ -2973,6 +3031,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     required String title,
     required IconData icon,
     String? description,
+    bool heading = true,
     required Widget child,
   }) {
     final theme = Theme.of(context);
@@ -2983,52 +3042,54 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: isPhone ? 28 : 52,
-              height: isPhone ? 32 : 52,
-              child: Icon(
-                icon,
-                size: isPhone ? 22 : 26,
-                color: theme.colorScheme.primary,
+        if (heading) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: isPhone ? 28 : 52,
+                height: isPhone ? 32 : 52,
+                child: Icon(
+                  icon,
+                  size: isPhone ? 22 : 26,
+                  color: theme.colorScheme.primary,
+                ),
               ),
-            ),
-            SizedBox(width: isPhone ? 10 : 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: (isPhone
-                            ? theme.textTheme.titleMedium
-                            : theme.textTheme.headlineSmall)
-                        ?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: isPhone ? 0 : -0.5,
-                    ),
-                  ),
-                  if (description != null) ...[
-                    SizedBox(height: isPhone ? 3 : 6),
+              SizedBox(width: isPhone ? 10 : 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      description,
+                      title,
                       style: (isPhone
-                              ? theme.textTheme.bodySmall
-                              : theme.textTheme.titleSmall)
+                              ? theme.textTheme.titleMedium
+                              : theme.textTheme.headlineSmall)
                           ?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: isPhone ? 1.32 : 1.4,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: isPhone ? 0 : -0.5,
                       ),
                     ),
+                    if (description != null) ...[
+                      SizedBox(height: isPhone ? 3 : 6),
+                      Text(
+                        description,
+                        style: (isPhone
+                                ? theme.textTheme.bodySmall
+                                : theme.textTheme.titleSmall)
+                            ?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: isPhone ? 1.32 : 1.4,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
-        ),
-        SizedBox(height: isPhone ? 14 : 28),
+            ],
+          ),
+          SizedBox(height: isPhone ? 14 : 28),
+        ],
         Expanded(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -3121,8 +3182,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       displayStringForOption: (BikeBrand option) => option.name,
       onSelected: (BikeBrand selection) async {
         setState(() {
-          _photos.edited(PhotoField.brand);
-          _photos.edited(PhotoField.model);
+          _intake.edited(PhotoField.brand);
+          _intake.edited(PhotoField.model);
           _typedModel = '';
           _selectedBrand = selection;
           _selectedModel = null;
@@ -3182,7 +3243,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           },
           onChanged: (text) {
             _typedBrand = text;
-            _photos.edited(PhotoField.brand);
+            _intake.edited(PhotoField.brand);
             if (_selectedBrand != null && text != _selectedBrand!.name) {
               _typedModel = '';
               setState(() {
@@ -3219,7 +3280,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       displayStringForOption: (BikeModel option) => option.name,
       onSelected: (BikeModel selection) {
         setState(() {
-          _photos.edited(PhotoField.model);
+          _intake.edited(PhotoField.model);
           _selectedModel = selection;
           _suggestType();
         });
@@ -3261,7 +3322,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           },
           onChanged: (text) {
             _typedModel = text;
-            _photos.edited(PhotoField.model);
+            _intake.edited(PhotoField.model);
             if (_selectedBrand != null && _selectedBrand!.id == null) {
               setState(() {
                 _selectedModel = text.trim().isEmpty
@@ -3529,7 +3590,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       originKeys: const ['wheelSize'],
       onChanged: (value) {
         setState(() {
-          _photos.edited(PhotoField.wheel);
+          _intake.edited(PhotoField.wheel);
           _wheelSizeController.text = value ?? '';
           _markBaseFactEdited(
             'wheelSize',
@@ -3542,13 +3603,44 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   }
 
   Widget _buildIdentitySection({required bool compact}) {
+    final camera = BikeCameraSwitch.instance.on;
+    final folded = _fieldsFolded(compact);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (BikePhotoSession.enabled) ...[
-          _photoCapture(preview: compact),
-          const SizedBox(height: 12),
+        if (camera && compact) ...[
+          _intakeCard(),
+          if (folded)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('bike-form-show-fields'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 52)),
+                onPressed: () => setState(() => _showFields = true),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Editar datos'),
+              ),
+            )
+          else
+            const SizedBox(height: 12),
         ],
+        if (!folded) ..._identityFields(compact: compact),
+      ],
+    );
+  }
+
+  /// Los campos se guardan sólo si la foto ya dijo qué bici es, o lo está
+  /// leyendo: sin marca o modelo hay que escribirlos.
+  bool _fieldsFolded(bool compact) =>
+      compact &&
+      !_showFields &&
+      BikeCameraSwitch.instance.on &&
+      _intake.photo != null &&
+      (_intake.working || _knowsBike);
+
+  bool get _knowsBike => _selectedBrand != null && _selectedModel != null;
+
+  List<Widget> _identityFields({required bool compact}) => [
         _buildFieldGroupHeader('Ficha Principal'),
         _buildAdaptiveFields(
           [
@@ -3556,7 +3648,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             _buildModelField(),
             TextFormField(
               controller: _yearController,
-              onChanged: (_) => _photos.edited(PhotoField.years),
+              onChanged: (_) => _intake.edited(PhotoField.years),
               decoration: const InputDecoration(
                 labelText: 'Año',
                 hintText: '2024',
@@ -3579,7 +3671,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             _buildWheelSizeField(),
             TextFormField(
               controller: _colorController,
-              onChanged: (_) => _photos.edited(PhotoField.color),
+              onChanged: (_) => _intake.edited(PhotoField.color),
               decoration: const InputDecoration(
                 labelText: 'Color',
                 hintText: 'Negro, rojo, verde...',
@@ -3617,9 +3709,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           ],
           minItemWidth: 220,
         ),
-      ],
-    );
-  }
+      ];
 
   Bike _buildTechnicalPreviewBike() {
     final year = int.tryParse(_yearController.text.trim());
@@ -4161,7 +4251,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     );
   }
 
-  String _bikePreviewSubtitle({required bool showTechnicalControls}) {
+  String? _bikePreviewSubtitle({required bool showTechnicalControls}) {
     if (showTechnicalControls) {
       final activeSpec =
           bikeSystemControllerSpecFor(_activeTechnicalSystemKey());
@@ -4176,7 +4266,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       return 'Imagen referencial';
     }
 
-    return 'Opcional · Lado de la transmisión';
+    return null;
   }
 
   Uint8List? _resolvedPreviewImageBytes() {
@@ -4222,6 +4312,27 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           _handleBikeTypeChanged(value);
         }
       },
+    );
+  }
+
+  /// En el computador, la foto del ingreso va donde se espera ver la bici. Si la
+  /// ficha ya tiene imagen, se ve la suya y la foto se pide debajo.
+  Widget _previewSurface(ThemeData theme) {
+    final hasImage = _resolvedPreviewImageBytes() != null ||
+        (_resolvedPreviewImageUrl()?.isNotEmpty ?? false);
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!BikeCameraSwitch.instance.on ||
+              hasImage && _intake.photo == null)
+            _buildStaticBikePreviewSurface(theme),
+          if (BikeCameraSwitch.instance.on) ...[
+            if (hasImage && _intake.photo == null) const SizedBox(height: 12),
+            _intakeCard(roomy: !hasImage),
+          ],
+        ],
+      ),
     );
   }
 
@@ -4335,14 +4446,17 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             theme,
             isEditing: isEditing,
           ),
-          const SizedBox(height: 8),
-          Text(
-            _bikePreviewSubtitle(showTechnicalControls: showTechnicalControls),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              height: 1.35,
+          if (_bikePreviewSubtitle(showTechnicalControls: showTechnicalControls)
+              case final subtitle?) ...[
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.35,
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 18),
           _buildBikeTypePreviewDropdown(),
           const SizedBox(height: 18),
@@ -4354,10 +4468,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
                 fitControllerToAvailableHeight: true,
               ),
             )
-          else ...[
-            _buildStaticBikePreviewSurface(theme),
-            const Spacer(),
-          ],
+          else
+            Expanded(child: _previewSurface(theme)),
         ],
       ),
     );
@@ -5600,7 +5712,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             ),
           if (_imageUrls.isNotEmpty || _newImages.isNotEmpty)
             const SizedBox(height: 14),
-          _photoCapture(preview: false),
+          _photoCapture(),
           const SizedBox(height: 16),
           TextFormField(
             controller: _notesController,
@@ -6152,6 +6264,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     final navigationBlocked = _closingBlocked;
     final editingBlocked = _isSaving || _aggregateLoadBlocksEditing;
     final isLastStep = _currentStep == stepCount - 1;
+    // Con la foto, la ficha ya se llenó: se guarda sin pasar por los otros tres
+    // pasos, que siguen en el menú.
+    final photographed = _currentStep == 0 && _intake.photo != null;
 
     void cancelOrGoBack() {
       if (_currentStep > 0) {
@@ -6203,6 +6318,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           ),
           onSelected: (action) {
             switch (action) {
+              case _BikeMobileAction.next:
+                advance();
+                break;
               case _BikeMobileAction.quickSave:
                 _saveBike(allowIncompleteTechnicalKernel: true);
                 break;
@@ -6213,16 +6331,20 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           },
           itemBuilder: (context) => [
             if (!isLastStep)
-              const PopupMenuItem(
-                value: _BikeMobileAction.quickSave,
+              PopupMenuItem(
+                value: photographed
+                    ? _BikeMobileAction.next
+                    : _BikeMobileAction.quickSave,
                 height: 56,
                 child: Row(
                   children: [
-                    Icon(Icons.flash_on_outlined),
-                    SizedBox(width: 12),
+                    Icon(photographed
+                        ? Icons.arrow_forward
+                        : Icons.flash_on_outlined),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Guardar rápido',
+                        photographed ? 'Siguiente' : 'Guardar rápido',
                         maxLines: 2,
                       ),
                     ),
@@ -6265,7 +6387,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     }
 
     Widget buildPrimaryAction() {
-      if (!isLastStep) {
+      if (!isLastStep && !photographed) {
         return FilledButton(
           onPressed: editingBlocked ? null : advance,
           style: FilledButton.styleFrom(
@@ -6285,7 +6407,10 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       }
 
       return FilledButton(
-        onPressed: editingBlocked ? null : _saveBike,
+        onPressed:
+            editingBlocked || photographed && _intake.working && !_knowsBike
+                ? null
+                : () => _saveBike(allowIncompleteTechnicalKernel: photographed),
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -6355,6 +6480,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
               description:
                   'Lo esencial para reconocer la bici y vincularla al cliente.',
               icon: Icons.pedal_bike,
+              heading: useDesktopPreviewShell || _intake.photo == null,
               child: _buildIdentitySection(compact: !useDesktopPreviewShell),
             ),
       },

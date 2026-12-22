@@ -180,6 +180,19 @@ void main() {
       expect(safety.belongsInJournal, isTrue);
     });
 
+    test('las fotos de un ingreso las reintenta su ficha, no «Sin guardar»',
+        () {
+      final photo = classifyRequest(
+          'POST',
+          Uri.parse('$_base/storage/v1/object/vinabike-files/'
+              'taller/bike-intake/juego/full.jpg'));
+      expect(photo.isWrite, isTrue);
+      expect(photo.belongsInJournal, isFalse);
+      final other = classifyRequest('POST',
+          Uri.parse('$_base/storage/v1/object/vinabike-files/taller/a.pdf'));
+      expect(other.belongsInJournal, isTrue);
+    });
+
     test('un PATCH es repetible y un alta no', () {
       expect(
         classifyRequest(
@@ -278,6 +291,35 @@ void main() {
       expect(sender.sent, hasLength(1));
       expect(journal.pendingCount, 0,
           reason: 'la sesión no va a «Sin guardar»');
+    });
+
+    test('una función que demora no dice «Guardando…»; un guardado sí',
+        () async {
+      for (final (path, slow) in const [
+        ('/functions/v1/bike-intake-read', false),
+        ('/rest/v1/customers', true),
+      ]) {
+        final answer = Completer<void>();
+        final status = ConnectionStatus(slowAfter: Duration.zero);
+        addTearDown(status.dispose);
+        final client = ResilientHttpClient(
+            sender: _ScriptedSender([
+              (request) async {
+                await answer.future;
+                return _ok()(request);
+              }
+            ]),
+            status: status,
+            journal: journal);
+        final sent = client.post(Uri.parse('$_base$path'), body: '{}');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(status.health,
+            slow ? ConnectionHealth.slow : ConnectionHealth.online,
+            reason: path);
+        answer.complete();
+        await sent;
+        expect(status.health, ConnectionHealth.online, reason: path);
+      }
     });
 
     test('503 se reintenta siempre; 504 sólo si es repetible', () async {

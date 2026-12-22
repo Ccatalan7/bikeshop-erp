@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "bike-guided-camera",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "a4596c08580ea8fd8310abe421a3488ad1cac207857906e947cd083f16f1149e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_guided_camera_page.dart",
+      "sha256": "3210b8d5ae678cb0844046f38acc4b9cf35d2d5cefaecf7ccae33013b0ad15e2"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_camera.dart",
+      "sha256": "eac8f1647f4a9e09402640993b12a2a436190bffc49c9e265c1680e2dca47c18"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_framing.dart",
+      "sha256": "23a297ce1c4c5336aadd0ca72c2c26b86ab9771bbf27e4e113300eaf6a6a1d4a"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_framing_eye.dart",
+      "sha256": "9cdbd0e6ac66dc556dbce5b890f0548a3acb695b1983467e074ad59157ec3d6d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "82e269f6308063660325769b97069ab558cba20f9a5c782d466e61ef11a16ab3"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_photo_analysis.dart",
+      "sha256": "64e366d1846b3d3a525b9608035fdec786b823535aaed939d50da1b8fd0256df"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_photo_luma.dart",
+      "sha256": "78cda8da0f7199281d5642d0b4d78630ae2e8478e141a17781f7277c0a887a6f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_wheels.dart",
+      "sha256": "2075f55c9ea686e0e4ca58c0e84514fb246661f474f8dfe905288b70968cffda"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "3be7e95412821e6fec58d32d53034da4297e0cb00e31f6fe4abab75c428494f2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_photo_capture.dart",
+      "sha256": "bb8a79ef85d21e159db28428f1f5f07a6d7af09c25db670bda2e197aeee611a2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "201f36b30aaa126571991ab8135bdfe631e6f26feb9d53635afb59bd0fa8f91c"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "8e870258c5788fa7f83cc6db9506a5a3a7b6105825a020ba4414977283e3b22f"
+    },
+    {
+      "path": "lib/shared/services/network/resilient_http_client.dart",
+      "sha256": "8c801bf62b741cb2d4d7001297c5f6d0190c17391e14be24f48165ad0ad77a15"
+    }
+  ]
+}

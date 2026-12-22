@@ -1,9 +1,7 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/bikeshop_models.dart';
 
+/// Lo que se puede leer en las fotos de una bici. [code] es la clave que usan el
+/// servidor (`bike_intake_read.ts`) y la ficha (`photoObservations`).
 enum PhotoField {
   brand('Marca'),
   model('Modelo'),
@@ -11,44 +9,76 @@ enum PhotoField {
   type('Tipo'),
   color('Color'),
   wheel('Aro'),
-  material('Cuadro'),
   brakes('Frenos'),
-  groupset('Grupo');
+  rearDerailleur('Cambio', 'rear_derailleur'),
+  speeds('Velocidades'),
+  fork('Horquilla'),
+  forkTravel('Recorrido', 'fork_travel_mm'),
+  groupset('Grupo'),
+  crankset('Bielas'),
+  chainrings('Platos'),
+  cassette('Piñón'),
+  tires('Neumáticos'),
+  bottomBracket('Motor', 'bottom_bracket'),
+  seatpost('Tija', 'seatpost_diameter_mm'),
+  material('Cuadro');
 
-  const PhotoField(this.label);
+  const PhotoField(this.label, [this._code]);
   final String label;
+  final String? _code;
+  String get code => _code ?? name;
+
+  static PhotoField? byCode(Object? code) =>
+      values.where((field) => field.code == code).firstOrNull;
 }
 
 class BikePhotoFact {
-  const BikePhotoFact(this.field, this.value, this.high, this.evidence);
+  const BikePhotoFact(this.field, this.value, this.high, this.evidence,
+      {this.fromSheet = false});
   final PhotoField field;
   final String value;
+
+  /// Se lee o se distingue sin duda. Si no, va «Por confirmar».
   final bool high;
   final String evidence;
+
+  /// Lo dice la ficha del modelo, no la foto: con qué salió de fábrica.
+  final bool fromSheet;
+
   bool get range => field == PhotoField.years && value.contains('-');
-  bool get automatic => high && !range && evidence.isNotEmpty;
-  String get display => switch (field) {
-        PhotoField.type => BikeType.fromDbValue(value)?.displayName ?? value,
-        PhotoField.brakes => switch (value) {
-            'hydraulic_disc' => 'Disco hidráulico',
-            'mechanical_disc' => 'Disco mecánico',
-            'rim' => 'Llanta',
-            _ => value
-          },
-        _ => value
-      };
+  String get display => photoValueLabel(field, value);
 }
 
+/// Un valor leído, como lo dice el taller.
+String photoValueLabel(PhotoField field, String value) => switch (field) {
+      PhotoField.type => BikeType.fromDbValue(value)?.displayName ?? value,
+      PhotoField.brakes => switch (value) {
+          'hydraulic_disc' => 'Disco hidráulico',
+          'mechanical_disc' => 'Disco mecánico',
+          'rim' => 'Llanta',
+          _ => value
+        },
+      PhotoField.years => value.replaceAll('-', '–'),
+      PhotoField.speeds when !value.contains('x') => '$value velocidades',
+      PhotoField.forkTravel || PhotoField.seatpost => '$value mm',
+      _ => value
+    };
+
 class BikePhotoReading {
-  const BikePhotoReading(this.clear, this.values);
+  const BikePhotoReading(this.clear, this.values, {this.source});
   final bool clear;
   final List<BikePhotoFact> values;
+
+  /// La ficha del modelo que se usó, si se encontró una.
+  final String? source;
+
   factory BikePhotoReading.parse(Map data) {
     if (data['clear'] == false) return const BikePhotoReading(false, []);
-    if (data['clear'] != true) throw const FormatException();
+    final facts = data['facts'];
+    if (data['clear'] != true || facts is! Map) throw const FormatException();
     final values = <BikePhotoFact>[];
     for (final field in PhotoField.values) {
-      final fact = data[field.name];
+      final fact = facts[field.code];
       if (fact is! Map || !const ['low', 'high'].contains(fact['confidence'])) {
         continue;
       }
@@ -60,61 +90,30 @@ class BikePhotoReading {
         continue;
       }
       final value = raw.trim();
-      if (field == PhotoField.years) {
-        if (!RegExp(r'^\d{4}(-\d{4})?$').hasMatch(value)) continue;
-        final bounds = value.split('-').map(int.parse);
-        if (bounds.first < 1950 ||
-            bounds.last > DateTime.now().year + 1 ||
-            bounds.last < bounds.first) {
-          continue;
-        }
-      }
-      if (field == PhotoField.type &&
-          !BikeType.values.any((t) => t.dbValue == value)) {
-        continue;
-      }
+      if (!_fits(field, value)) continue;
       values.add(BikePhotoFact(field, value, fact['confidence'] == 'high',
-          fact['evidence']?.toString().trim() ?? ''));
+          fact['evidence']?.toString().trim() ?? '',
+          fromSheet: fact['from'] == 'ficha'));
     }
-    return BikePhotoReading(true, values);
-  }
-  static Future<BikePhotoReading> analyze(
-      Uint8List photo, Map<String, String> facts) async {
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser?.id;
-    if (user == null) throw StateError('Sin sesión');
-    final response =
-        await client.functions.invoke('bike-photo-analysis', body: {
-      'photo': base64Encode(photo),
-      'facts': {
-        for (final k in PhotoField.values)
-          if (facts[k.name]?.trim().isNotEmpty == true) k.name: facts[k.name]
-      },
-    }).timeout(const Duration(seconds: 45));
-    if (client.auth.currentUser?.id != user ||
-        response.status != 200 ||
-        response.data is! Map) {
-      throw StateError('Sin análisis');
-    }
-    return BikePhotoReading.parse(response.data as Map);
-  }
-}
-
-/// A deleted value is also a deliberate edit. A second photo supersedes
-/// any pending analysis, without waiting for the network request.
-class PhotoRevision {
-  int generation = 0;
-  final _written = <String>{};
-  void start(Map<String, String> facts) {
-    generation++;
-    _written
-      ..clear()
-      ..addAll(facts.keys.where((k) => facts[k]!.trim().isNotEmpty));
+    return BikePhotoReading(true, values, source: data['source'] as String?);
   }
 
-  void edited(String field) => _written.add(field);
-  bool canFill(String key, Map<String, String> current) =>
-      !_written.contains(key) && (current[key]?.trim().isEmpty ?? true);
+  static bool _fits(PhotoField field, String value) {
+    switch (field) {
+      case PhotoField.years:
+        if (!RegExp(r'^\d{4}(-\d{4})?$').hasMatch(value)) return false;
+        final bounds = value.split('-').map(int.parse);
+        return bounds.first >= 1950 &&
+            bounds.last <= DateTime.now().year + 1 &&
+            bounds.last >= bounds.first;
+      case PhotoField.type:
+        return BikeType.values.any((type) => type.dbValue == value);
+      case PhotoField.speeds:
+        return RegExp(r'^([1-4]x)?\d{1,2}$').hasMatch(value);
+      default:
+        return true;
+    }
+  }
 }
 
 /// Keep photo-only details distinct from workshop-confirmed measurements.
@@ -123,7 +122,7 @@ Map<String, String> photoObservations(BikeProfile? profile) {
   if (values is! Map) return {};
   return {
     for (final key in PhotoField.values)
-      if (values[key.name] is String) key.name: values[key.name] as String
+      if (values[key.code] is String) key.code: values[key.code] as String
   };
 }
 

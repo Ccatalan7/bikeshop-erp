@@ -178,7 +178,12 @@ class ResilientHttpClient extends http.BaseClient {
       headers: request.headers,
       body: body ?? const [],
     );
-    final writeToken = safety.isWrite ? _connection.beginWrite() : null;
+    // Una función del borde demora lo suyo: un análisis con IA toma de 10 a 150
+    // segundos con la conexión perfecta. Contarla como guardado lento mostraba
+    // «Guardando… La conexión está lenta» mientras se leía una foto (2026-12-21).
+    final writeToken = safety.isWrite && safety.effect != RequestEffect.function
+        ? _connection.beginWrite()
+        : null;
     // Se anota antes de salir: si la app se cierra mientras espera, el
     // guardado aparece al abrirla en vez de perderse.
     final noteId = replayOf == null

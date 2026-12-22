@@ -471,6 +471,21 @@ proveedor sin pasar por el asistente. Cada pregunta al asistente tardaba unos
 nombre, en Windows-1252, páginas de 10). También dejó borrar las cookies de
 ese portal en la app de prueba para repetir un ingreso desde cero.
 
+**Para pasarle un archivo a la app** (2026-12-21): la app de prueba no lee el
+disco fuera de su caja y el selector de archivos no se maneja por identidad.
+Se sirve la carpeta con `python3 -m http.server 8377 --bind 127.0.0.1` y, desde
+una librería que importe `supabase_flutter`, se baja con
+`SupabaseStorageClient('http://127.0.0.1:8377/storage/v1', {}).from('b').download('foto.jpg')`;
+el archivo va en `storage/v1/object/b/foto.jpg`. Así se probó la lectura de una
+foto con el formulario real, sin tocar la pantalla.
+
+**Un complemento con cámara se prueba sin teléfono** (2026-12-21): una app mínima
+con sólo esa pantalla compila en 90 s, contra varios minutos del ERP entero, y
+corre en `~/Library/Android/sdk/emulator/emulator -avd <nombre> -read-only
+-no-window -no-snapshot -camera-back virtualscene -camera-front emulated`. Con
+`-camera-front none`, CameraX no parte: «Expected camera missing from device».
+`adb emu rotate` la acuesta, y ahí apareció un desborde que la prueba no tenía.
+
 Límites: corre contra producción con la sesión de quien abrió la app, así
 que sólo lecturas; lo que mueve plata, le escribe a un cliente o borra sigue
 yendo por su control. No se sabe por qué el 2026-12-02 respondió «No

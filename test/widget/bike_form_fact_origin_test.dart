@@ -10,8 +10,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
-import 'package:vinabike_erp/modules/bikeshop/services/bike_photo_analysis.dart';
-import 'package:vinabike_erp/modules/bikeshop/widgets/bike_photo_capture.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/bike_intake_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,7 +25,11 @@ import 'package:vinabike_erp/shared/services/bike_catalog_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
+import '../support/fake_bike_intake.dart';
+import '../support/frame_capture.dart';
+
 void main() {
+  setUpAll(prepareFrameCapture);
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -81,7 +85,12 @@ void main() {
     expect(type(), BikeType.bmx, reason: 'manda lo que eligió la persona');
   });
 
-  testWidgets('con la foto apagada, el ingreso no la pide', (tester) async {
+  Future<void> newBike(WidgetTester tester, double width,
+      {BikeIntakeSession? session}) async {
+    tester.view.physicalSize = Size(width, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final service = _OriginService(Bike(tenantId: 't', customerId: 'c'),
         BikeProfile(tenantId: 't', bikeId: 'b'));
     addTearDown(service.dispose);
@@ -90,98 +99,106 @@ void main() {
         child: MaterialApp(
             theme: AppTheme.resolve(
                 preset: AppearancePresets.all.first,
-                brightness: Brightness.light),
-            home: const BikeFormDialog(customerId: 'c'))));
+                brightness: width == 834 ? Brightness.dark : Brightness.light),
+            home: BikeFormDialog(customerId: 'c', intakeSession: session))));
     await tester.pumpAndSettle();
+  }
+
+  /// Deja correr lo que está en camino. Mientras se lee hay una rueda girando y
+  /// `pumpAndSettle` no terminaría nunca.
+  Future<void> work(WidgetTester tester) async {
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  testWidgets('con la cámara apagada, el ingreso no pide la foto',
+      (tester) async {
+    BikeCameraSwitch.forced = false;
+    addTearDown(() => BikeCameraSwitch.forced = null);
+    await newBike(tester, 390);
     expect(find.text('Ficha Principal'), findsOneWidget);
-    expect(find.byType(BikePhotoCapture), findsNothing);
+    expect(find.byType(BikeIntakeCard), findsNothing);
   });
 
   for (final width in [390.0, 834.0, 1440.0]) {
-    testWidgets(
-        'ingreso con foto opcional a $width conserva lo escrito durante la lectura',
+    testWidgets('a $width la foto llena la ficha y respeta lo escrito',
         (tester) async {
-      BikePhotoSession.enabled = true;
-      addTearDown(() => BikePhotoSession.enabled = false);
-      tester.view.physicalSize = Size(width, 920);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final pending = Completer<BikePhotoReading>();
-      final service = _OriginService(Bike(tenantId: 't', customerId: 'c'),
-          BikeProfile(tenantId: 't', bikeId: 'b'));
-      addTearDown(service.dispose);
-      final requests = <Map<String, String>>[];
-      final session = BikePhotoSession(
-        choose: (_) async => img.encodePng(img.Image(width: 240, height: 160)),
-        prepare: (bytes) async => bytes,
-        frame: (bytes) async => (jpeg: bytes, removed: true),
-        read: (jpeg, context) {
-          requests.add(context);
-          return pending.future;
-        },
-      );
-      await tester.pumpWidget(ChangeNotifierProvider<BikeshopService>.value(
-          value: service,
-          child: MaterialApp(
-              theme: AppTheme.resolve(
-                  preset: AppearancePresets.all.first,
-                  brightness:
-                      width == 834 ? Brightness.dark : Brightness.light),
-              home: BikeFormDialog(customerId: 'c', photoSession: session))));
-      await tester.pumpAndSettle();
-      expect(find.text('Agregar foto'), findsOneWidget);
+      BikeCameraSwitch.forced = true;
+      final photo = img.encodePng(img.Image(width: 24, height: 16));
+      BikeIntakeSession.debugPick = () async => photo;
+      addTearDown(() {
+        BikeCameraSwitch.forced = null;
+        BikeIntakeSession.debugPick = null;
+      });
+      final seen = Completer<Map<String, dynamic>>();
+      final sheet = Completer<Map<String, dynamic>>();
+      final server = FakeBikeIntake()
+        ..answer = (stage) async =>
+            stage == 'see' ? await seen.future : await sheet.future;
+      final session = BikeIntakeSession(gateway: server, prepare: plainPhotos);
+      await newBike(tester, width, session: session);
+      final phone = width < 1100;
+
+      Map<String, String> form() =>
+          tester.widget<BikeIntakeCard>(find.byType(BikeIntakeCard)).form;
       expect(find.text('Sin definir'), findsOneWidget);
-      final selector = tester.widget<DropdownButton<BikeType>>(
-          find.byType(DropdownButton<BikeType>));
-      expect(selector.value, isNull);
-      expect(selector.items!.map((item) => item.value),
-          containsAll([BikeType.fixie, BikeType.child]));
-      final year = find.widgetWithText(TextFormField, 'Año');
-      await tester.enterText(year, '2020');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Año'), '2020');
       await tester.pump();
-      await tester.ensureVisible(find.text('Agregar foto'));
+      expect(find.text('Fotografiar bici'), findsOneWidget);
+      final start = find.byKey(const ValueKey('bike-intake-pick'));
+      await tester.ensureVisible(start);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Agregar foto'));
+      await tester.tap(start);
+      await work(tester);
+      expect(server.asked.single.$2, {'years': '2020'});
+      expect(find.text('Leyendo la foto'), findsOneWidget);
+      // En el teléfono los campos se guardan detrás de un botón mientras lee.
+      expect(
+          find.text('Ficha Principal'), phone ? findsNothing : findsOneWidget);
+      if (phone) {
+        await tester
+            .ensureVisible(find.byKey(const ValueKey('bike-form-show-fields')));
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('bike-form-show-fields')));
+        await tester.pump();
+      }
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Color'), 'Naranja');
       await tester.pump();
-      expect(requests, hasLength(1));
-      expect(requests.single['years'], '2020');
-      expect(requests.single.containsKey('type'), isFalse);
-      expect(session.reading, isTrue);
-      final color = find.widgetWithText(TextFormField, 'Color');
-      await tester.enterText(color, 'Naranja');
-      await tester.pump();
-      pending.complete(const BikePhotoReading(true, [
-        BikePhotoFact(PhotoField.brand, 'Trek', true, 'Letras'),
-        BikePhotoFact(PhotoField.model, 'Marlin 7', true, 'Tubo superior'),
-        BikePhotoFact(PhotoField.color, 'Azul', true, 'Pintura'),
-        BikePhotoFact(PhotoField.years, '2021', true, 'Inscripción'),
-        BikePhotoFact(PhotoField.type, 'road', true, 'Cuadro'),
-        BikePhotoFact(PhotoField.wheel, '700c', false, 'Inscripción parcial'),
-        BikePhotoFact(PhotoField.material, 'Carbono', true, 'Texto'),
-        BikePhotoFact(PhotoField.brakes, 'rim', true, 'Zapatas'),
-        BikePhotoFact(PhotoField.groupset, '105', true, 'Inscripción'),
-      ]));
+      seen.complete(FakeBikeIntake.facts({
+        'brand': 'Trek',
+        'model': 'Marlin',
+        'color': 'Azul',
+        'years': '2021',
+        'type': 'road',
+        'brakes': 'rim',
+        'speeds': '2x10',
+        'groupset': '105',
+      }));
+      await work(tester);
+      expect(find.text('Buscando la ficha'), findsOneWidget);
+      sheet.complete(FakeBikeIntake.facts(
+          {'brand': 'Trek', 'color': 'Azul', 'type': 'road'},
+          low: {'model': 'Marlin 7', 'wheel': '700c', 'fork': 'RST Gila'}));
       await tester.pumpAndSettle();
-      Map<String, String> current() => tester
-          .widget<BikePhotoCapture>(find.byType(BikePhotoCapture))
-          .contextFacts;
-      expect(current(), containsPair('years', '2020'));
-      expect(current(), containsPair('color', 'Naranja'));
-      expect(current(), containsPair('model', 'Marlin 7'));
-      expect(current(), containsPair('brand', 'Trek'));
-      expect(current(), containsPair('type', 'road'));
-      expect(current(), containsPair('material', 'Carbono'));
-      expect(current(), containsPair('brakes', 'rim'));
-      expect(current(), containsPair('groupset', '105'));
-      expect(current()['wheel'], isEmpty);
-      expect(find.text('Usar'), findsOneWidget);
-      await tester.ensureVisible(find.text('Usar'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Usar'));
-      await tester.pumpAndSettle();
-      expect(current()['wheel'], '700c');
+      expect(form(), containsPair('years', '2020'));
+      expect(form(), containsPair('color', 'Naranja'));
+      expect(form(), containsPair('brand', 'Trek'));
+      expect(form(), containsPair('model', 'Marlin 7'));
+      expect(form(), containsPair('type', 'road'));
+      expect(form(), containsPair('brakes', 'rim'));
+      expect(form(), containsPair('speeds', '2x10'));
+      expect(form(), containsPair('groupset', '105'));
+      expect(form(), containsPair('wheel', '700c'));
+      expect(form(), containsPair('fork', 'RST Gila'));
+      expect(find.text('Trek Marlin 7'), findsWidgets);
+      expect(find.text('Por confirmar'), findsNWidgets(3),
+          reason: 'el modelo, el aro y la horquilla salieron de la ficha');
+      // Con la foto, en el teléfono se guarda al tiro.
+      if (phone) expect(find.text('Guardar'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await captureFrame('ingreso-${width.round()}');
     });
   }
 

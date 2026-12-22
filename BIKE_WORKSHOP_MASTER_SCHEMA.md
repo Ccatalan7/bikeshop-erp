@@ -2189,29 +2189,23 @@ Canonical command/read contract:
   stale rejection re-reads the aggregate and re-applies the mechanic's
   changes for review. Section 6, «Dirección y cockpit», has its seven keys
   since 20261002170000 (see «Cambios de partes — dirección y cockpit»).
-- **Foto de la bici recibida, 2026-12-21.** La toma es opcional en
-  `BikeFormDialog` y en el editor de identidad de `BikeRecordPanel`.
-  `BikePhotoSession` conserva cada lectura en su borrador. Prepara un JPEG
-  sin metadatos y procesa en paralelo la presentación local 1200 × 800 y
-  una petición a `bike-photo-analysis`. El recorte usa los píxeles de
-  la foto. Ante un fondo difícil conserva el fondo y avisa. Se sube al
-  guardar por la bandeja existente en `bike-images/<tenant>/<bike_id>/`.
-  La portada sigue siendo la primera foto. Un error de descarga muestra
-  la silueta. Las referencias del catálogo sólo se usan si no hay foto.
-  El servidor valida la sesión y el rol, recibe exclusivamente la imagen
-  y los nueve datos de identificación disponibles, y pide una respuesta
-  estructurada a OpenAI una sola vez. Requiere el secreto de servidor
-  `OPENAI_API_KEY`. Ningún reconocimiento depende del nombre o del aro
-  en el cliente. Una foto poco clara descarta la lectura completa.
-  Si hay evidencia y certeza alta sólo se completan campos vacíos, sin
-  reemplazar entradas o borrados posteriores. Una propuesta se acepta con
-  «Usar». Los rangos se guardan en `technical_profile.photoObservations.years`
-  junto a `material`, `groupset` y lecturas sin código representable.
-  No se elige un año dentro de un rango. La fuente técnica `photo` queda
-  sin confirmar. Se conserva el perfil leído con su versión y una foto
-  nueva invalida toda respuesta anterior. Guardar no espera a OpenAI.
-  Las marcas y modelos leídos sin coincidencia exacta se conservan como
-  texto en la bici. La lectura no crea productos ni modelos de catálogo.
+- **Foto de la bici recibida, 2026-12-21.** Con una foto se llenan los datos de
+  la bici, en `BikeFormDialog` y en el editor de identidad de `BikeRecordPanel`.
+  El contrato completo, del teléfono al servidor, es
+  `docs/architecture/bike-photo-intake-contract.md`. Lo que toca a la ficha:
+  - La foto llena sólo lo vacío, o corrige lo que ella misma puso. Lo que
+    escribió o borró una persona no se toca.
+  - Marca, modelo, año, color, aro, tipo, frenos y transmisión van a su campo,
+    con fuente técnica `photo` y sin confirmar.
+  - Lo que no tiene campo propio (horquilla, cambio, bielas, piñón, neumáticos,
+    motor, tija, material, grupo y un rango de años) queda en
+    `technical_profile.photoObservations`, con las claves del servidor, y sirve
+    para buscar la bici.
+  - Las marcas y los modelos sin coincidencia exacta quedan como texto en la
+    bici. La lectura no crea productos ni modelos de catálogo.
+  - La foto cruda no es la imagen de la bici: es privada. La que alguien agrega a
+    mano en «Notas y fotos» sí, y sigue por la bandeja existente en
+    `bike-images/<tenant>/<bike_id>/`.
   El tipo de una bici nueva parte sin definir. `mountain` lleva doble
   suspensión y `mountain_hardtail` carece de amortiguador trasero.
   `folding`, `fixie` y `child` tienen códigos y siluetas propias.
