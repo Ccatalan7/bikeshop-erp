@@ -2549,7 +2549,7 @@ cliente por WhatsApp, y que la instrucción no diga sólo WhatsApp. Va con su ex
    «avisar cuando llegue el eje»: la vuelve urgente.
 3. **Que la lectura del chat diga, al dejar la propuesta, qué dato la cerrará.**
 
-**Los audios del cliente (`20261218187000`, apagado hasta la llave).** Entraban
+**Los audios del cliente (`20261218187000`, encendido el 2026-12-22).** Entraban
 como «Audio recibido»: ni la regla ni la revisión sabían qué dijo el cliente.
 Medido el 18-dic: unos 3 a 4 minutos al mes.
 - Cuando el archivo de un audio entrante queda guardado (`messaging_attachments`
@@ -2568,9 +2568,9 @@ Medido el 18-dic: unos 3 a 4 minutos al mes.
   contestador fuera de horario) saben que es automática: puede equivocarse en una
   negación, un monto o una medida, y no autoriza sola un presupuesto, un precio ni
   nada irreversible.
-- Falta: la llave `OPENAI_API_KEY` como secreto de las funciones (la crea el
-  dueño), probar con los audios reales y prender
-  `company_settings.audio_transcripts_mode`.
+- Encendido el 2026-12-22 con la llave del dueño, tras probarlo con los seis últimos
+  audios reales: 2 a 3 segundos cada uno, y los seis calzan con lo que el taller
+  contestó después. Se apaga con `company_settings.audio_transcripts_mode` = `off`.
 
 Lo viejo que sigue abierto (una propuesta de hace dos semanas) no se cierra por
 viejo: va a un grupo aparte en «Hoy», con lienzo primero.

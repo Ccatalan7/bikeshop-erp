@@ -270,8 +270,8 @@ ninguno se iba a ir solo. Desde ahí:
 cliente queda guardado, se transcribe una vez, y lo que dijo lo ven la lectura del
 chat, la revisión de lo pendiente y el contestador fuera de horario, marcado como
 automático. Una transcripción no autoriza sola un presupuesto, un precio ni nada
-irreversible. El interruptor es `company_settings.audio_transcripts_mode` y nace
-apagado hasta que exista la llave del proveedor.
+irreversible. El interruptor es `company_settings.audio_transcripts_mode`, encendido
+desde el 2026-12-22.
 
 Lo que falta para que esté al día sin gastar de más está en el registro de raíz
 (R-125): que el cierre lo pruebe un dato con referencia, no una hora.
