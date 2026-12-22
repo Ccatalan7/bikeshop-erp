@@ -3213,18 +3213,23 @@ modelo grande, sin detalle en los registros): **falta medir** si se repite. El
 disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 `.claude/worktrees` de sesiones en curso o ya terminadas.
 
-**R-160 · Los trabajos no corrigen la ficha de la bici (2026-12-21).** Al
-revisar las 589 fichas aparecieron contradicciones que el taller ya tenía a la
-vista: a una anotada como aro 26 se le vendió neumático 24x2.10, a otra
-«hardtail» se le reinstaló el amortiguador trasero, y varias sin aro tenían su
-cámara o su neumático vendidos. `apply_job_installed_bike_facts_internal` ya
-lleva a la ficha varias partes instaladas, pero no compara el aro ni el tipo.
-Falta que una venta que contradice la ficha la marque para revisar, con el
-arreglo en un toque, igual que `bikeTypeDoubt`. Medido con el aro como estaba
-antes de corregir: con neumático o llanta vendidos, 2 de 32 no calzaban y 8 no
-tenían aro; con cámara, 7 de 87 y 16. La cámara de medida vecina se usa a veces,
-así que sola no prueba; el neumático y la llanta sí. Parte
-en sombra.
+**R-160 · Lo que un trabajo ya prueba no llega a la ficha ni al buscador (2026-12-21).**
+`apply_job_installed_bike_facts_internal` sólo aprende de las líneas donde el
+mecánico marcó la rueda: 39 de 1.016 líneas con producto. El resto lo sabe el
+trabajo y no la ficha. Medido sobre lo entregado, con la ficha técnica del
+producto: 35 bicis sin velocidades tienen un piñón o cassette vendido, 27 sin
+disco anotado tienen un rotor, y 79 tienen una cámara con su válvula. La cadena
+no sirve sola: 92 de 107 son de 6 a 8 velocidades. El camino es leerlo como
+evidencia al buscar («7 piñones, PG-00512»), sin escribirlo en la ficha, donde
+sólo va lo confirmado. El **aro** no necesita regla: en 13 meses hubo 49 líneas
+de neumático o llanta con su medida, y de ellas 2 contradecían la ficha y 8 bicis
+no tenían aro. Quedaron corregidas y hoy calzan todas.
+
+**R-161 · El portal del cliente dibuja una MTB rígida para todo tipo sin dibujo
+propio (2026-12-21).** `customerBikeSilhouette` tiene cuatro trazos y manda a
+«rígida» las de niño, BMX, fixie, eléctricas, ruedas y sillas de ruedas. Hoy no
+se nota: los 20 clientes con cuenta suman 11 bicis, diez rígidas o de paseo y una
+eléctrica. Los dibujos que falten los hace GPT.
 
 ### Cerrado
 
@@ -3235,7 +3240,7 @@ en sombra.
   sólo admite lo confirmado. Había ruteras, fixies, bicis de niño aro 20 y 19 ruedas, sillas de
   ruedas y un scooter, todos con silueta de bici grande. → El tipo no viene puesto. `bikeTypeDoubt` compara cada
   ficha consigo misma (tipo contra nombre y aro) y propone el arreglo en un toque; al cambiar
-  el tipo se va lo que se supuso desde el anterior. Corregidos en producción 147 tipos, 23 aros
+  el tipo se va lo que se supuso desde el anterior. Corregidos en producción 148 tipos, 26 aros
   y 62 suspensiones, y 180 aros escritos de 24 formas, ahora 12. La regla marca hoy 0 de 589.
   Antes la revisión era una lista cerrada de 63 huellas: no veía la bici de mañana. Contrato:
   `BIKE_WORKSHOP_MASTER_SCHEMA.md`, «A default is not a value».

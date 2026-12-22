@@ -1716,8 +1716,8 @@ what the form suggests; what changed is how a suggestion is treated:
 - The silhouette reads type and wheel (`bikeSilhouetteFamily`): aro 20 and 24
   have their own drawings even when the type says MTB.
 
-Corrected in production on 2026-12-21, each with its previous value kept: 147
-types (76 from explicit names, 71 from the wheel, the model or its jobs), 23
+Corrected in production on 2026-12-21, each with its previous value kept: 148
+types (76 from explicit names, 72 from the wheel, the model or its jobs), 26
 missing or wrong wheels, 62 seeded suspensions, and 180 wheel sizes written in
 24 ways, now in 12.
 
