@@ -53,13 +53,13 @@ lo que arregló.
     las pruebas que siembran el valor que cambia de sentido, no sólo las
     que la nombran (`AGENT_DATABASE_CONTRACT.md`, 2026-12-18).
   - Servidor (funciones de Supabase): se prueba y se despliega.
-  - App: se escribe y se prueba en un worktree y se publica con la tanda
-    siguiente, sin esperar la palabra del dueño (2026-12-12, `CLAUDE.md`).
-    Mientras no salga, la rama se rehace cada noche sobre el `main` de ese
-    día (2026-12-21): el arreglo de Facturas del 12-18 llevaba tres días en
-    una rama cuando esa lista pasó al servidor, y el servidor copió la regla
-    vieja de `main`. Una regla que también vive en la base se arregla ahí la
-    misma noche, que no espera publicación.
+  - App: directo en `main`, en el checkout principal, con su prueba y su
+    registro, y sale en la tanda de esa noche sin esperar la palabra del dueño
+    (2026-12-22). Antes iba a una rama `inspeccion-<fecha>` que esperaba su
+    «sí» en un chat que nadie abría: «Garantías» estuvo once días afuera, y el
+    arreglo de Facturas llevaba tres cuando esa lista pasó al servidor, que
+    copió la regla vieja de `main`. Una regla que también vive en la base se
+    arregla ahí la misma noche.
 - **No toca lo que le llega al cliente** (avisos, correos, WhatsApp), ni
   plata de verdad, ni borra sin vuelta atrás. Eso se propone.
 - **Avisa al teléfono del dueño** con dos o tres líneas: qué encontró, qué
@@ -1197,7 +1197,8 @@ Arreglado esa noche:
   (12-19), que seguían sin salir. El arreglo de Facturas del 12-18 ya no hace
   falta: la lista se lee del servidor. Pasan las 806 pruebas de los 77 archivos
   que leen lo cambiado. Nota de versión:
-  `inventory-low-stock-is-not-out-of-stock`.
+  `inventory-low-stock-is-not-out-of-stock`. **En `main` desde el 2026-12-22**, sin
+  la rama: sale en la próxima versión.
 
 Propuestas:
 1. **Que «agotado» cuente sólo lo que alguna vez se tuvo o se vendió,** y lo
