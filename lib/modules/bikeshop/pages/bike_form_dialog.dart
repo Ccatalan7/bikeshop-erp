@@ -2522,7 +2522,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
   void _readPhotos(BikeCapture capture) {
     setState(() => _showFields = false);
-    unawaited(_intake.begin(capture, form: _intakeForm, fill: _fillFromPhoto));
+    unawaited(_intake.begin(capture,
+        bikeId: _draftBikeId, form: _intakeForm, fill: _fillFromPhoto));
   }
 
   Future<void> _photographBike() async {

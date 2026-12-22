@@ -29,7 +29,8 @@ void main() {
     session.edited(field);
   }
 
-  Future<void> begin() => session.begin(capture, form: () => form, fill: fill);
+  Future<void> begin() =>
+      session.begin(capture, bikeId: 'bici', form: () => form, fill: fill);
 
   setUp(() {
     server = FakeBikeIntake();
@@ -153,6 +154,69 @@ void main() {
     await job;
     expect(server.started, isEmpty);
     expect(server.asked, isEmpty);
+  });
+
+  Map<String, dynamic> portrait(String status) => {
+        'portraitStatus': status,
+        'portraitPath': status == 'done' ? 'taller/bici/portrait-1.jpg' : null
+      };
+
+  test('la imagen se espera aparte: ni guardar ni la lectura la necesitan',
+      () async {
+    final states = ['queued', 'making', 'making', 'done'];
+    final seen = <bool>[];
+    server.onLook = () => portrait(states.removeAt(0));
+    session.addListener(() => seen.add(session.drawing));
+    final arrived = <(String, int)?>[];
+    void note() => arrived.add(BikeIntakeSession.portraits.value);
+    BikeIntakeSession.portraits.addListener(note);
+    addTearDown(() => BikeIntakeSession.portraits.removeListener(note));
+    await begin();
+    expect(server.startedFor, ['bici'], reason: 'su carpeta se sabe al partir');
+    await pumpEventQueue();
+    expect(states, isEmpty);
+    expect(seen, contains(true));
+    expect(session.drawing, isFalse);
+    expect(session.portrait, isNotNull);
+    expect(arrived, isEmpty, reason: 'todavía no hay bici que mostrar');
+    await session.attach('bici');
+    expect(arrived.single!.$1, 'bici');
+  });
+
+  test('si la bici ya se guardó y la ficha se cerró, igual se avisa que llegó',
+      () async {
+    var ready = false;
+    server.onLook = () => portrait(ready ? 'done' : 'making');
+    BikeIntakeSession.portraits.value = null;
+    await begin();
+    await session.attach('otra-bici');
+    session.dispose();
+    expect(BikeIntakeSession.portraits.value, isNull);
+    ready = true;
+    await pumpEventQueue();
+    expect(BikeIntakeSession.portraits.value!.$1, 'otra-bici');
+  });
+
+  test('sin saldo, o si no sale, no se avisa nada: queda la foto', () async {
+    for (final status in ['waiting_credit', 'failed']) {
+      server.onLook = () => portrait(status);
+      await begin();
+      await pumpEventQueue();
+      expect(session.drawing, isFalse);
+      expect(session.portrait, isNull);
+      expect(session.problem, isNull);
+      expect(session.photo, isNotNull);
+    }
+  });
+
+  test('un corte mientras se espera la imagen no la pierde', () async {
+    var asked = 0;
+    server.onLook = () => ++asked < 3
+        ? throw StateError('sin conexión')
+        : portrait(asked < 4 ? 'making' : 'done');
+    await begin();
+    await pumpEventQueue();
+    expect(session.portrait, isNotNull);
   });
 
   test('otra foto deja atrás la respuesta de la anterior', () async {

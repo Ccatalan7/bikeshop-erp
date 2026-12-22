@@ -164,6 +164,8 @@ class BikeIntakeCard extends StatelessWidget {
         aspectRatio: 3 / 2,
         child: Stack(fit: StackFit.expand, children: [
           _CenteredPhoto(session: session),
+          if (session.portrait case final image?)
+            _PortraitReveal(key: ObjectKey(image), image: image),
           if (enabled)
             Positioned(
               top: 8,
@@ -183,14 +185,15 @@ class BikeIntakeCard extends StatelessWidget {
 
   Widget _progress(BuildContext context) {
     final (goal, time) = switch (session.step) {
-      BikeIntakeStep.sending => (.2, const Duration(seconds: 4)),
-      BikeIntakeStep.seeing => (.6, const Duration(seconds: 12)),
-      BikeIntakeStep.searching => (.95, const Duration(seconds: 45)),
+      BikeIntakeStep.sending => (.15, const Duration(seconds: 4)),
+      BikeIntakeStep.seeing => (.45, const Duration(seconds: 12)),
+      BikeIntakeStep.searching => (.8, const Duration(seconds: 45)),
+      _ when session.drawing => (.95, const Duration(seconds: 60)),
       _ => (1.0, const Duration(milliseconds: 300)),
     };
     final scheme = Theme.of(context).colorScheme;
     return AnimatedOpacity(
-      opacity: session.working ? 1 : 0,
+      opacity: session.working || session.drawing ? 1 : 0,
       duration: const Duration(milliseconds: 300),
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: goal),
@@ -200,11 +203,16 @@ class BikeIntakeCard extends StatelessWidget {
           value: value,
           minHeight: 5,
           backgroundColor: scheme.primary.withValues(alpha: .16),
-          semanticsLabel: session.step.label,
+          semanticsLabel: _doing,
         ),
       ),
     );
   }
+
+  /// Una cosa a la vez: la imagen se nombra cuando ya no hay nada que leer.
+  String get _doing => session.working || !session.drawing
+      ? session.step.label
+      : 'Creando imagen';
 
   /// Lo escrito manda; si no hay nada, lo que se leyó.
   String? _value(PhotoField field) {
@@ -244,7 +252,7 @@ class BikeIntakeCard extends StatelessWidget {
         ),
         if (_doubt(PhotoField.model)) const _Doubt(),
       ]),
-      if (session.working || problem != null) ...[
+      if (session.working || session.drawing || problem != null) ...[
         const SizedBox(height: 8),
         Semantics(
           liveRegion: true,
@@ -257,7 +265,7 @@ class BikeIntakeCard extends StatelessWidget {
               const SizedBox(width: 10),
             ],
             Expanded(
-              child: Text(problem ?? session.step.label,
+              child: Text(problem ?? _doing,
                   style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: problem == null
@@ -403,6 +411,84 @@ class _Bone extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// La imagen de catálogo aparece sobre la foto con una línea que la recorre
+/// (lámina 2 de GPT). Si no carga, la foto se queda.
+class _PortraitReveal extends StatefulWidget {
+  const _PortraitReveal({super.key, required this.image});
+  final ImageProvider image;
+  @override
+  State<_PortraitReveal> createState() => _PortraitRevealState();
+}
+
+class _PortraitRevealState extends State<_PortraitReveal>
+    with SingleTickerProviderStateMixin {
+  late final _sweep = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1400));
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  void _show() {
+    if (!mounted || _sweep.isAnimating || _sweep.isCompleted) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _sweep.value = 1;
+    } else {
+      _sweep.forward();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = Image(
+      image: widget.image,
+      fit: BoxFit.contain,
+      semanticLabel: 'Imagen de la bici',
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      frameBuilder: (_, child, frame, __) {
+        if (frame == null) return const SizedBox.shrink();
+        WidgetsBinding.instance.addPostFrameCallback((_) => _show());
+        return ColoredBox(color: Colors.white, child: child);
+      },
+    );
+    final line = Theme.of(context).colorScheme.primary;
+    return LayoutBuilder(
+      builder: (context, box) => AnimatedBuilder(
+        animation: _sweep,
+        child: SizedBox(
+            width: box.maxWidth, height: box.maxHeight, child: picture),
+        builder: (context, child) {
+          final at = Curves.easeInOutCubic.transform(_sweep.value);
+          return Stack(children: [
+            ClipRect(
+              child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: at,
+                  child: child),
+            ),
+            if (_sweep.isAnimating)
+              Positioned(
+                left: box.maxWidth * at - 1.5,
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  width: 3,
+                  decoration: BoxDecoration(
+                      color: Color.lerp(line, Colors.white, .5),
+                      boxShadow: [
+                        BoxShadow(color: line, blurRadius: 14, spreadRadius: 3)
+                      ]),
+                ),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
 }
 
 /// La foto recortada en 3:2 con la bici al medio, no la mitad del piso.

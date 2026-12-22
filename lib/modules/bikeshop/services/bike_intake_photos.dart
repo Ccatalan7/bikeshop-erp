@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show ImageProvider, NetworkImage;
 import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
 import 'bike_framing.dart';
+import 'bike_identity_draft.dart' show kBikeImagesBucket;
 import 'bike_photo_analysis.dart';
 import 'bike_photo_luma.dart';
 import 'bike_wheels.dart';
@@ -68,14 +70,20 @@ class BikeCapture {
 /// Las fotos listas para mandar, por nombre, y dónde quedó la bici.
 typedef BikePhotoFiles = ({Map<String, Uint8List> jpegs, WheelPair? wheels});
 
-/// El servidor de las fotos del ingreso (20261222110000).
+/// El servidor de las fotos del ingreso (20261222110000) y de la imagen de
+/// catálogo que hace con ellas (20261222120000).
 abstract class BikeIntakeGateway {
   Future<void> upload(String setId, String name, Uint8List jpeg);
-  Future<Map<String, dynamic>> start(String setId, List<String> names);
+
+  /// [bikeId] es el número que tendrá la bici: su imagen vive en su carpeta y
+  /// suele estar lista antes de que la guarden.
+  Future<Map<String, dynamic>> start(
+      String setId, List<String> names, String bikeId);
   Future<Map<String, dynamic>> read(
       String setId, String stage, Map<String, String> facts);
   Future<Map<String, dynamic>?> look(String setId);
   Future<void> attach(String setId, String bikeId);
+  ImageProvider portrait(String path);
 }
 
 class SupabaseBikeIntakeGateway implements BikeIntakeGateway {
@@ -100,8 +108,14 @@ class SupabaseBikeIntakeGateway implements BikeIntakeGateway {
   }
 
   @override
-  Future<Map<String, dynamic>> start(String setId, List<String> names) =>
-      _call('bike_photo_set_start_v1', {'p_set_id': setId, 'p_files': names});
+  Future<Map<String, dynamic>> start(
+          String setId, List<String> names, String bikeId) =>
+      _call('bike_photo_set_start_v1',
+          {'p_set_id': setId, 'p_files': names, 'p_bike_id': bikeId});
+
+  @override
+  ImageProvider portrait(String path) =>
+      NetworkImage(ImageService.publicUrlFor(kBikeImagesBucket, path));
 
   @override
   Future<Map<String, dynamic>?> look(String setId) =>
@@ -179,6 +193,10 @@ class BikeIntakeSession extends ChangeNotifier {
   /// Cada cuánto se pregunta por una búsqueda que sigue en el servidor.
   final Duration patience;
 
+  /// La última bici que recibió su imagen, y cuántas van: quien la muestra la
+  /// vuelve a leer.
+  static final portraits = ValueNotifier<(String, int)?>(null);
+
   BikeCapture? _capture;
   String? _setId, _bikeId;
   int _turn = 0;
@@ -194,6 +212,12 @@ class BikeIntakeSession extends ChangeNotifier {
   Uint8List? get photo => _capture?.full;
   bool get working =>
       step != BikeIntakeStep.idle && step != BikeIntakeStep.done;
+
+  /// El servidor está haciendo su imagen de catálogo. No se espera para guardar.
+  bool drawing = false;
+
+  /// La imagen, cuando llega. Reemplaza a la foto en todas partes.
+  ImageProvider? portrait;
 
   Map<PhotoField, BikePhotoFact> facts = const {};
 
@@ -232,9 +256,11 @@ class BikeIntakeSession extends ChangeNotifier {
   }
 
   /// Manda las fotos y las lee: primero lo que se ve y después la ficha de ese
-  /// modelo. [form] dice lo que hay escrito y [fill] pone un dato en su campo.
+  /// modelo. [form] dice lo que hay escrito y [fill] pone un dato en su campo;
+  /// [bikeId] es el número que tiene o tendrá la bici.
   Future<void> begin(
     BikeCapture capture, {
+    required String bikeId,
     required Map<String, String> Function() form,
     required bool Function(BikePhotoFact fact) fill,
   }) async {
@@ -247,6 +273,8 @@ class BikeIntakeSession extends ChangeNotifier {
     problem = null;
     unclear = false;
     facts = const {};
+    drawing = false;
+    portrait = null;
     _go(BikeIntakeStep.sending);
     try {
       final ready = await prepare(capture);
@@ -258,7 +286,7 @@ class BikeIntakeSession extends ChangeNotifier {
           gateway.upload(id, photo.key, photo.value)
       ]);
       if (gone()) return;
-      await gateway.start(id, ready.jpegs.keys.toList());
+      await gateway.start(id, ready.jpegs.keys.toList(), bikeId);
       _started = true;
       if (_bikeId case final bike?) await gateway.attach(id, bike);
       if (gone()) return;
@@ -277,6 +305,7 @@ class BikeIntakeSession extends ChangeNotifier {
         return _stop('Foto poco clara');
       }
       _take(seen, form, fill);
+      unawaited(_followPortrait(id, gone));
       _go(BikeIntakeStep.searching);
       final found = await _search(id, _written(form()), gone);
       if (gone()) return;
@@ -307,6 +336,48 @@ class BikeIntakeSession extends ChangeNotifier {
     return null;
   }
 
+  /// La imagen la pide el servidor apenas la foto sirve; aquí se espera para
+  /// mostrarla. Si no sale o no hay saldo, no se avisa: la bici queda con su
+  /// dibujo y el servidor sigue intentando.
+  Future<void> _followPortrait(String id, bool Function() gone) async {
+    asking:
+    for (var i = 0; i < 75; i++) {
+      try {
+        final set = await gateway.look(id);
+        if (gone()) return;
+        final path = set?['portraitPath'];
+        switch (set?['portraitStatus']) {
+          case 'done' when path is String:
+            drawing = false;
+            portrait = gateway.portrait(path);
+            _tell();
+            return _placed();
+          case 'queued' || 'making':
+            if (!drawing) {
+              drawing = true;
+              _tell();
+            }
+          default:
+            break asking;
+        }
+      } on Object catch (error) {
+        debugPrint('No se supo de la imagen de la bici: $error');
+        if (gone()) return;
+      }
+      await Future<void>.delayed(patience);
+      if (gone()) return;
+    }
+    drawing = false;
+    _tell();
+  }
+
+  /// El servidor junta la imagen con su bici apenas están las dos.
+  void _placed() {
+    final bike = _bikeId;
+    if (bike == null || portrait == null) return;
+    portraits.value = (bike, (portraits.value?.$2 ?? 0) + 1);
+  }
+
   /// Sólo lo que escribió una persona: lo que puso la foto no es evidencia de sí
   /// mismo.
   Map<String, String> _written(Map<String, String> form) => {
@@ -333,6 +404,7 @@ class BikeIntakeSession extends ChangeNotifier {
     if (id == null || !_started) return;
     try {
       await gateway.attach(id, bikeId);
+      _placed();
     } on Object catch (error) {
       debugPrint('Las fotos no quedaron con su bici: $error');
     }
@@ -347,6 +419,8 @@ class BikeIntakeSession extends ChangeNotifier {
     problem = null;
     unclear = false;
     facts = const {};
+    drawing = false;
+    portrait = null;
     _go(BikeIntakeStep.idle);
   }
 

@@ -56,7 +56,7 @@ pone la app y nace antes que la bici: `bike_id` se llena al guardarla.
 
 | Orden | Quién | Qué hace |
 |---|---|---|
-| `bike_photo_set_start_v1(juego, nombres)` | la persona | Al terminar de subir. Cuenta sólo las fotos que de verdad llegaron. Repetirla no cambia nada; con fotos nuevas las suma y hay que leer de nuevo |
+| `bike_photo_set_start_v1(juego, nombres, bici)` | la persona | Al terminar de subir, con el número que tendrá la bici. Cuenta sólo las fotos que de verdad llegaron. Repetirla no cambia nada; con fotos nuevas las suma y hay que leer de nuevo |
 | `bike_photo_set_attach_v1(juego, bici)` | la persona | Al guardar la bici, también si recién se apagó la cámara |
 | `bike_photo_set_v1(juego)` | la persona | Cómo va: lo leído y la imagen |
 | `bike_photo_read_begin_v1`, `bike_photo_read_finish_v1` | `bike-intake-read` | Aparta una lectura y la guarda. Ocho por juego y 150 al día por taller |
@@ -112,5 +112,45 @@ taller.
 
 ## La imagen de catálogo
 
-Cada juego nace con `portrait_status = 'queued'`. La hace `bike-portrait`
-(20261222120000).
+El dueño (2026-12-21), sobre la foto cruda: «se va a ver muy desordenado. Quiero que con
+esa foto la pasen a como el tipo de imágenes que ya están subidos». Comparó la de GPT con
+la de Google: «hizo un mejor trabajo GPT, nos quedamos con GPT». La hace
+`gpt-image-2.6-sunburst` por la API de OpenAI (20261222120000, `bike-portrait`).
+
+- **La pide la base sola**, apenas la lectura dice que la foto sirve. Manda a la función
+  un boleto de un solo uso; nadie más puede pedir una, porque cada una cuesta plata.
+- **Nadie la espera.** La app pregunta por ella mientras la ficha está abierta y la
+  revela sobre la foto (`_PortraitReveal`). Si se guarda antes, el servidor se la pone a
+  la bici cuando llega y las pantallas abiertas la vuelven a leer
+  (`BikeIntakeSession.portraits`; las listas, por el aviso de `bikes`).
+- **Vive en la carpeta de su bici**: `bike-images/<taller>/<bici>/portrait-<juego>.jpg`.
+  Dos reglas anteriores lo exigen: la base rechaza en una bici una foto de otra carpeta
+  (`bike_image_urls_exist`) y el respaldo la omite al restaurar. Como suele estar lista
+  antes de guardar, el juego sabe desde el principio qué número tendrá la bici
+  (`draft_bike_id`). Si al final se guardó con otro, se hace de nuevo en la suya.
+- **Llegar no es un cambio de otra persona.** Ponerla mueve `bikes.updated_at`, y quien
+  tenía la bici abierta habría recibido «otra persona cambió esta bicicleta». El juego
+  anota la versión de antes y la de después (`portrait_over`, `portrait_on`), y
+  `save_bike_aggregate` acepta ese salto y no borra la imagen por no haberla visto.
+- **Nunca tapa la foto que alguien puso.** Sí reemplaza a la que hizo antes.
+
+| `portrait_status` | Qué pasa |
+|---|---|
+| `queued` | Por pedir. Cada diez minutos un barrido recoge lo pendiente |
+| `making` | Pedida. Demora cerca de un minuto; si pasa de seis, vuelve a la fila |
+| `done` | Lista, y puesta si la bici ya existe |
+| `waiting_credit` | Sin saldo en OpenAI, o falta la llave. No gasta un intento, se prueba cada seis horas y, cuando una sale, siguen las demás. Lo ve quien puede cargarlo, donde ya ve el crédito de Claude |
+| `failed` | Tres intentos, o la rechazaron. La bici queda con su dibujo |
+
+**Cuánto se gasta.** `portrait_usd` guarda lo que cobró cada una. Hay un tope de 40 al día
+por taller, y un ingreso que nadie guardó se hace sólo dentro de la primera hora.
+
+**Qué sale del taller.** A OpenAI van la foto completa, dos imágenes de catálogo como
+estilo (`_shared/bike_portrait_styles.ts`) y, si se leyeron sin duda, marca, modelo y
+color. Los recortes, el cliente, el trabajo y el taller, no.
+
+**La llave** es el secreto `OPENAI_API_KEY` de Supabase. Es una cuenta aparte de la de
+ChatGPT, con saldo propio.
+
+**Para repetir una** que salió mal, sacar la foto otra vez: la nueva reemplaza a la
+anterior.

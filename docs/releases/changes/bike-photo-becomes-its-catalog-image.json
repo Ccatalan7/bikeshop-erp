@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "bike-photo-becomes-its-catalog-image",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La foto de la bici llena su ficha",
+  "summary": "Al ingresar una bici con el teléfono, la cámara la encuadra y saca la foto sola. Los datos se llenan con lo que se ve y la bici recibe una imagen de catálogo.",
+  "items": [
+    "«Fotografiar bici» abre una cámara que busca las ruedas, avisa si hay que acercarse o enderezar y dispara sola; antes los datos se escribían a mano.",
+    "Marca, modelo, color, aro, frenos y cambio se llenan con la foto. Lo que sale de la ficha del modelo queda «Por confirmar» y lo escrito a mano no se toca.",
+    "Con esa foto la bici recibe una imagen de catálogo, sin esperarla para guardar. Si alguien ya le puso una foto, se queda la suya."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "530ae507fcb9062471b7661560482928a70247e73eb08699cbe97fad4867b812"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_record_page.dart",
+      "sha256": "1656d8de231187f5f8e49f32bdb4e13105f4c0dc5645ac59689516a95a30658e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "6173ae9cb44f42c3ca0b4d7b4ebcd418cff422ae4ee000dc1d8aeea619b11823"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_intake_photos.dart",
+      "sha256": "7708ebff4505104a6272e828a5fb5f3a00aad50e1a9cfd124deef57e1ed75cf1"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "b0ca1b29912b336da369be134afaa799242f86a282370bd5e97a384e333dc838"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "eb16d3d9592c34fd20a6c433654e7eae06b9b402811c55543cd94b2dce98d39b"
+    },
+    {
+      "path": "scripts/dev/openai_key_to_supabase.sh",
+      "sha256": "c06bde46012d1f6d35beab0fe848ce94c06b54078f3ee4b632829101f6d29e6a"
+    }
+  ]
+}

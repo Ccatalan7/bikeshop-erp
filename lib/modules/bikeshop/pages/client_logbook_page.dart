@@ -32,6 +32,7 @@ import '../../sales/services/sales_service.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
+import '../services/bike_intake_photos.dart';
 import '../services/bike_visit_history.dart';
 import '../services/bikeshop_service.dart';
 import '../widgets/bike_module_style.dart';
@@ -143,7 +144,16 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
   @override
   void initState() {
     super.initState();
+    BikeIntakeSession.portraits.addListener(_portraitArrived);
     _load();
+  }
+
+  /// Llegó la imagen de una bici suya, hecha con la foto de su ingreso.
+  void _portraitArrived() {
+    final bike = BikeIntakeSession.portraits.value?.$1;
+    if (_draft == null && !_saving && _bikes.any((b) => b.id == bike)) {
+      _reloadAfterReturn();
+    }
   }
 
   @override
@@ -186,6 +196,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
 
   @override
   void dispose() {
+    BikeIntakeSession.portraits.removeListener(_portraitArrived);
     for (final controller in _text.values) {
       controller.dispose();
     }

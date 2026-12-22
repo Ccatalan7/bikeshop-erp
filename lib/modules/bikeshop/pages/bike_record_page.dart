@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,7 @@ import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../crm/services/customer_service.dart';
 import '../models/bikeshop_models.dart';
+import '../services/bike_intake_photos.dart';
 import '../services/bikeshop_service.dart';
 import '../widgets/bike_record_panel.dart';
 import 'bike_form_dialog.dart';
@@ -44,7 +47,22 @@ class _BikeRecordPageState extends State<BikeRecordPage> {
   @override
   void initState() {
     super.initState();
+    BikeIntakeSession.portraits.addListener(_portraitArrived);
     _load();
+  }
+
+  @override
+  void dispose() {
+    BikeIntakeSession.portraits.removeListener(_portraitArrived);
+    super.dispose();
+  }
+
+  /// Llegó la imagen de esta bici, hecha con la foto de su ingreso.
+  void _portraitArrived() {
+    if (BikeIntakeSession.portraits.value?.$1 != widget.bikeId) return;
+    final Object? panel = _panelKey.currentState;
+    if (panel is BikeRecordPanelEditor && panel.editing) return;
+    unawaited(_load());
   }
 
   Future<void> _load() async {

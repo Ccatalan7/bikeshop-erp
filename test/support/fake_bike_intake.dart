@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/painting.dart' show ImageProvider, MemoryImage;
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
 
 /// El servidor de las fotos del ingreso, de mentira: anota lo que recibe y
@@ -16,6 +17,11 @@ class FakeBikeIntake implements BikeIntakeGateway {
       (_) => {'clear': true, 'source': null, 'facts': <String, dynamic>{}};
   Future<void> Function()? onUpload;
   Map<String, dynamic>? set;
+  Map<String, dynamic>? Function()? onLook;
+
+  /// Para qué bici partió cada juego, y la imagen que se le hizo.
+  final startedFor = <String>[];
+  Uint8List portraitBytes = Uint8List(0);
 
   static Map<String, dynamic> facts(Map<String, String> high,
           {Map<String, String> low = const {}, String from = 'foto'}) =>
@@ -41,8 +47,10 @@ class FakeBikeIntake implements BikeIntakeGateway {
   }
 
   @override
-  Future<Map<String, dynamic>> start(String setId, List<String> names) async {
+  Future<Map<String, dynamic>> start(
+      String setId, List<String> names, String bikeId) async {
     started.add(setId);
+    startedFor.add(bikeId);
     return {'id': setId};
   }
 
@@ -54,7 +62,11 @@ class FakeBikeIntake implements BikeIntakeGateway {
   }
 
   @override
-  Future<Map<String, dynamic>?> look(String setId) async => set;
+  Future<Map<String, dynamic>?> look(String setId) async =>
+      onLook == null ? set : onLook!();
+
+  @override
+  ImageProvider portrait(String path) => MemoryImage(portraitBytes);
 
   @override
   Future<void> attach(String setId, String bikeId) async =>

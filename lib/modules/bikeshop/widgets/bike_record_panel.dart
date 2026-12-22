@@ -130,6 +130,9 @@ abstract interface class BikeRecordPanelLeaveGuard {
 /// del teléfono): editar la bici donde se ve.
 abstract interface class BikeRecordPanelEditor {
   Future<void> startBikeEdit();
+
+  /// La bici o su ficha están a medio editar.
+  bool get editing;
 }
 
 enum _RecordTab { history, technical, notes }
@@ -788,6 +791,9 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   @override
   Future<void> startBikeEdit() => _startBikeEdit();
 
+  @override
+  bool get editing => _editing;
+
   /// Abre la bici para editarla con lo último del servidor. Con [notes] va
   /// a Notas (el botón de esa pestaña).
   Future<void> _startBikeEdit({bool notes = false}) async {
@@ -1204,6 +1210,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   /// Completa la bici con una foto: llena lo que falta y le hace su imagen.
   Widget _intakeFor(BikeIdentityDraft draft) {
     void read(BikeCapture capture) => unawaited(_intake.begin(capture,
+        bikeId: draft.bike.id!,
         form: () => _currentFacts(draft),
         fill: (fact) => _applyPhotoFact(draft, fact)));
     return BikeIntakeCard(
