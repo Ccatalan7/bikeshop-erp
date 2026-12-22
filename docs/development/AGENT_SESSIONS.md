@@ -175,6 +175,11 @@ El árbol, el índice y `main` local son compartidos:
   está en eso, también de otro proyecto: `pgrep -fl
   'frontend_server|xcodebuild|GradleDaemon'` y `memory_pressure | tail -1`. Ese
   día se juntaron dos suites con la app de prueba abierta y hubo que reiniciar.
+- **`flutter test` sin archivos corre la suite completa** (2026-12-22). La lista
+  salía de `grep -rl … --include=*.dart`: sin comillas, zsh contesta «no matches
+  found», la lista queda vacía y parte entera. Corrió tres minutos antes de
+  detenerla. El patrón va entre comillas (`--include='*_test.dart'`), y antes de
+  correr se mira que la lista no esté vacía.
 - **Lo que queda corriendo se cierra al terminar.** Esa noche había cinco
   servidores de `services/storefront_html/run_local.sh`, de hasta nueve días y
   550 MB cada uno. Ahora se cierran solos a las 8 horas
