@@ -266,6 +266,23 @@ class AIAssistantSessionService extends ChangeNotifier {
   bool _recently(DateTime? at, Duration window) =>
       at != null && _now().difference(at) < window;
 
+  /// El servidor cambió de modelo después de que se leyó la lista: lo dice un
+  /// aviso más nuevo o una respuesta de un modelo que la lista no trae. Se
+  /// vuelve a pedir al dibujarse, sin esperar los 15 minutos: el chip decía
+  /// uno y la respuesta de abajo, otro.
+  void _forgetModelsIfChanged({
+    Iterable<ClaudeModelNotice> notices = const <ClaudeModelNotice>[],
+    String? answeredBy,
+  }) {
+    final loadedAt = _modelOptionsLoadedAt;
+    if (loadedAt == null) return;
+    if (notices.any((item) => item.isChange && item.at.isAfter(loadedAt)) ||
+        (answeredBy != null &&
+            !_modelOptions.any((option) => option.model == answeredBy))) {
+      _modelOptionsLoadedAt = null;
+    }
+  }
+
   /// Dónde estaba quien reporta, mientras la conversación es un reporte de
   /// problema («Reportar un problema», 20261205003000). Null al preguntar.
   AIAssistantReportContext? get reportContext => _reportContext;
@@ -871,6 +888,7 @@ class AIAssistantSessionService extends ChangeNotifier {
       if (!_scope.owns(lease)) return;
       if (notices.isEmpty && _modelNotices.isEmpty) return;
       _modelNotices = notices;
+      _forgetModelsIfChanged(notices: notices);
       notifyListeners();
     } catch (error) {
       if (!kReleaseMode) {
@@ -923,6 +941,7 @@ class AIAssistantSessionService extends ChangeNotifier {
       if (!_scope.owns(lease)) return;
       for (final meta in metas) {
         _runMeta[meta.runId] = meta;
+        _forgetModelsIfChanged(answeredBy: meta.model);
       }
       notifyListeners();
     } catch (error) {

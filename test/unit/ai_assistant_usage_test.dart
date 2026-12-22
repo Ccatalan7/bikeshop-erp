@@ -740,6 +740,99 @@ void main() {
       expect(asked, 2, reason: 'una sola petición aunque se dibuje dos veces');
     });
 
+    test('the list is read again as soon as the server moved to another model',
+        () async {
+      // Con la lista recién leída, el chip decía Sonnet 5.5 y la respuesta de
+      // abajo «Sonnet 5.6» (visto en la app el 2026-12-22).
+      var fast = 'claude-sonnet-5-5';
+      var asked = 0;
+      final transport = _RecordingTransport()
+        ..reply = (body) {
+          if (body['operation'] != 'models') return _answer();
+          asked += 1;
+          return <String, Object?>{
+            'version': 2,
+            'models': <Object?>[
+              (_models()['models']! as List)[1],
+              <String, Object?>{
+                ...(_models()['models']! as List)[2] as Map<String, Object?>,
+                'model': fast,
+              },
+            ],
+          };
+        };
+      var now = DateTime(2026, 12, 22, 0, 1);
+      final usage = _FakeUsage()
+        ..status = const ClaudeCreditStatus(configured: true)
+        ..notices = <ClaudeModelNotice>[
+          // El cambio de Opus es anterior a la lista: no pide nada.
+          ClaudeModelNotice(
+            kind: 'changed',
+            model: 'claude-opus-5-6',
+            text: 'Opus 5.6 desde el 21 dic',
+            at: DateTime(2026, 12, 21, 23, 57),
+          ),
+        ];
+      final session = AIAssistantSessionService(
+        engineFactory: () => GatewayAIAssistantTurnEngine(
+          client: AIAgentGatewayClient(transport: transport),
+        ),
+        usageRepositoryFactory: () => usage,
+        now: () => now,
+      );
+      addTearDown(session.dispose);
+      await session.synchronize(
+        authUserId: 'user-test',
+        profile: aiTestProfile(),
+        profileIsLoading: false,
+        profileLoadIssue: null,
+        cachedTenantId: 'tenant-test',
+        resolveTenantId: () async => 'tenant-test',
+      );
+      Future<void> draw() async {
+        session.ensureModelOptions();
+        await pumpEventQueue();
+      }
+
+      await draw();
+      await session.refreshCredit();
+      await draw();
+      expect(asked, 1);
+
+      now = DateTime(2026, 12, 22, 0, 3);
+      fast = 'claude-sonnet-5-6';
+      usage.notices = <ClaudeModelNotice>[
+        ClaudeModelNotice(
+          kind: 'changed',
+          model: 'claude-sonnet-5-6',
+          text: 'Sonnet 5.6 desde el 22 dic',
+          at: DateTime(2026, 12, 22, 0, 2),
+        ),
+        ...usage.notices,
+      ];
+      await session.refreshCredit();
+      await draw();
+      expect(asked, 2);
+      expect(session.modelOptions.last.label, 'Sonnet 5.6');
+      await session.refreshCredit();
+      await draw();
+      expect(asked, 2, reason: 'el mismo aviso no la vuelve a pedir');
+
+      // Sin avisos (quien no administra), lo dice la respuesta: la contestó un
+      // modelo que la lista no trae.
+      fast = 'claude-sonnet-5-5';
+      await session.send(
+        'Hola',
+        services: const AIAssistantTurnServices(),
+        visibleJobs: const [],
+        hasVisibleJobsContext: false,
+      );
+      await pumpEventQueue();
+      await draw();
+      expect(asked, 3);
+      expect(session.modelOptions.last.label, 'Sonnet 5.5');
+    });
+
     test('model news come with the credit, and never take it down', () async {
       final usage = _FakeUsage()
         ..status = const ClaudeCreditStatus(

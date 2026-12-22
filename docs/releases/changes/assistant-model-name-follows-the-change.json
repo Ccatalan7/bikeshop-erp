@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "assistant-model-name-follows-the-change",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "El asistente nombra al modelo que contesta",
+  "summary": "Cuando Claude pasa a un modelo nuevo, el nombre de arriba cambia al tiro. Antes podía mostrar el anterior hasta 15 minutos.",
+  "items": [
+    "El nombre del modelo de arriba coincide con el de la respuesta apenas Claude pasa a uno nuevo; antes podía tardar hasta 15 minutos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "8e6cf198f9ceec47d71441f46dfba4eaf0de56da301e44712376ea48081fa441"
+    }
+  ]
+}
