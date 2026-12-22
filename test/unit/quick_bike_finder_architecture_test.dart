@@ -48,7 +48,7 @@ void main() {
       () {
     // La misma regla que Bicicletas registradas (`bike_search_test.dart`):
     // «aro 20» encuentra lo mismo en los dos.
-    expect(finder, contains('_search.match(_searchRowFor(bike, owner))'));
+    expect(finder, contains('search.match(_searchRowFor(bike, owner))'));
     expect(finder, contains('getBikeSearchFacts('));
 
     expect(finder, contains("path: '/clientes/\$customerId'"));

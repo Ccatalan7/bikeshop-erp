@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../crm/models/crm_models.dart';
 import '../models/bikeshop_models.dart';
 import 'bike_search.dart';
+import 'bike_type_review.dart';
 import 'mechanic_job_visibility_policy.dart';
 
 /// En qué punto del taller está una bici que todavía no se retira.
@@ -33,7 +34,7 @@ class BikeDirectoryEntry {
     required this.lastVisitAt,
     this.jobs = const [],
     this.facts = const {},
-    this.typeReviewReason,
+    this.typeDoubt,
   });
 
   final Bike bike;
@@ -49,7 +50,9 @@ class BikeDirectoryEntry {
   final int visits;
 
   final DateTime? lastVisitAt;
-  final String? typeReviewReason;
+
+  /// El tipo no calza con el nombre o el aro, y nadie lo ha confirmado.
+  final BikeTypeDoubt? typeDoubt;
 
   /// Todos sus trabajos, el más nuevo primero.
   final List<MechanicJob> jobs;
@@ -169,7 +172,7 @@ List<BikeDirectoryEntry> buildBikeDirectoryEntries({
   required Map<String, Customer> customersById,
   required List<MechanicJob> jobs,
   required Map<String, List<MechanicJobBike>> jobBikesByJobId,
-  Map<String, String> typeReviews = const {},
+  Map<String, BikeTypeDoubt> typeDoubts = const {},
   Map<String, Map<String, dynamic>> factsByBikeId = const {},
 }) {
   final bikesById = {
@@ -203,7 +206,7 @@ List<BikeDirectoryEntry> buildBikeDirectoryEntries({
         bike,
         customersById[bike.customerId],
         jobsByBikeId[bike.id] ?? const [],
-        typeReviews[bike.id],
+        typeDoubts[bike.id],
         factsByBikeId[bike.id] ?? const {},
       ),
   ];
@@ -213,7 +216,7 @@ BikeDirectoryEntry _entryFor(
   Bike bike,
   Customer? owner,
   List<MechanicJob> jobs,
-  String? typeReviewReason,
+  BikeTypeDoubt? typeDoubt,
   Map<String, dynamic> facts,
 ) {
   MechanicJob? latest;
@@ -245,7 +248,7 @@ BikeDirectoryEntry _entryFor(
     workshopJob: inWorkshop,
     visits: visits,
     lastVisitAt: lastVisit,
-    typeReviewReason: typeReviewReason,
+    typeDoubt: typeDoubt,
     facts: facts,
     jobs: [...jobs]..sort((a, b) {
         final byArrival = b.arrivalDate.compareTo(a.arrivalDate);
@@ -321,18 +324,21 @@ List<BikeDirectoryEntry> selectDirectoryRows(
   BikeWorkshopStage? stage,
   BikeType? type,
 }) {
-  final search = BikeSearch(query);
-  final candidates = rows.where((row) =>
-      (!reviewOnly || row.typeReviewReason != null) &&
-      (type == null || row.bike.bikeType == type) &&
-      (stage == null || row.stage == stage) &&
-      (workshop || stage != null
-          ? row.inWorkshop
-          : row.bike.isActive || !search.isEmpty));
+  var search = BikeSearch(query);
+  final candidates = rows
+      .where((row) =>
+          (!reviewOnly || row.typeDoubt != null) &&
+          (type == null || row.bike.bikeType == type) &&
+          (stage == null || row.stage == stage) &&
+          (workshop || stage != null
+              ? row.inWorkshop
+              : row.bike.isActive || !search.isEmpty))
+      .toList();
   if (search.isEmpty) {
     if (!workshop && stage == null) return sortByRecentVisit(candidates);
     return [for (final group in groupInWorkshop(candidates)) ...group.rows];
   }
+  search = search.among(candidates.map((row) => row.search));
   final hits = <BikeDirectoryEntry, BikeSearchHit>{
     for (final row in candidates)
       if (search.match(row.search) case final hit?) row: hit,

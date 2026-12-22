@@ -22,6 +22,10 @@ String? bikeFactOriginLabel(String? source, {String? catalogModel}) {
       return 'Leído en la foto';
     case 'bike_type':
       return 'Sugerido por el tipo de bici';
+    case 'record':
+      return 'Según el nombre y el aro';
+    case 'history':
+      return 'Según sus trabajos';
     // Lo que el mecánico anota en el formulario o en un servicio. Anotar no
     // prueba confirmación: esa se dice aparte, desde `confirmed`.
     case 'mechanic':

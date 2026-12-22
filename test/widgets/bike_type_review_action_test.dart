@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_directory_entries.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/bike_type_review.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/bike_type_review_action.dart';
 import 'package:vinabike_erp/modules/crm/pages/customer_bike_directory_page.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -24,7 +25,7 @@ void main() {
       workshopJob: null,
       visits: 0,
       lastVisitAt: null,
-      typeReviewReason: 'Falta versión');
+      typeDoubt: const BikeTypeDoubt('Aro 20', suggested: BikeType.child));
   Widget app(Widget body, Brightness brightness) => MaterialApp(
       theme: AppTheme.resolve(
               preset: AppearancePresets.all.first, brightness: brightness)
@@ -64,17 +65,17 @@ void main() {
                 }),
             brightness));
         await tester.pump();
-        expect(find.text('Tipo por revisar'), findsOneWidget);
-        final button = find.byKey(const ValueKey('bike-type-confirm-b1'));
+        expect(find.text('Sugerido: Infantil'), findsOneWidget);
+        final button = find.byKey(const ValueKey('bike-type-accept-b1'));
         expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
         await tester.tap(button);
         await tester.pump();
         await tester.tap(button);
         pending.complete();
         await tester.pumpAndSettle();
-        expect(saved, [BikeType.mountainHardtail]);
+        expect(saved, [BikeType.child]);
         expect(opened, 0);
-        await tester.tap(find.text('Tipo por revisar'));
+        await tester.tap(find.text('Sugerido: Infantil'));
         await tester.pumpAndSettle();
         expect(opened, 1);
         expect(tester.takeException(), isNull);
@@ -89,43 +90,62 @@ void main() {
             width: 252,
             child: BikeTypeReviewAction(
                 bike: bike,
-                reason: 'Falta versión',
+                doubt: const BikeTypeDoubt('Aro 20', suggested: BikeType.child),
                 detail: true,
                 onConfirm: (_, type) async {
                   saved.add(type);
                 })),
         Brightness.dark));
-    expect(find.text('Falta versión'), findsOneWidget);
-    expect(
-        tester
-            .getSize(find.byKey(const ValueKey('bike-type-confirm-b1')))
-            .height,
-        greaterThanOrEqualTo(48));
-    await tester.tap(find.text('Confirmar MTB hardtail'));
+    expect(find.text('Sugerido: Infantil'), findsOneWidget);
+    expect(find.text('Aro 20'), findsOneWidget, reason: 'por qué se sugiere');
+    for (final key in ['accept', 'keep', 'change']) {
+      expect(tester.getSize(find.byKey(ValueKey('bike-type-$key-b1'))).height,
+          greaterThanOrEqualTo(48),
+          reason: key);
+    }
+    await tester.tap(find.text('Cambiar a Infantil'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cambiar'));
+    await tester.tap(find.text('Dejar MTB hardtail'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Otro tipo'));
     await tester.pumpAndSettle();
     expect(find.text('Fixie'), findsOneWidget);
-    await tester.ensureVisible(find.text('Infantil'));
+    expect(find.text('Infantil'), findsNothing,
+        reason: 'el sugerido ya tiene su botón');
+    await tester.tap(find.text('Fixie'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Infantil'));
-    await tester.pumpAndSettle();
-    expect(saved, [BikeType.mountainHardtail, BikeType.child]);
+    expect(saved, [BikeType.child, BikeType.mountainHardtail, BikeType.fixie]);
     expect(tester.takeException(), isNull);
   });
   testWidgets('Si falla el guardado la marca queda visible', (tester) async {
     await tester.pumpWidget(app(
         BikeTypeReviewAction(
             bike: bike,
-            reason: 'Falta versión',
+            doubt: const BikeTypeDoubt('Aro 20', suggested: BikeType.child),
             detail: true,
             onConfirm: (_, type) async {
               throw StateError('Cambió la bici');
             }),
         Brightness.light));
-    await tester.tap(find.text('Confirmar MTB hardtail'));
+    await tester.tap(find.text('Cambiar a Infantil'));
     await tester.pumpAndSettle();
-    expect(find.text('Tipo por revisar'), findsOneWidget);
+    expect(find.text('Sugerido: Infantil'), findsOneWidget);
     expect(find.textContaining('Confirmación pendiente'), findsOneWidget);
+  });
+  testWidgets('Sin tipo ni pista, la lista pide elegirlo', (tester) async {
+    final saved = <BikeType>[];
+    await tester.pumpWidget(app(
+        BikeTypeReviewAction(
+            bike: Bike(tenantId: 't', customerId: 'c', id: 'b1', brand: 'Trek'),
+            doubt: const BikeTypeDoubt('Sin tipo'),
+            onConfirm: (_, type) async => saved.add(type)),
+        Brightness.light));
+    expect(find.text('Sin tipo'), findsOneWidget);
+    expect(find.byKey(const ValueKey('bike-type-keep-b1')), findsNothing);
+    await tester.tap(find.text('Elegir tipo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ruta'));
+    await tester.pumpAndSettle();
+    expect(saved, [BikeType.road]);
   });
 }

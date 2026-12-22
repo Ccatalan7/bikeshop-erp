@@ -34,8 +34,13 @@ class QuickReviewController extends ChangeNotifier {
   bool quoting = false;
   bool _stale = false;
   bool _dirty = false;
+  bool _queued = false;
   bool get saving => _dirty || _sending != null || _flight != null;
   bool get unconfirmed => _sending != null;
+
+  /// Lo único sin confirmar ya está respaldado en la bandeja del equipo, que
+  /// lo envía sola al volver la conexión. Irse no pierde nada.
+  bool get _backedUp => _queued && !_dirty;
   bool get canUndo => _history.isNotEmpty && !quoting;
   bool get quoteBusy => saving || quoting || _stale || error != null;
   Timer? _timer;
@@ -141,6 +146,7 @@ class QuickReviewController extends ChangeNotifier {
             _dirty = false;
           }
           final (key, value, time) = _sending!;
+          _queued = false;
           final row = await store.save(key, data!, value, time);
           QuickReviewService.changes.value++;
           _data = QuickReviewData({...data!.row, ...row});
@@ -160,6 +166,7 @@ class QuickReviewController extends ChangeNotifier {
       conflict = true;
       error = 'La hoja cambió en otro equipo';
     } on JobLineSavePendingException {
+      _queued = true;
       error = 'Guardado pendiente';
     } catch (_) {
       error = _sending == null ? 'Propuesta sin actualizar' : 'Sin guardar';
@@ -233,10 +240,11 @@ class QuickReviewController extends ChangeNotifier {
     }
   }
 
+  /// `false` si irse ahora perdería una marca: la página pregunta antes. Un
+  /// corte de internet no deja a nadie encerrado en la revisión.
   Future<bool> canLeave() async {
-    if (quoting || conflict) return false;
-    if (saving) await flush();
-    return !saving && !quoting;
+    if (saving && !conflict && !quoting) await flush();
+    return !quoting && (!saving || _backedUp);
   }
 
   @override

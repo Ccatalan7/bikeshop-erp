@@ -2,20 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../models/bikeshop_models.dart';
+import '../services/bike_type_review.dart';
 
 typedef ReviewBikeType = Future<void> Function(Bike bike, BikeType type);
 
-/// La etiqueta abre la ficha con la fila. Sólo el botón de confirmación
-/// guarda el tipo actual. La ficha también permite elegir otro.
+/// El tipo no calza con lo que dice la ficha: propone el que corresponde y se
+/// arregla en un toque, sin abrir nada. El segundo botón deja el que está. En
+/// los dos casos queda confirmado y no vuelve a aparecer.
 class BikeTypeReviewAction extends StatefulWidget {
   const BikeTypeReviewAction(
       {super.key,
       required this.bike,
-      required this.reason,
+      required this.doubt,
       required this.onConfirm,
       this.detail = false});
   final Bike bike;
-  final String reason;
+  final BikeTypeDoubt doubt;
   final ReviewBikeType? onConfirm;
   final bool detail;
 
@@ -44,24 +46,29 @@ class _BikeTypeReviewActionState extends State<BikeTypeReviewAction> {
   @override
   Widget build(BuildContext context) {
     final roles = VinabikeThemeRoles.of(context).warning;
-    final type = widget.bike.bikeType;
+    final id = widget.bike.id;
+    final current = widget.bike.bikeType;
+    final suggested = widget.doubt.suggested;
     final enabled = widget.onConfirm != null && !_busy;
-    const heading = Text('Tipo por revisar',
-        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700));
-    final status =
-        Icon(Icons.fact_check_outlined, color: roles.onContainer, size: 18);
+    final heading = Text(
+        suggested == null
+            ? widget.doubt.reason
+            : 'Sugerido: ${suggested.displayName}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700));
     final progress = SizedBox.square(
         dimension: 18,
         child: CircularProgressIndicator(
             strokeWidth: 2, color: roles.onContainer));
     final choices = PopupMenuButton<BikeType>(
-        key: ValueKey('bike-type-change-${widget.bike.id}'),
+        key: ValueKey('bike-type-change-$id'),
         enabled: enabled,
         tooltip: 'Elegir y confirmar tipo',
         onSelected: _confirm,
         itemBuilder: (_) => [
               for (final item in BikeType.values)
-                if (item != type)
+                if (item != current && item != suggested)
                   PopupMenuItem(
                       value: item, height: 48, child: Text(item.displayName))
             ],
@@ -69,10 +76,22 @@ class _BikeTypeReviewActionState extends State<BikeTypeReviewAction> {
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: Center(
                 widthFactor: 1,
-                child: Text(type == null ? 'Elegir tipo' : 'Cambiar',
+                child: Text(suggested == null ? 'Elegir tipo' : 'Otro tipo',
                     style: const TextStyle(fontWeight: FontWeight.w600)))));
-    final label =
-        type == null ? 'Elegir tipo' : 'Confirmar ${type.displayName}';
+
+    // El segundo toque también lo recibe el botón y se descarta en _confirm.
+    // Si se desactivara, abriría la fila.
+    Widget quick(String key, String tooltip, IconData icon, BikeType type) =>
+        IconButton(
+            key: ValueKey('$key-$id'),
+            tooltip: tooltip,
+            style: IconButton.styleFrom(
+                visualDensity: VisualDensity.standard,
+                minimumSize: const Size.square(48),
+                foregroundColor: roles.onContainer),
+            onPressed: widget.onConfirm == null ? null : () => _confirm(type),
+            icon: _busy ? progress : Icon(icon, size: 21));
+
     return Container(
         margin: EdgeInsets.only(top: widget.detail ? 12 : 6),
         padding: EdgeInsets.symmetric(
@@ -86,22 +105,19 @@ class _BikeTypeReviewActionState extends State<BikeTypeReviewAction> {
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        Row(children: [
-                          status,
-                          const SizedBox(width: 6),
-                          const Expanded(child: heading)
-                        ]),
-                        const SizedBox(height: 4),
-                        Text(widget.reason),
+                        heading,
+                        if (suggested != null) ...[
+                          const SizedBox(height: 2),
+                          Text(widget.doubt.reason),
+                        ],
                         const SizedBox(height: 6),
                         Wrap(
                             spacing: 14,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              if (type != null)
+                              if (suggested != null)
                                 FilledButton.icon(
-                                    key: ValueKey(
-                                        'bike-type-confirm-${widget.bike.id}'),
+                                    key: ValueKey('bike-type-accept-$id'),
                                     style: FilledButton.styleFrom(
                                         visualDensity: VisualDensity.standard,
                                         tapTargetSize:
@@ -109,37 +125,44 @@ class _BikeTypeReviewActionState extends State<BikeTypeReviewAction> {
                                         minimumSize: const Size(48, 48),
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 14)),
-                                    onPressed:
-                                        enabled ? () => _confirm(type) : null,
+                                    onPressed: enabled
+                                        ? () => _confirm(suggested)
+                                        : null,
                                     icon: _busy
                                         ? progress
                                         : const Icon(Icons.check, size: 18),
-                                    label: Text(label)),
+                                    label: Text(
+                                        'Cambiar a ${suggested.displayName}')),
+                              if (current != null)
+                                TextButton(
+                                    key: ValueKey('bike-type-keep-$id'),
+                                    style: TextButton.styleFrom(
+                                        visualDensity: VisualDensity.standard,
+                                        minimumSize: const Size(48, 48),
+                                        foregroundColor: roles.onContainer),
+                                    onPressed: enabled
+                                        ? () => _confirm(current)
+                                        : null,
+                                    child:
+                                        Text('Dejar ${current.displayName}')),
                               choices
                             ])
                       ])
                 : Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
-                        child: Tooltip(message: widget.reason, child: heading)),
-                    if (type != null)
-                      IconButton(
-                          key: ValueKey('bike-type-confirm-${widget.bike.id}'),
-                          tooltip: label,
-                          style: IconButton.styleFrom(
-                              visualDensity: VisualDensity.standard,
-                              minimumSize: const Size.square(48),
-                              foregroundColor: roles.onContainer),
-                          // El segundo toque también lo recibe el botón y se
-                          // descarta en _confirm. Si se desactiva, abre la fila.
-                          onPressed: widget.onConfirm == null
-                              ? null
-                              : () => _confirm(type),
-                          icon: _busy
-                              ? progress
-                              : const Icon(Icons.check_circle_outline,
-                                  size: 21))
+                        child: Tooltip(
+                            message: widget.doubt.reason, child: heading)),
+                    if (suggested != null)
+                      quick(
+                          'bike-type-accept',
+                          'Cambiar a ${suggested.displayName}',
+                          Icons.check_circle_outline,
+                          suggested)
                     else
                       choices,
+                    if (current != null)
+                      quick('bike-type-keep', 'Dejar ${current.displayName}',
+                          Icons.close, current),
                   ])));
   }
 }

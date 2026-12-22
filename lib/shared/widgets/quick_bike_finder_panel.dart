@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../modules/bikeshop/models/bikeshop_models.dart';
+import '../../modules/bikeshop/services/bike_directory_entries.dart'
+    show wheelSizeLabel;
 import '../../modules/bikeshop/services/bike_search.dart';
 import '../../modules/bikeshop/services/bikeshop_service.dart';
 import '../../modules/bikeshop/services/mechanic_job_visibility_policy.dart';
@@ -310,6 +312,13 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
 
   List<_BikeFinderResult> _buildResults() {
     final query = _search.isEmpty ? '' : _searchTerm;
+    final search = query.isEmpty
+        ? _search
+        : _search.among([
+            for (final bike in _bikes)
+              if (bike.id?.isNotEmpty ?? false)
+                _searchRowFor(bike, _customersById[bike.customerId]),
+          ]);
     final results = <_BikeFinderResult>[];
 
     for (final bike in _bikes) {
@@ -321,9 +330,10 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
 
       if (!_matchesScope(bike, metrics, hasQuery: query.isNotEmpty)) continue;
 
-      final score = _scoreBikeResult(
-          bike: bike, owner: owner, metrics: metrics, query: query);
-      if (query.isNotEmpty && score <= 0) continue;
+      final hit =
+          query.isEmpty ? null : search.match(_searchRowFor(bike, owner));
+      if (query.isNotEmpty && hit == null) continue;
+      final score = _scoreBikeResult(bike: bike, metrics: metrics, hit: hit);
 
       results.add(
         _BikeFinderResult(
@@ -331,6 +341,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
           owner: owner,
           metrics: metrics,
           score: score,
+          hit: hit,
         ),
       );
     }
@@ -379,11 +390,10 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
 
   int _scoreBikeResult({
     required Bike bike,
-    required Customer? owner,
     required _BikeFinderMetrics metrics,
-    required String query,
+    required BikeSearchHit? hit,
   }) {
-    if (query.isEmpty) {
+    if (hit == null) {
       var score = 10;
       if (metrics.workshopJobs > 0) score += 60;
       if (metrics.hasHistory) score += 30;
@@ -391,11 +401,7 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
       return score;
     }
 
-    final matchScore = _search.match(_searchRowFor(bike, owner))?.score ?? 0;
-
-    if (matchScore == 0) return 0;
-
-    var rankScore = matchScore;
+    var rankScore = hit.score;
     if (metrics.workshopJobs > 0) rankScore += 16;
     if (metrics.hasHistory) rankScore += 8;
 
@@ -871,6 +877,19 @@ class _QuickBikeFinderPanelState extends State<QuickBikeFinderPanel> {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
+                    if (result.reason case final reason
+                        when reason.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        reason,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
                     if ((serial?.isNotEmpty ?? false) ||
                         metrics.totalJobs > 0 ||
                         lastActivity != null)
@@ -1154,7 +1173,22 @@ class _BikeFinderResult {
     required this.owner,
     required this.metrics,
     required this.score,
+    this.hit,
   });
+
+  final BikeSearchHit? hit;
+
+  /// Por qué apareció, cuando no se ve en la fila: «Aro 20», «Plegable».
+  String get reason {
+    final found = hit;
+    if (found == null) return '';
+    return [
+      if (found.type) bike.bikeType?.displayName,
+      if (found.color) bike.color?.trim(),
+      if (found.wheel) wheelSizeLabel(bike.wheelSize),
+      ...found.evidence,
+    ].whereType<String>().join(' · ');
+  }
 }
 
 class _BikeFinderMetrics {

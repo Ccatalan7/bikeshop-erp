@@ -1106,19 +1106,35 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     return true;
   }
 
+  Bike _editedIdentity(BikeIdentityDraft draft) => Bike(
+        id: draft.bike.id,
+        tenantId: draft.bike.tenantId,
+        customerId: draft.bike.customerId,
+        brand: draft.brand?.name,
+        model: draft.model?.name,
+        bikeType: BikeType.fromDbValue(draft.text(BikeIdentityField.bikeType)),
+        wheelSize: draft.text(BikeIdentityField.wheelSize),
+      );
+
   BikeProfile? _profileWithPhoto(BikeIdentityDraft draft) {
     final extra = _photoSession.observations;
-    final manualType = draft.isChanged(BikeIdentityField.bikeType) &&
+    final typeChanged = draft.isChanged(BikeIdentityField.bikeType);
+    // Elegir a mano un tipo que la ficha contradice es confirmarlo.
+    final manualType = typeChanged &&
         draft.text(BikeIdentityField.bikeType) != null &&
         !_fromPhoto.contains(BikeIdentityField.bikeType) &&
-        workshopTypeReview.reason(draft.bike, _photoBase) != null;
+        (bikeTypeDoubt(draft.bike) != null ||
+            bikeTypeDoubt(_editedIdentity(draft)) != null);
+    final base = _photoBase;
+    final kept = base == null || !typeChanged ? base : forgetTypeGuesses(base);
     if (!manualType &&
+        identical(kept, base) &&
         extra.isEmpty &&
         !_fromPhoto.contains(BikeIdentityField.wheelSize) &&
         !_fromPhoto.contains(BikeIdentityField.bikeType)) {
       return null;
     }
-    final original = _photoBase ??
+    final original = kept ??
         BikeProfile(tenantId: draft.bike.tenantId, bikeId: draft.bike.id!);
     final values = {...original.technicalValues};
     final sources = {...original.technicalSources};
@@ -1929,12 +1945,15 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
 
   Widget _buildTypeReview() {
     final bike = widget.snapshot.bike;
-    final reason = workshopTypeReview.reason(bike, widget.snapshot.profile);
-    if (reason == null) return const SizedBox.shrink();
+    final doubt = bikeTypeDoubt(bike);
+    if (doubt == null ||
+        widget.snapshot.profile?.technicalConfirmed['bikeType'] == true) {
+      return const SizedBox.shrink();
+    }
     return BikeTypeReviewAction(
       key: ValueKey('bike-review-${bike.id}'),
       bike: bike,
-      reason: reason,
+      doubt: doubt,
       detail: true,
       onConfirm:
           _editBusy || widget.onRecordSaved == null ? null : _confirmType,

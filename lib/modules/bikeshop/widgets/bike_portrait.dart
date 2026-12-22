@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/bikeshop_models.dart';
 import '../services/bike_identity_draft.dart';
 import '../services/bike_model_images.dart';
+import '../services/bike_type_review.dart';
 import 'bike_silhouette.dart';
 
 /// One projection per surface, never a catalog request per result. A missing
@@ -100,11 +101,23 @@ class BikePortrait extends StatelessWidget {
           );
     final path = index?.resolve(match);
     final colors = Theme.of(context).colorScheme;
+    final type = edit == null
+        ? bike.bikeType
+        : BikeType.fromDbValue(edit.text(BikeIdentityField.bikeType));
+    final object = bikeObjectOf(match);
     final silhouette = BikeSilhouette(
-        bikeType: bike.bikeType,
+        bikeType: type,
+        wheelSize: edit == null
+            ? bike.wheelSize
+            : edit.text(BikeIdentityField.wheelSize),
+        object: object,
         colorText: match.color,
-        semanticLabel:
-            'Silueta · ${bike.bikeType?.displayName ?? "Bicicleta"}');
+        semanticLabel: 'Silueta · ${switch (object) {
+          BikeObject.wheel => 'Rueda',
+          BikeObject.wheelchair => 'Silla de ruedas',
+          BikeObject.scooter => 'Scooter',
+          null => type?.displayName ?? 'Bicicleta',
+        }}');
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: ColoredBox(

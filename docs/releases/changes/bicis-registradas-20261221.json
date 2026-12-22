@@ -14,13 +14,43 @@
   "title": "Bicicletas por modelo, color y etapa",
   "summary": "La lista y la ficha muestran la foto de la bici o una referencia de su modelo y color. En Marcas y modelos puedes cambiar esa imagen para todas las bicis iguales.",
   "items": [
-    "Filtra por tipo y etapa. Puedes elegir Fixie e Infantil y confirmar las fichas pendientes con el filtro «Tipo por revisar».",
-    "Busca como se dice en el taller: «aro 20», «plegable», «hardtail negra 29», «disco hidráulico», el dueño o un PG antiguo. Se ve por qué apareció cada una."
+    "Filtra por tipo y etapa, con Fixie e Infantil. Si el tipo no calza con el nombre o el aro, la ficha sugiere el correcto y se cambia en un toque.",
+    "Busca como se dice en el taller: «aro 20», «plegable», «hardtail negra 29», «disco hidráulico», el dueño o un PG antiguo. Se ve por qué apareció cada una.",
+    "El dibujo mira también el aro: las de niño, una rueda suelta, una silla de ruedas y un scooter tienen el suyo.",
+    "Al ingresar una bici el tipo ya no viene puesto. Lo proponen el nombre o el aro cuando lo dicen."
   ],
   "evidence": [
     {
+      "path": "assets/images/bike_profile_scooter.webp",
+      "sha256": "2cfec8e7c7dd1acdc5f1469442faf5674fd14bfb70223ecaf3952f5b15d37410"
+    },
+    {
+      "path": "assets/images/bike_profile_wheel.webp",
+      "sha256": "ebe985d4cb2a908fdca52a262036b365576006c571ad7d641f7dac7688ccb91b"
+    },
+    {
+      "path": "assets/images/bike_profile_wheelchair.webp",
+      "sha256": "69893d5bc5145e0c2ec1f24825f10c3e593891473c89b888420d36a753f97a6c"
+    },
+    {
+      "path": "assets/images/bike_profile_youth.webp",
+      "sha256": "f8dc87373fb3a2be2a9ae5cd55f273237111cb3afd725afca95b09a8fc4b376e"
+    },
+    {
+      "path": "assets/images/bike_profile_youth_mtb.webp",
+      "sha256": "504963d14db765d16845df896489fa5828f8c2579c26055529cc97fe3a02bb89"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bike_fact_origin.dart",
+      "sha256": "4cc11efac7eb3d468926776bfa81670f3a55a4ce6bd10c66f3957829522acf7f"
+    },
+    {
       "path": "lib/modules/bikeshop/pages/bike_brands_page.dart",
       "sha256": "19fe494af6cd28332eab097c8129d6e7d35cf4bb7dfe52acfbb97abd62dc60b0"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "c023e51ad85ebcc6b84ba461bc21fbef61edea92dd6a763c1f9aeaef9a7362f6"
     },
     {
       "path": "lib/modules/bikeshop/pages/bike_record_page.dart",
@@ -28,7 +58,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bike_directory_entries.dart",
-      "sha256": "9432011d9ba2601752fe7843a3025a5adeba64f621f0ad90d0a4f923d0009034"
+      "sha256": "2d423402413a430c43a2c359f6a6120a36aa518dd993d265e16dc77cce126fdf"
     },
     {
       "path": "lib/modules/bikeshop/services/bike_model_images.dart",
@@ -36,19 +66,15 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bike_search.dart",
-      "sha256": "268132decd5ec613e95a82eb5e5d16b007cfd323c5ecf95104fb24b5ed028085"
+      "sha256": "82dd0c891b390362e63abcf3b39b57d6e25d290e67e0848dd6f04c2332dff167"
     },
     {
       "path": "lib/modules/bikeshop/services/bike_type_review.dart",
-      "sha256": "e2f0961e811e34de42e3d2b549efecb894202474366f8df9d0dcfba21fe4203d"
-    },
-    {
-      "path": "lib/modules/bikeshop/services/bike_type_review_batch.dart",
-      "sha256": "77b54ad4f65795f5a4f82bad32aefcc9d7f12e804d858cf3509dec6c75240645"
+      "sha256": "238e3bad02b7c5cd603c440652604a8295839faf07fa0e01e4877de749e40416"
     },
     {
       "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
-      "sha256": "8ab1999dd0dcbf3b39faf69da1350e482ce6c54071baa65ee84378c136ab1b7e"
+      "sha256": "a743bbb53d89be872d3e6a6828442aa2ddb00702e7b99a9db0cabcace2383e4d"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_model_image_editor.dart",
@@ -56,19 +82,19 @@
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_portrait.dart",
-      "sha256": "f98d193da01d02f41b191048fdc1be5bfcc2e3b343604a58fed8dcf7f2dd1687"
+      "sha256": "d91b26483cc90c0360f7f006ac3fcf9d936d088a6d722bce2abbc2b3b31a4e58"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
-      "sha256": "49ce108329f67725b7e5d36a66b519ea1decdb619c2d95b3bab13006d7ba1a10"
+      "sha256": "9aa8a3497981026de9e3d40af6798120a63daf41c3d5b831599d1e0a09b229ca"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_silhouette.dart",
-      "sha256": "4b8a103ba8d6bbc5c7430369a88f809a3288e9d8270103932bd3f74f3f977ea3"
+      "sha256": "24aff2a8ae650455b2a5e64f7238d7cdc3c97c86c43a2ee307ffb4c25c4844bd"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_type_review_action.dart",
-      "sha256": "81200a466a41f1567ecd8386e9fdab0e4f37a435b868a5d780b37ad171c92f47"
+      "sha256": "98175a9dfd2b8c72bbcd0216b9727e049c6be1e74bebef28116b2c90945aff54"
     },
     {
       "path": "lib/modules/bikeshop/widgets/job_visit_card.dart",
@@ -76,7 +102,7 @@
     },
     {
       "path": "lib/modules/crm/pages/customer_bike_directory_page.dart",
-      "sha256": "37be7baed2e52016c0d92993b988b8fedfd1762d54790fdaa9eb62ae2eb3c3ea"
+      "sha256": "7455b84ef3d9a8205c1c45c9c09bca08bf5f7cb2c92df91e4a312467aaeb8a99"
     },
     {
       "path": "lib/shared/utils/bike_finder_search.dart",
@@ -88,7 +114,7 @@
     },
     {
       "path": "lib/shared/widgets/quick_bike_finder_panel.dart",
-      "sha256": "de4030f950e2057390209257587e5d445e308c20737f249af00f87c6941f29c4"
+      "sha256": "f07563d5a736f49241e7a5d1424847dc7d1a56e2728e05f872002b258be3399e"
     }
   ]
 }

@@ -74,6 +74,7 @@ void main() {
           type: BikeType.mountain, wheel: '29" - 27.5"', color: 'Verde'),
       bike('b650', 'Marin', 'Four Corners',
           type: BikeType.gravel, wheel: '650b'),
+      bike('sinaro', 'Kona', 'Lava Dome', type: BikeType.mountainHardtail),
     ],
     customersById: {
       'c-dahon': Customer(
@@ -131,7 +132,8 @@ void main() {
     });
 
     test('29er, 27.5, 650b y 700 se entienden como se dicen', () {
-      expect(find('29er').toSet(), {'merida', 'mullet'});
+      expect(find('29er').toSet(), {'merida', 'mullet', 'sx'},
+          reason: '«29sx» lo dice aunque nadie anotó el aro');
       expect(find('aro 27,5').toSet(), {'mullet', 'b650'});
       expect(find('650b').toSet(), {'mullet', 'b650'});
       for (final query in ['700', '700c', 'aro 700', 'aro 28']) {
@@ -146,9 +148,10 @@ void main() {
     });
 
     test('mientras se escribe no queda en blanco', () {
-      expect(find('aro'), hasLength(8), reason: 'las que tienen el aro');
+      expect(find('aro'), hasLength(rows.length - 1),
+          reason: 'las que tienen el aro');
       expect(find('aro 2').toSet(),
-          {'dahon', 'trek820', 'merida', 'mullet', 'b650'});
+          {'dahon', 'trek820', 'merida', 'mullet', 'b650', 'sx'});
       expect(find('aro 27').toSet(), {'mullet', 'b650'});
     });
   });
@@ -158,8 +161,8 @@ void main() {
       expect(find('plegable'), ['dahon']);
       expect(find('folding'), ['dahon']);
       expect(find('doble suspensión'), ['mullet']);
-      expect(
-          find('mtb').toSet(), {'trek820', 'merida', 'sx', 'rutera', 'mullet'});
+      expect(find('mtb').toSet(),
+          {'trek820', 'merida', 'sx', 'rutera', 'mullet', 'sinaro'});
       expect(find('gravel'), ['b650']);
     });
 
@@ -168,6 +171,12 @@ void main() {
       expect(find('rutera').toSet(), {'tour', 'via', 'rutera'});
       expect(find('ruta'), isNot(contains('rutera')));
       expect(find('ruta'), isNot(contains('dahon')));
+    });
+
+    test('un error de tipeo se tolera sólo si nada calza tal cual', () {
+      expect(find('Dhaon'), ['dahon']);
+      expect(find('pista'), hasLength(2),
+          reason: 'sin sumar parecidas cuando hay exactas');
     });
 
     test('«ruta» no es la clienta Rita por un error de tipeo', () {
@@ -204,6 +213,48 @@ void main() {
           reason: '3x7 también se busca por su piñón');
       expect(find('10 velocidades'), ['tour'], reason: 'lo dice su trabajo');
       expect(find('aluminio'), ['merida']);
+    });
+
+    test('las medidas no se confunden con números del nombre', () {
+      final named = buildBikeDirectoryEntries(
+        bikes: [
+          bike('classic', 'Bianchi', 'Classic 24', type: BikeType.child),
+          bike('u', 'P3', 'Cycles', type: BikeType.fixie, wheel: '700c'),
+          bike('honor', 'Raleigh', 'Honor 29', type: BikeType.mountainHardtail),
+          bike('trek3700', 'Trek', '3700',
+              type: BikeType.mountainHardtail, wheel: '26"', size: 'S'),
+          bike('ruta', 'Kona', 'Rondabout', type: BikeType.paseo),
+        ],
+        customersById: const {},
+        jobs: const [],
+        jobBikesByJobId: const {},
+        factsByBikeId: {
+          'classic': const {
+            'drivetrainSpeeds': '18',
+            'drivetrainConfig': '3x6'
+          },
+          'u': const {
+            'rimBrakeFamily': 'u_brake',
+            'drivetrainSpeeds': '1',
+            'drivetrainConfig': 'singlespeed',
+            'valveType': 'presta'
+          },
+          'ruta': const {'rimBrakeFamily': 'road_caliper_short_reach'},
+        },
+      );
+      List<String> ids(String query) => [
+            for (final row in selectDirectoryRows(named, query: query))
+              row.bike.id!,
+          ];
+      expect(ids('24v'), isEmpty, reason: '«Classic 24» no es 24 velocidades');
+      expect(ids('v-brake'), isEmpty, reason: 'ni un U-Brake ni una válvula');
+      expect(ids('u brake'), ['u']);
+      expect(ids('una velocidad'), ['u']);
+      expect(ids('aro 29'), ['honor'], reason: 'lo dice el nombre');
+      expect(ids('700'), ['u'], reason: 'una Trek 3700 no es aro 700');
+      expect(ids('talla m'), isEmpty);
+      expect(ids('talla s'), ['trek3700']);
+      expect(ids('ruta'), isEmpty, reason: 'un caliper de ruta no la hace');
     });
 
     test('lo que ya se encontraba se sigue encontrando', () {

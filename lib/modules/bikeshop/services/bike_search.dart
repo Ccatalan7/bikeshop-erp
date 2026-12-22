@@ -3,6 +3,7 @@ import '../../../shared/utils/row_search.dart' show foldSearchText;
 import '../../crm/models/crm_models.dart';
 import '../config/brake_canonical_data.dart';
 import '../models/bikeshop_models.dart';
+import 'bike_type_review.dart';
 
 /// Lo que se escribió en un buscador de bicis, entendido como se habla en el
 /// taller: «aro 20», «hardtail negra 29», «plegable de Manuel», «disco
@@ -11,24 +12,35 @@ import '../models/bikeshop_models.dart';
 /// Todo lo escrito tiene que calzar. Las medidas y el tipo se comparan con su
 /// dato, no con un texto: «aro 20» no es el año 2020, ni el modelo 820, ni un
 /// teléfono. Lo demás son palabras sueltas entre la bici, su dueño, su ficha y
-/// sus trabajos, con un error de tipeo tolerado.
+/// sus trabajos.
 ///
-/// Se lee una vez por búsqueda y se prueba en cada fila.
+/// Se lee una vez por búsqueda y se prueba en cada fila. Un error de tipeo se
+/// tolera sólo si nada calza tal como se escribió: ver [among].
 class BikeSearch {
   factory BikeSearch(String input) {
-    var text = foldSearchText(input).replaceAll(_quotes, '"').trim();
+    var text = _joinBrakes(foldSearchText(input).replaceAll(_quotes, '"'));
     final wheels = <String>[];
     final speeds = <String>[];
+    final frames = <String>[];
+    final brakes = <String>[];
     text = text.replaceAllMapped(_wheelPhrase, (m) {
       final size = m[1] ?? m[2] ?? (m[3] != null ? '700' : '27.5');
-      wheels.add(_wheel(size.replaceAll(',', '.')));
+      wheels.add(bikeWheelSize(size));
       return ' ';
     });
     text = text.replaceAllMapped(_speedPhrase, (m) {
       speeds.add(m[1]!);
       return ' ';
     });
-    for (final phrase in _typePhrases.entries) {
+    text = text.replaceAllMapped(_oneSpeed, (m) {
+      speeds.add('1');
+      return ' ';
+    });
+    text = text.replaceAllMapped(_framePhrase, (m) {
+      frames.add(m[1]!);
+      return ' ';
+    });
+    for (final phrase in _phrases.entries) {
       text = text.replaceAll(phrase.key, ' ${phrase.value} ');
     }
 
@@ -42,49 +54,82 @@ class BikeSearch {
       if (word.isEmpty) continue;
       if (_looseSizes.contains(word)) {
         sizes.add(word);
-      } else if (_typeWords[word] case final found?) {
+      } else if (bikeTypeWords[word] case final found?) {
         types.add((word: word, types: found));
       } else if (_wheelWords.contains(word)) {
         // «aro», antes de escribir el número: las que tienen el aro anotado.
         hasWheel = true;
+      } else if (word == 'vbrake' || word == 'ubrake') {
+        brakes.add(word);
       } else if (_filler.contains(word)) {
         skipped.add(word);
       } else {
-        words.add(_colorStem(word));
+        words.add(_stem(word));
       }
     }
     final understood = wheels.isNotEmpty ||
         speeds.isNotEmpty ||
+        frames.isNotEmpty ||
         types.isNotEmpty ||
         sizes.isNotEmpty ||
         words.isNotEmpty ||
+        brakes.isNotEmpty ||
         hasWheel;
     return BikeSearch._(
       wheels: wheels,
       speeds: speeds,
+      frames: frames,
       types: types,
       sizes: sizes,
       hasWheel: hasWheel,
       words: (understood ? words : skipped).join(' '),
+      brakes: brakes,
+      typos: true,
     );
+  }
+
+  /// La búsqueda para estas filas: exacta si algo calza tal como se escribió,
+  /// y con tolerancia sólo si no. «ruta» no trae a la clienta Rita, y «dhaon»
+  /// igual encuentra la Dahon.
+  BikeSearch among(Iterable<BikeSearchRow> rows) {
+    if (!_typos || _words.isEmpty) return this;
+    final exact = BikeSearch._(
+      wheels: _wheels,
+      speeds: _speeds,
+      frames: _frames,
+      types: _types,
+      sizes: _sizes,
+      hasWheel: _hasWheel,
+      words: _words,
+      brakes: _brakes,
+      typos: false,
+    );
+    return rows.any((row) => exact.match(row) != null) ? exact : this;
   }
 
   const BikeSearch._({
     required List<String> wheels,
     required List<String> speeds,
+    required List<String> frames,
     required List<({String word, Set<BikeType> types})> types,
     required List<String> sizes,
     required bool hasWheel,
     required String words,
+    required List<String> brakes,
+    required bool typos,
   })  : _wheels = wheels,
         _speeds = speeds,
+        _frames = frames,
         _types = types,
         _sizes = sizes,
         _hasWheel = hasWheel,
-        _words = words;
+        _words = words,
+        _brakes = brakes,
+        _typos = typos;
 
   final List<String> _wheels;
   final List<String> _speeds;
+  final List<String> _frames;
   final List<({String word, Set<BikeType> types})> _types;
 
   /// Un número suelto que es una medida de aro: «trek 29». Vale el aro, o la
@@ -93,12 +138,19 @@ class BikeSearch {
   final bool _hasWheel;
   final String _words;
 
+  /// «vbrake» y «ubrake» se escriben casi igual y son otro freno: aquí un
+  /// error de tipeo no se perdona.
+  final List<String> _brakes;
+  final bool _typos;
+
   bool get isEmpty =>
       _wheels.isEmpty &&
       _speeds.isEmpty &&
+      _frames.isEmpty &&
       _types.isEmpty &&
       _sizes.isEmpty &&
       !_hasWheel &&
+      _brakes.isEmpty &&
       _words.isEmpty;
 
   /// Nulo si algo de lo escrito no calza con esta bici.
@@ -121,11 +173,11 @@ class BikeSearch {
       score += 110;
     }
     for (final size in _sizes) {
-      if (wheelFits(_wheel(size))) {
+      if (wheelFits(bikeWheelSize(size))) {
         score += 100;
         wheelMatched = true;
-      } else if (row._name.match(size, typos: false) case final named?) {
-        score += named.score;
+      } else if (row._nameSays(size)) {
+        score += 100;
       } else {
         return null;
       }
@@ -134,7 +186,7 @@ class BikeSearch {
       if (term.types.contains(row.bike.bikeType)) {
         score += 100;
         typeMatched = true;
-      } else if (row._text.match(term.word, typos: false) case final said?) {
+      } else if (row._said.match(term.word, typos: false) case final said?) {
         // La ficha dice otra cosa, pero la bici se llama «Rutera».
         score += said.score ~/ 2;
         evidence.addAll(said.evidence);
@@ -146,16 +198,28 @@ class BikeSearch {
       if (row._speeds.contains(count)) {
         score += 90;
         evidence.add(row._speedLabel!);
-      } else if (row._text.match('$count velocidades', typos: false)
-          case final said?) {
-        score += said.score ~/ 2;
-        evidence.addAll(said.evidence);
+      } else if (row._saying(RegExp('(?<![\\d.])$count\\s*'
+              r'(?:v|vel|velocidad(?:es)?|speeds?)\b'))
+          case final field?) {
+        score += 40;
+        if (field.evidence case final text?) evidence.add(text);
       } else {
         return null;
       }
     }
+    for (final frame in _frames) {
+      if (!row._frames.contains(frame)) return null;
+      score += 90;
+      evidence.add('Talla ${row.bike.frameSize!.trim()}');
+    }
+    for (final brake in _brakes) {
+      final said = row._text.match(brake, typos: false);
+      if (said == null) return null;
+      score += said.score;
+      evidence.addAll(said.evidence);
+    }
     if (_words.isNotEmpty) {
-      final said = row._text.match(_words);
+      final said = row._text.match(_words, typos: _typos);
       if (said == null) return null;
       score += said.score;
       evidence.addAll(said.evidence);
@@ -180,6 +244,10 @@ class BikeSearch {
   );
   static final _speedPhrase =
       RegExp(r'(?<![\w-])(\d{1,2})\s*(?:v|vel|velocidad(?:es)?)\b');
+  static final _oneSpeed =
+      RegExp(r'\b(?:una\s+velocidad|single\s*speed|monomarcha)\b');
+  static final _framePhrase =
+      RegExp(r'\btalla\s+([a-z]{1,3}|\d{2}(?:[.,]\d)?)(?!\w)');
   static final _wrapping =
       RegExp(r'^[^\p{L}\p{N}+]+|[^\p{L}\p{N}]+$', unicode: true);
 
@@ -189,49 +257,12 @@ class BikeSearch {
     '700',
   };
 
-  static final _typePhrases = {
+  static final _phrases = {
     RegExp(r'\b(?:doble|full)\s+susp(?:ension)?\b'): 'doblesuspension',
     RegExp(r'\bpinon\s+fijo\b'): 'fixie',
     RegExp(r'\bmountain\s*bikes?\b'): 'mtb',
     RegExp(r'\be-bikes?\b'): 'ebike',
-  };
-
-  static const _mountain = {BikeType.mountain, BikeType.mountainHardtail};
-  static const _typeWords = <String, Set<BikeType>>{
-    'ruta': {BikeType.road},
-    'rutera': {BikeType.road},
-    'ruteras': {BikeType.road},
-    'road': {BikeType.road},
-    'mtb': _mountain,
-    'montana': _mountain,
-    'montanera': _mountain,
-    'mountain': _mountain,
-    'hardtail': {BikeType.mountainHardtail},
-    'rigida': {BikeType.mountainHardtail},
-    'doblesuspension': {BikeType.mountain},
-    'doble': {BikeType.mountain},
-    'full': {BikeType.mountain},
-    'plegable': {BikeType.folding},
-    'plegables': {BikeType.folding},
-    'folding': {BikeType.folding},
-    'urbana': {BikeType.paseo},
-    'urbanas': {BikeType.paseo},
-    'paseo': {BikeType.paseo},
-    'cruiser': {BikeType.cruiser},
-    'playera': {BikeType.cruiser},
-    'electrica': {BikeType.electric},
-    'electricas': {BikeType.electric},
-    'ebike': {BikeType.electric},
-    'infantil': {BikeType.child},
-    'nino': {BikeType.child},
-    'nina': {BikeType.child},
-    'ninos': {BikeType.child},
-    'fixie': {BikeType.fixie},
-    'fixies': {BikeType.fixie},
-    'gravel': {BikeType.gravel},
-    'bmx': {BikeType.bmx},
-    'hibrida': {BikeType.hybrid},
-    'hibridas': {BikeType.hybrid},
+    RegExp(r'\bsin\s+marca\b'): 'generica',
   };
 
   /// «la bici negra de Manuel»: lo que no dice nada de la bici.
@@ -301,17 +332,43 @@ class BikeSearchRow {
   /// `technical_profile.values` de su ficha, con lo que se vio en su foto.
   final Map<String, dynamic> facts;
 
-  late final Set<String> wheels = bikeWheelSizes(bike.wheelSize);
+  /// El aro anotado o, si falta, el que dice el nombre: «Honor 29».
+  late final Set<String> wheels = () {
+    final noted = bikeWheelSizes(bike.wheelSize);
+    if (noted.isNotEmpty) return noted;
+    return {
+      for (final size in const [
+        '12',
+        '14',
+        '16',
+        '20',
+        '24',
+        '26',
+        '27.5',
+        '29'
+      ])
+        if (_nameSays(size)) size,
+    };
+  }();
+
+  late final String _foldedName =
+      foldSearchText('${bike.brand ?? ''} ${bike.model ?? ''}')
+          .replaceAll(',', '.');
+
+  /// «Stone Mountain 29sx» dice 29; «Trek 3700» no dice 700.
+  bool _nameSays(String size) =>
+      RegExp('(?<![\\w.])${RegExp.escape(size)}(?![\\d.])')
+          .hasMatch(_foldedName);
+
+  late final Set<String> _frames = foldSearchText(bike.frameSize)
+      .split(RegExp(r'[^a-z0-9.,]+'))
+      .where((part) => part.isNotEmpty)
+      .toSet();
 
   late final Set<String> _colorWords = _colorStem(foldSearchText(bike.color))
       .split(RegExp(r'[^a-z]+'))
       .where((word) => word.length > 2)
       .toSet();
-
-  late final BikeFinderDocument _name = BikeFinderDocument([
-    BikeFinderSearchField(bike.brand, weight: 108),
-    BikeFinderSearchField(bike.model, weight: 108),
-  ]);
 
   late final Set<String> _speeds = {
     if (_fact('drivetrainSpeeds') case final total?) total,
@@ -336,9 +393,28 @@ class BikeSearchRow {
         : value;
   }
 
-  late final BikeFinderDocument _text = BikeFinderDocument(_fields());
+  /// Lo que se escribió de ella, sin su ficha técnica: un «caliper de ruta» no
+  /// la hace de ruta.
+  late final List<BikeFinderSearchField> _written = _writtenFields().toList();
+  late final BikeFinderDocument _said = BikeFinderDocument(_written);
+  late final BikeFinderDocument _text =
+      BikeFinderDocument([..._written, ..._factFields()]);
 
-  Iterable<BikeFinderSearchField> _fields() sync* {
+  BikeFinderSearchField? _saying(RegExp phrase) {
+    for (final field in _written) {
+      if (phrase.hasMatch(foldSearchText(field.value))) return field;
+    }
+    return null;
+  }
+
+  Iterable<BikeFinderSearchField> _factFields() sync* {
+    for (final fact in _factLabels()) {
+      yield BikeFinderSearchField(_joinBrakes(foldSearchText(fact)),
+          weight: 74, evidence: fact);
+    }
+  }
+
+  Iterable<BikeFinderSearchField> _writtenFields() sync* {
     BikeFinderSearchField hidden(String? value, String label, int weight) =>
         BikeFinderSearchField(value,
             weight: weight, evidence: '$label ${value?.trim()}');
@@ -360,11 +436,8 @@ class BikeSearchRow {
       yield BikeFinderSearchField('Talla $size',
           weight: 70, evidence: 'Talla $size');
     }
-    for (final fact in _factLabels()) {
-      yield BikeFinderSearchField(fact, weight: 74, evidence: fact);
-    }
     if (bike.notes?.trim() case final notes? when notes.isNotEmpty) {
-      yield BikeFinderSearchField(notes,
+      yield BikeFinderSearchField(_joinBrakes(foldSearchText(notes)),
           weight: 55, wordsOnly: true, evidence: 'Nota: $notes');
     }
     for (final (index, job) in jobs.indexed) {
@@ -375,16 +448,18 @@ class BikeSearchRow {
           evidence: index == 0
               ? null
               : [number, if (request.isNotEmpty) request].join(' · '));
-      yield BikeFinderSearchField(request,
+      yield BikeFinderSearchField(_joinBrakes(foldSearchText(request)),
           weight: 50 - (index > 0 ? 12 : 0),
           wordsOnly: true,
           evidence: index == 0
               ? null
               : [if (number.isNotEmpty) number, request].join(' · '));
       yield BikeFinderSearchField(
-          [job.diagnosis, job.workPerformed, job.notes]
-              .whereType<String>()
-              .join(' '),
+          _joinBrakes(foldSearchText([
+            job.diagnosis,
+            job.workPerformed,
+            job.notes
+          ].whereType<String>().join(' '))),
           weight: 34,
           wordsOnly: true,
           evidence: number.isEmpty ? 'En un trabajo' : 'En el $number');
@@ -436,19 +511,18 @@ class BikeSearchRow {
   }
 }
 
-/// Los aros de una bici desde lo que se escribió: `27.5" - 26"` son dos. En el
-/// taller 28 y 700 son el mismo aro, y 650b es 27.5.
-Set<String> bikeWheelSizes(String? raw) => {
-      for (final m in RegExp(r'\d+(?:\.\d+)?')
-          .allMatches(foldSearchText(raw).replaceAll(',', '.')))
-        _wheel(m[0]!),
-    };
+/// «V-Brake», «v brake» y «vbrake» son lo mismo, y no son un U-Brake.
+String _joinBrakes(String folded) => folded.replaceAllMapped(
+    RegExp(r'\b([uv])[\s-]*brakes?\b'), (m) => '${m[1]}brake');
 
-String _wheel(String size) => switch (size.replaceAll(',', '.')) {
-      '28' => '700',
-      '650' => '27.5',
-      final other => other,
-    };
+/// «frenos» busca «freno», y «negras» busca «negro».
+String _stem(String word) {
+  final color = _colorStem(word);
+  if (color != word || word.length < 5) return color;
+  return word.endsWith('s') && !word.endsWith('ss')
+      ? word.substring(0, word.length - 1)
+      : word;
+}
 
 /// «negra», «negras» y «negros» son «negro».
 String _colorStem(String text) => text.replaceAllMapped(

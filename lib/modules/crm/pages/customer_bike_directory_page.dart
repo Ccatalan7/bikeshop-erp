@@ -16,6 +16,7 @@ import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/models/job_next_step.dart' show jobStepMoney;
 import '../../bikeshop/services/bike_directory_entries.dart';
 import '../../bikeshop/services/bike_search.dart';
+import '../../bikeshop/services/bike_type_review.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../bikeshop/widgets/bike_module_style.dart';
 import '../../bikeshop/widgets/bike_portrait.dart';
@@ -42,7 +43,7 @@ class CustomerBikeDirectoryPage extends StatefulWidget {
 
 typedef _DirectoryBikes = ({
   List<Bike> bikes,
-  Map<String, String> reviews,
+  Map<String, BikeTypeDoubt> doubts,
   bool reviewFailed
 });
 
@@ -70,7 +71,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
   List<BikeDirectoryEntry> _rows = const [];
 
   bool _reviewOnly = false;
-  Map<String, String> _typeReviews = const {};
+  Map<String, BikeTypeDoubt> _typeDoubts = const {};
   Map<String, Map<String, dynamic>> _facts = const {};
   final _savingTypes = <String>{};
   bool _isLoading = true;
@@ -121,7 +122,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       customersById: _customersById,
       jobs: _jobs,
       jobBikesByJobId: _jobBikes,
-      typeReviews: _typeReviews,
+      typeDoubts: _typeDoubts,
       factsByBikeId: _facts,
     );
   }
@@ -164,7 +165,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       setState(() {
         final loaded = results[0] as _DirectoryBikes;
         _bikes = loaded.bikes;
-        _typeReviews = loaded.reviews;
+        _typeDoubts = loaded.doubts;
         if (loaded.reviewFailed) {
           _error = 'Sin conexión a los tipos por revisar';
         }
@@ -202,14 +203,18 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
     try {
       return (
         bikes: bikes,
-        reviews: await service.pendingTypeReviews(bikes),
+        doubts: await service.pendingTypeReviews(bikes),
         reviewFailed: false
       );
     } on AuthorityScopeChangedException {
       rethrow;
     } catch (_) {
       // Una lectura de perfiles fallida no impide abrir el directorio.
-      return (bikes: bikes, reviews: <String, String>{}, reviewFailed: true);
+      return (
+        bikes: bikes,
+        doubts: <String, BikeTypeDoubt>{},
+        reviewFailed: true
+      );
     }
   }
 
@@ -229,7 +234,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
           for (final item in _bikes)
             if (item.id == id) saved else item
         ];
-        _typeReviews = Map.of(_typeReviews)..remove(id);
+        _typeDoubts = Map.of(_typeDoubts)..remove(id);
         _rebuildRows();
       });
     } finally {
@@ -241,7 +246,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
     final id = bike.id;
     if (id == null || id.isEmpty) return;
     await context.push('/taller/bicicletas/$id');
-    if (!mounted || !_typeReviews.containsKey(id)) return;
+    if (!mounted || !_typeDoubts.containsKey(id)) return;
     // Al volver de una revisión se conserva la posición, la vista y la búsqueda.
     final generation = ++_loadGeneration;
     try {
@@ -249,7 +254,7 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _bikes = loaded.bikes;
-        _typeReviews = loaded.reviews;
+        _typeDoubts = loaded.doubts;
         _error =
             loaded.reviewFailed ? 'Sin conexión a los tipos por revisar' : null;
         _rebuildRows();
@@ -350,7 +355,9 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
               table: table,
               board: board,
               showGroups: _inShop && _stage == null && _query.isEmpty,
-              search: _query.isEmpty ? null : BikeSearch(_query),
+              search: _query.isEmpty
+                  ? null
+                  : BikeSearch(_query).among(found.map((row) => row.search)),
               filtering: filtering,
               loading: _isLoading && _rows.isEmpty,
               onOpen: _openBike,
@@ -417,9 +424,9 @@ class _CustomerBikeDirectoryPageState extends State<CustomerBikeDirectoryPage> {
                     borderRadius: BorderRadius.circular(12))),
             icon: Icon(_reviewOnly ? Icons.check : Icons.fact_check_outlined,
                 size: 19),
-            label: Text('Tipo por revisar · ${_typeReviews.length}'),
+            label: Text('Tipo por revisar · ${_typeDoubts.length}'),
             onPressed: () => setState(() => _reviewOnly = !_reviewOnly)));
-    final showReview = _typeReviews.isNotEmpty || _reviewOnly;
+    final showReview = _typeDoubts.isNotEmpty || _reviewOnly;
     final inline = roomy && !compact && width >= 1210;
     final filters = Row(children: [
       Expanded(
@@ -688,12 +695,12 @@ class BikeDirectoryResults extends StatelessWidget {
   final Object selection;
   final ReviewBikeType? onConfirm;
   Widget? _reviewFor(BikeDirectoryEntry row) {
-    final reason = row.typeReviewReason;
-    if (reason == null) return null;
+    final doubt = row.typeDoubt;
+    if (doubt == null) return null;
     return BikeTypeReviewAction(
         key: ValueKey('bike-review-${row.bike.id}'),
         bike: row.bike,
-        reason: reason,
+        doubt: doubt,
         onConfirm: onConfirm);
   }
 

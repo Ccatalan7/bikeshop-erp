@@ -738,12 +738,13 @@ class BikeshopService extends ChangeNotifier {
     );
   }
 
-  /// Una lectura para todo el lote, sin descargar fichas técnicas.
-  Future<Map<String, String>> pendingTypeReviews(List<Bike> bikes) async {
-    final candidates = <String, String>{
+  /// Las fichas cuyo tipo no calza con su nombre o su aro, menos las que una
+  /// persona ya confirmó. Una lectura para todas, sin bajar fichas técnicas.
+  Future<Map<String, BikeTypeDoubt>> pendingTypeReviews(
+      List<Bike> bikes) async {
+    final candidates = <String, BikeTypeDoubt>{
       for (final bike in bikes)
-        if (workshopTypeReview.reason(bike, null) case final reason?)
-          bike.id!: reason,
+        if (bikeTypeDoubt(bike) case final doubt?) bike.id!: doubt,
     };
     if (candidates.isEmpty) return candidates;
     if (!await _ensureAuthorityScope()) {
@@ -769,8 +770,8 @@ class BikeshopService extends ChangeNotifier {
   /// Sólo por acción expresa del taller. Vuelve a leer antes de confirmar y
   /// deja que el comando atómico compruebe ambas versiones al escribir.
   Future<Bike> confirmBikeType(Bike seen, BikeType chosen) async {
-    if (workshopTypeReview.reason(seen, null) == null) {
-      throw StateError('Outside review batch');
+    if (bikeTypeDoubt(seen) == null) {
+      throw StateError('Nothing to review');
     }
     final id = seen.id!;
     final pending = await pendingBikeSaveState(id);
@@ -788,7 +789,7 @@ class BikeshopService extends ChangeNotifier {
       throw StateError('Bike changed');
     }
     if (current.profile?.technicalConfirmed['bikeType'] == true) return bike;
-    final profile = confirmTypeProfile(bike, current.profile);
+    final profile = confirmTypeProfile(bike, current.profile, chosen: chosen);
     final saved = await _submitBikeAggregate(
       bike: bike,
       operationKey: const Uuid().v4(),

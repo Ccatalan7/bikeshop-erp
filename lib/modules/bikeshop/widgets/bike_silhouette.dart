@@ -1,32 +1,67 @@
 import 'package:flutter/material.dart';
 
 import '../models/bikeshop_models.dart';
+import '../services/bike_type_review.dart';
+
+/// Qué dibujo le toca: lo dicen el tipo y el aro. Una aro 20 es de niño aunque
+/// diga «MTB hardtail» (dueño, 2026-12-21: «siluetas como si fueran bicicletas
+/// grandes»), y una rueda suelta no es una bici.
+String bikeSilhouetteFamily(BikeType? type,
+    {String? wheelSize, BikeObject? object}) {
+  switch (object) {
+    case BikeObject.wheel:
+      return 'wheel';
+    case BikeObject.wheelchair:
+      return 'wheelchair';
+    case BikeObject.scooter:
+      return 'scooter';
+    case null:
+  }
+  final small = smallBikeWheel(wheelSize);
+  final own = switch (type) {
+    BikeType.bmx => 'bmx',
+    BikeType.folding => 'folding',
+    BikeType.electric => 'electric',
+    BikeType.cruiser => 'cruiser',
+    BikeType.paseo => 'city',
+    BikeType.fixie => 'fixie',
+    _ => null,
+  };
+  if (own != null) return own;
+  if (small != null) {
+    if (small > 20) return 'youth_mtb';
+    return small > 16 ? 'youth' : 'child';
+  }
+  return switch (type) {
+    BikeType.mountainHardtail => 'hardtail',
+    BikeType.mountain => 'mtb',
+    BikeType.road => 'road',
+    BikeType.gravel => 'gravel',
+    BikeType.hybrid => 'hybrid',
+    BikeType.child => 'child',
+    _ => 'neutral',
+  };
+}
 
 /// Local, theme-tinted profile for unknown models and failed downloads.
 class BikeSilhouette extends StatelessWidget {
   const BikeSilhouette(
-      {super.key, required this.bikeType, this.colorText, this.semanticLabel});
+      {super.key,
+      required this.bikeType,
+      this.wheelSize,
+      this.object,
+      this.colorText,
+      this.semanticLabel});
   final BikeType? bikeType;
+  final String? wheelSize;
+  final BikeObject? object;
   final String? colorText;
   final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final family = switch (bikeType) {
-      BikeType.mountainHardtail => 'hardtail',
-      BikeType.mountain => 'mtb',
-      BikeType.road => 'road',
-      BikeType.gravel => 'gravel',
-      BikeType.cruiser => 'cruiser',
-      BikeType.paseo => 'city',
-      BikeType.hybrid => 'hybrid',
-      BikeType.folding => 'folding',
-      BikeType.electric => 'electric',
-      BikeType.bmx => 'bmx',
-      BikeType.fixie => 'fixie',
-      BikeType.child => 'child',
-      BikeType.other || null => 'neutral',
-    };
+    final family =
+        bikeSilhouetteFamily(bikeType, wheelSize: wheelSize, object: object);
     final color = colorText?.trim().toLowerCase();
     final label = semanticLabel == null || color == null || color.isEmpty
         ? semanticLabel

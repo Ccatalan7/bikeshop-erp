@@ -3200,8 +3200,31 @@ modelo grande, sin detalle en los registros): **falta medir** si se repite. El
 disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 `.claude/worktrees` de sesiones en curso o ya terminadas.
 
+**R-160 · Los trabajos no corrigen la ficha de la bici (2026-12-21).** Al
+revisar las 589 fichas aparecieron contradicciones que el taller ya tenía a la
+vista: a una anotada como aro 26 se le vendió neumático 24x2.10, a otra
+«hardtail» se le reinstaló el amortiguador trasero, y 21 sin aro tenían su
+cámara o su neumático vendidos. `apply_job_installed_bike_facts_internal` ya
+lleva a la ficha varias partes instaladas, pero no compara el aro ni el tipo.
+Falta que una venta que contradice la ficha la marque para revisar, con el
+arreglo en un toque, igual que `bikeTypeDoubt`. Una cámara no basta sola: de
+27 bicis con aro anotado y cámara vendida de otra medida, 8 no calzaban, y a
+veces se usa una de medida vecina; el neumático y la llanta sí prueban. Parte
+en sombra.
+
 ### Cerrado
 
+- 2026-12-21 · **Lo supuesto se guardaba como sabido: 528 de 590 bicis decían «MTB
+  hardtail» (R-159).** El formulario abría con ese tipo puesto desde el 20 de abril y dejaba
+  guardar con lo mínimo; 171 fichas más quedaron así en un mismo segundo del 14 de abril. El
+  tipo, a su vez, escribía la suspensión en los valores de la ficha, donde el Master Schema
+  sólo admite lo confirmado. Había ruteras, fixies, bicis de niño aro 20, 17 ruedas y sillas de
+  ruedas con silueta de MTB grande. → El tipo no viene puesto. `bikeTypeDoubt` compara cada
+  ficha consigo misma (tipo contra nombre y aro) y propone el arreglo en un toque; al cambiar
+  el tipo se va lo que se supuso desde el anterior. Corregidos en producción 147 tipos, 23 aros
+  y 62 suspensiones, y 180 aros escritos de 24 formas, ahora 12. La regla marca hoy 0 de 589.
+  Antes la revisión era una lista cerrada de 63 huellas: no veía la bici de mañana. Contrato:
+  `BIKE_WORKSHOP_MASTER_SCHEMA.md`, «A default is not a value».
 - 2026-12-21 · **La ruta de Correo leía la vista antes de que el menú cargara
   la preferencia.** Al abrir en frío, una de las dos elecciones quedaba
   ignorada según cuál fuera el valor inicial. Con Normal como valor inicial,

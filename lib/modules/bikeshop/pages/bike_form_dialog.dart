@@ -20,6 +20,7 @@ import '../services/bike_identity_draft.dart'
     show BikeIdentityDraft, bikeImageExtension, kBikeImagesBucket;
 import '../services/bikeshop_service.dart';
 import '../services/bike_photo_analysis.dart';
+import '../services/bike_type_review.dart';
 import '../widgets/bike_photo_capture.dart';
 import '../services/workshop_command_notices.dart';
 import '../services/workshop_command_outbox.dart';
@@ -1168,6 +1169,30 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     _technicalConfirmed.remove('rimBrakeFamily');
   }
 
+  /// Sin un tipo elegido por alguien, lo propone lo que ya está escrito:
+  /// «Rutera», «Bici niño», un aro 16. Se cambia como cualquier otro y no toca
+  /// el que eligió una persona, el catálogo o la foto.
+  void _suggestType() {
+    final suggested = _technicalSources['bikeType'] == 'record';
+    if (_typeProvided && !suggested) return;
+    final hint = bikeTypeHint(
+      brand: _selectedBrand?.name,
+      model: _selectedModel?.name,
+      wheelSize: _wheelSizeController.text,
+    );
+    if (hint == null && !suggested) return;
+    _typeProvided = hint != null;
+    _selectedType = hint?.type ?? BikeType.other;
+    if (hint == null) {
+      _technicalSources.remove('bikeType');
+      _technicalConfirmed.remove('bikeType');
+    } else {
+      _technicalSources['bikeType'] = 'record';
+      _technicalConfirmed['bikeType'] = false;
+    }
+    _applyBikeTypeDefaults();
+  }
+
   void _handleBikeTypeChanged(BikeType value) {
     setState(() {
       _photos.edited(PhotoField.type);
@@ -2074,6 +2099,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         _photos.edited(PhotoField.model);
         _selectedModel = createdModel;
         _modelFieldKey = UniqueKey();
+        _suggestType();
       });
 
       messenger.showSnackBar(
@@ -2397,7 +2423,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         'brand': _selectedBrand?.name ?? _typedBrand,
         'model': _selectedModel?.name ?? _typedModel,
         if (_yearController.text.isNotEmpty) 'years': _yearController.text,
-        if (_typeProvided) 'type': _selectedType.dbValue,
+        // Un tipo supuesto por el nombre o el aro no frena al que vio la foto.
+        if (_typeProvided && _technicalSources['bikeType'] != 'record')
+          'type': _selectedType.dbValue,
         'color': _colorController.text,
         'wheel': _wheelSizeController.text,
         if (_brakeType != null) 'brakes': _brakeType!,
@@ -2449,6 +2477,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       default:
         _photos.observations[fact.field.name] = text;
     }
+    _suggestType();
     return true;
   }
 
@@ -3099,6 +3128,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           _selectedModel = null;
           _models = [];
           _modelFieldKey = UniqueKey();
+          _suggestType();
         });
         if (selection.id != null) {
           try {
@@ -3191,6 +3221,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         setState(() {
           _photos.edited(PhotoField.model);
           _selectedModel = selection;
+          _suggestType();
         });
       },
       fieldViewBuilder: (
@@ -3232,12 +3263,15 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             _typedModel = text;
             _photos.edited(PhotoField.model);
             if (_selectedBrand != null && _selectedBrand!.id == null) {
-              setState(() => _selectedModel = text.trim().isEmpty
-                  ? null
-                  : BikeModel(
-                      tenantId: _selectedBrand!.tenantId,
-                      brandId: '',
-                      name: text));
+              setState(() {
+                _selectedModel = text.trim().isEmpty
+                    ? null
+                    : BikeModel(
+                        tenantId: _selectedBrand!.tenantId,
+                        brandId: '',
+                        name: text);
+                _suggestType();
+              });
               return;
             }
             if (_selectedModel != null && text != _selectedModel!.name) {
@@ -3501,6 +3535,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             'wheelSize',
             hasValue: (value ?? '').trim().isNotEmpty,
           );
+          _suggestType();
         });
       },
     );

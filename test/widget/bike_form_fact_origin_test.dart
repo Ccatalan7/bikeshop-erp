@@ -34,6 +34,53 @@ void main() {
     );
   });
 
+  testWidgets('al ingresar, el aro propone el tipo y no pisa al que se eligió',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = _OriginService(Bike(tenantId: 't', customerId: 'c'),
+        BikeProfile(tenantId: 't', bikeId: 'b'));
+    addTearDown(service.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<BikeshopService>.value(
+        value: service,
+        child: MaterialApp(
+            theme: AppTheme.resolve(
+                preset: AppearancePresets.all.first,
+                brightness: Brightness.light),
+            home: BikeFormDialog(customerId: 'c'))));
+    await tester.pumpAndSettle();
+    BikeType? type() => tester
+        .widget<DropdownButton<BikeType>>(find.byType(DropdownButton<BikeType>))
+        .value;
+    Future<void> wheel(String size) async {
+      final field = find.ancestor(
+          of: find.text('Aro'),
+          matching: find.byType(DropdownButtonFormField<String>));
+      tester
+          .widget<DropdownButton<String>>(find.descendant(
+              of: field, matching: find.byType(DropdownButton<String>)))
+          .onChanged!(size);
+      await tester.pumpAndSettle();
+    }
+
+    expect(type(), isNull, reason: 'el tipo no viene puesto');
+    await wheel('20"');
+    expect(type(), BikeType.child);
+    expect(
+        find.text('Según el nombre y el aro · sin confirmar'), findsOneWidget);
+    await wheel('29"');
+    expect(type(), isNull, reason: 'un aro 29 no dice el tipo');
+
+    tester
+        .widget<DropdownButton<BikeType>>(find.byType(DropdownButton<BikeType>))
+        .onChanged!(BikeType.bmx);
+    await tester.pumpAndSettle();
+    await wheel('20"');
+    expect(type(), BikeType.bmx, reason: 'manda lo que eligió la persona');
+  });
+
   for (final width in [390.0, 834.0, 1440.0]) {
     testWidgets(
         'ingreso con foto opcional a $width conserva lo escrito durante la lectura',

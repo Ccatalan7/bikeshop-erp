@@ -1688,18 +1688,38 @@ Migration `20261222000600` widens the validated `bikes.bike_type` check to
 and directory. Both have their own silhouettes. Other and missing types use
 the neutral asset.
 
-The owner authorized a specific 25-record correction (9 Fixie, 16 Infantil).
-The separate 63-record review is a closed list of tenant/bike fingerprints
-and audit reasons in `bike_type_review_batch.dart`. It contains no target
-types. New records never enter this list. The directory retrieves confirmed
-IDs in one tenant-scoped query. Detail reads the aggregate. A human confirms
-the displayed type or chooses another in the detail panel. Only that action
-submits a sparse `save_bike_aggregate` command through the existing outbox,
-with fresh bike/profile versions and the existing technical profile plus
-`sources.bikeType = mechanic` and `confirmed.bikeType = true`. A manually
-confirmed technical edit resolves the same flag. Photo suggestions are
-unconfirmed. Keep the marker on failed saves. Retire the snapshot when all
-reviews have been resolved.
+**A default is not a value (owner, 2026-12-21: «¿son errores de conceptos
+estructurales?»).** From 2026-04-20 the form opened on `mountain_hardtail` and
+could be saved with the minimum, so 528 of 590 bikes said hardtail, among them
+road bikes, aro 20 kids' bikes, loose wheels and wheelchairs. The type also
+seeded `suspensionLayout` into `technical_profile.values`, the place this
+document reserves for confirmed truth: 62 road, city, BMX and kids' bikes said
+«suspensión delantera» though nobody had written it. The matrix above is still
+what the form suggests; what changed is how a suggestion is treated:
+
+- The type has no preselected value. While a bike is being entered,
+  `bikeTypeHint` (`bike_type_review.dart`) proposes one only from what is
+  written: its name («Rutera», «Bici niño») or an aro 12–24. Source `record`,
+  unconfirmed. Aro 26 and 29 do not tell a MTB from a city bike: a person
+  chooses.
+- `bikeTypeDoubt` compares every active record with itself: type against name,
+  wheel and «is it a bike at all». It is a live rule, not a list: tomorrow's
+  record is checked too. The directory and the record show «Sugerido:
+  Infantil» with one tap to accept and one to keep. Either answer sets
+  `sources.bikeType = mechanic` and `confirmed.bikeType = true` through
+  `save_bike_aggregate`, with fresh versions, and the mark does not return.
+- Changing the type drops every value whose source is `bike_type` and nobody
+  confirmed (`forgetTypeGuesses`). What a mechanic wrote is never touched.
+- What is received but is not a bike keeps type `other` and its own silhouette
+  (`bikeObjectOf`: wheel, wheelchair, scooter). New ones belong in the
+  component intake, not in `bikes`.
+- The silhouette reads type and wheel (`bikeSilhouetteFamily`): aro 20 and 24
+  have their own drawings even when the type says MTB.
+
+Corrected in production on 2026-12-21, each with its previous value kept: 147
+types (76 from explicit names, 71 from the wheel, the model or its jobs), 23
+missing or wrong wheels, 62 seeded suspensions, and 180 wheel sizes written in
+24 ways, now in 12.
 
 ## V1 Product Compatibility Scope
 
