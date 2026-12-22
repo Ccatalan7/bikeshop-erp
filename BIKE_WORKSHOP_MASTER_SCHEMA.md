@@ -4551,6 +4551,17 @@ logical save action and refuses to turn missing connectivity into empty truth.
   anteriores ocurrieron así); la base sí lo armaba. La garantía del servicio
   que se muestra es la vigente (una extensión la cambia); la de repuestos, la
   del comprobante, y sólo cuando el trabajo instaló repuestos.
+- **Una entrega deshecha no es la primera (20261222080000, 2026-12-21).**
+  `mechanic_job_standing_deliveries` son las entregas cuyo movimiento sigue en
+  pie (`mechanic_job_standing_moves`). De ahí leen la garantía
+  (`mechanic_job_service_warranty_view`), los avisos, la reseña, el plan de
+  Sigue, las tareas y los reclamos de garantía. Mientras el trabajo no se
+  entregue de nuevo no hay comprobante, ni en el taller ni en la cuenta del
+  cliente. La entrega de verdad es `delivered`, abre la garantía y rehace esa
+  misma fila de `mechanic_job_delivery_documents`; un comprobante en pie no se
+  toca. «Lista para retirar» omitida como `already_delivered` se rearma si el
+  trabajo vuelve a estar listo. Deshacer puede rearmar un aviso que calló,
+  nunca crear uno. `mechanic_job_delivery_events` sigue siendo append-only.
 - **La cuenta del cliente queda con su ficha del taller** por un único paso,
   `link_portal_account_to_customer_internal` (20261105010000): archiva la ficha
   vacía que el portal le dejó a la cuenta (nunca una con historial: trabajos,

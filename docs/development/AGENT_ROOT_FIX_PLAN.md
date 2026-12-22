@@ -788,6 +788,28 @@ La entrega que no ofrecía Deshacer era un dato: un solo trabajo, de prueba y
 de abril, sin `status_id`. Podía repetirse, porque la app manda ese id sólo si
 alcanzó a cargar los estados. `create_mechanic_job_v1` ahora lo completa.
 
+**Una entrega deshecha seguía siendo la primera (2026-12-21, resuelto con
+`20261222080000`).** Medido en producción con rollback: al entregar, deshacer
+y volver a entregar, la de verdad quedaba como reentrega en 4 de 4 trabajos.
+No avisaba al cliente, y el comprobante y la garantía salían de la
+equivocada. Raíz: el libro de entregas no sabía si su movimiento seguía en
+pie. `mechanic_job_standing_deliveries` lo deduce de
+`mechanic_job_standing_moves`, sin otra regla ni otra columna: la entrega y su
+movimiento nacen en el mismo cambio (245 de 245, a 1,2 s como máximo).
+
+Con el botón no había pasado nunca. A mano, sí: cuatro entregas de octubre y
+noviembre se devolvieron a los 3 s, 9 s, 27 s y 31 min. Dos tenían
+comprobante y pasaron a la entrega real, anotadas en el libro
+(`entrega-por-error:20261222080000:`) con lo que decían antes. A una le
+faltaba un día de garantía de repuestos. Al cliente de la otra nunca le llegó
+el comprobante.
+
+Queda abierto: una entrega devuelta a mano desde el menú cuenta como
+reentrega, porque no se distingue de una bici que volvió. La franja con
+«Deshacer» dura 10 segundos y la base lo acepta 10 minutos. Dos de las cuatro
+se notaron después de esos 10 segundos. Falta ofrecerlo también en el menú
+mientras valga.
+
 **R-26 · El estado del trabajo y su factura se escriben desde disparadores
 sueltos, no desde un comando por paso (2026-12-06).** Medido al preparar
 los estados por etapas del rediseño, con el código vivo de la base.
