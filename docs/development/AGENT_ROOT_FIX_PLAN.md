@@ -3223,14 +3223,16 @@ eléctrica. Los dibujos que falten los hace GPT.
 
 - 2026-12-21 · **Lo que el taller le puso a una bici no servía para encontrarla (R-160).**
   `apply_job_installed_bike_facts_internal` sólo aprende de las líneas donde el mecánico marcó
-  la rueda: 39 de 1.016. El resto lo sabía el trabajo y no la ficha: «rotor», «válvula francesa»
-  o «tubeless» daban cero. → `bike_job_parts_v1` lee los repuestos y servicios de cada trabajo
-  (1.820 nombres, 115 kB) y el buscador los usa cuando lo demás no calza, con menos peso y
-  diciendo en qué trabajo. Un repuesto no describe la bici: su color, su material y su tipo no
-  cuentan. Un piñón dice las velocidades; una cadena no, porque 92 de 107 son de 6 a 8. Medido
-  sobre las 589: «7 velocidades» pasa de 41 a 69, «válvula francesa» de 0 a 6 y «trek negra»,
-  «aro 20» y «ruta» quedan iguales. La ficha no se escribe: ahí sólo va lo confirmado. El aro no
-  necesitó regla: 2 contradicciones y 8 sin aro en 13 meses, corregidas.
+  la rueda: 39 de 1.016. El resto lo sabía el trabajo y no la ficha, y el buscador sólo lo
+  hallaba si además estaba escrito en el pedido o el diagnóstico. → `bike_job_parts_v1` lee los
+  repuestos y servicios de cada trabajo (1.946 nombres, 117 kB) y el buscador los usa cuando lo
+  demás no calza, con menos peso y diciendo en qué trabajo. Un repuesto no describe la bici: su
+  color, su material y su tipo no cuentan. Un piñón dice las velocidades; una cadena no, porque
+  92 de 107 son de 6 a 8. Medido en producción sobre las 589 bicis, contando lo que ya decía el
+  texto de los trabajos: «tubeless» pasa de 3 a 12, «rotor» de 2 a 7, «francesa» de 0 a 17 y
+  «cassette» de 11 a 20; «trek negra», «aro 20» y «ruta» quedan iguales. La ficha no se escribe:
+  ahí sólo va lo confirmado. El aro no necesitó regla: 2 contradicciones y 8 sin aro en 13
+  meses, corregidas.
 - 2026-12-21 · **Lo supuesto se guardaba como sabido: 528 de 590 bicis decían «MTB
   hardtail» (R-159).** El formulario abría con ese tipo puesto desde el 20 de abril y dejaba
   guardar con lo mínimo; 171 fichas más quedaron así en un mismo segundo del 14 de abril. El
