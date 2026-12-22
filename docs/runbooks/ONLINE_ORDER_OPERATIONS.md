@@ -384,6 +384,46 @@ se admite antes del despacho/entrega, exige devolver todo el saldo y entonces
 pasa a `cancelled`. Los documentos internos de una corrección aplicada no se
 pueden anular por separado; requieren una futura compensación canónica.
 
+## Encender y apagar la transferencia con stock confirmado
+
+Desde el 2026-12-21 está en sombra: anota si había stock y si un comprobante
+calzaba, sin cambiar nada para el cliente ni para el taller. Lo que hace
+encendida está en
+[el wiki del sitio](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
+
+**Antes de encender**, en este orden:
+
+1. La tienda y el ERP publicados con esta parte. Si se enciende antes, la
+   página vieja del pedido sigue mostrando la cuenta sin esperar el stock, y el
+   taller no tiene dónde confirmar.
+2. **Sitio web › Configuración › Correos de pedidos por transferencia** completo.
+   Con un texto vacío la base responde `shadow` aunque diga `live`.
+3. El banco automático en `on` (`company_settings.bank_autopilot_mode`). Sin él
+   los comprobantes sólo se revisan a mano.
+
+**Encender**, con `scripts/db/query.sh production --write --sql`:
+
+```sql
+insert into public.online_transfer_settings (tenant_id, mode)
+select tenant_id, 'live' from public.online_orders where order_number = 'WEB-26-00025'
+on conflict (tenant_id) do update set mode = 'live';
+```
+
+Se relee el modo que rige, no el escrito:
+
+```sql
+select public.online_transfer_mode_internal(tenant_id)
+  from public.online_orders where order_number = 'WEB-26-00025';
+```
+
+**Apagar** es lo mismo con `'shadow'` (sigue anotando) u `'off'` (nada). Rige al
+instante: los correos de este flujo que estaban en cola no salen, lo pagado
+queda pagado y los pedidos pendientes vuelven a **Confirmar pago**.
+
+**Probarlo recién encendido**: un pedido por transferencia con retiro y el correo
+del taller; **Confirmar pedido** en su ficha, revisar que llegue la cuenta, y
+**Cancelar pedido** más **Marcar como prueba**. No mueve stock ni libro.
+
 ## Comunicaciones al cliente
 
 Solo se envía un email cuando existe un evento durable del pedido. Cada envío
