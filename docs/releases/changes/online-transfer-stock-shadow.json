@@ -28,7 +28,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
-      "sha256": "86e0b7dc21bf40447ccc256937820d8c27c127693a1f61f50db8670853ba73e3"
+      "sha256": "c07d16d41441d21d817302152fc17e88187a0268769e520efb978b9c852aef17"
     },
     {
       "path": "lib/modules/ai_assistant/services/agent_today_schedule.dart",
@@ -36,7 +36,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
-      "sha256": "7b88b0b6cf06186420b89efe000288d8e2fac64492676b94c6ae59ae3a44a05c"
+      "sha256": "df1ee22b608175776606829a02d72754901ba158576ea177f5c6b8155b6e99fc"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_runner.dart",

@@ -168,7 +168,7 @@ returns jsonb language sql stable set search_path = pg_catalog, public, pg_temp 
         and p.is_active and (p.is_service or p.product_type = 'service') and p.price > 0
   )
   select jsonb_build_object(
-    'rules','20261221082000', 'rim',(select rim from base),
+    'rules','20261222011000', 'rim',(select rim from base),
     'asks',coalesce((select jsonb_agg(jsonb_build_object('key',a.key,'part',a.part,'side',a.side,'kind',a.kind)
                           order by a.ord) from asks a),'[]'),
     'items',coalesce((select jsonb_agg(jsonb_build_object(
@@ -205,7 +205,7 @@ begin
   execute replace(source, anchor, $b$from list cross join lateral (
         select g.key, s.side
           from public.job_sheet_gaps_internal(coalesce(p_sheet, '{}'::jsonb), list.rim, list.list) g
-          cross join lateral unnest(case when p_proposal->>'rules' = '20261221082000' and g.quantity = 2
+          cross join lateral unnest(case when p_proposal->>'rules' = '20261222011000' and g.quantity = 2
             then array['front','rear'] else array[g.side] end) s(side)
         union all
         select 'cables:shifting', 'none'

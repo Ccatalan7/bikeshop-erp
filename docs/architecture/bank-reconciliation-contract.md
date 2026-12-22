@@ -667,7 +667,7 @@ lock cover one transaction. The same payment command as manual confirmation
 creates the payment. The automatic bank writer must associate it directly or
 everything, including the notification queue, rolls back. The audit trail
 keeps the message, order, row and payment IDs. The service has no human actor.
-See `20261221220000_online_transfer_receipts.sql` and
+See `20261222021000_online_transfer_receipts.sql` and
 `supabase/tests/online_transfer_receipts.sql`. Pending validation with real data.
 
 ## Statements that come by mail (2026-12-17)

@@ -112,7 +112,7 @@ viene de [Pagos](editor-del-sitio.md) y la cuenta bancaria se muestra en
 
 `customerOrderColumns` pide el campo calculado `customer_transfer_notice`
 en la misma consulta de pedidos, con la sesión del comprador en HTML y Flutter.
-`20261221230000_customer_transfer_notice.sql` verifica que la ficha activa
+`20261222022000_customer_transfer_notice.sql` verifica que la ficha activa
 de esa tienda corresponde a la sesión y lee el pedido guardado. Usa la misma
 decisión que [la página del pedido](checkout-y-pedidos.md) y omite los datos
 bancarios. En sombra, el campo llega nulo y rige el recorrido anterior. [Repo]

@@ -5265,7 +5265,7 @@ cambian.
   invalida. La versión inicial sólo devolvía la factura a borrador y
   conservaba la conversión a servicio.
 
-  **Corrección 20261221081000 (pendiente de aplicar).** La inversa lleva la
+  **Corrección 20261222010000 (pendiente de aplicar).** La inversa lleva la
   cabecera comercial y las líneas previas en `decisions.source_before` cuando
   el movimiento convierte la oferta, decide la garantía o la factura cambia
   líneas del servicio. Deshacer recupera el sí anterior y los identificadores
@@ -5779,7 +5779,7 @@ devuelve a `pending`.
     orden un ensayo devolvía tres líneas cuando quedaban dos. Al recuperar un
     recibo con `quick_review_synced`, se relee el trabajo para que el formulario
     anterior no quite servicios que nunca vio.
-  - Migraciones `20261221082000`, `20261221083000` y `20261221084000`.
+  - Migraciones `20261222011000`, `20261222012000` y `20261222013000`.
     Pruebas en `supabase/tests/quick_review_{tasks,quote}.sql`.
 - **El presupuesto en sombra: el instrumento (20261218200000).** Antes de que el ERP
   proponga un presupuesto se mide qué podía saber y cuándo. Para cada bici recibida desde

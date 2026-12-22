@@ -16,7 +16,7 @@
   "evidence": [
     {
       "path": "lib/modules/ai_assistant/services/agent_today_controller.dart",
-      "sha256": "b94915b8802cb84646c56c89c56a607bb49defa21d2609e60f2dbb5f71d27bad"
+      "sha256": "c07d16d41441d21d817302152fc17e88187a0268769e520efb978b9c852aef17"
     },
     {
       "path": "lib/modules/ai_assistant/services/agent_today_service.dart",
@@ -24,7 +24,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_card.dart",
-      "sha256": "c70a89e073c19bc66e0a05770d1cd0c549a0b6b792c263342ad3f552a1d0b827"
+      "sha256": "df1ee22b608175776606829a02d72754901ba158576ea177f5c6b8155b6e99fc"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/agent_today_reviews.dart",
@@ -60,7 +60,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
-      "sha256": "b51652d07117f6080bc279785594a4ef68d5ff70b82d1fe53bb87f4ffd08ca0d"
+      "sha256": "8ab1999dd0dcbf3b39faf69da1350e482ce6c54071baa65ee84378c136ab1b7e"
     },
     {
       "path": "lib/modules/bikeshop/services/job_intake_service.dart",
@@ -100,22 +100,22 @@
     },
     {
       "path": "lib/shared/routes/app_router.dart",
-      "sha256": "7d428620c22c5f14f552fb5a1c2fe89bc45a913d18832924128ff51b6eeed845"
+      "sha256": "391a0dc87b55ef73cb668f25cbe734dc004df2c3b53b5a7cd2342a735a8abb83"
     },
     {
       "path": "lib/shared/routes/erp_routes_barrel.dart",
       "sha256": "fa02223ac54cfa9283847f7e03f918c68415f30fe6b8cdea1bd124ee33771752"
     },
     {
-      "path": "supabase/migrations/20261221082000_quick_review_interventions.sql",
-      "sha256": "b4d2133dda672780d1d44540ea86e4263d4156392223f82622966adf762a4f13"
+      "path": "supabase/migrations/20261222011000_quick_review_interventions.sql",
+      "sha256": "2efed7917a6b56b04dac78afbeb41e2d4cab83a90380320e9c1c05c10679a6c7"
     },
     {
-      "path": "supabase/migrations/20261221083000_quick_review_tasks.sql",
+      "path": "supabase/migrations/20261222012000_quick_review_tasks.sql",
       "sha256": "8699c9aa91ebaa66a371781170c65fe1d7ae5efd81d989f95e6c5fe7903781f1"
     },
     {
-      "path": "supabase/migrations/20261221084000_quick_review_quote.sql",
+      "path": "supabase/migrations/20261222013000_quick_review_quote.sql",
       "sha256": "b5660d8a1ca917575765e7289be3ffab66240c92dedb73b41134c9ea9ee89805"
     }
   ]

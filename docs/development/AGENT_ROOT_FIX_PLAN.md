@@ -757,7 +757,7 @@ cobro también puede convertir y sincronizar sin cambiar de estado. Volver a
 borrador deja otro tipo de trabajo y la factura puede normalizar el
 identificador de servicio, la descripción o el SKU. El ensayo debe comparar
 toda la línea salvo la fecha de edición. Corregir el texto antiguo del
-estado conservando su id es válido. Con `20261221081000` pasaron las 156
+estado conservando su id es válido. Con `20261222010000` pasaron las 156
 comprobaciones locales de `job_move.sql`, incluidas las 11 que fallaban
 sobre la versión anterior. Antes de retirar una recepción se revisan las
 claves foráneas que apuntan al vínculo. Una lista fija omitía la clave
@@ -3184,7 +3184,7 @@ caliente: fuera de horario.
 **R-158 · Hoy perdía las transferencias pendientes (2026-12-21).** Un pedido
 del día anterior seguía esperando según el dueño. La consulta de pedidos de
 `20261216150000` exige pago previo, así que ningún impago entra. En sombra,
-`20261221210000` distingue la hora en que se autoriza transferir del estado
+`20261222020000` distingue la hora en que se autoriza transferir del estado
 `confirmed` que ya asigna el checkout. La fuente de Hoy se activa por tienda
 y entrega el vencimiento a la app. El aviso de una fila nueva y ese vencimiento
 evitan sondear. Falta contrastar pendientes y demoras reales, ensayar los

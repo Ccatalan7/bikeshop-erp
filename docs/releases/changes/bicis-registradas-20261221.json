@@ -48,7 +48,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
-      "sha256": "2e1746117176e34634f5048dca085722eb63104ae0937965c7a9f02ed101edf3"
+      "sha256": "8ab1999dd0dcbf3b39faf69da1350e482ce6c54071baa65ee84378c136ab1b7e"
     },
     {
       "path": "lib/modules/bikeshop/widgets/bike_model_image_editor.dart",

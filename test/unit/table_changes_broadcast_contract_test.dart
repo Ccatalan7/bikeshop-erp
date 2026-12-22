@@ -111,7 +111,7 @@ void main() {
     // El comprobante entra sin clasificar. La primera decisión que puede
     // cambiar «Hoy» es la actualización, no la inserción de la fila.
     final receipts = File(
-      'supabase/migrations/20261221220000_online_transfer_receipts.sql',
+      'supabase/migrations/20261222021000_online_transfer_receipts.sql',
     ).readAsStringSync();
     expect(
         receipts,
