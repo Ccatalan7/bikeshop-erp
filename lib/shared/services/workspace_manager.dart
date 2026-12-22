@@ -622,6 +622,33 @@ class Workspace {
   bool get canGoBack => routeHistoryIndex > 0;
   bool get canGoForward => routeHistoryIndex < routeHistory.length - 1;
 
+  final Map<Object, ({String route, bool Function() isOnTop})> _shownRecords =
+      {};
+
+  /// [owner] shows the record of [route] inside the page of this tab, whose own
+  /// route does not name it (`OpenRecordScope`). A null [route] shows none.
+  void showRecord(
+    Object owner,
+    String? route, {
+    required bool Function() isOnTop,
+  }) {
+    _shownRecords.remove(owner);
+    if (route != null) {
+      _shownRecords[owner] = (route: route, isOnTop: isOnTop);
+    }
+  }
+
+  void hideRecord(Object owner) => _shownRecords.remove(owner);
+
+  /// What this tab is showing, the innermost first: the records open inside the
+  /// page (the last one shown leads) and then the page itself. A record under a
+  /// page pushed on top of it does not count.
+  List<String> get shownRoutes => [
+        for (final record in _shownRecords.values.toList().reversed)
+          if (record.isOnTop()) record.route,
+        currentRoute,
+      ];
+
   String get moduleRoot =>
       pinnedRouteRoot ?? inferWorkspaceModuleRoot(currentRoute);
 

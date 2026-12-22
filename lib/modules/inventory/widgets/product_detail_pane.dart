@@ -6,6 +6,7 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/open_record_scope.dart';
 import '../../../shared/widgets/vb_money_text.dart';
 import '../../../shared/widgets/vb_skeleton.dart';
 import '../../../shared/widgets/vb_status_badge.dart';
@@ -247,7 +248,15 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
   // ---------------------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OpenRecordScope(
+        route: switch (widget.product.id) {
+          final id? => '/inventory/products/$id',
+          null => null,
+        },
+        child: _buildPane(context),
+      );
+
+  Widget _buildPane(BuildContext context) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final hasMovements = widget.movementsBuilder != null;

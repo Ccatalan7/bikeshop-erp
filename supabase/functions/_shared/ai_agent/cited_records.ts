@@ -66,15 +66,22 @@ export function parseCitedRecords(value: unknown, tenantId: string): CitedRecord
   return records;
 }
 
-/// El contexto del turno. Con [records] nulo la base no contestó: si la persona citó algo se dice,
-/// para que el modelo no conteste como si lo hubiera leído.
-export function citedContext(
-  records: readonly CitedRecord[] | null,
-  askedFor: number,
-): CitedContext {
+/// [text] sin ids de la base: una ruta o un enlace pegado en una nota los traen, y al modelo no le
+/// sirven para nada. Las referencias que él puede usar son otras y van aparte.
+export function withoutRecordIds(text: string): string {
+  return text.replace(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/giu,
+    "…",
+  );
+}
+
+/// El contexto del turno. Con [records] nulo la base no contestó. Se dice siempre: aunque la persona
+/// no haya elegido nada, pudo escribir un número o seguir hablando de lo que citó antes, y eso sólo
+/// lo sabe la base.
+export function citedContext(records: readonly CitedRecord[] | null): CitedContext {
   if (!records) {
     return {
-      messages: askedFor === 0 ? [] : [contextMessage("unavailable", [])],
+      messages: [contextMessage("unavailable", [])],
       entityReferences: [],
       facts: [],
     };
@@ -87,7 +94,7 @@ export function citedContext(
       source: record.source,
       kind: record.kind,
       label: record.label,
-      facts: record.facts,
+      facts: JSON.parse(withoutRecordIds(JSON.stringify(record.facts))),
     };
     const reference = record.kind === "workshopJob"
       ? { field: "jobRef", kind: "workshop_job" as const }
@@ -145,8 +152,9 @@ export const CITED_RECORDS_INSTRUCTION =
   "earlier más reciente de esa clase; si en ese mensaje se citaron dos de la misma clase y " +
   "no se distingue, pregunta cuál. Un named puede no venir al caso si el número hablaba de " +
   "otra cosa. available=false es un registro que ya no existe o que esa persona no puede " +
-  "ver: dilo así, sin adivinar cuál era. Con completeness=unavailable no se pudo abrir lo " +
-  "citado: dilo y no supongas su contenido.";
+  "ver: dilo así, sin adivinar cuál era. Con completeness=unavailable no se pudo leer lo " +
+  "citado, ni ahora ni antes, ni los números que escribió: si la pregunta depende de eso, " +
+  "dilo y no supongas su contenido; si no, no lo menciones.";
 
 function bytes(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength;

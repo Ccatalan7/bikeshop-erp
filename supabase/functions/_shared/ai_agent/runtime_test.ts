@@ -8145,8 +8145,8 @@ Deno.test("el recordatorio de compras no rompe con un turno sin texto", async ()
 // ── «Reportar un problema» (20261205003000) ────────────────────────────────
 
 const reportContext = {
-  screen: "Taller › Calendario",
-  route: "/bikeshop/calendar",
+  screen: "Taller › Trabajo",
+  route: "/taller/pegas/77777777-7777-4777-8777-777777777777",
   appVersion: "1.0.74+613",
   platform: "macos" as const,
 };
@@ -8226,8 +8226,8 @@ Deno.test("report mode reads and prepares only the report, with the context the 
           );
           assert(
             providerRequest.messages[0].text.includes("problem_report_context") &&
-              providerRequest.messages[0].text.includes("/bikeshop/calendar"),
-            "the model reads where the reporter was, as data",
+              providerRequest.messages[0].text.includes('"ruta":"/taller/pegas/…"'),
+            "the model reads where the reporter was, as data and without the id",
           );
           return Promise.resolve({
             text: "Lo dejo listo para que lo confirmes.",

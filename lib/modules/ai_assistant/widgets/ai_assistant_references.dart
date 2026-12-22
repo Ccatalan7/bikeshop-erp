@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/row_search.dart';
@@ -17,13 +20,18 @@ typedef AIAssistantComposedMessage = ({
 
 /// El texto de la caja con sus citas.
 ///
-/// Cada cita es **un solo carácter** de uso privado (U+E000 en adelante) que se
-/// dibuja como pieza. Así un retroceso la borra entera, el cursor no entra en
-/// ella, y cortar, pegar o deshacer la conservan sin llevar posiciones aparte.
+/// Cada cita es **un solo carácter** de uso privado que se dibuja como pieza. Así
+/// un retroceso la borra entera, el cursor no entra en ella, y deshacer la
+/// conserva sin llevar posiciones aparte.
+///
+/// Ese carácter sólo significa algo en esta caja. Cada una parte de un número al
+/// azar, para que el de otra no caiga aquí en otro registro; afuera sale el
+/// nombre ([readable]), y al volver a pegarlo es otra vez la pieza ([adopt]).
 class AIAssistantReferenceTextController extends TextEditingController {
-  static const int _firstMark = 0xE000;
-  static const int _lastMark = 0xF8FF;
+  static const int _areaStart = 0xE000;
+  static const int _areaEnd = 0xF8FE;
 
+  final int _firstMark = _areaStart + math.Random().nextInt(0x1400);
   final List<AIAssistantReference> _known = <AIAssistantReference>[];
 
   AIAssistantReference? _at(int unit) {
@@ -43,9 +51,16 @@ class AIAssistantReferenceTextController extends TextEditingController {
     return found;
   }
 
-  /// Lo que hay entre un «#» y el cursor, o null si no se está citando. El «#»
-  /// abre una palabra: «C#» o «a#1» no cuentan.
-  ({int start, String query})? get openCitation {
+  /// Un número completo y la frase que sigue: «764 está», «PG-764 quedó». El
+  /// número se encuentra solo al mandar, así que ya no se está eligiendo. «700 x
+  /// 25» es una medida y se sigue buscando.
+  static final RegExp _numberThenPhrase = RegExp(
+    r'^(?:[A-Za-z]{2,4}[ -]?)?\d{3,}\s+(?![xX](?:\s|\d|$))\S',
+  );
+
+  /// Lo que hay entre un «#» y el cursor, y lo escrito antes de él; null si no
+  /// se está citando. El «#» abre una palabra: «C#» o «a#1» no cuentan.
+  ({int start, String query, String before})? get openCitation {
     final caret = selection;
     if (!caret.isValid || !caret.isCollapsed) return null;
     final before = text.substring(0, caret.baseOffset);
@@ -61,10 +76,69 @@ class AIAssistantReferenceTextController extends TextEditingController {
     if (query.length > 40 ||
         query.startsWith(' ') ||
         query.contains('\n') ||
+        _numberThenPhrase.hasMatch(query) ||
         query.codeUnits.any((unit) => _at(unit) != null)) {
       return null;
     }
-    return (start: start, query: query);
+    return (
+      start: start,
+      query: query,
+      before: readable(before.substring(math.max(0, start - 40), start)),
+    );
+  }
+
+  /// [part] con el nombre de cada registro en vez de su carácter.
+  String readable(String part) {
+    final buffer = StringBuffer();
+    for (final unit in part.codeUnits) {
+      final reference = _at(unit);
+      if (reference == null) {
+        buffer.writeCharCode(unit);
+      } else {
+        buffer.write(reference.label);
+      }
+    }
+    return buffer.toString();
+  }
+
+  /// Lo que entra a la caja desde el teclado o el portapapeles: un carácter de
+  /// otra caja no dice nada aquí y se bota, y el nombre de un registro ya citado
+  /// aquí, pegado, vuelve a ser su pieza.
+  TextEditingValue adopt(TextEditingValue before, TextEditingValue after) {
+    final text = after.text;
+    if (after.isComposingRangeValid || text == before.text) return after;
+    final old = before.text;
+    var start = 0;
+    while (start < old.length &&
+        start < text.length &&
+        old.codeUnitAt(start) == text.codeUnitAt(start)) {
+      start++;
+    }
+    var end = text.length;
+    var oldEnd = old.length;
+    while (end > start &&
+        oldEnd > start &&
+        old.codeUnitAt(oldEnd - 1) == text.codeUnitAt(end - 1)) {
+      end--;
+      oldEnd--;
+    }
+    final entered = text.substring(start, end);
+    if (entered.isEmpty) return after;
+    var clean = String.fromCharCodes(entered.codeUnits.where(
+        (unit) => unit < _areaStart || unit > _areaEnd || _at(unit) != null));
+    if (clean.length > 4) {
+      for (var index = 0; index < _known.length; index++) {
+        clean = clean.replaceAll(
+          RegExp('${RegExp.escape(_known[index].label)}(?![0-9A-Za-zÁ-ú])'),
+          String.fromCharCode(_firstMark + index),
+        );
+      }
+    }
+    if (clean == entered) return after;
+    return TextEditingValue(
+      text: text.replaceRange(start, end, clean),
+      selection: TextSelection.collapsed(offset: start + clean.length),
+    );
   }
 
   /// Pone [reference] en el lugar de lo escrito desde el «#». False si ya no
@@ -75,9 +149,11 @@ class AIAssistantReferenceTextController extends TextEditingController {
         !cited.any(reference.sameRecord)) {
       return false;
     }
+    // Mil registros después, sin ninguno puesto, los de antes ya no hacen falta.
+    if (_known.length > 1000 && cited.isEmpty) _known.clear();
     var index = _known.indexWhere(reference.sameRecord);
     if (index < 0) {
-      if (_firstMark + _known.length > _lastMark) return false;
+      if (_firstMark + _known.length > _areaEnd) return false;
       index = _known.length;
       _known.add(reference);
     }
@@ -209,6 +285,20 @@ class AIAssistantReferenceTextController extends TextEditingController {
     plain(pending, text.length);
     return TextSpan(style: style, children: children);
   }
+}
+
+/// Pasa por [AIAssistantReferenceTextController.adopt] lo que se escribe o pega.
+class AIAssistantReferenceFormatter extends TextInputFormatter {
+  AIAssistantReferenceFormatter(this.controller);
+
+  final AIAssistantReferenceTextController controller;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) =>
+      controller.adopt(oldValue, newValue);
 }
 
 /// Un registro citado, dentro del texto: en la caja se quita con un toque y en
@@ -345,10 +435,19 @@ class AIAssistantReferenceList extends StatefulWidget {
 
 class _AIAssistantReferenceListState extends State<AIAssistantReferenceList> {
   final ScrollController _scroll = ScrollController();
-  static const double _headerHeight = 30;
+  double _headerHeight = 30;
+  double _rowHeight = 48;
   int _shown = -1;
 
-  double get _rowHeight => widget.touch ? 56 : 48;
+  /// Dos líneas y su aire: con la letra grande del teléfono la fila crece.
+  void _measure(BuildContext context) {
+    final letter = MediaQuery.textScalerOf(context);
+    _rowHeight = math.max(
+      widget.touch ? 56 : 48,
+      letter.scale(13.8) * 1.25 + letter.scale(12.5) * 1.3 + 12,
+    );
+    _headerHeight = math.max(30, letter.scale(12) * 1.4 + 10);
+  }
 
   @override
   void dispose() {
@@ -381,6 +480,7 @@ class _AIAssistantReferenceListState extends State<AIAssistantReferenceList> {
     final scheme = Theme.of(context).colorScheme;
     final picker = widget.picker;
     final options = picker.options;
+    _measure(context);
     final rows = <Widget>[];
     final tops = <double>[];
     var top = 6.0;
@@ -392,6 +492,7 @@ class _AIAssistantReferenceListState extends State<AIAssistantReferenceList> {
         final title = switch (group) {
           AIAssistantReferenceGroup.open => 'Abierto',
           AIAssistantReferenceGroup.recent => 'Reciente',
+          AIAssistantReferenceGroup.other => 'Otros',
           AIAssistantReferenceGroup.match => null,
         };
         if (title != null) {
@@ -407,6 +508,7 @@ class _AIAssistantReferenceListState extends State<AIAssistantReferenceList> {
             '${option.reference.id}'),
         option: option,
         height: _rowHeight,
+        touch: widget.touch,
         highlighted: index == picker.highlight,
         onHover: () => picker.highlightAt(index),
         onTap: picker.loading ? null : () => widget.onPick(option),
@@ -519,6 +621,7 @@ class _OptionRow extends StatelessWidget {
     super.key,
     required this.option,
     required this.height,
+    required this.touch,
     required this.highlighted,
     required this.onHover,
     required this.onTap,
@@ -526,6 +629,7 @@ class _OptionRow extends StatelessWidget {
 
   final AIAssistantReferenceOption option;
   final double height;
+  final bool touch;
   final bool highlighted;
   final VoidCallback onHover;
   final VoidCallback? onTap;
@@ -558,8 +662,10 @@ class _OptionRow extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 6),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color:
-                  highlighted ? scheme.primary.withValues(alpha: 0.10) : null,
+              color: highlighted
+                  ? scheme.primary.withValues(
+                      alpha: scheme.brightness == Brightness.dark ? 0.16 : 0.10)
+                  : null,
               borderRadius: BorderRadius.circular(9),
             ),
             child: Row(
@@ -611,14 +717,19 @@ class _OptionRow extends StatelessWidget {
                 ),
                 if (status.isNotEmpty) ...[
                   const SizedBox(width: 10),
+                  // En dos líneas si no cabe: cortado no dice en qué está.
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 124),
+                    constraints: BoxConstraints(maxWidth: touch ? 100 : 124),
                     child: Text(
                       status,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: TextStyle(fontSize: 12.5, color: quiet),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.2,
+                        color: quiet,
+                      ),
                     ),
                   ),
                 ],

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/ai_assistant_image_attachment.dart';
+import 'ai_assistant_references.dart';
 import 'ai_assistant_surfaces.dart';
 
 /// Pantallazos en el asistente (lienzo aprobado por el dueño el 2026-12-12).
@@ -117,10 +118,16 @@ class AIAssistantComposer extends StatelessWidget {
     final target = touch ? 48.0 : 44.0;
     final highlighted = images.isNotEmpty || preparingImages;
     final count = images.length;
+    final cited = switch (controller) {
+      final AIAssistantReferenceTextController cited => cited,
+      _ => null,
+    };
 
     final field = Actions(
       actions: <Type, Action<Intent>>{
         PasteTextIntent: _PasteImagesOrTextAction(onPasteImages),
+        if (cited != null)
+          CopySelectionTextIntent: _CopyReadableTextAction(cited),
       },
       child: CallbackShortcuts(
         bindings: <ShortcutActivator, VoidCallback>{
@@ -136,6 +143,27 @@ class AIAssistantComposer extends StatelessWidget {
           minLines: 1,
           maxLines: 4,
           enabled: enabled,
+          inputFormatters: [
+            if (cited != null) AIAssistantReferenceFormatter(cited),
+          ],
+          contextMenuBuilder: (context, field) =>
+              AdaptiveTextSelectionToolbar.buttonItems(
+            anchors: field.contextMenuAnchors,
+            buttonItems: [
+              for (final item in field.contextMenuButtonItems)
+                if (cited != null &&
+                    (item.type == ContextMenuButtonType.copy ||
+                        item.type == ContextMenuButtonType.cut))
+                  item.copyWith(
+                    onPressed: () => _copyReadable(
+                      cited,
+                      () => item.onPressed?.call(),
+                    ),
+                  )
+                else
+                  item,
+            ],
+          ),
           textInputAction: TextInputAction.send,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurface,
@@ -390,6 +418,34 @@ class _PasteImagesOrTextAction extends ContextAction<PasteTextIntent> {
   }
 }
 
+/// Copiar o cortar con el nombre de lo citado: su carácter no dice nada fuera de
+/// la caja.
+class _CopyReadableTextAction extends ContextAction<CopySelectionTextIntent> {
+  _CopyReadableTextAction(this.controller);
+
+  final AIAssistantReferenceTextController controller;
+
+  @override
+  Object? invoke(CopySelectionTextIntent intent, [BuildContext? context]) {
+    final copy = callingAction;
+    _copyReadable(controller, () => copy?.invoke(intent));
+    return null;
+  }
+}
+
+void _copyReadable(
+  AIAssistantReferenceTextController controller,
+  VoidCallback copy,
+) {
+  final selection = controller.selection;
+  final selected =
+      selection.isValid ? selection.textInside(controller.text) : '';
+  copy();
+  final readable = controller.readable(selected);
+  if (readable == selected) return;
+  unawaited(Clipboard.setData(ClipboardData(text: readable)));
+}
+
 class _ComposerIconButton extends StatelessWidget {
   const _ComposerIconButton({
     super.key,
@@ -421,6 +477,7 @@ class _ComposerIconButton extends StatelessWidget {
       enabled: enabled,
       label: semanticLabel ?? tooltip,
       excludeSemantics: true,
+      onTap: onPressed,
       child: Tooltip(
         message: tooltip,
         child: SizedBox.square(
@@ -579,6 +636,7 @@ class AIAssistantImageThumb extends StatelessWidget {
       button: true,
       label: 'Ver $semanticLabel',
       excludeSemantics: true,
+      onTap: onOpen,
       child: Material(
         color: scheme.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
@@ -619,6 +677,7 @@ class AIAssistantImageThumb extends StatelessWidget {
               button: true,
               label: removeLabel,
               excludeSemantics: true,
+              onTap: onRemove,
               child: SizedBox.square(
                 dimension: hit,
                 child: InkResponse(

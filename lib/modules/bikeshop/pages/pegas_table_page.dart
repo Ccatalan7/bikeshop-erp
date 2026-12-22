@@ -22,6 +22,7 @@ import '../../../shared/widgets/hover_zoom_image.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/interactive_table_field.dart';
 import '../../../shared/widgets/modern_context_menu.dart';
+import '../../../shared/widgets/open_record_scope.dart';
 import '../../../shared/widgets/operational_status_badge.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/services/whatsapp_service.dart';
@@ -2462,7 +2463,10 @@ class _PegasTablePageState extends State<PegasTablePage>
         child: workspace != null
             ? KeyedSubtree(
                 key: const ValueKey('workshop-mobile-inline-host'),
-                child: _buildMobileInlineWorkspace(workspace),
+                child: OpenRecordScope(
+                  route: _mobileInlineRecordRoute(workspace),
+                  child: _buildMobileInlineWorkspace(workspace),
+                ),
               )
             : Column(
                 children: [
@@ -2493,6 +2497,23 @@ class _PegasTablePageState extends State<PegasTablePage>
               ),
       ),
     );
+  }
+
+  /// El registro que muestra lo que se abre dentro de la lista en el teléfono.
+  String? _mobileInlineRecordRoute(_MobileWorkshopWorkspace workspace) {
+    final job = workspace.job;
+    final (String base, String? id) = switch (workspace.surface) {
+      _MobileWorkshopSurface.bike => (
+          '/taller/bicicletas',
+          workspace.bike?.id ?? job.bikeId
+        ),
+      _MobileWorkshopSurface.invoice || _MobileWorkshopSurface.payment => (
+          '/sales/invoices',
+          workspace.invoice?.id ?? job.invoiceId
+        ),
+      _ => ('/taller/pegas', job.id),
+    };
+    return id == null || id.isEmpty ? null : '$base/$id';
   }
 
   Widget _buildMobileInlineWorkspace(_MobileWorkshopWorkspace workspace) {

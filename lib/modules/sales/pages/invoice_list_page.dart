@@ -22,6 +22,7 @@ import '../../../shared/services/tenant_service.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/document_accounting_preview.dart';
+import '../../../shared/widgets/open_record_scope.dart';
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/invoice_pdf_generator.dart';
@@ -942,9 +943,12 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
 
         // Right pane - Invoice preview
         Expanded(
-          child: _isHydratingSelectedInvoice
-              ? const Center(child: BrandedLoading())
-              : _buildInvoicePreview(_selectedInvoice!),
+          child: OpenRecordScope(
+            route: '/sales/invoices/${_selectedInvoice!.id}',
+            child: _isHydratingSelectedInvoice
+                ? const Center(child: BrandedLoading())
+                : _buildInvoicePreview(_selectedInvoice!),
+          ),
         ),
       ],
     );

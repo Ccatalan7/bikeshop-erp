@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../crm/models/crm_models.dart';
 import '../../../shared/models/tax_treatment.dart';
+import '../../../shared/widgets/open_record_scope.dart';
 import '../models/bikeshop_models.dart';
 import 'job_stage_times.dart';
 import 'tasks_tab_view.dart';
@@ -81,7 +82,15 @@ class _PegaDetailViewState extends State<PegaDetailView>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OpenRecordScope(
+        route: switch (widget.job.id) {
+          final id? => '/taller/pegas/$id',
+          null => null,
+        },
+        child: _buildView(context),
+      );
+
+  Widget _buildView(BuildContext context) {
     return Container(
       color: Theme.of(context).colorScheme.surface,
       child: Column(

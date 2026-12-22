@@ -120,6 +120,11 @@ class _AIChatPanelState extends State<AIChatPanel> {
   /// Lo que ya había en la caja al empezar a dictar: lo dictado va después, y
   /// una cita puesta antes no se pierde.
   String _dictationStart = '';
+
+  /// Lo escuchado hasta ahora. Mientras se dicta la caja es [_dictationStart] más
+  /// esto, y nada más.
+  String _heard = '';
+  bool _dictating = false;
   String? _speechLocaleId;
 
   /// Los pantallazos del mensaje que se está escribiendo (20261213010000),
@@ -172,6 +177,11 @@ class _AIChatPanelState extends State<AIChatPanel> {
   bool _draftHasText = false;
 
   void _onDraftChanged() {
+    // Quien toca la caja mientras dicta manda: lo que cambió se queda, y no se
+    // envía solo.
+    if (_dictating && _controller.text != '$_dictationStart$_heard') {
+      _dropDictation();
+    }
     final hasText = _controller.text.trim().isNotEmpty;
     if (hasText != _draftHasText && mounted) {
       setState(() => _draftHasText = hasText);
@@ -192,11 +202,11 @@ class _AIChatPanelState extends State<AIChatPanel> {
     _dismissedCitation = null;
     final session = context.read<AIAssistantSessionService>();
     if (!session.canSend || !session.canCiteRecords) return _picker.close();
-    _picker.show(open.query, open: _openRecords());
+    _picker.show(open.query, open: _openRecords(), before: open.before);
   }
 
-  /// Los registros abiertos: el que se está mirando y después los de las otras
-  /// pestañas.
+  /// Los registros abiertos: el que se está mirando (la ficha dentro de la
+  /// página primero) y después los de las otras pestañas.
   List<AIAssistantReference> _openRecords() {
     final manager = context.read<WorkspaceManager>();
     final found = <AIAssistantReference>[];
@@ -204,11 +214,25 @@ class _AIChatPanelState extends State<AIChatPanel> {
       if (manager.activeWorkspace case final active?) active,
       ...manager.workspaces,
     ]) {
-      final record = AIAssistantReference.fromRoute(workspace.currentRoute);
-      if (record != null && !found.any(record.sameRecord)) found.add(record);
-      if (found.length == 6) break;
+      for (final route in workspace.shownRoutes) {
+        final record = AIAssistantReference.fromRoute(route);
+        if (record != null && !found.any(record.sameRecord)) found.add(record);
+        if (found.length == 6) return found;
+      }
     }
     return found;
+  }
+
+  /// Las flechas mueven la marca, y el lector de pantalla dice en cuál quedó.
+  void _moveInList(int step) {
+    _picker.move(step);
+    final index = _picker.highlight;
+    if (index < 0 || !MediaQuery.supportsAnnounceOf(context)) return;
+    unawaited(SemanticsService.sendAnnouncement(
+      View.of(context),
+      _picker.options[index].reference.label,
+      Directionality.of(context),
+    ));
   }
 
   void _dismissPicker() {
@@ -265,9 +289,12 @@ class _AIChatPanelState extends State<AIChatPanel> {
   /// teléfono, donde el asistente la tapa, se destapa.
   void _openReference(AIAssistantReference reference) {
     final workspaces = context.read<WorkspaceManager>();
-    final shown = workspaces.activeWorkspace?.currentRoute;
-    if (shown != null &&
-        (AIAssistantReference.fromRoute(shown)?.sameRecord(reference) ??
+    final shown = workspaces.activeWorkspace?.shownRoutes ?? const <String>[];
+    // Un pedido web se abre dentro de su lista, y la ruta guarda el primero que
+    // se abrió: ése puede no ser el que se ve.
+    if (reference.kind != AIAssistantReferenceKind.onlineOrder &&
+        shown.any((route) =>
+            AIAssistantReference.fromRoute(route)?.sameRecord(reference) ??
             false)) {
       workspaces.uncoverWorkspace?.call();
       return;
@@ -281,6 +308,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
   void _onSessionChanged() {
     if (_watchedSession?.status == AIAssistantSessionStatus.ready) return;
     _picker.close();
+    _dropDictation();
     _controller.dropReferences();
   }
 
@@ -906,10 +934,16 @@ class _AIChatPanelState extends State<AIChatPanel> {
         ? List<AIAssistantImageAttachment>.of(_pendingImages)
         : const <AIAssistantImageAttachment>[];
     if (text.isEmpty && images.isEmpty) return;
+    // Antes de vaciar la caja: el servidor no recibe más, y lo escrito se
+    // perdería.
+    if (fromComposer &&
+        _controller.references.length > AIAssistantReference.maxPerMessage) {
+      _showComposerNotice(
+          'Caben ${AIAssistantReference.maxPerMessage} registros por mensaje.');
+      return;
+    }
 
-    await _stopListening(sendTranscript: false);
-    if (!mounted) return;
-
+    _dropDictation();
     _controller.clear();
     if (fromComposer) {
       setState(() {
@@ -964,6 +998,11 @@ class _AIChatPanelState extends State<AIChatPanel> {
   }
 
   Future<bool> _ensureSpeechReady() async {
+    // El reconocedor es uno para toda la app y le avisa al primero que lo pidió:
+    // un panel abierto de nuevo se quedaba sin saber que terminó de escuchar.
+    _speechToText
+      ..statusListener = _handleSpeechStatus
+      ..errorListener = _handleSpeechError;
     if (_speechAvailable) {
       return true;
     }
@@ -1014,31 +1053,48 @@ class _AIChatPanelState extends State<AIChatPanel> {
       return;
     }
 
+    // Preparar el micrófono toma un momento, y la cuenta pudo cambiar.
+    if (!mounted || !context.read<AIAssistantSessionService>().canSend) return;
+
     final written = _controller.text.trimRight();
     _dictationStart = written.isEmpty ? '' : '$written ';
-    final started = await _speechToText.listen(
-      onResult: _handleSpeechResult,
-      pauseFor: const Duration(seconds: 3),
-      listenFor: const Duration(minutes: 1),
-      localeId: _speechLocaleId,
-      listenOptions: SpeechListenOptions(
-        listenMode: ListenMode.dictation,
-        partialResults: true,
-        cancelOnError: true,
-      ),
-    );
-
-    if (!started) {
-      _showVoiceMessage('No pude iniciar la grabación por voz.');
+    _heard = '';
+    if (_dictationStart != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: _dictationStart,
+        selection: TextSelection.collapsed(offset: _dictationStart.length),
+      );
+    }
+    _dictating = true;
+    try {
+      // No devuelve si partió: lo dice el estado (`_handleSpeechStatus`).
+      await _speechToText.listen(
+        onResult: _handleSpeechResult,
+        pauseFor: const Duration(seconds: 3),
+        listenFor: const Duration(minutes: 1),
+        localeId: _speechLocaleId,
+        listenOptions: SpeechListenOptions(
+          listenMode: ListenMode.dictation,
+          partialResults: true,
+          cancelOnError: true,
+        ),
+      );
+    } on ListenFailedException {
+      _dictating = false;
+      if (mounted) _showVoiceMessage('No pude iniciar la grabación por voz.');
       return;
     }
+    // La caja o la cuenta cambiaron antes de que partiera.
+    if (!_dictating) unawaited(_speechToText.cancel());
+  }
 
-    if (mounted) {
-      setState(() {
-        _isListening = true;
-        _voiceSubmitPending = true;
-      });
-    }
+  /// Corta el dictado sin mandar nada: lo que llegue tarde ya no cuenta.
+  void _dropDictation() {
+    if (!_dictating && !_isListening) return;
+    _dictating = false;
+    _voiceSubmitPending = false;
+    unawaited(_speechToText.cancel());
+    if (mounted && _isListening) setState(() => _isListening = false);
   }
 
   Future<void> _stopListening({required bool sendTranscript}) async {
@@ -1097,7 +1153,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
 
   void _handleSpeechResult(SpeechRecognitionResult result) {
     final recognized = result.recognizedWords.trim();
-    if (recognized.isEmpty) return;
+    if (!_dictating || recognized.isEmpty) return;
+    _heard = recognized;
     final spokenText = '$_dictationStart$recognized';
 
     _controller.value = TextEditingValue(
@@ -1107,6 +1164,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
 
     if (result.finalResult) {
       _finishVoiceSubmissionIfNeeded();
+      _dictating = false;
     }
   }
 
@@ -1116,7 +1174,8 @@ class _AIChatPanelState extends State<AIChatPanel> {
     }
 
     _voiceSubmitPending = false;
-    if (_controller.text.trim().isEmpty) return;
+    // Sin haber oído nada no se manda lo que ya estaba escrito.
+    if (_heard.isEmpty) return;
     unawaited(_sendMessage());
   }
 
@@ -1161,7 +1220,7 @@ class _AIChatPanelState extends State<AIChatPanel> {
     _inputFocus.removeListener(_syncPicker);
     _watchedSession?.removeListener(_onSessionChanged);
     _picker.dispose();
-    _speechToText.stop();
+    if (_dictating || _isListening) unawaited(_speechToText.cancel());
     _scrollController.dispose();
     _inputFocus.dispose();
     _controller.dispose();
@@ -1518,11 +1577,13 @@ class _AIChatPanelState extends State<AIChatPanel> {
                           : <ShortcutActivator, VoidCallback>{
                               const SingleActivator(
                                       LogicalKeyboardKey.arrowDown):
-                                  () => _picker.move(1),
+                                  () => _moveInList(1),
                               const SingleActivator(LogicalKeyboardKey.arrowUp):
-                                  () => _picker.move(-1),
-                              const SingleActivator(LogicalKeyboardKey.tab):
-                                  _picker.submit,
+                                  () => _moveInList(-1),
+                              // Sin una fila marcada, Tab sigue de largo.
+                              if (_picker.highlight >= 0)
+                                const SingleActivator(LogicalKeyboardKey.tab):
+                                    _picker.submit,
                               const SingleActivator(LogicalKeyboardKey.escape):
                                   _dismissPicker,
                             },

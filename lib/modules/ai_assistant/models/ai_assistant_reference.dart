@@ -70,6 +70,10 @@ class AIAssistantReference {
 
   /// El registro que muestra una ruta del ERP, o null si no muestra uno. Sirve
   /// para ofrecer primero lo que está abierto; su nombre lo dice la base.
+  ///
+  /// El de un parámetro («?order=») es con el que se abrió la página, y puede no
+  /// ser el que se mira. El que se ve dentro de una página lo dice
+  /// `OpenRecordScope`.
   static AIAssistantReference? fromRoute(String route) {
     final uri = Uri.tryParse(route);
     if (uri == null) return null;
@@ -90,7 +94,7 @@ class AIAssistantReference {
         ),
       'sales' when at(1) == 'quotes' => (
           AIAssistantReferenceKind.customerQuote,
-          at(2).isEmpty ? uri.queryParameters['quote'] : at(2)
+          at(2)
         ),
       'purchases' when at(1) == 'invoices' => (
           AIAssistantReferenceKind.purchaseInvoice,
@@ -134,8 +138,9 @@ class AIAssistantReferenceMention {
   final AIAssistantReference reference;
 }
 
-/// Por qué aparece una fila en la lista.
-enum AIAssistantReferenceGroup { open, recent, match }
+/// Por qué aparece una fila en la lista. [other] es lo de otra clase cuando la
+/// palabra de antes del «#» ya dijo cuál se busca.
+enum AIAssistantReferenceGroup { open, recent, other, match }
 
 /// Una fila de la lista.
 @immutable
@@ -190,6 +195,7 @@ class AIAssistantReferenceOption {
         group: switch (item['group']) {
           'open' => AIAssistantReferenceGroup.open,
           'recent' => AIAssistantReferenceGroup.recent,
+          'other' => AIAssistantReferenceGroup.other,
           _ => AIAssistantReferenceGroup.match,
         },
       ));

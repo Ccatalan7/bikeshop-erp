@@ -99,13 +99,27 @@ Deno.test("the model sees the record and an opaque reference, never an id", () =
     answer(job, invoice, { ...job, id: invoiceId, available: false, label: null, facts: null }),
     tenantId,
   );
-  const context = citedContext(records, 1);
+  const context = citedContext(records);
   const text = context.messages[0].text;
   assert(!text.includes(jobId) && !text.includes(invoiceId), "no business id");
   assert(context.entityReferences.length === 1, "only the job has a tool reference");
   assert(text.includes(`"jobRef":"${context.entityReferences[0].ref}"`), "its jobRef is shown");
   assert(context.entityReferences[0].entityId === jobId, "and it resolves on the server");
   assert(text.includes('"available":false'), "a record out of reach says so");
+});
+
+Deno.test("an internal link written in a note does not carry its id to the model", () => {
+  const noted = {
+    ...job,
+    facts: { clientRequest: `ver https://erp.example/taller/pegas/${invoiceId} y llamar` },
+  };
+  const context = citedContext(parseCitedRecords(answer(noted), tenantId));
+  const [shown] = JSON.parse(context.messages[0].text.split("\n")[1]).data;
+  assert(
+    shown.facts.clientRequest === "ver https://erp.example/taller/pegas/… y llamar",
+    "the note without the id",
+  );
+  assert(shown.jobRef === context.entityReferences[0].ref, "its own reference is untouched");
 });
 
 Deno.test("what does not fit loses its details from the oldest", () => {
@@ -118,7 +132,6 @@ Deno.test("what does not fit loses its details from the oldest", () => {
       ),
       tenantId,
     ),
-    1,
   );
   const data = JSON.parse(context.messages[0].text.split("\n")[1]).data;
   assert(data[0].facts.clientRequest === long, "what was just cited stays whole");
@@ -135,7 +148,7 @@ Deno.test("a cited person and a cited balance never leave to a public search", (
   });
   privacy.remember(
     "cited_records",
-    citedContext(parseCitedRecords(answer(person, invoice), tenantId), 1).facts,
+    citedContext(parseCitedRecords(answer(person, invoice), tenantId)).facts,
   );
   assert(privacy.rejection("neumático Rosalía", "web"), "the name is private");
   assert(privacy.rejection("cadena 45990", "web"), "the balance is private");
@@ -282,7 +295,16 @@ Deno.test("if the citation cannot be read the question goes on and says so", asy
     ),
     "the model knows it was not opened",
   );
-  const plain = await run(failed, false);
+  // «#764» escrito a mano o «¿y esa factura?» no traen nada elegido, y dependen
+  // de lo mismo.
+  const written = await run(failed, false);
+  assert(
+    written.requests[0].messages.some((one) =>
+      one.text.includes('"source":"cited_records","completeness":"unavailable"')
+    ),
+    "also when nothing was chosen",
+  );
+  const plain = await run(() => Promise.resolve([]), false);
   assert(
     !JSON.stringify(plain.requests[0].messages).includes("cited_records"),
     "a message that cites nothing carries nothing new",

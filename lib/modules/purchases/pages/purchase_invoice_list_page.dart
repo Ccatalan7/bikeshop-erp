@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/document_accounting_preview.dart';
+import '../../../shared/widgets/open_record_scope.dart';
 import '../../../shared/services/document_accounting_context_service.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/purchase_document_pdf_generator.dart';
@@ -997,38 +998,41 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
 
         // Right pane - Invoice preview
         Expanded(
-          child: _isHydratingSelectedInvoice
-              ? const Center(child: BrandedLoading())
-              : _focusedSupplierReturnId != null && _selectedInvoice != null
-                  ? PurchaseSupplierReturnPage(
-                      invoice: _selectedInvoice!,
-                      service: PurchaseSupplierReturnService(),
-                      focusReturnId: _focusedSupplierReturnId,
-                      embedded: true,
-                      onClose: _refreshSelectedInvoiceResolutionContext,
-                    )
-                  : _focusedPurchaseCreditNoteId != null &&
-                          _selectedInvoice != null
-                      ? PurchaseCreditNotePage(
-                          invoice: _selectedInvoice!,
-                          service: PurchaseCreditNoteService(),
-                          focusCreditNoteId: _focusedPurchaseCreditNoteId,
-                          focusRefundId: _focusedPurchaseRefundId,
-                          embedded: true,
-                          onClose: _refreshSelectedInvoiceResolutionContext,
-                        )
-                      : _receiptWorkspaceInvoice != null
-                          ? PurchaseReceivingWorkspace(
-                              key: ValueKey(
-                                'receipt-${_receiptWorkspaceInvoice!.id}',
-                              ),
-                              invoice: _receiptWorkspaceInvoice!,
-                              onCancel: () => setState(
-                                () => _receiptWorkspaceInvoice = null,
-                              ),
-                              onCompleted: _handleReceiptCompleted,
-                            )
-                          : _buildInvoicePreview(_selectedInvoice!),
+          child: OpenRecordScope(
+            route: '/purchases/${_selectedInvoice!.id}',
+            child: _isHydratingSelectedInvoice
+                ? const Center(child: BrandedLoading())
+                : _focusedSupplierReturnId != null && _selectedInvoice != null
+                    ? PurchaseSupplierReturnPage(
+                        invoice: _selectedInvoice!,
+                        service: PurchaseSupplierReturnService(),
+                        focusReturnId: _focusedSupplierReturnId,
+                        embedded: true,
+                        onClose: _refreshSelectedInvoiceResolutionContext,
+                      )
+                    : _focusedPurchaseCreditNoteId != null &&
+                            _selectedInvoice != null
+                        ? PurchaseCreditNotePage(
+                            invoice: _selectedInvoice!,
+                            service: PurchaseCreditNoteService(),
+                            focusCreditNoteId: _focusedPurchaseCreditNoteId,
+                            focusRefundId: _focusedPurchaseRefundId,
+                            embedded: true,
+                            onClose: _refreshSelectedInvoiceResolutionContext,
+                          )
+                        : _receiptWorkspaceInvoice != null
+                            ? PurchaseReceivingWorkspace(
+                                key: ValueKey(
+                                  'receipt-${_receiptWorkspaceInvoice!.id}',
+                                ),
+                                invoice: _receiptWorkspaceInvoice!,
+                                onCancel: () => setState(
+                                  () => _receiptWorkspaceInvoice = null,
+                                ),
+                                onCompleted: _handleReceiptCompleted,
+                              )
+                            : _buildInvoicePreview(_selectedInvoice!),
+          ),
         ),
       ],
     );

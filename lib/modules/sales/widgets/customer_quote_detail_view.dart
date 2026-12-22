@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/open_record_scope.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_money_text.dart';
 import '../../../shared/widgets/vb_notice.dart';
@@ -327,7 +328,12 @@ class _CustomerQuoteDetailViewState extends State<CustomerQuoteDetailView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OpenRecordScope(
+        route: '/sales/quotes/${widget.quoteId}',
+        child: _buildView(context),
+      );
+
+  Widget _buildView(BuildContext context) {
     final quote = _quote;
     if (quote == null) {
       if (_loadError != null) {

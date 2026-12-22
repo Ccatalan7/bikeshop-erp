@@ -16,7 +16,7 @@
   "items": [
     "Primero sale lo que está abierto y después lo reciente. Se filtra por número, cliente, bicicleta o marca, y cada persona ve sólo lo que puede ver.",
     "Lo elegido se quita con un toque y, ya enviado, abre el registro. Escribir «PG-764» o «#764» sin elegir nada también encuentra el trabajo.",
-    "En pantallas bajas, la conversación vuelve a quedar en la última pregunta. Antes podía saltar al final de la respuesta."
+    "Al dictar, lo que se cambia en la caja se queda. Antes volvía con la palabra siguiente. Y la conversación ya no salta al final de la respuesta."
   ],
   "evidence": [
     {
@@ -25,7 +25,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/models/ai_assistant_reference.dart",
-      "sha256": "2ef1c2593410c1cc13cdb9cce87e02dda5a9b92d528d059b6a5b371e3ce6fa63"
+      "sha256": "07384292d04246d6a01de60596a98595bdf8c0e140f51a7ee80d359941b9fb87"
     },
     {
       "path": "lib/modules/ai_assistant/models/ai_assistant_session_state.dart",
@@ -33,7 +33,7 @@
     },
     {
       "path": "lib/modules/ai_assistant/services/ai_assistant_reference_picker.dart",
-      "sha256": "1a686b91fdf37c2f16ed355e1a2ed4c39dfda0864cc46f7bb547ec81071311c0"
+      "sha256": "569793ce3b65219e4f52c9f153c0f81fcf9b8b54cfcbb4ae078386a290b0da21"
     },
     {
       "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
@@ -49,27 +49,63 @@
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_assistant_attachments.dart",
-      "sha256": "bd41e1fc7d47292fcb284e3f765ad57e1c5e0587212759f628c14e7f4103539e"
+      "sha256": "12c750f5bf0e304925f89fd91fca27fcc6c70ee6f77fd43400b8275e3b5177a2"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_assistant_references.dart",
-      "sha256": "da1753bec1b9335ac0ca9219809faa32ca3f577d70af604985e2bce376a5a7ab"
+      "sha256": "8bbe58c64ac77a4a5bbd577835bed6e10efa22aebac3d9e29f6300ba0f7c1df9"
     },
     {
       "path": "lib/modules/ai_assistant/widgets/ai_chat_bubble.dart",
-      "sha256": "1996162e4e9bed30cd8b3ec8d9950a9f3abe910d86ec5b4ae096e2f1a9cf4822"
+      "sha256": "4d71a7305763da1f83fbdfe8f3501cf443cdbee515c69d0c701e6b6bac1beab7"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "f0a63815b337694b483770f9de9beffbc1890fbdef5021d2b096570d90c43ced"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pega_detail_view.dart",
+      "sha256": "856d429fe0024af60a029baa38caf9c246a5e816407da4f485594166b6258e65"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/pegas_calendar_widget.dart",
+      "sha256": "f9daf4b0f8bb7d56552e3241ba7eda17ddb3f3e9b3f76a6136bbbf24656a40bf"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_detail_pane.dart",
+      "sha256": "e83e6bd6e0de18dc2dc18404a3d519fea1b661bc589bbf84e59c07527989cdfb"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "0630a94a35bfd0c335d99bae04e860d22ec18ab5b67803b1df1c1cf0a279d47e"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "8a619ddc8e1eb81fc14a42c9dc74f7015e0d2a3763d4963d6d54172029ff72ff"
+    },
+    {
+      "path": "lib/modules/sales/widgets/customer_quote_detail_view.dart",
+      "sha256": "8d16cd1f160cf94f4afcc668ff8591747834f61c2507675dbee56112a11ca499"
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
       "sha256": "93397bd1e965817aa320b653ef49ab9bacb3192d7f93104e735f254b2a7cfb14"
     },
     {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "370c8aed0d5e3f9a3420faadf1e90a32028fab094da39ac499aa82dabc266006"
+    },
+    {
+      "path": "lib/shared/widgets/open_record_scope.dart",
+      "sha256": "c684f9cf91b79f3d2d751b07b0d1dbebd428ff1b18fbaea964bc4b5d73897d63"
+    },
+    {
       "path": "supabase/functions/_shared/ai_agent/cited_records.ts",
-      "sha256": "eb3862ce327103fdf60d01025363a899aa98245dd429fd5500fcb54b83974966"
+      "sha256": "aa52267215751df544cf4cca04f7a9a1cb410e38e236d9fe6886bd67ad0cac23"
     },
     {
       "path": "supabase/functions/_shared/ai_agent/cited_records_test.ts",
-      "sha256": "d92a0cc6dc1231311b2ff6416331765685207e029048e670723eca1e367cc722"
+      "sha256": "49b2f263db8783b06e2758a5c38046c5843d6c6ea16ed3929f8fbdd4bb3e9976"
     },
     {
       "path": "supabase/functions/_shared/ai_agent/contracts.ts",
@@ -85,7 +121,23 @@
     },
     {
       "path": "supabase/functions/_shared/ai_agent/runtime.ts",
-      "sha256": "f57999e08f2e8eb618e5f30a8e8f607d4e6220358ae60d0f76c255bf863f0216"
+      "sha256": "854dbd1a74cb06e7ccea913d1b409f8b1d8f9b7f2e5438729bfcb4562faa2fed"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/runtime_test.ts",
+      "sha256": "28f129894c49261283499c85a9a9d811ae71a3f49b465a393fadc1421f594815"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/shop_time.ts",
+      "sha256": "c39ccb3c160849f01ed760cc07c3cd5b2bf694b99f26fa123c06cfa05c9b6ed2"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/shop_time_test.ts",
+      "sha256": "cb785b3fe13ed35ae32773d96e0ff903a9fa03fe8fe9e0eca12dc48822cfc25d"
+    },
+    {
+      "path": "supabase/functions/_shared/ai_agent/tool_executor.ts",
+      "sha256": "c6f612fe5fdd6f5e554b876c8fffdbc7641dfd6f54377238214fa2a16d5c00f2"
     },
     {
       "path": "supabase/functions/ai-agent-gateway/index.ts",
@@ -104,6 +156,10 @@
       "sha256": "e3671b72993fcff9460b16b50dffd16340c741496b93e3bd39fd366fe8396549"
     },
     {
+      "path": "supabase/manual_checks/verification/verify_20261223050000_the_word_before_decides_the_kind.sql",
+      "sha256": "640caf44993e90e78460def630a52e7b90988cf33fada931d2e6dbddd75f639f"
+    },
+    {
       "path": "supabase/migrations/20261223010000_the_assistant_cites_records.sql",
       "sha256": "8e419b67069092a578b79b1fcf525c7c674d0523c1503c7de1863d59e57b8afc"
     },
@@ -116,8 +172,12 @@
       "sha256": "1bd4ed8e16c115d2c90ed9e6b440fecd1b09d475acb8b2ae3f264b941f8f181d"
     },
     {
+      "path": "supabase/migrations/20261223050000_the_word_before_decides_the_kind.sql",
+      "sha256": "f7de1f606f7db4d7a7eeb726870888fc51594d5bf66418be655bbb282a2db6bd"
+    },
+    {
       "path": "supabase/tests/the_assistant_cites_records.sql",
-      "sha256": "45ab51a77b633e5995588f9517fd76704489da922aa5b23b3d3c36838f382a7e"
+      "sha256": "5dcc4ef1896307ca7ce6bda18de54655a946713c121aef708de0c83aa2a8aab1"
     },
     {
       "path": "test/widget/ai_assistant_answer_pieces_test.dart",
@@ -125,11 +185,15 @@
     },
     {
       "path": "test/widget/ai_assistant_references_test.dart",
-      "sha256": "1e268b10a7f63d87e81e4a5ae8e38409994996325292a791e0390283df48d0af"
+      "sha256": "d4fc15a030281b39828a17592a38666912d76d4f38fd01c5af5493c37c2a0d7e"
     },
     {
       "path": "test/widget/ai_assistant_screenshots_widget_test.dart",
       "sha256": "726b5d792e21c34764e98082eaf6d6a33568bfd9f852433b7e8562b8ba00ff41"
+    },
+    {
+      "path": "test/widget/open_record_scope_test.dart",
+      "sha256": "6aba03187d7926dfd8e2f4ce87e467ab0ca3a812e8a4b40e0297986455b4aaad"
     }
   ]
 }

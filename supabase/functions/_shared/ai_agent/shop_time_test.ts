@@ -48,6 +48,20 @@ Deno.test("a day without an hour is that day, not the night before", () => {
   );
 });
 
+Deno.test("a message that arrived at midnight keeps its hour", () => {
+  assertEquals(
+    inShopTime([
+      { lastMessageAt: "2026-12-23T00:00:00+00:00", dueDate: "2026-12-23T00:00:00+00:00" },
+      { lastMessageAt: "2026-12-23T03:00:00+00:00" },
+    ], zone),
+    [
+      { lastMessageAt: "2026-12-22T21:00:00-03:00", dueDate: "2026-12-23" },
+      { lastMessageAt: "2026-12-23T00:00:00-03:00" },
+    ],
+    "it happened then; only the date of a document is a day",
+  );
+});
+
 Deno.test("what goes back to the base, and what is not a stamp, stays as it came", () => {
   const same: JsonObject = {
     asOf: "2026-12-22T15:00:00.123456+00:00",

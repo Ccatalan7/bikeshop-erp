@@ -67,7 +67,12 @@ import {
   THINKING_STATUS,
 } from "./run_events.ts";
 import { createClientToolBridge } from "./client_tools.ts";
-import { CITED_RECORDS_INSTRUCTION, type CitedContext, citedContext } from "./cited_records.ts";
+import {
+  CITED_RECORDS_INSTRUCTION,
+  type CitedContext,
+  citedContext,
+  withoutRecordIds,
+} from "./cited_records.ts";
 import {
   type PublicResearchEvidenceCompleteness,
   type PublicResearchEvidencePosition,
@@ -2286,9 +2291,9 @@ function abortableDelay(
   });
 }
 
-/// Lo citado en el mensaje y antes en el hilo. Un fallo no bota la pregunta: si
-/// la persona citó algo, el modelo sabe que no se pudo abrir. El Asistente de
-/// compras arma su necesidad en otra parte y no cita.
+/// Lo citado en el mensaje y antes en el hilo. Un fallo no bota la pregunta: el
+/// modelo sabe que no se pudo leer. El Asistente de compras arma su necesidad en
+/// otra parte y no cita.
 async function resolveCitedRecords(
   request: AgentGatewayRequest,
   lease: AgentRunLease,
@@ -2297,16 +2302,13 @@ async function resolveCitedRecords(
 ): Promise<CitedContext> {
   const references = request.references ?? [];
   if (request.viewContext.kind === "intelligent_purchasing" || !runStore.turnReferences) {
-    return citedContext(references.length > 0 ? null : [], references.length);
+    return citedContext(references.length > 0 ? null : []);
   }
   try {
-    return citedContext(
-      await runStore.turnReferences({ lease, references }, signal),
-      references.length,
-    );
+    return citedContext(await runStore.turnReferences({ lease, references }, signal));
   } catch (_) {
     throwIfAborted(signal);
-    return citedContext(null, references.length);
+    return citedContext(null);
   }
 }
 
@@ -3348,7 +3350,8 @@ function reportContextMessage(context: AgentReportContext): AgentMessage {
         completeness: "complete",
         data: {
           pantalla: context.screen,
-          ruta: context.route,
+          // La plantilla: el reporte guarda la ruta entera por su cuenta.
+          ruta: withoutRecordIds(context.route),
           versionApp: context.appVersion,
           plataforma: context.platform,
         },

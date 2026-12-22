@@ -12,11 +12,11 @@ select ok(not exists (
   where has_function_privilege(role_name, fn, 'EXECUTE')),
   'nobody reaches the pieces that take a shop as an argument');
 select ok(has_function_privilege('authenticated',
-    'public.assistant_reference_search_v1(text,jsonb,integer)', 'EXECUTE')
+    'public.assistant_reference_search_v1(text,jsonb,integer,text)', 'EXECUTE')
   and has_function_privilege('authenticated',
     'public.assistant_turn_references_v1(uuid,jsonb)', 'EXECUTE')
   and not has_function_privilege('anon',
-    'public.assistant_reference_search_v1(text,jsonb,integer)', 'EXECUTE')
+    'public.assistant_reference_search_v1(text,jsonb,integer,text)', 'EXECUTE')
   and not has_function_privilege('anon',
     'public.assistant_turn_references_v1(uuid,jsonb)', 'EXECUTE'),
   'only who is signed in searches and cites');
@@ -115,6 +115,21 @@ select is((select count(*) from jsonb_array_elements(public.assistant_reference_
 select is((select count(*) from jsonb_array_elements(public.assistant_reference_search_v1('',
   '[{"kind":"workshopJob","id":"c1700000-0000-4000-8000-000000000032"}]') -> 'items') item
   where item ->> 'group' = 'open'), 0::bigint, 'a job of another shop is not offered as open');
+-- La palabra de antes del «#» decide qué va primero, igual que en el mensaje.
+select is(pg_temp.kinds(public.assistant_reference_search_v1('987601', '[]', 6, 'mira la compra ')),
+  'Compra 987601 | Factura FV-0987601 | Cliente Teléfono Parecido',
+  'after «compra #» the purchase goes first, and the rest is still there');
+select is(public.assistant_reference_search_v1('987601', '[]', 6, 'la Factura n° ') #>> '{items,0,label}',
+  'Factura FV-0987601', 'the word counts with «n°» in between');
+select is(public.assistant_reference_search_v1('cliente rosalia') #>> '{items,0,label}',
+  'Cliente Rosalía Inventada', 'and also when it is written after the «#»');
+select is((select string_agg(distinct (item ->> 'kind' = 'customer')::text || ' ' || (item ->> 'group'), ' | ')
+    from jsonb_array_elements(public.assistant_reference_search_v1('',
+      '[{"kind":"salesInvoice","id":"c1700000-0000-4000-8000-000000000041"}]', 6, 'el cliente ') -> 'items') item),
+  'false other | true recent', 'after «cliente #» come the recent customers and the rest goes apart');
+select is(public.assistant_reference_search_v1('', '[{"kind":"workshopJob","id":"c1700000-0000-4000-8000-000000000031"}]',
+    6, 'la factura ') #>> '{items,0,kind}', 'salesInvoice',
+  'Enter after «factura #» never takes the open job');
 select throws_ok($$select public.assistant_reference_search_v1('', '[{"kind":"payroll","id":"c1700000-0000-4000-8000-000000000041"}]')$$,
   '22023', null, 'an unknown kind is refused');
 
@@ -143,6 +158,28 @@ select throws_ok(format($$select public.assistant_turn_references_v1(%L, (
   select jsonb_agg(jsonb_build_object('kind', 'customer', 'id', gen_random_uuid()))
     from generate_series(1, 9)))$$, (select payload ->> 'runId' from first_run)),
   '22023', null, 'nine references in one message are refused');
+
+-- «compra #987601» es la compra aunque haya una factura con ese número, y lo que
+-- sigue con «y» es de la misma clase.
+reset role;
+create temp table first_message as
+  select message.id, message.content, message.record_refs from public.assistant_messages message
+   where message.id = (select request_message_id from public.assistant_runs
+     where id = (select (payload ->> 'runId')::uuid from first_run));
+update public.assistant_messages set record_refs = '[]',
+  content = 'llegaron las compras n° #987601 y #987602, y la factura #987601?'
+ where id = (select id from first_message);
+set local role authenticated;
+select is((select string_agg((item ->> 'source') || ' ' || (item ->> 'label'), ' | ' order by n)
+    from jsonb_array_elements(public.assistant_turn_references_v1(
+      (select (payload ->> 'runId')::uuid from first_run)) -> 'items') with ordinality t(item, n)),
+  'named Compra 987601 | named Factura FV-0987601',
+  'the word before each number says which record it is');
+reset role;
+update public.assistant_messages message
+   set content = first_message.content, record_refs = first_message.record_refs
+  from first_message where message.id = first_message.id;
+set local role authenticated;
 
 -- Preguntar por los gastos dice el mismo día que citar uno.
 select is(public.assistant_list_recent_expenses_v1('GTO-0987602', 1, 'any', 'any', 'any', 5)

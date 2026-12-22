@@ -19,6 +19,7 @@ import '../models/bikeshop_models.dart';
 import '../../crm/services/customer_service.dart';
 import '../../crm/models/crm_models.dart';
 import '../../../shared/widgets/branded_loading.dart';
+import '../../../shared/widgets/open_record_scope.dart';
 import '../../sales/widgets/sales_invoice_editor.dart'; // Import Invoice Editor
 import '../widgets/tasks_tab_view.dart'; // Import Tasks Tab
 import 'smart_job_details_editor.dart'; // Import Smart Editor
@@ -1015,9 +1016,12 @@ class _PegasCalendarWidgetState extends State<PegasCalendarWidget> {
           Expanded(child: _buildBikeDetails(_selectedBike!))
         else if (_selectedJob != null)
           Expanded(
-            child: _buildJobDetails(
-              _selectedJob!,
-              compact: compact,
+            child: OpenRecordScope(
+              route: '/taller/pegas/${_selectedJob!.id}',
+              child: _buildJobDetails(
+                _selectedJob!,
+                compact: compact,
+              ),
             ),
           )
         else if (jobsForDate.isEmpty)

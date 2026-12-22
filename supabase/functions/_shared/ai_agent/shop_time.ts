@@ -7,6 +7,10 @@ const WRITTEN_DAY = /T00:00:00(?:\.0+)?(?:Z|\+00:00)$/u;
 /// qué tan viejo es un dato.
 const NOT_TOLD = /^(?:asOf|expiresAt|updatedAt|.+UpdatedAt)$/u;
 
+/// Lo que ocurrió a una hora, y no la fecha que alguien le puso a un documento: a
+/// medianoche también es esa hora.
+const HAPPENED = /^lastMessageAt$/u;
+
 /// Lo que la base escribe en UTC, con la hora del taller.
 ///
 /// Es el único punto donde pasa, para el modelo y para las tarjetas: una tarjeta decía «Último
@@ -20,18 +24,21 @@ export function inShopTime<T extends JsonValue | readonly JsonValue[]>(
   return told ? walk(value as JsonValue, told) as T : value;
 }
 
-function walk(value: JsonValue, told: (mark: string) => string): JsonValue {
-  if (typeof value === "string") return UTC_MARK.test(value) ? told(value) : value;
-  if (Array.isArray(value)) return value.map((item) => walk(item, told));
+type Told = (mark: string, happened: boolean) => string;
+
+function walk(value: JsonValue, told: Told, happened = false): JsonValue {
+  if (typeof value === "string") return UTC_MARK.test(value) ? told(value, happened) : value;
+  if (Array.isArray(value)) return value.map((item) => walk(item, told, happened));
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(
-    Object.entries(value).map((
-      [key, item],
-    ) => [key, NOT_TOLD.test(key) ? item : walk(item as JsonValue, told)]),
+    Object.entries(value).map(([key, item]) => [
+      key,
+      NOT_TOLD.test(key) ? item : walk(item as JsonValue, told, HAPPENED.test(key)),
+    ]),
   );
 }
 
-function shopMark(zone: string): ((mark: string) => string) | undefined {
+function shopMark(zone: string): Told | undefined {
   let clock: Intl.DateTimeFormat;
   try {
     clock = new Intl.DateTimeFormat("en-CA", {
@@ -48,8 +55,8 @@ function shopMark(zone: string): ((mark: string) => string) | undefined {
   } catch (_) {
     return undefined;
   }
-  return (mark) => {
-    if (WRITTEN_DAY.test(mark)) return mark.slice(0, 10);
+  return (mark, happened) => {
+    if (!happened && WRITTEN_DAY.test(mark)) return mark.slice(0, 10);
     const at = new Date(mark);
     if (Number.isNaN(at.getTime())) return mark;
     const part = Object.fromEntries(
@@ -57,6 +64,7 @@ function shopMark(zone: string): ((mark: string) => string) | undefined {
     );
     const day = `${part.year}-${part.month}-${part.day}`;
     const time = `${part.hour}:${part.minute}:${part.second}`;
-    return time === "00:00:00" ? day : `${day}T${time}${part.timeZoneName.slice(3) || "+00:00"}`;
+    if (!happened && time === "00:00:00") return day;
+    return `${day}T${time}${part.timeZoneName.slice(3) || "+00:00"}`;
   };
 }
