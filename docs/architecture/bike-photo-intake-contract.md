@@ -190,6 +190,9 @@ dice «Falta guardar en el computador».
   es el de sus ajustes (`user_fcm_tokens.device_name`) y lo escribe la app al registrarse,
   desde la primera versión que sabe abrir un traspaso. Uno sin nombre no se ofrece: le
   llegaría un aviso que no abre nada.
+  El de quien manda (`agent_today_owner`) se le ofrece sólo a él (2026-12-22): vive en
+  otro país, y con un solo teléfono al día un ingreso del taller le habría sonado de
+  madrugada. El código QR sirve desde cualquier teléfono.
 - **El aviso** es `PHONE_HANDOFF` en `push-notification`. Va sólo a los teléfonos de esa
   persona, nunca al computador donde apretó el botón. Suena los primeros cinco minutos y
   si nadie lo abrió. Con la app abierta aparece adentro, sin sacar a la persona de donde

@@ -1,4 +1,4 @@
--- 20261222130000. Pasar una tarea del computador al teléfono: a quién se le puede
+-- 20261222130000 y 20261222140000. Pasar una tarea del computador al teléfono: a quién se le puede
 -- mandar, qué se mueve y quién no puede tocarla. Dos talleres inventados.
 begin;
 select no_plan();
@@ -71,6 +71,17 @@ select is(public.phone_handoff_targets_v1(), jsonb_build_array(
   'el propio primero, con el que usó último; ni navegadores, ni teléfonos olvidados o sin actualizar, ni gente que ya no está');
 select pg_temp.as_person(12);
 select is(public.phone_handoff_targets_v1() -> 0 ->> 'name', 'persona12', 'para otra persona, el suyo va primero');
+
+-- El dueño vive en otro país: desde el taller no se le ofrece a nadie, ni se le puede mandar.
+insert into public.company_settings (tenant_id, key, value) values (pg_temp.id(1), 'agent_today_owner', pg_temp.id(11)::text);
+select is((select string_agg(phone ->> 'name', ', ') from jsonb_array_elements(public.phone_handoff_targets_v1()) phone), 'persona12',
+          'el teléfono del dueño no le sale al taller');
+select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.id(31)), '{"error":"no_phone"}', 'ni se le puede mandar por fuera');
+select pg_temp.as_person(11);
+select is((select string_agg(phone ->> 'name', ', ') from jsonb_array_elements(public.phone_handoff_targets_v1()) phone), 'persona11, persona12',
+          'a él le sigue saliendo el suyo, y puede mandarle al del taller');
+delete from public.company_settings where tenant_id = pg_temp.id(1) and key = 'agent_today_owner';
+select pg_temp.as_person(12);
 
 -- ---------------------------------------------------------------------------
 -- Mandarlo
