@@ -1,0 +1,116 @@
+# Las fotos del ingreso de una bici
+
+El dueño (2026-12-21): «al apuntar la bicicleta con la distancia correcta y el
+ángulo correcto la cámara saque sola la foto». Con esa foto se llenan los datos de
+la bici y se hace su imagen de catálogo. La foto misma **no** queda como imagen de
+la bici: «se va a ver muy desordenado».
+
+Nadie espera al servidor para guardar ni para seguir. Ningún error de aquí detiene
+un ingreso.
+
+## La cámara
+
+`BikeGuidedCameraPage`, con el diseño de GPT que aprobó el dueño. «No lo hagas muy
+complicado… si es muy complicado no lo van a usar»: dice una cosa a la vez, dispara
+sola y con una foto basta. El cambio y el manubrio se ofrecen después y no son
+obligación. El botón de disparo funciona siempre, también si la guía no reconoce
+nada.
+
+- **Encuentra la bici por sus dos ruedas** (`bike_wheels.dart`), sin internet ni
+  modelo: los bordes votan por el centro del círculo al que pertenecerían. Unos
+  10 ms por cuadro en el computador, en un hilo aparte.
+- **Son ruedas si juntan votos y además se ve su contorno** (`WheelPair.sure`). Sólo
+  con los votos, en un cuarto con un librero y un televisor la cámara decía
+  «Endereza»: 1,6 puntos, los mismos que una MTB negra a contraluz. El contorno los
+  separa: 0,97 contra 0,72.
+- **Calibrada con fotos inventadas por GPT** (`test/fixtures/bike_camera`), porque
+  todavía no hay fotos reales del taller. Para medir otras:
+  `dart run tool/bike_wheels/measure.dart <con bici> <sin bici>`, y para ver los
+  círculos encima, `tool/bike_wheels/look.dart`.
+- **Un acercamiento espera a que la persona se mueva**, comparando la escena con la de
+  la foto anterior. Sin eso, la segunda foto salía sola al segundo de la primera.
+- **Una foto automática se revisa después de sacarla.** Si quedó sin la bici entera se
+  bota y sigue mirando, una sola vez: peor que una foto regular es no poder avanzar.
+- **En Android no se le pide un tamaño al complemento** (`_OwnSizes`). Así la foto sale
+  en la mejor calidad y el video que se analiza en 640 x 480. Con cualquiera de sus
+  tamaños, los dos salían iguales.
+
+La app manda la completa a 1600 y cinco recortes a tamaño real, elegidos por dónde
+quedaron las ruedas (`bikeCloseUps`): el cuadro, el piñón, los platos, la horquilla y
+el manubrio. Se redibujan antes de salir, así que no llevan ni el lugar ni los datos
+del teléfono.
+
+## Un juego de fotos
+
+Un juego es una bici vista una vez (`bike_photo_sets`, 20261222110000). Su id lo
+pone la app y nace antes que la bici: `bike_id` se llena al guardarla.
+
+- **Las fotos** van al depósito privado `vinabike-files`, en
+  `<taller>/bike-intake/<juego>/<nombre>.jpg`. Los nombres son `full` (siempre),
+  `drivetrain`, `cockpit` y `zoom-1` a `zoom-5`, que son recortes de `full` a tamaño
+  real: al achicar la completa se pierden las letras chicas.
+- **Volver a sacar la completa** es otro juego. Subir otra con el mismo nombre no
+  borra lo ya leído.
+- **El interruptor** es `company_settings.bike_camera_mode`: `on` prende, `test`
+  atiende a la app de prueba sin mostrarle la cámara a nadie, sin fila está apagado.
+
+| Orden | Quién | Qué hace |
+|---|---|---|
+| `bike_photo_set_start_v1(juego, nombres)` | la persona | Al terminar de subir. Cuenta sólo las fotos que de verdad llegaron. Repetirla no cambia nada; con fotos nuevas las suma y hay que leer de nuevo |
+| `bike_photo_set_attach_v1(juego, bici)` | la persona | Al guardar la bici, también si recién se apagó la cámara |
+| `bike_photo_set_v1(juego)` | la persona | Cómo va: lo leído y la imagen |
+| `bike_photo_read_begin_v1`, `bike_photo_read_finish_v1` | `bike-intake-read` | Aparta una lectura y la guarda. Ocho por juego y 150 al día por taller |
+
+## La lectura
+
+`bike-intake-read`, con la sesión de la persona: `POST {setId, stage, facts}`.
+`facts` es lo que ya escribió en el formulario.
+
+- **`see`** anota sólo lo que se ve. Contesta en 7 a 12 segundos.
+- **`lookup`** busca en internet la ficha de ese modelo y completa. Demora unos 15.
+  Si pasa de 135 segundos contesta 202 `{pending: true}`, sigue por detrás y el
+  resultado se lee con `bike_photo_set_v1`.
+
+Las dos contestan lo mismo, y `lookup` trae todo junto:
+`{clear, facts: {<campo>: {value, confidence, from, evidence}}, source}`. Lo que no se
+vio no viene. Una foto que no sirve contesta `clear: false`, sin datos, y termina
+ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
+(`bikePhotoFields`, `cleanValue`).
+
+- **Lo que sale de la ficha va siempre `low`**: dice con qué salió de fábrica, no
+  qué tiene puesto hoy. La app lo muestra «Por confirmar».
+- **La foto manda** donde se vio con claridad. La ficha llena lo que falta, lo dudoso
+  y el nombre completo de lo leído a medias («Carve» → «Carve Comp 29»). Una pieza
+  leída que no calza con la ficha es una pieza cambiada: queda la leída.
+- **Un modelo a medio leer no se adivina.** Con «Reba» adivinado en una horquilla que
+  era Recon, la búsqueda llegó a la ficha de otra versión.
+- A Claude van las fotos y ese formulario: ni el cliente, ni el trabajo, ni el taller.
+  El registro lleva códigos, cuentas y tiempos, nunca lo leído.
+
+## Con qué modelo, y cuánto cuesta
+
+La ruta `bike_photo_read` de `claude_model_routes`. Medido el 2026-12-22 con **una
+sola bici**, conocida y fácil (una Specialized Carve Comp 29 de 2013), tres lecturas
+completas de Sonnet y de Opus. Falta repetirlo con bicis corrientes en la luz del
+taller.
+
+| Modelo | Ficha correcta | Ver | Buscar | Por bici |
+|---|---|---|---|---|
+| Sonnet 5.6 (el que quedó) | 3 de 3 | 7 a 12 s | 13 a 14 s | US$0,12 |
+| Opus 5.6 | 2 de 3 | 9 s | 17 a 24 s | US$0,31 |
+| Haiku 5.5 | no se probó | 6 s | no se probó | casi nada, pero inventó piezas y un cuadro de carbono |
+
+**La búsqueda en internet cuesta por cómo se pide**, no sólo por el modelo:
+
+- Cada paso vuelve a mandar todo lo anterior. Sin una marca `cache_control` en el
+  pedido, nada de eso se guarda y se cobra entero cada vez: 68.000 a 96.000 tokens por
+  bici, US$0,37 a 0,46 con Opus. Con una sola marca, la API guarda sola cada resultado
+  ([documentación](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching)).
+- Las versiones nuevas de las herramientas filtran con código: escriben y corren un
+  programa en cada paso. Aquí demoraron 23, 118 y más de 240 segundos con la misma
+  foto. Con `allowed_callers: ["direct"]` y páginas de 6.000 tokens bajó a 13 a 24.
+
+## La imagen de catálogo
+
+Cada juego nace con `portrait_status = 'queued'`. La hace `bike-portrait`
+(20261222120000).
