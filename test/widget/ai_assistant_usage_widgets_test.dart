@@ -27,6 +27,7 @@ import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+import 'package:vinabike_erp/shared/themes/vinabike_theme_roles.dart';
 
 import '../support/ai_assistant_session_harness.dart';
 import '../support/fake_agent_today_service.dart';
@@ -136,6 +137,11 @@ class _FakeUsage implements AIAssistantUsageRepository {
     int creditDay,
   ) async =>
       status;
+
+  List<ClaudeModelNotice> notices = const <ClaudeModelNotice>[];
+
+  @override
+  Future<List<ClaudeModelNotice>> modelNotices() async => notices;
 
   final List<double?> caps = <double?>[];
 
@@ -486,6 +492,101 @@ void main() {
       find.text('Vuelve el ${formatComeback(DateTime.utc(2027).toLocal())}'),
       findsOneWidget,
     );
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'a credit that will not last says until when, where the owner '
+        'looks (${brightness.name})', (tester) async {
+      final status = ClaudeCreditStatus.fromJson(<String, Object?>{
+        'configured': true,
+        'basis': 'anchor',
+        'nextCreditAt': '2026-12-25T03:00:00Z',
+        'monthlyCreditMicrousd': 200000000,
+        'anchorBalanceMicrousd': 150000000,
+        'remainingMicrousd': 150000000,
+        // Lejos del 80 %: el aviso sale del ritmo, no de lo usado.
+        'runsOutAt': '2026-12-27T15:00:00Z',
+        'workspaceCap': <String, Object?>{
+          'capMicrousd': 60000000,
+          'spentMicrousd': 30000000,
+          'remainingMicrousd': 30000000,
+          'resetsAt': '2027-01-01T00:00:00Z',
+        },
+      });
+      await pumpPanel(
+        tester,
+        usage: _FakeUsage(status),
+        engine: _GatewayLikeEngine(),
+        brightness: brightness,
+      );
+      await tester.pumpAndSettle();
+      final warning = VinabikeThemeRoles.of(tester.element(chip)).warning;
+      final words = tester.widget<Text>(
+        find.descendant(of: chip, matching: find.byType(Text)),
+      );
+      expect(words.textSpan!.toPlainText(), r'Opus 5.5 · US$30,00');
+      expect(
+        ((words.textSpan! as TextSpan).children!.last as TextSpan).style?.color,
+        warning.accent,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('alcanza hasta el 27 dic')),
+        findsOneWidget,
+      );
+
+      await openSettings(tester);
+      expect(
+        find.text('Alcanza hasta el 27 dic · se reinicia el '
+            '${formatComeback(DateTime.utc(2027).toLocal())}'),
+        findsOneWidget,
+      );
+      final bar = tester.widget<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+      expect(bar.color, warning.accent);
+    });
+  }
+
+  testWidgets('a new model says since when in its row, the rest goes below',
+      (tester) async {
+    final usage = _FakeUsage(_monthly)
+      ..notices = <ClaudeModelNotice>[
+        ClaudeModelNotice(
+          kind: 'changed',
+          model: 'claude-sonnet-5-5',
+          text: 'Sonnet 5.5 desde el 22 dic',
+          at: DateTime(2026, 12, 22, 5),
+        ),
+        ClaudeModelNotice(
+          kind: 'kept',
+          model: 'claude-opus-5-6',
+          text: 'Opus 5.6 no pasó: cuesta más',
+          at: DateTime(2026, 12, 22, 4),
+        ),
+      ];
+    await pumpPanel(tester, usage: usage, engine: _GatewayLikeEngine());
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('ai-model-option-fast')),
+        matching: find.text('Sonnet 5.5  Rápido · desde el 22 dic',
+            findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    expect(
+        find.text('Opus 5.5  Recomendado', findRichText: true), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('ai-model-notices')),
+        matching: find.text('Opus 5.6 no pasó: cuesta más'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Sonnet 5.5 desde el 22 dic'), findsNothing,
+        reason: 'ya lo dice su fila');
   });
 
   testWidgets(

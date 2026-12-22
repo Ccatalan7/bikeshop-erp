@@ -165,6 +165,7 @@ class ClaudeCreditStatus {
     this.spentTotalMicrousd = 0,
     this.remainingMicrousd,
     this.workspaceCap,
+    this.runsOutAt,
   });
 
   static const ClaudeCreditStatus notConfigured =
@@ -197,6 +198,7 @@ class ClaudeCreditStatus {
       spentTotalMicrousd: _micro(spentMap['total']) ?? 0,
       remainingMicrousd: _signedMicro(json['remainingMicrousd']),
       workspaceCap: ClaudeWorkspaceCap.tryParse(json['workspaceCap']),
+      runsOutAt: _time(json['runsOutAt']),
     );
   }
 
@@ -220,6 +222,13 @@ class ClaudeCreditStatus {
 
   /// El tope del espacio de la Consola, si está anotado.
   final ClaudeWorkspaceCap? workspaceCap;
+
+  /// Hasta cuándo alcanza al ritmo de los últimos días. Viene sólo cuando se
+  /// acaba antes de renovarse.
+  final DateTime? runsOutAt;
+
+  /// No alcanza hasta que se renueve, y todavía queda.
+  bool get fallsShort => runsOutAt != null && !stopped;
 
   /// Si lo que manda hoy es el tope del espacio y no el crédito: se acaba
   /// primero, o el saldo del crédito no se sabe todavía.
@@ -268,6 +277,42 @@ class ClaudeCreditStatus {
 
   static int? _signedMicro(Object? value) =>
       value is num ? value.toInt() : null;
+}
+
+/// Lo último que pasó con los modelos de Claude (`claude_model_notices_v1`):
+/// uno que entró, uno que no pasó su prueba, uno que falló y volvió. El texto
+/// lo escribe la base, en una línea.
+@immutable
+class ClaudeModelNotice {
+  const ClaudeModelNotice({
+    required this.kind,
+    required this.model,
+    required this.text,
+    required this.at,
+  });
+
+  /// Null si le falta algo: un aviso a medias no se muestra.
+  static ClaudeModelNotice? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final kind = raw['kind'];
+    final model = raw['model'];
+    final text = raw['text'];
+    final at = ClaudeCreditStatus._time(raw['at']);
+    if (kind is! String || model is! String || text is! String || at == null) {
+      return null;
+    }
+    return text.trim().isEmpty
+        ? null
+        : ClaudeModelNotice(kind: kind, model: model, text: text, at: at);
+  }
+
+  final String kind;
+  final String model;
+  final String text;
+  final DateTime at;
+
+  /// Este modelo pasó a usarse hace poco.
+  bool get isChange => kind == 'changed';
 }
 
 /// US$ con coma decimal y punto de miles, a dos decimales: «US$1.234,56».

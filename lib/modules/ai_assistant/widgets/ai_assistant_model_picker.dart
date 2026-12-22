@@ -32,6 +32,20 @@ class AIAssistantModelPicker extends StatelessWidget {
     // lo que esta app conoce.
     final choices =
         options.isEmpty ? AIAssistantModelChoice.values : options.keys.toList();
+    // El servidor cambia de modelo solo cuando el nuevo pasa su prueba: el que
+    // entró lo dice en su fila; lo demás, abajo y en una línea.
+    final offered = <String>{
+      for (final option in options.values) option.model,
+    };
+    final since = <String, DateTime>{};
+    final others = <ClaudeModelNotice>[];
+    for (final notice in session.modelNotices) {
+      if (notice.isChange && offered.contains(notice.model)) {
+        since.putIfAbsent(notice.model, () => notice.at);
+      } else if (others.length < 3) {
+        others.add(notice);
+      }
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -41,8 +55,31 @@ class AIAssistantModelPicker extends StatelessWidget {
             key: ValueKey<String>('ai-model-option-${choice.name}'),
             choice: choice,
             option: options[choice],
+            since: since[options[choice]?.model],
             selected: choice == session.modelChoice,
             onTap: () => unawaited(session.setModelChoice(choice)),
+          ),
+        ],
+        if (others.isNotEmpty) ...<Widget>[
+          const AISurfaceRule(),
+          Padding(
+            key: const ValueKey<String>('ai-model-notices'),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AISurface.inset, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final notice in others)
+                  Text(
+                    notice.text,
+                    style: TextStyle(
+                      fontSize: 12.8,
+                      height: 1.5,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ],
@@ -55,12 +92,16 @@ class _ModelRow extends StatelessWidget {
     super.key,
     required this.choice,
     required this.option,
+    required this.since,
     required this.selected,
     required this.onTap,
   });
 
   final AIAssistantModelChoice choice;
   final AIAssistantModelOption? option;
+
+  /// Desde cuándo contesta este modelo, si cambió hace poco.
+  final DateTime? since;
   final bool selected;
   final VoidCallback onTap;
 
@@ -102,6 +143,18 @@ class _ModelRow extends StatelessWidget {
                                 fontWeight: FontWeight.w400,
                                 letterSpacing: 0,
                               ),
+                              children: <InlineSpan>[
+                                if (since case final since?) ...<InlineSpan>[
+                                  const TextSpan(text: ' · '),
+                                  TextSpan(
+                                    text: 'desde el ${formatShortDate(since)}',
+                                    style: TextStyle(
+                                      color: scheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                         ],
                       ),

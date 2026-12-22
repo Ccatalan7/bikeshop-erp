@@ -88,6 +88,10 @@ class _SettingsChip extends StatelessWidget {
     final credit = session.creditStatus;
     final available = credit?.availableMicrousd;
     final stopped = credit?.stopped ?? false;
+    // Todavía queda, pero no alcanza hasta que se renueve: se avisa aquí, donde
+    // se mira, antes de que Claude se detenga.
+    final endsAt =
+        credit != null && credit.fallsShort ? credit.runsOutAt : null;
     final amount = stopped
         ? 'Sin crédito'
         : available == null
@@ -107,6 +111,7 @@ class _SettingsChip extends StatelessWidget {
         'Ajustes del asistente',
         model,
         if (amount != null) stopped ? amount : 'quedan $amount',
+        if (endsAt != null) 'alcanza hasta el ${formatShortDate(endsAt)}',
       ].join(', '),
       onTap: () => _open(context),
       excludeSemantics: true,
@@ -160,9 +165,13 @@ class _SettingsChip extends StatelessWidget {
                         style: TextStyle(
                           color: stopped
                               ? VinabikeThemeRoles.of(context).danger.accent
-                              : showsModel
-                                  ? scheme.onSurfaceVariant
-                                  : null,
+                              : endsAt != null
+                                  ? VinabikeThemeRoles.of(context)
+                                      .warning
+                                      .accent
+                                  : showsModel
+                                      ? scheme.onSurfaceVariant
+                                      : null,
                         ),
                       ),
                   ],

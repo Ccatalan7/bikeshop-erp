@@ -92,6 +92,10 @@ class SilentAIAssistantUsageRepository implements AIAssistantUsageRepository {
       Future<ClaudeCreditStatus>.error(const AIAssistantUsageDenied());
 
   @override
+  Future<List<ClaudeModelNotice>> modelNotices() async =>
+      const <ClaudeModelNotice>[];
+
+  @override
   Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds) async =>
       const <AIAssistantRunMeta>[];
 }

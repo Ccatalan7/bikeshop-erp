@@ -90,7 +90,9 @@ class AIAssistantSessionService extends ChangeNotifier {
     AIAssistantTurnEngine Function()? engineFactory,
     AIAssistantUsageRepository Function()? usageRepositoryFactory,
     AIAssistantClientToolRunner? Function()? clientTools,
-  })  : _engineFactory = engineFactory ??
+    DateTime Function()? now,
+  })  : _now = now ?? DateTime.now,
+        _engineFactory = engineFactory ??
             (() => buildEngineForRuntime(
                   gatewayEnabled: AIAssistantRuntimeConfig.serverGatewayEnabled,
                   gatewayFactory: () => GatewayAIAssistantTurnEngine(
@@ -118,6 +120,8 @@ class AIAssistantSessionService extends ChangeNotifier {
     return engine;
   }
 
+  /// La hora con que se decide si algo leído ya está viejo.
+  final DateTime Function() _now;
   final AIAssistantTurnEngine Function() _engineFactory;
   final AIAssistantUsageRepository Function() _usageRepositoryFactory;
   AIAssistantUsageRepository? _usageRepository;
@@ -129,10 +133,12 @@ class AIAssistantSessionService extends ChangeNotifier {
   AIAssistantModelChoice _modelChoice = AIAssistantModelChoice.deep;
   bool _modelChoiceTouched = false;
   List<AIAssistantModelOption> _modelOptions = const <AIAssistantModelOption>[];
-  bool _modelOptionsRequested = false;
+  bool _modelOptionsInFlight = false;
+  DateTime? _modelOptionsLoadedAt;
+  DateTime? _modelOptionsFailedAt;
+  List<ClaudeModelNotice> _modelNotices = const <ClaudeModelNotice>[];
   final Map<String, AIAssistantRunMeta> _runMeta =
       <String, AIAssistantRunMeta>{};
-  DateTime? _modelOptionsFailedAt;
   bool _canSeeCredit = false;
   ClaudeCreditStatus? _creditStatus;
   bool _creditRequestInFlight = false;
@@ -144,6 +150,10 @@ class AIAssistantSessionService extends ChangeNotifier {
 
   /// El medidor se vuelve a leer al mirarlo si su cifra tiene más que esto.
   static const Duration _creditFreshFor = Duration(minutes: 2);
+
+  /// Y la lista de modelos, si tiene más que esto: el servidor pasa solo a uno
+  /// nuevo, y una app que queda abierta por días seguía nombrando el anterior.
+  static const Duration _modelsFreshFor = Duration(minutes: 15);
 
   AIAssistantTurnEngine? _engine;
   String? _requestedUserId;
@@ -221,14 +231,21 @@ class AIAssistantSessionService extends ChangeNotifier {
 
   ClaudeCreditStatus? get creditStatus => canSeeCredit ? _creditStatus : null;
 
+  /// Lo último que pasó con los modelos de Claude, lo más nuevo primero. Llega
+  /// con el crédito y lo ve la misma gente.
+  List<ClaudeModelNotice> get modelNotices => canSeeCredit
+      ? List<ClaudeModelNotice>.unmodifiable(_modelNotices)
+      : const <ClaudeModelNotice>[];
+
   /// Lo llaman el selector y el medidor cada vez que se dibujan: piden lo que
   /// muestran cuando la sesión está lista y falta o está viejo. Pedirlo una
   /// sola vez al crearse no servía: la barra derecha los arma antes de que la
   /// sesión esté lista y nunca volvían a pedir (2026-12-05).
   void ensureModelOptions() {
     if (_status != AIAssistantSessionStatus.ready ||
-        _modelOptionsRequested ||
-        _modelOptions.isNotEmpty ||
+        _modelOptionsInFlight ||
+        (_modelOptions.isNotEmpty &&
+            _recently(_modelOptionsLoadedAt, _modelsFreshFor)) ||
         _recently(_modelOptionsFailedAt, _usageRetryPause)) {
       return;
     }
@@ -246,8 +263,8 @@ class AIAssistantSessionService extends ChangeNotifier {
     unawaited(refreshCredit());
   }
 
-  static bool _recently(DateTime? at, Duration window) =>
-      at != null && DateTime.now().difference(at) < window;
+  bool _recently(DateTime? at, Duration window) =>
+      at != null && _now().difference(at) < window;
 
   /// Dónde estaba quien reporta, mientras la conversación es un reporte de
   /// problema («Reportar un problema», 20261205003000). Null al preguntar.
@@ -264,8 +281,10 @@ class AIAssistantSessionService extends ChangeNotifier {
   /// La conversación que se dejó para reportar, con su motor: al salir del
   /// reporte sigue donde iba. La bandera está al lado de la «x» del panel y un
   /// toque de más no puede borrar lo conversado.
-  ({AIAssistantTurnEngine? engine, List<AIAssistantTranscriptEntry> entries})?
-      _beforeReport;
+  ({
+    AIAssistantTurnEngine? engine,
+    List<AIAssistantTranscriptEntry> entries
+  })? _beforeReport;
 
   /// Empieza una conversación nueva en modo reporte. La de antes queda
   /// guardada: el reporte se conversa solo, desde cero.
@@ -770,26 +789,28 @@ class AIAssistantSessionService extends ChangeNotifier {
 
   /// Lo pide el panel al abrirse: qué modelo atiende cada opción del selector.
   Future<void> loadModelOptions() async {
-    if (_status != AIAssistantSessionStatus.ready || _modelOptionsRequested) {
+    if (_status != AIAssistantSessionStatus.ready || _modelOptionsInFlight) {
       return;
     }
     final lease = _scope.capture();
     if (lease == null) return;
     final engine = _engine ??= _engineFactory();
     if (engine is! AIAssistantModelCatalog) return;
-    _modelOptionsRequested = true;
+    _modelOptionsInFlight = true;
     try {
       final options = await (engine as AIAssistantModelCatalog).modelOptions();
       if (!_scope.owns(lease)) return;
       _modelOptions = options;
+      _modelOptionsInFlight = false;
+      _modelOptionsLoadedAt = _now();
       _modelOptionsFailedAt = null;
       notifyListeners();
     } catch (error) {
       if (!_scope.owns(lease)) return;
-      // Sin la lista, el chip dice la opción en palabras y se vuelve a pedir
-      // pasada la pausa, o al tocarlo.
-      _modelOptionsRequested = false;
-      _modelOptionsFailedAt = DateTime.now();
+      // Sin la lista, el chip dice la opción en palabras (o la última que
+      // llegó) y se vuelve a pedir pasada la pausa, o al tocarlo.
+      _modelOptionsInFlight = false;
+      _modelOptionsFailedAt = _now();
       if (!kReleaseMode) {
         debugPrint('[AIAssistantSession] Model options unavailable '
             '(${error.runtimeType}).');
@@ -823,20 +844,38 @@ class AIAssistantSessionService extends ChangeNotifier {
     final lease = _scope.capture();
     if (lease == null) return;
     _creditRequestInFlight = true;
+    unawaited(_loadModelNotices(lease));
     try {
       final status = await _usage.creditStatus();
       if (!_scope.owns(lease)) return;
       _creditStatus = status;
-      _creditLoadedAt = DateTime.now();
+      _creditLoadedAt = _now();
       _creditFailedAt = null;
     } catch (error) {
       if (!_scope.owns(lease)) return;
-      _creditFailedAt = DateTime.now();
+      _creditFailedAt = _now();
       if (_isPermissionDenied(error)) _canSeeCredit = false;
     } finally {
       if (_scope.owns(lease)) {
         _creditRequestInFlight = false;
         notifyListeners();
+      }
+    }
+  }
+
+  /// Va aparte del crédito: si falla, el medidor se ve igual y los avisos de
+  /// antes se quedan. Nunca lanza.
+  Future<void> _loadModelNotices(AuthorityCacheLease lease) async {
+    try {
+      final notices = await _usage.modelNotices();
+      if (!_scope.owns(lease)) return;
+      if (notices.isEmpty && _modelNotices.isEmpty) return;
+      _modelNotices = notices;
+      notifyListeners();
+    } catch (error) {
+      if (!kReleaseMode) {
+        debugPrint('[AIAssistantSession] Model notices unavailable '
+            '(${error.runtimeType}).');
       }
     }
   }
@@ -864,7 +903,7 @@ class AIAssistantSessionService extends ChangeNotifier {
       final status = await update();
       if (!_scope.owns(lease)) return null;
       _creditStatus = status;
-      _creditLoadedAt = DateTime.now();
+      _creditLoadedAt = _now();
       notifyListeners();
       return null;
     } catch (error) {
@@ -916,8 +955,10 @@ class AIAssistantSessionService extends ChangeNotifier {
   void _resetUsage() {
     _modelChoice = AIAssistantModelChoice.deep;
     _modelChoiceTouched = false;
-    _modelOptionsRequested = false;
+    _modelOptionsInFlight = false;
+    _modelOptionsLoadedAt = null;
     _modelOptionsFailedAt = null;
+    _modelNotices = const <ClaudeModelNotice>[];
     _runMeta.clear();
     _canSeeCredit = false;
     _creditStatus = null;

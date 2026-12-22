@@ -105,7 +105,7 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
     final stopped = status.stopped;
     final tone = stopped
         ? roles.danger.accent
-        : (used ?? 0) >= 0.8
+        : status.fallsShort || (used ?? 0) >= 0.8
             ? roles.warning.accent
             : scheme.primary;
     final quiet = TextStyle(
@@ -166,9 +166,30 @@ class _AIAssistantCreditMeterState extends State<AIAssistantCreditMeter> {
                   ),
                 ),
               ],
-              if (summary.caption case final caption?) ...<Widget>[
+              if (summary.ends != null || summary.caption != null) ...<Widget>[
                 const SizedBox(height: 7),
-                Text(caption, style: quiet),
+                Text.rich(
+                  key: const ValueKey<String>('ai-credit-caption'),
+                  TextSpan(
+                    children: <InlineSpan>[
+                      if (summary.ends case final ends?)
+                        TextSpan(
+                          text: ends,
+                          style: TextStyle(
+                            color: roles.warning.accent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      if (summary.caption case final caption?)
+                        TextSpan(
+                          text: summary.ends == null
+                              ? caption
+                              : ' · ${_midSentence(caption)}',
+                        ),
+                    ],
+                  ),
+                  style: quiet,
+                ),
               ],
             ],
           ),
@@ -516,11 +537,30 @@ class _Figure extends StatelessWidget {
   }
 }
 
+/// «Se reinicia…» después de un «·» va en minúscula; «US$200,00…», igual.
+String _midSentence(String caption) =>
+    RegExp(r'^\p{Lu}\p{Ll}', unicode: true).hasMatch(caption)
+        ? '${caption[0].toLowerCase()}${caption.substring(1)}'
+        : caption;
+
 /// Lo que dice el medidor según de dónde sale la cifra.
 class _CreditSummary {
-  const _CreditSummary(this.headline, this.of, this.caption);
+  const _CreditSummary(this.headline, this.of, this.caption, {this.ends});
 
   factory _CreditSummary.of(ClaudeCreditStatus status) {
+    final summary = _CreditSummary._standing(status);
+    final endsAt = status.fallsShort ? status.runsOutAt : null;
+    return endsAt == null
+        ? summary
+        : _CreditSummary(
+            summary.headline,
+            summary.of,
+            summary.caption,
+            ends: 'Alcanza hasta el ${formatShortDate(endsAt)}',
+          );
+  }
+
+  factory _CreditSummary._standing(ClaudeCreditStatus status) {
     if (!status.configured) {
       return const _CreditSummary('Sin anotar', null, null);
     }
@@ -591,6 +631,9 @@ class _CreditSummary {
   final String headline;
   final String? of;
   final String? caption;
+
+  /// Hasta cuándo alcanza, si no llega a la renovación.
+  final String? ends;
 }
 
 /// Un monto en dólares como lo escribe una persona: «98,60», «98.60»,

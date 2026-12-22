@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "claude-credit-runs-out-and-model-news",
+  "source": "ai",
+  "scope": "release",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "ios",
+    "web"
+  ],
+  "module": "general",
+  "title": "Claude avisa hasta qué día alcanza",
+  "summary": "El asistente dice hasta qué día alcanza el crédito de Claude cuando no llega a renovarse. Antes sólo avisaba al acabarse.",
+  "items": [
+    "Si el crédito de Claude no alcanza hasta renovarse, la cifra de arriba se pone ámbar y los ajustes del asistente dicen hasta qué día llega.",
+    "Cuando cambia el modelo que contesta, los ajustes dicen desde qué día, y el nombre se pone al día sin cerrar la app."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/ai_assistant_usage.dart",
+      "sha256": "c4a2d9cb6c059e3105600ae2b8aab80a47a5c9566cf767b268dff39393e08117"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_session_service.dart",
+      "sha256": "34ec6052b558412a680d5c9735b848e53f7f50ae934c7c90ef90536031e35905"
+    },
+    {
+      "path": "lib/modules/ai_assistant/services/ai_assistant_usage_repository.dart",
+      "sha256": "18d1176c415e375d666ef9a3d7600abd687e075efe6dfe230664bf1858a6776a"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_credit_meter.dart",
+      "sha256": "39db5fbaffa380c6232f2840a9a0835537d9a083393296acde471ebb62b0e507"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_header_actions.dart",
+      "sha256": "769dd655b8765afd80cc8ec309ca4b38e87889ae7462b6abda1754762d428971"
+    },
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_model_picker.dart",
+      "sha256": "aaf294cd76eae0fd26df2000bee67e63e822c8297b7178b59ff15b83b24eec45"
+    }
+  ]
+}

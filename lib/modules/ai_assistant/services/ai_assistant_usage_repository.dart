@@ -28,6 +28,10 @@ abstract interface class AIAssistantUsageRepository {
   /// El tope del mes del espacio de la Consola que usa el ERP; null lo borra.
   Future<ClaudeCreditStatus> setWorkspaceCap(double? capUsd);
 
+  /// Lo último que pasó con los modelos de Claude, lo más nuevo primero. La
+  /// base se lo dice sólo a quien administra; al resto le llega vacío.
+  Future<List<ClaudeModelNotice>> modelNotices();
+
   Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds);
 }
 
@@ -81,6 +85,16 @@ class SupabaseAIAssistantUsageRepository implements AIAssistantUsageRepository {
         'ai_credit_cap_set_v1',
         <String, Object?>{'p_cap_usd': capUsd},
       );
+
+  @override
+  Future<List<ClaudeModelNotice>> modelNotices() async {
+    final raw = await _supabase.rpc<Object?>('claude_model_notices_v1');
+    if (raw is! List) return const <ClaudeModelNotice>[];
+    return <ClaudeModelNotice>[
+      for (final item in raw)
+        if (ClaudeModelNotice.tryParse(item) case final notice?) notice,
+    ];
+  }
 
   Future<ClaudeCreditStatus> _credit(
     String function,

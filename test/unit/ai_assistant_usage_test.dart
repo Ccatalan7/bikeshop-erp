@@ -113,6 +113,16 @@ class _FakeUsage implements AIAssistantUsageRepository {
     return status;
   }
 
+  List<ClaudeModelNotice> notices = const <ClaudeModelNotice>[];
+  Object? noticesError;
+
+  @override
+  Future<List<ClaudeModelNotice>> modelNotices() async {
+    final error = noticesError;
+    if (error != null) throw error;
+    return notices;
+  }
+
   @override
   Future<List<AIAssistantRunMeta>> runMeta(List<String> runIds) async {
     metaRequests.add(runIds);
@@ -284,6 +294,52 @@ void main() {
       expect(unknown.usedFraction, isNull);
       expect(unknown.exhausted, isFalse);
     });
+  });
+
+  test('a credit that ends before it renews says so, unless it already did',
+      () {
+    Map<String, Object?> json({int remaining = 10660000}) => <String, Object?>{
+          'configured': true,
+          'basis': 'anchor',
+          'remainingMicrousd': 150000000,
+          'anchorBalanceMicrousd': 150000000,
+          'runsOutAt': '2026-12-27T15:00:00Z',
+          'workspaceCap': <String, Object?>{
+            'capMicrousd': 60000000,
+            'spentMicrousd': 60000000 - remaining,
+            'remainingMicrousd': remaining,
+            'resetsAt': '2027-01-01T00:00:00Z',
+          },
+        };
+    final short = ClaudeCreditStatus.fromJson(json());
+    expect(short.fallsShort, isTrue);
+    expect(short.runsOutAt, DateTime.utc(2026, 12, 27, 15).toLocal());
+    final stopped = ClaudeCreditStatus.fromJson(json(remaining: 0));
+    expect(stopped.fallsShort, isFalse,
+        reason: 'ya se detuvo: eso es lo que se dice');
+    final enough = ClaudeCreditStatus.fromJson(json()..remove('runsOutAt'));
+    expect(enough.fallsShort, isFalse);
+  });
+
+  test('a model notice is read whole, or not at all', () {
+    final notice = ClaudeModelNotice.tryParse(<String, Object?>{
+      'kind': 'changed',
+      'model': 'claude-sonnet-5-6',
+      'text': 'Sonnet 5.6 desde el 22 dic',
+      'at': '2026-12-22T05:00:00Z',
+    });
+    expect(notice?.isChange, isTrue);
+    expect(notice?.text, 'Sonnet 5.6 desde el 22 dic');
+    expect(
+      ClaudeModelNotice.tryParse(<String, Object?>{
+        'kind': 'changed',
+        'model': 'claude-sonnet-5-6',
+        'text': 'Sonnet 5.6 desde el 22 dic',
+      }),
+      isNull,
+      reason: 'sin fecha no se sabe desde cuándo',
+    );
+    expect(ClaudeModelNotice.tryParse('Sonnet 5.6'), isNull);
   });
 
   group('the gateway contract', () {
@@ -624,6 +680,102 @@ void main() {
         hasVisibleJobsContext: false,
       );
       expect(transport.bodies.last['modelRole'], 'deep');
+    });
+
+    test('an app left open for days names the model the server moved to',
+        () async {
+      // El servidor cambia de modelo solo; la lista se pedía una vez por
+      // sesión y el chip seguía con el anterior hasta reiniciar la app.
+      var fast = 'claude-sonnet-5-5';
+      var asked = 0;
+      final transport = _RecordingTransport()
+        ..reply = (body) {
+          asked += 1;
+          return <String, Object?>{
+            'version': 2,
+            'models': <Object?>[
+              (_models()['models']! as List)[1],
+              <String, Object?>{
+                ...(_models()['models']! as List)[2] as Map<String, Object?>,
+                'model': fast,
+              },
+            ],
+          };
+        };
+      var now = DateTime(2026, 12, 22, 9);
+      final session = AIAssistantSessionService(
+        engineFactory: () => GatewayAIAssistantTurnEngine(
+          client: AIAgentGatewayClient(transport: transport),
+        ),
+        usageRepositoryFactory: _FakeUsage.new,
+        now: () => now,
+      );
+      addTearDown(session.dispose);
+      await session.synchronize(
+        authUserId: 'user-test',
+        profile: aiTestProfile(),
+        profileIsLoading: false,
+        profileLoadIssue: null,
+        cachedTenantId: 'tenant-test',
+        resolveTenantId: () async => 'tenant-test',
+      );
+      String label() => session.modelOptions.last.label;
+
+      session.ensureModelOptions();
+      await pumpEventQueue();
+      expect(label(), 'Sonnet 5.5');
+
+      fast = 'claude-sonnet-5-6';
+      now = now.add(const Duration(minutes: 10));
+      session.ensureModelOptions();
+      await pumpEventQueue();
+      expect(asked, 1, reason: 'recién leída, no se vuelve a pedir');
+
+      now = now.add(const Duration(minutes: 10));
+      session
+        ..ensureModelOptions()
+        ..ensureModelOptions();
+      await pumpEventQueue();
+      expect(label(), 'Sonnet 5.6');
+      expect(asked, 2, reason: 'una sola petición aunque se dibuje dos veces');
+    });
+
+    test('model news come with the credit, and never take it down', () async {
+      final usage = _FakeUsage()
+        ..status = const ClaudeCreditStatus(
+          configured: true,
+          basis: ClaudeCreditBasis.monthly,
+          monthlyCreditMicrousd: 200000000,
+          remainingMicrousd: 150000000,
+        )
+        ..notices = <ClaudeModelNotice>[
+          ClaudeModelNotice(
+            kind: 'changed',
+            model: 'claude-sonnet-5-6',
+            text: 'Sonnet 5.6 desde el 22 dic',
+            at: DateTime(2026, 12, 22),
+          ),
+        ];
+      final owner = await boundAiSession(usageRepositoryFactory: () => usage);
+      addTearDown(owner.dispose);
+      await owner.refreshCredit();
+      await pumpEventQueue();
+      expect(owner.modelNotices.single.text, 'Sonnet 5.6 desde el 22 dic');
+
+      usage.noticesError = StateError('sin red');
+      await owner.refreshCredit();
+      await pumpEventQueue();
+      expect(owner.creditStatus?.remainingMicrousd, 150000000);
+      expect(owner.modelNotices, hasLength(1), reason: 'queda lo de antes');
+
+      final mechanic = await boundAiSession(
+        role: 'mechanic',
+        permissions: const {},
+        usageRepositoryFactory: () => usage,
+      );
+      addTearDown(mechanic.dispose);
+      await mechanic.refreshCredit();
+      expect(mechanic.modelNotices, isEmpty);
     });
 
     test(
