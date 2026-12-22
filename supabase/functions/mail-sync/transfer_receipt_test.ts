@@ -106,3 +106,29 @@ Deno.test("Una lectura incompleta, dudosa o con centavos queda para revisión", 
     );
   }
 });
+
+Deno.test("Una pregunta en el mismo hilo se distingue de un pago sin comprobante", async () => {
+  for (const about_payment of [true, false]) {
+    equal(
+      await readReceipt({ ...email, mode: "live" }, {
+        download: forbidden,
+        read: async () => ({
+          stop_reason: "end_turn",
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              completed: false,
+              amount: null,
+              day: null,
+              reference: null,
+              order_number: "WEB-26-12345",
+              about_payment,
+            }),
+          }],
+        }),
+        usage: async () => {},
+      }),
+      { completed: false, about_payment },
+    );
+  }
+});

@@ -144,13 +144,21 @@ select is(pg_temp.notice()#>>'{transferDetails,accountNumber}','00001234','la p�
 select is(pg_temp.today_at('23 hours 59 minutes 59 seconds'),null::text,'antes de 24 horas no molesta');
 select is(pg_temp.today_at('24 hours'),'web_transfer','el plazo comienza al confirmar');
 select ok(public.agent_today_v1()->>'next_transfer_at' is not null,'Hoy conoce el siguiente vencimiento');
+savepoint shipped;
+update public.online_orders set delivery_type='shipping' where id=pg_temp.oid_for('first');
+select public.confirm_online_order_payment(pg_temp.oid_for('first'),'PRUEBA-DESPACHO',clock_timestamp());
+select is((select array_agg(message_kind order by created_at) from email),
+   array['order_received','transfer_stock_confirmed','payment_confirmed'],'un despacho pagado avisa el pago');
+select is((select status from public.online_orders where id=pg_temp.oid_for('first')),'confirmed',
+   'y sigue por preparar');
+rollback to shipped;
 select public.confirm_online_order_payment(pg_temp.oid_for('first'),'PRUEBA-ABONO',clock_timestamp());
 select public.confirm_online_order_payment(pg_temp.oid_for('first'),'PRUEBA-ABONO',clock_timestamp());
 select is((select status from public.online_orders where id=pg_temp.oid_for('first')),
    'ready_for_pickup','retiro pagado a mano');
 select is((select array_agg(message_kind order by created_at) from email),
-   array['order_received','transfer_stock_confirmed','payment_confirmed','ready_for_pickup'],
-   'una sola compra y un solo retiro, sin aviso de preparación intermedio');
+   array['order_received','transfer_stock_confirmed','ready_for_pickup'],
+   'al pagar un retiro sale un solo correo, el de listo');
 select is(pg_temp.today_at('25 hours'),null::text,'pagado sale de las transferencias sin llegar');
 select is(pg_temp.notice()->>'transferNotice','Texto ready_body','al pagar ya no pide transferir');
 -- El RPC sólo toma mensajes. Ningún trabajador externo ve este cambio sin commit.
@@ -159,7 +167,7 @@ insert into public.transactional_email_worker_runtime(singleton,tenant_id,enable
   on conflict(singleton) do update set tenant_id=excluded.tenant_id,enabled=true,delivery_mode='send';
 select is((select count(*) from public.claim_transactional_email_outbox_for_tenant(
      pg_temp.t(),'solo-prueba','send',10,120) b where b.order_id=pg_temp.oid_for('first')),
-   2::bigint,'si el cliente ya pagó sólo quedan para enviar pago y retiro');
+   1::bigint,'si el cliente ya pagó sólo queda para enviar el retiro');
 select is((select state from email where message_kind='transfer_stock_confirmed'),
    'suppressed','un reintento no vuelve a pedir dinero');
 select * from finish();

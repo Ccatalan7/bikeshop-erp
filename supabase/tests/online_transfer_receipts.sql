@@ -145,6 +145,15 @@ select pg_temp.inbox('sin-numero','ana@example.invalid','caja@example.invalid','
 select is(pg_temp.read_receipt(),'review','sin código impreso queda para revisar en Correo');
 select is((select (public.mail_message_state_parts_internal(message_id)).action
   from evidence where provider_message_id='sin-numero'),'review','no invita a registrar otro pago');
+select is((select order_id from evidence where provider_message_id='sin-numero'),
+  current_setting('transfer.order')::uuid,'sin código se une al único pedido pendiente de quien escribe');
+-- Una pregunta en el mismo hilo la responde Correo.
+select pg_temp.inbox('pregunta');
+select is(pg_temp.read_receipt('{"completed":false,"about_payment":false}'),'closed','una pregunta no es un comprobante');
+select isnt((select m.kind from public.mail_messages m join evidence e on e.message_id=m.id
+  where e.provider_message_id='pregunta'),'transfer','y sigue su camino en Correo');
+select pg_temp.inbox('ya-pague');
+select is(pg_temp.read_receipt('{"completed":false,"about_payment":true}'),'review','decir que ya pagó sí se revisa');
 select pg_temp.inbox('remitente','otro@example.invalid');
 select is(pg_temp.read_receipt(),'review','el número no basta si escribe otra persona');
 update public.website_settings set value='99991234'
@@ -268,7 +277,7 @@ select is((select count(*) from evidence e join public.bank_reconciliation_alloc
       and e.provider_message_id='correcto'),1::bigint,'correo, pedido, pago y movimiento enlazados');
 select is((select count(*) from public.transactional_email_outbox b join transfer_orders o on o.id=b.order_id
   where b.message_kind in ('payment_confirmed','ready_for_pickup') and b.delivery_mode='dry_run'),
-  2::bigint,'dos avisos en la cola de prueba, sin enviar');
+  1::bigint,'un solo aviso, el de retiro, en la cola de prueba');
 select pg_temp.inbox('reenvio');
 select is(pg_temp.read_receipt(),'closed','el reenvío reconoce el pago previo');
 select is((select count(*) from public.sales_payments where tenant_id=pg_temp.shop()),1::bigint,

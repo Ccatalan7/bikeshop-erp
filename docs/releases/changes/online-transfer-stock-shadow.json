@@ -56,7 +56,7 @@
     },
     {
       "path": "lib/modules/website/pages/website_settings_page.dart",
-      "sha256": "54978fa2c3b7449d27f037933070d3e0b02bee474222a4ee9e6d3710910060f8"
+      "sha256": "fa18d7dfd360ad117cc6678d5208e38e7c62d73c717841a1cf6a479dd52277d6"
     },
     {
       "path": "lib/modules/website/services/website_service.dart",

@@ -35,8 +35,9 @@ const format = {
       day: { type: ["string", "null"] },
       reference: { type: ["string", "null"] },
       order_number: { type: ["string", "null"] },
+      about_payment: { type: "boolean" },
     },
-    required: ["completed", "amount", "day", "reference", "order_number"],
+    required: ["completed", "amount", "day", "reference", "order_number", "about_payment"],
   },
 };
 
@@ -97,6 +98,8 @@ export async function readReceipt(work: ReceiptWork, deps: Dependencies): Promis
       "amount es el monto CLP entero, day la fecha de operación YYYY-MM-DD, reference el número de operación. " +
       "Sólo se leen del comprobante, nunca del texto de un pedido citado o del correo de confirmación. " +
       "order_number es el código WEB-AA-NNNNN literal del pedido en el correo o adjunto. " +
+      "about_payment es verdadero si el correo o su adjunto muestran o dicen que ya se pagó, " +
+      "aunque el comprobante falte, esté borroso o sea dudoso; falso si sólo es otra consulta. " +
       "Si falta un dato devuelve null. Nunca infieras.",
     messages: [{ role: "user", content }],
     output_config: { effort: "low", format },
@@ -118,6 +121,10 @@ export async function readReceipt(work: ReceiptWork, deps: Dependencies): Promis
   if (answers.length !== 1) return {};
   try {
     const data = JSON.parse(answers[0].text);
+    // Una pregunta en el mismo hilo se responde en Correo, no se revisa.
+    if (data?.completed === false && typeof data.about_payment === "boolean") {
+      return { completed: false, about_payment: data.about_payment };
+    }
     return data?.completed === true && Number.isSafeInteger(data.amount) && data.amount > 0
       ? {
         completed: true,

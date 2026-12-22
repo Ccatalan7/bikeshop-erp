@@ -123,14 +123,16 @@ const _transferMessages = [
     key: 'paid',
     label: 'Pago confirmado',
     subject: 'Su compra está confirmada',
-    body: 'Recibimos su pago. Muchas gracias por su compra.',
+    body: 'Recibimos su pago. Muchas gracias por su compra. Estamos preparando '
+        'su pedido para enviarlo y le avisaremos por correo cuando salga.',
   ),
   (
     key: 'ready',
     label: 'Retiro',
-    subject: 'Su pedido está listo para retiro',
-    body: 'Ya puede retirar su pedido en la tienda. Si necesita coordinar '
-        'el retiro, puede responder este correo.',
+    subject: 'Su compra está confirmada y lista para retirar',
+    body: 'Recibimos su pago. Muchas gracias por su compra. Ya puede retirar '
+        'su pedido en la tienda. Si necesita coordinar el retiro, puede '
+        'responder este correo.',
   ),
 ];
 

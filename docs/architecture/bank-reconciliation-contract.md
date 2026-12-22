@@ -659,6 +659,12 @@ Two mails can announce the payment, and both are only announcements:
   signature is not a second one. It gets no bank rows, expected amount or
   payment tools. In shadow only the message text is read, locally.
 
+A reply in the thread of the order is usually a question. Every mail that names
+the order, or comes from the address of the only pending one, is read, and
+what says nothing of a payment is closed as «No habla de un pago» and keeps
+its «Responder» in Correo (`20261222023000`). Reading asks for less than
+paying: the sender, the account and the stock are demanded at the end.
+
 Either one puts the order in «Hoy» as «Revisar comprobante» at once. The bank
 mails its statements two or three times a month, so in practice a person
 confirms by hand long before the statement, and that is the fast path.

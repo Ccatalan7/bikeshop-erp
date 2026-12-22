@@ -137,8 +137,10 @@ transferencia después de revisar existencias. Lo que describen los pasos 4 y
   solo es la red, no la vía rápida. Claude
   transcribe y la base decide. La duda queda en Correo y, si se conoce el
   pedido pendiente, en su ficha y en Hoy. El pago manual conserva fecha y
-  referencia. Ambos caminos usan la misma venta, pago y cola. Sólo el retiro
-  pagado y saldado pasa a listo. Las cotizaciones y los productos que se
+  referencia. Ambos caminos usan la misma venta, pago y cola. El retiro
+  pagado y saldado pasa a listo en el mismo momento y manda un solo correo, el de
+  «Retiro», que dice que el pago llegó y que puede venir. «Pago confirmado» queda
+  para despacho (`20261222023000`). Las cotizaciones y los productos que se
   compran a pedido mantienen sus circuitos de abajo. [Repo]
 
 ## Cotizaciones (stock y a pedido)
