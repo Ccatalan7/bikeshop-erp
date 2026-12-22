@@ -18,6 +18,10 @@
     {
       "path": "lib/shared/services/network/request_safety.dart",
       "sha256": "8e8f76dc74875991518d3bed997b0aaf2f4f2e5cf5a26bcc7753b7b77352f8a6"
+    },
+    {
+      "path": "scripts/releases/release_version.mjs",
+      "sha256": "450b2ce30f2bd61d4a69adfb45a8359fbffae79d807110af636b1c79fccd197d"
     }
   ]
 }

@@ -120,7 +120,10 @@ export async function prepareReleaseVersion({ repoDir = process.cwd(), desktop =
     // stops (2026-12-12 and 2026-12-20). Only the hash of the exact content
     // being replaced moves forward; any other one still needs a person.
     const unpublished = [["diff", "--name-only", "--diff-filter=A", notesBase], ["ls-files", "--others", "--exclude-standard"]]
-      .flatMap((args) => command(repoDir, "git", [...args, "--", changes]).split("\n")).filter(Boolean);
+      .flatMap((args) => command(repoDir, "git", [...args, "--", changes]).split("\n"))
+      // Beside the records there can be a note in Markdown: on 2026-12-21 one
+      // stopped the preparation after the whole suite had passed.
+      .filter((name) => name.endsWith(".json"));
     for (const name of unpublished) {
       const citing = path.join(repoDir, name);
       const text = await readFile(citing, "utf8");

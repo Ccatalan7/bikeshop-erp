@@ -83,6 +83,7 @@ test("an unpublished record that cites pubspec.yaml follows the version line, an
   await cite("unreviewed.json", hash("other content"));
   git("add", "-A"); git("commit", "-qm", "New source");
   await cite("not-committed.json", hash(pubspec));
+  await writeFile(path.join(directory, "note-beside-a-record.md"), "# Una nota, no un registro\n");
   await prepareReleaseVersion({ repoDir, write: true, readDesktopPublication: async () => ({ version: "1.0.3", commit: published }),
     readAndroidPublication: async () => ({ version_name: "1.0.3", build_number: 78, commit: published }) });
   const advanced = hash(await readFile(path.join(repoDir, "pubspec.yaml"), "utf8"));
