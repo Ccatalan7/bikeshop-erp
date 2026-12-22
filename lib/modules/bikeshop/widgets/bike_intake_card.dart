@@ -7,7 +7,7 @@ import '../services/bike_intake_photos.dart';
 import '../services/bike_photo_analysis.dart';
 import '../services/bike_wheels.dart';
 import '../services/phone_handoff.dart';
-import 'bike_silhouette.dart';
+import 'bike_color_field.dart';
 import 'phone_menu.dart';
 import 'phone_sent_dialog.dart';
 
@@ -446,8 +446,8 @@ class BikeIntakeCard extends StatelessWidget {
       BuildContext context, String label, String text, List<PhotoField> row,
       {required bool last}) {
     final theme = Theme.of(context);
-    final paint =
-        row.first == PhotoField.color ? bikePaintFromText(text) : null;
+    final style =
+        theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600);
     return Container(
       constraints: const BoxConstraints(minHeight: 42),
       decoration: last
@@ -473,25 +473,10 @@ class BikeIntakeCard extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                      if (paint != null)
-                        Row(mainAxisSize: MainAxisSize.min, children: [
-                          for (final color in [paint.primary, paint.secondary])
-                            if (color != null)
-                              Container(
-                                width: 16,
-                                height: 16,
-                                margin: const EdgeInsets.only(right: 4),
-                                decoration: BoxDecoration(
-                                    color: color,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color:
-                                            theme.colorScheme.outlineVariant)),
-                              ),
-                        ]),
-                      Text(text,
-                          style: theme.textTheme.bodyLarge
-                              ?.copyWith(fontWeight: FontWeight.w600)),
+                      if (row.first == PhotoField.color)
+                        BikeColorLabel(text, style: style)
+                      else
+                        Text(text, style: style),
                       if (row.any(_doubt)) const _Doubt(),
                     ]),
         ),

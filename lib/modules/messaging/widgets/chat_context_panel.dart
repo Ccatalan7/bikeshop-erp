@@ -7,6 +7,7 @@ import '../../tasks/services/task_service.dart';
 import '../../tasks/models/task_model.dart';
 import '../../tasks/models/smart_task_job_item.dart';
 
+import '../../bikeshop/config/bike_colors.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../bikeshop/services/bikeshop_service.dart';
 import '../../purchases/models/purchase_invoice.dart';
@@ -503,8 +504,8 @@ class _ChatContextPanelState extends State<ChatContextPanel> {
           children: bike != null
               ? [
                   _detailRow(theme, 'Bicicleta', bike.displayName),
-                  if (bike.color?.trim().isNotEmpty == true)
-                    _detailRow(theme, 'Color', bike.color!.trim()),
+                  if (bikeColorLabel(bike.color) case final color?)
+                    _detailRow(theme, 'Color', color),
                   if (bike.serialNumber?.trim().isNotEmpty == true)
                     _detailRow(theme, 'Serie', bike.serialNumber!.trim()),
                 ]

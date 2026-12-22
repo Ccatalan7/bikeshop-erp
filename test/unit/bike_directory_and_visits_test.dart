@@ -3,7 +3,6 @@ import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_directory_entries.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_visit_history.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_line_systems.dart';
-import 'package:vinabike_erp/modules/bikeshop/widgets/bike_silhouette.dart';
 import 'package:vinabike_erp/modules/crm/models/crm_models.dart';
 
 const _tenant = 'tenant-1';
@@ -98,51 +97,6 @@ Customer _customer(String id, String name) =>
     Customer(id: id, tenantId: _tenant, name: name, rut: '');
 
 void main() {
-  group('bikePaintFromText reads the colour as the workshop wrote it', () {
-    test('one colour, any gender or case', () {
-      expect(bikePaintFromText('negra')?.primary,
-          bikePaintFromText('Negro')?.primary);
-      expect(bikePaintFromText('negra')?.secondary, isNull);
-    });
-
-    test('two colours paint the rear triangle with the second', () {
-      final paint = bikePaintFromText('negra/verde');
-      expect(paint?.secondary, isNotNull);
-      expect(paint?.primary, bikePaintFromText('negro')?.primary);
-      expect(paint?.secondary, bikePaintFromText('verde')?.primary);
-      expect(bikePaintFromText('negra con rosado')?.secondary,
-          bikePaintFromText('rosa')?.primary);
-    });
-
-    test('a one-letter typo still reads', () {
-      final plomo = bikePaintFromText('plmomo con naranjo');
-      expect(plomo?.primary, bikePaintFromText('plomo')?.primary);
-      expect(plomo?.secondary, bikePaintFromText('naranja')?.primary);
-      expect(bikePaintFromText('negro azukl')?.secondary,
-          bikePaintFromText('azul')?.primary);
-    });
-
-    test('two-word colours win over their first word', () {
-      expect(bikePaintFromText('Azul marino')?.primary,
-          isNot(bikePaintFromText('azul')?.primary));
-      expect(bikePaintFromText('rojo vino')?.primary,
-          bikePaintFromText('burdeo')?.primary);
-    });
-
-    test('an exact word never turns into its neighbour', () {
-      expect(bikePaintFromText('roja')?.primary,
-          bikePaintFromText('rojo')?.primary);
-      expect(bikePaintFromText('roja')?.primary,
-          isNot(bikePaintFromText('rosa')?.primary));
-    });
-
-    test('no colour means no paint: the frame stays hollow', () {
-      expect(bikePaintFromText(null), isNull);
-      expect(bikePaintFromText(''), isNull);
-      expect(bikePaintFromText('con calcomanías'), isNull);
-    });
-  });
-
   group('buildBikeDirectoryEntries', () {
     final today = DateTime(2026, 10, 2);
     final a = _bike('a', color: 'Negra');

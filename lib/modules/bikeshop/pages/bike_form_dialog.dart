@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../config/bike_colors.dart';
 import '../config/bike_sheet_options.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/bottom_bracket_canonical_data.dart';
@@ -23,6 +24,7 @@ import '../services/bike_photo_analysis.dart';
 import '../services/bike_type_review.dart';
 import '../services/bike_intake_photos.dart';
 import '../services/phone_handoff.dart';
+import '../widgets/bike_color_field.dart';
 import '../widgets/bike_intake_card.dart';
 import '../widgets/bike_photo_capture.dart';
 import 'bike_guided_camera_page.dart';
@@ -237,7 +239,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   // Controllers
   late TextEditingController _yearController;
   late TextEditingController _serialNumberController;
-  late TextEditingController _colorController;
+  String? _color;
   late TextEditingController _frameSizeController;
   late TextEditingController _wheelSizeController;
   late TextEditingController _frontHubSpacingController;
@@ -400,7 +402,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         TextEditingController(text: widget.bike?.year?.toString() ?? '');
     _serialNumberController =
         TextEditingController(text: widget.bike?.serialNumber);
-    _colorController = TextEditingController(text: widget.bike?.color);
+    _color = widget.bike?.color;
     _frameSizeController = TextEditingController(text: widget.bike?.frameSize);
     _wheelSizeController = TextEditingController(text: widget.bike?.wheelSize);
     _frontHubSpacingController = TextEditingController(
@@ -830,7 +832,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   void _hydrateBikeIdentity(Bike bike) {
     _yearController.text = bike.year?.toString() ?? '';
     _serialNumberController.text = bike.serialNumber ?? '';
-    _colorController.text = bike.color ?? '';
+    _color = bike.color;
     _frameSizeController.text = bike.frameSize ?? '';
     _wheelSizeController.text = bike.wheelSize ?? '';
     _frontHubSpacingController.text = bike.frontHubSpacingMm?.toString() ?? '';
@@ -2177,7 +2179,6 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     }
     _yearController.dispose();
     _serialNumberController.dispose();
-    _colorController.dispose();
     _frameSizeController.dispose();
     _wheelSizeController.dispose();
     _frontHubSpacingController.dispose();
@@ -2471,7 +2472,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         // Un tipo supuesto por el nombre o el aro no frena al que vio la foto.
         if (_typeProvided && _technicalSources['bikeType'] != 'record')
           PhotoField.type.code: _selectedType.dbValue,
-        PhotoField.color.code: _colorController.text,
+        PhotoField.color.code: _color ?? '',
         PhotoField.wheel.code: _wheelSizeController.text,
         if (_brakeType != null) PhotoField.brakes.code: _brakeType!,
         if (_technicalSources['drivetrainConfig'] != 'bike_type' &&
@@ -2485,6 +2486,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     if (!mounted || _isSaving || _aggregateLoadBlocksEditing) return false;
     final text = fact.value;
     var filled = true;
+    _draftScope.currentState?.beforeFilling();
     void origin(String key) {
       _technicalSources[key] = 'photo';
       _technicalConfirmed[key] = false;
@@ -2520,7 +2522,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         case PhotoField.years when !fact.range:
           _yearController.text = text;
         case PhotoField.color:
-          _colorController.text = text;
+          _color = text;
         case PhotoField.wheel:
           _wheelSizeController.text = text;
           origin('wheelSize');
@@ -2798,9 +2800,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         serialNumber: _serialNumberController.text.trim().isEmpty
             ? null
             : _serialNumberController.text.trim(),
-        color: _colorController.text.trim().isEmpty
-            ? null
-            : _colorController.text.trim(),
+        color: _color?.trim().isEmpty ?? true ? null : _color!.trim(),
         frameSize: _frameSizeController.text.trim().isEmpty
             ? null
             : _frameSizeController.text.trim(),
@@ -3739,14 +3739,16 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
             if (compact) _buildBikeTypePreviewDropdown(),
             _buildFrameSizeField(),
             _buildWheelSizeField(),
-            TextFormField(
-              controller: _colorController,
-              onChanged: (_) => _intake.edited(PhotoField.color),
+            BikeColorField(
+              value: _color,
+              onChanged: (color) => setState(() {
+                _intake.edited(PhotoField.color);
+                _color = color;
+              }),
+              icon: Icons.palette_outlined,
               decoration: const InputDecoration(
                 labelText: 'Color',
-                hintText: 'Negro, rojo, verde...',
                 border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.palette_outlined),
               ),
             ),
           ],
@@ -3808,9 +3810,8 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       serialNumber: _serialNumberController.text.trim().isEmpty
           ? widget.bike?.serialNumber
           : _serialNumberController.text.trim(),
-      color: _colorController.text.trim().isEmpty
-          ? widget.bike?.color
-          : _colorController.text.trim(),
+      color:
+          _color?.trim().isEmpty ?? true ? widget.bike?.color : _color!.trim(),
       frameSize: _frameSizeController.text.trim().isEmpty
           ? widget.bike?.frameSize
           : _frameSizeController.text.trim(),
@@ -4153,9 +4154,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
     if (bike.serialNumber != null && bike.serialNumber!.trim().isNotEmpty) {
       details.add('Serie ${bike.serialNumber!.trim()}');
     }
-    if (bike.color != null && bike.color!.trim().isNotEmpty) {
-      details.add(bike.color!.trim());
-    }
+    if (bikeColorLabel(bike.color) case final color?) details.add(color);
     if (bike.year != null) {
       details.add(bike.year.toString());
     }

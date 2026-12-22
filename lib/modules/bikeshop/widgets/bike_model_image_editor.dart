@@ -8,8 +8,10 @@ import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/readable_image_bytes.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
+import '../config/bike_colors.dart';
 import '../models/bikeshop_models.dart';
 import '../services/bike_model_images.dart';
+import 'bike_color_field.dart';
 
 /// Bake orientation, drop EXIF (including location) and contain the entire
 /// bike in a new 3:2 frame. Only this preview is sent to the public bucket.
@@ -39,7 +41,7 @@ class BikeModelImageEditor extends StatefulWidget {
 }
 
 class _BikeModelImageEditorState extends State<BikeModelImageEditor> {
-  final _color = TextEditingController();
+  String? _color;
   late Future<BikeModelImages> _images;
   Uint8List? _preview;
   String? _error;
@@ -53,12 +55,6 @@ class _BikeModelImageEditorState extends State<BikeModelImageEditor> {
 
   Future<BikeModelImages> _read() =>
       BikeModelImages.load(widget.model.tenantId, modelId: widget.model.id);
-
-  @override
-  void dispose() {
-    _color.dispose();
-    super.dispose();
-  }
 
   Future<void> _pick() async {
     if (_busy) return;
@@ -84,7 +80,7 @@ class _BikeModelImageEditorState extends State<BikeModelImageEditor> {
   Future<void> _save() async {
     final preview = _preview;
     if (_busy || preview == null) return;
-    final key = bikeColorKey(_color.text);
+    final key = bikeColorKey(_color);
     if (key.isEmpty || key.length > 128) {
       setState(() => _error = 'Color no válido');
       return;
@@ -130,7 +126,7 @@ class _BikeModelImageEditorState extends State<BikeModelImageEditor> {
                     }
                     final variants =
                         state.requireData.variants(widget.model.id!);
-                    final current = bikeColorKey(_color.text);
+                    final current = bikeColorKey(_color);
                     final path = variants[current];
                     return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,7 +139,10 @@ class _BikeModelImageEditorState extends State<BikeModelImageEditor> {
                             Wrap(spacing: 6, children: [
                               for (final key in variants.keys)
                                 ChoiceChip(
-                                  label: Text(key.replaceAll('-', ' ')),
+                                  label: key == 'sin-color'
+                                      ? const Text('Sin color')
+                                      : BikeColorLabel(key.replaceAll('-', ' '),
+                                          dot: 14),
                                   selected: key == current,
                                   visualDensity: VisualDensity.standard,
                                   materialTapTargetSize:
@@ -151,21 +150,24 @@ class _BikeModelImageEditorState extends State<BikeModelImageEditor> {
                                   onSelected: _busy || _preview != null
                                       ? null
                                       : (_) => setState(() {
-                                            _color.text = key == 'sin-color'
-                                                ? ''
-                                                : key.replaceAll('-', ' ');
+                                            _color = key == 'sin-color'
+                                                ? null
+                                                : bikeColorLabel(
+                                                    key.replaceAll('-', ' '));
                                           }),
                                 ),
                             ]),
                           const SizedBox(height: 14),
-                          TextField(
-                              controller: _color,
+                          BikeColorField(
+                              value: _color,
                               enabled: !_busy && _preview == null,
                               decoration: const InputDecoration(
                                   labelText: 'Color',
-                                  hintText: 'Sin color registrado',
                                   border: OutlineInputBorder()),
-                              onChanged: (_) => setState(() => _error = null)),
+                              onChanged: (color) => setState(() {
+                                    _color = color;
+                                    _error = null;
+                                  })),
                           const SizedBox(height: 12),
                           if (_preview != null || path != null)
                             AspectRatio(

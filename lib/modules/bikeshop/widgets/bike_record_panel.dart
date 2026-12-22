@@ -23,6 +23,7 @@ import '../../../shared/widgets/vb_short_select.dart' show VbShortSelect;
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_sub_tabs.dart';
 import '../../../shared/utils/shop_time.dart';
+import '../config/bike_colors.dart';
 import '../config/bottom_bracket_canonical_data.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/cockpit_canonical_data.dart';
@@ -35,6 +36,7 @@ import '../services/bike_identity_draft.dart';
 import '../services/bike_photo_analysis.dart';
 import '../pages/bike_guided_camera_page.dart';
 import '../services/bike_intake_photos.dart';
+import 'bike_color_field.dart';
 import 'bike_intake_card.dart';
 import 'bike_photo_capture.dart';
 import '../services/bike_pending_work.dart';
@@ -794,7 +796,6 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   static const List<BikeIdentityField> _textFields = [
     BikeIdentityField.year,
     BikeIdentityField.wheelSize,
-    BikeIdentityField.color,
     BikeIdentityField.serialNumber,
     BikeIdentityField.notes,
     BikeIdentityField.purchasePrice,
@@ -1849,7 +1850,6 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     BuildContext context,
     List<({String label, String? value})> facts,
   ) {
-    final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1872,20 +1872,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
                       style: BikeModuleText.label(context)),
                 ),
                 Expanded(
-                  child: Text(
-                    facts[index].value ?? '—',
-                    textAlign: TextAlign.end,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: facts[index].value == null
-                          ? FontWeight.w500
-                          : FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: facts[index].value == null
-                          ? roles.faintForeground
-                          : theme.colorScheme.onSurface,
-                    ),
-                  ),
+                  child: _factValue(context, facts[index], end: true),
                 ),
               ],
             ),
@@ -2172,13 +2159,8 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final bike = widget.snapshot.bike;
     String? clean(String? value) =>
         value == null || value.trim().isEmpty ? null : value.trim();
-    final color = clean(bike.color);
     return [
-      (
-        label: 'Color',
-        value:
-            color == null ? null : color[0].toUpperCase() + color.substring(1),
-      ),
+      (label: 'Color', value: bikeColorLabel(bike.color)),
       (label: 'Aro', value: clean(bike.wheelSize)),
       (label: 'Tipo', value: bikeTypeLabel(bike)),
       (label: 'Año', value: bike.year?.toString()),
@@ -2202,29 +2184,39 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
   }
 
   Widget _factCell(BuildContext context, ({String label, String? value}) fact) {
-    final theme = Theme.of(context);
-    final roles = VinabikeThemeRoles.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(fact.label.toUpperCase(), style: BikeModuleText.label(context)),
         const SizedBox(height: 3),
-        Text(
-          fact.value ?? '—',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: fact.value == null ? FontWeight.w500 : FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            color: fact.value == null
-                ? roles.faintForeground
-                : theme.colorScheme.onSurface,
-          ),
-        ),
+        _factValue(context, fact),
       ],
     );
+  }
+
+  /// El dato, y el color con sus círculos.
+  Widget _factValue(BuildContext context, ({String label, String? value}) fact,
+      {bool end = false}) {
+    final value = fact.value;
+    final style = TextStyle(
+      fontSize: 15,
+      fontWeight: value == null ? FontWeight.w500 : FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: value == null
+          ? VinabikeThemeRoles.of(context).faintForeground
+          : Theme.of(context).colorScheme.onSurface,
+    );
+    if (fact.label == 'Color' && value != null) {
+      return Align(
+          alignment: end ? Alignment.centerRight : Alignment.centerLeft,
+          child: BikeColorLabel(value, style: style, dot: 14));
+    }
+    return Text(value ?? '—',
+        maxLines: end ? null : 1,
+        overflow: end ? null : TextOverflow.ellipsis,
+        textAlign: end ? TextAlign.end : null,
+        style: style);
   }
 
   Widget _buildWideHeader(
@@ -4721,11 +4713,14 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         context,
         draft,
         BikeIdentityField.color,
-        control: _identityInput(
-          context,
-          BikeIdentityField.color,
-          hint: 'Rojo y negro, azul…',
-          capitalization: TextCapitalization.sentences,
+        control: BikeColorField(
+          value: draft.text(BikeIdentityField.color),
+          enabled: !_editBusy,
+          decoration: _inputDecoration(context),
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w500, height: 1.4),
+          onChanged: (color) =>
+              _setBikeText(BikeIdentityField.color, color ?? ''),
         ),
       ),
       if (draft.bike.wheelSize == null)

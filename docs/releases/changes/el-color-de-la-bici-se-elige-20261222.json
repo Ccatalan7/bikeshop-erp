@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "id": "el-color-de-la-bici-se-elige-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El color de la bici se elige de una paleta",
+  "summary": "En la ficha de una bici el color se elige tocándolo, y el campo muestra sus círculos y su nombre. Antes era texto libre: el mismo negro estaba escrito de seis formas.",
+  "items": [
+    "Hasta cuatro colores, el principal primero, y se puede cambiar el orden. Es el mismo al ingresar la bici, al editarla y en las imágenes de cada modelo.",
+    "Las bicis que tenían su color escrito a mano se ven con los mismos nombres y círculos, sin tener que tocarlas.",
+    "Los datos que llenó la foto de una bici que no se guardó ya no aparecen escritos en la siguiente."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/config/bike_colors.dart",
+      "sha256": "d07d40edc31bad4d296c48e9cdd76f3038b2aed99bdec622b93dc18dc8b937be"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "1fe5880a4a8045455c37ad3ce27b94d1afc88f282e72b731bbcb0afab4f7b104"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "38e812e132be74ed2cc44252b61f22946f01dd6c384e5310c465867eea2aa0e4"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "3aa9fdcd5429e23b37e67d2d336d1d335f7590d964445c0f7e9ae74cfc6ab227"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_model_images.dart",
+      "sha256": "c95784c6c944f86257f8d03e3670ee3b02ace2be65e0fbd74db618199d33db6b"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_color_field.dart",
+      "sha256": "659b8bb1a46894c63286e8ca70e708c4088bef6f7851e0dc8c88c8c41d0d9947"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_intake_card.dart",
+      "sha256": "6ce271591a3d14d8e9f93f4987a940c04b04462128e3ecf06c6bf529f8147fee"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_model_image_editor.dart",
+      "sha256": "6d8166ecafd6f1f2982879ac9e1659041d19ffa05f88419b12a7a244677ad2a6"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "5578b25237bdd9d07d2afb790581131ca47cd87a2271e47342a65c44ad328968"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_silhouette.dart",
+      "sha256": "f7f231ef6846b2d88ad3889f862bc95a3c50f096c8189fff0530df6607405421"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_context_panel.dart",
+      "sha256": "7201e0dd6491e8416b9571a39f9d1b35fb2e0b941b190ad7117dff7982bd3794"
+    },
+    {
+      "path": "lib/shared/widgets/form_draft_scope.dart",
+      "sha256": "235d0efb2cea611ebb32fef0368a6ce34d1c8205e6deb359c4a8776c8d276da8"
+    },
+    {
+      "path": "lib/shared/widgets/quick_bike_finder_panel.dart",
+      "sha256": "d1229f736332932e28fef549947ed4c84aa46685adff9072217a68fd67474416"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_colors.ts",
+      "sha256": "1cb3659bd15c65dfa8976d94c98a217e3d5c553438139b0b05cdf8110d07daa6"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_intake_read.ts",
+      "sha256": "9deb0593302245c1ed29ee9d2f5c073e5c86b51d66f7ff00d62c0326b61e6a2a"
+    },
+    {
+      "path": "supabase/functions/_shared/bike_intake_read_test.ts",
+      "sha256": "db3173a1db7920f69856fcbde455d84ab8c748b2c99d3263ec295008f7e57e2b"
+    },
+    {
+      "path": "test/support/pick_bike_color.dart",
+      "sha256": "2cd8b23f9ea92f9a1fc08b4b493bf0bda4de4976f6ca11b99646d78860b4cfe6"
+    },
+    {
+      "path": "test/unit/bike_colors_test.dart",
+      "sha256": "f90922efbfe60f8353cc2775b02621a4145d294e6f02207386f8336b0d4fbd2a"
+    },
+    {
+      "path": "test/unit/bike_directory_and_visits_test.dart",
+      "sha256": "6f18c4a18b2f40781ba9a2981a3d543fc3aa92e18c2f84eb5b822b1d3a7213ac"
+    },
+    {
+      "path": "test/unit/bike_model_images_test.dart",
+      "sha256": "de4244c438e4dc67df30989b535448c368ee64d9c5a2589e51ea34a1d302982a"
+    },
+    {
+      "path": "test/widget/bike_color_field_test.dart",
+      "sha256": "7dd9852000bb2b56eceefb9ecc1f50ae9c16573ae2921502b8e3eb0fdb164ea4"
+    },
+    {
+      "path": "test/widget/bike_form_fact_origin_test.dart",
+      "sha256": "886050eb33122ae6a41d89f448be1fc3ce5f3f87ea9b4c04f78874297d57e27a"
+    },
+    {
+      "path": "test/widget/bike_form_on_the_phone_test.dart",
+      "sha256": "ed4b8eecfb1ccbe6d0cbdea2e81b19c9ef921e755255c04ac7bbbccabbff83e6"
+    },
+    {
+      "path": "test/widget/form_draft_scope_test.dart",
+      "sha256": "9189ea1ebd3e81b94824748f4c90d3b8c606bc96fa8df8f21a698adb8c941253"
+    },
+    {
+      "path": "test/widgets/bike_identity_edit_test.dart",
+      "sha256": "1689a8f401c502196de54c5505003f6b6b804c80a384168c6bf846e197612565"
+    }
+  ]
+}

@@ -101,6 +101,11 @@ ahí. Los campos y sus valores están en `_shared/bike_intake_read.ts`
   es de la misma bici: con la manilla de otra, no los puso.
 - **Un modelo a medio leer no se adivina.** Con «Reba» adivinado en una horquilla que
   era Recon, la búsqueda llegó a la ficha de otra versión.
+- **El color sale de la paleta del formulario** (`_shared/bike_colors.ts`), de uno a
+  cuatro y el principal primero. `cleanValue` bota lo que no esté en ella.
+- **Lo que llenó la foto no es un borrador de la persona.** El formulario avisa antes de
+  llenarse (`FormDraftScopeState.beforeFilling`): el aro de una bici fotografiada y nunca
+  guardada aparecía escrito en la siguiente (2026-12-22).
 - A Claude van las fotos y ese formulario: ni el cliente, ni el trabajo, ni el taller.
   El registro lleva códigos, cuentas y tiempos, nunca lo leído.
 

@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 
 import 'package:vinabike_public_core/modules/bikeshop/models/bike_type.dart';
 
+import '../config/bike_colors.dart';
 import '../config/bottom_bracket_canonical_data.dart';
 import 'job_stage.dart';
 import 'workshop_operation_metrics.dart';
@@ -935,8 +936,8 @@ class BikeRecordSnapshot {
     if (bike.serialNumber != null && bike.serialNumber!.trim().isNotEmpty) {
       identitySubtitleParts.add('S/N: ${bike.serialNumber!.trim()}');
     }
-    if (bike.color != null && bike.color!.trim().isNotEmpty) {
-      identitySubtitleParts.add(bike.color!.trim());
+    if (bikeColorLabel(bike.color) case final color?) {
+      identitySubtitleParts.add(color);
     }
     if (bike.frameSize != null && bike.frameSize!.trim().isNotEmpty) {
       identitySubtitleParts.add('Talla ${bike.frameSize!.trim()}');
@@ -1000,8 +1001,8 @@ class BikeRecordSnapshot {
     if (bike.wheelSize != null && bike.wheelSize!.trim().isNotEmpty) {
       base.add('Aro: ${bike.wheelSize!.trim()}');
     }
-    if (bike.color != null && bike.color!.trim().isNotEmpty) {
-      base.add('Color: ${bike.color!.trim()}');
+    if (bikeColorLabel(bike.color) case final color?) {
+      base.add('Color: $color');
     }
     if (bike.isUnderWarranty) {
       base.add('Garantia activa');

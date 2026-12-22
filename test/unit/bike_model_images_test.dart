@@ -37,7 +37,10 @@ void main() {
   test('color conserva orden, terminación y tonos, sin aproximar', () {
     expect(bikeColorKey('  Negra / Verde '), 'negro-verde');
     expect(bikeColorKey('Negro verde'), bikeColorKey('NEGRA/Verde'));
-    expect(bikeColorKey('Plmomo con Naranjo'), 'gris-con-naranjo');
+    expect(bikeColorKey('Plmomo con Naranjo'), 'gris-naranjo');
+    expect(bikeColorKey('Rojo y negro'), bikeColorKey('Roja/Negra'));
+    expect(bikeColorKey('Negro con letras verdes'), 'negro-letras-verdes');
+    expect(bikeColorKey('Azul cromado'), 'azul-cromado');
     expect(bikeColorKey('AZUL eléctrico'), 'azul-electrico');
     expect(bikeColorKey('marfil'), isNot(bikeColorKey('marfil / rojo')));
     expect(bikeColorKey('roja / gris'), isNot(bikeColorKey('gris roja')));
@@ -65,6 +68,22 @@ void main() {
     expect(index.resolve(bike(brand: 'Otra')), isNull);
     expect(index.resolve(bike(name: 'Marlin')), isNull);
     expect(index.resolve(bike(tenant: 'otro')), isNull);
+  });
+  test('una carpeta con el nombre de antes sirve, y cede ante la de hoy', () {
+    final index = BikeModelImages.fromRows(
+        'tenant', [row('gris-con-naranjo'), row('negro-rosa')]);
+    expect(index.resolve(bike(color: 'Gris y naranjo')),
+        'tenant/models/model/gris-con-naranjo/a.jpg');
+    expect(index.resolve(bike(color: 'Negra/Rosada')),
+        'tenant/models/model/negro-rosa/a.jpg');
+    for (final rows in [
+      [row('gris-con-naranjo'), row('gris-naranjo')],
+      [row('gris-naranjo'), row('gris-con-naranjo')],
+    ]) {
+      final both = BikeModelImages.fromRows('tenant', rows);
+      expect(both.variants('model'),
+          {'gris-naranjo': 'tenant/models/model/gris-naranjo/a.jpg'});
+    }
   });
   test('un homónimo, una ruta ajena y una fila ajena nunca son alternativas',
       () {

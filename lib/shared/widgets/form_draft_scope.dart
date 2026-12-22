@@ -88,6 +88,31 @@ class FormDraftSkip extends StatelessWidget {
   Widget build(BuildContext context) => child;
 }
 
+/// Un control propio (una paleta, un selector con su panel) que también va al borrador:
+/// no es un campo de texto ni un selector de Material, y sin esto lo que se elige en él
+/// se perdería. Vale lo mismo que para un campo escrito: sólo lo que tocó la persona.
+class FormDraftValue extends StatelessWidget {
+  const FormDraftValue({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.editing,
+    required this.onRestore,
+    required this.child,
+  });
+
+  final String label;
+  final String? value;
+
+  /// La persona lo tiene abierto.
+  final bool editing;
+  final ValueChanged<String?> onRestore;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 /// Un campo del formulario, como lo encuentra el borrador.
 abstract class _DraftField {
   String get value;
@@ -118,6 +143,24 @@ class _TextDraftField implements _DraftField {
     // El mismo aviso que manda un teclado: el formulario y su `FormField` se
     // enteran igual que si se hubiera escrito.
     editable.onChanged?.call(value);
+    return true;
+  }
+}
+
+class _OwnDraftField implements _DraftField {
+  _OwnDraftField(this.widget);
+
+  final FormDraftValue widget;
+
+  @override
+  String get value => widget.value ?? _ChoiceDraftField.none;
+
+  @override
+  bool get hasFocus => widget.editing;
+
+  @override
+  bool apply(String value) {
+    widget.onRestore(value == _ChoiceDraftField.none ? null : value);
     return true;
   }
 }
@@ -272,6 +315,20 @@ class FormDraftScopeState extends State<FormDraftScope>
   /// La persona decidió no guardar lo que escribió.
   void discard() => markSaved();
 
+  /// Antes de que el formulario llene algo solo, como lo leído en una foto: lo que quede
+  /// en los campos que la persona no ha tocado pasa a ser «lo que había». Sin esto, el
+  /// aro de una bici fotografiada y nunca guardada aparecía escrito en la siguiente.
+  void beforeFilling() {
+    if (_baseline == null || !mounted) return;
+    final mine = _currentChanges().keys.toSet();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _readFields().forEach((key, field) {
+        if (!mine.contains(key)) _baseline?[key] = field.value;
+      });
+    });
+  }
+
   void _reset() {
     _generation += 1;
     _check?.cancel();
@@ -385,7 +442,8 @@ class FormDraftScopeState extends State<FormDraftScope>
     final changes = <String, FormDraftChange>{..._waiting};
     for (final entry in fields.entries) {
       final field = entry.value;
-      if (field is _TextDraftField && !_touched.contains(entry.key)) continue;
+      if (field is! _ChoiceDraftField && !_touched.contains(entry.key))
+        continue;
       final before = baseline[entry.key]!;
       final now = field.value;
       if (now != before) {
@@ -450,6 +508,10 @@ class FormDraftScopeState extends State<FormDraftScope>
       if (widget is FormDraftScope || widget is FormDraftSkip) return;
       var next = label;
       if (widget is InputDecorator) next = _labelOf(widget.decoration);
+      if (widget is FormDraftValue) {
+        add(widget.label, _OwnDraftField(widget));
+        return;
+      }
       if (widget is EditableText) {
         if (!widget.obscureText && !widget.readOnly) {
           add(next, _TextDraftField(widget));

@@ -21,6 +21,7 @@ import 'package:vinabike_erp/shared/widgets/vb_button.dart';
 import 'package:vinabike_erp/shared/widgets/vb_searchable_select.dart';
 import '../support/fake_bike_intake.dart';
 import '../support/fake_phone_handoff.dart';
+import '../support/pick_bike_color.dart';
 
 final _bikeUpdatedAt = DateTime.utc(2026, 9, 30, 12);
 final _profileUpdatedAt = DateTime.utc(2026, 9, 30, 12, 5);
@@ -329,7 +330,7 @@ void main() {
     expect(card.form['brand'], 'Trek');
     card.onPick();
     await tester.pumpAndSettle();
-    await _type(tester, 'Color', 'Azul');
+    await pickBikeColor(tester, ['Naranjo', 'Azul']);
     await tester.tap(find.bySemanticsLabel('Guardar bicicleta'));
     await tester.pumpAndSettle();
     expect(service.expectedProfile, _profileUpdatedAt);
@@ -439,7 +440,7 @@ void main() {
       expect(find.text('Sin cambios todavía'), findsOneWidget);
       expect(find.text('Agregar foto'), findsOneWidget);
 
-      await _type(tester, 'Color', 'Azul');
+      await pickBikeColor(tester, ['Naranjo', 'Azul']);
       expect(find.text('1 cambio sin guardar'), findsOneWidget);
       expect(find.text('Antes: Naranja'), findsOneWidget);
       // El dibujo sigue el color escrito.
@@ -556,7 +557,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Editar bicicleta'));
     await tester.pumpAndSettle();
-    await _type(tester, 'Color', 'Azul');
+    await pickBikeColor(tester, ['Naranjo', 'Azul']);
     final model = _select('Modelo');
     await tester.ensureVisible(model);
     await tester.pumpAndSettle();

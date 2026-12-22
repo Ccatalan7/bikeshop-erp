@@ -14,6 +14,7 @@ import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/workshop_command_outbox.dart';
+import 'package:vinabike_erp/modules/bikeshop/widgets/bike_color_field.dart';
 import 'package:vinabike_erp/modules/bikeshop/widgets/phone_sent_dialog.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
@@ -22,6 +23,7 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import '../support/fake_bike_intake.dart';
 import '../support/fake_phone_handoff.dart';
 import '../support/frame_capture.dart';
+import '../support/pick_bike_color.dart';
 
 void main() {
   setUpAll(prepareFrameCapture);
@@ -112,8 +114,7 @@ void main() {
   testWidgets('la foto del celular llena el formulario, sin pisar lo escrito',
       (tester) async {
     await open(tester);
-    await tester.enterText(
-        find.widgetWithText(TextFormField, 'Color'), 'Naranja');
+    await pickBikeColor(tester, ['Naranjo']);
     await tester.tap(find.byKey(const ValueKey('bike-intake-phone')));
     await work(tester);
     // El cuadro lo deja de manifiesto; al cerrarlo, la tarjeta lo sigue diciendo.
@@ -140,7 +141,7 @@ void main() {
     await server.move(id, 'photo', setId: 'fotos');
     await work(tester);
     expect(find.text('Trek Marlin 7'), findsWidgets);
-    expect(find.widgetWithText(TextFormField, 'Naranja'), findsOneWidget);
+    expect(find.widgetWithText(BikeColorField, 'Naranjo'), findsOneWidget);
     expect(shop.saves, isEmpty, reason: 'nadie pidió guardar');
 
     // «Listo» en el celular: aquí sigue todo como estaba.

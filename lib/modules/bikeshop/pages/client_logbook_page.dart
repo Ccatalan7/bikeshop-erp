@@ -29,6 +29,7 @@ import '../../messaging/services/messaging_service.dart';
 import '../../messaging/widgets/chat_window.dart';
 import '../../sales/models/sales_models.dart';
 import '../../sales/services/sales_service.dart';
+import '../config/bike_colors.dart';
 import '../models/bikeshop_models.dart';
 import '../models/job_next_step.dart' show jobStepMoney;
 import '../services/bike_directory_entries.dart';
@@ -2261,12 +2262,9 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     final roles = VinabikeThemeRoles.of(context);
     final brand = bike.brand?.trim() ?? '';
     final model = bike.model?.trim() ?? '';
-    final color = bike.color?.trim();
     final meta = [
       bike.bikeType?.displayName ?? 'Tipo sin registrar',
-      color == null || color.isEmpty
-          ? 'sin color registrado'
-          : color[0].toUpperCase() + color.substring(1),
+      bikeColorLabel(bike.color) ?? 'sin color registrado',
     ].join(' · ');
     final visitsText = stats.count == 1 ? '1 visita' : '${stats.count} visitas';
     final (String status, Color statusColor) = !bike.isActive

@@ -27,6 +27,7 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/fake_bike_intake.dart';
 import '../support/frame_capture.dart';
+import '../support/pick_bike_color.dart';
 
 void main() {
   setUpAll(prepareFrameCapture);
@@ -163,9 +164,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('bike-form-show-fields')));
         await tester.pump();
       }
-      await tester.enterText(
-          find.widgetWithText(TextFormField, 'Color'), 'Naranja');
-      await tester.pump();
+      await pickBikeColor(tester, ['Naranjo']);
       seen.complete(FakeBikeIntake.facts({
         'brand': 'Trek',
         'model': 'Marlin',
@@ -183,7 +182,7 @@ void main() {
           low: {'model': 'Marlin 7', 'wheel': '700c', 'fork': 'RST Gila'}));
       await tester.pumpAndSettle();
       expect(form(), containsPair('years', '2020'));
-      expect(form(), containsPair('color', 'Naranja'));
+      expect(form(), containsPair('color', 'Naranjo'));
       expect(form(), containsPair('brand', 'Trek'));
       expect(form(), containsPair('model', 'Marlin 7'));
       expect(form(), containsPair('type', 'road'));

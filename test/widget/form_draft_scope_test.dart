@@ -52,6 +52,66 @@ class _CustomerForm extends StatefulWidget {
   State<_CustomerForm> createState() => _CustomerFormState();
 }
 
+/// Una paleta con su panel, y un botón que llena el formulario solo, como la foto de
+/// una bici.
+class _BikeForm extends StatefulWidget {
+  const _BikeForm({super.key, required this.scopeKey, required this.store});
+
+  final GlobalKey<FormDraftScopeState> scopeKey;
+  final FormDraftStore store;
+
+  @override
+  State<_BikeForm> createState() => _BikeFormState();
+}
+
+class _BikeFormState extends State<_BikeForm> {
+  String? _color, _wheel;
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => FormDraftScope(
+        key: widget.scopeKey,
+        draftKey: 'bici:nueva',
+        store: widget.store,
+        currentUserId: () => 'usuario-1',
+        child: ListView(children: [
+          FormDraftValue(
+            label: 'Color',
+            value: _color,
+            editing: _open,
+            onRestore: (color) => setState(() => _color = color),
+            child: Text('color: ${_color ?? '-'}'),
+          ),
+          TextButton(
+              onPressed: () => setState(() => _open = !_open),
+              child: const Text('paleta')),
+          TextButton(
+              onPressed: () => setState(() => _color = 'Rojo'),
+              child: const Text('rojo')),
+          DropdownButtonFormField<String>(
+            key: ValueKey(_wheel),
+            initialValue: _wheel,
+            decoration: const InputDecoration(labelText: 'Aro'),
+            items: const [
+              DropdownMenuItem(value: '29', child: Text('29')),
+              DropdownMenuItem(value: '26', child: Text('26')),
+            ],
+            onChanged: (value) => setState(() => _wheel = value),
+          ),
+          TextButton(
+              onPressed: () {
+                widget.scopeKey.currentState!.beforeFilling();
+                setState(() {
+                  _wheel = '29';
+                  _color ??= 'Azul';
+                });
+              },
+              child: const Text('foto')),
+          Text('aro: ${_wheel ?? '-'}'),
+        ]),
+      );
+}
+
 class _CustomerFormState extends State<_CustomerForm> {
   late final TextEditingController _phone =
       TextEditingController(text: widget.phone);
@@ -325,6 +385,63 @@ void main() {
 
     await open(tester);
     expect(find.text('región elegida: Biobío'), findsOneWidget);
+  });
+
+  Future<void> openBike(WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.resolve(
+            preset: AppearancePresets.all.first, brightness: Brightness.light),
+        home: Scaffold(
+            body: _BikeForm(
+                key: UniqueKey(), scopeKey: scopeKey, store: store))));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets('lo elegido en un control propio también vuelve', (tester) async {
+    await openBike(tester);
+    await tester.tap(find.text('paleta'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('rojo'));
+    await tester.pump();
+    await tester.tap(find.text('paleta'));
+    await tester.pump(const Duration(seconds: 1));
+    await close(tester);
+
+    await openBike(tester);
+    expect(find.text('color: Rojo'), findsOneWidget);
+    await tester.tap(find.text('Deshacer'));
+    await tester.pump();
+    expect(find.text('color: -'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('lo que llenó una foto no aparece en la bici siguiente',
+      (tester) async {
+    await openBike(tester);
+    await tester.tap(find.text('foto'));
+    await tester.pump();
+    expect(find.text('aro: 29'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await close(tester);
+
+    await openBike(tester);
+    expect(find.text('aro: -'), findsOneWidget);
+    expect(find.text('color: -'), findsOneWidget);
+    expect(find.textContaining('Recuperamos'), findsNothing);
+
+    // Lo que la persona corrige después de la foto sí es suyo.
+    await tester.tap(find.text('foto'));
+    await tester.pump();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('26').last);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await close(tester);
+    await openBike(tester);
+    expect(find.text('color: -'), findsOneWidget);
+    await close(tester);
   });
 
   testWidgets('volver a dejar lo que había borra el borrador', (tester) async {

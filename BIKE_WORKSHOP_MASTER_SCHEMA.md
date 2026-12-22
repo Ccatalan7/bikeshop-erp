@@ -2220,10 +2220,20 @@ Canonical command/read contract:
   the caller's access to the catalog and Storage. No bicycle row changes.
   `BikeModelImages` uses the tenant and model ID, or an exact, unambiguous
   brand and model for legacy rows without an ID. Color keys preserve order
-  and finish. Missing color uses `sin-color` only. The directory and record
+  and finish, and ignore how the colors are joined: «Rojo/negro» and «Rojo y
+  negro» are the same variant. Missing color uses `sin-color` only. The directory and record
   share `BikePortrait` and prefer the bike's own photo. A model image carries
   «Imagen referencial». Unknown variants use a local profile by family.
   Neither source supplies components, measurements or confirmation.
+- **El color de la bici se elige, 2026-12-22.** `bikes.color` sigue siendo texto, y
+  desde ese día lo escribe una sola paleta de 28 colores (`config/bike_colors.dart`):
+  uno a cuatro, el principal primero, como «Rojo y negro». Había 466 bicis con el color
+  escrito de 109 formas, y en ese campo también «27.5» y «EXPERT». `BikeColorField` es
+  el único control (formulario, ficha de la bici e imágenes de un modelo), `BikeColorLabel`
+  lo muestra con sus círculos y `bikeColorLabel` lo dice con los nombres de la paleta en
+  las listas. Un texto de antes que dice algo más («Negro con letras verdes») se muestra
+  entero hasta que alguien elija otro. Quien lee la foto sólo puede anotar esos nombres
+  (`_shared/bike_colors.ts`; `test/unit/bike_colors_test.dart` compara las dos listas).
 - **Third editor: the bike itself, in place (2026-10-02).** «Editar» on the
   bike page no longer opens the floating bike form: brand, model, year,
   colour, serial and photos are edited in the identity column (the header on

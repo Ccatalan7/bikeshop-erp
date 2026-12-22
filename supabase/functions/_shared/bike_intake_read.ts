@@ -15,6 +15,7 @@
 /// (`bike_photo_read` en claude_models.ts).
 
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
+import { bikeColors, bikeColorText } from "./bike_colors.ts";
 import { claudeStopReasonError } from "./claude_stop.ts";
 
 type Json = Record<string, unknown>;
@@ -139,7 +140,9 @@ const fieldGuide = `brand: la marca del cuadro. La de un componente no es la de 
 model: el nombre escrito en el cuadro o en las llantas de la misma línea, completo y sin la marca.
 years: AAAA, o AAAA-AAAA si es un rango.
 type: mountain (con suspensión trasera), mountain_hardtail (sin ella), road, gravel, hybrid, paseo, cruiser, electric, folding, bmx, fixie, child (aro 12 a 24) u other.
-color: los del cuadro en español, el principal primero: «Rojo y negro».
+color: los del cuadro, de uno a cuatro, el principal primero: «Rojo y negro». Sólo con estos nombres, el más parecido: ${
+  bikeColors.join(", ")
+}.
 wheel: 29", 27.5", 26", 24", 20", 16", 14", 12", 700c o 650b.
 material: el del cuadro: Aluminio, Acero, Carbono o Titanio.
 brakes: rim, mechanical_disc o hydraulic_disc.
@@ -467,6 +470,8 @@ export function cleanValue(field: BikePhotoField, raw: unknown): string | null {
       return bikePhotoTypes.find((code) => code === value) ?? null;
     case "brakes":
       return bikePhotoBrakes.find((code) => code === value) ?? null;
+    case "color":
+      return bikeColorText(value);
     case "years": {
       const years = /^(\d{4})(?:\s*[-–]\s*(\d{4}))?$/u.exec(value);
       if (!years) return null;

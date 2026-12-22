@@ -4,16 +4,20 @@ import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/image_service.dart';
 import '../../../shared/utils/row_search.dart';
+import '../config/bike_colors.dart';
 import '../models/bikeshop_models.dart';
 import 'bike_identity_draft.dart';
 
-/// Exact paint variant, not the approximate paint swatch. Keep the order,
-/// finish and lettering. A missing color has its own monochrome reference.
+/// La variante de pintura de una imagen: el orden, el acabado y las letras cuentan, y
+/// cómo se unen los colores no («Rojo/negro» y «Rojo y negro» son la misma). Sin color
+/// tiene la suya.
 String bikeColorKey(String? value) {
   if (value == null || value.trim().isEmpty) return 'sin-color';
-  return foldSearchText(value)
+  final read = BikeColors.read(value);
+  return foldSearchText(
+          read.whole ? read.all.map((color) => color.name).join(' ') : value)
       .split(RegExp('[^a-z0-9]+'))
-      .where((word) => word.isNotEmpty)
+      .where((word) => word.isNotEmpty && word != 'y' && word != 'con')
       .map((word) => switch (word) {
             'negra' => 'negro',
             'blanca' => 'blanco',
@@ -36,10 +40,12 @@ class BikeModelImages {
     for (final row in rows) {
       if (row['tenant_id'] != tenantId) continue;
       final id = row['model_id'] as String;
-      final key = row['color_key'] as String;
+      final folder = row['color_key'] as String;
       final path = row['object_path'] as String;
-      if (!path.startsWith('$tenantId/models/$id/$key/')) continue;
-      (_paths[id] ??= {})[key] = path;
+      if (!path.startsWith('$tenantId/models/$id/$folder/')) continue;
+      // Una carpeta de antes («gris-con-naranjo») cede ante la que lleva el nombre de hoy.
+      final key = bikeColorKey(folder), paths = _paths[id] ??= {};
+      if (folder == key || !paths.containsKey(key)) paths[key] = path;
       _brands[id] = row['brand_id'] as String;
       if (row['unique_name'] == true) {
         _byName[(_name(row['brand']), _name(row['model']))] = id;

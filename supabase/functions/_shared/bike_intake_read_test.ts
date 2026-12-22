@@ -255,12 +255,15 @@ Deno.test("cada campo en la forma que guarda la ficha de la bici", () => {
     ["type", "MTB", null],
     ["brakes", "hydraulic_disc", "hydraulic_disc"],
     ["color", " Rojo\u0000 y  negro ", "Rojo y negro"],
+    ["color", "negro mate / AZUL MARINO", "Negro y azul marino"],
+    ["color", "Rojo, negro, blanco, gris y verde", "Rojo, negro, blanco y gris"],
+    ["color", "tornasol", null],
   ];
   for (const [field, raw, expected] of cases) {
     assertEquals(cleanValue(field, raw), expected, `${field}: ${raw}`);
   }
-  assertEquals(cleanValue("color", "a".repeat(400))?.length, 100);
-  assertEquals(cleanValue("color", 7), null);
+  assertEquals(cleanValue("fork", "a".repeat(400))?.length, 100);
+  assertEquals(cleanValue("fork", 7), null);
 });
 
 Deno.test("lo guardado se vuelve a leer, y buscar de nuevo parte de lo visto", () => {

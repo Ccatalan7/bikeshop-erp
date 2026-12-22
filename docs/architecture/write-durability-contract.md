@@ -175,6 +175,11 @@ recuperar nunca deje algo donde no va:
   buscador (sólo pista) tampoco.
 - Sólo lo que la persona **tecleó** (el campo tuvo el foco). Lo que el
   formulario llena solo no es suyo.
+- Un selector sí se guarda sin haber tenido el foco. Si el formulario los llena
+  solo (la foto de la bici), avisa antes con `beforeFilling()`: el aro de una bici
+  fotografiada y nunca guardada aparecía escrito en la siguiente (2026-12-22).
+- Un control propio, que no es texto ni selector de Material, se envuelve en
+  `FormDraftValue` (la paleta de color).
 - Nunca una contraseña (`obscureText`), un campo de sólo lectura ni lo que está
   dentro de un `FormDraftSkip`. Las claves de portal de proveedores se escriben
   en su propio diálogo, fuera del borrador.

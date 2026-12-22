@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../modules/bikeshop/config/bike_colors.dart';
 import '../../modules/bikeshop/models/bikeshop_models.dart';
 import '../../modules/bikeshop/services/bike_type_review.dart';
 import '../../modules/bikeshop/services/bike_directory_entries.dart'
@@ -1186,7 +1187,7 @@ class _BikeFinderResult {
     if (found == null) return '';
     return [
       if (found.type) bikeTypeLabel(bike),
-      if (found.color) bike.color?.trim(),
+      if (found.color) bikeColorLabel(bike.color),
       if (found.wheel) wheelSizeLabel(bike.wheelSize),
       ...found.evidence,
     ].whereType<String>().join(' · ');
