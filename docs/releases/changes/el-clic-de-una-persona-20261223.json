@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "el-clic-de-una-persona-20261223",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/dev/agent_input.dart",
+      "sha256": "1520e27ac8625da1497969adf4c51c00f8bb0bce747366a55c5fcb664efb30be"
+    },
+    {
+      "path": "scripts/dev/app_control.sh",
+      "sha256": "f76c5353e86781f034255d60f8ad74c0c40b76dca58808c0accf0238c05c28ae"
+    }
+  ]
+}

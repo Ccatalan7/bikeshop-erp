@@ -401,6 +401,8 @@ estaba, antes de reiniciar o de seguir con otra cosa.
 scripts/dev/app_control.sh shot out.png      # the app's own rendered frame
 scripts/dev/app_control.sh geometry          # pid · window · frame size
 scripts/dev/app_control.sh click X Y         # current `shot` only; never reuse
+APP_CONTROL_MOUSE=1 APP_CONTROL_PRESS_MS=200 scripts/dev/app_control.sh click X Y
+                                             # un mouse, apretado como una persona
 scripts/dev/app_control.sh scroll X Y -5
 scripts/dev/app_control.sh hscroll X Y 300   # lista horizontal: + muestra lo de la derecha
 scripts/dev/app_control.sh drag X Y X2 Y2
@@ -769,6 +771,14 @@ Three properties that matter:
 Keep `click X Y` for what has no identity — a canvas, a chart, a spot inside an
 image — and for testing the OS event path itself. For anything with a key or a
 label, use `tap`; never reuse a coordinate from an earlier frame.
+
+**2026-12-23 — El clic automático no es el de una persona.** Por defecto es un
+dedo que suelta a los 40 ms. Quien usa el ERP en el computador aprieta un mouse
+por más de 100 ms, y recién ahí Flutter parte a marcar texto: por eso las listas
+que subían solas estuvieron 39 días sin aparecer en ninguna prueba. En lo que se
+usa con mouse, `APP_CONTROL_MOUSE=1 APP_CONTROL_PRESS_MS=200` con `click`, y
+`APP_CONTROL_MOUSE=1` con `drag` para marcar texto. Y con la lista desplazada: a
+cero la falla no existía.
 
 **2026-09-18 — `find` imprime lógicos; `click` y `scroll` piden píxeles del
 `shot`.** Pasarle a `click` el rectángulo que dio `find` lo manda a la mitad de

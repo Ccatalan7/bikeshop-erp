@@ -62,7 +62,15 @@ void registerAgentInputExtensions() {
   developer.registerExtension('ext.vinabike.input.tap', (_, params) async {
     final at = _offset(params);
     if (at == null) return _err('x and y are required');
-    await _tap(at);
+    // Con la ventana tapada nadie dibuja: sin esto, el clic que sigue a uno que
+    // abrió un calendario cae todavía sobre la página de abajo (2026-12-23).
+    await _pumpFrames(frames: _settleFrames);
+    await _tap(
+      at,
+      holdMs: int.tryParse(params['ms'] ?? '') ?? 40,
+      mouse: params['mouse'] == '1',
+    );
+    await _pumpFrames(frames: _settleFrames);
     return _ok({
       'tapped': [at.dx, at.dy]
     });
@@ -229,7 +237,8 @@ void registerAgentInputExtensions() {
       return _err('x, y, x2 and y2 are required');
     }
     await _drag(from, Offset(toX, toY),
-        steps: int.tryParse(params['steps'] ?? '') ?? 12);
+        steps: int.tryParse(params['steps'] ?? '') ?? 12,
+        mouse: params['mouse'] == '1');
     return _ok({
       'dragged': [from.dx, from.dy, toX, toY]
     });
@@ -790,14 +799,39 @@ bool _isElementAncestor(Element possibleAncestor, Element element) {
 void _dispatch(PointerEvent event) =>
     GestureBinding.instance.handlePointerEvent(event);
 
-Future<void> _tap(Offset at) async {
+/// Un clic. Por defecto es un dedo que suelta a los 40 ms.
+///
+/// Con [mouse] es el mouse sintético, y [holdMs] es lo que dura apretado. El
+/// clic de una persona pasa de 100 ms, y ahí Flutter hace cosas que con uno
+/// corto no hace (anota dónde se empezó a marcar texto): las listas que subían
+/// solas estuvieron 39 días sin verse en ninguna prueba con esta herramienta
+/// (2026-12-23).
+Future<void> _tap(Offset at, {int holdMs = 40, bool mouse = false}) async {
   final id = _pointer++;
   // A hover first, so widgets that only arm on enter (menus, hover rows) see
   // the pointer arrive instead of a down event materialising out of nowhere.
-  _dispatch(PointerHoverEvent(position: at, viewId: _viewId));
-  _dispatch(PointerDownEvent(pointer: id, position: at, viewId: _viewId));
-  await Future<void>.delayed(const Duration(milliseconds: 40));
-  _dispatch(PointerUpEvent(pointer: id, position: at, viewId: _viewId));
+  if (mouse) {
+    await _hover(at, at, steps: 1, stepMs: 16, leave: false);
+  } else {
+    _dispatch(PointerHoverEvent(position: at, viewId: _viewId));
+  }
+  final kind = mouse ? PointerDeviceKind.mouse : PointerDeviceKind.touch;
+  final device = mouse ? _hoverDevice : 0;
+  _dispatch(PointerDownEvent(
+    pointer: id,
+    device: device,
+    kind: kind,
+    position: at,
+    viewId: _viewId,
+  ));
+  await Future<void>.delayed(Duration(milliseconds: holdMs));
+  _dispatch(PointerUpEvent(
+    pointer: id,
+    device: device,
+    kind: kind,
+    position: at,
+    viewId: _viewId,
+  ));
   // Let the tap settle before the caller screenshots it.
   await Future<void>.delayed(const Duration(milliseconds: 60));
 }
@@ -844,14 +878,30 @@ Future<void> _hover(
   }
 }
 
-Future<void> _drag(Offset from, Offset to, {int steps = 12}) async {
+Future<void> _drag(
+  Offset from,
+  Offset to, {
+  int steps = 12,
+  bool mouse = false,
+}) async {
   final id = _pointer++;
-  _dispatch(PointerDownEvent(pointer: id, position: from, viewId: _viewId));
+  if (mouse) await _hover(from, from, steps: 1, stepMs: 16, leave: false);
+  final kind = mouse ? PointerDeviceKind.mouse : PointerDeviceKind.touch;
+  final device = mouse ? _hoverDevice : 0;
+  _dispatch(PointerDownEvent(
+    pointer: id,
+    device: device,
+    kind: kind,
+    position: from,
+    viewId: _viewId,
+  ));
   var previous = from;
   for (var i = 1; i <= steps; i++) {
     final at = Offset.lerp(from, to, i / steps)!;
     _dispatch(PointerMoveEvent(
       pointer: id,
+      device: device,
+      kind: kind,
       position: at,
       delta: at - previous,
       viewId: _viewId,
@@ -859,7 +909,13 @@ Future<void> _drag(Offset from, Offset to, {int steps = 12}) async {
     previous = at;
     await Future<void>.delayed(const Duration(milliseconds: 12));
   }
-  _dispatch(PointerUpEvent(pointer: id, position: to, viewId: _viewId));
+  _dispatch(PointerUpEvent(
+    pointer: id,
+    device: device,
+    kind: kind,
+    position: to,
+    viewId: _viewId,
+  ));
   await Future<void>.delayed(const Duration(milliseconds: 60));
 }
 

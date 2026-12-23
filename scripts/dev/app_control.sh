@@ -7,6 +7,8 @@
 #   app_control.sh web-eval 'js'|--file F # ask the page of a native web view (the site editor's HTML view)
 #   app_control.sh web-shot [out.png]    # that page as it is drawn, even with the window covered
 #   app_control.sh click X Y [wait]      # tap in FRAME coordinates
+#                                        # (APP_CONTROL_MOUSE=1 APP_CONTROL_PRESS_MS=200:
+#                                        #  a mouse, held as long as a person does)
 #   app_control.sh scroll X Y [lines]    # scroll wheel at that point
 #   app_control.sh hscroll X Y [px]      # horizontal scroll (+ reveals what is right)
 #   app_control.sh drag X Y X2 Y2        # press, move, release
@@ -138,9 +140,17 @@ try:
               f"({int(width * dpr)}x{int(height * dpr)}): toma un shot nuevo",
               file=sys.stderr)
         sys.exit(3)
+    # The synthetic pointer is a finger that lifts after 40 ms unless asked
+    # for a mouse, or for a press as long as a person's (over 100 ms).
+    env = __import__('os').environ
+    press = {}
+    if env.get('APP_CONTROL_MOUSE') == '1':
+        press['mouse'] = 1
     if verb == 'click':
+        if env.get('APP_CONTROL_PRESS_MS'):
+            press['ms'] = int(env['APP_CONTROL_PRESS_MS'])
         call('ext.vinabike.input.tap', isolateId=isolate,
-             x=logical_x, y=logical_y)
+             x=logical_x, y=logical_y, **press)
     elif verb == 'scroll':
         # The CGEvent driver takes "lines"; positive scrolls the content up.
         # Flutter wants pixels of scroll delta, inverted.
@@ -170,7 +180,7 @@ try:
              x2=float(a) / dpr, y2=float(b) / dpr,
              # Twelve moves of 12 ms unless asked for more: a drag as slow
              # as a hand's shows what a page does while it lasts.
-             steps=__import__('os').environ.get('APP_CONTROL_DRAG_STEPS', '12'))
+             steps=env.get('APP_CONTROL_DRAG_STEPS', '12'), **press)
     else:
         sys.exit(1)
 except SystemExit:
@@ -824,7 +834,7 @@ EOF
     ;;
 
   *)
-    sed -n '2,16p' "$0"
+    sed -n '2,18p' "$0"
     exit 1
     ;;
 esac
