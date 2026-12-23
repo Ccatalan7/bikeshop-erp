@@ -18,8 +18,8 @@ import '../support/fake_chat_after_hours_service.dart';
 import '../support/fake_chat_review_service.dart';
 import '../support/real_fonts.dart';
 
-/// Claude en los chats › Fuera de horario (20261211234457): lo que Claude
-/// respondió o habría respondido con el taller cerrado.
+/// Claude en los chats › Respuestas (20261211234457, 20261223280000): lo que
+/// Claude respondió o habría respondido cuando nadie contestó.
 void main() {
   setUpAll(loadRealFonts);
 
@@ -75,6 +75,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> show(WidgetTester tester, ChatAfterHoursFilter filter) async {
+    await tester.tap(find.byKey(VbViewTabs.tabKey(filter)));
+    await tester.pumpAndSettle();
+  }
+
   Finder row(String id) => find.byKey(ValueKey('after-hours-$id'));
   Finder inRow(String id, String text) => find.descendant(
         of: row(id),
@@ -109,60 +114,82 @@ void main() {
     expect(inRow('pedals', 'Con stock'), findsOneWidget);
 
     // Sin respuesta: por qué, y lo que mandó el cliente aunque sea una foto.
-    expect(inRow('thanks', 'Sin respuesta · No hacía falta'), findsOneWidget);
+    await show(tester, ChatAfterHoursFilter.all);
+    expect(inRow('thanks', 'No hacía falta'), findsOneWidget);
     expect(inRow('thanks', 'Foto'), findsOneWidget);
     expect(inRow('thanks', 'CLAUDE ·'), findsNothing);
 
     // Lo que detuvo un control se ve, marcado.
+    await tester.scrollUntilVisible(
+      row('price'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(inRow('price', 'Detenida · Precio fuera del ERP'), findsOneWidget);
     expect(inRow('price', 'CLAUDE · NO SALIÓ'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the filters split answers from what got no answer',
+  testWidgets('it opens on the answers, apart from what got none',
       (tester) async {
     await open(tester, FakeChatAfterHoursService());
-    expect(find.text('Todo'), findsOneWidget);
-
-    await tester.tap(
-      find.byKey(VbViewTabs.tabKey(ChatAfterHoursFilter.answered)),
-    );
-    await tester.pumpAndSettle();
     expect(row('hours'), findsOneWidget);
     expect(row('pedals'), findsOneWidget);
     expect(row('thanks'), findsNothing);
     expect(row('price'), findsNothing);
 
-    await tester.tap(
-      find.byKey(VbViewTabs.tabKey(ChatAfterHoursFilter.unanswered)),
-    );
-    await tester.pumpAndSettle();
+    await show(tester, ChatAfterHoursFilter.unanswered);
     expect(row('hours'), findsNothing);
     expect(row('thanks'), findsOneWidget);
     expect(row('price'), findsOneWidget);
+
+    await show(tester, ChatAfterHoursFilter.all);
+    expect(row('hours'), findsOneWidget);
+    expect(row('thanks'), findsOneWidget);
   });
 
   testWidgets('the mode switch saves the mode, and only for administration',
       (tester) async {
     final service = FakeChatAfterHoursService();
     await open(tester, service);
-    final segmented = find.byType(VbSegmented<ChatAfterHoursMode>);
-    await tester.tap(
-      find.descendant(of: segmented, matching: find.text('Responde')),
-    );
+    Finder mode(int place, String label) => find.descendant(
+          of: find.byType(VbSegmented<ChatAfterHoursMode>).at(place),
+          matching: find.text(label),
+        );
+    await tester.tap(mode(0, 'Responde'));
     await tester.pumpAndSettle();
     expect(service.modes, [ChatAfterHoursMode.on]);
+    expect(service.coverModes, isEmpty);
+
+    // Con el taller abierto, aparte.
+    await tester.tap(mode(1, 'Sólo propone'));
+    await tester.pumpAndSettle();
+    expect(service.coverModes, [ChatAfterHoursMode.shadow]);
+    expect(service.modes, [ChatAfterHoursMode.on]);
+    expect(find.text('Instagram 15 min · WhatsApp 45 min'), findsOneWidget);
 
     final readOnly = FakeChatAfterHoursService(canEdit: false);
     await open(tester, readOnly);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(VbSegmented<ChatAfterHoursMode>),
-        matching: find.text('Apagado'),
-      ),
-    );
+    await tester.tap(mode(0, 'Apagado'));
+    await tester.tap(mode(1, 'Responde'));
     await tester.pumpAndSettle();
     expect(readOnly.modes, isEmpty);
+    expect(readOnly.coverModes, isEmpty);
+  });
+
+  testWidgets('with the shop open it says how long they waited',
+      (tester) async {
+    for (final size in const [Size(1440, 900), Size(390, 844)]) {
+      await open(
+        tester,
+        FakeChatAfterHoursService(items: [FakeChatAfterHoursService.daytime()]),
+        size: size,
+      );
+      expect(inRow('day', 'Esperó 47 min'), findsOneWidget, reason: '$size');
+      expect(inRow('day', 'SU BICICLETA'), findsOneWidget, reason: '$size');
+      expect(inRow('day', 'Queda en Hoy'), findsOneWidget, reason: '$size');
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
   });
 
   testWidgets('a reply opens its chat in the right bar', (tester) async {
@@ -185,7 +212,7 @@ void main() {
     expect(find.text('Sin horario en el ERP'), findsOneWidget);
 
     await open(tester, FakeChatAfterHoursService(items: []));
-    expect(find.text('Sin chats fuera de horario'), findsOneWidget);
+    expect(find.text('Nada contestado'), findsOneWidget);
   });
 
   testWidgets('it fits the phone, the side panel and the desk, light and dark',

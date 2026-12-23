@@ -1,4 +1,4 @@
-// Claude responde fuera de horario. La empieza la base con un boleto de un
+// Claude responde lo que nadie contestó, de noche y de día. La empieza la base con un boleto de un
 // solo uso (el trabajador `chat_after_hours` de la pasada de cada minuto), y
 // nadie más; mientras escribe puede buscar en el catálogo en sólo lectura, y
 // qué sale lo decide la base al recibir la respuesta: ver

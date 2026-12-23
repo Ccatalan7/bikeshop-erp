@@ -13129,7 +13129,7 @@ class _ChatWindowState extends State<ChatWindow> {
         // A la derecha va todo lo que escribió Viñabike, no sólo lo mío.
         final isMe = _isBusinessSide(msg);
         final isTeammate = isMe && !msg.isMe;
-        // Lo que respondió Claude con el taller cerrado va firmado como suyo,
+        // Lo que respondió Claude solo va firmado como suyo,
         // aunque salga con la cuenta de quien lo prendió.
         final byClaude = isMe && isClaudeAfterHoursReply(msg);
         final isThreadReply =

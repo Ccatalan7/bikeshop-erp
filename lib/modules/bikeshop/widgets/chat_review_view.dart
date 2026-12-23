@@ -19,10 +19,10 @@ import 'chat_review_note.dart' show chatReviewIcon, chatReviewIconColor;
 import 'job_next_step_runner.dart' show runJobStepByCode;
 
 /// Las dos partes de «Claude en los chats»: lo que registró o propone desde
-/// los chats, y lo que responde con el taller cerrado.
+/// los chats, y lo que responde cuando nadie contestó.
 enum ChatReviewSection {
   agreements('Acuerdos'),
-  afterHours('Fuera de horario');
+  afterHours('Respuestas');
 
   const ChatReviewSection(this.label);
 
@@ -66,7 +66,7 @@ class ChatReviewPlace {
 /// (actúa solo, sólo propone, apagado); lo gastado en el mes; y, si dejó de
 /// revisar, por qué.
 ///
-/// La pestaña «Fuera de horario» es [ChatAfterHoursLane]: lo que responde
+/// La pestaña «Respuestas» es [ChatAfterHoursLane]: lo que responde
 /// Claude con el taller cerrado (20261211234457).
 ///
 /// Es una sola vista para la pestaña del Asistente IA de la barra derecha y

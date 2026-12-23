@@ -367,7 +367,7 @@ void main() {
     final author = find.byKey(const ValueKey('chat-business-author-claude-1'));
     expect(author, findsOneWidget,
         reason: 'aunque salió con la cuenta de quien lo prendió');
-    expect(tester.widget<Text>(author).data, 'Claude · fuera de horario');
+    expect(tester.widget<Text>(author).data, 'Claude');
     expect(
         find.byKey(const ValueKey('chat-business-author-mine-1')), findsNothing,
         reason: 'lo que escribo yo sigue sin firma');

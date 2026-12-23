@@ -104,7 +104,7 @@ class _AIAssistantSettingsViewState extends State<AIAssistantSettingsView> {
                 const AISurfaceRule(),
                 _Lane<ChatAfterHoursMode>(
                   key: const ValueKey<String>('ai-settings-after-hours'),
-                  title: ChatReviewSection.afterHours.label,
+                  title: 'Respuestas · taller cerrado',
                   mode: afterMode,
                   modes: <ChatAfterHoursMode, String>{
                     for (final mode in ChatAfterHoursMode.values)
@@ -115,6 +115,22 @@ class _AIAssistantSettingsViewState extends State<AIAssistantSettingsView> {
                   onMode: afterHours.overview?.canEdit ?? false
                       ? (mode) =>
                           unawaited(_set(() => afterHours.setMode(mode)))
+                      : null,
+                ),
+                const AISurfaceRule(),
+                _Lane<ChatAfterHoursMode>(
+                  key: const ValueKey<String>('ai-settings-cover'),
+                  title: 'Respuestas · taller abierto',
+                  mode: afterHours.coverMode,
+                  modes: <ChatAfterHoursMode, String>{
+                    for (final mode in ChatAfterHoursMode.values)
+                      mode: mode.label,
+                  },
+                  onOpen: () =>
+                      widget.onOpenChats(ChatReviewSection.afterHours),
+                  onMode: afterHours.overview?.canEdit ?? false
+                      ? (mode) =>
+                          unawaited(_set(() => afterHours.setCoverMode(mode)))
                       : null,
                 ),
               ],

@@ -4,7 +4,7 @@ import 'package:vinabike_erp/modules/bikeshop/services/chat_after_hours_service.
 import '../support/fake_chat_after_hours_service.dart';
 
 /// Lo que llega de `chat_after_hours_overview_v1` (20261211234457), dicho
-/// como lo muestra «Claude en los chats › Fuera de horario».
+/// como lo muestra «Claude en los chats › Respuestas».
 void main() {
   ChatAfterHoursReply reply(Map<String, dynamic> raw) =>
       ChatAfterHoursReply.fromMap(raw)!;
@@ -43,7 +43,7 @@ void main() {
     ));
     expect(item.unanswered, isTrue);
     expect(item.blocked, isFalse);
-    expect(item.stateLabel, 'Sin respuesta · Respondió el equipo');
+    expect(item.stateLabel, 'Respondió el equipo');
     expect(item.shownReply, isNull);
     expect(item.kindLabel, isNull);
   });
@@ -133,5 +133,37 @@ void main() {
     expect(overview.monthCostUsd, 1.36);
     expect(overview.items, hasLength(4));
     expect(ChatAfterHoursMode.fromCode('raro'), ChatAfterHoursMode.off);
+    // Una base anterior no trae el modo de día: queda apagado.
+    expect(ChatAfterHoursOverview.fromMap(const {}).coverMode,
+        ChatAfterHoursMode.off);
+  });
+
+  test('de día dice cuánto esperó y qué quedó para el equipo', () {
+    final reply =
+        ChatAfterHoursReply.fromMap(FakeChatAfterHoursService.daytime())!;
+    expect(reply.whileOpen, isTrue);
+    expect(reply.waitedLabel, 'Esperó 47 min');
+    expect(reply.owes, isTrue);
+    expect(reply.kindLabel, 'Su bicicleta');
+    ChatAfterHoursReply waited(String at) => ChatAfterHoursReply.fromMap({
+          ...FakeChatAfterHoursService.daytime(),
+          'finished_at': at,
+        })!;
+    expect(waited('2026-12-11T16:00:00Z').waitedLabel, 'Esperó 1 h');
+    expect(waited('2026-12-11T17:05:00Z').waitedLabel, 'Esperó 2 h 5 min');
+    // De noche no esperó a nadie.
+    final night = FakeChatAfterHoursService.defaultItems().first;
+    expect(ChatAfterHoursReply.fromMap(night)!.waitedLabel, isNull);
+  });
+
+  test('lo que necesita una persona y lo que no calza dicen por qué', () {
+    String label(String skip, {String? text}) => ChatAfterHoursReply.fromMap(
+            FakeChatAfterHoursService.item('x', 'skipped',
+                skipReason: skip, reply: text))!
+        .stateLabel;
+    expect(label('para_el_equipo'), 'Para el equipo');
+    expect(label('cerro'), 'Ya había cerrado');
+    expect(label('estado_no_verificado', text: 'Está lista.'),
+        'Detenida · Estado fuera del ERP');
   });
 }

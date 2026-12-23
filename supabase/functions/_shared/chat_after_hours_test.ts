@@ -67,6 +67,7 @@ const REPLY = {
   tipo: "horario",
   responder: true,
   respuesta: "Hola Carla, buenas noches. Sí, mañana sábado abrimos de 10:30 a 15:30. Saludos.",
+  queda_para_el_equipo: false,
   por_que: "Preguntó si abren mañana; el horario dice sábado de 10:30 a 15:30.",
 };
 
@@ -195,7 +196,7 @@ Deno.test("buscar en el catálogo: la base contesta y el enlace sale de la regla
   assertEquals(looked.args, {
     p_reply_id: REPLY_ID,
     p_tool: "buscar_catalogo",
-    p_args: { texto: "cámara 29" },
+    p_args: { texto: "cámara 29", servicios: true },
   });
   // La vuelta siguiente lleva la respuesta entera (con su razonamiento) y el
   // resultado sin ids ni nombres internos.
@@ -372,4 +373,42 @@ Deno.test("las instrucciones no nombran a nadie del taller ni a un cliente real"
   // Lo que el dueño pidió: usted, sin imperativos, sin proveedores.
   assert(chatAfterHoursSystemPrompt.includes("Ningún imperativo"));
   assert(chatAfterHoursSystemPrompt.includes("Nunca nombres proveedores"));
+});
+
+Deno.test("lo que queda para una persona es parte de la respuesta", () => {
+  assert(chatAfterHoursOutputSchema.required.includes("queda_para_el_equipo"));
+  const { queda_para_el_equipo: _, ...without } = REPLY;
+  assertEquals(parseChatAfterHoursResult(JSON.stringify(without)), null);
+  assertEquals(
+    parseChatAfterHoursResult(JSON.stringify({ ...REPLY, queda_para_el_equipo: true }))
+      ?.queda_para_el_equipo,
+    true,
+  );
+});
+
+Deno.test("un servicio llega dicho como servicio, sin stock", () => {
+  const seen = catalogResultsForClaude({
+    resultados: [{
+      id: "s1",
+      nombre: "Mantención de suspensión delantera",
+      tipo: "servicio",
+      precio: 25000,
+    }],
+  }, "https://tienda.example");
+  assertEquals(seen.resultados, [{
+    nombre: "Mantención de suspensión delantera",
+    tipo: "servicio",
+    precio: 25000,
+  }]);
+});
+
+Deno.test("sabe si está abierto, y de una bici dice sólo lo registrado", () => {
+  for (
+    const rule of [
+      '"horario.estado" dice en qué caso estás',
+      '"en_que_va" es lo único que está registrado',
+      "no avisas que alguien va a responder",
+      "si va en camino y está cerrado, que ya cerró",
+    ]
+  ) assert(chatAfterHoursSystemPrompt.includes(rule), rule);
 });

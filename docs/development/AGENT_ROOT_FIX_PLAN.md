@@ -3375,6 +3375,14 @@ pieza antes de publicarlo, no sólo para las más pedidas. **Falta** medir cuán
 en el mesón; cobrar sólo la instalación de lo que trae el cliente (hoy se escribe a mano: una de cada veinte); llevar lo pedido a la propuesta del Diagnóstico rápido; y separar «No hace falta» en no lo
 necesita, para después y mal leído.
 
+**R-185 · De día, lo que nadie contesta se pierde, y de noche Claude no sabía lo que más le preguntan
+(2026-12-23, abierto).** En 60 días, 10 de 18 preguntas por Instagram en horario no las contestó nadie.
+**Hecho** (`20261223280000` a `20261223300000`, `docs/architecture/claude-en-los-chats.md`): de noche dice
+en qué va la bici, los servicios publicados y cómo pagar, y lo que queda para el equipo sigue en «Hoy»; de
+día parte en sombra, con su interruptor. **La lección:** antes de construir sobre «sin respuesta», se leen
+los casos: 59 mensajes eran 8 preguntas. **Falta** que el dueño prenda lo de día, y que Claude sepa lo que
+el ERP no tiene y preguntan seguido (estacionamiento, retiro a domicilio).
+
 ### Cerrado
 
 - 2026-12-22 · **El pedido estaba escrito dos veces y el trabajo mostraba el viejo (R-184).** El pedido, el

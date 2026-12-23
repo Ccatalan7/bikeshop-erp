@@ -213,6 +213,11 @@ select is(public.dispatch_bike_portraits(), 0, 'no insiste a cada rato');
 select pg_temp.as_person(12);
 select is((select string_agg(item ->> 'text', ' | ') from jsonb_array_elements(public.claude_model_notices_v1()) item where item ->> 'kind' = 'no_credit'),
   'Sin saldo en Google: 1 imagen de bici espera', 'quien puede cargarlo lo ve');
+-- Un ingreso que nadie guardó ya no se hace: tampoco espera saldo (20261223310000).
+savepoint sin_guardar;
+update public.bike_photo_sets set bike_id = null, created_at = now() - interval '2 hours' where id = pg_temp.id(47);
+select is((select count(*)::integer from jsonb_array_elements(public.claude_model_notices_v1()) item where item ->> 'kind' = 'no_credit'), 0, 'el que nadie guardó no se cuenta');
+rollback to savepoint sin_guardar;
 select pg_temp.as_person(13);
 select is((select count(*)::integer from jsonb_array_elements(public.claude_model_notices_v1()) item where item ->> 'kind' = 'no_credit'), 0, 'el otro taller, no');
 select pg_temp.arrives(48, 36);

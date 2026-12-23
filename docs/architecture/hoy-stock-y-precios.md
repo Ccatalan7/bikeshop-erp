@@ -75,7 +75,8 @@ actividad o en segundo plano se guarda el aviso para la vuelta.
   nadie y a qué hora se retira más, separando el sábado.
 - **Una pregunta sin respuesta** (`agent_today_chats_internal`) se mira en
   todos los canales. Un aviso automático no contesta; un «gracias» no es
-  pregunta; lo que Claude contestó fuera de horario sí cuenta, salvo que haya
+  pregunta; lo que Claude contestó solo sí cuenta, salvo que le falte una parte
+  para el equipo (`owes`, `20261223280000`) o que haya
   prometido que el equipo respondería.
 - **«Transferir» exige prueba en el chat:** el proveedor pidió ese total exacto
   y después no salió ningún comprobante. La primera versión, que sólo miraba si

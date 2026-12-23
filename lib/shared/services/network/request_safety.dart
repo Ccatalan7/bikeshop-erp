@@ -219,6 +219,7 @@ const Set<String> _readsWithoutReadName = {
   'catalog_search_vocabulary_v1',
   'catalog_web_items_with_counts_v1',
   'chat_after_hours_overview_v1',
+  'chat_after_hours_overview_v2',
   'claude_model_notices_v1',
   'conversation_job_events_v1',
   'customer_phone_verification_stats_v1',

@@ -4,14 +4,15 @@ import '../../../shared/services/tenant_service.dart';
 import 'chat_review_service.dart'
     show ChatReviewFailure, ChatReviewService, chatReviewClock;
 
-/// Cómo responde Claude los chats que llegan con el taller cerrado
-/// (`company_settings.chat_after_hours_mode`, 20261211234457).
+/// Cómo responde Claude lo que nadie contestó: lo que llega con el taller
+/// cerrado (`company_settings.chat_after_hours_mode`, 20261211234457) y lo que
+/// espera con el taller abierto (`chat_cover_mode`, 20261223280000).
 enum ChatAfterHoursMode {
   /// No prepara nada.
   off('off', 'Apagado'),
 
   /// Prepara la respuesta y la guarda, sin mandarla.
-  shadow('shadow', 'En sombra'),
+  shadow('shadow', 'Sólo propone'),
 
   /// La manda por el mismo chat.
   on('on', 'Responde');
@@ -149,6 +150,9 @@ class ChatAfterHoursReply {
     this.finishedAt,
     this.sentAt,
     this.opensAt,
+    this.whileOpen = false,
+    this.waitingSince,
+    this.owes = false,
     this.products = const [],
     this.customerMessages = const [],
   });
@@ -163,7 +167,8 @@ class ChatAfterHoursReply {
   final String? contact;
   final String? skipReason;
 
-  /// horario, direccion, producto, persona, saludo o no_responder.
+  /// horario, direccion, producto, servicio, bicicleta, persona, saludo o
+  /// no_responder.
   final String? kind;
   final String? replyText;
 
@@ -174,6 +179,13 @@ class ChatAfterHoursReply {
   final DateTime? finishedAt;
   final DateTime? sentAt;
   final DateTime? opensAt;
+
+  /// El taller estaba abierto y nadie había contestado.
+  final bool whileOpen;
+  final DateTime? waitingSince;
+
+  /// Quedó algo para una persona: sigue en «Hoy».
+  final bool owes;
 
   /// Los productos del catálogo que nombró la respuesta.
   final List<ChatAfterHoursProduct> products;
@@ -204,6 +216,9 @@ class ChatAfterHoursReply {
       finishedAt: _instant(map['finished_at']),
       sentAt: _instant(map['sent_at']),
       opensAt: _instant(map['opens_at']),
+      whileOpen: map['while_open'] == true,
+      waitingSince: _instant(map['waiting_since']),
+      owes: map['owes'] == true,
       products: [
         for (final raw in (map['products'] as List? ?? const []))
           if (ChatAfterHoursProduct.fromRaw(raw) case final product?) product,
@@ -235,6 +250,7 @@ class ChatAfterHoursReply {
         'enlace_no_permitido',
         'precio_no_verificado',
         'hora_no_verificada',
+        'estado_no_verificado',
         'respuesta_invalida',
       }.contains(skipReason);
 
@@ -242,10 +258,23 @@ class ChatAfterHoursReply {
   /// el que se detuvo.
   String? get shownReply => answered || blocked ? replyText : null;
 
+  /// «Esperó 47 min», si el taller estaba abierto.
+  String? get waitedLabel {
+    final since = waitingSince;
+    if (!whileOpen || since == null) return null;
+    final minutes = at.difference(since).inMinutes;
+    if (minutes < 1) return null;
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    return hours == 0
+        ? 'Esperó $minutes min'
+        : 'Esperó $hours h${rest == 0 ? '' : ' $rest min'}';
+  }
+
   /// Cuándo terminó: lo que muestra la lista.
   DateTime get at => sentAt ?? finishedAt ?? createdAt;
 
-  /// «Habría respondido», «Respondió», «Sin respuesta · No hacía falta»…
+  /// «Habría respondido», «Respondió», «No hacía falta», «Para el equipo»…
   String get stateLabel => switch (state) {
         ChatAfterHoursState.drafted => 'Habría respondido',
         ChatAfterHoursState.sent => 'Respondió',
@@ -255,7 +284,7 @@ class ChatAfterHoursReply {
           'No respondió · ${ChatReviewFailure(code: errorCode ?? '', since: createdAt).cause}',
         ChatAfterHoursState.skipped => blocked
             ? 'Detenida · ${_skipLabel(skipReason)}'
-            : 'Sin respuesta · ${_skipLabel(skipReason)}',
+            : _skipLabel(skipReason),
       };
 
   /// Sobre el texto de Claude.
@@ -270,6 +299,8 @@ class ChatAfterHoursReply {
         'horario' => 'Horario',
         'direccion' => 'Dirección',
         'producto' => 'Producto',
+        'servicio' => 'Servicio',
+        'bicicleta' => 'Su bicicleta',
         'persona' => 'Para el equipo',
         'saludo' => 'Saludo',
         _ => null,
@@ -282,13 +313,16 @@ class ChatAfterHoursReply {
 String _skipLabel(String? code) => switch (code) {
       'respondio_una_persona' => 'Respondió el equipo',
       'nada_que_responder' => 'No hacía falta',
+      'para_el_equipo' => 'Para el equipo',
       'abrio' => 'Ya había abierto',
+      'cerro' => 'Ya había cerrado',
       'ventana_cerrada' => 'Fuera de las 24 h',
       'sin_horario' => 'Sin horario',
       'nombra_proveedor' => 'Nombraba un proveedor',
       'enlace_no_permitido' => 'Enlace ajeno',
       'precio_no_verificado' => 'Precio fuera del ERP',
       'hora_no_verificada' => 'Hora fuera del horario',
+      'estado_no_verificado' => 'Estado fuera del ERP',
       'respuesta_invalida' => 'Respuesta inválida',
       'sin_canal' => 'Sin canal',
       _ => 'Sin respuesta',
@@ -304,9 +338,20 @@ class ChatAfterHoursOverview {
     required this.monthCostUsd,
     required this.items,
     this.opensAt,
+    this.coverMode = ChatAfterHoursMode.off,
+    this.quietMinutes = 2,
+    this.waitWhatsappMinutes = 45,
+    this.waitInstagramMinutes = 15,
   });
 
+  /// Con el taller cerrado.
   final ChatAfterHoursMode mode;
+
+  /// Con el taller abierto, si nadie contesta en esos minutos.
+  final ChatAfterHoursMode coverMode;
+  final int quietMinutes;
+  final int waitWhatsappMinutes;
+  final int waitInstagramMinutes;
 
   /// Quien mira puede cambiar el modo (administración).
   final bool canEdit;
@@ -321,7 +366,7 @@ class ChatAfterHoursOverview {
   /// Cuándo abre, si está cerrado.
   final DateTime? opensAt;
 
-  /// Lo que costó Claude fuera de horario este mes.
+  /// Lo que costaron estas respuestas este mes.
   final double monthCostUsd;
   final List<ChatAfterHoursReply> items;
 
@@ -333,6 +378,12 @@ class ChatAfterHoursOverview {
         hasHours: map['has_hours'] == true,
         openNow: map['open_now'] == true,
         opensAt: _instant(map['opens_at']),
+        coverMode: ChatAfterHoursMode.fromCode(map['cover_mode']),
+        quietMinutes: _number(map['quiet_minutes'])?.round() ?? 2,
+        waitWhatsappMinutes:
+            _number(map['wait_whatsapp_minutes'])?.round() ?? 45,
+        waitInstagramMinutes:
+            _number(map['wait_instagram_minutes'])?.round() ?? 15,
         monthCostUsd: _number(map['month_cost_usd']) ?? 0,
         items: [
           for (final raw in (map['items'] as List? ?? const []))
@@ -341,9 +392,9 @@ class ChatAfterHoursOverview {
       );
 }
 
-/// Taller › Claude en los chats › Fuera de horario. Todo pasa por
-/// `chat_after_hours_overview_v1` y `chat_after_hours_set_mode_v1`: la tabla
-/// se lee por esas funciones.
+/// Taller › Claude en los chats › Respuestas. Todo pasa por
+/// `chat_after_hours_overview_v2`, `chat_after_hours_set_mode_v1` y
+/// `chat_cover_set_mode_v1`: la tabla se lee por esas funciones.
 class ChatAfterHoursService {
   ChatAfterHoursService({
     SupabaseClient? client,
@@ -359,16 +410,27 @@ class ChatAfterHoursService {
   Future<ChatAfterHoursOverview> load() async {
     final tenantId = await _requireTenantId();
     final data = await _supabase.rpc(
-      'chat_after_hours_overview_v1',
+      'chat_after_hours_overview_v2',
       params: {'p_tenant_id': tenantId},
     );
     return ChatAfterHoursOverview.fromMap(_map(data));
   }
 
+  /// Con el taller cerrado.
   Future<ChatAfterHoursOverview> setMode(ChatAfterHoursMode mode) async {
     final tenantId = await _requireTenantId();
-    final data = await _supabase.rpc(
+    await _supabase.rpc(
       'chat_after_hours_set_mode_v1',
+      params: {'p_tenant_id': tenantId, 'p_mode': mode.code},
+    );
+    return load();
+  }
+
+  /// Con el taller abierto.
+  Future<ChatAfterHoursOverview> setCoverMode(ChatAfterHoursMode mode) async {
+    final tenantId = await _requireTenantId();
+    final data = await _supabase.rpc(
+      'chat_cover_set_mode_v1',
       params: {'p_tenant_id': tenantId, 'p_mode': mode.code},
     );
     return ChatAfterHoursOverview.fromMap(_map(data));

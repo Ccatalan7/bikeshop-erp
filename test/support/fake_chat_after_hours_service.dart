@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:vinabike_erp/modules/bikeshop/services/chat_after_hours_service.dart';
 
-/// Answers like `chat_after_hours_overview_v1` and
-/// `chat_after_hours_set_mode_v1` (20261211234457) without a database.
+/// Answers like `chat_after_hours_overview_v2`, `chat_after_hours_set_mode_v1`
+/// and `chat_cover_set_mode_v1` (20261223280000) without a database.
 /// Every name, number and message is invented.
 class FakeChatAfterHoursService implements ChatAfterHoursService {
   FakeChatAfterHoursService({
     this.mode = 'shadow',
+    this.coverMode = 'off',
     this.canEdit = true,
     this.openNow = false,
     this.hasHours = true,
@@ -16,12 +17,14 @@ class FakeChatAfterHoursService implements ChatAfterHoursService {
   }) : items = items ?? defaultItems();
 
   String mode;
+  String coverMode;
   final bool canEdit;
   final bool openNow;
   final bool hasHours;
   final String? opensAt;
   final List<Map<String, dynamic>> items;
   final modes = <ChatAfterHoursMode>[];
+  final coverModes = <ChatAfterHoursMode>[];
   int loads = 0;
 
   /// Con qué falla el servidor, si falla.
@@ -43,6 +46,8 @@ class FakeChatAfterHoursService implements ChatAfterHoursService {
     String? errorCode,
     double? cost = 0.028,
     String at = '2026-12-11T23:08:00Z',
+    String? waitingSince,
+    bool owes = false,
     List<Object> products = const [],
     List<Map<String, dynamic>> messages = const [],
   }) =>
@@ -60,6 +65,11 @@ class FakeChatAfterHoursService implements ChatAfterHoursService {
         if (skipReason != null) 'skip_reason': skipReason,
         if (errorCode != null) 'error_code': errorCode,
         if (cost != null) 'cost_usd': cost,
+        if (waitingSince != null) ...{
+          'while_open': true,
+          'waiting_since': waitingSince,
+        },
+        if (owes) 'owes': true,
         'created_at': at,
         'finished_at': at,
         if (products.isNotEmpty) 'products': products,
@@ -147,6 +157,9 @@ class FakeChatAfterHoursService implements ChatAfterHoursService {
 
   Map<String, dynamic> _overview() => {
         'mode': mode,
+        'cover_mode': coverMode,
+        'wait_whatsapp_minutes': 45,
+        'wait_instagram_minutes': 15,
         'can_edit': canEdit,
         'enabled': true,
         'quiet_minutes': 2,
@@ -174,4 +187,35 @@ class FakeChatAfterHoursService implements ChatAfterHoursService {
     mode = next.code;
     return ChatAfterHoursOverview.fromMap(_overview());
   }
+
+  @override
+  Future<ChatAfterHoursOverview> setCoverMode(ChatAfterHoursMode next) async {
+    await holdMode?.future;
+    final error = modeError;
+    if (error != null) throw error;
+    coverModes.add(next);
+    coverMode = next.code;
+    return ChatAfterHoursOverview.fromMap(_overview());
+  }
+
+  /// Un chat de día: esperó, Claude contestó una parte y el resto quedó en Hoy.
+  static Map<String, dynamic> daytime() => item(
+        'day',
+        'drafted',
+        channel: 'instagram',
+        contact: 'Rocío Paz',
+        kind: 'bicicleta',
+        at: '2026-12-11T15:47:00Z',
+        waitingSince: '2026-12-11T15:00:00Z',
+        owes: true,
+        reply: 'Hola, buenas tardes. Su bicicleta está en reparación.',
+        reason: 'Preguntó cómo va su bicicleta.',
+        messages: [
+          {
+            'kind': 'texto',
+            'text': '¿Cómo va mi bici?',
+            'at': '2026-12-11T15:00:00Z',
+          },
+        ],
+      );
 }

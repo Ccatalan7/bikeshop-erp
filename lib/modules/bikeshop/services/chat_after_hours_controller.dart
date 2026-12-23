@@ -5,11 +5,11 @@ import 'package:flutter/foundation.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
 import 'chat_after_hours_service.dart';
 
-/// Lo que Claude respondió o habría respondido con el taller cerrado, una
-/// sola vez para toda la app: la pestaña del Asistente IA y la página
-/// `/taller/claude` muestran la misma lista.
+/// Lo que Claude respondió o habría respondido, una sola vez para toda la app:
+/// la pestaña del Asistente IA y la página `/taller/claude` muestran la misma
+/// lista.
 ///
-/// Se lee al abrir «Fuera de horario» y cada dos minutos mientras siga a la
+/// Se lee al abrir «Respuestas» y cada dos minutos mientras siga a la
 /// vista ([attach], [detach]); oculta, no lee nada. La última lectura queda
 /// para que volver de un chat no parta en blanco, y nunca se muestra con otra
 /// cuenta u otro taller ([scope]).
@@ -30,6 +30,7 @@ class ChatAfterHoursController extends ChangeNotifier {
   ErpAuthorityScopeKey? _owner;
   Object? _loadError;
   ChatAfterHoursMode? _savingMode;
+  ChatAfterHoursMode? _savingCover;
   Future<void>? _loading;
   DateTime? _readAt;
 
@@ -52,7 +53,10 @@ class ChatAfterHoursController extends ChangeNotifier {
   /// El modo a la vista: el recién elegido mientras se guarda.
   ChatAfterHoursMode? get mode => _savingMode ?? overview?.mode;
 
-  bool get savingMode => _savingMode != null;
+  /// Lo mismo, con el taller abierto.
+  ChatAfterHoursMode? get coverMode => _savingCover ?? overview?.coverMode;
+
+  bool get savingMode => _savingMode != null || _savingCover != null;
 
   void attach() {
     _viewers++;
@@ -112,21 +116,40 @@ class ChatAfterHoursController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Cambia cómo responde Claude. Devuelve el error, si lo hubo.
-  Future<String?> setMode(ChatAfterHoursMode next) async {
-    if (_savingMode != null || overview == null || overview?.mode == next) {
-      return null;
-    }
-    _savingMode = next;
+  /// Cambia cómo responde Claude con el taller cerrado. Devuelve el error, si
+  /// lo hubo.
+  Future<String?> setMode(ChatAfterHoursMode next) => _save(
+        next,
+        current: overview?.mode,
+        hold: (mode) => _savingMode = mode,
+        send: _service.setMode,
+      );
+
+  /// Con el taller abierto, si nadie contesta.
+  Future<String?> setCoverMode(ChatAfterHoursMode next) => _save(
+        next,
+        current: overview?.coverMode,
+        hold: (mode) => _savingCover = mode,
+        send: _service.setCoverMode,
+      );
+
+  Future<String?> _save(
+    ChatAfterHoursMode next, {
+    required ChatAfterHoursMode? current,
+    required void Function(ChatAfterHoursMode?) hold,
+    required Future<ChatAfterHoursOverview> Function(ChatAfterHoursMode) send,
+  }) async {
+    if (savingMode || current == null || current == next) return null;
+    hold(next);
     notifyListeners();
     try {
-      final updated = await _service.setMode(next);
+      final updated = await send(next);
       _revision++;
-      _savingMode = null;
+      hold(null);
       if (!_disposed) _publish(updated, owner: scope?.call());
       return null;
     } catch (error) {
-      _savingMode = null;
+      hold(null);
       if (!_disposed) notifyListeners();
       return ChatAfterHoursService.describeError(error);
     }

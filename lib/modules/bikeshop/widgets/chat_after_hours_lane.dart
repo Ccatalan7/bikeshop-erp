@@ -19,11 +19,11 @@ import '../services/chat_review_service.dart'
         chatReviewMoney,
         chatReviewUsd;
 
-/// Qué parte de «Fuera de horario» se mira.
+/// Qué parte de «Respuestas» se mira.
 enum ChatAfterHoursFilter {
-  all('Todo', 'Sin chats fuera de horario'),
-  answered('Respuestas', 'Sin respuestas'),
-  unanswered('Sin respuesta', 'Nada sin respuesta');
+  answered('Contestados', 'Nada contestado'),
+  unanswered('Sin contestar', 'Nada sin contestar'),
+  all('Todo', 'Sin chats que responder');
 
   const ChatAfterHoursFilter(this.label, this.emptyLabel);
 
@@ -37,9 +37,10 @@ enum ChatAfterHoursFilter {
       };
 }
 
-/// Dónde estaba la persona en «Fuera de horario».
+/// Dónde estaba la persona en «Respuestas».
 class ChatAfterHoursPlace {
-  ChatAfterHoursFilter filter = ChatAfterHoursFilter.all;
+  /// Parte en lo que contestó: de día, dos de cada tres no necesitaban nada.
+  ChatAfterHoursFilter filter = ChatAfterHoursFilter.answered;
   double offset = 0;
 }
 
@@ -58,11 +59,11 @@ const _monthNames = [
   'Diciembre',
 ];
 
-/// Claude en los chats › Fuera de horario (20261211234457): lo que Claude
-/// respondió —o habría respondido, en sombra— a los chats de WhatsApp e
-/// Instagram que llegaron con el taller cerrado, con el mensaje del cliente,
-/// por qué respondió así y lo que costó; el modo (apagado, en sombra,
-/// responde) y si el taller está abierto ahora.
+/// Claude en los chats › Respuestas (20261211234457, 20261223280000): lo que
+/// Claude respondió —o habría respondido— a los chats de WhatsApp e Instagram
+/// que nadie contestó, con el taller cerrado o abierto; el mensaje del
+/// cliente, por qué respondió así y lo que costó; un modo para cada caso y si
+/// el taller está abierto ahora.
 class ChatAfterHoursLane extends StatefulWidget {
   const ChatAfterHoursLane({
     super.key,
@@ -111,8 +112,8 @@ class _ChatAfterHoursLaneState extends State<ChatAfterHoursLane> {
     super.dispose();
   }
 
-  Future<void> _setMode(ChatAfterHoursMode mode) async {
-    final error = await _replies.setMode(mode);
+  Future<void> _set(Future<String?> change) async {
+    final error = await change;
     if (error != null && mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error)));
@@ -171,12 +172,18 @@ class _ChatAfterHoursLaneState extends State<ChatAfterHoursLane> {
           _Header(
             overview: overview,
             mode: replies.mode ?? overview.mode,
+            coverMode: replies.coverMode ?? overview.coverMode,
             filter: place.filter,
             now: _now,
             wide: wide,
             gutter: gutter,
             showsMode: widget.showsMode,
-            onMode: overview.canEdit && !replies.savingMode ? _setMode : null,
+            onMode: overview.canEdit && !replies.savingMode
+                ? (mode) => _set(_replies.setMode(mode))
+                : null,
+            onCoverMode: overview.canEdit && !replies.savingMode
+                ? (mode) => _set(_replies.setCoverMode(mode))
+                : null,
             onFilter: (filter) => setState(() => place.filter = filter),
           ),
           Divider(height: 1, thickness: 1, color: hairline),
@@ -223,22 +230,26 @@ class _LoadError extends StatelessWidget {
   }
 }
 
-/// El modo, si el taller está abierto, lo gastado en el mes y los filtros.
+/// Si el taller está abierto, lo gastado en el mes, los dos modos y los
+/// filtros.
 class _Header extends StatelessWidget {
   const _Header({
     required this.overview,
     required this.mode,
+    required this.coverMode,
     required this.filter,
     required this.now,
     required this.wide,
     required this.gutter,
     required this.showsMode,
     required this.onMode,
+    required this.onCoverMode,
     required this.onFilter,
   });
 
   final ChatAfterHoursOverview overview;
   final ChatAfterHoursMode mode;
+  final ChatAfterHoursMode coverMode;
   final ChatAfterHoursFilter filter;
   final DateTime now;
   final bool wide;
@@ -247,21 +258,16 @@ class _Header extends StatelessWidget {
 
   /// Nulo si la cuenta no puede cambiar el modo, o mientras se guarda.
   final ValueChanged<ChatAfterHoursMode>? onMode;
+  final ValueChanged<ChatAfterHoursMode>? onCoverMode;
   final ValueChanged<ChatAfterHoursFilter> onFilter;
 
   @override
   Widget build(BuildContext context) {
-    final modes = VbSegmented<ChatAfterHoursMode>(
-      groupLabel: 'Respuestas fuera de horario',
-      value: mode,
-      onChanged: onMode,
-      groupDisabledReason: overview.canEdit ? null : 'Lo cambia administración',
-      options: [
-        for (final option in ChatAfterHoursMode.values)
-          VbSegmentedOption(value: option, label: option.label),
-      ],
+    final status = _StatusLine(
+      overview: overview,
+      on: mode != ChatAfterHoursMode.off || coverMode != ChatAfterHoursMode.off,
+      now: now,
     );
-    final status = _StatusLine(overview: overview, mode: mode, now: now);
     return Padding(
       padding: EdgeInsets.only(top: wide ? 18 : 14, bottom: 8),
       child: Column(
@@ -269,22 +275,25 @@ class _Header extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: !showsMode
-                ? status
-                : wide
-                    ? Row(
-                        children: [
-                          Expanded(child: status),
-                          const SizedBox(width: 24),
-                          SizedBox(width: 380, child: modes),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [modes, const SizedBox(height: 12), status],
-                      ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                status,
+                if (showsMode) ...[
+                  const SizedBox(height: 12),
+                  _Modes(
+                    overview: overview,
+                    mode: mode,
+                    coverMode: coverMode,
+                    wide: wide,
+                    onMode: onMode,
+                    onCoverMode: onCoverMode,
+                  ),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: showsMode ? 14 : 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             // El texto queda en el margen; el fondo del elegido, por fuera.
@@ -309,16 +318,136 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Si el taller está cerrado y cuándo abre, y lo gastado en el mes.
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({
+/// Cuándo responde Claude: con el taller cerrado y con el taller abierto, cada
+/// uno con su modo.
+class _Modes extends StatelessWidget {
+  const _Modes({
     required this.overview,
     required this.mode,
-    required this.now,
+    required this.coverMode,
+    required this.wide,
+    required this.onMode,
+    required this.onCoverMode,
   });
 
   final ChatAfterHoursOverview overview;
   final ChatAfterHoursMode mode;
+  final ChatAfterHoursMode coverMode;
+  final bool wide;
+  final ValueChanged<ChatAfterHoursMode>? onMode;
+  final ValueChanged<ChatAfterHoursMode>? onCoverMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final hairline = VinabikeThemeRoles.of(context).hairline;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: hairline),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          _row(
+            context,
+            icon: Icons.nightlight_outlined,
+            title: 'Taller cerrado',
+            detail: 'A los ${overview.quietMinutes} min',
+            value: mode,
+            onChanged: onMode,
+          ),
+          Divider(height: 1, thickness: 1, color: hairline),
+          _row(
+            context,
+            icon: Icons.storefront_outlined,
+            title: 'Taller abierto, nadie contesta',
+            detail: 'Instagram ${overview.waitInstagramMinutes} min · '
+                'WhatsApp ${overview.waitWhatsappMinutes} min',
+            value: coverMode,
+            onChanged: onCoverMode,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String detail,
+    required ChatAfterHoursMode value,
+    required ValueChanged<ChatAfterHoursMode>? onChanged,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final name = Row(
+      children: [
+        Icon(icon, size: 19, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                detail,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final modes = VbSegmented<ChatAfterHoursMode>(
+      groupLabel: 'Respuestas · $title',
+      value: value,
+      onChanged: onChanged,
+      groupDisabledReason: overview.canEdit ? null : 'Lo cambia administración',
+      options: [
+        for (final option in ChatAfterHoursMode.values)
+          VbSegmentedOption(value: option, label: option.label),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 11, 11, 11),
+      child: wide
+          ? Row(
+              children: [
+                Expanded(child: name),
+                const SizedBox(width: 24),
+                SizedBox(width: 360, child: modes),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [name, const SizedBox(height: 10), modes],
+            ),
+    );
+  }
+}
+
+/// Si el taller está cerrado y cuándo abre, y lo gastado en el mes.
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({
+    required this.overview,
+    required this.on,
+    required this.now,
+  });
+
+  final ChatAfterHoursOverview overview;
+
+  /// Alguno de los dos modos está prendido.
+  final bool on;
   final DateTime now;
 
   @override
@@ -329,7 +458,7 @@ class _StatusLine extends StatelessWidget {
     final opensAt = overview.opensAt;
     final (label, tone) = !overview.hasHours
         ? ('Sin horario en el ERP', roles.danger.accent)
-        : mode != ChatAfterHoursMode.off && !overview.enabled
+        : on && !overview.enabled
             ? ('En pausa', roles.warning.accent)
             : overview.openNow
                 ? ('Abierto', roles.success.accent)
@@ -563,6 +692,9 @@ class _ReplyRow extends StatelessWidget {
     final costText = cost == null || cost <= 0
         ? null
         : Text(chatAfterHoursReplyUsd(cost), style: detail);
+    final waited = item.waitedLabel;
+    final owes =
+        item.answered && item.owes ? Text('Queda en Hoy', style: detail) : null;
     final open = VbButton(
       label: 'Abrir chat',
       icon: Icons.chat_bubble_outline,
@@ -602,6 +734,10 @@ class _ReplyRow extends StatelessWidget {
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
+                        if (waited != null) ...[
+                          const SizedBox(height: 2),
+                          Text(waited, style: detail),
+                        ],
                       ],
                     ),
                   ),
@@ -617,6 +753,7 @@ class _ReplyRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   _StatePill(item: item),
+                  if (owes != null) ...[const SizedBox(height: 8), owes],
                   if (costText != null) ...[
                     const SizedBox(height: 8),
                     costText,
@@ -649,6 +786,7 @@ class _ReplyRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text('${item.channel.label} · ${item.clock}',
                         style: detail),
+                    if (waited != null) Text(waited, style: detail),
                   ],
                 ),
               ),
@@ -662,6 +800,8 @@ class _ReplyRow extends StatelessWidget {
           Row(
             children: [
               if (costText != null) costText,
+              if (costText != null && owes != null) const SizedBox(width: 12),
+              if (owes != null) owes,
               const Spacer(),
               open,
             ],

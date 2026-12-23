@@ -1334,7 +1334,7 @@ precio y stock); función `chat-after-hours`.
   `source = claude_after_hours`); Instagram por
   `begin_meta_outbound_send`, con el envío compartido de `meta-send`
   (`_shared/meta_send_delivery.ts`). La clave `after-hours:<id>` lo hace
-  idempotente y el chat lo firma «Claude · fuera de horario»
+  idempotente y el chat lo firma «Claude»
   (`isClaudeAfterHoursReply`).
 - **Dónde se ve:** «Claude en los chats» tiene dos pestañas, «Acuerdos» y
   «Fuera de horario» (`ChatAfterHoursLane`): el modo, si el taller está
@@ -1351,6 +1351,40 @@ precio y stock); función `chat-after-hours`.
   «Aprobar presupuesto» (ya lo contesta el ERP); y su porqué venía en primera
   persona con nombres de campos. Todo eso quedó en la instrucción o en la
   base.
+
+## Lo que nadie contestó, también de día (2026-12-23, R-185)
+
+Migraciones `20261223280000`, `20261223290000` y `20261223300000`; la misma función
+`chat-after-hours`. Prueba: `supabase/tests/the_question_nobody_answered.sql` (59).
+
+- **Lo que se midió (60 días).** En horario, 10 de 18 preguntas por Instagram no las contestó
+  nadie y, pasada la primera media hora, casi nunca llega respuesta. Contar «lo que no tiene
+  respuesta» engaña: de 59 mensajes sin contestar, unos 8 preguntaban algo; el resto era «voy» o
+  «gracias». De noche, 6 de 10 respuestas eran «eso se lo dice el equipo», y lo que más
+  preguntaban era por su bici.
+- **Con el taller abierto** (`company_settings.chat_cover_mode`, aparte del de noche y con los
+  mismos tres modos; parte en sombra): Instagram a los 15 minutos y WhatsApp a los 45
+  (`chat_after_hours_runtime.wait_*_minutes`), contados desde la primera pregunta sin contestar o
+  desde que abrió, y dos minutos después de lo último que escribió. Mandar el presupuesto desde el
+  trabajo cuenta como contestar; un aviso automático no. En la tabla, `while_open`, y
+  `closed_from` es desde cuándo espera.
+- **De día no avisa que alguien va a responder:** si no tiene ningún dato que dar, no manda nada
+  (`para_el_equipo`) y sigue en «Hoy».
+- **Un solo pendiente entre turnos:** lo que quedó sin contestar en los últimos 45 minutos lo toma
+  la respuesta de noche, sólo con el modo de día en «Responde».
+- **En qué va su bici** (`job_progress_for_customer_internal`): la base entrega la frase autorizada
+  por el estado registrado y Claude sólo la dice. Sólo por WhatsApp, con el chat de un único cliente.
+  Nunca un plazo (5 de 125 bicis lo tenían anotado, y 3 de 4 se pasaron) ni un monto; sin frase si
+  lleva 14 días quieta o está en pausa. Antes de guardar, la base rechaza un estado que no sea el
+  registrado (`estado_no_verificado`) y, si el trabajo cambió mientras escribía, vuelve a preguntar.
+- **La deuda no se pierde** (`owes`, campo `queda_para_el_equipo`): contestar una parte ya no saca la
+  pregunta de «Hoy». Si a la frase de la bici le falta decir para cuándo, lo marca la base aunque
+  Claude no lo haga. Antes, a un cliente se le dijo «ahí le respondemos» y nadie le escribió más.
+- **También sabe** los servicios que publica la tienda con su precio («el de su bicicleta se confirma
+  al verla») y con qué se puede pagar, leído de los pagos de cuatro meses.
+- **Se ensaya con momentos pasados:** `chat_after_hours_replay_v1(chat, hora)` funciona abierto o
+  cerrado y usa el estado que tenía la bici entonces. Los 36 casos de noche se volvieron a contestar
+  antes de darlo por bueno, y eso mostró una regla mía que callaba ante «el lunes paso por ella».
 
 ## Claude revisa los chats del taller (2026-12-02)
 

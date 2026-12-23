@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "claude-propone-lo-que-nadie-contesto-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "Claude propone qué contestar cuando nadie responde un chat",
+  "summary": "Con el taller abierto, si nadie contesta en 15 minutos por Instagram o 45 por WhatsApp, «Claude en los chats › Respuestas» muestra lo que él diría. No manda nada hasta elegir «Responde». Antes sólo veía lo que llegaba con el taller cerrado.",
+  "items": [
+    "Con el taller cerrado ya dice en qué va la bici, los servicios con su precio y cómo se puede pagar. Antes lo dejaba para el otro día.",
+    "Si contesta una parte, lo que falta sigue en «Hoy».",
+    "En «Hoy», una bici sin nada por revisar pide su presupuesto en vez de un diagnóstico."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/widgets/ai_assistant_settings_view.dart",
+      "sha256": "18d9636789a514acad658ecf20fd7811c5af2c87ae3e2696f4cc4fa2f49f5742"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_after_hours_controller.dart",
+      "sha256": "f7cf063c78311243838e4e4ad540d9bb5b28ca10479eab79c7380f6f9e47b722"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/chat_after_hours_service.dart",
+      "sha256": "eb8414075117a41630b194bada4281716dad722b6edbc7a9b588a0d69cd25e41"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_after_hours_lane.dart",
+      "sha256": "80eefe435902178a92935d9526e5eedac598bf29286407e6204a47d0f48c7d33"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/chat_review_view.dart",
+      "sha256": "e313437b34eb4116dd20f49fad1aebe587e66591b1186cdbcfc41468c041396d"
+    },
+    {
+      "path": "lib/modules/messaging/utils/message_side.dart",
+      "sha256": "636e3a5611d9f0bedbcffdfa7d89a4a43a931f48523537bd32726353c5a5cf16"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "d7524abcbfe0e59d3e279c6d7625b844ab94584ee648754c21fab36677c6d78a"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "9ec1af7b4f2d7f3f0d5bff636297d3984db20e02837a580e77250ee7ed961f70"
+    },
+    {
+      "path": "supabase/functions/_shared/chat_after_hours.ts",
+      "sha256": "59f10f806dd74dc1749144036629d028a9891b988e44ecfaff7c4a136d502771"
+    },
+    {
+      "path": "supabase/functions/chat-after-hours/index.ts",
+      "sha256": "551ad5c65d206e6f2f7025cbf5b3d9d269fdad19892c9ecceafb4327aac7d28d"
+    },
+    {
+      "path": "supabase/migrations/20261223280000_the_question_nobody_answered.sql",
+      "sha256": "99acf1ebea8601dd6b0d389a28cded2c4bbf01c067735e421f6d897546747a30"
+    },
+    {
+      "path": "supabase/migrations/20261223290000_what_the_shop_already_knows.sql",
+      "sha256": "1639307fcc935a9a7d95f7cba9c8d74cd0142e226b03fe22453de4ce6a51b309"
+    },
+    {
+      "path": "supabase/migrations/20261223300000_how_long_they_waited.sql",
+      "sha256": "e23045c5ec38d747080b4e371a9ee19463caaa007cd0d2e9018e6a8c3c89512a"
+    },
+    {
+      "path": "supabase/migrations/20261223310000_the_notice_counts_what_waits.sql",
+      "sha256": "b7885215172bacf63f3d811a6e931e20a188f314e15a2fa8e546c559090acdf8"
+    }
+  ]
+}
