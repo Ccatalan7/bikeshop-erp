@@ -105,6 +105,37 @@ void main() {
     });
   }
 
+  for (final size in const [Size(1200, 860), Size(390, 844)]) {
+    testWidgets('un toque deja sólo lo esencial, a ${size.width}',
+        (tester) async {
+      const kinds = ['essential', 'recommended', 'complete'];
+      final opened = await _open(tester,
+          size: size,
+          json: jobQuoteAdjustJson(lines: [
+            for (final (index, line) in jobQuoteAdjustLines.indexed)
+              {...line, 'kind': kinds[index]},
+          ]));
+      expect(find.text(r'$6.000'), findsNWidgets(2));
+      await tester.tap(find.byKey(const ValueKey('quote-kind-essential')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(_total(tester), r'$6.000');
+      expect(find.text('Para después'), findsNWidgets(2));
+
+      // De ahí se vuelve a agregar lo que quiera.
+      await tester.ensureVisible(_toggle('cadena'));
+      await tester.pumpAndSettle();
+      await tester.tap(_toggle('cadena'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(_total(tester), r'$22.000');
+      await tester.tap(find.text(r'Enviar por $22.000'));
+      await tester.pumpAndSettle();
+      expect(opened.service.applied.single.out, [
+        {'id': 'limpieza'},
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('de lo que viene de a dos se deja un lado', (tester) async {
     final opened = await _open(tester);
     await tester.tap(find.byKey(const ValueKey('job-quote-side-patines')));

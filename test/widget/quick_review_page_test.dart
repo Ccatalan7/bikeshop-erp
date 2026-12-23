@@ -18,6 +18,93 @@ import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 
 import '../support/real_fonts.dart';
 
+// Tres presupuestos desde la misma hoja, como los manda la base.
+Map<String, dynamic> _three(String kind) {
+  Map<String, dynamic> service(String id, String name, int price) =>
+      {'service_product_id': id, 'service_name': name, 'unit_price': price};
+  final tune = service('regular', 'Regulación de frenos', 4000);
+  final serve = service('mantener', 'Mantención de freno', 9000);
+  final wash = service('limpiar', 'Limpieza de transmisión', 5000);
+  final hub = service('maza', 'Mantención de maza', 8000);
+  const brake = 'brake:brakes:rear', dirt = 'dirt:cleaning:none';
+  const front = 'bearing:hubs:front', tire = 'tire:tires:rear';
+  const waits = {'out': true};
+  final lines = {
+    'essential': {
+      brake: tune,
+      dirt: {...wash, ...waits},
+      front: {...hub, ...waits},
+      tire: waits,
+    },
+    'recommended': {
+      brake: tune,
+      dirt: wash,
+      front: {...hub, ...waits},
+      tire: <String, dynamic>{},
+    },
+    'complete': {
+      brake: serve,
+      dirt: wash,
+      front: hub,
+      tire: <String, dynamic>{},
+    },
+  };
+  return {
+    'kind': kind,
+    'kinds': [
+      {'kind': 'essential', 'total': 4000, 'about': false},
+      {'kind': 'recommended', 'total': 27000, 'about': true},
+      {'kind': 'complete', 'total': 40000, 'about': true},
+    ].map((row) => {...row, 'lines': lines[row['kind']]}).toList(),
+    'items': [
+      {
+        'slot': dirt,
+        'source': 'sheet',
+        'key': 'dirt:cleaning',
+        'reason': 'Transmisión sucia',
+        'kinds': ['recommended', 'complete'],
+        ...lines[kind]![dirt]!,
+      },
+      {
+        'slot': tire,
+        'source': 'sheet',
+        'key': 'tire:tires',
+        'side': 'rear',
+        'reason': 'Para cambiar',
+        'safety': true,
+        'required_part': {'name': 'Neumático', 'search': 'neumatico'},
+        'estimate': 18000,
+        'kinds': ['recommended', 'complete'],
+        ...lines[kind]![tire]!,
+      },
+      {
+        'slot': front,
+        'source': 'sheet',
+        'key': 'bearing:hubs',
+        'side': 'front',
+        'reason': 'Gira áspero',
+        'kinds': ['complete'],
+        ...lines[kind]![front]!,
+      },
+      {
+        'slot': brake,
+        'source': 'sheet',
+        'key': 'brake:brakes',
+        'side': 'rear',
+        'reason': 'Frena poco',
+        'safety': true,
+        'asked': true,
+        'kinds': ['essential', 'recommended', 'complete'],
+        'works': [
+          {'id': 'regular', 'name': 'Regulación de frenos', 'price': 4000},
+          {'id': 'mantener', 'name': 'Mantención de freno', 'price': 9000},
+        ],
+        ...lines[kind]![brake]!,
+      },
+    ],
+  };
+}
+
 const _full = ['drive', 'brake', 'wheel', 'chain', 'gears', 'shift'];
 const _slot = 'cables:shifting:none';
 
@@ -31,6 +118,10 @@ class _Store implements QuickReviewStore {
   int partsRead = 0;
   List<String> covered = const [];
   int passes = 0;
+
+  /// Con cuál abre; nulo con los tres presupuestos apagados.
+  String? kind;
+  final asked = <(String?, String?, String?, Map<String, String?>?)>[];
   Completer<void>? write, pass;
   final writes = <String>[];
   final backups = <Map<String, dynamic>>[];
@@ -92,6 +183,7 @@ class _Store implements QuickReviewStore {
         'covered': covered,
         'removed': [if (out) _slot],
         'lines': {if (linked && !out) _slot: 'linea'},
+        if (kind != null) ..._three(kind!),
       });
 
   @override
@@ -110,11 +202,16 @@ class _Store implements QuickReviewStore {
 
   @override
   Future<QuickReviewData> quote(QuickReviewData seen,
-      {String? remove, String? restore, Map<String, String?>? choose}) async {
+      {String? remove,
+      String? restore,
+      Map<String, String?>? choose,
+      String? kind}) async {
     passes++;
     await pass?.future;
     linked = true;
     out = remove != null;
+    asked.add((kind, remove, restore, choose));
+    if (kind != null) this.kind = kind;
     if (choose != null) chain = choose['chain:chain:none'];
     return read(seen.jobBikeId);
   }
@@ -728,6 +825,109 @@ void main() {
           expect(t.getSize(_by(key)).height, greaterThanOrEqualTo(48));
         }
       }
+    });
+  });
+
+  group('Tres presupuestos desde la misma hoja', () {
+    List<double> tops(WidgetTester t, List<String> texts) => [
+          for (final text in texts) t.getTopLeft(find.text(text).first).dy,
+        ];
+    Finder kind(String key) => find.byKey(ValueKey('quote-kind-$key'));
+
+    testWidgets('se miran sin escribir y se pasa el elegido', (t) async {
+      final store = _Store()..kind = 'essential';
+      await _open(t, store);
+      await t.pumpAndSettle();
+      expect(find.text(r'$4.000'), findsNWidgets(2));
+      expect(find.text(r'≈ $27.000'), findsOneWidget);
+      final order = tops(t, [
+        'Regulación de freno trasero',
+        'Limpieza de transmisión',
+        'Neumático · atrás',
+        'Puede esperar',
+        'Mantención de maza delantera',
+      ]);
+      expect(order, [...order]..sort());
+      expect(find.text('Frena poco · Lo pidió'), findsOneWidget);
+      // Dejar para después algo peligroso se ve antes de decidir.
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+
+      await t.tap(kind('complete'));
+      await t.pumpAndSettle();
+      expect(find.text('Mantención de freno trasero'), findsOneWidget);
+      expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+      expect(store.passes, 0);
+
+      await _tap(t, 'pass');
+      expect(store.asked.single.$1, 'complete');
+      expect(store.linked, isTrue);
+    });
+
+    testWidgets('en el borrador se cambia, se agrega y se hace menos',
+        (t) async {
+      final store = _Store()
+        ..kind = 'essential'
+        ..linked = true;
+      await _open(t, store);
+      await t.pumpAndSettle();
+      await t.tap(kind('recommended'));
+      await t.pumpAndSettle();
+      expect(store.asked.last, ('recommended', null, null, null));
+      expect(find.text('Limpieza de transmisión'), findsOneWidget);
+
+      await _tap(t, 'restore-bearing:hubs:front');
+      expect(store.asked.last, (null, null, 'bearing:hubs:front', null));
+      await _tap(t, 'remove-dirt:cleaning:none');
+      expect(store.asked.last, (null, 'dirt:cleaning:none', null, null));
+
+      const work = ValueKey('quick-work-brake:brakes:rear');
+      expect(t.getSize(find.byKey(work)).height, greaterThanOrEqualTo(48));
+      await _tap(t, 'work-brake:brakes:rear');
+      expect(find.text('Mantención de freno'), findsOneWidget);
+      await t.tap(find.text('Mantención de freno'));
+      await t.pumpAndSettle();
+      expect(store.asked.last.$4, {'brake:brakes:rear': 'mantener'});
+    });
+
+    testWidgets('el lector dice cuál está elegido y cuánto suma', (t) async {
+      final handle = t.ensureSemantics();
+      await _open(t, _Store()..kind = 'recommended');
+      await t.pumpAndSettle();
+      expect(
+          t.getSemantics(kind('recommended')),
+          containsSemantics(
+              label: 'Recomendado · ≈ \$27.000',
+              isButton: true,
+              isSelected: true,
+              hasTapAction: true,
+              isInMutuallyExclusiveGroup: true));
+      handle.dispose();
+    });
+
+    testWidgets('con letra grande caben los tres montos', (t) async {
+      await loadRealFonts();
+      for (final brightness in Brightness.values) {
+        await _open(t, _Store()..kind = 'recommended',
+            width: 384, scale: 1.6, brightness: brightness);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        for (final key in ['essential', 'recommended', 'complete']) {
+          expect(t.getSize(kind(key)).height, greaterThanOrEqualTo(48));
+        }
+      }
+    });
+
+    testWidgets('apagados, la propuesta es la de siempre', (t) async {
+      await _open(
+          t,
+          _Store()
+            ..saved = QuickReviewSheet({
+              'drivetrain': {'rear_derailleur_condition': 'attention'}
+            }));
+      await t.pumpAndSettle();
+      expect(kind('essential'), findsNothing);
+      expect(find.text('Puede esperar'), findsNothing);
+      expect(find.text('Regulación del catálogo'), findsOneWidget);
     });
   });
 }

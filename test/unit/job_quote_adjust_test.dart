@@ -367,4 +367,34 @@ void main() {
       expect(sheet.total, 37000);
     });
   });
+
+  group('esencial, recomendado y completo', () {
+    JobQuoteAdjustment quote(List<String?> kinds) =>
+        JobQuoteAdjustment.fromMap(jobQuoteAdjustJson(lines: [
+          for (final (index, line) in jobQuoteAdjustLines.indexed)
+            {...line, if (kinds[index] case final kind?) 'kind': kind},
+        ]))!;
+    List<String> said(JobQuoteAdjustment quote) => [
+          for (final (kind, out) in quote.kinds)
+            '$kind ${quote.totalWith(out).round()}',
+        ];
+
+    test('cada uno deja para después lo que va en el siguiente', () {
+      final three = quote(['essential', 'recommended', 'complete']);
+      expect(said(three),
+          ['essential 6000', 'recommended 22000', 'complete 37000']);
+      expect(three.kinds.first.$2, JobQuoteOut.lines(['cadena', 'limpieza']));
+      expect(three.kinds.last.$2.isEmpty, isTrue);
+    });
+
+    test('no se ofrecen dos que son lo mismo, ni uno sin nada', () {
+      expect(said(quote(['recommended', 'recommended', 'complete'])),
+          ['recommended 22000', 'complete 37000']);
+      expect(said(quote(['essential', 'essential', 'complete'])),
+          ['recommended 22000', 'complete 37000']);
+      expect(quote(['complete', 'complete', 'complete']).kinds, isEmpty);
+      expect(quote([null, null, null]).kinds, isEmpty);
+      expect(quote(['essential', 'recommended', null]).kinds, isEmpty);
+    });
+  });
 }

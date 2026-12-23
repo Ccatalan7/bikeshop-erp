@@ -9,6 +9,7 @@ import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../models/bikeshop_models.dart' show Bike;
 import '../models/quick_review_sheet.dart';
+import '../models/quote_kind.dart';
 import 'bikeshop_service.dart';
 import 'job_diagnosis_gaps.dart' show JobDiagnosisOption;
 import 'job_intake_service.dart';
@@ -138,6 +139,26 @@ String stockLeft(int stock) => switch (stock) {
       _ => 'Quedan $stock',
     };
 
+/// Uno de los presupuestos que salen de la misma hoja, y cómo va cada línea en
+/// él.
+class ReviewKind extends QuoteKindTotal {
+  ReviewKind(Map<String, dynamic> row)
+      : lines = row['lines'] ?? const {},
+        super(row['kind'], row['total'], about: row['about'] == true);
+
+  final Map<String, dynamic> lines;
+}
+
+/// Lo mismo con más o menos trabajo: ajuste o mantención.
+class ReviewWork {
+  ReviewWork(Map<String, dynamic> row)
+      : id = row['id'],
+        name = row['name'],
+        price = row['price'];
+  final String id, name;
+  final num price;
+}
+
 /// Una línea de la propuesta, dicha como se dice en el taller: el servicio del
 /// catálogo con su lado («Regulación de freno trasero») y lo que se vio debajo.
 class ReviewProposalItem {
@@ -165,10 +186,34 @@ class ReviewProposalItem {
             stockLeft((item['stock'] as num?)?.toInt() ?? 0)
           else if (item['labor_required'] == true && !chooses)
             'Repuesto y mano de obra',
+          if (item['only_if'] == 'skips') 'Sólo si salta con la cadena nueva',
+          if (item['asked'] == true) 'Lo pidió',
         ].nonNulls.join(' · '),
-        price = item['unit_price'] as num?;
+        price = item['unit_price'] as num?,
+        estimate = item['estimate'] as num?,
+        group = (item['kinds'] as List?)?.firstOrNull as String?,
+        outside = item['out'] == true,
+        safety = item['safety'] == true,
+        works = [
+          for (final work in item['works'] ?? const []) ReviewWork(work),
+        ],
+        workId = item['service_product_id'];
   final String slot, key, side, name, detail;
   final num? price;
+
+  /// Lo que cuesta el repuesto que se ofrece primero, mientras no se elija.
+  final num? estimate;
+
+  /// Desde qué presupuesto va: `essential`, `recommended` o `complete`.
+  final String? group;
+
+  /// Espera: el presupuesto elegido no la lleva.
+  final bool outside;
+
+  /// Dejarla para después es seguir andando con algo peligroso.
+  final bool safety;
+  final List<ReviewWork> works;
+  final String? workId;
 
   /// Lo que falta es un repuesto, no un servicio. [productId] es el elegido.
   final bool part;
@@ -195,6 +240,9 @@ class ReviewProposalItem {
     if (marks.isEmpty) return null;
     return [
       if (part == 'chain') 'Medición',
+      if (const {'housing_damaged', 'corroded', 'replace'}
+          .contains(item['answer']?['values']?['cable_condition']))
+        item['reason'] as String,
       for (final code in marks) options[code]!,
     ].join(' · ');
   }
@@ -240,19 +288,54 @@ class QuickReviewData {
             if (quickReviewParts.containsKey(part['key']))
               part['key'] as String,
         ],
-        items = [
-          for (final item in row['items'] ?? const [])
-            if (item['source'] == 'sheet' && item['slot'] != null)
-              ReviewProposalItem(
-                  item,
-                  QuickReviewSheet(
-                      row['diagnosis_sheet_data'] ?? const <String, dynamic>{}),
-                  chooses: row['chooses'] == true),
+        kinds = [
+          for (final kind in row['kinds'] ?? const []) ReviewKind(kind),
         ];
   final Map<String, dynamic> row;
   final QuickReviewSheet sheet;
   final List<String> keys;
-  final List<ReviewProposalItem> items;
+
+  /// Del menor al mayor. Con uno solo no hay nada que elegir.
+  final List<ReviewKind> kinds;
+  late final items = itemsFor(kind);
+
+  Iterable<Map<String, dynamic>> get _lines => [
+        for (final item in row['items'] ?? const [])
+          if (item['source'] == 'sheet' && item['slot'] != null) item,
+      ];
+
+  /// El presupuesto que se muestra. El guardado puede dar lo mismo que el
+  /// siguiente, y entonces es ése.
+  String? get kind => shownKind(row['kind']);
+  String? shownKind(String? wanted) {
+    if (wanted == null || kinds.isEmpty) return null;
+    final from = QuoteKindTotal.labels.keys.toList();
+    return kinds
+        .firstWhere((kind) => from.indexOf(kind.key) >= from.indexOf(wanted),
+            orElse: () => kinds.last)
+        .key;
+  }
+
+  /// La propuesta con ese presupuesto: lo que lleva y, después, lo que espera.
+  List<ReviewProposalItem> itemsFor(String? key) {
+    final chosen = kinds.where((kind) => kind.key == key).firstOrNull;
+    final items = [
+      for (final item in _lines)
+        ReviewProposalItem({
+          ...item,
+          if (chosen != null) ...{
+            'out': false,
+            ...?chosen.lines[item['slot']] as Map<String, dynamic>?,
+          },
+        }, sheet, chooses: row['chooses'] == true),
+    ];
+    if (chosen == null) return items;
+    return [
+      for (final group in QuoteKindTotal.labels.keys)
+        ...items.where((item) => item.group == group),
+    ];
+  }
+
   String get jobId => row['job_id'];
   String get jobNumber => (row['job_number'] as String?)?.trim() ?? '';
   DateTime? get arrivedAt => DateTime.tryParse(row['arrived_at'] ?? '');
@@ -300,8 +383,12 @@ abstract interface class QuickReviewStore {
       required QuickReviewSheet sheet});
 
   /// [choose] elige un repuesto para una línea; con nulo, lo suelta.
+  /// [kind] es cuál de los presupuestos se arma.
   Future<QuickReviewData> quote(QuickReviewData seen,
-      {String? remove, String? restore, Map<String, String?>? choose});
+      {String? remove,
+      String? restore,
+      Map<String, String?>? choose,
+      String? kind});
   Future<ReviewParts> parts(QuickReviewData seen, ReviewProposalItem item);
 
   /// «3x7», anotado en la ficha de la bici por quien la tiene al frente.
@@ -322,7 +409,8 @@ class WorkshopQuickReviewStore implements QuickReviewStore {
       {required bool preview,
       String? remove,
       String? restore,
-      Map<String, String?>? choose}) async {
+      Map<String, String?>? choose,
+      String? kind}) async {
     _checkOwner();
     final result = await Supabase.instance.client.rpc<Map<String, dynamic>>(
       'quick_review_to_quote_v1',
@@ -332,6 +420,8 @@ class WorkshopQuickReviewStore implements QuickReviewStore {
         if (remove != null) 'p_remove': [remove],
         if (restore != null) 'p_restore': [restore],
         if (choose != null) 'p_choose': choose,
+        // Siempre: sin esto es una app que no sabe de tres presupuestos.
+        'p_kind': kind,
       },
     );
     _checkOwner();
@@ -459,9 +549,16 @@ class WorkshopQuickReviewStore implements QuickReviewStore {
 
   @override
   Future<QuickReviewData> quote(QuickReviewData seen,
-      {String? remove, String? restore, Map<String, String?>? choose}) async {
+      {String? remove,
+      String? restore,
+      Map<String, String?>? choose,
+      String? kind}) async {
     final result = await _proposal(seen.jobBikeId,
-        preview: false, remove: remove, restore: restore, choose: choose);
+        preview: false,
+        remove: remove,
+        restore: restore,
+        choose: choose,
+        kind: kind);
     if (result.status == 'draft') {
       await workshop.refreshAfterJobLineWrite(seen.jobId);
     }

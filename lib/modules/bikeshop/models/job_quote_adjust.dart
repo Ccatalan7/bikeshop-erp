@@ -41,6 +41,7 @@ class JobQuoteAdjustLine {
     this.sideReasons = const {},
     this.safety = false,
     this.cleaning = false,
+    this.kind,
   });
 
   final String id;
@@ -64,6 +65,9 @@ class JobQuoteAdjustLine {
 
   /// Una limpieza «× 3» es una limpieza más larga, no tres.
   final bool cleaning;
+
+  /// Desde qué presupuesto va: `essential`, `recommended` o `complete`.
+  final String? kind;
 
   bool get hasSides => sides.length == 2;
 
@@ -99,6 +103,7 @@ class JobQuoteAdjustLine {
       sideReasons: sideReasons,
       safety: raw['safety'] == true,
       cleaning: raw['cleaning'] == true,
+      kind: _text(raw['kind']),
     );
   }
 }
@@ -272,7 +277,7 @@ String? jobQuoteWithout(Iterable<String> names) {
 
 /// El presupuesto abierto en la hoja.
 class JobQuoteAdjustment {
-  const JobQuoteAdjustment({
+  JobQuoteAdjustment({
     required this.jobId,
     required this.lines,
     required this.message,
@@ -312,6 +317,33 @@ class JobQuoteAdjustment {
     final total = sum - discount;
     return total > 0 ? total : 0;
   }
+
+  /// Lo que quedaría para después en cada presupuesto, del menor al entero. Vacío
+  /// si no hay nada que elegir: todo va en el mismo, o nadie dijo en cuál.
+  late final List<(String kind, JobQuoteOut out)> kinds = () {
+    const order = ['essential', 'recommended', 'complete'];
+    if (lines.any((line) => !order.contains(line.kind))) {
+      return const <(String, JobQuoteOut)>[];
+    }
+    final all = [
+      for (final (index, kind) in order.indexed)
+        (
+          kind,
+          JobQuoteOut.lines([
+            for (final line in lines)
+              if (order.indexOf(line.kind!) > index) line.id,
+          ])
+        ),
+    ];
+    // Dos que dejan lo mismo son uno, y uno sin nada no se ofrece.
+    final shown = [
+      for (final (index, one) in all.indexed)
+        if (canAgree(one.$2) &&
+            (index == all.length - 1 || one.$2 != all[index + 1].$2))
+          one,
+    ];
+    return shown.length > 1 ? shown : const <(String, JobQuoteOut)>[];
+  }();
 
   double laterWith(JobQuoteOut out) =>
       lines.fold(0, (sum, line) => sum + out.goneOf(line));

@@ -7,7 +7,9 @@ import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_surface_icon_button.dart';
 import '../services/quick_review_service.dart';
+import 'quick_review_kinds.dart';
 import 'quick_review_part_choice.dart';
+import 'quote_kind_bar.dart';
 
 /// La propuesta sigue a la hoja. En un borrador vinculado sólo se manejan
 /// las líneas de la revisión, nunca un servicio agregado por el mesón.
@@ -26,9 +28,15 @@ class QuickReviewProposal extends StatelessWidget {
     required this.onChoose,
     required this.onDrivetrain,
     this.partsRevision = 0,
+    this.kind,
+    this.onKind,
   });
 
   final QuickReviewData data;
+
+  /// Cuál de los presupuestos se ve, y elegir otro.
+  final String? kind;
+  final ValueChanged<String>? onKind;
 
   /// Todavía quedan partes por revisar.
   final bool pending;
@@ -53,9 +61,10 @@ class QuickReviewProposal extends StatelessWidget {
     final scheme = theme.colorScheme;
     final roles = VinabikeThemeRoles.of(context);
     final draft = data.linked && data.writable;
-    final items = data.items;
-    final kept = items
-        .where((item) => !data.removed(item.slot) && !data.covered(item.slot));
+    final several = data.kinds.length > 1;
+    final items = data.itemsFor(kind);
+    final kept = items.where((item) =>
+        !item.outside && !data.removed(item.slot) && !data.covered(item.slot));
     final open = kept.where((item) => item.price == null).length;
     final subtotal = kept.fold<num>(0, (sum, item) => sum + (item.price ?? 0));
     final openStyle = TextStyle(
@@ -122,6 +131,14 @@ class QuickReviewProposal extends StatelessWidget {
             ],
           ),
           SizedBox(height: desktop ? 6 : 4),
+          if (several)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 4),
+              child: QuoteKindBar(
+                  kinds: data.kinds,
+                  selected: kind,
+                  onSelected: busy || !data.writable ? null : onKind),
+            ),
           if (items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 9),
@@ -132,8 +149,10 @@ class QuickReviewProposal extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant)),
             ),
-          for (final item in items) ...[
-            if ((desktop || draft) && item != items.first)
+          for (final (index, item) in items.indexed) ...[
+            if (several && (index == 0 || items[index - 1].group != item.group))
+              ReviewGroupTitle(group: item.group!, waits: item.outside)
+            else if ((desktop || draft) && index > 0)
               Divider(height: 1, color: roles.hairline),
             _ProposalLine(
               item: item,
@@ -142,9 +161,10 @@ class QuickReviewProposal extends StatelessWidget {
               removed:
                   draft && data.removed(item.slot) && !data.covered(item.slot),
               draft: draft,
+              onWork: busy || !draft ? null : (id) => onChoose(item.slot, id),
               onToggle: busy
                   ? null
-                  : () => data.removed(item.slot)
+                  : () => item.outside || data.removed(item.slot)
                       ? onRestore(item.slot)
                       : item.productId != null
                           ? onChoose(item.slot, null)
@@ -153,6 +173,7 @@ class QuickReviewProposal extends StatelessWidget {
             if (data.chooses &&
                 item.part &&
                 item.productId == null &&
+                !item.outside &&
                 !data.covered(item.slot) &&
                 !data.removed(item.slot))
               QuickReviewPartChoice(
@@ -227,8 +248,10 @@ class _ProposalLine extends StatelessWidget {
     required this.removed,
     required this.draft,
     required this.onToggle,
+    this.onWork,
   });
 
+  final ValueChanged<String>? onWork;
   final ReviewProposalItem item;
   final bool desktop;
   final bool covered;
@@ -245,26 +268,54 @@ class _ProposalLine extends StatelessWidget {
         height: 1.3,
         fontWeight: FontWeight.w600,
         color: scheme.onSurfaceVariant);
+    final waits = item.outside && !covered;
     final strong = TextStyle(
         fontSize: 15,
         height: 1.25,
-        fontWeight: removed ? FontWeight.w600 : FontWeight.w700,
+        fontWeight: removed || waits ? FontWeight.w600 : FontWeight.w700,
         decoration: removed ? TextDecoration.lineThrough : null,
-        color: removed ? scheme.onSurfaceVariant : scheme.onSurface);
+        color: removed || waits ? scheme.onSurfaceVariant : scheme.onSurface);
     // En el teléfono lo visto ya está en la lista de partes, a un dedo.
     final detail = removed ? 'Quitado' : (desktop || draft ? item.detail : '');
-    final label = Column(
+    final risky = item.safety && (removed || waits);
+    final works =
+        onWork != null && item.works.length > 1 && !covered && !removed;
+    Widget label = Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(item.name, style: strong),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+              child: Text(item.name,
+                  textWidthBasis: TextWidthBasis.longestLine, style: strong)),
+          // Al lado del nombre, también cuando ocupa dos renglones.
+          if (works)
+            Icon(Icons.expand_more_rounded, size: 20, color: scheme.primary),
+        ]),
         if (detail.isNotEmpty) ...[
           const SizedBox(height: 2),
-          Text(detail, style: muted),
+          if (risky)
+            Row(children: [
+              Icon(Icons.warning_amber_rounded,
+                  size: 16, color: roles.warning.accent),
+              const SizedBox(width: 5),
+              Expanded(
+                  child: Text(detail,
+                      style: muted.copyWith(color: roles.warning.accent))),
+            ])
+          else
+            Text(detail, style: muted),
         ],
       ],
     );
-    final amount =
-        item.price == null ? 'Por cotizar' : VbMoneyText.formatClp(item.price!);
+    if (works) {
+      label = ReviewWorkMenu(item: item, onSelected: onWork!, child: label);
+    }
+    final amount = item.price != null
+        ? VbMoneyText.formatClp(item.price!)
+        : item.estimate != null
+            ? '≈ ${VbMoneyText.formatClp(item.estimate!)}'
+            : 'Por cotizar';
     final value = covered
         ? Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.check, size: 15, color: roles.success.accent),
@@ -286,7 +337,13 @@ class _ProposalLine extends StatelessWidget {
         children: [
           Expanded(
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: desktop || draft ? 8 : 4),
+              // La línea que se toca trae su propio margen.
+              padding: EdgeInsets.symmetric(
+                  vertical: works
+                      ? 0
+                      : desktop || draft
+                          ? 8
+                          : 4),
               child: ReviewAmountRow(
                   label: label, value: value, besideFrom: covered ? 21 : 15),
             ),
@@ -298,12 +355,12 @@ class _ProposalLine extends StatelessWidget {
               child: covered
                   ? null
                   : VbSurfaceIconButton(
-                      key: ValueKey(removed
+                      key: ValueKey(removed || waits
                           ? 'quick-restore-${item.slot}'
                           : 'quick-remove-${item.slot}'),
-                      icon: removed ? Icons.add : Icons.close,
+                      icon: removed || waits ? Icons.add : Icons.close,
                       tooltip:
-                          '${removed ? 'Volver a poner' : 'Quitar'} · ${item.name}',
+                          '${waits ? 'Agregar' : removed ? 'Volver a poner' : 'Quitar'} · ${item.name}',
                       onPressed: onToggle,
                     ),
             ),

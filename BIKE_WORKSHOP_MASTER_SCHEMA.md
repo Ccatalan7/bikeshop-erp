@@ -719,6 +719,42 @@ lado): cambiar otra respuesta de la hoja no lo pierde, y sin elegir queda «Por 
 La nota escrita del diagnóstico es una redacción para leer: sale de lo estructurado, se puede
 editar y nunca se lee de vuelta como dato.
 
+### 7.6 Cuánto se hace ahora: esencial, recomendado o completo
+
+Lo marcado es uno solo; el presupuesto puede ser más corto o más largo. Son **tres preguntas que no se
+mezclan**: qué tan necesario es cada hallazgo, cuánto trabajo se le hace y qué repuesto lleva (§6).
+
+| Necesidad | Qué es | Va en |
+|---|---|---|
+| Lo pidió | Lo que trajo a la bici, sea lo que sea | Los tres |
+| No puede esperar (`vital`) | No se puede andar, o es andar con algo peligroso | Los tres |
+| Muy recomendable (`soon`) | Se puede andar, y dejarlo gasta otra pieza o termina costando más | Recomendado y completo |
+| Puede esperar (`later`) | Se nota poco o es preventivo | Completo |
+| Se sabe al probar (`only_if`) | El piñón gastado con una cadena nueva: se cambia si salta | Completo, salvo que lo haya pedido |
+
+`finding_work_internal` es el único dueño de la escala. Dice la necesidad según lo medido: una cadena
+en 1 % que salta no espera, la misma sin queja es recomendable, y desde once piñones se cambia en 0,5.
+También dice **qué trabajo alcanza**: un freno que frena poco se regula en el esencial y se le hace
+mantención en el completo. Frenar poco no espera nunca.
+
+- **Parte por lo que pidió** (`quote_kind_asked_internal`): «operativa», «lo crítico» o «para vender»
+  es el esencial; «mantención completa», el completo; lo demás, el recomendado. «Diagnóstico completo»
+  es mirar todo, no hacer todo. Nunca se deduce cuánto puede pagar alguien por su nombre, su barrio,
+  su bici o lo que gastó antes: si dijo un monto, se usa ese monto.
+- **Al cliente le llega uno.** Los otros dos quedan a un toque de quien atiende.
+- **Nada se esconde.** Lo que espera sigue en la lista con su precio, y se agrega de a uno. Queda en
+  `quick_review_quotes.waits`: el trabajo no lo reclama como olvidado, y al entregar la bici se dice
+  que quedó sin hacer. Si alcanzó a estar una hora o a enviarse, queda en «Quedó fuera».
+- **Lo que alguien quitó sigue quitado** con cualquiera de los tres, y el servicio que alguien eligió
+  para una pieza se respeta.
+- **Un trabajo que ya tiene líneas** se reparte con la misma escala (`job_quote_works_internal`). Una
+  línea sin motivo en la hoja se queda si son frenos o no se sabe qué es; una mantención puede esperar.
+- **«Tiene $40.000»**: `job_quote_kinds_v1` dice qué se alcanza a hacer, primero lo que pidió y lo
+  que no espera, con el trabajo que alcanza. La usa también el asistente.
+
+Interruptor: `company_settings` `quote_kinds`. **Falta:** que quien lee los chats elija qué dejar con
+esta escala, y que lo que espera vaya escrito en el presupuesto que recibe el cliente.
+
 ---
 
 ## 8. El trabajo

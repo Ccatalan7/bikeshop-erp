@@ -218,18 +218,40 @@ class QuickReviewController extends ChangeNotifier {
     if (!conflict) await flush();
   }
 
+  String? _kind;
+
+  /// El presupuesto que se está mirando. Hasta pasarlo sólo se mira.
+  String? get kind => _kind == null ? data?.kind : data?.shownKind(_kind);
+  void pickKind(String key) {
+    if (data?.linked == true) {
+      unawaited(quote(kind: key));
+    } else {
+      _kind = key;
+      _show();
+    }
+  }
+
   Future<void> quote(
-      {String? remove, String? restore, Map<String, String?>? choose}) async {
+      {String? remove,
+      String? restore,
+      Map<String, String?>? choose,
+      String? kind}) async {
     final seen = data;
     if (seen == null || !seen.writable || quoteBusy) return;
-    if (remove == null && restore == null && choose == null && seen.linked) {
+    if (remove == null &&
+        restore == null &&
+        choose == null &&
+        kind == null &&
+        seen.linked) {
       return;
     }
+    kind ??= seen.linked ? null : this.kind;
     quoting = true;
     _show();
     try {
       final result = await store.quote(seen,
-          remove: remove, restore: restore, choose: choose);
+          remove: remove, restore: restore, choose: choose, kind: kind);
+      _kind = null;
       if (!_same(result.sheet.json, sheet.json)) _history.clear();
       _adopt(result);
     } catch (_) {

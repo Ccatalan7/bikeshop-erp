@@ -357,8 +357,8 @@ select is((select count(*) from public.mechanic_job_items where job_bike_id = pg
   'apagar también detiene el seguimiento de una bici ya vinculada');
 select ok(not exists(select from public.job_quote_capture_failures where tenant_id = pg_temp.id(1)),
   'ningún fallo oculto de la captura anterior');
-select ok(not has_function_privilege('anon','public.quick_review_to_quote_v1(uuid,text[],text[],boolean,jsonb)','execute')
-  and not has_function_privilege('authenticated','public.quick_review_quote_internal(uuid,uuid,boolean,text[],text[],jsonb)','execute')
+select ok(not has_function_privilege('anon','public.quick_review_to_quote_v1(uuid,text[],text[],boolean,jsonb,text)','execute')
+  and not has_function_privilege('authenticated','public.quick_review_quote_internal(uuid,uuid,boolean,text[],text[],jsonb,text)','execute')
   and not has_function_privilege('anon','public.job_part_options_v1(text,text,uuid,text,numeric,uuid)','execute')
   and not has_function_privilege('anon','public.say_bike_drivetrain_v1(text,uuid,uuid,text)','execute')
   and not has_table_privilege('authenticated','public.quick_review_quotes','update'),'la vinculación es privada');

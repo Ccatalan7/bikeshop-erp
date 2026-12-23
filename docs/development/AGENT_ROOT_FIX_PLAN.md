@@ -3310,6 +3310,17 @@ confirmar». De raíz: proponerla sin guardarla, y borrar las 259.
 abierto).** `job_part_left_pending_v1` contesta por producto y bici, no por línea ni cantidad. No ha
 pasado todavía. De raíz: `supply_needs` guarda la línea y cuántas unidades faltan.
 
+**R-179 · El presupuesto era uno solo: todo lo que se encontró, o sacar línea por línea
+(2026-12-22, abierto).** Lo pidió el dueño: esencial, recomendado o completo, por cuánto trabajo se
+hace y no sólo por la calidad del repuesto. **Hecho:** los tres desde el Diagnóstico rápido y en
+«Ajustar presupuesto», y `job_quote_kinds_v1` para el asistente («algo más barato», «tiene $40.000»),
+con la escala de `BIKE_WORKSHOP_MASTER_SCHEMA.md` §7.6 (`20261223090000`, interruptor `quote_kinds`).
+**Falta**, en este orden: que quien lee los chats elija qué dejar con la misma escala; lo que espera,
+escrito en el presupuesto que recibe el cliente; un tope («hasta $40.000») en la pantalla; y qué
+repuesto es económico, normal o superior, con lo que la bici trae puesto como piso. De paso: unas
+pastillas contaminadas o un disco torcido no proponen nada, porque el catálogo no tiene ese servicio
+unido a su hallazgo.
+
 ### Cerrado
 
 - 2026-12-22 · **La memoria de la bici decía cosas que no eran (R-173).** La app la armaba al

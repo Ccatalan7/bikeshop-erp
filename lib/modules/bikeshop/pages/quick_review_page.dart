@@ -159,6 +159,8 @@ class _QuickReviewPageState extends State<QuickReviewPage> {
             final parts = QuickReviewParts(review: review, desktop: desktop);
             final proposal = QuickReviewProposal(
                 data: data,
+                kind: review.kind,
+                onKind: review.pickKind,
                 pending: !ready,
                 desktop: desktop,
                 busy: review.quoteBusy,

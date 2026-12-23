@@ -887,6 +887,11 @@ devuelve a `pending`.
   - Deja `quote_adjusted` en el historial del trabajo: cuánto era, cuánto quedó y qué espera.
   - **Nada se apaga solo ni se frena.** Sacar los frenos se ve con su aviso, en la hoja y en
     el mensaje del cliente («patines de freno (gastados)»), y sale igual.
+  - **Esencial, Recomendado y Completo a un toque (2026-12-22, `20261223090000`).** Con
+    `company_settings.quote_kinds` = `on` cada línea trae desde cuál va (`kind`) y la hoja
+    muestra los tres montos arriba; elegir uno deja el resto «para después», y de ahí se
+    prende o apaga lo que sea. Sin `kind`, o si los tres dan lo mismo, no aparece. La escala
+    está en `BIKE_WORKSHOP_MASTER_SCHEMA.md` §7.6.
   - Prueba: `supabase/tests/the_quote_can_be_adjusted.sql`. Vuelta atrás:
     `rollback_20261217180000_the_quote_can_be_adjusted.sql`.
 - **Claude reconoce la duda en el chat y deja el ajuste listo (20261217200000).** La hoja

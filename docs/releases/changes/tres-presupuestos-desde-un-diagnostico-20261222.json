@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "id": "tres-presupuestos-desde-un-diagnostico-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Esencial, Recomendado o Completo: tres presupuestos de un diagnóstico",
+  "summary": "El Diagnóstico rápido y «Ajustar presupuesto» muestran los tres montos. Un toque deja lo que no puede esperar, lo que conviene hacer o todo. Antes había que sacar línea por línea.",
+  "items": [
+    "Parte por el que calza con lo que pidió el cliente: si pidió dejarla operativa, el Esencial.",
+    "Lo que queda fuera sigue a la vista con su precio y se agrega de a uno. Al entregar la bici se dice qué quedó pendiente.",
+    "Al asistente se le puede preguntar qué se alcanza a hacer si el cliente tiene, por ejemplo, $40.000."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_quote_adjust.dart",
+      "sha256": "d184c324243a28bd96e8ea03b72ec74cbc6940639d5efac44b039d6595da09ea"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/quote_kind.dart",
+      "sha256": "38ea77648dfa50bfe1ccfe24d38dcc2b7a687e560501be5dc9840b13e07286ea"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/quick_review_page.dart",
+      "sha256": "3a4225d1883edb0c38c195718294fe393b54f42d4126bb13c870dca93cbcc316"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_quote_adjust_service.dart",
+      "sha256": "76e64637963dfc54b4ac3d2077c134171a4b7c4b5c7677860175c2c08510fd65"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_controller.dart",
+      "sha256": "b3cba60d60c75aeb26760563a99f4a0b8bac9d001212ff3d7fe52a2e233a735c"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_service.dart",
+      "sha256": "31e75a9decbbe17c9f4f80500e02b81a33331cae90c364b84af5d568d4ebd5b5"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_quote_adjust_sheet.dart",
+      "sha256": "edeb2c7ae5fe19d6d44e67e4876361a973b2cf04f1c4e64bef0e48cd37cc1be5"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_kinds.dart",
+      "sha256": "b478b6c9602f78bf8c56365ed162f7799ee8a01c11ec424a5b057ed2f8e4f2e9"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_proposal.dart",
+      "sha256": "5f755ad32bce036bc0bf5e85c7b355354ed3b622031c7b55140487fe71ecdcc2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quote_kind_bar.dart",
+      "sha256": "03ba5568eabde7c6be0e7251f17865d88d6cf181558cef62d587ea9f44910626"
+    },
+    {
+      "path": "supabase/migrations/20261223090000_three_quotes_from_one_diagnosis.sql",
+      "sha256": "bbb1d6a213118aa1fce1128dd8286ccbeda9333d89b5666fd215854b68eb3ef2"
+    },
+    {
+      "path": "supabase/tests/quick_review_quote.sql",
+      "sha256": "e82d805b7c7dabb52665954cfcac30757daeea87a26756bf9ae531dda324b093"
+    },
+    {
+      "path": "supabase/tests/three_quotes_from_one_diagnosis.sql",
+      "sha256": "01964fe80930b2d599e3cc268816a9ed524e3019def40a44f33268687d2cb6e8"
+    },
+    {
+      "path": "test/unit/job_quote_adjust_test.dart",
+      "sha256": "65abb4c62cd8e31d2024e6778336fa59af7242ae1f8bf5612762794c5693fdd5"
+    },
+    {
+      "path": "test/widget/job_quote_adjust_sheet_test.dart",
+      "sha256": "03e792b12b69c4fe045311636012efd15e48ce4ec8628a571ff869fd50eb2b1c"
+    },
+    {
+      "path": "test/widget/quick_review_page_test.dart",
+      "sha256": "986a717d394f280625d1a6c873876650c4bdd9505000d97e7010125617451409"
+    }
+  ]
+}

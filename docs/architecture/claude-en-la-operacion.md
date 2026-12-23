@@ -80,13 +80,22 @@ están en la página 7 del lienzo). Muchos no se hacen enteros: el cliente pide
 saca no le sale a nadie después, ni cuando el cliente dice que vuelve por el
 resto.
 
-- **El completo sale primero, solo.** Los dos precios a la vista desde el
-  principio le ofrecen el menor a quien iba a aceptar todo. El básico queda
-  listo al lado y se ofrece cuando el cliente pregunta, dice que es mucho o no
-  contesta. No apareció ningún ensayo sobre ofrecer un arreglo parcial contra uno
-  completo; sobre el orden de las opciones, en un
-  [ensayo con tres planes](https://knowledge.insead.edu/marketing/small-change-big-rewards)
-  mostrar primero el más alto dejó más ingreso. Se prueba con los propios datos.
+- **Sale uno solo, el que corresponde a lo que pidió** (dueño, 2026-12-22: «a
+  veces le ofrecemos a los clientes el presupuesto esencial y a veces el de
+  absolutamente todo lo que tiene que hacer»; corrige «el completo sale primero»,
+  del 2026-12-16). Quien pidió dejarla operativa recibe el esencial; quien pidió
+  mantención completa, el completo; los demás, el recomendado. Los otros dos quedan
+  listos para quien atiende y no se le mandan los tres precios al cliente: con el
+  menor a la vista lo elige también quien iba a aceptar más. La escala, con qué va
+  en cada uno, está en `BIKE_WORKSHOP_MASTER_SCHEMA.md` §7.6.
+- **Más barato son dos cosas distintas:** hacer menos ahora y poner un repuesto más
+  barato. La escala decide lo primero. Para lo segundo manda lo que la bici trae
+  puesto: no se le baja la calidad a una bici que ya usa algo mejor, y a una de
+  supermercado se le puede ofrecer lo económico (dueño, 2026-12-22). Falta anotar en
+  el catálogo cuál es cuál.
+- **Medido con lo que ya pasó** (2026-12-22): en 13 trabajos el cliente sacó cosas,
+  entre el 26 y el 90 % del monto. Repartidos con la escala, en 10 el precio final
+  cayó entre el esencial y el recomendado, y en 3 bajo el esencial.
 - **El motivo de cada línea sale del diagnóstico** (`service_configuration_data`
   y la hoja de la bicicleta), no de una suposición. Desgaste, juego o un freno
   que falla es indispensable; preventivo, limpieza y óxido puede esperar. Una

@@ -211,6 +211,10 @@ class JobQuoteAdjustController extends ChangeNotifier {
   /// El presupuesto entero.
   void keepAll() => _choose(const JobQuoteOut());
 
+  /// Esencial, Recomendado o Completo.
+  void useKind(String kind) =>
+      _choose(_quote!.kinds.firstWhere((one) => one.$1 == kind).$2);
+
   void _choose(JobQuoteOut next) {
     if (_applying != null || next == _out) return;
     _out = next;

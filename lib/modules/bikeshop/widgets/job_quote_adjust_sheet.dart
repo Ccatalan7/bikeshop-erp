@@ -11,10 +11,12 @@ import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_skeleton.dart';
 import '../models/job_phase.dart' show jobPhaseApprovalChannels;
 import '../models/job_quote_adjust.dart';
+import '../models/quote_kind.dart';
 import '../services/chat_review_service.dart'
     show chatReviewClock, chatReviewMoney;
 import '../services/job_approval_service.dart' show JobApprovalChannel;
 import '../services/job_quote_adjust_service.dart';
+import 'quote_kind_bar.dart';
 
 /// Ajustar el presupuesto cuando el cliente duda: se apaga lo que queda para
 /// después, se ve el total nuevo y el mensaje que le llega, y se envía o se
@@ -303,6 +305,22 @@ class _Lines extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (quote.kinds.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+                touch ? 18 : 22, touch ? 14 : 10, touch ? 18 : 22, 6),
+            child: QuoteKindBar(
+              kinds: [
+                for (final (kind, out) in quote.kinds)
+                  QuoteKindTotal(kind, quote.totalWith(out)),
+              ],
+              selected: quote.kinds
+                  .where((one) => one.$2 == sheet.out)
+                  .firstOrNull
+                  ?.$1,
+              onSelected: sheet.applying == null ? sheet.useKind : null,
+            ),
+          ),
         if (sheet.proposed != null) _Proposal(sheet: sheet, touch: touch),
         for (final (index, line) in quote.lines.indexed)
           _Line(
