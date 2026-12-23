@@ -1359,6 +1359,7 @@ Encontrado:
 Pruebas: las que alcanzan el cambio, y la app con datos reales en escritorio y en
 claro. El editor se abrió con un cliente que tiene dirección y se cerró sin
 guardar. La nota de versión es `clientes-editar-sin-perder-la-direccion-20261223`.
+Publicado esa noche en la 1.8.1: Mac, Android y web.
 
 Propuestas:
 1. **Juntar dos fichas del mismo cliente**, como ya se hace con los productos:

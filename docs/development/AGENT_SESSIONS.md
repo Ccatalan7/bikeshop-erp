@@ -183,6 +183,10 @@ El árbol, el índice y `main` local son compartidos:
 - **`flutter test` sin archivos corre la suite completa** (2026-12-22). Una lista vacía
   por un patrón sin comillas en zsh la corrió tres minutos. El script de arriba no
   parte con la lista vacía.
+- **Dos `flutter test` a la vez en este checkout parten con unos segundos de diferencia**
+  (2026-12-23). Los dos preparan los recursos en `build/unit_test_assets`; lanzados
+  juntos, uno cayó con `ShaderCompilerException` y parecía una prueba fallida. Con 8
+  segundos entre uno y otro, 170 archivos en tres partes pasaron en 1 min 50 s.
 - **Lo que queda corriendo se cierra al terminar.** Esa noche había cinco
   servidores de `services/storefront_html/run_local.sh`, de hasta nueve días y
   550 MB cada uno. Ahora se cierran solos a las 8 horas
