@@ -553,17 +553,17 @@ active_run="$(
       // empty
     ' <<< "$runs_json"
 )"
-timer_start="$SECONDS"
+# Pide el build en [runner] y deja en `run_json` la corrida que apareció, o nada.
+dispatch_build() {
+  local runner="$1"
+  local before_run_ids lookup_deadline
 
-if [[ -n "$active_run" ]]; then
-  step 'Existing macOS release build found for current commit'
-  run_json="$active_run"
-else
+  runs_json="$(get_workflow_runs)"
   before_run_ids="$(
     jq -c '[.workflow_runs[]?.id]' <<< "$runs_json"
   )"
 
-  step 'Triggering guarded macOS publication workflow'
+  step "Triggering guarded macOS publication workflow on $runner"
   jq -n \
     --arg expected_commit "$head_sha" \
     --arg release_notes_from_commit "$RELEASE_NOTES_FROM_COMMIT" \
@@ -571,6 +571,7 @@ else
     --arg release_notes_candidate_sha256 "$RELEASE_NOTES_CANDIDATE_SHA256" \
     --arg integrity_run_id "$INTEGRITY_RUN_ID" \
     --arg integrity_run_attempt "$INTEGRITY_RUN_ATTEMPT" \
+    --arg runner "$runner" \
     '{
       release_target: "macos",
       publish_release: "true",
@@ -579,7 +580,8 @@ else
       release_notes_candidate_b64: $release_notes_candidate_b64,
       release_notes_candidate_sha256: $release_notes_candidate_sha256,
       integrity_run_id: $integrity_run_id,
-      integrity_run_attempt: $integrity_run_attempt
+      integrity_run_attempt: $integrity_run_attempt,
+      runner: $runner
     }' \
     | gh workflow run "$WORKFLOW" \
         --repo "$REPO" \
@@ -614,6 +616,15 @@ else
       sleep 10
     fi
   done
+}
+
+timer_start="$SECONDS"
+
+if [[ -n "$active_run" ]]; then
+  step 'Existing macOS release build found for current commit'
+  run_json="$active_run"
+else
+  dispatch_build macos-15
 fi
 
 if [[ -z "$run_json" ]]; then
@@ -630,6 +641,10 @@ if [[ "$NO_WAIT" == 'YES' ]]; then
   echo 'Not waiting for completion because --no-wait was passed.'
   exit 0
 fi
+
+remote_head_sha() {
+  git ls-remote origin "refs/heads/$branch" | cut -f1
+}
 
 run_attempt_number() {
   gh run view "$1" --repo "$REPO" --json attempt --jq '.attempt'
@@ -665,9 +680,22 @@ while true; do
   # despachar desde el estado preparado, que exige que main siga en ese
   # commit: en la 1.0.134 (2026-12-18) otra sesión empujó durante los 15
   # minutos de cola y el reintento se negó, con Android y la web ya afuera.
+  # La segunda vez va a una Mac con Intel, si main sigue en este commit: una
+  # corrida repetida no puede cambiar de máquina, y las otras faltaron más de
+  # una hora seguida el 2026-12-23.
   if [[ "$runner_attempt" -lt "$MAX_RUNNER_ATTEMPTS" ]] \
     && run_never_got_a_runner "$run_id"; then
     runner_attempt="$((runner_attempt + 1))"
+    if [[ "$runner_attempt" -eq 2 && "$(remote_head_sha)" == "$head_sha" ]]; then
+      step "GitHub had no Mac free for $run_url; asking for an Intel one"
+      dispatch_build macos-15-intel
+      if [[ -n "$run_json" ]]; then
+        run_id="$(jq -r '.id' <<< "$run_json")"
+        run_url="$(jq -r '.html_url' <<< "$run_json")"
+        printf 'Workflow run: %s\n' "$run_url"
+        continue
+      fi
+    fi
     step "GitHub had no Mac free for $run_url; running the same build again ($runner_attempt of $MAX_RUNNER_ATTEMPTS)"
     previous_run_attempt="$(run_attempt_number "$run_id")"
     gh run rerun "$run_id" --repo "$REPO" --failed

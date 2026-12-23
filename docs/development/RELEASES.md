@@ -64,6 +64,13 @@ mismo `gh run rerun`. No se deja una versión del Mac sin publicar: la próxima
 toma de base de notas la versión anterior y su revisión exige que esa base
 esté en la última del Mac, así que también se caería.
 
+**La segunda vez se pide una Mac con Intel (2026-12-23).** La 1.10.0 no
+consiguió máquina en cuatro intentos, una hora larga: GitHub avisó en la
+corrida que le faltaban Mac con chip Apple. Una corrida repetida no puede
+cambiar de máquina, así que el publicador despacha otra en `macos-15-intel`,
+que arma la misma app para los dos procesadores. Sólo si `main` sigue en el
+commit de la versión; si no, repite la de siempre.
+
 **Android hace lo mismo si lo que falló fue una descarga (2026-12-22).** En la 1.0.151
 Maven Central le contestó 429 a GitHub y la compilación paró antes de empezar. El
 publicador espera un minuto y repite esa corrida, una sola vez; si vuelve a fallar, o si

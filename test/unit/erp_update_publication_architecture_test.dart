@@ -342,7 +342,14 @@ void main() {
     );
     expect(asksAgain, contains(r'-lt "$MAX_RUNNER_ATTEMPTS"'));
     expect(asksAgain, contains(r'run_never_got_a_runner "$run_id"'));
-    expect(asksAgain, contains(r'gh run rerun "$run_id" --repo "$REPO" --failed'));
+    expect(
+        asksAgain, contains(r'gh run rerun "$run_id" --repo "$REPO" --failed'));
+    // El 2026-12-23 faltaron más de una hora seguida: la segunda vez se pide
+    // una Mac con Intel, y sólo si main sigue en el commit de la versión.
+    expect(asksAgain, contains('dispatch_build macos-15-intel'));
+    expect(asksAgain, contains(r'"$(remote_head_sha)" == "$head_sha"'));
+    expect(macosWorkflow,
+        contains(r"runs-on: ${{ inputs.runner || 'macos-15' }}"));
     expect(asksAgain, isNot(contains('exec bash')));
     expect(asksAgain, isNot(contains('--prepared-state')));
     expect(macosPublisher, contains("grep -Fq 'was not acquired by Runner'"));

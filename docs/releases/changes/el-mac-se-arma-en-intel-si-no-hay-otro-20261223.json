@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "el-mac-se-arma-en-intel-si-no-hay-otro-20261223",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/publish_macos_update.sh",
+      "sha256": "e1a226a9f303eaca04b3ce61cfa625938830210e6dd33cd5a5a2be08e2d72eb7"
+    },
+    {
+      "path": "test/unit/erp_update_publication_architecture_test.dart",
+      "sha256": "66eec608b8c2e568fca65e6a2917bd7b6c3b2f7ccc5178bcbc83d196c62393f9"
+    }
+  ]
+}

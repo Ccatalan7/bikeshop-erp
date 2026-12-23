@@ -72,6 +72,16 @@ on:
         required: false
         type: string
         default: ""
+      # Las Mac con Intel arman la misma app para los dos procesadores. Son la
+      # salida cuando GitHub no tiene libres las otras (2026-12-23, más de una hora).
+      runner:
+        description: Machine that builds the macOS app
+        required: false
+        type: choice
+        options:
+          - macos-15
+          - macos-15-intel
+        default: macos-15
 
 permissions:
   actions: read
@@ -154,7 +164,7 @@ jobs:
     needs:
       - source-guard
     name: Build, verify, and package macOS app
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     outputs:
       app_version: ${{ steps.meta.outputs.app_version }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
