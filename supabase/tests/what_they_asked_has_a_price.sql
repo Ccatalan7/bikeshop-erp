@@ -217,6 +217,9 @@ select is(pg_temp.pide('Cambio de transmisión'), 'Transmisión change', 'una tr
 -- El precio del medio (20261223240000).
 select is(pg_temp.pide('Cambio de pedales'), 'Pedales desde 12000', 'el del medio entre los que se han puesto, no el del más usado');
 select is(pg_temp.pide('Cambio de sillín'), 'Sillín change', 'si nadie ha puesto ninguno, no se inventa');
+-- Instalar no es vender (20261223260000).
+select is(pg_temp.pide('Instalar pedales'), 'Pedales change', 'los puede traer el cliente: sin precio');
+select is(pg_temp.pide('Instalar maza trasera'), 'Maza Atrás change | Enrayado Atrás Enrayado + centrado 22000', 'pero la maza se enraya igual');
 -- El mismo en los tres presupuestos (20261223250000).
 select pg_temp.job(46, 32, 'Cambio de llanta trasera');
 select is(pg_temp.works(pg_temp.kinds(46)), 'Rueda, atrás 30000≈ | Enrayado + centrado, atrás 22000', 'para el asistente la llanta también se enraya');

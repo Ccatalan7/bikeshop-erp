@@ -50,6 +50,10 @@
     {
       "path": "supabase/migrations/20261223250000_one_price_for_the_same_part.sql",
       "sha256": "0bc43df6332e1cfff8dd32f22b1a41b9e621a49def4ef992b58ea3d34d7056a1"
+    },
+    {
+      "path": "supabase/migrations/20261223260000_install_is_not_buy.sql",
+      "sha256": "31a69389067232d2f69de1dec24c5445bc1c88fae46f84face38331aec738d27"
     }
   ]
 }

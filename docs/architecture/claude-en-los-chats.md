@@ -764,7 +764,7 @@ devuelve a `pending`.
     mantención de frenos que se pidió sigue faltando (`part_leaves_service_internal`).
   - **Sin precio, si no lo tiene.** «Cambio de frenos» se cobró de $9.000 a $50.000, una horquilla
     va de $90.000 a $550.000 y una transmisión o un accesorio pueden ser cualquiera: se elige, y ahí
-    aparece.
+    aparece. Tampoco lo que piden «instalar»: 13 de 30 lo trajo el cliente (20261223260000).
   - **Cuánto acierta** (2026-12-23): en 115 trabajos de un año con todo lo pedido con precio, 52
     quedan a $3.000 de lo cobrado; en «cambio de cámara», 19 de 21. El resto es casi todo lo que se
     encontró después.
@@ -772,7 +772,7 @@ devuelve a `pending`.
     (`bikes`) y lo que quedó de otra visita (`left_before`).
   - De una pieza que se nombra dos veces vale la frase que pide, no la que cuenta qué le pasa:
     «no frena. Mantención de frenos» (20261223210000).
-  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (73).
+  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (75).
 - **Dos bicis en un trabajo, y la que sale (20261220081507).** El formulario guarda en
   `mechanic_jobs.client_request` el texto de la primera pestaña, y una bici sin
   `work_requested` usa ése.
