@@ -96,10 +96,14 @@ revisado: 2026-12-22
   (qué unión trae: «KMC MissingLink»), `chain_application_declarations` (para qué
   sistemas la admite el fabricante), `chain_connector_*` en las uniones,
   `link_count`.
-- **Motor nuevo, en silencio** (`fit_chain_internal`, 20261223070000): piñones de atrás
-  contra las velocidades de la cadena, con 4 a 8 como una sola. Con 12 pregunta el
-  sistema, que hoy no está anotado en ninguna cadena ni bici. De 110 cadenas puestas en
-  400 días, 53 no se pueden juzgar porque nadie contó los piñones.
+- **Motor nuevo** (`fit_chain_internal`, 20261223070000): piñones de atrás contra las
+  velocidades de la cadena, con 4 a 8 como una sola. Con 12 pregunta el sistema, que hoy no
+  está anotado en ninguna cadena ni bici. De 110 cadenas puestas en 400 días, 53 no se
+  pueden juzgar porque nadie contó los piñones.
+- **Ordena lo que se ofrece** cuando el diagnóstico pide una cadena (20261223080000): primero
+  la que coincide con los piñones de la bici. En el Diagnóstico rápido, si nadie los anotó, se
+  marcan Platos y Piñones ahí mismo. LINKGLIDE no se distingue: 2 repuestos puestos en toda la
+  historia del taller y ninguna bici.
 - **Motor anterior:** `_assessChainFamilyCompatibility` y
   `_assessChainLinkFamilyCompatibility` (uniones).
 - **Pendiente para la tienda:** mostrar la unión incluida desde

@@ -1,7 +1,7 @@
--- 20261223060000 y 20261223070000. ¿Calza?: el cálculo nuevo de cámaras y cadenas. Los casos de BIKE_WORKSHOP_MASTER_SCHEMA.md §6.7,
+-- 20261223060000 a 20261223080000. ¿Calza?: el cálculo nuevo de cámaras y cadenas. Los casos de BIKE_WORKSHOP_MASTER_SCHEMA.md §6.7,
 -- los que salieron de trabajos reales y de dónde saca los hechos.
 begin;
-select plan(76);
+select plan(90);
 
 create function pg_temp.fact(v jsonb, c text default 'verified') returns jsonb language sql as
 $$ select jsonb_build_array(jsonb_build_object('v', v, 'c', c, 's', 'prueba')) $$;
@@ -55,12 +55,23 @@ select is(pg_temp.judge('{}', '{}')->>'verdict', 'unknown', 'sin nada, no contes
 select is(public.fit_judge_internal('{"family":"saddle"}'), null, 'una familia que todavía no juzga');
 select is(pg_temp.judge(pg_temp.wheel('622', '28'), pg_temp.tube('[[622,25,32]]'))->>'rule', 'tube@1', 'cada respuesta dice con qué regla');
 
+-- Coincidir no es ofrecer: hace falta que coincida todo lo que importa.
+select is(pg_temp.judge(pg_temp.wheel('622', '28'), pg_temp.tube('[[622,25,32]]', 'declared'))->'offer', 'true'::jsonb, 'con el aro, el ancho y la válvula, se puede ofrecer');
+select is(pg_temp.judge(pg_temp.wheel('622'), pg_temp.tube('[[622,25,32]]'))->'offer', 'false'::jsonb, 'sólo con el aro, no');
+select is(pg_temp.judge(pg_temp.wheel('622', '28'), pg_temp.tube('[[622,25,32]]', 'suggested'))->'offer', 'false'::jsonb, 'ni con lo que dice el nombre');
+select is(pg_temp.judge(pg_temp.wheel('622', '28'), pg_temp.tube('[[622,25,32]]', 'declared'))->'ask', null, 'lo que ya se midió no se vuelve a preguntar');
+select is(pg_temp.says(pg_temp.judge(pg_temp.wheel('622', '[50,54,57,60]'), pg_temp.tube('[[622,44,61]]')), 'width'), 'yes', 'un ancho que puede ser varios: entran todos');
+select is(pg_temp.says(pg_temp.judge(pg_temp.wheel('622', '[50,54,57,60]'), pg_temp.tube('[[622,50,54]]')), 'width'), 'maybe', 'entran algunos');
+select is(pg_temp.says(pg_temp.judge(pg_temp.wheel('622', '[50,54,57,60]'), pg_temp.tube('[[622,18,25]]')), 'width'), 'no', 'no entra ninguno');
+
 -- Cómo está escrito --------------------------------------------------------------------------
 select is(public.fit_wheel_sizes_internal('29"'), '[622]', 'un 29 es 622');
 select is(public.fit_wheel_sizes_internal('700C'), '[622]', 'un 700c también');
 select is(public.fit_wheel_sizes_internal('27,5"'), '[584]', 'un 27,5 es 584');
 select ok(jsonb_array_length(public.fit_wheel_sizes_internal('26')) > 3, 'un 26 no es uno');
 select is(public.fit_wheel_sizes_internal('raro'), null, 'lo que no se entiende no se inventa');
+select is(public.fit_tire_widths_internal('29"')->0, '50'::jsonb, 'un 29 lleva neumático ancho');
+select is(public.fit_tire_widths_internal('700C')->0, '25'::jsonb, 'un 700c, angosto');
 select is(public.fit_tire_size_internal('Maxxis Ardent 54-622', 'verified', 'x')#>>'{size,v}', '622', 'el costado: diámetro');
 select is(public.fit_tire_size_internal('Maxxis Ardent 54-622', 'verified', 'x')#>>'{width,v}', '54', 'y ancho');
 select is(public.fit_tire_size_internal('Specialized Ground Control 29x2.1', 'suggested', 'x')#>>'{size,v}', '622', 'en pulgadas también');
@@ -83,6 +94,10 @@ select is(pg_temp.chain(1, '["8"]', '3/32')->>'verdict', 'fits', 'en uno de 3/32
 select is(pg_temp.chain(1, '["8"]', '1/8')->>'verdict', 'no', 'en uno de 1/8 no');
 select is(pg_temp.chain(null, '["8"]')->>'ask', 'rear_cogs', 'sin los piñones, los pregunta');
 select is(pg_temp.chain(12, '["12"]')->>'ask', 'drivetrain_platform', 'con 12 falta saber de qué sistema');
+select is(pg_temp.chain(9, '["9"]', null, 'declared')->'offer', 'true'::jsonb, 'con 9 se puede ofrecer la de 9');
+select is(pg_temp.chain(12, '["12"]')->'offer', 'false'::jsonb, 'con 12 todavía no');
+select is(pg_temp.chain(7, '["6"]', null, 'declared')->'offer', 'true'::jsonb, 'con 7 sí se puede ofrecer');
+select is(pg_temp.chain(7, '["6"]', null, 'declared')->'ask', null, 'y no pregunta los piñones que ya contó el mecánico');
 select is(pg_temp.chain(12, '["11"]')->>'verdict', 'no', 'una de 11 no pasa en 12');
 select is(pg_temp.chain(7, '["7"]', null, 'declared')->>'verdict', 'unknown', 'con una ficha declarada no se afirma');
 select is(pg_temp.chain(7, '["7"]', null, 'declared')->>'agrees', 'true', 'y se sabe que coincide');
@@ -119,6 +134,7 @@ select is(pg_temp.of_bike()#>>'{size,0,s}', 'photo', 'primero lo que se vio en l
 select is(pg_temp.of_bike()#>>'{size,0,c}', 'suggested', 'que nadie ha confirmado');
 select is(round((pg_temp.of_bike()#>>'{width,0,v}')::numeric), 53::numeric, 'con su ancho');
 select is(pg_temp.of_bike()#>>'{size,1,raw}', '29"', 'después el aro escrito');
+select is(pg_temp.of_bike()#>>'{width,1,s}', 'wheel_size', 'que también dice un ancho, al final');
 select is(pg_temp.of_bike()#>>'{valve,0,c}', 'declared', 'la válvula dice el agujero sin haberlo medido');
 update public.bike_profiles set technical_profile = technical_profile || '{"confirmedObservations":["tires"]}' where bike_id = pg_temp.id(301);
 select is(pg_temp.of_bike()#>>'{size,0,c}', 'verified', 'confirmado por una persona, vale');

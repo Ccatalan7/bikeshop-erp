@@ -7,6 +7,7 @@ import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_surface_icon_button.dart';
 import '../services/quick_review_service.dart';
+import 'quick_review_part_choice.dart';
 
 /// La propuesta sigue a la hoja. En un borrador vinculado sólo se manejan
 /// las líneas de la revisión, nunca un servicio agregado por el mesón.
@@ -21,6 +22,10 @@ class QuickReviewProposal extends StatelessWidget {
     required this.onRemove,
     required this.onRestore,
     required this.onOpenJob,
+    required this.loadParts,
+    required this.onChoose,
+    required this.onDrivetrain,
+    this.partsRevision = 0,
   });
 
   final QuickReviewData data;
@@ -33,6 +38,14 @@ class QuickReviewProposal extends StatelessWidget {
   final ValueChanged<String> onRemove;
   final ValueChanged<String> onRestore;
   final VoidCallback onOpenJob;
+  final Future<ReviewParts> Function(ReviewProposalItem item) loadParts;
+
+  /// Con nulo, suelta el repuesto elegido.
+  final void Function(String slot, String? productId) onChoose;
+  final Future<void> Function(String config) onDrivetrain;
+
+  /// Con otra, las opciones se vuelven a leer.
+  final int partsRevision;
 
   @override
   Widget build(BuildContext context) {
@@ -133,15 +146,31 @@ class QuickReviewProposal extends StatelessWidget {
                   ? null
                   : () => data.removed(item.slot)
                       ? onRestore(item.slot)
-                      : onRemove(item.slot),
+                      : item.productId != null
+                          ? onChoose(item.slot, null)
+                          : onRemove(item.slot),
             ),
+            if (data.chooses &&
+                item.part &&
+                item.productId == null &&
+                !data.covered(item.slot) &&
+                !data.removed(item.slot))
+              QuickReviewPartChoice(
+                key: ValueKey('quick-parts-${item.slot}-$partsRevision'),
+                item: item,
+                desktop: desktop,
+                busy: busy,
+                load: () => loadParts(item),
+                onChoose: (id) => onChoose(item.slot, id),
+                onDrivetrain: onDrivetrain,
+              ),
           ],
           if (draft && kept.isNotEmpty) ...[
             Divider(height: 1, color: roles.hairline),
             Padding(
               // Los 48 del botón de cada fila: el total cae en su columna.
               padding: const EdgeInsets.fromLTRB(0, 10, 48, 10),
-              child: _AmountRow(
+              child: ReviewAmountRow(
                 label: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -258,7 +287,7 @@ class _ProposalLine extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: desktop || draft ? 8 : 4),
-              child: _AmountRow(
+              child: ReviewAmountRow(
                   label: label, value: value, besideFrom: covered ? 21 : 15),
             ),
           ),
@@ -281,42 +310,5 @@ class _ProposalLine extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-/// El nombre y su cifra en la columna de la derecha. En la columna angosta o
-/// con texto grande la cifra baja, sin cortarse ni achicar la letra.
-class _AmountRow extends StatelessWidget {
-  const _AmountRow({
-    required this.label,
-    required this.value,
-    this.besideFrom = 15,
-  });
-
-  final Widget label;
-  final Widget value;
-
-  /// Desde cuántas letras de ancho la cifra cabe al lado.
-  final double besideFrom;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      final unit = MediaQuery.textScalerOf(context).scale(14);
-      return box.maxWidth < unit * besideFrom
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                label,
-                const SizedBox(height: 4),
-                Align(alignment: AlignmentDirectional.centerEnd, child: value),
-              ],
-            )
-          : Row(children: [
-              Expanded(child: label),
-              const SizedBox(width: 10),
-              value,
-            ]);
-    });
   }
 }

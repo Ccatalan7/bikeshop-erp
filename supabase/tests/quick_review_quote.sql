@@ -288,14 +288,79 @@ values (pg_temp.id(399),pg_temp.id(1),pg_temp.id(43),pg_temp.id(35),2,'Revisar f
 select public.quick_review_to_quote_v1(pg_temp.id(399));
 select is((select count(*) from public.mechanic_job_items where job_bike_id = pg_temp.id(399)),1::bigint,
   'un servicio en la otra bici no resuelve ésta');
+
+-- El repuesto elegido en la revisión (20261223080000).
+insert into public.bikes (id,tenant_id,customer_id,brand,model,wheel_size) values (pg_temp.id(37),pg_temp.id(1),pg_temp.id(21),'Oxford','Bici 37','29');
+insert into public.products (id,tenant_id,name,sku,price,cost,is_service,product_type,is_active,category_id,inventory_qty,spec_template_id)
+select pg_temp.id(v.n),pg_temp.id(v.shop),v.name,'SOM-' || v.n,v.price,0,false,'product',true,case when v.shop = 1 then pg_temp.id(101) end,v.stock,
+       (select t.id from public.spec_templates t where t.technical_family = 'chain' and t.is_active and t.tenant_id is null order by t.key limit 1)
+  from (values (221,1,'Cadena  plateada',9100,3),(222,1,'Cadena dorada',12000,9),(223,1,'Cadena negra',8000,0),(224,2,'Cadena vecina',7000,5)) v(n,shop,name,price,stock);
+create function pg_temp.speeds(product integer, option text) returns void language sql as $$
+  with fact as (
+    insert into public.spec_facts (tenant_id,subject_type,subject_id,spec_definition_id,source)
+    select pg_temp.id(1),'product',pg_temp.id(product),d.id,'research' from public.spec_definitions d where d.key = 'chain_speeds' and d.tenant_id is null
+    returning id,spec_definition_id)
+  insert into public.spec_fact_values (fact_id,value_id,position)
+  select fact.id,v.id,0 from fact join public.spec_definition_values v on v.spec_definition_id = fact.spec_definition_id and v.label = option
+$$;
+select pg_temp.speeds(221,'6'), pg_temp.speeds(222,'9');
+select pg_temp.job(46,37,'Diagnóstico completo');
+select pg_temp.sheet(46,'{"drivetrain":{"chain_wear_percent":75}}');
+create function pg_temp.pick(product integer) returns jsonb language sql as $$
+  select public.quick_review_to_quote_v1(pg_temp.jb(46),p_choose=>jsonb_build_object('chain:chain:none',case when product is not null then pg_temp.id(product) end))
+$$;
+create function pg_temp.offers() returns text language sql as $$
+  select concat_ws(' | ',o->>'drivetrain',o->>'ask',(select string_agg((x->>'name') || case when (x->>'offer')::boolean then ' *' else '' end,', ' order by n) from jsonb_array_elements(o->'options') with ordinality y(x,n)))
+    from public.job_part_options_v1('chain:chain','cadena',pg_temp.id(37),'none',1,pg_temp.id(46)) o
+$$;
+select is(public.quick_review_to_quote_v1(pg_temp.jb(46),p_preview=>true)->'chooses','false'::jsonb,'apagado, la revisión no ofrece elegir');
+insert into public.company_settings (tenant_id,key,value) values (pg_temp.id(1),'fit_families','chain, tube');
+select is(public.quick_review_to_quote_v1(pg_temp.jb(46),p_preview=>true)->'chooses','true'::jsonb,'encendido, sí');
+select is(pg_temp.offers(),'drivetrain | Cadena 8 velocidades, Cadena plateada, Cadena dorada, Cadena negra','sin la transmisión no recomienda ninguna: van las que hay, por uso y precio, y la pregunta');
+select throws_ok($$select public.say_bike_drivetrain_v1('t0',pg_temp.id(37),pg_temp.id(46),'muchas')$$,'22023',null,'lo que no es una transmisión no se guarda');
+select ok(public.say_bike_drivetrain_v1('t1',pg_temp.id(37),pg_temp.id(46),'3x7') is not null,'la dice quien tiene la bici al frente');
+select is((select technical_profile#>>'{values,drivetrainConfig}' || ' ' || (technical_profile#>>'{values,drivetrainSpeeds}') || ' ' || (technical_profile#>>'{confirmed,drivetrainConfig}')
+             from public.bike_profiles where bike_id = pg_temp.id(37)),'3x7 21 true','queda en la ficha de la bici, confirmada');
+select ok(public.say_bike_drivetrain_v1('t1',pg_temp.id(37),pg_temp.id(46),'3x7') @> '{"replayed":true}','repetir el toque no escribe otra vez');
+select is(pg_temp.offers(),'3x7 | Cadena plateada *, Cadena 8 velocidades, Cadena dorada, Cadena negra','con siete piñones, primero la que calza; la de nueve no se esconde');
+select is(pg_temp.pick(221)->>'status','draft','elegirla arma el presupuesto');
+select ok(pg_temp.lines(46) @> jsonb_build_array(jsonb_build_object('product_id',pg_temp.id(221),'service_product_id',null,'product_name','Cadena plateada','unit_price',9100,'quantity',1,
+    'item_type','product','location_key','none','system_key','drivetrain','component_slot_key','chain','intervention_type','replacement','creates_lifecycle',true))
+    and jsonb_array_length(pg_temp.lines(46)) = 1,'como la habría puesto el formulario');
+select is((pg_temp.lines(46)#>'{0,quick_review_origin,picked}') - array['answer','shown'],jsonb_build_object('place',1,'of',4,'first',pg_temp.id(221)),'queda anotado en qué lugar iba');
+create temp table picked as select pg_temp.lines(46) as lines;
+select public.quick_review_to_quote_v1(pg_temp.jb(46));
+select is(pg_temp.lines(46),(select lines from picked),'volver a pasar no la toca');
+select pg_temp.sheet(46,'{"drivetrain":{"chain_wear_percent":75,"rear_derailleur_condition":"attention"}}');
+select is((select string_agg(product_name,', ' order by product_name) from public.mechanic_job_items where job_id = pg_temp.id(46)),'Cadena plateada, Servicio C','y otra marca en la hoja no la saca');
+select is((select total_cost from public.mechanic_jobs where id = pg_temp.id(46)),12889::numeric,'suma con su precio');
+select ok(public.quick_review_to_quote_v1(pg_temp.jb(46),p_preview=>true)->'items' @> jsonb_build_array(jsonb_build_object('slot','chain:chain:none','product_id',pg_temp.id(221),
+    'product_name','Cadena plateada','unit_price',9100,'stock',3,'needs_quote',false)),'la propuesta la muestra con su stock');
+select pg_temp.pick(222);
+select is((select string_agg(product_name,', ' order by product_name) from public.mechanic_job_items where job_id = pg_temp.id(46)),'Cadena dorada, Servicio C','elegir otra la reemplaza');
+select is((select count(*) from public.mechanic_job_declined_items where job_id = pg_temp.id(46) and dismissed_at is null and restored_at is null),0::bigint,'y la anterior no queda como pendiente del cliente');
+select ok(pg_temp.pick(null)->'items' @> '[{"slot":"chain:chain:none","needs_quote":true,"unit_price":null}]','soltarla la deja por cotizar');
+select is((select count(*) from public.mechanic_job_items where job_id = pg_temp.id(46)),1::bigint,'sin su línea');
+select pg_temp.pick(221);
+select public.quick_review_to_quote_v1(pg_temp.jb(46),array['chain:chain:none']);
+select is((select count(*) from public.mechanic_job_items where job_id = pg_temp.id(46)),1::bigint,'quitarla la saca');
+select public.quick_review_to_quote_v1(pg_temp.jb(46),p_restore=>array['chain:chain:none']);
+select is((select string_agg(product_name,', ' order by product_name) from public.mechanic_job_items where job_id = pg_temp.id(46)),'Cadena plateada, Servicio C','volver a ponerla trae la misma');
+select throws_ok($$select pg_temp.pick(211)$$,'22023',null,'un servicio no es un repuesto');
+select throws_ok($$select pg_temp.pick(224)$$,'22023',null,'el de otro taller tampoco');
+select throws_ok($$select public.quick_review_to_quote_v1(pg_temp.jb(46),p_choose=>jsonb_build_object('rotor:brakes:front',pg_temp.id(221)))$$,'22023',null,'ni para algo que la hoja no pide');
+select pg_temp.sheet(46,'{"drivetrain":{"chain_wear_band":"below_50","rear_derailleur_condition":"attention"}}');
+select is((select string_agg(product_name,', ' order by product_name) from public.mechanic_job_items where job_id = pg_temp.id(46)),'Servicio C','si la cadena estaba bien, sale');
 update public.company_settings set value = 'off' where tenant_id = pg_temp.id(1) and key = 'quick_review';
 update public.mechanic_job_bikes set diagnosis_sheet_data = '{}' where id = pg_temp.id(399);
 select is((select count(*) from public.mechanic_job_items where job_bike_id = pg_temp.id(399)),1::bigint,
   'apagar también detiene el seguimiento de una bici ya vinculada');
 select ok(not exists(select from public.job_quote_capture_failures where tenant_id = pg_temp.id(1)),
   'ningún fallo oculto de la captura anterior');
-select ok(not has_function_privilege('anon','public.quick_review_to_quote_v1(uuid,text[],text[],boolean)','execute')
-  and not has_function_privilege('authenticated','public.quick_review_quote_internal(uuid,uuid,boolean,text[],text[])','execute')
+select ok(not has_function_privilege('anon','public.quick_review_to_quote_v1(uuid,text[],text[],boolean,jsonb)','execute')
+  and not has_function_privilege('authenticated','public.quick_review_quote_internal(uuid,uuid,boolean,text[],text[],jsonb)','execute')
+  and not has_function_privilege('anon','public.job_part_options_v1(text,text,uuid,text,numeric,uuid)','execute')
+  and not has_function_privilege('anon','public.say_bike_drivetrain_v1(text,uuid,uuid,text)','execute')
   and not has_table_privilege('authenticated','public.quick_review_quotes','update'),'la vinculación es privada');
 select * from finish();
 rollback;

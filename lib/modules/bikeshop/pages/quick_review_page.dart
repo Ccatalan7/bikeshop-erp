@@ -11,9 +11,11 @@ import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
+import '../models/bikeshop_models.dart' show Bike;
 import '../services/bikeshop_service.dart';
 import '../services/quick_review_controller.dart';
 import '../services/quick_review_service.dart';
+import '../widgets/bike_portrait.dart';
 import '../widgets/quick_review_bike.dart';
 import '../widgets/quick_review_parts.dart';
 import '../widgets/quick_review_proposal.dart';
@@ -163,7 +165,11 @@ class _QuickReviewPageState extends State<QuickReviewPage> {
                 onPass: () => review.quote(),
                 onRemove: (slot) => review.quote(remove: slot),
                 onRestore: (slot) => review.quote(restore: slot),
-                onOpenJob: _openJob);
+                onOpenJob: _openJob,
+                loadParts: (item) => review.store.parts(data, item),
+                onChoose: (slot, id) => review.quote(choose: {slot: id}),
+                partsRevision: review.partsRevision,
+                onDrivetrain: review.sayDrivetrain);
             Widget card(Widget child) => Material(
                   color: colors.surface,
                   shape: RoundedRectangleBorder(
@@ -304,16 +310,17 @@ class _Cap extends StatelessWidget {
           color: color ?? Theme.of(context).colorScheme.onSurfaceVariant));
 }
 
-/// La franja oscura con la bici y las curvas del piso a la derecha.
+/// La franja oscura con la bici que se revisa y las curvas del piso a la
+/// derecha.
 class _Band extends StatelessWidget {
   const _Band(
-      {required this.part,
+      {required this.bike,
       required this.art,
       required this.radius,
       required this.child});
-  final String? part;
+  final Bike bike;
 
-  /// Cuánto del ancho toma el dibujo.
+  /// Cuánto del ancho toma la bici.
   final double art;
   final double radius;
   final Widget child;
@@ -339,13 +346,19 @@ class _Band extends StatelessWidget {
               child: Stack(children: [
                 const Positioned.fill(child: QuickReviewContour()),
                 Positioned.fill(
-                    child: FractionallySizedBox(
-                        widthFactor: .9,
-                        heightFactor: radius > 0 ? .84 : .62,
-                        alignment: radius > 0
-                            ? Alignment.center
-                            : const Alignment(.2, .8),
-                        child: QuickReviewBike(part: part))),
+                    child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: AspectRatio(
+                      aspectRatio: 3 / 2,
+                      child: BikeImageScope(
+                          tenantId: bike.tenantId,
+                          modelId: bike.modelId,
+                          child: BikePortrait(bike: bike)),
+                    ),
+                  ),
+                )),
               ]),
             ),
           )),
@@ -436,11 +449,11 @@ class _DesktopHeader extends StatelessWidget {
       ]),
       const SizedBox(height: 12),
       _Band(
-        part: review.active,
+        bike: data.bike,
         art: .24,
         radius: 16,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 98),
+          constraints: const BoxConstraints(minHeight: 128),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 18),
             child: IntrinsicHeight(
@@ -474,11 +487,11 @@ class _PhoneHeader extends StatelessWidget {
     final long = request.length > 34;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Band(
-        part: review.active,
+        bike: data.bike,
         art: .48,
         radius: 0,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 128),
+          constraints: const BoxConstraints(minHeight: 132),
           child: Row(children: [
             Expanded(
                 flex: 58,

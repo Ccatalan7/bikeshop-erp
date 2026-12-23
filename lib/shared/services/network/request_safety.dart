@@ -204,6 +204,7 @@ const Set<String> _readsWithoutReadName = {
   'phone_links_v1',
   'job_diagnosis_gaps_v1',
   'job_diagnosis_gap_options_v1',
+  'job_part_options_v1',
   'job_quote_adjust_v1',
   'brand_directory_v1',
   'brand_page_v1',

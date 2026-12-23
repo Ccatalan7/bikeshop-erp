@@ -3,9 +3,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 
-/// Los dibujos del diagnóstico rápido son los del lienzo aprobado (v5):
-/// un ícono propio por parte y la bici de la franja, con un punto sobre lo
-/// que se está preguntando. Los colores salen siempre del tema.
+/// Los dibujos del diagnóstico rápido: un ícono propio por parte y las curvas
+/// del piso de la franja. Los colores salen siempre del tema.
 const _glyphs = <String, String>{
   'drive': '<circle cx="10" cy="13" r="8"/><circle cx="10" cy="13" r="4"/>'
       '<path d="m10 13 9-10m-2 0h5"/>',
@@ -61,83 +60,6 @@ class QuickReviewGlyph extends StatelessWidget {
       excludeFromSemantics: true,
       colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
     );
-  }
-}
-
-/// Esquema de la pregunta en la cabecera de la revisión, no una foto ni
-/// una segunda ficha de la bicicleta.
-class QuickReviewBike extends StatelessWidget {
-  const QuickReviewBike({super.key, required this.part});
-  final String? part;
-
-  static const _pins = <String, List<(int, int)>>{
-    'drive': [(207, 155)],
-    'brake': [(106, 139), (353, 139)],
-    'wheel': [(65, 83), (395, 84)],
-    'chain': [(149, 168)],
-    'gears': [(106, 139)],
-    'shift': [(101, 165)],
-    'hub': [(106, 139), (353, 139)],
-  };
-
-  @override
-  Widget build(BuildContext context) => SvgPicture.string(
-        _drawing(VinabikeThemeRoles.of(context).shell),
-        fit: BoxFit.contain,
-        alignment: Alignment.bottomRight,
-        excludeFromSemantics: true,
-      );
-
-  String _drawing(VinabikeShellRoles shell) {
-    String hex(Color color) => '#'
-        '${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
-    final mark = hex(shell.dirty);
-    final back = hex(shell.canvas);
-    final light = hex(shell.foreground);
-    final fine = hex(shell.mutedForeground);
-    final spokes = [
-      for (var i = 0; i < 28; i++)
-        '<path d="M-3 -4 L0 -64" transform="rotate(${i * 360 / 28})"/>',
-    ].join();
-    String wheel(int x) => '<g transform="translate($x 139)">'
-        '<circle r="70" stroke="$back" stroke-width="9"/>'
-        '<circle r="74.4" stroke="$fine" stroke-width="1.3"/>'
-        '<circle r="65" stroke="$light" stroke-width="2.3"/>'
-        '<g stroke="$light" stroke-width=".67" opacity=".65">$spokes</g>'
-        '<circle r="18" stroke="$fine" stroke-width="3"/>'
-        '<circle r="14" stroke="$light" stroke-dasharray="4 2" stroke-width="2"/>'
-        '<circle r="6" fill="${hex(shell.raised)}" stroke="$light" stroke-width="2"/>'
-        '<path d="M-55 -42A70 70 0 0 1 -21 -66 M56 41A70 70 0 0 1 22 66" '
-        'stroke="$mark" stroke-width="2.4"/></g>';
-    final pins = [
-      for (final (x, y) in _pins[part] ?? const <(int, int)>[])
-        '<g transform="translate($x $y)">'
-            '<circle r="18" fill="$mark" fill-opacity=".21" stroke="$mark" stroke-opacity=".64"/>'
-            '<circle r="10" stroke="$back" stroke-width="3" fill="$mark"/>'
-            '<circle r="3.5" fill="$back"/></g>',
-    ].join();
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 232" '
-        'fill="none" stroke-linejoin="round" stroke-linecap="round">'
-        '<ellipse cx="229" cy="215" rx="207" ry="6" fill="$back" opacity=".66"/>'
-        '${wheel(106)}${wheel(353)}'
-        '<g stroke="$light" stroke-width="5"><path d="M156 18 187 102M314 49 302 20l24 -4m-7-2 29 1"/></g>'
-        '<path d="M143 15q-4 2 0 7l36-2 14-4q-7-6-21-3Z" fill="$back" stroke="$fine" stroke-width="1.6"/>'
-        '<path d="M170 60L106 139 208 156 173 59" stroke="$mark" stroke-width="6"/>'
-        '<path d="M175 58 309 44 319 70 208 156 176 58Z" stroke="$mark" stroke-width="10"/>'
-        '<path d="M309 46l-129 13 30 91 103-81" stroke="$light" stroke-width="1.8" opacity=".66"/>'
-        '<path d="M319 66 337 115Q342 132 353 139" stroke="$mark" stroke-width="9"/>'
-        '<path d="M320 68 340 119" stroke="$light" stroke-width="2"/>'
-        '<path d="M330 85l9 24" stroke="$back" stroke-width="8"/>'
-        '<path d="M252 112l30-24m-26 25 20-16M192 55l31-3" stroke="$back" stroke-width="2.5"/>'
-        '<path d="M345 15q-33 46-31 30Q261 23 188 60" stroke="$fine" stroke-width="1.6"/>'
-        '<path d="M335 15l17 1" stroke="$fine" stroke-width="7"/>'
-        '<path d="M348 18l-4 12" stroke="$light" stroke-width="2"/>'
-        '<g stroke="$fine"><circle cx="208" cy="156" r="20" stroke-width="4" fill="$back"/>'
-        '<circle cx="208" cy="156" r="14" stroke-width="2" stroke-dasharray="3 3"/>'
-        '<path d="M208 156l-18-22h-10m28 22 18 21h11" stroke-width="4"/>'
-        '<path d="M206 135 105 127Q89 134 106 150l-6 14 108 13" stroke-width="1.8"/>'
-        '<circle cx="101" cy="162" r="5" stroke-width="3"/></g>'
-        '$pins</svg>';
   }
 }
 

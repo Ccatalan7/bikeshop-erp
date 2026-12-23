@@ -18,6 +18,7 @@ class JobDiagnosisOption {
     required this.price,
     this.stock,
     this.service = false,
+    this.offer = false,
   });
 
   final String productId;
@@ -27,6 +28,9 @@ class JobDiagnosisOption {
   /// Nulo en un servicio.
   final int? stock;
   final bool service;
+
+  /// La ficha del producto y la de la bici coinciden en todo lo que importa.
+  final bool offer;
 
   static JobDiagnosisOption? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -39,6 +43,7 @@ class JobDiagnosisOption {
       price: double.tryParse(raw['price']?.toString() ?? '') ?? 0,
       stock: int.tryParse(raw['stock']?.toString() ?? ''),
       service: raw['service'] == true,
+      offer: raw['offer'] == true,
     );
   }
 }

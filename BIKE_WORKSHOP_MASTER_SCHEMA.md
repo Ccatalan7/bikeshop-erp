@@ -415,7 +415,8 @@ Apagada quiere decir que ningún cierre, línea o guardado se detiene, que el bu
 que la línea no dice si la pieza calza. Sigue vivo lo que no juzga: la ficha toma lo instalado
 cuando calza limpio, y lo que no, queda anotado en la historia de la bici.
 
-**Encender el motor anterior no es una opción.** Lo que se enciende es el nuevo, por familia.
+**Encender el motor anterior no es una opción.** Lo que se enciende es el nuevo, por familia, y sólo
+para ordenar lo que se ofrece cuando el diagnóstico pide un repuesto (§6.6). Al 2026-12-22, cadenas.
 
 ### 6.2 Por qué falló el anterior
 
@@ -544,8 +545,17 @@ reconstruirlos de las líneas.
 | Casos en que ayudó a decidir o hizo una pregunta útil | 70 % o más |
 | Trabajos detenidos o productos escondidos | 0 |
 
-Se enciende por familia y se apaga con un interruptor en la base, sin publicar la app. Treinta
-casos alcanzan para ayudar a elegir; no para certificar un montaje ni bloquear una venta.
+Se enciende por familia y se apaga con un interruptor en la base, sin publicar la app:
+`company_settings` `fit_families`, una lista («chain»). Treinta casos alcanzan para ayudar a elegir;
+no para certificar un montaje ni bloquear una venta.
+
+**Y tiene que quedar igual o mejor que el juicio que reemplaza.** Se mide en qué lugar deja la pieza
+que el taller puso de verdad. En 180 días, al 2026-12-22:
+
+| Familia | Entre las cinco primeras, con la ficha | Con el nombre, como antes | Queda |
+|---|---:|---:|---|
+| Cadenas | 37 de 41, y además recomienda en 21 | 37 de 41 | Encendida |
+| Cámaras | 27 de 49 | 33 de 49 | Por nombre, hasta que se anote la medida del neumático |
 
 **El orden** sigue lo que más se pone (líneas en los trabajos de 180 días, al 2026-12-22):
 
@@ -563,8 +573,7 @@ resultados se queda como está: no es un juicio de si calza.
 
 ### 6.7 Lo que ya calcula: cámaras y cadenas
 
-**Calcula desde el 2026-12-22 y no lo ve nadie** (`20261223060000` y `20261223070000`, prueba
-`supabase/tests/does_it_fit.sql`):
+`20261223060000`, `20261223070000` y `20261223080000`; prueba `supabase/tests/does_it_fit.sql`:
 
 | Función | Qué hace |
 |---|---|
@@ -574,9 +583,21 @@ resultados se queda como está: no es un juicio de si calza.
 | `fit_bike_internal(taller, familia, bici, …)` | Lo que se sabe de la bici para esa familia: `fit_wheel_internal`, `fit_drive_internal` |
 | `fit_parts_internal(taller, familia, productos)` | Lo que dice la ficha de esos productos, con el origen y la certeza de cada dato (`product_fit_facts_internal`) |
 | `fit_exam_internal(taller, familia, desde)` | El examen con lo ya hecho |
+| `job_part_options_internal(taller, pregunta, …)` | Con qué se resuelve lo que pide el diagnóstico, lo mejor primero. La usan «El diagnóstico pide» del formulario y el Diagnóstico rápido |
 
 Agregar una familia es escribir tres cosas: qué se sabe de la bici, qué dice la ficha y cómo se
 comparan. El examen y las cinco respuestas ya sirven para todas.
+
+**Coincidir no es recomendar.** Que una medida coincida ordena; para ofrecer un producto («`offer`»)
+tiene que coincidir todo lo que importa y haberlo dicho alguien de los dos lados. Lo supuesto (el ancho
+que suele llevar un aro 26) sólo descarta: no pone una pieza por encima de lo que hay ni de lo que más
+usa el taller. **Nada se elige solo:** la recomendada va a la vista con su precio y su stock, las demás a
+un toque y el catálogo completo también. Lo que una persona ya confirmó no se vuelve a preguntar.
+
+**Lo que se elige queda como examen.** La línea guarda en qué lugar iba, cuál era la primera y qué dijo el
+cálculo (`quick_review_origin.picked`). Vale más que mirar hacia atrás: el examen con la historia usa
+la ficha y el catálogo **de hoy**, así que sirve para explorar y no demuestra qué habría contestado ese
+día.
 
 **Cámaras.** Recibe la rueda (diámetro, ancho del neumático, válvula que usa y largo mínimo) y la cámara
 (sus filas de BSD con ancho menor y mayor, válvula y largo). Con los datos verificados:
@@ -612,7 +633,8 @@ que contó una persona) y las velocidades que declara la cadena:
 **Qué dijo el examen** (110 cadenas en 400 días): 56 coinciden, 1 no y 53 no se pueden juzgar porque
 nadie anotó los piñones. La que no: una de 1/8 con un cassette de 8 en el mismo trabajo (PG-00136).
 **La pregunta que falta es «¿cuántos piñones atrás?»**: con ella, una cadena se distingue de 25 de las
-otras 36.
+otras 36. Se contesta en el Diagnóstico rápido, con Platos y Piñones, y queda en la ficha
+(`say_bike_drivetrain_v1`).
 
 **Lo que sigue:** piñón y cassette contra la maza, y neumático contra llanta (54-584 en llanta 622, con y
 sin llanta nueva en el trabajo; el paso libre sin saber).
@@ -691,7 +713,8 @@ no puede ser el primer ni el único lugar de un dato de la bici.
 La revisión propone, la persona decide. Con lo encontrado se arma la propuesta de servicios
 (`quick_review_to_quote_v1`); se quita o se agrega antes de guardarla. La línea recuerda de qué
 hallazgo salió (`quick_review_origin`), para no ofrecer dos veces lo mismo y saber después si el
-hallazgo se resolvió.
+hallazgo se resolvió. Un repuesto se elige ahí mismo (`quick_review_quotes.chosen`, por pregunta y
+lado): cambiar otra respuesta de la hoja no lo pierde, y sin elegir queda «Por cotizar».
 
 La nota escrita del diagnóstico es una redacción para leer: sale de lo estructurado, se puede
 editar y nunca se lee de vuelta como dato.

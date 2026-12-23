@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "el-diagnostico-rapido-ofrece-el-repuesto-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El diagnóstico rápido muestra la bici y ofrece el repuesto",
+  "summary": "Arriba aparece la foto de esa bici, o la de su modelo si no tiene. Y el repuesto que pide el diagnóstico se elige ahí mismo, con su precio y su stock. Antes quedaba «Por cotizar».",
+  "items": [
+    "La bici que se está revisando se ve arriba: su foto, la de su modelo o la silueta de su tipo.",
+    "El repuesto recomendado va a un toque; también están las otras opciones y el catálogo completo.",
+    "La cadena se ofrece según los piñones de la bici. Si nadie los anotó, se marcan Platos y Piñones ahí mismo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/quick_review_page.dart",
+      "sha256": "a686a1eb6dd042544d1b0571bf62e73810689d00997a2ab5cd2a460b887292f7"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_diagnosis_gaps.dart",
+      "sha256": "e898f844877ee690bb62bc84d65652f32ec8527bdc770de44e3fda7590fb7eb8"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_controller.dart",
+      "sha256": "f2f2219fc74ab35109371081d1d049173d8aba3bb39ae3caad458aa769647ff3"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_service.dart",
+      "sha256": "3c4696aa7daa1608787588355fc0174f46fa6361e3d6b6e648f2110c6c526425"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_bike.dart",
+      "sha256": "8b500b053640bad5b9d222f3651f13610fb9b0c2647134d681e747cd6168b795"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_part_choice.dart",
+      "sha256": "97fae3b06826078423a1d4dbb497cbcad1a28c22bdcc8df94c17509e056bd7c1"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_proposal.dart",
+      "sha256": "ee267406ddee94c916854275bbb862523ccdbfd8881430835265d195d42f0665"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "428e6bf9d49f60d1ae2b73f6671c81cf2d4f6fc54c9c1d313131ea43f5fc66f7"
+    },
+    {
+      "path": "supabase/migrations/20261223080000_the_part_that_fits.sql",
+      "sha256": "5d316015ffdb648b1ec294e6a2a5e85f7dbe95d4eea04d9764f56583b5e556c9"
+    },
+    {
+      "path": "supabase/tests/does_it_fit.sql",
+      "sha256": "543187d74130caf139a735654de6f77feba70919c5a4b93d1a7c7a16e6fe4d46"
+    },
+    {
+      "path": "supabase/tests/quick_review_quote.sql",
+      "sha256": "ce9c600d1ca11ddf6695200095bd93b70b3c350e1639928b176034cb6ed02e8d"
+    },
+    {
+      "path": "test/widget/quick_review_page_test.dart",
+      "sha256": "a3e76dc33c7d1b41ced7d5713854177c753b95ebbeb53d6ab2aa5c540c586c7d"
+    }
+  ]
+}

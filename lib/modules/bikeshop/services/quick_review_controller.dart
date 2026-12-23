@@ -218,14 +218,18 @@ class QuickReviewController extends ChangeNotifier {
     if (!conflict) await flush();
   }
 
-  Future<void> quote({String? remove, String? restore}) async {
+  Future<void> quote(
+      {String? remove, String? restore, Map<String, String?>? choose}) async {
     final seen = data;
     if (seen == null || !seen.writable || quoteBusy) return;
-    if (remove == null && restore == null && seen.linked) return;
+    if (remove == null && restore == null && choose == null && seen.linked) {
+      return;
+    }
     quoting = true;
     _show();
     try {
-      final result = await store.quote(seen, remove: remove, restore: restore);
+      final result = await store.quote(seen,
+          remove: remove, restore: restore, choose: choose);
       if (!_same(result.sheet.json, sheet.json)) _history.clear();
       _adopt(result);
     } catch (_) {
@@ -238,6 +242,15 @@ class QuickReviewController extends ChangeNotifier {
       quoting = false;
       _show();
     }
+  }
+
+  /// Cambia al anotar la transmisión: lo que calza con ella se vuelve a leer.
+  int partsRevision = 0;
+
+  Future<void> sayDrivetrain(String config) async {
+    await store.sayDrivetrain(data!, config);
+    partsRevision++;
+    _show();
   }
 
   /// `false` si irse ahora perdería una marca: la página pregunta antes. Sin

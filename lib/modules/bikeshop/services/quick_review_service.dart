@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/utils/shop_time.dart';
+import '../models/bikeshop_models.dart' show Bike;
 import '../models/quick_review_sheet.dart';
 import 'bikeshop_service.dart';
+import 'job_diagnosis_gaps.dart' show JobDiagnosisOption;
 import 'job_intake_service.dart';
 import 'job_line_save.dart';
 import 'workshop_command_outbox.dart';
@@ -93,13 +96,64 @@ ErpAuthorityScopeKey _owner() =>
     ) ??
     (throw const AuthorityScopeChangedException());
 
+/// Con qué se resuelve un repuesto que pide la hoja, lo mejor primero, y lo
+/// que se sabe de la transmisión cuando la pieza depende de ella.
+class ReviewParts {
+  const ReviewParts(
+      {this.drivetrain, this.asksDrivetrain = false, this.options = const []});
+
+  factory ReviewParts.fromJson(Map<String, dynamic> row) => ReviewParts(
+        drivetrain: row['drivetrain'] as String?,
+        // Con el cassette nuevo ya se sabe cuántos son, aunque nadie los haya
+        // contado: se puede cambiar, no se vuelve a preguntar.
+        asksDrivetrain: row['ask'] == 'drivetrain' && row['drivetrain'] == null,
+        options: [
+          for (final raw in row['options'] ?? const [])
+            if (JobDiagnosisOption.fromMap(raw) case final option?) option,
+        ],
+      );
+
+  /// «3x7»; «8» si sólo lo dice el cassette nuevo.
+  final String? drivetrain;
+  final bool asksDrivetrain;
+  final List<JobDiagnosisOption> options;
+
+  int? get cogs => drivetrain == 'singlespeed'
+      ? 1
+      : int.tryParse(drivetrain?.split('x').last ?? '');
+  String get drivetrainLabel => drivetrain == 'singlespeed'
+      ? '1×1'
+      : drivetrain!.contains('x')
+          ? drivetrain!.replaceAll('x', '×')
+          : '$drivetrain atrás';
+}
+
+/// El nombre del catálogo sin la marca de que se vende por unidad.
+String partName(String name) =>
+    name.replaceAll(RegExp(r'\s+c/u\.?$', caseSensitive: false), '').trim();
+
+String stockLeft(int stock) => switch (stock) {
+      <= 0 => 'Sin stock',
+      1 => 'Queda 1',
+      _ => 'Quedan $stock',
+    };
+
 /// Una línea de la propuesta, dicha como se dice en el taller: el servicio del
 /// catálogo con su lado («Regulación de freno trasero») y lo que se vio debajo.
 class ReviewProposalItem {
-  ReviewProposalItem(Map<String, dynamic> item, QuickReviewSheet sheet)
+  ReviewProposalItem(Map<String, dynamic> item, QuickReviewSheet sheet,
+      {bool chooses = false})
       : slot = item['slot'],
+        key = item['key'] ?? '',
+        side = item['side'] ?? 'none',
+        part = item['required_part'] is Map,
+        search = item['required_part']?['search'],
+        productId = item['product_id'],
         name = _said(
-            item['service_name'] ??
+            (item['product_name'] is String
+                    ? partName(item['product_name'])
+                    : null) ??
+                item['service_name'] ??
                 _pieces[item['key']] ??
                 item['required_part']?['name'] ??
                 item['reason'] ??
@@ -107,11 +161,18 @@ class ReviewProposalItem {
             item['side']),
         detail = [
           _seen(item, sheet) ?? item['reason'],
-          if (item['labor_required'] == true) 'Repuesto y mano de obra',
+          if (item['product_id'] != null)
+            stockLeft((item['stock'] as num?)?.toInt() ?? 0)
+          else if (item['labor_required'] == true && !chooses)
+            'Repuesto y mano de obra',
         ].nonNulls.join(' · '),
         price = item['unit_price'] as num?;
-  final String slot, name, detail;
+  final String slot, key, side, name, detail;
   final num? price;
+
+  /// Lo que falta es un repuesto, no un servicio. [productId] es el elegido.
+  final bool part;
+  final String? search, productId;
 
   // Lo marcado, entero y con las mismas palabras de la revisión: la razón de
   // la base nombra un solo síntoma. Lo que se anotó en Diagnóstico y la
@@ -184,8 +245,9 @@ class QuickReviewData {
             if (item['source'] == 'sheet' && item['slot'] != null)
               ReviewProposalItem(
                   item,
-                  QuickReviewSheet(row['diagnosis_sheet_data'] ??
-                      const <String, dynamic>{})),
+                  QuickReviewSheet(
+                      row['diagnosis_sheet_data'] ?? const <String, dynamic>{}),
+                  chooses: row['chooses'] == true),
         ];
   final Map<String, dynamic> row;
   final QuickReviewSheet sheet;
@@ -196,12 +258,21 @@ class QuickReviewData {
   DateTime? get arrivedAt => DateTime.tryParse(row['arrived_at'] ?? '');
   String get jobBikeId => row['job_bike_id'];
   String get bikeName => _bikeName(row);
+
+  /// La bici que se revisa, para mostrarla.
+  late final bike = Bike.fromJson({
+    'brand': bikeName,
+    ...?(row['bike'] as Map<String, dynamic>?),
+  });
   String get request => (row['request'] as String?)?.trim() ?? '';
   String get status => row['status'];
   bool get available =>
       keys.isNotEmpty &&
       !const {'off', 'not_found', 'no_review'}.contains(status);
   bool get linked => row['linked'] == true;
+
+  /// El repuesto se elige aquí mismo; si no, queda por cotizar en el trabajo.
+  bool get chooses => row['chooses'] == true && writable;
   bool get writable => status == 'draft' || status == 'preview';
   bool removed(String slot) => row['removed']?.contains(slot) == true;
   bool managed(String slot) => row['lines']?[slot] != null;
@@ -227,8 +298,14 @@ abstract interface class QuickReviewStore {
   Future<void> backUp(String key, QuickReviewData seen,
       {required (QuickReviewSheet, DateTime) sent,
       required QuickReviewSheet sheet});
+
+  /// [choose] elige un repuesto para una línea; con nulo, lo suelta.
   Future<QuickReviewData> quote(QuickReviewData seen,
-      {String? remove, String? restore});
+      {String? remove, String? restore, Map<String, String?>? choose});
+  Future<ReviewParts> parts(QuickReviewData seen, ReviewProposalItem item);
+
+  /// «3x7», anotado en la ficha de la bici por quien la tiene al frente.
+  Future<void> sayDrivetrain(QuickReviewData seen, String config);
 }
 
 class WorkshopQuickReviewStore implements QuickReviewStore {
@@ -242,7 +319,10 @@ class WorkshopQuickReviewStore implements QuickReviewStore {
   }
 
   Future<QuickReviewData> _proposal(String id,
-      {required bool preview, String? remove, String? restore}) async {
+      {required bool preview,
+      String? remove,
+      String? restore,
+      Map<String, String?>? choose}) async {
     _checkOwner();
     final result = await Supabase.instance.client.rpc<Map<String, dynamic>>(
       'quick_review_to_quote_v1',
@@ -251,6 +331,7 @@ class WorkshopQuickReviewStore implements QuickReviewStore {
         'p_preview': preview,
         if (remove != null) 'p_remove': [remove],
         if (restore != null) 'p_restore': [restore],
+        if (choose != null) 'p_choose': choose,
       },
     );
     _checkOwner();
@@ -347,10 +428,40 @@ class WorkshopQuickReviewStore implements QuickReviewStore {
   }
 
   @override
+  Future<ReviewParts> parts(
+      QuickReviewData seen, ReviewProposalItem item) async {
+    _checkOwner();
+    final row = await Supabase.instance.client
+        .rpc<Map<String, dynamic>>('job_part_options_v1', params: {
+      'p_key': item.key,
+      'p_search': item.search,
+      'p_bike_id': seen.row['bike_id'],
+      'p_side': item.side,
+      'p_job_id': seen.jobId,
+    });
+    _checkOwner();
+    return ReviewParts.fromJson(row);
+  }
+
+  @override
+  Future<void> sayDrivetrain(QuickReviewData seen, String config) async {
+    _checkOwner();
+    await Supabase.instance.client
+        .rpc<dynamic>('say_bike_drivetrain_v1', params: {
+      'p_operation_key': 'quick-review-drivetrain:${const Uuid().v4()}',
+      'p_bike_id': seen.row['bike_id'],
+      'p_job_id': seen.jobId,
+      'p_config': config,
+    });
+    _checkOwner();
+    workshop.invalidateBikesCache();
+  }
+
+  @override
   Future<QuickReviewData> quote(QuickReviewData seen,
-      {String? remove, String? restore}) async {
+      {String? remove, String? restore, Map<String, String?>? choose}) async {
     final result = await _proposal(seen.jobBikeId,
-        preview: false, remove: remove, restore: restore);
+        preview: false, remove: remove, restore: restore, choose: choose);
     if (result.status == 'draft') {
       await workshop.refreshAfterJobLineWrite(seen.jobId);
     }

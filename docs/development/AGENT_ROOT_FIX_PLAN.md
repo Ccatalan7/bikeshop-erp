@@ -3289,8 +3289,11 @@ incompatible un cassette. Además hay cinco lugares que juzgan lo mismo con regl
 no se parcha: el contrato del motor nuevo, su examen y el orden están en
 `BIKE_WORKSHOP_MASTER_SCHEMA.md` §6. **Hecho el 2026-12-22:** cámaras y cadenas, en silencio
 (`20261223060000`, `20261223070000`), con el origen y la certeza de cada dato
-(`product_fit_facts_internal`). Faltan dos datos en la ficha, la medida del neumático y los
-piñones de atrás; después, mostrarlo al elegir y sacar los juicios viejos de esas familias.
+(`product_fit_facts_internal`). La cadena ya se ofrece por la ficha al resolver lo que pide el
+diagnóstico (`20261223080000`, interruptor `company_settings` `fit_families`); la cámara sigue por
+nombre: con sólo el aro la deja más abajo (27 de 49 contra 33). **Falta** anotar la medida del
+neumático al recibir, el piñón y el cassette, y sacar los juicios viejos de cada familia encendida
+(`BikeProductCompatibilityService`, el asistente y las necesidades de stock).
 
 **R-175 · Botones que el lector de pantalla nombra y no puede apretar (2026-12-22, abierto).**
 Un `Semantics` con `button: true` y `excludeSemantics: true` borra la acción del botón que

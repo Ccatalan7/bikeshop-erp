@@ -8,12 +8,15 @@ import 'package:go_router/go_router.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/quick_review_sheet.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/quick_review_page.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_diagnosis_gaps.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/job_line_save.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
 import 'package:vinabike_erp/shared/routes/route_exit_guard.dart';
 import 'package:vinabike_erp/shared/services/unsaved_work.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
+
+import '../support/real_fonts.dart';
 
 const _full = ['drive', 'brake', 'wheel', 'chain', 'gears', 'shift'];
 const _slot = 'cables:shifting:none';
@@ -23,7 +26,9 @@ class _Store implements QuickReviewStore {
   final List<String> keys;
   QuickReviewSheet saved = QuickReviewSheet({});
   bool linked = false, out = false, sent = false, fail = false;
-  bool off = false, chainOpen = false;
+  bool off = false, chainOpen = false, chooses = false, sayFails = false;
+  String? drivetrain, chain;
+  int partsRead = 0;
   List<String> covered = const [];
   int passes = 0;
   Completer<void>? write, pass;
@@ -72,9 +77,18 @@ class _Store implements QuickReviewStore {
               'slot': 'chain:chain:none',
               'source': 'sheet',
               'key': 'chain:chain',
-              'reason': 'Cadena gastada'
+              'reason': 'Cadena gastada',
+              'labor_required': true,
+              'required_part': {'name': 'Cadena', 'search': 'cadena'},
+              if (chain != null) ...{
+                'product_id': chain,
+                'product_name': _chains[chain]!.name,
+                'unit_price': _chains[chain]!.price,
+                'stock': _chains[chain]!.stock,
+              },
             },
         ],
+        'chooses': chooses,
         'covered': covered,
         'removed': [if (out) _slot],
         'lines': {if (linked && !out) _slot: 'linea'},
@@ -96,14 +110,48 @@ class _Store implements QuickReviewStore {
 
   @override
   Future<QuickReviewData> quote(QuickReviewData seen,
-      {String? remove, String? restore}) async {
+      {String? remove, String? restore, Map<String, String?>? choose}) async {
     passes++;
     await pass?.future;
     linked = true;
     out = remove != null;
+    if (choose != null) chain = choose['chain:chain:none'];
     return read(seen.jobBikeId);
   }
+
+  @override
+  Future<ReviewParts> parts(
+      QuickReviewData seen, ReviewProposalItem item) async {
+    partsRead++;
+    return ReviewParts.fromJson({
+      'drivetrain': drivetrain,
+      if (drivetrain == null) 'ask': 'drivetrain',
+      'options': [
+        for (final option in _chains.values)
+          {
+            'product_id': option.productId,
+            'name': option.name,
+            'price': option.price,
+            'stock': option.stock,
+            'offer': drivetrain == '3x7' && option.productId == 'ocho',
+          }
+      ],
+    });
+  }
+
+  @override
+  Future<void> sayDrivetrain(QuickReviewData seen, String config) async {
+    if (sayFails) throw StateError('sin red');
+    drivetrain = config;
+  }
 }
+
+const _chains = {
+  'ocho': JobDiagnosisOption(
+      productId: 'ocho', name: 'Cadena plateada', price: 9100, stock: 3),
+  'nueve': JobDiagnosisOption(
+      productId: 'nueve', name: 'Cadena dorada', price: 12000, stock: 1),
+};
 
 Finder _by(String key) => find.byKey(ValueKey('quick-$key'));
 
@@ -581,5 +629,105 @@ void main() {
     expect(find.text('Origen'), findsOneWidget);
     expect(store.writes, hasLength(1));
     expect(store.saved.done('drive'), isTrue);
+  });
+
+  group('El repuesto que pide la hoja', () {
+    testWidgets('con la transmisión anotada, el que calza va a un toque',
+        (t) async {
+      final store = _Store()
+        ..chooses = true
+        ..chainOpen = true
+        ..drivetrain = '3x7';
+      await _open(t, store);
+      await t.pumpAndSettle();
+      expect(find.text('Cadena plateada'), findsOneWidget);
+      expect(find.text('7 piñones · Quedan 3'), findsOneWidget);
+      expect(find.text('Cadena dorada'), findsNothing);
+      expect(_by('front-3'), findsNothing);
+
+      await t.tap(_by('parts-open'));
+      await t.pumpAndSettle();
+      expect(find.text('Cadena dorada'), findsOneWidget);
+      expect(find.text('Sin confirmar · Queda 1'), findsOneWidget);
+      expect(find.text('Transmisión 3×7'), findsOneWidget);
+      expect(find.text('Quedan 3'), findsOneWidget);
+
+      await t.tap(_by('choose-ocho'));
+      await t.pumpAndSettle();
+      expect(store.chain, 'ocho');
+      expect(store.linked, isTrue);
+      expect(find.text('Cadena plateada'), findsOneWidget);
+      expect(find.textContaining('Quedan 3'), findsOneWidget);
+      expect(find.text('Presupuesto'), findsWidgets);
+      expect(_by('parts-open'), findsNothing);
+
+      // Soltarla la deja otra vez por elegir, no quitada.
+      await t.tap(_by('remove-chain:chain:none'));
+      await t.pumpAndSettle();
+      expect(store.chain, isNull);
+      expect(store.out, isFalse);
+      expect(find.text('Cambio de cadena'), findsOneWidget);
+      expect(_by('choose-ocho'), findsOneWidget);
+    });
+
+    testWidgets('sin la transmisión, se anota ahí mismo', (t) async {
+      final store = _Store()
+        ..chooses = true
+        ..chainOpen = true;
+      await _open(t, store, width: 390);
+      await t.pumpAndSettle();
+      expect(find.text('Cadena plateada'), findsNothing);
+      await t.ensureVisible(_by('front-3'));
+      await t.tap(_by('front-3'));
+      await t.pumpAndSettle();
+      expect(store.drivetrain, isNull);
+      await t.tap(_by('rear-7'));
+      await t.pumpAndSettle();
+      expect(store.drivetrain, '3x7');
+      expect(store.partsRead, 2);
+      expect(_by('front-3'), findsNothing);
+      expect(find.text('7 piñones · Quedan 3'), findsOneWidget);
+    });
+
+    testWidgets('si no se guardó, lo dice y se puede repetir', (t) async {
+      final store = _Store()
+        ..chooses = true
+        ..chainOpen = true
+        ..sayFails = true;
+      await _open(t, store);
+      await t.pumpAndSettle();
+      await t.tap(_by('front-1'));
+      await t.tap(_by('rear-1'));
+      await t.pumpAndSettle();
+      expect(find.text('Transmisión sin guardar'), findsOneWidget);
+      store.sayFails = false;
+      await t.tap(_by('rear-1'));
+      await t.pumpAndSettle();
+      expect(store.drivetrain, 'singlespeed');
+    });
+
+    testWidgets('apagado, queda por cotizar como siempre', (t) async {
+      await _open(t, _Store()..chainOpen = true);
+      await t.pumpAndSettle();
+      expect(find.text('Por cotizar'), findsOneWidget);
+      expect(find.textContaining('Repuesto y mano de obra'), findsOneWidget);
+      expect(_by('parts-open'), findsNothing);
+    });
+
+    testWidgets('en el teléfono con letra grande nada se corta', (t) async {
+      // La letra de las pruebas es cuadrada: hace cada palabra el doble de ancha.
+      await loadRealFonts();
+      for (final brightness in Brightness.values) {
+        final store = _Store()
+          ..chooses = true
+          ..chainOpen = true;
+        await _open(t, store, width: 384, scale: 1.6, brightness: brightness);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        for (final key in ['front-1', 'rear-12', 'parts-open']) {
+          expect(t.getSize(_by(key)).height, greaterThanOrEqualTo(48));
+        }
+      }
+    });
   });
 }
