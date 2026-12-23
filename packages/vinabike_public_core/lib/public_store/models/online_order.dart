@@ -1,6 +1,9 @@
 // Moved from lib/modules/website/models/website_models.dart (2026-10-06):
 // the HTML store's customer portal reads the same orders, so the model has
 // one owner here; website_models.dart re-exports it.
+import 'package:timezone/timezone.dart' as tz;
+
+import '../../shared/utils/shop_zone.dart';
 import 'online_order_labels.dart';
 
 class StorefrontIdentitySnapshot {
@@ -126,6 +129,14 @@ class PublicTransferNotice {
           details.clear();
           break;
         }
+      }
+      final until = DateTime.tryParse('${snapshot['reservedUntil'] ?? ''}');
+      if (details.isNotEmpty && until != null) {
+        // «24/12 a las 11:30», on the shop's clock. The store loads no locale data.
+        final at = tz.TZDateTime.from(until.toUtc(), shopLocation());
+        String two(int value) => '$value'.padLeft(2, '0');
+        details['reservedUntil'] =
+            '${two(at.day)}/${two(at.month)} a las ${two(at.hour)}:${two(at.minute)}';
       }
     }
     return PublicTransferNotice._(

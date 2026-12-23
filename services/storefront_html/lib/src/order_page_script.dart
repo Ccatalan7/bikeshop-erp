@@ -79,6 +79,16 @@ const orderPageScript = r'''
   }
   function warn(on) { $('[data-od-warn]').hidden = !on; }
 
+  // «24/12 a las 11:30», on the shop's clock, like PublicTransferNotice.
+  function shopMoment(value) {
+    var at = new Date(text(value)), part = {};
+    if (!text(value) || isNaN(at)) return '';
+    new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(at).forEach(function (piece) { part[piece.type] = piece.value; });
+    return part.day + '/' + part.month + ' a las ' + part.hour + ':' + part.minute;
+  }
+
   // ---- OrderConfirmationPolicy.resolve --------------------------------------
   function transferNotice(order) {
     if (order.transferNotice == null || text(order.status).toLowerCase() === 'cancelled' ||
@@ -93,6 +103,8 @@ const orderPageScript = r'''
           ['RUT', details.rut], ['Nombre', details.accountHolder], ['Monto', money(order.total)],
           ['Correo para el comprobante', details.contactEmail]];
         if (text(details.instructions)) rows.push(['Indicaciones', details.instructions]);
+        var until = shopMoment(details.reservedUntil);
+        if (until) rows.unshift(['Apartado hasta', until]);
       }
     }
     return { title: text(order.transferSubject), body: text(order.transferNotice), rows: rows };

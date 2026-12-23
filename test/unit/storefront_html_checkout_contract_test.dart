@@ -258,6 +258,7 @@ void main() {
         'rut': '1234567-8',
         'contactEmail': 'prueba@example.invalid',
         'instructions': 'Detalle adicional',
+        'reservedUntil': '2026-12-24T14:30:00.123456+00:00',
       },
     };
     final cases = [
@@ -310,6 +311,9 @@ out = ${jsonEncode(cases)}.map(o => {
       }
       if (index == 1) {
         expect(notice!.details['accountNumber'], '000123');
+        expect(notice.details['reservedUntil'], '24/12 a las 11:30');
+        expect(page['rows'], contains('APARTADO HASTA'));
+        expect(page['rows'], contains(notice.details['reservedUntil']));
         expect(page['rows'], contains('000123'));
         expect(page['rows'], contains('prueba@example.invalid'));
         expect(page['rows'], isNot(contains('<ejemplo>')));

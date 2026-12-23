@@ -14,7 +14,7 @@
   "title": "Los pedidos por transferencia recuerdan el pago y se cuentan siempre",
   "summary": "Antes, al vencer lo apartado, el cliente no recibía nada, y un pedido ya confirmado no dejaba corregir el stock. Ahora se le recuerda unas horas antes, y si el producto no está se cuenta y se le avisa.",
   "items": [
-    "Recordatorio con la cuenta y «Apartado hasta»; sale cuando su texto está en Configuración › Correos de pedidos por transferencia.",
+    "Recordatorio con la cuenta y «Apartado hasta», que también dice la página del pedido. Su texto va en Configuración del sitio; vacío, no sale.",
     "La ficha dice hasta cuándo está apartado y si ya se le recordó.",
     "«Contar» también en un pedido confirmado: si no está, vuelve a «Hoy» y ofrece avisarle al cliente."
   ],
@@ -32,6 +32,18 @@
       "sha256": "90c50af568040b4bef359c41d7fb902b912a88afc1ec59568862b0b6af0653ec"
     },
     {
+      "path": "lib/public_store/pages/order_confirmation_page.dart",
+      "sha256": "91db46723867fc2a4af7530177e4de6d3128ff1fd98b62e4a3a9c6a4fc0b8c81"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/online_order.dart",
+      "sha256": "c944af475e1387fa4b728f5b2f28647f869ea6c6c5b187bb0c86b245bd3bb323"
+    },
+    {
+      "path": "services/storefront_html/lib/src/order_page_script.dart",
+      "sha256": "86e2636f8eb6fdc04d7a7fe3ecc768324fde096b560049de04912ef5ed1b8461"
+    },
+    {
       "path": "supabase/functions/_shared/transactional_email/templates.ts",
       "sha256": "053cc827f14b61fc69a831e91271a324650da56cd7ff7fac0a673e5ac06b8d42"
     },
@@ -44,8 +56,16 @@
       "sha256": "2aeebafb6001c0cae98eaafd41538379f31f56bdc303128bb608d9e6dd1b961c"
     },
     {
+      "path": "test/unit/storefront_html_checkout_contract_test.dart",
+      "sha256": "6c746668605056cf1fbb093b17d2ab381e093dc71fc40427945043fdf1111702"
+    },
+    {
       "path": "test/widgets/online_orders_phone_layout_test.dart",
       "sha256": "29721d6319d111be7919786ef9134c94369620aa8f61810cc3ddac957699f025"
+    },
+    {
+      "path": "test/widgets/order_confirmation_layout_test.dart",
+      "sha256": "d84483ee3337a687a33735f14b7eeec83b4554e7e05a1c706f15ebcafd4946d4"
     },
     {
       "path": "test/widgets/website_settings_page_test.dart",

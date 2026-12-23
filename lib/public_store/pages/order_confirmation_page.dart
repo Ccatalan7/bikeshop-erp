@@ -1683,6 +1683,8 @@ class _OrderConfirmationPageState extends State<OrderConfirmationPage>
       transferRut,
     ].any((value) => value.isNotEmpty);
     final details = <MapEntry<String, String>>[
+      if (snapshot?['reservedUntil'] case final until?)
+        MapEntry('Apartado hasta', until),
       if (transferBankName.isNotEmpty) MapEntry('Banco', transferBankName),
       if (transferAccountNumber.isNotEmpty)
         MapEntry(

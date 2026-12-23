@@ -137,7 +137,8 @@ correos de más abajo describen lo que rige si se apaga. [Ed] [Dueño]
   para retirar al pagarse: nadie ha visto el producto. `[Prod 2026-12-23]`
 - **Se le recuerda una vez** (`20261223390000`): unas cuatro horas antes de que
   venza lo apartado, a las nueve si eso es de madrugada, o la tarde anterior. Los
-  dos correos con la cuenta dicen «Apartado hasta». Lo manda el mismo reloj
+  dos correos con la cuenta y la página del pedido dicen «Apartado hasta»
+  (`PublicTransferNotice` y `order_page_script.dart`). Lo manda el mismo reloj
   (`online_transfer_stock.remind_at`) y su texto es el único opcional del
   [editor](editor-del-sitio.md): vacío, no sale. `[Repo]`
 - Quien compró antes del encendido ya tenía la cuenta: su página no cambia, el

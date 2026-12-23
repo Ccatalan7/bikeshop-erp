@@ -81,6 +81,7 @@ void main() {
                   'accountHolder': 'Taller',
                   'rut': '1234567-8',
                   'contactEmail': 'prueba@example.invalid',
+                  'reservedUntil': '2026-12-24T14:30:00Z',
                 },
             },
           }, expectedOrderId: orderId),
@@ -100,6 +101,7 @@ void main() {
         expect(find.textContaining('Realiza la transferencia'), findsNothing);
         for (final value in [
           'Banco de prueba',
+          '24/12 a las 11:30',
           '000123',
           'prueba@example.invalid'
         ]) {
