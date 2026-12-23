@@ -3320,12 +3320,16 @@ con el buscador del formulario, que sigue a mano (calipers, motores, mazas, peda
 marcó pinchada): va con su rediseño. Y el precio de la cadena, que ya trae
 la puesta en el catálogo y por eso también sale así en la tienda.
 
-**R-181 · Un cliente repetido no se puede juntar (2026-12-23, abierto).** 17 teléfonos están en 38
-fichas, y en 6 grupos coincide también el nombre. La base sólo rechaza el mismo cliente creado de
+**R-181 · Un cliente repetido no se puede juntar (2026-12-23, abierto, leve).** 18 celulares están en 40
+fichas, y en 5 grupos coincide también el nombre. La base sólo rechaza el mismo cliente creado de
 nuevo en diez minutos (`guard_customer_recent_duplicate`); el que vuelve meses después y no se
-encuentra al buscarlo queda dos veces, con sus bicis, sus facturas y su deuda partidas. De raíz: un
-comando que mueva todo lo que apunta a `customers` (18 llaves foráneas), con vista previa y vuelta
-atrás, como `merge_products_v1`; y al crear, avisar que ese teléfono ya está, sin detener el alta.
+encuentra al buscarlo quedaba dos veces, con sus bicis, sus facturas y su deuda partidas: uno al mes.
+**Hecho el 2026-12-23:** al crear, «Ya tiene ficha» muestra la que ya usa ese celular y la ofrece, sin
+detener el alta (`CustomerPhoneMatch`). **Falta** el comando que junte las que ya están, como
+`merge_products_v1`, con vista previa y vuelta atrás: 18 llaves foráneas y cinco columnas sin llave
+(`customer_visits`, `customer_workshop_notice_preferences`, `whatsapp_review_requests`,
+`workshop_customer_notices` y `legacy_auth_identity_repair_receipts`). Pesa poco: en 8 de los 18 una de
+las fichas está vacía.
 
 **R-182 · El portal pide la fila completa del cliente en vez de lo que muestra (2026-12-23, abierto, sin
 apuro).** Medido: las notas de las fichas son el código importado de Zoho (1.336) y seis avisos de cuentas

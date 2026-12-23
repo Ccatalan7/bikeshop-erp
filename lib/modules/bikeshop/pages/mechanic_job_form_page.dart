@@ -37,6 +37,7 @@ import '../../tasks/models/smart_task_service_note.dart';
 import '../../tasks/models/task_model.dart';
 import '../../tasks/services/task_service.dart';
 import '../../../modules/crm/services/customer_service.dart';
+import '../../../modules/crm/widgets/customer_phone_match.dart';
 import '../config/bike_sheet_options.dart';
 import '../config/brake_canonical_data.dart';
 import '../config/bottom_bracket_canonical_data.dart';
@@ -25118,6 +25119,14 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
                     ),
                   ],
                 ),
+                if (_editing == null)
+                  CustomerPhoneMatch(
+                    phone: _phoneController,
+                    find: (digits) => context
+                        .read<CustomerService>()
+                        .searchCustomers(digits, limit: 5),
+                    onUse: (customer) => Navigator.of(context).pop(customer),
+                  ),
                 const SizedBox(height: 20),
                 _buildTextField(
                   controller: _addressController,

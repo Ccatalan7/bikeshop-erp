@@ -12,6 +12,7 @@ import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/utils/chilean_utils.dart';
 import '../models/crm_models.dart';
 import '../services/customer_service.dart';
+import '../widgets/customer_phone_match.dart';
 import '../../../shared/widgets/form_draft_scope.dart';
 import '../../../shared/services/form_drafts/form_draft_store.dart';
 import '../../../shared/services/network/operation_identity.dart';
@@ -392,6 +393,14 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                           labelText: 'Teléfono (Opcional)',
                           prefixIcon: Icon(Icons.phone),
                         ),
+                      ),
+                      CustomerPhoneMatch(
+                        phone: _phoneController,
+                        find: (digits) =>
+                            _customerService.searchCustomers(digits, limit: 5),
+                        actionLabel: 'Abrir',
+                        onUse: (customer) =>
+                            context.push('/clientes/${customer.id}'),
                       ),
                       const SizedBox(height: 32),
 

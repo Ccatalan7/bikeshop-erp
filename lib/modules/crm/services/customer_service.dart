@@ -242,7 +242,7 @@ class CustomerService extends ChangeNotifier {
   ///
   /// **Por qué (2026-11-25).** Con la conexión cortada, el primer «Guardar»
   /// llegaba y la respuesta se perdía; cada toque siguiente sacaba un id nuevo
-  /// y quedaba otro cliente: Karla Concha seis veces en 25 s el 2026-10-30, y
+  /// y quedaba otro cliente: el mismo seis veces en 25 s el 2026-10-30, y
   /// 15 fichas sobrantes en 9 grupos desde marzo. La base además rechaza el
   /// mismo cliente creado otra vez en esos minutos, también desde una versión
   /// vieja de la app; aquí ese rechazo devuelve el cliente que ya existe.

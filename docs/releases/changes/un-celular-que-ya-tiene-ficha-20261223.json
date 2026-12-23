@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "un-celular-que-ya-tiene-ficha-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "crm",
+  "title": "Al crear un cliente, avisa si ese celular ya tiene ficha",
+  "summary": "Antes, quien volvía meses después y no aparecía al buscarlo quedaba con otra ficha, y sus bicis y facturas partidas en dos. Ahora, al escribir su celular sale la ficha que ya existe.",
+  "items": [
+    "En «Nuevo trabajo», «Usar» lo deja elegido con sus bicis. En «Nuevo cliente», «Abrir» muestra su ficha. Si comparten celular, se crea igual."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "bfd44cd8e1f51db8b23c7b36e22f9cae20c3a25785cce290793dcbd9c3acba53"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_form_page.dart",
+      "sha256": "86e2606c0b17a4ef19ca289b3371d1cdbe8a0adac6708aed6dc048cf3f5ba545"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_service.dart",
+      "sha256": "1866f9487c84981a28459e4f988040ed6d84ae0cdfdd963e4064c1d3b4ac4774"
+    },
+    {
+      "path": "lib/modules/crm/widgets/customer_phone_match.dart",
+      "sha256": "4d640efce32fe9046d1a098ccd82c4dbd41958f4e14c11bef522b1944596e3d1"
+    },
+    {
+      "path": "test/widget/customer_phone_match_test.dart",
+      "sha256": "250585f35f92e4e9a9fe6abff4c9da90e097fc102fe616c886c5533c37022159"
+    }
+  ]
+}
