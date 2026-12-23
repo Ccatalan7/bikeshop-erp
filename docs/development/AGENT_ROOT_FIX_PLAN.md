@@ -3380,6 +3380,13 @@ diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de a
 
 ### Cerrado
 
+- 2026-12-23 · **Un mensaje interno podía nacer leído.** Un chat interno nuevo dejaba a quien lo recibe con la
+  lectura puesta en la hora del reloj, y un mensaje escrito en la misma operación lleva la hora en que esa operación
+  partió, que es anterior. Dos mensajes estuvieron dos horas en la bandeja sin su marca de «sin leer», aunque la
+  notificación sí llegó al celular. Desde la app no pasa, porque el chat y el mensaje van en dos viajes. Ahora quien
+  recibe un chat nuevo parte sin lectura (`20261223430000`, `messaging_atomic_commands.sql`). **La lección:** un
+  mensaje mandado por SQL se verifica como quien lo recibe (`inbox_unread_counts_internal` con su sesión); que la
+  fila exista y la notificación salga no dice lo que ve.
 - 2026-12-23 · **El asistente no sabía lo que el ERP estrenaba ese día.** Preguntado en la app como lo haría
   el taller: por los pedidos web aconsejó el camino de antes («si llegó la plata, confirma»), y cómo ingresar una
   bici con el celular no lo sabía. Ahora la base explica cada paso de un pedido web (`20261223420000`), y cada guía

@@ -368,6 +368,17 @@ select is(
   'direct internal aggregate commits exactly both staff participants'
 );
 select is(
+  (select count(*)::integer
+   from public.conversation_participants
+   where conversation_id =
+     current_setting('test.atomic.internal_conversation_id')::uuid
+     and user_id = '9f192101-0000-4000-8000-000000000094'
+     and last_read_at is null
+     and last_read_message_sequence is null),
+  1,
+  'the staff member who receives a new direct chat has read nothing yet'
+);
+select is(
   public.create_staff_internal_conversation(
     '9f192101-0000-4000-8000-000000000001',
     array['9f192101-0000-4000-8000-000000000094'::uuid],
@@ -466,6 +477,27 @@ select is(
   )->>'conversation_id',
   current_setting('test.atomic.internal_conversation_id'),
   'direct staff chat reuse is canonical in either participant direction'
+);
+reset role;
+-- Escrito en la misma operación en que nació el chat: su hora es la de la
+-- operación, anterior al reloj con que nació.
+insert into public.messages (
+  conversation_id, sender_id, tenant_id, content, type
+) values (
+  current_setting('test.atomic.internal_conversation_id')::uuid,
+  '9f192101-0000-4000-8000-000000000091',
+  '9f192101-0000-4000-8000-000000000001',
+  'Escrito al crear el chat', 'text'
+);
+set local role authenticated;
+select is(
+  (select unread_count
+   from public.conversation_unread_counts
+   where conversation_id =
+     current_setting('test.atomic.internal_conversation_id')::uuid
+     and user_id = '9f192101-0000-4000-8000-000000000094'),
+  1,
+  'a message sent as the chat is created arrives unread'
 );
 select throws_ok(
   $$select public.create_staff_internal_conversation(
