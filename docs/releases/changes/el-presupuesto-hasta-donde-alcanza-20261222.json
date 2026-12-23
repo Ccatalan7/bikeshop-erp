@@ -14,7 +14,8 @@
   "title": "Un presupuesto hasta donde le alcanza al cliente",
   "summary": "En «Ajustar presupuesto», junto a Esencial, Recomendado y Completo, está «Tope»: se escribe cuánto tiene el cliente y quedan sólo los trabajos que caben. Antes había que apagarlos uno por uno y sacar la cuenta.",
   "items": [
-    "Primero entra lo que pidió y lo que no puede esperar, como los frenos; lo demás queda para después."
+    "Primero entra lo que pidió y lo que no puede esperar, como los frenos.",
+    "El presupuesto y el comprobante de entrega dicen lo que el taller dejó para más adelante, con su motivo y su precio."
   ],
   "evidence": [
     {
@@ -36,6 +37,14 @@
     {
       "path": "test/widget/job_quote_adjust_sheet_test.dart",
       "sha256": "5b0d54891327e2f2e468669c5c9c9776b81e212eade58105618223fbb1c79de8"
+    },
+    {
+      "path": "supabase/migrations/20261223100000_the_quote_says_what_can_wait.sql",
+      "sha256": "a8f56a362d6e5008ace50d5562352e04da6a7da5e38f1e6063083408c74e9fda"
+    },
+    {
+      "path": "supabase/tests/the_quote_says_what_can_wait.sql",
+      "sha256": "c1335ec442238cba9729540de878556173c0a6dc2d692b3213c0f1e5f12c6692"
     }
   ]
 }
