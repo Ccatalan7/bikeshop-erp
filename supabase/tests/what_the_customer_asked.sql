@@ -29,7 +29,7 @@ select is(pg_temp.lee('COTIZACIÓN POR ARMADO DE BICICLETA'), 'change build:asse
 -- El lado.
 select is(pg_temp.lee('REVISIÓN DE FRENOS [freno delantero con mayores problemas]'), 'review brake:brakes@both',
   'los frenos son los dos, y el delantero queda dentro');
-select is(pg_temp.lee('CAMBIO DE MAZA DALANTERA MAS ENRAYADO'), 'change bearing:hubs@front | service wheel:truing@front',
+select is(pg_temp.lee('CAMBIO DE MAZA DALANTERA MAS ENRAYADO'), 'change bearing:hubs@front | service spokes:truing@front',
   'lo que sigue unido conserva el lado, también mal escrito');
 select is(pg_temp.lee('Cambio de cámara delantera y trasera'), 'change tube:tubes@both', '«delantera y trasera» son las dos');
 select is(pg_temp.lee('+CAMBIO DE AMBAS PASTILLAS.'), 'change pads:brakes@both', '«ambas» va antes de la pieza');

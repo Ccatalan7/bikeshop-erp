@@ -2,6 +2,7 @@
 # Eyes and hands on the running macOS debug app, for agent verification.
 #
 #   app_control.sh shot [out.png]        # exact rendered frame (VM service)
+#   app_control.sh shot out.png --scale 2 # the same frame at 2 px per point, sharp on a phone
 #   app_control.sh window [out.png]      # OS screenshot of the app window
 #   app_control.sh web-eval 'js'|--file F # ask the page of a native web view (the site editor's HTML view)
 #   app_control.sh web-shot [out.png]    # that page as it is drawn, even with the window covered
@@ -179,13 +180,13 @@ except Exception:
 PY
 }
 
-frame_shot() { # frame_shot <out.png> -> prints "W H"
-  local out="$1" uri
+frame_shot() { # frame_shot <out.png> [scale] -> prints "W H"
+  local out="$1" scale="${2:-}" uri
   uri="$(vm_uri)"
   [ -z "$uri" ] && { echo "sin VM service en el log" >&2; return 1; }
-  python3 - "$uri" "$out" <<'PY'
+  python3 - "$uri" "$out" "$scale" <<'PY'
 import base64, json, sys, urllib.parse, urllib.request
-uri, out = sys.argv[1].strip().rstrip('/'), sys.argv[2]
+uri, out, scale = sys.argv[1].strip().rstrip('/'), sys.argv[2], sys.argv[3]
 def call(method, **params):
     query = urllib.parse.urlencode(params)
     url = f"{uri}/{method}?{query}" if query else f"{uri}/{method}"
@@ -195,9 +196,14 @@ isolate = call('getVM')['result']['isolates'][0]['id']
 # Con la ventana tapada o la pantalla dormida la imagen era la de antes: primero
 # se corren los frames pendientes.
 rpcs = call('getIsolate', isolateId=isolate)['result'].get('extensionRPCs', [])
-if 'ext.vinabike.input.settle' in rpcs:
-    call('ext.vinabike.input.settle', isolateId=isolate)
-png = call('_flutter.screenshot', isolateId=isolate)['result']['screenshot']
+if scale:
+    if 'ext.vinabike.input.picture' not in rpcs:
+        sys.exit('esta compilación no trae la captura a escala: recarga la sesión')
+    png = call('ext.vinabike.input.picture', isolateId=isolate, scale=scale)['result']['png']
+else:
+    if 'ext.vinabike.input.settle' in rpcs:
+        call('ext.vinabike.input.settle', isolateId=isolate)
+    png = call('_flutter.screenshot', isolateId=isolate)['result']['screenshot']
 raw = base64.b64decode(png)
 open(out, 'wb').write(raw)
 import struct
@@ -314,7 +320,9 @@ PY
 
   shot)
     out="${2:-$REPO_ROOT/.tmp/app-shot.png}"
-    read -r w h < <(frame_shot "$out") || exit 1
+    scale=""
+    [ "${3:-}" = "--scale" ] && scale="${4:-2}"
+    read -r w h < <(frame_shot "$out" "$scale") || exit 1
     echo "$out (${w}x${h})"
     ;;
 

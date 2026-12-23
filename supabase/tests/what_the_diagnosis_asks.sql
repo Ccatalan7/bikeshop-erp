@@ -109,7 +109,7 @@ create function pg_temp.status(p_job integer, p_status text) returns void langua
 $$;
 
 select is((select string_agg(f || ': ' || r, ', ' order by f, r)
-     from unnest(array['job_sheet_asks_internal(jsonb,boolean)', 'job_sheet_gaps_internal(jsonb,boolean,jsonb)', 'job_gap_lines_internal(uuid,jsonb,jsonb)',
+     from unnest(array['job_sheet_asks_internal(jsonb,boolean)', 'job_sheet_gaps_internal(jsonb,boolean,jsonb,boolean)', 'job_gap_lines_internal(uuid,jsonb,jsonb)',
        'job_bike_has_rim_brakes_internal(uuid,uuid,jsonb,jsonb)', 'job_line_left_for_real_internal(mechanic_job_declined_items)',
        'job_gaps_internal(uuid,uuid[],boolean)', 'agent_today_missing_internal(uuid,uuid[])', 'agent_today_asks_text_internal(jsonb)',
        'agent_today_undone_text_internal(jsonb)', 'job_option_fits_internal(text,text,jsonb)', 'job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid,text)',

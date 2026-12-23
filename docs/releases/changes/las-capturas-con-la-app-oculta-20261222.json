@@ -17,11 +17,11 @@
   "evidence": [
     {
       "path": "lib/dev/agent_input.dart",
-      "sha256": "f9ecdfd2f759c47234b0caa4f36a3c62f709018002cbbaeafe1008768da880f0"
+      "sha256": "45248b69bd8932b3038ba8ea25441c157cc93155ccd38e0a1f41949106d9ee26"
     },
     {
       "path": "scripts/dev/app_control.sh",
-      "sha256": "b22830692cc929c50e1b6edd9e10f9bc43fd0283624696bcf363e80619ea74a9"
+      "sha256": "527bd9fb55e3a159bb9b1fcd4d00e9107f6fb9f7b7649dbc563a7ad8f9e2d668"
     },
     {
       "path": "supabase/migrations/20261223210000_the_phrase_that_asks.sql",
@@ -34,6 +34,14 @@
     {
       "path": "scripts/db/deploy_migration.sh",
       "sha256": "440840dd13af57d13a0ad250f5d56d20284efdb941f62c051146d72ef4d61a2f"
+    },
+    {
+      "path": "supabase/migrations/20261223220000_the_part_and_its_service.sql",
+      "sha256": "be693507ad99261f5abd555490de873970553a71aef12ef187d3b21d8bf63331"
+    },
+    {
+      "path": "supabase/migrations/20261223230000_each_wheel_its_own.sql",
+      "sha256": "c7006cf2e571111e52fcfd7f82863952785653f86abf57168bf28b45fc3e9ef9"
     }
   ]
 }

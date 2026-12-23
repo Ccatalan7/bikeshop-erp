@@ -1,10 +1,11 @@
 import 'dart:convert';
-import 'dart:ui' show CheckedState, Tristate;
+import 'dart:ui' show CheckedState, ImageByteFormat, Tristate;
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OffsetLayer, RendererBinding;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
@@ -94,6 +95,29 @@ void registerAgentInputExtensions() {
   // pantalla dormida, la imagen era la de antes del último cambio.
   developer.registerExtension('ext.vinabike.input.settle', (_, __) async {
     return _ok({'forcedFrame': await _pumpFrames(frames: _settleFrames)});
+  });
+
+  // La misma pantalla a [scale] píxeles por punto, para mirarla en un teléfono:
+  // `_flutter.screenshot` sale a la densidad del monitor, y en uno externo es 1.
+  // Sin vistas nativas: la del editor del sitio se pide con `webShot`.
+  developer.registerExtension('ext.vinabike.input.picture', (_, params) async {
+    final scale = double.tryParse(params['scale'] ?? '') ?? 2;
+    if (scale < 1 || scale > 3) return _err('la escala va de 1 a 3');
+    await _pumpFrames(frames: _settleFrames);
+    final view = RendererBinding.instance.renderViews.firstOrNull;
+    final layer = view?.debugLayer;
+    if (view == null || layer is! OffsetLayer) return _err('nada dibujado');
+    final image = await layer.toImage(
+      view.paintBounds,
+      pixelRatio: scale / view.flutterView.devicePixelRatio,
+    );
+    try {
+      final png = await image.toByteData(format: ImageByteFormat.png);
+      if (png == null) return _err('la pantalla no dio imagen');
+      return _ok({'png': base64Encode(png.buffer.asUint8List())});
+    } finally {
+      image.dispose();
+    }
   });
 
   developer.registerExtension('ext.vinabike.input.tree', (_, params) async {

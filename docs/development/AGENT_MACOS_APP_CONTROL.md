@@ -902,6 +902,12 @@ espera a que terminen los pendientes (`ext.vinabike.input.settle`). Dormida, una
 captura tarda unos 5 s. Reemplaza las notas de cambiar el ancho ±1, llevar la
 app al frente o esperar a que el dueño esté frente al Mac.
 
+**Para mostrársela al dueño: `shot archivo.png --scale 2`** (2026-12-23). La
+captura normal sale a la densidad del monitor, que en el externo es 1, y en su
+teléfono se ve borrosa. Ésta dibuja la misma pantalla de nuevo a 2 píxeles por
+punto (hasta 3), con los datos reales, así que no hace falta montar un widget de
+prueba. No trae las vistas nativas (el editor del sitio se pide con `web-shot`).
+
 Si aun así `shot` y `read` discrepan, el build corriendo es anterior a eso:
 `native_session.sh restart`. `window` no rescata el caso: fotografía el
 rectángulo de la pantalla, con lo que el dueño tenga abierto encima. Y antes de

@@ -106,6 +106,10 @@ línea de cadena unos 3 mm, por eso los platos «Boost» tienen otro desplazamie
 - **Motor:** `_assessHubFamilyCompatibility`, `_assessRimFamilyCompatibility` y
   `_assessSpokeFamilyCompatibility`; desde el bloque F.2 (2026-09-27) compara el
   eje de la maza con el de la bici.
+- **Qué servicio va con cada pieza** (medido en un año, 2026-12-23): una maza o una llanta
+  nuevas se enrayan siempre (29 de 29 y 9 de 9), y para cambiar el eje se abre la maza, así
+  que lleva su mantención (19 de 22). «Lo que pidió» lo suma solo
+  (`job_request_asks_internal`). «Eje de motor» es del pedalier, no de la rueda [Taller].
 - Master Schema: §5.2 (qué pieza cambia la bici y cuál tiene que calzar) y §8.2 (cambiar
   una llanta de 32H por una de 28H cambia la ficha al terminar el trabajo).
 

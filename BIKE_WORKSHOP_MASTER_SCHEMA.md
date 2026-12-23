@@ -748,8 +748,9 @@ mantención en el completo. Frenar poco no espera nunca.
   su bici o lo que gastó antes: si dijo un monto, se usa ese monto.
 - **Lo que pidió tiene precio antes de revisar la bici.** «Recibir» lo muestra mientras se escribe el
   pedido (`asked_offer_internal`): el servicio que nombra su verbo, listo para agregar, y el repuesto
-  por lo que cuesta puesto el que más se usa, hasta que alguien lo elige. Lo que pidió «revisar» espera
-  al diagnóstico. En los tres va como «Lo pidió», aunque la hoja esté vacía.
+  por lo que cuesta puesto el que más se usa, hasta que alguien lo elige. Lo que no se cambia solo trae
+  su servicio: la maza y la llanta, el enrayado; el eje, la mantención de maza. Lo que pidió «revisar»
+  espera al diagnóstico. En los tres va como «Lo pidió», aunque la hoja esté vacía.
 - **Al cliente le llega uno**, y lo que espera va debajo, en «Para más adelante», con cómo está y
   cuánto cuesta (`quote_waiting_paper_internal`). Los otros dos quedan a un toque de quien atiende.
 - **Nada se esconde.** Lo que espera sigue en la lista con su precio, y se agrega de a uno. Queda en

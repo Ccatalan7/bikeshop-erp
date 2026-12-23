@@ -3363,9 +3363,14 @@ cámara trasera», «centrado de rueda»): 21 tuvieron su línea al recibirlas y
 El ERP ya leía esos pedidos, pero el formulario sólo preguntaba con la hoja de diagnóstico llena, y «Hoy»
 mandaba a completar un trabajo donde no se veía qué faltaba. **Hecho** (`20261223190000`; su encabezado
 dice R-181): «Lo que pidió», en «Recibir» y en el trabajo, con el servicio listo para agregar y el
-repuesto con su precio aproximado. **Falta** medir cuántos salen cotizados y aprobados en el mesón; llevar
-lo pedido a la propuesta del Diagnóstico rápido; y separar «No hace falta» en no lo necesita, para
-después y mal leído.
+repuesto con su precio aproximado. El mismo día, comparando lo que decía con lo cobrado en un año, salió
+que daba precios falsos: «cambio de maza» sin sus $22.000 de enrayado (29 de 29 lo llevaron), «cambio de
+frenos» a ≈ $8.000 (unas pastillas; se cobró de $9.000 a $50.000) y «piola de freno» a ≈ $150. Y al agregar las
+pastillas, la mantención pedida salía de la lista sin cobrarse. Corregido antes de que abriera el taller
+(`20261223220000`, `20261223230000`). **La lección:** un precio nuevo se compara con lo cobrado para cada
+pieza antes de publicarlo, no sólo para las más pedidas. **Falta** medir cuántos salen cotizados y aprobados
+en el mesón; llevar lo pedido a la propuesta del Diagnóstico rápido; y separar «No hace falta» en no lo
+necesita, para después y mal leído.
 
 ### Cerrado
 

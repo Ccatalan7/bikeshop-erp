@@ -138,3 +138,6 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   dato sin confirmar. En [modelo-vinabike](paginas/modelo-vinabike.md).
 - 2026-12-22 — El pinchazo se marca al recibir la bici y pide la cámara de su aro, aparte del
   neumático. En [cámaras y válvulas](paginas/camaras-y-valvulas.md).
+- 2026-12-23 — Qué servicio va con cada pieza, medido con lo cobrado: maza y llanta con su
+  enrayado, eje con la mantención de maza. En
+  [mazas, ejes y espaciado](paginas/mazas-ejes-y-espaciado.md).

@@ -40,7 +40,7 @@ select is(pg_temp.faltan('CAMBIO DE CAMARA TRASERA',
   null, 'la cámara que trae el cliente: basta el servicio de cambiarla');
 select is(pg_temp.faltan('CAMBIO DE MAZA TRASERA',
     '[{"path": "servicio / ruedas", "part": "hubs", "service": true, "side": "rear", "name": "mantencion de maza"}]'),
-  'Maza · Atrás · Cambio pedido · 1', 'una mantención no cambia la maza');
+  'Maza · Atrás · Cambio pedido · 1, Enrayado · Atrás · Servicio pedido · 1', 'una mantención no cambia la maza, y la nueva se enraya');
 select is(pg_temp.faltan('MANTENCIÓN DE MAZA TRASERA',
     '[{"path": "servicio / ruedas", "part": "hubs", "service": true, "side": "rear", "name": "mantencion de maza"}]'),
   null, 'pero sí la mantiene');
