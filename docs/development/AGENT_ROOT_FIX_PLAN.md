@@ -3391,7 +3391,8 @@ en la página del pedido al vencer, y R-161.
   con todas las demás filas de la tanda. Ahora el conteo se escribe siempre, suelta lo que ya no existe y el
   pedido vuelve a «Hoy». **La lección:** el piso de lo apartado protege una decisión, no un hecho; y una
   automatización que afirma algo («hay stock») necesita el camino de vuelta para cuando no era cierto. →
-  `20261223380000`, `an_order_does_not_wait_for_a_click.sql`.
+  `20261223380000`, `an_order_does_not_wait_for_a_click.sql`. El mismo día el reloj dejó de creerle a una ficha que
+  nadie ha visto en 90 días (`20261223400000`): dos de cada tres productos de la web con dos o más unidades.
 - 2026-12-23 · **Un pedido por transferencia esperaba un clic que nadie hacía (R-158).** La función estaba lista y
   apagada, y «Hoy» exigía pago previo: el dueño abrió uno del día anterior sin que nada lo dijera. Ahora el
   cliente recibe la cuenta cuando alguien confirma el stock o, tras una hora con el taller abierto, sola si

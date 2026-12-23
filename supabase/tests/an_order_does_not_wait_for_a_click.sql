@@ -19,6 +19,9 @@ insert into public.products (id, tenant_id, name, sku, price, website_price, cos
 select pg_temp.p(n), pg_temp.t(), 'Repuesto ' || n, 'RL-' || n, 11900, 11900, 3000, 19, 'product', false, 'inventory',
        n <> 3, case n when 1 then 20 when 2 then 1 else 0 end, case n when 1 then 20 when 2 then 1 else 0 end, 0, 100, true, true, true
   from generate_series(1, 3) n;
+-- El reloj sólo cree en lo que alguien vio hace poco: los dos se contaron.
+insert into public.stock_counts (tenant_id, product_id, group_key, seen, counted, operation_key)
+select pg_temp.t(), pg_temp.p(n), 'prueba', 1, 1, 'conteo-' || n from generate_series(1, 2) n;
 insert into public.website_settings (tenant_id, key, value)
 select pg_temp.t(), 'payment_transfer_' || k, case k when 'contact_email' then 'pagos@example.invalid'
          when 'account_number' then '00001234' else 'Texto ' || k end
@@ -336,6 +339,20 @@ select count(*) from public.claim_transactional_email_outbox_for_tenant(pg_temp.
 select ok(pg_temp.correos('reloj') like '%confirmed no sale%confirmed no sale', 'y la cuenta que no había salido ya no sale');
 select ok(not has_function_privilege('authenticated', 'public.count_frees_reserved_internal(uuid,uuid,integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_unconfirm_internal(uuid,uuid)', 'execute'), 'nadie suelta lo apartado desde afuera');
+
+-- Con de sobra en la ficha, pero nadie lo ha visto en tres meses: lo mira una persona.
+select pg_temp.queda(1, 50);
+update public.stock_counts set counted_at = now() - interval '91 days' where product_id = pg_temp.p(1);
+delete from public.stock_movements where product_id = pg_temp.p(1);
+select pg_temp.buy('sin-ver', 1);
+select is(pg_temp.ring('sin-ver'), '{"confirmed":0,"held":1}'::jsonb, 'el reloj no promete lo que nadie ha visto');
+select ok(pg_temp.said('sin-ver') like '% · por revisar', 'avisa');
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select ok(public.confirm_online_order_stock_v1(pg_temp.o('sin-ver'))->>'confirmed_at' is not null, 'y una persona lo confirma igual');
+insert into public.stock_movements (tenant_id, product_id, quantity, type, movement_type, reference, created_at)
+  values (pg_temp.t(), pg_temp.p(1), 5, 'IN', 'purchase_receipt', 'purchase_receipt:prueba', now() - interval '20 days');
+select pg_temp.buy('recién-llegó', 1);
+select is(pg_temp.ring('recién-llegó'), '{"confirmed":1,"held":0}'::jsonb, 'lo que llegó hace poco sí lo confirma');
 
 -- 11. Antes de que venza lo apartado ----------------------------------------------------------
 select is((select string_agg(to_char(public.online_transfer_remind_at_internal(pg_temp.t(), desde::timestamptz, hasta::timestamptz) at time zone 'America/Santiago', 'DD HH24:MI'), ', ' order by n)

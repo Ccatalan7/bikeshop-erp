@@ -131,7 +131,9 @@ correos de más abajo describen lo que rige si se apaga. [Ed] [Dueño]
   llegar** se cuentan desde la autorización, aparte del plazo de reserva. [Repo]
 - **No depende de un clic** (`20261223330000`). Tras una hora con el taller
   abierto, el reloj `web_transfers` confirma solo si sobra al menos una unidad
-  de cada producto, llevan control de stock, no hay un comprobante esperando y
+  de cada producto, se contó, llegó o se vendió en los últimos 90 días
+  (`stock_seen_lately_internal`, `20261223400000`: 73 de los 218 de la web con dos
+  o más), llevan control de stock, no hay un comprobante esperando y
   el celular no es de relleno. Lo demás queda para una persona, con el aviso
   «Pedido web sin confirmar». Lo confirmado por el reloj no pasa solo a listo
   para retirar al pagarse: nadie ha visto el producto. `[Prod 2026-12-23]`

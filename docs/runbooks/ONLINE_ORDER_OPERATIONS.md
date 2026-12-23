@@ -401,7 +401,8 @@ pueden anular por separado; requieren una futura compensación canónica.
    más, se devuelve a la misma cuenta de la que vino y después de verla.
 
 Sin nadie que confirme, tras una hora con el taller abierto lo hace el reloj si
-sobra stock; si no, llega el aviso «Pedido web sin confirmar».
+sobra stock y alguien lo vio hace poco (se contó, llegó o se vendió en los últimos
+90 días); si no, llega el aviso «Pedido web sin confirmar».
 
 **Recordatorio.** Unas cuatro horas antes de que venza lo apartado, el cliente recibe
 la cuenta otra vez con «Apartado hasta»; nunca de madrugada, una sola vez, y no a
