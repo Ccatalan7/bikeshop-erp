@@ -3367,7 +3367,8 @@ repuesto con su precio aproximado. El mismo día, comparando lo que decía con l
 que daba precios falsos: «cambio de maza» sin sus $22.000 de enrayado (29 de 29 lo llevaron), «cambio de
 frenos» a ≈ $8.000 (unas pastillas; se cobró de $9.000 a $50.000) y «piola de freno» a ≈ $150. Y al agregar las
 pastillas, la mantención pedida salía de la lista sin cobrarse. Corregido antes de que abriera el taller
-(`20261223220000`, `20261223230000`). **La lección:** un precio nuevo se compara con lo cobrado para cada
+(`20261223220000` a `20261223240000`), y el aproximado pasó a ser el precio del medio: el del más usado erraba
+el doble (pedales a $30.000 por $15.000). **La lección:** un precio nuevo se compara con lo cobrado para cada
 pieza antes de publicarlo, no sólo para las más pedidas. **Falta** medir cuántos salen cotizados y aprobados
 en el mesón; llevar lo pedido a la propuesta del Diagnóstico rápido; y separar «No hace falta» en no lo
 necesita, para después y mal leído.

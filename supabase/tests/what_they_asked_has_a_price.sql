@@ -33,13 +33,16 @@ insert into public.product_categories (id, tenant_id, name, full_path) values
   (pg_temp.id(110), pg_temp.id(1), 'Postiza', 'Componentes / Cambios / Postiza'),
   (pg_temp.id(111), pg_temp.id(1), 'Transmisión', 'Servicio / Transmisión'),
   (pg_temp.id(112), pg_temp.id(1), 'Llantas', 'Componentes / Ruedas / Llantas'),
-  (pg_temp.id(113), pg_temp.id(1), 'Calipers', 'Componentes / Frenos / Calipers');
+  (pg_temp.id(113), pg_temp.id(1), 'Calipers', 'Componentes / Frenos / Calipers'),
+  (pg_temp.id(114), pg_temp.id(1), 'Pedales', 'Accesorios / Pedales'),
+  (pg_temp.id(115), pg_temp.id(1), 'Asiento', 'Accesorios / Asientos / Asiento');
 update public.product_categories c set full_path = v.p
   from (values (101, 'Componentes / Frenos / Pastillas'), (102, 'Servicio / Frenos'), (103, 'Componentes / Transmisión / Piñones'),
                (104, 'Servicio / Mantenciones'), (105, 'Componentes / Ruedas / Neumáticos'),
                (106, 'Componentes / Ruedas / Cámaras'), (107, 'Servicio / Ruedas'), (108, 'Componentes / Ruedas / Mazas'),
                (109, 'Componentes / Ruedas / Mazas / Ejes'), (110, 'Componentes / Cambios / Postiza'), (111, 'Servicio / Transmisión'),
-               (112, 'Componentes / Ruedas / Llantas'), (113, 'Componentes / Frenos / Calipers')) v(n, p)
+               (112, 'Componentes / Ruedas / Llantas'), (113, 'Componentes / Frenos / Calipers'),
+               (114, 'Accesorios / Pedales'), (115, 'Accesorios / Asientos / Asiento')) v(n, p)
  where c.id = pg_temp.id(v.n) and c.full_path is distinct from v.p;
 insert into public.products (id, tenant_id, name, sku, price, cost, is_service, product_type, is_active, category_id, inventory_qty)
 select pg_temp.id(v.n), pg_temp.id(1), v.name, 'PED-' || v.n, v.price, 0, v.service, case when v.service then 'service' else 'product' end,
@@ -47,6 +50,7 @@ select pg_temp.id(v.n), pg_temp.id(1), v.name, 'PED-' || v.n, v.price, 0, v.serv
   from (values (201, 'Pastilla cerámica', 8000, false, 101, 9), (202, 'Piñón 7 vel', 12000, false, 103, 5), (203, 'Neumático 29x2.2', 25000, false, 105, 4), (204, 'Cámara 29x2.2', 5000, false, 106, 6), (205, 'Maza trasera 36', 18000, false, 108, 3),
                (206, 'Eje trasero 3/8', 3000, false, 109, 9), (207, 'Eje delantero 3/8', 2000, false, 109, 9), (208, 'Postiza', 7000, false, 110, 2), (218, 'Regular cambios', 4400, true, 111, null),
                (209, 'Llanta 29', 30000, false, 112, 4), (210, 'Cáliper mecánico', 15000, false, 113, 3), (219, 'Cambiar piola', 6000, true, 102, null),
+               (221, 'Pedal de aluminio', 30000, false, 114, 5), (222, 'Pedal de resina', 6000, false, 114, 5), (223, 'Pedal común', 12000, false, 114, 5), (224, 'Asiento', 15000, false, 115, 5),
                (211, 'Regular freno', 4100, true, 102, null), (212, 'Mantener freno', 9200, true, 102, null),
                (213, 'Mantención completa', 30000, true, 104, null), (214, 'Centrado de rueda', 10100, true, 107, null), (215, 'Enrayado + centrado', 22000, true, 107, null),
                (216, 'Recarga de tubeless', 4200, true, 107, null), (217, 'Mantener maza', 8300, true, 107, null)) v(n, name, price, service, cat, stock);
@@ -82,6 +86,11 @@ insert into public.quick_review_interventions (tenant_id, intervention, service_
   (pg_temp.id(1), 'lace_wheel', pg_temp.id(215)), (pg_temp.id(1), 'refill_tubeless', pg_temp.id(216)), (pg_temp.id(1), 'service_hub', pg_temp.id(217)),
   (pg_temp.id(1), 'adjust_shifting', pg_temp.id(218)), (pg_temp.id(1), 'frayed_shift_cable', pg_temp.id(219));
 insert into public.company_settings (tenant_id, key, value) values (pg_temp.id(1), 'install_price:tube:tubes', '2000'), (pg_temp.id(1), 'install_price:tire:tires', '2000'), (pg_temp.id(1), 'install_price:pads:brakes', '4000');
+
+-- Lo que ya se ha puesto: de ahí sale un precio aproximado.
+select pg_temp.job(n, 36, 'Trabajo anterior') from generate_series(43, 45) n;
+select pg_temp.line(520 + n, 43, 200 + n) from generate_series(1, 10) n;
+select pg_temp.line(n, job, product) from (values (541, 43, 221), (542, 44, 221), (543, 45, 221), (544, 43, 222), (545, 44, 222), (546, 43, 223), (547, 44, 223)) v(n, job, product);
 
 -- Leer el pedido -------------------------------------------------------------------------------
 create function pg_temp.lee(p_text text) returns text language sql as $$
@@ -203,6 +212,9 @@ select is((select string_agg(o.name, ', ' order by o.place) from public.job_part
 select is((select string_agg(o.name, ', ' order by o.place) from public.job_part_options_internal(pg_temp.id(1), 'bearing:hubs', 'maza', pg_temp.id(31), 'rear', 1, null, true) o), 'Maza trasera 36', 'y entre mazas, no entre ejes');
 select is(pg_temp.pide('Cambio de piola de freno trasero'), 'Piolas de freno Atrás Cambiar piola 6000', 'la piola va con su regulación');
 select is(pg_temp.pide('Cambio de transmisión'), 'Transmisión change', 'una transmisión tampoco tiene un precio');
+-- El precio del medio (20261223240000).
+select is(pg_temp.pide('Cambio de pedales'), 'Pedales desde 12000', 'el del medio entre los que se han puesto, no el del más usado');
+select is(pg_temp.pide('Cambio de sillín'), 'Sillín change', 'si nadie ha puesto ninguno, no se inventa');
 select is(pg_temp.pide(null, pg_temp.puesta(201, 'rear'), '{"rear_brake":{"symptom_keys":["low_power"]}}'), 'Freno Atrás hoja', 'lo que pide el diagnóstico, igual mientras se cotiza');
 select is((select count(*) from public.job_sheet_gaps_internal('{"rear_brake":{"symptom_keys":["low_power"]}}', false, public.job_gap_lines_internal(pg_temp.id(1), pg_temp.puesta(201, 'rear'), '[]'))), 0::bigint,
   'y en «Hoy», el freno que salió con pastillas nuevas quedó resuelto');

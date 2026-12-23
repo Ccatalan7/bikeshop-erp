@@ -42,6 +42,10 @@
     {
       "path": "supabase/migrations/20261223230000_each_wheel_its_own.sql",
       "sha256": "c7006cf2e571111e52fcfd7f82863952785653f86abf57168bf28b45fc3e9ef9"
+    },
+    {
+      "path": "supabase/migrations/20261223240000_the_middle_price.sql",
+      "sha256": "ee3e490254cf11e46b742896d134fc8e8afbc656238fe697db82e82fcc072bdd"
     }
   ]
 }

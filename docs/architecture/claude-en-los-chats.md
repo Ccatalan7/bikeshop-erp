@@ -751,7 +751,9 @@ devuelve a `pending`.
     (`asked_intervention_internal`: «regular» no es «mantener»; de los 85 pedidos de servicio que
     se cobraron en 400 días, en 78 fue ése), o el repuesto, sólo si su ficha y la de la bici
     coinciden y alcanza lo que hay.
-  - `about`, el precio del que más se usa, cuando hay que elegirlo. Lo de «revisar» no trae precio.
+  - `about`, el precio del medio entre los que se pusieron en un año, cuando hay que elegirlo
+    (20261223240000). El del más usado erraba el doble: unos pedales salían en $30.000 y se cobran a
+    $15.000. Si nadie ha puesto ninguno, no hay precio. Lo de «revisar» tampoco trae.
   - Reponer un rayo es «Centrado de rueda», como se cobró en 5 de 8, y un centrado puesto lo
     resuelve. Pedir el cambio de una maza ofrece mazas, no su mantención ni sus ejes (`p_change`).
   - **Lo que no se cambia solo trae su servicio (20261223220000 y 20261223230000).** Medido en un
@@ -759,13 +761,17 @@ devuelve a `pending`.
     (19 de 22), postiza con la regulación de cambios (7 de 7). Lo demás lleva su instalación dentro
     del precio. Al revés, un repuesto no hace el servicio de su grupo: puestas las pastillas, la
     mantención de frenos que se pidió sigue faltando (`part_leaves_service_internal`).
-  - **Sin precio, si no lo tiene.** «Cambio de frenos» se cobró de $9.000 a $50.000, y una
-    transmisión o un accesorio pueden ser cualquiera: se elige, y ahí aparece.
+  - **Sin precio, si no lo tiene.** «Cambio de frenos» se cobró de $9.000 a $50.000, una horquilla
+    va de $90.000 a $550.000 y una transmisión o un accesorio pueden ser cualquiera: se elige, y ahí
+    aparece.
+  - **Cuánto acierta** (2026-12-23): en 115 trabajos de un año con todo lo pedido con precio, 52
+    quedan a $3.000 de lo cobrado; en «cambio de cámara», 19 de 21. El resto es casi todo lo que se
+    encontró después.
   - El asistente lo lee en `job_quote_kinds_v1` como «Lo pidió», junto a la ficha de la bici
     (`bikes`) y lo que quedó de otra visita (`left_before`).
   - De una pieza que se nombra dos veces vale la frase que pide, no la que cuenta qué le pasa:
     «no frena. Mantención de frenos» (20261223210000).
-  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (69).
+  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (71).
 - **Dos bicis en un trabajo, y la que sale (20261220081507).** El formulario guarda en
   `mechanic_jobs.client_request` el texto de la primera pestaña, y una bici sin
   `work_requested` usa ése.
