@@ -10,7 +10,7 @@
     "android",
     "web"
   ],
-  "module": "crm",
+  "module": "workshop",
   "title": "Al crear un cliente, avisa si ese celular ya tiene ficha",
   "summary": "Antes, quien volvía meses después y no aparecía al buscarlo quedaba con otra ficha, y sus bicis y facturas partidas en dos. Ahora, al escribir su celular sale la ficha que ya existe.",
   "items": [
