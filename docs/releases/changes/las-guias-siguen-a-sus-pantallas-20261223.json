@@ -16,7 +16,7 @@
   "evidence": [
     {
       "path": ".github/workflows/erp-integrity-gate.yml",
-      "sha256": "bf0f0f5c86ca23b1ba8f06d53327938b12aedf6b176980ad05933c1d84e39cc2"
+      "sha256": "4599942194b4a4a515dd508145111beeb20520878c9b2cc2570900482951ddae"
     },
     {
       "path": "scripts/guides/guide.mjs",

@@ -3409,7 +3409,10 @@ diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de a
 - 2026-12-23 · **Las 1.430 pruebas de las funciones del servidor no corrían en ninguna parte.** Sólo quien se
   acordaba: la guía de compatibilidad del asistente llevaba un día detrás del wiki, con su prueba en rojo. → El
   gate de GitHub las corre (15 segundos), con las dependencias fijas de `deno.lock`. En el Mac:
-  `deno test --allow-read --allow-env --frozen --node-modules-dir=none supabase/functions/`.
+  `deno test --allow-read --allow-env --frozen --node-modules-dir=none supabase/functions/`. Ese mismo día
+  «Integrity check failed» botó una corrida: un servidor externo entregó una vez otro contenido. Se compara la huella
+  de lo que entrega con la de `deno.lock` antes de tocar el candado; ahí eran iguales, y desde entonces GitHub las
+  guarda en vez de bajarlas cada vez.
 - 2026-12-23 · **Llegaba la plata y no se podía anotar porque faltaba el producto (R-161).** «Confirmar
   transferencia» de un pedido web reservaba de nuevo y, sin la unidad, se rechazaba en inglés: la plata estaba en
   el banco y en ninguna parte del ERP. Ahora el pago queda siempre y lo que falta espera como lo que se vende a
