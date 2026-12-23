@@ -90,6 +90,12 @@ void registerAgentInputExtensions() {
   // entrega a VoiceOver, así que refleja la app como la recibe una persona que
   // no la está mirando. Sale en texto, así que cuesta una fracción de lo que
   // cuesta una imagen.
+  // Lo que `shot` corre antes de fotografiar: con la ventana tapada o la
+  // pantalla dormida, la imagen era la de antes del último cambio.
+  developer.registerExtension('ext.vinabike.input.settle', (_, __) async {
+    return _ok({'forcedFrame': await _pumpFrames(frames: _settleFrames)});
+  });
+
   developer.registerExtension('ext.vinabike.input.tree', (_, params) async {
     final binding = WidgetsBinding.instance;
     // La semántica no se compila si nadie la pidió: hay que encenderla y que
@@ -291,24 +297,28 @@ Offset? _offset(Map<String, String> params) {
 ///   que el control que ese toque acababa de abrir todavía no existía para el
 ///   `find` siguiente. Se leyó como «el menú no se expande».
 ///
+/// Pedido a la fuerza, el engine sí lo entrega con la ventana tapada y con la
+/// pantalla dormida (2026-12-22): el que no hacía nada era `scheduleFrame()`,
+/// del lado de Dart. Dibujado a mano, una página recién abierta no llegaba a
+/// montarse, así que eso queda para cuando ni a la fuerza llega.
+///
 /// Dibujar el frame a mano es lo mismo que hace el binding de tests, y
 /// `drawFrame` incluye el `flushSemantics`. El timestamp **avanza** en cada
 /// vuelta: sin eso las animaciones no corren y un panel plegado se queda a
 /// medio abrir para siempre.
 Future<bool> _pumpFrames({int frames = 2}) async {
   final binding = WidgetsBinding.instance;
-  if (binding.framesEnabled) {
-    var arrived = true;
-    for (var i = 0; i < frames && arrived; i++) {
-      await binding.endOfFrame.timeout(
-        const Duration(seconds: 3),
-        onTimeout: () {
-          arrived = false;
-        },
-      );
-    }
-    if (arrived) return false;
+  var arrived = true;
+  for (var i = 0; i < frames && arrived; i++) {
+    binding.scheduleForcedFrame();
+    await binding.endOfFrame.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () {
+        arrived = false;
+      },
+    );
   }
+  if (arrived) return false;
   // Sólo desde reposo: entrar a la mitad de un frame ajeno sí rompería.
   if (binding.schedulerPhase != SchedulerPhase.idle) return true;
   var stamp = binding.currentSystemFrameTimeStamp;

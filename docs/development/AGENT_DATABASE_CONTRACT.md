@@ -329,6 +329,13 @@ en `scripts/db/lib.sh`): escrito dos veces, igual volvió a aparecer en el
 read-back de `20261212200000` y se vio sólo en el ensayo. Un `having` dentro
 de una subconsulta sigue permitido, porque la cuenta de afuera sí falla.
 
+**Desde el 2026-12-22 rechaza también dos formas más.** Un archivo sin ninguna
+división no tiene con qué fallar: `select (…)::int as ok` devuelve 0 y el
+despliegue sella igual. Y `case when <promesa> then 1 else 1/0 end` falla
+siempre, porque Postgres calcula el `1/0` constante antes de evaluar el `case`:
+ese día dejó `20261223200000` aplicada y sin registrar. La forma que sirve es
+una sola: `select 1/(case when <promesa> then 1 else 0 end) as <nombre>;`.
+
 Un probe con lógica plpgsql sí es válido, pero es de `local` y se corre con
 `query.sh local --file` (ver `scripts/db/probes/`).
 

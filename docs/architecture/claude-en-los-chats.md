@@ -756,7 +756,9 @@ devuelve a `pending`.
     resuelve. Pedir el cambio de una maza ofrece mazas, no su mantención (`p_change`).
   - El asistente lo lee en `job_quote_kinds_v1` como «Lo pidió», junto a la ficha de la bici
     (`bikes`) y lo que quedó de otra visita (`left_before`).
-  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (37).
+  - De una pieza que se nombra dos veces vale la frase que pide, no la que cuenta qué le pasa:
+    «no frena. Mantención de frenos» (20261223210000).
+  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (39).
 - **Dos bicis en un trabajo, y la que sale (20261220081507).** El formulario guarda en
   `mechanic_jobs.client_request` el texto de la primera pestaña, y una bici sin
   `work_requested` usa ése.

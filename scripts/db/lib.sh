@@ -38,12 +38,18 @@ contains_transaction_control() {
 # in silence. Written down on 2026-12-09 and 2026-12-11, it still reached a
 # deploy again on 2026-12-12; deploy_migration.sh refuses it before applying.
 # A «having» inside a subquery (depth > 0) is fine: the outer count fails.
+# Since 2026-12-22 it also refuses a file with no division at all, where
+# nothing can fail («select (…)::int as ok» prints 0 and goes on), and a
+# literal «1/0» in a branch, which Postgres computes before the case and so
+# fails always: that day a migration was left applied and unstamped.
 contains_silent_assertion() {
   sed -e 's/--.*$//' | tr '\r\n\t' '   ' | awk '
     BEGIN { RS = ";"; found = 0 }
     {
       s = tolower($0)
       sub(/^ +/, "", s)
+      if (s ~ /^(select|with)[ (]/) { asks++; if (s ~ /\//) divides++ }
+      if (s ~ /[^0-9.]1 *\/ *0([^0-9.]|$)/) { found = 1; exit }
       if (s !~ /^select +1 *\//) next
       if (s ~ /1 *\/ *count *\(/) { found = 1; exit }
       depth = 0
@@ -55,7 +61,7 @@ contains_silent_assertion() {
         else if (depth == 0 && substr(s, i, 7) == " having") { found = 1; exit }
       }
     }
-    END { exit found ? 0 : 1 }'
+    END { exit found || (asks && !divides) ? 0 : 1 }'
 }
 
 sha256_file() {

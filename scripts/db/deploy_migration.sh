@@ -92,7 +92,7 @@ for verification_absolute in "${verified_files[@]}" "$invariants_absolute"; do
     die "Read-back ${verification_absolute#"$DB_ROOT"/} manages a transaction or uses a DO block, which the remote read-only path refuses; nothing was applied. Write each assertion as a plain select: select 1/(case when <promise> then 1 else 0 end) as <name>;"
   fi
   if contains_silent_assertion <"$verification_absolute"; then
-    die "Read-back ${verification_absolute#"$DB_ROOT"/} has an assertion that cannot fail (1 / count(*), or a having on the assertion itself); nothing was applied. Compare inside the division: select 1 / (count(*) = <n>)::integer as <name>;"
+    die "Read-back ${verification_absolute#"$DB_ROOT"/} has an assertion that cannot fail (no division, 1 / count(*), or a having on the assertion itself) or that always does (a literal 1/0, computed before the case); nothing was applied. Compare inside the division: select 1 / (count(*) = <n>)::integer as <name>;"
   fi
 done
 

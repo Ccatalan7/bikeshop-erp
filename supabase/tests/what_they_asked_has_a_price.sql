@@ -156,5 +156,11 @@ select ok(not exists (select from unnest(array['anon', 'service_role']) r cross 
   and not exists (select from unnest(array['anon', 'authenticated', 'service_role']) r cross join unnest(array['asked_intervention_internal(text,text,text)', 'asked_offer_internal(uuid,text,text,text,text,uuid,text,numeric,uuid)',
     'job_part_options_internal(uuid,text,text,uuid,text,numeric,uuid,boolean)']) f where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')), 'y nadie más, ni a las internas');
 select is((select count(*) from pg_proc where proname in ('job_diagnosis_gaps_v1', 'job_diagnosis_gap_options_v1', 'job_part_options_internal')), 3::bigint, 'queda una sola de cada una: la app de antes llama a la misma');
+-- Primero cuenta qué le pasa y después pide: vale la frase que pide (20261223210000).
+select is((select a.kind || ' · ' || a.said from public.job_request_asks_internal('Llega con el freno trasero que no frena. Mantención de frenos') a),
+  'service · mantencion de frenos', 'de lo que dijo del freno queda lo que pidió hacerle');
+select is((select string_agg(a.key || ' ' || a.kind || ' · ' || a.said, ', ') from public.job_request_asks_internal('Cambio de cadena, revisar cadena') a),
+  'chain:chain change · cambio de cadena', 'y lo que pide menos no la reemplaza');
+
 select * from finish();
 rollback;

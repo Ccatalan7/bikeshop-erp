@@ -891,49 +891,22 @@ that exploratory patch was removed. The SDK/reader failure remains open.
 Do not restart the owner's session to investigate it while other workspaces
 contain unsaved edits.
 
-**Precisión 2026-08-19: un `shot` puede estar viejo, y entonces no desmiente
-nada.** Si la ventana de la app está detrás de otra —o su ciclo de vida quedó
-en `hidden`/`paused`—, macOS deja de pedirle frames y `_flutter.screenshot`
-devuelve el último raster que sí se dibujó: la captura muestra la pantalla
-*anterior* a la interacción. `read` no se conforma con eso, bombea frames antes
-de leer, así que sí ve el estado nuevo. Así que cuando `shot` y `read`
-discrepan y `read` describe algo que `shot` no muestra, lo primero que se
-descarta es que la app esté ociosa; el propio `read` lo avisa con «el engine no
-entregó frame en 3 s». El costo real: un diálogo recién abierto se dio por no
-abierto, y el paso siguiente habría sido «arreglar» código que ya funcionaba.
-`window` no rescata ese caso: fotografía el rectángulo de la pantalla, de modo
-que devuelve la ventana que esté delante —y de paso captura lo que el dueño
-tenga abierto—, no la app.
+**Un `shot` viejo: arreglado de raíz el 2026-12-22.** Con la ventana tapada, el
+Mac bloqueado o la pantalla dormida, el ciclo de vida de la app cae a `hidden` y
+Flutter deja de pedir frames (`scheduleFrame()` no hace nada). La captura era la
+imagen de antes del último cambio, y una página recién abierta ni se montaba:
+costó una ronda en agosto, dos en octubre, otra en noviembre y otra ese día. No
+era macOS: el frame que se pide a la fuerza (`scheduleForcedFrame`) sí llega.
+Ahora `read`, `find`, `tap`, `enter-text` y `shot` los piden así, y `shot`
+espera a que terminen los pendientes (`ext.vinabike.input.settle`). Dormida, una
+captura tarda unos 5 s. Reemplaza las notas de cambiar el ancho ±1, llevar la
+app al frente o esperar a que el dueño esté frente al Mac.
 
-**Precisión 2026-08-30: recuperar un raster atrasado sin reiniciar.** En una
-prueba del Asistente de compras, enfocar la ventana debug y ejecutar su acción
-AX `Raise` no bastó: dos `shot` seguían mostrando el borrador anterior mientras
-`read` ya anunciaba el nuevo. Con la identidad y geometría de la ventana
-canónica comprobadas, cambiar temporalmente su ancho de 1455 a 1454 mediante
-`app_control.sh resize` produjo un frame actual; después se restauró 1455. Es
-un recurso acotado a ese síntoma, no un paso obligatorio de cada captura.
-Verifica visualmente el frame resultante contra la semántica y restaura la
-geometría; no aceptes las capturas atrasadas como evidencia ni recargues el
-estado de trabajo para resolver sólo el repintado. El costo observado fueron
-dos capturas inválidas, no una regresión del formulario.
-
-**Precisión 2026-10-06: es el primer recurso cuando la ventana está tapada,
-no el último.** Con la ventana debug detrás de otras todo el día, `read` se
-quedaba sin respuesta y cada `shot` devolvía la barra de la versión anterior;
-`app_control.sh resize <ancho-1> <alto>` y de vuelta antes de cada `shot` dio
-un frame actual en todos los intentos (una decena), sin reiniciar ni perder el
-estado. Lleva la app al frente un instante. El costo de no usarlo antes: la
-prueba visual de dos etapas del editor quedó «pendiente» en dos rondas.
-
-**Precisión 2026-11-18: con la pantalla bloqueada también sirve.** Con el Mac
-bloqueado (`loginwindow` es el proceso al frente) el primer `shot` mostró un
-aviso de «11 cambios sin guardar» de horas antes. Lo que funcionó para verlo
-y usarlo: `resize` ±1 antes de cada `shot` o `find`, `tap --label`, `drag`
-para recorrer una lista y `key`/`type`. Lo que pareció roto no lo estaba:
-`click` y `scroll` fallaban porque les pasé puntos lógicos de `find` y piden
-píxeles del `shot` (nota del 2026-09-18, más arriba). Antes de concluir que
-una entrada no llega, revisa las unidades. Costó unas diez llamadas y casi
-una lección falsa.
+Si aun así `shot` y `read` discrepan, el build corriendo es anterior a eso:
+`native_session.sh restart`. `window` no rescata el caso: fotografía el
+rectángulo de la pantalla, con lo que el dueño tenga abierto encima. Y antes de
+concluir que un `click` no llega, revisa las unidades: pide píxeles del `shot`,
+no los puntos lógicos de `find`.
 
 ### Two input backends — the default does not touch the owner's cursor
 
@@ -1981,23 +1954,6 @@ no recibe la consulta nueva por ese camino; la causa sigue sin confirmar. Desde
 Pedidos web «Enviar al proveedor» hace `push`, que sí crea la página. Para
 mirar el envío de un pedido, ese es el camino; hoy no hay venta a pedido que
 lo abra.
-
-## Con la pantalla del Mac dormida no hay captura real (2026-11-22)
-
-De madrugada la pantalla del Mac se duerme y la app de debug queda en ciclo
-`hidden`/`paused`: el motor no entrega cuadros, `shot` avisa «el engine no
-entregó frame en 3 s y se dibujó uno a mano» y devuelve **la última imagen
-pintada**, no la de ahora. Se perdió una ronda creyendo que un clic no había
-entrado: la semántica (`read --filter`, `tap --label/--key`) sí seguía viva y
-mostraba el cambio, la captura no. Mientras dure:
-
-- leer y tocar sólo por semántica (`read`, `tap --key`); **nunca un clic por
-  coordenada**, que cae en lo que esté encima de esa posición en la pantalla;
-- traer la app al frente con `open -a` (sin `-g`) no despierta la pantalla;
-- las capturas reales (escritorio, teléfono, claro, oscuro) esperan a que el
-  dueño esté frente al Mac. Para un PDF, dibujarlo con el mismo constructor
-  del núcleo a un archivo y pasarlo a PNG con `sips -s format png` muestra el
-  dibujo real mientras tanto.
 
 ## Probar «sin conexión» y los borradores sin escribir en producción (2026-11-04)
 

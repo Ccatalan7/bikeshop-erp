@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "las-capturas-con-la-app-oculta-20261222",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/dev/agent_input.dart",
+      "sha256": "f9ecdfd2f759c47234b0caa4f36a3c62f709018002cbbaeafe1008768da880f0"
+    },
+    {
+      "path": "scripts/dev/app_control.sh",
+      "sha256": "b22830692cc929c50e1b6edd9e10f9bc43fd0283624696bcf363e80619ea74a9"
+    },
+    {
+      "path": "supabase/migrations/20261223210000_the_phrase_that_asks.sql",
+      "sha256": "33dbf590894d0cb505116a2ad79b37e7cfef7aa1014ff8950b60d322438cfc71"
+    },
+    {
+      "path": "scripts/db/lib.sh",
+      "sha256": "9ccfbc3ed7365dfd91d4ed6ff2334b1f8162bf277ebd2c64a3841ac222f7c883"
+    },
+    {
+      "path": "scripts/db/deploy_migration.sh",
+      "sha256": "440840dd13af57d13a0ad250f5d56d20284efdb941f62c051146d72ef4d61a2f"
+    }
+  ]
+}

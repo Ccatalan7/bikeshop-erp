@@ -192,6 +192,11 @@ def call(method, **params):
     with urllib.request.urlopen(url, timeout=30) as response:
         return json.load(response)
 isolate = call('getVM')['result']['isolates'][0]['id']
+# Con la ventana tapada o la pantalla dormida la imagen era la de antes: primero
+# se corren los frames pendientes.
+rpcs = call('getIsolate', isolateId=isolate)['result'].get('extensionRPCs', [])
+if 'ext.vinabike.input.settle' in rpcs:
+    call('ext.vinabike.input.settle', isolateId=isolate)
 png = call('_flutter.screenshot', isolateId=isolate)['result']['screenshot']
 raw = base64.b64decode(png)
 open(out, 'wb').write(raw)
