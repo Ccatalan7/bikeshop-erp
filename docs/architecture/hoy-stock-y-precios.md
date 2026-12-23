@@ -132,6 +132,15 @@ tabla completa, incluidas las prioridades postergadas. Se prueba en
 La antigüedad de la recepción se muestra como llegada. Registrar una aprobación
 vuelve a consultar el plan con `runJobStepByCode` y requiere elegir el canal.
 
+**Sin nada por revisar, se presupuesta** (`20261223270000`). La única excepción a lo
+anterior: si el paso es el diagnóstico, hay algo que cobrar y nada que mirar —el pedido no
+dice «revisar» y al Diagnóstico rápido no le quedan preguntas—, «Hoy» pide el presupuesto
+(`job_is_ready_to_quote_internal`), y a la hora de recibida lo sube a «Primero». La tabla y
+su «Sigue» no cambian: ahí el diagnóstico sigue primero, y el plan ofrece además
+`prepare_quote`, que es lo que deja abrir el botón de «Hoy». Un botón cuyo paso no está en
+el plan contesta «ya cambió». La lista no se recarga con la app oculta (`_inBackground`):
+después de un hot restart, el panel queda en el logo hasta que alguien la mira.
+
 **Alcance de los saldos de venta** (2026-12-19). La vista sin filtros de Facturas
 suma los saldos guardados positivos de ventas y enviadas sin confirmar. El asistente
 lee ese total en `invoiceListBalance` y su parte enviada en `sentBalance` (058000).

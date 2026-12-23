@@ -75,6 +75,42 @@ update public.mechanic_jobs set created_at = timestamptz '2026-12-01 12:00:00-03
 select is(pg_temp.missing(42), 'Puños · Cambio pedido', 'en un trabajo abierto falta');
 select is(pg_temp.missing(42, true), null, 'pero la historia de la bici cuenta desde que existe la regla');
 
+-- 1b. Cuando no queda nada por revisar, «Hoy» pide el presupuesto (20261223270000).
+insert into public.company_settings (tenant_id, key, value) values (pg_temp.id(1), 'quick_review', 'on'), (pg_temp.id(1), 'job_move_mode', 'off')
+  on conflict (tenant_id, key) do update set value = excluded.value;
+create temporary table llegan (n integer, request text, ago interval) on commit drop;
+insert into llegan values (51, 'Cambio de cámara trasera', '3 hours'), (52, 'Cambio de cámara trasera', '10 minutes'),
+  (53, 'Cambio de cámara trasera y revisar freno trasero', '3 hours'), (54, null, '3 hours');
+-- Directo, como queda una bici recibida: sin avisos ni la normalización de una cotización nueva.
+set local session_replication_role = replica;
+insert into public.bikes (id, tenant_id, customer_id, brand, model)
+select pg_temp.id(n + 500), pg_temp.id(1), pg_temp.id(21), 'Oxford', 'Llega ' || n from llegan;
+insert into public.mechanic_jobs (id, tenant_id, job_number, customer_id, bike_id, job_type, workflow_kind, intake_kind, quotation_status,
+  quotation_valid_until, status, status_id, client_request, total_cost, status_updated_at, arrival_date, created_at)
+select pg_temp.id(n), pg_temp.id(1), 'PG-VIS-' || n, pg_temp.id(21), pg_temp.id(n + 500), 'quotation', 'quotation', 'bike', 'pending',
+  now() + interval '7 days', 'PENDIENTE', (select s.id from public.job_statuses s where s.tenant_id = pg_temp.id(1) and s.code = 'PENDIENTE'),
+  request, 0, now() - ago, now() - ago, now() - ago from llegan;
+insert into public.mechanic_job_bikes (id, tenant_id, job_id, bike_id, diagnosis_sheet_data)
+select pg_temp.id(n + 300), pg_temp.id(1), pg_temp.id(n), pg_temp.id(n + 500), '{}' from llegan;
+set local session_replication_role = origin;
+create function pg_temp.hoy(p_n integer) returns text language sql as $$
+  select concat_ws(' ', i->>'kind', i->>'group', i#>>'{job,step}') from jsonb_array_elements(public.agent_today_v1()->'items') i where i#>>'{job,id}' = pg_temp.id(p_n)::text $$;
+select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', pg_temp.id(11))::text, true);
+select set_config('request.jwt.claim.sub', pg_temp.id(11)::text, true);
+select is(pg_temp.hoy(51), 'job_diagnose workshop diagnose', 'con el plan de antes no hay paso que abrir: sigue igual');
+update public.company_settings set value = 'on' where tenant_id = pg_temp.id(1) and key = 'job_move_mode';
+select is(pg_temp.hoy(51), 'job_quote first prepare_quote', 'pidió algo concreto: se presupuesta, y va primero');
+select is(pg_temp.hoy(52), 'job_quote workshop prepare_quote', 'recién llegada, en su lugar de siempre');
+select is(pg_temp.hoy(53), 'job_diagnose workshop diagnose', 'si pidió revisar algo, primero se revisa');
+select is(pg_temp.hoy(54), 'job_diagnose workshop diagnose', 'sin pedido, también');
+update public.mechanic_job_bikes set diagnosis_sheet_data = '{"front_brake": {"symptom_keys": ["none"]}, "rear_brake": {"symptom_keys": ["low_power"]}}' where id = pg_temp.id(353);
+select is(pg_temp.hoy(53), 'job_quote first prepare_quote', 'ya revisada, se presupuesta');
+select is((select string_agg(step->>'code', ',' order by n) from public.mechanic_job_step_plans_internal(pg_temp.id(1), array[pg_temp.id(51)]) p
+            cross join lateral jsonb_array_elements(p.plan->'steps') with ordinality x(step, n)), 'diagnose,prepare_quote',
+  'la tabla sigue proponiendo el diagnóstico, y el presupuesto se puede abrir');
+select set_config('request.jwt.claims', '{}', true);
+select set_config('request.jwt.claim.sub', '', true);
+
 -- 2. En el formulario, con las líneas de la pantalla.
 select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', pg_temp.id(11))::text, true);
 select set_config('request.jwt.claim.sub', pg_temp.id(11)::text, true);

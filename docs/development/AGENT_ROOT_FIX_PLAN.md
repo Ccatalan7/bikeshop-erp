@@ -3368,7 +3368,9 @@ que daba precios falsos: «cambio de maza» sin sus $22.000 de enrayado (29 de 2
 frenos» a ≈ $8.000 (unas pastillas; se cobró de $9.000 a $50.000) y «piola de freno» a ≈ $150. Y al agregar las
 pastillas, la mantención pedida salía de la lista sin cobrarse. Corregido antes de que abriera el taller
 (`20261223220000` a `20261223250000`), y el aproximado pasó a ser el precio del medio, también en los tres
-presupuestos: el del más usado erraba el doble (pedales a $30.000 por $15.000). **La lección:** un precio nuevo se compara con lo cobrado para cada
+presupuestos: el del más usado erraba el doble (pedales a $30.000 por $15.000). «Hoy» los mandaba a
+diagnosticar al final de la lista; ahora, sin nada por revisar, pide el presupuesto entre lo primero
+(`20261223270000`). **La lección:** un precio nuevo se compara con lo cobrado para cada
 pieza antes de publicarlo, no sólo para las más pedidas. **Falta** medir cuántos salen cotizados y aprobados
 en el mesón; cobrar sólo la instalación de lo que trae el cliente (hoy se escribe a mano: una de cada veinte); llevar lo pedido a la propuesta del Diagnóstico rápido; y separar «No hace falta» en no lo
 necesita, para después y mal leído.
