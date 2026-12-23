@@ -4,6 +4,7 @@
 //   node scripts/guides/guide.mjs screens   <carpeta>            imágenes y textos de hoy
 //   node scripts/guides/guide.mjs build     <carpeta>            index.html al lado de sus imágenes
 //   node scripts/guides/guide.mjs published <carpeta> <versión>  anota lo que quedó publicado
+//   node scripts/guides/guide.mjs assistant <carpeta>            se la cuenta al asistente del ERP
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -19,7 +20,7 @@ const stop = (why) => {
   process.exit(64);
 };
 if (!folder || !existsSync(join(home, "guia.json"))) {
-  stop("Uso: guide.mjs screens|build|published <carpeta> [versión]");
+  stop("Uso: guide.mjs screens|build|published|assistant <carpeta> [versión]");
 }
 
 const card = JSON.parse(readFileSync(join(home, "guia.json"), "utf8"));
@@ -46,6 +47,36 @@ function fingerprint() {
   const hash = createHash("sha256");
   for (const name of readdirSync(sources).sort()) hash.update(readFileSync(join(sources, name)));
   return hash.digest("hex");
+}
+
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Santiago" });
+const note = () => writeFileSync(join(home, "guia.json"), `${JSON.stringify(card, null, 2)}\n`);
+
+// La guía en ocho renglones, como una ficha del manual del taller: de ahí
+// contesta el asistente. Va en cada taller que tiene el botón de esa guía.
+function manualEntry(told) {
+  const body = told.pasos.join("\n");
+  if (body.length > 1600 || told.pasos.length > 8 || told.pasos.some((step) => Buffer.byteLength(step) > 500)) {
+    stop("asistente.json: hasta 8 pasos de 500 letras, y 1600 en total. Lo demás no le llega.");
+  }
+  const text = (value) => `$guia$${value}$guia$`;
+  return `begin;
+insert into public.shop_manual_entries as entry
+  (tenant_id, area, title, body, why, keywords, source_kind, source_note, said_on, fact_key, refreshed_at)
+select setting.tenant_id, ${text(told.area)}, ${text(told.titulo)}, ${text(body)}, ${text(told.donde)},
+       array(select jsonb_array_elements_text(${text(JSON.stringify(told.palabras))}::jsonb)), 'records',
+       ${text(`Guía «${card.titulo}»`)}, public.tenant_business_date(setting.tenant_id), ${text(told.clave)}, now()
+  from public.company_settings setting
+ where setting.key = ${text(told.ajuste)} and btrim(setting.value) <> ''
+on conflict (tenant_id, fact_key) where fact_key is not null do update
+   set area = excluded.area, title = excluded.title, body = excluded.body, why = excluded.why,
+       keywords = excluded.keywords, source_note = excluded.source_note, said_on = excluded.said_on,
+       refreshed_at = excluded.refreshed_at, retired_at = null, retired_by = null;
+select 1 / count(*) as contada
+  from public.shop_manual_entries entry
+ where entry.fact_key = ${text(told.clave)} and entry.body = ${text(body)} and entry.retired_at is null;
+commit;
+`;
 }
 
 const tests = join("test/guides", folder.replaceAll("-", "_"));
@@ -83,13 +114,21 @@ if (command === "screens") {
   console.log(file);
 } else if (command === "published") {
   if (!version) stop("Falta la versión que devolvió la publicación.");
-  card.publicada = {
-    version,
-    dia: new Date().toLocaleDateString("sv-SE", { timeZone: "America/Santiago" }),
-    huella: fingerprint(),
+  card.publicada = { version, dia: today(), huella: fingerprint() };
+  note();
+  console.log(`${card.titulo}: publicada ${version}. Falta contársela al asistente (assistant).`);
+} else if (command === "assistant") {
+  const told = readFileSync(join(home, "asistente.json"));
+  const sql = join(mkdtempSync(join(tmpdir(), "guia-")), "asistente.sql");
+  writeFileSync(sql, manualEntry(JSON.parse(told)));
+  run("bash", ["scripts/db/query.sh", "production", "--write", "--file", sql]);
+  card.asistente = {
+    version: card.publicada.version,
+    dia: today(),
+    huella: createHash("sha256").update(told).digest("hex"),
   };
-  writeFileSync(join(home, "guia.json"), `${JSON.stringify(card, null, 2)}\n`);
-  console.log(`${card.titulo}: publicada ${version}.`);
+  note();
+  console.log(`${card.titulo}: el asistente ya la sabe.`);
 } else {
   stop(`No existe «${command}».`);
 }

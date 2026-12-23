@@ -137,6 +137,19 @@ jobs:
           web/spreadsheet_engine/univer.bundle.js
           web/spreadsheet_engine/univer.bundle.css
 
+      # Sólo las corría quien se acordaba: el 2026-12-23 la guía de
+      # compatibilidad del asistente llevaba un día detrás del wiki, con su
+      # prueba en rojo y nadie mirándola.
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: "2.8.3"
+
+      - name: Test the Edge Functions
+        run: >-
+          deno test --allow-read --allow-env --frozen --node-modules-dir=none
+          supabase/functions/
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:

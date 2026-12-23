@@ -3327,13 +3327,13 @@ encuentra al buscarlo queda dos veces, con sus bicis, sus facturas y su deuda pa
 comando que mueva todo lo que apunta a `customers` (18 llaves foráneas), con vista previa y vuelta
 atrás, como `merge_products_v1`; y al crear, avisar que ese teléfono ya está, sin detener el alta.
 
-**R-182 · La cuenta del portal lee la fila completa de su cliente (2026-12-23, abierto).** La
-política `customers_read_staff_or_self` deja leer todas las columnas, también `notes`, lo que el
-taller escribe para sí, y el portal pide `*`. Hoy ningún cliente con cuenta tiene nota. Los trabajos
-y las bicis ya salieron de ahí (`20261217231000`). De raíz: `get_my_customer_v1` con lo que se
-muestra, usarla en `customer_account_service.dart` y en `services/storefront_html` (portal, checkout,
-cotización y encabezado), y después sacar «o la suya» de la política. El orden importa: la tienda
-primero, o el portal queda sin perfil.
+**R-182 · El portal pide la fila completa del cliente en vez de lo que muestra (2026-12-23, abierto, sin
+apuro).** Medido: las notas de las fichas son el código importado de Zoho (1.336) y seis avisos de cuentas
+unidas; nadie escribe ahí. De raíz: `get_my_customer_v1` con lo que se muestra, usarla en
+`customer_account_service.dart` y en `services/storefront_html` (portal, checkout, cotización y encabezado),
+un comando para guardar el perfil, y después sacar «o la suya» de las políticas de `customers`,
+`customer_addresses`, `online_orders` y `online_order_items`. El orden importa: la tienda primero, o el portal
+queda sin perfil. Si algún día el taller empieza a escribir notas de clientes, esto pasa primero.
 
 **R-183 · Lo que alguien pide al dejar la bici no tenía precio hasta otro día (2026-12-22,
 abierto).** En 180 días, 85 de 287 bicis llegaron con un pedido que no necesita diagnóstico («cambio de
@@ -3364,8 +3364,9 @@ el ERP no tiene y preguntan seguido (estacionamiento, retiro a domicilio).
 **R-186 · Lo que le falta a la transferencia (2026-12-23, abierto).** Está encendida (ver Cerrado). La cartola
 llega dos o tres veces al mes, así que la plata la sigue mirando una persona en la cuenta del banco: la ficha
 dice hasta qué día llega la cartola y si el abono está. El recordatorio antes de que venza lo apartado está hecho
-(`20261223390000`) y espera que el dueño apruebe su texto: sin él no sale nada. **Falta** dejar de mostrar la cuenta
-en la página del pedido al vencer.
+(`20261223390000`) y espera que el dueño apruebe su texto: sin él no sale nada. **Lo que se descartó:** esconder la
+cuenta en la página del pedido al vencer. Igual la tiene en su correo, el producto casi siempre sigue ahí y la
+plata que llega tarde ahora se anota siempre (R-161); la página ya dice hasta cuándo está apartado.
 
 **R-188 · Un diálogo suelta su campo de texto antes de terminar de cerrarse (2026-12-23, abierto, leve).** Quien
 lo abre crea el `TextEditingController` y lo suelta apenas vuelve `showDialog`, con el diálogo todavía
@@ -3375,6 +3376,17 @@ diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de a
 
 ### Cerrado
 
+- 2026-12-23 · **El asistente no sabía lo que el ERP estrenaba ese día.** Preguntado en la app como lo haría
+  el taller: por los pedidos web aconsejó el camino de antes («si llegó la plata, confirma»), y cómo ingresar una
+  bici con el celular no lo sabía. Ahora la base explica cada paso de un pedido web (`20261223420000`), y cada guía
+  lleva sus renglones para el asistente, con una prueba que exige que sepa la versión publicada
+  ([guías](../guides/README.md)). De paso: a toda explicación con pasos numerados le agregaba «El total sigue sin
+  confirmar», porque contaba «1., 2., 3.» como cifras. **La lección:** una función nueva se termina
+  preguntándole al asistente por ella.
+- 2026-12-23 · **Las 1.430 pruebas de las funciones del servidor no corrían en ninguna parte.** Sólo quien se
+  acordaba: la guía de compatibilidad del asistente llevaba un día detrás del wiki, con su prueba en rojo. → El
+  gate de GitHub las corre (15 segundos), con las dependencias fijas de `deno.lock`. En el Mac:
+  `deno test --allow-read --allow-env --frozen --node-modules-dir=none supabase/functions/`.
 - 2026-12-23 · **Llegaba la plata y no se podía anotar porque faltaba el producto (R-161).** «Confirmar
   transferencia» de un pedido web reservaba de nuevo y, sin la unidad, se rechazaba en inglés: la plata estaba en
   el banco y en ninguna parte del ERP. Ahora el pago queda siempre y lo que falta espera como lo que se vende a

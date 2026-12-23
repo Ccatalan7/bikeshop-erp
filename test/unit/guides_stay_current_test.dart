@@ -53,9 +53,14 @@ void main() {
       expect(screens.keys.toSet(), shown);
     });
 
+    // Lo mismo, contado al asistente del ERP: quien le pregunta cómo se hace
+    // recibe estos pasos.
+    final told = File('${folder.path}/asistente.json');
+
     test('${name(folder)}: lo que nombra existe en la app', () {
       final said = {
-        for (final match in RegExp('«([^»]+)»').allMatches(story))
+        for (final match in RegExp('«([^»]+)»')
+            .allMatches('$story\n${told.readAsStringSync()}'))
           match.group(1)!,
       }..removeAll((card['dichos'] as List).cast<String>());
       final everywhere = screens.values.expand((lines) => lines).toSet();
@@ -80,5 +85,42 @@ void main() {
               'node scripts/guides/guide.mjs published '
               '${name(folder)} <versión>');
     });
+
+    test('${name(folder)}: el asistente la sabe como está publicada', () {
+      expect(
+          card['asistente'],
+          {
+            'version': card['publicada']['version'],
+            'dia': isA<String>(),
+            'huella': '${sha256.convert(told.readAsBytesSync())}',
+          },
+          reason: 'la guía cambió: se revisa asistente.json y se le cuenta con '
+              'node scripts/guides/guide.mjs assistant ${name(folder)}');
+    });
   }
+
+  // El asistente averigua solo, con lo que la base explica de cada tabla y cada
+  // cálculo. Si ahí se nombra un botón que ya no existe, manda a la gente a
+  // buscarlo.
+  test('lo que la base explica de un pedido web nombra botones que existen',
+      () {
+    final migrations = [
+      for (final file in Directory('supabase/migrations').listSync())
+        if (file is File && file.path.endsWith('.sql')) file,
+    ]..sort((a, b) => a.path.compareTo(b.path));
+    final explained = RegExp(
+        r"comment on function public\.get_online_order_transfer_v1\(uuid\) is\s+'([^']+)'");
+    final last = migrations.reversed
+        .map((file) => explained.firstMatch(file.readAsStringSync())?.group(1))
+        .nonNulls
+        .first;
+    final buttons = [
+      for (final match in RegExp('«([^»]+)»').allMatches(last)) match.group(1)!,
+    ];
+    expect(buttons, contains('Confirmar pedido'));
+    expect([
+      for (final button in buttons)
+        if (!app.contains("'$button'")) button,
+    ], isEmpty);
+  });
 }

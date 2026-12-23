@@ -137,15 +137,22 @@ export class InvestigationEvidence {
       if (message.role !== "assistant") continue;
       for (const n of quantities(message.text)) this.#previous.add(n);
     }
-    if (cited.length === 0) return;
     // Con espacio después de los dos puntos: pegada a ellos, una cifra se lee como hora.
-    const fresh = new Set(quantities(JSON.stringify(cited, null, 1)).map(digits));
+    if (cited.length > 0) this.#refresh(JSON.stringify(cited, null, 1));
+  }
+
+  /// Lo que trae [text] se leyó en este turno: repetirlo no es repetir el historial.
+  #refresh(text: string): void {
+    const fresh = new Set(quantities(text).map(digits));
     for (const n of this.#previous) if (fresh.has(digits(n))) this.#previous.delete(n);
   }
 
   record(call: AgentToolCall, execution: AgentToolExecution): void {
     // La guía no actualiza cifras del taller ni completa una consulta parcial.
     if (!execution.succeeded || call.name === "read_fitment_guide") return;
+    // El manual dice cómo se hace: sus fichas no son parte de ningún total. Lo que
+    // trae escrito está al día aunque ya se haya dicho.
+    if (call.name === "search_shop_manual") return this.#refresh(execution.outputText);
     if (call.name === EXPLORE_DATA_TOOL_NAME) {
       this.#discovered = true;
     } else if (
@@ -219,9 +226,11 @@ export class InvestigationEvidence {
 
 const digits = (quantity: string) => quantity.replace(/[.,]/g, "");
 
-// Excluye folios con guion, horas y medidas pegadas a una unidad.
+// Excluye folios con guion, horas, medidas pegadas a una unidad y el número de
+// cada paso de una lista.
 function quantities(text: string): string[] {
-  return text.match(/(?<![\p{L}\d:-])\d+(?:[.,]\d+)*(?![\p{L}\d:-])/gu) ?? [];
+  return text.replace(/^\s*\d{1,2}[.)]\s/gm, "")
+    .match(/(?<![\p{L}\d:-])\d+(?:[.,]\d+)*(?![\p{L}\d:-])/gu) ?? [];
 }
 
 /// La app no muestra una etiqueta de más de 80 letras.

@@ -262,6 +262,50 @@ Deno.test("el resumen y la descripción de tablas no cuentan como una lectura ac
   assert(evidence.review("Ese dato no se registra."));
 });
 
+Deno.test("explicar cómo se hace no promete ningún total", async () => {
+  const steps = "1. Toca «Nuevo trabajo».\n2. Toca «Seguir en el celular».\n3. «Recibir».";
+  const call = { id: "m", name: "search_shop_manual", arguments: { query: "ingresar", limit: 1 } };
+  const { client } = clientWith({
+    authorityTenantId: tenantId,
+    asOf: "2026-12-23T12:00:00Z",
+    status: "success",
+    items: [{
+      entityId: reader.userId,
+      area: "recepcion",
+      title: "Cómo se recibe",
+      body: ["Se recibe hasta las 18 y se cobra $4.000 por rueda."],
+      why: null,
+      saidBy: "el equipo del taller",
+      saidOn: "2026-12-16",
+      confirmed: true,
+    }],
+    resultCount: 1,
+    hasMore: true,
+    totalMatches: 12,
+  });
+  const manual = await createSupabaseAgentToolExecutor(client).execute(
+    call,
+    reader,
+    new AbortController().signal,
+  );
+  assert(manual.succeeded);
+  const evidence = new InvestigationEvidence([], null);
+  evidence.record(call, manual);
+  // El manual trajo una de doce fichas, y los pasos van numerados.
+  assertEquals(evidence.review(steps), undefined);
+  // Volver a explicar en pasos no es repetir una cifra del hilo.
+  const again = new InvestigationEvidence([{ role: "assistant", text: steps }], null);
+  assertEquals(again.review("1. «Código QR».\n2. Léelo con la cámara."), undefined);
+  assert(again.review("Quedan 23 y se cobra $4.000.") === undefined);
+  // Lo que trae el manual está al día aunque ya se haya dicho; otra cifra, no.
+  const said = [{ role: "assistant" as const, text: "Se cobra $4.000 y quedan 23." }];
+  assert(new InvestigationEvidence(said, null).review("Se cobra $4.000.")?.echo);
+  const fresh = new InvestigationEvidence(said, null);
+  fresh.record(call, manual);
+  assertEquals(fresh.review("Se cobra $4.000."), undefined);
+  assert(fresh.review("Quedan 23.")?.echo);
+});
+
 Deno.test("una lista truncada no verifica una cifra, un resumen completo sí", async () => {
   const call = { id: "page", name: "search_customers", arguments: { query: "prueba", limit: 1 } };
   const { client } = clientWith({

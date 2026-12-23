@@ -15,8 +15,12 @@
   "items": [],
   "evidence": [
     {
+      "path": ".github/workflows/erp-integrity-gate.yml",
+      "sha256": "bf0f0f5c86ca23b1ba8f06d53327938b12aedf6b176980ad05933c1d84e39cc2"
+    },
+    {
       "path": "scripts/guides/guide.mjs",
-      "sha256": "205b22d69e3b4379bd26e2514df1de8a562822313a757a7e29f6cdc4105b0f25"
+      "sha256": "26f9b9a6e42960481b7ab5ffbf18581a78d309740bb52a518193ab8504626dca"
     },
     {
       "path": "test/guides/del_meson_al_celular/celular_test.dart",
@@ -36,7 +40,7 @@
     },
     {
       "path": "test/unit/guides_stay_current_test.dart",
-      "sha256": "95a244aec9ac62343aacac90f2f2f33ab36fbba2052f7f9681da9a5fea0b95df"
+      "sha256": "129b97f458adbbfc480a811102625685e1f5fd0cfa8860eb1f5fb1b8cbee7c4b"
     }
   ]
 }
