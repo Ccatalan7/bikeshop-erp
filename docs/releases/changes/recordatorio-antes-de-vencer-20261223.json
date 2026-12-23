@@ -12,16 +12,20 @@
   ],
   "module": "website",
   "title": "Los pedidos por transferencia recuerdan el pago y se cuentan siempre",
-  "summary": "Antes, al vencer lo apartado, el cliente no recibía nada, y un pedido ya confirmado no dejaba corregir el stock. Ahora se le recuerda unas horas antes, y si el producto no está se cuenta y se le avisa.",
+  "summary": "Antes, al vencer lo apartado el cliente no recibía nada; un pedido confirmado no dejaba corregir el stock, y sin stock el pago no se podía anotar. Ahora se le recuerda, se cuenta siempre y el pago queda.",
   "items": [
-    "Recordatorio con la cuenta y «Apartado hasta», que también dice la página del pedido. Su texto va en Configuración del sitio; vacío, no sale.",
-    "La ficha dice hasta cuándo está apartado y si ya se le recordó.",
-    "«Contar» también en un pedido confirmado: si no está, vuelve a «Hoy» y ofrece avisarle al cliente."
+    "Recordatorio con la cuenta y «Apartado hasta», que también dicen la ficha y la página del pedido. Su texto va en Configuración del sitio; vacío, no sale.",
+    "«Contar» también en un pedido confirmado: si no está, vuelve a «Hoy» y ofrece avisarle al cliente.",
+    "Un pago recibido se anota aunque falte el producto: la venta sale sola cuando llega, o se devuelve la plata."
   ],
   "evidence": [
     {
       "path": "lib/modules/website/models/online_order_transfer.dart",
       "sha256": "0ab6475da8033428a49db1be6a696f275f0dd96708b415eeed59f173ba65abe3"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "aa5f775df805c191f6a76014c8d82d781d7d1452c34d5c4475799320bdb34ff4"
     },
     {
       "path": "lib/modules/website/pages/website_settings_page.dart",
@@ -56,12 +60,16 @@
       "sha256": "2aeebafb6001c0cae98eaafd41538379f31f56bdc303128bb608d9e6dd1b961c"
     },
     {
+      "path": "supabase/migrations/20261223410000_a_payment_waits_for_its_product.sql",
+      "sha256": "a31cec050ce5d159063a0736eefeab962de6b6b2d9f6da2408b0dba97dfe6133"
+    },
+    {
       "path": "test/unit/storefront_html_checkout_contract_test.dart",
       "sha256": "6c746668605056cf1fbb093b17d2ab381e093dc71fc40427945043fdf1111702"
     },
     {
       "path": "test/widgets/online_orders_phone_layout_test.dart",
-      "sha256": "29721d6319d111be7919786ef9134c94369620aa8f61810cc3ddac957699f025"
+      "sha256": "df389f6a990933624b015ece2188c87d70f245b218d43950db02faa82217e6fe"
     },
     {
       "path": "test/widgets/order_confirmation_layout_test.dart",

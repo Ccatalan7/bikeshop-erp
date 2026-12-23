@@ -3209,22 +3209,6 @@ global; antes, revisar los `on conflict (sku)` y las búsquedas por código que
 no filtran taller. Dónde: una migración sobre `products`. Altera una tabla
 caliente: fuera de horario.
 
-**R-161 · Un pago recibido no se puede anotar si la ficha dice que falta stock
-(2026-12-21, abierto).** «Confirmar transferencia» de un pedido web pasa la venta a
-confirmada, eso reserva de nuevo, y con la reserva vencida (24 h) y la unidad vendida
-en el mesón responde «Insufficient available stock»: la plata llegó y no queda
-anotada. Hoy se destraba contando el producto desde la ficha del pedido, también si ya
-está confirmado (`20261223370000`: lo contado vuelve a quedar apartado). De
-raíz, el pago se registra siempre y el faltante queda marcado aparte
-(`CLAUDE.md`, «Riguroso, nunca rígido»). **Lo que no sirve** (escrito y descartado
-el 2026-12-23): registrar la venta dejando el stock bajo cero, como en el mesón. El
-pedido pagado pasa solo a «listo para retirar» y al cliente le llega ese correo sin
-que el producto esté; y el primer conteo del estante borra la deuda, porque la
-unidad que falta nunca salió. **El camino:** que la línea que falta pase a ser «a
-pedido» (`online_order_items.fulfillment = 'on_order'`), que ya sabe recibir la
-transferencia sin contabilizar la venta (`customer_quote_order_record_transfer_internal`),
-esperar la llegada y devolver la plata. Con tarjeta ya espera así (`action_required`).
-
 **Salud en la revisión del 2026-12-20 (domingo, 04:05 en Chile).** Cuadre
 contable: cero descuadres. Tareas de fondo de siete días: cero errores. Los 5xx
 del día son el reinicio de las 01:45 (el ensayo del respaldo, ya en el contrato
@@ -3381,10 +3365,23 @@ el ERP no tiene y preguntan seguido (estacionamiento, retiro a domicilio).
 llega dos o tres veces al mes, así que la plata la sigue mirando una persona en la cuenta del banco: la ficha
 dice hasta qué día llega la cartola y si el abono está. El recordatorio antes de que venza lo apartado está hecho
 (`20261223390000`) y espera que el dueño apruebe su texto: sin él no sale nada. **Falta** dejar de mostrar la cuenta
-en la página del pedido al vencer, y R-161.
+en la página del pedido al vencer.
+
+**R-188 · Un diálogo suelta su campo de texto antes de terminar de cerrarse (2026-12-23, abierto, leve).** Quien
+lo abre crea el `TextEditingController` y lo suelta apenas vuelve `showDialog`, con el diálogo todavía
+desvaneciéndose. En la app publicada no pasa nada (el control existe sólo en debug), pero en la app de prueba da
+pantalla roja y bota las pruebas que vienen después. Había 41 lugares; los dos de Pedidos web quedaron con el
+diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de arreglar los otros al tocarlos.
 
 ### Cerrado
 
+- 2026-12-23 · **Llegaba la plata y no se podía anotar porque faltaba el producto (R-161).** «Confirmar
+  transferencia» de un pedido web reservaba de nuevo y, sin la unidad, se rechazaba en inglés: la plata estaba en
+  el banco y en ninguna parte del ERP. Ahora el pago queda siempre y lo que falta espera como lo que se vende a
+  pedido: la venta sale sola al llegar, y mientras tanto se puede devolver. **Lo que no sirve** (escrito y
+  descartado): vender dejando el stock bajo cero, como en el mesón. Un pedido pagado pasa solo a «listo para
+  retirar», así que al cliente le llega ese correo sin que el producto esté, y el primer conteo del estante borra
+  la deuda. → `20261223410000`, `an_order_does_not_wait_for_a_click.sql`.
 - 2026-12-23 · **Confirmado, y en el estante no estaba (R-187 y lo que salió al arreglarlo).** El reloj confirma
   porque el ERP cree tener de sobra, y si al buscarlo no hay, la ficha ya confirmada no dejaba contar ni
   avisarle al cliente, que tenía la cuenta para transferir. Y contar menos de lo apartado se rechazaba en inglés,

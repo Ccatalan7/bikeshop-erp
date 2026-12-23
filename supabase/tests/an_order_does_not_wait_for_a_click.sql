@@ -402,6 +402,59 @@ select is((pg_temp.s('no-estaba')).remind_at, null::timestamptz, 'ni a quien ya 
 select ok(not has_function_privilege('authenticated', 'public.online_transfer_remind_internal(uuid,uuid)', 'execute')
   and not has_function_privilege('service_role', 'public.online_transfer_remind_internal(uuid,uuid)', 'execute'), 'nadie lo manda desde afuera');
 
+-- 12. La plata llegó y la unidad no está ------------------------------------------------------
+create function pg_temp.pagado(name text) returns text language sql stable as $$
+  select concat_ws(' · ', payment_status, status, payment_reference, case when sales_invoice_id is null then 'sin venta' end)
+    from public.online_orders where id = pg_temp.o(name) $$;
+create function pg_temp.descuadre() returns bigint language sql stable as $$
+  select count(*) from (select l.entry_id from public.journal_lines l join public.journal_entries e on e.id = l.entry_id
+    where e.tenant_id = pg_temp.t() group by 1 having sum(l.debit_amount) <> sum(l.credit_amount)) x $$;
+select pg_temp.queda(1, 5), pg_temp.queda(2, 1);
+select pg_temp.buy('pagó', 2);
+update public.online_order_items set product_name = 'Repuesto 2' where order_id = pg_temp.o('pagó');
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select public.confirm_online_order_stock_v1(pg_temp.o('pagó'));
+select public.count_online_order_shelf_v1(pg_temp.o('pagó'), pg_temp.p(2), 1, 0);
+create temp table antes as select sales_invoice_id as venta from public.online_orders where id = pg_temp.o('pagó');
+select is(public.confirm_online_order_payment(pg_temp.o('pagó'), 'PRUEBA-8', clock_timestamp()), null::uuid, 'el pago se anota aunque la unidad no esté');
+select is(pg_temp.pagado('pagó'), 'paid · confirmed · PRUEBA-8 · sin venta', 'queda pagado y esperando, no listo para retirar');
+select is((select i.status || ' ' || (select count(*) from public.sales_payments p where p.invoice_id = i.id) || ' ' || pg_temp.en_erp(2)
+   from public.sales_invoices i join antes on antes.venta = i.id), 'cancelled 0 0', 'la venta de antes se anula: no había movido nada');
+select is((select fulfillment || ' ' || coalesce(on_order_supplier_id::text, 'sin proveedor') from public.online_order_items where order_id = pg_temp.o('pagó')),
+  'on_order sin proveedor', 'la línea espera, y quién la trae lo decide una persona');
+select is((select count(*) from public.customer_quote_purchase_orders where online_order_id = pg_temp.o('pagó')), 0::bigint, 'ningún pedido de compra sale solo');
+select is(pg_temp.correos('pagó'), 'order_received, confirmed, payment_confirmed', 'al cliente le llega que recibimos su pago, no que retire');
+select is((select title from public.erp_notifications where entity_id = pg_temp.o('pagó') and type = 'customer_quote_order_to_purchase'),
+  'Pagado y falta stock', 'y el equipo se entera');
+select is(public.confirm_online_order_payment(pg_temp.o('pagó'), 'PRUEBA-8', clock_timestamp()), null::uuid, 'apretarlo otra vez no cobra dos veces');
+-- Llegó: la venta sale sola, con su pago y su stock.
+select pg_temp.queda(2, 1);
+select pg_temp.act_as(null);
+select public.customer_quote_orders_check_arrivals_v1();
+select is((select i.status || ' ' || p.reference || ' ' || p.amount::integer from public.online_orders o join public.sales_invoices i on i.id = o.sales_invoice_id
+    join public.sales_payments p on p.invoice_id = i.id and p.deleted_at is null where o.id = pg_temp.o('pagó')),
+  'paid PRUEBA-8 11900', 'al llegar sale la venta con ese pago');
+select is(pg_temp.en_erp(2) || ' ' || pg_temp.descuadre(), '0 0', 'descuenta la unidad y la contabilidad cuadra');
+-- Dos productos y falta uno: el que está se guarda para él.
+select pg_temp.queda(1, 5), pg_temp.queda(2, 0);
+select pg_temp.act_as(null);
+insert into pg_temp.bought select 'mitad', (public.create_public_online_order_with_access(jsonb_build_object('tenant_id', pg_temp.t(),
+    'checkout_idempotency_key', gen_random_uuid(), 'customer_email', 'cliente-mitad@example.invalid', 'customer_name', 'Cliente mitad',
+    'delivery_type', 'pickup', 'payment_method', 'transfer'), jsonb_build_array(jsonb_build_object('product_id', pg_temp.p(1), 'quantity', 2),
+    jsonb_build_object('product_id', pg_temp.p(3), 'quantity', 1)))->>'order_id')::uuid;
+update public.products set track_stock = true, inventory_qty = 0, stock_quantity = 0 where id = pg_temp.p(3);
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select public.confirm_online_order_payment(pg_temp.o('mitad'), 'PRUEBA-9', clock_timestamp());
+select is((select string_agg(i.fulfillment, ', ' order by i.fulfillment) from public.online_order_items i where i.order_id = pg_temp.o('mitad')) || ' · ' || pg_temp.apartado('mitad'),
+  'on_order, stock · active 2', 'lo que hay queda apartado y lo otro espera');
+select ok((select r.expires_at > now() + interval '60 days' from public.online_order_inventory_reservations r where r.order_id = pg_temp.o('mitad') and r.state = 'active'),
+  'sin vencer mientras espera');
+-- O se le devuelve la plata, con el camino de siempre.
+select public.online_order_on_order_cancel_v1(pg_temp.t(), pg_temp.o('mitad'),
+  '{"operation_key":"8b1c2a3b-4d5e-4f60-8a71-0000000000a1","reason":"No quedaba","refund_reference":"DEV-1"}');
+select is((select status || ' ' || payment_status || ' ' || refund_amount::integer from public.online_orders where id = pg_temp.o('mitad')) || ' · ' || pg_temp.apartado('mitad'),
+  'cancelled refunded 35700 · released 2', 'devuelto, y lo apartado queda libre');
+
 select ok(not has_function_privilege('anon', 'public.count_online_order_shelf_v1(uuid,uuid,integer,integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_shelf_internal(public.online_orders)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_bank_internal(public.online_orders)', 'execute'),

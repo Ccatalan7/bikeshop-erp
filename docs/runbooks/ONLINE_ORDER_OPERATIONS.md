@@ -415,6 +415,13 @@ sigue ofreciendo **Contar** mientras no se pague. Con lo que hay, el pedido deja
 estar confirmado, vuelve primero a «Hoy» y ofrece **Avisar al cliente**; si después
 llega, se confirma otra vez y el cliente recibe la cuenta de nuevo.
 
+**Llegó la plata y el producto no está** (venció lo apartado y se vendió): se usa
+igual **Confirmar transferencia**. El pago queda anotado, el pedido pasa a «Pagado ·
+espera lo que viene a pedido» y la venta sale sola cuando la unidad entra al stock.
+Su ficha ofrece **Abrir Compras** para pedirlo, **Revisar si llegó** y **Anular y
+devolver**. Al cliente le llega que recibimos su pago y que se le avisará; que falta
+el producto no lo sabe hasta que alguien lo llama con la fecha o la devolución.
+
 **Antes de volver a encender**, en este orden:
 
 1. La tienda y el ERP publicados con esta parte. Si se enciende antes, la

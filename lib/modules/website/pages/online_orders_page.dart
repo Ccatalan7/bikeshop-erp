@@ -90,55 +90,10 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       return;
     }
 
-    final reasonController = TextEditingController();
     final reason = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.cancel_outlined),
-        title: Text('Cancelar pedido ${order.orderNumber}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'La venta ERP vinculada se conservará como cancelada. Si ya había '
-              'descontado stock, el sistema lo restaurará y dejará la operación '
-              'conectada a sus movimientos y evidencia contable.',
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: reasonController,
-              autofocus: true,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Motivo obligatorio',
-                hintText: 'Ej.: cliente desistió antes del pago',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Esta acción no registra ni ejecuta un reembolso de dinero.',
-              style: Theme.of(dialogContext).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Volver'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = reasonController.text.trim();
-              if (value.isNotEmpty) Navigator.pop(dialogContext, value);
-            },
-            child: const Text('Cancelar pedido'),
-          ),
-        ],
-      ),
+      builder: (_) => _OrderCancellationDialog(order: order),
     );
-    reasonController.dispose();
     if (reason == null || !mounted) return;
 
     try {
@@ -169,84 +124,10 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     OnlineOrder order,
     WebsiteService websiteService,
   ) async {
-    final referenceController = TextEditingController();
-    var selectedDate = DateTime.now();
     final input = await showDialog<_ManualPaymentConfirmationInput>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          icon: const Icon(Icons.account_balance_outlined),
-          scrollable: true,
-          title: Text('Confirmar pago ${order.orderNumber}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${ChileanUtils.formatCurrency(order.total)} · abono ya visto '
-                'en la cuenta del banco',
-                style: Theme.of(dialogContext)
-                    .textTheme
-                    .bodyLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: referenceController,
-                autofocus: true,
-                onChanged: (_) => setDialogState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Referencia bancaria obligatoria',
-                  hintText: 'Ej.: transferencia BCI 123456',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.tag),
-                ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.calendar_today_outlined),
-                title: const Text('Fecha efectiva del pago'),
-                subtitle: Text(ChileanUtils.formatDate(selectedDate)),
-                trailing: const Icon(Icons.edit_calendar_outlined),
-                onTap: () async {
-                  final today = DateTime.now();
-                  final picked = await showDatePicker(
-                    context: dialogContext,
-                    initialDate: selectedDate,
-                    firstDate: DateTime(order.createdAt.year),
-                    lastDate: DateTime(today.year, today.month, today.day),
-                  );
-                  if (picked != null) {
-                    setDialogState(() => selectedDate = picked);
-                  }
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Volver'),
-            ),
-            FilledButton.icon(
-              onPressed: referenceController.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.pop(
-                        dialogContext,
-                        _ManualPaymentConfirmationInput(
-                          reference: referenceController.text.trim(),
-                          date: selectedDate,
-                        ),
-                      ),
-              icon: const Icon(Icons.verified_outlined),
-              label: const Text('Registrar pago'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _PaymentConfirmationDialog(order: order),
     );
-    referenceController.dispose();
     if (input == null || !mounted) return;
 
     try {
@@ -256,28 +137,34 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
         paymentDate: input.date,
       );
       if (!mounted) return;
-      // Un pedido de cotización que espera lo que viene a pedido guarda el
-      // pago sin venta: la venta sale sola cuando llega (20261103010000).
+      // Lo que viene a pedido, o lo que faltó en el estante al llegar la plata
+      // (20261223410000), guarda el pago sin venta: sale sola cuando llega. Lo
+      // dice el pedido ya leído de nuevo; el de antes no sabía que faltaba.
+      final fresh = websiteService.orders
+              .where((candidate) => candidate.id == order.id)
+              .firstOrNull ??
+          order;
       final waitsOnOrder = paymentId == null &&
           !order.hasRecordedPayment &&
-          order.isWaitingOnOrder;
+          fresh.isWaitingOnOrder;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           persist: false,
           content: Text(
             waitsOnOrder
                 ? 'Pago registrado. La venta se emite cuando llegue lo que '
-                    'viene a pedido.'
+                    'falta.'
                 : paymentId == null
                     ? 'El pedido ya estaba pagado; no se duplicó el cobro.'
                     : 'Pago registrado con trazabilidad completa.',
           ),
-          action: order.salesInvoiceId == null
-              ? null
-              : SnackBarAction(
-                  label: 'Ver venta ERP',
-                  onPressed: () => _openInvoice(order.salesInvoiceId!),
-                ),
+          action: switch (fresh.salesInvoiceId) {
+            final invoice? => SnackBarAction(
+                label: 'Ver venta ERP',
+                onPressed: () => _openInvoice(invoice),
+              ),
+            null => null,
+          },
         ),
       );
     } catch (error) {
@@ -2842,6 +2729,176 @@ class _ManualPaymentConfirmationInput {
 
   final String reference;
   final DateTime date;
+}
+
+/// Asks why an unpaid order is cancelled. It owns its text field: a field
+/// released by whoever opened the dialog is gone while the dialog still fades
+/// out.
+class _OrderCancellationDialog extends StatefulWidget {
+  const _OrderCancellationDialog({required this.order});
+
+  final OnlineOrder order;
+
+  @override
+  State<_OrderCancellationDialog> createState() =>
+      _OrderCancellationDialogState();
+}
+
+class _OrderCancellationDialogState extends State<_OrderCancellationDialog> {
+  final TextEditingController _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      icon: const Icon(Icons.cancel_outlined),
+      title: Text('Cancelar pedido ${widget.order.orderNumber}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'La venta ERP vinculada se conservará como cancelada. Si ya había '
+            'descontado stock, el sistema lo restaurará y dejará la operación '
+            'conectada a sus movimientos y evidencia contable.',
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _reason,
+            autofocus: true,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Motivo obligatorio',
+              hintText: 'Ej.: cliente desistió antes del pago',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Esta acción no registra ni ejecuta un reembolso de dinero.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Volver'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final value = _reason.text.trim();
+            if (value.isNotEmpty) Navigator.pop(context, value);
+          },
+          child: const Text('Cancelar pedido'),
+        ),
+      ],
+    );
+  }
+}
+
+/// The bank reference and the date of a payment somebody already saw in the
+/// account. It owns its text field, for the same reason as above.
+class _PaymentConfirmationDialog extends StatefulWidget {
+  const _PaymentConfirmationDialog({required this.order});
+
+  final OnlineOrder order;
+
+  @override
+  State<_PaymentConfirmationDialog> createState() =>
+      _PaymentConfirmationDialogState();
+}
+
+class _PaymentConfirmationDialogState
+    extends State<_PaymentConfirmationDialog> {
+  final TextEditingController _reference = TextEditingController();
+  DateTime _date = DateTime.now();
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final today = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(widget.order.createdAt.year),
+      lastDate: DateTime(today.year, today.month, today.day),
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reference = _reference.text.trim();
+    return AlertDialog(
+      icon: const Icon(Icons.account_balance_outlined),
+      scrollable: true,
+      title: Text('Confirmar pago ${widget.order.orderNumber}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${ChileanUtils.formatCurrency(widget.order.total)} · abono ya '
+            'visto en la cuenta del banco',
+            style: Theme.of(context)
+                .textTheme
+                .bodyLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _reference,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Referencia bancaria obligatoria',
+              hintText: 'Ej.: transferencia BCI 123456',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.tag),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.calendar_today_outlined),
+            title: const Text('Fecha efectiva del pago'),
+            subtitle: Text(ChileanUtils.formatDate(_date)),
+            trailing: const Icon(Icons.edit_calendar_outlined),
+            onTap: _pickDate,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Volver'),
+        ),
+        FilledButton.icon(
+          onPressed: reference.isEmpty
+              ? null
+              : () => Navigator.pop(
+                    context,
+                    _ManualPaymentConfirmationInput(
+                      reference: reference,
+                      date: _date,
+                    ),
+                  ),
+          icon: const Icon(Icons.verified_outlined),
+          label: const Text('Registrar pago'),
+        ),
+      ],
+    );
+  }
 }
 
 /// One list of the orders page, with how many orders it holds.

@@ -322,6 +322,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('la plata llegó y no está el producto: se anota y se espera',
+      (tester) async {
+    final service = _OrdersFake([_transferOrder()])
+      ..transfer = OnlineOrderTransfer.fromJson({
+        'active': true,
+        'missing': [
+          {
+            'name': 'Cámara 29',
+            'quantity': 2,
+            'product_id': 'camara',
+            'stock': 0,
+          },
+        ],
+      });
+    await openTransfer(tester, service);
+    expect(find.text('Faltan 2 u. · Cámara 29'), findsOneWidget);
+    await tester.tap(find.text('Confirmar transferencia'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '812345');
+    await tester.pump();
+    service.transfer = const OnlineOrderTransfer(active: false);
+    await tester.tap(find.text('Registrar pago'));
+    await tester.pumpAndSettle();
+    expect(service.payments, ['812345']);
+    // La ficha es otra hoja sobre la lista: las dos muestran el aviso.
+    expect(
+      find.text(
+          'Pago registrado. La venta se emite cuando llegue lo que falta.'),
+      findsWidgets,
+    );
+    expect(find.text('Ver venta ERP'), findsNothing);
+    expect(find.textContaining('Pagado. Falta un producto'), findsOneWidget);
+    expect(find.text('Confirmar transferencia'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('la ficha dice qué mirar antes de confirmar y de entregar',
       (tester) async {
     final service = _OrdersFake([_transferOrder()])
@@ -957,7 +993,7 @@ OnlineOrder _quoteOrderWaitingOnOrder() {
   );
 }
 
-OnlineOrder _transferOrder() => OnlineOrder.fromJson({
+OnlineOrder _transferOrder({bool paidShort = false}) => OnlineOrder.fromJson({
       'id': '9e400000-0000-4000-8000-000000000033',
       'tenant_id': '9e400000-0000-4000-8000-000000000001',
       'order_number': 'WEB-26-00033',
@@ -967,8 +1003,10 @@ OnlineOrder _transferOrder() => OnlineOrder.fromJson({
       'delivery_type': 'pickup',
       'payment_method': 'bank_transfer',
       'status': 'confirmed',
-      'payment_status': 'pending',
-      'sales_invoice_id': '9e400000-0000-4000-8000-0000000000aa',
+      'payment_status': paidShort ? 'paid' : 'pending',
+      'paid_at': paidShort ? '2026-12-23T15:00:00Z' : null,
+      'sales_invoice_id':
+          paidShort ? null : '9e400000-0000-4000-8000-0000000000aa',
       'subtotal': 10000,
       'tax_amount': 1900,
       'total': 11900,
@@ -982,6 +1020,7 @@ OnlineOrder _transferOrder() => OnlineOrder.fromJson({
           'quantity': 2,
           'unit_price': 5950,
           'subtotal': 11900,
+          if (paidShort) 'fulfillment': 'on_order',
           'created_at': '2026-12-15T13:00:00Z'
         }
       ],
@@ -995,6 +1034,7 @@ class _OrdersFake extends WebsiteService {
   OnlineOrderTransfer transfer = const OnlineOrderTransfer(active: false);
   final stockCommands = <bool>[];
   final counts = <(String, int, int)>[];
+  final payments = <String?>[];
 
   @override
   Future<OnlineOrderTransfer?> getOrderTransfer(OnlineOrder order) async =>
@@ -1018,6 +1058,19 @@ class _OrdersFake extends WebsiteService {
   }) async {
     counts.add((productId, seen, count));
     return transfer;
+  }
+
+  /// The money came in and the unit was not on the shelf.
+  @override
+  Future<String?> confirmOrderPayment(
+    String orderId, {
+    String? paymentReference,
+    required DateTime paymentDate,
+  }) async {
+    payments.add(paymentReference);
+    _fixtures = [_transferOrder(paidShort: true)];
+    notifyListeners();
+    return null;
   }
 
   @override

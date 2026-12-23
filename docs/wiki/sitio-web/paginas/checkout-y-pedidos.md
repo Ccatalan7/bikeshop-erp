@@ -143,6 +143,12 @@ correos de más abajo describen lo que rige si se apaga. [Ed] [Dueño]
   (`PublicTransferNotice` y `order_page_script.dart`). Lo manda el mismo reloj
   (`online_transfer_stock.remind_at`) y su texto es el único opcional del
   [editor](editor-del-sitio.md): vacío, no sale. `[Repo]`
+- **La plata llegó y la unidad no está** (`20261223410000`): el pago manual ya no
+  se rechaza. `online_transfer_wait_for_stock_internal` suelta lo apartado, anula
+  la venta que no había movido nada y deja la línea como `on_order` sin
+  proveedor; desde ahí corre el circuito de [lo que viene a pedido](#cotizaciones-stock-y-a-pedido):
+  la venta nace al llegar o se devuelve la plata. El pago que trae comprobante y
+  cartola sigue exigiendo el stock. `[Prod 2026-12-23]`
 - Quien compró antes del encendido ya tenía la cuenta: su página no cambia, el
   reloj no lo toca y una persona lo puede confirmar. `[Prod 2026-12-23]`
 - La ficha dice si el número es de relleno («Celular por confirmar») y si la
