@@ -734,6 +734,7 @@ mezclan**: qué tan necesario es cada hallazgo, cuánto trabajo se le hace y qu�
 
 `finding_work_internal` es el único dueño de la escala. Dice la necesidad según lo medido: una cadena
 en 1 % que salta no espera, la misma sin queja es recomendable, y desde once piñones se cambia en 0,5.
+Unas pastillas gastadas convienen; si ese freno además frena poco, no esperan.
 También dice **qué trabajo alcanza**: un freno que frena poco se regula en el esencial y se le hace
 mantención en el completo. Frenar poco no espera nunca.
 

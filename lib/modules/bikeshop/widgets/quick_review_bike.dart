@@ -21,6 +21,10 @@ const _glyphs = <String, String>{
       '<circle cx="12" cy="12" r="1.5"/>'
       '<path d="M4 12h6.5m3 0H20M12 4v6.5m0 3V20M6.5 6.5l4.5 4.5m2 2 4.5 4.5'
       'm0-11L13 11m-2 2-4.5 4.5"/>',
+  // El neumático de frente, con su dibujo.
+  'tire': '<rect x="6.5" y="2" width="11" height="20" rx="5.5"/>'
+      '<path d="m7.5 6 4.5 2.4L16.5 6M6.5 11l5.5 2.6 5.5-2.6'
+      'M7 16.2l5 2.4 5-2.4"/>',
   'chain': '<path d="M10 13a4.7 4.7 0 0 1 0-7l3-3a5 5 0 1 1 7 7l-3 3M14 11'
       'a4.7 4.7 0 0 1 0 7l-3 3a5 5 0 1 1-7-7l3-3M9 15l6-6"/>',
   'gears': '<circle cx="12" cy="12" r="9.7" stroke-width="2.4" '

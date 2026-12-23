@@ -38,6 +38,14 @@ $$;
 select ok(public.quick_review_progress_internal('Diagnóstico completo', pg_temp.partial_sheet())
           @> '{"kind":"full","missing":2,"total":6,"parts":[{"key":"gears","done":false},{"key":"shift","done":false}]}',
           'XC 270: faltan 2 de 6, piñones y cambios. Dos síntomas en un freno cuentan una vez');
+-- Los neumáticos se preguntan, pero no dejan pendiente lo que una app anterior no sabe mostrar (20261223140000).
+select is((select string_agg(p->>'key', ' ' order by n) from jsonb_array_elements(public.quick_review_progress_internal(null, '{}')->'parts') with ordinality x(p, n)),
+          'drive brake wheel tire', 'la rutina pregunta también por los neumáticos');
+select is((select concat_ws(' ', p->>'kind', p->>'total', p->>'missing') from public.quick_review_progress_internal('Revisar neumáticos', '{"front_wheel":{"tire_condition":"worn"}}') p),
+          'specific 1 1', 'pedidos, sí cuentan: falta un lado');
+select is(public.quick_review_progress_internal('Revisar neumáticos', '{"front_wheel":{"tire_condition":"worn"},"rear_wheel":{"tire_condition":"ok"}}')->>'missing', '0', 'y con los dos lados quedan');
+select is((select string_agg((p->>'done') || (p->>'missing_sides'), ' ') from jsonb_array_elements(public.quick_review_progress_internal('Revisar frenos', '{"front_brake":{"pad_wear_percent":60},"rear_brake":{"pad_wear_percent":20}}')->'parts') p),
+          'false["rear"]', 'un freno gastado ya se miró; unas pastillas buenas no dicen cómo frena');
 select is(public.quick_review_progress_internal(null, pg_temp.partial_sheet())->>'missing', '0',
           'la misma hoja termina una rutina');
 select is(public.quick_review_progress_internal('Revisión completa',

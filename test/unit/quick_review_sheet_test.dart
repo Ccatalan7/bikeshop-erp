@@ -48,11 +48,18 @@ void main() {
         'low_power': ('symptom_keys', ['low_power']),
         'rubbing': ('symptom_keys', ['rubbing']),
         'noise': ('symptom_keys', ['noise']),
+        'worn': ('pad_wear_percent', 60),
       },
       'wheel': {
         'ok': ('rim_condition', 'ok'),
         'uneven': ('spoke_condition', 'uneven'),
         'loose': ('spoke_condition', 'loose'),
+        'broken': ('spoke_condition', 'broken'),
+      },
+      'tire': {
+        'ok': ('tire_condition', 'ok'),
+        'worn': ('tire_condition', 'worn'),
+        'damaged': ('tire_condition', 'damaged'),
       },
       'chain': {
         'below': ('chain_wear_band', 'below_50'),
@@ -80,7 +87,7 @@ void main() {
     expected.forEach((key, answers) {
       final seat = switch (key) {
         'brake' => 'front_brake',
-        'hub' || 'wheel' => 'front_wheel',
+        'hub' || 'wheel' || 'tire' => 'front_wheel',
         _ => 'drivetrain',
       };
       final side = seat == 'drivetrain' ? '' : 'front';
@@ -104,6 +111,7 @@ void main() {
   for (final (key, good, front, rear) in [
     ('brake', 'clear', 'delantero', 'trasero'),
     ('wheel', 'ok', 'delantera', 'trasera'),
+    ('tire', 'ok', 'delantero', 'trasero'),
     ('hub', 'ok', 'delantera', 'trasera'),
   ]) {
     test('$key exige ambos lados e identifica el que falta', () {
@@ -120,6 +128,39 @@ void main() {
       expect(one.summary(key), 'Falta $rear');
     });
   }
+
+  test('un freno gastado se suma a su síntoma y quita Sin síntomas', () {
+    final front = empty
+        .toggle('brake', 'low_power', 'front')
+        .toggle('brake', 'worn', 'front');
+    expect(front.marks('brake', 'front'), ['low_power', 'worn']);
+    expect(front.summary('brake'), 'Falta trasero');
+    // Con sólo el desgaste ya se miró.
+    final worn = front.toggle('brake', 'worn', 'rear');
+    expect(worn.done('brake'), isTrue);
+    expect(worn.summary('brake'),
+        'Adelante · frena poco, gastado / Atrás · gastado');
+    final good = worn.toggle('brake', 'clear', 'both');
+    expect(good.bothGood('brake'), isTrue);
+    expect(good.json['rear_brake'], {
+      'symptom_keys': ['none'],
+    });
+    // Sin síntomas y gastado: lo que se ve es el desgaste.
+    final both = good.toggle('brake', 'worn', 'rear');
+    expect(both.marks('brake', 'rear'), ['worn']);
+    expect(both.bothGood('brake'), isFalse);
+    // Lo medido en la hoja larga se respeta, y lo bueno no se toca.
+    final measured = QuickReviewSheet({
+      'front_brake': {'pad_wear_percent': 85},
+      'rear_brake': {'pad_wear_percent': 25},
+    });
+    expect(measured.marks('brake', 'front'), ['worn']);
+    expect(measured.marks('brake', 'rear'), isEmpty);
+    expect(measured.toggle('brake', 'clear', 'rear').json['rear_brake'], {
+      'pad_wear_percent': 25,
+      'symptom_keys': ['none'],
+    });
+  });
 
   test('los síntomas se combinan por lado y excluyen Sin síntomas', () {
     final front = empty

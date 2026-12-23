@@ -3321,7 +3321,8 @@ sale en $56.000 con un tope de $60.000, y ese cliente terminó haciendo $52.000,
 mismas seis cosas. Quien lee los chats no usa la escala: en PG-00745, PG-00751 y PG-00752 dejaba
 fuera más de lo que el taller hizo. Y ahí mismo se cambia un repuesto por otro que hace lo mismo
 (`20261223120000`): en 100 de 298 trabajos de 180 días había uno al menos 25 % más barato, que bajaba
-el presupuesto un 17 %. **Falta** que el Diagnóstico rápido parta por el económico en una bici de
+el presupuesto un 17 %. Los ejemplos del dueño que faltaba poder marcar al recibir la bici, neumático
+gastado y rayo cortado, están en el Diagnóstico rápido, y también el freno gastado (`20261223140000`). **Falta** que el Diagnóstico rápido parta por el económico en una bici de
 supermercado y nunca baje de lo que una buena trae puesto: hoy las dos reciben repuestos del mismo
 precio (567 en 400 días). Rinde poco mientras no haya qué elegir: de los 53 repuestos más usados, 19
 tienen un solo precio en la bodega y 3, nada. De paso: unas pastillas contaminadas o un disco torcido

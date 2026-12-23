@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "lo-gastado-en-el-diagnostico-rapido-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Neumáticos, freno gastado y rayo cortado en el Diagnóstico rápido",
+  "summary": "Al recibir la bici se puede marcar un neumático gastado o dañado, un freno gastado y un rayo cortado, y cada uno llega a la propuesta en su presupuesto. Antes había que abrir la hoja larga del trabajo.",
+  "items": [
+    "Un neumático gastado va en el Recomendado. Un rayo cortado, o un freno gastado que frena poco, en el Esencial."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/quick_review_sheet.dart",
+      "sha256": "f13f8e3782093c93c6dcf11f11f01eee9ab61400e8e2276934b2aaa896ef9037"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_parts.dart",
+      "sha256": "c229d4967e894766a9a9384128905a284fd92f62868e67965f08a114d28bc02e"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_bike.dart",
+      "sha256": "aed859701ee2ea35cb210b16fc23d53e7d15eddf9d291848788d40c9d6908d7b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_service.dart",
+      "sha256": "784afd5f5be6a889f7294e38231b354e74864a3c2dc7f94f5996f37bf7e21ae7"
+    },
+    {
+      "path": "supabase/migrations/20261223140000_tires_in_the_quick_diagnosis.sql",
+      "sha256": "5fe9f4f475cce425fa77613c342525d7e4a7f115f0a1df863f5cdb6aa95566ed"
+    },
+    {
+      "path": "test/unit/quick_review_sheet_test.dart",
+      "sha256": "188c1d5635493ed8bf2aa58b1d19cc6bf04cd423951b3749fa1e23656ae9a122"
+    }
+  ]
+}

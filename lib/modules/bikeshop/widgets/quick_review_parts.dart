@@ -257,8 +257,15 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
               Container(
                 constraints: BoxConstraints(minHeight: small ? 50 : 52),
                 alignment: Alignment.center,
+                // Dos palabras se acomodan en dos renglones antes de rozar el
+                // borde; una sola no se puede cortar.
                 padding: EdgeInsets.symmetric(
-                    horizontal: small ? 3 : 14, vertical: small ? 5 : 8),
+                    horizontal: !small
+                        ? 14
+                        : text.contains(' ')
+                            ? 8
+                            : 3,
+                    vertical: small ? 5 : 8),
                 child: small
                     ? Text(text, textAlign: TextAlign.center, style: style(13))
                     : Row(children: [
@@ -298,7 +305,11 @@ class _QuickReviewPartsState extends State<QuickReviewParts> {
     return LayoutBuilder(builder: (context, limits) {
       final compact = limits.maxWidth / codes.length <
           MediaQuery.textScalerOf(context).scale(76);
-      final count = compact ? 2 : codes.length;
+      final count = !compact
+          ? codes.length
+          : codes.length > 4
+              ? 3
+              : 2;
       return Wrap(spacing: 6, runSpacing: 6, children: [
         for (final code in codes)
           SizedBox(

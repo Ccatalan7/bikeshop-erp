@@ -226,6 +226,7 @@ class ReviewProposalItem {
     final part = switch (item['key']) {
       'brake:brakes' => 'brake',
       'wheel:truing' => 'wheel',
+      'tire:tires' => 'tire',
       'bearing:hubs' => 'hub',
       'cables:shifting' => 'shift',
       'dirt:cleaning' => 'drive',

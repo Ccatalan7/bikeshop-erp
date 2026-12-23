@@ -105,7 +105,7 @@ Map<String, dynamic> _three(String kind) {
   };
 }
 
-const _full = ['drive', 'brake', 'wheel', 'chain', 'gears', 'shift'];
+const _full = ['drive', 'brake', 'wheel', 'tire', 'chain', 'gears', 'shift'];
 const _slot = 'cables:shifting:none';
 
 class _Store implements QuickReviewStore {
@@ -291,7 +291,7 @@ void main() {
           brightness: width == 1024 ? Brightness.dark : Brightness.light);
       final tabs = find.byWidgetPredicate(
           (w) => w is Semantics && w.properties.role == SemanticsRole.tab);
-      expect(tabs, findsNWidgets(6));
+      expect(tabs, findsNWidgets(_full.length));
       for (final key in _full) {
         final semantic = t.getSemantics(_by('tab-$key')).getSemanticsData();
         expect(semantic.role, SemanticsRole.tab);
@@ -326,11 +326,11 @@ void main() {
       expect(find.text('Ambos bien'), findsOneWidget);
       await _tap(t, 'answer-brake-front-clear');
       expect(find.text('Falta trasero'), findsOneWidget);
-      expect(find.text('Faltan 5 de 6'), findsOneWidget);
+      expect(find.text('Faltan 6 de 7'), findsOneWidget);
       // Una falla no salta de parte: puede venir otra del mismo freno.
       await _tap(t, 'answer-brake-rear-low_power');
       expect(find.text('Atrás · frena poco'), findsOneWidget);
-      expect(find.text('Faltan 4 de 6'), findsOneWidget);
+      expect(find.text('Faltan 5 de 7'), findsOneWidget);
       expect(find.text('Ambos bien'), findsOneWidget);
       await _tap(t, 'answer-brake-rear-rubbing');
       expect(find.text('Atrás · frena poco, roza'), findsOneWidget);
@@ -338,6 +338,13 @@ void main() {
       await _tap(t, 'tab-wheel');
       await _tap(t, 'answer-wheel-front-ok');
       await _tap(t, 'answer-wheel-rear-uneven');
+      // Después de la rueda, su neumático.
+      expect(find.text('Ambos buenos'), findsOneWidget);
+      await _tap(t, 'answer-tire-front-ok');
+      await _tap(t, 'answer-tire-rear-worn');
+      expect(find.text('Atrás · gastado'), findsOneWidget);
+      expect(store.saved.json['rear_wheel'],
+          {'spoke_condition': 'uneven', 'tire_condition': 'worn'});
       expect(find.text('Menos de 0,50'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
@@ -349,10 +356,11 @@ void main() {
       ..saved = QuickReviewSheet({})
           .toggle('brake', 'clear', 'both')
           .toggle('wheel', 'ok', 'both')
+          .toggle('tire', 'ok', 'both')
           .toggle('chain', 'below')
           .toggle('gears', 'ok');
     await _open(t, store);
-    expect(find.text('Faltan 2 de 6'), findsOneWidget);
+    expect(find.text('Faltan 2 de 7'), findsOneWidget);
     await _tap(t, 'answer-drive--ok');
     expect(find.text('Pasan bien'), findsOneWidget);
     await _tap(t, 'answer-shift--smooth');
@@ -362,7 +370,7 @@ void main() {
     await _tap(t, 'recap-gears');
     expect(find.text('Gastados'), findsOneWidget);
     await _tap(t, 'answer-gears--ok');
-    expect(find.text('Falta 1 de 6'), findsOneWidget);
+    expect(find.text('Falta 1 de 7'), findsOneWidget);
     expect(
         store.saved.json['drivetrain'], isNot(contains('cassette_condition')));
   });

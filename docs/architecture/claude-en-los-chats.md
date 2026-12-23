@@ -767,8 +767,16 @@ devuelve a `pending`.
   - La tarea se calcula por `mechanic_job_bikes.id`. `quick_review_progress_internal`
     usa el pedido de la bici o, si falta, el de la cabecera. El intérprete de pedidos
     clasifica piezas sueltas como `review`. Se exige una solicitud de diagnóstico
-    para abrir la revisión específica o las seis partes del diagnóstico completo.
-    Sin texto se revisan transmisión, frenos y ruedas. Cada pareja exige ambos lados.
+    para abrir la revisión específica o las siete partes del diagnóstico completo.
+    Sin texto se revisan transmisión, frenos, ruedas y neumáticos. Cada pareja exige
+    ambos lados.
+  - **Los neumáticos no dejan pendiente una revisión** (`20261223140000`): van en `parts`
+    y no en `total` ni `missing`, salvo que el cliente haya pedido mirarlos. Una app
+    anterior no los sabe mostrar, y la bici quedaría en «Hoy» para siempre. Lo mismo
+    vale para cualquier parte que se agregue.
+  - **Un freno «Gastado»** es `pad_wear_percent` 60, lo mismo que anota «Configurar», y
+    cuenta como mirado sin otro síntoma. Si además frena poco, cambiar las pastillas o
+    los patines no espera. Un rayo cortado propone el centrado: así se ha cobrado.
   - La única hoja es `diagnosis_sheet_data`. En cada freno `symptom_keys = ["none"]`
     excluye los síntomas. En `drivetrain`, `shifting_condition = ok` es global y
     `chain_wear_band = below_50` es un intervalo sin medición. Se mantienen las

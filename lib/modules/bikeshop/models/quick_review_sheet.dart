@@ -28,7 +28,7 @@ class QuickReviewPart {
 
   String _section(String side) => switch (key) {
         'brake' => '${side}_brake',
-        'wheel' || 'hub' => '${side}_wheel',
+        'wheel' || 'tire' || 'hub' => '${side}_wheel',
         _ => 'drivetrain',
       };
 }
@@ -47,6 +47,8 @@ const quickReviewParts = {
         'low_power': ('Frena poco', 'symptom_keys', 'low_power'),
         'rubbing': ('Roza', 'symptom_keys', 'rubbing'),
         'noise': ('Suena', 'symptom_keys', 'noise'),
+        // Las pastillas o los patines. «Configurar» también anota 60.
+        'worn': ('Gastado', 'pad_wear_percent', kPadsWorn),
       },
       pair: 'Ambos bien',
       good: 'clear',
@@ -58,10 +60,22 @@ const quickReviewParts = {
         'ok': ('Centrada', 'rim_condition', 'ok'),
         'uneven': ('Descentrada', 'spoke_condition', 'uneven'),
         'loose': ('Rayos sueltos', 'spoke_condition', 'loose'),
+        'broken': ('Rayo cortado', 'spoke_condition', 'broken'),
       },
       pair: 'Ambas centradas',
       good: 'ok',
       sides: ['Delantera', 'Trasera']),
+  'tire': QuickReviewPart(
+      'tire',
+      'Neumáticos',
+      {
+        'ok': ('Bueno', 'tire_condition', 'ok'),
+        'worn': ('Gastado', 'tire_condition', 'worn'),
+        'damaged': ('Dañado', 'tire_condition', 'damaged'),
+      },
+      pair: 'Ambos buenos',
+      good: 'ok',
+      sides: ['Delantero', 'Trasero']),
   'chain': QuickReviewPart('chain', 'Cadena', {
     'below': (kChainWearBelow50Label, 'chain_wear_band', kChainWearBelow50),
     'm50': ('0,50', 'chain_wear_percent', 50),
@@ -94,6 +108,9 @@ const quickReviewParts = {
       good: 'ok',
       sides: ['Delantera', 'Trasera']),
 };
+
+/// Desde este desgaste la base pide cambiar las pastillas o los patines.
+const kPadsWorn = 60;
 
 const _sides = ['front', 'rear'];
 
@@ -130,6 +147,8 @@ class QuickReviewSheet {
       final matches = switch (field) {
         'symptom_keys' => raw is List && raw.contains(value),
         'chain_wear_percent' => normalizeDiagnosisWearPercent(raw) == value,
+        'pad_wear_percent' =>
+          (normalizeDiagnosisWearPercent(raw) ?? 0) >= kPadsWorn,
         _ => raw == value,
       };
       if (matches) selected.add(code);
@@ -167,9 +186,10 @@ class QuickReviewSheet {
     }
     if (key == 'brake') {
       final signs = data['symptom_keys'];
-      return signs is List &&
-          (signs.any(kBrakeSymptomLabels.containsKey) ||
-              signs.length == 1 && signs.single == kBrakeNoSymptoms);
+      return marks(key, side).contains('worn') ||
+          signs is List &&
+              (signs.any(kBrakeSymptomLabels.containsKey) ||
+                  signs.length == 1 && signs.single == kBrakeNoSymptoms);
     }
     return quickReviewParts[key]!._answers.values.any((answer) {
       final value = data[answer.$2];
@@ -268,7 +288,12 @@ class QuickReviewSheet {
     for (final target in side == 'both' ? _sides : [side]) {
       final seat = part._section(target);
       final data = {..._read(key, target)};
-      if (key == 'brake') {
+      if (code == 'worn' && key == 'brake') {
+        remove ? data.remove(field) : data[field] = value;
+      } else if (key == 'brake') {
+        if (code == 'clear' && marks(key, target).contains('worn')) {
+          data.remove('pad_wear_percent');
+        }
         final raw = data[field];
         final signs = <Object?>[if (raw is List) ...raw]
           ..removeWhere(const {kBrakeNoSymptoms, 'unknown', ''}.contains);

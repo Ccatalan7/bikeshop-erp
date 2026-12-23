@@ -37,6 +37,10 @@ select is(pg_temp.need(k, s::jsonb, cogs, drive), said, what) from (values
   ('cables:shifting', '{"cable_condition":"corroded"}', null, false, 'later', 'piola oxidada'),
   ('dirt:cleaning', '{"chain_lubrication_status":"dry"}', null, false, 'soon', 'transmisión seca')
 ) cases(k, s, cogs, drive, said, what);
+select is((select string_agg(public.finding_work_internal('pads:brakes', v::jsonb, null, false, false)->>'need', ' ' order by n) from unnest(array['{"pad_wear_percent":60}', '{"pad_wear_percent":60,"symptom_keys":["low_power"]}', '{"pad_wear_percent":50,"symptom_keys":["low_power"]}']) with ordinality x(v, n)),
+          'soon vital later', 'gastadas y frenando poco no esperan');
+select is(public.finding_work_internal('wheel:truing', '{"spoke_condition":"broken"}', null, false, false)->'works', '["true_wheel","true_wheel","true_wheel"]'::jsonb, 'un rayo cortado se cobra con el centrado');
+select ok(not public.finding_work_internal('wheel:truing', '{"spoke_condition":"broken","rim_condition":"bent"}', null, false, false) ? 'works', 'y con la llanta doblada lo decide quien la mira');
 select is(public.finding_work_internal('brake:brakes', '{"symptom_keys":["spongy_lever"]}', null, false, true)->'works'->>0, 'bleed_brake', 'la manilla esponjosa de un hidráulico se purga');
 select is(public.finding_work_internal('brake:brakes', '{"symptom_keys":["spongy_lever"]}', null, false, false)->'works'->>0, 'adjust_brake', 'la de uno de piola se regula');
 select ok(not public.finding_work_internal('brake:brakes', '{"symptom_keys":["spongy_lever"]}', null, false, null) ? 'works', 'y sin saber cuál es, lo decide quien la mira');
