@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "pedidos-por-transferencia-encendidos-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "website",
+  "title": "Los pedidos web por transferencia ya no esperan un clic",
+  "summary": "Al confirmar el stock, el cliente recibe la cuenta por correo. Si en una hora de taller abierto nadie lo hizo y sobra stock, se confirma solo. La ficha del pedido muestra lo que hay que mirar antes de entregar.",
+  "items": [
+    "Si el abono está o no en la cartola, y hasta qué día llega.",
+    "«Celular por confirmar» cuando el número es de relleno."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/models/online_order_transfer.dart",
+      "sha256": "9c877c445462d7a75309225ecfc5cb189977501a755ebefbf319e121b2ce2e93"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "e93e4b9166185bd9f3da3daa1c34bf653fa4a4feda99ec9732dfa2d502e6f394"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_transfer_flow.dart",
+      "sha256": "0716d66a53a868064084c2e30ff8752673976403b116dca8fbba3036e7d4a170"
+    },
+    {
+      "path": "supabase/functions/push-notification/index.ts",
+      "sha256": "70af2264e71704ac6eb6efda5d10035c6cc729d15e38d4fcb2003fb2890d1120"
+    },
+    {
+      "path": "supabase/functions/push-notification/online_order_push.ts",
+      "sha256": "979dc98bd36e628942ce5dea5396b6eef7492ff9dbf4372b13fecca28d4b29cb"
+    },
+    {
+      "path": "supabase/functions/push-notification/online_order_push_test.ts",
+      "sha256": "a643342cdfbe6f5ec45e51a98aced559d6cbb99abcfac36f61381595b25a84fa"
+    },
+    {
+      "path": "supabase/migrations/20261223330000_an_order_does_not_wait_for_a_click.sql",
+      "sha256": "751a915dee0bb0da3a79029e83c2938e2e5005c89284baafefd0efd27640914a"
+    },
+    {
+      "path": "supabase/migrations/20261223350000_what_to_check_before_handing_over.sql",
+      "sha256": "8c8df1dad16121a30f1ba0ef8208734e280d3525f606969a7302c00814b00c08"
+    },
+    {
+      "path": "supabase/tests/an_order_does_not_wait_for_a_click.sql",
+      "sha256": "3873671e1efd83e2f04ad02fad9c821c8047f0c600c3410b5999077037ed2b60"
+    },
+    {
+      "path": "test/widgets/online_orders_phone_layout_test.dart",
+      "sha256": "781c77d67d5ef61588ffaaab7503c2ef53152dc0c3ef38d482e9c058e5c55f48"
+    }
+  ]
+}

@@ -816,10 +816,14 @@ class AgentTodayWeb {
     this.total,
     this.at,
     this.lines = 0,
+    this.what,
   });
 
   final String id;
   final String? number;
+
+  /// Lo que hay que ir a buscar: «Cadena 9v + 2 × Cámara 29».
+  final String? what;
 
   /// `pickup` o `shipping`.
   final String? delivery;
@@ -835,6 +839,7 @@ class AgentTodayWeb {
     return AgentTodayWeb(
       id: id,
       number: _text(raw['number']),
+      what: _text(raw['what']),
       delivery: _text(raw['delivery']),
       city: _text(raw['city']),
       total: _number(raw['total']),

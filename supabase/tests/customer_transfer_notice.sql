@@ -1,7 +1,7 @@
 -- The signed-in portal must not ask anyone to transfer before the shop's
 -- confirmation. No worker, remote session or real order is needed.
 begin;
-select plan(8);
+select plan(9);
 
 select ok(not has_function_privilege(
   'anon','public.customer_transfer_notice(public.online_orders)','EXECUTE'
@@ -68,6 +68,15 @@ reset role;
 insert into public.online_transfer_settings(tenant_id,mode)
 values ('fa120000-0000-4000-8000-000000000001','live')
 on conflict (tenant_id) do update set mode='live';
+
+-- El portal de quien compró antes de encender sigue mostrando la cuenta.
+set local role authenticated;
+select is((select public.customer_transfer_notice(o) from public.online_orders o
+  where id=current_setting('test.portal_order_id')::uuid),null::jsonb,
+  'an order bought before the switch keeps the account it was given');
+reset role;
+update public.online_transfer_stock set waiting_since=clock_timestamp()
+ where order_id=current_setting('test.portal_order_id')::uuid;
 
 set local role authenticated;
 select is((select public.customer_transfer_notice(o) from public.online_orders o

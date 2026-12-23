@@ -3209,19 +3209,6 @@ global; antes, revisar los `on conflict (sku)` y las búsquedas por código que
 no filtran taller. Dónde: una migración sobre `products`. Altera una tabla
 caliente: fuera de horario.
 
-**R-158 · Hoy perdía las transferencias pendientes (2026-12-21).** Un pedido
-del día anterior seguía esperando según el dueño. La consulta de pedidos de
-`20261216150000` exige pago previo, así que ningún impago entra. En sombra,
-`20261222020000` distingue la hora en que se autoriza transferir del estado
-`confirmed` que ya asigna el checkout. La fuente de Hoy se activa por tienda
-y entrega el vencimiento a la app. El aviso de una fila nueva y ese vencimiento
-evitan sondear. Base y funciones en producción desde el 2026-12-21 a las 22:27
-de Chile, en sombra, con los dos caminos de pago ensayados y deshechos. Al medir con
-pagos reales, el cruce con la cartola no habría cerrado ninguno: pedía el
-número de operación, que la cartola del correo no trae, y el mismo día exacto,
-cuando dos de cada tres quedan anotados después. Falta encenderlo con la versión que trae
-el botón. Ver [pedidos](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
-
 **R-161 · Un pago recibido no se puede anotar si la ficha dice que falta stock
 (2026-12-21, abierto).** «Confirmar transferencia» de un pedido web pasa la venta a
 confirmada, eso reserva de nuevo, y con la reserva vencida (24 h) y la unidad vendida
@@ -3383,8 +3370,22 @@ día parte en sombra, con su interruptor. **La lección:** antes de construir so
 los casos: 59 mensajes eran 8 preguntas. **Falta** que el dueño prenda lo de día, y que Claude sepa lo que
 el ERP no tiene y preguntan seguido (estacionamiento, retiro a domicilio).
 
+**R-186 · Lo que le falta a la transferencia (2026-12-23, abierto).** Está encendida (ver Cerrado). La cartola
+llega dos o tres veces al mes, así que la plata la sigue mirando una persona en la cuenta del banco: la ficha
+dice hasta qué día llega la cartola y si el abono está. **Falta** recordarle al cliente unas cuatro horas antes de
+que venza lo apartado (su texto lo aprueba el dueño), dejar de mostrar la cuenta al vencer, y R-161.
+
 ### Cerrado
 
+- 2026-12-23 · **Un pedido por transferencia esperaba un clic que nadie hacía (R-158).** La función estaba lista y
+  apagada, y «Hoy» exigía pago previo: el dueño abrió uno del día anterior sin que nada lo dijera. Ahora el
+  cliente recibe la cuenta cuando alguien confirma el stock o, tras una hora con el taller abierto, sola si
+  sobra más de una unidad; lo que el reloj no puede afirmar avisa. Va primero en «Hoy» y dice qué producto
+  buscar. **La lección:** encender es parte de terminar, y un paso que depende de un clic lleva su reloj. →
+  `20261223330000` a `20261223350000`, [pedidos](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
+- 2026-12-23 · **Una queja entraba como pedido y el Diagnóstico rápido no tenía nada por revisar.** «Frena poco y
+  suena» no pide un repuesto: pide que lo miren. Se vio al rehacer la guía de ingreso con el ejemplo de verdad;
+  15 de unos 620 pedidos en 400 días. → `20261223320000`, `quick_review_tasks.sql`.
 - 2026-12-22 · **El pedido estaba escrito dos veces y el trabajo mostraba el viejo (R-184).** El pedido, el
   diagnóstico escrito, lo hecho y las notas van en el trabajo y en su bici. El formulario escribe los dos;
   la tabla de trabajos y «Recibir», sólo el trabajo, y el formulario muestra la bici: 57 de 613 trabajos

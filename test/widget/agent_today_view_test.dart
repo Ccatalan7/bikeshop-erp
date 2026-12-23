@@ -127,6 +127,7 @@ void main() {
             'id': 'pedido-$kind',
             'number': 'WEB-26-00033',
             'total': 11900,
+            'what': 'Cadena 9v + 2 × Cámara 29',
             'since': '2026-12-15T12:05:00Z',
           },
         },
@@ -134,8 +135,11 @@ void main() {
     await pump(tester, width: 390, panel: 390, textScale: 1.3);
     expect(today.urgentCount, 3);
     expect(find.text('Confirmar stock'), findsOneWidget);
-    expect(find.text('Transferencia sin llegar'), findsOneWidget);
-    expect(find.text('Revisar comprobante'), findsOneWidget);
+    expect(find.text('Pedido web de Sol'), findsOneWidget);
+    expect(find.text('Pedido web · transferencia sin llegar'), findsOneWidget);
+    expect(find.text('Pedido web · revisar comprobante'), findsOneWidget);
+    expect(find.textContaining('Cadena 9v + 2 × Cámara 29', findRichText: true),
+        findsWidgets);
     expect(find.textContaining(r'$11.900', findRichText: true), findsWidgets);
     expect(find.textContaining('ayer 9:05', findRichText: true), findsWidgets);
     expect(tester.takeException(), isNull);

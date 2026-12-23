@@ -261,9 +261,9 @@ select i, i->>'key' as k, i->>'kind' as kind, i->>'group' as grp,
 create temp table dia on commit drop as select row_number() over () as n, vista.* from vista;
 
 select is((select string_agg(kind || ' ' || what, ' | ' order by n) from dia where grp = 'first'),
-  'order_pay N-1 | chat_reply Persona 14 | job_lines PG-H-4 | web_prepare WEB-1 | web_quote COT-H-1 | job_reply PG-H-5 | '
+  'order_pay N-1 | web_prepare WEB-1 | chat_reply Persona 14 | job_lines PG-H-4 | web_quote COT-H-1 | job_reply PG-H-5 | '
   || 'chat_reply Persona 10 | chat_reply Persona 12 | chat_reply Persona de Instagram | chat_reply Persona 19 | job_quote PG-H-3 | order_enter S-1 | task Vence hoy',
-  'primero: pagar lo que pidieron, lo que Claude prometió, lo acordado, la web, quien espera, el presupuesto, la caja, la tarea');
+  'primero: pagar lo que pidieron, el pedido web pagado, lo que Claude prometió, lo acordado, la cotización, quien espera, el presupuesto, la caja, la tarea');
 select is((select string_agg(kind || ' ' || what, ' | ' order by kind, what) from dia where grp = 'pickup'),
   'job_pickup PG-H-1 | visit Persona 22', 'quién viene hoy: por su trabajo, y quien trae una bici');
 select is((select string_agg(kind || ' ' || what, ' | ' order by n) from dia where grp = 'workshop'),
@@ -294,9 +294,9 @@ select is((select (r->>'resultCount') || ' de ' || (r->>'totalMatches') || ' ' |
 select is((select string_agg(regexp_replace(regexp_replace(what, '(viene|quedó de venir) hoy[^·]*[^· ]|(viene|quedó de venir) hoy', 'VISITA'),
                                             '(hoy|ayer) [0-9:]{5}|hace 2 días', 'RECIÉN', 'g'), E'\n' order by n) from leido where n <= 18),
 $renglones$Transferir a Proveedor Norte · $84.500
+Preparar el pedido web de Persona
 Responderle a Persona · escribió RECIÉN
 Agregar el caliper · Marca Modelo 4 · PG-H-4 · suma $10.000
-Preparar el pedido web de Persona
 Confirmarle el precio a Persona
 Responderle a Persona · Marca Modelo 5 · PG-H-5 · escribió RECIÉN · $18.000
 Responderle a Persona · escribió RECIÉN

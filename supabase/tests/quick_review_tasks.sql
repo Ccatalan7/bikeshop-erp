@@ -14,6 +14,19 @@ select is(public.quick_review_progress_internal(E' \n\t ', null)->>'total', '3',
           'sin pedido toca la rutina de tres partes');
 select is(public.quick_review_progress_internal('Cambio de cámara trasera.', '{}')->>'total',
   '0','Ingreso A · Faucon, la cámara sigue derecho');
+-- Una queja no dice la causa: se mira lo mismo que en una bici sin pedido.
+select is(public.quick_review_progress_internal(v.request, '{}')->>'kind', 'routine', 'queja: ' || v.request)
+  from (values ('Frena poco y suena al pedalear'), ('Los cambios no entran bien'), ('SALTOS EN TRANSMISIÓN'), ('suena la cadena + cambio de cámara'),
+               ('Crujido proveniente del pedaleo. Aparece con torque alto.'), ('rueda chueca'), ('pierde líquido'), ('la cadena se sale'),
+               ('Cambio de pastillas, y un crujido en el motor')) v(request);
+select is((select string_agg(p->>'key', ' ' order by n) from jsonb_array_elements(
+    public.quick_review_progress_internal('frena poco', '{}')->'parts') with ordinality x(p, n)), 'drive brake wheel tire', 'y pregunta los tres sistemas y los neumáticos');
+-- Con el trabajo pedido no hace falta: ya se sabe qué hacer.
+select is(public.quick_review_progress_internal(v.request, '{}')->>'kind', 'direct', 'pedido: ' || v.request)
+  from (values ('cambiar pedal suelto'), ('centrar rueda doblada'), ('regular cambios que saltan'), ('cámaras pinchadas'), ('mantención general'),
+               ('reajustar frenos y pernos sueltos'), ('reposición de rayo trasero'), ('Cambio de maza en mal estado')) v(request);
+select is(public.quick_review_progress_internal('Revisar frenos, suenan', '{}')->>'kind', 'specific', 'quien pide revisar algo sigue recibiendo eso');
+select ok(not has_function_privilege('authenticated', 'public.request_is_a_complaint_internal(text)', 'execute'), 'leer una queja es cosa de la base');
 select ok(public.quick_review_progress_internal(
   'Revisión de maza trasera por juego. Revisión de freno delantero.', '{}')
   @> '{"kind":"specific","total":2,"parts":[{"key":"hub","missing_sides":["front","rear"]},

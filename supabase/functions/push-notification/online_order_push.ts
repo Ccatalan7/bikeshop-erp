@@ -19,6 +19,11 @@ export interface OnlineOrderPushRow {
    * supplier (20261103010000): paid, but nothing to prepare yet.
    */
   waiting_on_order?: boolean;
+  /**
+   * A transfer nobody can pay yet: the customer gets the account when someone
+   * confirms the stock (20261223330000).
+   */
+  waiting_stock?: boolean;
 }
 
 /** `awaiting_payment`: confirm the transfer; `paid`: prepare the order. */
@@ -73,7 +78,9 @@ function nextStepFor(row: OnlineOrderPushRow, event: OnlineOrderPushEvent) {
   }
   switch (row.payment_method) {
     case "transfer":
-      return "Revisa la cartola y confirma la transferencia.";
+      return row.waiting_stock
+        ? "Revisa si está y confirma el pedido."
+        : "Revisa la cartola y confirma la transferencia.";
     case "cash_on_delivery":
       return "Se paga al recibirlo.";
     default:

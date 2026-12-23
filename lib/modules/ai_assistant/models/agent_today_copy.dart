@@ -724,11 +724,13 @@ AgentTodayLine agentTodayLine(
       };
       return AgentTodayLine(
         icon: icon,
-        title: step,
-        label: 'Pedido web',
+        title: 'Pedido web · ${step[0].toLowerCase()}${step.substring(1)}',
+        heading: step,
+        label: 'Pedido web de ${who ?? 'un cliente'}',
         facts: [
           if (web?.total case final total?)
             AgentTodayFact(jobStepMoney(total), money: true),
+          if (web?.what case final what?) AgentTodayFact(what),
           if (web?.at case final at?)
             AgentTodayFact(
               'desde ${agentTodayWhen(at, now: now, clock: false)} ${agentTodayClock(at)}',
@@ -758,7 +760,10 @@ AgentTodayLine agentTodayLine(
           AgentTodayFact(web?.delivery == 'shipping'
               ? _join(['envío', web?.city], gap: ' a ')
               : 'retira en el local'),
-          if ((web?.lines ?? 0) > 0) AgentTodayFact(_products(web!.lines)),
+          if (web?.what case final what?)
+            AgentTodayFact(what)
+          else if ((web?.lines ?? 0) > 0)
+            AgentTodayFact(_products(web!.lines)),
           if (prepare && web?.at != null)
             AgentTodayFact('pagado ${agentTodayWhen(web!.at!, now: now)}',
                 urgent: now.difference(web.at!) > const Duration(hours: 24)),

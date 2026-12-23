@@ -90,8 +90,23 @@ update public.online_transfer_settings set mode='live' where tenant_id=pg_temp.t
 select ok(public.get_public_checkout_capabilities(pg_temp.t())->>'transferNotice'='Texto checkout'
     and public.get_public_checkout_capabilities(pg_temp.t())::text not like '%00001234%',
     'el checkout recibe la explicación del editor sin la cuenta');
+-- Quien compró antes de encender ya tiene la cuenta: su página la sigue
+-- mostrando y el reloj no le escribe. En Hoy espera que alguien confirme.
+select ok((select waiting_since is null and clock_at is null from public.online_transfer_stock
+   where order_id=pg_temp.oid_for('first')),'el reloj no toca el pedido de antes');
+select ok(not (pg_temp.notice() ? 'transferNotice'),'su página sigue mostrando la cuenta');
 select is((select kind from public.agent_today_transfers_internal(pg_temp.t(),auth.uid(),clock_timestamp())),
    'web_stock','Hoy incluye pendientes que ya existían al encender');
+savepoint before_live;
+insert into public.transactional_email_settings(tenant_id,enabled,delivery_mode,from_name,from_email)
+  values(pg_temp.t(),true,'send','Prueba','tienda@example.invalid')
+  on conflict(tenant_id) do update set enabled=true,delivery_mode='send',
+      from_name=excluded.from_name,from_email=excluded.from_email;
+select ok(pg_temp.action()->>'confirmed_at' is not null
+   and pg_temp.notice()->>'transferNotice'='Texto confirmed_body','y confirmarlo le avisa que hay stock');
+rollback to before_live;
+-- Desde aquí, el mismo pedido comprado con las transferencias encendidas.
+update public.online_transfer_stock set waiting_since=clock_timestamp() where order_id=pg_temp.oid_for('first');
 select ok((public.agent_today_v1()->'items') @> '[{"kind":"web_stock","group":"first"}]',
     'también en el RPC real de Hoy');
 select ok(pg_temp.notice()->>'transferNotice'='Texto received_body' and not (pg_temp.notice() ? 'transferDetails'),

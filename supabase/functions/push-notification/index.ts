@@ -875,6 +875,16 @@ async function handleOnlineOrder(payload: OnlineOrderPayload) {
     console.error("Order alert waiting lookup failed", waitingError);
   }
   order.waiting_on_order = (waitingLines ?? 0) > 0;
+  if (event === "awaiting_payment" && order.payment_method === "transfer") {
+    const { data: waits, error: waitsError } = await supabase.rpc(
+      "online_order_waits_for_stock_v1",
+      { p_order_id: order.id },
+    );
+    if (waitsError) {
+      console.error("Order alert stock lookup failed", waitsError);
+    }
+    order.waiting_stock = waits === true;
+  }
 
   const push = buildOnlineOrderPush(order, event);
   return await deliverStaffAlert(supabase, order.tenant_id, push, {

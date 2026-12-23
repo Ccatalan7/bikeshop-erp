@@ -183,8 +183,12 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Se registrará un pago por ${ChileanUtils.formatCurrency(order.total)} '
-                'y la venta ERP descontará el inventario una sola vez.',
+                '${ChileanUtils.formatCurrency(order.total)} · abono ya visto '
+                'en la cuenta del banco',
+                style: Theme.of(dialogContext)
+                    .textTheme
+                    .bodyLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -217,10 +221,6 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                     setDialogState(() => selectedDate = picked);
                   }
                 },
-              ),
-              Text(
-                'Confirme únicamente después de verificar el abono en el banco.',
-                style: Theme.of(dialogContext).textTheme.bodySmall,
               ),
             ],
           ),

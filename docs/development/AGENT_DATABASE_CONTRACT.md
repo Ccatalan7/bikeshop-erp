@@ -4075,6 +4075,7 @@ en frío de una tarea se conoce **antes** de desplegarla.
     trabajador: su rama en `work_run_internal`, su reloj, sus avisos, y su
     nombre en `work_workers_internal`. El read-back exige que
     `vinabike_due_work` sea la única tarea con horario `* * * * *`.
+  - **Desde el 2026-12-23 también `web_transfers`** (`20261223330000`): el pedido web que nadie confirmó.
   - **Ya son once** (2026-12-14): se sumaron `mail_states`,
     `problem_reports_cloud`, `chat_after_hours` y `product_photos` (las copias
     de fotos que quedaron a medias, `20261214234000`). `work_wakeups.sql` los

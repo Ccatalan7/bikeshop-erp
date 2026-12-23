@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/chilean_utils.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../models/online_order_transfer.dart';
 import '../models/website_models.dart';
@@ -113,6 +114,9 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
       .format(shopTime(instant))
       .replaceAll('.', '');
 
+  String _day(DateTime day) =>
+      DateFormat('d MMM', 'es').format(day).replaceAll('.', '');
+
   @override
   Widget build(BuildContext context) {
     final state = _state;
@@ -135,7 +139,7 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
     final missing = state.missing.isNotEmpty;
     final theme = Theme.of(context);
     final warning = VinabikeThemeRoles.of(context).warning;
-    final attention = missing || state.review;
+    final attention = missing || state.review || state.phoneToConfirm;
     final color = attention ? warning.onContainer : theme.colorScheme.onSurface;
     final panel = Container(
       padding: const EdgeInsets.all(16),
@@ -149,7 +153,11 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
         children: [
           Text(
             confirmed != null
-                ? 'Stock confirmado · ${_date(confirmed)}'
+                ? [
+                    'Stock confirmado',
+                    _date(confirmed),
+                    if (state.automatic) 'automático',
+                  ].join(' · ')
                 : missing
                     ? 'Falta stock'
                     : 'Stock por confirmar',
@@ -159,6 +167,9 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
             ),
           ),
           const SizedBox(height: 6),
+          if (state.phoneToConfirm)
+            Text('Celular por confirmar',
+                style: theme.textTheme.bodyMedium?.copyWith(color: color)),
           if (missing)
             for (final item in state.missing)
               Row(
@@ -196,6 +207,16 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
                 label: const Text('Ver comprobante en Correo'),
               ),
           ],
+          if (state.bankThrough case final through?)
+            Text(
+              switch (state.bankCredit) {
+                final credit? =>
+                  'Abono de ${ChileanUtils.formatCurrency(widget.order.total)} en la cartola · ${_day(credit)}',
+                null =>
+                  'Sin abono de ${ChileanUtils.formatCurrency(widget.order.total)} en la cartola · al ${_day(through)}',
+              },
+              style: theme.textTheme.bodyMedium?.copyWith(color: color),
+            ),
           if (_error != null) _failure(context),
           if (confirmed == null) ...[
             if (!missing)

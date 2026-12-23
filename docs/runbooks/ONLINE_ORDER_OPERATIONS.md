@@ -386,12 +386,24 @@ pueden anular por separado; requieren una futura compensación canónica.
 
 ## Encender y apagar la transferencia con stock confirmado
 
-Desde el 2026-12-21 está en sombra: anota si había stock y si un comprobante
-calzaba, sin cambiar nada para el cliente ni para el taller. Lo que hace
-encendida está en
+**Encendida desde el 2026-12-23.** Lo que hace está en
 [el wiki del sitio](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
 
-**Antes de encender**, en este orden:
+**Atender un pedido** (primero en «Hoy», o Sitio web › Órdenes):
+
+1. Buscar el producto. Si está, **Confirmar pedido**: el cliente recibe la
+   cuenta por correo y queda apartado un día. Si no está, **Contar** con lo que
+   hay y **Avisar al cliente**.
+2. **Confirmar transferencia** sólo con el abono ya visto en la cuenta del
+   banco. Un comprobante, por correo o en pantalla, no es el abono: la ficha
+   dice hasta qué día llega la cartola y si lo trae.
+3. El producto se entrega con el pedido pagado, nunca antes. Si llega plata de
+   más, se devuelve a la misma cuenta de la que vino y después de verla.
+
+Sin nadie que confirme, tras una hora con el taller abierto lo hace el reloj si
+sobra stock; si no, llega el aviso «Pedido web sin confirmar».
+
+**Antes de volver a encender**, en este orden:
 
 1. La tienda y el ERP publicados con esta parte. Si se enciende antes, la
    página vieja del pedido sigue mostrando la cuenta sin esperar el stock, y el

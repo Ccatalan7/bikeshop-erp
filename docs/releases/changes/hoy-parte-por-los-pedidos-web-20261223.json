@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "hoy-parte-por-los-pedidos-web-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "general",
+  "title": "«Hoy» parte por los pedidos web",
+  "summary": "Un pedido web por confirmar o ya pagado va primero en la lista y dice de quién es y qué producto hay que buscar. Antes, uno por transferencia no aparecía.",
+  "items": [
+    "El asistente también los nombra primero cuando se le pregunta qué hay que hacer."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today.dart",
+      "sha256": "2ffbf0d9717c8bba7f3216cee4853826ae460587543a11a63158afb626c5b2eb"
+    },
+    {
+      "path": "lib/modules/ai_assistant/models/agent_today_copy.dart",
+      "sha256": "4ea472b5acffb8ef1d3ddd1264e6e23c5a9fd863949c1225f9983f6501d7569c"
+    },
+    {
+      "path": "supabase/migrations/20261223340000_web_orders_come_first.sql",
+      "sha256": "50e2e340204617149f6727c82ab297784732916ccd89079c01f9b6a10174b342"
+    },
+    {
+      "path": "test/widget/agent_today_view_test.dart",
+      "sha256": "b2a7a7f2d7409e08d0c67b3769529004c73e1ff7cd6bb25da0254aee293091ed"
+    }
+  ]
+}

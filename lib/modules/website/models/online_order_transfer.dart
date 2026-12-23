@@ -4,15 +4,22 @@ class OnlineOrderTransfer {
   const OnlineOrderTransfer({
     required this.active,
     this.confirmedAt,
+    this.automatic = false,
     this.notifiedAt,
     this.missing = const [],
     this.review = false,
     this.reviewMailId,
+    this.phoneToConfirm = false,
+    this.bankThrough,
+    this.bankCredit,
     this.error,
   });
 
   final bool active;
   final DateTime? confirmedAt;
+
+  /// Lo confirmó el reloj, sin nadie mirando el estante.
+  final bool automatic;
   final DateTime? notifiedAt;
 
   /// Lo que falta según el ERP. Con el producto y su stock se puede contar ahí
@@ -21,6 +28,15 @@ class OnlineOrderTransfer {
       missing;
   final bool review;
   final String? reviewMailId;
+
+  /// Un celular de relleno, como 1000 1000.
+  final bool phoneToConfirm;
+
+  /// Hasta qué día llega la cartola, y qué día trae un abono de este monto que
+  /// no es de otra venta. Informa: el pago lo registra una persona o el cruce
+  /// con la cartola.
+  final DateTime? bankThrough;
+  final DateTime? bankCredit;
   final String? error;
 
   factory OnlineOrderTransfer.fromJson(Object? raw) {
@@ -31,9 +47,12 @@ class OnlineOrderTransfer {
     DateTime? instant(String field) => raw[field] == null
         ? null
         : DateTime.parse(raw[field] as String).toUtc();
+    final bank = raw['bank'] as Map? ?? const {};
+    DateTime? day(String field) => DateTime.tryParse('${bank[field]}');
     return OnlineOrderTransfer(
       active: true,
       confirmedAt: instant('confirmed_at'),
+      automatic: raw['automatic'] == true,
       notifiedAt: instant('notified_at'),
       missing: [
         for (final item in raw['missing'] as List? ?? const [])
@@ -46,6 +65,9 @@ class OnlineOrderTransfer {
       ],
       review: raw['review'] == true,
       reviewMailId: raw['review_mail_id'] as String?,
+      phoneToConfirm: raw['phone_to_confirm'] == true,
+      bankThrough: day('through'),
+      bankCredit: day('credit'),
       error: raw['error'] as String?,
     );
   }

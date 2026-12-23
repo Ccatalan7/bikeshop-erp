@@ -102,7 +102,7 @@ cuenta se perdía si había que confirmar el correo (1 de 7 cuentas); ahora se
 guarda al entrar si el cliente no tiene. El gris del panel de la izquierda
 llega al fondo de la tarjeta `[Repo 2026-10-06]`.
 
-## Transferencias en la cuenta (2026-12-21, en sombra)
+## Transferencias en la cuenta (2026-12-21)
 
 El resumen de la cuenta también invitaba a transferir. Al activar la revisión
 de stock, un pedido que espera al taller deja de figurar entre las tareas del
@@ -115,7 +115,8 @@ en la misma consulta de pedidos, con la sesión del comprador en HTML y Flutter.
 `20261222022000_customer_transfer_notice.sql` verifica que la ficha activa
 de esa tienda corresponde a la sesión y lee el pedido guardado. Usa la misma
 decisión que [la página del pedido](checkout-y-pedidos.md) y omite los datos
-bancarios. En sombra, el campo llega nulo y rige el recorrido anterior. [Repo]
+bancarios. Quien compró antes de encenderlo (2026-12-23) recibe nulo: ya tenía la
+cuenta a la vista y la sigue viendo. [Repo]
 
 **Prueba con sesión de cliente (2026-12-21).** En
 `supabase/tests/customer_transfer_notice.sql`, el comprador hace el pedido por

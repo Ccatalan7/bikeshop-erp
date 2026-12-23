@@ -221,6 +221,47 @@ void main() {
     });
   }
 
+  testWidgets('la ficha dice qué mirar antes de confirmar y de entregar',
+      (tester) async {
+    final service = _OrdersFake([_transferOrder()])
+      ..transfer = OnlineOrderTransfer.fromJson({
+        'active': true,
+        'phone_to_confirm': true,
+        'bank': {'through': '2026-12-16', 'credit': null},
+      });
+    await openTransfer(tester, service);
+    expect(find.text('Celular por confirmar'), findsOneWidget);
+    expect(find.textContaining('Sin abono de '), findsOneWidget);
+    expect(find.textContaining('en la cartola · al 16 dic'), findsOneWidget);
+    if (shotsDir != null) {
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$shotsDir/que-mirar.png')));
+    }
+    // Informa, no frena: la persona confirma igual.
+    service.transfer = OnlineOrderTransfer.fromJson({
+      'active': true,
+      'confirmed_at': '2026-12-23T14:32:00Z',
+      'automatic': true,
+      'bank': {'through': '2026-12-24', 'credit': '2026-12-23'},
+    });
+    await tester.tap(find.text('Confirmar pedido'));
+    await tester.pump();
+    expect(find.text('Celular por confirmar'), findsNothing);
+    expect(find.textContaining('· automático'), findsOneWidget);
+    expect(find.textContaining('Sin abono de '), findsNothing);
+    expect(find.textContaining('en la cartola · 23 dic'), findsOneWidget);
+    await tester.tap(find.text('Confirmar transferencia'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('abono ya visto en la cuenta del banco'),
+        findsOneWidget);
+    if (shotsDir != null) {
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$shotsDir/registrar-pago.png')));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('si falta stock sólo avisa al pedirlo y puede volver a confirmar',
       (tester) async {
     final service = _OrdersFake([_transferOrder()])

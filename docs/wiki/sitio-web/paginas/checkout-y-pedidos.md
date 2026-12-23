@@ -106,10 +106,10 @@ tributario» `[Repo]`.
 
 ## Transferencias con stock confirmado
 
-**En la base desde el 2026-12-21, en sombra.** [Shopify y WooCommerce](../fuentes/editores-de-sitios.md#transferencia-bancaria-2026-12-21)
+**Encendida desde el 2026-12-23.** [Shopify y WooCommerce](../fuentes/editores-de-sitios.md#transferencia-bancaria-2026-12-21)
 dan las instrucciones al terminar la compra. El taller quiere autorizar la
-transferencia después de revisar existencias. Lo que describen los pasos 4 y
-5 y la tabla de correos más abajo sigue vigente en sombra. [Ed] [Dueño]
+transferencia después de revisar existencias. Los pasos 4 y 5 y la tabla de
+correos de más abajo describen lo que rige si se apaga. [Ed] [Dueño]
 
 - `confirmed` en el pedido significa que el checkout lo procesó. La venta
   `sent` aún no movió stock. La decisión del taller tiene su propia hora en
@@ -126,6 +126,16 @@ transferencia después de revisar existencias. Lo que describen los pasos 4 y
   recibo y Mi cuenta piden esperar. La página del pedido con token usa la
   misma cuenta que quedó en el correo. Las 24 horas hasta **Transferencia sin
   llegar** se cuentan desde la autorización, aparte del plazo de reserva. [Repo]
+- **No depende de un clic** (`20261223330000`). Tras una hora con el taller
+  abierto, el reloj `web_transfers` confirma solo si sobra al menos una unidad
+  de cada producto, llevan control de stock, no hay un comprobante esperando y
+  el celular no es de relleno. Lo demás queda para una persona, con el aviso
+  «Pedido web sin confirmar». Lo confirmado por el reloj no pasa solo a listo
+  para retirar al pagarse: nadie ha visto el producto. `[Prod 2026-12-23]`
+- Quien compró antes del encendido ya tenía la cuenta: su página no cambia, el
+  reloj no lo toca y una persona lo puede confirmar. `[Prod 2026-12-23]`
+- La ficha dice si el número es de relleno («Celular por confirmar») y si la
+  cartola trae el abono. Ninguna de las dos frena. `[Prod 2026-12-23]`
 - El comprobante es opcional. Lo que más llega es el **aviso del banco de quien
   transfiere**, a los minutos: el cliente pone nuestro correo al transferir. No
   trae el número WEB; se une al único pedido pendiente con el mismo total y el

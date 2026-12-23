@@ -4,6 +4,7 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-23 — capacidad — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado) encendida: el reloj confirma solo tras una hora de taller si sobra stock, el pedido va primero en «Hoy» con su producto, y la ficha dice qué mirar antes de entregar. [Prod]
 - 2026-12-21 — corrección — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado): un solo correo al pagar un retiro, y la respuesta que sólo pregunta sigue en Correo. Pedido de prueba WEB-26-00026 en sombra, anulado sin mover stock ni libro. [Prod]
 - 2026-12-21 — corrección — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado): medido con pagos reales, el cruce pedía un número de operación que la cartola por correo no trae y el mismo día exacto; ahora nombre, monto y hasta cuatro días, más el aviso del banco. Base y funciones en producción, en sombra. [Prod]
 - 2026-12-21 — corrección — [Mi cuenta](paginas/portal-de-clientes.md) prueba el aviso de transferencia con un pedido creado en el checkout y visible para el comprador. [Repo]

@@ -73,6 +73,10 @@ begin
    values(pg_temp.shop(),true,'send','Prueba','tienda@example.invalid')
    on conflict(tenant_id) do update set enabled=true,delivery_mode='send',
      from_name=excluded.from_name,from_email=excluded.from_email;
+  -- Comprado encendido: al cliente se le pidió esperar la cuenta.
+  insert into public.online_transfer_stock(tenant_id,order_id,waiting_since)
+   values(pg_temp.shop(),current_setting('transfer.order')::uuid,clock_timestamp())
+   on conflict(tenant_id,order_id) do update set waiting_since=excluded.waiting_since;
   response:=public.confirm_online_order_stock_v1(current_setting('transfer.order')::uuid);
   update public.transactional_email_settings set enabled=false,delivery_mode='dry_run'
    where tenant_id=pg_temp.shop();
@@ -253,10 +257,16 @@ select is(pg_temp.read_receipt(),'paid','con el abono en la cartola se paga solo
 rollback to how_it_arrives;
 select pg_temp.inbox('correcto');
 select is(pg_temp.read_receipt(),'review','sin cartola, aunque el comprobante diga pagado');
+create function pg_temp.bank() returns jsonb language sql as $$
+  select public.online_transfer_bank_internal(o) from public.online_orders o where o.id=current_setting('transfer.order')::uuid
+$$;
+select is(pg_temp.bank(),'{"through":null,"credit":null}'::jsonb,'y la ficha dice que el abono no está');
 select ok((select waiting_bank and not due from evidence where provider_message_id='correcto'),
   'espera la cartola sin sondear el banco');
 select pg_temp.import_bank('d');
 select ok((select due from evidence where provider_message_id='correcto'),'la importación despierta la lectura');
+select is(pg_temp.bank(),jsonb_build_object('through',public.tenant_business_date(pg_temp.shop(),now()),
+  'credit',public.tenant_business_date(pg_temp.shop(),now())),'con la cartola, la ficha dice qué día llegó');
 create temp table work as select public.claim_online_transfer_receipt_v1() j;
 select is((select j->>'recheck' from work),'true','no requiere otra llamada a Claude');
 select pg_temp.mode('off');
@@ -270,6 +280,7 @@ select is((select public.finish_online_transfer_receipt_v1((j->>'lease')::uuid,'
   'expired','un boleto consumido no repite el pago');
 select is((select payment_status||':'||status from transfer_orders),'paid:ready_for_pickup',
   'el mismo cierre prepara el retiro');
+select is(pg_temp.bank()->>'credit',null::text,'un abono ya usado no vale para otro pedido');
 select is((select count(*) from evidence e join public.bank_reconciliation_allocations a
     on a.tenant_id=e.tenant_id and a.row_id=e.bank_row_id and a.target_id=e.payment_id
     join transfer_orders o on o.id=e.order_id and o.manual_payment_id=a.target_id

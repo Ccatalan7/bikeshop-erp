@@ -645,7 +645,7 @@ last step is production inside `begin … rollback`: reopen the rows of some wee
 let the engine close them, and the balance of every account may differ only by
 what stayed open.
 
-## Web orders paid by transfer (2026-12-21, live in the base, in shadow)
+## Web orders paid by transfer (2026-12-21, live since 2026-12-23)
 
 Two mails can announce the payment, and both are only announcements:
 
@@ -667,7 +667,9 @@ paying: the sender, the account and the stock are demanded at the end.
 
 Either one puts the order in «Hoy» as «Revisar comprobante» at once. The bank
 mails its statements two or three times a month, so in practice a person
-confirms by hand long before the statement, and that is the fast path.
+confirms by hand long before the statement, and that is the fast path. The
+order says so: how far the statement reaches and whether a free credit of that
+amount is in it (`online_transfer_bank_internal`). A mail is never the money.
 Importing a statement wakes the receipts still missing their credit and closes
 what is certain.
 

@@ -182,3 +182,22 @@ Deno.test("a paid quote order still waiting asks for the supplier order", () => 
     "waiting body",
   );
 });
+
+Deno.test("a transfer waiting for its stock says so, not the bank", () => {
+  const push = buildOnlineOrderPush(
+    order({ waiting_stock: true }),
+    "awaiting_payment",
+  );
+  assertEquals(
+    push.body.endsWith("Revisa si está y confirma el pedido."),
+    true,
+    "the next step is the shelf",
+  );
+  assertEquals(
+    buildOnlineOrderPush(order(), "awaiting_payment").body.endsWith(
+      "Revisa la cartola y confirma la transferencia.",
+    ),
+    true,
+    "once confirmed, the bank",
+  );
+});
