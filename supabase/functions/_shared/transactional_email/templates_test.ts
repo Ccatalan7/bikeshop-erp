@@ -65,9 +65,7 @@ function transferPayload() {
 Deno.test("all transactional templates render professional HTML and plain text", () => {
   for (const key of transactionalTemplateKeys) {
     const payload = basePayload() as Record<string, unknown>;
-    if (key === "transfer_stock_confirmed" || key === "transfer_stock_missing") {
-      Object.assign(payload, transferPayload());
-    }
+    if (key.startsWith("transfer_")) Object.assign(payload, transferPayload());
     if (key === "tax_document_issued") {
       payload.officialTaxDocument = {
         status: "accepted",
@@ -140,14 +138,16 @@ Deno.test("all transactional templates render professional HTML and plain text",
   }
 });
 
-Deno.test("only stock confirmation supplies bank and optional proof details", () => {
+Deno.test("only stock confirmation and its reminder supply the bank details", () => {
   for (const key of [
     "order_received",
     "transfer_stock_missing",
     "transfer_stock_confirmed",
+    "transfer_reminder",
     "payment_confirmed",
     "ready_for_pickup",
   ] as const) {
+    const asks = key === "transfer_stock_confirmed" || key === "transfer_reminder";
     const payload = transferPayload();
     if (key === "payment_confirmed" || key === "ready_for_pickup") {
       payload.order.paymentStatus = "paid";
@@ -164,10 +164,10 @@ Deno.test("only stock confirmation supplies bank and optional proof details", ()
     for (const output of [rendered.html, rendered.text]) {
       assert(!/\b(tu|te|responde|envía|realiza)\b/i.test(output), "informal copy");
       for (const value of ["Banco del editor", "000123", "comprobante@example.invalid", "Total a pagar"]) {
-        assert(output.includes(value) === (key === "transfer_stock_confirmed"), key + " " + value);
+        assert(output.includes(value) === asks, key + " " + value);
       }
     }
-    if (key === "transfer_stock_confirmed") {
+    if (asks) {
       for (const value of ["Tienda &amp; Taller", "Cuenta corriente", "1234567-8", "&lt;adicional&gt;"]) {
         assert(rendered.html.includes(value), "missing or unescaped " + value);
       }
@@ -198,6 +198,26 @@ Deno.test("stock confirmation rejects incomplete or no longer payable snapshots"
     } catch (error) {
       assert(error instanceof TemplateRenderError, "missing template validation");
     }
+  }
+});
+
+Deno.test("the customer reads until when it is set aside, in the shop's time", () => {
+  for (const key of ["transfer_stock_confirmed", "transfer_reminder"] as const) {
+    const payload = transferPayload();
+    const render = (reservedUntil?: string) =>
+      renderTransactionalEmail({
+        templateKey: key,
+        templateVersion: 1,
+        subject: "Su pedido sigue apartado",
+        payload: { ...payload, transfer: { ...payload.transfer, reservedUntil } },
+      });
+    const dated = render("2026-12-24T14:30:00.000Z");
+    for (const output of [dated.html, dated.text]) {
+      assert(output.includes("Apartado hasta"), key + " has no deadline");
+      assert(/jueves,? 24 de diciembre a las 11:30/.test(output), key + " is not in the shop's time");
+    }
+    // Nothing set aside, nothing promised.
+    assert(!render().html.includes("Apartado hasta"), key + " invents a deadline");
   }
 });
 

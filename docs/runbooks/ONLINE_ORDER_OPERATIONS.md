@@ -403,6 +403,12 @@ pueden anular por separado; requieren una futura compensación canónica.
 Sin nadie que confirme, tras una hora con el taller abierto lo hace el reloj si
 sobra stock; si no, llega el aviso «Pedido web sin confirmar».
 
+**Recordatorio.** Unas cuatro horas antes de que venza lo apartado, el cliente recibe
+la cuenta otra vez con «Apartado hasta»; nunca de madrugada, una sola vez, y no a
+quien ya pagó o mandó algo por revisar. Sale sólo si **Recordatorio** tiene asunto y
+mensaje en **Sitio web › Configuración › Correos de pedidos por transferencia**:
+borrarlos lo apaga.
+
 **Confirmado y al buscarlo no está** (lo confirmó el reloj, o se vendió): la ficha
 sigue ofreciendo **Contar** mientras no se pague. Con lo que hay, el pedido deja de
 estar confirmado, vuelve primero a «Hoy» y ofrece **Avisar al cliente**; si después

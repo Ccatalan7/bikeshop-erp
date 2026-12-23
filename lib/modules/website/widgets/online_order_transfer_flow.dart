@@ -250,9 +250,16 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
                   ),
               ],
             ),
-          ] else
+          ] else ...[
+            if (state.reservedUntil case final until?)
+              Text('Apartado hasta el ${_date(until)}',
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color)),
             Text('Datos de transferencia a ${widget.order.customerEmail}',
                 style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+            if (state.remindedAt case final reminded?)
+              Text('Recordatorio · ${_date(reminded)}',
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+          ],
         ],
       ),
     );

@@ -213,7 +213,9 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
     final saved = service.saved.single;
-    expect(saved.length, 12);
+    expect(saved.length, 14);
+    expect(saved['payment_transfer_reminder_body'],
+        contains('hasta la hora que aparece aquí'));
     expect(
         saved['payment_transfer_checkout'], contains('revisaremos el stock'));
     expect(saved['payment_transfer_contact_email'], 'hola@taller.test');

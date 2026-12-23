@@ -337,6 +337,54 @@ select ok(pg_temp.correos('reloj') like '%confirmed no sale%confirmed no sale', 
 select ok(not has_function_privilege('authenticated', 'public.count_frees_reserved_internal(uuid,uuid,integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_unconfirm_internal(uuid,uuid)', 'execute'), 'nadie suelta lo apartado desde afuera');
 
+-- 11. Antes de que venza lo apartado ----------------------------------------------------------
+select is((select string_agg(to_char(public.online_transfer_remind_at_internal(pg_temp.t(), desde::timestamptz, hasta::timestamptz) at time zone 'America/Santiago', 'DD HH24:MI'), ', ' order by n)
+    from (values (1, '2026-12-23 15:30-03', '2026-12-24 15:30-03'), (2, '2026-12-23 11:00-03', '2026-12-24 11:00-03'),
+                 (3, '2026-12-23 09:30-03', '2026-12-24 09:30-03')) x(n, desde, hasta)),
+  '24 11:30, 24 09:00, 23 20:00', 'cuatro horas antes, nunca de madrugada');
+select is(public.online_transfer_remind_at_internal(pg_temp.t(), '2026-12-23 11:00-03', '2026-12-23 17:00-03'), null::timestamptz, 'con seis horas de plazo no se le recuerda');
+create function pg_temp.recuerda(name text) returns jsonb language plpgsql as $$
+begin
+  perform pg_temp.act_as(null);
+  return public.online_transfers_run_internal((pg_temp.s(name)).remind_at);
+end $$;
+create function pg_temp.confirmado(name text) returns void language plpgsql as $$
+begin
+  perform pg_temp.buy(name, 1);
+  perform pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+  perform public.confirm_online_order_stock_v1(pg_temp.o(name));
+end $$;
+select pg_temp.queda(1, 20);
+select pg_temp.confirmado('sin-texto');
+select ok((pg_temp.s('sin-texto')).remind_at between now() + interval '3 hours' and now() + interval '23 hours'
+  and public.online_transfers_next_due_internal(now()) <= (pg_temp.s('sin-texto')).remind_at, 'el reloj despierta para recordárselo');
+select is(pg_temp.recuerda('sin-texto')->>'reminded', null::text, 'sin texto en el editor no sale nada');
+select ok(pg_temp.correos('sin-texto') = 'order_received, confirmed' and (pg_temp.s('sin-texto')).remind_at is null, 'ni se queda esperando');
+insert into public.website_settings (tenant_id, key, value) values
+  (pg_temp.t(), 'payment_transfer_reminder_subject', 'Texto asunto'), (pg_temp.t(), 'payment_transfer_reminder_body', 'Texto recordatorio')
+on conflict (tenant_id, key) do update set value = excluded.value;
+select pg_temp.confirmado('olvida');
+select ok(public.get_online_order_transfer_v1(pg_temp.o('olvida')) @> '{"reminded_at":null}'
+  and (public.get_online_order_transfer_v1(pg_temp.o('olvida'))->>'reserved_until')::timestamptz > now() + interval '23 hours', 'la ficha dice hasta cuándo');
+select is(pg_temp.recuerda('olvida')->>'reminded', '1', 'con texto, sale');
+select ok((select render_payload->'transfer' @> '{"subject":"Texto asunto","body":"Texto recordatorio","accountNumber":"00001234"}'
+     and (render_payload#>>'{transfer,reservedUntil}')::timestamptz > now() + interval '23 hours' and delivery_mode = 'send'
+    from public.transactional_email_outbox where order_id = pg_temp.o('olvida') and message_kind = 'transfer_reminder'), 'con la cuenta y hasta cuándo');
+select ok((select render_payload#>>'{transfer,reservedUntil}' is not null from public.transactional_email_outbox
+   where order_id = pg_temp.o('olvida') and message_kind = 'transfer_stock_confirmed'), 'el primer correo también lo dice');
+update public.online_transfer_stock set remind_at = clock_timestamp() where order_id = pg_temp.o('olvida');
+select is(pg_temp.recuerda('olvida')->>'reminded', null::text, 'una sola vez');
+select pg_temp.confirmado('paga');
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select public.confirm_online_order_payment(pg_temp.o('paga'), 'PRUEBA-7', clock_timestamp());
+select is(pg_temp.recuerda('paga')->>'reminded', null::text, 'a quien pagó no se le recuerda');
+select pg_temp.confirmado('no-estaba');
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select public.count_online_order_shelf_v1(pg_temp.o('no-estaba'), pg_temp.p(1), pg_temp.en_erp(1), 0);
+select is((pg_temp.s('no-estaba')).remind_at, null::timestamptz, 'ni a quien ya no se le puede entregar');
+select ok(not has_function_privilege('authenticated', 'public.online_transfer_remind_internal(uuid,uuid)', 'execute')
+  and not has_function_privilege('service_role', 'public.online_transfer_remind_internal(uuid,uuid)', 'execute'), 'nadie lo manda desde afuera');
+
 select ok(not has_function_privilege('anon', 'public.count_online_order_shelf_v1(uuid,uuid,integer,integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_shelf_internal(public.online_orders)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_bank_internal(public.online_orders)', 'execute'),

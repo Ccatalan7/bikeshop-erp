@@ -2,6 +2,7 @@ export const transactionalTemplateKeys = [
   "order_received",
   "transfer_stock_confirmed",
   "transfer_stock_missing",
+  "transfer_reminder",
   "payment_confirmed",
   "processing",
   "ready_for_pickup",

@@ -6,6 +6,8 @@ class OnlineOrderTransfer {
     this.confirmedAt,
     this.automatic = false,
     this.notifiedAt,
+    this.reservedUntil,
+    this.remindedAt,
     this.missing = const [],
     this.shelf = const [],
     this.review = false,
@@ -22,6 +24,10 @@ class OnlineOrderTransfer {
   /// Lo confirmó el reloj, sin nadie mirando el estante.
   final bool automatic;
   final DateTime? notifiedAt;
+
+  /// Hasta cuándo se le guarda, y cuándo se le recordó.
+  final DateTime? reservedUntil;
+  final DateTime? remindedAt;
 
   /// Lo que falta según el ERP. Con el producto y su stock se puede contar ahí
   /// mismo lo que sí está en el estante.
@@ -59,6 +65,8 @@ class OnlineOrderTransfer {
       confirmedAt: instant('confirmed_at'),
       automatic: raw['automatic'] == true,
       notifiedAt: instant('notified_at'),
+      reservedUntil: instant('reserved_until'),
+      remindedAt: instant('reminded_at'),
       missing: [
         for (final item in raw['missing'] as List? ?? const [])
           (

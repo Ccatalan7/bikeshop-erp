@@ -129,8 +129,10 @@ Deno.test("authorized render acceptance path never requires provider credentials
 
 Deno.test("stock notices use the existing dry-run worker with the editor snapshot", async () => {
   await withWorkerEnvironment("dry_run", async () => {
-    for (const templateKey of ["transfer_stock_missing", "transfer_stock_confirmed"]) {
-      const confirmed = templateKey === "transfer_stock_confirmed";
+    for (
+      const templateKey of ["transfer_stock_missing", "transfer_stock_confirmed", "transfer_reminder"]
+    ) {
+      const confirmed = templateKey !== "transfer_stock_missing";
       const subject = confirmed ? "Su pedido está confirmado" : "Nos falta stock";
       const response = await handleTransactionalEmailWorker(
         new Request("https://example.invalid/send-transactional-order-email", {

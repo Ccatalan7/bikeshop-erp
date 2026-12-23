@@ -3379,8 +3379,9 @@ el ERP no tiene y preguntan seguido (estacionamiento, retiro a domicilio).
 
 **R-186 · Lo que le falta a la transferencia (2026-12-23, abierto).** Está encendida (ver Cerrado). La cartola
 llega dos o tres veces al mes, así que la plata la sigue mirando una persona en la cuenta del banco: la ficha
-dice hasta qué día llega la cartola y si el abono está. **Falta** recordarle al cliente unas cuatro horas antes de
-que venza lo apartado (su texto lo aprueba el dueño), dejar de mostrar la cuenta al vencer, y R-161.
+dice hasta qué día llega la cartola y si el abono está. El recordatorio antes de que venza lo apartado está hecho
+(`20261223390000`) y espera que el dueño apruebe su texto: sin él no sale nada. **Falta** dejar de mostrar la cuenta
+en la página del pedido al vencer, y R-161.
 
 ### Cerrado
 

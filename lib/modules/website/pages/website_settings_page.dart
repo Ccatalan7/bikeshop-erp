@@ -112,6 +112,16 @@ const _transferMessages = [
         'aparece aquí: así vemos su pago apenas llega. También puede enviarnos '
         'el comprobante con el número de su pedido.',
   ),
+  // Vacío no sale: lo demás es obligatorio para que el sistema esté encendido.
+  (
+    key: 'reminder',
+    label: 'Recordatorio, 4 h antes de vencer',
+    subject: 'Su pedido sigue apartado',
+    body:
+        'Le guardamos su pedido hasta la hora que aparece aquí. Si todavía lo '
+        'quiere, puede transferir con estos mismos datos. Si ya transfirió, no '
+        'tiene que hacer nada más: le avisamos apenas veamos su pago.',
+  ),
   (
     key: 'missing',
     label: 'Falta stock',

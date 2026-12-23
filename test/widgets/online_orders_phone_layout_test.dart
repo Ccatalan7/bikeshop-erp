@@ -280,12 +280,16 @@ void main() {
         'active': true,
         'confirmed_at': '2026-12-23T14:32:00Z',
         'automatic': true,
+        'reserved_until': '2026-12-24T14:32:00Z',
+        'reminded_at': '2026-12-24T10:32:00Z',
         'shelf': [
           {'product_id': 'adaptador', 'name': 'Adaptador F180', 'stock': 5},
         ],
       });
     await openTransfer(tester, service);
     expect(find.textContaining('· automático'), findsOneWidget);
+    expect(find.text('Apartado hasta el 24 dic, 11:32'), findsOneWidget);
+    expect(find.text('Recordatorio · 24 dic, 07:32'), findsOneWidget);
     expect(find.text('ERP: 5 u. · Adaptador F180'), findsOneWidget);
     if (shotsDir != null) {
       await expectLater(find.byType(MaterialApp),

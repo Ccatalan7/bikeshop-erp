@@ -20,7 +20,21 @@ type Copy = {
   body: string;
 };
 
-type StockNotice = "transfer_stock_confirmed" | "transfer_stock_missing";
+type StockNotice = "transfer_stock_confirmed" | "transfer_stock_missing" | "transfer_reminder";
+
+// What only the editor may word: without its copy there is nothing to send.
+const stockNoticeEyebrow: Partial<Record<TransactionalTemplateKey, string>> = {
+  transfer_stock_confirmed: "STOCK CONFIRMADO",
+  transfer_stock_missing: "STOCK INCOMPLETO",
+  transfer_reminder: "PEDIDO APARTADO",
+};
+
+// The two that carry the bank account: the first one, and the reminder before
+// what was set aside runs out.
+const transferRequests: readonly TransactionalTemplateKey[] = [
+  "transfer_stock_confirmed",
+  "transfer_reminder",
+];
 
 const copyByTemplate: Record<Exclude<TransactionalTemplateKey, StockNotice>, Copy> = {
   order_received: {
@@ -98,19 +112,15 @@ function messageCopy(
   orderNumber: string,
   transfer: JsonRecord | null,
 ): Copy {
-  if (!transfer && key !== "transfer_stock_confirmed" && key !== "transfer_stock_missing") {
-    return copyByTemplate[key];
-  }
+  const notice = stockNoticeEyebrow[key];
+  if (!transfer && !notice) return copyByTemplate[key as Exclude<TransactionalTemplateKey, StockNotice>];
   const body = text(transfer?.body);
   const heading = text(transfer?.subject);
   if (!heading || !body || !orderNumber) {
     throw new TemplateRenderError("Transfer notice requires editor copy and an order number");
   }
-  const eyebrow = key === "transfer_stock_confirmed"
-    ? "STOCK CONFIRMADO"
-    : key === "transfer_stock_missing"
-    ? "STOCK INCOMPLETO"
-    : copyByTemplate[key].eyebrow;
+  const eyebrow = notice ??
+    copyByTemplate[key as Exclude<TransactionalTemplateKey, StockNotice>].eyebrow;
   return { eyebrow, heading, body };
 }
 
@@ -357,6 +367,7 @@ function formatDateTime(value: string | null, timezone: string): string | null {
 const progressStep: Partial<Record<TransactionalTemplateKey, number>> = {
   order_received: 0,
   transfer_stock_confirmed: 0,
+  transfer_reminder: 0,
   payment_confirmed: 1,
   processing: 2,
   shipped: 3,
@@ -608,6 +619,7 @@ function itemsTable(
 const amountTemplates: readonly TransactionalTemplateKey[] = [
   "order_received",
   "transfer_stock_confirmed",
+  "transfer_reminder",
   "payment_confirmed",
   "shipped",
 ];
@@ -778,7 +790,7 @@ export function renderTransactionalEmail(
   const action = shipment ? null : primaryAction(request.templateKey, payload);
 
   const statusRows: Array<[string, string]> = [];
-  if (request.templateKey === "transfer_stock_confirmed") {
+  if (transferRequests.includes(request.templateKey)) {
     const details: Array<[string, string]> = [
       ["Banco", text(transfer?.bankName)],
       ["Tipo de cuenta", text(transfer?.accountType)],
@@ -794,6 +806,8 @@ export function renderTransactionalEmail(
     ) {
       throw new TemplateRenderError("Transfer requires a pending order and complete payment details");
     }
+    const until = formatDateTime(text(transfer?.reservedUntil) || null, timezone);
+    if (until) statusRows.push(["Apartado hasta", until]);
     statusRows.push(...details);
     if (text(transfer?.instructions)) statusRows.push(["Indicaciones", text(transfer?.instructions)]);
   }
