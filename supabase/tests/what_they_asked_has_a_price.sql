@@ -51,6 +51,7 @@ select pg_temp.id(v.n), pg_temp.id(1), v.name, 'PED-' || v.n, v.price, 0, v.serv
                (206, 'Eje trasero 3/8', 3000, false, 109, 9), (207, 'Eje delantero 3/8', 2000, false, 109, 9), (208, 'Postiza', 7000, false, 110, 2), (218, 'Regular cambios', 4400, true, 111, null),
                (209, 'Llanta 29', 30000, false, 112, 4), (210, 'Cáliper mecánico', 15000, false, 113, 3), (219, 'Cambiar piola', 6000, true, 102, null),
                (221, 'Pedal de aluminio', 30000, false, 114, 5), (222, 'Pedal de resina', 6000, false, 114, 5), (223, 'Pedal común', 12000, false, 114, 5), (224, 'Asiento', 15000, false, 115, 5),
+               (225, 'Pastilla de competencia', 20000, false, 101, 5), (226, 'Pastilla simple', 5000, false, 101, 5),
                (211, 'Regular freno', 4100, true, 102, null), (212, 'Mantener freno', 9200, true, 102, null),
                (213, 'Mantención completa', 30000, true, 104, null), (214, 'Centrado de rueda', 10100, true, 107, null), (215, 'Enrayado + centrado', 22000, true, 107, null),
                (216, 'Recarga de tubeless', 4200, true, 107, null), (217, 'Mantener maza', 8300, true, 107, null)) v(n, name, price, service, cat, stock);
@@ -90,7 +91,8 @@ insert into public.company_settings (tenant_id, key, value) values (pg_temp.id(1
 -- Lo que ya se ha puesto: de ahí sale un precio aproximado.
 select pg_temp.job(n, 36, 'Trabajo anterior') from generate_series(43, 45) n;
 select pg_temp.line(520 + n, 43, 200 + n) from generate_series(1, 10) n;
-select pg_temp.line(n, job, product) from (values (541, 43, 221), (542, 44, 221), (543, 45, 221), (544, 43, 222), (545, 44, 222), (546, 43, 223), (547, 44, 223)) v(n, job, product);
+select pg_temp.line(n, job, product) from (values (541, 43, 221), (542, 44, 221), (543, 45, 221), (544, 43, 222), (545, 44, 222), (546, 43, 223), (547, 44, 223),
+  (548, 44, 225), (549, 45, 225), (550, 45, 226)) v(n, job, product);
 
 -- Leer el pedido -------------------------------------------------------------------------------
 create function pg_temp.lee(p_text text) returns text language sql as $$
@@ -215,6 +217,12 @@ select is(pg_temp.pide('Cambio de transmisión'), 'Transmisión change', 'una tr
 -- El precio del medio (20261223240000).
 select is(pg_temp.pide('Cambio de pedales'), 'Pedales desde 12000', 'el del medio entre los que se han puesto, no el del más usado');
 select is(pg_temp.pide('Cambio de sillín'), 'Sillín change', 'si nadie ha puesto ninguno, no se inventa');
+-- El mismo en los tres presupuestos (20261223250000).
+select pg_temp.job(46, 32, 'Cambio de llanta trasera');
+select is(pg_temp.works(pg_temp.kinds(46)), 'Rueda, atrás 30000≈ | Enrayado + centrado, atrás 22000', 'para el asistente la llanta también se enraya');
+select pg_temp.job(47, 33, 'Dejarla lista');
+select pg_temp.sheet(47, '{"rear_brake":{"pad_wear_percent":90}}');
+select is(pg_temp.works(pg_temp.kinds(47)), 'Pastillas o patines, atrás 12000≈', 'y unas pastillas gastadas cuestan lo mismo que pedidas');
 select is(pg_temp.pide(null, pg_temp.puesta(201, 'rear'), '{"rear_brake":{"symptom_keys":["low_power"]}}'), 'Freno Atrás hoja', 'lo que pide el diagnóstico, igual mientras se cotiza');
 select is((select count(*) from public.job_sheet_gaps_internal('{"rear_brake":{"symptom_keys":["low_power"]}}', false, public.job_gap_lines_internal(pg_temp.id(1), pg_temp.puesta(201, 'rear'), '[]'))), 0::bigint,
   'y en «Hoy», el freno que salió con pastillas nuevas quedó resuelto');

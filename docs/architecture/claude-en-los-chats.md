@@ -752,8 +752,9 @@ devuelve a `pending`.
     se cobraron en 400 días, en 78 fue ése), o el repuesto, sólo si su ficha y la de la bici
     coinciden y alcanza lo que hay.
   - `about`, el precio del medio entre los que se pusieron en un año, cuando hay que elegirlo
-    (20261223240000). El del más usado erraba el doble: unos pedales salían en $30.000 y se cobran a
-    $15.000. Si nadie ha puesto ninguno, no hay precio. Lo de «revisar» tampoco trae.
+    (`part_offer_internal`, 20261223250000). El del más usado erraba el doble: unos pedales salían en
+    $30.000 y se cobran a $15.000. Si nadie ha puesto ninguno, no hay precio. Lo de «revisar» tampoco
+    trae. Los tres presupuestos usan el mismo.
   - Reponer un rayo es «Centrado de rueda», como se cobró en 5 de 8, y un centrado puesto lo
     resuelve. Pedir el cambio de una maza ofrece mazas, no su mantención ni sus ejes (`p_change`).
   - **Lo que no se cambia solo trae su servicio (20261223220000 y 20261223230000).** Medido en un
@@ -771,7 +772,7 @@ devuelve a `pending`.
     (`bikes`) y lo que quedó de otra visita (`left_before`).
   - De una pieza que se nombra dos veces vale la frase que pide, no la que cuenta qué le pasa:
     «no frena. Mantención de frenos» (20261223210000).
-  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (71).
+  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (73).
 - **Dos bicis en un trabajo, y la que sale (20261220081507).** El formulario guarda en
   `mechanic_jobs.client_request` el texto de la primera pestaña, y una bici sin
   `work_requested` usa ése.
