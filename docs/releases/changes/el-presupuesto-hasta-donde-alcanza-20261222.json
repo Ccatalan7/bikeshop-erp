@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "el-presupuesto-hasta-donde-alcanza-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Un presupuesto hasta donde le alcanza al cliente",
+  "summary": "En «Ajustar presupuesto», junto a Esencial, Recomendado y Completo, está «Tope»: se escribe cuánto tiene el cliente y quedan sólo los trabajos que caben. Antes había que apagarlos uno por uno y sacar la cuenta.",
+  "items": [
+    "Primero entra lo que pidió y lo que no puede esperar, como los frenos; lo demás queda para después."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/widgets/quote_kind_bar.dart",
+      "sha256": "03536e6803b4405ba9263588dbefcfc9123f77345912bc43b53fb80df2157351"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_quote_adjust_sheet.dart",
+      "sha256": "77013347aa0df66c2c8201f8e460430564163029bc86cab1596e697fb0a81cda"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_quote_adjust.dart",
+      "sha256": "19c711a9dd330f3c24b95d0217aae1e02da821c428b71065905a0dd11ac343d0"
+    },
+    {
+      "path": "supabase/migrations/20261223110000_up_to_what_the_customer_has.sql",
+      "sha256": "9ea13c72fc6d06cd657b5014ca774ae2ac320d94c5d21b4a834c67eee29068e2"
+    },
+    {
+      "path": "test/widget/job_quote_adjust_sheet_test.dart",
+      "sha256": "5b0d54891327e2f2e468669c5c9c9776b81e212eade58105618223fbb1c79de8"
+    }
+  ]
+}

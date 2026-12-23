@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/responsive_viewport.dart';
@@ -16,6 +17,7 @@ import '../services/chat_review_service.dart'
     show chatReviewClock, chatReviewMoney;
 import '../services/job_approval_service.dart' show JobApprovalChannel;
 import '../services/job_quote_adjust_service.dart';
+import '../services/quick_review_service.dart' show partName, stockLeft;
 import 'quote_kind_bar.dart';
 
 /// Ajustar el presupuesto cuando el cliente duda: se apaga lo que queda para
@@ -50,7 +52,12 @@ Future<JobQuoteAdjustResult?> showJobQuoteAdjustSheet(
       clipBehavior: Clip.antiAlias,
       builder: (host) => SizedBox(
         height: MediaQuery.sizeOf(host).height,
-        child: SafeArea(top: false, child: sheet(host)),
+        // Al escribir el tope, el total queda sobre el teclado.
+        child: Padding(
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(host).bottom),
+          child: SafeArea(top: false, child: sheet(host)),
+        ),
       ),
     );
   }
@@ -312,13 +319,20 @@ class _Lines extends StatelessWidget {
             child: QuoteKindBar(
               kinds: [
                 for (final (kind, out) in quote.kinds)
-                  QuoteKindTotal(kind, quote.totalWith(out)),
+                  QuoteKindTotal(
+                      kind, quote.totalWith(out.withParts(sheet.out.parts))),
               ],
-              selected: quote.kinds
-                  .where((one) => one.$2 == sheet.out)
-                  .firstOrNull
-                  ?.$1,
+              selected: sheet.cap != null
+                  ? null
+                  : quote.kinds
+                      .where((one) => one.$2.leavesSame(sheet.out))
+                      .firstOrNull
+                      ?.$1,
               onSelected: sheet.applying == null ? sheet.useKind : null,
+              cap: sheet.cap,
+              onCap: quote.takesCap && sheet.applying == null
+                  ? sheet.useCap
+                  : null,
             ),
           ),
         if (sheet.proposed != null) _Proposal(sheet: sheet, touch: touch),
@@ -333,6 +347,7 @@ class _Lines extends StatelessWidget {
             onKeep: () => sheet.keep(line),
             onLeave: () => sheet.leaveForLater(line),
             onKeepOnly: (side) => sheet.keepOnly(line, side),
+            onPart: (part) => sheet.usePart(line, part),
           ),
         if (quote.discount >= 1)
           Container(
@@ -461,6 +476,7 @@ class _Line extends StatefulWidget {
     required this.onKeep,
     required this.onLeave,
     required this.onKeepOnly,
+    required this.onPart,
   });
 
   final JobQuoteAdjustLine line;
@@ -471,13 +487,14 @@ class _Line extends StatefulWidget {
   final VoidCallback onKeep;
   final VoidCallback onLeave;
   final ValueChanged<JobQuoteSide> onKeepOnly;
+  final ValueChanged<JobQuotePart?> onPart;
 
   @override
   State<_Line> createState() => _LineState();
 }
 
 class _LineState extends State<_Line> {
-  final MenuController _sides = MenuController();
+  final MenuController _choices = MenuController();
 
   @override
   Widget build(BuildContext context) {
@@ -488,7 +505,7 @@ class _LineState extends State<_Line> {
         widget;
     final off = out.isOff(line);
     final only = out.onlySide(line);
-    final amount = off ? line.amount : out.leftOf(line);
+    final amount = off ? out.amountOf(line) : out.leftOf(line);
     final reason = only == null ? line.reason : line.sideReasons[only];
     // Sacar algo de seguridad no se frena: se ve.
     final unsafe = off && line.safety;
@@ -536,21 +553,22 @@ class _LineState extends State<_Line> {
             ),
           ],
         ),
-      if (line.hasSides && !off)
-        _SideMenu(
+      if (line.side case final side? when !line.hasSides)
+        Text('${side[0].toUpperCase()}${side.substring(1)}', style: quiet),
+      if (line.hasChoices && !off)
+        _LineMenu(
           line: line,
-          only: only,
+          out: out,
           style: quiet,
-          controller: _sides,
+          controller: _choices,
           enabled: enabled,
           onKeep: onKeep,
           onKeepOnly: widget.onKeepOnly,
-        )
-      else if (line.side case final side?)
-        Text('${side[0].toUpperCase()}${side.substring(1)}', style: quiet),
+          onPart: widget.onPart,
+        ),
       if (!line.hasSides && !line.cleaning && line.quantity != 1)
         Text(
-          '${_quantity(line.quantity)} × ${chatReviewMoney(line.unitPrice)}',
+          '${_quantity(line.quantity)} × ${chatReviewMoney(out.priceOf(line))}',
           style: quiet,
         ),
     ];
@@ -587,14 +605,12 @@ class _LineState extends State<_Line> {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Wrap(
+                      spacing: 11,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        for (final (index, fact) in facts.indexed) ...[
-                          if (index > 0)
-                            ExcludeSemantics(
-                                child: Text('  ·  ', style: quiet)),
-                          fact,
-                        ],
+                        for (final fact in facts)
+                          _AfterDot(
+                              color: scheme.onSurfaceVariant, child: fact),
                       ],
                     ),
                   ),
@@ -629,8 +645,8 @@ class _LineState extends State<_Line> {
       onTap: !enabled
           ? null
           // Con el dedo, errarle al menú chico prendería o apagaría la línea.
-          : touch && line.hasSides && !off
-              ? () => _sides.isOpen ? _sides.close() : _sides.open()
+          : touch && line.hasChoices && !off
+              ? () => _choices.isOpen ? _choices.close() : _choices.open()
               : off
                   ? onKeep
                   : onLeave,
@@ -639,34 +655,83 @@ class _LineState extends State<_Line> {
   }
 }
 
-/// «Adelante y atrás ▾»: de lo que viene de a dos se puede dejar un lado.
-class _SideMenu extends StatelessWidget {
-  const _SideMenu({
+/// El punto que separa un dato del anterior, sólo si quedaron en el mismo
+/// renglón: puesto como texto, colgaba al final cuando el siguiente bajaba.
+class _AfterDot extends SingleChildRenderObjectWidget {
+  const _AfterDot({required this.color, required super.child});
+
+  final Color color;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderAfterDot(color);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderAfterDot renderObject) =>
+      renderObject.color = color;
+}
+
+class _RenderAfterDot extends RenderProxyBox {
+  _RenderAfterDot(this._color);
+
+  Color _color;
+  set color(Color value) {
+    if (value == _color) return;
+    _color = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if ((parentData! as BoxParentData).offset.dx > 0) {
+      context.canvas.drawCircle(
+          offset + Offset(-5.5, size.height / 2), 1.4, Paint()..color = _color);
+    }
+    super.paint(context, offset);
+  }
+}
+
+/// «Adelante y atrás · Shimano ▾»: lo que se elige en una línea además de
+/// dejarla o sacarla. De lo que viene de a dos, un lado; de un repuesto, otro
+/// de la bodega con que se hace lo mismo.
+class _LineMenu extends StatelessWidget {
+  const _LineMenu({
     required this.line,
-    required this.only,
+    required this.out,
     required this.style,
     required this.controller,
     required this.enabled,
     required this.onKeep,
     required this.onKeepOnly,
+    required this.onPart,
   });
 
   final JobQuoteAdjustLine line;
-  final JobQuoteSide? only;
+  final JobQuoteOut out;
   final TextStyle? style;
   final MenuController controller;
   final bool enabled;
   final VoidCallback onKeep;
   final ValueChanged<JobQuoteSide> onKeepOnly;
+  final ValueChanged<JobQuotePart?> onPart;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final only = out.onlySide(line);
+    final part = out.parts[line.id];
     final both = line.sides.contains(JobQuoteSide.left)
         ? 'Izquierda y derecha'
         : 'Adelante y atrás';
-    Widget option(String label, bool chosen, VoidCallback onPressed) =>
+    final label = [
+      if (line.hasSides) only?.onlyLabel ?? both,
+      if (line.others.isNotEmpty) part?.label ?? line.partLabel,
+    ].join(' · ');
+    final changed = only != null || part != null;
+    Widget option(Widget child, bool chosen, VoidCallback onPressed,
+            {Key? key}) =>
         MenuItemButton(
+          key: key,
           style: _menuItem,
           leadingIcon: Icon(
             Icons.check_rounded,
@@ -674,18 +739,44 @@ class _SideMenu extends StatelessWidget {
             color: chosen ? scheme.primary : Colors.transparent,
           ),
           onPressed: onPressed,
-          child: Text(label),
+          child: child,
         );
+    // El que trae la línea y los otros, del más barato al más caro, con lo que
+    // costaría la línea.
+    final parts = [
+      if (line.others.isNotEmpty)
+        (null, line.partBrand, line.partName ?? line.name),
+      for (final other in line.others) (other, other.brand, other.name),
+    ].map((one) => (one, out.withPart(line, one.$1).leftOf(line))).toList()
+      ..sort((a, b) => a.$2.compareTo(b.$2));
     return MenuAnchor(
       controller: controller,
       menuChildren: [
-        option(both, only == null, onKeep),
-        for (final side in line.sides)
-          option(side.onlyLabel, only == side, () => onKeepOnly(side)),
+        if (line.hasSides) ...[
+          option(Text(both), only == null, onKeep),
+          for (final side in line.sides)
+            option(Text(side.onlyLabel), only == side, () => onKeepOnly(side)),
+        ],
+        if (line.hasSides && parts.isNotEmpty)
+          Divider(height: 9, color: scheme.outlineVariant),
+        for (final ((other, brand, name), amount) in parts)
+          option(
+            key: ValueKey(
+                'job-quote-part-${line.id}-${other?.productId ?? 'same'}'),
+            _PartOption(
+              brand: brand,
+              name: partName(name),
+              amount: amount,
+              stock: other?.stock,
+              style: style,
+            ),
+            other?.productId == part?.productId,
+            () => onPart(other),
+          ),
       ],
       builder: (context, controller, _) => Semantics(
         button: true,
-        label: '${line.name}: ${only?.onlyLabel ?? both}',
+        label: '${line.name}: $label',
         child: InkWell(
           key: ValueKey('job-quote-side-${line.id}'),
           borderRadius: BorderRadius.circular(5),
@@ -709,8 +800,8 @@ class _SideMenu extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        only?.onlyLabel ?? both,
-                        style: only == null
+                        label,
+                        style: !changed
                             ? style
                             : style?.copyWith(
                                 color: scheme.primary,
@@ -729,6 +820,64 @@ class _SideMenu extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Un repuesto del menú: la marca y lo que costaría, y debajo cuántos quedan y
+/// cómo se llama en el catálogo.
+class _PartOption extends StatelessWidget {
+  const _PartOption({
+    required this.brand,
+    required this.name,
+    required this.amount,
+    required this.stock,
+    required this.style,
+  });
+
+  final String? brand;
+  final String name;
+  final double amount;
+  final int? stock;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = style?.copyWith(
+      fontSize: 14.5,
+      fontWeight: FontWeight.w700,
+      color: Theme.of(context).colorScheme.onSurface,
+    );
+    final about = [
+      if (stock case final stock?) stockLeft(stock),
+      if (brand != null) name,
+    ].join(' · ');
+    return Container(
+      width: 262,
+      constraints: const BoxConstraints(minHeight: 50),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(brand ?? name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: strong),
+              ),
+              const SizedBox(width: 12),
+              Text(chatReviewMoney(amount), style: strong),
+            ],
+          ),
+          if (about.isNotEmpty)
+            Text(about,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+        ],
       ),
     );
   }
@@ -1028,8 +1177,11 @@ class _Footer extends StatelessWidget {
             if (quote.version != null) 'Enviado v${quote.version}',
             if (quote.sentAt != null) _when(quote.sentAt!),
           ].join(' · ')
-        : 'antes ${chatReviewMoney(sheet.before)} · '
-            '${chatReviewMoney(sheet.later)} para después';
+        : [
+            'antes ${chatReviewMoney(sheet.before)}',
+            if (sheet.later >= 1)
+              '${chatReviewMoney(sheet.later)} para después',
+          ].join(' · ');
 
     final totals = Column(
       mainAxisSize: MainAxisSize.min,

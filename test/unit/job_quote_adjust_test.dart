@@ -368,6 +368,143 @@ void main() {
     });
   });
 
+  group('hasta donde le alcanza', () {
+    JobQuoteAdjustment quote({num discount = 0}) => JobQuoteAdjustment.fromMap({
+          ...jobQuoteAdjustJson(lines: [
+            for (final (index, line) in jobQuoteAdjustLines.indexed)
+              {
+                ...line,
+                'place': const [1, 3, 2][index]
+              },
+          ]),
+          'discount': discount,
+        })!;
+
+    test('entra primero lo que va primero, y sigue lo que quepa', () {
+      final three = quote();
+      expect(three.takesCap, isTrue);
+      // Patines 6.000, limpieza 15.000, cadena 16.000.
+      expect(three.upTo(22000), JobQuoteOut.lines(['cadena']));
+      expect(three.upTo(20000), JobQuoteOut.lines(['cadena', 'limpieza']));
+      expect(three.totalWith(three.upTo(36999)), 21000);
+      expect(three.upTo(37000).isEmpty, isTrue);
+      expect(three.canAgree(three.upTo(5000)), isFalse);
+    });
+
+    test('el descuento también alcanza para más', () {
+      final three = quote(discount: 1000);
+      expect(three.totalWith(three.upTo(20000)), 20000);
+    });
+
+    test('sin orden no se pregunta', () {
+      expect(
+          JobQuoteAdjustment.fromMap(jobQuoteAdjustJson())!.takesCap, isFalse);
+    });
+  });
+
+  group('con otro repuesto', () {
+    JobQuoteAdjustment quote({List<int>? places}) =>
+        JobQuoteAdjustment.fromMap(jobQuoteAdjustJson(lines: [
+          for (final (index, line) in jobQuoteAdjustLinesWithParts.indexed)
+            {...line, if (places != null) 'place': places[index]},
+        ]))!;
+
+    test('se lee qué trae la línea y con qué más se hace', () {
+      final [pads, chain, cleaning] = quote().lines;
+      expect((pads.partLabel, pads.hasSides, pads.hasChoices),
+          ('Saiguan', true, true));
+      expect(pads.others.map((one) => '${one.label} ${one.price.round()}'),
+          ['PATIN 902U C/U 1500', 'Taiwan 3500']);
+      expect((chain.hasSides, chain.hasChoices), (false, true));
+      expect(cleaning.hasChoices, isFalse);
+    });
+
+    test('cambia lo que cuesta la línea, entera o de un lado', () {
+      final three = quote();
+      final [pads, chain, _] = three.lines;
+      final out = const JobQuoteOut().withPart(pads, pads.others.first);
+      expect(out.isEmpty, isFalse);
+      expect((out.amountOf(pads), three.totalWith(out)), (3000, 34000));
+      expect(three.laterWith(out), 0);
+      final rear = out.withOnly(pads, JobQuoteSide.rear);
+      expect((rear.leftOf(pads), three.laterWith(rear)), (1500, 1500));
+      expect(rear.withPart(chain, chain.others.single).toJson(), [
+        {'id': 'patines', 'side': 'front'},
+        {'id': 'cadena', 'to': 'z8'},
+        {'id': 'patines', 'to': 'sin-marca'},
+      ]);
+      expect(out.withPart(pads, null), const JobQuoteOut());
+    });
+
+    test('a lo que queda para después no se le cambia el repuesto', () {
+      final chain = quote().lines[1];
+      final out = const JobQuoteOut()
+          .withPart(chain, chain.others.single)
+          .without(chain);
+      expect(out.toJson(), [
+        {'id': 'cadena'},
+      ]);
+      // Si vuelve, vuelve con el que se había elegido.
+      expect(out.withAll(chain).toJson(), [
+        {'id': 'cadena', 'to': 'z8'},
+      ]);
+    });
+
+    test('al volver a leer queda sólo el que sigue en la bodega', () {
+      final three = quote();
+      final [pads, chain, _] = three.lines;
+      final out = const JobQuoteOut()
+          .withPart(pads, pads.others.last)
+          .withPart(chain, chain.others.single);
+      final again = JobQuoteAdjustment.fromMap(jobQuoteAdjustJson(
+          lines: [jobQuoteAdjustLines[0], jobQuoteAdjustLinesWithParts[1]]))!;
+      expect(out.keeping(again.lines).toJson(), [
+        {'id': 'cadena', 'to': 'z8'},
+      ]);
+    });
+
+    test('lo que se ahorra alcanza para más', () {
+      final three = quote(places: [1, 2, 3]);
+      final [pads, chain, _] = three.lines;
+      expect(three.upTo(32000).toJson(), [
+        {'id': 'limpieza'},
+      ]);
+      final cheaper = three.upTo(32000,
+          parts: {'patines': pads.others.first, 'cadena': chain.others.single});
+      expect(cheaper.leavesSame(const JobQuoteOut()), isTrue);
+      expect(three.totalWith(cheaper), 31600);
+    });
+
+    test('con un tope puesto se vuelve a armar, y elegir otro lo conserva',
+        () async {
+      const kinds = ['essential', 'recommended', 'complete'];
+      final service = FakeJobQuoteAdjustService(jobQuoteAdjustJson(lines: [
+        for (final (index, line) in jobQuoteAdjustLinesWithParts.indexed)
+          {...line, 'place': index + 1, 'kind': kinds[index]},
+      ]));
+      final sheet = JobQuoteAdjustController(
+          jobId: 'trabajo', service: service, previewDelay: Duration.zero);
+      addTearDown(sheet.dispose);
+      await sheet.load();
+      final [pads, chain, _] = sheet.quote!.lines;
+      sheet.useCap(35000);
+      expect(sheet.total, 22000);
+      sheet.usePart(chain, chain.others.single);
+      expect((sheet.cap, sheet.total), (35000, 34600));
+      sheet.useKind('recommended');
+      expect((sheet.cap, sheet.total), (null, 19600));
+      sheet.usePart(pads, pads.others.first);
+      expect(sheet.total, 16600);
+      final result = await sheet.apply(JobQuoteThen.save);
+      expect(result?.total, 16600);
+      expect(service.applied.single.out, [
+        {'id': 'limpieza'},
+        {'id': 'cadena', 'to': 'z8'},
+        {'id': 'patines', 'to': 'sin-marca'},
+      ]);
+    });
+  });
+
   group('esencial, recomendado y completo', () {
     JobQuoteAdjustment quote(List<String?> kinds) =>
         JobQuoteAdjustment.fromMap(jobQuoteAdjustJson(lines: [

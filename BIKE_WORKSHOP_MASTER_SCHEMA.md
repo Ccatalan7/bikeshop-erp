@@ -741,7 +741,8 @@ mantención en el completo. Frenar poco no espera nunca.
   es el esencial; «mantención completa», el completo; lo demás, el recomendado. «Diagnóstico completo»
   es mirar todo, no hacer todo. Nunca se deduce cuánto puede pagar alguien por su nombre, su barrio,
   su bici o lo que gastó antes: si dijo un monto, se usa ese monto.
-- **Al cliente le llega uno.** Los otros dos quedan a un toque de quien atiende.
+- **Al cliente le llega uno**, y lo que espera va debajo, en «Para más adelante», con cómo está y
+  cuánto cuesta (`quote_waiting_paper_internal`). Los otros dos quedan a un toque de quien atiende.
 - **Nada se esconde.** Lo que espera sigue en la lista con su precio, y se agrega de a uno. Queda en
   `quick_review_quotes.waits`: el trabajo no lo reclama como olvidado, y al entregar la bici se dice
   que quedó sin hacer. Si alcanzó a estar una hora o a enviarse, queda en «Quedó fuera».
@@ -749,11 +750,20 @@ mantención en el completo. Frenar poco no espera nunca.
   para una pieza se respeta.
 - **Un trabajo que ya tiene líneas** se reparte con la misma escala (`job_quote_works_internal`). Una
   línea sin motivo en la hoja se queda si son frenos o no se sabe qué es; una mantención puede esperar.
-- **«Tiene $40.000»**: `job_quote_kinds_v1` dice qué se alcanza a hacer, primero lo que pidió y lo
-  que no espera, con el trabajo que alcanza. La usa también el asistente.
+- **«Tiene $40.000»**: primero lo que pidió y lo que no espera; de eso, lo peligroso; y a igualdad,
+  lo que gasta otra pieza si se deja. El orden es de `quote_work_order_internal`. Se escribe en
+  «Tope», en «Ajustar presupuesto», y el asistente lo contesta con `job_quote_kinds_v1`.
+- **El mismo repuesto, más barato o mejor**: en «Ajustar presupuesto» cada repuesto trae los otros con
+  que se hace lo mismo, si están en la bodega, con lo que costaría la línea
+  (`same_part_options_internal`). La familia es la de «Lo que no puede faltar»: ordena por uso, no
+  certifica que calce, y por eso elige una persona. Lo que la línea cobra sobre el catálogo se
+  conserva: en la mitad, ponerlo va dentro del precio. Lo reemplazado no queda «fuera». El asistente
+  ve el más barato y el más caro; en una bici de supermercado ofrece el primero, y en una buena nunca
+  uno inferior al que trae.
+- **Quien lee los chats sigue con su propia regla**, a propósito: con tres casos reales la escala
+  dejaba fuera más de lo que el taller terminó haciendo, y la regla de hoy pasa su examen completo.
 
-Interruptor: `company_settings` `quote_kinds`. **Falta:** que quien lee los chats elija qué dejar con
-esta escala, y que lo que espera vaya escrito en el presupuesto que recibe el cliente.
+Interruptor: `company_settings` `quote_kinds`.
 
 ---
 

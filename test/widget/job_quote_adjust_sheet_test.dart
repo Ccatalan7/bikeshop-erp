@@ -136,6 +136,51 @@ void main() {
     });
   }
 
+  for (final size in const [Size(1200, 860), Size(390, 844)]) {
+    testWidgets('se escribe el tope y se arma solo, a ${size.width}',
+        (tester) async {
+      const kinds = ['essential', 'recommended', 'complete'];
+      final opened = await _open(tester,
+          size: size,
+          json: jobQuoteAdjustJson(lines: [
+            for (final (index, line) in jobQuoteAdjustLines.indexed)
+              {...line, 'kind': kinds[index], 'place': index + 1},
+          ]));
+      final cap = find.byKey(const ValueKey('quote-cap'));
+      String written() => tester.widget<TextField>(cap).controller!.text;
+      await tester.enterText(cap, '25000');
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(written(), r'$25.000');
+      expect(_total(tester), r'$22.000');
+
+      // Corregirlo no borra lo escrito ni mueve el presupuesto.
+      await tester.enterText(cap, '250');
+      await tester.pumpAndSettle();
+      expect(written(), r'$250');
+      expect(_total(tester), r'$22.000');
+      await tester.enterText(cap, '9000');
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(_total(tester), r'$6.000');
+
+      // Mover una línea o elegir otro ya no es ese tope.
+      await tester.ensureVisible(_toggle('limpieza'));
+      await tester.pumpAndSettle();
+      await tester.tap(_toggle('limpieza'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(_total(tester), r'$21.000');
+      await tester.ensureVisible(cap);
+      expect(written(), '');
+      await tester.enterText(cap, '25000');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('quote-kind-complete')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(written(), '');
+      expect(_total(tester), r'$37.000');
+      expect(opened.service.applied, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('de lo que viene de a dos se deja un lado', (tester) async {
     final opened = await _open(tester);
     await tester.tap(find.byKey(const ValueKey('job-quote-side-patines')));
@@ -153,6 +198,67 @@ void main() {
       {'id': 'patines', 'side': 'front'},
     ]);
   });
+
+  // La letra de prueba es ancha: chica cabe en un renglón, normal baja.
+  for (final (scale, sameLine) in const [(0.5, true), (1.0, false)]) {
+    testWidgets(
+        'el punto separa dos datos del mismo renglón y no cuelga '
+        '(letra × $scale)', (tester) async {
+      await _open(tester, textScale: scale);
+      final side = find.byKey(const ValueKey('job-quote-side-patines'));
+      final line = find.ancestor(of: side, matching: find.byType(Wrap)).first;
+      expect(tester.getTopLeft(side).dx > tester.getTopLeft(line).dx, sameLine);
+      expect(line, sameLine ? (paints..circle()) : isNot(paints..circle()));
+    });
+  }
+
+  for (final size in const [Size(1200, 860), Size(390, 844)]) {
+    testWidgets('se cambia la marca de un repuesto, a ${size.width}',
+        (tester) async {
+      final opened = await _open(tester,
+          size: size,
+          json: jobQuoteAdjustJson(lines: jobQuoteAdjustLinesWithParts));
+      expect(find.text('Adelante y atrás · Saiguan'), findsOneWidget);
+      expect(find.text('KMC'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('job-quote-side-patines')));
+      await tester.pumpAndSettle();
+      // Lo que costaría la línea, que son dos, y cuántos quedan.
+      expect(find.text('Quedan 5'), findsOneWidget);
+      expect(find.text('Queda 1 · Patin 70mm'), findsOneWidget);
+      final option =
+          find.byKey(const ValueKey('job-quote-part-patines-taiwan'));
+      expect(find.descendant(of: option, matching: find.text(r'$7.000')),
+          findsOneWidget);
+      expect(tester.getSize(option).height, greaterThanOrEqualTo(48));
+      await tester.tap(option);
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(find.text('Adelante y atrás · Taiwan'), findsOneWidget);
+      expect(_total(tester), r'$38.000');
+      // Sin nada para después no se dice «$0 para después».
+      expect(find.text(r'antes $37.000'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('job-quote-side-cadena')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('job-quote-part-cadena-z8')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(_total(tester), r'$35.600');
+
+      // El que traía, de vuelta.
+      await tester.tap(find.byKey(const ValueKey('job-quote-side-patines')));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.byKey(const ValueKey('job-quote-part-patines-same')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(find.text('Adelante y atrás · Saiguan'), findsOneWidget);
+      await tester.tap(find.text(r'Enviar por $34.600'));
+      await tester.pumpAndSettle();
+      expect(opened.service.applied.single.out, [
+        {'id': 'cadena', 'to': 'z8'},
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('sacar los frenos no se frena: se ve', (tester) async {
     await _open(tester);

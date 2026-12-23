@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "el-presupuesto-dice-lo-que-puede-esperar-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El cliente ve en su presupuesto lo que puede esperar",
+  "summary": "Si se elige el Esencial o el Recomendado, el PDF trae abajo «Para más adelante»: qué más se encontró, cómo está y cuánto cuesta. Antes ahí sólo salía lo que el cliente había sacado.",
+  "items": [
+    "No se suma al total, y al entregar la bici el comprobante dice lo que quedó pendiente."
+  ],
+  "evidence": [
+    {
+      "path": "supabase/migrations/20261223100000_the_quote_says_what_can_wait.sql",
+      "sha256": "a8f56a362d6e5008ace50d5562352e04da6a7da5e38f1e6063083408c74e9fda"
+    },
+    {
+      "path": "supabase/tests/the_quote_says_what_can_wait.sql",
+      "sha256": "c1335ec442238cba9729540de878556173c0a6dc2d692b3213c0f1e5f12c6692"
+    }
+  ]
+}

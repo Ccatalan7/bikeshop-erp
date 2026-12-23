@@ -157,6 +157,11 @@ cuatro comprobantes llevaban alguna.
   papeles: sólo lo que el cliente ya sabía, porque iba en un presupuesto enviado,
   lo había aprobado o dijo que no. Lo que nadie le ofreció se lo dice una persona
   al retirar («Hoy»). En el presupuesto lleva su precio y nunca suma al total.
+  Desde el 2026-12-22 trae además lo que el taller dejó para después al elegir el
+  esencial o el recomendado (`quote_waiting_paper_internal`, `20261223100000`): en el
+  presupuesto siempre, porque ahí es donde se le ofrece, y en el comprobante sólo si iba
+  en uno enviado. Un repuesto sin elegir va sin precio, y el piñón que se cambia si salta
+  con la cadena nueva lo dice.
 - **Ninguna nota sale**, tampoco en los comprobantes ya entregados: el registro
   guarda todo y la proyección quita `client_request`, `diagnosis`,
   `work_performed`, `work_requested` y el texto de la ficha (`catalog_name`). Los

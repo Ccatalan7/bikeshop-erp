@@ -1,7 +1,7 @@
 // Ajustar un presupuesto cuando el cliente duda (`job_quote_adjust_v1`,
-// `adjust_job_quote_v1`, 20261217180000): qué líneas quedan, qué espera y qué
-// mensaje le llega. El mensaje lo escribe siempre la base; la pantalla sólo
-// suma.
+// `adjust_job_quote_v1`, 20261217180000): qué líneas quedan, qué espera, con qué
+// repuesto se hace y qué mensaje le llega. El mensaje lo escribe siempre la
+// base; la pantalla sólo suma.
 
 /// Un lado de una línea que viene de a dos: los frenos, las ruedas, las
 /// manillas.
@@ -26,6 +26,45 @@ enum JobQuoteSide {
   }
 }
 
+/// Un repuesto de la bodega con que se hace lo mismo que con el de la línea
+/// (20261223120000).
+class JobQuotePart {
+  const JobQuotePart({
+    required this.productId,
+    required this.name,
+    required this.price,
+    this.brand,
+    this.stock,
+  });
+
+  final String productId;
+  final String name;
+  final String? brand;
+
+  /// Lo que costaría cada uno en esa línea: si en ella se cobra ponerlo, va
+  /// incluido.
+  final double price;
+  final int? stock;
+
+  /// `Shimano`; sin marca, el nombre del producto.
+  String get label => brand ?? name;
+
+  static JobQuotePart? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _text(raw['product_id']);
+    final name = _text(raw['name']);
+    final price = _amount(raw['price']);
+    if (id == null || name == null || price == null) return null;
+    return JobQuotePart(
+      productId: id,
+      name: name,
+      price: price,
+      brand: _text(raw['brand']),
+      stock: _amount(raw['stock'])?.toInt(),
+    );
+  }
+}
+
 /// Una línea del presupuesto, como se conversa: «Patines de freno», y no lo
 /// que dice la caja.
 class JobQuoteAdjustLine {
@@ -42,6 +81,10 @@ class JobQuoteAdjustLine {
     this.safety = false,
     this.cleaning = false,
     this.kind,
+    this.place,
+    this.partName,
+    this.partBrand,
+    this.others = const [],
   });
 
   final String id;
@@ -69,7 +112,21 @@ class JobQuoteAdjustLine {
   /// Desde qué presupuesto va: `essential`, `recommended` o `complete`.
   final String? kind;
 
+  /// En qué lugar entra cuando no alcanza para todo.
+  final int? place;
+
+  /// El repuesto que trae, y con qué otros se hace lo mismo a otro precio.
+  /// Sin otros no hay nada que elegir.
+  final String? partName;
+  final String? partBrand;
+  final List<JobQuotePart> others;
+
   bool get hasSides => sides.length == 2;
+
+  /// Se puede elegir algo en ella, además de dejarla o sacarla.
+  bool get hasChoices => hasSides || others.isNotEmpty;
+
+  String get partLabel => partBrand ?? partName ?? name;
 
   JobQuoteSide otherSide(JobQuoteSide side) =>
       sides.firstWhere((one) => one != side, orElse: () => side);
@@ -79,6 +136,7 @@ class JobQuoteAdjustLine {
     final id = _text(raw['id']);
     final name = _text(raw['name']);
     if (id == null || name == null) return null;
+    final part = raw['part'] is Map ? raw['part'] as Map : null;
     final sideReasons = <JobQuoteSide, String>{};
     if (raw['side_reasons'] case final Map<Object?, Object?> byside) {
       for (final MapEntry(:key, :value) in byside.entries) {
@@ -104,23 +162,35 @@ class JobQuoteAdjustLine {
       safety: raw['safety'] == true,
       cleaning: raw['cleaning'] == true,
       kind: _text(raw['kind']),
+      place: _amount(raw['place'])?.toInt(),
+      partName: _text(part?['name']),
+      partBrand: _text(part?['brand']),
+      others: [
+        for (final one
+            in part?['others'] is List ? part!['others'] as List : const [])
+          if (JobQuotePart.fromMap(one) case final other?) other,
+      ],
     );
   }
 }
 
-/// Lo que quedó para después: cada línea apagada entera, o uno de sus lados.
+/// Lo que cambia del presupuesto: cada línea que queda para después, entera o
+/// de un lado, y cada una que se hace con otro repuesto.
 class JobQuoteOut {
-  const JobQuoteOut([this._out = const {}]);
+  const JobQuoteOut([this._out = const {}, this.parts = const {}]);
 
   /// Esas líneas, enteras.
-  JobQuoteOut.lines(Iterable<String> ids)
+  JobQuoteOut.lines(Iterable<String> ids, {this.parts = const {}})
       : _out = {for (final id in ids) id: null};
 
   /// Por línea, el lado que sale; nulo si sale entera.
   final Map<String, JobQuoteSide?> _out;
 
-  bool get isEmpty => _out.isEmpty;
-  bool get isNotEmpty => _out.isNotEmpty;
+  /// Por línea, el repuesto que entra en vez del que trae.
+  final Map<String, JobQuotePart> parts;
+
+  bool get isEmpty => _out.isEmpty && parts.isEmpty;
+  bool get isNotEmpty => !isEmpty;
 
   /// Salió entera.
   bool isOff(JobQuoteAdjustLine line) =>
@@ -136,15 +206,31 @@ class JobQuoteOut {
       };
 
   JobQuoteOut withAll(JobQuoteAdjustLine line) =>
-      JobQuoteOut({..._out}..remove(line.id));
+      JobQuoteOut({..._out}..remove(line.id), parts);
 
   JobQuoteOut without(JobQuoteAdjustLine line) =>
-      JobQuoteOut({..._out, line.id: null});
+      JobQuoteOut({..._out, line.id: null}, parts);
 
   JobQuoteOut withOnly(JobQuoteAdjustLine line, JobQuoteSide side) =>
       line.hasSides && line.sides.contains(side)
-          ? JobQuoteOut({..._out, line.id: line.otherSide(side)})
+          ? JobQuoteOut({..._out, line.id: line.otherSide(side)}, parts)
           : this;
+
+  /// Con otro repuesto; nulo, el que trae.
+  JobQuoteOut withPart(JobQuoteAdjustLine line, JobQuotePart? part) =>
+      withParts({
+        for (final MapEntry(:key, :value) in parts.entries)
+          if (key != line.id) key: value,
+        if (part != null) line.id: part,
+      });
+
+  /// Lo mismo para después, hecho con [parts].
+  JobQuoteOut withParts(Map<String, JobQuotePart> parts) =>
+      JobQuoteOut(_out, parts);
+
+  /// Deja lo mismo para después, se haga con el repuesto que se haga.
+  bool leavesSame(JobQuoteOut other) =>
+      withParts(const {}) == other.withParts(const {});
 
   /// Lo que sigue valiendo cuando las líneas se vuelven a leer.
   JobQuoteOut keeping(Iterable<JobQuoteAdjustLine> lines) {
@@ -153,25 +239,43 @@ class JobQuoteOut {
       for (final MapEntry(:key, :value) in _out.entries)
         if (known[key] case final line?)
           if (value == null || line.sides.contains(value)) key: value,
+    }, {
+      for (final MapEntry(:key, :value) in parts.entries)
+        for (final other in known[key]?.others ?? const <JobQuotePart>[])
+          if (other.productId == value.productId) key: other,
     });
   }
+
+  double priceOf(JobQuoteAdjustLine line) =>
+      parts[line.id]?.price ?? line.unitPrice;
+
+  /// La línea entera, con el repuesto que lleva.
+  double amountOf(JobQuoteAdjustLine line) => switch (parts[line.id]) {
+        final part? => (part.price * line.quantity).roundToDouble(),
+        null => line.amount,
+      };
 
   double goneOf(JobQuoteAdjustLine line) => !_out.containsKey(line.id)
       ? 0
       : _out[line.id] == null
-          ? line.amount
-          : line.unitPrice;
+          ? amountOf(line)
+          : priceOf(line);
 
-  double leftOf(JobQuoteAdjustLine line) => line.amount - goneOf(line);
+  double leftOf(JobQuoteAdjustLine line) => amountOf(line) - goneOf(line);
 
-  /// Como lo pide la base: `[{"id": …, "side": "front"}]`, siempre en el
-  /// mismo orden.
+  bool _isOffId(String id) => _out.containsKey(id) && _out[id] == null;
+
+  /// Como lo pide la base: `[{"id": …, "side": "front"}, {"id": …, "to": …}]`,
+  /// siempre en el mismo orden. A lo que sale entero no se le cambia el
+  /// repuesto.
   List<Map<String, String>> toJson() => [
         for (final id in _out.keys.toList()..sort())
           {
             'id': id,
             if (_out[id] case final side?) 'side': side.code,
           },
+        for (final id in parts.keys.toList()..sort())
+          if (!_isOffId(id)) {'id': id, 'to': parts[id]!.productId},
       ];
 
   @override
@@ -344,6 +448,28 @@ class JobQuoteAdjustment {
     ];
     return shown.length > 1 ? shown : const <(String, JobQuoteOut)>[];
   }();
+
+  /// La base dijo en qué orden entra cada línea.
+  bool get takesCap => lines.length > 1 && lines.every((l) => l.place != null);
+
+  /// Lo que quedaría para después si el cliente puede gastar [cap]: entra
+  /// primero lo que pidió y lo que no espera, y sigue lo que todavía quepa, con
+  /// los repuestos ya elegidos.
+  JobQuoteOut upTo(double cap, {Map<String, JobQuotePart> parts = const {}}) {
+    final whole = JobQuoteOut(const {}, parts);
+    var left = cap + discount;
+    final out = <String>[];
+    for (final line in [...lines]
+      ..sort((a, b) => a.place!.compareTo(b.place!))) {
+      final amount = whole.amountOf(line);
+      if (amount <= left) {
+        left -= amount;
+      } else {
+        out.add(line.id);
+      }
+    }
+    return JobQuoteOut.lines(out, parts: parts);
+  }
 
   double laterWith(JobQuoteOut out) =>
       lines.fold(0, (sum, line) => sum + out.goneOf(line));

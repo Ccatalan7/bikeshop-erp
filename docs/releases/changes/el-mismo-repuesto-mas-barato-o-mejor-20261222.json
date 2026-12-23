@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "el-mismo-repuesto-mas-barato-o-mejor-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Otra marca del mismo repuesto, desde «Ajustar presupuesto»",
+  "summary": "Junto a cada repuesto está su marca: al tocarla salen las otras que hay en la bodega para lo mismo, con su precio y cuántas quedan. Antes, para bajar el precio había que sacar el trabajo o rehacer la línea.",
+  "items": [
+    "El mensaje al cliente sale con la marca y el total nuevos, y lo que se cobra por ponerlo se mantiene."
+  ],
+  "evidence": [
+    {
+      "path": "supabase/migrations/20261223120000_the_same_part_for_less.sql",
+      "sha256": "35a162df51b1d61c408c2d7f8eef44b4817fbc7d9a26c8f269b377626940a689"
+    },
+    {
+      "path": "supabase/tests/the_same_part_for_less.sql",
+      "sha256": "422ab92cba8b14cc612d2929878906d57df38739f0a88d7de63e34a7cc2c5ae2"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_quote_adjust.dart",
+      "sha256": "19c711a9dd330f3c24b95d0217aae1e02da821c428b71065905a0dd11ac343d0"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_quote_adjust_service.dart",
+      "sha256": "e0310bc923903877a3b2b98066306c3ae6f144e773e0dd357b94f28de21816ac"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_quote_adjust_sheet.dart",
+      "sha256": "77013347aa0df66c2c8201f8e460430564163029bc86cab1596e697fb0a81cda"
+    },
+    {
+      "path": "test/unit/job_quote_adjust_test.dart",
+      "sha256": "2739da75c7a1f837d79915ef08eed9305991f128d8dc7f0faa733269448ee55f"
+    }
+  ]
+}

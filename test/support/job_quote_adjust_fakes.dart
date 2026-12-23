@@ -49,6 +49,49 @@ const jobQuoteAdjustLines = <Map<String, Object?>>[
   },
 ];
 
+/// Los patines y la cadena, con lo que hay en la bodega para lo mismo.
+final jobQuoteAdjustLinesWithParts = <Map<String, Object?>>[
+  {
+    ...jobQuoteAdjustLines[0],
+    'part': {
+      'name': 'PATIN FRENO M.T.B.',
+      'brand': 'Saiguan',
+      'others': [
+        {
+          'product_id': 'sin-marca',
+          'name': 'PATIN 902U C/U',
+          'price': 1500,
+          'stock': 5
+        },
+        {
+          'product_id': 'taiwan',
+          'name': 'Patin 70mm',
+          'brand': 'Taiwan',
+          'price': 3500,
+          'stock': 1
+        },
+      ],
+    },
+  },
+  {
+    ...jobQuoteAdjustLines[1],
+    'part': {
+      'name': 'CADENA HV408',
+      'brand': 'KMC',
+      'others': [
+        {
+          'product_id': 'z8',
+          'name': 'CADENA Z8.3',
+          'brand': 'KMC',
+          'price': 13600,
+          'stock': 3
+        },
+      ],
+    },
+  },
+  jobQuoteAdjustLines[2],
+];
+
 Map<String, dynamic> jobQuoteAdjustJson({
   String seen = 'a1',
   List<Map>? lines,

@@ -280,8 +280,11 @@ select is(pg_temp.totals(pg_temp.kinds(43)), 'Esencial 0, Recomendado 0, Complet
 create function pg_temp.adjust(j integer) returns text language sql as $$
   select string_agg((l->>'name') || ' ' || coalesce(l->>'kind', '—'), ', ' order by l->>'name') from jsonb_array_elements(public.job_quote_adjust_v1(pg_temp.id(j))->'lines') l $$;
 select is(pg_temp.adjust(44), 'Cadena recommended, Mantener freno essential, Mantener maza essential', 'cada línea sabe desde cuál va');
+select is((select string_agg(l->>'name', ', ' order by (l->>'place')::integer) from jsonb_array_elements(public.job_quote_adjust_v1(pg_temp.id(44))->'lines') l),
+  'Mantener freno, Mantener maza, Cadena', 'y en qué lugar entra si no alcanza para todo: el freno, lo que pidió y después lo demás');
 update public.company_settings set value = 'off' where tenant_id = pg_temp.id(1) and key = 'quote_kinds';
 select is(pg_temp.adjust(44), 'Cadena —, Mantener freno —, Mantener maza —', 'apagado, la hoja de antes');
+select ok(not exists (select from jsonb_array_elements(public.job_quote_adjust_v1(pg_temp.id(44))->'lines') l where l ? 'place'), 'sin lugares');
 select ok(pg_temp.kinds(44) ? 'kinds', 'el cálculo sigue para quien pregunta');
 update public.company_settings set value = 'on' where tenant_id = pg_temp.id(1) and key = 'quote_kinds';
 select pg_temp.session(12);

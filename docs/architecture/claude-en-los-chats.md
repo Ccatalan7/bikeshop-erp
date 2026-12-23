@@ -892,6 +892,15 @@ devuelve a `pending`.
     muestra los tres montos arriba; elegir uno deja el resto «para después», y de ahí se
     prende o apaga lo que sea. Sin `kind`, o si los tres dan lo mismo, no aparece. La escala
     está en `BIKE_WORKSHOP_MASTER_SCHEMA.md` §7.6.
+  - **«Tope» (`20261223110000`).** «Tengo $60.000»: se escribe en la cuarta casilla y queda
+    lo que alcanza, en el orden que trae cada línea (`place`). La suma es de la pantalla, así
+    que no va a la base por cada cifra. Elegir otro o mover una línea la borra.
+  - **Otra marca (`20261223120000`).** Una línea de repuesto trae en `part` los otros de la
+    bodega con que se hace lo mismo y lo que costarían ahí (`same_part_options_internal`). En
+    `p_out` va como `{"id": línea, "to": producto}`; se comprueba, se cambia y queda en la
+    historia («Disco de freno: Shimano → Tanke») en la misma orden. Si ese repuesto se acabó
+    mientras se miraba, el mensaje viene sin huella y la hoja se vuelve a leer. Prueba:
+    `supabase/tests/the_same_part_for_less.sql`.
   - Prueba: `supabase/tests/the_quote_can_be_adjusted.sql`. Vuelta atrás:
     `rollback_20261217180000_the_quote_can_be_adjusted.sql`.
 - **Claude reconoce la duda en el chat y deja el ajuste listo (20261217200000).** La hoja

@@ -154,8 +154,8 @@ class JobQuoteAdjustController extends ChangeNotifier {
     return out == null || out.isEmpty ? null : out;
   }
 
-  /// Quedó tal como lo propuso.
-  bool get followsProposal => proposed == _out;
+  /// Queda para después lo mismo que propuso.
+  bool get followsProposal => proposed?.leavesSame(_out) ?? false;
 
   /// El cliente ya dijo que sí a lo demás: falta anotarlo, no preguntarle.
   bool get alreadyAgreed => _quote?.proposal?.agreed ?? false;
@@ -203,20 +203,50 @@ class JobQuoteAdjustController extends ChangeNotifier {
   void keepOnly(JobQuoteAdjustLine line, JobQuoteSide side) =>
       _choose(_out.withOnly(line, side));
 
-  /// De vuelta a lo que propuso Claude.
-  void useProposal() {
-    if (proposed case final out?) _choose(out);
+  /// Con otro repuesto; nulo, el que trae. Con un tope puesto se vuelve a
+  /// armar: lo que se ahorra puede alcanzar para algo más.
+  void usePart(JobQuoteAdjustLine line, JobQuotePart? part) {
+    final next = _out.withPart(line, part);
+    final cap = _cap;
+    if (cap == null) return _choose(next);
+    _choose(_quote!.upTo(cap, parts: next.parts));
+    _cap = cap;
   }
 
-  /// El presupuesto entero.
-  void keepAll() => _choose(const JobQuoteOut());
+  /// De vuelta a lo que propuso Claude.
+  void useProposal() {
+    if (proposed case final out?) _choose(out.withParts(_out.parts));
+  }
+
+  /// El presupuesto entero, con los repuestos elegidos.
+  void keepAll() => _choose(JobQuoteOut(const {}, _out.parts));
 
   /// Esencial, Recomendado o Completo.
-  void useKind(String kind) =>
-      _choose(_quote!.kinds.firstWhere((one) => one.$1 == kind).$2);
+  void useKind(String kind) => _choose(_quote!.kinds
+      .firstWhere((one) => one.$1 == kind)
+      .$2
+      .withParts(_out.parts));
+
+  /// Lo que puede gastar el cliente, mientras el presupuesto siga siendo ése.
+  double? get cap => _cap;
+  double? _cap;
+
+  /// Hasta donde alcance [cap]; nulo lo quita y deja lo elegido.
+  void useCap(double? cap) {
+    if (_applying != null || cap == _cap) return;
+    if (cap != null) _choose(_quote!.upTo(cap, parts: _out.parts));
+    _cap = cap;
+    _notify();
+  }
 
   void _choose(JobQuoteOut next) {
-    if (_applying != null || next == _out) return;
+    if (_applying != null) return;
+    final capped = _cap != null;
+    _cap = null;
+    if (next == _out) {
+      if (capped) _notify();
+      return;
+    }
     _out = next;
     _notice = null;
     _recall(next);
