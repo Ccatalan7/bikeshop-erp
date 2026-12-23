@@ -1,10 +1,11 @@
-import 'dart:ui' show PointerDeviceKind;
-
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kPrecisePointerPanSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
 
 import '../utils/desktop_input.dart';
+import 'scroll_selection.dart';
 
 /// Una superficie cuyo texto se puede marcar con el mouse y copiar.
 ///
@@ -25,6 +26,9 @@ import '../utils/desktop_input.dart';
 /// flechas (`KeyboardScrollScope`). El dedo sigue desplazando igual. Esc
 /// desmarca; sacar el cursor de un campo es de `EscapeKeyScope`. Sólo existe
 /// con mouse y teclado ([usesDesktopPointerAndKeyboard]).
+///
+/// Las listas de la zona llevan [ScrollSelectionBehavior]: sin él, con la
+/// ventana achicada un clic las hacía subir solas.
 class CopyableTextScope extends StatefulWidget {
   const CopyableTextScope({super.key, required this.child}) : _selects = true;
 
@@ -70,7 +74,35 @@ class _CopyableTextScopeState extends State<CopyableTextScope> {
   final GlobalKey<SelectionAreaState> _areaKey =
       GlobalKey<SelectionAreaState>();
 
+  final PageSelectionDelegate _page = PageSelectionDelegate();
+
+  /// Dónde se apretó cada botón o dedo que sigue abajo, y cuáles arrastran.
+  final Map<int, Offset> _down = <int, Offset>{};
+  final Set<int> _moved = <int>{};
+  final ValueNotifier<bool> _dragging = ValueNotifier<bool>(false);
+
   bool _marked = false;
+
+  void _pointerDown(PointerDownEvent event) =>
+      _down[event.pointer] = event.position;
+
+  /// Un clic no es un arrastre aunque la mano se mueva un punto.
+  void _pointerMove(PointerMoveEvent event) {
+    final from = _down[event.pointer];
+    if (!mounted || from == null || _moved.contains(event.pointer)) return;
+    if ((event.position - from).distance > kPrecisePointerPanSlop) {
+      _moved.add(event.pointer);
+      _dragging.value = true;
+    }
+  }
+
+  /// También llega con la zona ya cerrada: quien aprieta en un diálogo y lo
+  /// cierra con el teclado suelta el botón después.
+  void _pointerUp(PointerEvent event) {
+    _down.remove(event.pointer);
+    _moved.remove(event.pointer);
+    if (mounted) _dragging.value = _moved.isNotEmpty;
+  }
 
   void _selectionChanged(SelectedContent? content) {
     _marked = content != null && content.plainText.isNotEmpty;
@@ -102,6 +134,8 @@ class _CopyableTextScopeState extends State<CopyableTextScope> {
   @override
   void dispose() {
     _focusNode.dispose();
+    _page.dispose();
+    _dragging.dispose();
     super.dispose();
   }
 
@@ -120,8 +154,10 @@ class _CopyableTextScopeState extends State<CopyableTextScope> {
 
     return _CopyableTextRoutes(
       child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(
+        behavior: ScrollSelectionBehavior(
+          base: ScrollConfiguration.of(context),
           dragDevices: CopyableTextScope._scrollDragDevices,
+          dragging: _dragging,
         ),
         child: Focus(
           canRequestFocus: false,
@@ -131,7 +167,14 @@ class _CopyableTextScopeState extends State<CopyableTextScope> {
             key: _areaKey,
             focusNode: _focusNode,
             onSelectionChanged: _selectionChanged,
-            child: widget.child,
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: _pointerDown,
+              onPointerMove: _pointerMove,
+              onPointerUp: _pointerUp,
+              onPointerCancel: _pointerUp,
+              child: SelectionContainer(delegate: _page, child: widget.child),
+            ),
           ),
         ),
       ),

@@ -1864,6 +1864,16 @@ Required pattern for native WebViews inside the zoomed app:
 - Any feature that maps user selection rectangles, screenshots, overlays, or hit-test bounds over a native WebView must keep coordinates in one space. When building a global viewport rect, transform both corners with `localToGlobal`; do not combine a transformed origin with raw `box.size`, because that mixes scaled and unscaled coordinates at 80% zoom.
 - Verify native WebView interactions at both `100%` and the default `80%` app zoom before calling the fix complete.
 
+**Flutter itself breaks this rule (2026-12-23).** The shop works at 80% all day, and
+for 39 days every long list, long menu and calendar on desktop moved by itself after a
+click: when text can be selected, Flutter adds the scroll offset through the zoom and
+subtracts it without it. `ScrollSelectionBehavior`
+(`lib/shared/widgets/scroll_selection.dart`, installed by `CopyableTextScope`) keeps the
+selection in the list's own coordinates. Anything that places a point inside a scrolled
+list is tested at 80% **with the list scrolled**, and with a mouse press as long as a
+person's: at the top of the list, at 100%, or with a 40 ms click, the bug is invisible.
+Moving the shop to 100% is not a fix.
+
 ### El navegador integrado no puede hacer passkeys (2026-09-03)
 
 WKWebView expone `PublicKeyCredential` y `navigator.credentials`, así que un

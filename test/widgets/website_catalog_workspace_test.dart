@@ -114,7 +114,8 @@ void main() {
   late CatalogSearchController searches;
 
   setUp(() {
-    service = _FakeCatalogService(rows);
+    // Una copia: una prueba puede cambiar lo que lee el catálogo.
+    service = _FakeCatalogService([...rows]);
     TenantService tenants() => TenantService.testing(
           currentUserId: () => 'user-1',
           profileLookup: (_) async => [
@@ -248,6 +249,57 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Vender en la web'), findsOneWidget);
     expect(find.text('Así se ve en vinabike.cl'), findsOneWidget);
+  });
+
+  // El taller, 2026-12-23: «me gusta empezar desde abajo y cada vez que
+  // modifico un producto el scroller se sube hacia el principio solo». Abrir el
+  // panel cambiaba la lista de lugar en el árbol y se armaba de nuevo.
+  testWidgets('opening, changing and closing a product keeps the list in place',
+      (tester) async {
+    service.rows
+      ..clear()
+      ..addAll([
+        for (var i = 1; i <= 120; i++)
+          row('m$i', 'Producto ${'$i'.padLeft(3, '0')}', stock: i),
+      ]);
+    await pump(tester, size: const Size(1600, 1000));
+    ScrollPosition list() => tester
+        .state<ScrollableState>(find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ))
+        .position;
+
+    list().jumpTo(list().maxScrollExtent);
+    await tester.pumpAndSettle();
+    final before = list().pixels;
+    expect(before, greaterThan(5000));
+
+    // Abrir desde abajo, pasar a otro y cerrar.
+    await tester.tap(find.text('Producto 118'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vender en la web'), findsOneWidget);
+    expect(list().pixels, before);
+
+    await tester.tap(find.text('Producto 116'));
+    await tester.pumpAndSettle();
+    expect(list().pixels, before);
+
+    // Guardar vuelve a leer el catálogo: el producto cambia y la lista queda.
+    service.rows[115] = {
+      ...service.rows[115],
+      'web_price': 9990,
+      'price': 9990,
+    };
+    await controller.load(quiet: true);
+    await tester.pumpAndSettle();
+    expect(find.text(r'$ 9.990'), findsWidgets);
+    expect(list().pixels, before);
+
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vender en la web'), findsNothing);
+    expect(list().pixels, before);
   });
 
   testWidgets('on the phone the detail opens as a sheet', (tester) async {

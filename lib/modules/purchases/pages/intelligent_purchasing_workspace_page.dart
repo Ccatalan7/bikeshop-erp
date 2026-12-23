@@ -137,6 +137,7 @@ class _IntelligentPurchasingWorkspacePageState
   _NeedEditorMode _needEditorMode = _NeedEditorMode.none;
   bool _composerExpanded = false;
   bool _showExamples = false;
+  final _resultsKey = GlobalKey(debugLabel: 'provider-results');
   String? _inspectedCandidateId;
   double _inspectorWidth = PurchaseSurfaceGeometry.inspectorDefaultWidth;
 
@@ -3568,7 +3569,12 @@ class _IntelligentPurchasingWorkspacePageState
     final phone = width < ResponsiveBreakpoints.phoneMaxExclusive;
     final inspected = _inspectedCandidate;
 
-    final results = _buildProviderResults(phone: phone);
+    // La misma lista en las cuatro composiciones: sin la llave, abrir o cerrar
+    // el detalle la armaba de nuevo y la devolvía al principio.
+    final results = KeyedSubtree(
+      key: _resultsKey,
+      child: _buildProviderResults(phone: phone),
+    );
 
     if (inspected == null) return results;
 

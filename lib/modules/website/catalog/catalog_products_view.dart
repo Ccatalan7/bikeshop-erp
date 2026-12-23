@@ -234,26 +234,30 @@ class _CatalogProductsViewState extends State<CatalogProductsView> {
               ),
             ],
           );
-          if (!wide || open == null) return body;
+          // La lista va siempre en el mismo lugar del árbol. Cuando el panel la
+          // cambiaba de sitio se armaba de nuevo, y abrir o cerrar un producto
+          // la devolvía al principio (el taller, 2026-12-23).
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: body),
-              VerticalDivider(
-                  width: 1,
-                  color: Theme.of(context).colorScheme.outlineVariant),
-              SizedBox(
-                width: 420,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: CatalogItemDetail(
+              if (wide && open != null) ...[
+                VerticalDivider(
+                    width: 1,
+                    color: Theme.of(context).colorScheme.outlineVariant),
+                SizedBox(
+                  width: 420,
+                  child: SingleChildScrollView(
                     key: ValueKey(open.id),
-                    item: open,
-                    controller: widget.controller,
-                    onClose: () => setState(() => _openId = null),
+                    padding: const EdgeInsets.all(20),
+                    child: CatalogItemDetail(
+                      item: open,
+                      controller: widget.controller,
+                      onClose: () => setState(() => _openId = null),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           );
         },

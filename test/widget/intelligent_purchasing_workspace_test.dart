@@ -2449,6 +2449,57 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Lo mismo que le pasaba al catálogo de la tienda (el taller, 2026-12-23):
+    // abrir el detalle armaba la lista de nuevo y la devolvía al principio.
+    testWidgets('abrir y cerrar un candidato no mueve la lista a $label px',
+        (tester) async {
+      _FakeIntelligentPurchasingService.overrideCandidates = [
+        for (var i = 1; i <= 40; i++)
+          {
+            'candidateId': 'candidate-$i',
+            'rank': i,
+            'productId': 'product-$i',
+            'productName': 'Ralco Explorer modelo $i',
+            'supplierName': 'Andes Industrial',
+            'supplierAvailability': 'unverified',
+            'latestLandedUnitCostNet': 10000 + i,
+            'purchaseCount': 3,
+            'evidenceAgeDays': 40,
+            'evidenceQuality': 'partial',
+          },
+      ];
+      addTearDown(
+        () => _FakeIntelligentPurchasingService.overrideCandidates = null,
+      );
+      await mountWorkspace(tester, width);
+      await _goToStep(tester, 'Proveedores');
+      ScrollPosition results() => tester
+          .state<ScrollableState>(find
+              .descendant(
+                of: find.byKey(const ValueKey('provider-results')),
+                matching: find.byType(Scrollable),
+              )
+              .first)
+          .position;
+      results().jumpTo(600);
+      await tester.pumpAndSettle();
+      expect(results().pixels, 600);
+
+      final visible = find
+          .textContaining(RegExp(r'^Ralco Explorer modelo \d+$'))
+          .hitTestable();
+      await tester.tap(visible.at(2));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('candidate-inspector')), findsOneWidget);
+      expect(results().pixels, 600);
+
+      await tester.tap(find.byKey(const ValueKey('close-candidate-inspector')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('candidate-inspector')), findsNothing);
+      expect(results().pixels, 600);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('frame 10 · el filtro esconde todo y se revierte a $label px',
         (tester) async {
       // Ningún candidato tiene evidencia suficiente: el filtro puede

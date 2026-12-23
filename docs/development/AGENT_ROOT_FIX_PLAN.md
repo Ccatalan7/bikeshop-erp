@@ -3380,6 +3380,18 @@ diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de a
 
 ### Cerrado
 
+- 2026-12-23 · **Las listas subían solas y los meses de un calendario corrían hacia atrás.** Lo contó el taller.
+  Un clic de más de 100 ms dejaba la lista subiendo a unos 500 px por segundo hasta perder un quinto de lo bajado
+  (de 16.023 a 13.066), y cada texto que cambiaba en la página la hacía partir de nuevo; un calendario retrocedía
+  más de un mes por segundo. Flutter suma lo desplazado con el zoom de la ventana y lo resta sin él, y el ERP va al
+  80 % y deja marcar texto con el mouse desde el 14-nov: 39 días en todas las listas, calendarios y menús largos del
+  computador. Su versión estable y la de desarrollo hacen la misma cuenta. → Cada lista lleva su propio contenedor
+  (`lib/shared/widgets/scroll_selection.dart`), y con eso también se marca el texto que uno toca lejos del comienzo.
+  Pasa 50 de las 53 pruebas de Flutter para listas al 100 % y al 80 % (las otras tres son las asas para el dedo); el
+  suyo, al 80 %, 46. **De paso:** abrir un producto del catálogo, o una opción de Compras, armaba la lista de nuevo
+  y la devolvía al principio; ahora no cambia de lugar en el árbol. **La lección:** ninguna prueba ni captura la
+  mostró porque el clic automático dura 40 ms y es de un dedo. Lo que se usa con mouse se prueba con uno, apretado
+  como una persona (`APP_CONTROL_MOUSE=1 APP_CONTROL_PRESS_MS=200`), con el zoom real y la lista desplazada.
 - 2026-12-23 · **Un mensaje interno podía nacer leído.** Un chat interno nuevo dejaba a quien lo recibe con la
   lectura puesta en la hora del reloj, y un mensaje escrito en la misma operación lleva la hora en que esa operación
   partió, que es anterior. Dos mensajes estuvieron dos horas en la bandeja sin su marca de «sin leer», aunque la

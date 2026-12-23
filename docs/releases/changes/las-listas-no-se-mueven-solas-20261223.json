@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "las-listas-no-se-mueven-solas-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Las listas y los calendarios ya no se mueven solos",
+  "summary": "Antes, al hacer clic en una lista larga empezaba a subir sola, al elegir un día en un calendario los meses corrían hacia atrás, y al abrir un producto del catálogo de la tienda la lista volvía al principio. Ahora todo se queda donde estaba.",
+  "items": [
+    "En el computador se marca y se copia bien un texto que está lejos del comienzo de una lista; antes se marcaba otro.",
+    "En Compras, abrir y cerrar una opción deja la lista donde estaba."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/widgets/scroll_selection.dart",
+      "sha256": "95b1c9c5747089e93b9a27fcbc505c3ee07ed0ae771bceb335df49db53fe1447"
+    },
+    {
+      "path": "lib/shared/widgets/copyable_text_scope.dart",
+      "sha256": "05d55de429c524de7caaca7d752d4e52d8dbd91a47453a63a769bafab950cb39"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_products_view.dart",
+      "sha256": "1e4ae143126b512b6a6f6e5a03570ec6aad8d1cde87b178292ff38c64bca3f4f"
+    },
+    {
+      "path": "lib/modules/purchases/pages/intelligent_purchasing_workspace_page.dart",
+      "sha256": "0b6332a58a6925fa1e146e78ed34cfb2c90289024013c70125887ab0942d353e"
+    },
+    {
+      "path": "test/widget/copyable_text_zoomed_window_test.dart",
+      "sha256": "630c825a66af9332c9d15966fda7f3e68664da74bf0cb4c80cc2e96f12968a80"
+    },
+    {
+      "path": "test/widgets/website_catalog_workspace_test.dart",
+      "sha256": "d4ebd2d8055b88aa4ad9342cbba5c7c7fce8200154e25c513cf95c8f488c02d2"
+    },
+    {
+      "path": "test/widget/intelligent_purchasing_workspace_test.dart",
+      "sha256": "b24486e37f358fddd123d36d7fbe6fc54044b7a8d9c853aa7c6a35621e7fef95"
+    }
+  ]
+}
