@@ -4,29 +4,23 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const jobsAsset = 'assets/manuals/manual_jobs_table.pdf';
   const websiteAsset = 'assets/manuals/manual_sitio_web_ventas_online.pdf';
 
-  test('employee manuals are bundled PDFs generated from maintained sources',
-      () {
+  test('the website manual is a bundled PDF generated from its source', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec, contains('- assets/manuals/'));
 
-    for (final path in [jobsAsset, websiteAsset]) {
-      final file = File(path);
-      expect(file.existsSync(), isTrue, reason: '$path must ship with the ERP');
-      expect(file.lengthSync(), greaterThan(10 * 1024));
-      expect(ascii.decode(file.readAsBytesSync().take(4).toList()), '%PDF');
-    }
+    final file = File(websiteAsset);
+    expect(file.existsSync(), isTrue, reason: 'it must ship with the ERP');
+    expect(file.lengthSync(), greaterThan(10 * 1024));
+    expect(ascii.decode(file.readAsBytesSync().take(4).toList()), '%PDF');
 
     final generator =
         File('scripts/generate_user_manual_pdfs.py').readAsStringSync();
-    expect(generator, contains('JOBS_TABLE_USER_GUIDE.md'));
     expect(generator, contains('WEBSITE_ONLINE_SALES_USER_GUIDE.md'));
   });
 
-  test('both canonical modules open manuals in the shared internal preview',
-      () {
+  test('the site opens its manual inside, and the jobs table its guide', () {
     final viewer = File(
       'lib/shared/widgets/asset_pdf_preview_dialog.dart',
     ).readAsStringSync();
@@ -42,34 +36,19 @@ void main() {
     expect(viewer, contains('allowPrinting: false'));
     expect(viewer, contains('allowSharing: false'));
 
-    expect(jobs, contains(jobsAsset));
-    // En el teléfono va al final de Filtros, no en un menú de la barra.
-    expect(jobs, contains("title: const Text('Manual de uso')"));
-    expect(jobs, contains("tooltip: 'Manual de Jobs Table'"));
+    // Al lado de «Nuevo trabajo», y en el teléfono al final de Filtros.
+    expect(jobs, contains('const AppGuideButton('));
+    expect(jobs, contains('AppGuideTile('));
+    expect('AppGuide.bikeIntake'.allMatches(jobs), hasLength(2));
+    expect(jobs, isNot(contains('Manual de uso')));
     expect(website, contains(websiteAsset));
     expect(website, contains("tooltip: 'Manual de sitio web y ventas'"));
   });
 
-  test('manual sources cover the user-facing flows with visual diagrams', () {
-    final jobs = File(
-      'docs/user-guides/JOBS_TABLE_USER_GUIDE.md',
-    ).readAsStringSync();
+  test('the website manual covers the user-facing flows', () {
     final website = File(
       'docs/user-guides/WEBSITE_ONLINE_SALES_USER_GUIDE.md',
     ).readAsStringSync();
-
-    expect(jobs, contains('```flow'));
-    expect(jobs, contains('Presupuesto y cotización'));
-    expect(jobs, contains('Lectura de tiempos y métricas'));
-    expect(jobs, contains('Rutina recomendada'));
-    expect(jobs, contains('Selector Estado'));
-    expect(jobs, contains('ítems del trabajo'));
-    expect(jobs, isNot(contains('número de serie')));
-    expect(jobs, contains('`Cubierto` queda bloqueado'));
-    expect(jobs, contains('REINTENTAR desde el mismo aviso'));
-    expect(jobs, contains('copia al portapapeles, en formato CSV'));
-    expect(jobs, contains('abre directamente Productos y Servicios'));
-    expect(jobs, contains('flecha mínima del lado derecho del chip'));
 
     expect(website, contains('```flow'));
     expect(website, contains('Mercado Pago'));
@@ -93,8 +72,8 @@ void main() {
       'docs/architecture/trabajos-del-taller.md',
     ).readAsStringSync();
 
-    expect(surfaces, contains('bundled Jobs Table PDF'));
+    expect(surfaces, contains('company_settings.guide_bike_intake'));
     expect(surfaces, contains('site-and-online-sales manual'));
-    expect(workshop, contains('In-product Jobs Table guide'));
+    expect(workshop, contains('### La guía de ingreso'));
   });
 }

@@ -16,8 +16,8 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../../../shared/guides/app_guide.dart';
 import '../../../shared/widgets/branded_loading.dart';
-import '../../../shared/widgets/asset_pdf_preview_dialog.dart';
 import '../../../shared/widgets/hover_zoom_image.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/interactive_table_field.dart';
@@ -3287,12 +3287,10 @@ class _PegasTablePageState extends State<PegasTablePage>
                               Navigator.pop(sheetContext);
                               _showMobileWorkloadSummary();
                             }),
-                        ListTile(
-                            title: const Text('Manual de uso'),
-                            onTap: () {
-                              Navigator.pop(sheetContext);
-                              _openJobsTableManual();
-                            }),
+                        AppGuideTile(
+                          AppGuide.bikeIntake,
+                          onOpen: () => Navigator.pop(sheetContext),
+                        ),
                         ListTile(
                             title: const Text('Actualizar'),
                             onTap: () {
@@ -3781,17 +3779,6 @@ class _PegasTablePageState extends State<PegasTablePage>
     );
   }
 
-  Future<void> _openJobsTableManual() {
-    return showAssetPdfPreviewDialog(
-      context,
-      assetPath: 'assets/manuals/manual_jobs_table.pdf',
-      title: 'Manual de Jobs Table',
-      description:
-          'Creación, estados, presupuestos, cobros y control de tiempos.',
-      fileName: 'manual_jobs_table.pdf',
-    );
-  }
-
   Widget _buildModernHeader() {
     final isMobile = MediaQuery.of(context).size.width < 600;
     final theme = Theme.of(context);
@@ -3890,17 +3877,16 @@ class _PegasTablePageState extends State<PegasTablePage>
               const SizedBox(width: 8),
             ],
             IconButton(
-              icon: const Icon(Icons.help_outline_rounded),
-              onPressed: _openJobsTableManual,
-              tooltip: 'Manual de Jobs Table',
-            ),
-            const SizedBox(width: 8),
-            IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: _loadData,
               tooltip: 'Actualizar',
             ),
             const SizedBox(width: 8),
+            if (!isMobile)
+              const AppGuideButton(
+                AppGuide.bikeIntake,
+                margin: EdgeInsets.only(right: 8),
+              ),
             if (kDebugMode) ...[
               _buildDebugQuickJobButton(isMobile: isMobile),
               const SizedBox(width: 8),

@@ -8,15 +8,15 @@ Salió del Master Schema el 2026-12-22, con su texto completo. La arquitectura d
 
 ## Visit Workspace Layer
 
-### In-product Jobs Table guide
+### La guía de ingreso
 
-The Jobs Table header exposes one quiet help action on desktop and the same
-action inside the mobile overflow menu. Both open the bundled employee manual
-inside the ERP PDF preview. The guide summarizes only user-facing operational
-truth: creation modes, lifecycle actions, quotations, invoicing, payments, and
-time evidence. Any change to those workflows must update the guide source and
-regenerate its PDF in the same task; the manual must never become a competing
-source of business rules.
+«Guía de ingreso», al lado de «Nuevo trabajo» y al final de «Filtros» en el
+teléfono, abre en el navegador «Del mesón al celular»: cómo se recibe una bici,
+paso a paso y con las pantallas de verdad (dueño, 2026-12-23). El enlace vive en
+`company_settings.guide_bike_intake`: sin él no hay botón. Quien cambie «Recibir»,
+la cámara guiada o el Diagnóstico rápido actualiza la guía en la misma tarea
+(`docs/guides/README.md`). El manual en PDF que abría el «?» era de julio, contaba otra tabla y se
+sacó (R-99).
 
 ### Responsive Jobs workspace (2026-07-26)
 

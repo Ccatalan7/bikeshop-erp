@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "guia-de-ingreso-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Guía de ingreso, al lado de «Nuevo trabajo»",
+  "summary": "Abre «Del mesón al celular»: cómo se recibe una bici, paso a paso y con las pantallas de verdad. En el teléfono está al final de «Filtros». Reemplaza al manual en PDF que abría el «?», que era de julio y ya no calzaba con la tabla.",
+  "items": [
+    "Son diez pasos: del mesón al celular, de vuelta al computador, y qué hacer si algo no sale."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "100832bdb65174b536263860d4a5ab9de8cb0aa4bc12c1009fc3b2c3d2ec78ad"
+    },
+    {
+      "path": "lib/shared/guides/app_guide.dart",
+      "sha256": "3bd92e5284a2761bb23d012703d315d974afc6d56dcf1c10b9ff4977238a9d08"
+    },
+    {
+      "path": "scripts/generate_user_manual_pdfs.py",
+      "sha256": "50fc73d2f38314189f8e58867553cd0c642e58f77a56eca7206a7e424050cc41"
+    },
+    {
+      "path": "test/unit/in_app_user_manuals_test.dart",
+      "sha256": "b6ac877f851451db32389982fd467ee943a8388a456966dca95e11116aef629c"
+    },
+    {
+      "path": "test/unit/workshop_mobile_jobs_surface_test.dart",
+      "sha256": "df43ac695e602f4f9b54cc7fb9efd4d2d437a9392c6ae52066f1f861e5b7d876"
+    },
+    {
+      "path": "test/widget/app_guide_test.dart",
+      "sha256": "5afb69c0bae9a5787907cee2d3eb57aa88aea891656f9b3e09b1d86b9d7702e8"
+    }
+  ]
+}

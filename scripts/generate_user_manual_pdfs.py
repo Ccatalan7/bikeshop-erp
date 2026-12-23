@@ -39,7 +39,6 @@ PUBLIC_OUTPUT = ROOT / "output" / "pdf"
 NAVY = colors.HexColor("#0A3C66")
 BLUE = colors.HexColor("#1976D2")
 TEAL = colors.HexColor("#0F8F7B")
-ORANGE = colors.HexColor("#C96521")
 INK = colors.HexColor("#17212B")
 MUTED = colors.HexColor("#5E6B78")
 LINE = colors.HexColor("#DCE4EC")
@@ -58,13 +57,6 @@ class ManualSpec:
 
 
 SPECS = (
-    ManualSpec(
-        source="JOBS_TABLE_USER_GUIDE.md",
-        output="manual_jobs_table.pdf",
-        short_title="Jobs Table",
-        section_label="TALLER",
-        accent=ORANGE,
-    ),
     ManualSpec(
         source="WEBSITE_ONLINE_SALES_USER_GUIDE.md",
         output="manual_sitio_web_ventas_online.pdf",

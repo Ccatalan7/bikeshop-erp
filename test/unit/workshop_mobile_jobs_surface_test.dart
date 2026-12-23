@@ -839,7 +839,7 @@ void main() {
           reason: 'Missing compact control $hook');
     }
     expect(table, contains('workshop-mobile-workload-summary'));
-    expect(table, contains('Manual de uso'));
+    expect(table, contains('AppGuideTile('));
     expect(table, contains('Actualizar'));
 
     expect(table, contains('Future<void> _selectJobsScope(String selected)'));

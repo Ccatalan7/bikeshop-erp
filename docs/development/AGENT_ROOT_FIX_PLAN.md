@@ -2138,13 +2138,13 @@ diciembre, y manda a registrar la aprobación desde el chip de la propuesta y a
 facturar con «Facturar presupuesto». Raíz: es un PDF armado a mano con
 `scripts/generate_user_manual_pdfs.py`, que pide una biblioteca (`reportlab`)
 que no está en el Mac ni en ningún entorno del repositorio; el texto
-(`docs/user-guides/JOBS_TABLE_USER_GUIDE.md`) y el PDF se mueven aparte de la
-pantalla, y su prueba sólo mira que existan ciertas frases. El del sitio web
-sale del mismo camino. Arreglo: que la app muestre el texto mismo, como
-documento dentro del ERP, y que una prueba compare los nombres de columnas,
-fases y botones que cita con los del código; reescribir el de Trabajos con las
-tres fases. Dónde: `_openJobsTableManual` de `pegas_table_page.dart` y
-`asset_pdf_preview_dialog.dart`. Liviano.
+y el PDF se movían aparte de la
+pantalla, y su prueba sólo mira que existan ciertas frases. **Hecho el
+2026-12-23 el de Trabajos:** se sacó, y en su lugar «Guía de ingreso» abre la
+guía de cómo se recibe una bici, con pantallas de verdad. **Queda** el del
+sitio web, que sale del mismo camino: que la app muestre el texto mismo, como
+documento dentro del ERP, y que una prueba compare los nombres que cita con los
+del código. Dónde: `asset_pdf_preview_dialog.dart`. Liviano.
 
 **R-100 · Cada pantalla lee la pistola de códigos a su manera (2026-12-15).**
 La lista de productos, el punto de venta, los dos formularios de venta y el de
