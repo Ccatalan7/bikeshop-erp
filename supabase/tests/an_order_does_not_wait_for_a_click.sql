@@ -261,6 +261,19 @@ select is(pg_temp.apartado('estante') || ' de ' || pg_temp.en_erp(1), 'released 
 select is(public.count_online_order_shelf_v1(pg_temp.o('estante'), pg_temp.p(2), 1, 0)->>'confirmed_at', null::text, 'un producto que no es del pedido no se cuenta aquí');
 select ok(public.confirm_online_order_stock_v1(pg_temp.o('estante'))->>'confirmed_at' is null, 'ya no se puede confirmar');
 select ok(public.confirm_online_order_stock_v1(pg_temp.o('estante'), true)->>'notified_at' is not null, 'se le avisa al cliente');
+-- Ya confirmado, venció lo apartado y la unidad se vendió en el mesón: se cuenta y el pago entra.
+update public.products set inventory_qty = 4, stock_quantity = 4 where id = pg_temp.p(1);
+select pg_temp.buy('vencido', 1);
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select ok(public.confirm_online_order_stock_v1(pg_temp.o('vencido'))->>'confirmed_at' is not null, 'confirmado y apartado');
+update public.online_order_inventory_reservations set reserved_at = now() - interval '26 hours', expires_at = now() - interval '2 hours' where order_id = pg_temp.o('vencido');
+select public.expire_online_order_inventory_reservations(pg_temp.t(), 100);
+update public.products set inventory_qty = 0, stock_quantity = 0 where id = pg_temp.p(1);
+select is(public.get_online_order_transfer_v1(pg_temp.o('vencido')) #>> '{missing,0,quantity}', '1', 'el ERP dice que falta');
+select ok(public.count_online_order_shelf_v1(pg_temp.o('vencido'), pg_temp.p(1), 0, 1) @> '{"missing":[]}', 'está en el estante, apartado con su nombre');
+select is(pg_temp.apartado('vencido') || ' de ' || pg_temp.en_erp(1), 'active 1 de 1', 'y vuelve a quedar apartado en el ERP');
+select public.confirm_online_order_payment(pg_temp.o('vencido'), 'PRUEBA-3', clock_timestamp());
+select is((select status || ' ' || payment_status from public.online_orders where id = pg_temp.o('vencido')), 'ready_for_pickup paid', 'el pago se registra');
 select ok(not has_function_privilege('anon', 'public.count_online_order_shelf_v1(uuid,uuid,integer,integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_shelf_internal(public.online_orders)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_bank_internal(public.online_orders)', 'execute'),

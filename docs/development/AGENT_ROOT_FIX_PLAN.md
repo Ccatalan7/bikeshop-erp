@@ -3213,7 +3213,8 @@ caliente: fuera de horario.
 (2026-12-21, abierto).** «Confirmar transferencia» de un pedido web pasa la venta a
 confirmada, eso reserva de nuevo, y con la reserva vencida (24 h) y la unidad vendida
 en el mesón responde «Insufficient available stock»: la plata llegó y no queda
-anotada. Hoy se destraba contando el producto desde la ficha del pedido. De
+anotada. Hoy se destraba contando el producto desde la ficha del pedido, también si ya
+está confirmado (`20261223370000`: lo contado vuelve a quedar apartado). De
 raíz, el pago se registra siempre y el faltante queda marcado aparte
 (`CLAUDE.md`, «Riguroso, nunca rígido»). Es `prepare_online_inventory_reservation_consumption`,
 que también usa Mercado Pago: se cambia con las pruebas de los dos.
