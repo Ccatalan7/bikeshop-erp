@@ -20,7 +20,8 @@ import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_sub_tabs.dart';
 import '../../crm/services/client_data_draft.dart';
 import '../../../shared/utils/contact_greeting.dart';
-import '../../crm/services/customer_directory.dart' show invoiceIsOwed;
+import '../../crm/services/customer_directory.dart'
+    show customerLastVisit, invoiceIsOwed;
 import '../../crm/services/customer_service.dart';
 import '../../crm/widgets/client_data_sheet.dart';
 import '../../mail/work/mail_record_history.dart';
@@ -1265,12 +1266,14 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
 
   List<({String label, String? value, bool warn})> _facts(ClientRecord record) {
     final visits = _visits == null ? null : _countedVisits;
-    final last = visits == null || visits.isEmpty
-        ? null
-        : visits
-            .map((visit) => visit.date)
-            .reduce((a, b) => a.isAfter(b) ? a : b);
     final invoicesReady = _invoices != null;
+    // Con una de las dos sin leer no se afirma una fecha.
+    final last = visits == null || !invoicesReady
+        ? null
+        : customerLastVisit(
+            jobs: visits.map((visit) => visit.job),
+            invoices: _invoices!,
+          );
     final owed = _owedTotal;
     return [
       (label: 'Visitas', value: visits?.length.toString(), warn: false),
@@ -1722,13 +1725,16 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     );
   }
 
-  /// «Pagada», «Debe $45.000 de $90.000», «Anulada», «Borrador».
+  /// «Pagada», «Debe $45.000 de $90.000», «Anulada», «Borrador», «Enviada».
   (String, SheetStatusTone) _payState(Invoice invoice) {
     if (invoice.status == InvoiceStatus.cancelled) {
       return ('Anulada', SheetStatusTone.neutral);
     }
     if (invoice.status == InvoiceStatus.draft) {
       return ('Borrador', SheetStatusTone.neutral);
+    }
+    if (invoice.status == InvoiceStatus.sent) {
+      return ('Enviada', SheetStatusTone.neutral);
     }
     if (invoice.balance <= 0.5) return ('Pagada', SheetStatusTone.success);
     final owed = jobStepMoney(invoice.balance);

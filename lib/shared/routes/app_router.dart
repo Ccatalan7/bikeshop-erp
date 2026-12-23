@@ -1792,16 +1792,11 @@ class AppRouter {
             () => erp.CustomerFormPage(),
           ),
         ),
+        // Sus datos se editan en su página desde el 2026-10-03.
         GoRoute(
           path: '/clientes/:id/editar',
-          pageBuilder: (context, state) {
-            final id = state.pathParameters['id']!;
-            return _buildDeferredPageWithNoTransition(
-              context,
-              state,
-              () => erp.CustomerFormPage(customerId: id),
-            );
-          },
+          redirect: (context, state) =>
+              '/clientes/${state.pathParameters['id']!}',
         ),
         GoRoute(
           path: '/clientes/:id',

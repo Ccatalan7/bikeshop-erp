@@ -161,7 +161,9 @@ final _directory = buildCustomerDirectory(
   },
   invoices: _bills,
 );
-final _unassigned = _bills.reversed.where((b) => b.customerId == null).toList();
+final _unassigned = _bills.reversed
+    .where((b) => b.customerId == null && invoiceIsOwed(b))
+    .toList();
 
 _Json _expected(CustomerDirectoryPage p) => {
       'tenant_id': _id(1),
@@ -267,10 +269,11 @@ void main() {
     expect(first.rows.map((r) => r.customer.id), [_id(17), _id(19)]);
     expect(first.total, 12);
     expect(first.allCount, 14);
-    expect(first.owedCount, 4);
-    expect(first.owedTotal, 314);
-    expect(first.owedInvoiceCount, 7);
-    expect(first.unassignedCount, 2);
+    // La enviada (61, 66, 69) no está asentada: no se debe (2026-12-23).
+    expect(first.owedCount, 3);
+    expect(first.owedTotal, 210);
+    expect(first.owedInvoiceCount, 4);
+    expect(first.unassignedCount, 1);
     expect(first.workshopCount, 4);
     final empty = q.filter([], [], page: 999, pageSize: 1);
     expect(empty.page, 1);
@@ -287,7 +290,7 @@ void main() {
       (12, '+56 9 0000 0012'),
       (11, 'fciha'),
       (11, 'relamapxo'),
-      (11, 'mixta PG1041 a@example.invalid FV1061')
+      (11, 'mixta PG1041 a@example.invalid FV1063')
     ]) {
       final rows = CustomerDirectoryQuery(search: query)
           .filter(_directory, _unassigned)

@@ -1295,3 +1295,75 @@ Propuestas:
    cifra que se ve: va con lienzo.
 2. **Que el F29 salga solo cada mes** con la cuenta que ya usa «Disponible», en
    vez de un botón que nadie aprieta. Antes hay que saber la tasa del PPM.
+
+### 2026-12-23 · Clientes y portal (tarea nocturna)
+
+Medido desde las 02:41 de Chile: 1.848 clientes (596 con actividad, 7 archivados,
+20 con cuenta en el portal), 42 creados en 30 días.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Con menos de 15 % de margen sigue sólo la rodillera Leatt 3DF XXL (dos
+  colores, 9,8 %), que se dejó así el 2026-12-14.
+- Ningún terminado sin factura.
+- La suite de la base: 584 archivos en los tres relojes, 1.752 de 1.752, en 453 s
+  con cuatro copias.
+- Disco: 12 GB libres de 460 al empezar. La Papelera tenía 11 GB.
+
+Lo que calza:
+- La lista de Clientes da lo mismo en la base y en la app: 740 consultas de
+  vistas, búsquedas y páginas, sin una diferencia.
+- «En el taller» son los 6 trabajos abiertos que no son de prueba.
+- Ningún trabajo tiene la bici de otro cliente, y ninguna factura es de otro
+  cliente que su trabajo. Ningún RUT ni correo repetido.
+- Toda cuenta del portal tiene su ficha, y los 8 intentos de unirse con el QR
+  resultaron.
+
+Encontrado:
+- **Editar un cliente desde el trabajo borraba su dirección.** El lápiz de
+  «Seleccionar Cliente» partía de la fila de la lista, que no trae la dirección
+  (`Customer.listPreviewSelect`), y guardaba la fila entera. Además, un dato
+  vaciado no se borraba. Hoy sólo 4 clientes tienen dirección; cuántas se
+  perdieron no se puede saber. **Arreglado:** abre el registro completo y escribe
+  sólo lo que cambió, con el mismo guardado de la página del cliente.
+- **La página del cliente contaba como deuda la factura «enviada»**, que no está
+  asentada. La lista ya no la contaba desde el 2026-12-21, y el arreglo de la app
+  del 2026-12-18 nunca entró a `main`. Son 3 clientes. **Arreglado:**
+  `invoiceIsOwed` usa la regla de la base, y la factura dice «Enviada».
+- **«Última visita» tenía dos reglas:** la lista cuenta trabajos y ventas, y la
+  página sólo trabajos. Difería en 53 clientes, 44 de ellos sin ninguna fecha en
+  su página. **Arreglado:** las dos usan `customerLastVisit`.
+- **El RUT repetido se buscaba como se escribió y se guarda con puntos.** Sin
+  puntos no lo encontraba. **Arreglado** al crear; al editar ya comparaba bien.
+- **17 teléfonos están en 38 fichas.** En 6 grupos también se repite el nombre:
+  es la misma persona dos veces, con su historia y su deuda partidas. En los
+  otros puede ser una familia. No hay cómo juntar dos fichas. R-181.
+- **Dos de las 20 cuentas del portal no ven sus trabajos:** su teléfono está en
+  otra ficha, que es la que usa el taller. Verificar el teléfono las uniría, y
+  está construido y apagado.
+- **El portal puede leer la nota que el taller escribe de un cliente.** La cuenta
+  lee su fila completa de `customers`, con `notes`. Hoy ningún cliente con cuenta
+  tiene nota (6 en total la tienen). R-182.
+- **7 clientes figuran creados después de su primer trabajo.** El formulario
+  viejo de edición volvía a escribir la fecha de creación. Ya no existe. Las
+  fechas no se tocaron: la original no quedó en ninguna parte.
+- **Vivo sin uso, sacado esa noche:** `customer_detail_page.dart` y
+  `clients_list_page.dart` (sin ruta), los puntos de fidelización y el «historial
+  de bicis» en la app (leía una tabla que no existe), y la edición en
+  `/clientes/:id/editar`, que ahora lleva a la página del cliente.
+- **Vivo sin uso, sin tocar:** la tabla `loyalty` (166 filas, todas en cero: cada
+  cliente nuevo escribía una), `vehicles`, `work_orders`, `orders`,
+  `sales_orders` y `maintenance_reminders` (0 filas), y
+  `mechanic_jobs.assigned_to`, que apunta a clientes y nunca se usó.
+
+Pruebas: las que alcanzan el cambio, y la app con datos reales en escritorio y en
+claro. El editor se abrió con un cliente que tiene dirección y se cerró sin
+guardar. La nota de versión es `clientes-editar-sin-perder-la-direccion-20261223`.
+
+Propuestas:
+1. **Juntar dos fichas del mismo cliente**, como ya se hace con los productos:
+   muestra lo que tiene cada una, la persona elige y se puede deshacer. Nace de
+   los 6 clientes repetidos.
+2. **Encender la verificación del teléfono en el portal.** Nace de las dos cuentas
+   que no ven sus trabajos. Le manda un WhatsApp al cliente, así que la enciende
+   el dueño.

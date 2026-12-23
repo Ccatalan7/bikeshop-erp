@@ -104,6 +104,7 @@ import '../widgets/job_intake_parts.dart';
 import '../widgets/job_intake_quick_review.dart';
 import 'quick_review_page.dart';
 import '../../crm/services/client_data_draft.dart';
+import '../../../shared/widgets/save_failure_feedback.dart';
 import '../models/job_next_step.dart';
 import '../models/job_phase.dart';
 import '../../../shared/widgets/vb_anchored_popover.dart';
@@ -24503,7 +24504,11 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
   Timer? _debounce;
   bool _isSearching = false;
   bool _showCreateForm = false;
-  Customer? _editingCustomer;
+
+  /// El cliente que se edita, leído completo de la base: la lista no trae la
+  /// dirección, y guardar desde ella la borraba (2026-12-23).
+  ClientDataDraft? _editing;
+  bool _isOpeningEditor = false;
 
   /// Un guardado a la vez: con la conexión lenta, cada toque de «Guardar y
   /// Seleccionar» era otro cliente (2026-11-25).
@@ -24546,12 +24551,12 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
         .toList(growable: false);
   }
 
-  void _populateFormFromCustomer(Customer customer) {
-    _nameController.text = customer.name;
-    _rutController.text = customer.rut;
-    _emailController.text = customer.email ?? '';
-    _phoneController.text = customer.phone ?? '';
-    _addressController.text = customer.address ?? '';
+  void _populateFormFrom(ClientDataDraft draft) {
+    _nameController.text = draft.value(ClientDataField.name) ?? '';
+    _rutController.text = draft.value(ClientDataField.rut) ?? '';
+    _emailController.text = draft.value(ClientDataField.email) ?? '';
+    _phoneController.text = draft.value(ClientDataField.phone) ?? '';
+    _addressController.text = draft.value(ClientDataField.address) ?? '';
   }
 
   void _clearForm() {
@@ -24565,23 +24570,61 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
   void _startCreateCustomer() {
     setState(() {
       _showCreateForm = true;
-      _editingCustomer = null;
+      _editing = null;
       _clearForm();
     });
   }
 
-  void _startEditCustomer(Customer customer) {
-    setState(() {
-      _showCreateForm = true;
-      _editingCustomer = customer;
-      _populateFormFromCustomer(customer);
-    });
+  Future<void> _startEditCustomer(Customer customer) async {
+    final id = customer.id;
+    if (id == null || _isOpeningEditor) return;
+    _isOpeningEditor = true;
+    try {
+      final record = await context.read<CustomerService>().getClientRecord(id);
+      if (record == null) throw Exception('El cliente ya no existe.');
+      if (!mounted) return;
+      setState(() {
+        _showCreateForm = true;
+        final draft = _editing = ClientDataDraft(record);
+        _populateFormFrom(draft);
+      });
+    } catch (e) {
+      if (mounted) {
+        showSaveFailure(context, e, failed: 'No se pudo abrir el cliente');
+      }
+    } finally {
+      _isOpeningEditor = false;
+    }
+  }
+
+  /// Escribe sólo lo que cambió, y vaciar un dato lo borra de verdad.
+  Future<Customer> _saveEditedCustomer(CustomerService service,
+      ClientDataDraft draft, Map<String, String> data) async {
+    draft
+      ..set(ClientDataField.name, data['name'])
+      ..set(ClientDataField.rut, data['rut'])
+      ..set(ClientDataField.email, data['email'])
+      ..set(ClientDataField.phone, data['phone'])
+      ..set(ClientDataField.address, data['address']);
+    try {
+      return Customer.fromRecord(await service.saveClientData(draft));
+    } on ClientDataStaleException {
+      // Otro lo cambió entre medio: queda lo escrito aquí sobre lo nuevo.
+      final newer = await service.getClientRecord(draft.record.id);
+      if (newer != null && mounted) {
+        setState(() {
+          final rebased = _editing = draft.rebasedOn(newer);
+          _populateFormFrom(rebased);
+        });
+      }
+      rethrow;
+    }
   }
 
   void _closeForm() {
     setState(() {
       _showCreateForm = false;
-      _editingCustomer = null;
+      _editing = null;
       _clearForm();
     });
   }
@@ -24626,24 +24669,16 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
         throw Exception('No se pudo obtener el tenant_id del usuario');
       }
 
-      final isEditing = _editingCustomer != null;
+      final editing = _editing;
+      final isEditing = editing != null;
 
       final normalizedRut = (data['rut'] ?? '').trim();
       final normalizedEmail = (data['email'] ?? '').trim();
       final normalizedPhone = (data['phone'] ?? '').trim();
       final normalizedAddress = (data['address'] ?? '').trim();
 
-      final saved = isEditing
-          ? await customerService.updateCustomer(
-              _editingCustomer!.copyWith(
-                name: data['name']!,
-                rut: normalizedRut,
-                email: normalizedEmail.isEmpty ? null : normalizedEmail,
-                phone: normalizedPhone.isEmpty ? null : normalizedPhone,
-                address: normalizedAddress.isEmpty ? null : normalizedAddress,
-                updatedAt: DateTime.now(),
-              ),
-            )
+      final saved = editing != null
+          ? await _saveEditedCustomer(customerService, editing, data)
           : await customerService.createCustomer(
               Customer(
                 tenantId: tenantId,
@@ -24690,12 +24725,7 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
       return saved;
     } catch (e) {
       if (!mounted) return null;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error al crear cliente: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showSaveFailure(context, e, failed: 'No se guardó el cliente');
       return null;
     }
   }
@@ -24742,7 +24772,7 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
                   Expanded(
                     child: Text(
                       _showCreateForm
-                          ? (_editingCustomer != null
+                          ? (_editing != null
                               ? 'Editar Cliente'
                               : 'Nuevo Cliente')
                           : 'Seleccionar Cliente',
@@ -24787,6 +24817,7 @@ class _CustomerSelectorState extends State<_CustomerSelector> {
             children: [
               Expanded(
                 child: TextField(
+                  key: const ValueKey('job-customer-search'),
                   controller: _searchController,
                   decoration: InputDecoration(
                     hintText: 'Buscar por nombre, RUT, email...',

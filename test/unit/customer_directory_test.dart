@@ -111,10 +111,15 @@ CustomerDirectoryEntry _row(String id) =>
     _directory().firstWhere((row) => row.customer.id == id);
 
 void main() {
-  test('only issued invoices with a balance are owed', () {
+  test('only posted invoices with a balance are owed', () {
     expect(
-      invoiceIsOwed(_invoice('A', 'x', status: InvoiceStatus.sent)),
+      invoiceIsOwed(_invoice('A', 'x', status: InvoiceStatus.confirmed)),
       isTrue,
+    );
+    // «Enviada» no tiene asiento: la lista de la base tampoco la cuenta.
+    expect(
+      invoiceIsOwed(_invoice('E', 'x', status: InvoiceStatus.sent)),
+      isFalse,
     );
     expect(
       invoiceIsOwed(_invoice('B', 'x', status: InvoiceStatus.draft)),
@@ -129,6 +134,27 @@ void main() {
       invoiceIsOwed(_invoice('D', 'x', status: InvoiceStatus.cancelled)),
       isFalse,
     );
+  });
+
+  test('a purchase after the last job is the last visit, a draft is not', () {
+    final job = _job('599', 'german',
+        arrival: DateTime(2026, 10, 1),
+        status: JobStatus.entregado,
+        delivered: DateTime(2026, 10, 2));
+    Invoice sale(InvoiceStatus status) =>
+        _invoice('V', 'german', status: status, date: DateTime(2026, 11, 5));
+
+    expect(customerLastVisit(jobs: [job], invoices: const []),
+        DateTime(2026, 10, 2));
+    expect(customerLastVisit(jobs: [job], invoices: [sale(InvoiceStatus.paid)]),
+        DateTime(2026, 11, 5));
+    expect(
+        customerLastVisit(jobs: const [], invoices: [sale(InvoiceStatus.paid)]),
+        DateTime(2026, 11, 5));
+    expect(
+        customerLastVisit(
+            jobs: const [], invoices: [sale(InvoiceStatus.draft)]),
+        isNull);
   });
 
   test('a customer row knows its bike, open job, debt and payments', () {

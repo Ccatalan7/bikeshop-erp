@@ -13,14 +13,14 @@ import '../models/crm_models.dart';
 /// (2026-10-02), y en «Todos» tapaban a los que sí vienen.
 enum CustomerListView { active, workshop, owed, all }
 
-/// Una factura que todavía se debe: emitida, no anulada y con saldo.
+/// Una factura que todavía se debe: asentada, no anulada y con saldo.
 ///
-/// Sólo cuenta lo emitido (`sent`, `confirmed`, `overdue`): un borrador no
-/// se cobra, y una factura vieja marcada pagada con saldo (PG-00006,
-/// 2026-10-03) es un dato a revisar, no una deuda.
+/// Sólo cuenta lo asentado (`confirmed`, `overdue`), como la lista de Clientes
+/// en la base: un borrador no se cobra, una «enviada» no tiene asiento ni
+/// descuenta stock (2026-12-23), y una factura vieja marcada pagada con saldo
+/// (PG-00006, 2026-10-03) es un dato a revisar, no una deuda.
 bool invoiceIsOwed(Invoice invoice) =>
-    (invoice.status == InvoiceStatus.sent ||
-        invoice.status == InvoiceStatus.confirmed ||
+    (invoice.status == InvoiceStatus.confirmed ||
         invoice.status == InvoiceStatus.overdue) &&
     invoice.balance > 0.5;
 
@@ -73,6 +73,27 @@ class CustomerDirectoryEntry {
 
 DateTime _latest(Iterable<DateTime?> dates) =>
     dates.whereType<DateTime>().reduce((a, b) => a.isAfter(b) ? a : b);
+
+/// La última vez que vino: la llegada, el término o la entrega de un trabajo no
+/// cancelado, o una venta. La usan la lista y la página del cliente; hasta el
+/// 2026-12-23 la página miraba sólo los trabajos y en 53 clientes decía otra
+/// fecha, o ninguna.
+DateTime? customerLastVisit({
+  required Iterable<MechanicJob> jobs,
+  required Iterable<Invoice> invoices,
+}) {
+  final dates = [
+    for (final job in jobs)
+      if (job.status != JobStatus.cancelado &&
+          job.customStatus?.code.trim().toUpperCase() != 'CANCELADO')
+        _latest([job.arrivalDate, job.completedAt, job.deliveredAt]),
+    for (final invoice in invoices)
+      if (invoice.status != InvoiceStatus.draft &&
+          invoice.status != InvoiceStatus.cancelled)
+        invoice.date,
+  ];
+  return dates.isEmpty ? null : _latest(dates);
+}
 
 /// Arma una fila por cliente. Los trabajos de prueba no cuentan como visita
 /// ni ponen a nadie «en el taller», con la misma identidad con que los
@@ -157,7 +178,6 @@ CustomerDirectoryEntry _entryFor(
 }) {
   MechanicJob? latest;
   MechanicJob? workshop;
-  DateTime? lastVisit;
   for (final job in jobs) {
     if (latest == null || job.arrivalDate.isAfter(latest.arrivalDate)) {
       latest = job;
@@ -166,11 +186,6 @@ CustomerDirectoryEntry _entryFor(
         (workshop == null || job.arrivalDate.isAfter(workshop.arrivalDate))) {
       workshop = job;
     }
-    final cancelled = job.status == JobStatus.cancelado ||
-        job.customStatus?.code.trim().toUpperCase() == 'CANCELADO';
-    if (cancelled) continue;
-    final visit = _latest([job.arrivalDate, job.completedAt, job.deliveredAt]);
-    if (lastVisit == null || visit.isAfter(lastVisit)) lastVisit = visit;
   }
 
   var paid = 0.0;
@@ -179,10 +194,6 @@ CustomerDirectoryEntry _entryFor(
     if (invoice.status == InvoiceStatus.cancelled) continue;
     paid += invoice.paidAmount;
     if (invoiceIsOwed(invoice)) owed.add(invoice);
-    if (invoice.status != InvoiceStatus.draft &&
-        (lastVisit == null || invoice.date.isAfter(lastVisit))) {
-      lastVisit = invoice.date;
-    }
   }
   owed.sort((a, b) {
     final byDate = a.date.compareTo(b.date);
@@ -212,7 +223,7 @@ CustomerDirectoryEntry _entryFor(
     bikes: sortedBikes,
     mainBike: mainBike,
     workshopJob: workshop,
-    lastVisitAt: lastVisit,
+    lastVisitAt: customerLastVisit(jobs: jobs, invoices: invoices),
     paid: paid,
     owedInvoices: owed,
     hasActivity: bikes.isNotEmpty || hadJobs || invoices.isNotEmpty,

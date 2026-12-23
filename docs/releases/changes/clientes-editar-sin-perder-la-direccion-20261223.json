@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "clientes-editar-sin-perder-la-direccion-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Editar un cliente desde el trabajo ya no borra su dirección",
+  "summary": "El lápiz de «Seleccionar Cliente» abría al cliente sin su dirección, y al guardar otro dato la borraba. Ahora lo abre completo, guarda sólo lo que se cambió y un dato que se vacía queda vacío.",
+  "items": [
+    "En la página de un cliente, «Por cobrar» ya no suma facturas sólo enviadas, igual que en la lista de Clientes.",
+    "«Última visita» también cuenta las compras en la página del cliente, como ya lo hacía la lista."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "a0d2371f1d7baf5a8c105f1ad7e83d6c401d202d66600ee4b0dd2eaa8669b544"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "458265e9354d632041c8af912520b9c4fae1c2d5f1f9fff0bcffdc1790fa6c96"
+    },
+    {
+      "path": "lib/modules/crm/models/crm_models.dart",
+      "sha256": "62b5526bb4fbf96f220f5404b9aebc171ac6f12844576b447eb4011b103efd0e"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_form_page.dart",
+      "sha256": "e032b18211d4dfe0ee0630165d7f3d38639e3d4a0bd21b045a9996e331b877b1"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_directory.dart",
+      "sha256": "d9fde21686eb03f022c705d91bc2d90caa77c1e42e244d596a69172b20714be6"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_service.dart",
+      "sha256": "0ae569c0c603c5f098feba7b035f3208fd5a4b68c435b4d0a47a21e0bf709139"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "4afcd9b0e8f2291bc851fdbfdd66e3cc6f4e7cf6d2711aaf4264dd0e349bab76"
+    }
+  ]
+}

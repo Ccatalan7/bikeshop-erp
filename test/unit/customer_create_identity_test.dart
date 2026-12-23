@@ -22,7 +22,7 @@ class _Tenant extends TenantService {
           profileLookup: (_) async => const [],
         );
 
-  // Sin taller no se abre el canal en vivo ni se crea la fidelización.
+  // Sin taller no se abre el canal en vivo de clientes.
   @override
   Future<String?> getTenantId() async => null;
 

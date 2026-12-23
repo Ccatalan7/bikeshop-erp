@@ -1,3 +1,5 @@
+import '../services/client_data_draft.dart';
+
 DateTime _parseDate(dynamic value) {
   if (value is DateTime) return value;
   if (value is String) {
@@ -66,6 +68,22 @@ class Customer {
     );
   }
 
+  /// El cliente recién guardado por `CustomerService.saveClientData`.
+  factory Customer.fromRecord(ClientRecord record) => Customer(
+        id: record.id,
+        tenantId: record.tenantId,
+        authUserId: record.authUserId,
+        name: record.name,
+        rut: record.rut ?? '',
+        email: record.email,
+        phone: record.phone,
+        address: record.address,
+        region: record.region,
+        isActive: record.isActive,
+        createdAt: record.createdAt,
+        updatedAt: DateTime.tryParse(record.updatedAtToken),
+      );
+
   Map<String, dynamic> toJson() {
     final json = {
       'tenant_id': tenantId,
@@ -132,179 +150,5 @@ class Customer {
       return words[0][0].toUpperCase();
     }
     return '?';
-  }
-}
-
-class Loyalty {
-  final String? id;
-  final String tenantId;
-  final String customerId;
-  final int points;
-  final LoyaltyTier tier;
-  final DateTime? lastUpdated;
-
-  const Loyalty({
-    this.id,
-    required this.tenantId,
-    required this.customerId,
-    this.points = 0,
-    this.tier = LoyaltyTier.bronze,
-    this.lastUpdated,
-  });
-
-  factory Loyalty.fromJson(Map<String, dynamic> json) {
-    return Loyalty(
-      id: json['id']?.toString(),
-      tenantId: json['tenant_id']?.toString() ?? '',
-      customerId: json['customer_id']?.toString() ?? '',
-      points: json['points'] as int? ?? 0,
-      tier: LoyaltyTier.values.firstWhere(
-        (e) => e.toString().split('.').last == json['tier'],
-        orElse: () => LoyaltyTier.bronze,
-      ),
-      lastUpdated: json['last_updated'] != null
-          ? _parseDate(json['last_updated'])
-          : null,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      if (id != null) 'id': id,
-      'tenant_id': tenantId,
-      'customer_id': customerId,
-      'points': points,
-      'tier': tier.toString().split('.').last,
-      'last_updated': lastUpdated?.toUtc().toIso8601String(),
-    };
-  }
-
-  Loyalty copyWith({
-    String? id,
-    String? tenantId,
-    String? customerId,
-    int? points,
-    LoyaltyTier? tier,
-    DateTime? lastUpdated,
-  }) {
-    return Loyalty(
-      id: id ?? this.id,
-      tenantId: tenantId ?? this.tenantId,
-      customerId: customerId ?? this.customerId,
-      points: points ?? this.points,
-      tier: tier ?? this.tier,
-      lastUpdated: lastUpdated ?? this.lastUpdated,
-    );
-  }
-
-  LoyaltyTier calculateTier() {
-    if (points >= 5000) return LoyaltyTier.platinum;
-    if (points >= 2000) return LoyaltyTier.gold;
-    if (points >= 500) return LoyaltyTier.silver;
-    return LoyaltyTier.bronze;
-  }
-}
-
-enum LoyaltyTier {
-  bronze,
-  silver,
-  gold,
-  platinum,
-}
-
-class BikeHistory {
-  final String? id;
-  final String tenantId;
-  final String customerId;
-  final String brand;
-  final String model;
-  final String? serialNumber;
-  final int? year;
-  final String? color;
-  final String? imageUrl;
-  final DateTime purchaseDate;
-  final double purchaseAmount;
-  final String? notes;
-
-  const BikeHistory({
-    this.id,
-    required this.tenantId,
-    required this.customerId,
-    required this.brand,
-    required this.model,
-    this.serialNumber,
-    this.year,
-    this.color,
-    this.imageUrl,
-    required this.purchaseDate,
-    required this.purchaseAmount,
-    this.notes,
-  });
-
-  factory BikeHistory.fromJson(Map<String, dynamic> json) {
-    final purchaseAmount = json['purchase_amount'];
-    return BikeHistory(
-      id: json['id']?.toString(),
-      tenantId: json['tenant_id']?.toString() ?? '',
-      customerId: json['customer_id']?.toString() ?? '',
-      brand: json['brand'] ?? '',
-      model: json['model'] ?? '',
-      serialNumber: json['serial_number'] as String?,
-      year: json['year'] as int?,
-      color: json['color'] as String?,
-      imageUrl: json['image_url'] as String?,
-      purchaseDate: _parseDate(json['purchase_date']),
-      purchaseAmount: purchaseAmount is num
-          ? purchaseAmount.toDouble()
-          : double.tryParse(purchaseAmount?.toString() ?? '') ?? 0.0,
-      notes: json['notes'] as String?,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'tenant_id': tenantId,
-      'customer_id': customerId,
-      'brand': brand,
-      'model': model,
-      'serial_number': serialNumber,
-      'year': year,
-      'color': color,
-      'image_url': imageUrl,
-      'purchase_date': purchaseDate.toIso8601String(),
-      'purchase_amount': purchaseAmount,
-      'notes': notes,
-    };
-  }
-
-  BikeHistory copyWith({
-    String? id,
-    String? tenantId,
-    String? customerId,
-    String? brand,
-    String? model,
-    String? serialNumber,
-    int? year,
-    String? color,
-    String? imageUrl,
-    DateTime? purchaseDate,
-    double? purchaseAmount,
-    String? notes,
-  }) {
-    return BikeHistory(
-      id: id ?? this.id,
-      tenantId: tenantId ?? this.tenantId,
-      customerId: customerId ?? this.customerId,
-      brand: brand ?? this.brand,
-      model: model ?? this.model,
-      serialNumber: serialNumber ?? this.serialNumber,
-      year: year ?? this.year,
-      color: color ?? this.color,
-      imageUrl: imageUrl ?? this.imageUrl,
-      purchaseDate: purchaseDate ?? this.purchaseDate,
-      purchaseAmount: purchaseAmount ?? this.purchaseAmount,
-      notes: notes ?? this.notes,
-    );
   }
 }

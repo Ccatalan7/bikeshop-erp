@@ -5174,7 +5174,7 @@ Each module is independent but shares a unified data layer. Modules include:
 - **Purchases**: Purchase orders, supplier credits, receipts
 - **Inventory**: Products, stock movements, warehouses
 - **Maintenance**: Work orders, parts used, labor cost
-- **CRM**: Customer profiles, bike history, loyalty
+- **CRM**: Customer profiles and bikes
 - **Accounting**: Chart of accounts, journal entries, tax rules
 - **HR (RRHH)**: Employees, contracts, attendance, payroll, planning
 - **Website Builder**: Product catalog, online orders, CMS

@@ -3342,6 +3342,21 @@ con el buscador del formulario, que sigue a mano (calipers, motores, mazas, peda
 marcó pinchada): va con su rediseño. Y el precio de la cadena, que ya trae
 la puesta en el catálogo y por eso también sale así en la tienda.
 
+**R-181 · Un cliente repetido no se puede juntar (2026-12-23, abierto).** 17 teléfonos están en 38
+fichas, y en 6 grupos coincide también el nombre. La base sólo rechaza el mismo cliente creado de
+nuevo en diez minutos (`guard_customer_recent_duplicate`); el que vuelve meses después y no se
+encuentra al buscarlo queda dos veces, con sus bicis, sus facturas y su deuda partidas. De raíz: un
+comando que mueva todo lo que apunta a `customers` (18 llaves foráneas), con vista previa y vuelta
+atrás, como `merge_products_v1`; y al crear, avisar que ese teléfono ya está, sin detener el alta.
+
+**R-182 · La cuenta del portal lee la fila completa de su cliente (2026-12-23, abierto).** La
+política `customers_read_staff_or_self` deja leer todas las columnas, también `notes`, lo que el
+taller escribe para sí, y el portal pide `*`. Hoy ningún cliente con cuenta tiene nota. Los trabajos
+y las bicis ya salieron de ahí (`20261217231000`). De raíz: `get_my_customer_v1` con lo que se
+muestra, usarla en `customer_account_service.dart` y en `services/storefront_html` (portal, checkout,
+cotización y encabezado), y después sacar «o la suya» de la política. El orden importa: la tienda
+primero, o el portal queda sin perfil.
+
 ### Cerrado
 
 - 2026-12-22 · **Una rueda ya centrada podía seguir «Descentrada» en la memoria de la bici.** Dos

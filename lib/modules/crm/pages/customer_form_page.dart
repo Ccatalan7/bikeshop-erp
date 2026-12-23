@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/main_layout.dart';
-import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/tenant_service.dart';
@@ -19,9 +18,7 @@ import '../../../shared/services/network/operation_identity.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 
 class CustomerFormPage extends StatefulWidget {
-  final String? customerId;
-
-  const CustomerFormPage({super.key, this.customerId});
+  const CustomerFormPage({super.key});
 
   @override
   State<CustomerFormPage> createState() => _CustomerFormPageState();
@@ -39,13 +36,10 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
 
   String? _selectedRegion;
   bool _isActive = true;
-  String? _imageUrl;
   Uint8List? _selectedImageBytes;
   String? _selectedImageName;
 
-  bool _isLoading = false;
   bool _isSaving = false;
-  Customer? _existingCustomer;
 
   /// Lo escrito queda en el equipo hasta guardarlo (2026-11-04).
   final _draft = GlobalKey<FormDraftScopeState>();
@@ -60,18 +54,14 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
   void initState() {
     super.initState();
     _customerService = Provider.of<CustomerService>(context, listen: false);
-    if (widget.customerId != null) {
-      _loadCustomer();
-    } else {
-      final claim = _newDraftClaim = FormDrafts.claimNew('cliente:nuevo');
-      unawaited(claim.then((slot) {
-        if (!mounted) {
-          DraftSlots.release(slot);
-          return;
-        }
-        setState(() => _newDraftSlot = slot);
-      }));
-    }
+    final claim = _newDraftClaim = FormDrafts.claimNew('cliente:nuevo');
+    unawaited(claim.then((slot) {
+      if (!mounted) {
+        DraftSlots.release(slot);
+        return;
+      }
+      setState(() => _newDraftSlot = slot);
+    }));
   }
 
   @override
@@ -84,36 +74,6 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
     _phoneController.dispose();
     _addressController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadCustomer() async {
-    setState(() => _isLoading = true);
-    try {
-      final customer =
-          await _customerService.getCustomerById(widget.customerId!);
-      if (customer != null) {
-        _existingCustomer = customer;
-        _nameController.text = customer.name;
-        _rutController.text = customer.rut;
-        _emailController.text = customer.email ?? '';
-        _phoneController.text = customer.phone ?? '';
-        _addressController.text = customer.address ?? '';
-        _selectedRegion = customer.region;
-        _isActive = customer.isActive;
-        _imageUrl = customer.imageUrl;
-      }
-      setState(() => _isLoading = false);
-    } catch (e) {
-      setState(() => _isLoading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error cargando cliente: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
   }
 
   Future<void> _selectImage() async {
@@ -137,16 +97,14 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
     }
   }
 
-  String get _draftKey => widget.customerId != null
-      ? 'cliente:${widget.customerId}'
-      : (_newDraftSlot ?? 'cliente:nuevo');
+  String get _draftKey => _newDraftSlot ?? 'cliente:nuevo';
 
   Future<void> _saveCustomer() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
     try {
-      String? finalImageUrl = _imageUrl;
+      String? finalImageUrl;
 
       // Upload image if selected
       if (_selectedImageBytes != null && _selectedImageName != null) {
@@ -171,7 +129,6 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
       }
 
       final customer = Customer(
-        id: _existingCustomer?.id,
         tenantId: tenantId,
         name: _nameController.text.trim(),
         rut: _rutController.text.trim(),
@@ -189,28 +146,22 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
         isActive: _isActive,
       );
 
-      if (_existingCustomer != null) {
-        await _customerService.updateCustomer(customer);
-      } else {
-        // La misma identidad en cada intento, aunque se cierre la app: si un
-        // intento anterior llegó, éste no crea un segundo cliente.
-        final claim = _newDraftClaim;
-        await _customerService.createCustomer(
-          customer,
-          recordId: await RecordIdentities.of(
-            claim == null ? _draftKey : await claim,
-          ),
-        );
-      }
+      // La misma identidad en cada intento, aunque se cierre la app: si un
+      // intento anterior llegó, éste no crea un segundo cliente.
+      final claim = _newDraftClaim;
+      await _customerService.createCustomer(
+        customer,
+        recordId: await RecordIdentities.of(
+          claim == null ? _draftKey : await claim,
+        ),
+      );
 
       // Guardado: el borrador ya no tiene nada que ofrecer.
       _draft.currentState?.markSaved();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_existingCustomer != null
-                ? 'Cliente actualizado exitosamente'
-                : 'Cliente creado exitosamente'),
+          const SnackBar(
+            content: Text('Cliente creado exitosamente'),
             backgroundColor: Colors.green,
           ),
         );
@@ -244,10 +195,8 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
         draftKey: _draftKey,
         // Un cliente nuevo espera su lugar: lee y escribe ahí, no en el de
         // otra pestaña.
-        ready:
-            !_isLoading && (widget.customerId != null || _newDraftSlot != null),
-        child:
-            _isLoading ? const Center(child: BrandedLoading()) : _buildForm(),
+        ready: _newDraftSlot != null,
+        child: _buildForm(),
       ),
     );
   }
@@ -275,11 +224,9 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                                 icon: const Icon(Icons.arrow_back),
                               ),
                               Expanded(
-                                child: Text(
-                                  _existingCustomer != null
-                                      ? 'Editar Cliente'
-                                      : 'Nuevo Cliente',
-                                  style: const TextStyle(
+                                child: const Text(
+                                  'Nuevo Cliente',
+                                  style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -306,11 +253,9 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                             icon: const Icon(Icons.arrow_back),
                           ),
                           Expanded(
-                            child: Text(
-                              _existingCustomer != null
-                                  ? 'Editar Cliente'
-                                  : 'Nuevo Cliente',
-                              style: const TextStyle(
+                            child: const Text(
+                              'Nuevo Cliente',
+                              style: TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -356,7 +301,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                                         ),
                                       )
                                     : ImageService.buildAvatarImage(
-                                        imageUrl: _imageUrl,
+                                        imageUrl: null,
                                         radius: 60,
                                         initials:
                                             '?', // Temporarily disabled to debug freeze
@@ -533,9 +478,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                                 SizedBox(
                                   width: double.infinity,
                                   child: AppButton(
-                                    text: _existingCustomer != null
-                                        ? 'Actualizar'
-                                        : 'Crear Cliente',
+                                    text: 'Crear Cliente',
                                     onPressed: _saveCustomer,
                                     isLoading: _isSaving,
                                   ),
@@ -554,9 +497,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
                                 const SizedBox(width: 16),
                                 Expanded(
                                   child: AppButton(
-                                    text: _existingCustomer != null
-                                        ? 'Actualizar'
-                                        : 'Crear Cliente',
+                                    text: 'Crear Cliente',
                                     onPressed: _saveCustomer,
                                     isLoading: _isSaving,
                                   ),
