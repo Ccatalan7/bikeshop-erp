@@ -1,0 +1,24 @@
+[hidden] { display: none !important; }
+.app { grid-template-columns: minmax(0, 1fr); } .thin { display: none; }
+/* Lo que agrega esta visita a las piezas de siempre */
+.sc .s-field { fill: #FFFFFF; stroke: #B9C4CF; stroke-width: 1.4; }
+.sc .s-cam { fill: #12304A; } .sc .s-cam2 { fill: #1F4C70; } .sc .s-ground { fill: #C9BFA6; }
+.sc .see { fill: none; stroke: #22C57E; stroke-width: 5; }
+.sc .ringing { fill: none; stroke: var(--s-sys); stroke-width: 4; stroke-linecap: round; }
+.sc .s-tile { fill: #E3ECF5; } .sc .s-day { fill: #CFE2F3; }
+.shot-badge { background: rgb(255 255 255 / .92); }
+.canvas img { border-radius: 14px; }
+.moments li { padding: 0; display: block; }
+.moments button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 8px 12px; cursor: pointer; border-radius: 8px; }
+.moments button:hover { background: var(--tint); } .moments button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 900px) { .beat { grid-template-rows: clamp(230px, 47%, 400px) minmax(0, 1fr); } }
+@media (max-width: 640px) { .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); } .moments small { display: none; } .moments button { padding: 7px 10px; } .bar button { width: 29px; height: 29px; } .wide { display: none; } .thin { display: inline; } .top { padding-inline: 12px; } }
+.kind.idea { background: var(--mark); color: var(--mark-ink); }
+.cases.anchos li { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); font-size: 1.04rem; padding: 11px 0; }
+.chain .ic { font-weight: 700; font-size: .95rem; }
+.chain.dos { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(7, auto); grid-auto-flow: column; column-gap: 34px; }
+.chain.dos li { padding-bottom: 14px; }
+@media (min-width: 761px) { .chain.dos li:nth-child(7)::before { display: none; } }
+@media (max-width: 760px) { .chain.dos { grid-template: none; grid-auto-flow: row; } .cases.anchos li { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 345px) { #glance, .count { display: none; } .bar { gap: 3px; margin: 0 auto; } .bar button { width: 27px; height: 27px; } .moments { grid-template-columns: minmax(0, 1fr); } .btn { padding-inline: 13px; } .shot-badge { display: none; } .cover h1 { font-size: 2.2rem; } .panel h2 { font-size: 1.45rem; } }

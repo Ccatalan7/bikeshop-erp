@@ -30,6 +30,7 @@ before the first command of a task, not to restate it.
 | **Banco, caja y resultado** (cartolas, conciliación, contar el efectivo, qué viene por pagar, el IVA del mes, cuánto queda para comprar y cuánto quedó cada mes) | `docs/architecture/bank-reconciliation-contract.md`, `docs/architecture/cash-count-contract.md`, `docs/architecture/cash-ahead-contract.md` y `docs/architecture/month-review-contract.md` |
 | **Contar la bodega** (el stock de la ficha contra el del estante, ajustes por conteo, por qué el ERP creía tener lo que no hay) | `docs/architecture/stock-count-contract.md` |
 | **Llegó la caja** (ingresar lo que manda un proveedor: lo pedido contra lo que viene, la compra, su pago y el stock de una vez) | `docs/architecture/supplier-box-contract.md` |
+| **Una guía para el equipo** (el botón «Guía de…», las pantallas que muestra), o cambiar una pantalla que sale en una | `docs/guides/README.md`: se corrige en la misma tarea y hay pruebas que lo exigen |
 | **Las fotos con que se ingresa una bici** (cámara guiada, lectura de los datos, imagen de catálogo) | `docs/architecture/bike-photo-intake-contract.md` |
 | **El repuesto que espera un trabajo** (por pedir, pedido, en camino, llegó; qué se le dijo al cliente; REPUESTOS) | `docs/architecture/job-parts-contract.md` |
 | **Claude en la operación** (comprador por necesidad, presupuestos, cuentas, memoria del negocio, autonomía) | `docs/architecture/claude-en-la-operacion.md` |

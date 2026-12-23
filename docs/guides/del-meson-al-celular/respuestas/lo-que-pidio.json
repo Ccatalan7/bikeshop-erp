@@ -1,0 +1,39 @@
+[
+ {
+  "key": "chain:chain",
+  "best": null,
+  "name": "Cadena",
+  "part": "chain",
+  "side": "none",
+  "about": 16000.0,
+  "asked": "change",
+  "detail": null,
+  "reason": "Cambio pedido",
+  "search": "cadena",
+  "install": null,
+  "service": false,
+  "quantity": 1,
+  "job_bike_id": null
+ },
+ {
+  "key": "cables:shifting",
+  "best": {
+   "name": "Regulación de cambios",
+   "price": 4000.0,
+   "service": true,
+   "product_id": "regulacion-de-cambios"
+  },
+  "name": "Cambios",
+  "part": "shifting",
+  "side": "none",
+  "about": null,
+  "asked": "service",
+  "detail": null,
+  "reason": "Servicio pedido",
+  "search": "cambios",
+  "install": null,
+  "service": true,
+  "quantity": 1,
+  "job_bike_id": null
+ }
+]

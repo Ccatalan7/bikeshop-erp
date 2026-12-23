@@ -1,0 +1,582 @@
+{
+ "essential": {
+  "rim": null,
+  "asks": [
+   {
+    "key": "drivetrain:drivetrain",
+    "kind": "review",
+    "part": "drivetrain",
+    "side": "none"
+   }
+  ],
+  "kind": "essential",
+  "added": [],
+  "items": [
+   {
+    "key": "brake:brakes",
+    "need": "vital",
+    "part": "brakes",
+    "side": "rear",
+    "slot": "brake:brakes:rear",
+    "kinds": [
+     "essential",
+     "recommended",
+     "complete"
+    ],
+    "works": [
+     {
+      "name": "Regulación de frenos",
+      "kinds": [
+       "essential",
+       "recommended"
+      ],
+      "price": 4000.0,
+      "id": "regulacion-de-frenos",
+      "sku": "SRV"
+     },
+     {
+      "name": "Mantención de freno",
+      "kinds": [
+       "complete"
+      ],
+      "price": 9000.0,
+      "id": "mantencion-de-freno",
+      "sku": "SRV"
+     }
+    ],
+    "action": "adjust",
+    "answer": {
+     "seat": "rear_brake",
+     "values": {
+      "symptom_keys": [
+       "low_power"
+      ]
+     }
+    },
+    "reason": "Frena poco",
+    "safety": true,
+    "source": "sheet",
+    "service": true,
+    "decision": false,
+    "quantity": 1,
+    "unit_price": 4000.0,
+    "needs_quote": false,
+    "intervention": "adjust_brake",
+    "service_name": "Regulación de frenos",
+    "required_part": null,
+    "labor_required": false,
+    "service_product_id": "regulacion-de-frenos",
+    "sku": "SRV"
+   },
+   {
+    "key": "dirt:cleaning",
+    "out": true,
+    "need": "soon",
+    "part": "cleaning",
+    "side": "none",
+    "slot": "dirt:cleaning:none",
+    "kinds": [
+     "recommended",
+     "complete"
+    ],
+    "works": [
+     {
+      "name": "Limpieza del sistema de transmisión",
+      "kinds": [
+       "essential",
+       "recommended"
+      ],
+      "price": 5000.0,
+      "id": "limpieza-del-sistema-de-transmision",
+      "sku": "SRV"
+     },
+     {
+      "name": "Limpieza general",
+      "kinds": [
+       "complete"
+      ],
+      "price": 8000.0,
+      "id": "limpieza-general",
+      "sku": "SRV"
+     }
+    ],
+    "action": "clean",
+    "answer": {
+     "seat": "drivetrain",
+     "values": {
+      "chain_lubrication_status": "dry"
+     }
+    },
+    "reason": "Transmisión seca",
+    "source": "sheet",
+    "service": true,
+    "decision": false,
+    "quantity": 1,
+    "unit_price": 5000.0,
+    "needs_quote": false,
+    "intervention": "clean_drivetrain",
+    "service_name": "Limpieza del sistema de transmisión",
+    "required_part": null,
+    "labor_required": false,
+    "service_product_id": "limpieza-del-sistema-de-transmision",
+    "sku": "SRV"
+   }
+  ],
+  "kinds": [
+   {
+    "kind": "essential",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 4000.0,
+      "service_name": "Regulación de frenos",
+      "service_product_id": "regulacion-de-frenos"
+     },
+     "dirt:cleaning:none": {
+      "out": true,
+      "unit_price": 5000.0,
+      "service_name": "Limpieza del sistema de transmisión",
+      "service_product_id": "limpieza-del-sistema-de-transmision"
+     }
+    },
+    "total": 4000.0
+   },
+   {
+    "kind": "recommended",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 4000.0,
+      "service_name": "Regulación de frenos",
+      "service_product_id": "regulacion-de-frenos"
+     },
+     "dirt:cleaning:none": {
+      "unit_price": 5000.0,
+      "service_name": "Limpieza del sistema de transmisión",
+      "service_product_id": "limpieza-del-sistema-de-transmision"
+     }
+    },
+    "total": 9000.0
+   },
+   {
+    "kind": "complete",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 9000.0,
+      "service_name": "Mantención de freno",
+      "service_product_id": "mantencion-de-freno"
+     },
+     "dirt:cleaning:none": {
+      "unit_price": 8000.0,
+      "service_name": "Limpieza general",
+      "service_product_id": "limpieza-general"
+     }
+    },
+    "total": 17000.0
+   }
+  ],
+  "lines": {},
+  "chosen": {},
+  "linked": false,
+  "status": "no_review",
+  "chooses": true,
+  "covered": [],
+  "removed": [],
+  "progress": {
+   "kind": "direct",
+   "parts": [],
+   "total": 0,
+   "missing": 0
+  }
+ },
+ "recommended": {
+  "rim": null,
+  "asks": [
+   {
+    "key": "drivetrain:drivetrain",
+    "kind": "review",
+    "part": "drivetrain",
+    "side": "none"
+   }
+  ],
+  "kind": "recommended",
+  "added": [],
+  "items": [
+   {
+    "key": "brake:brakes",
+    "need": "vital",
+    "part": "brakes",
+    "side": "rear",
+    "slot": "brake:brakes:rear",
+    "kinds": [
+     "essential",
+     "recommended",
+     "complete"
+    ],
+    "works": [
+     {
+      "name": "Regulación de frenos",
+      "kinds": [
+       "essential",
+       "recommended"
+      ],
+      "price": 4000.0,
+      "id": "regulacion-de-frenos",
+      "sku": "SRV"
+     },
+     {
+      "name": "Mantención de freno",
+      "kinds": [
+       "complete"
+      ],
+      "price": 9000.0,
+      "id": "mantencion-de-freno",
+      "sku": "SRV"
+     }
+    ],
+    "action": "adjust",
+    "answer": {
+     "seat": "rear_brake",
+     "values": {
+      "symptom_keys": [
+       "low_power"
+      ]
+     }
+    },
+    "reason": "Frena poco",
+    "safety": true,
+    "source": "sheet",
+    "service": true,
+    "decision": false,
+    "quantity": 1,
+    "unit_price": 4000.0,
+    "needs_quote": false,
+    "intervention": "adjust_brake",
+    "service_name": "Regulación de frenos",
+    "required_part": null,
+    "labor_required": false,
+    "service_product_id": "regulacion-de-frenos",
+    "sku": "SRV"
+   },
+   {
+    "key": "dirt:cleaning",
+    "need": "soon",
+    "part": "cleaning",
+    "side": "none",
+    "slot": "dirt:cleaning:none",
+    "kinds": [
+     "recommended",
+     "complete"
+    ],
+    "works": [
+     {
+      "name": "Limpieza del sistema de transmisión",
+      "kinds": [
+       "essential",
+       "recommended"
+      ],
+      "price": 5000.0,
+      "id": "limpieza-del-sistema-de-transmision",
+      "sku": "SRV"
+     },
+     {
+      "name": "Limpieza general",
+      "kinds": [
+       "complete"
+      ],
+      "price": 8000.0,
+      "id": "limpieza-general",
+      "sku": "SRV"
+     }
+    ],
+    "action": "clean",
+    "answer": {
+     "seat": "drivetrain",
+     "values": {
+      "chain_lubrication_status": "dry"
+     }
+    },
+    "reason": "Transmisión seca",
+    "source": "sheet",
+    "service": true,
+    "decision": false,
+    "quantity": 1,
+    "unit_price": 5000.0,
+    "needs_quote": false,
+    "intervention": "clean_drivetrain",
+    "service_name": "Limpieza del sistema de transmisión",
+    "required_part": null,
+    "labor_required": false,
+    "service_product_id": "limpieza-del-sistema-de-transmision",
+    "sku": "SRV"
+   }
+  ],
+  "kinds": [
+   {
+    "kind": "essential",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 4000.0,
+      "service_name": "Regulación de frenos",
+      "service_product_id": "regulacion-de-frenos"
+     },
+     "dirt:cleaning:none": {
+      "out": true,
+      "unit_price": 5000.0,
+      "service_name": "Limpieza del sistema de transmisión",
+      "service_product_id": "limpieza-del-sistema-de-transmision"
+     }
+    },
+    "total": 4000.0
+   },
+   {
+    "kind": "recommended",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 4000.0,
+      "service_name": "Regulación de frenos",
+      "service_product_id": "regulacion-de-frenos"
+     },
+     "dirt:cleaning:none": {
+      "unit_price": 5000.0,
+      "service_name": "Limpieza del sistema de transmisión",
+      "service_product_id": "limpieza-del-sistema-de-transmision"
+     }
+    },
+    "total": 9000.0
+   },
+   {
+    "kind": "complete",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 9000.0,
+      "service_name": "Mantención de freno",
+      "service_product_id": "mantencion-de-freno"
+     },
+     "dirt:cleaning:none": {
+      "unit_price": 8000.0,
+      "service_name": "Limpieza general",
+      "service_product_id": "limpieza-general"
+     }
+    },
+    "total": 17000.0
+   }
+  ],
+  "lines": {},
+  "chosen": {},
+  "linked": false,
+  "status": "no_review",
+  "chooses": true,
+  "covered": [],
+  "removed": [],
+  "progress": {
+   "kind": "direct",
+   "parts": [],
+   "total": 0,
+   "missing": 0
+  }
+ },
+ "complete": {
+  "rim": null,
+  "asks": [
+   {
+    "key": "drivetrain:drivetrain",
+    "kind": "review",
+    "part": "drivetrain",
+    "side": "none"
+   }
+  ],
+  "kind": "complete",
+  "added": [],
+  "items": [
+   {
+    "key": "brake:brakes",
+    "need": "vital",
+    "part": "brakes",
+    "side": "rear",
+    "slot": "brake:brakes:rear",
+    "kinds": [
+     "essential",
+     "recommended",
+     "complete"
+    ],
+    "works": [
+     {
+      "name": "Regulación de frenos",
+      "kinds": [
+       "essential",
+       "recommended"
+      ],
+      "price": 4000.0,
+      "id": "regulacion-de-frenos",
+      "sku": "SRV"
+     },
+     {
+      "name": "Mantención de freno",
+      "kinds": [
+       "complete"
+      ],
+      "price": 9000.0,
+      "id": "mantencion-de-freno",
+      "sku": "SRV"
+     }
+    ],
+    "action": "adjust",
+    "answer": {
+     "seat": "rear_brake",
+     "values": {
+      "symptom_keys": [
+       "low_power"
+      ]
+     }
+    },
+    "reason": "Frena poco",
+    "safety": true,
+    "source": "sheet",
+    "service": true,
+    "decision": false,
+    "quantity": 1,
+    "unit_price": 9000.0,
+    "needs_quote": false,
+    "intervention": "adjust_brake",
+    "service_name": "Mantención de freno",
+    "required_part": null,
+    "labor_required": false,
+    "service_product_id": "mantencion-de-freno",
+    "sku": "SRV"
+   },
+   {
+    "key": "dirt:cleaning",
+    "need": "soon",
+    "part": "cleaning",
+    "side": "none",
+    "slot": "dirt:cleaning:none",
+    "kinds": [
+     "recommended",
+     "complete"
+    ],
+    "works": [
+     {
+      "name": "Limpieza del sistema de transmisión",
+      "kinds": [
+       "essential",
+       "recommended"
+      ],
+      "price": 5000.0,
+      "id": "limpieza-del-sistema-de-transmision",
+      "sku": "SRV"
+     },
+     {
+      "name": "Limpieza general",
+      "kinds": [
+       "complete"
+      ],
+      "price": 8000.0,
+      "id": "limpieza-general",
+      "sku": "SRV"
+     }
+    ],
+    "action": "clean",
+    "answer": {
+     "seat": "drivetrain",
+     "values": {
+      "chain_lubrication_status": "dry"
+     }
+    },
+    "reason": "Transmisión seca",
+    "source": "sheet",
+    "service": true,
+    "decision": false,
+    "quantity": 1,
+    "unit_price": 8000.0,
+    "needs_quote": false,
+    "intervention": "clean_drivetrain",
+    "service_name": "Limpieza general",
+    "required_part": null,
+    "labor_required": false,
+    "service_product_id": "limpieza-general",
+    "sku": "SRV"
+   }
+  ],
+  "kinds": [
+   {
+    "kind": "essential",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 4000.0,
+      "service_name": "Regulación de frenos",
+      "service_product_id": "regulacion-de-frenos"
+     },
+     "dirt:cleaning:none": {
+      "out": true,
+      "unit_price": 5000.0,
+      "service_name": "Limpieza del sistema de transmisión",
+      "service_product_id": "limpieza-del-sistema-de-transmision"
+     }
+    },
+    "total": 4000.0
+   },
+   {
+    "kind": "recommended",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 4000.0,
+      "service_name": "Regulación de frenos",
+      "service_product_id": "regulacion-de-frenos"
+     },
+     "dirt:cleaning:none": {
+      "unit_price": 5000.0,
+      "service_name": "Limpieza del sistema de transmisión",
+      "service_product_id": "limpieza-del-sistema-de-transmision"
+     }
+    },
+    "total": 9000.0
+   },
+   {
+    "kind": "complete",
+    "open": 0,
+    "about": false,
+    "lines": {
+     "brake:brakes:rear": {
+      "unit_price": 9000.0,
+      "service_name": "Mantención de freno",
+      "service_product_id": "mantencion-de-freno"
+     },
+     "dirt:cleaning:none": {
+      "unit_price": 8000.0,
+      "service_name": "Limpieza general",
+      "service_product_id": "limpieza-general"
+     }
+    },
+    "total": 17000.0
+   }
+  ],
+  "lines": {},
+  "chosen": {},
+  "linked": false,
+  "status": "no_review",
+  "chooses": true,
+  "covered": [],
+  "removed": [],
+  "progress": {
+   "kind": "direct",
+   "parts": [],
+   "total": 0,
+   "missing": 0
+  }
+ }
+}

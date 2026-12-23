@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "las-guias-siguen-a-sus-pantallas-20261223",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/guides/guide.mjs",
+      "sha256": "205b22d69e3b4379bd26e2514df1de8a562822313a757a7e29f6cdc4105b0f25"
+    },
+    {
+      "path": "test/guides/del_meson_al_celular/celular_test.dart",
+      "sha256": "1aa770b98227b30c19c2fd48ffa44d04b3270c5cc41eb78473cdbf60f45c8720"
+    },
+    {
+      "path": "test/guides/del_meson_al_celular/computador_test.dart",
+      "sha256": "92c6cbebf3215ee8fdfc5e86e5f5ec0d4fd6546d9c6432a0582e7464b598fa40"
+    },
+    {
+      "path": "test/guides/del_meson_al_celular/historia.dart",
+      "sha256": "4a7b30ec85b3aaf0bfc28246359f1e2c46ec0da3d6c5770594d11567c3d437cc"
+    },
+    {
+      "path": "test/support/guide_screens.dart",
+      "sha256": "5deb0b53212c6016b70d6255f2946a893e4f5c62f2e776d5582a40f8f5bea8df"
+    },
+    {
+      "path": "test/unit/guides_stay_current_test.dart",
+      "sha256": "95a244aec9ac62343aacac90f2f2f33ab36fbba2052f7f9681da9a5fea0b95df"
+    }
+  ]
+}

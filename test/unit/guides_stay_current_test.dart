@@ -1,0 +1,84 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/shared/guides/app_guide.dart';
+
+/// Una guía que dice algo que la app ya no dice enseña mal (dueño, 2026-12-23:
+/// «que cualquier cambio en los sistemas y procesos sean actualizados en esos
+/// helpers, para que la ayuda quede al día»). Lo que cada pantalla dice lo
+/// compara `test/guides/`; aquí, que la guía cite lo que existe y que lo escrito
+/// sea lo publicado. Cómo se corrige: docs/guides/README.md.
+void main() {
+  final folders = [
+    for (final entry in Directory('docs/guides').listSync())
+      if (entry is Directory) entry,
+  ];
+  String name(Directory folder) =>
+      folder.uri.pathSegments.lastWhere((segment) => segment.isNotEmpty);
+
+  test('cada botón tiene su guía, y cada guía su botón', () {
+    expect(folders.map(name).toSet(),
+        AppGuide.values.map((guide) => guide.folder).toSet());
+    for (final guide in AppGuide.values) {
+      final tests =
+          Directory('test/guides/${guide.folder.replaceAll('-', '_')}');
+      expect(tests.existsSync(), isTrue,
+          reason: '«${guide.label}» no tiene quien mire sus pantallas');
+    }
+  });
+
+  final app = [
+    for (final file in Directory('lib').listSync(recursive: true))
+      if (file is File && file.path.endsWith('.dart')) file.readAsStringSync(),
+  ].join('\n');
+
+  for (final folder in folders) {
+    final card = jsonDecode(File('${folder.path}/guia.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final story = File('${folder.path}/fuente/historia.js').readAsStringSync();
+    final screens = {
+      for (final file
+          in Directory('${folder.path}/pantallas').listSync().cast<File>())
+        file.uri.pathSegments.last.replaceAll('.txt', ''):
+            file.readAsLinesSync(),
+    };
+
+    test('${name(folder)}: cada pantalla que muestra tiene su prueba', () {
+      final shown = {
+        for (final match in RegExp('img: "([^"]+)"').allMatches(story))
+          match.group(1)!,
+      };
+      expect(screens.keys.toSet(), shown);
+    });
+
+    test('${name(folder)}: lo que nombra existe en la app', () {
+      final said = {
+        for (final match in RegExp('«([^»]+)»').allMatches(story))
+          match.group(1)!,
+      }..removeAll((card['dichos'] as List).cast<String>());
+      final everywhere = screens.values.expand((lines) => lines).toSet();
+      expect([
+        for (final label in said)
+          if (!everywhere.any((line) => line.contains(label)) &&
+              !app.contains(label))
+            label,
+      ], isEmpty,
+          reason: 'la guía nombra botones o textos que la app no tiene');
+    });
+
+    test('${name(folder)}: lo escrito es lo publicado', () {
+      final sources = [
+        for (final file in Directory('${folder.path}/fuente').listSync())
+          if (file is File) file,
+      ]..sort((a, b) => a.path.compareTo(b.path));
+      final fingerprint = sha256
+          .convert([for (final file in sources) ...file.readAsBytesSync()]);
+      expect('$fingerprint', card['publicada']['huella'],
+          reason: 'la guía cambió y falta publicarla y anotarlo: '
+              'node scripts/guides/guide.mjs published '
+              '${name(folder)} <versión>');
+    });
+  }
+}

@@ -1,0 +1,33 @@
+Recibir
+[día]
+CLIENTE
+Camila Rojas
++56 9 0000 0000
+Specialized Carve Comp 29
+Otra bicicleta
+DEJA
+Bicicleta
+Componente
+Sólo cotiza
+Garantía
+PIDE
+[Frena poco y suena al pedalear]
+Lo que pide el cliente
+Entrega
+Sin fecha
+[día]
+Otra
+PRESUPUESTO
+$0
+PRODUCTO / SERVICIO
+CANT.
+PRECIO
+TOTAL
+[]
+Agregar repuesto o parte
+Buscar en catálogo o escribir personalizado...
+Aprobación
+Por enviar
+Aprobó en el mesón
+Cancelar
+Recibir

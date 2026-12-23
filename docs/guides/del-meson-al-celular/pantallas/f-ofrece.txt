@@ -1,0 +1,37 @@
+Nueva bici
+Nueva bicicleta
+Sin definir
+Tipo de bicicleta
+Seguir en el celular
+Galaxy S23
+Elegir foto
+Identidad y Base
+Ingreso
+Ficha Técnica
+Notas y Fotos
+Identidad de la bicicleta
+Ficha Principal
+[]
+Marca *
+[]
+Modelo *
+[]
+Año
+2024
+Características Básicas
+[]
+Talla del cuadro
+M, L, 54 cm...
+Aro
+Color
+Registro y Garantía
+[]
+Número de serie
+ABC-12345
+Seleccionar fecha
+Fecha de compra
+Seleccionar fecha
+Garantía hasta
+Cancelar
+Guardar rápido
+Siguiente

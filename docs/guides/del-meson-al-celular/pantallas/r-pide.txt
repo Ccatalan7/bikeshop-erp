@@ -1,0 +1,41 @@
+Recibir
+[día]
+CLIENTE
+Camila Rojas
++56 9 0000 0000
+Specialized Carve Comp 29
+Otra bicicleta
+DEJA
+Bicicleta
+Componente
+Sólo cotiza
+Garantía
+PIDE
+[Cambio de cadena y regular los cambios]
+Lo que pide el cliente
+Entrega
+Sin fecha
+[día]
+Otra
+PRESUPUESTO
+$0
+Lo que pidió · 2
+≈ $20.000
+Cadena
+Elegir
+≈ $16.000
+Regulación de cambios
+Agregar
+$4.000
+PRODUCTO / SERVICIO
+CANT.
+PRECIO
+TOTAL
+[]
+Agregar repuesto o parte
+Buscar en catálogo o escribir personalizado...
+Aprobación
+Por enviar
+Aprobó en el mesón
+Cancelar
+Recibir
