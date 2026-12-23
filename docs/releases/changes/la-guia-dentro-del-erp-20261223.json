@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "la-guia-dentro-del-erp-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "La «Guía de ingreso» se abre dentro del ERP",
+  "summary": "Antes, el botón de Trabajos la abría en el navegador del computador o del celular. Ahora se abre en una pestaña del ERP y, en el celular, encima de la pantalla con «Volver».",
+  "items": [
+    "En el computador queda en su propia pestaña, y volver a apretar el botón lleva a la que ya está abierta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/guides/app_guide.dart",
+      "sha256": "0bccabe7bb2dfd7d32e8b188179ed175f40f04c71c7bae369ef49ecf22c0c585"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "2be3adae2e921fcbee3d34db93a92a7a979788170be76333e0a86958b89811a1"
+    },
+    {
+      "path": "lib/modules/webview_modules/webview_modules.dart",
+      "sha256": "a5677506e50560ea9cb41c34aefcd27d972978b335558b41df18ea59ad092348"
+    },
+    {
+      "path": "test/widget/app_guide_test.dart",
+      "sha256": "929803197ce62fb75f98d335a622c3667e707a61a2d763a49b3efb41918cd2d1"
+    },
+    {
+      "path": "test/widget/ai_action_card_render_test.dart",
+      "sha256": "36c66d84c0b743b94b301456202589c22bb17248dfd201af442eaf8f87ea93b5"
+    },
+    {
+      "path": "test/unit/workspace_manager_browser_session_test.dart",
+      "sha256": "e4addab6991ebdf91f07504db9dfa737fbc59b90c65b216914f7d1db1febfb1d"
+    }
+  ]
+}

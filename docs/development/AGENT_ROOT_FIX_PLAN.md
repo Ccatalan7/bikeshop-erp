@@ -62,12 +62,17 @@ reales.
 |---|---|---|
 | Medir, leer, documentar, pruebas, scripts de diagnóstico | Cualquier hora, con pocas consultas | El agente |
 | Código listo y probado **sin publicar**; función o migración liviana, no destructiva y revisada, que no toca el guardado ni tablas calientes | Cualquier hora | El agente (el rollout normal ya es suyo) |
-| **Grande o brusco:** reiniciar o reconfigurar la base o su pool; migración que bloquea o reescribe una tabla viva; cambiar disparadores o comandos del guardado; relleno masivo; publicar la app o la tienda; cambiar el flujo de un guardado | **Fuera del horario del taller en Chile** | **El agente, sin pedir la palabra** (dueño, 2026-12-12: «dejen de esperar a que yo diga "publícalo" para publicar»): lo terminado y probado sale junto, en una tanda |
-| **Arreglo a un problema que reportó el coworker del dueño** (por el asistente del ERP) | Apenas esté listo si tiene parado al taller; si no urge, fuera de horario | **Se publica solo**, sin preguntarle al dueño (ver abajo) |
+| **Publicar la app, la web o la tienda** | **Cualquier hora** (dueño, 2026-12-23: «para con esa mierda que no puedes publicar en horario de taller, hazlo nomás») | **El agente, sin pedir la palabra** (dueño, 2026-12-12: «dejen de esperar a que yo diga "publícalo" para publicar»): lo terminado y probado sale junto, en una tanda |
+| **Grande o brusco:** reiniciar o reconfigurar la base o su pool; migración que bloquea o reescribe una tabla viva; cambiar en la base los disparadores o comandos del guardado; relleno masivo | **Fuera del horario del taller en Chile** | **El agente, sin pedir la palabra** |
+| **Arreglo a un problema que reportó el coworker del dueño** (por el asistente del ERP) | Apenas esté listo, a cualquier hora | **Se publica solo**, sin preguntarle al dueño (ver abajo) |
 | **Arreglo de contabilidad, plata o datos** que el agente encuentra (ventas, gastos, pagos, asientos, inventario), no destructivo | Cualquier hora si es liviano; fuera de horario si es masivo o toca el guardado | **El agente, sin preguntar** (dueño, 2026-12-06). Se prueba como dice `docs/development/AGENT_SESSIONS.md`; lo contable se corrige con reverso, no borrando |
 | Borrar algo sin vuelta atrás; mover plata de verdad o gastar más; credenciales; consolas de proveedores; mensajes a clientes o proveedores | Cuando el dueño diga | **El dueño.** Se le pregunta una vez, con lo que cambia para él en palabras simples, y mientras tanto todo queda listo. Lo que sólo él puede hacer en una consola se le deja como pasos cortos y numerados, comprobados en la pantalla real (2026-12-12) |
 
-Ante la duda, es brusco.
+Ante la duda sobre la base, es brusco. Publicar nunca lo es: el Mac y el
+teléfono instalan la versión nueva cuando están quietos o con «Reiniciar», así
+que no le cortan el trabajo a nadie. Lo que costó la regla anterior: el
+2026-12-23 el arreglo que tenía parado al mesón estaba probado a mediodía de
+Chile y se iba a guardar hasta el cierre.
 
 **Los arreglos a lo que reporta el coworker se publican solos (dueño,
 2026-12-04).** «No me gusta eso de que yo tenga que poner publica […] muchas
@@ -162,7 +167,7 @@ de la API (1.000) cortaría la lista **sin avisar** el día que haya más de
 1.000 trabajos. Arreglo: cargar los activos y paginar la historia; con avisos
 vivos, vencer sólo tras un corte; alta quirúrgica. Dónde: `BikeshopService`
 (`getJobs`, `getBikes`, `getAllJobBikes`), `pegas_table_page.dart`,
-`async-data-loading-contract.md`. Mediano; se publica fuera de horario.
+`async-data-loading-contract.md`. Mediano.
 Medido tras publicar (2026-12-05, sábado de 10:30 a 15:30): la pantalla que
 sólo mira releyó el trabajo guardado 8 veces (eran 42); el tablero no bajó la
 lista entera con ningún guardado. Pero sí con una alta: en los 26
@@ -596,7 +601,7 @@ un comando del servidor que guarde la venta entera —factura, líneas,
 confirmación y pagos, con su llave de idempotencia— en una transacción; con
 él se va el «por si acaso». Toca la plata: se prueba como dice
 `docs/development/AGENT_SESSIONS.md` (ensayo con datos reales, cuadres antes y
-después) y se publica fuera de horario.
+después).
 
 **R-22 · Escrituras sueltas que quedan en el camino del taller
 (2026-12-06).** Visto en las ráfagas del jueves al sábado: el descuento del
@@ -3378,8 +3383,27 @@ desvaneciéndose. En la app publicada no pasa nada (el control existe sólo en d
 pantalla roja y bota las pruebas que vienen después. Había 41 lugares; los dos de Pedidos web quedaron con el
 diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de arreglar los otros al tocarlos.
 
+**R-189 · Las fichas técnicas están sobrecargadas y mal conectadas (2026-12-23, abierto; el dueño: «no quiere decir
+que la base de raíz esté buena… cámbienla nueva»).** Quien atiende preguntó si un adaptador era IS y la ficha no lo
+decía. Medido en producción: 901 campos en 107 fichas; de 725 vivos, 377 no se han llenado nunca y 540 no los lee nada.
+De 150 tablas (1.510 columnas), 120 están vacías y 356 de las 469 llenas tienen una sola fila: guardan en diez columnas
+lo que cabe en un dato. 1.053 datos ya escritos no se ven porque su campo se retiró a favor de una de esas tablas. 59
+fichas no dicen qué dato decide. 42 productos con stock no tienen ninguno, y de 160 creados en noviembre, 93. Cuatro
+lugares dicen cuál dato importa (`required_when`, `semantic_roles`, `is_compatibility_relevant`, `store_highlight`) y no
+coinciden. Lo revisó también GPT, por su lado. **Se arregla así:** una ficha corta (lo principal y otros datos), los
+datos escondidos de vuelta, cada dato que decide atado al de la bici y al del diagnóstico, y Claude llenándola al crear
+el producto.
+
 ### Cerrado
 
+- 2026-12-23 · **El widget del teléfono vivía de la app abierta.** Las cifras las armaba la app y se las pasaba: con
+  ella cerrada, una venta no llegaba nunca. → Las pide él a la base con una llave propia de ese teléfono y la base le
+  avisa apenas se mueve plata (`20261223500000`, `FinanceWidgetFeed.kt`); en un Android 16 con la app cerrada, 2
+  segundos. **La lección:** lo que se ve fuera de la app no puede depender de que la app esté abierta.
+- 2026-12-23 · **El panel del producto leía una columna vacía.** Él y la venta rápida mostraban
+  `products.specifications`, vacía en los 1.815 productos activos; la ficha de verdad vive en `spec_facts` y sólo la
+  veían la tienda y el editor. → Un solo lector para todos (`product_sheet_rows_internal_v1`, `20261223510000`), con
+  la misma salida para la tienda en 260 de 260 productos comparados. **Queda:** la columna, que ya no la lee nadie.
 - 2026-12-23 · **Las listas subían solas y los meses de un calendario corrían hacia atrás.** Lo contó el taller.
   Un clic de más de 100 ms dejaba la lista subiendo a unos 500 px por segundo hasta perder un quinto de lo bajado
   (de 16.023 a 13.066), y cada texto que cambiaba en la página la hacía partir de nuevo; un calendario retrocedía

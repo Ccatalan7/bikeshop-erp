@@ -13,20 +13,22 @@ import '../../../shared/widgets/vb_status_badge.dart';
 import '../../../shared/widgets/vb_sub_tabs.dart';
 import '../../../shared/widgets/vb_surface_icon_button.dart';
 import '../models/inventory_models.dart';
+import '../services/product_sheet_service.dart';
 import '../utils/product_margin.dart';
 import '../utils/product_set_inventory_projection.dart';
 import 'product_image_viewer.dart';
+import 'product_sheet_block.dart';
 
 enum ProductDetailPaneTab { details, movements, cost }
 
 /// Panel de detalle del split pane de Productos / Servicios.
 ///
 /// Responde, sin abrir la ficha completa, lo que el operador pregunta al
-/// seleccionar una fila: cómo se identifica (SKU, código del proveedor, código
-/// de barras), cuánto deja (precio, costo, margen neto), cuánto hay y dónde
-/// (stock, mínimo, ubicación, valor a costo, componentes del juego), dónde se
-/// vende (tienda web, Google Merchant, catálogo WhatsApp) y qué dice su ficha
-/// (descripción, atributos, especificaciones, etiquetas).
+/// seleccionar una fila: si calza (la ficha técnica, [ProductSheetBlock]), cómo
+/// se identifica (SKU, código del proveedor, código de barras), cuánto deja
+/// (precio, costo, margen neto), cuánto hay y dónde (stock, mínimo, ubicación,
+/// valor a costo, componentes del juego), dónde se vende (tienda web, Google
+/// Merchant, catálogo WhatsApp) y su descripción.
 ///
 /// La lista trae una proyección corta del producto ([product]); el host la
 /// hidrata con la fila completa ([fullRecord]) para las secciones que la
@@ -60,6 +62,7 @@ class ProductDetailPane extends StatefulWidget {
     this.movementsBuilder,
     this.costBuilder,
     this.initialTab = ProductDetailPaneTab.details,
+    this.readSheet = readProductSheet,
   });
 
   static const Key paneKey = Key('product-detail-pane');
@@ -69,15 +72,11 @@ class ProductDetailPane extends StatefulWidget {
   static const Key openStoreKey = Key('product-detail-open-store');
   static const Key descriptionToggleKey =
       Key('product-detail-description-toggle');
-  static const Key specsToggleKey = Key('product-detail-specs-toggle');
   static const Key supplierProductLinkKey =
       Key('product-detail-supplier-product-link');
   static Key copyKey(String field) => Key('product-detail-copy-$field');
   static Key filterKey(String field) => Key('product-detail-filter-$field');
   static Key thumbnailKey(int index) => Key('product-detail-thumb-$index');
-
-  /// Cuántas especificaciones se muestran antes de «Ver todas».
-  static const int specsPreviewCount = 6;
 
   /// Largo a partir del cual la descripción se pliega a tres líneas.
   static const int descriptionFoldLength = 180;
@@ -122,6 +121,9 @@ class ProductDetailPane extends StatefulWidget {
   /// Con qué pestaña se abre. Si no existe para este producto, «Detalles».
   final ProductDetailPaneTab initialTab;
 
+  /// Quién lee la ficha técnica.
+  final ProductSheetReader readSheet;
+
   @override
   State<ProductDetailPane> createState() => _ProductDetailPaneState();
 }
@@ -130,7 +132,6 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
   late ProductDetailPaneTab _tab = widget.initialTab;
   int _imageIndex = 0;
   bool _showFullDescription = false;
-  bool _showAllSpecs = false;
 
   // El cuerpo tiene scroll propio; la barra y la vista comparten el mismo
   // controlador para no depender del PrimaryScrollController del host.
@@ -166,7 +167,6 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
       _tab = ProductDetailPaneTab.details;
       _imageIndex = 0;
       _showFullDescription = false;
-      _showAllSpecs = false;
     }
     if (_imageIndex >= _imageUrls.length) _imageIndex = 0;
   }
@@ -389,6 +389,15 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
       const SizedBox(height: 8),
       _buildBadges(),
       const SizedBox(height: 16),
+      if (product.id case final id? when !product.isService) ...[
+        ProductSheetBlock(
+          productId: id,
+          version: product.updatedAt,
+          onComplete: widget.onEdit,
+          read: widget.readSheet,
+        ),
+        const SizedBox(height: 16),
+      ],
       _Section(
         title: 'Códigos',
         type: type,
@@ -454,7 +463,7 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
       sections.addAll([
         const SizedBox(height: 16),
         _Section(
-          title: 'Ficha',
+          title: 'Descripción',
           type: type,
           roles: roles,
           children: ficha,
@@ -1019,45 +1028,6 @@ class _ProductDetailPaneState extends State<ProductDetailPane> {
     addAttribute('Material', record.material);
     if (record.warrantyMonths > 0) {
       addAttribute('Garantía', '${record.warrantyMonths} meses');
-    }
-
-    final specs = record.specifications.entries
-        .where((entry) =>
-            entry.key.trim().isNotEmpty && entry.value.trim().isNotEmpty)
-        .toList()
-      ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
-    final visibleSpecs = _showAllSpecs
-        ? specs
-        : specs.take(ProductDetailPane.specsPreviewCount).toList();
-    for (final entry in visibleSpecs) {
-      children.add(
-        _DetailRow(
-          label: entry.key.trim(),
-          value: Text(entry.value.trim(), style: type.value),
-        ),
-      );
-    }
-    if (specs.length > ProductDetailPane.specsPreviewCount) {
-      children.add(
-        _PlainLine(
-          text: null,
-          style: type.body,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: _MetaLink(
-              linkKey: ProductDetailPane.specsToggleKey,
-              label: _showAllSpecs
-                  ? 'Ver menos'
-                  : 'Ver las ${specs.length} especificaciones',
-              tooltip: _showAllSpecs
-                  ? 'Mostrar sólo las primeras'
-                  : 'Mostrar todas las especificaciones',
-              style: type.link,
-              onTap: () => setState(() => _showAllSpecs = !_showAllSpecs),
-            ),
-          ),
-        ),
-      );
     }
 
     final tags =

@@ -22,6 +22,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -54,18 +55,24 @@ import kotlin.math.roundToInt
  * tema. Lo que lee TalkBack va en la descripción del dibujo; las opciones del
  * selector son vistas transparentes encima del dibujo, con su propio nombre.
  *
- * La app arma todo lo que se muestra —montos, palabras y meses— en
- * `lib/modules/accounting/home_widget/finance_home_widget.dart` y lo pasa por
- * el canal `com.vinabike.erp/home_widget` cada vez que tiene datos frescos.
- * Acá sólo se guarda y se dibuja: con la app cerrada se ve lo último que llegó,
- * con la hora en que se armó. Pasada la medianoche se redibuja solo, para que
- * «Hoy» y «Semana» no muestren lo de un día o una semana anteriores.
+ * Todo lo que se muestra —montos, palabras y meses— lo arma el servidor
+ * (`finance_widget_snapshot_internal_v1`) y lo trae [FinanceWidgetFeed], sin pasar
+ * por la app. Acá se guarda y se dibuja: sin conexión se ve lo último que llegó,
+ * con su hora. Pasada la medianoche del taller mira de nuevo, para que «Hoy» y
+ * «Semana» no muestren lo de un día o una semana anteriores.
  */
 class FinanceWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val snapshot = FinanceSnapshot.read(context)
         ids.forEach { draw(context, manager, it, snapshot) }
-        afterMidnight(context)
+        keepLooking(context, snapshot)
+        // Recién puesto, o el teléfono recién encendido.
+        look(context)
+    }
+
+    private fun look(context: Context) {
+        val broadcast = goAsync()
+        FinanceWidgetFeed.look(context) { broadcast.finish() }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -88,7 +95,7 @@ class FinanceWidget : AppWidgetProvider() {
                 }
             }
 
-            ACTION_MIDNIGHT -> redraw(context)
+            ACTION_MIDNIGHT, ACTION_LOOK -> look(context)
             else -> super.onReceive(context, intent)
         }
     }
@@ -100,11 +107,13 @@ class FinanceWidget : AppWidgetProvider() {
     }
 
     override fun onDisabled(context: Context) {
-        (context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.cancel(midnightIntent(context))
+        val alarms = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        alarms.cancel(alarmIntent(context, ACTION_MIDNIGHT))
+        alarms.cancel(alarmIntent(context, ACTION_LOOK))
     }
 
     companion object {
-        /** Guarda lo que manda la app (null lo borra: sesión cerrada o sin acceso) y redibuja. */
+        /** Guarda lo que llegó del servidor (null lo borra: sesión cerrada o sin acceso) y redibuja. */
         fun show(context: Context, snapshot: String?) {
             val file = snapshotFile(context)
             if (snapshot == null) {
@@ -121,8 +130,11 @@ class FinanceWidget : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val snapshot = FinanceSnapshot.read(context)
             ids.forEach { draw(context, manager, it, snapshot) }
-            afterMidnight(context)
+            keepLooking(context, snapshot)
         }
+
+        fun isPlaced(context: Context): Boolean = AppWidgetManager.getInstance(context)
+            .getAppWidgetIds(ComponentName(context, FinanceWidget::class.java)).isNotEmpty()
 
         /** Si la pantalla de inicio acepta que la app le ofrezca el widget. */
         fun canPin(context: Context): Boolean {
@@ -154,11 +166,12 @@ private const val FOOTER_FROM_DP = 270
 
 private const val ACTION_PERIOD = "com.vinabike.erp.FINANCE_WIDGET_PERIOD"
 private const val ACTION_MIDNIGHT = "com.vinabike.erp.FINANCE_WIDGET_MIDNIGHT"
+private const val ACTION_LOOK = "com.vinabike.erp.FINANCE_WIDGET_LOOK"
 private const val EXTRA_PERIOD = "period"
 
 /**
  * Las opciones del selector del pie, en orden, con la vista que se toca en
- * `finance_widget.xml`. Los nombres que se leen los manda la app.
+ * `finance_widget.xml`. Los nombres que se leen los manda el servidor.
  */
 private val TABS = listOf(
     "today" to R.id.finance_widget_tab_today,
@@ -187,27 +200,39 @@ private fun choices(context: Context): SharedPreferences =
 
 private fun choiceKey(id: Int) = "period_$id"
 
-private fun midnightIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+/** Cada cuánto mira por su cuenta, aunque ningún aviso haya llegado. */
+private const val LOOK_EVERY_MS = 10 * 60 * 1_000L
+
+private fun alarmIntent(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
     context,
     0,
-    Intent(context, FinanceWidget::class.java).setAction(ACTION_MIDNIGHT),
+    Intent(context, FinanceWidget::class.java).setAction(action),
     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
 )
 
 /**
- * Un redibujo pasada la medianoche, sin despertar el teléfono: si llega tarde
- * es porque la pantalla estaba apagada, y nadie la estaba mirando.
+ * Las próximas dos miradas por su cuenta: en 10 minutos y pasada la medianoche del
+ * taller. Ninguna despierta el teléfono: si se atrasa es porque la pantalla estaba
+ * apagada, y entonces mira apenas se enciende.
  */
-private fun afterMidnight(context: Context) {
+private fun keepLooking(context: Context, snapshot: FinanceSnapshot?) {
     val alarms = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-    val zone = ZoneId.systemDefault()
+    alarms.setInexactRepeating(
+        AlarmManager.ELAPSED_REALTIME,
+        SystemClock.elapsedRealtime() + LOOK_EVERY_MS,
+        LOOK_EVERY_MS,
+        alarmIntent(context, ACTION_LOOK),
+    )
+    val zone = snapshot?.zone ?: ZoneId.systemDefault()
     val at = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).plusMinutes(1)
-    alarms.set(AlarmManager.RTC, at.toInstant().toEpochMilli(), midnightIntent(context))
+    alarms.set(AlarmManager.RTC, at.toInstant().toEpochMilli(), alarmIntent(context, ACTION_MIDNIGHT))
 }
 
-/** Lo que la app mandó, ya leído. Las claves las fija `financeWidgetSnapshot` en Dart. */
+/** Lo que mandó el servidor, ya leído. Las claves las fija `finance_widget_snapshot_internal_v1`. */
 internal class FinanceSnapshot(
     val builtAt: OffsetDateTime?,
+    /** La del taller: su día es el que manda, esté donde esté el teléfono. */
+    val zone: ZoneId,
     val day: LocalDate?,
     val week: LocalDate?,
     val label: String,
@@ -249,7 +274,7 @@ internal class FinanceSnapshot(
      * La opción [key] (o la de partida, si no hay una elegida): «Hoy» y
      * «Semana» van sin cifras si lo guardado es de otro día o de otra semana.
      */
-    fun period(key: String?, today: LocalDate = LocalDate.now()): Period? {
+    fun period(key: String?, today: LocalDate = LocalDate.now(zone)): Period? {
         val option = periods.firstOrNull { it.key == key }
             ?: periods.firstOrNull { it.key == period }
             ?: periods.firstOrNull()
@@ -320,6 +345,11 @@ internal class FinanceSnapshot(
                     } catch (_: Exception) {
                         null
                     }
+                },
+                zone = try {
+                    ZoneId.of(json.optString("zone"))
+                } catch (_: Exception) {
+                    ZoneId.systemDefault()
                 },
                 day = date(json.optString("day")),
                 week = date(json.optString("week")),

@@ -16,6 +16,7 @@ import '../services/number_generation_service.dart';
 import '../services/payment_method_service.dart';
 import '../services/tenant_service.dart';
 import '../services/barcode_scanner_service.dart';
+import '../../modules/inventory/widgets/product_sheet_block.dart';
 import '../../modules/sales/models/sales_models.dart';
 import '../../modules/sales/services/sales_service.dart';
 import '../services/workspace_manager.dart';
@@ -1322,11 +1323,6 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
     final cartItem = inCart ? _cart[cartIndex] : null;
     final salePrice = cartItem?.unitPrice ?? product.price;
     final imageUrl = product.imageUrlOptimized ?? product.imageUrl;
-    final specs = product.specifications.entries
-        .where((entry) =>
-            entry.key.trim().isNotEmpty && entry.value.trim().isNotEmpty)
-        .take(6)
-        .toList(growable: false);
     final subtleBorder = theme.colorScheme.outline.withValues(alpha: 0.14);
     final cardBg = isDark ? const Color(0xFF232323) : Colors.white;
     final mutedColor = theme.colorScheme.onSurface.withValues(alpha: 0.52);
@@ -1709,6 +1705,13 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
               ],
             ),
           ),
+          if (!product.isService) ...[
+            const SizedBox(height: 12),
+            ProductSheetBlock(
+              productId: product.id,
+              version: product.updatedAt,
+            ),
+          ],
           if ((product.description ?? '').trim().isNotEmpty) ...[
             const SizedBox(height: 12),
             _buildInfoSection(
@@ -1721,24 +1724,6 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
                   height: 1.5,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.78),
                 ),
-              ),
-            ),
-          ],
-          if (specs.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _buildInfoSection(
-              theme: theme,
-              title: 'Especificaciones',
-              child: Column(
-                children: specs
-                    .map(
-                      (entry) => _buildInfoRow(
-                        theme,
-                        entry.key,
-                        entry.value,
-                      ),
-                    )
-                    .toList(growable: false),
               ),
             ),
           ],
@@ -1852,37 +1837,6 @@ class _QuickSalePanelState extends State<QuickSalePanel> {
           ),
           const SizedBox(height: 10),
           child,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoRow(ThemeData theme, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 118,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.82),
-              ),
-            ),
-          ),
         ],
       ),
     );

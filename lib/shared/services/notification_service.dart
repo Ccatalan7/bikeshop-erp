@@ -24,6 +24,7 @@ import 'tenant_service.dart';
 /// Must be outside any class and cannot be an anonymous function.
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  if (isFinanceWidgetSignal(message.data)) return;
   // Ensure Firebase is initialized (required for background isolate)
   await Firebase.initializeApp();
 
@@ -81,6 +82,11 @@ String? conversationReadSignalId(Map<String, dynamic> data) {
   final id = data['read_conversation_id']?.toString().trim();
   return id == null || id.isEmpty ? null : id;
 }
+
+/// Un aviso para el widget de la pantalla de inicio (`FinanceWidgetPing` en
+/// Android): no es para la persona, así que no suena ni se muestra.
+bool isFinanceWidgetSignal(Map<String, dynamic> data) =>
+    data['kind']?.toString() == 'finance_widget';
 
 const String _alertedSequencePrefix = 'chat.alerted_sequence.';
 
@@ -1555,6 +1561,7 @@ class NotificationService {
         if (kDebugMode) {
           debugPrint('🔔 Foreground notification received');
         }
+        if (isFinanceWidgetSignal(message.data)) return;
 
         final readConversationId = conversationReadSignalId(message.data);
         if (readConversationId != null) {

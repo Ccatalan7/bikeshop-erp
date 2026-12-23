@@ -147,10 +147,14 @@ regla.
 «Si las cosas están mal hechas desde la raíz, hay que arreglarlas desde la
 raíz»: sin caché, límite, reloj más lento ni máquina más grande encima. Lo
 que encuentres se mide, se anota en `docs/development/AGENT_ROOT_FIX_PLAN.md`
-en la misma tarea y se arregla si cabe. Un cambio grande o brusco se hace
-fuera del horario del taller en Chile. Lo terminado y probado se publica sin
-esperar la palabra del dueño (2026-12-12; compuertas en §3 de ese archivo). El dueño quiere agentes que encuentren las
-fallas y las mejoras sin que él las señale: ese archivo dice cómo.
+en la misma tarea y se arregla si cabe. Lo terminado y probado se
+publica **a cualquier hora** y sin esperar la palabra del dueño (2026-12-12, y
+2026-12-23: «para con esa mierda que no puedes publicar en horario de taller,
+hazlo nomás»; compuertas en §3 de ese archivo). Fuera del horario del taller
+queda sólo lo que le para el trabajo: reiniciar la base, una migración que
+bloquea una tabla en uso, un relleno masivo. El dueño quiere agentes que
+encuentren las fallas y las mejoras sin que él las señale: ese archivo dice
+cómo.
 
 ## Riguroso, nunca rígido (dueño, 2026-12-06)
 
@@ -254,9 +258,10 @@ esfuerzo antes de cada envío. Desde ese día:
     deniega.
   - Lo que se reporta es el read-back, no una pregunta.
   - Un análisis o diagnóstico pedido como tal sigue siendo sólo lectura.
-- **Publicar no espera su palabra** (dueño, 2026-12-12: «he repetido hasta
-  el cansancio que dejen de esperar a que yo diga "publícalo" para
-  publicar»). Lo terminado y probado sale en la misma ronda —tienda, web,
+- **Publicar no espera su palabra ni la hora** (dueño, 2026-12-12: «he
+  repetido hasta el cansancio que dejen de esperar a que yo diga "publícalo"
+  para publicar»; 2026-12-23: «para con esa mierda que no puedes publicar en
+  horario de taller, hazlo nomás»). Lo terminado y probado sale en la misma ronda —tienda, web,
   Mac y Android— por `docs/development/RELEASES.md`, junto en una tanda y no
   un push por cada ajuste. Corrige la regla anterior que lo hacía esperar.
 - **No hay contador** (dueño, 2026-12-12: «si no tenemos contador… toda esta

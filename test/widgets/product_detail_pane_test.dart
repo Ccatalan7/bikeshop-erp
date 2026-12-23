@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:vinabike_erp/modules/inventory/services/product_sheet_service.dart';
 import 'package:vinabike_erp/modules/inventory/models/inventory_models.dart';
 import 'package:vinabike_erp/modules/inventory/utils/product_margin.dart';
 import 'package:vinabike_erp/modules/inventory/utils/product_set_inventory_projection.dart';
@@ -46,7 +47,6 @@ void main() {
     List<String> additionalImages = const [],
     String? description,
     String? color,
-    Map<String, String> specifications = const {},
     List<String> tags = const [],
     bool isSet = false,
     String? parentSetId,
@@ -81,7 +81,6 @@ void main() {
       additionalImages: additionalImages,
       description: description,
       color: color,
-      specifications: specifications,
       tags: tags,
       isSet: isSet,
       parentSetId: parentSetId,
@@ -108,6 +107,7 @@ void main() {
     VoidCallback? onEdit,
     VoidCallback? onClose,
     Brightness brightness = Brightness.light,
+    ProductSheetReader? readSheet,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1280, 960));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -125,6 +125,7 @@ void main() {
               SizedBox(
                 width: 520,
                 child: ProductDetailPane(
+                  readSheet: readSheet ?? (_) async => const ProductSheet(),
                   product: record,
                   fullRecord: fullRecord,
                   isLoadingFullRecord: isLoadingFullRecord,
@@ -515,21 +516,17 @@ void main() {
       final preview = product(description: 'Guía de cable para freno V-Brake.');
       await pumpPane(tester, record: preview, isLoadingFullRecord: true);
 
-      expect(find.text('Ficha'), findsOneWidget);
+      expect(find.text('Descripción'), findsOneWidget);
       expect(find.text('Guía de cable para freno V-Brake.'), findsOneWidget);
       expect(find.byType(VbSkeleton), findsWidgets);
       expect(find.text('Color'), findsNothing);
 
-      final specs = {
-        for (var i = 1; i <= 8; i++) 'Spec $i': 'Valor $i',
-      };
       await pumpPane(
         tester,
         record: preview,
         fullRecord: product(
           description: 'Guía de cable para freno V-Brake.',
           color: 'Plateado',
-          specifications: specs,
           tags: const ['freno', 'v-brake'],
         ),
       );
@@ -537,16 +534,45 @@ void main() {
       expect(find.byType(VbSkeleton), findsNothing);
       expect(find.text('Color'), findsOneWidget);
       expect(find.text('Plateado'), findsOneWidget);
-      expect(find.text('Spec 6'), findsOneWidget);
-      expect(find.text('Spec 7'), findsNothing);
       expect(find.text('freno · v-brake'), findsOneWidget);
-
-      await tester.ensureVisible(find.byKey(ProductDetailPane.specsToggleKey));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ProductDetailPane.specsToggleKey));
-      await tester.pump();
-      expect(find.text('Spec 8'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'la ficha técnica va antes que los códigos y se pide por el '
+        'producto que se mira', (tester) async {
+      final asked = <String>[];
+      await pumpPane(
+        tester,
+        record: product(),
+        onEdit: () => asked.add('editar'),
+        readSheet: (id) async {
+          asked.add(id);
+          return ProductSheet.fromJson({
+            'rows': [
+              {
+                'spec_key': 'frame_mount',
+                'spec_label': 'Se aperna a',
+                'display_value': 'IS',
+                'highlight_rank': 1,
+              },
+              {
+                'spec_key': 'caliper_mount',
+                'spec_label': 'Recibe cáliper',
+                'display_value': null,
+                'highlight_rank': 2,
+              },
+            ],
+          });
+        },
+      );
+      await tester.pumpAndSettle();
+      expect(asked, ['p1']);
+      expect(find.text('IS'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Ficha técnica')).dy,
+          lessThan(tester.getTopLeft(find.text('Códigos')).dy));
+      await tester.tap(find.text('Falta 1 dato'));
+      expect(asked, ['p1', 'editar']);
     });
 
     testWidgets('una descripción larga se pliega y se despliega',
@@ -620,7 +646,6 @@ void main() {
   group('Modo oscuro', () {
     testWidgets('el panel completo se monta con los roles oscuros sin fallar',
         (tester) async {
-      final specs = {for (var i = 1; i <= 8; i++) 'Spec $i': 'Valor $i'};
       await pumpPane(
         tester,
         brightness: Brightness.dark,
@@ -631,7 +656,6 @@ void main() {
           inventoryQty: 1,
           description: List.filled(40, 'palabra').join(' '),
           color: 'Plateado',
-          specifications: specs,
           tags: const ['freno'],
           additionalImages: const ['http://127.0.0.1:1/noodle-2.png'],
         ),

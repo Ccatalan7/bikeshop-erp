@@ -358,8 +358,29 @@ class MainActivity : FlutterActivity() {
             homeWidgetChannelName,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "show" -> {
-                    FinanceWidget.show(applicationContext, call.arguments as? String)
+                "isLinked" -> result.success(
+                    FinanceWidgetFeed.isLinked(applicationContext, call.arguments as? String ?: ""),
+                )
+
+                "connect" -> {
+                    val link = call.arguments as? Map<*, *> ?: emptyMap<String, String>()
+                    FinanceWidgetFeed.connect(
+                        applicationContext,
+                        user = link["user"] as String,
+                        url = link["url"] as String,
+                        apiKey = link["apiKey"] as String,
+                        key = link["key"] as String,
+                    )
+                    result.success(null)
+                }
+
+                "look" -> {
+                    FinanceWidgetFeed.look(applicationContext)
+                    result.success(null)
+                }
+
+                "disconnect" -> {
+                    FinanceWidgetFeed.disconnect(applicationContext)
                     result.success(null)
                 }
 

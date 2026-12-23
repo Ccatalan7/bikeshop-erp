@@ -1,9 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/tenant_service.dart';
+import '../services/workspace_manager.dart';
+import '../utils/responsive_viewport.dart';
 
 /// Las guías del ERP: una página con las pantallas de verdad que explica cómo
 /// se hace algo, y que se abre desde el lugar donde se hace.
@@ -93,21 +97,58 @@ class AppGuideService extends ChangeNotifier {
   }
 }
 
-/// Abre la guía en el navegador: es una página, no una pantalla del ERP.
-Future<void> openAppGuide(BuildContext context, AppGuide guide) async {
+/// Abre la guía dentro del ERP (dueño, 2026-12-23): en el computador, en una
+/// pestaña al lado de lo que se está haciendo, o vuelve a la que ya estaba; en
+/// el teléfono, que no tiene barra de pestañas, encima y con «Volver». Sólo el
+/// ERP en la web, que no trae navegador propio, usa el del equipo.
+void openAppGuide(BuildContext context, AppGuide guide) =>
+    _guideOpener(context, guide)();
+
+/// Lo que hace falta para abrirla se lee antes: quien la pide desde una hoja
+/// la cierra primero, y con ella se va su contexto.
+VoidCallback _guideOpener(BuildContext context, AppGuide guide) {
   final link = AppGuideService.shared.link(guide);
-  if (link == null) return;
+  if (link == null) return () {};
   final messenger = ScaffoldMessenger.maybeOf(context);
-  var opened = false;
-  try {
-    opened = await launchUrl(link, mode: LaunchMode.externalApplication);
-  } catch (error) {
-    debugPrint('guide did not open: $error');
+  void say(String problem) =>
+      messenger?.showSnackBar(SnackBar(content: Text(problem)));
+
+  if (kIsWeb) {
+    return () async {
+      var opened = false;
+      try {
+        opened = await launchUrl(link, mode: LaunchMode.externalApplication);
+      } catch (error) {
+        debugPrint('guide did not open: $error');
+      }
+      if (!opened) say('No se pudo abrir «${guide.label}»');
+    };
   }
-  if (opened) return;
-  messenger?.showSnackBar(
-    SnackBar(content: Text('No se pudo abrir «${guide.label}»')),
-  );
+
+  if (ResponsiveViewport.usesCompactShell(context)) {
+    final router = GoRouter.of(context);
+    return () => router
+        .push(buildBrowserWorkspaceRoute(url: '$link', title: guide.label));
+  }
+
+  final tabs = context.read<WorkspaceManager>();
+  return () {
+    final already = tabs.workspaces.where((tab) {
+      final page = tab.isBrowserWorkspace
+          ? Uri.tryParse(tab.browserUrl ??
+              Uri.parse(tab.initialRoute).queryParameters['url'] ??
+              '')
+          : null;
+      return page?.host == link.host && page?.path == link.path;
+    }).firstOrNull;
+    if (already != null) {
+      tabs.switchToWorkspaceById(already.id);
+    } else if (tabs.openBrowserWorkspace('$link',
+            title: guide.label, keepTitle: true) ==
+        null) {
+      say('Cierra una pestaña para abrir «${guide.label}»');
+    }
+  };
 }
 
 /// El acceso a una guía, callado y con su nombre a la vista, al lado de lo que
@@ -163,7 +204,7 @@ class _AppGuideButtonState extends State<AppGuideButton> {
 }
 
 /// La misma guía como una línea de una lista o de una hoja del teléfono.
-/// [onOpen] cierra la hoja antes de salir al navegador.
+/// [onOpen] cierra la hoja antes de pasar a la guía.
 class AppGuideTile extends StatelessWidget {
   const AppGuideTile(this.guide, {super.key, this.onOpen});
 
@@ -179,9 +220,9 @@ class AppGuideTile extends StatelessWidget {
                 key: ValueKey('guide-tile-${guide.code}'),
                 title: Text(guide.label),
                 onTap: () {
-                  final host = Navigator.of(context, rootNavigator: true);
+                  final open = _guideOpener(context, guide);
                   onOpen?.call();
-                  openAppGuide(host.context, guide);
+                  open();
                 },
               ),
       );

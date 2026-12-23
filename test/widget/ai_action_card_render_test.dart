@@ -112,7 +112,11 @@ class _RecordingWorkspace extends WorkspaceManager {
       routes.add(route);
 
   @override
-  String? openBrowserWorkspace(String url, {String? title}) {
+  String? openBrowserWorkspace(
+    String url, {
+    String? title,
+    bool keepTitle = false,
+  }) {
     browserUrls.add(url);
     return 'browser-${browserUrls.length}';
   }

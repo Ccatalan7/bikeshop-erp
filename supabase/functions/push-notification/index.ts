@@ -84,6 +84,15 @@ import {
   buildDayClosedPush,
   DAY_CLOSED_NOTICE_TYPE,
 } from "./day_closed_push.ts";
+import {
+  buildFinanceWidgetMessage,
+  FINANCE_WIDGET_SEEN_DAYS,
+  financeWidgetTokens,
+} from "./finance_widget_push.ts";
+import type {
+  FinanceWidgetDevice,
+  FinanceWidgetToken,
+} from "./finance_widget_push.ts";
 
 interface NotificationPayload {
   type: "INSERT";
@@ -188,6 +197,14 @@ interface PhoneHandoffPayload {
   type: "PHONE_HANDOFF";
   table: "phone_handoffs";
   record: { id?: string; tenant_id?: string };
+  schema: "public";
+}
+
+/** Money moved (20261223500000): the widgets on the home screen look again. */
+interface FinanceWidgetPayload {
+  type: "FINANCE_WIDGET";
+  table: "finance_widget_devices";
+  record: { tenant_id?: string };
   schema: "public";
 }
 
@@ -300,7 +317,8 @@ Deno.serve(async (req) => {
     | SupplierOrderDispatchPayload
     | DatabaseStrainPayload
     | ErpNoticePayload
-    | PhoneHandoffPayload;
+    | PhoneHandoffPayload
+    | FinanceWidgetPayload;
   try {
     payload = await req.json();
   } catch (_) {
@@ -342,6 +360,12 @@ Deno.serve(async (req) => {
   }
   if (payload.type === "PHONE_HANDOFF" && payload.table === "phone_handoffs") {
     return await handlePhoneHandoff(payload);
+  }
+  if (
+    payload.type === "FINANCE_WIDGET" &&
+    payload.table === "finance_widget_devices"
+  ) {
+    return await handleFinanceWidget(payload);
   }
 
   if (payload.type !== "INSERT" || payload.table !== "messages") {
@@ -1325,6 +1349,76 @@ async function handlePhoneHandoff(payload: PhoneHandoffPayload) {
   });
   if (noteError) console.error("Phone handoff delivery not noted", noteError);
   return rang;
+}
+
+async function handleFinanceWidget(payload: FinanceWidgetPayload) {
+  const tenantId = payload.record?.tenant_id;
+  if (!tenantId) return jsonResponse({ error: "Tenant id is required" }, 400);
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const seenSince = new Date(
+    Date.now() - FINANCE_WIDGET_SEEN_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const { data: rawDevices, error: deviceError } = await supabase
+    .from("finance_widget_devices")
+    .select("user_id, device_key")
+    .eq("tenant_id", tenantId)
+    .is("ended_at", null)
+    .gt("seen_at", seenSince);
+  if (deviceError) {
+    console.error("Finance widget lookup failed", deviceError);
+    return jsonResponse({ error: "Could not resolve widgets" }, 500);
+  }
+  const devices = (rawDevices ?? []) as FinanceWidgetDevice[];
+  if (!devices.length) return jsonResponse({ message: "No widget is reading" });
+  const { data: rawTokens, error: tokenError } = await supabase
+    .from("user_fcm_tokens")
+    .select("user_id, device_key, fcm_token")
+    .in("user_id", [...new Set(devices.map((device) => device.user_id))])
+    .eq("device_type", "android");
+  if (tokenError) {
+    console.error("Finance widget token lookup failed", tokenError);
+    return jsonResponse({ error: "Could not resolve devices" }, 500);
+  }
+  const tokens = financeWidgetTokens(
+    devices,
+    (rawTokens ?? []) as FinanceWidgetToken[],
+  );
+  if (!tokens.length) return jsonResponse({ message: "No phone to tell" });
+  let accessToken: string;
+  try {
+    accessToken = await getAccessToken();
+  } catch (error) {
+    console.error("Firebase authorization failed", error);
+    return jsonResponse(
+      { error: "Could not authorize Firebase delivery" },
+      500,
+    );
+  }
+  const results = await Promise.all(tokens.map(async (token) => {
+    try {
+      const response = await sendFcmMessage(
+        accessToken,
+        buildFinanceWidgetMessage(token.fcm_token),
+      );
+      if (!response.ok) await pruneIfUnregistered(supabase, response, token);
+      return response.ok;
+    } catch (error) {
+      console.error("Finance widget delivery failed", error);
+      return false;
+    }
+  }));
+  return jsonResponse({
+    message: "Finance widgets told",
+    phones: tokens.length,
+    delivered: results.filter(Boolean).length,
+  });
 }
 
 async function handleErpNotice(payload: ErpNoticePayload) {

@@ -2,38 +2,19 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-// ignore: depend_on_referenced_packages
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' hide LaunchMode;
-// ignore: depend_on_referenced_packages
-import 'package:url_launcher_platform_interface/link.dart';
-// ignore: depend_on_referenced_packages
-import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_erp/shared/guides/app_guide.dart';
-
-class _Launcher extends Fake
-    with MockPlatformInterfaceMixin
-    implements UrlLauncherPlatform {
-  final opened = <(String, PreferredLaunchMode)>[];
-  bool works = true;
-
-  @override
-  LinkDelegate? get linkDelegate => null;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    opened.add((url, options.mode));
-    return works;
-  }
-}
+import 'package:vinabike_erp/shared/services/workspace_manager.dart';
 
 void main() {
   const guide = AppGuide.bikeIntake;
   final link = Uri.parse('https://example.com/guia');
-  late _Launcher launcher;
+  late WorkspaceManager tabs;
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -50,8 +31,8 @@ void main() {
   });
 
   setUp(() {
-    launcher = _Launcher();
-    UrlLauncherPlatform.instance = launcher;
+    SharedPreferences.setMockInitialValues({});
+    tabs = WorkspaceManager(sessionIdentity: 'staff');
     AppGuideService.shared.debugSet(const {});
   });
 
@@ -68,9 +49,42 @@ void main() {
         hasLength(AppGuide.values.length));
   });
 
-  Future<void> show(WidgetTester tester, Widget child) => tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: Center(child: child))),
-      );
+  /// [child] en su pantalla, con lo que se abre encima a la vista.
+  Future<void> show(WidgetTester tester, Widget child,
+      {Size size = const Size(1280, 800)}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, __) => Scaffold(body: Center(child: child)),
+        ),
+        GoRoute(
+          path: '/tools/web',
+          builder: (_, state) => Scaffold(
+            body: Text('${state.uri.queryParameters['name']}: '
+                '${state.uri.queryParameters['url']}'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: tabs,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+  }
+
+  /// Las páginas abiertas en pestañas del navegador del ERP.
+  List<String?> openGuides() => [
+        for (final tab in tabs.workspaces)
+          if (tab.isBrowserWorkspace)
+            Uri.parse(tab.initialRoute).queryParameters['url'],
+      ];
 
   testWidgets('sin enlace no hay botón; al llegar, aparece y abre la guía',
       (tester) async {
@@ -85,12 +99,24 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Guía de ingreso'));
     await tester.pump();
-    expect(launcher.opened.single,
-        ('$link', PreferredLaunchMode.externalApplication));
+    expect(openGuides(), ['$link']);
+    expect(tabs.activeWorkspace?.title, 'Guía de ingreso');
     expect(find.byType(SnackBar), findsNothing);
+
+    // Apretar de nuevo desde Trabajos vuelve a esa pestaña, también cuando la
+    // página ya cargó y agregó algo a su dirección.
+    final guideTab = tabs.activeWorkspace!;
+    tabs.updateBrowserWorkspaceState(guideTab.id,
+        url: '$link?v=2#4', title: 'Del mesón al celular');
+    tabs.switchToWorkspace(0);
+    expect(tabs.activeWorkspace, isNot(guideTab));
+    await tester.tap(find.text('Guía de ingreso'));
+    await tester.pump();
+    expect(openGuides(), hasLength(1));
+    expect(tabs.activeWorkspace, guideTab);
   });
 
-  testWidgets('en una hoja del teléfono, la cierra y sale a la guía',
+  testWidgets('en el teléfono cierra la hoja y la abre encima, para volver',
       (tester) async {
     AppGuideService.shared.debugSet({guide: link});
     await show(
@@ -105,21 +131,32 @@ void main() {
           child: const Text('Filtros'),
         ),
       ),
+      size: const Size(412, 900),
     );
     await tester.tap(find.text('Filtros'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guía de ingreso'));
     await tester.pumpAndSettle();
     expect(find.byType(AppGuideTile), findsNothing);
-    expect(launcher.opened, hasLength(1));
+    expect(find.text('Guía de ingreso: $link'), findsOneWidget);
+    expect(openGuides(), isEmpty, reason: 'sin barra de pestañas no se cierra');
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Filtros'), findsOneWidget);
   });
 
-  testWidgets('si el equipo no puede abrirla, lo dice', (tester) async {
-    launcher.works = false;
+  testWidgets('con todas las pestañas ocupadas, dice qué hacer',
+      (tester) async {
+    while (tabs.workspaces.length < WorkspaceManager.maxWorkspaces) {
+      tabs.addWorkspace(title: 'Clientes', initialRoute: '/clientes');
+    }
     AppGuideService.shared.debugSet({guide: link});
     await show(tester, const AppGuideButton(guide));
     await tester.tap(find.text('Guía de ingreso'));
     await tester.pump();
-    expect(find.text('No se pudo abrir «Guía de ingreso»'), findsOneWidget);
+    expect(find.text('Cierra una pestaña para abrir «Guía de ingreso»'),
+        findsOneWidget);
+    expect(openGuides(), isEmpty);
   });
 }

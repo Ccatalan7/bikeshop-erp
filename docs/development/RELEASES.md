@@ -406,10 +406,16 @@ hook), y después se deja como estaba.
 archivos escondidos habían vuelto a aparecer como sin seguimiento. Costó un
 minuto porque el error salió al tiro; sin mirarlo, Mac y Android se habrían
 quedado sin despachar con el push ya hecho. La lista se restaura después de
-que `publish_macos_update.sh` y `publish_android_workflow.mjs` terminen, y
-mientras corren no se edita ningún archivo del checkout.
+que `publish_macos_update.sh` y `publish_android_workflow.mjs` partan (con
+`--prepared-state`) o terminen (sin él).
 
-**Trabajar mientras corren los publicadores (2026-12-02).** El de Mac tarda
+**Trabajar mientras corren los publicadores (corregido el 2026-12-23).** Con
+`--prepared-state` el publicador del Mac revisa la carpeta sólo al partir y
+después espera a GitHub: ya no hace `git add -A`, y editar en la carpeta mientras
+espera no lo toca (visto en `publish_macos_update.sh` y con la 1.12.0 en vuelo).
+Lo que sí lo estorba es empujar `main` antes de que tenga su máquina: el push pide
+otro Mac y apaga el reintento con Intel. Sin `--prepared-state` sigue valiendo lo
+de abajo, que es del 2026-12-02: el de Mac tarda
 entre 15 y 35 minutos (medido el 2026-12-04: 14 la 1.0.72 y 33 la 1.0.73,
 con Android a los 24; aquí decía «unos 40» y el dueño lo corrigió) y al final hace `git add -A`, commit y push
 (`publish_macos_update.sh`): lo que esté a medias en la carpeta sale con él.

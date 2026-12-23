@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "la-ficha-donde-se-pregunta-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "La ficha técnica se ve al abrir un producto",
+  "summary": "Antes, el panel del producto y la venta rápida no mostraban la ficha aunque estuviera escrita: había que entrar a editar. Ahora sale arriba lo que decide si la pieza calza y, si falta algo, cuántos datos.",
+  "items": [
+    "«Ver todo» muestra el resto. «Falta N datos» abre el producto para completarla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/services/product_sheet_service.dart",
+      "sha256": "b50027a7ee82f6050f96e2fa91c336b30ad4cc494c0aaac7c82b1c5cca18c822"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_sheet_block.dart",
+      "sha256": "98e2ce3b4d127580daffa6d28199354a92e96adcce2f3bc55f093de4cd75cb70"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_detail_pane.dart",
+      "sha256": "075ba54463eb552547ba6e150b1601588b2607b05ddf32548f5915970126d2ef"
+    },
+    {
+      "path": "lib/shared/widgets/quick_sale_panel.dart",
+      "sha256": "875e92d7dadbac0b95a56aebe342a48f6b6ffca3fb4948076be0ec12bc72ae0c"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "8cb2073dd786ebdb4b0c76b064d59aa3d649a5b24c8bd7e50f7f6d40ad2346a3"
+    },
+    {
+      "path": "test/widgets/product_sheet_block_test.dart",
+      "sha256": "cf1e93f2348031797d4b9292a7a45ab16fa53dc617e597e1da9deb10250fdad0"
+    },
+    {
+      "path": "test/widgets/product_detail_pane_test.dart",
+      "sha256": "401d3b5314db176a0e9302a30ffd0192c43e7bed90d44aba2dcb3246a6e11db0"
+    }
+  ]
+}

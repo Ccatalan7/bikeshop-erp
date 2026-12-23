@@ -596,6 +596,10 @@ class Workspace {
   String? browserTitle;
   String? browserSiteName;
   String? browserFaviconUrl;
+
+  /// El nombre con que se abrió una página («Guía de ingreso»), que la pestaña
+  /// conserva mientras la muestra en vez de tomar el del sitio.
+  ({Uri page, String title})? givenTitle;
   bool isHydrated;
 
   Workspace({
@@ -1273,9 +1277,13 @@ class WorkspaceManager extends ChangeNotifier {
 
   /// Opens a web page in a fresh ERP browser tab. Returns the new workspace
   /// id, or `null` when the tab limit has been reached or the URL is invalid.
+  ///
+  /// With [keepTitle] the tab goes on being called [title] while it shows that
+  /// page, instead of taking the name of the site.
   String? openBrowserWorkspace(
     String url, {
     String? title,
+    bool keepTitle = false,
   }) {
     final uri = Uri.tryParse(url.trim());
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
@@ -1287,13 +1295,21 @@ class WorkspaceManager extends ChangeNotifier {
     final resolvedTitle = cleanTitle?.isNotEmpty == true
         ? cleanTitle!
         : (uri.host.isNotEmpty ? uri.host : 'Navegador web');
-    return addWorkspace(
+    final id = addWorkspace(
       title: resolvedTitle,
       initialRoute: buildBrowserWorkspaceRoute(
         url: uri.toString(),
         title: resolvedTitle,
       ),
     );
+    final opened = workspaceById(id);
+    if (keepTitle && opened != null) {
+      opened
+        ..givenTitle = (page: uri, title: resolvedTitle)
+        ..title = resolvedTitle;
+      notifyListeners();
+    }
+    return id;
   }
 
   /// Records the actual page loaded inside a browser workspace without
@@ -1318,11 +1334,16 @@ class WorkspaceManager extends ChangeNotifier {
     final cleanSiteName = _cleanBrowserIdentityText(siteName);
     final nextSiteName = cleanSiteName.isEmpty ? null : cleanSiteName;
     final nextFaviconUrl = sanitizeBrowserFaviconUrl(faviconUrl);
-    final displayTitle = browserWorkspaceDisplayTitle(
-      url: uri.toString(),
-      pageTitle: nextBrowserTitle,
-      declaredSiteName: nextSiteName,
-    );
+    final given = workspace.givenTitle;
+    final displayTitle = given != null &&
+            given.page.host == uri.host &&
+            given.page.path == uri.path
+        ? given.title
+        : browserWorkspaceDisplayTitle(
+            url: uri.toString(),
+            pageTitle: nextBrowserTitle,
+            declaredSiteName: nextSiteName,
+          );
     final boundedDisplayTitle = displayTitle.length <= 140
         ? displayTitle
         : '${displayTitle.substring(0, 137)}...';

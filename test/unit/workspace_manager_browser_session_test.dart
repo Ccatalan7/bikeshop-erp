@@ -37,6 +37,27 @@ void main() {
     );
   });
 
+  test('una página abierta con nombre propio lo conserva mientras se ve', () {
+    final manager = WorkspaceManager(sessionIdentity: 'staff-identity');
+    const page = 'https://claude.ai/artifact/guia';
+    final id = manager.openBrowserWorkspace(
+      page,
+      title: 'Guía de ingreso',
+      keepTitle: true,
+    )!;
+    String title() => manager.workspaceById(id)!.title;
+    expect(title(), 'Guía de ingreso');
+
+    void show(String url, String pageTitle) =>
+        manager.updateBrowserWorkspaceState(id, url: url, title: pageTitle);
+    show('$page#3', 'Del mesón al celular');
+    expect(title(), 'Guía de ingreso');
+    show('https://claude.ai/login', 'Sign in');
+    expect(title(), 'Claude · Sign in');
+    show(page, 'Del mesón al celular');
+    expect(title(), 'Guía de ingreso');
+  });
+
   test('browser workspace keeps favicon and raw document title separately',
       () async {
     final manager = WorkspaceManager(sessionIdentity: 'staff-identity');

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "el-widget-mira-solo-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android"
+  ],
+  "module": "accounting",
+  "title": "El widget del teléfono se actualiza solo",
+  "summary": "Antes, «Ingresos y gastos» en la pantalla de inicio cambiaba sólo al abrir el ERP. Ahora se pone al día con la app cerrada, unos segundos después de cada venta, gasto o pago.",
+  "items": [
+    "También se actualiza al encender la pantalla si pasó un rato.",
+    "Después de instalar esta versión hay que abrir el ERP una vez.",
+    "«Hoy» y «Semana» van con el día del taller."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/accounting/home_widget/finance_home_widget.dart",
+      "sha256": "d7268c0df98f7bf16dd5e4bfedca019ac40b156241848f83205c9f415f25638c"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "62ac75f01e953f3a34516840b6d13fbc9ab399dcccb572f36c0b4f23e8239868"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidget.kt",
+      "sha256": "3408313858c396c6193f5ca1ff15f985a218bafc05c2876f333d81793eae9fbe"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidgetFeed.kt",
+      "sha256": "8003696ab9b8f388d3fa9256583f8a41a9f89df0ebae36a47abc2c8c6603ad29"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "01b341e5aa46aa8ad3ded6652a7cd887d1917fb52dfb5c02cd6a96edef732a6a"
+    },
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "935b1e58ba3eff1a9a6826a33b5fd3f53fe239dbc5e2242df4d7f1d5946edb91"
+    },
+    {
+      "path": "test/unit/finance_home_widget_test.dart",
+      "sha256": "0d1239b3f3775052a354044196ea60d09f7e57a1d659e105d074648db86252cb"
+    }
+  ]
+}

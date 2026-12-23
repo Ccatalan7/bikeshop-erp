@@ -102,11 +102,12 @@ en `docs/development/AGENT_SESSIONS.md`.
   o la tienda, lee `docs/development/AGENT_ROOT_FIX_PLAN.md`: el registro vivo
   de lo que está mal hecho, con su arreglo. Lo que encuentres se mide, se
   anota ahí en la misma tarea y se arregla si cabe; nunca un caché, un límite
-  o una máquina más grande encima. Un cambio grande o brusco se hace fuera del
-  horario del taller en Chile. Lo terminado y probado se publica sin esperar la
-  palabra del dueño (2026-12-12; compuertas en §3 de ese archivo). El
-  mismo archivo define la revisión periódica y lo que
-  hace un modelo nuevo en su primera sesión.
+  o una máquina más grande encima. Lo terminado y probado se publica a
+  cualquier hora, sin esperar la palabra del dueño (2026-12-12 y 2026-12-23;
+  compuertas en §3 de ese archivo). Fuera del horario del taller queda sólo lo
+  que le para el trabajo: reiniciar la base, una migración que bloquea una
+  tabla en uso, un relleno masivo. El mismo archivo define la revisión
+  periódica y lo que hace un modelo nuevo en su primera sesión.
 - For an implementation that will ship, author its reviewed release change in
   `docs/releases/changes/` alongside the verified source. Follow
   `docs/development/RELEASES.md`: concrete before/after behavior, actual

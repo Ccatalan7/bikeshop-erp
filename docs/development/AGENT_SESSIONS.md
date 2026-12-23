@@ -69,7 +69,8 @@ Nada de eso rige:
       ensayo: va fuera del horario del taller.
   4. Un dato contable mal hecho se corrige con su reverso o su anulación, no
      borrándolo: el libro conserva la historia.
-- **Publicar no espera la palabra del dueño (2026-12-12).** Lo terminado y
+- **Publicar no espera la palabra del dueño (2026-12-12) ni la hora
+  (2026-12-23: «hazlo nomás»).** Lo terminado y
   probado sale por `RELEASES.md` en la misma ronda, en una tanda; las
   compuertas están en `AGENT_ROOT_FIX_PLAN.md`, §3.
 - **Siguen siendo del dueño:**
