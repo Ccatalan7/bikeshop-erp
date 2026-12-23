@@ -69,7 +69,9 @@ consiguió máquina en cuatro intentos, una hora larga: GitHub avisó en la
 corrida que le faltaban Mac con chip Apple. Una corrida repetida no puede
 cambiar de máquina, así que el publicador despacha otra en `macos-15-intel`,
 que arma la misma app para los dos procesadores. Sólo si `main` sigue en el
-commit de la versión; si no, repite la de siempre.
+commit de la versión; si no, repite la de siempre. Probado ese día sin publicar
+(corrida 51313669007): 19 minutos, y tampoco había una con Intel al primer
+intento. Es otra fila donde esperar, no una máquina segura.
 
 **Android hace lo mismo si lo que falló fue una descarga (2026-12-22).** En la 1.0.151
 Maven Central le contestó 429 a GitHub y la compilación paró antes de empezar. El
