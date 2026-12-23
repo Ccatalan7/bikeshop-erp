@@ -396,6 +396,18 @@ void main() {
       expect(three.totalWith(three.upTo(20000)), 20000);
     });
 
+    test('si todo va en el mismo presupuesto, queda el entero y su tope', () {
+      JobQuoteAdjustment same(int lines) =>
+          JobQuoteAdjustment.fromMap(jobQuoteAdjustJson(lines: [
+            for (final (index, line) in jobQuoteAdjustLines.take(lines).indexed)
+              {...line, 'place': index + 1, 'kind': 'recommended'},
+          ]))!;
+      expect(same(3).kinds.single.$1, 'complete');
+      expect(same(3).kinds.single.$2.isEmpty, isTrue);
+      // De dos cosas se apaga una.
+      expect(same(2).kinds, isEmpty);
+    });
+
     test('sin orden no se pregunta', () {
       expect(
           JobQuoteAdjustment.fromMap(jobQuoteAdjustJson())!.takesCap, isFalse);

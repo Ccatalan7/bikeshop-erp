@@ -28,7 +28,7 @@
     },
     {
       "path": "lib/modules/bikeshop/models/job_quote_adjust.dart",
-      "sha256": "19c711a9dd330f3c24b95d0217aae1e02da821c428b71065905a0dd11ac343d0"
+      "sha256": "2cb36f3a875b6296fac57c3578bb18c6abf8dce28f4f351438f29003cd0e1810"
     },
     {
       "path": "supabase/migrations/20261223110000_up_to_what_the_customer_has.sql",

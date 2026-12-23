@@ -27,7 +27,7 @@
     },
     {
       "path": "lib/modules/bikeshop/models/job_quote_adjust.dart",
-      "sha256": "19c711a9dd330f3c24b95d0217aae1e02da821c428b71065905a0dd11ac343d0"
+      "sha256": "2cb36f3a875b6296fac57c3578bb18c6abf8dce28f4f351438f29003cd0e1810"
     },
     {
       "path": "lib/modules/bikeshop/services/job_quote_adjust_service.dart",
@@ -39,7 +39,7 @@
     },
     {
       "path": "test/unit/job_quote_adjust_test.dart",
-      "sha256": "2739da75c7a1f837d79915ef08eed9305991f128d8dc7f0faa733269448ee55f"
+      "sha256": "62a76b25942786dfcaf4b60b48a605d30f19b8c9f6b601d7516babd83b1bb561"
     }
   ]
 }

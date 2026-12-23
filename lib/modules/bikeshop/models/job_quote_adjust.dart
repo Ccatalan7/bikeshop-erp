@@ -422,8 +422,9 @@ class JobQuoteAdjustment {
     return total > 0 ? total : 0;
   }
 
-  /// Lo que quedaría para después en cada presupuesto, del menor al entero. Vacío
-  /// si no hay nada que elegir: todo va en el mismo, o nadie dijo en cuál.
+  /// Lo que quedaría para después en cada presupuesto, del menor al entero. Uno
+  /// solo si todo va en el mismo y sirve escribir un tope; vacío si no hay nada
+  /// que elegir o nadie dijo en cuál va cada línea.
   late final List<(String kind, JobQuoteOut out)> kinds = () {
     const order = ['essential', 'recommended', 'complete'];
     if (lines.any((line) => !order.contains(line.kind))) {
@@ -446,7 +447,11 @@ class JobQuoteAdjustment {
             (index == all.length - 1 || one.$2 != all[index + 1].$2))
           one,
     ];
-    return shown.length > 1 ? shown : const <(String, JobQuoteOut)>[];
+    if (shown.length > 1) return shown;
+    // Todo va en el mismo: queda el entero, con el tope al lado.
+    return takesCap && lines.length > 2
+        ? [all.last]
+        : const <(String, JobQuoteOut)>[];
   }();
 
   /// La base dijo en qué orden entra cada línea.
