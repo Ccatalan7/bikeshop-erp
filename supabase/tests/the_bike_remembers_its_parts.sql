@@ -280,7 +280,7 @@ select is((select string_agg(field.key || '=' || option.value, ', ') from (value
     ('drivetrain', 'chain_wear_band', array['50_to_75', 'over_75']), ('drivetrain', 'cassette_condition', array['attention', 'worn', 'replace']),
     ('drivetrain', 'chainring_condition', array['attention', 'worn', 'replace']), ('drivetrain', 'rear_derailleur_condition', array['attention', 'bent', 'replace']),
     ('drivetrain', 'front_derailleur_condition', array['attention', 'bent', 'replace']), ('drivetrain', 'shifter_condition', array['attention', 'sticky', 'replace']), ('drivetrain', 'cable_condition', array['frayed', 'replace', 'housing_damaged', 'corroded', 'high_friction']),
-    ('drivetrain', 'chain_lubrication_status', array['dry', 'dirty', 'contaminated']), ('front_wheel', 'tire_condition', array['worn', 'damaged', 'replace']),
+    ('drivetrain', 'chain_lubrication_status', array['dry', 'dirty', 'contaminated']), ('front_wheel', 'tire_condition', array['worn', 'damaged', 'replace']), ('front_wheel', 'tube_condition', array['flat']),
     ('front_wheel', 'rim_condition', array['attention', 'bent', 'cracked', 'replace']), ('front_wheel', 'tubeless_status', array['leaking', 'dry_sealant']), ('front_wheel', 'spoke_condition', array['uneven', 'loose', 'broken']),
     ('front_wheel', 'hub_bearing_condition', array['play', 'rough', 'service', 'replace']), ('bottom_bracket', 'bearing_condition', array['play', 'rough', 'service', 'replace']),
     ('bottom_bracket', 'noise_status', array['creaking', 'clicking', 'knocking', 'service']), ('cockpit', 'headset_bearing_condition', array['play', 'rough', 'service', 'replace']),

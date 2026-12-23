@@ -175,6 +175,7 @@ void main() {
         overallStatus: BikeSystemOverallStatus.critical,
         tireCondition: 'replace',
         tubelessStatus: 'leaking',
+        tubeCondition: 'flat',
         notes: 'Pierde aire durante la prueba.',
       ),
       bottomBracket: BottomBracketDiagnosisSheet(
@@ -206,6 +207,9 @@ void main() {
     expect(json['rear_wheel']['overall_status'], 'critical');
     expect(json['rear_wheel']['tire_condition'], 'replace');
     expect(json['rear_wheel']['tubeless_status'], 'leaking');
+    expect(json['rear_wheel']['tube_condition'], 'flat');
+    // Vacío, pero presente: así la base sabe que esta app la conoce.
+    expect(json['front_wheel'], containsPair('tube_condition', null));
     expect(json['bottom_bracket']['overall_status'], 'attention');
     expect(json['bottom_bracket']['bearing_condition'], 'rough');
     expect(json['bottom_bracket']['noise_status'], 'creaking');
@@ -236,6 +240,11 @@ void main() {
     );
     expect(restored.rearWheel.tireCondition, 'replace');
     expect(restored.rearWheel.tubelessStatus, 'leaking');
+    expect(restored.rearWheel.tubeCondition, 'flat');
+    expect(restored.rearWheel.copyWith(clearTubeCondition: true).tubeCondition,
+        isNull);
+    expect(const WheelDiagnosisSheet(tubeCondition: 'flat').hasMeaningfulData,
+        isTrue);
     expect(restored.rearWheel.notes, 'Pierde aire durante la prueba.');
     expect(restored.bottomBracket.hasMeaningfulData, isTrue);
     expect(

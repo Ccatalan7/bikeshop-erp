@@ -27,7 +27,7 @@
     },
     {
       "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
-      "sha256": "d42cbec90865ad459829b92108e94b603783ee3ed6157bf4f700d85502e44d68"
+      "sha256": "2c00700c8c204a01355caaca541eee033f15ff3d39e77dc453f6c2d094849c85"
     },
     {
       "path": "lib/modules/inventory/models/service_price.dart",

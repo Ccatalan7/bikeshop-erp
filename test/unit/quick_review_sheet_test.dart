@@ -60,6 +60,7 @@ void main() {
         'ok': ('tire_condition', 'ok'),
         'worn': ('tire_condition', 'worn'),
         'damaged': ('tire_condition', 'damaged'),
+        'flat': ('tube_condition', 'flat'),
       },
       'chain': {
         'below': ('chain_wear_band', 'below_50'),
@@ -160,6 +161,49 @@ void main() {
       'pad_wear_percent': 25,
       'symptom_keys': ['none'],
     });
+  });
+
+  test('un neumático gastado también se pincha, y Bueno los quita', () {
+    final flat = empty
+        .toggle('tire', 'ok', 'both')
+        .toggle('tire', 'flat', 'rear')
+        .toggle('tire', 'worn', 'rear');
+    expect(flat.marks('tire', 'rear'), ['worn', 'flat']);
+    expect(flat.summary('tire'), 'Atrás · gastado, pinchado');
+    expect(flat.json['rear_wheel'],
+        {'tube_condition': 'flat', 'tire_condition': 'worn'});
+    // Entre gastado y dañado se elige uno; el pinchazo se queda.
+    final damaged = flat.toggle('tire', 'damaged', 'rear');
+    expect(damaged.marks('tire', 'rear'), ['damaged', 'flat']);
+    expect(damaged.toggle('tire', 'flat', 'rear').marks('tire', 'rear'),
+        ['damaged']);
+    expect(damaged.toggle('tire', 'ok', 'rear').json['rear_wheel'],
+        {'tire_condition': 'ok'});
+    // Sólo pinchado ya es haberlo mirado; una cámara buena, no.
+    expect(
+        empty.toggle('tire', 'flat', 'front').summary('tire'), 'Falta trasero');
+    final fine = QuickReviewSheet(const {
+      'front_wheel': {'tube_condition': 'ok'}
+    });
+    expect(fine.summary('tire'), 'Falta revisar');
+    expect(fine.marks('tire', 'front'), isEmpty);
+  });
+
+  test('quitar Pinchado de una hoja del formulario lo deja vacío, no ausente',
+      () {
+    // Sin la clave, la base repone la marca: cree que escribe una app que no
+    // conoce la cámara.
+    final form = QuickReviewSheet(const MechanicJobDiagnosisSheet(
+      rearWheel: WheelDiagnosisSheet(tubeCondition: 'flat'),
+    ).toJson());
+    expect(form.marks('tire', 'rear'), ['flat']);
+    for (final after in [
+      form.toggle('tire', 'flat', 'rear'),
+      form.toggle('tire', 'ok', 'rear'),
+    ]) {
+      expect(after.marks('tire', 'rear'), isNot(contains('flat')));
+      expect(after.json['rear_wheel'], containsPair('tube_condition', null));
+    }
   });
 
   test('los síntomas se combinan por lado y excluyen Sin síntomas', () {

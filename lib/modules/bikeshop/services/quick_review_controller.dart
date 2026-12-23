@@ -89,10 +89,11 @@ class QuickReviewController extends ChangeNotifier {
     final part = quickReviewParts[key]!;
     // El teléfono mantiene los síntomas individuales bajo el dedo. En el
     // mesón, completar el segundo lado lleva a la siguiente parte pendiente,
-    // salvo con una falla de freno: puede venir otra del mismo lado.
+    // salvo con una falla de freno o de neumático: puede venir otra del mismo
+    // lado.
     final completed = !sheet.done(key) &&
         next.done(key) &&
-        (key != 'brake' || code == part.good);
+        (!const {'brake', 'tire'}.contains(key) || code == part.good);
     _sheet = next;
     active = key;
     if (sheet.done(key) &&

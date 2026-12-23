@@ -3982,6 +3982,9 @@ class WheelDiagnosisSheet {
   final String? spokeCondition;
   final String? hubBearingCondition;
   final String? tubelessStatus;
+
+  /// `ok` o `flat`. Aparte del neumático: uno gastado también se pincha.
+  final String? tubeCondition;
   final String? notes;
 
   const WheelDiagnosisSheet({
@@ -3991,6 +3994,7 @@ class WheelDiagnosisSheet {
     this.spokeCondition,
     this.hubBearingCondition,
     this.tubelessStatus,
+    this.tubeCondition,
     this.notes,
   });
 
@@ -4001,6 +4005,7 @@ class WheelDiagnosisSheet {
       (spokeCondition != null && spokeCondition!.isNotEmpty) ||
       (hubBearingCondition != null && hubBearingCondition!.isNotEmpty) ||
       (tubelessStatus != null && tubelessStatus!.isNotEmpty) ||
+      (tubeCondition != null && tubeCondition!.isNotEmpty) ||
       (notes != null && notes!.trim().isNotEmpty);
 
   factory WheelDiagnosisSheet.fromJson(Map<String, dynamic> json) {
@@ -4013,6 +4018,7 @@ class WheelDiagnosisSheet {
       spokeCondition: json['spoke_condition']?.toString(),
       hubBearingCondition: json['hub_bearing_condition']?.toString(),
       tubelessStatus: json['tubeless_status']?.toString(),
+      tubeCondition: json['tube_condition']?.toString(),
       notes: json['notes']?.toString(),
     );
   }
@@ -4025,6 +4031,9 @@ class WheelDiagnosisSheet {
       'spoke_condition': spokeCondition,
       'hub_bearing_condition': hubBearingCondition,
       'tubeless_status': tubelessStatus,
+      // Siempre, aunque esté vacío: sin la clave, la base entiende que guarda
+      // una app que no la conoce y repone lo marcado (20261223180000).
+      'tube_condition': tubeCondition,
       'notes': notes,
     };
   }
@@ -4041,6 +4050,8 @@ class WheelDiagnosisSheet {
     bool clearHubBearingCondition = false,
     String? tubelessStatus,
     bool clearTubelessStatus = false,
+    String? tubeCondition,
+    bool clearTubeCondition = false,
     String? notes,
     bool clearNotes = false,
   }) {
@@ -4057,6 +4068,8 @@ class WheelDiagnosisSheet {
           : (hubBearingCondition ?? this.hubBearingCondition),
       tubelessStatus:
           clearTubelessStatus ? null : (tubelessStatus ?? this.tubelessStatus),
+      tubeCondition:
+          clearTubeCondition ? null : (tubeCondition ?? this.tubeCondition),
       notes: clearNotes ? null : (notes ?? this.notes),
     );
   }

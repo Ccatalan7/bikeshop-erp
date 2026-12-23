@@ -3322,7 +3322,9 @@ mismas seis cosas. Quien lee los chats no usa la escala: en PG-00745, PG-00751 y
 fuera más de lo que el taller hizo. Y ahí mismo se cambia un repuesto por otro que hace lo mismo
 (`20261223120000`): en 100 de 298 trabajos de 180 días había uno al menos 25 % más barato, que bajaba
 el presupuesto un 17 %. Los ejemplos del dueño que faltaba poder marcar al recibir la bici, neumático
-gastado y rayo cortado, están en el Diagnóstico rápido, y también el freno gastado (`20261223140000`). **La calidad según la bici** la dan sus
+gastado, pinchazo y rayo cortado, están en el Diagnóstico rápido, y también el freno gastado
+(`20261223140000`, `20261223180000`): en 180 días se cambió la cámara en 61 trabajos, y en 41 la bici
+pasa por ese diagnóstico. **La calidad según la bici** la dan sus
 piñones, no una lista de marcas (`20261223150000`): entre las cadenas que sirven va primero la hecha
 para ellos, y la económica (HV408) quedó para 6 y 7. Se midió la marca: acierta lo mismo que «el más
 usado» (279 contra 277 de 516). Más allá de la cadena rinde poco mientras no haya qué elegir: de los 53
@@ -3334,13 +3336,19 @@ De 366 repuestos en 120 días, 184 se cobraron sobre el catálogo ($3.000 de med
 tenían además un servicio de esa parte. La misma cámara de $5.500 salió a $6.000, $8.000 y $9.000. El
 Diagnóstico rápido y «El diagnóstico pide» proponían el precio del catálogo: aceptarlo era no cobrarlo,
 hasta unos $43.000 al mes. **Hecho** (`20261223160000`, `20261223170000`): un monto por repuesto, el que
-el taller ya cobraba, dentro de su precio; las pastillas no lo llevan si ese freno se regula. Se cambia
-en «Precios de servicios». **Falta** lo que se agrega con el buscador del formulario, que sigue a mano
-(cámaras, calipers, motores, mazas, pedales): va con su rediseño. Y el precio de la cadena, que ya trae
+el taller ya cobraba, dentro de su precio; las pastillas no lo llevan si ese freno se regula, ni la cámara
+si en esa rueda se cambia el neumático. Se cambia en «Precios de servicios». **Falta** lo que se agrega
+con el buscador del formulario, que sigue a mano (calipers, motores, mazas, pedales, y la cámara que nadie
+marcó pinchada): va con su rediseño. Y el precio de la cadena, que ya trae
 la puesta en el catálogo y por eso también sale así en la tienda.
 
 ### Cerrado
 
+- 2026-12-22 · **Una rueda ya centrada podía seguir «Descentrada» en la memoria de la bici.** Dos
+  campos contestan esa pregunta (la llanta y los rayos), y `bike_findings_internal` tomaba uno con un
+  `distinct on` sin orden: lo elegía el plan de la consulta. Agregar una fila a la lista bastó para que
+  eligiera el otro, y lo vio la prueba de la memoria, no la del cambio. → Con orden escrito
+  (`20261223180000`); las 1.432 anotaciones reales quedaron idénticas.
 - 2026-12-22 · **La memoria de la bici decía cosas que no eran (R-173).** La app la armaba al
   guardar cada trabajo y la dejaba escrita en cuatro tablas: decidía qué era un repuesto por su
   nombre (de unas 740 piezas puestas había 180), ponía «Atención» porque alguien había escrito

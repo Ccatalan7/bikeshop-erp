@@ -275,8 +275,15 @@ class _ProposalLine extends StatelessWidget {
         fontWeight: removed || waits ? FontWeight.w600 : FontWeight.w700,
         decoration: removed ? TextDecoration.lineThrough : null,
         color: removed || waits ? scheme.onSurfaceVariant : scheme.onSurface);
-    // En el teléfono lo visto ya está en la lista de partes, a un dedo.
-    final detail = removed ? 'Quitado' : (desktop || draft ? item.detail : '');
+    // En el teléfono lo visto ya está en la lista de partes, a un dedo. Que el
+    // precio lleva la instalación no está en ninguna otra parte.
+    final detail = removed
+        ? 'Quitado'
+        : desktop || draft
+            ? item.detail
+            : item.installed > 0
+                ? ReviewProposalItem.fitted
+                : '';
     final risky = item.safety && (removed || waits);
     final works =
         onWork != null && item.works.length > 1 && !covered && !removed;

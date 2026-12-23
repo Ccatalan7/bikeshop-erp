@@ -136,3 +136,5 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
 - 2026-12-22 — El catálogo de modelos (`bike_catalog`) aprende de cada bici fotografiada:
   ficha de fábrica por versión y año, con su página. Llena la ficha de una bici sólo como
   dato sin confirmar. En [modelo-vinabike](paginas/modelo-vinabike.md).
+- 2026-12-22 — El pinchazo se marca al recibir la bici y pide la cámara de su aro, aparte del
+  neumático. En [cámaras y válvulas](paginas/camaras-y-valvulas.md).

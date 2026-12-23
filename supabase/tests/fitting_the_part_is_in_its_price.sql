@@ -24,15 +24,18 @@ insert into public.product_categories (id, tenant_id, name, full_path) values
   (pg_temp.id(102), pg_temp.id(1), 'Frenos', 'Servicio / Frenos'),
   (pg_temp.id(103), pg_temp.id(1), 'Piñones', 'Componentes / Transmisión / Piñones'),
   (pg_temp.id(104), pg_temp.id(1), 'Mantenciones', 'Servicio / Mantenciones'),
-  (pg_temp.id(105), pg_temp.id(1), 'Neumáticos', 'Componentes / Ruedas / Neumáticos');
+  (pg_temp.id(105), pg_temp.id(1), 'Neumáticos', 'Componentes / Ruedas / Neumáticos'),
+  (pg_temp.id(106), pg_temp.id(1), 'Cámaras', 'Componentes / Ruedas / Cámaras'),
+  (pg_temp.id(107), pg_temp.id(1), 'Ruedas', 'Servicio / Ruedas');
 update public.product_categories c set full_path = v.p
   from (values (101, 'Componentes / Frenos / Pastillas'), (102, 'Servicio / Frenos'), (103, 'Componentes / Transmisión / Piñones'),
-               (104, 'Servicio / Mantenciones'), (105, 'Componentes / Ruedas / Neumáticos')) v(n, p)
+               (104, 'Servicio / Mantenciones'), (105, 'Componentes / Ruedas / Neumáticos'),
+               (106, 'Componentes / Ruedas / Cámaras'), (107, 'Servicio / Ruedas')) v(n, p)
  where c.id = pg_temp.id(v.n) and c.full_path is distinct from v.p;
 insert into public.products (id, tenant_id, name, sku, price, cost, is_service, product_type, is_active, category_id, inventory_qty)
 select pg_temp.id(v.n), pg_temp.id(1), v.name, 'PUE-' || v.n, v.price, 0, v.service, case when v.service then 'service' else 'product' end,
        true, pg_temp.id(v.cat), v.stock
-  from (values (201, 'Pastilla cerámica', 8000, false, 101, 9), (202, 'Piñón 7 vel', 12000, false, 103, 5), (203, 'Neumático 29x2.2', 25000, false, 105, 4),
+  from (values (201, 'Pastilla cerámica', 8000, false, 101, 9), (202, 'Piñón 7 vel', 12000, false, 103, 5), (203, 'Neumático 29x2.2', 25000, false, 105, 4), (204, 'Cámara 29x2.2', 5000, false, 106, 6),
                (211, 'Regular freno', 4100, true, 102, null), (212, 'Mantener freno', 9200, true, 102, null),
                (213, 'Mantención completa', 30000, true, 104, null)) v(n, name, price, service, cat, stock);
 create function pg_temp.job(p_n integer, p_bike integer, p_request text) returns void language sql as $$
@@ -146,6 +149,35 @@ select is(pg_temp.lines(43), 'Regular freno 4100', 'en el esencial las pastillas
 select ok(public.quote_waiting_paper_internal(pg_temp.id(1), pg_temp.id(43)) @> '[{"name":"Pastilla cerámica","amount":12000}]'
        or public.quote_waiting_paper_internal(pg_temp.id(1), pg_temp.id(43)) @> '[{"name":"Pastillas de freno","amount":12000}]', 'y el papel dice lo que costaría hacerlo después');
 
+-- La cámara: una sola instalación con el neumático de esa rueda (20261223180000) ------------------
+select public.set_install_price_v1('tire:tires', 2000), public.set_install_price_v1('tube:tubes', 2000);
+select pg_temp.job(45, 35, null);
+select pg_temp.sheet(45, '{"rear_wheel":{"tube_condition":"flat"}}');
+select is(pg_temp.sums(pg_temp.quote(45, preview => true)), 'complete 7000≈', 'pinchada: la cámara, puesta');
+select ok(pg_temp.quote(45, preview => true)->'items' @> '[{"key":"tube:tubes","side":"rear","need":"vital","kinds":["essential","recommended","complete"],"reason":"Pinchada"}]', 'y no espera en ninguno');
+select pg_temp.sheet(45, '{"rear_wheel":{"tube_condition":"flat","tire_condition":"worn"}}');
+select is(pg_temp.sums(pg_temp.quote(45, preview => true)), 'essential 7000≈, complete 32000≈', 'con el neumático nuevo en esa rueda, la cámara va a su precio');
+select pg_temp.quote(45, 'recommended', choose => pg_temp.pick('tube:tubes:rear', 204) || pg_temp.pick('tire:tires:rear', 203));
+select is(pg_temp.lines(45), 'Cámara 29x2.2 5000, Neumático 29x2.2 27000', 'las dos en el trabajo');
+select pg_temp.quote(45, 'essential');
+select is(pg_temp.lines(45), 'Cámara 29x2.2 7000', 'y sola, puesta');
+select pg_temp.sheet(45, '{"rear_wheel":{"tube_condition":"flat","tire_condition":"worn"},"front_wheel":{"tire_condition":"worn"}}');
+select pg_temp.quote(45, 'recommended', remove => array['tire:tires:rear']);
+select ok(pg_temp.lines(45) like 'Cámara 29x2.2 7000%', 'el neumático de la otra rueda no la pone, ni uno que se quitó');
+
+-- Una app anterior guarda la hoja sin conocer la cámara ------------------------------------------
+create function pg_temp.old_app(p_job integer, p_wheel jsonb) returns void language sql as $$
+  update public.mechanic_job_bikes set diagnosis_sheet_data = jsonb_build_object('rear_wheel', '{"tire_condition":null,"rim_condition":null,"spoke_condition":null,"tubeless_status":null}'::jsonb || p_wheel) where id = pg_temp.jb(p_job) $$;
+create function pg_temp.tube(p_job integer) returns text language sql as $$
+  select diagnosis_sheet_data#>>'{rear_wheel,tube_condition}' from public.mechanic_job_bikes where id = pg_temp.jb(p_job) $$;
+select pg_temp.old_app(45, '{"tire_condition":"worn","rim_condition":"ok"}');
+select is(pg_temp.tube(45), 'flat', 'no borra «Pinchado»');
+select pg_temp.old_app(45, '{"tire_condition":"worn","tube_condition":null}');
+select is(pg_temp.tube(45), null, 'la nueva sí lo puede sacar');
+select pg_temp.sheet(45, '{"rear_wheel":{"tube_condition":"flat"}}');
+select pg_temp.sheet(45, '{"rear_wheel":{"tire_condition":"ok"}}');
+select is(pg_temp.tube(45), null, 'y el diagnóstico rápido, que escribe sólo lo que marca, también');
+
 -- Lo que calcula el asistente de un trabajo con líneas ------------------------------------------
 select pg_temp.sheet(44, '{"front_brake":{"pad_wear_percent":60}}');
 create function pg_temp.missing(j integer) returns text language sql as $$
@@ -158,24 +190,29 @@ select is(pg_temp.missing(44), 'Gastadas 8000', 'con ese freno regulado, sin la 
 create function pg_temp.gap(p_sheet jsonb, p_lines jsonb) returns text language sql as $$
   select string_agg(g.key || ' ' || coalesce(g.install::text, '—'), ', ' order by g.key) from public.job_diagnosis_gaps_v1(p_sheet, p_lines, pg_temp.id(44), pg_temp.id(34)) g $$;
 create function pg_temp.said_line(n integer, side text) returns jsonb language sql as $$
-  select jsonb_build_array(jsonb_build_object('product_id', p.id, 'item_type', 'service', 'name', p.name, 'side', side)) from public.products p where p.id = pg_temp.id(n) $$;
+  select jsonb_build_array(jsonb_build_object('product_id', p.id, 'item_type', case when p.is_service then 'service' else 'product' end, 'name', p.name, 'side', side)) from public.products p where p.id = pg_temp.id(n) $$;
 select is(pg_temp.gap('{"front_brake":{"pad_wear_percent":60},"drivetrain":{"chain_wear_percent":75,"cassette_condition":"replace"}}', '[]'), 'chain:chain —, pads:brakes 4000, sprockets:sprockets 3500', 'lo que falta, con su puesta');
 select is(pg_temp.gap('{"front_brake":{"pad_wear_percent":60}}', pg_temp.said_line(211, 'front')), 'pads:brakes —', 'con ese freno regulado en la pantalla, sin ella');
 select is(pg_temp.gap('{"front_brake":{"pad_wear_percent":60}}', pg_temp.said_line(211, 'rear')), 'pads:brakes 4000', 'el otro freno no cuenta');
 select is(pg_temp.gap('{"front_brake":{"pad_wear_percent":60}}', pg_temp.said_line(213, 'none')), 'pads:brakes —', 'la mantención completa las pone');
 select is(pg_temp.gap('{"front_brake":{"pad_wear_percent":60},"rear_brake":{"pad_wear_percent":60}}', pg_temp.said_line(211, 'front')), 'pads:brakes 4000', 'faltan las dos y se regula una: se suma');
 select is(pg_temp.gap('{"front_brake":{"symptom_keys":["low_power"]}}', '[]'), 'brake:brakes —', 'un servicio no lleva puesta');
+select is(pg_temp.gap('{"rear_wheel":{"tube_condition":"flat"}}', '[]'), 'tube:tubes 2000', 'la cámara, puesta');
+select is(pg_temp.gap('{"rear_wheel":{"tube_condition":"flat","tire_condition":"worn"}}', '[]'), 'tire:tires 2000, tube:tubes —', 'faltan las dos en esa rueda: una sola instalación');
+select is(pg_temp.gap('{"rear_wheel":{"tube_condition":"flat"}}', pg_temp.said_line(203, 'rear')), 'tube:tubes —', 'con el neumático ya puesto en la pantalla');
+select is(pg_temp.gap('{"rear_wheel":{"tube_condition":"flat"}}', pg_temp.said_line(203, 'front')), 'tube:tubes 2000', 'en la otra rueda, no');
+select ok(pg_temp.gap('{"rear_wheel":{"tube_condition":"flat"}}', pg_temp.said_line(204, 'rear')) is null, 'y puesta, ya no falta');
 
 -- Cuánto se ha cobrado ------------------------------------------------------------------------
-select is((select string_agg(part || ' ' || amount, ', ' order by part) from public.install_prices_v1() where amount is not null), 'Pastillas o patines 4000, Piñón o cassette 3500', 'los montos a la vista, sin los que están en cero');
+select is((select string_agg(part || ' ' || amount, ', ' order by part) from public.install_prices_v1() where amount is not null), 'Cámara 2000, Neumático 2000, Pastillas o patines 4000, Piñón o cassette 3500', 'los montos a la vista');
 select ok((select usual = 4000 and usual_times >= 1 and times >= usual_times and unless_serviced and decides from public.install_prices_v1() where key = 'pads:brakes'), 'con lo que se ha estado cobrando');
 select ok(exists (select from assistant_runtime.data_calculations_internal_v1() c where c.name = 'install_prices_v1'), 'el asistente lo encuentra');
-select is((select count(*) from unnest(array['install_price_internal(uuid,text)', 'brake_serviced_internal(uuid,uuid,uuid,text,uuid[])', 'install_prices_v1()', 'set_install_price_v1(text,numeric)',
+select is((select count(*) from unnest(array['install_price_internal(uuid,text)', 'fitted_elsewhere_internal(uuid,uuid,uuid,text,text,uuid[])', 'install_prices_v1()', 'set_install_price_v1(text,numeric)',
     'quote_kind_applied_internal(jsonb,text,text[],jsonb,text[])']) f where has_function_privilege('service_role', ('public.' || f)::regprocedure, 'execute')), 0::bigint, 'el servidor no las necesita');
 select ok(not has_function_privilege('anon', 'public.install_prices_v1()', 'execute') and not has_function_privilege('anon', 'public.set_install_price_v1(text,numeric)', 'execute')
   and not has_function_privilege('anon', 'public.job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid)', 'execute') and has_function_privilege('authenticated', 'public.job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid)', 'execute')
   and not has_function_privilege('authenticated', 'public.install_price_internal(uuid,text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.brake_serviced_internal(uuid,uuid,uuid,text,uuid[])', 'execute')
+  and not has_function_privilege('authenticated', 'public.fitted_elsewhere_internal(uuid,uuid,uuid,text,text,uuid[])', 'execute')
   and not has_function_privilege('authenticated', 'public.quote_kind_applied_internal(jsonb,text,text[],jsonb,text[])', 'execute'), 'nadie llama las de adentro');
 select * from finish();
 rollback;

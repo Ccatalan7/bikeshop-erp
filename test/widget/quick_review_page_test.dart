@@ -349,6 +349,15 @@ void main() {
       expect(find.text('Atrás · gastado'), findsOneWidget);
       expect(store.saved.json['rear_wheel'],
           {'spoke_condition': 'uneven', 'tire_condition': 'worn'});
+      // Tampoco salta: el mismo neumático puede estar pinchado.
+      await _tap(t, 'answer-tire-rear-flat');
+      expect(find.text('Atrás · gastado, pinchado'), findsOneWidget);
+      expect(store.saved.json['rear_wheel'], {
+        'spoke_condition': 'uneven',
+        'tire_condition': 'worn',
+        'tube_condition': 'flat'
+      });
+      await _tap(t, 'tab-chain');
       expect(find.text('Menos de 0,50'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
@@ -779,24 +788,29 @@ void main() {
       expect(_by('choose-ocho'), findsOneWidget);
     });
 
-    testWidgets('la opción ya dice el precio con que queda la línea',
-        (t) async {
-      final store = _Store()
-        ..chooses = true
-        ..chainOpen = true
-        ..installed = 4000
-        ..drivetrain = '3x7';
-      await _open(t, store);
-      await t.pumpAndSettle();
-      expect(find.text('7 piñones · Quedan 3'), findsOneWidget);
-      expect(find.textContaining('Con instalación'), findsOneWidget);
-      expect(find.text(r'$13.100'), findsOneWidget);
-      await t.tap(_by('choose-ocho'));
-      await t.pumpAndSettle();
-      // La línea y el total.
-      expect(find.text(r'$13.100'), findsNWidgets(2));
-      expect(find.textContaining('Quedan 3 · Con instalación'), findsOneWidget);
-    });
+    for (final width in [1280.0, 390.0]) {
+      testWidgets(
+          'la opción ya dice el precio con que queda la línea · ${width.toInt()}',
+          (t) async {
+        final store = _Store()
+          ..chooses = true
+          ..chainOpen = true
+          ..installed = 4000
+          ..drivetrain = '3x7';
+        await _open(t, store, width: width);
+        await t.pumpAndSettle();
+        expect(find.text('7 piñones · Quedan 3'), findsOneWidget);
+        expect(find.textContaining('Con instalación'), findsOneWidget);
+        expect(find.text(r'$13.100'), findsOneWidget);
+        await t.ensureVisible(_by('choose-ocho'));
+        await t.tap(_by('choose-ocho'));
+        await t.pumpAndSettle();
+        // La línea y el total.
+        expect(find.text(r'$13.100'), findsNWidgets(2));
+        expect(
+            find.textContaining('Quedan 3 · Con instalación'), findsOneWidget);
+      });
+    }
 
     test('cada presupuesto dice si el precio lleva la instalación', () {
       const slot = 'pads:brakes:front';

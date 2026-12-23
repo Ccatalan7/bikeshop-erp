@@ -246,7 +246,11 @@ class ReviewProposalItem {
     if (part == null) return null;
     final side = item['side'];
     final options = quickReviewParts[part]!.options;
-    final marks = sheet.marks(part, side == 'none' ? '' : side ?? '');
+    final marks = [
+      for (final code in sheet.marks(part, side == 'none' ? '' : side ?? ''))
+        // La cámara tiene su propia línea.
+        if (code != 'flat') code
+    ];
     if (marks.isEmpty) return null;
     return [
       if (part == 'chain') 'Medición',

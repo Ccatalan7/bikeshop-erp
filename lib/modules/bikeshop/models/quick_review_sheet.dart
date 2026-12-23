@@ -12,6 +12,7 @@ class QuickReviewPart {
     this.pair,
     this.good,
     this.sides = const [],
+    this.along = const {},
   });
 
   final String key;
@@ -20,6 +21,9 @@ class QuickReviewPart {
   final String? pair;
   final String? good;
   final List<String> sides;
+
+  /// Las fallas que se suman a otra en vez de reemplazarla.
+  final Set<String> along;
 
   bool get paired => pair != null;
   Map<String, String> get options => _answers.map(
@@ -72,10 +76,12 @@ const quickReviewParts = {
         'ok': ('Bueno', 'tire_condition', 'ok'),
         'worn': ('Gastado', 'tire_condition', 'worn'),
         'damaged': ('Dañado', 'tire_condition', 'damaged'),
+        'flat': ('Pinchado', 'tube_condition', 'flat'),
       },
       pair: 'Ambos buenos',
       good: 'ok',
-      sides: ['Delantero', 'Trasero']),
+      sides: ['Delantero', 'Trasero'],
+      along: {'flat'}),
   'chain': QuickReviewPart('chain', 'Cadena', {
     'below': (kChainWearBelow50Label, 'chain_wear_band', kChainWearBelow50),
     'm50': ('0,50', 'chain_wear_percent', 50),
@@ -196,6 +202,8 @@ class QuickReviewSheet {
       if (answer.$2 == 'chain_wear_band') {
         return kChainWearBands.containsKey(value);
       }
+      // Una cámara buena no dice cómo está el neumático.
+      if (answer.$2 == 'tube_condition') return value == answer.$3;
       return !const {null, '', 'unknown', '[]'}.contains(value?.toString());
     });
   }
@@ -278,6 +286,17 @@ class QuickReviewSheet {
     return editable(field);
   }
 
+  // En una hoja que ya guardó el formulario, la cámara queda vacía y no
+  // ausente: sin la clave, la base entiende que escribe una app que no la
+  // conoce y repone «Pinchado» (20261223180000).
+  static void _clear(Map<String, dynamic> data, String field) {
+    if (field == 'tube_condition' && data.containsKey('tubeless_status')) {
+      data[field] = null;
+    } else {
+      data.remove(field);
+    }
+  }
+
   QuickReviewSheet toggle(String key, String code, [String side = '']) {
     if (!canToggle(key, code, side)) return this;
     final part = quickReviewParts[key]!;
@@ -309,10 +328,12 @@ class QuickReviewSheet {
           data[field] = signs;
         }
       } else if (remove) {
-        data.remove(field);
+        _clear(data, field);
       } else {
         for (final old in marks(key, target)) {
-          data.remove(part._answers[old]!.$2);
+          final both = part.along.contains(code) || part.along.contains(old);
+          if (both && code != part.good && old != part.good) continue;
+          _clear(data, part._answers[old]!.$2);
         }
         if (key == 'chain') data.remove('chain_wear_band');
         data[field] = value;

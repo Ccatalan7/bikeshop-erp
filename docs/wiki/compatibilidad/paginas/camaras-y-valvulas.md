@@ -62,6 +62,9 @@ de carbono no se taladra [Taller].
 - **El ancho que suele llevar cada aro** en lo que ha puesto el taller (2026-12-22): 29, de 56 y
   57 mm; 27,5, de 53 a 57; 26, de 44 a 60; 700C, de 25 a 38 (`fit_tire_widths_internal`). Sirve
   para descartar la de ruta en una de montaña; nunca para dar una por buena.
+- **Cuándo hay que cambiarla** (2026-12-22): «Pinchado» en el Diagnóstico rápido, o «Estado de la
+  cámara» en la hoja (`tube_condition` de esa rueda), pide la cámara (`tube:tubes`). Ofrece primero
+  las de su aro que hay en la bodega, por nombre; elige una persona.
 - **Motor nuevo, en silencio** (`fit_tube_internal`, 20261223060000): diámetro y ancho en una
   misma fila, válvula y largo. Hasta 5 mm sobre el rango o 3 bajo él no dice que no: queda por
   confirmar. Con los trabajos de un año (95 cámaras puestas): con sólo el aro no distingue la

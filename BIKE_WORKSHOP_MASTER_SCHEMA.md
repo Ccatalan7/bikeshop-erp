@@ -737,7 +737,8 @@ mezclan**: qué tan necesario es cada hallazgo, cuánto trabajo se le hace y qu�
 
 `finding_work_internal` es el único dueño de la escala. Dice la necesidad según lo medido: una cadena
 en 1 % que salta no espera, la misma sin queja es recomendable, y desde once piñones se cambia en 0,5.
-Unas pastillas gastadas convienen; si ese freno además frena poco, no esperan.
+Unas pastillas gastadas convienen; si ese freno además frena poco, no esperan. Una cámara pinchada no
+espera nunca, y su neumático gastado sí: por eso la hoja los anota aparte (`tube_condition`).
 También dice **qué trabajo alcanza**: un freno que frena poco se regula en el esencial y se le hace
 mantención en el completo. Frenar poco no espera nunca.
 
@@ -767,8 +768,9 @@ mantención en el completo. Frenar poco no espera nunca.
   $700.000, y ordenar por marca acierta lo mismo que por uso (279 contra 277 de 516 repuestos).
 - **Un repuesto se propone puesto.** Lo que se suma por ponerlo es un monto por pregunta
   (`install_price_internal`), va dentro de su precio y no toca el catálogo. Las pastillas no lo llevan
-  si en ese mismo presupuesto, o en una línea del trabajo, ese freno se regula; por eso cambia entre
-  un presupuesto y otro (`quote_kind_applied_internal`). La línea guarda cuánto fue
+  si en ese mismo presupuesto, o en una línea del trabajo, ese freno se regula, ni la cámara si en esa
+  rueda se cambia el neumático (`fitted_elsewhere_internal`); por eso cambia entre un presupuesto y
+  otro (`quote_kind_applied_internal`). La línea guarda cuánto fue
   (`quick_review_origin.installed`).
 - **Quien lee los chats sigue con su propia regla**, a propósito: con tres casos reales la escala
   dejaba fuera más de lo que el taller terminó haciendo, y la regla de hoy pasa su examen completo.

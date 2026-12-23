@@ -44,6 +44,7 @@ select is((select string_agg(p->>'key', ' ' order by n) from jsonb_array_element
 select is((select concat_ws(' ', p->>'kind', p->>'total', p->>'missing') from public.quick_review_progress_internal('Revisar neumáticos', '{"front_wheel":{"tire_condition":"worn"}}') p),
           'specific 1 1', 'pedidos, sí cuentan: falta un lado');
 select is(public.quick_review_progress_internal('Revisar neumáticos', '{"front_wheel":{"tire_condition":"worn"},"rear_wheel":{"tire_condition":"ok"}}')->>'missing', '0', 'y con los dos lados quedan');
+select is(public.quick_review_progress_internal('Revisar neumáticos', '{"front_wheel":{"tube_condition":"flat"},"rear_wheel":{"tire_condition":"ok"}}')->>'missing', '0', 'uno pinchado ya se miró');
 select is((select string_agg((p->>'done') || (p->>'missing_sides'), ' ') from jsonb_array_elements(public.quick_review_progress_internal('Revisar frenos', '{"front_brake":{"pad_wear_percent":60},"rear_brake":{"pad_wear_percent":20}}')->'parts') p),
           'false["rear"]', 'un freno gastado ya se miró; unas pastillas buenas no dicen cómo frena');
 select is(public.quick_review_progress_internal(null, pg_temp.partial_sheet())->>'missing', '0',

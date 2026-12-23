@@ -11,16 +11,16 @@
     "web"
   ],
   "module": "workshop",
-  "title": "Neumáticos, freno gastado y rayo cortado en el Diagnóstico rápido",
-  "summary": "Al recibir la bici se puede marcar un neumático gastado o dañado, un freno gastado y un rayo cortado, y cada uno llega a la propuesta en su presupuesto. Antes había que abrir la hoja larga del trabajo.",
+  "title": "Neumáticos, pinchazos, freno gastado y rayo cortado en el Diagnóstico rápido",
+  "summary": "Al recibir la bici se puede marcar un neumático gastado, dañado o pinchado, un freno gastado y un rayo cortado, y cada uno llega a la propuesta en su presupuesto. Antes había que abrir la hoja larga del trabajo, y el pinchazo no tenía dónde anotarse.",
   "items": [
-    "Un neumático gastado va en el Recomendado. Un rayo cortado, o un freno gastado que frena poco, en el Esencial.",
+    "Un neumático gastado va en el Recomendado. La cámara de uno pinchado, un rayo cortado o un freno gastado que frena poco, en el Esencial.",
     "La cadena que se ofrece primero es la hecha para los piñones de esa bici. Antes, a todas les tocaba la más usada, que es la económica."
   ],
   "evidence": [
     {
       "path": "lib/modules/bikeshop/models/quick_review_sheet.dart",
-      "sha256": "f13f8e3782093c93c6dcf11f11f01eee9ab61400e8e2276934b2aaa896ef9037"
+      "sha256": "2b6ff36f5cd148debadd8d58b3417d10f08facf83933c498d0e22a33ba2cad04"
     },
     {
       "path": "lib/modules/bikeshop/widgets/quick_review_parts.dart",
@@ -32,7 +32,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/quick_review_service.dart",
-      "sha256": "6ffacc352587f0790bcf0f56ea0f60e5df23414fc07db7678a2866176d7196ce"
+      "sha256": "56b9a72d254f1a4aa621fb60ca5db81655afdb2b6bec178c76e073bb4dc09392"
     },
     {
       "path": "supabase/migrations/20261223140000_tires_in_the_quick_diagnosis.sql",
@@ -40,7 +40,7 @@
     },
     {
       "path": "test/unit/quick_review_sheet_test.dart",
-      "sha256": "188c1d5635493ed8bf2aa58b1d19cc6bf04cd423951b3749fa1e23656ae9a122"
+      "sha256": "6f1f3f14511a8970b157dda0db897f2a4957d5e3415e97fdf8f302d10b8171c0"
     },
     {
       "path": "supabase/migrations/20261223150000_the_chain_made_for_those_cogs.sql",
@@ -49,6 +49,26 @@
     {
       "path": "lib/modules/bikeshop/widgets/quick_review_part_choice.dart",
       "sha256": "119aec10cf8bb6c747c12dc9d3664d02eb7e683669e1a328d94dc941d465799e"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/quick_review_controller.dart",
+      "sha256": "73ef52e8b462d432cff16433605b207423570c5a0bf1e86fd68279d10bdb9ff9"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "ce43ad948198c0378020aa06e5ac10fe6f0f960218686dbc0e5f03622e11c857"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_proposal.dart",
+      "sha256": "b974b9657b21af4e47660f081a830550db8444911f5de5446a6d9f8abb497c27"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "2c00700c8c204a01355caaca541eee033f15ff3d39e77dc453f6c2d094849c85"
+    },
+    {
+      "path": "supabase/migrations/20261223180000_a_flat_tube_cannot_wait.sql",
+      "sha256": "67cbe67c4a8e86c7f663113ccee4bb8e7d0fa86b38684706e801c224b94a9aa2"
     }
   ]
 }

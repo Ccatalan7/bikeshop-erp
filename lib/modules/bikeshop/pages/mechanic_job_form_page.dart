@@ -716,6 +716,11 @@ const Map<String, String> _kWheelHubBearingConditionOptions = {
   'replace': 'Reemplazar',
 };
 
+const Map<String, String> _kWheelTubeConditionOptions = {
+  'ok': 'Buena',
+  'flat': 'Pinchada',
+};
+
 const Map<String, String> _kWheelTubelessStatusOptions = {
   'ok': 'Sellado correcto',
   'leaking': 'Pierde aire',
@@ -13481,6 +13486,12 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       sentences.add(tire);
     }
 
+    final tube =
+        _describeWheelComponentSentence('La cámara', sheet.tubeCondition);
+    if (tube != null) {
+      sentences.add(tube);
+    }
+
     final rim = _describeWheelComponentSentence('El aro', sheet.rimCondition);
     if (rim != null) {
       sentences.add(rim);
@@ -13796,6 +13807,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (sheet.tireCondition == 'damaged' || sheet.tireCondition == 'replace') {
       recommendations.add('reemplazar el neumático de la $wheelLabel');
     }
+    if (sheet.tubeCondition == 'flat') {
+      recommendations.add('cambiar la cámara de la $wheelLabel');
+    }
 
     if (sheet.rimCondition == 'attention' || sheet.rimCondition == 'bent') {
       recommendations.add('centrar y revisar el aro de la $wheelLabel');
@@ -13938,6 +13952,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     return sheet.overallStatus == BikeSystemOverallStatus.critical ||
         sheet.tireCondition == 'replace' ||
         sheet.tireCondition == 'damaged' ||
+        sheet.tubeCondition == 'flat' ||
         sheet.rimCondition == 'cracked' ||
         sheet.rimCondition == 'replace' ||
         sheet.spokeCondition == 'broken' ||
@@ -14135,6 +14150,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         return '$subject presentan tension dispareja.';
       case 'broken':
         return '$subject presentan cortes o roturas.';
+      case 'flat':
+        return '$subject está pinchada.';
       case 'rough':
         return '$subject gira aspera.';
       case 'play':
@@ -15278,6 +15295,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'contaminated':
       case 'broken':
       case 'cracked':
+      case 'flat':
         return BikeSystemOverallStatus.critical;
       case 'attention':
       case 'worn':
@@ -15343,6 +15361,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'tire':
         return _maxSystemStatus([
           _statusFromConditionValue(sheet.tireCondition),
+          _statusFromConditionValue(sheet.tubeCondition),
           _statusFromConditionValue(sheet.tubelessStatus),
         ]);
       case 'rim':
@@ -16462,6 +16481,23 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                   (current) => current.copyWith(
                     tireCondition: value,
                     clearTireCondition: value == null,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildDiagnosisSelectField(
+              keySuffix:
+                  'diag_${systemKey}_tube_${currentTab.tabId}_${wheelSheet.tubeCondition ?? 'empty'}',
+              label: 'Estado de la cámara',
+              icon: Icons.tire_repair_outlined,
+              value: wheelSheet.tubeCondition,
+              options: _kWheelTubeConditionOptions,
+              onChanged: (value) {
+                update(
+                  (current) => current.copyWith(
+                    tubeCondition: value,
+                    clearTubeCondition: value == null,
                   ),
                 );
               },

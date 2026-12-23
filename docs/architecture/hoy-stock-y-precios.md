@@ -448,8 +448,8 @@ precio cambia solo.
   lo que se suma al precio de un repuesto por ponerlo, uno por repuesto, en
   `company_settings` (`install_price:pads:brakes`). El taller nunca lo cobró en una
   línea aparte: en 183 días, un disco se cobró $5.000 sobre el catálogo; unas
-  pastillas, un piñón, un volante o un cambio, $4.000; un neumático, $2.000. Los
-  montos partieron de ahí. Lo usan el Diagnóstico rápido y «El diagnóstico pide»; el
+  pastillas, un piñón, un volante o un cambio, $4.000; un neumático o una cámara,
+  $2.000. Los montos partieron de ahí. Lo usan el Diagnóstico rápido y «El diagnóstico pide»; el
   mesón y la tienda venden al precio del catálogo. La cadena no aparece: su precio ya
   trae la puesta.
 - **Quién decide** (`service_prices_decides_internal`): la persona de
