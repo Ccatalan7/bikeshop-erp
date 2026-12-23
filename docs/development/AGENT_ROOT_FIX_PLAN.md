@@ -3375,6 +3375,13 @@ llega dos o tres veces al mes, así que la plata la sigue mirando una persona en
 dice hasta qué día llega la cartola y si el abono está. **Falta** recordarle al cliente unas cuatro horas antes de
 que venza lo apartado (su texto lo aprueba el dueño), dejar de mostrar la cuenta al vencer, y R-161.
 
+**R-187 · Contar menos de lo apartado se rechaza con un error en inglés (2026-12-23, abierto).**
+`guard_product_reserved_inventory_balance` no deja bajar el stock de lo que un pedido web o un trabajo tienen
+apartado, tampoco cuando alguien cuenta el estante: lo que se contó es un hecho y no se puede escribir, y en
+«Contar la bodega» una sola fila así tumba las 500 de la tanda. En el pedido web ya se resolvió soltando lo que
+ese mismo pedido apartaba (`20261223360000`). **Falta** que `catalog_correct_stock_v1` escriba el conteo igual y
+devuelva aparte lo que quedó apartado sin existencias, para que el pedido o el trabajo muestre que le falta.
+
 ### Cerrado
 
 - 2026-12-23 · **Un pedido por transferencia esperaba un clic que nadie hacía (R-158).** La función estaba lista y
@@ -3382,7 +3389,7 @@ que venza lo apartado (su texto lo aprueba el dueño), dejar de mostrar la cuent
   cliente recibe la cuenta cuando alguien confirma el stock o, tras una hora con el taller abierto, sola si
   sobra más de una unidad; lo que el reloj no puede afirmar avisa. Va primero en «Hoy» y dice qué producto
   buscar. **La lección:** encender es parte de terminar, y un paso que depende de un clic lleva su reloj. →
-  `20261223330000` a `20261223350000`, [pedidos](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
+  `20261223330000` a `20261223360000`, [pedidos](../wiki/sitio-web/paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado).
 - 2026-12-23 · **Una queja entraba como pedido y el Diagnóstico rápido no tenía nada por revisar.** «Frena poco y
   suena» no pide un repuesto: pide que lo miren. Se vio al rehacer la guía de ingreso con el ejemplo de verdad;
   15 de unos 620 pedidos en 400 días. → `20261223320000`, `quick_review_tasks.sql`.

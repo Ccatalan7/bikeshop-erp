@@ -120,8 +120,9 @@ correos de más abajo describen lo que rige si se apaga. [Ed] [Dueño]
 - En vivo, **Confirmar stock** aparece en Hoy desde la creación, incluso para
   pendientes anteriores. **Confirmar pedido** en la ficha pone en cola el
   aviso con la cuenta y la casilla del [editor](editor-del-sitio.md).
-  Con faltantes ofrece **Contar**, que corrige la ficha con lo que hay en el
-  estante, y **Avisar al cliente**. Marcar «está» sin corregir la ficha no
+  Cada producto dice lo que el ERP cree tener y **Contar** lo corrige con lo
+  que hay en el estante (`count_online_order_shelf_v1`, 2026-12-23); con
+  faltantes ofrece **Avisar al cliente**. Marcar «está» sin corregir la ficha no
   sirve: el pago descuenta la venta y se frena por falta de stock. Antes de la autorización el
   recibo y Mi cuenta piden esperar. La página del pedido con token usa la
   misma cuenta que quedó en el correo. Las 24 horas hasta **Transferencia sin

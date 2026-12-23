@@ -393,7 +393,7 @@ pueden anular por separado; requieren una futura compensación canónica.
 
 1. Buscar el producto. Si está, **Confirmar pedido**: el cliente recibe la
    cuenta por correo y queda apartado un día. Si no está, **Contar** con lo que
-   hay y **Avisar al cliente**.
+   hay, aunque el ERP diga que queda, y **Avisar al cliente**.
 2. **Confirmar transferencia** sólo con el abono ya visto en la cuenta del
    banco. Un comprobante, por correo o en pantalla, no es el abono: la ficha
    dice hasta qué día llega la cartola y si lo trae.

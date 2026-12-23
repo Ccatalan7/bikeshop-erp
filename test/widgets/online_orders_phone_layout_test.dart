@@ -221,6 +221,58 @@ void main() {
     });
   }
 
+  testWidgets('el ERP cree tener y en el estante no hay: se cuenta ahí mismo',
+      (tester) async {
+    final service = _OrdersFake([_transferOrder()])
+      ..transfer = OnlineOrderTransfer.fromJson({
+        'active': true,
+        'shelf': [
+          {'product_id': 'adaptador', 'name': 'Adaptador F180', 'stock': 5},
+        ],
+      });
+    await openTransfer(tester, service);
+    expect(find.text('Stock por confirmar'), findsOneWidget);
+    expect(find.text('ERP: 5 u. · Adaptador F180'), findsOneWidget);
+    if (shotsDir != null) {
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$shotsDir/estante.png')));
+    }
+    service.transfer = OnlineOrderTransfer.fromJson({
+      'active': true,
+      'missing': [
+        {
+          'name': 'Adaptador F180',
+          'quantity': 1,
+          'product_id': 'adaptador',
+          'stock': 0,
+        },
+      ],
+      'shelf': [
+        {'product_id': 'adaptador', 'name': 'Adaptador F180', 'stock': 0},
+      ],
+    });
+    await tester.tap(find.text('Contar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '0');
+    await tester.pump();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(service.counts, [('adaptador', 5, 0)]);
+    expect(find.text('Falta 1 u. · Adaptador F180'), findsOneWidget);
+    expect(find.textContaining('ERP: '), findsNothing);
+    expect(find.text('Avisar al cliente'), findsOneWidget);
+    expect(service.stockCommands, isEmpty);
+
+    service.transfer = const OnlineOrderTransfer(
+      active: true,
+      error: 'held_elsewhere',
+    );
+    await tester.tap(find.text('Confirmar pedido'));
+    await tester.pump();
+    expect(find.textContaining('apartadas para otro pedido'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('la ficha dice qué mirar antes de confirmar y de entregar',
       (tester) async {
     final service = _OrdersFake([_transferOrder()])
@@ -909,14 +961,14 @@ class _OrdersFake extends WebsiteService {
   }
 
   @override
-  Future<bool> countOrderProduct(
+  Future<OnlineOrderTransfer?> countOrderProduct(
     OnlineOrder order, {
     required String productId,
     required int seen,
     required int count,
   }) async {
     counts.add((productId, seen, count));
-    return true;
+    return transfer;
   }
 
   @override

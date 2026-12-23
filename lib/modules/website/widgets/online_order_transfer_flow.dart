@@ -59,28 +59,31 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
     }
   }
 
-  // null sólo lee. La RPC de escritura vuelve a calcular el stock bajo
+  // Sin [write] sólo lee. La RPC de escritura vuelve a calcular el stock bajo
   // bloqueo. El dato mostrado nunca autoriza el envío.
-  Future<void> _request({bool? notifyShortage}) async {
+  Future<void> _request(
+      [Future<OnlineOrderTransfer?> Function()? write]) async {
     if (_busy) return;
     final ticket = ++_ticket;
     setState(() => _busy = true);
     try {
-      final result = notifyShortage == null
-          ? await widget.service.getOrderTransfer(widget.order)
-          : await widget.service
-              .confirmOrderStock(widget.order, notifyShortage: notifyShortage);
+      final result = await (write == null
+          ? widget.service.getOrderTransfer(widget.order)
+          : write());
       if (!mounted || ticket != _ticket) return;
       _state = result;
       _error = switch (result?.error) {
         'email_unavailable' =>
           'El correo no quedó en cola. Revise la dirección y la configuración de envío.',
+        'stock_moved' => 'El stock cambió. Vuelva a contar.',
+        'held_elsewhere' =>
+          'Hay unidades apartadas para otro pedido o trabajo.',
         null => null,
         _ => 'No se pudo completar la operación. Revise el pedido.',
       };
     } catch (_) {
       if (!mounted || ticket != _ticket) return;
-      _error = notifyShortage == null
+      _error = write == null
           ? 'No se pudo consultar el stock del pedido.'
           : 'No se pudo verificar el resultado. Consulte el estado antes de reintentar.';
     } finally {
@@ -95,20 +98,29 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
       context: context,
       builder: (_) => _ShelfCountDialog(name: name, seen: seen),
     );
-    if (count == null || !mounted || _busy) return;
-    setState(() => _busy = true);
-    var counted = false;
-    try {
-      counted = await widget.service.countOrderProduct(widget.order,
-          productId: productId, seen: seen, count: count);
-      _error = counted ? null : 'El stock cambió. Vuelva a contar.';
-    } catch (_) {
-      _error = 'No se pudo guardar el conteo.';
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (counted) await _request();
+    if (count == null || !mounted) return;
+    await _request(() => widget.service.countOrderProduct(widget.order,
+        productId: productId, seen: seen, count: count));
   }
+
+  Future<void> _confirm({required bool notifyShortage}) =>
+      _request(() => widget.service
+          .confirmOrderStock(widget.order, notifyShortage: notifyShortage));
+
+  /// Un producto del pedido y «Contar», que lo corrige con lo que hay.
+  Widget _shelfRow(String text, TextStyle? style,
+          {required String name, String? productId, int? stock}) =>
+      Row(
+        children: [
+          Expanded(child: Text(text, style: style)),
+          if ((productId, stock) case (final String id, final int seen))
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+              onPressed: _busy ? null : () => _count(name, id, seen),
+              child: const Text('Contar'),
+            ),
+        ],
+      );
 
   String _date(DateTime instant) => DateFormat('d MMM, HH:mm', 'es')
       .format(shopTime(instant))
@@ -170,26 +182,22 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
           if (state.phoneToConfirm)
             Text('Celular por confirmar',
                 style: theme.textTheme.bodyMedium?.copyWith(color: color)),
-          if (missing)
-            for (final item in state.missing)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                        '${item.quantity == 1 ? 'Falta' : 'Faltan'} ${item.quantity} u. · ${item.name}',
-                        style:
-                            theme.textTheme.bodyMedium?.copyWith(color: color)),
-                  ),
-                  if ((item.productId, item.stock)
-                      case (final String id, final int seen))
-                    TextButton(
-                      style:
-                          TextButton.styleFrom(minimumSize: const Size(88, 48)),
-                      onPressed:
-                          _busy ? null : () => _count(item.name, id, seen),
-                      child: const Text('Contar'),
-                    ),
-                ],
+          for (final item in state.missing)
+            _shelfRow(
+              '${item.quantity == 1 ? 'Falta' : 'Faltan'} ${item.quantity} u. · ${item.name}',
+              theme.textTheme.bodyMedium?.copyWith(color: color),
+              name: item.name,
+              productId: item.productId,
+              stock: item.stock,
+            ),
+          for (final item in state.shelf)
+            if (!state.missing.any((gone) => gone.productId == item.productId))
+              _shelfRow(
+                'ERP: ${item.stock} u. · ${item.name}',
+                theme.textTheme.bodyMedium?.copyWith(color: color),
+                name: item.name,
+                productId: item.productId,
+                stock: item.stock,
               ),
           if (state.notifiedAt case final notified? when missing)
             Text('Aviso de faltante en cola desde ${_date(notified)}',
@@ -231,7 +239,7 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
                 if (missing && state.notifiedAt == null)
                   OutlinedButton.icon(
                     onPressed:
-                        _busy ? null : () => _request(notifyShortage: true),
+                        _busy ? null : () => _confirm(notifyShortage: true),
                     icon: const Icon(Icons.mail_outline_rounded),
                     label: const Text('Avisar al cliente'),
                   ),
@@ -254,7 +262,7 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
           ? OnlineOrderSheetAction(
               label: 'Confirmar pedido',
               icon: Icons.inventory_2_outlined,
-              onPressed: () => _request(notifyShortage: false),
+              onPressed: () => _confirm(notifyShortage: false),
             )
           : manual,
     );

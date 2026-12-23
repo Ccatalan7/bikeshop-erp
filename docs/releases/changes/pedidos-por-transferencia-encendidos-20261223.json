@@ -14,21 +14,26 @@
   "title": "Los pedidos web por transferencia ya no esperan un clic",
   "summary": "Al confirmar el stock, el cliente recibe la cuenta por correo. Si en una hora de taller abierto nadie lo hizo y sobra stock, se confirma solo. La ficha del pedido muestra lo que hay que mirar antes de entregar.",
   "items": [
+    "Cada producto dice cuántos cree tener el ERP, y «Contar» lo corrige ahí mismo con lo que hay en el estante.",
     "Si el abono está o no en la cartola, y hasta qué día llega.",
     "«Celular por confirmar» cuando el número es de relleno."
   ],
   "evidence": [
     {
       "path": "lib/modules/website/models/online_order_transfer.dart",
-      "sha256": "9c877c445462d7a75309225ecfc5cb189977501a755ebefbf319e121b2ce2e93"
+      "sha256": "cd47194debfde8610ac3eaf7bfbe59a257de518c646fd58b3bb1e3a0da677c36"
     },
     {
       "path": "lib/modules/website/pages/online_orders_page.dart",
       "sha256": "e93e4b9166185bd9f3da3daa1c34bf653fa4a4feda99ec9732dfa2d502e6f394"
     },
     {
+      "path": "lib/modules/website/services/website_service.dart",
+      "sha256": "ee6d6d5f9e45f7eb0d77233441241468bd7f06743c5fdb87ca1063b21dd4898f"
+    },
+    {
       "path": "lib/modules/website/widgets/online_order_transfer_flow.dart",
-      "sha256": "0716d66a53a868064084c2e30ff8752673976403b116dca8fbba3036e7d4a170"
+      "sha256": "b6cc8d78c616d1f62208c2aed459ca24fb3471760428003bf23ab0496ad3ca3e"
     },
     {
       "path": "supabase/functions/push-notification/index.ts",
@@ -51,12 +56,16 @@
       "sha256": "8c8df1dad16121a30f1ba0ef8208734e280d3525f606969a7302c00814b00c08"
     },
     {
+      "path": "supabase/migrations/20261223360000_what_is_on_the_shelf.sql",
+      "sha256": "1fe02e52b31a9dd8e7f2f559f41bcf90ea77b362091ac3671edaee12f73ac067"
+    },
+    {
       "path": "supabase/tests/an_order_does_not_wait_for_a_click.sql",
-      "sha256": "3873671e1efd83e2f04ad02fad9c821c8047f0c600c3410b5999077037ed2b60"
+      "sha256": "c4a1122b4b4e621bce83592389df16bceae0303ecacef022c801bc06cc20878e"
     },
     {
       "path": "test/widgets/online_orders_phone_layout_test.dart",
-      "sha256": "781c77d67d5ef61588ffaaab7503c2ef53152dc0c3ef38d482e9c058e5c55f48"
+      "sha256": "993d0d6f1690582da3b63260220fa79c7ee0c7af16fb16f58135b1662ab8d67a"
     }
   ]
 }

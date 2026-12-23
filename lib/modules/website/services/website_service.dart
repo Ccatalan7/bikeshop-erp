@@ -3231,30 +3231,27 @@ class WebsiteService extends ChangeNotifier {
     required bool notifyShortage,
   }) =>
       _transfer(order, 'confirm_online_order_stock_v1',
-          notifyShortage: notifyShortage);
+          write: {'p_notify_shortage': notifyShortage});
 
   /// Deja el producto con lo que se contó en el estante, con su ajuste y su
-  /// asiento, sólo si el stock sigue siendo el visto. Falso: cambió entretanto.
-  Future<bool> countOrderProduct(
+  /// asiento, sólo si el stock sigue siendo el visto, y trae cómo quedó el
+  /// pedido.
+  Future<OnlineOrderTransfer?> countOrderProduct(
     OnlineOrder order, {
     required String productId,
     required int seen,
     required int count,
-  }) async {
-    if (_leaseForBoundTenant(order.tenantId) == null) return false;
-    final result = await _supabase.rpc('catalog_correct_stock_v1', params: {
-      'p_tenant_id': order.tenantId,
-      'p_counts': [
-        {'product_id': productId, 'seen': seen, 'count': count},
-      ],
-    });
-    return result is Map && (result['moved'] as List? ?? const []).isEmpty;
-  }
+  }) =>
+      _transfer(order, 'count_online_order_shelf_v1', write: {
+        'p_product_id': productId,
+        'p_seen': seen,
+        'p_count': count,
+      });
 
   Future<OnlineOrderTransfer?> _transfer(
     OnlineOrder order,
     String command, {
-    bool? notifyShortage,
+    Map<String, Object>? write,
   }) async {
     final lease = _leaseForBoundTenant(order.tenantId);
     final actor = _tenantService.currentAuthUserId;
@@ -3266,7 +3263,7 @@ class WebsiteService extends ChangeNotifier {
     try {
       final result = await _supabase.rpc(command, params: {
         'p_order_id': order.id,
-        if (notifyShortage != null) 'p_notify_shortage': notifyShortage,
+        ...?write,
       });
       if (!current()) return null;
       return OnlineOrderTransfer.fromJson(result);
@@ -3274,7 +3271,7 @@ class WebsiteService extends ChangeNotifier {
       if (!current()) return null;
       // La app puede actualizarse antes que la base. Una escritura que
       // falló, en cambio, nunca se presenta como desactivada.
-      if (notifyShortage == null &&
+      if (write == null &&
           error is PostgrestException &&
           error.code == 'PGRST202') {
         return const OnlineOrderTransfer(active: false);

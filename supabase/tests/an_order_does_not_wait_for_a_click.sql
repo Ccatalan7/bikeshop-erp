@@ -238,7 +238,32 @@ select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
 select ok(public.get_online_order_transfer_v1(pg_temp.o('celular')) @> '{"phone_to_confirm":true,"bank":{"through":null,"credit":null}}',
   'la ficha dice las dos cosas');
 select ok(public.confirm_online_order_stock_v1(pg_temp.o('celular'))->>'confirmed_at' is not null, 'y la persona puede confirmarlo igual');
-select ok(not has_function_privilege('authenticated', 'public.online_transfer_bank_internal(public.online_orders)', 'execute'),
+-- El ERP cree tener y en el estante no hay: se corrige en el pedido.
+select pg_temp.buy('estante', 1, 2);
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select is(public.get_online_order_transfer_v1(pg_temp.o('estante'))->'shelf',
+  (select jsonb_build_array(jsonb_build_object('product_id', p.id, 'name', 'Repuesto 1', 'stock', p.stock_quantity)) from public.products p where p.id = pg_temp.p(1)),
+  'la ficha trae cada producto con lo que el ERP cree tener');
+select ok(public.get_online_order_transfer_v1(pg_temp.o('estante'))->'missing' = '[]'::jsonb, 'según el ERP no falta nada');
+create function pg_temp.apartado(name text) returns text language sql stable as $$
+  select r.state || ' ' || r.quantity from public.online_order_inventory_reservations r where r.order_id = pg_temp.o(name) $$;
+create function pg_temp.en_erp(n integer) returns integer language sql stable as $$ select stock_quantity::integer from public.products where id = pg_temp.p(n) $$;
+select is(public.count_online_order_shelf_v1(pg_temp.o('estante'), pg_temp.p(1), pg_temp.en_erp(1), 3)->>'error', 'held_elsewhere',
+  'hay más apartado para otros pedidos: no se toca');
+select is(pg_temp.apartado('estante') || ' de ' || pg_temp.en_erp(1), 'active 2 de 100', 'ni el stock ni lo apartado');
+update public.online_order_inventory_reservations set reserved_at = now() - interval '2 hours', expires_at = now() - interval '1 hour'
+ where tenant_id = pg_temp.t() and product_id = pg_temp.p(1) and state = 'active' and order_id <> pg_temp.o('estante');
+select is(public.count_online_order_shelf_v1(pg_temp.o('estante'), pg_temp.p(1), pg_temp.en_erp(1) - 1, 3)->>'error', 'stock_moved', 'si cambió entretanto, se vuelve a contar');
+select is(public.count_online_order_shelf_v1(pg_temp.o('estante'), pg_temp.p(1), pg_temp.en_erp(1), 3) #> '{missing}', '[]'::jsonb, 'hay tres y pidió dos');
+select is(pg_temp.apartado('estante') || ' de ' || pg_temp.en_erp(1), 'active 2 de 3', 'el ERP queda con lo que hay y las dos siguen apartadas');
+select is(public.count_online_order_shelf_v1(pg_temp.o('estante'), pg_temp.p(1), 3, 0) #>> '{missing,0,quantity}', '2', 'no hay ninguna: el pedido dice que faltan dos');
+select is(pg_temp.apartado('estante') || ' de ' || pg_temp.en_erp(1), 'released 2 de 0', 'y ya no hay nada apartado');
+select is(public.count_online_order_shelf_v1(pg_temp.o('estante'), pg_temp.p(2), 1, 0)->>'confirmed_at', null::text, 'un producto que no es del pedido no se cuenta aquí');
+select ok(public.confirm_online_order_stock_v1(pg_temp.o('estante'))->>'confirmed_at' is null, 'ya no se puede confirmar');
+select ok(public.confirm_online_order_stock_v1(pg_temp.o('estante'), true)->>'notified_at' is not null, 'se le avisa al cliente');
+select ok(not has_function_privilege('anon', 'public.count_online_order_shelf_v1(uuid,uuid,integer,integer)', 'execute')
+  and not has_function_privilege('authenticated', 'public.online_transfer_shelf_internal(public.online_orders)', 'execute')
+  and not has_function_privilege('authenticated', 'public.online_transfer_bank_internal(public.online_orders)', 'execute'),
   'la cartola no se lee desde afuera');
 
 select * from finish();

@@ -7,6 +7,7 @@ class OnlineOrderTransfer {
     this.automatic = false,
     this.notifiedAt,
     this.missing = const [],
+    this.shelf = const [],
     this.review = false,
     this.reviewMailId,
     this.phoneToConfirm = false,
@@ -26,6 +27,10 @@ class OnlineOrderTransfer {
   /// mismo lo que sí está en el estante.
   final List<({String name, num quantity, String? productId, int? stock})>
       missing;
+
+  /// Cada producto del pedido con lo que el ERP cree tener, mientras nadie lo
+  /// confirma: si en el estante hay otra cosa, se corrige ahí mismo.
+  final List<({String name, String productId, int stock})> shelf;
   final bool review;
   final String? reviewMailId;
 
@@ -61,6 +66,14 @@ class OnlineOrderTransfer {
             quantity: item['quantity'] as num,
             productId: item['product_id'] as String?,
             stock: (item['stock'] as num?)?.toInt(),
+          ),
+      ],
+      shelf: [
+        for (final item in raw['shelf'] as List? ?? const [])
+          (
+            name: item['name'] as String,
+            productId: item['product_id'] as String,
+            stock: (item['stock'] as num).toInt(),
           ),
       ],
       review: raw['review'] == true,
