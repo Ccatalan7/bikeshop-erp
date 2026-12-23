@@ -117,6 +117,13 @@ después la caja se puede ingresar de nuevo con su mismo número.
   `bank_counterparty_internal`.
 - La contabilidad y la bodega pueden diferir por lo que se vendió bajo cero a otro
   costo; lo cuadra `settle_inventory_cost_v1` de madrugada.
+- **Un pedido leído sin su contenido no entra solo, aunque esté pagado y vendido.**
+  Queda con `lines_state = 'none'`, su pago suelto en Conciliación y las piezas en
+  −1. El detalle no hay que pedírselo a nadie: está en «Mis Compras» del proveedor,
+  con la sesión que abre la bóveda. Se anota con `supplier_order_save_internal`
+  (origen `portal`, mismo número) y entra con `supplier_order_receive_v1`, que lo
+  cruza con el banco por sí mismo. Pasó con una compra a Andes del 29 de septiembre,
+  casi tres meses sin compra (2026-12-23).
 
 ## Lo que sigue
 
