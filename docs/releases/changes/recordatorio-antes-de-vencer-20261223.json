@@ -25,7 +25,7 @@
     },
     {
       "path": "lib/modules/website/pages/website_settings_page.dart",
-      "sha256": "267e04ab5730aa2bf450cbb40ba719713906d8a6ab0aa84730f9773814285275"
+      "sha256": "15c0b4ebf67569c32bc809854876e6bcb6f7fbf7ec3d472515ddfd044837a567"
     },
     {
       "path": "lib/modules/website/widgets/online_order_transfer_flow.dart",

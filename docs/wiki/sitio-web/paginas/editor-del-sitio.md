@@ -72,15 +72,15 @@ abre las mismas páginas de administración con rutas propias:
 En **Pagos**, «Completar textos vacíos con sugerencias» propone el texto del medio de pago
 en el checkout y el asunto y mensaje de recepción, stock confirmado, falta de stock, pago y retiro. Respeta
 lo escrito y permite editar o descartar antes de guardar. El número de pedido
-se añade al asunto. Solo la confirmación de stock lleva la cuenta y el correo
-del comprobante. El correo sugerido por contacto no sustituye una dirección
+se añade al asunto. La cuenta y el correo del comprobante van en la confirmación
+de stock y en el recordatorio, que es opcional: vacío, no sale. El correo sugerido por contacto no sustituye una dirección
 guardada; puede ser un alias que entrega en una casilla de Correo. Las indicaciones son opcionales y conviene revisarlas junto con la
 cuenta bancaria, que también se actualiza desde la ficha de empresa. [Repo]
 
 `WebsiteSettingsPage` guarda todo por `WebsiteService.saveSettings` en
 `website_settings`, con las claves `payment_transfer_*`. Los textos de ejemplo
 solo rellenan el formulario. El flujo de [pedidos](checkout-y-pedidos.md)
-está encendido desde el 2026-12-23 y requiere los datos y los textos
+está encendido desde el 2026-12-23 y requiere los datos y los demás textos
 completos: con uno vacío la base vuelve a sombra. La cola conserva lo que el editor decía al confirmar. [Repo]
 
 ## Páginas de catálogo en el lienzo (2026-10-06)

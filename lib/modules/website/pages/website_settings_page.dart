@@ -650,9 +650,10 @@ class _WebsiteSettingsPageState extends State<WebsiteSettingsPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'El número de pedido se agrega al asunto. Solo el aviso de '
-              'stock confirmado incluye la cuenta y el correo para el comprobante. '
-              'Los mensajes también se muestran en la página del pedido.',
+              'El número de pedido se agrega al asunto. La cuenta y el correo '
+              'para el comprobante van en Stock confirmado y en Recordatorio. '
+              'El recordatorio es opcional: vacío, no se envía. Los demás '
+              'también se muestran en la página del pedido.',
             ),
             const SizedBox(height: 10),
             OutlinedButton(
