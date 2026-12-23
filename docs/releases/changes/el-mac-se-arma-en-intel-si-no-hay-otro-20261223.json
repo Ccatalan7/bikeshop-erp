@@ -12,6 +12,10 @@
   "items": [],
   "evidence": [
     {
+      "path": ".github/workflows/macos-release.yml",
+      "sha256": "e2b9303938f8ff0e65114c4c6cfabd92d058463d8710767ee1c5d1568f4d4271"
+    },
+    {
       "path": "scripts/publish_macos_update.sh",
       "sha256": "e1a226a9f303eaca04b3ce61cfa625938830210e6dd33cd5a5a2be08e2d72eb7"
     },
