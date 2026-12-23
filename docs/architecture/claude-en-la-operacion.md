@@ -138,8 +138,10 @@ resto.
   Traxler, una consulta dental alemana) un aviso simple dobló las horas pedidas en
   un mes, y agregarle argumentos no sirvió. Es otro rubro: acá a la mitad se le
   ofrece a los cinco meses y a la otra a los siete, y se comparan.
-- **Está apagado** hasta que se aprueben los dos textos
-  (`company_settings.maintenance_reminder`).
+- **Está apagado** hasta que el dueño apruebe los dos textos
+  (`company_settings.maintenance_reminder = 'on'`). Meta los aprobó el 2026-12-17.
+  Ensayado con el interruptor puesto y deshecho el 2026-12-23: de las 48 entregas de
+  los últimos diez días, 46 habrían llevado la pregunta.
 - **La ley.** Hoy manda la 19.496, art. 28 B: cada mensaje dice cómo dejar de
   recibirlos y se respeta. La de datos personales (21.719) rige desde el 15 de
   octubre de 2027, por la [21.855](https://www.bcn.cl/leychile/navegar?idNorma=1230520):
