@@ -239,6 +239,13 @@ select ok(public.get_online_order_transfer_v1(pg_temp.o('celular')) @> '{"phone_
   'la ficha dice las dos cosas');
 select ok(public.confirm_online_order_stock_v1(pg_temp.o('celular'))->>'confirmed_at' is not null, 'y la persona puede confirmarlo igual');
 -- El ERP cree tener y en el estante no hay: se corrige en el pedido.
+create function pg_temp.queda(n integer, units integer) returns void language sql as $$
+  update public.online_order_inventory_reservations set reserved_at = now() - interval '26 hours', expires_at = now() - interval '2 hours'
+   where tenant_id = pg_temp.t() and product_id = pg_temp.p(n) and state = 'active';
+  select public.expire_online_order_inventory_reservations(pg_temp.t(), 100);
+  update public.products set inventory_qty = units, stock_quantity = units where id = pg_temp.p(n) $$;
+select pg_temp.queda(1, 100);
+select pg_temp.buy('previo', 1, 2);
 select pg_temp.buy('estante', 1, 2);
 select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
 select is(public.get_online_order_transfer_v1(pg_temp.o('estante'))->'shelf',
@@ -249,8 +256,9 @@ create function pg_temp.apartado(name text) returns text language sql stable as 
   select r.state || ' ' || r.quantity from public.online_order_inventory_reservations r where r.order_id = pg_temp.o(name) $$;
 create function pg_temp.en_erp(n integer) returns integer language sql stable as $$ select stock_quantity::integer from public.products where id = pg_temp.p(n) $$;
 select is(public.count_online_order_shelf_v1(pg_temp.o('estante'), pg_temp.p(1), pg_temp.en_erp(1), 3)->>'error', 'held_elsewhere',
-  'hay más apartado para otros pedidos: no se toca');
-select is(pg_temp.apartado('estante') || ' de ' || pg_temp.en_erp(1), 'active 2 de 100', 'ni el stock ni lo apartado');
+  'hay tres, y dos son del que pidió antes');
+select is(pg_temp.apartado('estante') || ' de ' || pg_temp.en_erp(1) || ', previo ' || pg_temp.apartado('previo'), 'released 2 de 3, previo active 2',
+  'lo contado queda escrito igual y lo de antes sigue apartado');
 update public.online_order_inventory_reservations set reserved_at = now() - interval '2 hours', expires_at = now() - interval '1 hour'
  where tenant_id = pg_temp.t() and product_id = pg_temp.p(1) and state = 'active' and order_id <> pg_temp.o('estante');
 select is(public.count_online_order_shelf_v1(pg_temp.o('estante'), pg_temp.p(1), pg_temp.en_erp(1) - 1, 3)->>'error', 'stock_moved', 'si cambió entretanto, se vuelve a contar');
@@ -274,6 +282,61 @@ select ok(public.count_online_order_shelf_v1(pg_temp.o('vencido'), pg_temp.p(1),
 select is(pg_temp.apartado('vencido') || ' de ' || pg_temp.en_erp(1), 'active 1 de 1', 'y vuelve a quedar apartado en el ERP');
 select public.confirm_online_order_payment(pg_temp.o('vencido'), 'PRUEBA-3', clock_timestamp());
 select is((select status || ' ' || payment_status from public.online_orders where id = pg_temp.o('vencido')), 'ready_for_pickup paid', 'el pago se registra');
+-- 9. Lo contado se escribe, aunque haya algo apartado -----------------------------------------
+select pg_temp.queda(1, 4), pg_temp.queda(2, 4);
+select pg_temp.buy('antes', 2, 2);
+select pg_temp.buy('después', 2, 1);
+update public.online_order_inventory_reservations set reserved_at = now() - interval '1 hour' where order_id = pg_temp.o('antes');
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select throws_ok($$update public.products set inventory_qty = 0, stock_quantity = 0 where id = pg_temp.p(2)$$, '23514', null,
+  'venderlo en el mesón sigue protegido');
+select is(public.catalog_correct_stock_v1(pg_temp.t(), jsonb_build_array(
+    jsonb_build_object('product_id', pg_temp.p(1), 'seen', 4, 'count', 6), jsonb_build_object('product_id', pg_temp.p(2), 'seen', 4, 'count', 2)))
+    ->>'adjusted', '2', 'la tanda entera se escribe');
+select is(pg_temp.en_erp(1) || ' y ' || pg_temp.en_erp(2), '6 y 2', 'con lo que hay en el estante');
+select is(pg_temp.apartado('antes') || ', ' || pg_temp.apartado('después'), 'active 2, released 1', 'lo que hay es del que pidió primero');
+select is(public.get_online_order_transfer_v1(pg_temp.o('después'))#>>'{missing,0,quantity}', '1', 'y el otro pedido dice que le falta una');
+select ok(public.confirm_online_order_stock_v1(pg_temp.o('después'))->>'confirmed_at' is null, 'sin datos para transferir');
+select is(public.catalog_correct_stock_v1(pg_temp.t(), jsonb_build_array(jsonb_build_object('product_id', pg_temp.p(2), 'seen', 2, 'count', 3)))->>'adjusted',
+  '1', 'apareció la otra');
+select ok(public.confirm_online_order_stock_v1(pg_temp.o('después'))->>'confirmed_at' is not null, 'y ahora sí');
+select throws_ok($$update public.products set inventory_qty = 0, stock_quantity = 0 where id = pg_temp.p(2)$$, '23514', null,
+  'contar no deja el piso abierto');
+-- Una pérdida también es un hecho; usarla en el taller, no.
+select throws_ok($$select public.apply_inventory_stock_adjustment(pg_temp.p(2), 3, 'OUT', 'internal_use')$$, '23514', null,
+  'usar en el taller lo de un pedido sigue protegido');
+select lives_ok($$select public.apply_inventory_stock_adjustment(pg_temp.p(2), 1, 'OUT', 'damage')$$, 'una que se rompió se anota');
+select is(pg_temp.apartado('antes') || ', ' || pg_temp.apartado('después'), 'active 2, released 1', 'y la paga el último');
+select ok((pg_temp.s('después')).confirmed_at is null, 'que deja de estar confirmado');
+
+-- 10. Lo confirmó el reloj y en el estante no está --------------------------------------------
+select pg_temp.queda(1, 50);
+select pg_temp.buy('reloj', 1);
+select is(pg_temp.ring('reloj'), '{"confirmed":1,"held":0}'::jsonb, 'el ERP cree tener de sobra');
+create function pg_temp.correos(name text) returns text language sql stable as $$
+  select string_agg(replace(message_kind, 'transfer_stock_', '') || case state when 'suppressed' then ' no sale' else '' end, ', ' order by created_at, message_kind)
+    from public.transactional_email_outbox where order_id = pg_temp.o(name) $$;
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select ok(public.get_online_order_transfer_v1(pg_temp.o('reloj')) @> jsonb_build_object('automatic', true,
+  'shelf', jsonb_build_array(jsonb_build_object('product_id', pg_temp.p(1), 'stock', 50))), 'confirmado también se puede contar');
+select ok(public.count_online_order_shelf_v1(pg_temp.o('reloj'), pg_temp.p(1), 50, 0)
+  @> '{"confirmed_at":null,"automatic":false,"missing":[{"quantity":1}]}', 'no había ninguno: deja de estar confirmado y dice que falta');
+select is((select f.kind from public.agent_today_transfers_internal(pg_temp.t(), null, clock_timestamp()) f where f.data#>>'{web,id}' = pg_temp.o('reloj')::text),
+  'web_stock', 'vuelve a Hoy');
+select is(pg_temp.ring('reloj')->>'confirmed', '0', 'y el reloj no lo confirma otra vez');
+select pg_temp.act_as('a2860000-0000-4000-8000-000000000099');
+select ok(public.confirm_online_order_stock_v1(pg_temp.o('reloj'), true)->>'notified_at' is not null, 'se le avisa al cliente');
+select pg_temp.queda(1, 3);
+select ok(public.confirm_online_order_stock_v1(pg_temp.o('reloj'))->>'confirmed_at' is not null, 'llegó, y se confirma otra vez');
+select is(pg_temp.correos('reloj'), 'order_received, confirmed, missing, confirmed', 'cada vez con su correo');
+select ok(public.count_online_order_shelf_v1(pg_temp.o('reloj'), pg_temp.p(1), 3, 0)->>'confirmed_at' is null, 'tampoco estaba');
+insert into public.transactional_email_worker_runtime (singleton, tenant_id, enabled, delivery_mode) values (true, pg_temp.t(), true, 'send')
+on conflict (singleton) do update set tenant_id = excluded.tenant_id, enabled = true, delivery_mode = 'send';
+select count(*) from public.claim_transactional_email_outbox_for_tenant(pg_temp.t(), 'prueba', 'send', 1, 60);
+select ok(pg_temp.correos('reloj') like '%confirmed no sale%confirmed no sale', 'y la cuenta que no había salido ya no sale');
+select ok(not has_function_privilege('authenticated', 'public.count_frees_reserved_internal(uuid,uuid,integer)', 'execute')
+  and not has_function_privilege('authenticated', 'public.online_transfer_unconfirm_internal(uuid,uuid)', 'execute'), 'nadie suelta lo apartado desde afuera');
+
 select ok(not has_function_privilege('anon', 'public.count_online_order_shelf_v1(uuid,uuid,integer,integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_shelf_internal(public.online_orders)', 'execute')
   and not has_function_privilege('authenticated', 'public.online_transfer_bank_internal(public.online_orders)', 'execute'),

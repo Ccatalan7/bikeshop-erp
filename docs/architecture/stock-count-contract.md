@@ -91,6 +91,13 @@ ve. Se apaga con `company_settings.stock_count_daily = off`.
   su costo, y si quien cuenta puede cambiar la tienda. Lo que se dejó afuera a
   propósito (`not_for_web`) no se toca.
 - Una ficha que se archivó mientras contaban no detiene a las demás.
+- **Contar menos de lo apartado se escribe igual** (`20261223380000`, desde el
+  2026-12-23; antes se rechazaba, con todas las demás filas). Vale para cualquier
+  ajuste que cuenta un hecho: conteo, merma, daño o robo. Lo que los pedidos web
+  tenían apartado y ya no existe se suelta, el último primero, y el pedido que
+  estaba confirmado vuelve a «Hoy»; lo apartado por un trabajo queda. Vender en el
+  mesón o usar en el taller lo de otro sigue protegido
+  (`guard_product_reserved_inventory_balance`).
 
 `stock_counts` se lee con RLS y sólo la escribe ese comando.
 

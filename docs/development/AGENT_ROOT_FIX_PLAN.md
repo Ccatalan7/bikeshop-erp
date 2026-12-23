@@ -3216,8 +3216,14 @@ en el mesón responde «Insufficient available stock»: la plata llegó y no que
 anotada. Hoy se destraba contando el producto desde la ficha del pedido, también si ya
 está confirmado (`20261223370000`: lo contado vuelve a quedar apartado). De
 raíz, el pago se registra siempre y el faltante queda marcado aparte
-(`CLAUDE.md`, «Riguroso, nunca rígido»). Es `prepare_online_inventory_reservation_consumption`,
-que también usa Mercado Pago: se cambia con las pruebas de los dos.
+(`CLAUDE.md`, «Riguroso, nunca rígido»). **Lo que no sirve** (escrito y descartado
+el 2026-12-23): registrar la venta dejando el stock bajo cero, como en el mesón. El
+pedido pagado pasa solo a «listo para retirar» y al cliente le llega ese correo sin
+que el producto esté; y el primer conteo del estante borra la deuda, porque la
+unidad que falta nunca salió. **El camino:** que la línea que falta pase a ser «a
+pedido» (`online_order_items.fulfillment = 'on_order'`), que ya sabe recibir la
+transferencia sin contabilizar la venta (`customer_quote_order_record_transfer_internal`),
+esperar la llegada y devolver la plata. Con tarjeta ya espera así (`action_required`).
 
 **Salud en la revisión del 2026-12-20 (domingo, 04:05 en Chile).** Cuadre
 contable: cero descuadres. Tareas de fondo de siete días: cero errores. Los 5xx
@@ -3376,15 +3382,15 @@ llega dos o tres veces al mes, así que la plata la sigue mirando una persona en
 dice hasta qué día llega la cartola y si el abono está. **Falta** recordarle al cliente unas cuatro horas antes de
 que venza lo apartado (su texto lo aprueba el dueño), dejar de mostrar la cuenta al vencer, y R-161.
 
-**R-187 · Contar menos de lo apartado se rechaza con un error en inglés (2026-12-23, abierto).**
-`guard_product_reserved_inventory_balance` no deja bajar el stock de lo que un pedido web o un trabajo tienen
-apartado, tampoco cuando alguien cuenta el estante: lo que se contó es un hecho y no se puede escribir, y en
-«Contar la bodega» una sola fila así tumba las 500 de la tanda. En el pedido web ya se resolvió soltando lo que
-ese mismo pedido apartaba (`20261223360000`). **Falta** que `catalog_correct_stock_v1` escriba el conteo igual y
-devuelva aparte lo que quedó apartado sin existencias, para que el pedido o el trabajo muestre que le falta.
-
 ### Cerrado
 
+- 2026-12-23 · **Confirmado, y en el estante no estaba (R-187 y lo que salió al arreglarlo).** El reloj confirma
+  porque el ERP cree tener de sobra, y si al buscarlo no hay, la ficha ya confirmada no dejaba contar ni
+  avisarle al cliente, que tenía la cuenta para transferir. Y contar menos de lo apartado se rechazaba en inglés,
+  con todas las demás filas de la tanda. Ahora el conteo se escribe siempre, suelta lo que ya no existe y el
+  pedido vuelve a «Hoy». **La lección:** el piso de lo apartado protege una decisión, no un hecho; y una
+  automatización que afirma algo («hay stock») necesita el camino de vuelta para cuando no era cierto. →
+  `20261223380000`, `an_order_does_not_wait_for_a_click.sql`.
 - 2026-12-23 · **Un pedido por transferencia esperaba un clic que nadie hacía (R-158).** La función estaba lista y
   apagada, y «Hoy» exigía pago previo: el dueño abrió uno del día anterior sin que nada lo dijera. Ahora el
   cliente recibe la cuenta cuando alguien confirma el stock o, tras una hora con el taller abierto, sola si

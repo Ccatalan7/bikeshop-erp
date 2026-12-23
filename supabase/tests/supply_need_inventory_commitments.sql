@@ -551,6 +551,33 @@ select throws_ok(
   'La actualización consumiría unidades comprometidas; el piso protegido es 2.',
   'manual and POS stock paths cannot invade a workshop component floor'
 );
+-- Counting the shelf is a fact, not a sale: it is written, and the job keeps
+-- what it had set aside.
+savepoint counted;
+select is(
+  public.catalog_correct_stock_v1(
+    '99b20000-0000-4000-8000-000000000001',
+    (select jsonb_build_array(jsonb_build_object(
+       'product_id', product.id, 'seen', product.stock_quantity, 'count', 1))
+       from public.products product
+      where product.id = '99b20000-0000-4000-8000-000000000055')
+  )->>'adjusted',
+  '1',
+  'a shelf count below the workshop floor is written'
+);
+select is(
+  (
+    select product.stock_quantity::text || ' ' || string_agg(commitment.state, ',')
+      from public.products product
+      join public.workshop_inventory_commitments commitment
+        on commitment.product_id = product.id and commitment.state = 'active'
+     where product.id = '99b20000-0000-4000-8000-000000000055'
+     group by product.stock_quantity
+  ),
+  '1 active',
+  'the count is the stock and the job keeps its commitment'
+);
+rollback to counted;
 select set_config('app.product_set_composition_writer', 'aggregate_rpc', true);
 select throws_ok(
   $$update public.product_set_components

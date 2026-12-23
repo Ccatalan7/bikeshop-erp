@@ -273,6 +273,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('lo confirmó el reloj y no estaba: se cuenta y se le avisa',
+      (tester) async {
+    final service = _OrdersFake([_transferOrder()])
+      ..transfer = OnlineOrderTransfer.fromJson({
+        'active': true,
+        'confirmed_at': '2026-12-23T14:32:00Z',
+        'automatic': true,
+        'shelf': [
+          {'product_id': 'adaptador', 'name': 'Adaptador F180', 'stock': 5},
+        ],
+      });
+    await openTransfer(tester, service);
+    expect(find.textContaining('· automático'), findsOneWidget);
+    expect(find.text('ERP: 5 u. · Adaptador F180'), findsOneWidget);
+    if (shotsDir != null) {
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile(Uri.file('$shotsDir/confirmado-se-cuenta.png')));
+    }
+    // El servidor la deja sin confirmar: vuelve a ofrecer lo de un faltante.
+    service.transfer = OnlineOrderTransfer.fromJson({
+      'active': true,
+      'missing': [
+        {
+          'name': 'Adaptador F180',
+          'quantity': 1,
+          'product_id': 'adaptador',
+          'stock': 0,
+        },
+      ],
+    });
+    await tester.tap(find.text('Contar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '0');
+    await tester.pump();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(service.counts, [('adaptador', 5, 0)]);
+    expect(find.textContaining('Stock confirmado'), findsNothing);
+    expect(find.text('Falta 1 u. · Adaptador F180'), findsOneWidget);
+    await tester.tap(find.text('Avisar al cliente'));
+    await tester.pump();
+    expect(service.stockCommands, [true]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('la ficha dice qué mirar antes de confirmar y de entregar',
       (tester) async {
     final service = _OrdersFake([_transferOrder()])

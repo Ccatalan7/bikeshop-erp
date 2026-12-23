@@ -403,6 +403,11 @@ pueden anular por separado; requieren una futura compensación canónica.
 Sin nadie que confirme, tras una hora con el taller abierto lo hace el reloj si
 sobra stock; si no, llega el aviso «Pedido web sin confirmar».
 
+**Confirmado y al buscarlo no está** (lo confirmó el reloj, o se vendió): la ficha
+sigue ofreciendo **Contar** mientras no se pague. Con lo que hay, el pedido deja de
+estar confirmado, vuelve primero a «Hoy» y ofrece **Avisar al cliente**; si después
+llega, se confirma otra vez y el cliente recibe la cuenta de nuevo.
+
 **Antes de volver a encender**, en este orden:
 
 1. La tienda y el ERP publicados con esta parte. Si se enciende antes, la
