@@ -210,7 +210,7 @@ select ok(exists (select from assistant_runtime.data_calculations_internal_v1() 
 select is((select count(*) from unnest(array['install_price_internal(uuid,text)', 'fitted_elsewhere_internal(uuid,uuid,uuid,text,text,uuid[])', 'install_prices_v1()', 'set_install_price_v1(text,numeric)',
     'quote_kind_applied_internal(jsonb,text,text[],jsonb,text[])']) f where has_function_privilege('service_role', ('public.' || f)::regprocedure, 'execute')), 0::bigint, 'el servidor no las necesita');
 select ok(not has_function_privilege('anon', 'public.install_prices_v1()', 'execute') and not has_function_privilege('anon', 'public.set_install_price_v1(text,numeric)', 'execute')
-  and not has_function_privilege('anon', 'public.job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid)', 'execute') and has_function_privilege('authenticated', 'public.job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid,text)', 'execute') and has_function_privilege('authenticated', 'public.job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid,text)', 'execute')
   and not has_function_privilege('authenticated', 'public.install_price_internal(uuid,text)', 'execute')
   and not has_function_privilege('authenticated', 'public.fitted_elsewhere_internal(uuid,uuid,uuid,text,text,uuid[])', 'execute')
   and not has_function_privilege('authenticated', 'public.quote_kind_applied_internal(jsonb,text,text[],jsonb,text[])', 'execute'), 'nadie llama las de adentro');

@@ -3357,8 +3357,24 @@ muestra, usarla en `customer_account_service.dart` y en `services/storefront_htm
 cotización y encabezado), y después sacar «o la suya» de la política. El orden importa: la tienda
 primero, o el portal queda sin perfil.
 
+**R-183 · Lo que alguien pide al dejar la bici no tenía precio hasta otro día (2026-12-22,
+abierto).** En 180 días, 85 de 287 bicis llegaron con un pedido que no necesita diagnóstico («cambio de
+cámara trasera», «centrado de rueda»): 21 tuvieron su línea al recibirlas y 33 esperaron hasta otro día.
+El ERP ya leía esos pedidos, pero el formulario sólo preguntaba con la hoja de diagnóstico llena, y «Hoy»
+mandaba a completar un trabajo donde no se veía qué faltaba. **Hecho** (`20261223190000`; su encabezado
+dice R-181): «Lo que pidió», en «Recibir» y en el trabajo, con el servicio listo para agregar y el
+repuesto con su precio aproximado. **Falta** medir cuántos salen cotizados y aprobados en el mesón; llevar
+lo pedido a la propuesta del Diagnóstico rápido; y separar «No hace falta» en no lo necesita, para
+después y mal leído.
+
 ### Cerrado
 
+- 2026-12-22 · **El pedido estaba escrito dos veces y el trabajo mostraba el viejo (R-184).** El pedido, el
+  diagnóstico escrito, lo hecho y las notas van en el trabajo y en su bici. El formulario escribe los dos;
+  la tabla de trabajos y «Recibir», sólo el trabajo, y el formulario muestra la bici: 57 de 613 trabajos
+  tenían ahí un pedido viejo o ninguno, y 9 de los 19 recibidos desde el 15-dic abrían con «Solicitud del
+  cliente» vacía. Se vio al abrir un trabajo real para probar otra cosa. → Lo mantiene la base
+  (`20261223200000`), también para una app vieja, y quedaron al día 132 bicis sin borrar ningún texto.
 - 2026-12-22 · **Una rueda ya centrada podía seguir «Descentrada» en la memoria de la bici.** Dos
   campos contestan esa pregunta (la llanta y los rayos), y `bike_findings_internal` tomaba uno con un
   `distinct on` sin orden: lo elegía el plan de la consulta. Agregar una fila a la lista bastó para que

@@ -180,6 +180,123 @@ void main() {
     });
   });
 
+  // Lo que pidió el cliente (20261223190000): un servicio con su precio, o un
+  // repuesto por elegir con el que más se usa.
+  group('lo que pidió el cliente', () {
+    BikePendingWork asked({
+      String name = 'Cámara',
+      String kind = 'change',
+      num quantity = 1,
+      num? install,
+      Map<String, dynamic>? best,
+      num? about,
+      String reason = 'Cambio pedido',
+    }) =>
+        BikePendingWork.fromMap({
+          'job_id': 'trabajo',
+          'same_job': true,
+          'basis': 'sheet',
+          'name': name,
+          'detail': 'Atrás',
+          'reason': reason,
+          'quantity': quantity,
+          'item': {
+            'gap': {
+              'key': 'tube:tubes',
+              'side': 'rear',
+              'install': install,
+              'asked': kind,
+              'best': best,
+              'about': about,
+            },
+          },
+        })!;
+    const service = {
+      'product_id': 'regular',
+      'name': 'Regulación de frenos',
+      'price': 4000,
+      'service': true,
+    };
+    const tube = {
+      'product_id': 'camara',
+      'name': 'Cámara 29 Schrader',
+      'price': 5000,
+      'stock': 4,
+      'offer': true,
+    };
+
+    test('un servicio cuesta lo que cuesta, por cada freno', () {
+      final gap = asked(
+          name: 'Freno',
+          kind: 'service',
+          quantity: 2,
+          best: service,
+          install: 2000);
+      expect(gap.gap!.wanted, isTrue);
+      expect(gap.cost, 8000);
+      expect(gap.approximate, isFalse);
+      expect(bikePendingPrice(gap), r'2 × $4.000');
+      expect(bikePendingCost(gap), r'$8.000');
+      expect(bikePendingFacts(gap, untold: true), 'Atrás',
+          reason: 'el encabezado ya dice que lo pidió');
+    });
+
+    test('un repuesto que calza lleva su instalación y lo que queda', () {
+      final gap = asked(best: tube, install: 2000);
+      expect(bikePendingCost(gap), r'$7.000');
+      expect(bikePendingFacts(gap, untold: true),
+          'Atrás · con instalación · quedan 4');
+    });
+
+    test('si lo que se cobra no lo nombra, dice qué pidió', () {
+      final spoke = BikePendingWork.fromMap({
+        'job_id': 'trabajo',
+        'same_job': true,
+        'basis': 'sheet',
+        'name': 'Rayos',
+        'detail': 'Atrás',
+        'item': {
+          'gap': {
+            'key': 'spokes:truing',
+            'asked': 'change',
+            'best': {
+              'product_id': 'centrar',
+              'name': 'Centrado de rueda',
+              'price': 10000,
+              'service': true,
+            },
+          },
+        },
+      })!;
+      expect(bikePendingFacts(spoke, untold: true), 'Rayos · Atrás');
+    });
+
+    test('uno por elegir dice cuánto, más o menos', () {
+      final gap = asked(about: 7500, install: 2000);
+      expect(gap.approximate, isTrue);
+      expect(bikePendingCost(gap), r'≈ $9.500');
+      expect(bikePendingFacts(gap, untold: true), 'Atrás · con instalación');
+    });
+
+    test('lo que pidió revisar no tiene precio, y lo dice', () {
+      final gap = asked(kind: 'review', reason: 'Revisión pedida');
+      expect(gap.gap!.wanted, isFalse);
+      expect(gap.cost, isNull);
+      expect(bikePendingCost(gap), '');
+      expect(bikePendingFacts(gap, untold: true), 'Atrás · Revisión pedida');
+    });
+
+    test('la suma dice qué tan cierta es', () {
+      final sure = asked(kind: 'service', best: service);
+      final about = asked(about: 7500, install: 2000);
+      final unknown = asked(kind: 'review');
+      expect(bikePendingSum([sure]), r'$4.000');
+      expect(bikePendingSum([sure, about]), r'≈ $13.500');
+      expect(bikePendingSum([sure, about, unknown]), r'desde $13.500');
+      expect(bikePendingSum([unknown]), '');
+    });
+  });
+
   group('en el formulario', () {
     late _FakeService service;
     late BikePendingWorkController controller;

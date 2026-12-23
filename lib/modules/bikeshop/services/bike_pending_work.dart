@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/utils/row_search.dart' show foldSearchText;
 import '../../../shared/utils/shop_time.dart';
 import '../models/bikeshop_models.dart';
 import 'chat_review_service.dart' show chatReviewMoney;
@@ -36,6 +37,46 @@ enum BikePendingBasis {
   }
 }
 
+/// Con qué se resuelve algo que pide el diagnóstico: un producto o servicio
+/// del catálogo, con lo que queda en stock.
+@immutable
+class JobDiagnosisOption {
+  const JobDiagnosisOption({
+    required this.productId,
+    required this.name,
+    required this.price,
+    this.stock,
+    this.service = false,
+    this.offer = false,
+  });
+
+  final String productId;
+  final String name;
+  final double price;
+
+  /// Nulo en un servicio.
+  final int? stock;
+  final bool service;
+
+  /// La ficha del producto y la de la bici coinciden en todo lo que importa.
+  final bool offer;
+
+  static JobDiagnosisOption? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['product_id']?.toString() ?? '';
+    final name = raw['name']?.toString().trim() ?? '';
+    if (id.isEmpty || name.isEmpty) return null;
+    return JobDiagnosisOption(
+      productId: id,
+      name: name,
+      price: double.tryParse(raw['price']?.toString() ?? '') ?? 0,
+      stock: int.tryParse(raw['stock']?.toString() ?? ''),
+      service: raw['service'] == true,
+      offer: raw['offer'] == true,
+    );
+  }
+}
+
 /// Lo que el diagnóstico pide y no tiene línea: qué pieza, de qué bici del
 /// trabajo, y cómo se busca lo que la resuelve.
 class BikePendingGap {
@@ -46,6 +87,9 @@ class BikePendingGap {
     this.service = false,
     this.side = 'none',
     this.install = 0,
+    this.asked,
+    this.best,
+    this.about,
   });
 
   /// `pads:brakes`, `chain:chain`.
@@ -67,6 +111,29 @@ class BikePendingGap {
   /// línea del trabajo ya lo hace.
   final double install;
 
+  /// Lo escribió el cliente en su pedido: `change`, `service`, `review` o
+  /// `full`. Nulo si lo pide la hoja (20261223190000).
+  final String? asked;
+
+  /// Lo que se agrega de un toque: el servicio que nombra su pedido, o el
+  /// repuesto que calza por ficha y está en la bodega.
+  final JobDiagnosisOption? best;
+
+  /// Desde cuánto, cuando el repuesto hay que elegirlo.
+  final double? about;
+
+  /// Pidió cambiar o hacer algo: tiene precio sin revisar la bici antes.
+  bool get wanted => asked == 'change' || asked == 'service';
+
+  /// Lo que cuesta una, puesta. Nulo si nadie lo sabe todavía.
+  double? get price => switch (best) {
+        final best? => best.price + (best.service ? 0 : install),
+        null => about == null ? null : about! + install,
+      };
+
+  /// El precio trae la instalación del repuesto.
+  bool get installed => install > 0 && price != null && best?.service != true;
+
   static BikePendingGap? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final key = _text(raw['key']);
@@ -78,6 +145,9 @@ class BikePendingGap {
       service: raw['service'] == true,
       side: _text(raw['side']) ?? 'none',
       install: double.tryParse(raw['install']?.toString() ?? '') ?? 0,
+      asked: _text(raw['asked']),
+      best: JobDiagnosisOption.fromMap(raw['best']),
+      about: double.tryParse(raw['about']?.toString() ?? ''),
     );
   }
 }
@@ -156,6 +226,16 @@ class BikePendingWork {
 
   double get amount => total ?? (quantity * unitPrice);
 
+  /// Lo que costaría ponerlo: lo de la línea, o lo de aquello con que se
+  /// resuelve. Nulo si nadie lo sabe hasta elegirlo.
+  double? get cost => switch (gap) {
+        null => amount,
+        final gap => gap.price == null ? null : gap.price! * quantity,
+      };
+
+  /// El repuesto está por elegir: el precio es el del que más se usa.
+  bool get approximate => gap != null && gap!.best == null && cost != null;
+
   static BikePendingWork? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final map = Map<String, dynamic>.from(raw);
@@ -231,9 +311,6 @@ class BikePendingGroup {
           if (!added.contains(item.key)) item,
       ];
 
-  static double amountOf(Iterable<BikePendingWork> items) =>
-      items.fold(0, (sum, item) => sum + item.amount);
-
   static List<BikePendingGroup> of(Iterable<BikePendingWork> items) {
     final byJob = <String, List<BikePendingWork>>{};
     for (final item in items) {
@@ -262,9 +339,38 @@ String bikePendingDay(DateTime at, {DateTime? now}) {
 }
 
 /// `2 × $22.000`, o `$16.000` si es una sola.
-String bikePendingPrice(BikePendingWork item) => item.quantity == 1
-    ? chatReviewMoney(item.unitPrice)
-    : '${bikePendingQuantity(item.quantity)} × ${chatReviewMoney(item.unitPrice)}';
+String bikePendingPrice(BikePendingWork item) {
+  final price = chatReviewMoney(item.gap?.price ?? item.unitPrice);
+  return item.quantity == 1
+      ? price
+      : '${bikePendingQuantity(item.quantity)} × $price';
+}
+
+/// `$16.000`; `≈ $16.000` si el repuesto está por elegir; vacío si no se sabe.
+String bikePendingCost(BikePendingWork item) => switch (item.cost) {
+      null => '',
+      final cost => '${item.approximate ? '≈ ' : ''}${chatReviewMoney(cost)}',
+    };
+
+/// La suma, y qué tan cierta es: `desde` cuando a algo le falta el precio, `≈`
+/// cuando algo está por elegir.
+String bikePendingSum(Iterable<BikePendingWork> items) {
+  final known = items.fold(0.0, (sum, item) => sum + (item.cost ?? 0));
+  if (known == 0) return '';
+  final sure = items.any((item) => item.cost == null)
+      ? 'desde '
+      : items.any((item) => item.approximate)
+          ? '≈ '
+          : '';
+  return '$sure${chatReviewMoney(known)}';
+}
+
+/// `quedan 5`, `queda 1`, `sin stock`.
+String bikePendingStock(int stock) => switch (stock) {
+      <= 0 => 'sin stock',
+      1 => 'queda 1',
+      _ => 'quedan $stock',
+    };
 
 String bikePendingQuantity(double quantity) =>
     quantity == quantity.roundToDouble()
@@ -276,9 +382,16 @@ String bikePendingQuantity(double quantity) =>
 /// [untold] lo que ya dice el encabezado.
 String bikePendingFacts(BikePendingWork item, {bool untold = false}) {
   final offered = item.offeredUnitPrice;
+  final best = item.gap?.best;
   return [
+    // Reponer un rayo se cobra como «Centrado de rueda»: se dice qué pidió.
+    if (best != null &&
+        !foldSearchText(best.name)
+            .contains(foldSearchText(item.name).split(' ').first))
+      item.name,
     if (item.detail != null) item.detail!,
-    if (item.reason != null) item.reason!,
+    // «Lo que pidió» ya dice que lo pidió.
+    if (item.reason != null && !(item.gap?.wanted ?? false)) item.reason!,
     switch (item.basis) {
       BikePendingBasis.declined => item.note ?? 'No aceptó',
       BikePendingBasis.job ||
@@ -289,6 +402,8 @@ String bikePendingFacts(BikePendingWork item, {bool untold = false}) {
     },
     if (offered != null && (offered - item.unitPrice).abs() >= 1)
       'se ofreció en ${chatReviewMoney(offered)}',
+    if (item.gap?.installed ?? false) 'con instalación',
+    if (best?.stock case final stock?) bikePendingStock(stock),
   ].nonNulls.join(' · ');
 }
 

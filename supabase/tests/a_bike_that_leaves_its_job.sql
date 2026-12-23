@@ -233,10 +233,10 @@ select is(pg_temp.loose(55), null, 'y de vuelta en el mismo trabajo, ya no');
 select is((select string_agg(f || ': ' || r, ', ' order by f, r)
      from unnest(array['job_request_scope_internal(uuid,uuid[])', 'job_request_gaps_saved_internal(uuid,uuid[],boolean)', 'bikes_without_a_job_internal(uuid,timestamptz)',
        'agent_today_bikes_internal(uuid,uuid,timestamptz)',
-       'job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid)']) f
+       'job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid,text)']) f
     cross join unnest(array['anon', 'authenticated', 'service_role']) r
     where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')),
-  'job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid): authenticated', 'sólo el formulario se llama con sesión');
+  'job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid,text): authenticated', 'sólo el formulario se llama con sesión');
 
 select * from finish();
 rollback;

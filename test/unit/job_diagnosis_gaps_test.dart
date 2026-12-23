@@ -30,8 +30,13 @@ BikePendingWork _gap(String key, String name, {String? jobBikeId = 'union'}) =>
     })!;
 
 class _Fake extends JobDiagnosisGapService {
-  final List<({Map<String, dynamic> sheet, List<String> lines, String? bike})>
-      asked = [];
+  final List<
+      ({
+        Map<String, dynamic> sheet,
+        List<String> lines,
+        String? bike,
+        String request,
+      })> asked = [];
   final List<(String, bool)> dismissed = [];
   Completer<List<BikePendingWork>>? pending;
   List<BikePendingWork> answer = const [];
@@ -43,11 +48,13 @@ class _Fake extends JobDiagnosisGapService {
     required List<JobDiagnosisLine> lines,
     String? jobId,
     String? bikeId,
+    String request = '',
   }) async {
     asked.add((
       sheet: sheet,
       lines: [for (final line in lines) line.name],
       bike: bikeId,
+      request: request,
     ));
     if (fails case final error?) throw error;
     final waiting = pending;
@@ -83,13 +90,16 @@ void main() {
     Map<String, dynamic> sheet = worn,
     List<String> lines = const [],
     String bike = 'bici-1',
+    String? job = 'trabajo',
+    String request = '',
     bool enabled = true,
   }) =>
       gaps.watch(
         sheet: sheet,
         lines: [for (final name in lines) JobDiagnosisLine(name: name)],
-        jobId: 'trabajo',
+        jobId: job,
         bikeId: bike,
+        request: request,
         enabled: enabled,
       );
 
@@ -140,6 +150,39 @@ void main() {
     expect(service.asked, hasLength(2));
     expect(service.asked.last.lines, ['Patines']);
     expect(gaps.items, isEmpty);
+  });
+
+  // Al recibir, el trabajo no existe y nadie ha revisado la bici: se pregunta
+  // con lo que se va escribiendo (20261223190000).
+  testWidgets('al recibir, pregunta cuando se deja de escribir el pedido',
+      (tester) async {
+    void type(String request) =>
+        watch(job: null, sheet: const {}, request: request);
+    type('');
+    await tester.pump(const Duration(seconds: 1));
+    expect(service.asked, isEmpty, reason: 'todavía no pide nada');
+
+    for (final text in ['cam', 'cambio de cám', 'cambio de cámara']) {
+      type(text);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(service.asked, isEmpty, reason: 'sigue escribiendo');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(service.asked.single.request, 'cambio de cámara');
+    expect(service.asked.single.sheet, isEmpty);
+    expect(gaps.items, hasLength(1));
+
+    // Borra el pedido: no queda nada que ofrecer.
+    type('');
+    await tester.pump(Duration.zero);
+    expect(gaps.items, isEmpty);
+  });
+
+  testWidgets('en un trabajo guardado, el pedido se pregunta al abrir',
+      (tester) async {
+    watch(sheet: const {}, request: 'cambio de cámara');
+    await tester.pump(Duration.zero);
+    expect(service.asked.single.request, 'cambio de cámara');
   });
 
   testWidgets('con otra bici, lo de antes sale altiro', (tester) async {
@@ -213,9 +256,9 @@ void main() {
     watch();
     await tester.pump(Duration.zero);
     final gap = gaps.items.single;
-    final gate = Completer<void>();
+    final gate = Completer<bool>();
     var built = 0;
-    Future<void> build() {
+    Future<bool> build() {
       built++;
       return gate.future;
     }
@@ -223,9 +266,48 @@ void main() {
     unawaited(gaps.add(gap, build));
     unawaited(gaps.add(gap, build));
     expect(gaps.busyKeys, {gap.key});
-    gate.complete();
+    gate.complete(true);
     await tester.pump(Duration.zero);
     expect(built, 1);
     expect(gaps.busyKeys, isEmpty);
+  });
+
+  testWidgets('la que se puso queda «Agregado» hasta que la base ve la línea',
+      (tester) async {
+    watch();
+    await tester.pump(Duration.zero);
+    final gap = gaps.items.single;
+    var built = 0;
+    Future<bool> build() async {
+      built++;
+      return true;
+    }
+
+    await gaps.add(gap, build);
+    expect(gaps.addedKeys, {gap.key});
+    await gaps.add(gap, build);
+    expect(built, 1, reason: 'ya está puesta');
+
+    service.answer = const [];
+    watch(lines: ['Patines']);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(gaps.items, isEmpty);
+    expect(gaps.addedKeys, isEmpty);
+  });
+
+  testWidgets('si no se pudo poner, se puede tocar otra vez', (tester) async {
+    watch();
+    await tester.pump(Duration.zero);
+    final gap = gaps.items.single;
+    await gaps.add(gap, () async => false);
+    expect(gaps.addedKeys, isEmpty);
+    expect(gaps.busyKeys, isEmpty);
+
+    // Y si la línea no lo resuelve, la fila vuelve a ofrecerlo.
+    await gaps.add(gap, () async => true);
+    watch(lines: ['Otra cosa']);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(gaps.items, hasLength(1));
+    expect(gaps.addedKeys, isEmpty);
   });
 }

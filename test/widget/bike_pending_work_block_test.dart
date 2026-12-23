@@ -608,7 +608,9 @@ void main() {
             findRichText: true),
         findsOneWidget,
       );
-      expect(find.text(r'$16.000'), findsNWidgets(2));
+      expect(find.text(r'$16.000'), findsOneWidget);
+      expect(find.text(r'desde $16.000'), findsOneWidget,
+          reason: 'los patines no tienen precio hasta elegirlos');
       expect(
         find.text('Adelante y atrás · Gastados · No se ofreció'),
         findsOneWidget,
@@ -643,6 +645,134 @@ void main() {
         expect(find.text(r'2 × $3.500 · $7.000 · quedan 5'), findsOneWidget);
       });
     }
+
+    // «Lo que pidió» (20261223190000): el servicio que nombra se agrega de un
+    // toque y el repuesto por elegir dice cuánto cuesta, más o menos.
+    group('y lo que pidió el cliente', () {
+      BikePendingWork asked(
+        String key,
+        String name, {
+        Map<String, dynamic>? best,
+        num? about,
+        num? install,
+        num quantity = 1,
+        String detail = 'Atrás',
+      }) =>
+          BikePendingWork.fromMap({
+            'job_id': 'trabajo',
+            'same_job': true,
+            'basis': 'sheet',
+            'name': name,
+            'detail': detail,
+            'reason': best == null ? 'Cambio pedido' : 'Servicio pedido',
+            'quantity': quantity,
+            'item': {
+              'gap': {
+                'key': key,
+                'job_bike_id': 'union',
+                'asked': best == null ? 'change' : 'service',
+                'best': best,
+                'about': about,
+                'install': install,
+              },
+            },
+          })!;
+      final brakes = asked(
+        'brake:brakes',
+        'Freno',
+        quantity: 2,
+        detail: 'Adelante y atrás',
+        best: {
+          'product_id': 'regular',
+          'name': 'Regulación de frenos',
+          'price': 4000,
+          'service': true,
+        },
+      );
+      final tube = asked('tube:tubes', 'Cámara', about: 7500, install: 2000);
+      BikePendingWorkBlock askedBlock({
+        bool compact = false,
+        Set<String> added = const {},
+      }) =>
+          BikePendingWorkBlock(
+            group: BikePendingGroup([brakes, tube]),
+            heading: 'Lo que pidió',
+            dismissLabel: 'No hace falta',
+            compact: compact,
+            addedKeys: added,
+            loadOptions: (_) async => _options,
+            onPick: (item, option) => picked.add(option.productId),
+            onDismiss: (_) {},
+          );
+
+      for (final compact in [false, true]) {
+        testWidgets(
+            'el servicio, de un toque; el repuesto, con su precio aproximado '
+            '(${compact ? 'teléfono' : 'mesón'})', (tester) async {
+          await _pump(tester, askedBlock(compact: compact),
+              width: compact ? 360 : 800);
+          expect(find.text('Lo que pidió  ·  2', findRichText: true),
+              findsOneWidget);
+          expect(find.text(r'≈ $17.500'), findsOneWidget);
+          expect(find.text('Regulación de frenos'), findsOneWidget);
+          expect(find.text('Cámara'), findsOneWidget);
+          expect(find.textContaining('pedido'), findsNothing);
+          if (compact) {
+            expect(find.text(r'2 × $4.000 · $8.000 · Adelante y atrás'),
+                findsOneWidget);
+            expect(find.text(r'≈ $9.500 · Atrás · con instalación'),
+                findsOneWidget);
+          } else {
+            expect(find.text(r'2 × $4.000 · Adelante y atrás'), findsOneWidget);
+            expect(find.text(r'$8.000'), findsOneWidget);
+            expect(find.text(r'≈ $9.500'), findsOneWidget);
+          }
+          final add = find
+              .byKey(const ValueKey('bike-pending-add-gap:union:brake:brakes'));
+          final pick = find
+              .byKey(const ValueKey('bike-pending-add-gap:union:tube:tubes'));
+          expect(tester.getRect(add).left, tester.getRect(pick).left);
+          expect(tester.getSize(add), tester.getSize(pick));
+          await tester.tap(add);
+          expect(picked, ['regular']);
+          expect(find.text('Elegir'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      testWidgets('con otra cosa se resuelve desde su menú', (tester) async {
+        await _pump(tester, askedBlock());
+        Future<void> menu(String label) async {
+          await tester.tap(find.byKey(
+              const ValueKey('bike-pending-menu-gap:union:brake:brakes')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+        }
+
+        await menu('Otras opciones');
+        await tester.tap(find.byKey(const ValueKey('bike-pending-pick-corto')));
+        expect(picked, ['corto']);
+        await menu('Cerrar opciones');
+        expect(find.byKey(const ValueKey('bike-pending-pick-corto')),
+            findsNothing);
+      });
+
+      testWidgets('la que ya se puso dice Agregado y no suma', (tester) async {
+        await _pump(tester, askedBlock(added: {brakes.key}));
+        expect(find.text('Agregado'), findsOneWidget);
+        expect(find.text(r'≈ $9.500'), findsNWidgets(2));
+        await tester.tap(find
+            .byKey(const ValueKey('bike-pending-add-gap:union:brake:brakes')));
+        expect(picked, isEmpty);
+      });
+
+      testWidgets('cabe en un teléfono con letra grande', (tester) async {
+        await _pump(tester, askedBlock(compact: true),
+            width: 360, textScale: 1.6);
+        expect(tester.takeException(), isNull);
+      });
+    });
 
     for (final saved in [true, false]) {
       testWidgets(

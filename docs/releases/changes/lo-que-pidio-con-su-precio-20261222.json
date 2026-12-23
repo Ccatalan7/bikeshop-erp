@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "lo-que-pidio-con-su-precio-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Al recibir, lo que pide el cliente sale con su precio",
+  "summary": "Mientras se escribe el pedido, «Presupuesto» muestra «Lo que pidió»: el servicio con su precio, que se agrega de un toque, o el repuesto con lo que cuesta puesto, más o menos. Antes había que buscarlo en el catálogo, y muchos quedaban sin precio hasta otro día.",
+  "items": [
+    "También sale en el trabajo guardado, aunque nadie haya llenado el diagnóstico."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "872dbdef2dfe7df281b165b005d2002113a65a310a4fd245874bd7bb3e12c161"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_pending_work.dart",
+      "sha256": "5edc1e27f6b1021c643d20ce50f6305011417e218611e3aabb7d1f014c04aa6e"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_diagnosis_gaps.dart",
+      "sha256": "ac91f6fa4f8ae951b8b937d005355df5c5e8f9c707a37146d03a9e50a31963b2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_pending_work_block.dart",
+      "sha256": "cc1c196aae343341b7b08b2f625f7a989f7a4344002ade9ec1444f0b9814977d"
+    },
+    {
+      "path": "supabase/migrations/20261223190000_what_they_asked_has_a_price.sql",
+      "sha256": "48a10cbf01bb48bf1f76821ab16e68d173d5b2e69e30df09477523b16edd0187"
+    }
+  ]
+}

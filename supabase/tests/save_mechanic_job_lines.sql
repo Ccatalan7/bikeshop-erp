@@ -683,7 +683,7 @@ select lives_ok(
   'el diagnóstico de un trabajo pagado sí se sigue editando');
 
 -- Su bici ya estaba antes del pago; la guardia de pago de la bici no se
--- prueba aquí.
+-- prueba aquí. Llega con el diagnóstico del trabajo (20261223200000).
 alter table public.mechanic_job_bikes
   disable trigger trg_mechanic_job_bikes_guard_paid_snapshot;
 insert into public.mechanic_job_bikes (id, tenant_id, job_id, bike_id) values (
@@ -702,7 +702,7 @@ select is(
        'bike_id', 'e28a0000-0000-4000-8000-000000000031',
        'requires_approval', true, 'diagnosis', 'Revisada',
        'expected', jsonb_build_object(
-         'requires_approval', false, 'diagnosis', null))))
+         'requires_approval', false, 'diagnosis', 'Garantía'))))
    - 'message' - 'hint'),
   jsonb_build_object('state', '55000', 'detail', '["requires_approval"]'),
   'la aprobación de la bici de un trabajo pagado no cambia desde el comando');
@@ -714,7 +714,7 @@ select lives_ok(
         'id', 'e28a0000-0000-4000-8000-000000000044',
         'bike_id', 'e28a0000-0000-4000-8000-000000000031',
         'diagnosis', 'Revisada',
-        'expected', jsonb_build_object('diagnosis', null))))$$,
+        'expected', jsonb_build_object('diagnosis', 'Garantía'))))$$,
   'su diagnóstico sí');
 select is(
   (select jsonb_build_object('approval', requires_approval, 'diagnosis', diagnosis)

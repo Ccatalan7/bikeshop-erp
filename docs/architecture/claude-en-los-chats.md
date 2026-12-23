@@ -744,6 +744,19 @@ devuelve a `pending`.
     `request_gaps` = `off` (`job_request_gaps_on_internal`).
   - Pruebas: `supabase/tests/what_was_asked_and_no_line_has.sql` y
     `supabase/tests/what_was_asked_shows_up.sql`.
+- **Lo pedido trae su precio, sin esperar la revisión (20261223190000).**
+  `job_diagnosis_gaps_v1` contesta también con el texto que se está escribiendo (`p_request`),
+  aunque el trabajo no exista todavía, y dice con qué se resuelve cada asunto:
+  - `best`, lo que se agrega de un toque: el servicio que nombra el verbo
+    (`asked_intervention_internal`: «regular» no es «mantener»; de los 85 pedidos de servicio que
+    se cobraron en 400 días, en 78 fue ése), o el repuesto, sólo si su ficha y la de la bici
+    coinciden y alcanza lo que hay.
+  - `about`, el precio del que más se usa, cuando hay que elegirlo. Lo de «revisar» no trae precio.
+  - Reponer un rayo es «Centrado de rueda», como se cobró en 5 de 8, y un centrado puesto lo
+    resuelve. Pedir el cambio de una maza ofrece mazas, no su mantención (`p_change`).
+  - El asistente lo lee en `job_quote_kinds_v1` como «Lo pidió», junto a la ficha de la bici
+    (`bikes`) y lo que quedó de otra visita (`left_before`).
+  - Prueba: `supabase/tests/what_they_asked_has_a_price.sql` (37).
 - **Dos bicis en un trabajo, y la que sale (20261220081507).** El formulario guarda en
   `mechanic_jobs.client_request` el texto de la primera pestaña, y una bici sin
   `work_requested` usa ése.

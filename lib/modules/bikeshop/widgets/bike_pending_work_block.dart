@@ -80,9 +80,10 @@ Future<void> dismissJobDiagnosisGap(
 }
 
 /// Lo que le falta a la bicicleta: lo que se sacó de un presupuesto, o de un
-/// trabajo que se canceló, y nadie hizo después; y lo que pide el diagnóstico
-/// y nadie puso. Va con las mismas columnas que las líneas del trabajo, para
-/// que el botón, el monto y el menú queden uno debajo del otro.
+/// trabajo que se canceló, y nadie hizo después; y lo que pidió el cliente o
+/// pide el diagnóstico y nadie puso. Va con las mismas columnas que las líneas
+/// del trabajo, para que el botón, el monto y el menú queden uno debajo del
+/// otro.
 ///
 /// Lo que salió del trabajo que se mira parte cerrado en una sola franja; lo
 /// demás parte abierto, porque es lo que hay que ofrecer.
@@ -108,14 +109,14 @@ class BikePendingWorkBlock extends StatefulWidget {
 
   final BikePendingGroup group;
 
-  /// `El diagnóstico pide`. Sin él, el encabezado sale del grupo.
+  /// `Lo que pidió`, `El diagnóstico pide`. Sin él, el encabezado sale del
+  /// grupo.
   final String? heading;
 
   /// Cómo se llama dejar de pedirlo: «Ya no corre», «No hace falta».
   final String dismissLabel;
 
-  /// Con qué se resuelve lo que pide el diagnóstico. Sin él, esas filas sólo
-  /// se miran.
+  /// Con qué se resuelve lo que se pidió. Sin él, esas filas sólo se miran.
   final Future<List<JobDiagnosisOption>> Function(BikePendingWork item)?
       loadOptions;
 
@@ -166,6 +167,9 @@ class _BikePendingWorkBlockState extends State<BikePendingWorkBlock> {
   String? _choosing;
 
   bool get _chooses => widget.loadOptions != null && widget.onPick != null;
+
+  void _choose(BikePendingWork item) =>
+      setState(() => _choosing = _choosing == item.key ? null : item.key);
 
   @override
   Widget build(BuildContext context) {
@@ -218,13 +222,19 @@ class _BikePendingWorkBlockState extends State<BikePendingWorkBlock> {
               choosing: _choosing == item.key,
               onAdd: !widget.enabled || widget.busyKeys.contains(item.key)
                   ? null
-                  : item.gap != null
-                      ? () => setState(() =>
-                          _choosing = _choosing == item.key ? null : item.key)
-                      : widget.onAdd == null
-                          ? null
-                          : () => widget.onAdd!(item),
+                  : switch (item.gap) {
+                      BikePendingGap(:final best?) => () =>
+                          widget.onPick!(item, best),
+                      _? => () => _choose(item),
+                      null =>
+                        widget.onAdd == null ? null : () => widget.onAdd!(item),
+                    },
               showAdd: item.gap != null ? _chooses : widget.onAdd != null,
+              onChoose: !_chooses ||
+                      item.gap?.best == null ||
+                      widget.addedKeys.contains(item.key)
+                  ? null
+                  : () => _choose(item),
               onOpenJob: widget.onOpenJob == null || item.sameJob
                   ? null
                   : () => widget.onOpenJob!(item),
@@ -294,13 +304,7 @@ class _Header extends StatelessWidget {
     // Cuenta lo que falta: la que ya se puso se suma arriba, en el trabajo.
     final left = group.without(addedKeys);
     final count = left.length;
-    final known = BikePendingGroup.amountOf(left);
-    // Lo que pide el diagnóstico no tiene precio hasta que se elige.
-    final amount = count == 0
-        ? 'Agregado'
-        : known == 0
-            ? ''
-            : chatReviewMoney(known);
+    final amount = count == 0 ? 'Agregado' : bikePendingSum(left);
     final jobNumber = group.sameJob ? null : group.first.jobNumber;
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
@@ -393,6 +397,7 @@ class _Row extends StatelessWidget {
     this.choosing = false,
     this.dismissLabel = 'Ya no corre',
     this.onAdd,
+    this.onChoose,
     this.onOpenJob,
     this.onDismiss,
   });
@@ -410,6 +415,9 @@ class _Row extends StatelessWidget {
   final bool busy;
   final bool showAdd;
   final VoidCallback? onAdd;
+
+  /// Ver con qué más se puede resolver, si ya trae lo que se agrega.
+  final VoidCallback? onChoose;
   final VoidCallback? onOpenJob;
   final VoidCallback? onDismiss;
 
@@ -417,11 +425,13 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final service = item.line.itemType == 'service';
+    final best = item.gap?.best;
+    final name = best?.name ?? item.name;
+    final service = best?.service ?? item.line.itemType == 'service';
     final facts = bikePendingFacts(item, untold: untold);
-    final priced = item.gap == null;
+    final total = bikePendingCost(item);
+    final priced = total.isNotEmpty;
     final price = bikePendingPrice(item);
-    final total = priced ? chatReviewMoney(item.amount) : '';
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -438,7 +448,7 @@ class _Row extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          item.name,
+          name,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -454,7 +464,7 @@ class _Row extends StatelessWidget {
     );
     final label = added
         ? 'Agregado'
-        : priced
+        : item.gap == null || best != null
             ? 'Agregar'
             : choosing
                 ? 'Cerrar'
@@ -470,11 +480,17 @@ class _Row extends StatelessWidget {
               density: compact ? VbDensity.touch : VbDensity.compact,
               expand: true,
               busy: busy,
-              semanticLabel: '$label: ${item.name}',
+              semanticLabel: '$label: $name',
               onPressed: added ? null : onAdd,
             ),
           );
     final actions = [
+      if (onChoose != null)
+        (
+          key: 'bike-pending-choose-${item.key}',
+          label: choosing ? 'Cerrar opciones' : 'Otras opciones',
+          run: onChoose!,
+        ),
       if (onOpenJob != null)
         (
           key: 'bike-pending-open-${item.key}',
@@ -500,13 +516,18 @@ class _Row extends StatelessWidget {
           ? null
           : Align(
               alignment: Alignment.centerRight,
-              child: _Menu(item: item, compact: compact, actions: actions),
+              child: _Menu(
+                item: item,
+                name: name,
+                compact: compact,
+                actions: actions,
+              ),
             ),
     );
     return Semantics(
       container: true,
       label: [
-        item.name,
+        name,
         if (below.isNotEmpty) below,
         if (!compact && priced) total,
       ].join(', '),
@@ -638,12 +659,7 @@ class _OptionsState extends State<_Options> {
           '${bikePendingQuantity(quantity)} × ${chatReviewMoney(price)}',
         if (compact) total,
         if (install > 0) 'con instalación',
-        if (option.stock case final stock?)
-          switch (stock) {
-            <= 0 => 'sin stock',
-            1 => 'queda 1',
-            _ => 'quedan $stock',
-          },
+        if (option.stock case final stock?) bikePendingStock(stock),
       ].join(' · ');
       return Semantics(
         key: ValueKey('bike-pending-option-${option.productId}'),
@@ -765,11 +781,13 @@ typedef _Action = ({String key, String label, VoidCallback run});
 class _Menu extends StatefulWidget {
   const _Menu({
     required this.item,
+    required this.name,
     required this.compact,
     required this.actions,
   });
 
   final BikePendingWork item;
+  final String name;
   final bool compact;
   final List<_Action> actions;
 
@@ -786,7 +804,7 @@ class _MenuState extends State<_Menu> {
     return Semantics(
       container: true,
       button: true,
-      label: 'Acciones de ${widget.item.name}',
+      label: 'Acciones de ${widget.name}',
       onTap: () => _button.currentState?.showButtonMenu(),
       excludeSemantics: true,
       child: KeyedSubtree(

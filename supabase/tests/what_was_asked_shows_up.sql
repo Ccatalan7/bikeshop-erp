@@ -114,11 +114,11 @@ select set_config('request.jwt.claims', '{}', true);
 -- 5. Es interna.
 select is((select string_agg(f || ': ' || r, ', ' order by f, r)
      from unnest(array['job_request_gaps_on_internal(uuid)', 'job_sheet_gaps_saved_internal(uuid,uuid[],boolean)',
-       'job_gaps_internal(uuid,uuid[],boolean)', 'job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid)',
+       'job_gaps_internal(uuid,uuid[],boolean)', 'job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid,text)',
        'dismiss_job_diagnosis_gap_v1(uuid,text,text,text,boolean)']) f
     cross join unnest(array['anon', 'authenticated', 'service_role']) r
     where has_function_privilege(r, ('public.' || f)::regprocedure, 'execute')),
-  'dismiss_job_diagnosis_gap_v1(uuid,text,text,text,boolean): authenticated, job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid): authenticated',
+  'dismiss_job_diagnosis_gap_v1(uuid,text,text,text,boolean): authenticated, job_diagnosis_gaps_v1(jsonb,jsonb,uuid,uuid,text): authenticated',
   'sólo el formulario y «No hace falta» se llaman con sesión');
 
 select * from finish();

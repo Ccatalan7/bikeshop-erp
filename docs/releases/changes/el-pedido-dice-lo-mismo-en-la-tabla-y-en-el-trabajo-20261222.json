@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "el-pedido-dice-lo-mismo-en-la-tabla-y-en-el-trabajo-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El pedido se ve igual en la tabla y en el trabajo",
+  "summary": "Lo que se cambia en la tabla de trabajos llega también a la bici, y lo que se escribe en «Recibir» se ve al abrir el trabajo. Antes «Solicitud del cliente» podía salir vacía o con un texto viejo.",
+  "items": [
+    "Borrar el pedido en el trabajo lo borra también en la tabla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "872dbdef2dfe7df281b165b005d2002113a65a310a4fd245874bd7bb3e12c161"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_form_persistence_policy.dart",
+      "sha256": "acbfb50b3407784243b3f7ceb8c0dbe84d2df9038234e3ca138040cf676a1ee6"
+    },
+    {
+      "path": "supabase/migrations/20261223200000_the_job_and_its_bike_say_the_same.sql",
+      "sha256": "f1122db227e883447880163691da62c212f127d80c09dd72dc2a09837ada201f"
+    }
+  ]
+}

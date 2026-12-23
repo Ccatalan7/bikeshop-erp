@@ -213,6 +213,16 @@ List<T> preserveMechanicJobModeLines<T>({
   return result;
 }
 
+/// Lo que la cabecera repite del relato: con bici, lo de la primera, también
+/// cuando se borró; sin bici ([bikeValue] nulo), lo del propio trabajo.
+String? mechanicJobHeaderNarrativeValue({
+  required String? bikeValue,
+  required String jobValue,
+}) {
+  final text = (bikeValue ?? jobValue).trim();
+  return text.isEmpty ? null : text;
+}
+
 /// Preserves a real bike-specific narrative and only falls back to the
 /// job-level quotation narrative when conversion created an empty first
 /// mechanic_job_bikes row.

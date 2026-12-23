@@ -3659,12 +3659,11 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     String? narrative(
       TextEditingController? bike,
       TextEditingController job,
-    ) {
-      final bikeText = bike?.text.trim() ?? '';
-      if (bikeText.isNotEmpty) return bikeText;
-      final jobText = job.text.trim();
-      return jobText.isEmpty ? null : jobText;
-    }
+    ) =>
+        mechanicJobHeaderNarrativeValue(
+          bikeValue: firstTab?.isGeneralTab ?? true ? null : bike?.text,
+          jobValue: job.text,
+        );
 
     return {
       'client_request': narrative(
@@ -5383,9 +5382,10 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
       }
 
       // «Recibir» tiene un solo campo Pide. Al elegir la primera bici se
-      // copió el texto de ese momento. Una corrección posterior (incluso
-      // borrarlo todo) tiene que llegar a la cabecera y a cada bici.
-      if (_quickReviewIntake) {
+      // copió el texto de ese momento, casi siempre vacío. Lo que se escribió
+      // después (incluso borrarlo todo) tiene que llegar a la cabecera y a cada
+      // bici, también en una garantía.
+      if (_showsIntakeLayout) {
         for (final tab in _bikeTabs.where((t) => !t.isGeneralTab)) {
           tab.clientRequestController.text = _clientRequestController.text;
         }
@@ -20821,10 +20821,20 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
   }
 
+  /// Mientras se escribe el pedido sólo se le avisa a [_diagnosisGaps]: las
+  /// líneas no se vuelven a dibujar en cada letra.
   Widget _buildPartsSection() => ListenableBuilder(
+        listenable: _shownRequestController,
+        builder: (context, child) {
+          _watchDiagnosisGaps();
+          return child!;
+        },
+        child: _buildPartsBlocks(),
+      );
+
+  Widget _buildPartsBlocks() => ListenableBuilder(
         listenable: Listenable.merge([_bikePending, _diagnosisGaps]),
         builder: (context, _) {
-          _watchDiagnosisGaps();
           final bar = _buildApprovalDifferenceBar();
           final gaps = _buildDiagnosisGaps();
           final before = _buildBikePending(sameJob: false);
@@ -20864,25 +20874,48 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         },
       );
 
-  /// Le cuenta a [_diagnosisGaps] la hoja y las líneas como van en la pantalla,
-  /// con las que no son de ninguna bici. Pregunta sólo cuando algo cambió.
+  /// El pedido que se está viendo: el de la bici elegida, o el único de
+  /// «Recibir».
+  TextEditingController get _shownRequestController {
+    final tab = _currentBikeTab;
+    return _showsIntakeLayout || tab == null || tab.isGeneralTab
+        ? _clientRequestController
+        : tab.clientRequestController;
+  }
+
+  /// Le cuenta a [_diagnosisGaps] la hoja, el pedido y las líneas como van en
+  /// la pantalla, con las que no son de ninguna bici. Pregunta sólo cuando algo
+  /// cambió.
   void _watchDiagnosisGaps() {
     final tab = _currentBikeTab;
     final sheet = tab?.diagnosisSheet;
-    final general = [
+    final looked = sheet?.hasMeaningfulData ?? false;
+    // Lo que pidió en un trabajo entregado es cosa pasada, y una garantía no
+    // se cotiza.
+    final request = _jobType == JobType.sale ||
+            _jobType == JobType.warranty ||
+            _selectedStatus == JobStatus.entregado ||
+            _selectedStatus == JobStatus.cancelado
+        ? ''
+        : _shownRequestController.text.trim();
+    // «Recibir» tiene un solo pedido para todas las bicis: basta que una lo
+    // lleve. Lo que no es de ninguna cuenta siempre.
+    final elsewhere = [
       for (final other in _bikeTabs)
-        if (other.isGeneralTab && !identical(other, tab)) ...other.partItems,
+        if ((other.isGeneralTab || _showsIntakeLayout) &&
+            !identical(other, tab))
+          ...other.partItems,
     ];
     _diagnosisGaps.watch(
       enabled: !_isCommercialSnapshotLocked &&
-          tab != null &&
-          !tab.isGeneralTab &&
-          sheet!.hasMeaningfulData,
+          !(tab?.isGeneralTab ?? false) &&
+          (looked || request.isNotEmpty),
       jobId: _existingJob?.id ?? widget.jobId,
       bikeId: tab?.bike?.id,
-      sheet: sheet?.toJson() ?? const {},
+      request: request,
+      sheet: looked ? sheet!.toJson() : const {},
       lines: [
-        for (final item in [..._currentPartItems, ...general])
+        for (final item in [..._currentPartItems, ...elsewhere])
           JobDiagnosisLine(
             productId: item.product?.id,
             itemType: item.itemType,
@@ -20899,18 +20932,48 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     );
   }
 
-  /// «El diagnóstico pide», arriba de las líneas.
+  /// «Lo que pidió» y «El diagnóstico pide», arriba de las líneas.
   Widget? _buildDiagnosisGaps() {
-    final items = _diagnosisGaps.items;
-    if (items.isEmpty || _isCommercialSnapshotLocked) return null;
+    if (_isCommercialSnapshotLocked) return null;
+    final asked = <BikePendingWork>[];
+    final found = <BikePendingWork>[];
+    for (final item in _diagnosisGaps.items) {
+      final gap = item.gap;
+      if (gap?.asked == null) {
+        found.add(item);
+        // Al recibir nadie la ha mirado: lo que pidió revisar todavía no tiene
+        // qué cobrar.
+      } else if (gap!.wanted || _existingJob != null) {
+        asked.add(item);
+      }
+    }
+    final blocks = [
+      if (asked.isNotEmpty) _buildGapBlock('request', 'Lo que pidió', asked),
+      if (found.isNotEmpty)
+        _buildGapBlock('diagnosis', 'El diagnóstico pide', found),
+    ];
+    if (blocks.length < 2) return blocks.firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [blocks.first, const SizedBox(height: 12), blocks.last],
+    );
+  }
+
+  Widget _buildGapBlock(
+    String from,
+    String heading,
+    List<BikePendingWork> items,
+  ) {
     return BikePendingWorkBlock(
-      key: ValueKey('job-diagnosis-gaps-${_currentBikeTab?.tabId}'),
+      key: ValueKey('job-$from-gaps-${_currentBikeTab?.tabId}'),
       group: BikePendingGroup(items),
-      heading: 'El diagnóstico pide',
+      heading: heading,
       dismissLabel: 'No hace falta',
       compact: MechanicJobResponsivePolicy.usesCompactComposition(
         ResponsiveViewport.widthOf(context),
       ),
+      addedKeys: _diagnosisGaps.addedKeys,
       busyKeys: _diagnosisGaps.busyKeys,
       loadOptions: JobDiagnosisGapService.shared.options,
       onPick: _addDiagnosisOption,
@@ -20965,7 +21028,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
     unawaited(
       item.sameJob
-          ? _diagnosisGaps.add(item, () async => await build())
+          ? _diagnosisGaps.add(item, () async => await build() != null)
           : _bikePending.add(item, (_) => build()),
     );
   }

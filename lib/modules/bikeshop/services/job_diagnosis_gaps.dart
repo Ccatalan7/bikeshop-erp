@@ -8,45 +8,7 @@ import '../models/bikeshop_models.dart';
 import 'bike_pending_work.dart';
 import 'job_line_approvals.dart' show JobLineApprovalService;
 
-/// Con qué se resuelve algo que pide el diagnóstico: un producto o servicio
-/// del catálogo, con lo que queda en stock.
-@immutable
-class JobDiagnosisOption {
-  const JobDiagnosisOption({
-    required this.productId,
-    required this.name,
-    required this.price,
-    this.stock,
-    this.service = false,
-    this.offer = false,
-  });
-
-  final String productId;
-  final String name;
-  final double price;
-
-  /// Nulo en un servicio.
-  final int? stock;
-  final bool service;
-
-  /// La ficha del producto y la de la bici coinciden en todo lo que importa.
-  final bool offer;
-
-  static JobDiagnosisOption? fromMap(Object? raw) {
-    if (raw is! Map) return null;
-    final id = raw['product_id']?.toString() ?? '';
-    final name = raw['name']?.toString().trim() ?? '';
-    if (id.isEmpty || name.isEmpty) return null;
-    return JobDiagnosisOption(
-      productId: id,
-      name: name,
-      price: double.tryParse(raw['price']?.toString() ?? '') ?? 0,
-      stock: int.tryParse(raw['stock']?.toString() ?? ''),
-      service: raw['service'] == true,
-      offer: raw['offer'] == true,
-    );
-  }
-}
+export 'bike_pending_work.dart' show JobDiagnosisOption;
 
 /// Una línea del trabajo como está en la pantalla, guardada o no. Es lo que
 /// la regla necesita para saber qué resuelve.
@@ -92,6 +54,7 @@ class JobDiagnosisGapService {
     required List<JobDiagnosisLine> lines,
     String? jobId,
     String? bikeId,
+    String request = '',
   }) async {
     final rows = await _supabase.rpc(
       'job_diagnosis_gaps_v1',
@@ -100,6 +63,7 @@ class JobDiagnosisGapService {
         'p_lines': [for (final line in lines) line.toJson()],
         'p_job_id': jobId,
         'p_bike_id': bikeId,
+        'p_request': request.isEmpty ? null : request,
       },
     );
     return [
@@ -121,6 +85,8 @@ class JobDiagnosisGapService {
         'p_bike_id': item.bikeId,
         'p_side': gap.side,
         'p_quantity': item.quantity,
+        // Cambiar una maza ofrece mazas, no su mantención.
+        'p_change': gap.asked == 'change',
       },
     );
     return [
@@ -182,9 +148,9 @@ class JobDiagnosisGapService {
   }
 }
 
-/// Lo que pide el diagnóstico de la bici que se está mirando, con la hoja y
-/// las líneas como van en la pantalla. Se le avisa en cada cambio y pregunta
-/// una vez que la persona deja de escribir.
+/// Lo que pide el diagnóstico de la bici que se está mirando, y lo que pidió
+/// el cliente, con la hoja, el pedido y las líneas como van en la pantalla. Se
+/// le avisa en cada cambio y pregunta una vez que la persona deja de escribir.
 class JobDiagnosisGapController extends ChangeNotifier {
   JobDiagnosisGapController({
     JobDiagnosisGapService? service,
@@ -201,6 +167,10 @@ class JobDiagnosisGapController extends ChangeNotifier {
 
   List<BikePendingWork> _items = const [];
   final Set<String> _busyKeys = {};
+
+  /// Las que ya tienen su línea y la base todavía no lo sabe, con la pregunta
+  /// que iba cuando se pusieron.
+  final Map<String, int> _addedKeys = {};
   String? _scope;
   String? _asked;
   bool _answered = false;
@@ -213,6 +183,7 @@ class JobDiagnosisGapController extends ChangeNotifier {
   /// Ya se sabe qué falta en la bici que se está mirando.
   bool get answered => _answered;
   Set<String> get busyKeys => Set.unmodifiable(_busyKeys);
+  Set<String> get addedKeys => Set.unmodifiable(_addedKeys.keys);
 
   /// Lo que se ve ahora. Con otra bici u otro trabajo, lo de antes sale
   /// altiro; con un cambio en la misma, se queda hasta saber qué falta.
@@ -221,6 +192,7 @@ class JobDiagnosisGapController extends ChangeNotifier {
     required List<JobDiagnosisLine> lines,
     String? jobId,
     String? bikeId,
+    String request = '',
     bool enabled = true,
   }) {
     final scope = '$jobId/$bikeId/$enabled';
@@ -228,13 +200,14 @@ class JobDiagnosisGapController extends ChangeNotifier {
     final asked = '$scope ${jsonEncode([
           sheet,
           [for (final line in lines) line.toJson()],
+          request,
         ])}';
     if (asked == _asked) return;
     _scope = scope;
     _asked = asked;
     _timer?.cancel();
     final generation = ++_generation;
-    final asks = enabled && sheet.isNotEmpty;
+    final asks = enabled && (sheet.isNotEmpty || request.isNotEmpty);
     // Se llama mientras se dibuja: lo que cambia aquí se avisa después.
     if ((moved || !asks) && (_items.isNotEmpty || _answered == asks)) {
       _items = const [];
@@ -250,6 +223,7 @@ class JobDiagnosisGapController extends ChangeNotifier {
           lines: lines,
           jobId: jobId,
           bikeId: bikeId,
+          request: request,
         );
       } catch (error) {
         // Es una ayuda: si no se puede leer, no se muestra nada.
@@ -257,27 +231,34 @@ class JobDiagnosisGapController extends ChangeNotifier {
       }
       if (_disposed || generation != _generation) return;
       _items = items;
+      _addedKeys.removeWhere((_, before) => before < generation);
       _answered = true;
       _tell();
     }
 
-    _timer = Timer(moved ? Duration.zero : settle, () => unawaited(ask()));
+    // En un trabajo que todavía no existe, el pedido se está escribiendo.
+    final typing = jobId == null && sheet.isEmpty;
+    _timer = Timer(
+      moved && !typing ? Duration.zero : settle,
+      () => unawaited(ask()),
+    );
   }
 
   void _tell() {
     if (!_disposed) notifyListeners();
   }
 
-  /// Agrega con [build] lo que se eligió. Un segundo toque no lo pone dos
-  /// veces; la fila sale sola cuando la base ve la línea.
+  /// Agrega con [build] lo que se eligió, que dice si quedó puesto. Un segundo
+  /// toque no lo pone dos veces: queda «Agregado» hasta que la base ve la
+  /// línea, y ahí la fila sale sola.
   Future<void> add(
     BikePendingWork item,
-    Future<void> Function() build,
+    Future<bool> Function() build,
   ) async {
-    if (!_busyKeys.add(item.key)) return;
+    if (_addedKeys.containsKey(item.key) || !_busyKeys.add(item.key)) return;
     _tell();
     try {
-      await build();
+      if (await build()) _addedKeys[item.key] = _generation;
     } finally {
       _busyKeys.remove(item.key);
       _tell();

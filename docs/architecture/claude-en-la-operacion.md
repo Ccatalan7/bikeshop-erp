@@ -88,6 +88,9 @@ resto.
   listos para quien atiende y no se le mandan los tres precios al cliente: con el
   menor a la vista lo elige también quien iba a aceptar más. La escala, con qué va
   en cada uno, está en `BIKE_WORKSHOP_MASTER_SCHEMA.md` §7.6.
+- **Lo que pide al dejarla se cotiza ahí mismo** (2026-12-22). «Recibir» muestra el
+  precio mientras se escribe el pedido, así que quien atiende no necesita saber cuánto
+  vale un centrado. Lo que hay que revisar primero no lleva precio.
 - **Más barato son dos cosas distintas:** hacer menos ahora y poner un repuesto más
   barato. La escala decide lo primero. Para lo segundo manda lo que la bici trae
   puesto: no se le baja la calidad a una bici que ya usa algo mejor, y a una de

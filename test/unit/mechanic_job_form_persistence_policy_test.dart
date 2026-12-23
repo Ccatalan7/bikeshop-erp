@@ -353,6 +353,32 @@ void main() {
       );
     });
 
+    test('la cabecera repite lo de la primera bici, también si se borró', () {
+      expect(
+        mechanicJobHeaderNarrativeValue(
+          bikeValue: ' Cambio de cámara ',
+          jobValue: 'Lo que decía antes',
+        ),
+        'Cambio de cámara',
+      );
+      expect(
+        mechanicJobHeaderNarrativeValue(
+          bikeValue: '',
+          jobValue: 'Lo que decía antes',
+        ),
+        isNull,
+        reason: 'borrarlo en la bici lo borra también en la tabla',
+      );
+      expect(
+        mechanicJobHeaderNarrativeValue(
+          bikeValue: null,
+          jobValue: 'Una rueda suelta',
+        ),
+        'Una rueda suelta',
+        reason: 'un componente o una cotización no tienen bici',
+      );
+    });
+
     test('first service bike inherits standalone narrative without overwrite',
         () {
       expect(
