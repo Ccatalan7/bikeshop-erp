@@ -45,6 +45,14 @@
     {
       "path": "lib/shared/routes/app_router.dart",
       "sha256": "4afcd9b0e8f2291bc851fdbfdd66e3cc6f4e7cf6d2711aaf4264dd0e349bab76"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/clients_list_page.dart",
+      "sha256": "a35ae602fb714398704c8d08b70cb625ce9a49ed16a6543be75bf9beb1c96241"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_detail_page.dart",
+      "sha256": "1cec3d1b06131a6ab7b7754acd12238e296fa1dacf0ada07299e7460fde11be3"
     }
   ]
 }
