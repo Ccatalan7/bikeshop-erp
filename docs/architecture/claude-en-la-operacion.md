@@ -91,8 +91,10 @@ resto.
 - **Más barato son dos cosas distintas:** hacer menos ahora y poner un repuesto más
   barato. La escala decide lo primero. Para lo segundo manda lo que la bici trae
   puesto: no se le baja la calidad a una bici que ya usa algo mejor, y a una de
-  supermercado se le puede ofrecer lo económico (dueño, 2026-12-22). Falta anotar en
-  el catálogo cuál es cuál.
+  supermercado se le puede ofrecer lo económico (dueño, 2026-12-22). En las cadenas lo
+  decide el número de piñones; en lo demás, quien atiende o el asistente, con las otras
+  de la bodega a la vista. **Ojo con el precio:** la cadena económica (HV408) está más
+  cara que la buena (Z8.3), así que «la más barata» no es siempre la inferior.
 - **Medido con lo que ya pasó** (2026-12-22): en 13 trabajos el cliente sacó cosas,
   entre el 26 y el 90 % del monto. Repartidos con la escala, en 10 el precio final
   cayó entre el esencial y el recomendado, y en 3 bajo el esencial.

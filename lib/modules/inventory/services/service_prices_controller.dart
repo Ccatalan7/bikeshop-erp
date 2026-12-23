@@ -30,6 +30,9 @@ class ServicePricesController extends ChangeNotifier {
   /// El precio que alguien escribió; nulo si lo borró.
   final Map<String, double?> _written = {};
 
+  /// Lo que alguien escribió en la instalación de un repuesto.
+  final Map<String, double?> _fitting = {};
+
   /// Los que quedan fuera de esta tanda.
   final Set<String> _left = {};
 
@@ -38,6 +41,7 @@ class ServicePricesController extends ChangeNotifier {
   ServiceMarketDraft _draft = ServiceMarketDraft();
 
   List<ServicePrice>? get services => _prices?.services;
+  List<InstallPrice> get installs => _prices?.installs ?? const [];
   bool get canDecide => _prices?.canDecide ?? false;
 
   /// Por qué no hay nada que mostrar.
@@ -90,6 +94,32 @@ class ServicePricesController extends ChangeNotifier {
     _left.remove(service.id);
     _notify();
   }
+
+  /// Nulo mientras no diga nada: ni monto ni algo escrito.
+  double? installOf(InstallPrice install) => _fitting.containsKey(install.key)
+      ? _fitting[install.key]
+      : install.amount == 0
+          ? null
+          : install.amount;
+
+  void writeInstall(InstallPrice install, double? amount) {
+    _fitting[install.key] = amount;
+    _notify();
+  }
+
+  List<ServicePriceEdit> get _installEdits => [
+        for (final install in installs)
+          if ((installOf(install) ?? 0) != install.amount)
+            ServicePriceEdit(
+              id: install.key,
+              price: installOf(install) ?? 0,
+              seen: install.amount,
+              isInstall: true,
+            ),
+      ];
+
+  /// Cuántos precios cambian con el botón.
+  int get changing => going.length + _installEdits.length;
 
   /// Se están anotando los precios de otro taller.
   bool get isAsking => _asking;
@@ -148,12 +178,13 @@ class ServicePricesController extends ChangeNotifier {
           price: nextOf(service)!,
           seen: service.price,
         ),
+      ..._installEdits,
     ];
     if (edits.isEmpty) return (null, null);
     final error = await _run(() => _service.apply(edits));
     if (error == null) {
       for (final edit in edits) {
-        _written.remove(edit.id);
+        (edit.isInstall ? _fitting : _written).remove(edit.id);
       }
       _notify();
       return (edits, null);

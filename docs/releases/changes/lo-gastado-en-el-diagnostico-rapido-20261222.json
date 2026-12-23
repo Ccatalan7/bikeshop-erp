@@ -14,7 +14,8 @@
   "title": "Neumáticos, freno gastado y rayo cortado en el Diagnóstico rápido",
   "summary": "Al recibir la bici se puede marcar un neumático gastado o dañado, un freno gastado y un rayo cortado, y cada uno llega a la propuesta en su presupuesto. Antes había que abrir la hoja larga del trabajo.",
   "items": [
-    "Un neumático gastado va en el Recomendado. Un rayo cortado, o un freno gastado que frena poco, en el Esencial."
+    "Un neumático gastado va en el Recomendado. Un rayo cortado, o un freno gastado que frena poco, en el Esencial.",
+    "La cadena que se ofrece primero es la hecha para los piñones de esa bici. Antes, a todas les tocaba la más usada, que es la económica."
   ],
   "evidence": [
     {
@@ -31,7 +32,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/quick_review_service.dart",
-      "sha256": "784afd5f5be6a889f7294e38231b354e74864a3c2dc7f94f5996f37bf7e21ae7"
+      "sha256": "6ffacc352587f0790bcf0f56ea0f60e5df23414fc07db7678a2866176d7196ce"
     },
     {
       "path": "supabase/migrations/20261223140000_tires_in_the_quick_diagnosis.sql",
@@ -40,6 +41,14 @@
     {
       "path": "test/unit/quick_review_sheet_test.dart",
       "sha256": "188c1d5635493ed8bf2aa58b1d19cc6bf04cd423951b3749fa1e23656ae9a122"
+    },
+    {
+      "path": "supabase/migrations/20261223150000_the_chain_made_for_those_cogs.sql",
+      "sha256": "1e174f968b784159fc51519e79f91f717af7a511393091b3c7a8c3c7e645419b"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/quick_review_part_choice.dart",
+      "sha256": "119aec10cf8bb6c747c12dc9d3664d02eb7e683669e1a328d94dc941d465799e"
     }
   ]
 }

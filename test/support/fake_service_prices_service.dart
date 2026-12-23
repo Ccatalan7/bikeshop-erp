@@ -9,6 +9,9 @@ class FakeServicePricesService implements ServicePricesService {
       : services = services ?? defaultServices();
 
   List<Map<String, Object?>> services;
+
+  /// Como `install_prices_v1`; vacío, como una base que no los tiene.
+  List<Map<String, Object?>> installs = [];
   bool canDecide = true;
   Object? loadError;
   Object? writeError;
@@ -116,6 +119,26 @@ class FakeServicePricesService implements ServicePricesService {
         ),
       ];
 
+  static List<Map<String, Object?>> defaultInstalls() => [
+        {
+          'key': 'pads:brakes',
+          'part': 'Pastillas o patines',
+          'amount': 4000,
+          'usual': 4000,
+          'usual_times': 13,
+          'times': 17,
+          'unless_serviced': true,
+        },
+        {
+          'key': 'tire:tires',
+          'part': 'Neumático',
+          'usual': 2000,
+          'usual_times': 10,
+          'times': 21,
+          'unless_serviced': false,
+        },
+      ];
+
   Map<String, Object?> _of(String id) =>
       services.firstWhere((service) => service['product_id'] == id);
 
@@ -138,7 +161,7 @@ class FakeServicePricesService implements ServicePricesService {
         for (final service in services)
           {...service, if (!canDecide) 'proposal': null},
       ],
-    })!;
+    }, installs)!;
   }
 
   void _write(String command) {
@@ -158,6 +181,14 @@ class FakeServicePricesService implements ServicePricesService {
         '${edit.id}:${edit.seen.round()}>${edit.price.round()}',
     ];
     _write('${reopen ? 'undo' : 'apply'} ${what.join(' ')}');
+    for (final edit in edits.where((edit) => edit.isInstall)) {
+      installs.firstWhere((row) => row['key'] == edit.id)['amount'] =
+          edit.price == 0 ? null : edit.price;
+    }
+    edits = [
+      for (final edit in edits)
+        if (!edit.isInstall) edit,
+    ];
     for (final edit in edits) {
       if (_of(edit.id)['price'] != edit.seen) {
         throw const PostgrestException(

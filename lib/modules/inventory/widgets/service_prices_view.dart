@@ -15,6 +15,7 @@ import '../models/service_price.dart';
 import '../models/service_price_copy.dart';
 import '../services/service_prices_controller.dart';
 import '../services/service_prices_service.dart';
+import 'install_price_row.dart';
 import 'service_market_form.dart';
 import 'service_price_controls.dart';
 import 'service_price_row.dart';
@@ -256,7 +257,7 @@ class _ServicePricesViewState extends State<ServicePricesView>
       );
     }
     final roles = VinabikeThemeRoles.of(context);
-    final going = _controller.going;
+    final changing = _controller.changing;
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= ServicePriceColumns.wide;
@@ -272,7 +273,7 @@ class _ServicePricesViewState extends State<ServicePricesView>
                 count: services.length,
                 wide: wide,
                 onAsk: isBusy ? null : () => askOthers(null),
-                apply: actionAbove ? _applyButton(going) : null,
+                apply: actionAbove ? _applyButton(changing) : null,
               )
             else
               Align(
@@ -290,9 +291,9 @@ class _ServicePricesViewState extends State<ServicePricesView>
             if (_controller.isStale)
               _Stale(onRetry: () => unawaited(_controller.load())),
             Expanded(child: _buildList(context, services, wide: wide)),
-            if (!actionAbove && canDecide && going.isNotEmpty)
+            if (!actionAbove && canDecide && changing > 0)
               _ApplyBar(
-                count: going.length,
+                count: changing,
                 gain: servicePricesTotal(_controller.gain),
                 busy: isBusy,
                 onApply: _apply,
@@ -303,13 +304,13 @@ class _ServicePricesViewState extends State<ServicePricesView>
     );
   }
 
-  Widget? _applyButton(List<ServicePrice> going) {
-    if (!canDecide || going.isEmpty) return null;
+  Widget? _applyButton(int changing) {
+    if (!canDecide || changing == 0) return null;
     final gain = servicePricesTotal(_controller.gain);
     return VbButton(
       key: const ValueKey('service-prices-apply'),
       label: [
-        'Cambiar ${servicePricesCount(going.length)}',
+        'Cambiar ${servicePricesCount(changing)}',
         if (gain != null) gain,
       ].join(' · '),
       busy: isBusy,
@@ -344,6 +345,29 @@ class _ServicePricesViewState extends State<ServicePricesView>
             () => _openId = _openId == service.id ? null : service.id,
           ),
         );
+    final gutter = ServicePriceColumns.gutterOf(wide: wide);
+    final installs = [
+      if (_controller.installs.isNotEmpty)
+        _GroupTitle(
+          title: 'Instalación de repuestos',
+          count: _controller.installs.length,
+          wide: wide,
+        ),
+      for (final install in _controller.installs)
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: InstallPriceRow(
+            key: ValueKey('install-price-${install.key}'),
+            install: install,
+            next: _controller.installOf(install),
+            onWrite: canDecide
+                ? (amount) => _controller.writeInstall(install, amount)
+                : null,
+            enabled: !isBusy,
+            wide: wide,
+          ),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -364,6 +388,7 @@ class _ServicePricesViewState extends State<ServicePricesView>
                   ),
                 if (!folds) const SizedBox(height: 8),
                 for (final service in proposed) row(service),
+                if (folds) ...installs,
                 if (folds)
                   _GroupTitle(
                     title: 'Sin propuesta',
@@ -374,6 +399,7 @@ class _ServicePricesViewState extends State<ServicePricesView>
                   ),
                 if (showsRest)
                   for (final service in rest) row(service),
+                if (!folds) ...installs,
                 if (services.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(28),

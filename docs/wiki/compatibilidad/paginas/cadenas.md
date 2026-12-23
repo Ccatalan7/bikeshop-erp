@@ -101,7 +101,9 @@ revisado: 2026-12-22
   está anotado en ninguna cadena ni bici. De 110 cadenas puestas en 400 días, 53 no se
   pueden juzgar porque nadie contó los piñones.
 - **Ordena lo que se ofrece** cuando el diagnóstico pide una cadena (20261223080000): primero
-  la que coincide con los piñones de la bici. En el Diagnóstico rápido, si nadie los anotó, se
+  la que coincide con los piñones de la bici, y entre dos que coinciden, la que declara justo
+  ésos (20261223150000): la HV408 es la económica de KMC (su costo es menos de la mitad del de
+  la Z8.3) y queda para 6 y 7. En el Diagnóstico rápido, si nadie los anotó, se
   marcan Platos y Piñones ahí mismo. LINKGLIDE no se distingue: 2 repuestos puestos en toda la
   historia del taller y ninguna bici.
 - **Motor anterior:** `_assessChainFamilyCompatibility` y

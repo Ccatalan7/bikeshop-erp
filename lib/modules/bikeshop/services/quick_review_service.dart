@@ -184,13 +184,17 @@ class ReviewProposalItem {
           _seen(item, sheet) ?? item['reason'],
           if (item['product_id'] != null)
             stockLeft((item['stock'] as num?)?.toInt() ?? 0)
-          else if (item['labor_required'] == true && !chooses)
+          else if (item['labor_required'] == true &&
+              !chooses &&
+              item['installed'] == null)
             'Repuesto y mano de obra',
+          if (item['installed'] != null) fitted,
           if (item['only_if'] == 'skips') 'Sólo si salta con la cadena nueva',
           if (item['asked'] == true) 'Lo pidió',
         ].nonNulls.join(' · '),
         price = item['unit_price'] as num?,
         estimate = item['estimate'] as num?,
+        installed = item['installed'] as num? ?? 0,
         group = (item['kinds'] as List?)?.firstOrNull as String?,
         outside = item['out'] == true,
         safety = item['safety'] == true,
@@ -203,6 +207,11 @@ class ReviewProposalItem {
 
   /// Lo que cuesta el repuesto que se ofrece primero, mientras no se elija.
   final num? estimate;
+
+  /// Cuánto del precio es ponerlo. Lo decide la base: unas pastillas no lo
+  /// llevan si en el mismo presupuesto se regula ese freno (20261223160000).
+  final num installed;
+  static const fitted = 'Con instalación';
 
   /// Desde qué presupuesto va: `essential`, `recommended` o `complete`.
   final String? group;
@@ -326,6 +335,7 @@ class QuickReviewData {
           ...item,
           if (chosen != null) ...{
             'out': false,
+            'installed': null,
             ...?chosen.lines[item['slot']] as Map<String, dynamic>?,
           },
         }, sheet, chooses: row['chooses'] == true),

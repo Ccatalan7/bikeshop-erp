@@ -351,6 +351,15 @@ select throws_ok($$select pg_temp.pick(224)$$,'22023',null,'el de otro taller ta
 select throws_ok($$select public.quick_review_to_quote_v1(pg_temp.jb(46),p_choose=>jsonb_build_object('rotor:brakes:front',pg_temp.id(221)))$$,'22023',null,'ni para algo que la hoja no pide');
 select pg_temp.sheet(46,'{"drivetrain":{"chain_wear_band":"below_50","rear_derailleur_condition":"attention"}}');
 select is((select string_agg(product_name,', ' order by product_name) from public.mechanic_job_items where job_id = pg_temp.id(46)),'Servicio C','si la cadena estaba bien, sale');
+-- Entre dos que sirven, primero la hecha para esos piñones (20261223150000).
+insert into public.products (id,tenant_id,name,sku,price,cost,is_service,product_type,is_active,category_id,inventory_qty,spec_template_id)
+select pg_temp.id(225),tenant_id,'Cadena de ocho','SOM-225',15000,0,false,product_type,true,category_id,2,spec_template_id from public.products where id = pg_temp.id(221);
+select pg_temp.speeds(225,'8');
+select is(split_part(pg_temp.offers(),', ',1),'3x7 | Cadena plateada *','con siete piñones sigue primero la de siempre');
+select public.say_bike_drivetrain_v1('t2',pg_temp.id(37),pg_temp.id(46),'3x8');
+select is(split_part(pg_temp.offers(),', ',1),'3x8 | Cadena de ocho *','con ocho, la de ocho');
+update public.products set inventory_qty = 0 where id = pg_temp.id(225);
+select is(split_part(pg_temp.offers(),', ',1),'3x8 | Cadena plateada *','y si no está en la bodega, la otra que sirve');
 update public.company_settings set value = 'off' where tenant_id = pg_temp.id(1) and key = 'quick_review';
 update public.mechanic_job_bikes set diagnosis_sheet_data = '{}' where id = pg_temp.id(399);
 select is((select count(*) from public.mechanic_job_items where job_bike_id = pg_temp.id(399)),1::bigint,

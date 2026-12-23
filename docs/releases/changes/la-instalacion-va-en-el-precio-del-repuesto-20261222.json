@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "la-instalacion-va-en-el-precio-del-repuesto-20261222",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El repuesto se propone con su instalación",
+  "summary": "El Diagnóstico rápido y «El diagnóstico pide» proponen el repuesto a lo que cuesta puesto. Antes salía el precio del catálogo y había que sumar la instalación a mano. Cuánto se suma se ve y se cambia en «Precios de servicios».",
+  "items": [
+    "Unas pastillas no llevan instalación si en el mismo presupuesto se regula ese freno."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/services/bike_pending_work.dart",
+      "sha256": "24949cb79b98df53825e5bb64f8405dddd42d09283a31ffa26322e6c5ef96ea1"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_pending_work_block.dart",
+      "sha256": "3cbf5fa10426c617bea1a1f0b235549ca294610de9599f1569e44677c2f25ccf"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "d42cbec90865ad459829b92108e94b603783ee3ed6157bf4f700d85502e44d68"
+    },
+    {
+      "path": "lib/modules/inventory/models/service_price.dart",
+      "sha256": "9f9e9416c2dd1b52c98156821c7df8be51b58cab4d5db4868cff969a4cef5f6d"
+    },
+    {
+      "path": "lib/modules/inventory/services/service_prices_controller.dart",
+      "sha256": "ce8a8080efb2d7799d00a49409b15c6857bee81cd0f2b24f93b175c9ba794f45"
+    },
+    {
+      "path": "lib/modules/inventory/services/service_prices_service.dart",
+      "sha256": "130112f205bbf03b3c5fcc9b3481893c05d1fbf7144a7617bce87820258c2c28"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/install_price_row.dart",
+      "sha256": "c6da02e0abf6271b2fa82d2bf865ff824c7c824f563fef361df58be6cf128c07"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/service_prices_view.dart",
+      "sha256": "ce67a01a2da2171a08bb97bdf2c07368b7f241cfa27d1c1c76aeacc2101afb3d"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "8c3b3b44bcb963e77dfcf9a9af44ca48f25ca99fc5a7a22d3507bf03e9815cfb"
+    },
+    {
+      "path": "supabase/migrations/20261223160000_fitting_the_part_is_in_its_price.sql",
+      "sha256": "ea38d937ca40944e01df82bd295ffdf4326565cde5281638e918adc6b6e0bd76"
+    },
+    {
+      "path": "supabase/migrations/20261223170000_the_form_adds_it_fitted.sql",
+      "sha256": "e842f3a7e91057675d5934ffb1708270368bcd6be4841c04d927791d3e8e9d8c"
+    }
+  ]
+}

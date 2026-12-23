@@ -302,6 +302,92 @@ void main() {
     }
   }
 
+  group('Instalación de repuestos', () {
+    Finder amount(String key) =>
+        find.byKey(ValueKey('install-price-field-$key'));
+    void only(FakeServicePricesService service) => service
+      ..services = [
+        for (final row in FakeServicePricesService.defaultServices())
+          {...row, 'proposal': null},
+      ]
+      ..installs = FakeServicePricesService.defaultInstalls();
+
+    testWidgets('se ve lo que se cobra y se cambia como los demás',
+        (tester) async {
+      await pump(tester, arrange: only);
+      expect(find.text('Instalación de repuestos'), findsOneWidget);
+      expect(find.text('13 de 17 veces'), findsOneWidget);
+      expect(find.text('Incluida al regular el freno'), findsOneWidget);
+      // Lo de hoy y lo que se ha cobrado; el neumático todavía no suma nada.
+      expect(find.text('+\$4.000'), findsNWidgets(2));
+      expect(find.text('+\$2.000'), findsOneWidget);
+      expect(apply, findsNothing);
+
+      await tester.enterText(amount('tire:tires'), '2000');
+      await tester.enterText(amount('pads:brakes'), '5000');
+      await tester.pumpAndSettle();
+      expect(find.text('Cambiar 2 precios'), findsOneWidget);
+      await tester.tap(apply);
+      await tester.pumpAndSettle();
+      expect(service.commands.single,
+          'apply pads:brakes:4000>5000 tire:tires:0>2000');
+      expect(find.text('2 precios cambiados'), findsOneWidget);
+      expect(find.text('+\$5.000'), findsOneWidget);
+      expect(apply, findsNothing);
+
+      await tester.tap(find.text('Deshacer'));
+      await tester.pumpAndSettle();
+      expect(service.commands.last,
+          'undo pads:brakes:5000>4000 tire:tires:2000>0');
+      expect(find.text('+\$5.000'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('borrarlo deja de sumarlo', (tester) async {
+      await pump(tester, arrange: only);
+      await tester.enterText(amount('pads:brakes'), '');
+      await tester.pumpAndSettle();
+      await tester.tap(apply);
+      await tester.pumpAndSettle();
+      expect(service.commands.single, 'apply pads:brakes:4000>0');
+      expect(find.text('+\$4.000'), findsOneWidget);
+    });
+
+    testWidgets('quien no aprueba los precios sólo los ve', (tester) async {
+      await pump(tester, arrange: (service) {
+        only(service);
+        service.canDecide = false;
+      });
+      expect(find.text('Pastillas o patines'), findsOneWidget);
+      expect(amount('pads:brakes'), findsNothing);
+    });
+
+    testWidgets('va antes de lo que no tiene propuesta y cabe en todas partes',
+        (tester) async {
+      for (final brightness in Brightness.values) {
+        for (final (width, scale) in [
+          (1280.0, 1.0),
+          (384.0, 1.0),
+          (384.0, 1.6)
+        ]) {
+          await pump(tester,
+              size: Size(width, 1600),
+              brightness: brightness,
+              textScale: scale,
+              arrange: (service) => service.installs =
+                  FakeServicePricesService.defaultInstalls());
+          expect(tester.takeException(), isNull);
+          expect(tester.getTopLeft(find.text('Instalación de repuestos')).dy,
+              lessThan(tester.getTopLeft(find.text('Sin propuesta')).dy));
+          if (width < 600) {
+            expect(tester.getSize(amount('pads:brakes')).height,
+                greaterThanOrEqualTo(48));
+          }
+        }
+      }
+    });
+  });
+
   testWidgets('en el teléfono todo se toca con el dedo', (tester) async {
     await pump(tester, size: const Size(390, 844));
     expect(tester.getSize(field('maza')).height, greaterThanOrEqualTo(48));

@@ -38,7 +38,8 @@ BikePendingWork _work(
       'item': {'item_type': service ? 'service' : 'product'},
     })!;
 
-BikePendingWork _gap({String? jobBikeId = 'union', bool sameJob = true}) =>
+BikePendingWork _gap(
+        {String? jobBikeId = 'union', bool sameJob = true, num? install}) =>
     BikePendingWork.fromMap({
       'job_id': 'trabajo',
       'job_number': 'PG-00901',
@@ -55,6 +56,7 @@ BikePendingWork _gap({String? jobBikeId = 'union', bool sameJob = true}) =>
           'job_bike_id': jobBikeId,
           'search': 'patin freno',
           'side': 'none',
+          'install': install,
         },
       },
     })!;
@@ -475,6 +477,16 @@ void main() {
       expect(find.text('Adelante y atrás · Gastados'), findsOneWidget);
       expect(find.textContaining(r'$'), findsNothing);
       expect(find.text('Elegir'), findsOneWidget);
+    });
+
+    testWidgets('el monto lleva la instalación si nadie más la hace',
+        (tester) async {
+      await _pump(tester, block(gap: _gap(install: 4000)));
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+      expect(find.text(r'2 × $7.500 · con instalación · quedan 5'),
+          findsOneWidget);
+      expect(find.text(r'$15.000'), findsOneWidget);
     });
 
     testWidgets('«Elegir» muestra lo que hay, con el monto por las dos ruedas',

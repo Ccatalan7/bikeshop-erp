@@ -16,31 +16,48 @@ class ServicePricesService {
   static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   Future<ServicePrices> load() async {
-    final prices =
-        ServicePrices.fromMap(await _supabase.rpc('service_prices_v1'));
+    final (list, installs) = await (
+      _supabase.rpc('service_prices_v1'),
+      // Sin ellos, la lista de servicios sirve igual.
+      _supabase.rpc('install_prices_v1').then<Object?>((rows) => rows,
+          onError: (Object error) {
+        debugPrint('[ServicePrices] installs: $error');
+        return null;
+      }),
+    ).wait;
+    final prices = ServicePrices.fromMap(list, installs);
     if (prices == null) {
       throw const FormatException('service_prices_v1 sin lista');
     }
     return prices;
   }
 
-  /// Cambia la lista: todos o ninguno. Con [reopen] es un «Deshacer», y las
-  /// propuestas vuelven.
+  /// Cambia la lista: los servicios, todos o ninguno; lo que se suma por poner
+  /// un repuesto, uno por uno. Con [reopen] es un «Deshacer», y las propuestas
+  /// vuelven.
   Future<void> apply(
     List<ServicePriceEdit> edits, {
     bool reopen = false,
   }) async {
-    await _supabase.rpc('service_prices_apply_v1', params: {
-      'p_changes': [
-        for (final edit in edits)
+    final services = [
+      for (final edit in edits)
+        if (!edit.isInstall)
           {
             'product_id': edit.id,
             'price': edit.price.round(),
             'seen': edit.seen,
           },
-      ],
-      'p_reopen': reopen,
-    });
+    ];
+    if (services.isNotEmpty) {
+      await _supabase.rpc('service_prices_apply_v1',
+          params: {'p_changes': services, 'p_reopen': reopen});
+    }
+    for (final edit in edits) {
+      if (edit.isInstall) {
+        await _supabase.rpc('set_install_price_v1',
+            params: {'p_key': edit.id, 'p_amount': edit.price.round()});
+      }
+    }
     changes.value++;
   }
 

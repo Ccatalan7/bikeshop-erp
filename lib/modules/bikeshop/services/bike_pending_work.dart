@@ -45,6 +45,7 @@ class BikePendingGap {
     this.search,
     this.service = false,
     this.side = 'none',
+    this.install = 0,
   });
 
   /// `pads:brakes`, `chain:chain`.
@@ -62,6 +63,10 @@ class BikePendingGap {
   /// `front`, `rear`, o `none` si son los dos o no tiene lado.
   final String side;
 
+  /// Lo que se suma a cada repuesto por ponerlo (20261223170000). Cero si una
+  /// línea del trabajo ya lo hace.
+  final double install;
+
   static BikePendingGap? fromMap(Object? raw) {
     if (raw is! Map) return null;
     final key = _text(raw['key']);
@@ -72,6 +77,7 @@ class BikePendingGap {
       search: _text(raw['search']),
       service: raw['service'] == true,
       side: _text(raw['side']) ?? 'none',
+      install: double.tryParse(raw['install']?.toString() ?? '') ?? 0,
     );
   }
 }

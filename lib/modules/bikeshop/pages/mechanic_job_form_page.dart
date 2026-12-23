@@ -20915,7 +20915,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         name: product.name,
         isServiceItem: product.isService,
         quantity: item.quantity,
-        unitPrice: product.price,
+        // El precio que decía la opción: con instalación si nadie más la hace.
+        unitPrice:
+            product.price + (product.isService ? 0 : item.gap?.install ?? 0),
         location: BikeMemoryLocation.fromDbValue(item.gap?.side),
         wizardProfile: wizardProfile,
       );

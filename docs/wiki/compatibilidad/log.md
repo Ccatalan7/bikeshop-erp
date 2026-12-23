@@ -3,6 +3,8 @@
 Una línea por operación, la más nueva arriba: `fecha — operación — qué cambió`.
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **corrección**.
 
+- 2026-12-22 — corrección — [cadenas](paginas/cadenas.md): entre dos que sirven se ofrece primero la
+  hecha para esos piñones; la HV408 es la económica de KMC.
 - 2026-12-22 — corrección — [cadenas](paginas/cadenas.md) y [cámaras](paginas/camaras-y-valvulas.md):
   la cadena se ofrece por los piñones de la bici al resolver el diagnóstico; la cámara sigue por
   nombre, y qué ancho lleva cada aro en lo que ha puesto el taller.

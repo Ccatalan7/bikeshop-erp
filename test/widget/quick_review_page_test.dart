@@ -115,6 +115,9 @@ class _Store implements QuickReviewStore {
   bool linked = false, out = false, sent = false, fail = false;
   bool off = false, chainOpen = false, chooses = false, sayFails = false;
   String? drivetrain, chain;
+
+  /// Lo que la base suma por poner la cadena.
+  num? installed;
   int partsRead = 0;
   List<String> covered = const [];
   int passes = 0;
@@ -171,10 +174,11 @@ class _Store implements QuickReviewStore {
               'reason': 'Cadena gastada',
               'labor_required': true,
               'required_part': {'name': 'Cadena', 'search': 'cadena'},
+              if (installed != null) 'installed': installed,
               if (chain != null) ...{
                 'product_id': chain,
                 'product_name': _chains[chain]!.name,
-                'unit_price': _chains[chain]!.price,
+                'unit_price': _chains[chain]!.price + (installed ?? 0),
                 'stock': _chains[chain]!.stock,
               },
             },
@@ -773,6 +777,64 @@ void main() {
       expect(store.out, isFalse);
       expect(find.text('Cambio de cadena'), findsOneWidget);
       expect(_by('choose-ocho'), findsOneWidget);
+    });
+
+    testWidgets('la opción ya dice el precio con que queda la línea',
+        (t) async {
+      final store = _Store()
+        ..chooses = true
+        ..chainOpen = true
+        ..installed = 4000
+        ..drivetrain = '3x7';
+      await _open(t, store);
+      await t.pumpAndSettle();
+      expect(find.text('7 piñones · Quedan 3'), findsOneWidget);
+      expect(find.textContaining('Con instalación'), findsOneWidget);
+      expect(find.text(r'$13.100'), findsOneWidget);
+      await t.tap(_by('choose-ocho'));
+      await t.pumpAndSettle();
+      // La línea y el total.
+      expect(find.text(r'$13.100'), findsNWidgets(2));
+      expect(find.textContaining('Quedan 3 · Con instalación'), findsOneWidget);
+    });
+
+    test('cada presupuesto dice si el precio lleva la instalación', () {
+      const slot = 'pads:brakes:front';
+      final data = QuickReviewData({
+        'kind': 'recommended',
+        'kinds': [
+          for (final (kind, line) in [
+            ('recommended', {'estimate': 12000, 'installed': 4000}),
+            ('complete', {'estimate': 8000}),
+          ])
+            {
+              'kind': kind,
+              'total': line['estimate'],
+              'lines': {slot: line},
+            },
+        ],
+        'items': [
+          {
+            'slot': slot,
+            'source': 'sheet',
+            'key': 'pads:brakes',
+            'side': 'front',
+            'reason': 'Gastadas',
+            'required_part': {'name': 'Pastillas de freno'},
+            'estimate': 12000,
+            'installed': 4000,
+            'kinds': ['recommended', 'complete'],
+          },
+        ],
+      });
+      final (alone, serviced) = (
+        data.itemsFor('recommended').single,
+        data.itemsFor('complete').single,
+      );
+      expect((alone.estimate, alone.installed), (12000, 4000));
+      expect(alone.detail, 'Gastadas · Con instalación');
+      expect((serviced.estimate, serviced.installed), (8000, 0));
+      expect(serviced.detail, 'Gastadas');
     });
 
     testWidgets('sin la transmisión, se anota ahí mismo', (t) async {

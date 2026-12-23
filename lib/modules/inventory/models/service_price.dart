@@ -172,21 +172,82 @@ class ServicePrice {
   }
 }
 
+/// Lo que se suma al precio de un repuesto por ponerlo (`install_prices_v1`,
+/// 20261223160000). El catálogo sigue diciendo lo que vale suelto.
+@immutable
+class InstallPrice {
+  const InstallPrice({
+    required this.key,
+    required this.part,
+    this.amount = 0,
+    this.usual,
+    this.usualTimes = 0,
+    this.times = 0,
+    this.unlessServiced = false,
+  });
+
+  final String key;
+  final String part;
+
+  /// Cero si no se suma nada.
+  final double amount;
+
+  /// Cuánto se ha cobrado sobre el catálogo, y en cuántas de las veces que se
+  /// puso, en seis meses.
+  final double? usual;
+  final int usualTimes;
+  final int times;
+
+  /// No se suma si en el mismo trabajo se regula ese freno.
+  final bool unlessServiced;
+
+  static InstallPrice? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final key = _text(raw['key']);
+    final part = _text(raw['part']);
+    if (key == null || part == null) return null;
+    return InstallPrice(
+      key: key,
+      part: part,
+      amount: _double(raw['amount']) ?? 0,
+      // «$2.005» es una cuenta, no un precio.
+      usual: switch (_double(raw['usual'])) {
+        final usual? => ServicePrice._hundreds(usual),
+        null => null,
+      },
+      usualTimes: _double(raw['usual_times'])?.toInt() ?? 0,
+      times: _double(raw['times'])?.toInt() ?? 0,
+      unlessServiced: raw['unless_serviced'] == true,
+    );
+  }
+}
+
 @immutable
 class ServicePrices {
-  const ServicePrices({required this.services, this.canDecide = false});
+  const ServicePrices({
+    required this.services,
+    this.installs = const [],
+    this.canDecide = false,
+  });
 
   /// Primero lo que está por aprobar y, entre eso, lo que más suma.
   final List<ServicePrice> services;
+
+  final List<InstallPrice> installs;
 
   /// Si quien mira aprueba los precios. A los demás la base no les manda lo
   /// propuesto: nadie lo cobra antes de tiempo.
   final bool canDecide;
 
-  static ServicePrices? fromMap(Object? raw) {
+  static ServicePrices? fromMap(Object? raw, [Object? installs]) {
     if (raw is! Map || raw['services'] is! List) return null;
     return ServicePrices(
       canDecide: raw['can_decide'] == true,
+      installs: [
+        if (installs is List)
+          for (final entry in installs)
+            if (InstallPrice.fromMap(entry) case final install?) install,
+      ],
       services: [
         for (final entry in raw['services'] as List)
           if (ServicePrice.fromMap(entry) case final service?) service,
@@ -202,15 +263,18 @@ class ServicePriceEdit {
     required this.id,
     required this.price,
     required this.seen,
+    this.isInstall = false,
   });
 
+  /// El servicio, o la pregunta del repuesto si [isInstall].
   final String id;
   final double price;
   final double seen;
+  final bool isInstall;
 
   /// El que lo deshace.
   ServicePriceEdit get reversed =>
-      ServicePriceEdit(id: id, price: seen, seen: price);
+      ServicePriceEdit(id: id, price: seen, seen: price, isInstall: isInstall);
 }
 
 String? _text(Object? raw) {

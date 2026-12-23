@@ -444,6 +444,14 @@ precio cambia solo.
   ninguno, sólo si la lista sigue como la persona la vio (`PT409` si no). La
   tienda web toma ese mismo precio. Las facturas y los presupuestos ya hechos no
   cambian: cada línea guarda el suyo.
+- **Instalación de repuestos** (2026-12-22, `20261223160000`, `install_prices_v1`):
+  lo que se suma al precio de un repuesto por ponerlo, uno por repuesto, en
+  `company_settings` (`install_price:pads:brakes`). El taller nunca lo cobró en una
+  línea aparte: en 183 días, un disco se cobró $5.000 sobre el catálogo; unas
+  pastillas, un piñón, un volante o un cambio, $4.000; un neumático, $2.000. Los
+  montos partieron de ahí. Lo usan el Diagnóstico rápido y «El diagnóstico pide»; el
+  mesón y la tienda venden al precio del catálogo. La cadena no aparece: su precio ya
+  trae la puesta.
 - **Quién decide** (`service_prices_decides_internal`): la persona de
   `company_settings.agent_today_owner`. Todas las cuentas del taller son de
   administrador, así que «puede editar la configuración» dejaba aprobar a

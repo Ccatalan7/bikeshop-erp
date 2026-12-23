@@ -630,11 +630,14 @@ class _OptionsState extends State<_Options> {
     final left = compact ? 14.0 : 16 + JobLineRow.thumbSize + 14;
 
     Widget option(JobDiagnosisOption option) {
-      final total = chatReviewMoney(option.price * quantity);
+      final install = option.service ? 0.0 : widget.item.gap?.install ?? 0;
+      final price = option.price + install;
+      final total = chatReviewMoney(price * quantity);
       final facts = [
         if (quantity != 1)
-          '${bikePendingQuantity(quantity)} × ${chatReviewMoney(option.price)}',
+          '${bikePendingQuantity(quantity)} × ${chatReviewMoney(price)}',
         if (compact) total,
+        if (install > 0) 'con instalación',
         if (option.stock case final stock?)
           switch (stock) {
             <= 0 => 'sin stock',

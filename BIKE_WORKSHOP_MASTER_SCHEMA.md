@@ -630,6 +630,9 @@ que contó una persona) y las velocidades que declara la cadena:
 | De 3/32 en una bici de un piñón | Sin confirmar: depende del ancho del piñón |
 | De 12 en 12 | Sin confirmar: falta de qué sistema es (Eagle, T-Type, Flattop, Hyperglide+) |
 
+Entre dos que coinciden va primero **la que declara justo esos piñones** (`20261223150000`): la HV408,
+económica, sirve en 6, 7 y 8, pero una bici de 8 parte con la de 8.
+
 **Qué dijo el examen** (110 cadenas en 400 días): 56 coinciden, 1 no y 53 no se pueden juzgar porque
 nadie anotó los piñones. La que no: una de 1/8 con un cassette de 8 en el mismo trabajo (PG-00136).
 **La pregunta que falta es «¿cuántos piñones atrás?»**: con ella, una cadena se distingue de 25 de las
@@ -758,9 +761,15 @@ mantención en el completo. Frenar poco no espera nunca.
   que se hace lo mismo, si están en la bodega, con lo que costaría la línea
   (`same_part_options_internal`). La familia es la de «Lo que no puede faltar»: ordena por uso, no
   certifica que calce, y por eso elige una persona. Lo que la línea cobra sobre el catálogo se
-  conserva: en la mitad, ponerlo va dentro del precio. Lo reemplazado no queda «fuera». El asistente
+  conserva: es la instalación. Lo reemplazado no queda «fuera». El asistente
   ve el más barato y el más caro; en una bici de supermercado ofrece el primero, y en una buena nunca
-  uno inferior al que trae.
+  uno inferior al que trae. No hay lista de marcas económicas: en una misma tienda van de $129.000 a
+  $700.000, y ordenar por marca acierta lo mismo que por uso (279 contra 277 de 516 repuestos).
+- **Un repuesto se propone puesto.** Lo que se suma por ponerlo es un monto por pregunta
+  (`install_price_internal`), va dentro de su precio y no toca el catálogo. Las pastillas no lo llevan
+  si en ese mismo presupuesto, o en una línea del trabajo, ese freno se regula; por eso cambia entre
+  un presupuesto y otro (`quote_kind_applied_internal`). La línea guarda cuánto fue
+  (`quick_review_origin.installed`).
 - **Quien lee los chats sigue con su propia regla**, a propósito: con tres casos reales la escala
   dejaba fuera más de lo que el taller terminó haciendo, y la regla de hoy pasa su examen completo.
 

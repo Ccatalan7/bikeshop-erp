@@ -3322,18 +3322,22 @@ mismas seis cosas. Quien lee los chats no usa la escala: en PG-00745, PG-00751 y
 fuera más de lo que el taller hizo. Y ahí mismo se cambia un repuesto por otro que hace lo mismo
 (`20261223120000`): en 100 de 298 trabajos de 180 días había uno al menos 25 % más barato, que bajaba
 el presupuesto un 17 %. Los ejemplos del dueño que faltaba poder marcar al recibir la bici, neumático
-gastado y rayo cortado, están en el Diagnóstico rápido, y también el freno gastado (`20261223140000`). **Falta** que el Diagnóstico rápido parta por el económico en una bici de
-supermercado y nunca baje de lo que una buena trae puesto: hoy las dos reciben repuestos del mismo
-precio (567 en 400 días). Rinde poco mientras no haya qué elegir: de los 53 repuestos más usados, 19
-tienen un solo precio en la bodega y 3, nada. De paso: unas pastillas contaminadas o un disco torcido
+gastado y rayo cortado, están en el Diagnóstico rápido, y también el freno gastado (`20261223140000`). **La calidad según la bici** la dan sus
+piñones, no una lista de marcas (`20261223150000`): entre las cadenas que sirven va primero la hecha
+para ellos, y la económica (HV408) quedó para 6 y 7. Se midió la marca: acierta lo mismo que «el más
+usado» (279 contra 277 de 516). Más allá de la cadena rinde poco mientras no haya qué elegir: de los 53
+repuestos más usados, 19 tienen un solo precio en la bodega y 3, nada. De paso: unas pastillas contaminadas o un disco torcido
 no proponen nada, porque el catálogo no tiene ese servicio unido a su hallazgo.
 
 **R-180 · Ponerlo va dentro del precio del repuesto, y cada vez a otro precio (2026-12-22, abierto).**
 De 366 repuestos en 120 días, 184 se cobraron sobre el catálogo ($3.000 de mediana) y sólo 43 de ésos
 tenían además un servicio de esa parte. La misma cámara de $5.500 salió a $6.000, $8.000 y $9.000. El
-Diagnóstico rápido y el formulario proponen el precio del catálogo: si nadie lo corrige, no se cobra.
-Es una decisión de precios del dueño: dentro del repuesto a un monto fijo por familia, o en una línea
-aparte.
+Diagnóstico rápido y «El diagnóstico pide» proponían el precio del catálogo: aceptarlo era no cobrarlo,
+hasta unos $43.000 al mes. **Hecho** (`20261223160000`, `20261223170000`): un monto por repuesto, el que
+el taller ya cobraba, dentro de su precio; las pastillas no lo llevan si ese freno se regula. Se cambia
+en «Precios de servicios». **Falta** lo que se agrega con el buscador del formulario, que sigue a mano
+(cámaras, calipers, motores, mazas, pedales): va con su rediseño. Y el precio de la cadena, que ya trae
+la puesta en el catálogo y por eso también sale así en la tienda.
 
 ### Cerrado
 

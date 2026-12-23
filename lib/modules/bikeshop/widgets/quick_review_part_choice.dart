@@ -200,7 +200,9 @@ class _QuickReviewPartChoiceState extends State<QuickReviewPartChoice> {
                             color: scheme.onSurfaceVariant)),
                   ],
                 ),
-                value: Text(VbMoneyText.formatClp(option.price),
+                // Con instalación, como dice la línea de arriba.
+                value: Text(
+                    VbMoneyText.formatClp(option.price + widget.item.installed),
                     textAlign: TextAlign.end,
                     style: TextStyle(
                         fontSize: 15,
