@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:vinabike_public_core/public_store/documents/job_quote_pdf.dart';
@@ -9,6 +8,7 @@ import '../../../shared/services/tenant_service.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/utils/shop_time.dart';
 import '../../../shared/utils/store_document_logo.dart';
+import '../../../shared/widgets/paper_preview.dart';
 import '../models/job_next_step.dart';
 import '../models/job_phase.dart';
 import '../pages/job_reception_page.dart' show jobReceptionRoute;
@@ -766,12 +766,9 @@ Future<void> showJobPhaseDocument(
                   trailing: const CloseButton(),
                 ),
                 Expanded(
-                  child: PdfPreview(
-                    build: (_) async => pdf,
-                    pdfFileName: input.fileName,
-                    canChangeOrientation: false,
-                    canChangePageFormat: false,
-                    canDebug: false,
+                  child: PaperPreview(
+                    draw: () async => pdf,
+                    fileName: input.fileName,
                   ),
                 ),
               ]),

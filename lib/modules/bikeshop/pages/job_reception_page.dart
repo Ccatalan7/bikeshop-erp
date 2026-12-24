@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:printing/printing.dart';
 import 'package:vinabike_public_core/public_store/documents/job_reception_pdf.dart';
 import 'package:vinabike_public_core/public_store/documents/store_document_style.dart';
 import 'package:vinabike_public_core/public_store/documents/workshop_paper.dart'
@@ -12,6 +11,7 @@ import 'package:vinabike_public_core/public_store/documents/workshop_paper.dart'
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/main_layout.dart';
+import '../../../shared/widgets/paper_preview.dart';
 import '../services/job_reception_service.dart';
 import '../services/quick_review_service.dart';
 import '../widgets/bike_arrival_sheet.dart';
@@ -218,14 +218,11 @@ class _JobReceptionPageState extends State<JobReceptionPage> {
 
   Widget _paper(JobReceptionPdfInput paper) =>
       widget.preview?.call(paper) ??
-      PdfPreview(
+      PaperPreview(
         // Otra versión, o la misma ya aceptada, es otro papel.
         key: ValueKey('${paper.id}-${paper.acceptances.length}'),
-        build: (_) => widget.store.draw(paper),
-        pdfFileName: paper.fileName,
-        canChangeOrientation: false,
-        canChangePageFormat: false,
-        canDebug: false,
+        draw: () => widget.store.draw(paper),
+        fileName: paper.fileName,
       );
 
   Future<void> _showPaper(JobReceptionPdfInput paper) => showDialog<void>(
