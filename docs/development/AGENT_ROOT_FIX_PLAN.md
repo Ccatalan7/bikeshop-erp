@@ -3421,9 +3421,10 @@ policies» no es una reseña: `mail_classify_message_internal` mira sólo la pal
 
 **R-197 · Un aviso no sale si el celular ya conversa a nombre de otra ficha (2026-12-24, abierto, leve).** La conversación de
 WhatsApp queda ligada a un cliente y no cambia de dueño. Si la misma persona tiene dos fichas con el mismo celular y el
-trabajo está a nombre de la otra, `ensure_whatsapp_conversation_binding` lo rechaza y el aviso queda «No salió». Son 7 de
-183 celulares; todavía no se ha perdido ninguno real: apareció con un trabajo de prueba. → Que el aviso salga por la
-conversación que ya tiene ese celular, sin cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
+trabajo está a nombre de la otra, `ensure_whatsapp_conversation_binding` lo rechaza y el aviso queda «No salió». Medido el
+24-dic: 0 de 129 trabajos reales en 60 días, aunque 17 celulares están en más de una ficha; apareció con uno de prueba. No
+se construye nada por ahora. → Si llega a pasar, que el aviso salga por la conversación que ya tiene ese celular, sin
+cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
 
 ### Cerrado
 

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "la-copia-dice-cuando-se-firmo-20261224",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La copia firmada dice cuándo se firmó",
+  "summary": "Cuando un cliente acepta con el botón y después firma, el documento lleva la firma con su fecha y su código, y la aceptación anterior en una línea abajo. Antes mostraba la firma sin fecha.",
+  "items": [
+    "La firma lleva su fecha, su hora y su código, también si antes se aceptó con el botón."
+  ],
+  "evidence": [
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/job_reception_pdf.dart",
+      "sha256": "0a3ac005901b68b0b35101b54b01722907384dc6c73808c084e1eee4834b1d99"
+    }
+  ]
+}

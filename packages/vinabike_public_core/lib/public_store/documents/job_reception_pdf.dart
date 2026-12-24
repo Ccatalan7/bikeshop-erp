@@ -204,6 +204,13 @@ class ReceptionAcceptance {
   /// `7F3A-91C2`: finds this acceptance in the ERP.
   final String? code;
   final HandSignature? signature;
+
+  /// «Aceptado por WhatsApp el 23 dic 2026, 15:44 · Código 1F2A-EFF5»: the one
+  /// that came before a signature, below it.
+  String get inOneLine => [
+    '${way.title} el ${storeDocumentShortDate(at)}, ${storeDocumentHour(at)}',
+    if (code != null) 'Código $code',
+  ].join(' · ');
 }
 
 /// A bike as it came in.
@@ -849,7 +856,7 @@ pw.Widget _yes(WorkshopPaper paper, JobReceptionPdfInput reception) {
   } else if (signed == null) {
     body = _given(paper, others.first, wide: true);
   } else {
-    body = pw.Row(
+    final signature = pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.end,
       children: [
         pw.Expanded(
@@ -876,11 +883,24 @@ pw.Widget _yes(WorkshopPaper paper, JobReceptionPdfInput reception) {
           ),
         ),
         pw.SizedBox(width: 16),
-        pw.Expanded(
-          child: _given(paper, others.isEmpty ? signed : others.first),
-        ),
+        pw.Expanded(child: _given(paper, signed)),
       ],
     );
+    if (others.isNotEmpty) {
+      body = pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          signature,
+          for (final said in others)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 6),
+              child: paper.text(said.inOneLine, 9, color: paperMuted, line: 12),
+            ),
+        ],
+      );
+    } else {
+      body = signature;
+    }
   }
   return pw.Padding(padding: const pw.EdgeInsets.only(top: 11), child: body);
 }

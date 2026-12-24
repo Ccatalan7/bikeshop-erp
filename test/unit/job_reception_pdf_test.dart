@@ -38,6 +38,25 @@ const _conditions = [
         'garantía legal.',
   },
 ];
+
+/// Aceptó con el botón y después firmó.
+const _twice = [
+  {
+    'method': 'whatsapp_button',
+    'accepted_at': '2026-12-23T18:44:00+00:00',
+    'phone': '56955550101',
+    'button_text': 'Acepto las condiciones',
+    'code': '1F2A-EFF5',
+  },
+  {
+    'method': 'signature_link',
+    'accepted_at': '2026-12-23T18:46:00+00:00',
+    'phone': '56955550101',
+    'code': '7F3A-91C2',
+    'signature': _signature,
+  },
+];
+
 const _signature = {
   'width': 330,
   'height': 200,
@@ -168,6 +187,13 @@ void main() {
     expect(HandSignature.read('x'), isNull);
   });
 
+  test('quien aceptó con el botón y después firma lleva las dos', () {
+    final both = read({'acceptances': _twice});
+    expect(both.signed!.code, '7F3A-91C2');
+    expect(both.acceptances.first.inOneLine,
+        'Aceptado por WhatsApp el 23 dic 2026, 15:44 · Código 1F2A-EFF5');
+  });
+
   test('sin número o sin plazos no hay documento', () {
     expect(JobReceptionPdfInput.fromProjection(null), isNull);
     expect(
@@ -225,6 +251,22 @@ void main() {
       ),
       'larga': (
         {
+          'item': 'CorreosChile Doble Parrilla con Motor en Maza Trasera',
+          'asked': [for (var i = 1; i <= 8; i++) 'Cambio de cámara $i'],
+          'bikes': [
+            {
+              'name': 'CorreosChile Doble Parrilla con Motor en Maza Trasera',
+              'color': 'Naranjo con blanco y negro',
+              'state': [for (var i = 1; i <= 8; i++) 'Rayón número $i'],
+              'stays': [for (var i = 1; i <= 8; i++) 'Accesorio $i'],
+            },
+          ],
+        },
+        photo
+      ),
+      'larga-con-las-dos': (
+        {
+          'acceptances': _twice,
           'item': 'CorreosChile Doble Parrilla con Motor en Maza Trasera',
           'asked': [for (var i = 1; i <= 8; i++) 'Cambio de cámara $i'],
           'bikes': [
