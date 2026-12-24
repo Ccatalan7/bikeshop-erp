@@ -27,6 +27,7 @@ import '../utils/chilean_utils.dart';
 import '../utils/notification_deep_link.dart';
 import '../utils/responsive_viewport.dart';
 import '../utils/shop_time.dart';
+import '../utils/test_records.dart';
 import '../utils/trusted_meta_notification_url.dart';
 import 'briefing_section_header.dart';
 import 'weather/briefing_weather_section.dart';
@@ -481,21 +482,31 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
               _periodNotifications,
               _notifications.notificationsFeed.value,
             );
+            // Los avisos de una prueba no se guardan (`erp_notice_is_test_internal`);
+            // sus chats y sus archivos se dejan fuera aquí.
+            final conversations = chat.conversations
+                .where(
+                    (conversation) => !_isTestConversation(conversation, chat))
+                .toList(growable: false);
+            final files = _files
+                .where((file) => !isTestName(file.contextTitle))
+                .toList(growable: false);
             final digest = NotificationDigestSnapshot.fromRows(
               period: _period,
               notifications: rows,
-              fileCreatedAt: _files.map((file) => file.createdAt),
+              fileCreatedAt: files.map((file) => file.createdAt),
               customStartDate: _customDateRange?.start,
               customEndDate: _customDateRange?.end,
               now: _briefingNow,
             );
-            final periodFiles = _files
+            final periodFiles = files
                 .where((file) => digest.contains(file.createdAt))
                 .toList(growable: false);
             final activity = _buildActivity(
               rows,
               _mail.briefingEmails,
               chat,
+              conversations,
               periodFiles,
               digest,
             );
@@ -505,7 +516,7 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
                       !email.isRead && digest.contains(email.receivedTime),
                 )
                 .length;
-            final unreadChats = chat.conversations.fold<int>(0, (
+            final unreadChats = conversations.fold<int>(0, (
               total,
               conversation,
             ) {
@@ -768,6 +779,7 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
     List<Map<String, dynamic>> rows,
     List<Email> emails,
     ChatProvider chat,
+    List<Conversation> conversations,
     List<AppStoredFile> files,
     NotificationDigestSnapshot digest,
   ) {
@@ -840,7 +852,7 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
       );
     }
 
-    for (final conversation in chat.conversations) {
+    for (final conversation in conversations) {
       final lastMessageAt = conversation.lastMessageAt?.toLocal();
       if (lastMessageAt == null || !digest.contains(lastMessageAt)) continue;
       // The inbox's own title («Empresa · Persona» for a supplier): the
@@ -900,6 +912,12 @@ class _NotificationBriefingState extends State<_NotificationBriefing> {
     return items;
   }
 }
+
+/// El chat de una prueba: el de la ficha «Test», se llame como se llame el
+/// contacto en WhatsApp. Sigue en la bandeja; el resumen no lo cuenta.
+bool _isTestConversation(Conversation conversation, ChatProvider chat) =>
+    isTestName(chat.getChatTitle(conversation)) ||
+    isTestName(conversation.contextHint?.customerName);
 
 /// Reads the durable JSON payload the notification row already carries.
 ///

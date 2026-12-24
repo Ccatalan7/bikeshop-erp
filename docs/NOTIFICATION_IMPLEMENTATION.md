@@ -51,6 +51,14 @@ the next user is committed only after best-effort channel teardown and
 mandatory cache initialization/invalidation succeed. A cache failure therefore
 cannot expose or relabel the previous user's stored inbox.
 
+Un aviso de prueba no se guarda en `erp_notifications` (2026-12-24): el
+disparador `trg_erp_notifications_skip_tests` pregunta a
+`erp_notice_is_test_internal` y descarta la fila antes de insertarla, así que
+no hay campana, ni Broadcast, ni push. Quien escriba un aviso con `returning
+id` tiene que aceptar un id nulo. Un tipo de aviso nuevo queda cubierto si su
+`data` dice de qué habla: `job_id`, `invoice_id`, `quote_id`, `task_id`,
+`conversation_id` o `customer_name`. Si la regla falla, el aviso llega igual.
+
 ```mermaid
 flowchart LR
     A["Supabase auth user"] --> B["Resolve tenant"]

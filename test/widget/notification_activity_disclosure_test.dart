@@ -13,6 +13,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:vinabike_erp/modules/hr/models/hr_models.dart';
 import 'package:vinabike_erp/modules/hr/services/hr_service.dart';
 import 'package:vinabike_erp/modules/messaging/models/conversation.dart';
+import 'package:vinabike_erp/modules/messaging/models/conversation_context_hint.dart';
 import 'package:vinabike_erp/modules/messaging/providers/chat_provider.dart';
 import 'package:vinabike_erp/shared/services/notification_service.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
@@ -54,6 +55,53 @@ void main() {
     await _settle(tester);
     expect(workspace.routes, isEmpty);
     expect(workspace.pushed, ['/accounting/cash/day-close?day=2026-12-19']);
+  });
+
+  testWidgets('el chat de una prueba no sale ni se cuenta', (tester) async {
+    await _pumpBriefing(
+      tester,
+      rows: const [],
+      conversations: [
+        _conversation(
+          id: 'ensayo',
+          title: 'Test',
+          content: 'Acepto',
+          unreadCount: 3,
+          direction: 'inbound',
+        ),
+        _conversation(
+          id: 'ensayo-otro-nombre',
+          title: 'Nombre en WhatsApp',
+          content: 'Firmado',
+          unreadCount: 2,
+          direction: 'inbound',
+          contextHint: const ConversationContextHint(customerName: 'Test'),
+        ),
+        _conversation(
+          id: 'cliente',
+          title: 'Rosita',
+          content: '¿Está lista?',
+          unreadCount: 1,
+          direction: 'inbound',
+        ),
+      ],
+    );
+
+    expect(find.text('Rosita'), findsOneWidget);
+    expect(find.text('Test'), findsNothing);
+    expect(find.text('Nombre en WhatsApp'), findsNothing);
+    expect(
+      find.descendant(
+        of: find
+            .ancestor(
+              of: find.text('Mensajes pendientes'),
+              matching: find.byType(InkWell),
+            )
+            .first,
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
   });
 
   group('collapsed second line', () {
@@ -1360,9 +1408,11 @@ Conversation _conversation({
   bool isMine = false,
   Map<String, dynamic> metadata = const {},
   Duration ago = const Duration(minutes: 1),
+  ConversationContextHint? contextHint,
 }) {
   return Conversation(
     id: id,
+    contextHint: contextHint,
     type: 'support',
     channel: 'whatsapp',
     title: title,

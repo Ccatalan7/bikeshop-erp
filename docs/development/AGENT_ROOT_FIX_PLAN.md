@@ -1506,9 +1506,10 @@ desconocido o inferido con su fuente; nunca inventado) están en
     (20261210021700); antes la contaban como la decisión del cliente, y el
     tramo «decisión» del lienzo decía 13,6 h donde son 3,2.
   - La regla de «trabajo de prueba» tenía dos dueños en SQL y queda en una
-    sola función (`mechanic_job_is_test_fixture_internal`). En Dart sigue
-    con dos: `mechanic_job_visibility_policy.dart` y una copia en
-    `ai_service.dart`.
+    sola función (`mechanic_job_is_test_fixture_internal`). En Dart seguía
+    con dos; desde el 2026-12-24 queda una, en
+    `mechanic_job_visibility_policy.dart`, y el nombre de prueba («Test …» o
+    «Prueba …») se juzga en `isTestName` y en `is_test_name_internal`.
 - **2026-12-10, segundo paso: las lecturas de la app** (`20261210081853`):
   el tramo de cada trabajo abierto (`workshop_job_tramos_v1`), el detalle de
   un trabajo y los agregados de la sección «Métricas del taller», todas desde

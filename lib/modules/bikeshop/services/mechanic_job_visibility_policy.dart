@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 
+import '../../../shared/utils/test_records.dart';
 import '../models/bikeshop_models.dart';
 import '../../sales/models/sales_models.dart';
 import 'mechanic_job_sale_ui_policy.dart';
@@ -134,11 +135,7 @@ bool mechanicJobMatchesTestFixture(
   String? bikeModel,
   String? bikeSerialNumber,
 }) {
-  final normalizedCustomerName = customerName?.trim().toLowerCase() ?? '';
-  if (_startsWithTest(normalizedCustomerName)) return true;
-
-  final normalizedBikeName = bikeName?.trim().toLowerCase() ?? '';
-  if (_startsWithTest(normalizedBikeName)) return true;
+  if (isTestName(customerName) || isTestName(bikeName)) return true;
 
   final auditText = [
     job.jobNumber,
@@ -152,6 +149,7 @@ bool mechanicJobMatchesTestFixture(
   ].whereType<String>().join(' ').toLowerCase();
 
   return auditText.contains('[test') ||
+      auditText.contains('[prueba') ||
       auditText.contains('test perfil') ||
       auditText.contains('test data') ||
       auditText.contains('sandbox') ||
@@ -211,6 +209,3 @@ bool isMechanicJobIntakeInWorkshop(
     bikeSerialNumber: bikeSerialNumber,
   );
 }
-
-bool _startsWithTest(String value) =>
-    value == 'test' || value.startsWith('test ');

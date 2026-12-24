@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/mechanic_job_visibility_policy.dart';
 import 'package:vinabike_erp/modules/sales/models/sales_models.dart';
+import 'package:vinabike_erp/shared/utils/test_records.dart';
 
 void main() {
   MechanicJob bikeJob({
@@ -103,6 +104,38 @@ void main() {
     expect(
       isMechanicJobBikeInWorkshop(
         job.copyWith(notes: '[test fixture:drivetrain]'),
+      ),
+      isFalse,
+    );
+  });
+
+  // Los mismos ejemplos que `tests_stay_out_of_the_notice_center.sql`: la base
+  // y la app tienen que contestar igual.
+  test('un nombre de prueba se reconoce, y uno parecido no lo es', () {
+    for (final name in ['Test', '  TEST taller ', 'Prueba', 'prueba interna']) {
+      expect(isTestName(name), isTrue, reason: name);
+    }
+    for (final name in ['Testarossa', 'Ana Test', '', null]) {
+      expect(isTestName(name), isFalse, reason: '$name');
+    }
+  });
+
+  test('«Prueba» marca un trabajo igual que «Test»; una prueba de ruta no', () {
+    expect(
+      mechanicJobMatchesTestFixture(bikeJob(), customerName: 'Prueba'),
+      isTrue,
+    );
+    expect(
+      mechanicJobMatchesTestFixture(
+        bikeJob().copyWith(notes: '[PRUEBA recepción]'),
+        customerName: 'Ana',
+      ),
+      isTrue,
+    );
+    expect(
+      mechanicJobMatchesTestFixture(
+        bikeJob(clientRequest: 'Hacer prueba de ruta'),
+        customerName: 'Ana',
       ),
       isFalse,
     );

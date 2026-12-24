@@ -768,9 +768,21 @@ La tabla de Trabajos esconde los trabajos de prueba en todos sus filtros,
 daban «No se encontraron resultados» con el trabajo vivo en la base. Lo
 decide `mechanicJobMatchesTestFixture`
 (`lib/modules/bikeshop/services/mechanic_job_visibility_policy.dart`): un
-cliente o una bici que empieza con «test», o un texto con «[test», «test
-perfil», «test data», «sandbox» o «dummy». Sólo la app de depuración tiene
-el filtro **«Trabajos: Tests»**, que muestra únicamente esos.
+cliente o una bici que se llama «Test …» o «Prueba …», o un texto con
+«[test», «[prueba», «test perfil», «test data», «sandbox» o «dummy». Sólo la
+app de depuración tiene el filtro **«Trabajos: Tests»**, que muestra
+únicamente esos.
+
+**Una prueba se crea como prueba desde el principio** (2026-12-24): con el
+cliente «Test», nunca con una ficha real a la que después se le agrega la
+marca. El centro de notificaciones decide al llegar el aviso, y el dueño
+encontró «3 trabajos nuevos» que eran tres ensayos nuestros («para que no
+confundan»). Si una prueba igual entró como real, su aviso se saca:
+
+```sql
+delete from public.erp_notifications notice
+ where notice.tenant_id = '<tenant>' and public.erp_notice_is_test_internal(notice);
+```
 
 La ficha del trabajo no tiene control de estado: el estado se cambia desde
 la tabla, con el chip «Cambiar estado y ver acciones» de la fila. El buscador

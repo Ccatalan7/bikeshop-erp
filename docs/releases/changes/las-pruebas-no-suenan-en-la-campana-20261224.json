@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "las-pruebas-no-suenan-en-la-campana-20261224",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "Las pruebas ya no aparecen en el resumen diario",
+  "summary": "La campana y el resumen diario cuentan sólo lo real: los trabajos, pagos, pedidos web y chats de prueba no suenan, no suman y no salen en la actividad. Antes un trabajo de «Test» se contaba como trabajo nuevo.",
+  "items": [
+    "Un trabajo del cliente «Test» no deja aviso; tampoco su pago, su tarea ni su chat.",
+    "Al marcar un pedido web como prueba, su aviso se retira.",
+    "Un cliente o una bici que se llama «Prueba» se reconoce como prueba, igual que «Test»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/ai_assistant/services/ai_service.dart",
+      "sha256": "cf0a5aef856f094274ab7079657b8204e766745b31f35f092dd8fcbb132635fb"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/mechanic_job_visibility_policy.dart",
+      "sha256": "8d6513f8f69f6f11438ca3b18d453f3587dad8b4f51855a041f96969abb24359"
+    },
+    {
+      "path": "lib/shared/utils/test_records.dart",
+      "sha256": "6c2ce220f11f8c71bdac62e721ca68734f9173356560b79fc2371d7263a7cb4c"
+    },
+    {
+      "path": "lib/shared/widgets/notifications_panel.dart",
+      "sha256": "2658a921a1dafca99d456bc037e451390b5f6107f00549f42b3c1cb3e7c63882"
+    }
+  ]
+}

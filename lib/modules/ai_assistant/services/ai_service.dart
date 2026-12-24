@@ -5882,7 +5882,7 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
     final summarySourceJobs = jobsAreCurrentView || includeTestJobs
         ? sourceJobs
         : sourceJobs
-            .where((job) => !_isTestJobForSummary(
+            .where((job) => !mechanicJobMatchesTestFixture(
                   job,
                   customerName: customerNamesById[job.customerId],
                 ))
@@ -5933,8 +5933,7 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
       emptyMessage = 'No encontré $scopeLabel para resumir ahora.';
       detailHeading = _jobSummaryDetailHeading(scopeLabel);
     } else {
-      selectedJobs =
-          summarySourceJobs.where(_isActiveJobForSummary).toList();
+      selectedJobs = summarySourceJobs.where(_isActiveJobForSummary).toList();
       emptyMessage = 'No encontré trabajos activos para resumir ahora.';
       scopeLabel = 'trabajos activos';
       detailHeading = _jobSummaryDetailHeading(scopeLabel);
@@ -6048,30 +6047,6 @@ END_CANONICAL_RESPONSE_SCHEMA_JSON
         normalizedMessage.contains('pruebas') ||
         normalizedMessage.contains('sandbox') ||
         normalizedMessage.contains('dummy');
-  }
-
-  bool _isTestJobForSummary(
-    MechanicJob job, {
-    String? customerName,
-  }) {
-    final customerLower = customerName?.trim().toLowerCase() ?? '';
-    if (customerLower == 'test' || customerLower.startsWith('test ')) {
-      return true;
-    }
-
-    final auditText = [
-      job.jobNumber,
-      job.clientRequest,
-      job.diagnosis,
-      job.workPerformed,
-      job.notes,
-    ].whereType<String>().join(' ').toLowerCase();
-
-    return auditText.contains('[test') ||
-        auditText.contains('test perfil') ||
-        auditText.contains('test data') ||
-        auditText.contains('sandbox') ||
-        auditText.contains('dummy');
   }
 
   String _jobCountPhrase(int count, String pluralScopeLabel) {
