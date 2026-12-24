@@ -413,8 +413,8 @@ deducir la herramienta sólo del sistema instalado en la bicicleta.
 
 ## Límites y ampliaciones pendientes
 
-La [matriz de familias](product-spec-family-matrix.md) cubre las 36 familias
-presentes y las extensiones que requieren las categorías reales. Esto no
+Los campos de cada familia los dice `spec_templates`
+([contrato](product-technical-specifications-contract.md)). Tenerlos no
 significa que estén verificadas todas sus referencias comerciales.
 
 Antes de activar reglas de e-bike/electrónica se necesitan tablas exactas de

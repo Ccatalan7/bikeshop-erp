@@ -437,8 +437,8 @@ WheelServiceFacts brakeServiceFacts({
     observed.perPosition(
       _rotorKeyByPosition,
       rotor,
-      (position) => 'Rotor de la rueda ${_positionLabel[position]}',
-      bothNotice: 'Un solo tamaño de rotor no dice cuál tiene cada rueda: '
+      (position) => 'Disco de la rueda ${_positionLabel[position]}',
+      bothNotice: 'Un solo tamaño de disco no dice cuál tiene cada rueda: '
           'queda en la línea y la ficha no cambia.',
     );
   }
@@ -572,7 +572,7 @@ String _installedProblemMessage({
         // Un cassette o piñón de rosca que no entra en el driver de la maza,
         // o con otros piñones que la transmisión (20260928120000).
         'freehubType' => '$line dice $fact, pero $against dice que '
-            'el driver trasero es «${_freehubLabel(requires)}»: la ficha no '
+            'el núcleo trasero es «${_freehubLabel(requires)}»: la ficha no '
             'cambió. $_freehubAdvice',
         // Una maza que no se raya en la rueda que queda, o un rotor que no
         // entra en el anclaje de su maza (20260928130000).
@@ -581,7 +581,7 @@ String _installedProblemMessage({
             '${requiresKey == 'frontSpokeHoles' ? 'delantera' : 'trasera'} '
             'lleva $requires rayos: la ficha no cambió. $_spokeHolesAdvice',
         'frontRotorMount' || 'rearRotorMount' => '$line dice $fact, pero '
-            '$against dice que el anclaje del rotor '
+            '$against dice que el anclaje del disco '
             '${requiresKey == 'frontRotorMount' ? 'delantero' : 'trasero'} '
             'es «${rotorMountLabel(requires)}»: la ficha no cambió. '
             '$_rotorMountAdvice',
@@ -596,8 +596,8 @@ String _installedProblemMessage({
     // decide: nada se escribe y el mecánico lo decide en la ficha
     // (`bike_fact_pending_text`).
     'pending' => '$line dice $fact y la ficha de la bici dice '
-        '${requiresKey == 'drivetrainConfig' ? 'que la transmisión es $requires' : 'que el driver trasero es «${_freehubLabel(requires)}»'}, '
-        'pero ${pending == 'hub_change' ? 'el trabajo también cambia la maza trasera: el driver lo dice la maza nueva. Elígelo en la ficha de la bici' : 'el trabajo también cambia el mando trasero: si la transmisión cambió, corrígela en la ficha de la bici'} '
+        '${requiresKey == 'drivetrainConfig' ? 'que la transmisión es $requires' : 'que el núcleo trasero es «${_freehubLabel(requires)}»'}, '
+        'pero ${pending == 'hub_change' ? 'el trabajo también cambia la maza trasera: el núcleo lo dice la maza nueva. Elígelo en la ficha de la bici' : 'el trabajo también cambia el mando trasero: si la transmisión cambió, corrígela en la ficha de la bici'} '
         'y guarda el trabajo. La ficha no cambió.',
     // Dos Enrayados de la misma rueda que no dicen lo mismo (20260928130000).
     'conflicting_build' => '$line dice $fact, pero otro Enrayado del mismo '
@@ -627,7 +627,7 @@ const String _tireAdvice = 'Revisa la medida del neumático y la de esa '
     'rueda: si el neumático sí va ahí, corrige la ficha de la bici y guarda '
     'el trabajo; si no, cambia la línea.';
 
-const String _rimHubAdvice = 'Una llanta se raya en una maza con sus mismas '
+const String _rimHubAdvice = 'Una llanta se enraya en una maza con sus mismas '
     'perforaciones (o con más, en los patrones de Sheldon Brown), nunca con '
     'menos: si también cambiaste la maza, agrega su línea en esa rueda; si la '
     'maza tiene otra cantidad, corrige la ficha; si no, cambia la línea.';
@@ -651,15 +651,15 @@ String _bsdRequirement(String? value) {
 }
 
 const String _freehubAdvice = 'Revisa el núcleo de la maza trasera: si es '
-    'otro, corrige el driver en la ficha de la bici y guarda el trabajo; si '
-    'no, cambia la línea.';
+    'otro, corrígelo en la ficha de la bici y guarda el trabajo; si no, '
+    'cambia la línea.';
 
 const String _spokeHolesAdvice = 'Una maza con menos perforaciones que la '
-    'llanta no se puede rayar: si también cambiaste la llanta, agrega su '
+    'llanta no se puede enrayar: si también cambiaste la llanta, agrega su '
     'línea en esa rueda; si la rueda lleva otra cantidad, corrige la ficha; '
     'si no, cambia la línea.';
 
-const String _rotorMountAdvice = 'Un rotor Center Lock no va en una maza de '
+const String _rotorMountAdvice = 'Un disco Center Lock no va en una maza de '
     '6 pernos, y uno de 6 pernos va en una Center Lock sólo con el adaptador '
     'SM-RTAD05, que no sirve con araña de aluminio (flotantes, SM-RT86 y '
     'SM-RT76): si la maza es otra, corrige la ficha; si no, cambia la línea.';
@@ -677,15 +677,15 @@ String _freehubLabel(Object? code) =>
 String wheelInstalledFactLabel(String key, Object? value) => switch (key) {
       'frontSpokeHoles' => '${value}H en la rueda delantera',
       'rearSpokeHoles' => '${value}H en la rueda trasera',
-      'frontRotorSizeMm' => '$value mm en el rotor delantero',
-      'rearRotorSizeMm' => '$value mm en el rotor trasero',
+      'frontRotorSizeMm' => '$value mm en el disco delantero',
+      'rearRotorSizeMm' => '$value mm en el disco trasero',
       'frontWheelBsdMm' => '${_bsd(value)} en la rueda delantera',
       'rearWheelBsdMm' => '${_bsd(value)} en la rueda trasera',
-      'freehubType' => '${_freehubLabel(value)} en el driver trasero',
+      'freehubType' => '${_freehubLabel(value)} en el núcleo trasero',
       'frontRotorMount' =>
-        '${rotorMountLabel(value)} en el anclaje del rotor delantero',
+        '${rotorMountLabel(value)} en el anclaje del disco delantero',
       'rearRotorMount' =>
-        '${rotorMountLabel(value)} en el anclaje del rotor trasero',
+        '${rotorMountLabel(value)} en el anclaje del disco trasero',
       _ => '${_factLabel[key] ?? key} $value',
     };
 
@@ -700,18 +700,18 @@ const Map<String, String> _factLabel = {
   'valveType': 'válvula',
   'brakeType': 'tipo de freno',
   'rimBrakeFamily': 'familia de freno de llanta',
-  'frontRotorSizeMm': 'rotor delantero',
-  'rearRotorSizeMm': 'rotor trasero',
+  'frontRotorSizeMm': 'disco delantero',
+  'rearRotorSizeMm': 'disco trasero',
   'frontWheelBsdMm': 'diámetro de la rueda delantera (BSD)',
   'rearWheelBsdMm': 'diámetro de la rueda trasera (BSD)',
   'frontBrakeFluidType': 'fluido del freno delantero',
   'rearBrakeFluidType': 'fluido del freno trasero',
   'frontAxleInterface': 'eje delantero',
   'rearAxleInterface': 'eje trasero',
-  'freehubType': 'driver trasero',
+  'freehubType': 'núcleo trasero',
   'drivetrainConfig': 'transmisión',
-  'frontRotorMount': 'anclaje del rotor delantero',
-  'rearRotorMount': 'anclaje del rotor trasero',
+  'frontRotorMount': 'anclaje del disco delantero',
+  'rearRotorMount': 'anclaje del disco trasero',
 };
 
 /// Lo que el mecánico lee al cerrar el asistente de un servicio de rueda o de

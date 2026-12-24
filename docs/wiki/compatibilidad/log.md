@@ -141,3 +141,9 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
 - 2026-12-23 — Qué servicio va con cada pieza, medido con lo cobrado: maza y llanta con su
   enrayado, eje con la mantención de maza. En
   [mazas, ejes y espaciado](paginas/mazas-ejes-y-espaciado.md).
+- 2026-12-23 — Las páginas hablan en chileno (motor, tee, postiza) y la guía del asistente se
+  generó de nuevo. Cada ficha de producto quedó corta y la llena Claude; el mapa está en
+  [modelo-vinabike](paginas/modelo-vinabike.md). «Para apernar» es el cambio directo a la
+  postiza, en [palabras del taller](paginas/palabras-del-taller.md).
+- 2026-12-23 — SRAM ya no es sinónimo de DOT: Maven, Motive, DB4, DB6 y DB8 llevan aceite
+  mineral. En [frenos hidráulicos](paginas/frenos-hidraulicos.md).

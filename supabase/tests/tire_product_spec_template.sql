@@ -27,7 +27,6 @@ select is(
       and definition.tenant_id is null
       and definition.key in (
         'wheel_size',
-        'tire_width_in',
         'tire_width_mm',
         'tire_etrto',
         'tire_bead_type',
@@ -35,8 +34,8 @@ select is(
       )
       and definition.is_filterable is true
   ),
-  6,
-  'the tire ficha exposes the six canonical filterable facts'
+  5,
+  'the tire ficha exposes the five canonical filterable facts, one width only'
 );
 
 select ok(

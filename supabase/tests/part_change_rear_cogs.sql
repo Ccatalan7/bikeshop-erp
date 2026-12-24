@@ -80,9 +80,9 @@ select is(
     public.bike_fact_requirement_text('drivetrainConfig', '3x7'),
     public.installed_bike_fact_label('rearRotorSizeMm', '180'),
     public.bike_fact_requirement_text('rearWheelBsdMm', '622')),
-  '["Shimano HG en el driver trasero", "Rueda libre roscada en el driver trasero",
-    "el driver trasero es «Micro Spline»", "la transmisión es 3x7",
-    "180 mm en el rotor trasero", "la rueda trasera es 622 (29″/700c)"]'::jsonb,
+  '["Shimano HG en el núcleo trasero", "Rueda libre roscada en el núcleo trasero",
+    "el núcleo trasero es «Micro Spline»", "la transmisión es 3x7",
+    "180 mm en el disco trasero", "la rueda trasera es 622 (29″/700c)"]'::jsonb,
   'se dice como en el taller, y el rotor y el neumático se siguen diciendo igual');
 select ok(
   not has_function_privilege('authenticated',
@@ -455,7 +455,7 @@ select is(
     - 'link_id',
   '{"key": "freehubType", "value": "shimano_hg", "spec_key": "cassette_spline_standard",
     "position": "rear", "on_mismatch": "conflict", "template_key": "cassette", "verified": false}'::jsonb,
-  'el CS-HG200-7 atrás respalda Shimano HG en el driver trasero, por sus estrías');
+  'el CS-HG200-7 atrás respalda Shimano HG en el núcleo trasero, por sus estrías');
 select is(
   public.job_line_part_change_internal('e2820000-0000-4000-8000-000000000001', pg_temp.line('190'))
     - 'link_id',
@@ -620,7 +620,7 @@ select throws_like(
        set product_id = 'e2820000-0000-4000-8000-000000000108',
            product_name = 'PIÑON ATORNILLADO 7 VELOCIDADES FALCON MOD.FW71'
      where id = 'e2820000-0000-4000-8000-000000000164'$$,
-  '%FW71» no se guardó: Rueda libre roscada en el driver trasero no calza con la ficha de la bici (el driver trasero es «Shimano HG»)%',
+  '%FW71» no se guardó: Rueda libre roscada en el núcleo trasero no calza con la ficha de la bici (el núcleo trasero es «Shimano HG»)%',
   'otro piñón de rosca en el trabajo terminado tampoco se guarda');
 
 -- Los piñones: un piñón de rosca de 7 en una 1x6, un cassette de 9 en una
@@ -732,7 +732,7 @@ select is(
     ["threaded_freewheel", true, "mechanic"], ["3x8", true, "mechanic"], 0]'::jsonb,
   'con una maza trasera o un mando trasero nuevos en el trabajo, lo que no calza queda pendiente y nada se escribe');
 select ok(
-  (select summary like '%CS-HG200-7%Shimano HG en el driver trasero%el driver trasero es «Rueda libre roscada»%el trabajo también cambia la maza trasera%guarda el trabajo%'
+  (select summary like '%CS-HG200-7%Shimano HG en el núcleo trasero%el núcleo trasero es «Rueda libre roscada»%el trabajo también cambia la maza trasera%guarda el trabajo%'
      from public.bike_events
     where bike_id = 'e2820000-0000-4000-8000-000000000036'
       and event_type = 'installed_fact_needs_decision'),
@@ -825,7 +825,7 @@ select throws_like(
            product_name = 'PIÑON ATORNILLADO 7 VELOCIDADES FALCON MOD.FW71',
            service_configuration_data = '{"part_change": {"key": "freehubType", "value": "threaded_freewheel"}}'
      where id = 'e2820000-0000-4000-8000-000000000175'$$,
-  '%FW71» no se guardó: Rueda libre roscada en el driver trasero no calza%el driver trasero es «Shimano HG»%',
+  '%FW71» no se guardó: Rueda libre roscada en el núcleo trasero no calza%el núcleo trasero es «Shimano HG»%',
   'lo que el mecánico confirmó no lo pisa la línea que antes lo escribió');
 
 -- Sin fuente (una ficha guardada por un camino que la perdió) tampoco es de
@@ -841,7 +841,7 @@ select throws_like(
            product_name = 'PIÑON ATORNILLADO 7 VELOCIDADES FALCON MOD.FW71',
            service_configuration_data = '{"part_change": {"key": "freehubType", "value": "threaded_freewheel"}}'
      where id = 'e2820000-0000-4000-8000-000000000175'$$,
-  '%FW71» no se guardó: Rueda libre roscada en el driver trasero no calza%el driver trasero es «Shimano HG»%',
+  '%FW71» no se guardó: Rueda libre roscada en el núcleo trasero no calza%el núcleo trasero es «Shimano HG»%',
   'un driver sin fuente no es de la línea, aunque ella lo haya escrito');
 
 -- ============================================================================
@@ -870,7 +870,7 @@ select throws_like(
            product_name = 'Cassette 12v Shimano SLX CS-M7100 10-51T Microspline',
            service_configuration_data = '{"part_change": {"key": "freehubType", "value": "microspline"}}'
      where id = 'e2820000-0000-4000-8000-000000000178'$$,
-  '%Microspline» no se guardó: Micro Spline en el driver trasero no calza con la ficha de la bici (el driver trasero es «Shimano HG»)%',
+  '%Microspline» no se guardó: Micro Spline en el núcleo trasero no calza con la ficha de la bici (el núcleo trasero es «Shimano HG»)%',
   'una línea no se apropia del driver que escribió otra');
 -- Tampoco la del trabajo 7, que lo escribió: el trabajo 8 instaló después un
 -- cassette que dice ese driver, y corregirlo contradiría esa instalación
@@ -881,7 +881,7 @@ select throws_like(
            product_name = 'Cassette 12v Shimano SLX CS-M7100 10-51T Microspline',
            service_configuration_data = '{"part_change": {"key": "freehubType", "value": "microspline"}}'
      where id = 'e2820000-0000-4000-8000-000000000177'$$,
-  '%Microspline» no se guardó: Micro Spline en el driver trasero no calza con la ficha de la bici (el driver trasero es «Shimano HG»)%',
+  '%Microspline» no se guardó: Micro Spline en el núcleo trasero no calza con la ficha de la bici (el núcleo trasero es «Shimano HG»)%',
   'una instalación posterior del mismo driver quita la corrección a la primera línea');
 select is(
   jsonb_build_array(
@@ -1181,7 +1181,7 @@ select is(
   '["shimano_hg", null, "job_completion"]'::jsonb,
   'borrar la línea no deshace la ficha');
 select ok(
-  (select summary like '%Shimano HG en el driver trasero%una línea que ya no está%antes no tenía el dato%Si esa pieza no se instaló%'
+  (select summary like '%Shimano HG en el núcleo trasero%una línea que ya no está%antes no tenía el dato%Si esa pieza no se instaló%'
      from public.bike_events
     where bike_id = 'e2820000-0000-4000-8000-000000000031'
       and event_type = 'installed_fact_unsupported'),

@@ -3507,11 +3507,11 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
     final wheelFacts = [
       ...wheels.facts,
       for (final fact in frontWheel.facts)
-        if (fact.label == 'Anclaje del rotor')
-          _relabel(fact, 'Anclaje rotor delantero'),
+        if (fact.label == 'Anclaje del disco')
+          _relabel(fact, 'Anclaje del disco delantero'),
       for (final fact in rearWheel.facts)
-        if (fact.label == 'Anclaje del rotor')
-          _relabel(fact, 'Anclaje rotor trasero'),
+        if (fact.label == 'Anclaje del disco')
+          _relabel(fact, 'Anclaje del disco trasero'),
     ];
 
     return [
@@ -3535,7 +3535,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       ),
       _SpecGroup(
         number: 3,
-        title: 'Pedalier',
+        title: 'Motor',
         anchor: BikeSilhouetteAnchor.bottomBracket,
         facts: bottomBracket.facts,
         knownCount: bottomBracket.knownCount,
@@ -4209,7 +4209,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
       if (section.number == 4 && draft.value('brakeType') == null)
         (
           Icons.info_outline,
-          'Elige el tipo de freno para ver rotores y fluido.',
+          'Elige el tipo de freno para ver discos y fluido.',
           false
         ),
     ];
@@ -5826,7 +5826,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         final rotorKey =
             systemKey == 'front_brake' ? 'frontRotorSizeMm' : 'rearRotorSizeMm';
         final rotorLabel =
-            systemKey == 'front_brake' ? 'Rotor delantero' : 'Rotor trasero';
+            systemKey == 'front_brake' ? 'Disco delantero' : 'Disco trasero';
         final fluidKey = systemKey == 'front_brake'
             ? 'frontBrakeFluidType'
             : 'rearBrakeFluidType';
@@ -5877,14 +5877,14 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               technicalValues['drivetrainConfig']?.toString()),
           profileFact('drivetrainSpeeds', 'Velocidades',
               technicalValues['drivetrainSpeeds']?.toString()),
-          profileFact('freehubType', 'Driver / freehub',
+          profileFact('freehubType', 'Núcleo',
               freehubLabel(technicalValues['freehubType']?.toString())),
         ].whereType<_BikeRecordTechnicalFact>().toList();
         final knownCount = facts.length;
         return _BikeRecordTechnicalPanelData(
           spec: bikeSystemControllerSpecFor(systemKey)!,
           description:
-              'Este sistema consolida la compatibilidad real de transmisión para servicio, repuestos y lectura histórica. El pedalier ya no queda escondido aquí como detalle secundario.',
+              'Este sistema consolida la compatibilidad real de transmisión para servicio, repuestos y lectura histórica. El motor ya no queda escondido aquí como detalle secundario.',
           facts: facts,
           expectedCount: 3,
           knownCount: knownCount,
@@ -5907,7 +5907,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               valveLabel(technicalValues['valveType']?.toString())),
         ].whereType<_BikeRecordTechnicalFact>().toList();
         final knownCount = facts.length;
-        if (profileFact('frontRotorMount', 'Anclaje del rotor',
+        if (profileFact('frontRotorMount', 'Anclaje del disco',
                 rotorMount(technicalValues['frontRotorMount']))
             case final mount?) {
           facts.add(mount);
@@ -5966,16 +5966,16 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         return _BikeRecordTechnicalPanelData(
           spec: bikeSystemControllerSpecFor(systemKey)!,
           description:
-              'El pedalier vive como sistema propio porque su estándar y sus rodamientos son relevantes para servicio, compatibilidad y memoria técnica.',
+              'El motor vive como sistema propio porque su estándar y sus rodamientos son relevantes para servicio, compatibilidad y memoria técnica.',
           facts: facts,
           expectedCount: expectedCount,
           knownCount: knownCount,
           missingText: knownCount == 0
-              ? 'Aún no hay datos confirmados del pedalier.'
+              ? 'Aún no hay datos confirmados del motor.'
               : knownCount < expectedCount
                   ? (usesShellDiameter
-                      ? 'Falta completar ancho, bore o interfaz del eje para que el pedalier no quede reducido a una familia demasiado amplia.'
-                      : 'Falta completar ancho o interfaz del eje para que el pedalier no quede reducido a una familia demasiado amplia.')
+                      ? 'Falta completar ancho, bore o interfaz del eje para que el motor no quede reducido a una familia demasiado amplia.'
+                      : 'Falta completar ancho o interfaz del eje para que el motor no quede reducido a una familia demasiado amplia.')
                   : null,
         );
       case 'rear_wheel':
@@ -5991,7 +5991,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
               valveLabel(technicalValues['valveType']?.toString())),
         ].whereType<_BikeRecordTechnicalFact>().toList();
         final knownCount = facts.length;
-        if (profileFact('rearRotorMount', 'Anclaje del rotor',
+        if (profileFact('rearRotorMount', 'Anclaje del disco',
                 rotorMount(technicalValues['rearRotorMount']))
             case final mount?) {
           facts.add(mount);
@@ -6104,7 +6104,7 @@ class _BikeRecordPanelState extends State<BikeRecordPanel>
         return _BikeRecordTechnicalPanelData(
           spec: bikeSystemControllerSpecFor(systemKey) ??
               kBikeSystemControllerSpecs.first,
-          description: 'La dirección, el manubrio, la potencia y la tija.',
+          description: 'La dirección, el manubrio, el tee y la tija.',
           facts: facts,
           expectedCount: 7,
           knownCount: known,

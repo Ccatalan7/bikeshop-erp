@@ -20,7 +20,7 @@ revisado: 2026-10-02
   dientes sin que el perno toque la cadena [SB].
 - Los platos de **montaje directo** (SRAM, Shimano 12 MTB, Race Face…) son de la
   generación y el estándar de esa biela; no hay BCD que comparar ([K12]).
-- La biela tiene **otra interfaz** hacia el pedalier: su eje
+- La biela tiene **otra interfaz** hacia el motor: su eje
   ([pedalier.md](pedalier.md), [K18]).
 
 ## BCD más comunes
@@ -57,7 +57,7 @@ obsoletos.
 | Fatbike | 66–76 |
 
 [SB] — Bike Matrix usa este ejemplo para mostrar lo enredado que es: con maza
-142 × 12, pedalier press-fit 30, caja de 79 mm asimétrica y biela DUB Wide, el
+142 × 12, motor press-fit 30, caja de 79 mm asimétrica y biela DUB Wide, el
 desplazamiento del plato (6 mm) decide si se llega a la línea de 52 mm [BM].
 
 ## Otras medidas de la biela
@@ -82,7 +82,7 @@ desplazamiento del plato (6 mm) decide si se llega a la línea de 52 mm [BM].
   (pernos o directo), `chainring_direct_mount_generation`, `chainring_offset_mm`,
   `chainline_mm`, `chainring_teeth_rows` (la tienda muestra «42-34-24 dientes»),
   `crank_axle_interface_declarations` (eje de la biela), `crank_arm_length_mm`,
-  `bottom_bracket_required` (qué pedalier pide la biela; la tienda aún no lo
+  `bottom_bracket_required` (qué motor pide la biela; la tienda aún no lo
   muestra), `pedal_thread`.
 - **Bici:** `spindleInterface` (eje de la biela instalada) y `drivetrainConfig`.
 - **Motor:** `_assessCrankDriveFamilyCompatibility` y

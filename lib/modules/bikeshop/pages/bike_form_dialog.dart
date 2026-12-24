@@ -1460,9 +1460,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
   }
 
   String get _rearDriverFieldLabel {
-    return _rearCogCount == 1
-        ? 'Driver / rueda libre'
-        : 'Driver / freehub trasero';
+    return _rearCogCount == 1 ? 'Núcleo o piñón' : 'Núcleo trasero';
   }
 
   Future<void> _loadBrands({
@@ -4488,7 +4486,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     final frontRotorField = _buildIntDropdown(
       value: _frontRotorSizeMm,
-      label: 'Rotor delantero',
+      label: 'Disco delantero',
       icon: Icons.radio_button_checked,
       unit: 'mm',
       originKeys: const ['frontRotorSizeMm'],
@@ -4503,7 +4501,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     final rearRotorField = _buildIntDropdown(
       value: _rearRotorSizeMm,
-      label: 'Rotor trasero',
+      label: 'Disco trasero',
       icon: Icons.radio_button_checked,
       unit: 'mm',
       originKeys: const ['rearRotorSizeMm'],
@@ -4575,7 +4573,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
 
     final bottomBracketField = _buildCodeDropdown(
       value: _bottomBracketFamily,
-      label: 'Familia pedalier / BB',
+      label: 'Tipo de motor',
       options: kBottomBracketFamilyOptions,
       icon: Icons.settings_input_component_outlined,
       originKeys: const ['bottomBracketFamily'],
@@ -4839,7 +4837,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       return _buildCodeDropdown(
         value: value,
         // La tarjeta ya dice la rueda: el rótulo corto cabe sin cortarse.
-        label: 'Anclaje del rotor',
+        label: 'Anclaje del disco',
         originKeys: [isFront ? 'frontRotorMount' : 'rearRotorMount'],
         options: _resolvedLabeledOptions(kBikeRotorMountChoiceOptions, value),
         icon: Icons.settings_outlined,
@@ -4919,7 +4917,7 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
           minItemWidth: 220,
         ),
       'bottom_bracket' => _buildTechnicalKernelGroup(
-          title: 'Pedalier / BB',
+          title: 'Motor',
           icon: Icons.hub_outlined,
           fields: [
             bottomBracketField,

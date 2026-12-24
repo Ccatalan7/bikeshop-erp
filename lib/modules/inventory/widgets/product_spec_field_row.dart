@@ -22,7 +22,9 @@ enum ProductSpecFieldNoteTone {
 /// of the datum is the strongest text of the row and sits in its own column
 /// (above the control on narrow hosts); the explanation lives behind the info
 /// icon; and the only text under the control is a short [note] when something
-/// is missing or wrong. A [compact] control keeps the width its value needs.
+/// is missing or wrong. A [compact] control keeps the width its value needs,
+/// and where its value came from sits beside it when there is room: repeated
+/// under every field, that line doubled the height of the sheet.
 class ProductSpecFieldRow extends StatelessWidget {
   const ProductSpecFieldRow({
     super.key,
@@ -54,6 +56,9 @@ class ProductSpecFieldRow extends StatelessWidget {
   static const double sideBySideMinWidth = 560;
   static const double labelColumnWidth = 210;
   static const double compactControlMaxWidth = 340;
+
+  /// From this width a neutral note goes beside a compact control.
+  static const double noteBesideMinWidth = 740;
 
   @override
   Widget build(BuildContext context) {
@@ -171,10 +176,27 @@ class ProductSpecFieldRow extends StatelessWidget {
           ),
           const SizedBox(width: 20),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [control, if (noteLine != null) noteLine],
-            ),
+            child: noteLine != null &&
+                    compact &&
+                    noteTone == ProductSpecFieldNoteTone.neutral &&
+                    constraints.maxWidth >= noteBesideMinWidth
+                ? Row(
+                    children: [
+                      SizedBox(width: compactControlMaxWidth, child: control),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: Text(
+                          note!,
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: noteColor, height: 1.35),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [control, if (noteLine != null) noteLine],
+                  ),
           ),
         ],
       );

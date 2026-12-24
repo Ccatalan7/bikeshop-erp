@@ -114,7 +114,9 @@ import 'erp_routes_barrel.dart' deferred as erp
         PaymentsPage,
         PegasTablePage,
         ProductDuplicatesPage,
+        ProductSheetDoubtsPage,
         ProductFormPage,
+        ProductFormSection,
         ProductType,
         InventoryCatalogScope,
         WebsiteCatalogPage,
@@ -2063,6 +2065,16 @@ class AppRouter {
                 () => erp.ProductImportPage(),
               ),
             ),
+            // Lo que hay que mirar en la mano (2026-12-23).
+            GoRoute(
+              path: 'to-look-at',
+              pageBuilder: (context, state) =>
+                  _buildDeferredPageWithNoTransition(
+                context,
+                state,
+                () => erp.ProductSheetDoubtsPage(),
+              ),
+            ),
             // Fichas repetidas y su unión (R-72, 2026-12-11).
             GoRoute(
               path: 'duplicates',
@@ -2096,6 +2108,9 @@ class AppRouter {
                   () => erp.ProductFormPage(
                     productId: id,
                     lockProductType: true,
+                    initialSection: state.uri.queryParameters['tab'] == 'sheet'
+                        ? erp.ProductFormSection.sheet
+                        : erp.ProductFormSection.general,
                   ),
                 );
               },

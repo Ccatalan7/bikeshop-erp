@@ -54,8 +54,8 @@ revisado: 2026-10-02
 ## Roscada o sin rosca
 
 - Dirección **roscada**: el tubo tiene rosca (1" a 24 TPI en ISO y JIS) y la
-  potencia es de **cuello (quill)** de 22,2 mm (1") [SB][Taller].
-- **Sin rosca (threadless)**: la potencia aprieta el tubo por fuera; la potencia
+  tee es de **cuello (quill)** de 22,2 mm (1") [SB][Taller].
+- **Sin rosca (threadless)**: el tee aprieta el tubo por fuera; el tee
   debe tener la misma abrazadera que el tubo (28,6 mm para 1⅛") [PT].
 
 ## Trampas frecuentes
@@ -70,7 +70,7 @@ revisado: 2026-10-02
 - **Producto:** `headset_upper_shis`, `headset_lower_shis`, `headset_standard`,
   `headset_upper/lower_bearing_configuration`; en horquillas `steerer_type`,
   `steerer_fit` (la tienda muestra «1 1/8" (28.6 mm)»), `steerer_threaded`; en
-  potencias `stem_steerer_clamp_diameter_mm`.
+  tees `stem_steerer_clamp_diameter_mm`.
 - **Bici (20261002170000):** `steererFit` (códigos `straight_1`,
   `straight_1_1_8`, `straight_1_1_4`, `straight_1_5`, `tapered_1_1_8_1_5`) y
   `headsetUpperShis` / `headsetLowerShis` (el código SHIS tal cual). Una
@@ -79,11 +79,11 @@ revisado: 2026-10-02
   SHIS se eligen en la hoja: ninguna dirección del inventario dice el suyo
   (2026-10-02).
 - **Motor:** `_assessHeadsetFamilyCompatibility` y
-  `_assessBearingFamilyCompatibility`; la horquilla y la potencia contra el
+  `_assessBearingFamilyCompatibility`; la horquilla y el tee contra el
   tubo de la ficha, en `assessCockpitCompatibility`
   (`lib/modules/bikeshop/services/cockpit_compatibility.dart`): una horquilla
   cónica no entra en una dirección recta de 1⅛″; una recta en un cuadro cónico
-  va con la taza de abajo reductora; la potencia aprieta el tubo por arriba (un
+  va con la taza de abajo reductora; el tee aprieta el tubo por arriba (un
   cónico es 1⅛″ ahí) y con laina baja una medida, nunca sube.
 
 ## Fuentes

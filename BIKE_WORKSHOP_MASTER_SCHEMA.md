@@ -330,17 +330,26 @@ Contrato: `docs/architecture/bike-photo-intake-contract.md`.
 - Lo que leen los demás sale de `get_product_spec_contexts_v1`: familia resuelta, datos vigentes y
   observaciones. Nadie arma la familia por su cuenta desde la categoría.
 - `category_tech_mappings` dice a qué familia técnica pertenece una categoría comercial. Sirve para
-  lo grueso (un rotor no va en una bici de herraduras); lo fino lo dice la ficha.
+  lo grueso (un disco no va en una bici de herraduras); lo fino lo dice la ficha. Una categoría junta
+  cosas distintas, y el producto pasa solo a la ficha de lo que es cuando la lectura lo ve
+  (`product_sheet_follows_reading_internal`).
+- **La ficha es corta.** Lo principal, que decide si calza, y otros datos. Un campo entra si alguien
+  lo lee para decidir algo.
+- **La llena Claude al crear el producto**, con el nombre, la descripción y la foto: escribe sólo lo
+  seguro, nunca pisa a una persona ni frena un guardado, y avisa lo que no calza. Los que están en la
+  bodega se juntan en «Mirar en la bodega» (`ProductSheetDoubtsPage`).
 - Un campo de texto libre nunca es requisito de otro.
-- Un dato que falta no es una contradicción: la ficha incompleta se puede publicar y usar.
+- Un dato que falta no es una contradicción: la ficha incompleta se puede publicar y usar. Lo que no
+  se sabe queda vacío; lo que se saca de una ficha queda en `spec_facts_archive`.
 - El ancho de un neumático pasado de pulgadas a milímetros no reemplaza ni contradice el del ETRTO:
   57,1 y 54 son el mismo neumático (7 de 7 fichas que tenían los dos).
 
 **Falta:** `get_product_spec_contexts_v1` entrega los valores sin su origen ni su certeza. Sin eso el
 motor de §6 no puede saber cuánto creerles; es lo primero que se construye.
 
-El contrato es `docs/architecture/product-technical-specifications-contract.md`, y la lista por
-familia, `docs/architecture/product-spec-family-matrix.md`.
+El contrato es `docs/architecture/product-technical-specifications-contract.md`: qué merece un campo,
+qué dato manda, cómo lee Claude y cómo se cambia una ficha. Los campos de cada familia los dice
+`spec_templates`, no un documento.
 
 **Se guardan en tres almacenes y se comparan con un solo lenguaje.** Se evaluó llevar bicis y
 visitas a `spec_facts` y se descartó: una bici, una visita y un producto tienen vidas distintas, y
@@ -983,6 +992,6 @@ aquí por el nombre de la sección:
 | Hoy, El cierre del día, El manual del taller, Lo que no puede faltar, Contar la bodega, Llegó la caja, Precios de servicios, Supply needs, Purchase custody | `docs/architecture/hoy-stock-y-precios.md` |
 | Delivery and service-warranty ledger, Comprobante de entrega y garantía | `docs/architecture/entrega-y-garantia.md` |
 | Strategic workshop KPI read model | `docs/architecture/metricas-de-operacion-del-taller.md` |
-| Ficha de pedalier | `docs/architecture/product-technical-specifications-contract.md` |
+| Ficha del motor | `docs/wiki/compatibilidad/paginas/pedalier.md` |
 | El buscador traduce la frase del operador, opciones en el chat, costo del asistente y lo demás del asistente | `docs/architecture/asistente-y-buscador.md` |
 | Colas de trabajo, notas de continuidad, plan V1, reglas de abril y evidencia de publicaciones | `docs/archive/2026-12/BIKE_WORKSHOP_MASTER_SCHEMA_hasta_2026-12-22.md` |

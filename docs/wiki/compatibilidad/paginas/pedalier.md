@@ -1,6 +1,6 @@
 ---
-titulo: Pedalier (caja y eje)
-resumen: cajas roscadas y press-fit, ancho de caja, ejes de biela y qué pedalier une cada combinación
+titulo: Motor (caja y eje)
+resumen: cajas roscadas y press-fit, ancho de caja, ejes de biela y qué motor une cada combinación
 fuentes: [sheldon-brown, park-tool]
 k: [K18, K33, K38, K50]
 claves_bici: [bottomBracketFamily, bbShellWidthMm, bbShellDiameterMm, spindleInterface]
@@ -8,13 +8,13 @@ claves_producto: [bb_shell_standard, bb_shell_interface, bb_shell_width_mm, bb_s
 revisado: 2026-10-02
 ---
 
-# Pedalier (caja y eje)
+# Motor (caja y eje)
 
 ## Lo esencial
 
-- El pedalier une **dos interfaces independientes**: la **caja** del cuadro
+- El motor une **dos interfaces independientes**: la **caja** del cuadro
   (rosca o diámetro de prensa, y ancho) y el **eje** de la biela (diámetro y
-  forma). Se elige un pedalier que calce con las dos ([K18]).
+  forma). Se elige un motor que calce con las dos ([K18]).
 - Para saber qué hay: si las tazas tienen muescas o estrías visibles es roscado o
   «thread-together»; si no tienen nada para la herramienta es press-fit [PT].
 - La rosca inglesa (BSA) tiene el lado de la cadena con **rosca izquierda**; la
@@ -44,7 +44,7 @@ revisado: 2026-10-02
 | 41,2 mm | Mid (BMX) | rodamiento directo | 19–22 mm |
 | 51,5 mm | Americana (Ashtabula) | bielas de una pieza | adaptadores para reducir |
 
-[PT][SB] — Los ejes que admite son con el pedalier adecuado; el press-fit por sí
+[PT][SB] — Los ejes que admite son con el motor adecuado; el press-fit por sí
 solo no define el eje.
 
 ## Ejes de biela
@@ -64,11 +64,11 @@ queda mal [Taller].
 
 ## Trampas frecuentes
 
-- Comprar «pedalier BB92» para una biela DUB: existe, pero hay que pedir **BB92
+- Comprar «motor BB92» para una biela DUB: existe, pero hay que pedir **BB92
   para DUB**, no cualquiera.
-- Pedalier cuadrado: además del cono importa el **largo del eje** (110, 113, 118,
+- Motor cuadrado: además del cono importa el **largo del eje** (110, 113, 118,
   122,5 mm…), que define la línea de cadena.
-- Una caja de 73 con un pedalier de 68 sin separadores, o al revés.
+- Una caja de 73 con un motor de 68 sin separadores, o al revés.
 
 ## En Vinabike
 

@@ -43,7 +43,7 @@ const List<BikeSystemControllerSpec> kBikeSystemControllerSpecs = [
     label: 'Freno delantero',
     icon: Icons.radio_button_checked,
     diagnosisSubtitle:
-        'Pastillas o zapatas, actuacion y soporte de frenado delantero.',
+        'Pastillas o patines, actuación y soporte de frenado delantero.',
     supportsStructuredDiagnosis: true,
   ),
   BikeSystemControllerSpec(
@@ -62,9 +62,9 @@ const List<BikeSystemControllerSpec> kBikeSystemControllerSpecs = [
   ),
   BikeSystemControllerSpec(
     systemKey: 'bottom_bracket',
-    label: 'Pedalier / BB',
+    label: 'Motor',
     icon: Icons.hub_outlined,
-    diagnosisSubtitle: 'Caja, rodamientos y soporte del eje pedalier.',
+    diagnosisSubtitle: 'Caja, rodamientos y apoyo del eje del motor.',
     supportsStructuredDiagnosis: true,
   ),
   BikeSystemControllerSpec(
@@ -79,7 +79,7 @@ const List<BikeSystemControllerSpec> kBikeSystemControllerSpecs = [
     label: 'Freno trasero',
     icon: Icons.adjust,
     diagnosisSubtitle:
-        'Pastillas o zapatas, actuacion y soporte de frenado trasero.',
+        'Pastillas o patines, actuación y soporte de frenado trasero.',
     supportsStructuredDiagnosis: true,
   ),
 ];
@@ -100,7 +100,7 @@ String bikeSystemControllerLabelFor(String systemKey) {
   const fallbackLabels = {
     'brakes': 'Frenos',
     'front_wheel': 'Rueda delantera',
-    'bottom_bracket': 'Pedalier / BB',
+    'bottom_bracket': 'Motor',
     'rear_wheel': 'Rueda trasera',
     'cockpit': 'Cockpit / dirección',
     'general': 'General',

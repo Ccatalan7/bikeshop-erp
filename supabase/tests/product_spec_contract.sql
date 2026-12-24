@@ -86,11 +86,9 @@ select set_config('request.jwt.claims','{"sub":"99b60000-0000-4000-8000-00000000
 select lives_ok($$select pg_temp.spec_save('manual-false',(select jsonb_build_object(id,jsonb_build_object('boolean',false)) from public.spec_definitions where key='quick_link_included'),p_reference=>null)$$,'manual false is persisted');
 select is(public.get_product_spec_snapshot_v1('99b60000-0000-4000-8000-000000000020')->'values'->'quick_link_included','false'::jsonb,'false stays distinct from missing');
 select lives_ok($$select pg_temp.spec_save('public-false',
- (select jsonb_object_agg(id,case key when 'quick_link_included' then '{"boolean":false}'::jsonb else '{"text":"private packaging note"}'::jsonb end)
-  from public.spec_definitions where key in ('quick_link_included','spec_evidence_source')),
+ (select jsonb_build_object(id,'{"boolean":false}'::jsonb) from public.spec_definitions where key='quick_link_included' and tenant_id is null),
  '{"is_published":true,"show_on_website":true}',p_reference=>null)$$,'publish fixture using the same atomic contract');
 select is((select display_value from public.get_public_product_technical_specs('99b60000-0000-4000-8000-000000000001','99b60000-0000-4000-8000-000000000020') where spec_key='quick_link_included'),'No','public store preserves an explicit false');
-select is((select count(*)::integer from public.get_public_product_technical_specs('99b60000-0000-4000-8000-000000000001','99b60000-0000-4000-8000-000000000020') where spec_key='spec_evidence_source'),0,'private source notes stay private');
 select is((select count(*)::integer from public.get_public_product_technical_specs('99b60000-0000-4000-8000-000000000002','99b60000-0000-4000-8000-000000000020')),0,'public tenant/product pair cannot be crossed');
 select lives_ok($$select pg_temp.spec_save('legacy-speeds',pg_temp.spec_options('chain_speeds',array['8']),'{"is_published":true,"show_on_website":true}',p_reference=>null)$$,'existing speeds without mode remain valid incomplete observations');
 select is((select display_value from public.get_public_product_technical_specs('99b60000-0000-4000-8000-000000000001','99b60000-0000-4000-8000-000000000020') where spec_key='chain_speeds'),'8','a missing prerequisite does not erase known public facts');

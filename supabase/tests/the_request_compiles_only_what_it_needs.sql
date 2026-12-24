@@ -15,7 +15,7 @@ insert into asks_expected values
   ('armado', 'build:assembly:assembly:none:review'),
   ('armar', 'build:assembly:assembly:none:review'),
   ('aro', 'wheel:truing:truing:none:review'),
-  ('aro delantero nuevo', 'wheel:truing:truing:front:change'),
+  ('aro delantero nuevo', 'wheel:truing:truing:front:change spokes:truing:truing:front:service'),
   ('aros', 'wheel:truing:truing:both:review'),
   ('asiento', 'saddle:cockpit:cockpit:none:review'),
   ('biela', 'chainrings:chainrings:chainrings:none:review'),

@@ -19,17 +19,12 @@ select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain_link','{"chai
 select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_link_pack_qty":-1}')))>0,'pack quantity must be positive');
 select is(pg_temp.blocking(pg_temp.draft('chain','{"chain_width_family":"1/8"}')),'[]'::jsonb,'width alone cannot establish application');
 select ok(not exists(select 1 from jsonb_array_elements(pg_temp.draft('chain','{"chain_width_family":"1/8","chain_speeds":["7"]}')) e where coalesce((e->>'blocking')::boolean,true)),'missing mode is nonblocking');
-select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain','{"drivetrain_mode":"Derailleur","chain_speeds":["7"],"chain_width_family":"1/8"}')))>0,'wide chain contradicts declared modern derailleur coverage');
+-- La ficha anota y no frena (20261223520000): una combinación rara la señala quien la lee, no el guardado.
+select is(pg_temp.blocking(pg_temp.draft('chain','{"drivetrain_mode":"Derailleur","chain_speeds":["7"],"chain_width_family":"1/8"}')),'[]'::jsonb,'an odd combination never stops a save');
 select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Missing link","chain_speeds":["10"]}')),'[]'::jsonb,'manual connector needs no bike application or reference');
 select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Missing link","chain_speeds":["10"],"drivetrain_mode":"Single speed / BMX / IGH"}')),'[]'::jsonb,'legacy application cannot restrict the target chain class');
 select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_link_reusable":false,"spec_evidence_source":"Envase"}')),'[]'::jsonb,'new connecting rivet can be documented as single use');
-select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_link_reusable":true,"spec_evidence_source":"Envase"}')))>0,'replacement rivet is not reusable');
--- 20260916080000 (reviewed chain catalog) stopped hiding the width of a pin:
--- the field stays and its helper says it is the mounted closure, not the
--- pilot of a replacement rivet.
-select ok(jsonb_array_length(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_outer_width_mm":7.1}')))=0
- and (select form_contract #>> '{helpers,chain_outer_width_mm}' from public.spec_templates where key='chain_link' and tenant_id is null) like '%punta guía%',
- 'a pin keeps its mounted closure width, and the helper says it is not a pilot rivet length');
+select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Pin","chain_link_reusable":true}')),'[]'::jsonb,'nor does an odd answer about a rivet');
 select is(pg_temp.blocking(pg_temp.draft('chain_link','{"chain_connector_type":"Eslabón con clip"}')),'[]'::jsonb,'clip closure has distinct anatomy');
 select is(pg_temp.blocking(public.spec_validate_draft_internal_v1(t.id,public.spec_payload_display_internal_v1(r.fact_values),r.id,r.brand,r.model,coalesce(r.manufacturer_sku,''))),'[]'::jsonb,r.id || ' documented facts validate')
 from public.product_spec_references r join public.spec_templates t on t.technical_family=r.technical_family and t.tenant_id is null
@@ -74,13 +69,9 @@ select is((select manufacturer_sku from public.products where id='99b61000-0000-
 select throws_ok($$select pg_temp.save_connector('wrong',false,(select jsonb_build_object(id,jsonb_build_object('boolean',true)) from public.spec_definitions where key='chain_link_reusable' and tenant_id is null),'must roll back')$$,'23514',null,'manual reuse contradiction rejects entire save');
 select is((select name from public.products where id='99b61000-0000-4000-8000-000000000020'),'CL552 test','rejected connector leaves identity unchanged');
 select ok((pg_temp.save_connector('create',true)->>'replayed')::boolean,'connector command replays without writing twice');
-select lives_ok($$select pg_temp.save_connector('note',false,(select jsonb_build_object(id,jsonb_build_object('text','Envase revisado')) from public.spec_definitions where key='spec_evidence_source' and tenant_id is null))$$,'operator evidence can supplement a linked reference');
-select is((public.get_product_spec_snapshot_v1('99b61000-0000-4000-8000-000000000020')->'values'->>'spec_evidence_source'),'Envase revisado','evidence note survives a fresh snapshot');
-select is((select f.source from public.spec_facts f join public.spec_definitions d on d.id=f.spec_definition_id where f.subject_type='product' and f.subject_id='99b61000-0000-4000-8000-000000000020' and d.key='spec_evidence_source'),'mechanic','operator note is never attributed to the catalogue');
-select ok(not (public.get_product_spec_snapshot_v1('99b61000-0000-4000-8000-000000000020')->'catalog_keys' ? 'spec_evidence_source'),'reload will not remove the note as an automatic value');
 select ok((select sources @> '["https://www.kmcchain.com/en/product/connector-missing-link-cl552-12-speed"]'::jsonb from public.product_spec_references where id='kmc-cl552-global-20260906'),'manufacturer source remains on the immutable reference');
-select lives_ok($$select pg_temp.save_connector('detach',false,(select jsonb_build_object(id,jsonb_build_object('text','Envase revisado')) from public.spec_definitions where key='spec_evidence_source' and tenant_id is null),p_reference=>null)$$,'reference can be detached while retaining the operator note');
-select is((public.get_product_spec_snapshot_v1('99b61000-0000-4000-8000-000000000020')->'values'),' {"spec_evidence_source":"Envase revisado"}'::jsonb,'detaching removes automatic facts and retains independent evidence');
+select lives_ok($$select pg_temp.save_connector('detach',false,p_reference=>null)$$,'reference can be detached');
+select is((public.get_product_spec_snapshot_v1('99b61000-0000-4000-8000-000000000020')->'values'),'{}'::jsonb,'detaching removes the automatic facts');
 create function pg_temp.manual_connector_facts() returns jsonb language sql as $$
  select jsonb_object_agg(e.key,e.value) from public.product_spec_references r,
  jsonb_each(r.fact_values) e join public.spec_definitions d on d.id::text=e.key

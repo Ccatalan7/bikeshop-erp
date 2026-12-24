@@ -58,7 +58,7 @@ class ProductSpecValueOrigin {
         'supplier_text' => 'Del texto del proveedor',
         'research' => 'De la investigación del catálogo',
         'import' => 'De la ficha anterior',
-        'inferred' => 'Deducido de otros datos',
+        'inferred' => 'Lo llenó el sistema',
         'catalog' => 'Del catálogo de referencias',
         'mechanic' => 'Escrito a mano',
         _ => 'Origen desconocido',

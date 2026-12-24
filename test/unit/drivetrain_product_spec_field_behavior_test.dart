@@ -437,7 +437,7 @@ void main() {
 
     expect(behavior.hidden, isFalse);
     expect(behavior.helperText, contains('delantera o trasera'));
-    expect(behavior.helperText, contains('driver/freehub trasero'));
+    expect(behavior.helperText, contains('núcleo trasero'));
   });
 
   test(

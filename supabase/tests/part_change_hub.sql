@@ -11,7 +11,7 @@ select no_plan();
 
 -- Cambios de partes, la maza (20260928130000). Una maza escribe sólo lo que
 -- es suyo: el driver trasero (cuando su ficha técnica dice un receptor con
--- código) y el anclaje del rotor de su rueda. Sus perforaciones sólo se
+-- código) y el anclaje del disco de su rueda. Sus perforaciones sólo se
 -- revisan contra la rueda que queda (el Enrayado del mismo trabajo, la
 -- llanta nueva o la ficha): la llanta decide cuántos rayos lleva la rueda.
 -- El ancho y el eje son del cuadro y aquí no se tocan. Una línea puede
@@ -60,7 +60,7 @@ select is(
      "rule": "check", "spec": "rotor_mount_type", "range": null, "family": "rotor", "position": "front", "condition": null},
     {"key": "rearRotorMount", "fits": {"six_bolt": ["centerlock"]}, "map": {"6 pernos": "six_bolt", "Centerlock": "centerlock"},
      "rule": "check", "spec": "rotor_mount_type", "range": null, "family": "rotor", "position": "rear", "condition": null}]'::jsonb,
-  'la maza escribe su driver y su anclaje; sus perforaciones y el anclaje del rotor sólo se revisan');
+  'la maza escribe su driver y su anclaje; sus perforaciones y el anclaje del disco sólo se revisan');
 select is(
   jsonb_build_array(
     public.installed_bike_fact_label('frontRotorMount', '"centerlock"'),
@@ -71,10 +71,10 @@ select is(
     public.bike_fact_requirement_text('freehubType', 'threaded_freewheel'),
     public.installed_bike_fact_label('rearRotorSizeMm', '180'),
     public.installed_bike_fact_label('frontSpokeHoles', '32')),
-  '["Center Lock en el anclaje del rotor delantero", "6 pernos en el anclaje del rotor trasero",
-    "Driver BMX en el driver trasero", "la rueda trasera lleva 36 rayos",
-    "el anclaje del rotor delantero es «6 pernos»", "el driver trasero es «Rueda libre roscada»",
-    "180 mm en el rotor trasero", "32H en la rueda delantera"]'::jsonb,
+  '["Center Lock en el anclaje del disco delantero", "6 pernos en el anclaje del disco trasero",
+    "Driver BMX en el núcleo trasero", "la rueda trasera lleva 36 rayos",
+    "el anclaje del disco delantero es «6 pernos»", "el núcleo trasero es «Rueda libre roscada»",
+    "180 mm en el disco trasero", "32H en la rueda delantera"]'::jsonb,
   'se dice como en el taller, y lo de antes se sigue diciendo igual');
 select is(
   jsonb_build_array(
@@ -157,7 +157,7 @@ select ('e2830000-0000-4000-8000-0000000000' || b.n)::uuid,
     ('57', 'Oxford', 'Merak 2', '29"')
   ) b(n, brand, model, wheel);
 
--- Las fichas que el mecánico ya confirmó. El anclaje del rotor no existe en
+-- Las fichas que el mecánico ya confirmó. El anclaje del disco no existe en
 -- producción todavía: el de la Trek, el Jeep y el Baltoro es supuesto.
 insert into public.bike_profiles (tenant_id, bike_id, technical_profile)
 select 'e2830000-0000-4000-8000-000000000001',
@@ -917,7 +917,7 @@ select throws_like(
             'e2830000-0000-4000-8000-000000000101',
             'Maza Trasera Disco 36H para Piñon con hilo QR 13mm 8S', 'product', 'rear', 1, 19990,
             '{"part_change": {"key": "freehubType", "value": "threaded_freewheel"}}')$$,
-  '«Maza Trasera Disco 36H para Piñon con hilo QR 13mm 8S» no se guardó: «Cassette Shimano 7V CS-HG200-7 12/32T», del mismo trabajo, no calza con esta maza (el driver trasero es «Rueda libre roscada»)%',
+  '«Maza Trasera Disco 36H para Piñon con hilo QR 13mm 8S» no se guardó: «Cassette Shimano 7V CS-HG200-7 12/32T», del mismo trabajo, no calza con esta maza (el núcleo trasero es «Rueda libre roscada»)%',
   'agregar después una maza de rueda libre al trabajo terminado del cassette HG no se guarda');
 select is(pg_temp.fact('55', 'freehubType'), '["shimano_hg", true, "mechanic"]'::jsonb,
   'y la ficha sigue diciendo HG');
@@ -958,14 +958,14 @@ select throws_like(
        set product_id = 'e2830000-0000-4000-8000-000000000108',
            product_name = 'Maza Delantera Novatec 32H 100x9mm HG D041SB'
      where id = 'e2830000-0000-4000-8000-000000000174'$$,
-  '«Maza Delantera Novatec 32H 100x9mm HG D041SB» no se guardó: Center Lock en el anclaje del rotor delantero no calza con la ficha de la bici (la rueda delantera lleva 36 rayos)%',
+  '«Maza Delantera Novatec 32H 100x9mm HG D041SB» no se guardó: Center Lock en el anclaje del disco delantero no calza con la ficha de la bici (la rueda delantera lleva 36 rayos)%',
   'cambiarla por una Novatec de 32H con la misma marca no se guarda: no se raya en la rueda de 36');
 select throws_like(
   $$update public.mechanic_job_items
        set product_id = 'e2830000-0000-4000-8000-000000000112',
            product_name = 'Maza delantera 36H Center Lock (supuesta)'
      where id = 'e2830000-0000-4000-8000-000000000174'$$,
-  '«Maza delantera 36H Center Lock (supuesta)» no se guardó: «Disco de Freno Flotante 160mm Cyclami», del mismo trabajo, no calza con esta maza (el anclaje del rotor delantero es «Center Lock»)%',
+  '«Maza delantera 36H Center Lock (supuesta)» no se guardó: «Disco de Freno Flotante 160mm Cyclami», del mismo trabajo, no calza con esta maza (el anclaje del disco delantero es «Center Lock»)%',
   'y por otra Center Lock de 36H tampoco: el rotor flotante del mismo trabajo sigue sin calzar');
 
 -- La Vision terminó con el cassette HG que no calza con su maza de rueda
@@ -1002,7 +1002,7 @@ select throws_like(
             'e2830000-0000-4000-8000-000000000141',
             'Cassette Shimano 7V CS-HG200-7 12/32T', 'product', 'rear', 1, 19990,
             '{"part_change": {"key": "freehubType", "value": "shimano_hg"}}')$$,
-  '«Cassette Shimano 7V CS-HG200-7 12/32T» no se guardó: Shimano HG en el driver trasero no calza con la maza que instala el trabajo (el driver trasero es «Rueda libre roscada»)%',
+  '«Cassette Shimano 7V CS-HG200-7 12/32T» no se guardó: Shimano HG en el núcleo trasero no calza con la maza que instala el trabajo (el núcleo trasero es «Rueda libre roscada»)%',
   'otro cassette HG en la Vision terminada no se guarda, y dice que es por la maza del trabajo');
 
 -- Cambiar el cassette de 7 por uno de 8 con la misma marca, con un mando
@@ -1067,7 +1067,7 @@ select throws_like(
        set product_id = 'e2830000-0000-4000-8000-000000000109',
            product_name = 'Maza Trasera Freewheel Disco 32h Betta'
      where id = 'e2830000-0000-4000-8000-000000000151'$$,
-  '«Maza Trasera Freewheel Disco 32h Betta» no se guardó: Rueda libre roscada en el driver trasero no calza con la rueda que arma el trabajo (la rueda trasera lleva 36 rayos)%',
+  '«Maza Trasera Freewheel Disco 32h Betta» no se guardó: Rueda libre roscada en el núcleo trasero no calza con la rueda que arma el trabajo (la rueda trasera lleva 36 rayos)%',
   'cambiar su maza de 36H por la Betta de 32H con la misma marca no se guarda');
 select throws_like(
   $$insert into public.mechanic_job_items (
@@ -1106,7 +1106,7 @@ select throws_like(
            product_name = 'Maza Trasera Freestyle sellada 14mm 9T 36H Red',
            service_configuration_data = '{}'
      where id = 'e2830000-0000-4000-8000-000000000188'$$,
-  '«Maza Trasera Freestyle sellada 14mm 9T 36H Red» no se guardó: «PIÑON ATORNILLADO 7 VELOCIDADES FALCON MOD.FW71», del mismo trabajo, no calza con esta maza (el driver trasero es «Driver BMX»)%',
+  '«Maza Trasera Freestyle sellada 14mm 9T 36H Red» no se guardó: «PIÑON ATORNILLADO 7 VELOCIDADES FALCON MOD.FW71», del mismo trabajo, no calza con esta maza (el núcleo trasero es «Driver BMX»)%',
   'en la Marlin 5 terminada, cambiar la maza por una BMX sin marca no se guarda: el FW71 del trabajo no entra');
 
 -- Una maza que dice ser de la otra rueda no es la maza de ésta.
@@ -1138,7 +1138,7 @@ select is(
     (select count(*)::integer from public.bike_events
       where bike_id = 'e2830000-0000-4000-8000-000000000033'
         and event_type = 'installed_fact_unsupported'
-        and summary like 'La ficha dice Center Lock en el anclaje del rotor delantero por «una línea que ya no está»%')),
+        and summary like 'La ficha dice Center Lock en el anclaje del disco delantero por «una línea que ya no está»%')),
   '[["centerlock", null, "job_completion"], 1]'::jsonb,
   'borrar la HB-RM66 deja el anclaje y el aviso');
 

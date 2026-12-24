@@ -212,6 +212,14 @@ plantilla, el `--reuse` siguiente copió de nuevo, otros ~13 minutos.
   el cuerpo que reemplaza se niega a aplicarse dos veces (2026-12-19:
   «month_checks_internal no es la que se revisó (0 coincidencias)», y la
   corrida murió antes de la primera prueba).
+- **Varias migraciones seguidas se prueban y se aplican juntas** (2026-12-23). Cada una que se
+  aplica cambia el sello y la corrida siguiente vuelve a copiar, unos 10 minutos: ese día se copió
+  tres veces por aplicarlas de a una. `--apply` acepta todas las que hagan falta.
+- **Mientras se copia, ningún `alter table` entra.** `pg_dump` tiene `ACCESS SHARE` sobre todas las
+  tablas; lo que pide `ACCESS EXCLUSIVE` espera, y detrás de él espera la tienda. Con
+  `lock_timeout = '3s'` se cae y se vuelve a correr después.
+- **Tampoco con una tanda propia escribiendo** (2026-12-23): una migración y un relleno de datos sobre
+  las mismas tablas se bloquearon entre sí y la migración se deshizo sola. Primero termina la tanda.
 - Se aplica a producción después de la corrida, no durante: además de la
   regla de arriba, cada aplicación vuelve vieja la plantilla.
 

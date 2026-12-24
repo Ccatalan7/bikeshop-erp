@@ -55,10 +55,10 @@ ShiftMate) que cambian la relación; funcionan mejor las que reducen [SB].
 
 ## Montaje
 
-- **Patilla del cuadro (hanger)**: cada cuadro tiene la suya; la patilla es un
+- **Postiza del cuadro (hanger)**: cada cuadro tiene la suya; la postiza es un
   repuesto de ese cuadro ([patillas-y-montajes.md](patillas-y-montajes.md)).
 - **Direct mount** de Shimano y **UDH** de SRAM son interfaces distintas; SRAM
-  Transmission (T-Type) se monta **sólo** en cuadros UDH, sin patilla ([K05],
+  Transmission (T-Type) se monta **sólo** en cuadros UDH, sin postiza ([K05],
   [K13]).
 
 ## Trampas frecuentes

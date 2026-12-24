@@ -81,6 +81,10 @@ es lo que el cliente escribe.
   `docs/architecture/chilean-bicycle-language.md`). La
   pieza que une el cambio al cuadro es la **postiza** («pata postiza», «fusible
   de cambio», patilla).
+- **«Para apernar» / «apernado»** es el cambio que va directo a la postiza; el que
+  trae su propia uña es «con pata» (Shimano: *riveted adapter*). El ERP lo leía al
+  revés hasta el 2026-12-23: el código ERDTZ500GSD es «P/APERNAR» en un proveedor y
+  «DIRECT ATTACHMENT» en otro, y tres fotos lo confirman [Taller 2026-12-23].
 - **«Llanta»** es el aro de metal, no el neumático.
 - **«Cambio»** solo es el cambio trasero; «manilla de cambio» es el mando, y
   «cambio de cámara» es reemplazarla: 112 de los 160 pedidos con «cambio».

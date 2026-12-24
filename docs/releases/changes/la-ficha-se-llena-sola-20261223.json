@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "la-ficha-se-llena-sola-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "inventory",
+  "title": "La ficha técnica se llena sola",
+  "summary": "Antes había que escribir a mano una ficha larga y casi ninguna decía si la pieza calzaba. Ahora el ERP la lee del nombre y la foto, y muestra primero lo que decide.",
+  "items": [
+    "Al crear un producto, el ERP lee su nombre y su foto y llena la ficha; lo que no es seguro queda vacío.",
+    "La ficha muestra primero lo que decide si la pieza calza, y lo demás se agrega con un toque.",
+    "«Mirar en la bodega», en Productos, junta los que tienen una foto o un nombre que no calza con su ficha."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "fdf9515dd64fe5d26d2052a4b430b99ae812ec41540e0a80749e40f1b57d56a7"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_list_page.dart",
+      "sha256": "4f0919096d6aae3a7c8fe9ceef3f1822f40cf3dcbcdb7e9bfbd31de4a383a284"
+    },
+    {
+      "path": "lib/modules/inventory/pages/product_sheet_doubts_page.dart",
+      "sha256": "d5587fbd6d300d72a4cbf8d63dc802ec621887adb2af61f2fca7e614621cd1eb"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_sheet_service.dart",
+      "sha256": "d729da1ec94b6bcdd79125bbe21fef8a1c6dfbf49b6b5ffe36edee1cd8874715"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_sheet_reading_bar.dart",
+      "sha256": "280b97ed579e3f1485c31a0bed1e3225062090d8f224630d8ed262e2623b12a6"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_sheet_block.dart",
+      "sha256": "40b07a4ab94bb64df3b3353c8d0a36813761e1aa6d50cdcda3541bdd00bdcb89"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/product_spec_field_row.dart",
+      "sha256": "c05462194caf20d90945df9372017f8fe2d0b1dbd2bec4d578d2dfeafae03ce3"
+    },
+    {
+      "path": "lib/modules/inventory/models/product_spec_value_origin.dart",
+      "sha256": "c931238982f8acf64fecfe4e2ae97fe3be2a8b834761a965e8549f03c4bebe9f"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "41bf41ba139dcdaab8db06c767011ba8a1f44828ee0e2f1d4d8f9e434493ad1c"
+    },
+    {
+      "path": "lib/shared/routes/erp_routes_barrel.dart",
+      "sha256": "560f32a0e2625fc85b76bfdd5a81b74785688c5e78853bca65654d745f993cf0"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "aba91d3b03b6538ca529d4dbcf3fcefcfb74c5ffc9843a05169ec5b16bc6231b"
+    },
+    {
+      "path": "lib/shared/services/workspace_manager.dart",
+      "sha256": "046bbd87fba256b3c80911caeb37875dcebf83b4764aab7af7ac29a58eee27c6"
+    }
+  ]
+}

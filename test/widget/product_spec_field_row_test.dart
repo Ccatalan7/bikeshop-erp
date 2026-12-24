@@ -57,4 +57,25 @@ void main() {
     expect(find.text('Se habilita cuando completes «Referencia de medida».'),
         findsOneWidget);
   });
+
+  testWidgets('where a value came from sits beside it, a warning under it',
+      (tester) async {
+    Widget row(ProductSpecFieldNoteTone tone) => _host(ProductSpecFieldRow(
+          label: 'Disco adelante',
+          note: 'Lo llenó el sistema',
+          noteTone: tone,
+          child: const TextField(key: ValueKey('control')),
+        ));
+    await tester.pumpWidget(row(ProductSpecFieldNoteTone.neutral));
+    final control = find.byKey(const ValueKey('control'));
+    final note = find.text('Lo llenó el sistema');
+    expect(tester.getTopLeft(note).dx,
+        greaterThan(tester.getTopRight(control).dx));
+    expect(tester.getCenter(note).dy,
+        moreOrLessEquals(tester.getCenter(control).dy, epsilon: 1));
+
+    await tester.pumpWidget(row(ProductSpecFieldNoteTone.blocking));
+    expect(tester.getTopLeft(note).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(control).dy));
+  });
 }

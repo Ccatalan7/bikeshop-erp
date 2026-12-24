@@ -640,11 +640,11 @@ class ServiceWizardService {
       case 'fluid_type':
         return 'Tipo de fluido';
       case 'rotor_size':
-        return 'Tamaño del rotor';
+        return 'Tamaño del disco';
       case 'piston_count':
         return 'Número de pistones';
       case 'damage_level':
-        return 'Nivel de daño del rotor';
+        return 'Nivel de daño del disco';
       default:
         return null;
     }

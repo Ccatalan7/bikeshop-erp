@@ -16,7 +16,7 @@ Un desviador calza cuando coinciden:
 
 1. **Montaje**: abrazadera de 28,6, 31,8 o 34,9 mm (al diámetro del tubo del
    asiento; con casquillo se baja de 34,9 a 31,8 o 28,6), soldado (*braze-on*,
-   ruta), **direct mount** o **E-type** (sujeto al pedalier) [Taller][Fab].
+   ruta), **direct mount** o **E-type** (sujeto al motor) [Taller][Fab].
 2. **Sentido de giro** (*top swing*, *down swing*, *side swing*) y **tiro de
    cable** (desde arriba o desde abajo): dependen del paso del cable en el cuadro
    [Fab][Taller].

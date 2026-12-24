@@ -41,13 +41,13 @@ select lives_ok($$select public.save_product_with_specs_v1(
   null,null,'store-words-create',null,null)$$,'a published chain with four facts');
 
 select is((select s.spec_label from pg_temp.sheet() s(spec_key text,spec_label text,display_value text,spec_hint text,highlight_rank integer) where s.spec_key='chain_speeds'),
-  'Velocidades','the store name replaces «Velocidades declaradas del modelo»');
+  'Piñones','the store name replaces «Velocidades declaradas del modelo»');
 select is((select s.display_value from pg_temp.sheet() s(spec_key text,spec_label text,display_value text,spec_hint text,highlight_rank integer) where s.spec_key='chain_width_family'),
   '3/32"','an option shows its visible name');
 select isnt((select s.spec_hint from pg_temp.sheet() s(spec_key text,spec_label text,display_value text,spec_hint text,highlight_rank integer) where s.spec_key='chain_width_family'),
   null,'a technical term carries its explanation');
 select is((select array_agg(s.spec_key order by s.highlight_rank) from pg_temp.sheet() s(spec_key text,spec_label text,display_value text,spec_hint text,highlight_rank integer) where s.highlight_rank is not null),
-  array['chain_speeds','link_count','chain_width_family','quick_link_included'],'what decides the purchase, in order');
+  array['chain_speeds','chain_width_family','link_count'],'what decides the purchase, in order');
 select is((select s.display_value from pg_temp.sheet() s(spec_key text,spec_label text,display_value text,spec_hint text,highlight_rank integer) where s.spec_key='quick_link_included'),
   'No','an explicit false is still published');
 

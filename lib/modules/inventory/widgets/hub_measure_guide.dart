@@ -90,7 +90,10 @@ class HubGuideConfiguration {
             _ => HubGuideRotorInterface.unknown,
           };
 
-    final drivePresent = values['hub_drive_receiver_present'];
+    // La ficha corta pregunta sólo qué piñón lleva: con eso se sabe si trae
+    // dónde ponerlo.
+    final drivePresent = values['hub_drive_receiver_present'] ??
+        (values['hub_drive_receiver_kind'] == null ? null : true);
     final HubGuideDriveInterface driveInterface;
     if (position == HubGuidePosition.front) {
       driveInterface = HubGuideDriveInterface.none;
@@ -178,7 +181,7 @@ class HubGuideConfiguration {
     final driveText = switch (driveInterface) {
       HubGuideDriveInterface.none => 'sin montaje para piñón',
       HubGuideDriveInterface.cassette => 'con núcleo de cassette',
-      HubGuideDriveInterface.threadedFreewheel => 'con rosca para rueda libre',
+      HubGuideDriveInterface.threadedFreewheel => 'con rosca para piñón',
       HubGuideDriveInterface.fixedThread => 'con rosca para piñón fijo',
       HubGuideDriveInterface.lockringCog => 'con piñón retenido por anillo',
       HubGuideDriveInterface.bmxDriver => 'con núcleo BMX (driver)',
@@ -193,11 +196,11 @@ class HubGuideConfiguration {
       HubGuideBearingSystem.unknown => 'rodamientos sin confirmar',
     };
     final axleText = switch (axleMount) {
-      HubGuideAxleMount.quickRelease => 'cierre rápido',
+      HubGuideAxleMount.quickRelease => 'bloqueo',
       HubGuideAxleMount.thruAxle => 'eje pasante',
       HubGuideAxleMount.nutted => 'eje con tuercas',
       HubGuideAxleMount.femaleBolt => 'eje hembra con pernos',
-      HubGuideAxleMount.generic => 'sujeción OEM',
+      HubGuideAxleMount.generic => 'otro sistema de eje',
       HubGuideAxleMount.unknown => 'sujeción de eje sin confirmar',
     };
     return 'Dibujo de $positionText, $rotorText, $driveText, '
@@ -952,11 +955,11 @@ class _HubGuidePainter extends CustomPainter {
   }
 
   String _axleLabel() => switch (configuration.axleMount) {
-        HubGuideAxleMount.quickRelease => 'Cierre rápido',
+        HubGuideAxleMount.quickRelease => 'Bloqueo',
         HubGuideAxleMount.thruAxle => 'Eje pasante',
         HubGuideAxleMount.nutted => 'Eje con tuercas',
         HubGuideAxleMount.femaleBolt => 'Eje hembra con pernos',
-        HubGuideAxleMount.generic => 'Sujeción OEM',
+        HubGuideAxleMount.generic => 'Otro sistema',
         HubGuideAxleMount.unknown => 'Sujeción sin confirmar',
       };
 
@@ -970,7 +973,7 @@ class _HubGuidePainter extends CustomPainter {
 
   String _driveLabel() => switch (configuration.driveInterface) {
         HubGuideDriveInterface.cassette => 'Núcleo de cassette',
-        HubGuideDriveInterface.threadedFreewheel => 'Rosca para rueda libre',
+        HubGuideDriveInterface.threadedFreewheel => 'Rosca para piñón',
         HubGuideDriveInterface.fixedThread => 'Rosca para piñón fijo',
         HubGuideDriveInterface.lockringCog => 'Piñón con anillo',
         HubGuideDriveInterface.bmxDriver => 'Núcleo BMX (driver)',

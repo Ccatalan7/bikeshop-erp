@@ -47,7 +47,7 @@ Un freno de disco calza cuando cada una de estas parejas coincide ([K24]):
 | Unión | Detalle |
 |---|---|
 | 6 pernos | círculo de 44 mm, pernos T25 a 4–6 Nm [PT] |
-| Centerlock | estriado con anillo; el anillo de estrías internas (herramienta de cassette) va con eje QR; el de muescas externas (herramienta de pedalier) con eje pasante [PT] |
+| Centerlock | estriado con anillo; el anillo de estrías internas (herramienta de cassette) va con eje QR; el de muescas externas (herramienta de motor) con eje pasante [PT] |
 
 Un rotor de 6 pernos se monta en una maza Centerlock **con adaptador**; un rotor
 Centerlock **no** se monta en una maza de 6 pernos [PT].

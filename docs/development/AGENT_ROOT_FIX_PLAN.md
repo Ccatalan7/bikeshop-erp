@@ -3383,19 +3383,37 @@ desvaneciéndose. En la app publicada no pasa nada (el control existe sólo en d
 pantalla roja y bota las pruebas que vienen después. Había 41 lugares; los dos de Pedidos web quedaron con el
 diálogo dueño de su campo (`_PaymentConfirmationDialog`), que es la forma de arreglar los otros al tocarlos.
 
-**R-189 · Las fichas técnicas están sobrecargadas y mal conectadas (2026-12-23, abierto; el dueño: «no quiere decir
-que la base de raíz esté buena… cámbienla nueva»).** Quien atiende preguntó si un adaptador era IS y la ficha no lo
-decía. Medido en producción: 901 campos en 107 fichas; de 725 vivos, 377 no se han llenado nunca y 540 no los lee nada.
-De 150 tablas (1.510 columnas), 120 están vacías y 356 de las 469 llenas tienen una sola fila: guardan en diez columnas
-lo que cabe en un dato. 1.053 datos ya escritos no se ven porque su campo se retiró a favor de una de esas tablas. 59
-fichas no dicen qué dato decide. 42 productos con stock no tienen ninguno, y de 160 creados en noviembre, 93. Cuatro
-lugares dicen cuál dato importa (`required_when`, `semantic_roles`, `is_compatibility_relevant`, `store_highlight`) y no
-coinciden. Lo revisó también GPT, por su lado. **Se arregla así:** una ficha corta (lo principal y otros datos), los
-datos escondidos de vuelta, cada dato que decide atado al de la bici y al del diagnóstico, y Claude llenándola al crear
-el producto.
+**R-190 · 450 definiciones que ninguna ficha usa (2026-12-23, abierto, leve).** Quedaron al acortar las fichas (R-189).
+El motor de compatibilidad anterior, apagado, todavía nombra unas 70. Se van con él, cuando el nuevo lo reemplace
+(Master Schema §6.6); antes no estorban. También sobra `products.specifications`, que ya no lee nadie.
+
+**R-191 · Un enlace interno que no vuelve (2026-12-23, abierto, leve).** En el teléfono, ocho pantallas abren un enlace
+en el navegador del ERP sin dejar cómo volver a lo que se estaba haciendo: la lista y el formulario de productos, el
+proveedor, los pedidos web, los precios de servicios, el asistente, los avisos de AliExpress y el buscador general. Se
+arregla en su dueño, abriéndolo como una pantalla más (`ReturnNavigation`).
+
+**R-192 · Una prueba de permisos en rojo (2026-12-23, abierto).** `auth_tenant_provisioning_hardening.sql` falla en dos
+de sus afirmaciones (115 y 127) contra la forma de producción, también sin nada nuevo encima. Falta ver si la regla cambió
+a propósito o si alguien la soltó.
+
+**R-193 · El formulario de un servicio trae documentación para programadores (2026-12-23, abierto).** Al editar un
+servicio, cuatro bloques explican la arquitectura («Mapa del backbone», «Semántica del backbone», «Tester del wizard» y
+cómo se sincroniza con el diagnóstico): unas 1.300 líneas de `product_form_page.dart` con palabras como «target
+técnico», «upstream» y «downstream», y ninguna sirve para cobrar ni para configurar. Quedan el nombre, el precio, la
+categoría, el tipo de servicio y lo que pregunta al agregarlo; lo demás se saca.
 
 ### Cerrado
 
+- 2026-12-23 · **Las fichas técnicas no contestaban si algo calza (R-189).** Un cliente preguntó si un adaptador era IS
+  y la ficha no lo decía. Eran 901 campos en 107 fichas; 377 no se habían llenado nunca, 540 no los leía nada, y 120 de
+  150 tablas estaban vacías. → Cada ficha quedó corta, con lo que decide primero y en palabras de acá (`20261223520000`,
+  `20261223600000`): de 1.399 campos a 731, 354 datos escondidos volvieron a su lugar y 1.344 valores viejos quedaron en
+  `spec_facts_archive`. Claude la llena al crear el producto con el nombre y la foto (`20261223530000`): de los datos de
+  que estaba seguro, 123 de 129 eran iguales a los nuestros y 3 chocaban de verdad. Con los productos en stock, lo que
+  decide pasó de 44 % a 79 % lleno. **Lo que apareció solo:** dos llantas vendidas como 27,5 con la etiqueta 622 en la
+  foto, ejes de motor con otra medida que la del nombre, y «para apernar» leído al revés en seis cambios
+  (`20261223590000`). Lo que hay que medir quedó en «Mirar en la bodega». **La lección:** una ficha larga no es una ficha
+  completa; un campo entra si alguien lo lee para decidir algo.
 - 2026-12-23 · **El widget del teléfono vivía de la app abierta.** Las cifras las armaba la app y se las pasaba: con
   ella cerrada, una venta no llegaba nunca. → Las pide él a la base con una llave propia de ese teléfono y la base le
   avisa apenas se mueve plata (`20261223500000`, `FinanceWidgetFeed.kt`); en un Android 16 con la app cerrada, 2
@@ -4899,7 +4917,13 @@ grande:
    enteras, escrituras en varios pasos desde la app, disparadores que
    escriben la misma fila, consultas sin índice, funciones lejos de la base,
    peso y tiempo de carga de la tienda.
-4. Corrige lo que aquí esté equivocado o viejo, con fecha. Un plan que nadie
+4. **Mide las fichas técnicas a ciegas** antes de cambiar el modelo que las lee: una
+   muestra con `product_sheet_reads.mode = 'try'`, comparada con lo que hay. Lo que
+   choca se mira con la foto, y lo que se repite es una regla mala. El dueño,
+   2026-12-23: «tienen que siempre estar con ojo crítico, sobre todo cuando hayan
+   cambios de modelo a modelos superiores»
+   ([contrato](../architecture/product-technical-specifications-contract.md), §5).
+5. Corrige lo que aquí esté equivocado o viejo, con fecha. Un plan que nadie
    corrige es otro documento falso.
 
 ## 7. Cómo se mantiene

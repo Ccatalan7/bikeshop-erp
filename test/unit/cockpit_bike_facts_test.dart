@@ -299,7 +299,7 @@ void main() {
       });
       expect(thick?.level, ProductCompatibilityLevel.incompatible);
       expect(thick?.detail,
-          'Esta tija es de 30,9 mm y la bici usa 27,2 mm: no entra.');
+          'Este poste es de 30,9 mm y la bici usa 27,2 mm: no entra.');
       expect(assess(_kalloy, {'seatpostDiameterMm': 30.9})?.level,
           ProductCompatibilityLevel.caution);
       expect(assess(_shim, {'seatpostDiameterMm': 27.2}), isNull);

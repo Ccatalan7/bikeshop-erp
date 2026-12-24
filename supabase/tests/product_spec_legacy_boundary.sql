@@ -38,7 +38,7 @@ from public.spec_definitions where key='link_count' and tenant_id is null;
 insert into public.spec_fact_readings(fact_id,tenant_id,source_text,source_digest,quote,model,definition_id,vocabulary_digest)
 select id,tenant_id,'synthetic legacy 114',repeat('a',64),'114','fixture',spec_definition_id,public.spec_definition_vocabulary_digest_internal_v1(spec_definition_id)
 from public.spec_facts where subject_id='99b90000-0000-4000-8000-000000000020';
-update public.spec_templates set form_contract=jsonb_set(form_contract,'{roles,link_count}','"legacy"') where key='chain' and tenant_id is null;
+update public.spec_templates set form_contract=jsonb_set(jsonb_set(form_contract,'{roles,link_count}','"legacy"'),'{roles,chain_profile_family}','"legacy"') where key='chain' and tenant_id is null;
 insert into public.spec_facts(tenant_id,subject_type,subject_id,spec_definition_id,source)
 select '99b90000-0000-4000-8000-000000000001','product','99b90000-0000-4000-8000-000000000020',id,'import'
 from public.spec_definitions where key='chain_profile_family' and tenant_id is null;

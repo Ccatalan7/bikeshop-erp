@@ -553,25 +553,25 @@ const List<_StructuredDiagnosisComponentSpec>
   _StructuredDiagnosisComponentSpec(
     systemKey: 'front_brake',
     componentKey: 'brake_pad',
-    label: 'Pastillas / zapatas',
+    label: 'Pastillas o patines',
     icon: Icons.stop_circle_outlined,
   ),
   _StructuredDiagnosisComponentSpec(
     systemKey: 'front_brake',
     componentKey: 'rotor',
-    label: 'Rotor',
+    label: 'Disco',
     icon: Icons.album_outlined,
   ),
   _StructuredDiagnosisComponentSpec(
     systemKey: 'rear_brake',
     componentKey: 'brake_pad',
-    label: 'Pastillas / zapatas',
+    label: 'Pastillas o patines',
     icon: Icons.stop_circle_outlined,
   ),
   _StructuredDiagnosisComponentSpec(
     systemKey: 'rear_brake',
     componentKey: 'rotor',
-    label: 'Rotor',
+    label: 'Disco',
     icon: Icons.album_outlined,
   ),
   _StructuredDiagnosisComponentSpec(
@@ -11839,21 +11839,21 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       } else if (item.location == BikeMemoryLocation.rear) {
         helperText = 'Lo que confirmes queda en la ficha del freno trasero.';
       } else {
-        helperText = 'El tipo de freno es de la bici completa y el rotor, '
+        helperText = 'El tipo de freno es de la bici completa y el disco, '
             'de cada rueda: elige arriba a qué rueda aplica.';
       }
 
       if (rawBrakeType != null && !_isDiscBrakeType(rawBrakeType)) {
         if (needsRimBrakeFamilyConfirmation) {
           helperText = '$helperText La ficha ya dice freno de llanta: falta '
-              'la familia exacta, y el rotor no se pregunta.';
+              'la familia exacta, y el disco no se pregunta.';
         } else {
           final brakeDetail = _formatBrakeSystemDetail(
             rawBrakeType,
             rawRimBrakeFamily,
           );
           helperText = '$helperText La ficha ya confirma freno $brakeDetail: '
-              'no se repite el tipo ni se pregunta el rotor.';
+              'no se repite el tipo ni se pregunta el disco.';
         }
       } else if (rawBrakeType != null && rawBrakeType.isNotEmpty) {
         helperText =
@@ -12046,7 +12046,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
       contextSummary = ServiceWizardContextSummary(
         title: bikeLabel,
-        subtitle: 'Pedalier / BB',
+        subtitle: 'Motor',
         chips: [
           if (bikeTypeLabel != null && bikeTypeLabel.isNotEmpty)
             ServiceWizardContextChip(
@@ -12056,8 +12056,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ServiceWizardContextChip(
             icon: Icons.settings_input_component_outlined,
             label: hasKnownFamily && familyLabel != null
-                ? 'Pedalier confirmado: $familyLabel'
-                : 'Pedalier / BB sin confirmar',
+                ? 'Motor confirmado: $familyLabel'
+                : 'Motor sin confirmar',
           ),
           if (shellWidthLabel != null &&
               technicalConfirmed['bbShellWidthMm'] == true)
@@ -12122,9 +12122,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       }
 
       helperText = hasKnownFamily && familyLabel != null
-          ? 'La ficha ya confirma el pedalier $familyLabel: sólo se preguntan '
+          ? 'La ficha ya confirma el motor $familyLabel: sólo se preguntan '
               'las medidas de la caja o el eje que falten.'
-          : 'Lo que confirmes aquí (tipo de pedalier, ancho y diámetro de la '
+          : 'Lo que confirmes aquí (tipo de motor, ancho y diámetro de la '
               'caja, eje) sube a la ficha al guardar el trabajo.';
       _prefillBearingSymptom(
         questionsByKey['symptom'],
@@ -12189,7 +12189,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
   String? _bikeProfilePromotionFeedback(ServiceWizardProfile? profile) {
     if (_isBottomBracketServiceFamily(profile?.serviceFamily)) {
-      return 'El tipo de pedalier, las medidas de la caja y el eje quedan en la ficha al guardar el trabajo.';
+      return 'El tipo de motor, las medidas de la caja y el eje quedan en la ficha al guardar el trabajo.';
     }
 
     return null;
@@ -13083,7 +13083,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (bottomBracketNarrative != null) {
       sections.add(
         _DiagnosisNarrativeSection(
-          title: 'Pedalier / BB',
+          title: 'Motor',
           body: bottomBracketNarrative,
         ),
       );
@@ -13537,22 +13537,22 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
     switch (sheet.overallStatus) {
       case BikeSystemOverallStatus.ok:
-        sentences.add(
-            'El pedalier se encuentra estable y sin hallazgos relevantes.');
+        sentences
+            .add('El motor se encuentra estable y sin hallazgos relevantes.');
         break;
       case BikeSystemOverallStatus.attention:
-        sentences.add('El pedalier presenta señales que conviene revisar.');
+        sentences.add('El motor presenta señales que conviene revisar.');
         break;
       case BikeSystemOverallStatus.critical:
-        sentences.add(
-            'El pedalier muestra hallazgos que requieren atención pronta.');
+        sentences
+            .add('El motor muestra hallazgos que requieren atención pronta.');
         break;
       case BikeSystemOverallStatus.unknown:
         break;
     }
 
     final bearing = _describeMechanicalBearingSentence(
-      'El pedalier',
+      'El motor',
       sheet.bearingCondition,
     );
     if (bearing != null) {
@@ -13560,7 +13560,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
 
     final noise = _describeMechanicalNoiseSentence(
-      'El pedalier',
+      'El motor',
       sheet.noiseStatus,
     );
     if (noise != null) {
@@ -13599,7 +13599,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
 
     final bearing = _describeMechanicalBearingSentence(
-      'El headset',
+      'El rodamiento de la dirección',
       sheet.headsetBearingCondition,
     );
     if (bearing != null) {
@@ -13766,23 +13766,23 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
     if (sheet.rotorThicknessMm != null) {
       if (sheet.rotorThicknessMm! <= 1.5) {
-        recommendations.add('reemplazar el rotor del $brakeLabel');
+        recommendations.add('reemplazar el disco del $brakeLabel');
       } else if (sheet.rotorThicknessMm! <= 1.7) {
-        recommendations.add('revisar la vida útil del rotor del $brakeLabel');
+        recommendations.add('revisar la vida útil del disco del $brakeLabel');
       }
     }
 
     if (sheet.rotorTruenessStatus == 'misaligned') {
-      recommendations.add('centrar el rotor del $brakeLabel');
+      recommendations.add('centrar el disco del $brakeLabel');
     }
     if (sheet.rotorTruenessStatus == 'replace') {
-      recommendations.add('reemplazar el rotor del $brakeLabel');
+      recommendations.add('reemplazar el disco del $brakeLabel');
     }
     if (sheet.rotorContaminationStatus == 'contaminated') {
-      recommendations.add('limpiar o descontaminar el rotor del $brakeLabel');
+      recommendations.add('limpiar o descontaminar el disco del $brakeLabel');
     }
     if (sheet.rotorContaminationStatus == 'replace') {
-      recommendations.add('reemplazar el rotor del $brakeLabel');
+      recommendations.add('reemplazar el disco del $brakeLabel');
     }
 
     if (sheet.symptomKeys.contains('spongy_lever')) {
@@ -13852,16 +13852,16 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (sheet.bearingCondition == 'rough' ||
         sheet.bearingCondition == 'play' ||
         sheet.bearingCondition == 'service') {
-      recommendations.add('realizar servicio de pedalier');
+      recommendations.add('realizar mantención de motor');
     }
     if (sheet.bearingCondition == 'replace') {
-      recommendations.add('reemplazar rodamientos o conjunto de pedalier');
+      recommendations.add('reemplazar los rodamientos o el motor completo');
     }
     if (sheet.noiseStatus == 'creaking' ||
         sheet.noiseStatus == 'clicking' ||
         sheet.noiseStatus == 'knocking' ||
         sheet.noiseStatus == 'service') {
-      recommendations.add('revisar torque, holguras y ajuste del pedalier');
+      recommendations.add('revisar torque, holguras y ajuste del motor');
     }
 
     return recommendations.toList(growable: false);
@@ -13873,7 +13873,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     if (sheet.headsetBearingCondition == 'rough' ||
         sheet.headsetBearingCondition == 'play' ||
         sheet.headsetBearingCondition == 'service') {
-      recommendations.add('realizar servicio de dirección / headset');
+      recommendations.add('realizar servicio de dirección');
     }
     if (sheet.headsetBearingCondition == 'replace') {
       recommendations.add('reemplazar rodamientos o juego de dirección');
@@ -14054,10 +14054,10 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       return null;
     }
     if (thicknessMm <= 1.5) {
-      return 'El rotor del $brakeLabel ya está por debajo del mínimo recomendado.';
+      return 'El disco del $brakeLabel ya está por debajo del mínimo recomendado.';
     }
     if (thicknessMm <= 1.7) {
-      return 'El rotor del $brakeLabel se encuentra cerca del límite de desgaste.';
+      return 'El disco del $brakeLabel se encuentra cerca del límite de desgaste.';
     }
     return null;
   }
@@ -14104,11 +14104,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'ok':
         return null;
       case 'attention':
-        return 'El rotor del $brakeLabel presenta una leve desalineación.';
+        return 'El disco del $brakeLabel presenta una leve desalineación.';
       case 'misaligned':
-        return 'El rotor del $brakeLabel se encuentra desviado y presenta roce.';
+        return 'El disco del $brakeLabel se encuentra desviado y presenta roce.';
       case 'replace':
-        return 'El rotor del $brakeLabel requiere reemplazo.';
+        return 'El disco del $brakeLabel requiere reemplazo.';
       default:
         return null;
     }
@@ -14122,11 +14122,11 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
       case 'ok':
         return null;
       case 'dirty':
-        return 'El rotor del $brakeLabel presenta suciedad.';
+        return 'El disco del $brakeLabel presenta suciedad.';
       case 'contaminated':
-        return 'El rotor del $brakeLabel está contaminado.';
+        return 'El disco del $brakeLabel está contaminado.';
       case 'replace':
-        return 'El rotor del $brakeLabel requiere reemplazo.';
+        return 'El disco del $brakeLabel requiere reemplazo.';
       default:
         return null;
     }
@@ -15930,7 +15930,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             prefix: 'front',
             title: 'delantero',
             helperText: brakeType != null && !_isDiscBrakeType(brakeType)
-                ? 'La ficha dice freno ${_formatBrakeSystemDetail(brakeType, rimBrakeFamily)}: no hay rotor que medir.'
+                ? 'La ficha dice freno ${_formatBrakeSystemDetail(brakeType, rimBrakeFamily)}: no hay disco que medir.'
                 : null,
             update: (transform, {refresh = true}) =>
                 _updateCurrentDiagnosisSheet(
@@ -15963,7 +15963,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             prefix: 'rear',
             title: 'trasero',
             helperText: brakeType != null && !_isDiscBrakeType(brakeType)
-                ? 'La ficha dice freno ${_formatBrakeSystemDetail(brakeType, rimBrakeFamily)}: no hay rotor que medir.'
+                ? 'La ficha dice freno ${_formatBrakeSystemDetail(brakeType, rimBrakeFamily)}: no hay disco que medir.'
                 : null,
             update: (transform, {refresh = true}) =>
                 _updateCurrentDiagnosisSheet(
@@ -16609,7 +16609,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         _buildDiagnosisSelectField(
           keySuffix:
               'diag_bb_bearing_${currentTab.tabId}_${bottomBracketSheet.bearingCondition ?? 'empty'}',
-          label: 'Estado rodamientos pedalier',
+          label: 'Estado de los rodamientos del motor',
           icon: Icons.hub_outlined,
           value: bottomBracketSheet.bearingCondition,
           options: _kBearingConditionOptions,
@@ -16626,7 +16626,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         _buildDiagnosisSelectField(
           keySuffix:
               'diag_bb_noise_${currentTab.tabId}_${bottomBracketSheet.noiseStatus ?? 'empty'}',
-          label: 'Ruidos / juego pedalier',
+          label: 'Ruidos o juego del motor',
           icon: Icons.graphic_eq,
           value: bottomBracketSheet.noiseStatus,
           options: _kMechanicalNoiseStatusOptions,
@@ -16646,7 +16646,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           ),
           initialValue: bottomBracketSheet.notes,
           decoration: const InputDecoration(
-            labelText: 'Notas pedalier / BB',
+            labelText: 'Notas del motor',
             border: OutlineInputBorder(),
             alignLabelWithHint: true,
           ),
@@ -16677,7 +16677,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         _buildDiagnosisSelectField(
           keySuffix:
               'diag_cockpit_bearing_${currentTab.tabId}_${cockpitSheet.headsetBearingCondition ?? 'empty'}',
-          label: 'Estado rodamientos headset',
+          label: 'Estado de los rodamientos de la dirección',
           icon: Icons.settings_input_component_outlined,
           value: cockpitSheet.headsetBearingCondition,
           options: _kBearingConditionOptions,
@@ -17288,7 +17288,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         final bottomBracketFamily =
             technicalValues['bottomBracketFamily']?.toString();
         if (bottomBracketFamily != null && bottomBracketFamily.isNotEmpty) {
-          contextLines.add('Pedalier / BB confirmado: $bottomBracketFamily');
+          contextLines.add('Motor confirmado: $bottomBracketFamily');
         }
         break;
       case 'rear_wheel':
@@ -17329,7 +17329,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
         break;
       case 'cockpit':
         contextLines.add(
-          'Headset y dirección siguen anclados aquí como sistema de steering, aunque esta visita todavía no tenga ficha estructurada editable.',
+          'La dirección va en este sistema.',
         );
       case 'front_brake':
       case 'rear_brake':
@@ -17782,7 +17782,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Grosor rotor $title',
+                      'Grosor del disco $title',
                       style: theme.textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -17816,7 +17816,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
             ),
             initialValue: brakeSheet.rotorThicknessMm?.toString(),
             decoration: InputDecoration(
-              labelText: 'Medicion rotor $title (mm)',
+              labelText: 'Medición del disco $title (mm)',
               border: const OutlineInputBorder(),
               prefixIcon: const Icon(Icons.straighten_outlined),
               suffixIcon: brakeSheet.rotorThicknessMm != null
@@ -17847,7 +17847,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           _buildDiagnosisSelectField(
             keySuffix:
                 'diag_${prefix}_rotor_trueness_${currentTab.tabId}_${brakeSheet.rotorTruenessStatus ?? 'empty'}',
-            label: 'Trueness rotor $title',
+            label: 'Centrado del disco $title',
             icon: Icons.sync_problem_outlined,
             value: brakeSheet.rotorTruenessStatus,
             options: kBrakeRotorTruenessOptions,
@@ -17864,7 +17864,7 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           _buildDiagnosisSelectField(
             keySuffix:
                 'diag_${prefix}_rotor_contamination_${currentTab.tabId}_${brakeSheet.rotorContaminationStatus ?? 'empty'}',
-            label: 'Contaminacion rotor $title',
+            label: 'Contaminación del disco $title',
             icon: Icons.cleaning_services_outlined,
             value: brakeSheet.rotorContaminationStatus,
             options: kBrakeRotorContaminationOptions,

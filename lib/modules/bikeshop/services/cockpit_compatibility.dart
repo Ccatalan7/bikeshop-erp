@@ -75,7 +75,7 @@ ProductCompatibilityAssessment? assessCockpitCompatibility({
       if (steererClamp != null && steerer != null) {
         if (steererClamp < steerer) {
           return ProductCompatibilityAssessment.incompatible(
-            detail: 'Esta potencia aprieta un tubo de '
+            detail: 'Este tee aprieta un tubo de '
                 '${cockpitMillimeters(steererClamp)} y el de la horquilla es '
                 'de ${cockpitMillimeters(steerer)} arriba.',
           );
@@ -83,7 +83,7 @@ ProductCompatibilityAssessment? assessCockpitCompatibility({
       }
       if (barClamp != null && clamp != null && barClamp < clamp) {
         return ProductCompatibilityAssessment.incompatible(
-          detail: 'Esta potencia aprieta un manubrio de '
+          detail: 'Este tee aprieta un manubrio de '
               '${cockpitMillimeters(barClamp)} y el de la ficha es de '
               '${cockpitMillimeters(clamp)}: no entra.',
         );
@@ -112,9 +112,9 @@ ProductCompatibilityAssessment? assessCockpitCompatibility({
       final barControls = _measure(specValues['grip_area_diameter_mm']);
       final notes = [
         if (barClamp != null && clamp != null && barClamp != clamp)
-          'la potencia de la ficha es de ${cockpitMillimeters(clamp)} y este '
+          'el tee de la ficha es de ${cockpitMillimeters(clamp)} y este '
               'manubrio de ${cockpitMillimeters(barClamp)}'
-              '${barClamp < clamp ? ' (va con laina)' : ': cambia la potencia'}',
+              '${barClamp < clamp ? ' (va con laina)' : ': cambia el tee'}',
         if (barControls != null && controls != null && barControls != controls)
           'su zona de mandos es de ${cockpitMillimeters(barControls)} y la de '
               'la ficha de ${cockpitMillimeters(controls)}: cambian manillas, '
@@ -147,13 +147,13 @@ ProductCompatibilityAssessment? assessCockpitCompatibility({
       }
       if (product > bike) {
         return ProductCompatibilityAssessment.incompatible(
-          detail: 'Esta tija es de ${cockpitMillimeters(product)} y la bici '
+          detail: 'Este poste es de ${cockpitMillimeters(product)} y la bici '
               'usa ${cockpitMillimeters(bike)}: no entra.',
         );
       }
       return ProductCompatibilityAssessment.caution(
-        detail: 'Esta tija es de ${cockpitMillimeters(product)} y la bici usa '
-            '${cockpitMillimeters(bike)}: entra con un casquillo de '
+        detail: 'Este poste es de ${cockpitMillimeters(product)} y la bici usa '
+            '${cockpitMillimeters(bike)}: entra con una reducción de '
             '${cockpitMillimeters(product)} a ${cockpitMillimeters(bike)}.',
         sortPriority: 32,
       );

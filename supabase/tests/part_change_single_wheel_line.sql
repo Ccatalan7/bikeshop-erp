@@ -12,7 +12,7 @@ select no_plan();
 -- Un repuesto de una sola rueda va en ella aunque la línea no la diga
 -- (20261115063000). El caso real, del 2026-11-14: un trabajo con dos bicis,
 -- el piñón de rosca FW-734 en una (con su rueda) y el cassette CS-HG200-7 en
--- la otra, con la marca «Shimano HG en el driver trasero» y la línea sin
+-- la otra, con la marca «Shimano HG en el núcleo trasero» y la línea sin
 -- rueda. El cierre la rechazaba como `stale_change` y el trabajo no se podía
 -- entregar. Un rotor va en las dos ruedas: sin rueda, su marca sigue sin
 -- verificarse y el cierre sigue pidiendo la rueda.
@@ -252,7 +252,7 @@ select is(
     'e2840000-0000-4000-8000-000000000161', 'freehubType') - 'link_id',
   '{"key": "freehubType", "value": "shimano_hg", "spec_key": "cassette_spline_standard",
     "position": "rear", "on_mismatch": "conflict", "template_key": "cassette", "verified": false}'::jsonb,
-  'el cassette sin rueda respalda Shimano HG en el driver trasero: va atrás');
+  'el cassette sin rueda respalda Shimano HG en el núcleo trasero: va atrás');
 
 select ok(
   public.job_line_part_change_internal(

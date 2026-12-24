@@ -220,7 +220,7 @@ void main() {
       expect(_select('Válvula'), findsOneWidget);
       expect(_select('Llanta delantera (BSD)'), findsOneWidget);
       expect(_select('Freno de llanta'), findsOneWidget);
-      expect(_select('Rotor delantero'), findsNothing);
+      expect(_select('Disco delantero'), findsNothing);
       expect(find.text('Sin cambios todavía'), findsOneWidget);
 
       await _choose(tester, 'Válvula', 'Presta');
@@ -230,7 +230,7 @@ void main() {
       // Disco hidráulico: aparecen rotores y fluido, se va la familia de
       // llanta.
       await _choose(tester, 'Tipo de freno', 'Disco hidráulico');
-      expect(_select('Rotor delantero'), findsOneWidget);
+      expect(_select('Disco delantero'), findsOneWidget);
       expect(_select('Fluido delantero'), findsOneWidget);
       expect(_select('Freno de llanta'), findsNothing);
       expect(find.text('Antes: Llanta (rim)'), findsOneWidget);
@@ -301,7 +301,7 @@ void main() {
     expect(find.textContaining('Alguien guardó esta bici'), findsOneWidget);
     expect(find.text('1 cambio sin guardar'), findsOneWidget);
     // Lo último del servidor (disco mecánico) quedó debajo del cambio.
-    expect(_select('Rotor delantero'), findsOneWidget);
+    expect(_select('Disco delantero'), findsOneWidget);
     final firstKey = service.operationKey;
 
     await tester.tap(find.bySemanticsLabel('Guardar ficha técnica'));

@@ -84,9 +84,9 @@ select ok(
     join public.spec_definitions sd on sd.id = stf.spec_definition_id
     where st.tenant_id is null
       and st.key = 'chainring'
-      and sd.key = 'chain_profile_family'
+      and sd.key = 'chain_width_family'
   ),
-  'chainring template exposes chain_profile_family'
+  'chainring template asks the chain width it works with'
 );
 
 select ok(
@@ -97,9 +97,9 @@ select ok(
     join public.spec_definitions sd on sd.id = stf.spec_definition_id
     where st.tenant_id is null
       and st.key = 'bottom_bracket_bearing'
-      and sd.key = 'bb_bearing_width_mm'
+      and sd.key = 'bearing_size_code'
   ),
-  'bottom bracket bearing template exposes bearing width'
+  'bottom bracket bearing template asks the code engraved on it'
 );
 
 select * from finish();

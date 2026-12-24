@@ -51,13 +51,13 @@ const Map<String, DiagnosisFieldDefinition> kDiagnosisFieldDefinitions = {
   ),
   'rotor_condition': DiagnosisFieldDefinition(
     key: 'rotor_condition',
-    label: 'Condicion del rotor',
+    label: 'Condición del disco',
     questionType: 'single_select',
     options: kBrakeRotorConditionOptions,
   ),
   'damage_level': DiagnosisFieldDefinition(
     key: 'damage_level',
-    label: 'Nivel de danio del rotor',
+    label: 'Nivel de daño del disco',
     questionType: 'single_select',
     options: kBrakeDamageLevelOptions,
   ),

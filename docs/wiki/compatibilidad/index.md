@@ -34,19 +34,19 @@ guarda y lo juzga Vinabike. Cómo se mantiene: [README.md](README.md). Qué camb
   uniones, desgaste.
 - [Cambios traseros, mandos y tiro de cable](paginas/cambios-y-mandos.md) —
   familias de tiro, capacidad, piñón máximo, montaje.
-- [Patillas de cambio y montajes](paginas/patillas-y-montajes.md) — patilla por
+- [Postizas y montajes](paginas/patillas-y-montajes.md) — postiza por
   cuadro, UDH, direct mount, extensores.
 - [Desviador delantero](paginas/desviador-delantero.md) — abrazadera, giro, tiro,
   platos.
 - [Bielas, platos y línea de cadena](paginas/bielas-y-platos.md) — BCD, plato
   mínimo, montaje directo, línea de cadena.
-- [Pedalier](paginas/pedalier.md) — cajas roscadas y press-fit (PF41/42/46), ejes
+- [Motor](paginas/pedalier.md) — cajas roscadas y press-fit (PF41/42/46), ejes
   de biela.
 
 ## Dirección y puestos de contacto
 
 - [Dirección (SHIS)](paginas/direccion.md) — tubos, cónico, códigos EC/ZS/IS.
-- [Manubrio, potencia, puños y tija](paginas/manubrio-potencia-y-tija.md) —
+- [Manubrio, tee, puños y tija](paginas/manubrio-potencia-y-tija.md) —
   abrazaderas, zona de mandos, tija y telescópica.
 - [Pedales, calas y zapatillas](paginas/pedales-y-calas.md) — roscas, SPD y 3
   pernos.

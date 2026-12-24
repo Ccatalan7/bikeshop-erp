@@ -1,6 +1,8 @@
 # Lenguaje chileno para fichas técnicas de bicicleta
 
-Estado: contrato de palabras para la interfaz, 2026-09-19.
+Estado: contrato de palabras para todo lo que se lee, 2026-12-23. El dueño, ese día: «deja de usar
+lenguaje que no se usa en Chile… "zapatas"». Vale para pantallas, fichas, documentos, avisos, textos de
+la tienda y para lo que escribe una IA. Lo cuida `test/unit/chilean_words_contract_test.dart`.
 
 Este documento decide **cómo se nombra una pieza o una medida frente al
 operador chileno**. No decide compatibilidad mecánica. Para eso siguen mandando
@@ -32,6 +34,13 @@ Ejemplos:
 | `Manillar` / `maneta` | `Manubrio` / `manilla` | El término importado sigue sirviendo como alias de lectura |
 | `Portabidón` / `portacaramagiola` | `Portabotella` | El nombre comercial no cambia |
 | `Guardabarros` | `Tapabarros` | La ficha conserva cualquier estándar o modelo OEM |
+| `Pedalier` / `eje de centro` | `Motor` | «Motor sellado»; en una e-bike, el eléctrico se nombra entero |
+| `Zapata` | `Patín` | El de llanta; el de disco es `pastilla` |
+| `Potencia` | `Tee` | |
+| `Rotor` | `Disco` | |
+| `Cable` / `eslabón rápido` | `Piola` / `missing link` | |
+| `Cierre rápido` | `Bloqueo` | «Aguja» es la varilla |
+| `Desviador trasero` | `Cambio` o `pata de cambio` | `Desviador delantero` se queda |
 
 Las marcas, modelos, códigos, normas y valores importados se conservan
 literales. Esta regla cambia el rótulo y la explicación; nunca cambia un token
@@ -75,7 +84,10 @@ Cada ficha mantiene alineados estos lugares:
    ya se retiró de la metadata.
 
 Los nombres técnicos que controlan reglas (`key`, códigos e identificadores de
-opciones) no son texto de interfaz y permanecen estables. Una etiqueta de
-opción sí puede cambiar, pero conserva su id, su código y el término anterior
-como alias de lectura; los contratos y valores guardados cambian juntos en una
-sola migración.
+opciones) no son texto de interfaz y permanecen estables. Una opción tampoco cambia
+su `label`, porque las reglas y los valores guardados lo usan: lo que se lee va en
+`spec_definition_values.display_label` (2026-12-23, 66 opciones).
+
+Lo que reconoce las palabras de un cliente («pedalier», «zapata», «sillín») no se limpia:
+el ERP las entiende todas y contesta con las de acá. En la tienda, un texto puede llevar
+una vez la otra palabra entre paréntesis («asiento (sillín)») para quien busca así.

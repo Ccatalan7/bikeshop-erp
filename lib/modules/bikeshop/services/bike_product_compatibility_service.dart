@@ -824,7 +824,7 @@ class BikeProductCompatibilityService {
         case 'cassette_spacer':
           return const ProductCompatibilityAssessment.caution(
             detail:
-                'Espaciador de cassette; confirmar driver/freehub, generacion del cuerpo y espesor',
+                'Espaciador de cassette; confirmar núcleo, generación del cuerpo y espesor',
             sortPriority: 34,
           );
       }
@@ -935,7 +935,7 @@ class BikeProductCompatibilityService {
           return _assessDetailedRearCogCompatibility(
             compatibilityContext: compatibilityContext,
             specValues: specValues,
-            familyLabel: 'Piñón / rueda libre',
+            familyLabel: 'Piñón atornillado',
           );
         case 'fixed_cog':
           return _assessDetailedRearCogCompatibility(
@@ -1172,14 +1172,14 @@ class BikeProductCompatibilityService {
     final expectedSpeed = _chainSpeedFromContext(compatibilityContext);
     if (expectedFreehub == null || expectedSpeed == null) {
       return const ProductCompatibilityAssessment.caution(
-        detail: 'Cassette; falta confirmar driver/freehub y velocidades',
+        detail: 'Cassette; falta confirmar núcleo y velocidades',
         sortPriority: 32,
       );
     }
 
     return ProductCompatibilityAssessment.caution(
       detail:
-          'Cassette para ${expectedSpeed}v; confirmar driver ${_freehubTypeLabel(expectedFreehub)} y rango',
+          'Cassette para ${expectedSpeed}v; confirmar núcleo ${_freehubTypeLabel(expectedFreehub)} y rango',
       sortPriority: 24,
     );
   }
@@ -1309,7 +1309,7 @@ class BikeProductCompatibilityService {
     if (frontCount == null && bottomBracketFamily == null) {
       return ProductCompatibilityAssessment.caution(
         detail:
-            '$label; falta confirmar configuracion delantera y pedalier de la bici',
+            '$label; falta confirmar configuracion delantera y motor de la bici',
         sortPriority: 34,
       );
     }
@@ -1414,10 +1414,10 @@ class BikeProductCompatibilityService {
       if (freehubMatches) {
         matchedParts.add(_freehubTypeLabel(expectedFreehub));
       } else {
-        unresolvedParts.add('driver/freehub del producto');
+        unresolvedParts.add('núcleo del producto');
       }
     } else if (productFreehubs.isNotEmpty) {
-      unresolvedParts.add('driver/freehub de la bici');
+      unresolvedParts.add('núcleo de la bici');
     }
 
     if (bikePlatform != null &&
@@ -2125,7 +2125,7 @@ class BikeProductCompatibilityService {
 
     return ProductCompatibilityAssessment.caution(
       detail:
-          '$familyLabel; falta familia de pedalier estructurada del producto o de la bici.$spindleLength',
+          '$familyLabel; falta el tipo de motor del producto o de la bici.$spindleLength',
       sortPriority: 32,
     );
   }
@@ -2164,7 +2164,7 @@ class BikeProductCompatibilityService {
         !productSpindles.contains(expectedSpindle)) {
       return const ProductCompatibilityAssessment.caution(
         detail:
-            'La interfaz del eje difiere del sistema instalado; confirma el pedalier requerido, el cuadro y la configuración exacta del crankset.',
+            'La interfaz del eje difiere del sistema instalado; confirma el motor que necesita, el cuadro y la configuración exacta del crankset.',
         sortPriority: 34,
       );
     }
@@ -2196,7 +2196,7 @@ class BikeProductCompatibilityService {
     if (requirementConflicts) {
       return ProductCompatibilityAssessment.caution(
         detail:
-            '$familyLabel requiere pedalier ${_describeShellRequirements(requiredShells)}; la bici tiene caja ${_bottomBracketFamilyLabel(expectedShell!)}. Confirma el pedalier y el cuadro antes de elegirlo.',
+            '$familyLabel necesita motor ${_describeShellRequirements(requiredShells)}; la bici tiene caja ${_bottomBracketFamilyLabel(expectedShell!)}. Confirma el motor y el cuadro antes de elegirlo.',
         sortPriority: 34,
       );
     }
@@ -2208,7 +2208,7 @@ class BikeProductCompatibilityService {
           productFrontCounts.contains(expectedFrontCount))
         '${expectedFrontCount}x',
       if (fittingRequirement != null)
-        'pedalier ${_describeShellRequirements([fittingRequirement])}',
+        'motor ${_describeShellRequirements([fittingRequirement])}',
     ];
     final knownParts = _crankKnownParts(specValues);
     final known = knownParts.isEmpty ? '' : ' Ficha: ${knownParts.join(', ')}.';
@@ -2285,7 +2285,7 @@ class BikeProductCompatibilityService {
       if (armLength != null) 'biela ${_formatMeasurement(armLength)} mm',
       if (teeth.isNotEmpty) 'platos ${teeth.join('-')}T',
       if (supplied.isNotEmpty)
-        'trae pedalier ${_describeSuppliedBottomBrackets(supplied)}',
+        'trae motor ${_describeSuppliedBottomBrackets(supplied)}',
       if (construction != null) construction.toLowerCase(),
     ];
   }
@@ -2636,7 +2636,7 @@ class BikeProductCompatibilityService {
       // width, count and driver of this rule belong to one hub, not to a set.
       return const ProductCompatibilityAssessment.caution(
         detail:
-            'Maza; juego delantero + trasero: revisar cada maza del envase (ancho, perforaciones y driver)',
+            'Maza; juego delantero + trasero: revisar cada maza del envase (ancho, perforaciones y núcleo)',
         sortPriority: 20,
       );
     }
@@ -2692,7 +2692,7 @@ class BikeProductCompatibilityService {
         !_areFreehubTypesCompatible(expectedFreehubType, freehubType)) {
       return ProductCompatibilityAssessment.incompatible(
         detail:
-            'Maza trasera con driver ${_freehubTypeLabel(freehubType)} no coincide con la bici (${_freehubTypeLabel(expectedFreehubType)})',
+            'Maza trasera con núcleo ${_freehubTypeLabel(freehubType)} no coincide con la bici (${_freehubTypeLabel(expectedFreehubType)})',
       );
     }
 
@@ -2731,9 +2731,9 @@ class BikeProductCompatibilityService {
 
     if (!isFront && freehubType != null && !productHasUnsplinedCore) {
       if (expectedFreehubType != null) {
-        matchedParts.add('driver ${_freehubTypeLabel(freehubType)}');
+        matchedParts.add('núcleo ${_freehubTypeLabel(freehubType)}');
       } else {
-        unresolvedParts.add('driver / freehub de la bici');
+        unresolvedParts.add('núcleo de la bici');
       }
     }
 
@@ -3249,7 +3249,7 @@ class BikeProductCompatibilityService {
   ) {
     return const ProductCompatibilityAssessment.caution(
       detail:
-          'Rotor para disco; confirma rueda, sistema instalado, diámetro y montaje.',
+          'Disco de freno; confirma rueda, sistema instalado, diámetro y montaje.',
       sortPriority: 30,
     );
   }
@@ -3266,14 +3266,14 @@ class BikeProductCompatibilityService {
     if (!hasHubFacts) {
       return const ProductCompatibilityAssessment.caution(
         detail:
-            'Maza; falta confirmar ancho, perforaciones y driver del wheelset',
+            'Maza; falta confirmar ancho, perforaciones y núcleo de la rueda',
         sortPriority: 36,
       );
     }
 
     return const ProductCompatibilityAssessment.caution(
       detail:
-          'Maza; revisar posición, ancho, perforaciones y compatibilidad del driver',
+          'Maza; revisar posición, ancho, perforaciones y compatibilidad del núcleo',
       sortPriority: 26,
     );
   }
@@ -3432,14 +3432,14 @@ class BikeProductCompatibilityService {
     if (!hasBearingContext) {
       return const ProductCompatibilityAssessment.caution(
         detail:
-            'Rodamiento; falta contexto para saber si corresponde a maza, dirección o pedalier',
+            'Rodamiento; falta contexto para saber si corresponde a maza, dirección o motor',
         sortPriority: 40,
       );
     }
 
     return const ProductCompatibilityAssessment.caution(
       detail:
-          'Rodamiento; revisar si corresponde a maza, dirección o pedalier y confirmar medida exacta',
+          'Rodamiento; revisar si corresponde a maza, dirección o motor y confirmar medida exacta',
       sortPriority: 34,
     );
   }
@@ -3450,14 +3450,14 @@ class BikeProductCompatibilityService {
     final bottomBracketFamily = compatibilityContext.bottomBracketFamily;
     if (bottomBracketFamily == null) {
       return const ProductCompatibilityAssessment.caution(
-        detail: 'Pedalier / BB; falta confirmar el estándar de la bici',
+        detail: 'Motor; falta confirmar el estándar de la bici',
         sortPriority: 36,
       );
     }
 
     return ProductCompatibilityAssessment.caution(
       detail:
-          'Pedalier / BB ${_bottomBracketFamilyLabel(bottomBracketFamily)}; revisar estándar, eje y ancho de caja',
+          'Motor ${_bottomBracketFamilyLabel(bottomBracketFamily)}; revisar estándar, eje y ancho de caja',
       sortPriority: 24,
     );
   }
@@ -3477,7 +3477,7 @@ class BikeProductCompatibilityService {
   ) {
     return const ProductCompatibilityAssessment.caution(
       detail:
-          'Freno de disco hidráulico; confirma rueda, modelo instalado, rotor, montaje y manguera.',
+          'Freno de disco hidráulico; confirma rueda, modelo instalado, disco, montaje y manguera.',
       sortPriority: 30,
     );
   }
@@ -3487,7 +3487,7 @@ class BikeProductCompatibilityService {
   ) {
     return const ProductCompatibilityAssessment.caution(
       detail:
-          'Freno de disco mecánico; confirma rueda, modelo instalado, rotor, montaje y tiro.',
+          'Freno de disco mecánico; confirma rueda, modelo instalado, disco, montaje y tiro.',
       sortPriority: 30,
     );
   }
@@ -3497,7 +3497,7 @@ class BikeProductCompatibilityService {
   ) {
     return const ProductCompatibilityAssessment.caution(
       detail:
-          'Freno de disco; confirma rueda, modelo instalado, accionamiento, rotor y montaje.',
+          'Freno de disco; confirma rueda, modelo instalado, accionamiento, disco y montaje.',
       sortPriority: 30,
     );
   }
@@ -3507,7 +3507,7 @@ class BikeProductCompatibilityService {
   ) {
     return const ProductCompatibilityAssessment.caution(
       detail:
-          'Pastilla o zapata; confirma rueda, superficie de frenado, forma, portazapata o cáliper y compuesto admitido.',
+          'Pastilla o patín; confirma rueda, superficie de frenado, forma, porta goma o cáliper y compuesto admitido.',
       sortPriority: 30,
     );
   }
@@ -3875,7 +3875,7 @@ class BikeProductCompatibilityService {
     if (expectedByWheel.isEmpty) {
       return ProductCompatibilityAssessment.caution(
         detail:
-            '${prefix}Documenta rotor ${recipe.map(describe).toSet().join(' · ')}; falta el diámetro de rotor de la bici',
+            '${prefix}Documenta disco ${recipe.map(describe).toSet().join(' · ')}; falta el diámetro de disco de la bici',
         sortPriority: 30,
       );
     }
@@ -3895,7 +3895,7 @@ class BikeProductCompatibilityService {
     if (fitting.isNotEmpty) {
       return ProductCompatibilityAssessment.caution(
         detail:
-            '${prefix}Coincide el diámetro del rotor de la bici: ${fitting.join(' · ')}; confirma el montaje del cuadro u horquilla, el adaptador y el modelo instalado.',
+            '${prefix}Coincide el diámetro del disco de la bici: ${fitting.join(' · ')}; confirma el montaje del cuadro u horquilla, el adaptador y el modelo instalado.',
         sortPriority: 16,
       );
     }
@@ -3906,7 +3906,7 @@ class BikeProductCompatibilityService {
         .join(' · ');
     return ProductCompatibilityAssessment.caution(
       detail:
-          '${prefix}Documenta rotor ${recipe.map(describe).toSet().join(' · ')}; la bici lleva $expectedLabel. Confirma adaptador y diámetros admitidos por cuadro u horquilla.',
+          '${prefix}Documenta disco ${recipe.map(describe).toSet().join(' · ')}; la bici lleva $expectedLabel. Confirma adaptador y diámetros admitidos por cuadro u horquilla.',
       sortPriority: 28,
     );
   }
@@ -3945,7 +3945,7 @@ class BikeProductCompatibilityService {
     if (expectedSizes.isEmpty) {
       return ProductCompatibilityAssessment.caution(
         detail:
-            'Rotor $rotorSizeMm mm$mount; falta confirmar el diametro de la bici',
+            'Disco $rotorSizeMm mm$mount; falta confirmar el diámetro de la bici',
         sortPriority: 30,
       );
     }
@@ -3953,14 +3953,14 @@ class BikeProductCompatibilityService {
     if (expectedSizes.contains(rotorSizeMm)) {
       return ProductCompatibilityAssessment.caution(
         detail:
-            'Coincide el diámetro del rotor ($rotorSizeMm mm$mount); confirma montaje, espesor, pista, adaptador y límites del cuadro u horquilla.',
+            'Coincide el diámetro del disco ($rotorSizeMm mm$mount); confirma montaje, espesor, pista, adaptador y límites del cuadro u horquilla.',
       );
     }
 
     final sortedExpectedSizes = expectedSizes.toList()..sort();
     return ProductCompatibilityAssessment.caution(
       detail:
-          'Rotor $rotorSizeMm mm$mount frente a ${sortedExpectedSizes.join('/')} mm actuales: el cambio exige verificar cáliper, adaptador y diámetros admitidos por cuadro u horquilla.',
+          'Disco $rotorSizeMm mm$mount frente a ${sortedExpectedSizes.join('/')} mm actuales: el cambio exige verificar cáliper, adaptador y diámetros admitidos por cuadro u horquilla.',
     );
   }
 
@@ -5176,7 +5176,7 @@ class BikeProductCompatibilityService {
       case 'drivetrain_kit':
         return 'Kit transmisión';
       case 'bottom_bracket':
-        return 'Motor / pedalier';
+        return 'Motor';
       case 'bottom_bracket_axle':
         return 'Eje de motor';
       case 'bottom_bracket_cup':

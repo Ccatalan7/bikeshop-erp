@@ -216,7 +216,7 @@ select is(pg_temp.pide('Cambio de piola de freno trasero'), 'Piolas de freno Atr
 select is(pg_temp.pide('Cambio de transmisión'), 'Transmisión change', 'una transmisión tampoco tiene un precio');
 -- El precio del medio (20261223240000).
 select is(pg_temp.pide('Cambio de pedales'), 'Pedales desde 12000', 'el del medio entre los que se han puesto, no el del más usado');
-select is(pg_temp.pide('Cambio de sillín'), 'Sillín change', 'si nadie ha puesto ninguno, no se inventa');
+select is(pg_temp.pide('Cambio de sillín'), 'Asiento change', 'si nadie ha puesto ninguno, no se inventa');
 -- Instalar no es vender (20261223260000).
 select is(pg_temp.pide('Instalar pedales'), 'Pedales change', 'los puede traer el cliente: sin precio');
 select is(pg_temp.pide('Instalar maza trasera'), 'Maza Atrás change | Enrayado Atrás Enrayado + centrado 22000', 'pero la maza se enraya igual');

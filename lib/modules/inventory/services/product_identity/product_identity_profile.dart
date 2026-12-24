@@ -149,7 +149,7 @@ const Set<PartSpecKind> exclusivePartSpecs = <PartSpecKind>{
 /// in engineering shorthand.
 String partSpecLabel(PartSpecKind kind) => switch (kind) {
       PartSpecKind.spokeCount => 'agujeros',
-      PartSpecKind.rotorDiameterMm => 'diámetro del rotor',
+      PartSpecKind.rotorDiameterMm => 'diámetro del disco',
       PartSpecKind.clampDiameterMm => 'diámetro de abrazadera',
       PartSpecKind.postDiameterMm => 'diámetro del poste de asiento',
       PartSpecKind.postAdapterDiameterPair =>

@@ -284,11 +284,10 @@ void main() {
     expect(detail, contains('showProductEditorDialog('));
     expect(detail,
         contains('ProductFormSection section = ProductFormSection.website'));
-    expect(productForm, contains('enum ProductFormSection'));
-    expect(
-      productForm,
-      contains('widget.initialSection == ProductFormSection.website ? 1 : 0'),
-    );
+    // Cada sección es su pestaña, en el mismo orden.
+    expect(productForm,
+        contains('enum ProductFormSection { general, website, sheet }'));
+    expect(productForm, contains('initialIndex: widget.initialSection.index'));
     expect(renderer, contains("case 'featured':"));
     expect(renderer, contains('widget.featuredProducts'));
     expect(registry, contains('| Website catalog workspace |'));

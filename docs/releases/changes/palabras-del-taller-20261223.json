@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "id": "palabras-del-taller-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Las partes se llaman como en el taller",
+  "summary": "Varias pantallas nombraban las partes con palabras que acá no se usan. Ahora dicen motor, tee, patines, asiento, disco, núcleo y piola en la bici, el diagnóstico y los avisos.",
+  "items": [
+    "La ficha de la bici, el diagnóstico y los avisos de compatibilidad nombran cada parte como se dice en el taller."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/bikeshop_models.dart",
+      "sha256": "471d919882803be6cc3e04d3cd5519c2bfcd1d8e7ad17966723426508989f63e"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "9f2ea7d08528641db0c6d74420765e3760ddd63e5d20504d33e9814cb5ec6322"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "52715d5454488815bb531171540b6ccc8f94422cd588dcafb12fdca1fc3260ef"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "042f4e30011464ac4a2149c1a465121232e7734eaba95cf3e6cf02f16d2aeb49"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_product_compatibility_service.dart",
+      "sha256": "c077ec7a5dd21c0e86becd60d3b4ef6a6fbb3eb89851c93135d92fd68514458f"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bike_spec_draft.dart",
+      "sha256": "cca4db8eda9f19ad602a98439b99f6422e0231969f132f45e941e972c24f4f95"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/cockpit_compatibility.dart",
+      "sha256": "703ad8eca2226944e8a89a7bf3658a2b6b74929c463a7f138d3a36501d715bbf"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_record_panel.dart",
+      "sha256": "f858663327f4a88a30f847615d2d40e2e930c39385d4452dc121ac4b73fc1a87"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_system_controller.dart",
+      "sha256": "0b38e43788ce218e614ac3c4f803583ca6a024761e3aa249d338aecdc7edbf5c"
+    },
+    {
+      "path": "lib/modules/inventory/widgets/hub_measure_guide.dart",
+      "sha256": "217d2bc92553045b7cc28ec7e30707ccc1e3e306610bb76abc80be2a191226b7"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_search_view.dart",
+      "sha256": "e8d6eaa0ca35a39e991f1476e1341941901d073ea348a18480f7279eb6f17720"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/diagnosis_field_definitions.dart",
+      "sha256": "afba333dea8b7555b34e4c87f89815b8870307a21a8a64af5c25cb78c19f708d"
+    },
+    {
+      "path": "lib/modules/bikeshop/config/drivetrain_canonical_data.dart",
+      "sha256": "60cb02176109947afb799dd8854516194309d7ac61c4af49e6b36fbefc0f4159"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/wheel_hubs_page.dart",
+      "sha256": "c5e72653419555c80af5c106750f1d15729810326093c43d11ba533405f40829"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/part_bike_fact_change.dart",
+      "sha256": "a9ebcb94d93445b85c9c5838dc8dc6e18daa247ba116d3504ee8d9143c8f4f6a"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/service_wizard_service.dart",
+      "sha256": "74a83af91485a232ccb8dffc1bd64bdd2f4ac366c4aa300e6d6ee69656589670"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/wheel_service_facts.dart",
+      "sha256": "d33b4e2d756344dd42bd0d6b54958dc04eb90f644dde1ce6a6bc24b6639ed5d3"
+    },
+    {
+      "path": "lib/modules/inventory/services/product_identity/product_identity_profile.dart",
+      "sha256": "32c6cd43e06ce3594da336619f899716442456f805371e7b0c3d48c332fcdd7e"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "11b143f7bc98e11e42f681d571e95e0dfb4fbac9330d9f2bdff11bb599898feb"
+    }
+  ]
+}

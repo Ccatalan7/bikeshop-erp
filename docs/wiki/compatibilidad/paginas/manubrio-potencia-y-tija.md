@@ -1,6 +1,6 @@
 ---
-titulo: Manubrio, potencia, puños y tija
-resumen: diámetros de abrazadera del manubrio, zona de mandos, potencia al tubo, tija y abrazadera del asiento
+titulo: Manubrio, tee, puños y tija
+resumen: diámetros de abrazadera del manubrio, zona de mandos, tee al tubo, tija y abrazadera del asiento
 fuentes: [sheldon-brown, park-tool]
 k: [K20, K21]
 claves_bici: [handlebarClampMm, controlsBarDiameterMm, seatpostDiameterMm, seatpostKind]
@@ -8,16 +8,16 @@ claves_producto: [handlebar_clamp_mm, bar_clamp_diameter_mm, bar_clamp_configura
 revisado: 2026-10-02
 ---
 
-# Manubrio, potencia, puños y tija
+# Manubrio, tee, puños y tija
 
 ## Lo esencial
 
-- Manubrio y potencia calzan por el **diámetro de la abrazadera** (centro del
+- Manubrio y tee calzan por el **diámetro de la abrazadera** (centro del
   manubrio). Las manillas y puños calzan por el **diámetro de la zona de mandos**
   (los extremos). Son medidas distintas del mismo manubrio [SB].
 - Tija, collarín del asiento y tubo del asiento son tres diámetros distintos;
   ninguno reemplaza al otro ([K20]).
-- Una laina (shim) permite poner un manubrio **más delgado** en una potencia más
+- Una laina (shim) permite poner un manubrio **más delgado** en un tee más
   grande, nunca al revés [Taller].
 
 ## Abrazadera del manubrio
@@ -43,7 +43,7 @@ revisado: 2026-10-02
 [SB] — Por eso una manilla de MTB no entra en un manubrio de ruta y una de ruta
 queda suelta en uno plano [Taller].
 
-## Potencia al tubo de dirección
+## Tee al tubo de dirección
 
 - Sin rosca: abrazadera de 28,6 mm (1⅛"), 31,8 mm (1¼") o 25,4 mm (1"); con
   laina se baja una medida [Taller].
@@ -65,7 +65,7 @@ queda suelta en uno plano [Taller].
 
 ## Trampas frecuentes
 
-- Vender un manubrio de 35 para una potencia de 31,8.
+- Vender un manubrio de 35 para un tee de 31,8.
 - Medir la tija por fuera del tubo del asiento.
 - Tija telescópica que no cabe porque el tubo del asiento tiene una curva o un
   tope antes de la inserción que pide.
@@ -80,7 +80,7 @@ queda suelta en uno plano [Taller].
   `saddle_rail_geometry`, `dropper_travel_mm`, `dropper_actuation`,
   `dropper_cable_routing`.
 - **Bici (20261002170000):** `handlebarClampMm` (la abrazadera del manubrio, la
-  misma de la potencia), `controlsBarDiameterMm` (la zona de mandos),
+  misma del tee), `controlsBarDiameterMm` (la zona de mandos),
   `seatpostDiameterMm` y `seatpostKind` (`rigid`, `suspension`, `dropper`).
   Medidas con décimas (31,8; 22,2; 27,2), guardadas como número sin redondear.
 - **Se llenan solas:** el manubrio cambia su abrazadera y su zona de mandos, la
@@ -88,7 +88,7 @@ queda suelta en uno plano [Taller].
   Manillas, mandos y puños tienen que calzar con la zona de mandos: si la ficha
   no lo sabe lo anotan, si dice otra medida no calzan y el trabajo no se
   termina con ellos. Una manilla que aprieta 22,2 es evidencia de la zona de
-  mandos, no un supuesto. La potencia **no** está en esa relación: una de 31,8
+  mandos, no un supuesto. El tee **no** está en esa relación: uno de 31,8
   aprieta un manubrio de 25,4 con laina, así que su medida no dice la del
   manubrio y una distinta no es «no calza» (la primera versión la tenía y
   bloqueaba terminar un trabajo correcto; revisión de Codex, 2026-10-02). Las piezas de toda la bici van sin rueda
@@ -99,10 +99,10 @@ queda suelta en uno plano [Taller].
   como sugerencia sin confirmar y se usa con un toque; sola no se guarda.
 - **Motor:** `assessCockpitCompatibility` al buscar una pieza para el trabajo:
   tija más gruesa no entra, más delgada con casquillo; manilla, mando o puño de
-  otra zona de mandos no calza; potencia más delgada que el manubrio no entra,
+  otra zona de mandos no calza; tee más delgado que el manubrio no entra,
   más gruesa con laina.
 
 ## Fuentes
 
 - Sheldon Brown, crib sheet «Handlebars».
-- Park Tool, «Headset Standards» (potencia sin rosca).
+- Park Tool, «Headset Standards» (tee sin rosca).

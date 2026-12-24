@@ -68,7 +68,7 @@ select ok(
 select is(
   public.installed_bike_fact_label('rearRotorSizeMm', '180'::jsonb)
     || ' · ' || public.installed_bike_fact_label('frontSpokeHoles', '28'::jsonb),
-  '180 mm en el rotor trasero · 28H en la rueda delantera',
+  '180 mm en el disco trasero · 28H en la rueda delantera',
   'el rotor se dice como en el taller y las perforaciones no cambian');
 
 -- ============================================================================
@@ -317,7 +317,7 @@ select is(
                   'e2800000-0000-4000-8000-000000000001',
                   'e2800000-0000-4000-8000-000000000061')->>'link_id')::uuid)),
   '{"key": "rearRotorSizeMm", "value": 180, "spec_key": "rotor_diameter_mm_value", "position": "rear", "verified": false, "on_mismatch": "change", "template_key": "rotor", "link_is_rear_rotor": true}'::jsonb,
-  'la línea del RT56 de 180 atrás respalda 180 mm en el rotor trasero, con su fila');
+  'la línea del RT56 de 180 atrás respalda 180 mm en el disco trasero, con su fila');
 select is(
   public.job_line_part_change_internal(
     'e2800000-0000-4000-8000-000000000002',
@@ -536,7 +536,7 @@ select is(
   '180'::jsonb,
   'borrarla no deshace la ficha en silencio: no se sabe si el rotor se sacó');
 select ok(
-  (select summary like '%180 mm en el rotor trasero%una línea que ya no está%antes: 160 mm en el rotor trasero%Si esa pieza no se instaló%'
+  (select summary like '%180 mm en el disco trasero%una línea que ya no está%antes: 160 mm en el disco trasero%Si esa pieza no se instaló%'
      from public.bike_events
     where bike_id = 'e2800000-0000-4000-8000-000000000031'
       and source = 'installed_fact_notice'
@@ -689,7 +689,7 @@ select throws_ok(
       'Disco freno Shimano Deore RT56 160MM', 'product', 'rear', 1, 22990,
       '{"part_change": {"key": "rearRotorSizeMm", "value": 160}}'::jsonb)$$,
   '23514',
-  '«Disco freno Shimano Deore RT56 160MM» no se guardó: 160 mm en el rotor trasero no calza con la ficha de la bici (tipo de freno «Llanta (rim)»). En un trabajo terminado la línea y la ficha se guardan juntas: corrige la ficha o la línea.',
+  '«Disco freno Shimano Deore RT56 160MM» no se guardó: 160 mm en el disco trasero no calza con la ficha de la bici (tipo de freno «Llanta (rim)»). En un trabajo terminado la línea y la ficha se guardan juntas: corrige la ficha o la línea.',
   'en un trabajo terminado un rotor que no calza no se guarda, y lo dice');
 select ok(
   not exists (select 1 from public.mechanic_job_items

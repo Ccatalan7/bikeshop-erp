@@ -14770,7 +14770,7 @@ const List<_DebugBikeScenario> _debugBikeScenarios = [
     id: 'pressfit_trail_dub',
     label: 'Trail pressfit DUB',
     description:
-        'Trail moderna con pedalier pressfit para validar shell width, bore y spindle interface en la ficha upstream.',
+        'Trail moderna con motor a presión para validar shell width, bore y spindle interface en la ficha upstream.',
     brand: 'Test Carbon',
     model: 'Pressfit DUB 29',
     year: 2025,
@@ -14780,9 +14780,9 @@ const List<_DebugBikeScenario> _debugBikeScenarios = [
     color: 'Gris',
     fixtureSerial: 'DBG-PRESSFIT-DUB',
     reuseBike: true,
-    clientRequest: 'Revisar ruido en pedalier y juego lateral en bielas.',
+    clientRequest: 'Revisar ruido en el motor y juego lateral en bielas.',
     diagnosis:
-        'Pedalier pressfit con ruido intermitente y transmisión moderna pendiente de confirmación upstream.',
+        'Motor a presión con ruido intermitente y transmisión moderna pendiente de confirmación upstream.',
     workPerformed:
         'Inspección de caja, ajuste de bielas y validación de estándar pressfit.',
     technicalValues: {
@@ -14815,9 +14815,9 @@ const List<_DebugBikeScenario> _debugBikeScenarios = [
     color: 'Blanco',
     fixtureSerial: 'DBG-BMX-SINGLE',
     reuseBike: true,
-    clientRequest: 'Ajustar freno trasero y revisar juego en driver.',
+    clientRequest: 'Ajustar freno trasero y revisar juego en el núcleo.',
     diagnosis:
-        'BMX con freno trasero desalineado y transmisión 1x1 con holgura en driver.',
+        'BMX con freno trasero desalineado y transmisión 1x1 con holgura en el núcleo.',
     workPerformed: 'Ajuste de U-Brake y revisión general del driver BMX.',
     technicalValues: {
       'brakeType': 'rim',

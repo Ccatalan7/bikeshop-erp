@@ -101,13 +101,13 @@ select is(
     public.bike_fact_requirement_text('handlebarClampMm', '25.4')),
   '["31,8 mm en la abrazadera del manubrio", "22,2 mm en la zona de mandos",
     "27,2 mm en la tija", "1⅛″ en el tubo de horquilla", "tija telescópica",
-    "622 (29″/700c) en la rueda trasera", "180 mm en el rotor delantero",
+    "622 (29″/700c) en la rueda trasera", "180 mm en el disco delantero",
     "la zona de mandos del manubrio es de 23,8 mm",
     "la abrazadera del manubrio es de 25,4 mm"]'::jsonb,
   'lo instalado y lo que no calza se dicen con coma decimal y con el nombre del taller');
 select ok(
   public.bike_fact_requirement_advice('controlsBarDiameterMm') like 'Manillas, mandos y puños calzan%'
-  and public.bike_fact_requirement_advice('handlebarClampMm') like 'Una potencia aprieta el manubrio%'
+  and public.bike_fact_requirement_advice('handlebarClampMm') like 'Un tee aprieta el manubrio%'
   and public.bike_fact_requirement_advice('frontWheelBsdMm') like 'Revisa la medida del neumático%',
   'cada rechazo trae qué hacer; los de antes, igual');
 

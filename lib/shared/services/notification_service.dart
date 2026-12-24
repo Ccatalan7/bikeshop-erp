@@ -314,7 +314,7 @@ class NotificationService {
   static const List<NotificationSoundOption> soundOptions = [
     NotificationSoundOption(
       id: 'mtb_freehub',
-      label: 'MTB freehub',
+      label: 'Núcleo MTB',
       description: 'Ratchet real, corto y seco',
       assetPath: 'sounds/notify_mtb_freehub.wav',
       group: NotificationSoundGroup.mountainBike,
@@ -322,7 +322,7 @@ class NotificationService {
     ),
     NotificationSoundOption(
       id: 'mtb_freehub_soft',
-      label: 'MTB freehub suave',
+      label: 'Núcleo MTB suave',
       description: 'Misma textura, menos mordida',
       assetPath: 'sounds/notify_mtb_freehub_soft.wav',
       group: NotificationSoundGroup.mountainBike,

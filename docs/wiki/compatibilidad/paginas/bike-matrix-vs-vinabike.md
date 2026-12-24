@@ -32,11 +32,11 @@ Un servicio B2B (Shopify, API o SDK de componentes web) que le dice a una
 
 Datos: sobre 106.000 bicis desde 2018 y unas 160.000 piezas de más de 150
 marcas, **enriquecidos a mano** por mecánicos; los fabricantes de bicis entregan
-por modelo y año el eje, el montaje de freno, el pedalier, la patilla y la rueda;
+por modelo y año el eje, el montaje de freno, el motor, la postiza y la rueda;
 los de piezas entregan códigos y atributos [BM]. Cubre 17-18 categorías con
 lógica (pastillas, rotores, cálipers, manillas, sistemas de freno; rueda
 delantera, trasera, juego, neumático, cámara; cadena, cassette, biela, plato;
-dirección, pedalier, ejes delantero y trasero) y apunta a 30 [BM].
+dirección, motor, ejes delantero y trasero) y apunta a 30 [BM].
 
 Su línea de criterio: no recomendar una combinación salvo que nueve de cada diez
 mecánicos la respalden, y considerar las piezas que rodean a la que se cambia,
@@ -68,8 +68,8 @@ no sólo el reemplazo igual [BM].
    del cliente es algo que Bike Matrix no puede hacer. Es la oportunidad más
    grande.
 4. **Ficha de bici de catálogo por modelo-año-talla.** El `bike_catalog` del
-   Master Schema cumple ese papel; llenarlo con el eje, montaje de freno, pedalier,
-   patilla y rueda por modelo y año (lo mismo que Bike Matrix pide a los
+   Master Schema cumple ese papel; llenarlo con el eje, montaje de freno, motor,
+   postiza y rueda por modelo y año (lo mismo que Bike Matrix pide a los
    fabricantes) acelera el alta de bicis nuevas.
 5. **Identificar por código del fabricante y EAN** cuando el producto los tiene,
    como un camino más del contrato de identidad (no el único). Hoy casi ningún

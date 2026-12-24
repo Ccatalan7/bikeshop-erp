@@ -20,7 +20,7 @@ manda el código y la base viva; se corrige la que esté atrasada.
 |---|---|---|
 | **Ficha de la bici** | `bikes` + `bike_profiles.technical_profile` | el estado real de esa bici (kernel V1 y detalle); cambia cuando un trabajo cambia partes |
 | **Catálogo de bicis** | `bike_catalog` | la ficha de fábrica por versión y año; punto de partida. Desde el 2026-12-22 la aprende cada bici fotografiada; lo que trae va sin confirmar |
-| **Ficha técnica del producto** | `spec_facts` sobre `spec_definitions` (902 definiciones globales) y `spec_templates` por familia | cada dato del producto con su origen (`mechanic`, `supplier_text`, `research`, `inferred`…) |
+| **Ficha técnica del producto** | `spec_facts` sobre `spec_definitions` y `spec_templates` por familia. Desde el 2026-12-23 cada ficha es corta: lo principal, que decide si calza, y otros datos | cada dato del producto con su origen (`mechanic`, `supplier_text`, `research`, `inferred`…). Claude la llena al crear el producto con lo que es seguro |
 | **Reglas que la base hace cumplir** | `form_contract` de cada plantilla, `field_applicability`, `row_conditions`, funciones `spec_*_internal_v1` | qué opciones valen, qué campo aplica cuando otro tiene cierto valor, filas válidas |
 | **El motor del taller** | `BikeProductCompatibilityService` (`lib/modules/bikeshop/services/`) | compara bici y producto en 26 familias; devuelve *Compatible*, *Revisar* o *No compatible* con detalle. **Apagado en el taller desde el 2026-11-30** (ver abajo) |
 | **Evidencia** | registro K01–K53 (`docs/architecture/bicycle-compatibility-knowledge.md`) | afirmaciones de un modelo concreto con su fuente |
@@ -88,7 +88,7 @@ Para que el nuevo no lo vuelva a aprender:
 - **Diámetros.** 29" y 700c son 622; 27,5" es 584. Las etiquetas 26", 24", 20" y 16"
   cubren varios: un producto fuera del conjunto no calza, y uno dentro falta
   confirmarlo ([ruedas](ruedas-y-neumaticos.md)).
-- **Pedalier y bielas.** Con familia, ancho y eje iguales todavía faltan la línea de
+- **Motor y bielas.** Con familia, ancho y eje iguales todavía faltan la línea de
   cadena, el montaje y el largo de biela.
 - **Un nombre en el campo equivocado** («Shimano» en la familia de tiro) no es la
   plataforma exacta.
@@ -115,13 +115,13 @@ guía que ninguna ficha tenía la llanta: tenían 12.
 | Familia de tiro | `shiftActuationFamily` | `shift_actuation_family`, `rear_derailleur_actuation_ratio_declaration` | [cambios](cambios-y-mandos.md) |
 | Piñón mayor instalado | `largestCogTeeth`, `rearLargestCogTeeth` | `largest_cog_teeth`, `rear_derailleur_max_teeth` | [cambios](cambios-y-mandos.md) |
 | Ancho de cadena | `chainWidthFamily` | `chain_width_family` | [cadenas](cadenas.md) |
-| Pedalier | `bottomBracketFamily`, `bbShellWidthMm`, `bbShellDiameterMm`, `spindleInterface` | `bb_shell_standard`, `bb_accepted_spindles`, `crank_axle_interface_declarations` | [pedalier](pedalier.md), [bielas](bielas-y-platos.md) |
+| Motor | `bottomBracketFamily`, `bbShellWidthMm`, `bbShellDiameterMm`, `spindleInterface` | `bb_shell_standard`, `bb_accepted_spindles`, `crank_axle_interface_declarations` | [motor](pedalier.md), [bielas](bielas-y-platos.md) |
 | Freno | `brakeType`, `rimBrakeFamily` | `brake_type`, `caliper_mount`, `lever_cable_pull` | [disco](frenos-de-disco.md), [llanta](frenos-de-llanta.md) |
 | Rotor | `frontRotorSizeMm`, `rearRotorSizeMm` | `rotor_diameter_mm`, `max_rotor_mm`, `rotor_adapter_fitments` | [disco](frenos-de-disco.md) |
 | Líquido de freno | `frontBrakeFluidType`, `rearBrakeFluidType` | `fluid_type`, `brake_fluid_declarations` | [hidráulicos](frenos-hidraulicos.md) |
 | Suspensión | `suspensionLayout` | `fork_kind`, `eye_to_eye_mm`, `stroke_mm` | [suspensión](suspension.md) |
 | Dirección | `steererFit`, `headsetUpperShis`, `headsetLowerShis` | `steerer_fit`, `headset_upper_shis`, `headset_lower_shis`, `stem_steerer_clamp_diameter_mm` | [dirección](direccion.md) |
-| Manubrio y potencia | `handlebarClampMm` (la abrazadera del manubrio), `controlsBarDiameterMm` (zona de mandos) | `bar_clamp_diameter_mm` (manubrio; la potencia sólo en la matriz de la app), `grip_area_diameter_mm`, `handlebar_clamp_mm` (manillas y mandos), `grip_bar_nominal_diameter_mm` (puños) | [manubrio](manubrio-potencia-y-tija.md) |
+| Manubrio y tee | `handlebarClampMm` (la abrazadera del manubrio), `controlsBarDiameterMm` (zona de mandos) | `bar_clamp_diameter_mm` (manubrio; el tee sólo en la matriz de la app), `grip_area_diameter_mm`, `handlebar_clamp_mm` (manillas y mandos), `grip_bar_nominal_diameter_mm` (puños) | [manubrio](manubrio-potencia-y-tija.md) |
 | Tija | `seatpostDiameterMm`, `seatpostKind` | `seatpost_diameter_mm`, `seatpost_kind` | [manubrio](manubrio-potencia-y-tija.md) |
 
 **Para quién es una talla no es compatibilidad de partes** (2026-12-15). La
@@ -169,12 +169,12 @@ Ver `test/unit/ali_listing_advisor_test.dart`.
 
 ## Huecos conocidos (2026-10-02)
 
-- La bici no guarda: patilla del cuadro, neumático más ancho que admite el
+- La bici no guarda: postiza del cuadro, neumático más ancho que admite el
   cuadro, rotor máximo del cuadro. (Dirección, manubrio y tija sí desde
   20261002170000.)
 - Ninguna dirección del inventario dice su SHIS (2026-10-02): los dos datos de
   dirección de la bici se eligen a mano hasta que el inventario los diga.
-- El motor no tiene familia para amortiguadores; horquilla, potencia, manubrio,
+- El motor de compatibilidad no tiene familia para amortiguadores; horquilla, tee, manubrio,
   tija, manillas, mandos y puños se juzgan contra la ficha con
   `assessCockpitCompatibility` (`cockpit_compatibility.dart`).
 - *Revisar* mezcla «con condiciones», «sin confirmar» y «en conflicto»; el
@@ -195,7 +195,7 @@ se escribe aquí antes de cerrar la tarea.
 
 - `BIKE_WORKSHOP_MASTER_SCHEMA.md` (§3 certeza, §5.2 relaciones, §6 motor, §8.2
   confirmar y cambiar).
-- `docs/architecture/product-technical-specifications-contract.md` (§7–§8).
+- `docs/architecture/product-technical-specifications-contract.md`.
 - `lib/modules/bikeshop/services/bike_product_compatibility_service.dart` y
   `lib/shared/models/product_compatibility.dart`.
 - Lectura de `spec_definitions` en producción, 2026-10-02.

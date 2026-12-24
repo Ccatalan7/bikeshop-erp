@@ -645,7 +645,7 @@ String? _buildBottomBracketHighlight(Map<String, dynamic> technicalValues) {
     details.add(spindleLabel);
   }
 
-  return 'Pedalier: ${details.join(' · ')}';
+  return 'Motor: ${details.join(' · ')}';
 }
 
 class BikeProfileSummaryBuilder {
@@ -791,13 +791,13 @@ class BikeProfileSummaryBuilder {
     final frontMount = mount(technicalValues['frontRotorMount']);
     final rearMount = mount(technicalValues['rearRotorMount']);
     if (frontMount != null && frontMount == rearMount) {
-      highlights.add('Anclaje de rotores: $frontMount');
+      highlights.add('Anclaje de discos: $frontMount');
     } else {
       if (frontMount != null) {
-        highlights.add('Anclaje del rotor delantero: $frontMount');
+        highlights.add('Anclaje del disco delantero: $frontMount');
       }
       if (rearMount != null) {
-        highlights.add('Anclaje del rotor trasero: $rearMount');
+        highlights.add('Anclaje del disco trasero: $rearMount');
       }
     }
     // Cada freno es su propio sistema: si los dos dicen lo mismo, una línea.
@@ -814,7 +814,7 @@ class BikeProfileSummaryBuilder {
       }
     }
     if (freehub != null) {
-      highlights.add('Freehub: $freehub');
+      highlights.add('Núcleo: $freehub');
     }
     if (spokeHighlight != null) {
       highlights.add(spokeHighlight);

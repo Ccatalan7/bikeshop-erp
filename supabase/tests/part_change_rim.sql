@@ -70,7 +70,7 @@ select is(
     "622 (29″/700c) en la rueda trasera"]'::jsonb,
   'se dice con qué pieza de la rueda no calza, y lo de antes se dice igual');
 select ok(
-  public.bike_fact_requirement_advice('rearHubSpokeHoles') like 'Una llanta se raya en una maza%'
+  public.bike_fact_requirement_advice('rearHubSpokeHoles') like 'Una llanta se enraya en una maza%'
   and public.bike_fact_requirement_advice('rearBuildSpokeHoles') like 'La rueda queda con las perforaciones de su llanta%'
   and public.bike_fact_requirement_advice('rearTireBsdMm') like 'Una llanta y su neumático tienen el mismo BSD%'
   and public.bike_fact_requirement_advice('rearRimBsdMm') like 'Un neumático calza sólo en una llanta de su mismo BSD%'

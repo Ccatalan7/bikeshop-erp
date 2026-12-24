@@ -156,7 +156,7 @@ class BikeFactSpecLink {
   String codeNoun(Object? value) => switch (bikeFactKey) {
         kSteererFitKey => 'tubo ${measureLabel(value)}',
         kSeatpostKindKey => 'tija ${measureLabel(value).toLowerCase()}',
-        _ => '${_isRotorMount(bikeFactKey) ? 'anclaje' : 'driver'} '
+        _ => '${_isRotorMount(bikeFactKey) ? 'anclaje' : 'núcleo'} '
             '${measureLabel(value)}',
       };
 
@@ -569,7 +569,7 @@ class PartBikeFactChange {
           'Calza con la ficha: $componentLabel $_current',
         PartBikeFactChangeStatus.pending => switch (pending) {
             PartBikeFactPending.hubChange =>
-              'Pendiente: el trabajo cambia la maza trasera; elige su driver '
+              'Pendiente: el trabajo cambia la maza trasera; elige su núcleo '
                   'en la ficha',
             _ => 'Pendiente: el trabajo cambia el mando trasero; revisa la '
                 'transmisión $blockingValue en la ficha',
@@ -584,9 +584,9 @@ class PartBikeFactChange {
               'No calza: en la ficha la ${link?.componentLabel ?? componentLabel} '
                   'es ${isoWheelBsdLabel(int.tryParse(blockingValue ?? '') ?? 0)}',
             'freehubType' when blockingSource == 'job_hub' =>
-              'No calza con la maza del trabajo: su driver es '
+              'No calza con la maza del trabajo: su núcleo es '
                   '«${kDrivetrainFreehubTypeOptions[blockingValue] ?? blockingValue}»',
-            'freehubType' => 'No calza: en la ficha el driver trasero es '
+            'freehubType' => 'No calza: en la ficha el núcleo trasero es '
                 '«${kDrivetrainFreehubTypeOptions[blockingValue] ?? blockingValue}»',
             final key? when _isSpokeHoles(key) => switch (blockingSource) {
                 'job_build' => 'No calza: el Enrayado arma la rueda '
@@ -599,7 +599,7 @@ class PartBikeFactChange {
             final key? when _isRotorMount(key) => blockingSource == 'job_hub'
                 ? 'No calza con la maza del trabajo: su anclaje es '
                     '«${rotorMountLabel(blockingValue)}»'
-                : 'No calza: en la ficha el anclaje del rotor '
+                : 'No calza: en la ficha el anclaje del disco '
                     '${_rotorWord(key)} es «${rotorMountLabel(blockingValue)}»',
             // La llanta (20260928140000).
             final key? when key.endsWith('HubSpokeHoles') =>
@@ -686,7 +686,7 @@ class PartBikeFactChange {
               'uno de 7 piñones lleva además el de 4,5 mm).',
         PartBikeFactChangeStatus.pending => switch (pending) {
             PartBikeFactPending.hubChange =>
-              'La ficha dice otro driver, pero la maza nueva lo decide: '
+              'La ficha dice otro núcleo, pero la maza nueva lo decide: '
                   'elígelo en la ficha de la bici y guarda el trabajo.',
             _ => 'La transmisión de la ficha tiene otros piñones, pero el '
                 'mando nuevo puede cambiarla: si cambió, corrígela en la ficha '
@@ -699,13 +699,13 @@ class PartBikeFactChange {
               'ficha; si no, quita la línea.',
         PartBikeFactChangeStatus.incompatible
             when blockingKey == 'freehubType' && blockingSource == 'job_hub' =>
-          'La maza trasera que instala este trabajo dice otro driver: si esa '
+          'La maza trasera que instala este trabajo dice otro núcleo: si esa '
               'maza es la que va, cambia esta línea; si no, corrige la de la '
               'maza.',
         PartBikeFactChangeStatus.incompatible
             when blockingKey == 'freehubType' =>
-          'Revisa el núcleo de la maza trasera: si es otro, corrige el driver '
-              'en la ficha de la bici y guarda el trabajo; si no, cambia la '
+          'Revisa el núcleo de la maza trasera: si es otro, corrígelo en '
+              'la ficha de la bici y guarda el trabajo; si no, cambia la '
               'línea.',
         PartBikeFactChangeStatus.incompatible
             when blockingKey == 'drivetrainConfig' =>
@@ -718,14 +718,14 @@ class PartBikeFactChange {
         PartBikeFactChangeStatus.caution when _isSpokeHoles(blockingKey) =>
           [
             'Una maza con menos perforaciones que la llanta no se puede '
-                'rayar: si también cambiaste la llanta, agrega su línea en esa '
+                'enrayar: si también cambiaste la llanta, agrega su línea en esa '
                 'rueda; si la rueda lleva otra cantidad, corrige la ficha; si '
                 'no, cambia la línea.',
             ...notes,
           ].join(' '),
         PartBikeFactChangeStatus.incompatible when _isRotorMount(blockingKey) =>
           [
-            'Un rotor Center Lock no va en una maza de 6 pernos, y uno de 6 '
+            'Un disco Center Lock no va en una maza de 6 pernos, y uno de 6 '
                 'pernos va en una Center Lock sólo con el adaptador SM-RTAD05, '
                 'que no sirve con araña de aluminio (flotantes, SM-RT86 y '
                 'SM-RT76): si la maza es otra, corrige la ficha; si no, cambia '
@@ -736,7 +736,7 @@ class PartBikeFactChange {
         // (20260928140000).
         PartBikeFactChangeStatus.incompatible
             when blockingKey?.endsWith('HubSpokeHoles') ?? false =>
-          'Una llanta se raya en una maza con sus mismas perforaciones (o con '
+          'Una llanta se enraya en una maza con sus mismas perforaciones (o con '
               'más, en los patrones de Sheldon Brown), nunca con menos: si '
               'también cambiaste la maza, agrega su línea en esa rueda; si la '
               'maza tiene otra cantidad, corrige la ficha; si no, cambia la '
@@ -769,9 +769,9 @@ class PartBikeFactChange {
               'corrige la ficha; si no, cambia la línea.',
         PartBikeFactChangeStatus.incompatible
             when blockingKey == kHandlebarClampKey =>
-          'Una potencia aprieta el manubrio por su centro y tiene que ser de '
-              'su misma medida (con laina, un manubrio más delgado en una '
-              'potencia más grande, nunca al revés): si también cambiaste el '
+          'Un tee aprieta el manubrio por su centro y tiene que ser de '
+              'su misma medida (con laina, un manubrio más delgado en un tee '
+              'más grande, nunca al revés): si también cambiaste el '
               'manubrio, agrega su línea; si la bici tiene otra medida, '
               'corrige la ficha; si no, cambia la línea.',
         PartBikeFactChangeStatus.caution when blockingKey == 'specialLacing' =>
@@ -1185,7 +1185,7 @@ JobWheelBsd _agreedMeasure(Iterable<int?> measures) {
   );
 }
 
-/// Una maza con más perforaciones que la llanta se raya con los patrones de
+/// Una maza con más perforaciones que la llanta se enraya con los patrones de
 /// Sheldon Brown («Spoking patterns for large hubs»); con menos, no
 /// (`hub_lacing_fits`).
 bool hubLacingFits(int hub, int rim) =>
@@ -1580,11 +1580,11 @@ String? _hubFrameNote({
       'horquilla); confirma tapas o adaptadores de su fabricante.';
 }
 
-/// Una maza con más perforaciones que la llanta se raya saltando agujeros de
+/// Una maza con más perforaciones que la llanta se enraya saltando agujeros de
 /// la maza: Sheldon Brown lo documenta para mazas grandes con pestañas
 /// firmes, y advierte del torque en la trasera. No se da por hecho.
 String _specialLacingNote(int hub, int rim) =>
-    'Maza de ${hub}H en una rueda de $rim: se raya con un patrón especial '
+    'Maza de ${hub}H en una rueda de $rim: se enraya con un patrón especial '
     '(Sheldon Brown), que la maza y el armado tienen que admitir; confírmalo '
     'antes de armar.';
 
@@ -1924,7 +1924,7 @@ PartBikeFactChange _partBikeFactChangeAt({
           '${productSpecValues['rotor_floating']}'.toLowerCase() == 'true';
       if (check.fitsWith(mount, bikeMount) && !floating) {
         extraNotes.add(
-          'Un rotor de 6 pernos en una maza Center Lock va con el adaptador '
+          'Un disco de 6 pernos en una maza Center Lock va con el adaptador '
           'Shimano SM-RTAD05.',
         );
         continue;

@@ -56,8 +56,8 @@ select throws_like(
              coalesce(form_contract->'required_when', '{}'::jsonb)
              || '{"spec_evidence_source": {"kind": "always"}}'::jsonb)
      where key = 'chain' and tenant_id is null and is_active$$,
-  'La fuente del dato es una nota opcional: no puede ser obligatoria.',
-  'volver a exigir la fuente se rechaza');
+  'Campo ajeno en required_when: spec_evidence_source',
+  'la fuente ya no es un campo de la ficha: exigirla se rechaza');
 
 -- Un prerrequisito tipado sigue aceptándose: la guardia mira sólo las notas.
 select lives_ok(

@@ -1,11 +1,11 @@
 ---
 titulo: Frenos hidráulicos, líquidos y conexiones
 resumen: DOT o mineral, cada freno es su sistema, mangueras, olivas e insertos, kits de purga
-fuentes: [park-tool]
+fuentes: [park-tool, fabricantes]
 k: [K26, K35, K46]
 claves_bici: [frontBrakeFluidType, rearBrakeFluidType]
 claves_producto: [fluid_type, brake_fluid_declarations, brake_fluid_standard_claims, brake_model_fluid_approvals, hose_fitting_type, hose_inner_diameter_mm, hose_outer_diameter_mm, hose_system_code, brake_fitting_oem_code, brake_fitting_insert_length_mm, brake_hydraulic_connections, brake_bleed_ports]
-revisado: 2026-10-02
+revisado: 2026-12-23
 ---
 
 # Frenos hidráulicos, líquidos y conexiones
@@ -14,9 +14,14 @@ revisado: 2026-10-02
 
 - Hay dos familias de líquido y **nunca se mezclan**, ni en el freno ni en las
   herramientas de purga: el cruce daña los sellos y el freno puede fallar [PT].
-- **DOT** (base glicol): SRAM (salvo DB8), Formula, Hayes, Hope [PT].
-- **Aceite mineral**: Shimano, Magura, TRP, Tektro, Trick Stuff, SRAM DB8,
-  Campagnolo, Promax, Clarks [PT].
+- **DOT** (base glicol): SRAM de antes (Level, Code, Guide, G2), Formula, Hayes,
+  Hope [PT].
+- **Aceite mineral**: Shimano, Magura, TRP, Tektro, Trick Stuff, Campagnolo,
+  Promax, Clarks [PT], y los SRAM de cerro nuevos: Maven, Motive, DB4, DB6 y
+  DB8 [Fab].
+- **En SRAM la marca no dice el líquido.** Desde 2025 toda su línea nueva de
+  cerro es de aceite mineral, y en el taller siguen entrando los de antes, con
+  DOT. Se lee la tapa del depósito o el modelo exacto.
 - **Cada freno es su propio sistema.** Adelante y atrás pueden tener líquidos
   distintos si son de marcas distintas; la ficha guarda el líquido por freno
   (corrección del dueño, 2026-09-27) ([K26]).
@@ -40,6 +45,7 @@ revisado: 2026-10-02
 ## Trampas frecuentes
 
 - Rellenar un Shimano con DOT «porque es líquido de freno».
+- Purgar un Maven o un DB8 con DOT «porque es SRAM»: daña los sellos.
 - Usar la misma jeringa para DOT y mineral.
 - Vender un kit de insertos por «marca» sin el diámetro de la manguera.
 

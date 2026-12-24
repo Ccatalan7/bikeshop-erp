@@ -13,8 +13,8 @@ revisado: 2026-10-02
 ## Lo esencial
 
 - Una compatibilidad es la relación entre **interfaces**, no entre productos.
-  Una biela no «calza con un cuadro»: su eje calza con un pedalier, y ese
-  pedalier calza con la caja del cuadro. Son dos interfaces independientes
+  Una biela no «calza con un cuadro»: su eje calza con un motor, y ese
+  motor calza con la caja del cuadro. Son dos interfaces independientes
   ([K18]).
 - Cada interfaz tiene **varias dimensiones** que deben coincidir todas: un
   cassette y una maza comparten estriado, largo del núcleo y número de

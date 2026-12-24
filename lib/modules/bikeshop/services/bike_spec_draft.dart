@@ -180,9 +180,9 @@ class BikeSpecDraft {
     BikeSpecSection(2, 'Transmisión', [
       BikeSpecField('chainrings', 'Platos'),
       BikeSpecField('rearCogs', 'Piñones'),
-      BikeSpecField('freehubType', 'Driver / freehub'),
+      BikeSpecField('freehubType', 'Núcleo'),
     ]),
-    BikeSpecSection(3, 'Pedalier', [
+    BikeSpecSection(3, 'Motor', [
       BikeSpecField('bottomBracketFamily', 'Tipo de caja'),
       BikeSpecField('bbShellWidthMm', 'Ancho de caja'),
       BikeSpecField('bbShellDiameterMm', 'Diámetro de caja'),
@@ -191,8 +191,8 @@ class BikeSpecDraft {
     BikeSpecSection(4, 'Frenos', [
       BikeSpecField('brakeType', 'Tipo de freno'),
       BikeSpecField('rimBrakeFamily', 'Freno de llanta'),
-      BikeSpecField('frontRotorSizeMm', 'Rotor delantero'),
-      BikeSpecField('rearRotorSizeMm', 'Rotor trasero'),
+      BikeSpecField('frontRotorSizeMm', 'Disco delantero'),
+      BikeSpecField('rearRotorSizeMm', 'Disco trasero'),
       BikeSpecField('frontBrakeFluidType', 'Fluido delantero'),
       BikeSpecField('rearBrakeFluidType', 'Fluido trasero'),
     ]),
@@ -207,8 +207,8 @@ class BikeSpecDraft {
       BikeSpecField('frontSpokeHoles', 'Rayos delanteros'),
       BikeSpecField('rearSpokeHoles', 'Rayos traseros'),
       BikeSpecField('valveType', 'Válvula'),
-      BikeSpecField('frontRotorMount', 'Anclaje rotor delantero'),
-      BikeSpecField('rearRotorMount', 'Anclaje rotor trasero'),
+      BikeSpecField('frontRotorMount', 'Anclaje del disco delantero'),
+      BikeSpecField('rearRotorMount', 'Anclaje del disco trasero'),
     ]),
     // Los mismos conceptos que el inventario: se llenan con lo que el taller
     // instala (horquilla, manubrio, tija) y se revisan con lo que no cambia la

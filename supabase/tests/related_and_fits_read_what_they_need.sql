@@ -874,6 +874,13 @@ insert into public.spec_facts (tenant_id, subject_type, subject_id, spec_definit
 select 'f17a0000-0000-4000-8000-000000000001', 'product', ('f17a8000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid, d.id, d.value
   from generate_series(1, 3000) g
  cross join (values ('f17a5000-0000-4000-8000-000000000001'::uuid, 305::numeric), ('f17a5000-0000-4000-8000-000000000002'::uuid, 40::numeric)) d(id, value);
+-- And the variety of a real one: production answers some three hundred different
+-- fields. With only these three, each looks like a third of the table and
+-- reading it whole is the cheaper guess (2026-12-23).
+insert into public.spec_facts (tenant_id, subject_type, subject_id, spec_definition_id, value_number)
+select 'f17a0000-0000-4000-8000-000000000001', 'product', ('f17a8000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid, d.id, 1
+  from generate_series(1, 3000) g
+  join (select id, row_number() over (order by key) as n from public.spec_definitions where tenant_id is null limit 300) d on d.n = 1 + g % 300;
 set local session_replication_role = origin;
 analyze public.spec_facts;
 analyze public.spec_definitions;
@@ -884,7 +891,8 @@ select ok(
     cross join lateral (
       select count(*) as n from public.get_public_product_fits_v1('f17a0000-0000-4000-8000-000000000001', 'f17a2000-0000-4000-8000-000000000621', 6)
        where before_read.n is not null offset 0) found
-    cross join lateral (select pg_temp.rows_read('spec_facts') as n where found.n = 0) after_read) <= 2,
+    -- The executor reads none; the planner peeks at the ends of an index and those few count too.
+    cross join lateral (select pg_temp.rows_read('spec_facts') as n where found.n = 0) after_read) < 20,
   'a chain reads the sheet of no other product to learn that nothing goes with it'
 );
 select ok(

@@ -49,7 +49,7 @@ void main() {
 
       expect(
         highlights,
-        contains('Pedalier: Pressfit · ancho 92 mm · diam. 41 mm · SRAM DUB'),
+        contains('Motor: Pressfit · ancho 92 mm · diam. 41 mm · SRAM DUB'),
       );
     });
 
@@ -64,11 +64,11 @@ void main() {
       );
 
       final highlight = highlights.firstWhere(
-        (entry) => entry.startsWith('Pedalier:'),
+        (entry) => entry.startsWith('Motor:'),
       );
 
       expect(highlight,
-          'Pedalier: BSA roscado · ancho 73 mm · Hollowtech / 24 mm');
+          'Motor: BSA roscado · ancho 73 mm · Hollowtech / 24 mm');
       expect(highlight, isNot(contains('diam.')));
     });
   });

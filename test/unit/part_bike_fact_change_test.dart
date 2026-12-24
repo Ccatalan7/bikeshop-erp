@@ -16,7 +16,7 @@ final _links = [
       'spec_key': 'rotor_diameter_mm_value',
       'position': 'front',
       'bike_fact_key': 'frontRotorSizeMm',
-      'component_label': 'rotor delantero',
+      'component_label': 'disco delantero',
       'unit': 'mm',
       'requires_fact_key': 'brakeType',
       'requires_fact_values': ['mechanical_disc', 'hydraulic_disc'],
@@ -27,7 +27,7 @@ final _links = [
       'spec_key': 'rotor_diameter_mm_value',
       'position': 'rear',
       'bike_fact_key': 'rearRotorSizeMm',
-      'component_label': 'rotor trasero',
+      'component_label': 'disco trasero',
       'unit': 'mm',
       'requires_fact_key': 'brakeType',
       'requires_fact_values': ['mechanical_disc', 'hydraulic_disc'],
@@ -296,7 +296,7 @@ void main() {
         'spec_key': 'rotor_diameter_mm_value',
         'position': 'rear',
         'bike_fact_key': 'rearRotorSizeMm',
-        'component_label': 'rotor trasero',
+        'component_label': 'disco trasero',
       })!;
       expect(rotor.templateKey, isNull);
       expect(rotor.mustFit, isFalse);
@@ -372,7 +372,7 @@ void main() {
   });
 
   group('relación única', () {
-    test('lee las filas del rotor y descarta una posición desconocida', () {
+    test('lee las filas del disco y descarta una posición desconocida', () {
       expect(_links.map((link) => link.bikeFactKey),
           ['frontRotorSizeMm', 'rearRotorSizeMm']);
       expect(_links.last.position, BikeMemoryLocation.rear);
@@ -403,7 +403,7 @@ void main() {
 
       expect(change.status, PartBikeFactChangeStatus.change);
       expect(change.label,
-          'Cambia la ficha al terminar: rotor trasero 160 → 180 mm');
+          'Cambia la ficha al terminar: disco trasero 160 → 180 mm');
       expect(change.marker, {'key': 'rearRotorSizeMm', 'value': 180});
       expect(change.tooltip, contains('adaptador'));
     });
@@ -419,7 +419,7 @@ void main() {
 
       expect(change.status, PartBikeFactChangeStatus.chooseWheel);
       expect(
-          change.label, 'Rotor 180 mm: elige la rueda para cambiar la ficha');
+          change.label, 'Disco 180 mm: elige la rueda para cambiar la ficha');
       expect(change.marker, isNull);
     });
 
@@ -435,7 +435,7 @@ void main() {
 
       expect(change.status, PartBikeFactChangeStatus.incompatible);
       expect(change.label, contains('«Llanta (rim)»'));
-      expect(change.label, contains('no cambiará el rotor delantero'));
+      expect(change.label, contains('no cambiará el disco delantero'));
       // La marca se guarda igual: al terminar lo decide el servidor con la
       // ficha de ese momento y deja el aviso en la historia de la bici.
       expect(change.marker, {'key': 'frontRotorSizeMm', 'value': 180});
@@ -466,7 +466,7 @@ void main() {
 
       expect(change.status, PartBikeFactChangeStatus.change);
       expect(
-          change.label, 'Cambia la ficha al terminar: rotor delantero 180 mm');
+          change.label, 'Cambia la ficha al terminar: disco delantero 180 mm');
     });
 
     test('la misma medida no cambia la ficha ni dice que la confirma', () {
@@ -479,7 +479,7 @@ void main() {
         bikeConfirmed: _scottConfirmed,
       )!;
       expect(same.status, PartBikeFactChangeStatus.confirms);
-      expect(same.label, 'La ficha ya dice rotor trasero 160 mm');
+      expect(same.label, 'La ficha ya dice disco trasero 160 mm');
 
       final unconfirmed = partBikeFactChange(
         links: _links,
@@ -491,7 +491,7 @@ void main() {
       )!;
       // Lo que no está verificado entra declarado: la misma medida no la
       // confirma (20260928110000).
-      expect(unconfirmed.label, 'La ficha ya dice rotor trasero 160 mm');
+      expect(unconfirmed.label, 'La ficha ya dice disco trasero 160 mm');
       expect(unconfirmed.tooltip,
           contains('Queda sin confirmar, salvo que la ficha técnica'));
       expect(same.tooltip, isNull);
@@ -511,7 +511,7 @@ void main() {
       )!;
       expect(old.status, PartBikeFactChangeStatus.unconfirmed);
       expect(
-          old.label, 'Rotor delantero 160 mm: toca para que cambie la ficha');
+          old.label, 'Disco delantero 160 mm: toca para que cambie la ficha');
       // Lo que se guardaría al confirmar.
       expect(old.marker, {'key': 'frontRotorSizeMm', 'value': 160});
 
@@ -545,7 +545,7 @@ void main() {
         jobFinished: true,
       )!;
       expect(change.label,
-          'Cambia la ficha al guardar: rotor trasero 160 → 180 mm');
+          'Cambia la ficha al guardar: disco trasero 160 → 180 mm');
       expect(
         samePartChangeMarker(
           const {'key': 'rearRotorSizeMm', 'value': 180},
@@ -708,17 +708,17 @@ void main() {
       expect(
           messages[0],
           contains(
-              'dice 180 mm en el rotor delantero, pero en la ficha el tipo de freno es «Llanta (rim)»'));
-      expect(messages[1], contains('(160 mm en el rotor trasero) ya no calza'));
+              'dice 180 mm en el disco delantero, pero en la ficha el tipo de freno es «Llanta (rim)»'));
+      expect(messages[1], contains('(160 mm en el disco trasero) ya no calza'));
       expect(messages[2], contains('fuera de lo que acepta la ficha'));
       expect(messages[2], isNot(contains('perforaciones')));
       expect(
           messages[3], contains('dice perforaciones y un cambio de repuesto'));
       expect(
         messages[4],
-        'La ficha de Scott Scale 960 sigue diciendo 180 mm en el rotor '
+        'La ficha de Scott Scale 960 sigue diciendo 180 mm en el disco '
         'trasero por una línea que ya no está, que ya no dice haberlo '
-        'instalado ahí (antes: 160 mm en el rotor trasero). Si esa pieza no '
+        'instalado ahí (antes: 160 mm en el disco trasero). Si esa pieza no '
         'se instaló, corrige su ficha; si sí, vuelve a elegir el dato en su '
         'campo de la ficha para confirmarlo.',
       );
@@ -749,7 +749,7 @@ void main() {
           'spec_key': 'cassette_spline_standard',
           'position': 'rear',
           'bike_fact_key': 'freehubType',
-          'component_label': 'driver trasero',
+          'component_label': 'núcleo trasero',
           'component_article': 'el',
           'min_value': 0,
           'max_value': 0,
@@ -765,7 +765,7 @@ void main() {
           'spec_key': '_family',
           'position': 'rear',
           'bike_fact_key': 'freehubType',
-          'component_label': 'driver trasero',
+          'component_label': 'núcleo trasero',
           'component_article': 'el',
           'min_value': 0,
           'max_value': 0,
@@ -894,7 +894,7 @@ void main() {
               '\'{"spec_key": "sprocket_count", "min": 2, "max": 14}\'::jsonb'));
     });
 
-    test('los nombres del driver y la lectura de piñones son los del SQL', () {
+    test('los nombres del núcleo y la lectura de piñones son los del SQL', () {
       final label = migration.substring(
         migration.indexOf('function public.freehub_type_label'),
         migration.indexOf('function public.drivetrain_rear_cog_count'),
@@ -921,11 +921,11 @@ void main() {
       );
     });
 
-    test('sin driver en la ficha, el cassette lo anota', () {
+    test('sin núcleo en la ficha, el cassette lo anota', () {
       final fill = change(hg200x7, values: const {'drivetrainConfig': '2x7'})!;
       expect(fill.status, PartBikeFactChangeStatus.change);
       expect(fill.label,
-          'La ficha lo anota al terminar: driver trasero Shimano HG');
+          'La ficha lo anota al terminar: núcleo trasero Shimano HG');
       expect(fill.marker, hgMarker);
       // «Desconocido» no refuta.
       expect(
@@ -935,7 +935,7 @@ void main() {
       // Sin marca, se pide confirmar.
       expect(
         change(hg200x7, marker: null)!.label,
-        'Driver trasero Shimano HG: toca para que la ficha lo anote',
+        'Núcleo trasero Shimano HG: toca para que la ficha lo anote',
       );
     });
 
@@ -949,7 +949,7 @@ void main() {
       expect(choose.onlyPosition, BikeMemoryLocation.rear);
       expect(
         choose.label,
-        'Cassette (driver Shimano HG): toca para elegir la rueda trasera y '
+        'Cassette (núcleo Shimano HG): toca para elegir la rueda trasera y '
         'anotarlo en la ficha',
       );
       // El rotor va en cualquiera: se elige en el menú.
@@ -967,7 +967,7 @@ void main() {
     // Dueño, 2026-10-01: «acaso existe un piñón delantero?». Sólo tiene
     // lado lo que de verdad puede ir en una u otra rueda.
     test(
-        'el piñón va sólo atrás, el rotor en cualquiera y sin datos no hay lado',
+        'el piñón va sólo atrás, el disco en cualquiera y sin datos no hay lado',
         () {
       expect(partWheelPositions(links: links, productSpecValues: hg200x7),
           {BikeMemoryLocation.rear});
@@ -986,7 +986,7 @@ void main() {
     test('lo mismo confirma y lo que calza sin ser lo mismo no cambia', () {
       expect(
         change(hg200x7, values: const {'freehubType': 'shimano_hg'})!.label,
-        'La ficha ya dice driver trasero Shimano HG',
+        'La ficha ya dice núcleo trasero Shimano HG',
       );
       final fits = change(
         hg200x9,
@@ -997,7 +997,7 @@ void main() {
       )!;
       expect(fits.status, PartBikeFactChangeStatus.fits);
       expect(
-          fits.label, 'Calza con la ficha: driver trasero Shimano HG Road 11');
+          fits.label, 'Calza con la ficha: núcleo trasero Shimano HG Road 11');
       expect(fits.tooltip, contains('separador (1,85 mm'));
       // El código es la familia del núcleo, no su largo: un cassette de 7
       // lleva además un separador.
@@ -1021,7 +1021,7 @@ void main() {
       expect(roubaix.blockingKey, 'drivetrainConfig');
     });
 
-    test('otro driver no calza; con una maza trasera nueva queda pendiente',
+    test('otro núcleo no calza; con una maza trasera nueva queda pendiente',
         () {
       final freewheel = change(
         fw71,
@@ -1030,7 +1030,7 @@ void main() {
       )!;
       expect(freewheel.status, PartBikeFactChangeStatus.incompatible);
       expect(freewheel.label,
-          'No calza: en la ficha el driver trasero es «Shimano HG»');
+          'No calza: en la ficha el núcleo trasero es «Shimano HG»');
       expect(
           freewheel.tooltip, contains('Revisa el núcleo de la maza trasera'));
 
@@ -1048,9 +1048,9 @@ void main() {
       expect(withHub.pending, PartBikeFactPending.hubChange);
       expect(
           withHub.label,
-          'Pendiente: el trabajo cambia la maza trasera; elige su driver en '
+          'Pendiente: el trabajo cambia la maza trasera; elige su núcleo en '
           'la ficha');
-      // Una maza en juego montada adelante no decide el driver trasero.
+      // Una maza en juego montada adelante no decide el núcleo trasero.
       expect(
         change(
           hg200x7,
@@ -1117,7 +1117,7 @@ void main() {
       );
     });
 
-    test('sólo corrige el driver que escribió esta misma línea', () {
+    test('sólo corrige el núcleo que escribió esta misma línea', () {
       const microsplineByJob = {'freehubType': 'microspline'};
       const byJob = {'freehubType': 'job_completion'};
       final own = change(
@@ -1129,7 +1129,7 @@ void main() {
       expect(own.status, PartBikeFactChangeStatus.change);
       expect(
           own.label,
-          'Corrige la ficha al terminar: driver trasero Micro Spline → '
+          'Corrige la ficha al terminar: núcleo trasero Micro Spline → '
           'Shimano HG');
       // Escrito por otra línea, o elegido otra vez por el mecánico: no.
       expect(
@@ -1244,9 +1244,9 @@ void main() {
       expect(
         messages[0],
         '«PIÑON FW-61 FOR 6 SPEED 14-28T» dice Rueda libre roscada en el '
-        'driver trasero, pero la ficha de la bici dice que el driver trasero '
+        'núcleo trasero, pero la ficha de la bici dice que el núcleo trasero '
         'es «Shimano HG»: la ficha no cambió. Revisa el núcleo de la maza '
-        'trasera: si es otro, corrige el driver en la ficha de la bici y '
+        'trasera: si es otro, corrígelo en la ficha de la bici y '
         'guarda el trabajo; si no, cambia la línea.',
       );
       expect(
@@ -1256,9 +1256,9 @@ void main() {
       expect(
         messages[2],
         '«Cassette Shimano 7V CS-HG200-7 12/32T» dice Shimano HG en el '
-        'driver trasero y la ficha de la bici dice que el driver trasero es '
+        'núcleo trasero y la ficha de la bici dice que el núcleo trasero es '
         '«Rueda libre roscada», pero el trabajo también cambia la maza '
-        'trasera: el driver lo dice la maza nueva. Elígelo en la ficha de la '
+        'trasera: el núcleo lo dice la maza nueva. Elígelo en la ficha de la '
         'bici y guarda el trabajo. La ficha no cambió.',
       );
       expect(
@@ -1288,7 +1288,7 @@ void main() {
           'spec_key': 'cassette_spline_standard',
           'position': 'rear',
           'bike_fact_key': 'freehubType',
-          'component_label': 'driver trasero',
+          'component_label': 'núcleo trasero',
           'min_value': 0,
           'max_value': 0,
           'template_key': 'cassette',
@@ -1338,14 +1338,14 @@ void main() {
         expect(change.marker, isNull);
         expect(
           change.label,
-          'Cassette (driver Shimano HG): asígnalo a su bici para anotarlo en '
+          'Cassette (núcleo Shimano HG): asígnalo a su bici para anotarlo en '
           'la ficha',
         );
         expect(change.tooltip, contains('compra aparte'));
         expect(change.tooltip, contains('«Asignar a…»'));
       }
 
-      // Lo mismo para el rotor y el neumático.
+      // Lo mismo para el disco y el neumático.
       final rotor = inGeneral(
         _rt56At180,
         const {'key': 'rearRotorSizeMm', 'value': 180},
@@ -1353,7 +1353,7 @@ void main() {
       )!;
       expect(rotor.marker, isNull);
       expect(rotor.label,
-          'Rotor 180 mm: asígnalo a su bici para cambiar la ficha');
+          'Disco 180 mm: asígnalo a su bici para cambiar la ficha');
       final tire = inGeneral(
         ardent,
         const {'key': 'rearWheelBsdMm', 'value': 622},
@@ -1365,7 +1365,7 @@ void main() {
       // Sin bicis en el trabajo, la ficha no cambiará.
       expect(
         inGeneral(hg200x7, hgMarker, bikes: 0)!.label,
-        'Cassette (driver Shimano HG): el trabajo no tiene bici; la ficha no '
+        'Cassette (núcleo Shimano HG): el trabajo no tiene bici; la ficha no '
         'cambiará',
       );
     });
@@ -1584,7 +1584,7 @@ void main() {
     });
   });
 
-  group('la maza: su driver, su anclaje y la rueda que queda', () {
+  group('la maza: su núcleo, su anclaje y la rueda que queda', () {
     // Las filas de 20260928130000 con las del rotor, como las entrega
     // PostgREST.
     final migration = File(
@@ -1608,7 +1608,7 @@ void main() {
           'spec_key': 'cassette_spline_standard',
           'position': 'rear',
           'bike_fact_key': 'freehubType',
-          'component_label': 'driver trasero',
+          'component_label': 'núcleo trasero',
           'min_value': 0,
           'max_value': 0,
           'template_key': 'cassette',
@@ -1622,7 +1622,7 @@ void main() {
           'spec_key': '_family',
           'position': 'rear',
           'bike_fact_key': 'freehubType',
-          'component_label': 'driver trasero',
+          'component_label': 'núcleo trasero',
           'min_value': 0,
           'max_value': 0,
           'template_key': 'freewheel',
@@ -1638,7 +1638,7 @@ void main() {
           'spec_key': 'hub_drive_receiver_kind',
           'position': 'rear',
           'bike_fact_key': 'freehubType',
-          'component_label': 'driver trasero',
+          'component_label': 'núcleo trasero',
           'min_value': 0,
           'max_value': 0,
           'template_key': 'hub',
@@ -1650,10 +1650,10 @@ void main() {
           (
             'front',
             'frontRotorMount',
-            'anclaje del rotor delantero',
+            'anclaje del disco delantero',
             'Delantera'
           ),
-          ('rear', 'rearRotorMount', 'anclaje del rotor trasero', 'Trasera'),
+          ('rear', 'rearRotorMount', 'anclaje del disco trasero', 'Trasera'),
         ]) ...[
           {
             'spec_key': 'rotor_mount_type',
@@ -1703,7 +1703,7 @@ void main() {
     ];
 
     // Las fichas técnicas reales (producción, 2026-09-28). Supuesto: la de
-    // driver y anclaje a la vez (ninguna del inventario dice las dos) y el
+    // núcleo y anclaje a la vez (ninguna del inventario dice las dos) y el
     // anclaje del Cyclami flotante (no lo dice).
     const threaded36 = {
       '__template_key': 'hub',
@@ -1883,12 +1883,12 @@ void main() {
       }
     });
 
-    test('una maza trasera de rueda libre pone su driver; sin rueda, la pide',
+    test('una maza trasera de rueda libre pone su núcleo; sin rueda, la pide',
         () {
       final fill = changes(threaded36, marker: threadedMark).single;
       expect(fill.status, PartBikeFactChangeStatus.change);
       expect(fill.label,
-          'Cambia la ficha al terminar: driver trasero Rueda libre roscada');
+          'Cambia la ficha al terminar: núcleo trasero Rueda libre roscada');
       expect(fill.marker, threadedMark);
       final choose =
           changes(threaded36, location: BikeMemoryLocation.none).single;
@@ -1896,17 +1896,17 @@ void main() {
       expect(choose.onlyPosition, BikeMemoryLocation.rear);
       expect(
         choose.label,
-        'Maza (driver Rueda libre roscada): toca para elegir la rueda trasera '
+        'Maza (núcleo Rueda libre roscada): toca para elegir la rueda trasera '
         'y cambiar la ficha',
       );
       expect(choose.marker, isNull);
-      // La BMX, su driver.
+      // La BMX, su núcleo.
       expect(
         changes(freestyleBmx,
                 marker: const {'key': 'freehubType', 'value': 'bmx_driver'})
             .single
             .label,
-        'Cambia la ficha al terminar: driver trasero Driver BMX',
+        'Cambia la ficha al terminar: núcleo trasero Driver BMX',
       );
     });
 
@@ -1917,14 +1917,14 @@ void main() {
         marker: const {'key': 'frontRotorMount', 'value': 'centerlock'},
       ).single;
       expect(front.label,
-          'Cambia la ficha al terminar: anclaje del rotor delantero Center Lock');
+          'Cambia la ficha al terminar: anclaje del disco delantero Center Lock');
       final rear = changes(hbRm66).single;
       expect(rear.status, PartBikeFactChangeStatus.chooseWheel);
       expect(rear.onlyPosition, BikeMemoryLocation.front);
       expect(rear.label, contains('Maza (anclaje Center Lock)'));
     });
 
-    test('driver y anclaje a la vez: un chip y una marca por dato', () {
+    test('núcleo y anclaje a la vez: un chip y una marca por dato', () {
       final both = changes(
         threadedCenterLock,
         marker: const [threadedMark, rearCenterLockMark],
@@ -1937,7 +1937,7 @@ void main() {
         partChangeMarkerJson([for (final change in both) change.marker]),
         [threadedMark, rearCenterLockMark],
       );
-      // Con sólo el driver confirmado, el anclaje espera su confirmación.
+      // Con sólo el núcleo confirmado, el anclaje espera su confirmación.
       final half = changes(threadedCenterLock, marker: threadedMark);
       expect([
         for (final change in half) change.status
@@ -1954,7 +1954,7 @@ void main() {
         changes(unpositionedThreaded, marker: threadedMark).single.status,
         PartBikeFactChangeStatus.change,
       );
-      // Un núcleo de cassette no dice qué driver es.
+      // Un núcleo de cassette no dice qué núcleo es.
       expect(changes(blookeCore), isEmpty);
     });
 
@@ -2011,7 +2011,7 @@ void main() {
     });
 
     test('un patrón de rayado especial se avisa, no se da por hecho', () {
-      // Una maza de 36H con driver en una rueda de 32: calza, con la nota.
+      // Una maza de 36H con núcleo en una rueda de 32: calza, con la nota.
       final withFacts = changes(threaded36,
           marker: threadedMark, values: const {'rearSpokeHoles': 32}).single;
       expect(withFacts.status, PartBikeFactChangeStatus.change);
@@ -2076,7 +2076,7 @@ void main() {
       ).single;
       expect(hg.status, PartBikeFactChangeStatus.incompatible);
       expect(hg.label,
-          'No calza con la maza del trabajo: su driver es «Rueda libre roscada»');
+          'No calza con la maza del trabajo: su núcleo es «Rueda libre roscada»');
       expect(hg.tooltip, contains('La maza trasera que instala este trabajo'));
       // El FW71 calza con ella aunque la ficha diga HG.
       final fw = changes(
@@ -2108,7 +2108,7 @@ void main() {
       );
     });
 
-    test('el rotor se mide con el anclaje de su maza', () {
+    test('el disco se mide con el anclaje de su maza', () {
       const frontRotor = {'key': 'frontRotorSizeMm', 'value': 160};
       const disc = {'brakeType': 'hydraulic_disc'};
       // Un Center Lock no va en 6 pernos.
@@ -2120,7 +2120,7 @@ void main() {
       ).single;
       expect(rt10.status, PartBikeFactChangeStatus.incompatible);
       expect(rt10.label,
-          'No calza: en la ficha el anclaje del rotor delantero es «6 pernos»');
+          'No calza: en la ficha el anclaje del disco delantero es «6 pernos»');
       // Un 6 pernos entra en Center Lock con el SM-RTAD05.
       final g3 = changes(
         g3SixBolt,
@@ -2314,21 +2314,21 @@ void main() {
       expect(
         messages[0],
         '«Maza Trasera Freewheel Disco 32h Betta» dice Rueda libre roscada en '
-        'el driver trasero, pero la llanta que instala el trabajo dice que la '
+        'el núcleo trasero, pero la llanta que instala el trabajo dice que la '
         'rueda trasera lleva 36 rayos: la ficha no cambió. Una maza con menos '
-        'perforaciones que la llanta no se puede rayar: si también cambiaste '
+        'perforaciones que la llanta no se puede enrayar: si también cambiaste '
         'la llanta, agrega su línea en esa rueda; si la rueda lleva otra '
         'cantidad, corrige la ficha; si no, cambia la línea.',
       );
       expect(
         messages[1],
         contains('pero la maza que instala el trabajo dice que el anclaje del '
-            'rotor delantero es «Center Lock»'),
+            'disco delantero es «Center Lock»'),
       );
       expect(messages[2],
-          contains('pero la maza que instala el trabajo dice que el driver'));
+          contains('pero la maza que instala el trabajo dice que el núcleo'));
       expect(messages[3],
-          contains('(Center Lock en el anclaje del rotor delantero)'));
+          contains('(Center Lock en el anclaje del disco delantero)'));
     });
   });
 
@@ -2540,7 +2540,7 @@ void main() {
           'No calza con la maza que queda: en la ficha la rueda trasera '
           'lleva 28 rayos');
       expect(
-          fewer.single.tooltip, startsWith('Una llanta se raya en una maza'));
+          fewer.single.tooltip, startsWith('Una llanta se enraya en una maza'));
 
       final more = changes(fossF22,
           marker: const {'key': 'rearSpokeHoles', 'value': 32},
@@ -2827,7 +2827,7 @@ void main() {
         '«Llanta Weinmann ZAC19 26" Ojetillos 36H Schrader Negro» dice 36H en '
         'la rueda trasera, pero la maza que instala el trabajo dice que la '
         'maza trasera tiene 32 perforaciones: la ficha no cambió. Una llanta '
-        'se raya en una maza con sus mismas perforaciones (o con más, en los '
+        'se enraya en una maza con sus mismas perforaciones (o con más, en los '
         'patrones de Sheldon Brown), nunca con menos: si también cambiaste la '
         'maza, agrega su línea en esa rueda; si la maza tiene otra cantidad, '
         'corrige la ficha; si no, cambia la línea.',
@@ -2860,7 +2860,7 @@ void main() {
         editor,
         contains(
             'final choosesWheel = item.isServiceItem || partChanges.isNotEmpty;'));
-    // Un chip por dato (una maza trasera: driver y anclaje); dos que no
+    // Un chip por dato (una maza trasera: núcleo y anclaje); dos que no
     // calzan por lo mismo se dicen una vez.
     expect(
         editor,

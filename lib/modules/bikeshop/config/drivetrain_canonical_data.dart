@@ -332,7 +332,7 @@ String? resolveDrivetrainQuestionLabel(String key) {
     case 'rear_cog_count':
       return 'Pinones traseros';
     case 'freehub_type':
-      return 'Driver / freehub';
+      return 'Núcleo';
     default:
       return null;
   }
@@ -546,7 +546,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
 
       return DrivetrainProductSpecFieldBehavior(
         helperText: normalizedFamily == 'cassette'
-            ? 'La velocidad trasera es obligatoria, pero no basta sin el driver/freehub exacto y el rango real del conjunto.'
+            ? 'La velocidad trasera es obligatoria, pero no basta sin el núcleo exacto y el rango real del conjunto.'
             : 'Confirma la cantidad real de velocidades de la rueda libre; no la dejes implicita aunque el montaje sea roscado.',
       );
     }
@@ -557,7 +557,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
           allowedOptions:
               _sortDrivetrainOptionLabels(cassetteBodyFamilyOptions),
           helperText:
-              'Confirma el driver exacto del cassette. Velocidad sola no resuelve cuerpos, generaciones, largos ni separadores (por ejemplo HG vs HG Road 11, o XD vs XDR).',
+              'Confirma el núcleo exacto del cassette. Velocidad sola no resuelve cuerpos, generaciones, largos ni separadores (por ejemplo HG vs HG Road 11, o XD vs XDR).',
         );
       }
 
@@ -588,7 +588,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
 
       return DrivetrainProductSpecFieldBehavior(
         helperText: normalizedFamily == 'cassette'
-            ? 'Captura el pinon mayor real. Aunque velocidad y driver coincidan, el rango debe cruzarse con capacidad del cambio y excepciones del cuerpo.'
+            ? 'Captura el pinon mayor real. Aunque velocidad y núcleo coincidan, el rango debe cruzarse con capacidad del cambio y excepciones del cuerpo.'
             : 'Captura el pinon mayor real. Aunque la rueda libre sea roscada, el rango sigue afectando la compatibilidad funcional del cambio.',
       );
     }
@@ -633,7 +633,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
 
       return const DrivetrainProductSpecFieldBehavior(
         helperText:
-            'Confirma primero si la maza es delantera o trasera. Esa decision define el OLD valido y si corresponde o no un driver/freehub trasero.',
+            'Confirma primero si la maza es delantera o trasera. Esa decision define el OLD valido y si corresponde o no un núcleo trasero.',
       );
     }
 
@@ -665,7 +665,7 @@ DrivetrainProductSpecFieldBehavior resolveDrivetrainProductSpecFieldBehavior({
       if (normalizedFamily == 'front_hub' || hubWheelPosition == 'front') {
         return const DrivetrainProductSpecFieldBehavior(
           hidden: true,
-          helperText: 'Una maza delantera no usa driver/freehub trasero.',
+          helperText: 'Una maza delantera no usa núcleo trasero.',
         );
       }
 

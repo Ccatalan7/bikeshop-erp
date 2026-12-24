@@ -43,9 +43,9 @@ select ok(
     join public.spec_definitions sd on sd.id = stf.spec_definition_id
     where st.tenant_id is null
       and st.key = 'chainring'
-      and sd.key = 'chain_profile_family'
+      and sd.key = 'chain_width_family'
   ),
-  'chainring keeps exact downstream profile truth'
+  'chainring keeps the chain width it works with'
 );
 
 select * from finish();

@@ -1016,7 +1016,7 @@ void main() {
       );
 
       expect(assessment.level, ProductCompatibilityLevel.caution);
-      expect(assessment.detail, contains('generacion del cuerpo'));
+      expect(assessment.detail, contains('generación del cuerpo'));
       expect(assessment.detail, contains('espesor'));
     });
 
@@ -1348,7 +1348,7 @@ void main() {
         },
       );
       expect(assessment.level, ProductCompatibilityLevel.incompatible);
-      expect(assessment.detail, contains('driver'));
+      expect(assessment.detail, contains('núcleo'));
     });
 
     for (final family in ['rim', 'tube', 'rim_strip', 'tubeless_valve']) {
@@ -1459,7 +1459,7 @@ void main() {
         );
         expect(assessment.level, ProductCompatibilityLevel.caution);
         expect(assessment.detail, isNot(contains('Coincide el diámetro')));
-        expect(assessment.detail, isNot(contains('Rotor 180')));
+        expect(assessment.detail, isNot(contains('Disco 180')));
       });
     }
   });
@@ -2098,7 +2098,7 @@ void main() {
       expect(matches.level, ProductCompatibilityLevel.caution);
       expect(matches.detail, contains('Hollowtech / 24 mm'));
       expect(matches.detail, contains('1x'));
-      expect(matches.detail, contains('pedalier BSA roscado 68 mm'));
+      expect(matches.detail, contains('motor BSA roscado 68 mm'));
       expect(matches.detail, contains('biela 175 mm'));
 
       final otherSpindle = await _assessProduct(
@@ -2121,7 +2121,7 @@ void main() {
         productSpecs: specs,
       );
       expect(otherShell.level, ProductCompatibilityLevel.caution);
-      expect(otherShell.detail, contains('requiere pedalier BSA roscado'));
+      expect(otherShell.detail, contains('necesita motor BSA roscado'));
     });
 
     test('chainring successor facts are named in the caution', () async {
@@ -2347,7 +2347,7 @@ void main() {
         productSpecs: specs,
       );
       expect(other.level, ProductCompatibilityLevel.caution);
-      expect(other.detail, contains('Documenta rotor 160 mm'));
+      expect(other.detail, contains('Documenta disco 160 mm'));
       expect(other.detail, contains('delantero 180 mm'));
     });
 

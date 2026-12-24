@@ -368,6 +368,7 @@ String getRouteTitle(String path) {
     '/inventory/products/new': 'Nuevo Producto',
     '/inventory/products/import': 'Importar Productos',
     '/inventory/products/duplicates': 'Fichas repetidas',
+    '/inventory/products/to-look-at': 'Mirar en la bodega',
     '/inventory/services': 'Servicios',
     '/inventory/services/new': 'Nuevo Servicio',
     '/inventory/services/prices': 'Precios de servicios',

@@ -47,6 +47,7 @@ import '../widgets/product_detail_sheet.dart';
 import '../widgets/product_list_compact_surface.dart';
 import '../widgets/product_cost_tab.dart';
 import 'product_duplicates_page.dart';
+import 'product_sheet_doubts_page.dart';
 import 'service_prices_page.dart';
 import '../widgets/product_movements_tab.dart';
 
@@ -1148,8 +1149,10 @@ class _ProductListPageState extends State<ProductListPage> {
         if (!_isMultiSelectMode) _buildSlimStatsBar(theme),
 
         // Fichas repetidas por unir o revisar (R-72).
-        if (!_isMultiSelectMode && !_isServicesScope)
+        if (!_isMultiSelectMode && !_isServicesScope) ...[
           const ProductDuplicatesStrip(),
+          const ProductSheetDoubtsStrip(),
+        ],
         if (!_isMultiSelectMode && _isServicesScope && !widget.embedded)
           const ServicePricesStrip(),
 

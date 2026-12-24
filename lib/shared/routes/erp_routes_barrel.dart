@@ -54,6 +54,7 @@ export '../../modules/inventory/pages/product_list_page.dart';
 export '../../modules/inventory/pages/product_form_page.dart';
 export '../../modules/inventory/pages/product_import_page.dart';
 export '../../modules/inventory/pages/product_duplicates_page.dart';
+export '../../modules/inventory/pages/product_sheet_doubts_page.dart';
 export '../../modules/inventory/pages/product_set_conversion_page.dart';
 export '../../modules/inventory/models/inventory_models.dart';
 export '../../modules/inventory/pages/hierarchical_category_page.dart';

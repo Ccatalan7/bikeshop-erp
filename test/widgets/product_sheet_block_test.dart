@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:vinabike_erp/modules/inventory/services/product_sheet_service.dart';
 import 'package:vinabike_erp/modules/inventory/widgets/product_sheet_block.dart';
+import 'package:vinabike_erp/modules/inventory/widgets/product_sheet_reading_bar.dart';
 import 'package:vinabike_erp/shared/themes/appearance_preset.dart';
 import 'package:vinabike_erp/shared/themes/app_theme.dart';
 import 'package:vinabike_erp/shared/widgets/vb_skeleton.dart';
@@ -149,5 +150,105 @@ void main() {
     await show(tester, (_) async => ProductSheet.fromJson({'rows': []}));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(ProductSheetBlock)).height, 0);
+  });
+
+  testWidgets('un producto recién creado muestra sus datos cuando se leen',
+      (tester) async {
+    var looks = 0;
+    await show(tester, (_) async {
+      final done = ++looks > 1;
+      final sheet = adapter(mount: done ? 'IS' : null);
+      return ProductSheet(
+        familyName: sheet.familyName,
+        rows: sheet.rows,
+        reading: ProductSheetReading(state: done ? 'done' : 'reading'),
+      );
+    }, onComplete: () {});
+    await tester.pump();
+    expect(find.text('Leyendo…'), findsOneWidget);
+    expect(find.textContaining('Faltan'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    expect(find.text('Leyendo…'), findsNothing);
+    expect(find.text('IS'), findsOneWidget);
+    expect(find.text('Falta 1 dato'), findsOneWidget);
+    expect(looks, 2);
+  });
+
+  testWidgets('lo que no calzó se mira y queda listo', (tester) async {
+    final seen = <String>[];
+    const doubt = 'La foto muestra eje de 115 mm; el nombre dice 122,5 mm.';
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.resolve(
+          preset: AppearancePresets.pacific, brightness: Brightness.light),
+      home: Scaffold(
+        body: ProductSheetBlock(
+          productId: 'p1',
+          markSeen: (id) async => seen.add(id),
+          read: (_) async => ProductSheet(
+            familyName: 'Motor',
+            rows: adapter().rows,
+            reading: const ProductSheetReading(state: 'done', doubts: [doubt]),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text(doubt), findsOneWidget);
+
+    await tester.tap(find.text('Listo'));
+    await tester.pump();
+    expect(find.text(doubt), findsNothing);
+    expect(seen, ['p1']);
+  });
+
+  testWidgets('en el editor se pide leer y se toman los datos', (tester) async {
+    var taken = 0;
+    var state = 'done';
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.resolve(
+          preset: AppearancePresets.pacific, brightness: Brightness.dark),
+      home: Scaffold(
+        body: ProductSheetReadingBar(
+          title: const Text('Adaptador'),
+          productId: 'p1',
+          onRead: (_) async => taken++,
+          status: (_) async => ProductSheetReading(
+              state: state, written: state == 'done' ? 3 : 0),
+          ask: (_) async {
+            state = 'queued';
+            return const ProductSheetReading(state: 'queued');
+          },
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(taken, 0, reason: 'abrir el producto no es pedir una lectura');
+
+    await tester.tap(find.text('Leer ficha'));
+    await tester.pump();
+    expect(find.text('Leyendo…'), findsOneWidget);
+    state = 'done';
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text('3 datos leídos'), findsOneWidget);
+    expect(taken, 1);
+  });
+
+  testWidgets('si la tienda no usa la lectura, no se ofrece', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ProductSheetReadingBar(
+          title: const Text('Adaptador'),
+          productId: 'p1',
+          onRead: (_) async {},
+          status: (_) async => null,
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('Leer ficha'), findsNothing);
+    expect(find.text('Adaptador'), findsOneWidget);
   });
 }

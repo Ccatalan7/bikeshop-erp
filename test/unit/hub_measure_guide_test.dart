@@ -69,7 +69,7 @@ void main() {
       expect(configuration.axleMount, HubGuideAxleMount.quickRelease);
       expect(configuration.semanticLabel, contains('maza delantera'));
       expect(configuration.semanticLabel, contains('sin montaje para piñón'));
-      expect(configuration.semanticLabel, contains('cierre rápido'));
+      expect(configuration.semanticLabel, contains('bloqueo'));
     });
 
     test('rear cassette and threaded freewheel remain different drawings', () {
@@ -295,7 +295,7 @@ void main() {
 
       expect(
           find.bySemanticsLabel(RegExp(
-              'maza delantera.*Centerlock.*sin montaje para piñón.*bolas sueltas.*cierre rápido')),
+              'maza delantera.*Centerlock.*sin montaje para piñón.*bolas sueltas.*bloqueo')),
           findsOneWidget);
     });
   });

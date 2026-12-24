@@ -943,7 +943,7 @@ class _WordPickerState extends State<_WordPicker> {
               labelText: 'Palabras que se agregan',
               helperMaxLines: 3,
               helperText: 'Separadas por coma. Agrega también el plural si '
-                  'se busca así («buje, bujes»).',
+                  'se busca así («maza, mazas»).',
               border: OutlineInputBorder(),
             ),
           ),
@@ -1108,7 +1108,7 @@ class _WordsEditorState extends State<_WordsEditor> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'Nombre del grupo',
-                hintText: 'Por ejemplo: portabidón',
+                hintText: 'Por ejemplo: porta caramayola',
                 border: OutlineInputBorder(),
               ),
             ),

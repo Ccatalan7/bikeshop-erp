@@ -243,7 +243,7 @@ cuenta como pedido.
 | Mecánica de bicicleta y compatibilidad de partes (oficio, normas, mapa al sistema) | `docs/wiki/compatibilidad/` (índice, páginas por tema, fuentes y `log.md`; método en su `README.md`) |
 | Sitio público y editor del sitio: mapa de dueños, SEO, datos estructurados, Merchant, GA4, rendimiento, estado y pendientes | `docs/wiki/sitio-web/` (índice, páginas por tema, fuentes y `log.md`; método en su `README.md`) |
 | Evidencia de un modelo concreto y sus límites (afirmaciones K) | `docs/architecture/bicycle-compatibility-knowledge.md` |
-| Arquitectura de fichas, prerrequisitos y cobertura de familias | `docs/architecture/product-technical-specifications-contract.md` y `docs/architecture/product-spec-family-matrix.md` |
+| La ficha de un producto: qué merece un campo, qué dato manda, la lectura automática y cómo se cambia | `docs/architecture/product-technical-specifications-contract.md` |
 | Leer con IA un dato que no puede salir mal (código, folio, RUT, monto) desde una foto o un PDF | `docs/architecture/ai-document-reading.md` |
 | Clima del resumen diario: fuentes, precisión medida en la costa, caché y contrato de la función | `docs/architecture/weather-briefing.md` |
 | La IA del ERP no responde: qué significa cada estado del proveedor y dónde se confirma | **este archivo**, «Cuando la IA del ERP no responde» |

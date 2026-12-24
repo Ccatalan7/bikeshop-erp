@@ -334,7 +334,7 @@ class _WheelHubsPageState extends State<WheelHubsPage> {
                                       'OLD: ${hub.oldMm}mm • ${hub.spokeHoles}H'),
                                   Text(
                                     'Brake: ${hub.brakeType.replaceAll('_', ' ')} • '
-                                    'Driver: ${hub.driverType.replaceAll('_', ' ')}',
+                                    'Núcleo: ${hub.driverType.replaceAll('_', ' ')}',
                                     style:
                                         Theme.of(context).textTheme.bodySmall,
                                   ),
@@ -663,7 +663,7 @@ class _HubFormDialogState extends State<_HubFormDialog> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               decoration: const InputDecoration(
-                                labelText: 'Driver Type *',
+                                labelText: 'Núcleo *',
                                 border: OutlineInputBorder(),
                               ),
                               initialValue: _driverType,

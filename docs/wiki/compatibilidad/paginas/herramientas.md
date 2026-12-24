@@ -41,7 +41,7 @@ revisado: 2026-10-02
 
 [PT]
 
-## Pedalier
+## Motor
 
 - Roscado: por cantidad de muescas y diámetro exterior (por ejemplo 16 muescas,
   44 mm para BSA Hollowtech II) [PT].
@@ -62,7 +62,7 @@ revisado: 2026-10-02
 
 - **Producto:** `tool_capabilities` (filas «sirve para»; la tienda las muestra),
   `tool_interface`, `chain_tool_speeds`, `remover_tool_standard`.
-- **Pendiente:** el residuo de cazoletas de pedalier sin datos en la tienda (8
+- **Pendiente:** el residuo de cubetas de motor sin datos en la tienda (8
   productos, 2026-10-02) se resuelve con su interfaz de herramienta.
 
 ## Fuentes

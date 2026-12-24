@@ -621,6 +621,11 @@ verify_jwt = true
 # the function redeems it before it spends anything.
 verify_jwt = false
 
+[functions.product-sheet-read]
+# The database asks for each reading with a one-time ticket
+# (dispatch_product_sheet_reads); the function redeems it before it spends anything.
+verify_jwt = false
+
 [functions.message-transcribe]
 # Started by the database when a customer's audio is stored (20261218187000),
 # which cannot attach a Supabase JWT. Its DB-generated, hashed, single-use

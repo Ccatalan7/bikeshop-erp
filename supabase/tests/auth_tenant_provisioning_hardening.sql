@@ -1018,7 +1018,12 @@ select ok(
         'public.issue_public_online_order_return_access_v1(uuid,text)'::regprocedure,
         'public.peek_customer_portal_claim_code_v1(uuid,text)'::regprocedure,
         'public.lookup_user_invitation_identity(text)'::regprocedure,
-        'public.workshop_notice_document_v1(text)'::regprocedure
+        'public.workshop_notice_document_v1(text)'::regprocedure,
+        -- El widget del teléfono (20261223500000): se abre con una llave de 64
+        -- caracteres propia de ese aparato, guardada como huella, y deja de
+        -- valer si su dueño pierde el acceso.
+        'public.finance_widget_read_v1(text)'::regprocedure,
+        'public.finance_widget_unlink_v1(text)'::regprocedure
       )
   ),
   'anonymous SECURITY DEFINER execution is limited to the explicit public allowlist'

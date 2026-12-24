@@ -50,29 +50,28 @@ select ok(
   'drivetrain_speeds is a compatibility-relevant multi-select'
 );
 
--- Since the spec contract (20260906070000) a template says what each field is
--- for in form_contract.roles, and no shared field is mandatory: none of the
--- 1399 shared fields in production is (2026-12-07), so a missing answer never
--- blocks a save. The bottom bracket answers with its compatibility axes since
--- 20260820220000, which retired bottom_bracket_family. R-34, 2026-12-07.
+-- A template says what each field is for in form_contract.roles, and no shared
+-- field is mandatory: a missing answer never blocks a save (R-34, 2026-12-07).
+-- Since 20261223520000 a sheet is short: what decides the fit is `primary`, the
+-- rest is `measurement`, and a field that is no longer asked is not in it.
 select is(
   (select form_contract #>> '{roles,chain_speeds}' from public.spec_templates
     where tenant_id is null and key = 'chain'),
-  'measurement',
-  'chain template measures chain_speeds'
+  'primary',
+  'chain template asks chain_speeds'
 );
 
 select is(
-  (select form_contract #>> '{roles,freehub_type}' from public.spec_templates
+  (select form_contract #>> '{roles,cassette_spline_standard}' from public.spec_templates
     where tenant_id is null and key = 'cassette'),
-  'legacy',
-  'cassette template keeps freehub_type readable as a retired answer'
+  'primary',
+  'cassette template asks the exact freehub spline'
 );
 
 select is(
   (select form_contract #>> '{roles,spindle_interface}' from public.spec_templates
     where tenant_id is null and key = 'bottom_bracket'),
-  'measurement',
+  'primary',
   'bottom_bracket template answers with its spindle interface axis'
 );
 

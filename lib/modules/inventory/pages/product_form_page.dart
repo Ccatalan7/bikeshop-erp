@@ -49,6 +49,7 @@ import '../services/inventory_service.dart' as inventory_services;
 import '../services/product_code_scan_reader.dart';
 import '../services/product_image_fingerprint_service.dart';
 import '../services/product_on_order_terms_service.dart';
+import '../services/product_sheet_service.dart';
 import '../widgets/set_configuration_widget.dart';
 import '../widgets/product_set_conversion_panel.dart';
 import '../models/product_set_conversion.dart';
@@ -78,6 +79,7 @@ import '../../../shared/widgets/vb_form_section.dart';
 import '../../../shared/widgets/vb_searchable_select.dart';
 import '../../../shared/widgets/vb_short_select.dart';
 import '../widgets/product_spec_boolean_field.dart';
+import '../widgets/product_sheet_reading_bar.dart';
 import '../widgets/product_spec_field_row.dart';
 import '../widgets/hub_measure_guide.dart';
 import '../services/whatsapp_catalog_sync_service.dart';
@@ -89,7 +91,7 @@ import '../../bikeshop/services/service_wizard_service.dart';
 import '../../bikeshop/widgets/service_wizard_dialog.dart';
 import '../../../shared/widgets/form_draft_scope.dart';
 
-enum ProductFormSection { general, website }
+enum ProductFormSection { general, website, sheet }
 
 /// What the delete dialog asked for; the removal runs after it closes.
 enum _ProductRemovalChoice { productOnly, withComponents }
@@ -527,7 +529,7 @@ class _ProductFormPageState extends State<ProductFormPage>
       _isWhatsappCatalog = false;
     }
     _createTabController(
-      initialIndex: widget.initialSection == ProductFormSection.website ? 1 : 0,
+      initialIndex: widget.initialSection.index,
     );
     _inventoryService = Provider.of<inventory_services.InventoryService>(
         context,
@@ -1530,6 +1532,55 @@ class _ProductFormPageState extends State<ProductFormPage>
     } finally {
       if (mounted && epoch == _specLoadEpoch)
         setState(() => _isLoadingSpecs = false);
+    }
+  }
+
+  /// La lectura llenó datos con el producto abierto: se ponen los que siguen
+  /// vacíos. La versión con que se abrió no se toca: al guardar, la base suma
+  /// lo leído y manda lo que escribió la persona (20261223540000).
+  Future<void> _takeSheetReading(ProductSheetReading reading) async {
+    final productId = _existingProduct?.id;
+    final template = _specTemplate;
+    if (productId == null || template == null) return;
+    if (reading.model case final String model
+        when _modelController.text.trim().isEmpty) {
+      _modelController.text = model;
+    }
+    try {
+      final read = await _readMemberSpecs(() => SpecEngineService.instance
+          .getProductMemberEditorContext(
+              productId: productId, categoryId: _selectedCategoryId));
+      if (!mounted ||
+          _existingProduct?.id != productId ||
+          _specTemplate?.id != template.id) {
+        return;
+      }
+      if (read.template?.id != template.id) {
+        // Era otra clase de pieza: pasó a su ficha (20261223570000).
+        await _loadSpecTemplate(_selectedCategoryId, productId: productId);
+        return;
+      }
+      final values =
+          Map<String, dynamic>.from(read.snapshot['values'] as Map? ?? {});
+      setState(() {
+        for (final field in template.fields) {
+          final key = field.definition?.key;
+          if (key == null ||
+              !values.containsKey(key) ||
+              hasKnownSpecValue(_specValues[key])) {
+            continue;
+          }
+          _specValues[key] = values[key];
+          _specStoredValues[key] = values[key];
+        }
+        _specValueOrigins = ProductSpecValueOrigin.fromSnapshot(read.snapshot);
+        _specDisplayGeneration++;
+      });
+      _refreshSpecInference();
+    } on AuthorityScopeChangedException {
+      _invalidateSpecAuthority();
+    } catch (error) {
+      debugPrint('[ProductForm] The reading was not shown: $error');
     }
   }
 
@@ -4673,14 +4724,14 @@ class _ProductFormPageState extends State<ProductFormPage>
       if (rawBrakeType != null && !_isDiscBrakeType(rawBrakeType)) {
         if (needsRimBrakeFamilyConfirmation) {
           helperText =
-              '$helperText La bici ya confirma plataforma llanta. Aquí solo falta precisar la familia exacta, y por eso no se muestran rotores.';
+              '$helperText La bici ya confirma plataforma llanta. Aquí solo falta precisar la familia exacta, y por eso no se muestran discos.';
         } else {
           final brakeDetail = _formatBrakeSystemDetail(
             rawBrakeType,
             rawRimBrakeFamily,
           );
           helperText =
-              '$helperText La bici ya confirma freno $brakeDetail, así que el wizard no repite tipo ni rotores.';
+              '$helperText La bici ya confirma freno $brakeDetail, así que el wizard no repite tipo ni discos.';
         }
       } else if (rawBrakeType != null && rawBrakeType.isNotEmpty) {
         helperText =
@@ -5830,9 +5881,9 @@ class _ProductFormPageState extends State<ProductFormPage>
             ? 'Editar página web del producto'
             : 'Editar producto'
         : 'Nuevo producto';
-    final description = openedForWebsite
-        ? 'Edita la publicación, el contenido, los medios y el SEO que verá el cliente.'
-        : 'Mantén los datos comerciales y de inventario al día para el POS y la contabilidad.';
+    // Qué producto es; lo que hace la pantalla ya lo dice su título.
+    final description =
+        (_existingProduct?.name ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
     final closeIcon = widget.showInDialog ? Icons.close : Icons.arrow_back;
     final closeTooltip = widget.showInDialog ? 'Cerrar' : 'Volver';
     final isMobile = MediaQuery.of(context).size.width < 600;
@@ -5871,13 +5922,15 @@ class _ProductFormPageState extends State<ProductFormPage>
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              description,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            if (description.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                description,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 16),
             Row(
               children: [
@@ -5940,13 +5993,17 @@ class _ProductFormPageState extends State<ProductFormPage>
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  description,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -7450,7 +7507,7 @@ class _ProductFormPageState extends State<ProductFormPage>
             bucket: _ServiceWizardBackboneBucket.upstreamTruth,
             summary: 'Compatibilidad baseline del freno/rueda',
             detail:
-                'El diámetro del rotor es una spec durable del target técnico. Cuando la bici y la rueda ya están resueltas, este valor debería venir del perfil/catálogo y no entrar como dato nuevo en cada servicio.',
+                'El diámetro del disco es una spec durable del target técnico. Cuando la bici y la rueda ya están resueltas, este valor debería venir del perfil/catálogo y no entrar como dato nuevo en cada servicio.',
           );
         case 'fluid_type':
           return const _ServiceWizardQuestionSemantics(
@@ -7668,9 +7725,9 @@ class _ProductFormPageState extends State<ProductFormPage>
           questionKeys.contains('damage_level') ||
           questionKeys.contains('contamination_level')) {
         rows.add({
-          'title': 'Rotor / severidad',
+          'title': 'Disco / severidad',
           'body':
-              'rotor_condition, damage_level y contamination_level actualizan trueness, contaminación o severidad del rotor del mismo freno.',
+              'rotor_condition, damage_level y contamination_level actualizan centrado, contaminación o severidad del disco del mismo freno.',
         });
       }
       if (questionKeys.contains('symptom')) {
@@ -7780,43 +7837,44 @@ class _ProductFormPageState extends State<ProductFormPage>
     final brand = _brandController.text.trim();
     final scheme = theme.colorScheme;
 
-    final header = LayoutBuilder(builder: (context, constraints) {
-      final title = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _nameController.text,
-            style: theme.textTheme.bodyLarge
-                ?.copyWith(fontWeight: FontWeight.w500, height: 1.3),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            [template.name, if (brand.isNotEmpty) brand].join(' · '),
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ],
-      );
-      final refresh = TextButton.icon(
-          key: const ValueKey('product-spec-refresh'),
-          onPressed: () => _loadSpecTemplate(_selectedCategoryId,
-              productId: _existingProduct?.id),
-          icon: const Icon(Icons.refresh, size: 18),
-          label: const Text('Actualizar ficha'));
-      return constraints.maxWidth < 600
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [title, const SizedBox(height: 4), refresh])
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Expanded(child: title), refresh]);
-    });
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _nameController.text,
+          style: theme.textTheme.bodyLarge
+              ?.copyWith(fontWeight: FontWeight.w500, height: 1.3),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          [template.name, if (brand.isNotEmpty) brand].join(' · '),
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ],
+    );
+    final reload = IconButton(
+      key: const ValueKey('product-spec-refresh'),
+      tooltip: 'Volver a cargar',
+      onPressed: () => _loadSpecTemplate(_selectedCategoryId,
+          productId: _existingProduct?.id),
+      icon: const Icon(Icons.refresh, size: 20),
+    );
 
     final hairline = VinabikeThemeRoles.of(context).hairline;
     Widget divider() => Divider(height: 29, thickness: 1, color: hairline);
 
     return VbFormSection(title: 'Identificación', children: [
-      header,
+      if (_existingProduct?.id case final String productId)
+        ProductSheetReadingBar(
+          productId: productId,
+          onRead: _takeSheetReading,
+          enabled: !_isSaving && !_isLoadingSpecs,
+          title: title,
+          trailing: reload,
+        )
+      else
+        Row(children: [Expanded(child: title), reload]),
       const SizedBox(height: 20),
       ProductSpecFieldRow(
         label: 'Modelo del fabricante',
@@ -7857,49 +7915,51 @@ class _ProductFormPageState extends State<ProductFormPage>
               decoration: _specInputDecoration(hint: 'MPN, si lo sabes')),
         ),
       ),
-      divider(),
-      ProductSpecFieldRow(
-        label: 'Referencia del fabricante',
-        compact: false,
-        info:
-            'Una referencia documentada llena la ficha con los datos del fabricante para esta marca y modelo. Revisa si documenta una presentación o sólo el modelo. Al retirarla se quitan sus datos automáticos; tus respuestas manuales se conservan.',
-        note: _specReference != null
-            ? null
-            : choices.isEmpty
-                ? 'Todavía no hay una referencia documentada para esta marca y modelo: completa a mano lo que sabes.'
-                : 'Elige una variante documentada o completa a mano lo que sabes.',
-        child: VbSearchableSelect<String>(
-          key: const ValueKey('product-spec-reference'),
-          value: _specReference?.id,
+      // Hay referencias de pocas cadenas y conectores: sin una que calce, no se
+      // ofrece.
+      if (choices.isNotEmpty) ...[
+        divider(),
+        ProductSpecFieldRow(
           label: 'Referencia del fabricante',
-          showLabel: false,
-          semanticLabel: 'Referencia del fabricante',
-          sheetTitle: 'Elegir referencia del fabricante',
-          placeholder: 'Completar a mano',
-          allowClear: true,
-          clearLabel: 'Sin referencia · completar a mano',
-          options: [
-            for (final reference in choices)
-              VbSearchableSelectOption(
-                  value: reference.id,
-                  label: '${reference.brand} ${reference.model}',
-                  context: reference.label,
-                  searchText: reference.manufacturerSku)
-          ],
-          onChanged: (id) {
-            final reference =
-                choices.where((choice) => choice.id == id).firstOrNull;
-            setState(() {
-              _specReference = reference;
-              if (reference?.manufacturerSku != null) {
-                _specManufacturerSkuController.text =
-                    reference!.manufacturerSku!;
-              }
-            });
-            _refreshSpecInference();
-          },
+          compact: false,
+          info:
+              'Una referencia documentada llena la ficha con los datos del fabricante para esta marca y modelo. Revisa si documenta una presentación o sólo el modelo. Al retirarla se quitan sus datos automáticos; tus respuestas manuales se conservan.',
+          note: _specReference != null
+              ? null
+              : 'Elige una variante documentada o completa a mano lo que sabes.',
+          child: VbSearchableSelect<String>(
+            key: const ValueKey('product-spec-reference'),
+            value: _specReference?.id,
+            label: 'Referencia del fabricante',
+            showLabel: false,
+            semanticLabel: 'Referencia del fabricante',
+            sheetTitle: 'Elegir referencia del fabricante',
+            placeholder: 'Completar a mano',
+            allowClear: true,
+            clearLabel: 'Sin referencia · completar a mano',
+            options: [
+              for (final reference in choices)
+                VbSearchableSelectOption(
+                    value: reference.id,
+                    label: '${reference.brand} ${reference.model}',
+                    context: reference.label,
+                    searchText: reference.manufacturerSku)
+            ],
+            onChanged: (id) {
+              final reference =
+                  choices.where((choice) => choice.id == id).firstOrNull;
+              setState(() {
+                _specReference = reference;
+                if (reference?.manufacturerSku != null) {
+                  _specManufacturerSkuController.text =
+                      reference!.manufacturerSku!;
+                }
+              });
+              _refreshSpecInference();
+            },
+          ),
         ),
-      ),
+      ],
       if (sourceField != null) ...[
         divider(),
         _buildSpecField(theme: theme, field: sourceField, template: template),
@@ -8191,13 +8251,13 @@ class _ProductFormPageState extends State<ProductFormPage>
     );
   }
 
-  // The sheet reads in the order a mechanic identifies a part: what it is,
-  // its measurements, what comes in the box, and only then what the
-  // manufacturer claims (owner, 2026-10-01: the old «Datos básicos del
-  // producto» held one secondary yes/no and read as the most important).
+  // The sheet asks first what decides whether the part fits, and the rest is
+  // optional (20261223520000): what is known shows, what is not stays folded
+  // (owner, 2026-10-01: the old «Datos básicos del producto» held one
+  // secondary yes/no and read as the most important).
   static const _specSectionLabels = <String, String>{
-    'primary': 'Tipo y construcción',
-    'measurement': 'Medidas',
+    'primary': 'Lo principal',
+    'measurement': 'Otros datos',
     'contents': 'Qué incluye',
     'declaration': 'Lo que declara el fabricante',
     'legacy': 'Datos anteriores por revisar',
@@ -8361,6 +8421,18 @@ class _ProductFormPageState extends State<ProductFormPage>
     fields
       ..clear()
       ..addAll(ordered);
+    // Lo opcional se ve cuando está lleno; lo que falta, a un toque.
+    final foldKey = '${member?.id ?? 'root'}-$section';
+    final opened = _openSpecSections.contains(foldKey);
+    final optional = section != 'measurement'
+        ? const <SpecTemplateField>[]
+        : fields
+            .where((field) =>
+                !hasKnownSpecValue(values[field.definition?.key]) &&
+                !issues.any((issue) => issue.fieldKey == field.definition?.key))
+            .toList();
+    if (!opened) fields.removeWhere(optional.contains);
+
     final shownKeys = {for (final field in fields) field.definition?.key};
     final hairline = VinabikeThemeRoles.of(context).hairline;
 
@@ -8378,33 +8450,41 @@ class _ProductFormPageState extends State<ProductFormPage>
           dependent: waitsOn(fields[i]).any(shownKeys.contains)));
     }
 
+    Widget fold(String text) => Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+              key: ValueKey('product-spec-section-toggle-$foldKey'),
+              style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+              onPressed: () => setState(() => opened
+                  ? _openSpecSections.remove(foldKey)
+                  : _openSpecSections.add(foldKey)),
+              child: Text(text)),
+        );
+
     if (section == 'legacy') {
       // Retired data is kept for review, not worked on: it stays folded.
-      final foldKey = '${member?.id ?? 'root'}-$section';
-      final open = _openSpecSections.contains(foldKey);
       return [
         VbFormSection(title: label, children: [
           Text(
               '${fields.length} ${fields.length == 1 ? 'dato' : 'datos'} de una versión anterior de esta ficha. Se conservan y no se usan para afirmar compatibilidad.',
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-                key: ValueKey('product-spec-section-toggle-$foldKey'),
-                onPressed: () => setState(() => open
-                    ? _openSpecSections.remove(foldKey)
-                    : _openSpecSections.add(foldKey)),
-                child: Text(open ? 'Ocultar' : 'Ver datos')),
-          ),
-          if (open) ...[const SizedBox(height: 12), ...fieldWidgets],
+          fold(opened ? 'Ocultar' : 'Ver datos'),
+          if (opened) ...[const SizedBox(height: 12), ...fieldWidgets],
         ]),
         const SizedBox(height: 16),
       ];
     }
 
     return [
-      VbFormSection(title: label, children: fieldWidgets),
+      VbFormSection(title: label, children: [
+        ...fieldWidgets,
+        if (optional.isNotEmpty) ...[
+          if (fieldWidgets.isNotEmpty) const SizedBox(height: 8),
+          fold(opened ? 'Ver menos' : 'Agregar datos (${optional.length})'),
+        ],
+      ]),
       const SizedBox(height: 16),
     ];
   }
@@ -8618,9 +8698,13 @@ class _ProductFormPageState extends State<ProductFormPage>
       noteTone = ProductSpecFieldNoteTone.neutral;
     }
 
-    final proposal = widget.specProposals.isEmpty || member != null ||
-            _specStoredValues.isNotEmpty || !isEnabled || isSource ||
-            hasKnownSpecValue(currentValue) || template.roleFor(def.key) == 'legacy'
+    final proposal = widget.specProposals.isEmpty ||
+            member != null ||
+            _specStoredValues.isNotEmpty ||
+            !isEnabled ||
+            isSource ||
+            hasKnownSpecValue(currentValue) ||
+            template.roleFor(def.key) == 'legacy'
         ? null
         : widget.specProposals.where((p) => p.key == def.key).firstOrNull;
     final offered = proposal?.forControl(
@@ -8646,7 +8730,8 @@ class _ProductFormPageState extends State<ProductFormPage>
                       change(def.key, offered);
                       setState(() => _specDisplayGeneration++);
                     },
-                    label: Text('Usar $offered ${proposal!.unit} · ${proposal.citation}'),
+                    label: Text(
+                        'Usar $offered ${proposal!.unit} · ${proposal.citation}'),
                   ),
                 ]),
         );

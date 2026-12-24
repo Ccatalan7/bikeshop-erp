@@ -175,7 +175,8 @@ create function pg_temp.chosen(product integer, field text, option text) returns
   select fact.id, v.id, 0 from fact join public.spec_definition_values v on v.spec_definition_id = fact.spec_definition_id and v.label = option
 $$;
 select pg_temp.chosen(604, 'chain_speeds', '8');
-select pg_temp.chosen(605, 'drivetrain_speeds', '9');
+insert into public.spec_facts (tenant_id, subject_type, subject_id, spec_definition_id, source, value_number)
+select pg_temp.id(1), 'product', pg_temp.id(605), d.id, 'research', 9 from public.spec_definitions d where d.key = 'sprocket_count' and d.tenant_id is null;
 create function pg_temp.drive(job integer) returns jsonb language sql as
 $$ select public.fit_drive_internal(pg_temp.id(1), pg_temp.id(301), pg_temp.id(200 + job), now()) $$;
 select pg_temp.job(2); select pg_temp.line(3, 2, 604);
