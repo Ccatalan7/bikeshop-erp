@@ -4,14 +4,14 @@
   "area": "recepcion",
   "titulo": "Cómo se ingresa una bici con el celular",
   "pasos": [
-    "Una sola vez: en el computador, Configuración › Celulares vinculados › «Vincular celular». El celular lee el código con su cámara y se aprieta «Vincular», con «Abrir automáticamente» puesto.",
     "1. En Taller › Trabajos, «Nuevo trabajo». Se anota quién es, qué deja y qué pide.",
     "2. «Agregar bicicleta» y «Seguir en el celular»: el celular suena y abre la cámara. Si la bici ya había venido, se toca su nombre y no lleva foto.",
     "3. La bici entera, de lado y con la cadena hacia el celular. Dispara sola al ver las dos ruedas, o con el botón blanco. Después, el cambio y la manilla de cerca; con apuro, «Listo».",
     "4. La ficha se escribe sola en el computador y en el celular. Lo dudoso se confirma con un toque o se cambia con el lápiz. Ya recibida, se corrige en Taller › Bicicletas: se abre la bici y el lápiz, «Editar bicicleta».",
-    "5. En el celular, «Diagnóstico rápido»: se marca cómo viene cada parte, salen tres presupuestos y «Pasar al presupuesto» lo lleva al trabajo. Se puede saltar y queda pendiente en Hoy.",
-    "6. «Recibir» en el computador: queda con su número y al cliente le llega el aviso por WhatsApp.",
-    "Si no suena, «Código QR» en el computador. Sin celular a mano, la marca, el modelo y el color se escriben como antes; si la foto ya está en el computador, «Elegir foto»."
+    "5. En el celular, «Condiciones y firma»: el cliente lee los plazos y firma con el dedo; su copia le llega por WhatsApp. Se puede saltar: igual le llega el documento y lo acepta con un botón. Si la bici ya había venido, se firma desde el trabajo: su etapa y «Recepción sin aceptar».",
+    "6. «Diagnóstico rápido», también en el celular: se marca cómo viene cada parte, salen tres presupuestos y «Pasar al presupuesto» lo lleva al trabajo. Se puede saltar y queda pendiente en Hoy.",
+    "7. «Recibir» en el computador: queda con su número y al cliente le llega el aviso por WhatsApp, con el documento.",
+    "Si no suena, «Código QR» en el computador. Sin celular a mano, la marca, el modelo y el color se escriben; si la foto ya está en el computador, «Elegir foto». Una sola vez se vincula el celular: en el computador, Configuración › Celulares vinculados › «Vincular celular», se lee el código con su cámara y se aprieta «Vincular», con «Abrir automáticamente» puesto."
   ],
   "donde": "Con las pantallas de verdad, paso a paso: Taller › Trabajos, «Guía de ingreso», al lado de «Nuevo trabajo».",
   "palabras": [
@@ -28,6 +28,10 @@
     "suena",
     "computador",
     "bicicleta nueva",
-    "diagnóstico rápido"
+    "diagnóstico rápido",
+    "firma",
+    "firmar",
+    "condiciones",
+    "recepción"
   ]
 }

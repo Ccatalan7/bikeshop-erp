@@ -181,16 +181,20 @@ aviso, ni a la marca, ni al bodegaje.
    web). Esa línea pasa de la factura al trabajo y no sale como «Trabajo realizado»
    en el comprobante ni en el correo.
 
-**El día que se enciende:**
+**Encendida el 2026-12-24 a las 06:11 de Chile**, con el sí del dueño a los plazos
+(«sí, van esos plazos») y después de probarla de verdad en su celular: llegó el PDF,
+apretó «Acepto las condiciones» y su copia volvió por el mismo chat. Desde esa hora
+entran los trabajos; los anteriores no llevan condiciones.
+
+Si un día se apaga y se vuelve a encender:
 
 - Las cuatro plantillas tienen que estar aprobadas **y como servicio**: `taller_recepcion_pdf_v1`,
   `taller_recepcion_firmada_v1`, `taller_lista_v5` y `taller_bodegaje_aviso_v2`. Se ve en
   la misma pantalla.
 - Se enciende en Taller › Avisos y garantía y no por SQL: ahí queda la hora desde la que
   entran los trabajos.
-- La guía de ingreso gana el paso «Condiciones y firma», y su `asistente.json` también
-  (`docs/guides/README.md`). Antes confundiría: el botón todavía no aparece.
-- Se miran los primeros trabajos: cuántos aceptan y por dónde.
+- La guía de ingreso muestra la firma con el dedo («La firma», parte 6), y el asistente la
+  sabe (`docs/guides/README.md`).
 
 ## Dónde vive cada cosa
 

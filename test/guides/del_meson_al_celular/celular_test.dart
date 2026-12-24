@@ -10,18 +10,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vinabike_erp/modules/bikeshop/models/quick_review_sheet.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/bike_guided_camera_page.dart';
+import 'package:vinabike_erp/modules/bikeshop/pages/job_reception_page.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/phone_intake_page.dart';
 import 'package:vinabike_erp/modules/bikeshop/pages/quick_review_page.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_close_up.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_framing_eye.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_intake_photos.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bike_wheels.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_reception_service.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/phone_handoff.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/quick_review_service.dart';
 import 'package:vinabike_erp/modules/settings/pages/phone_link_accept_page.dart';
 import 'package:vinabike_erp/modules/settings/widgets/open_alone_switch.dart';
 import 'package:vinabike_erp/shared/services/device_identity.dart';
 import 'package:vinabike_erp/shared/services/phone_links.dart';
+import 'package:vinabike_public_core/public_store/documents/job_reception_pdf.dart';
 
 import '../../support/fake_bike_intake.dart';
 import '../../support/fake_phone_handoff.dart';
@@ -103,7 +106,7 @@ void main() {
   testWidgets('la ficha escrita sola', (tester) async {
     sizeTo(tester, const Size(390, 844));
     final photo = await guidePhoto(tester, 'bici.jpg');
-    final server = FakePhoneHandoffs();
+    final server = FakePhoneHandoffs()..signs = true;
     final photos = FakeBikeIntake()..answer = (_) => readFromPhotos();
     final desk = PhoneHandoffSession(gateway: server);
     await desk.send(server.phones.first, bikeId: 'bici', canReview: true);
@@ -121,6 +124,32 @@ void main() {
     // La página cierra lo suyo; el del computador es de la prueba.
     await tester.pumpWidget(const SizedBox());
     desk.dispose();
+  });
+
+  testWidgets('la firma con el dedo', (tester) async {
+    sizeTo(tester, const Size(390, 844));
+    await tester.pumpWidget(app(JobReceptionPage(
+        jobId: 'trabajo',
+        store: _Reception(),
+        includeWorkspaceShell: false,
+        pendingReviews: (_) async => [
+              QuickReviewTask(
+                  jobId: 'trabajo',
+                  jobBikeId: 'jb',
+                  bikeName: 'Specialized Carve Comp 29',
+                  missing: 4,
+                  total: 4,
+                  arrivedAt: DateTime.utc(2026, 12, 22)),
+            ],
+        preview: (_) => const SizedBox())));
+    await tester.pumpAndSettle();
+    final pad = find.byKey(const ValueKey('hand-signature-pad'));
+    await _signAsCamila(tester, tester.getRect(pad));
+    await tester.pumpAndSettle();
+    await guide.screen(tester, 'c-firma-celular', phone: true);
+    await tester.tap(find.byKey(const ValueKey('reception-sign')));
+    await tester.pumpAndSettle();
+    await guide.screen(tester, 'c-firmada-celular', phone: true);
   });
 
   testWidgets('diagnóstico rápido y su presupuesto', (tester) async {
@@ -198,6 +227,115 @@ void main() {
 }
 
 class _Loopback extends HttpOverrides {}
+
+/// Una firma escrita a mano, en trazos de curva: «Camila R.» y su rúbrica.
+Future<void> _signAsCamila(WidgetTester tester, Rect box) async {
+  // Cada trazo parte en un punto y sigue por curvas (control, control, fin), en
+  // las medidas de un recuadro de 358 x 210.
+  const strokes = <List<Offset>>[
+    [
+      Offset(98, 72),
+      Offset(84, 52), Offset(50, 62), Offset(46, 98), //
+      Offset(44, 128), Offset(78, 134), Offset(98, 112),
+      Offset(104, 100), Offset(118, 88), Offset(124, 96),
+      Offset(112, 90), Offset(100, 112), Offset(112, 118),
+      Offset(124, 120), Offset(128, 100), Offset(128, 94),
+      Offset(124, 116), Offset(134, 126), Offset(142, 98),
+      Offset(138, 112), Offset(136, 118), Offset(136, 120),
+      Offset(142, 94), Offset(156, 86), Offset(154, 118),
+      Offset(160, 94), Offset(174, 86), Offset(172, 116),
+      Offset(176, 124), Offset(184, 112), Offset(188, 96),
+      Offset(184, 112), Offset(186, 122), Offset(194, 112),
+      Offset(208, 84), Offset(214, 42), Offset(204, 44),
+      Offset(194, 48), Offset(196, 118), Offset(210, 116),
+      Offset(222, 112), Offset(226, 92), Offset(236, 92),
+      Offset(222, 88), Offset(214, 114), Offset(226, 118),
+      Offset(238, 118), Offset(240, 98), Offset(240, 94),
+      Offset(238, 116), Offset(248, 122), Offset(262, 104),
+    ],
+    [Offset(190, 78), Offset(191, 78), Offset(192, 79), Offset(192, 80)],
+    [
+      Offset(282, 66),
+      Offset(278, 88), Offset(274, 108), Offset(270, 126), //
+    ],
+    [
+      Offset(270, 70),
+      Offset(300, 48), Offset(322, 74), Offset(280, 94), //
+      Offset(294, 100), Offset(304, 114), Offset(318, 122),
+    ],
+    [
+      Offset(60, 146),
+      Offset(130, 134), Offset(230, 132), Offset(316, 138), //
+      Offset(250, 142), Offset(180, 148), Offset(150, 156),
+    ],
+  ];
+  for (final stroke in strokes) {
+    Offset at(Offset point) =>
+        box.topLeft +
+        Offset(point.dx * box.width / 358, point.dy * box.height / 210);
+    final finger = await tester.startGesture(at(stroke.first));
+    for (var i = 1; i + 2 < stroke.length; i += 3) {
+      final (a, b, c, d) =
+          (stroke[i - 1], stroke[i], stroke[i + 1], stroke[i + 2]);
+      for (var step = 1; step <= 12; step++) {
+        final t = step / 12, u = 1 - t;
+        await finger.moveTo(at(a * (u * u * u) +
+            b * (3 * u * u * t) +
+            c * (3 * u * t * t) +
+            d * (t * t * t)));
+      }
+    }
+    await finger.up();
+  }
+}
+
+/// La recepción de Camila, como la contesta `job_reception_v1`: por aceptar, y
+/// ya firmada.
+class _Reception implements JobReceptionStore {
+  final _said = guideAnswer(folder, 'recepcion') as Map<String, dynamic>;
+
+  @override
+  Future<JobReception> open(String jobId) async =>
+      JobReception.fromMap(jobId, _said);
+
+  @override
+  Future<JobReception> read(String jobId) => open(jobId);
+
+  @override
+  Future<List<BikeArrival>> arrivals(String jobId) async =>
+      const [BikeArrival(bikeId: 'bici', name: 'Specialized Carve Comp 29')];
+
+  @override
+  Future<JobReception> sign(
+          JobReception reception, HandSignature signature) async =>
+      JobReception.fromMap(reception.jobId, {
+        ..._said,
+        'accepted': true,
+        'document': {
+          ..._said['document'] as Map<String, dynamic>,
+          'acceptances': [
+            {
+              'method': 'signature',
+              'accepted_at': '2026-12-22T14:16:00Z',
+              'code': '7F3A-91C2',
+              'signature': signature.toJson(),
+            }
+          ],
+        },
+      });
+
+  @override
+  Future<JobReception> note(String jobId, BikeArrival arrival) => open(jobId);
+  @override
+  Future<JobReception> send(String jobId) => open(jobId);
+  @override
+  Future<Uint8List> draw(JobReceptionPdfInput paper) =>
+      throw UnimplementedError();
+  @override
+  Future<Future<void> Function()> listen(
+          String jobId, VoidCallback changed) async =>
+      () async {};
+}
 
 class _Allowed extends OpenAlonePermission {
   @override

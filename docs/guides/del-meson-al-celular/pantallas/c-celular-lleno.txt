@@ -22,5 +22,6 @@ Confirmar
 Piñón
 SRAM PG 1030 11-36
 Confirmar
+Condiciones y firma
 Diagnóstico rápido
 Listo

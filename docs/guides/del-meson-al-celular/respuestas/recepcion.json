@@ -1,0 +1,63 @@
+{
+  "applies": true,
+  "accepted": false,
+  "terms": {
+    "free_days": 15,
+    "daily_amount": 1000,
+    "cap_amount": 30000,
+    "service_warranty_days": 45,
+    "parts_warranty_months": 6
+  },
+  "document": {
+    "id": "version-1",
+    "content_hash": "huella-1",
+    "format": 1,
+    "version": 1,
+    "job_number": "PG-00812",
+    "received_at": "2026-12-22T14:15:00Z",
+    "customer": {
+      "name": "Camila Rojas",
+      "phone": "56955550101"
+    },
+    "item": "Specialized Carve Comp 29",
+    "bikes": [
+      {
+        "name": "Specialized Carve Comp 29",
+        "color": "Rojo y negro"
+      }
+    ],
+    "asked": [
+      "Frena poco y suena al pedalear"
+    ],
+    "steps": [
+      {
+        "kind": "free",
+        "title": "15 días sin costo",
+        "body": "Desde el aviso de que está lista."
+      },
+      {
+        "kind": "storage",
+        "title": "$1.000 por día",
+        "body": "Desde el día 16, con tope de $30.000."
+      },
+      {
+        "kind": "unclaimed",
+        "title": "22 dic 2027",
+        "body": "Al año sin retiro se entiende abandonada (art. 42, Ley 19.496). Con aviso previo."
+      }
+    ],
+    "conditions": [
+      {
+        "title": "Presupuesto previo",
+        "body": "Ningún trabajo parte sin tu aprobación."
+      },
+      {
+        "title": "Garantía",
+        "body": "Trabajo, 45 días. Repuestos nuevos, 6 meses. Sin perjuicio de la garantía legal."
+      }
+    ],
+    "storefront": {
+      "displayName": "Viñabike"
+    }
+  }
+}

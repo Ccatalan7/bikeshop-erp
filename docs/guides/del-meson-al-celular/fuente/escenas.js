@@ -96,6 +96,26 @@
         "La foto, con el desorden del taller detrás, se convierte en una imagen limpia de la bici sobre fondo blanco.");
     },
 
+    firma: () => {
+      const px = 404, py = 14, pw = 220, ph = 372, sx = px + 9, sy = py + 9, sw = pw - 18, sh = ph - 18;
+      const term = (i, a, b) => T(sx + 14, sy + 62 + i * 22, [a], { size: 12.5, cls: "tm" }) + T(sx + sw - 14, sy + 62 + i * 22, [b], { size: 12.5, weight: 700, anchor: "end" });
+      return svg(
+        bike(40, BY, 0.94, "f-r") +
+        person({ x: 206, c: "staff", apron: true, arms: [[188, 229, 182, 262], [224, 229, 242, 238, 260, 230]] }) +
+        person({ x: 328, c: "client2", arms: [[310, 229, 300, 246, 284, 236], [346, 232, 330, 250, 294, 218]] }) + phoneSmall(266, 196) +
+        `<polyline class="zoom" points="288,198 ${px + 4},${py + 14}"/><polyline class="zoom" points="288,232 ${px + 4},${py + ph - 14}"/>` +
+        `<rect class="s-shadow" x="${px + 5}" y="${py + 6}" width="${pw}" height="${ph}" rx="30"/><rect class="s-dev" x="${px}" y="${py}" width="${pw}" height="${ph}" rx="30"/><rect class="s-scr" x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="23"/>` +
+        T(sx + sw / 2, sy + 30, ["Condiciones y firma"], { size: 16, weight: 700, anchor: "middle" }) +
+        term(0, "Retiro sin costo", "15 días") + term(1, "Bodegaje", "$1.000 por día") + term(2, "Tope", "$30.000") +
+        `<rect class="s-field" x="${sx + 12}" y="${sy + 126}" width="${sw - 24}" height="140" rx="10"/><rect class="s-ui" x="${sx + 26}" y="${sy + 232}" width="${sw - 52}" height="2" rx="1"/>` +
+        T(sx + sw / 2, sy + 254, ["Camila Rojas"], { size: 13, cls: "tm", anchor: "middle" }) +
+        `<path class="ink a-ink" pathLength="1" transform="translate(${sx + 8} ${sy + 48}) scale(.74)" d="M62 172c-8 -14 -30 -6 -32 16c-2 22 22 26 32 10c6 -10 16 -16 18 -8c-8 -4 -18 12 -8 18c10 2 12 -16 12 -20c-2 14 8 22 14 -2c-2 10 -2 16 -2 18c4 -20 14 -26 14 2c4 -18 14 -24 14 0c4 6 10 -4 12 -16c-2 12 0 20 8 12c12 -20 16 -56 8 -54c-10 4 -8 52 6 50c12 -4 16 -14 24 -14c-10 -2 -16 16 -6 20c10 0 12 -14 12 -18c0 14 6 22 16 8"/>` +
+        A("a-pop", 2.3, btn(sx + 16, sy + sh - 54, sw - 32, 36, "Firmar y recibir", true, 15, "s-sys")) +
+        clock(40, 48, "11:16") +
+        floorLabel(206, "Mecánico") + floorLabel(328, "Camila"),
+        "El mecánico le pasa el celular a Camila, que lee los plazos y firma con el dedo en la pantalla.");
+    },
+
     revisa: () => svg(
       onStand(104, 222, 1.08, "f-r") +
       person({ x: 296, c: "staff", apron: true, arms: [[278, 229, 258, 214, 236, 208], [314, 229, 330, 212, 334, 192]] }) + phoneSmall(323, 156) +
@@ -109,10 +129,10 @@
       onStand(44, 236, 0.92, "f-r") + tag(130, 188, "PG-00812") + `<path class="tie" d="M236 16 V ${F}"/>` +
       person({ x: 296, c: "client2", arms: [[278, 229, 270, 266], [314, 229, 332, 212, 336, 192]] }) + phoneSmall(325, 156) +
       `<polyline class="zoom" points="347,158 398,28"/><polyline class="zoom" points="347,192 398,382"/>` +
-      waPhone(396, 18, 236, 366, [{ who: "shop", lines: ["Hola Camila, recibimos", "tu Specialized Carve", "Comp 29. Tu número de", "trabajo es PG-00812 y te", "avisaremos por aquí", "cuando esté listo."], delay: 0.6 }]) +
-      clock(248, 48, "11:20") +
+      waPhone(396, 18, 236, 366, [{ who: "shop", lines: ["Recepción PG-00812.pdf"], delay: 0.6 }, { who: "shop", lines: ["Hola Camila, ya tenemos", "tu Specialized Carve", "Comp 29 en el taller.", "Arriba va tu copia del", "comprobante que", "firmaste…"], delay: 1.1 }]) +
+      clock(274, 48, "11:20") +
       floorLabel(100, "En el taller") + floorLabel(300, "Camila"),
-      "La bici queda en el soporte con la etiqueta PG-00812, y a Camila le llega por WhatsApp que la recibimos."),
+      "La bici queda en el soporte con la etiqueta PG-00812, y a Camila le llega por WhatsApp su recepción firmada, en PDF."),
 
     tresMeses: () => svg(
       meson((x, y, w) => T(x + 10, y + 21, ["Camila Rojas"], { size: 14, weight: 700 }) + btn(x + 12, y + 38, w - 24, 25, "Specialized Carve", true, 12.5) + T(x + 14, y + 86, ["+ Otra bicicleta"], { size: 11.5, cls: "tm" })) +

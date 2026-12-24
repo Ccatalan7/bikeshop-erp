@@ -29,9 +29,12 @@ void main() {
     }
   });
 
+  // Los botones de un mensaje de WhatsApp los toca el cliente: viven en su
+  // plantilla, no en la app.
   final app = [
     for (final file in Directory('lib').listSync(recursive: true))
       if (file is File && file.path.endsWith('.dart')) file.readAsStringSync(),
+    File('supabase/functions/_shared/whatsapp_templates.ts').readAsStringSync(),
   ].join('\n');
 
   for (final folder in folders) {

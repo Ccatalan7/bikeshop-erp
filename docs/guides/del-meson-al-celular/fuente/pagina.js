@@ -81,7 +81,7 @@
     const kind = $("#kind"), same = BEATS.filter((x) => x.s === b.s), pos = same.indexOf(b);
     kind.className = "kind " + (b.kind === "shot" ? "real" : b.kind === "sheet" ? "data" : "idea");
     kind.textContent = b.k || "En el taller";
-    $("#step-label").textContent = "Parte " + b.s + " de 8 · " + STEPS[b.s - 1][0];
+    $("#step-label").textContent = "Parte " + b.s + " de " + STEPS.length + " · " + STEPS[b.s - 1][0];
     $("#dots").innerHTML = same.map((_, i) => `<i class="${i === pos ? "on" : ""}"></i>`).join("");
     $("#beat-title").textContent = b.title;
     $("#beat-text").textContent = b.text;
@@ -101,7 +101,7 @@
     $$("#bar button").forEach((b, i) => { b.classList.toggle("done", i + 1 < cur); if (i + 1 === cur) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
     $("#prev").disabled = !on;
     $("#next").textContent = !on ? "Empezar" : idx === N - 1 ? "Ver de nuevo" : "Siguiente";
-    $("#count").textContent = on ? (idx + 1) + " de " + N : "8 partes";
+    $("#count").textContent = on ? (idx + 1) + " de " + N : STEPS.length + " partes";
     if (on) { const b = BEATS[idx]; showBeat(b, animate); paintPanel(b); $("#panel").scrollTop = 0; beatEl.scrollTop = 0; }
   }
   function go(i) {
