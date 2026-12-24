@@ -29,7 +29,7 @@
     },
     {
       "path": "lib/modules/bikeshop/services/job_next_step_service.dart",
-      "sha256": "4aed648e31c25ed5fd6468a31ffc4daaa1a13248b9093a889352d676a1820ab4"
+      "sha256": "8c0f5ffe3479eb2449e315d61a270f12f0d763b9088c525759c5613285bd5678"
     },
     {
       "path": "lib/modules/bikeshop/services/job_quote_versions_service.dart",

@@ -435,6 +435,37 @@ void main() {
       expect(plans.planFor(_jobC), isNull, reason: 'ya no está abierto');
     });
 
+    test('uno cerrado que se pidió aparte no se pierde con los abiertos',
+        () async {
+      final one = Completer<void>();
+      _nextSteps = (ids, request) async {
+        if (ids == null) return _json(_plansJson([_jobA]), request);
+        await one.future;
+        return _json(_plansJson(ids, status: 's-fin'), request);
+      };
+      final closed = plans.loadJobs([_jobB]);
+      await plans.loadOpen();
+      expect(plans.planFor(_jobB), isNull);
+      one.complete();
+      await closed;
+      expect(plans.planFor(_jobB)!.statusId, 's-fin');
+      expect(plans.planFor(_jobA)!.statusId, 's-1');
+    });
+
+    test('lo que se pidió antes de borrar no vuelve', () async {
+      final late = Completer<void>();
+      _nextSteps = (ids, request) async {
+        await late.future;
+        return _json(_plansJson([_jobA]), request);
+      };
+      final whole = plans.loadOpen();
+      plans.clear();
+      late.complete();
+      await whole;
+      expect(plans.enabled, isFalse);
+      expect(plans.planFor(_jobA), isNull);
+    });
+
     test('su presupuesto se relee sólo si espera el sí', () async {
       final quotes = JobQuoteVersionsService.shared;
       quotes.addListener(watching);

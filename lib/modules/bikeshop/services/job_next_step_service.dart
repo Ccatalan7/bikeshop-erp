@@ -35,6 +35,7 @@ class JobNextStepService extends ChangeNotifier {
   /// y llegaba con lo viejo encima.
   int _asked = 0;
   int _openAsked = 0;
+  int _clearedAt = 0;
   final Map<String, int> _jobAsked = {};
 
   late final KeyedCoalescedReads<String> _noticeReads =
@@ -141,7 +142,7 @@ class JobNextStepService extends ChangeNotifier {
     _mode = JobNextStepMode.shadow;
     // Lo que se pidió antes ya no dice nada.
     _jobAsked.clear();
-    _openAsked = ++_asked;
+    _clearedAt = ++_asked;
     notifyListeners();
   }
 
@@ -171,31 +172,25 @@ class JobNextStepService extends ChangeNotifier {
     required List<String>? requested,
     required int asked,
   }) {
-    // Una carga entera que partió después ya lo dijo todo.
-    if (asked < _openAsked) return;
+    if (asked < _clearedAt) return;
+    if (requested == null && asked < _openAsked) return;
     bool isOld(String id) => (_jobAsked[id] ?? 0) > asked;
     _boards.clear();
     _mode = read.mode;
     if (read.targets.isNotEmpty) _targets = read.targets;
     if (requested == null) {
-      _plans
-        ..removeWhere((id, _) => !isOld(id))
-        ..addAll({
-          for (final entry in read.plans.entries)
-            if (!isOld(entry.key)) entry.key: entry.value,
-        });
+      // Trae los abiertos: de uno cerrado que se pidió aparte no dice nada.
       _openAsked = asked;
-      _jobAsked.removeWhere((_, at) => at < asked);
-    } else {
-      for (final id in requested) {
-        if (isOld(id)) continue;
-        _jobAsked[id] = asked;
-        final plan = read.plans[id];
-        if (plan == null) {
-          _plans.remove(id);
-        } else {
-          _plans[id] = plan;
-        }
+      _plans.removeWhere((id, _) => !isOld(id));
+    }
+    for (final id in requested ?? read.plans.keys) {
+      if (isOld(id)) continue;
+      _jobAsked[id] = asked;
+      final plan = read.plans[id];
+      if (plan == null) {
+        _plans.remove(id);
+      } else {
+        _plans[id] = plan;
       }
     }
     notifyListeners();
