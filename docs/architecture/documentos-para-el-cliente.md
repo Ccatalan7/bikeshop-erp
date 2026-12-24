@@ -206,6 +206,11 @@ aviso, ni a la marca, ni al bodegaje.
 apretó «Acepto las condiciones» y su copia volvió por el mismo chat. Desde esa hora
 entran los trabajos; los anteriores no llevan condiciones.
 
+**«Firmar con el dedo» va en el mensaje desde las 07:34 de ese día**, cuando Meta aprobó
+`taller_recepcion_pdf_v2` como servicio, 25 minutos después de mandarla. Antes se firmó en
+la página de verdad con una recepción de prueba: abre en un segundo y queda firmada en 0,8,
+y la copia firmada llegó por el mismo chat.
+
 Si un día se apaga y se vuelve a encender:
 
 - Las plantillas tienen que estar aprobadas **y como servicio**: `taller_recepcion_pdf_v2` (o la
