@@ -10,7 +10,7 @@
     "android",
     "web"
   ],
-  "module": "workshop",
+  "module": "website",
   "title": "La firma del cliente desde el WhatsApp queda guardada",
   "summary": "Quien tocaba «Firmar con el dedo» sin haber tocado antes «Acepto las condiciones» veía «No se pudo enviar» y su firma no quedaba. Ahora queda siempre, aunque falle el aviso que viene después.",
   "items": [
