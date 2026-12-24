@@ -98,6 +98,8 @@ import '../widgets/job_quote_adjust_sheet.dart';
 import '../services/job_next_step_service.dart';
 import '../services/job_quote_versions_service.dart';
 import '../models/job_intake.dart';
+import '../services/bike_identity_draft.dart';
+import '../services/bike_intake_photos.dart';
 import '../services/job_intake_service.dart';
 import '../services/phone_handoff.dart';
 import '../services/quick_review_service.dart';
@@ -105,6 +107,7 @@ import '../widgets/job_intake_parts.dart';
 import '../widgets/job_intake_quick_review.dart';
 import 'quick_review_page.dart';
 import '../../crm/services/client_data_draft.dart';
+import '../../settings/services/workshop_calendar_service.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 import '../models/job_next_step.dart';
 import '../models/job_phase.dart';
@@ -2204,6 +2207,25 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
     });
   }
 
+  /// Los días que el taller no abre, para no proponer una entrega en feriado. Si no
+  /// se pudieron leer, sólo se salta el domingo.
+  Set<DateTime> _closedDays = const {};
+
+  Future<void> _loadClosedDays() async {
+    final today = DateTime.now();
+    try {
+      final days = await WorkshopCalendarService()
+          .load(from: today, to: today.add(const Duration(days: 30)));
+      if (!mounted) return;
+      setState(() => _closedDays = {
+            for (final day in days)
+              if (day.closed) day.day,
+          });
+    } on Object catch (error) {
+      debugPrint('No se leyó qué días cierra el taller: $error');
+    }
+  }
+
   /// La ruta de cada categoría («Componentes / Ruedas / Mazas / Maza»): su
   /// segundo nivel es el sistema de un repuesto al agrupar las líneas (G1).
   Map<String, String> _categoryPathById = const {};
@@ -2523,6 +2545,9 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
         JobIntakeService.shared.load(),
         JobIntakeService.shared.subjectUsage(),
       ]);
+      // Nadie los espera: deciden si se ofrece una foto y qué día se propone.
+      unawaited(BikeCameraSwitch.instance.load());
+      unawaited(_loadClosedDays());
       if (!mounted || loadGeneration != _initialLoadGeneration) return;
 
       List<Customer> customers = results[0] as List<Customer>;
@@ -3840,22 +3865,31 @@ class _MechanicJobFormPageState extends State<MechanicJobFormPage>
   Future<Bike?> _openBikeDialog({
     Bike? bike,
     bool selectSavedBike = false,
+    bool startPhoto = false,
   }) async {
     final customerId = _selectedCustomer?.id;
     if (customerId == null) return null;
 
     final phone = PhoneHandoffSession();
+    ModalRoute<Object?>? form;
     final result = await showDialog<Bike?>(
       context: context,
-      builder: (dialogContext) => BikeFormDialog(
-        customerId: customerId,
-        bike: bike,
-        phone: phone,
-        canReviewOnPhone: _quickReviewIntake,
-      ),
+      builder: (dialogContext) {
+        form = ModalRoute.of(dialogContext);
+        return BikeFormDialog(
+          customerId: customerId,
+          bike: bike,
+          phone: phone,
+          canReviewOnPhone: _quickReviewIntake,
+          startPhoto: startPhoto,
+        );
+      },
     );
+    if (result?.id case final id?) _photoOffered.add(id);
     _phones.keep(phone,
-        bikeId: result?.id, canReview: mounted && _quickReviewIntake);
+        bikeId: result?.id,
+        canReview: mounted && _quickReviewIntake,
+        gone: form?.completed);
 
     if (!mounted) return result;
 
@@ -7686,33 +7720,54 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
           if (customer != null && !hasPhone)
             _buildIntakeNoPhone(theme, compact: compact),
           if (customer != null && _intakeLeaves == JobIntakeLeaves.bike)
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final bike in _bikes)
+            ListenableBuilder(
+              listenable: BikeCameraSwitch.instance,
+              builder: (context, _) => Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final bike in _bikes)
+                    ..._intakeBikeChips(bike, compact: compact),
                   JobIntakeChip(
-                    key: ValueKey('job-intake-bike-${bike.id}'),
-                    label: bike.displayName,
-                    icon: Icons.pedal_bike_outlined,
-                    selected: _bikeTabs.any((tab) => tab.bike?.id == bike.id),
+                    key: const ValueKey('job-intake-bike-new'),
+                    label:
+                        _bikes.isEmpty ? 'Agregar bicicleta' : 'Otra bicicleta',
+                    icon: Icons.add,
+                    selected: false,
                     touch: compact,
-                    onTap: _isSaving ? null : () => _toggleIntakeBike(bike),
+                    onTap: _isSaving ? null : _addIntakeBike,
                   ),
-                JobIntakeChip(
-                  key: const ValueKey('job-intake-bike-new'),
-                  label:
-                      _bikes.isEmpty ? 'Agregar bicicleta' : 'Otra bicicleta',
-                  icon: Icons.add,
-                  selected: false,
-                  touch: compact,
-                  onTap: _isSaving ? null : _addIntakeBike,
-                ),
-              ],
+                ],
+              ),
             ),
         ],
       ),
     );
+  }
+
+  /// Una bici del cliente y, si es la que deja y no tiene foto, «Fotografiar bici».
+  List<Widget> _intakeBikeChips(Bike bike, {required bool compact}) {
+    final leaves = _bikeTabs.any((tab) => tab.bike?.id == bike.id);
+    return [
+      JobIntakeChip(
+        key: ValueKey('job-intake-bike-${bike.id}'),
+        label: bike.displayName,
+        icon: Icons.pedal_bike_outlined,
+        selected: leaves,
+        touch: compact,
+        onTap: _isSaving ? null : () => _toggleIntakeBike(bike),
+      ),
+      if (leaves && _missesPhoto(bike))
+        JobIntakeChip(
+          key: ValueKey('job-intake-photo-${bike.id}'),
+          label: 'Fotografiar bici',
+          semanticLabel: 'Fotografiar ${bike.displayName}',
+          icon: Icons.photo_camera_outlined,
+          selected: false,
+          touch: compact,
+          onTap: _isSaving ? null : () => _addIntakeBike(bike),
+        ),
+    ];
   }
 
   Widget _buildIntakeNoPhone(ThemeData theme, {required bool compact}) {
@@ -7836,7 +7891,8 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
 
   Widget _buildIntakeRequestSection(ThemeData theme, {required bool compact}) {
     final leaves = _intakeLeaves;
-    final nextDay = jobIntakeNextWorkshopDay(DateTime.now());
+    final nextDay =
+        jobIntakeNextWorkshopDay(DateTime.now(), closed: _closedDays);
     final deadline = _selectedDeadline;
     final isNextDay = jobIntakeSameDay(deadline, nextDay);
     final isOther = deadline != null && !isNextDay;
@@ -8044,14 +8100,29 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     }
   }
 
-  Future<void> _addIntakeBike() async {
-    final newBike = await _openBikeDialog(selectSavedBike: true);
-    if (!mounted || newBike == null) return;
-    _addBikeTab(newBike);
+  /// La ficha de una bici del ingreso: una nueva, o [known], que ya había venido
+  /// y se abre para sacarle la foto. Las dos siguen igual en el celular.
+  Future<void> _addIntakeBike([Bike? known]) async {
+    final bike = await _openBikeDialog(
+        bike: known, selectSavedBike: true, startPhoto: known != null);
+    if (!mounted || bike == null) return;
+    if (known == null) _addBikeTab(bike);
     // La persona se fue a la bici con el celular y pidió el diagnóstico: aquí no
     // hay nadie que apriete «Recibir».
-    if (_phones.wantsReview(newBike.id)) await _submitIntake();
+    if (_phones.wantsReview(bike.id)) await _submitIntake();
   }
+
+  /// Las bicis cuya ficha ya se guardó en este ingreso: la foto se ofreció ahí, y
+  /// la imagen que se está haciendo todavía no llega.
+  final _photoOffered = <String>{};
+
+  /// Una de cada tres bicis que se reciben ya había venido, y ninguna tenía foto
+  /// (2026-12-24, 58 de 174 en 90 días): el ingreso sólo la pedía a las nuevas.
+  bool _missesPhoto(Bike bike) =>
+      BikeCameraSwitch.instance.on &&
+      bike.id != null &&
+      !_photoOffered.contains(bike.id) &&
+      BikeIdentityDraft.photosOf(bike).isEmpty;
 
   /// Los celulares que siguen con una bici de este ingreso.
   final _phones = IntakePhones();
@@ -8072,7 +8143,9 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
     final date = await showDatePicker(
       context: context,
       initialDate: _selectedDeadline?.toLocal() ??
-          jobIntakeNextWorkshopDay(now).add(const Duration(days: 1)),
+          jobIntakeNextWorkshopDay(
+              jobIntakeNextWorkshopDay(now, closed: _closedDays),
+              closed: _closedDays),
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: now.add(const Duration(days: 365)),
     );

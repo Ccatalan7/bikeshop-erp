@@ -77,12 +77,13 @@ enum JobIntakeApproval {
 }
 
 /// El taller abre de lunes a sábado: el próximo día de trabajo después de
-/// [today] (el sábado lleva al lunes).
-DateTime jobIntakeNextWorkshopDay(DateTime today) {
-  var day =
-      DateTime(today.year, today.month, today.day).add(const Duration(days: 1));
-  while (day.weekday == DateTime.sunday) {
-    day = day.add(const Duration(days: 1));
+/// [today] (el sábado lleva al lunes). [closed] son los feriados y los cierres
+/// de su calendario: el 24 de diciembre se ofrecía entregar el 25.
+DateTime jobIntakeNextWorkshopDay(DateTime today,
+    {Set<DateTime> closed = const {}}) {
+  var day = DateTime(today.year, today.month, today.day + 1);
+  while (day.weekday == DateTime.sunday || closed.contains(day)) {
+    day = DateTime(day.year, day.month, day.day + 1);
   }
   return day;
 }

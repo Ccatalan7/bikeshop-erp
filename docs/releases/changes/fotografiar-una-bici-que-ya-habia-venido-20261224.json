@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "fotografiar-una-bici-que-ya-habia-venido-20261224",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La foto también para una bici que ya había venido",
+  "summary": "Al recibir una bici que ya estaba en el sistema y no tiene foto, «Fotografiar bici» sale al lado de su nombre y sigue igual que con una nueva. Antes el ingreso sólo pedía la foto a las bicis nuevas.",
+  "items": [
+    "En el celular abre la cámara al tiro; en el computador, «Seguir en el celular».",
+    "Con la foto se completa su ficha y se hace su imagen de catálogo.",
+    "La entrega que propone «Recibir» se salta los feriados y los días que el taller cierra."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_intake.dart",
+      "sha256": "fc14a19a7f5837664b1fe02bc7435d6e9a6560adfea49eeaf2aecbc3aa28645f"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/bike_form_dialog.dart",
+      "sha256": "920493c76c9e9337300fc529e5dc63a322bdb3ed342ae812acce4df277268015"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "7bad0f796509e9a19db211453cb5bdc243dea81f534e362b759a32d4cc0182ff"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "30b5f4c16aff95dbc62b55e57fbd01b94e095833d7cf7b09a1fa92467a53fa43"
+    }
+  ]
+}

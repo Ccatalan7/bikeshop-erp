@@ -54,6 +54,23 @@ quedaron las ruedas (`bikeCloseUps`): el cuadro, el piñón, los platos, la horq
 el manubrio. Se redibujan antes de salir, así que no llevan ni el lugar ni los datos
 del teléfono.
 
+## Una bici que ya estaba
+
+La foto no es sólo de las nuevas. El dueño, 2026-12-24: «igual se podría ingresar sacando
+la foto alguna que haya llegado después de que empezamos… aunque ya se haya ingresado».
+Medido ese día: 58 de los 174 ingresos de 90 días eran de una bici que ya había venido,
+ninguna tenía foto, y el ingreso sólo la pedía al agregar una nueva.
+
+- **Al recibirla:** elegida y sin foto, «Fotografiar bici» sale al lado de su nombre
+  (`_missesPhoto` y `_addIntakeBike` en `MechanicJobFormPage`). Abre la ficha de esa bici
+  y sigue igual que con una nueva, también la firma y el diagnóstico en el celular. En un
+  teléfono parte en la cámara (`BikeFormDialog.startPhoto`). Se va al guardar la ficha:
+  la imagen todavía viene en camino.
+- **Con el trabajo ya guardado:** en el celular, Trabajos y el nombre de la bici; en el
+  computador, el trabajo y «Completar ficha» (o «Editar ficha»), o la bici y «Editar».
+- Las condiciones no llegan a una bici recibida antes de encenderlas: es a propósito
+  ([documentos-para-el-cliente.md](documentos-para-el-cliente.md)).
+
 ## Un juego de fotos
 
 Un juego es una bici vista una vez (`bike_photo_sets`, 20261222110000). Su id lo

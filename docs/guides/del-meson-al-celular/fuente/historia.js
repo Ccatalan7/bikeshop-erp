@@ -25,7 +25,7 @@
     { s: 1, img: "r-recibir", k: PC, hs: [13, 43.9, 74, 15.2], tag: "Con sus palabras", title: "3. Qué pide", text: "Tal como lo dijo. La entrega puede quedar sin fecha." },
 
     { s: 2, scene: "antes", title: "Aquí antes se escribía todo", text: "Marca, modelo, año, aro, velocidades, frenos. Con la persona esperando, casi nunca se alcanzaba." },
-    { s: 2, img: "r-recibir", k: PC, hs: [13, 22.4, 14.8, 4.5], tag: "Bici nueva", title: "4. «Agregar bicicleta»", text: "Si la bici ya hubiera venido, aparecería aquí con su nombre y bastaría tocarla." },
+    { s: 2, img: "r-recibir", k: PC, hs: [13, 22.4, 14.8, 4.5], tag: "Bici nueva", title: "4. «Agregar bicicleta»", text: "Si la bici ya hubiera venido, aparecería aquí con su nombre: se toca y, si no tiene foto, «Fotografiar bici» sale al lado." },
     { s: 2, img: "f-ofrece", k: PC, hs: [1.7, 15.2, 36.2, 23.3], tag: "Un toque", title: "5. «Seguir en el celular»", text: "Abajo dice a qué celular va. Con la flecha se elige otro." },
     { s: 2, scene: "salta", title: "El celular suena y queda en la cámara", text: "El mecánico no busca la app ni escribe nada: va donde está la bici.", tags: [["person", "Una persona", "Aprieta «Seguir en el celular» en el mesón."], ["auto", "Solo", "Suena, se abre y deja lista la cámara. Con el celular bloqueado, aparece al desbloquearlo."]] },
     { s: 2, img: "f-notificacion", k: PC, hs: [31.2, 13.6, 37.5, 72.9], tag: "Si no suena", title: "¿No sonó? «Código QR»", text: "El computador dice si llegó. Si no, se lee el código con la cámara del celular y sigue en el mismo punto." },
@@ -84,6 +84,7 @@
         ["No hay tiempo de revisar", "«Recibir» igual. El diagnóstico queda pendiente en Hoy."],
         ["No hay celular a mano", "Marca, modelo y color se escriben en el computador, como antes."],
         ["La foto ya está en el computador", "«Elegir foto», debajo de «Seguir en el celular»."],
+        ["Quedó ingresada sin foto", "Se le saca después: en el celular, Trabajos, el nombre de la bici y «Fotografiar bici»."],
       ];
       return `<div class="sheet-in"><div class="box"${I(0)}><ul class="cases anchos">${c.map((x) => `<li><b>${x[0]}</b><span>${x[1]}</span></li>`).join("")}</ul></div></div>`;
     },

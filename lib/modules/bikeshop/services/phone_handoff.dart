@@ -509,8 +509,10 @@ class IntakePhones {
 
   /// Se queda con [phone] si sigue esperando por la bici que se acaba de
   /// guardar, y si no, lo termina. [bikeId] es nulo cuando no se guardó ninguna.
+  /// [gone] llega cuando el formulario ya salió de la pantalla: mientras se cierra
+  /// lo sigue mirando, y soltarlo antes lo dejaba mirando uno que ya no existe.
   void keep(PhoneHandoffSession phone,
-      {required String? bikeId, required bool canReview}) {
+      {required String? bikeId, required bool canReview, Future<void>? gone}) {
     if (bikeId != null &&
         canReview &&
         phone.waiting &&
@@ -518,9 +520,10 @@ class IntakePhones {
       _byBike.remove(bikeId)?.dispose();
       _byBike[bikeId] = phone;
     } else {
-      phone
-        ..close(saved: bikeId != null)
-        ..dispose();
+      phone.close(saved: bikeId != null);
+      gone == null
+          ? phone.dispose()
+          : unawaited(gone.whenComplete(phone.dispose));
     }
   }
 

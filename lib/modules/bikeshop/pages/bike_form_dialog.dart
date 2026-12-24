@@ -202,6 +202,10 @@ class BikeFormDialog extends StatefulWidget {
   /// pedir el diagnóstico.
   final bool canReviewOnPhone;
 
+  /// Se abrió para sacarle la foto a una bici que ya estaba: en un celular parte
+  /// en la cámara, sin pedir el mismo toque dos veces.
+  final bool startPhoto;
+
   const BikeFormDialog({
     super.key,
     required this.customerId,
@@ -215,6 +219,7 @@ class BikeFormDialog extends StatefulWidget {
     @visibleForTesting this.intakeSession,
     this.phone,
     this.canReviewOnPhone = false,
+    this.startPhoto = false,
   });
 
   @override
@@ -650,6 +655,13 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
         _restoredPendingOperationKey = stillPending;
         _aggregateLoadState = _BikeAggregateLoadState.outcomeUnknown;
       });
+    } else if (loaded &&
+        widget.startPhoto &&
+        !_photoStarted &&
+        BikeCameraSwitch.instance.on &&
+        BikeGuidedCameraPage.supported) {
+      _photoStarted = true;
+      unawaited(_photographBike());
     }
     if (notices.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2322,6 +2334,9 @@ class _BikeFormDialogState extends State<BikeFormDialog> {
       });
     }
   }
+
+  /// La cámara se abre sola una vez: recargar la ficha no la vuelve a abrir.
+  bool _photoStarted = false;
 
   Future<void> _photographBike() async {
     final capture = await BikeGuidedCameraPage.open(context);

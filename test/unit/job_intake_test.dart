@@ -93,6 +93,23 @@ void main() {
           DateTime(2026, 12, 21));
     });
 
+    test('un feriado y un cierre del taller no se ofrecen', () {
+      final christmas = DateTime(2026, 12, 25);
+      expect(
+          jobIntakeNextWorkshopDay(DateTime(2026, 12, 24, 17),
+              closed: {christmas}),
+          DateTime(2026, 12, 26));
+      // El sábado cerrado y el domingo: pasa al lunes.
+      expect(
+          jobIntakeNextWorkshopDay(DateTime(2026, 12, 24, 17),
+              closed: {christmas, DateTime(2026, 12, 26)}),
+          DateTime(2026, 12, 28));
+      expect(
+          jobIntakeNextWorkshopDay(DateTime(2026, 12, 31),
+              closed: {DateTime(2027)}),
+          DateTime(2027, 1, 2));
+    });
+
     test('el día se dice como en el mesón', () {
       expect(jobIntakeDayLabel(DateTime(2026, 12, 15)), 'Martes 15');
       expect(jobIntakeDayLabel(DateTime(2026, 12, 19)), 'Sábado 19');
