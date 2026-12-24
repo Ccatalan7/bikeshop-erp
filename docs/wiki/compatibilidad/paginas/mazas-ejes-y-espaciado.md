@@ -89,7 +89,7 @@ línea de cadena unos 3 mm, por eso los platos «Boost» tienen otro desplazamie
   el modelo ([K53]).
 - Copiar el peso o las medidas de la descripción del distribuidor: suelen ser los
   de otra variante del mismo modelo ([K53]).
-- Ofrecer una maza Centerlock para un rotor de 6 pernos sin el adaptador (o al
+- Ofrecer una maza Centerlock para un disco de 6 pernos sin el adaptador (o al
   revés, que no existe) [PT].
 
 ## En Vinabike

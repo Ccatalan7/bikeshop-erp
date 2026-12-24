@@ -15,7 +15,7 @@ revisado: 2026-10-02
 - **Horquilla** ↔ bici: tubo de dirección ([direccion.md](direccion.md)), eje y
   ancho ([mazas-ejes-y-espaciado.md](mazas-ejes-y-espaciado.md)), diámetro de
   rueda y neumático más ancho ([ruedas-y-neumaticos.md](ruedas-y-neumaticos.md)),
-  montaje de freno y rotor máximo ([frenos-de-disco.md](frenos-de-disco.md)) y
+  montaje de freno y disco máximo ([frenos-de-disco.md](frenos-de-disco.md)) y
   recorrido/alto (*axle-to-crown*) que acepta la geometría del cuadro [Taller].
 - **Amortiguador** ↔ cuadro: **largo entre ojos × carrera** (210 × 50, 230 × 60;
   o en pulgadas 7,875 × 2,0), tipo de montaje (ojo estándar o *trunnion*) y

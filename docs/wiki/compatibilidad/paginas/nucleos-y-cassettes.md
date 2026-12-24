@@ -13,7 +13,7 @@ revisado: 2026-12-20
 ## Lo esencial
 
 - **Cassette o rueda libre.** Gira los piñones hacia atrás: si la ranura para la
-  herramienta gira con ellos es un cassette sobre un núcleo (freehub); si no
+  herramienta gira con ellos es un cassette sobre un núcleo; si no
   gira, es una rueda libre roscada en la maza [PT][K08].
 - Un cassette calza en un núcleo cuando coinciden el **estriado** (la forma de
   las ranuras), el **largo del núcleo** y el **piñón más chico** que el núcleo
@@ -123,7 +123,7 @@ paso es distinto ([cambios-y-mandos.md](cambios-y-mandos.md)).
   y `_assessFixedCogFamilyCompatibility`, con `_formatFreehubSet` para explicar
   qué núcleos acepta.
 - **Trabajo:** un cassette o un piñón de rosca sólo va atrás, así que su línea
-  no pregunta la rueda. Al terminar, el driver que marcó el mecánico se
+  no pregunta la rueda. Al terminar, el núcleo que marcó el mecánico se
   verifica en la rueda trasera aunque la línea haya quedado guardada sin rueda
   (`part_line_single_wheel_internal`, 2026-11-14). Antes un cassette así
   bloqueaba la entrega de un trabajo de dos bicis.

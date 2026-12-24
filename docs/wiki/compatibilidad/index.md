@@ -53,7 +53,7 @@ guarda y lo juzga Vinabike. Cómo se mantiene: [README.md](README.md). Qué camb
 
 ## Frenos y cables
 
-- [Frenos de disco, rotores y adaptadores](paginas/frenos-de-disco.md) — IS, post
+- [Frenos de disco y adaptadores](paginas/frenos-de-disco.md) — IS, post
   mount, flat mount, 6 pernos y Centerlock.
 - [Frenos hidráulicos, líquidos y conexiones](paginas/frenos-hidraulicos.md) — DOT
   o mineral, mangueras, olivas e insertos.

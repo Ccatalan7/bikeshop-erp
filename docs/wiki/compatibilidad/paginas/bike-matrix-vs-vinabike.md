@@ -34,7 +34,7 @@ Datos: sobre 106.000 bicis desde 2018 y unas 160.000 piezas de más de 150
 marcas, **enriquecidos a mano** por mecánicos; los fabricantes de bicis entregan
 por modelo y año el eje, el montaje de freno, el motor, la postiza y la rueda;
 los de piezas entregan códigos y atributos [BM]. Cubre 17-18 categorías con
-lógica (pastillas, rotores, cálipers, manillas, sistemas de freno; rueda
+lógica (pastillas, discos, cálipers, manillas, sistemas de freno; rueda
 delantera, trasera, juego, neumático, cámara; cadena, cassette, biela, plato;
 dirección, motor, ejes delantero y trasero) y apunta a 30 [BM].
 

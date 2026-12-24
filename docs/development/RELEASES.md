@@ -177,6 +177,13 @@ changes and stop before upload if the source or another storefront deployment
 has advanced. The C5 receipt is
 `.tmp/e2e/store-publication-2706b1f8-20261001/evidence.json`.
 
+**La tienda no se publica durante una tanda que cambia productos (2026-12-23).**
+El generador de Google lee el catálogo dos veces y se detiene si algo cambió
+entre medio (`fetchConsistentSeoOwnerSourceSnapshot`). Ese día una tanda que
+llenaba fichas técnicas escribía un producto cada pocos segundos y el
+«Storefront push» falló sin que hubiera nada malo en el código. Se espera el fin
+de la tanda y se repite sólo lo que falló: `gh run rerun <id> --failed`.
+
 ## Por qué volvió a tardar media hora (2026-12-16)
 
 Mac y Android esperaban 16 a 19 minutos en la fila de GitHub, y la tienda salía

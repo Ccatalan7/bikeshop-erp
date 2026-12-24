@@ -147,3 +147,6 @@ Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint), **correc
   postiza, en [palabras del taller](paginas/palabras-del-taller.md).
 - 2026-12-23 — SRAM ya no es sinónimo de DOT: Maven, Motive, DB4, DB6 y DB8 llevan aceite
   mineral. En [frenos hidráulicos](paginas/frenos-hidraulicos.md).
+- 2026-12-23 — El disco de freno se llama disco y el núcleo, núcleo, en todas las páginas y en la guía del asistente.
+  «Rotor» queda para la pieza de BMX que deja girar el manubrio. En
+  [palabras del taller](paginas/palabras-del-taller.md).

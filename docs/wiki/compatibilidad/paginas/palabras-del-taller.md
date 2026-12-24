@@ -5,7 +5,7 @@ fuentes: []
 k: []
 claves_bici: []
 claves_producto: []
-revisado: 2026-12-19
+revisado: 2026-12-23
 ---
 
 # Palabras del taller chileno
@@ -32,6 +32,7 @@ casi no nombraban partes: la evidencia está en el taller.
 | Funda | **funda** | 2 | forro 0 |
 | Maza | **maza** | 42 | masa 1, buje 0 |
 | Cassette / rueda libre | **piñón** | 13 | cassette 4 |
+| Núcleo de la maza (freehub) | **núcleo** | 4 (pedido, diagnóstico y trabajo hecho, 2026-12-23) | driver 0, freehub 0; «driver BMX» es la pieza de una maza BMX |
 | Bielas con platos | **volante**, biela | 8 / 10 | plato 3 |
 | Zapata de freno de llanta | **patines** | 5 | zapatas 0, balatas 0 (México) |
 | Pastillas de disco | **pastillas** | 25 | |

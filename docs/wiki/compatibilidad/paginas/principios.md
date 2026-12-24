@@ -44,13 +44,13 @@ revisado: 2026-10-02
 ## Reglas que se repiten en todo el wiki
 
 1. **Los adaptadores son direccionales.** Un adaptador post mount +20 lleva un
-   rotor de 160 a 180, no al revés. Un adaptador de 6 pernos a Centerlock existe;
+   disco de 160 a 180, no al revés. Un adaptador de 6 pernos a Centerlock existe;
    de Centerlock a 6 pernos no [PT]. El veredicto dice qué adaptador y en qué
    sentido ([K09], [K47]).
 2. **Una condición es parte del veredicto**, no un detalle. Un separador, unas
    lainas o un adaptador se nombran; si falta, la venta queda incompleta.
 3. **Opciones independientes no se excluyen.** Que un cuadro acepte 68 y 73 mm,
-   o un rotor 160 y 180, son dos verdades, no una contradicción ([K34]).
+   o un disco 160 y 180, son dos verdades, no una contradicción ([K34]).
 4. **Un dato dimensional necesita pieza, variante y significado.** «29 mm» no
    dice nada sin «ancho interior de llanta, variante X» ([K51]).
 5. **No hay bandas universales.** No se deduce la velocidad de una cadena por su

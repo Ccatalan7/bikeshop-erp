@@ -3392,15 +3392,19 @@ en el navegador del ERP sin dejar cómo volver a lo que se estaba haciendo: la l
 proveedor, los pedidos web, los precios de servicios, el asistente, los avisos de AliExpress y el buscador general. Se
 arregla en su dueño, abriéndolo como una pantalla más (`ReturnNavigation`).
 
-**R-192 · Una prueba de permisos en rojo (2026-12-23, abierto).** `auth_tenant_provisioning_hardening.sql` falla en dos
-de sus afirmaciones (115 y 127) contra la forma de producción, también sin nada nuevo encima. Falta ver si la regla cambió
-a propósito o si alguien la soltó.
-
 **R-193 · El formulario de un servicio trae documentación para programadores (2026-12-23, abierto).** Al editar un
 servicio, cuatro bloques explican la arquitectura («Mapa del backbone», «Semántica del backbone», «Tester del wizard» y
 cómo se sincroniza con el diagnóstico): unas 1.300 líneas de `product_form_page.dart` con palabras como «target
 técnico», «upstream» y «downstream», y ninguna sirve para cobrar ni para configurar. Quedan el nombre, el precio, la
 categoría, el tipo de servicio y lo que pregunta al agregarlo; lo demás se saca.
+
+**R-194 · Reglas del taller atadas al nombre de una categoría (2026-12-23, abierto).** Al querer que «Rotores» se llame
+«Discos de freno», nueve funciones de la base resultaron reconocer la pieza por el texto de su ruta («/ frenos /
+rotores», «/ punos»): el nombre corto de una línea (27 renglones), lo que pide un trabajo, su ficha, las piezas del
+diagnóstico, el presupuesto por tipo, lo que falta comprar y el resumen del negocio. También `product_category_resolver.dart`
+y la lectura de facturas. Quien cambie un nombre en «Categorías» las apaga sin que nadie avise. → La pieza se reconoce por
+una clave fija, como ya lo hace la ficha técnica (`spec_templates.key`), y el nombre queda sólo para leerlo. Hasta
+entonces una categoría de Componentes no se renombra.
 
 ### Cerrado
 
@@ -3409,11 +3413,16 @@ categoría, el tipo de servicio y lo que pregunta al agregarlo; lo demás se sac
   150 tablas estaban vacías. → Cada ficha quedó corta, con lo que decide primero y en palabras de acá (`20261223520000`,
   `20261223600000`): de 1.399 campos a 731, 354 datos escondidos volvieron a su lugar y 1.344 valores viejos quedaron en
   `spec_facts_archive`. Claude la llena al crear el producto con el nombre y la foto (`20261223530000`): de los datos de
-  que estaba seguro, 123 de 129 eran iguales a los nuestros y 3 chocaban de verdad. Con los productos en stock, lo que
-  decide pasó de 44 % a 79 % lleno. **Lo que apareció solo:** dos llantas vendidas como 27,5 con la etiqueta 622 en la
+  que estaba seguro, 123 de 129 eran iguales a los nuestros y 3 chocaban de verdad. Leyó los 1.312 productos que
+  tenían algo por llenar y escribió 2.582 datos: lo que decide pasó de 44 % a 79 % lleno en los que están en stock, y a
+  80 % en los demás. **Lo que apareció solo:** dos llantas vendidas como 27,5 con la etiqueta 622 en la
   foto, ejes de motor con otra medida que la del nombre, y «para apernar» leído al revés en seis cambios
   (`20261223590000`). Lo que hay que medir quedó en «Mirar en la bodega». **La lección:** una ficha larga no es una ficha
   completa; un campo entra si alguien lo lee para decidir algo.
+- 2026-12-23 · **La prueba de permisos quedó en rojo (R-192).** El widget del teléfono sumó dos funciones que también
+  podía llamar cualquier sesión del ERP. → Ahora sólo entran con la llave de ese teléfono (`20261224035000`), y las dos
+  están en la lista revisada de `auth_tenant_provisioning_hardening.sql`: 364 de 364. **La lección:** una función pública nueva se anota en esa lista en
+  el mismo commit; si no, la prueba queda en rojo y se aprende a no mirarla.
 - 2026-12-23 · **El widget del teléfono vivía de la app abierta.** Las cifras las armaba la app y se las pasaba: con
   ella cerrada, una venta no llegaba nunca. → Las pide él a la base con una llave propia de ese teléfono y la base le
   avisa apenas se mueve plata (`20261223500000`, `FinanceWidgetFeed.kt`); en un Android 16 con la app cerrada, 2
@@ -3512,8 +3521,8 @@ categoría, el tipo de servicio y lo que pregunta al agregarlo; lo demás se sac
 - 2026-12-22 · **«Configurar» anotaba mediciones que nadie hizo (R-168).** Marcar «cadena gastada»
   escribía 60 % y «reemplazar», 85 %: 22 de los 48 desgastes guardados eran inventados. → La
   apreciación y la medición son dos datos (`chain_wear_band` y `chain_wear_percent`,
-  20261222230000). Las 22 se corrigen con la 1.4.0 ya instalada: una versión anterior no lee la
-  apreciación.
+  20261222230000). Con todos los equipos en la 1.11.0 o más, el 2026-12-23 se corrigieron 21, cada una con lo
+  que decía su propia nota; la que falta está en un presupuesto rechazado, que no se toca.
 - 2026-12-22 · **La memoria podía dar por puesto un repuesto pendiente (R-169).** → La ficha y la
   memoria le preguntan a la misma función, `job_part_left_pending_v1` (20261222231000).
 - 2026-12-22 · **La publicación creyó que no había salido nada en dos días (R-171).** La

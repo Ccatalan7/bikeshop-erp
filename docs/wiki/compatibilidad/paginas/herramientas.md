@@ -49,7 +49,7 @@ revisado: 2026-10-02
 
 ## Frenos
 
-- Rotores de 6 pernos: Torx T25 [PT].
+- Discos de 6 pernos: Torx T25 [PT].
 - Purga: kit DOT o mineral, nunca el mismo ([frenos-hidraulicos.md](frenos-hidraulicos.md)) [PT].
 - Facing de montajes: Park DT-5.2 sirve para IS, post mount y flat mount [PT].
 

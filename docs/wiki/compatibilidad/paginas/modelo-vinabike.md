@@ -117,7 +117,7 @@ guía que ninguna ficha tenía la llanta: tenían 12.
 | Ancho de cadena | `chainWidthFamily` | `chain_width_family` | [cadenas](cadenas.md) |
 | Motor | `bottomBracketFamily`, `bbShellWidthMm`, `bbShellDiameterMm`, `spindleInterface` | `bb_shell_standard`, `bb_accepted_spindles`, `crank_axle_interface_declarations` | [motor](pedalier.md), [bielas](bielas-y-platos.md) |
 | Freno | `brakeType`, `rimBrakeFamily` | `brake_type`, `caliper_mount`, `lever_cable_pull` | [disco](frenos-de-disco.md), [llanta](frenos-de-llanta.md) |
-| Rotor | `frontRotorSizeMm`, `rearRotorSizeMm` | `rotor_diameter_mm`, `max_rotor_mm`, `rotor_adapter_fitments` | [disco](frenos-de-disco.md) |
+| Disco | `frontRotorSizeMm`, `rearRotorSizeMm` | `rotor_diameter_mm`, `max_rotor_mm`, `rotor_adapter_fitments` | [disco](frenos-de-disco.md) |
 | Líquido de freno | `frontBrakeFluidType`, `rearBrakeFluidType` | `fluid_type`, `brake_fluid_declarations` | [hidráulicos](frenos-hidraulicos.md) |
 | Suspensión | `suspensionLayout` | `fork_kind`, `eye_to_eye_mm`, `stroke_mm` | [suspensión](suspension.md) |
 | Dirección | `steererFit`, `headsetUpperShis`, `headsetLowerShis` | `steerer_fit`, `headset_upper_shis`, `headset_lower_shis`, `stem_steerer_clamp_diameter_mm` | [dirección](direccion.md) |
@@ -170,7 +170,7 @@ Ver `test/unit/ali_listing_advisor_test.dart`.
 ## Huecos conocidos (2026-10-02)
 
 - La bici no guarda: postiza del cuadro, neumático más ancho que admite el
-  cuadro, rotor máximo del cuadro. (Dirección, manubrio y tija sí desde
+  cuadro, disco máximo del cuadro. (Dirección, manubrio y tija sí desde
   20261002170000.)
 - Ninguna dirección del inventario dice su SHIS (2026-10-02): los dos datos de
   dirección de la bici se eligen a mano hasta que el inventario los diga.
