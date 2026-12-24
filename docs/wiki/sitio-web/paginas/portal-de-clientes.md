@@ -229,6 +229,18 @@ cuerpo de `POST /cuenta/firmar`, que contesta el papel ya dibujado (`open`,
 tienda cerrada. La firma va en los puntos del recuadro, con la huella de la versión
 que se vio. Lo dibujado queda ahí si falla la conexión `[Repo 2026-12-24]`.
 
+**La barra del navegador de WhatsApp (2026-12-24).** En Android ese navegador se
+presenta como Chrome con `WA4A/…` al final, esconde su barra negra cuando el
+documento baja y la trae cuando sube. Al final de una página que apenas pasa la
+pantalla eso se vuelve un ciclo: la barra se va, la pantalla crece y empuja el
+documento hacia arriba; la barra vuelve y el anclaje del navegador
+(`overflow-anchor`) lo baja de nuevo. En `/cuenta/firmar` pasaba cada 0,77 s. Se
+arregla con `overflow-anchor:none`, y ahí además la página corre dentro de `main`,
+así que la barra no se mueve nunca. Medidas ese día, `/`, `/cuenta/vincular` y
+`/cotizacion` no entran en el ciclo. Se reproduce sin teléfono cambiando el alto de
+la pantalla emulada (733 y 785) según hacia dónde se movió el documento. En 14 días
+se abrieron 40 páginas de la tienda dentro de WhatsApp `[Prod 2026-12-24]`.
+
 ## Qué ve de un trabajo (2026-12-17)
 
 Su estado, sus fechas, el total y **«Trabajo y repuestos»**: los mismos nombres del

@@ -13854,6 +13854,14 @@ void main() {
             allOf(isPositive, lessThan(html.indexOf('<main'))),
           );
           expect(html, contains('vb-firma'));
+          // What the shop could not keep is not blamed on their connection
+          // (2026-12-24: the base refused every signature and it said so).
+          expect(html, contains('No se pudo guardar. La firma sigue aquí'));
+          expect(html, contains('No se pudo enviar. La firma sigue aquí'));
+          // On a phone the document never scrolls: WhatsApp's browser moves
+          // its bar with it, in and out by itself (2026-12-24).
+          expect(html, contains('overflow-anchor:none'));
+          expect(html, contains('html,body{height:100%;overflow:hidden'));
           expect(html, isNot(contains('PG-00781')));
           expect(html, isNot(contains('flutter_bootstrap.js')));
           expect(reads.requested, isNot(contains('reception-link')));

@@ -36,7 +36,11 @@ Future<Response> receptionSignAnswer(
           )
         : await reads.receptionByLink(token);
   } on Object catch (error) {
-    stderr.writeln('reception by link failed: ${error.runtimeType}');
+    // The function and its status: a refused signature read like a busy base.
+    stderr.writeln(
+      'reception by link ${signature is Map ? 'signature' : 'read'} failed: '
+      '${error is PublicReadException ? error.message : error.runtimeType}',
+    );
     return _answer({'state': 'unavailable'}, status: 503);
   }
   final link = ReceptionByLink.read(read);

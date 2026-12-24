@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "la-firma-del-cliente-se-guarda-siempre-20261224",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La firma del cliente desde el WhatsApp queda guardada",
+  "summary": "Quien tocaba «Firmar con el dedo» sin haber tocado antes «Acepto las condiciones» veía «No se pudo enviar» y su firma no quedaba. Ahora queda siempre, aunque falle el aviso que viene después.",
+  "items": [
+    "La firma se guarda primero; marcar el mensaje y mandar la copia vienen después y no la pueden botar.",
+    "Si el taller no pudo guardarla, la página lo dice, sin culpar a la conexión del cliente.",
+    "En el teléfono, la barra de arriba de WhatsApp ya no entra y sale sola mientras la persona firma."
+  ],
+  "evidence": [
+    {
+      "path": "scripts/dev/store_failures.sh",
+      "sha256": "baf9ecd04674308ace2857111c6688db69833d2fa1ee4f13c87615c04fe2de1a"
+    },
+    {
+      "path": "services/storefront_html/lib/src/reception_sign_route.dart",
+      "sha256": "0b9335af807e5b16e2846bca93acb1f25ea9c4bb28b06f384ad820829fa78726"
+    },
+    {
+      "path": "services/storefront_html/lib/src/reception_sign_script.dart",
+      "sha256": "af5cbb93213c7c49c11743609e083fe5ef2c625d2a45b3f855208f319bf9d4fa"
+    },
+    {
+      "path": "services/storefront_html/lib/src/reception_sign_view.dart",
+      "sha256": "fb45790961b7e11eba233a6ae76669cb69e6cab7000b6d1a6496bedb8db7e6b3"
+    }
+  ]
+}

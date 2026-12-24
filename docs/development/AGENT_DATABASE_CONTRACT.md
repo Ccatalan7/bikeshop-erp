@@ -1622,6 +1622,15 @@ ninguna entregó datos.
   revisa para que una autorización por `user_metadata` no pase inadvertida. Quien cambia
   `request.jwt.*` para firmar como otro, lo devuelve como lo encontró
   (`workshop_notice_dispatch_whatsapp_internal`), y quien lo llama no tiene que reponerlo.
+- **`set local role anon` no basta para probar lo que llama la tienda (2026-12-24).**
+  `auth.role()` lee `request.jwt.claims`: con `{}` contesta vacío, y las guardias creen que
+  llama el servidor. La firma desde el WhatsApp pasó sus 40 pruebas y falló con el dueño: la
+  guardia de los mensajes enviados rechazó a `anon`. Antes de llamar va
+  `set_config('request.jwt.claims', '{"role": "anon"}', true)`, y en un ensayo contra
+  producción también.
+- **Lo principal no se pierde por lo que viene después.** En un comando que llama un cliente,
+  marcar un mensaje o pedir un aviso va en su propio bloque con `exception`, que lo deja en el
+  registro con `raise warning` (`sign_job_reception_by_link_v1`).
 
 **Un pgTAP no borra de `storage.objects` sin la marca de la API (2026-09-29).** El
 disparador `storage.protect_delete` rechaza un `delete` directo («Direct deletion from

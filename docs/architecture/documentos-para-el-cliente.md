@@ -225,7 +225,7 @@ Si un día se apaga y se vuelve a encender:
 
 | Qué | Dónde |
 |---|---|
-| Las tablas, los comandos y las reglas | `supabase/migrations/20261224010000_the_papers_carry_the_bike.sql` (lo que ya había, con la bici), `20261224020000_the_customer_accepts_the_reception.sql` y `20261224080000_the_customer_signs_from_whatsapp.sql` |
+| Las tablas, los comandos y las reglas | `supabase/migrations/20261224010000_the_papers_carry_the_bike.sql` (lo que ya había, con la bici), `20261224020000_the_customer_accepts_the_reception.sql`, `20261224080000_the_customer_signs_from_whatsapp.sql` y `20261224110000_the_signature_is_kept_whatever_follows.sql` |
 | Las pruebas de la base | `supabase/tests/the_customer_accepts_the_reception.sql` y `the_customer_signs_from_whatsapp.sql` |
 | Leer, abrir, firmar y mandar desde la app | `job_reception_v1`, `open_job_reception_v1`, `note_job_arrival_v1`, `sign_job_reception_v1`, `send_job_reception_v1`, `job_storage_v1` |
 | Lo que ve el cliente en su cuenta | `list_my_job_reception_documents_v1` |
@@ -242,6 +242,9 @@ Si un día se apaga y se vuelve a encender:
 
 - **Un documento, una aceptación y un archivo no se editan ni se borran**
   (`keep_reception_record_internal`). Un texto distinto es otra versión.
+- **Guardar la firma va primero y no depende de lo que sigue** (20261224110000): marcar el
+  mensaje o pedir la copia pueden fallar sin botarla. El 2026-12-24 la guardia de los
+  mensajes enviados rechazaba esa marca y se perdía la firma entera.
 - **La firma no se lee desde la app.** La columna `signature` no se puede pedir:
   sale sólo dentro del documento, por los comandos.
 - **El código de un enlace no queda a la vista de nadie:** la tabla del enlace guarda
@@ -250,6 +253,10 @@ Si un día se apaga y se vuelve a encender:
   servidor y nadie más. Un botón nuevo con código pasa por ahí.
 - **La página de la firma se parece al papel, no a la tienda:** sin menú, carro ni chat
   entre las condiciones y la firma, y con el botón «Firmar» siempre a la vista.
+- **En el teléfono esa página corre dentro de `main` y el documento no se mueve.** El
+  navegador de WhatsApp esconde su barra cuando el documento baja y la trae cuando sube;
+  al final de la página eso se repetía solo, cada 0,77 s, con el cliente firmando
+  (dueño, 2026-12-24).
 - **Las palabras de las condiciones se congelan en la versión**, no en el dibujo:
   cambiar el PDF no cambia lo que alguien aceptó.
 - **Un trabajo de prueba usa el celular del taller**, con el interruptor en una

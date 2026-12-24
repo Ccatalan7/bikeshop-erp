@@ -178,10 +178,13 @@ const receptionSignScript = r'''
       if (answer.state === 'open') { say('El documento cambió. Falta firmarlo de nuevo.'); return; }
       var done = view.querySelector('[data-done]');
       if (done) { done.scrollIntoView({ block: 'center' }); done.focus({ preventScroll: true }); }
-    }).catch(function () {
+    }).catch(function (error) {
       busy = false;
       button.disabled = false; button.textContent = 'Firmar';
-      say('No se pudo enviar. La firma sigue aquí: con conexión, otro toque la manda.');
+      // The shop could not keep it: their connection has nothing to do with it.
+      say(error && error.message === 'unavailable'
+        ? 'No se pudo guardar. La firma sigue aquí: en un momento, otro toque la manda.'
+        : 'No se pudo enviar. La firma sigue aquí: con conexión, otro toque la manda.');
     });
   }
 

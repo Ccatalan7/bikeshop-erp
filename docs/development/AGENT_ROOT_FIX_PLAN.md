@@ -3429,6 +3429,13 @@ cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
 
 ### Cerrado
 
+- 2026-12-24 · **La firma desde el WhatsApp se perdía entera.** Al firmar, `sign_job_reception_by_link_v1` marcaba el
+  mensaje como respondido, y `guard_whatsapp_outbox_message_v1` rechaza a quien no sea el servidor: la tienda llama como
+  `anon`. Sólo pasaba quien antes había tocado «Acepto las condiciones», que fue como se probó. La encontró el dueño con su
+  recepción de prueba, diez horas después de publicarla; ningún cliente alcanzó a pasar. La prueba de la base no llevaba el
+  rol en `request.jwt.claims` y por eso no lo vio: ahora lo lleva y sin el arreglo falla igual que en producción. La guardia
+  deja pasar esa marca sólo si la firma está guardada, y la firma ya no depende de lo que sigue (`20261224110000`). La
+  página le echaba la culpa a la conexión del cliente: ahora distingue, y el servidor anota qué función falló.
 - 2026-12-24 · **La lista de pedidos web decía «Esperando transferencia» de un pedido que nadie había confirmado.** Qué
   le falta a un pedido vivía dentro de la consulta de «Hoy», y las demás pantallas lo deducían del `status`, que nace
   `confirmed`. WEB-26-00027 estuvo más de un día así, con «Por atender» en cero, y el dueño creyó que ya estaba. Además,
@@ -4861,7 +4868,8 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
 **Qué mira, en este orden:**
 
 1. **Salud:** `just db-preflight`, `just db-machine`, errores 5xx de la API y
-   de las funciones (`just db-logs`), `work_runs` con error, GitHub Actions
+   de las funciones (`just db-logs`), los 5xx que vio un cliente en la tienda
+   (`bash scripts/dev/store_failures.sh`), `work_runs` con error, GitHub Actions
    en rojo (incluido «Secret Scan»), y que `release.json` de la web del ERP y
    de la tienda digan la versión esperada.
 2. **Desperdicio:** qué pide la app y cuánto

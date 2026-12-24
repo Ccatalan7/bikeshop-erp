@@ -425,9 +425,18 @@ const _bars =
     'stroke-width="2.3"/></svg><i></i></div>';
 
 /// The colors are the workshop paper's (`workshop_paper.dart`).
+///
+/// WhatsApp's browser hides its bar when the document goes down and brings it
+/// back when it goes up. At the end of the page the taller screen pushed the
+/// document up and, with the bar back, scroll anchoring returned it: the bar
+/// went in and out by itself every 0.77 s (owner's video, 2026-12-24). So
+/// nothing is anchored and, on a phone, the page scrolls inside `main` and the
+/// document stays still: the bar does not move at all. The missing pixel keeps
+/// `main` from filling the screen; one that does, Android scrolls as if it
+/// were the document.
 const receptionSignCss = '''
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;overflow-anchor:none}
 body{margin:0;background:#fff;color:#15232E;font:400 16px/22px Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -502,6 +511,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #0A6E93;outline-
 .rs-bike{max-height:230px}
 .rs-sign{padding-bottom:0}
 .rs-bar{position:static;margin:16px 0 0;padding:0;border:0}
+}
+@media (max-width:859.98px){
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+.rs{position:fixed;top:0;right:0;bottom:1px;left:0;overflow-y:auto;overscroll-behavior:contain}
 }
 @media (prefers-reduced-motion:no-preference){.rs-pad{transition:box-shadow .2s}}
 ''';

@@ -16,6 +16,11 @@ begin
     else jsonb_build_object('sub', pg_temp.id(n), 'role', 'authenticated')::text end, true);
   perform set_config('request.jwt.claim.sub', coalesce(pg_temp.id(n)::text, ''), true);
 end $$;
+create function pg_temp.shop_window() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role": "anon"}', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
 create function pg_temp.notice(n integer, p_kind text default 'received') returns public.workshop_customer_notices language sql stable as $$
   select notice from public.workshop_customer_notices notice
    where notice.job_id = pg_temp.id(n) and notice.kind = p_kind and notice.channel = 'whatsapp' $$;
@@ -54,19 +59,19 @@ insert into public.company_settings (tenant_id, key, value) values
 select pg_temp.approve('taller_recibida_v3', 'taller_recepcion_pdf_v1', 'taller_recepcion_firmada_v1');
 
 insert into public.customers (id, tenant_id, name, phone, is_active)
-select pg_temp.id(n), pg_temp.id(1), 'Camila Rojas', '+56 9 5555 0' || n, true from generate_series(121, 126) n;
+select pg_temp.id(n), pg_temp.id(1), 'Camila Rojas', '+56 9 5555 0' || n, true from generate_series(121, 127) n;
 set local session_replication_role = replica;
 insert into public.bikes (id, tenant_id, customer_id, brand, model, color)
-select pg_temp.id(n + 100), pg_temp.id(1), pg_temp.id(n + 100), 'Trek', '3700', 'Azul marino' from generate_series(21, 26) n;
+select pg_temp.id(n + 100), pg_temp.id(1), pg_temp.id(n + 100), 'Trek', '3700', 'Azul marino' from generate_series(21, 27) n;
 insert into public.mechanic_jobs (id, tenant_id, customer_id, bike_id, job_number, job_type, workflow_kind, intake_kind, status,
     quotation_status, client_request, total_cost, created_by)
 select pg_temp.id(n), pg_temp.id(1), pg_temp.id(n + 100), pg_temp.id(n + 100), 'PG-F' || n, 'quotation', 'quotation', 'bike', 'PENDIENTE',
-       'pending', 'REGULACION DE FRENOS', 4000, pg_temp.id(91) from generate_series(21, 26) n;
+       'pending', 'REGULACION DE FRENOS', 4000, pg_temp.id(91) from generate_series(21, 27) n;
 insert into public.mechanic_job_bikes (id, tenant_id, job_id, bike_id, work_requested)
-select pg_temp.id(n + 200), pg_temp.id(1), pg_temp.id(n), pg_temp.id(n + 100), 'REGULACION DE FRENOS' from generate_series(21, 26) n;
+select pg_temp.id(n + 200), pg_temp.id(1), pg_temp.id(n), pg_temp.id(n + 100), 'REGULACION DE FRENOS' from generate_series(21, 27) n;
 insert into public.mechanic_job_creations (tenant_id, operation_key, payload_hash, job_id, result_snapshot, created_by, completed_at)
 select pg_temp.id(1), 'firma-' || n, repeat('a', 32), pg_temp.id(n), '{}', pg_temp.id(91), '2026-12-23 15:40:00-03'::timestamptz
-  from generate_series(21, 26) n;
+  from generate_series(21, 27) n;
 set local session_replication_role = origin;
 create temporary table firma on commit drop as
   select jsonb_build_object('width', 350, 'height', 178, 'strokes', jsonb_build_array(
@@ -104,7 +109,7 @@ end $$;
 
 select is(public.workshop_notice_enqueue_internal(pg_temp.id(1), pg_temp.id(n), 'received', pg_temp.id(n + 300),
     clock_timestamp(), pg_temp.id(91), false, true), 1, 'el aviso del trabajo ' || n)
-  from generate_series(21, 26) n;
+  from generate_series(21, 27) n;
 select is(public.workshop_notice_dispatch_whatsapp_internal((pg_temp.notice(26)).id, clock_timestamp(), true), 'sent', 'sin la plantilla nueva también sale');
 select is((select concat_ws('|', (pg_temp.notice(26)).template_name, coalesce(pg_temp.code(26), 'sin enlace'))), 'taller_recepcion_pdf_v1|sin enlace',
   'con la de un botón, y no deja enlaces sueltos');
@@ -118,7 +123,7 @@ select matches(pg_temp.manual(), 'WhatsApp con el botón «Acepto las condicione
 select pg_temp.approve('taller_recibida_v3', 'taller_recepcion_pdf_v1', 'taller_recepcion_pdf_v2', 'taller_recepcion_firmada_v1');
 select matches(pg_temp.manual(), 'con dos botones: «Acepto las condiciones», de un toque, y «Firmar con el dedo»', 'aprobado el mensaje, el manual cambia solo');
 select is(public.workshop_notice_dispatch_whatsapp_internal((pg_temp.notice(n)).id, clock_timestamp(), true), 'sent', 'sale el del trabajo ' || n)
-  from generate_series(21, 25) n;
+  from unnest(array[21, 22, 23, 24, 25, 27]) n;
 select is((pg_temp.notice(21)).template_name, 'taller_recepcion_pdf_v2', 'aprobada, va la de dos botones');
 select is((select content from public.messages where id = (pg_temp.notice(21)).message_id),
   'Hola Camila, ya tenemos tu Trek 3700 en el taller. Arriba va el comprobante, con el estado en que llegó y las condiciones del servicio: plazo de retiro, bodegaje y garantía. Puedes aceptarlas con un toque o firmar con el dedo. Si tienes alguna duda, la vemos por aquí.',
@@ -138,14 +143,17 @@ select ok(not exists (select 1 from public.messages message where message.metada
 select is((select concat_ws('|', d->>'accept_button', d->>'sign_button')
              from (select public.workshop_notice_document_v1(pg_temp.request((pg_temp.notice(21)).message_id)->>'templateDocumentToken')->'document' as d) x),
   'Acepto las condiciones|Firmar con el dedo', 'el PDF nombra los dos');
-select pg_temp.sent_as_card(n) from generate_series(21, 25) n;
+select pg_temp.sent_as_card(n) from generate_series(21, 27) n;
 
 -- ---------------------------------------------------------------------------
 -- Lo que ve quien lo abre
 -- ---------------------------------------------------------------------------
 
-create temporary table codigos on commit drop as select n, pg_temp.code(n) as c from generate_series(21, 25) n;
+create temporary table codigos on commit drop as select n, pg_temp.code(n) as c from unnest(array[21, 22, 23, 24, 25, 27]) n;
 grant select on codigos to anon;
+-- Como llama la tienda: sin sesión y con su rol dicho en la petición. Sin eso, la guardia de los
+-- mensajes enviados creía que era el servidor, y el 2026-12-24 la firma falló sólo en producción.
+select pg_temp.shop_window();
 set local role anon;
 select is(public.job_reception_by_link_v1(null), null::jsonb, 'sin código, nada');
 select is(public.job_reception_by_link_v1(repeat('x', 43)), null::jsonb, 'uno inventado, tampoco');
@@ -172,6 +180,8 @@ select is((select r #>> '{document,acceptances,0,code}' from public.sign_job_rec
     (select r #>> '{document,content_hash}' from vista), (select s from firma)) r),
   (select r #>> '{document,acceptances,0,code}' from firmada), 'dos toques son una sola firma');
 reset role;
+select is(auth.role(), 'anon', 'la firma se hizo con el rol de la tienda');
+select pg_temp.be(null);
 
 select is((select concat_ws('|', count(*), min(method), min(phone), min(external_message_id), bool_and(card_message_id = (pg_temp.notice(21)).message_id),
                     bool_and(taken_by is null), min(signer_name)) from public.mechanic_job_reception_acceptances where job_id = pg_temp.id(21)),
@@ -190,10 +200,43 @@ select is(pg_temp.tap(21, 'wamid.toque.21')->>'repeated_answer', 'true', 'tocar 
 select is(pg_temp.tap(22, 'wamid.toque.22')->>'duplicate', 'false', 'aceptó con el botón');
 select is((select concat_ws('|', r->>'state', jsonb_array_length(r #> '{document,acceptances}')) from public.job_reception_by_link_v1((select c from codigos where n = 22)) r),
   'open|1', 'y todavía puede firmar');
+select pg_temp.shop_window();
 select is((select concat_ws('|', r->>'state', jsonb_array_length(r #> '{document,acceptances}'))
              from public.sign_job_reception_by_link_v1((select c from codigos where n = 22),
                (select document.content_hash from public.mechanic_job_reception_documents document where document.job_id = pg_temp.id(22)), (select s from firma)) r),
   'signed|2', 'quedan las dos');
+
+-- ---------------------------------------------------------------------------
+-- La guardia de los mensajes que salieron, y una firma que nada puede botar
+-- ---------------------------------------------------------------------------
+
+-- Fuera de la firma, un mensaje que salió sigue siendo sólo del servidor.
+select throws_ok(format($q$update public.messages set metadata = metadata || '{"status": "accepted", "responded_via": "signature_link"}' where id = %L$q$,
+  (pg_temp.notice(26)).message_id), '42501', 'Accepted WhatsApp messages are server-owned', 'sin firma no se anota una respuesta');
+select throws_ok(format($q$update public.messages set content = 'otra cosa' where id = %L$q$, (pg_temp.notice(21)).message_id),
+  '42501', 'Accepted WhatsApp messages are server-owned', 'con la firma tampoco se cambia lo que decía');
+select throws_ok(format($q$update public.messages set metadata = metadata || '{"extra": true}' where id = %L$q$, (pg_temp.notice(21)).message_id),
+  '42501', 'Accepted WhatsApp messages are server-owned', 'ni se le agrega otra cosa');
+select pg_temp.be(91);
+select throws_ok(format($q$update public.messages set metadata = metadata || '{"status": "rejected"}' where id = %L$q$, (pg_temp.notice(21)).message_id),
+  '42501', 'Accepted WhatsApp messages are server-owned', 'ni alguien del taller la da vuelta');
+select pg_temp.be(null);
+
+-- Si anotar el mensaje y pedir la copia fallan, la firma queda igual.
+create function pg_temp.break_it() returns trigger language plpgsql as $$ begin raise exception 'falla de prueba'; end $$;
+create trigger zz_break_message before update on public.messages for each row execute function pg_temp.break_it();
+create trigger zz_break_copy before insert on public.workshop_customer_notices for each row execute function pg_temp.break_it();
+select pg_temp.shop_window();
+select is((select concat_ws('|', r->>'state', r #>> '{document,acceptances,0,method}')
+             from public.sign_job_reception_by_link_v1((select c from codigos where n = 27),
+               (select document.content_hash from public.mechanic_job_reception_documents document where document.job_id = pg_temp.id(27)), (select s from firma)) r),
+  'signed|signature_link', 'la firma queda aunque falle lo que sigue');
+select pg_temp.be(null);
+drop trigger zz_break_message on public.messages;
+drop trigger zz_break_copy on public.workshop_customer_notices;
+select is((select concat_ws('|', (select count(*) from public.mechanic_job_reception_acceptances where job_id = pg_temp.id(27)),
+                    lower(coalesce(message.metadata->>'status', 'pending')), (pg_temp.notice(27, 'reception_copy')).id is null)
+             from public.messages message where message.id = (pg_temp.notice(27)).message_id), '1|pending|t', 'y lo que falló no se dio por hecho');
 
 -- ---------------------------------------------------------------------------
 -- Cuándo ya no se firma
