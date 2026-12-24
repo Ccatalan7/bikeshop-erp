@@ -18,6 +18,7 @@ import {
   workshopReadyV3TemplateName,
   workshopReadyV5TemplateName,
   workshopReceptionPdfTemplateName,
+  workshopReceptionPdfV2TemplateName,
   workshopReceptionSignedTemplateName,
   workshopReleasedTemplateName,
   workshopStorageNoticeTemplateName,
@@ -465,10 +466,12 @@ Deno.test("the reception, its signed copy, the pickup date and the storage notic
   const reception = (await Promise.all([
     "20261224020000_the_customer_accepts_the_reception.sql",
     "20261224050000_the_storage_notice_is_a_service.sql",
+    "20261224080000_the_customer_signs_from_whatsapp.sql",
   ].map((file) => Deno.readTextFile(new URL(`../../migrations/${file}`, import.meta.url))))).join("\n");
   for (
     const name of [
       workshopReceptionPdfTemplateName,
+      workshopReceptionPdfV2TemplateName,
       workshopReceptionSignedTemplateName,
       workshopReadyV5TemplateName,
       workshopStorageNoticeTemplateName,
@@ -506,4 +509,22 @@ Deno.test("the reception, its signed copy, the pickup date and the storage notic
     "the PDF names the button of its message",
   );
   assert(reception.includes("'actionType', 'accept_reception'"), "the database asks for its key");
+
+  const signs = defaultWhatsAppTemplates.find((item) =>
+    item.name === workshopReceptionPdfV2TemplateName
+  )!;
+  assert(signs.header?.serverDocument === "workshop_notice", "the store draws it too");
+  assert(
+    signs.buttons?.length === 2 && signs.buttons[0].type === "QUICK_REPLY" &&
+      signs.buttons[0].action === "accept_reception" && signs.buttons[1].type === "URL" &&
+      signs.buttons[1].text === "Firmar con el dedo" &&
+      signs.buttons[1].url === "https://vinabike.cl/cuenta/firmar#c={{1}}",
+    "one tap accepts, and the other opens the page to sign",
+  );
+  // La base pone el código del enlace en ese lugar, y el PDF nombra el botón.
+  assert(
+    reception.includes("v_template in ('taller_entregada_pdf_v3', 'taller_recepcion_pdf_v2') then '1' else '0' end"),
+    "the link is the second button",
+  );
+  assert(reception.includes("'sign_button', 'Firmar con el dedo'"), "the PDF names it");
 });

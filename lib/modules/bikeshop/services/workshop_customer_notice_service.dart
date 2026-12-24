@@ -18,13 +18,13 @@ enum WorkshopNoticeKind {
       WhatsAppService.workshopReceivedTemplateName,
       WhatsAppService.workshopReceivedV1TemplateName,
     ],
-    receptionTemplateName: WhatsAppService.workshopReceptionPdfTemplateName,
+    receptionTemplateName: WhatsAppService.workshopReceptionPdfV2TemplateName,
     // Los que dicen para cuándo llega un repuesto también se crean desde aquí;
     // salen sólo donde `job_parts_tell` los enciende. Los de la recepción que
     // se acepta, donde `workshop_reception_mode`.
     ownTemplateNames: [
       WhatsAppService.workshopReceivedV3TemplateName,
-      WhatsAppService.workshopReceptionPdfTemplateName,
+      WhatsAppService.workshopReceptionPdfV2TemplateName,
       WhatsAppService.workshopReceptionSignedTemplateName,
       WhatsAppService.workshopPartOrderedTemplateName,
       WhatsAppService.workshopPartLateTemplateName,

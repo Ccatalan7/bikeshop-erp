@@ -1019,6 +1019,9 @@ select ok(
         'public.peek_customer_portal_claim_code_v1(uuid,text)'::regprocedure,
         'public.lookup_user_invitation_identity(text)'::regprocedure,
         'public.workshop_notice_document_v1(text)'::regprocedure,
+        -- El cliente ve su recepción y la firma con el código que le llegó por WhatsApp.
+        'public.job_reception_by_link_v1(text)'::regprocedure,
+        'public.sign_job_reception_by_link_v1(text,text,jsonb)'::regprocedure,
         -- El widget del teléfono (20261223500000): se abre con una llave de 64
         -- caracteres propia de ese aparato, guardada como huella, y deja de
         -- valer si su dueño pierde el acceso.

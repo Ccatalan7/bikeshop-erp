@@ -11,6 +11,8 @@ import 'package:vinabike_public_core/modules/website/models/website_catalog_pres
 import 'package:vinabike_public_core/modules/website/models/website_catalog_query.dart';
 import 'package:vinabike_public_core/modules/website/models/website_page_heading.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/public_store/documents/store_document_style.dart'
+    show storeDocumentLogoSource;
 import 'package:vinabike_public_core/public_store/models/public_policy_content.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 import 'package:vinabike_public_core/public_store/utils/product_url.dart';
@@ -28,6 +30,8 @@ import 'page_copies.dart';
 import 'phone_menu_view.dart';
 import 'quote_offer_pdf_route.dart';
 import 'claim_page_view.dart';
+import 'reception_sign_route.dart';
+import 'reception_sign_view.dart';
 import 'delivery_document_pdf_route.dart';
 import 'workshop_notice_document_route.dart';
 import 'login_page_view.dart';
@@ -166,6 +170,16 @@ Handler storefrontHandler({
         return Response(405, headers: {'allow': 'POST'});
       }
       return workshopNoticeDocumentPdf(request, reads: reads, fonts: fonts);
+    }
+    if (path == receptionSignPdfPath) {
+      if (request.method != 'POST') {
+        return Response(405, headers: {'allow': 'POST'});
+      }
+      return receptionSignPdf(request, reads: reads, fonts: fonts);
+    }
+    // The page answers a GET like any other; the reception, only its code.
+    if (path == receptionSignPath && request.method == 'POST') {
+      return receptionSignAnswer(request, reads: reads);
     }
     if (path == editorDraftPath) {
       return editorDraftResponse(
@@ -325,6 +339,7 @@ Handler storefrontHandler({
         await route.order(id),
       ['cuenta', 'login'] => await route.login(),
       ['cuenta', 'vincular'] => await route.claim(),
+      ['cuenta', 'firmar'] => await route.signReception(),
       ['auth', 'callback'] => await route.login(callback: true),
       ['cuenta', 'descargas', 'android'] => await route.androidDownload(),
       ['cuenta'] ||
@@ -1177,6 +1192,23 @@ class _Route {
     final context = _context(await reads.shell());
     if (_closed(context)) return _unpublished(context);
     return _render(claimPageDocument(context));
+  }
+
+  /// `/cuenta/firmar` (2026-12-24): where the customer signs the reception of
+  /// its bike, with the code of its WhatsApp message
+  /// ([receptionSignDocument]). It answers with the store closed too: the
+  /// workshop's papers do not depend on it.
+  Future<Response> signReception() async {
+    final context = _context(await reads.shell());
+    return _render(
+      receptionSignDocument(
+        context,
+        logo: storeDocumentLogoSource(
+          identityLogoUrl: context.shell.settings['logo_url'],
+          tenantId: context.tenantId,
+        ),
+      ),
+    );
   }
 
   /// `/cuenta/descargas/android`: the team's Android download. It answers

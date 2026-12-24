@@ -386,6 +386,43 @@ const receptionStore = (accepted: boolean) => () =>
     },
   });
 
+// «Firmar con el dedo» (20261224080000): el enlace llega al celular y a ninguna otra parte.
+Deno.test("the reception to sign keeps its link, and the chat does not", async () => {
+  const code = "Qx7mP2kR9vT4wL8nB3cF6hJ1sD5gY0aZ_abcdefghij";
+  const { response, calls, patches } = await send({
+    store: receptionStore(false),
+    body: {
+      templateName: "taller_recepcion_pdf_v2",
+      caption: "Hola Camila, ya tenemos tu Trek 3700 en el taller.",
+      templateComponents: [
+        {
+          type: "body",
+          parameters: [{ type: "text", text: "Camila" }, { type: "text", text: "Trek 3700" }],
+        },
+        { type: "button", sub_type: "url", index: "1", parameters: [{ type: "text", text: code }] },
+      ],
+      actionType: "accept_reception",
+      amount: undefined,
+      metadata: {
+        client_message_id: "workshop-notice:sintetico-firma",
+        template_purpose: "workshop_received",
+        workshop_notice_id: "9f032200-0000-4000-8000-000000000191",
+      },
+    },
+  });
+  assertEquals(response.status, 200, await response.clone().text());
+  const graph = calls.find((call) => call.url.endsWith("/synthetic-channel/messages"))!;
+  const components = (await graph.request.json()).template.components as Record<string, unknown>[];
+  assertEquals(
+    components.filter((component) => component.type === "button")
+      .map((component) => [component.sub_type, component.index]).sort(),
+    [["quick_reply", "0"], ["url", "1"]],
+  );
+  const link = components.find((component) => component.sub_type === "url")!;
+  assertEquals(link.parameters, [{ type: "text", text: code }]);
+  assert(!JSON.stringify(patches).includes(code), "the chat keeps no code");
+});
+
 Deno.test("the reception goes out with its acceptance key and its exact PDF is kept", async () => {
   const { response, calls, patches, kept } = await send({
     store: receptionStore(false),

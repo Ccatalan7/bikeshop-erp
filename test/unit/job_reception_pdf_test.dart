@@ -118,6 +118,13 @@ void main() {
         'En el taller, con tu firma, o respondiendo el mensaje con que llegó.');
     expect(read({'accept_button': 'Acepto las condiciones'}).howToAccept,
         'Con el botón «Acepto las condiciones», o en el taller con tu firma.');
+    expect(
+        read({
+          'accept_button': 'Acepto las condiciones',
+          'sign_button': 'Firmar con el dedo',
+        }).howToAccept,
+        'Con los botones «Acepto las condiciones» o «Firmar con el dedo», o en '
+        'el taller con tu firma.');
     expect(read().fileName, 'Recepción PG-00781.pdf');
     final accepted = read({
       'acceptances': [
@@ -137,18 +144,25 @@ void main() {
   });
 
   test('una firma se guarda y se lee en las medidas en que se hizo', () {
-    final signed = read({
-      'acceptances': [
-        {
-          'method': 'signature',
-          'accepted_at': '2026-12-23T18:44:00+00:00',
-          'code': '7F3A-91C2',
-          'signature': _signature,
-        },
-      ],
-    }).signed!;
-    expect(signed.way, ReceptionAcceptanceWay.signature);
-    expect(signed.signature!.toJson(), _signature);
+    // En el teléfono del taller, o en la página de su mensaje de WhatsApp.
+    for (final (method, way, title) in [
+      ('signature', ReceptionAcceptanceWay.signature, 'Firmado en el taller'),
+      ('signature_link', ReceptionAcceptanceWay.link, 'Firmado por WhatsApp'),
+    ]) {
+      final signed = read({
+        'acceptances': [
+          {
+            'method': method,
+            'accepted_at': '2026-12-23T18:44:00+00:00',
+            'code': '7F3A-91C2',
+            'signature': _signature,
+          },
+        ],
+      }).signed!;
+      expect(signed.way, way);
+      expect(signed.way.title, title);
+      expect(signed.signature!.toJson(), _signature);
+    }
     expect(
         HandSignature.read({'width': 0, 'height': 10, 'strokes': []}), isNull);
     expect(HandSignature.read('x'), isNull);

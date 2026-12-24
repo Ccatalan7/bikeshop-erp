@@ -1570,6 +1570,13 @@ quedaba con 40 % menos de ventas en vez de «no sé». Ninguna prueba lo notó, 
 resultado era una cifra razonable; lo mostró calcularlo para 24 semanas pasadas. Un nulo
 se resuelve antes de acotar: `case when x is null then 1 else least(greatest(x, 0.6), 1.15) end`.
 
+## Un alias que se llama como una columna es la columna (2026-12-24)
+
+`job_reception_json_internal(document)`, con `mechanic_job_reception_documents document` en el
+`from`, no recibe la fila: esa tabla tiene una columna jsonb `document`, y gana la columna. Falla con
+«function …(jsonb) does not exist», que parece una firma o un permiso que falta. Una tabla que se pasa
+entera a una función lleva un alias que no sea columna suya («paper»).
+
 ## Una función nueva nace con `service_role`, y un pgTAP ordenado compara con ICU (2026-09-16)
 
 Supabase declara `alter default privileges in schema public grant all on functions to

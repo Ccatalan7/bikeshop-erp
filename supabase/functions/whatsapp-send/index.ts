@@ -12,6 +12,7 @@ import { buildJobActionToken } from "../_shared/whatsapp_action_tokens.ts";
 import {
   whatsAppActionNames,
   withTemplateQuickReplies,
+  withoutLinkCodes,
 } from "../_shared/whatsapp_job_action_buttons.ts";
 import {
   buildDirectSendUtilityPayload,
@@ -1706,7 +1707,7 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
       httpStatus: whatsappProviderFailureHttpStatus({ outcomeUnknown: true }),
       externalStatus: null,
       outcomeUnknown: true,
-      metadata: { graph_payload: graphPayload },
+      metadata: { graph_payload: withoutLinkCodes(graphPayload) },
     });
   }
 
@@ -1749,7 +1750,7 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
         externalStatus: null,
         outcomeUnknown: true,
         metadata: {
-          graph_payload: graphPayload,
+          graph_payload: withoutLinkCodes(graphPayload),
           direct_send_rejection: directSendRejection,
         },
       });
@@ -1770,7 +1771,7 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
         providerStatus: graphResponse.status,
       }),
       metadata: {
-        graph_payload: graphPayload,
+        graph_payload: withoutLinkCodes(graphPayload),
         graph_response: graphResult,
         provider_http_status: graphResponse.status,
         direct_send_rejection: directSendRejection,
@@ -1792,7 +1793,7 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
       outcomeUnknown: true,
       metadata: {
         ...(mediaUpload.metadata ?? {}),
-        graph_payload: graphPayload,
+        graph_payload: withoutLinkCodes(graphPayload),
         graph_response: graphResult,
       },
     });
@@ -1859,7 +1860,7 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
       graphResult,
       metadata: buildMessageMetadata({
         ...(mediaUpload.metadata ?? {}),
-        graph_payload: graphPayload,
+        graph_payload: withoutLinkCodes(graphPayload),
         graph_response: graphResult,
       }),
     });

@@ -311,6 +311,20 @@ abstract interface class PublicReads {
   /// expired. Never retried: each read counts a use of the code.
   Future<Object?> workshopNoticeDocument(String token);
 
+  /// The reception a customer opens with the link of its WhatsApp message
+  /// (`job_reception_by_link_v1`, 20261224080000): `{state, document}`, or
+  /// null when the code opens nothing.
+  Future<Object?> receptionByLink(String token);
+
+  /// The customer's signature on the version they saw
+  /// (`sign_job_reception_by_link_v1`): the reception as it was left, with a
+  /// `problem` when the signature was not taken.
+  Future<Object?> signReceptionByLink(
+    String token, {
+    required String contentHash,
+    required Map<String, Object?> signature,
+  });
+
   /// Whether the session [accessToken] may edit this store's site: the rule
   /// saving the site follows (`can_edit_tenant_settings`), asked as that
   /// person. Throws [CustomerSessionRefused] when Supabase does not accept
@@ -983,6 +997,24 @@ class SupabasePublicReads implements PublicReads {
   @override
   Future<Object?> workshopNoticeDocument(String token) =>
       _rpcOnceDecoded('workshop_notice_document_v1', {'p_token': token});
+
+  @override
+  Future<Object?> receptionByLink(String token) =>
+      _rpcOnceDecoded('job_reception_by_link_v1', {'p_token': token});
+
+  @override
+  Future<Object?> signReceptionByLink(
+    String token, {
+    required String contentHash,
+    required Map<String, Object?> signature,
+  }) =>
+      // Sent once: a repeated tap is the same signature for the database, but
+      // only the customer sends it again.
+      _rpcOnceDecoded('sign_job_reception_by_link_v1', {
+        'p_token': token,
+        'p_content_hash': contentHash,
+        'p_signature': signature,
+      });
 
   @override
   Future<HomePageReads> homePage(PagePicker picks) =>

@@ -1984,6 +1984,7 @@ List<(String, String?)>? customerJobReceptionFacts(Map<String, dynamic> job) {
     ReceptionAcceptanceWay.whatsapp => 'por WhatsApp',
     ReceptionAcceptanceWay.quote => 'con el presupuesto',
     ReceptionAcceptanceWay.signature => 'con tu firma en el taller',
+    ReceptionAcceptanceWay.link => 'con tu firma, por WhatsApp',
   };
   return [('Condiciones', 'Aceptadas el ${portalDate(accepted.at)} · $how')];
 }

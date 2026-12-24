@@ -14,6 +14,7 @@ import 'package:vinabike_public_core/modules/website/models/website_catalog_pres
 import 'package:vinabike_public_core/modules/website/models/website_product_page_template.dart';
 import 'package:vinabike_public_core/modules/website/models/website_schedule.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
+import 'package:vinabike_public_core/public_store/documents/job_reception_pdf.dart';
 import 'package:vinabike_public_core/public_store/models/android_download_words.dart';
 import 'package:vinabike_public_core/public_store/models/customer_chat_words.dart';
 import 'package:vinabike_public_core/public_store/models/public_product_question.dart';
@@ -370,6 +371,36 @@ class _FakeReads implements PublicReads {
     requested.add('notice-document');
     if (fail) throw PublicReadException('down');
     return noticeDocuments[token];
+  }
+
+  /// What each reception link opens (`job_reception_by_link_v1`), and what
+  /// signing it leaves (`sign_job_reception_by_link_v1`).
+  Map<String, Object?> receptionLinks = const {};
+  Map<String, Object?> signedReceptionLinks = const {};
+  final receptionSignatures =
+      <({String token, String hash, Map<String, Object?> signature})>[];
+
+  @override
+  Future<Object?> receptionByLink(String token) async {
+    requested.add('reception-link');
+    if (fail) throw PublicReadException('down');
+    return receptionLinks[token];
+  }
+
+  @override
+  Future<Object?> signReceptionByLink(
+    String token, {
+    required String contentHash,
+    required Map<String, Object?> signature,
+  }) async {
+    requested.add('reception-link-sign');
+    if (fail) throw PublicReadException('down');
+    receptionSignatures.add((
+      token: token,
+      hash: contentHash,
+      signature: signature,
+    ));
+    return signedReceptionLinks[token];
   }
 
   @override
@@ -13726,6 +13757,253 @@ void main() {
       );
     });
 
+    group('signing the reception from its WhatsApp message', () {
+      final code = 'F' * 43;
+      const path = '/cuenta/firmar';
+      const hash = '3f1c9a';
+      const drawn = {
+        'width': 330,
+        'height': 200,
+        'strokes': [
+          [10, 20, 60, 80, 120, 40, 200, 60],
+        ],
+      };
+      Map<String, Object?> link(
+        String state, {
+        String? method,
+        String? problem,
+      }) => {
+        'state': state,
+        'problem': ?problem,
+        'document': {
+          'id': '7ec00000-0000-4000-8000-000000000009',
+          'content_hash': hash,
+          'job_number': 'PG-00781',
+          'received_at': '2026-12-23T18:40:00+00:00',
+          'customer': {'name': 'Camila <Rojas>'},
+          'item': 'Trek 3700',
+          'bikes': [
+            {'name': 'Trek 3700'},
+          ],
+          'asked': ['Mantención'],
+          'steps': [
+            {
+              'kind': 'free',
+              'title': '15 días sin costo',
+              'body': 'Desde el aviso de que está lista.',
+            },
+          ],
+          'conditions': [
+            {'title': 'Garantía', 'body': '45 días por el trabajo.'},
+          ],
+          'accept_button': 'Acepto las condiciones',
+          'sign_button': 'Firmar con el dedo',
+          'acceptances': [
+            if (method != null)
+              {
+                'method': method,
+                'accepted_at': '2026-12-23T18:52:00+00:00',
+                'code': '7F3A-91C2',
+                if (method.startsWith('signature')) 'signature': drawn,
+              },
+          ],
+          'storefront': {'schemaVersion': 1, 'displayName': 'Viñabike'},
+        },
+      };
+      Future<(int, Map<String, Object?>)> ask(
+        _FakeReads reads,
+        Object body, {
+        String prefix = '',
+      }) async {
+        final response = await _get(
+          reads,
+          '$prefix$path',
+          method: 'POST',
+          headers: {'content-type': 'application/json'},
+          body: jsonEncode(body),
+        );
+        expect(response.headers['cache-control'], 'no-store');
+        expect(response.headers['x-robots-tag'], 'noindex');
+        return (
+          response.statusCode,
+          jsonDecode(await response.readAsString()) as Map<String, Object?>,
+        );
+      }
+
+      test('the page has nobody\'s data, is never indexed and answers with '
+          'the store closed too', () async {
+        for (final hidden in [false, true]) {
+          final prefix = hidden ? '/_html' : '';
+          final reads = _FakeReads(
+            shell: {
+              ..._shell(),
+              'settings': {..._shell()['settings'], 'site_published': 'false'},
+            },
+          )..receptionLinks = {code: link('open')};
+          final response = await _get(reads, '$prefix$path');
+          final html = await response.readAsString();
+          expect(response.statusCode, 200, reason: prefix);
+          expect(response.headers['x-robots-tag'], 'noindex');
+          expect(html, contains('noindex,nofollow'));
+          expect(html, contains('<meta name="referrer" content="no-referrer'));
+          expect(html, contains('data-url="$prefix$path"'));
+          expect(html, contains('data-pdf-url="$prefix$path.pdf"'));
+          // The code leaves the address before anything paints.
+          expect(
+            html.indexOf('history.replaceState'),
+            allOf(isPositive, lessThan(html.indexOf('<main'))),
+          );
+          expect(html, contains('vb-firma'));
+          expect(html, isNot(contains('PG-00781')));
+          expect(html, isNot(contains('flutter_bootstrap.js')));
+          expect(reads.requested, isNot(contains('reception-link')));
+        }
+      });
+
+      test('its code opens the bike\'s terms with the pad, whatever is '
+          'written in them stays text', () async {
+        final reads = _FakeReads()..receptionLinks = {code: link('open')};
+        final (status, answer) = await ask(reads, {'token': code});
+        expect(status, 200);
+        expect(answer.keys, unorderedEquals(['state', 'number', 'html']));
+        expect(answer['state'], 'open');
+        expect(answer['number'], 'PG-00781');
+        final html = answer['html']! as String;
+        expect(html, contains('Trek 3700'));
+        expect(html, contains('15 días sin costo'));
+        expect(html, contains('45 días por el trabajo.'));
+        expect(html, contains('Camila &lt;Rojas&gt;'));
+        expect(html, contains('data-pad'));
+        expect(html, contains('data-hash="$hash"'));
+        expect(html, isNot(contains('data-done')));
+        expect(reads.receptionSignatures, isEmpty);
+      });
+
+      test('the customer who accepted with the button can still sign, and '
+          'sees it', () async {
+        final reads = _FakeReads()
+          ..receptionLinks = {code: link('open', method: 'whatsapp_button')};
+        final html = (await ask(reads, {'token': code})).$2['html']! as String;
+        expect(html, contains('rs-before'));
+        expect(html, contains(ReceptionAcceptanceWay.whatsapp.title));
+        expect(html, contains('data-pad'));
+      });
+
+      test('the signature goes with the version that was shown, and the page '
+          'comes back signed', () async {
+        final reads = _FakeReads()
+          ..receptionLinks = {code: link('open')}
+          ..signedReceptionLinks = {
+            code: link('signed', method: 'signature_link'),
+          };
+        final (status, answer) = await ask(reads, {
+          'token': code,
+          'hash': hash,
+          'signature': drawn,
+        });
+        expect(status, 200);
+        expect(answer['state'], 'signed');
+        final sent = reads.receptionSignatures.single;
+        expect((sent.token, sent.hash), (code, hash));
+        expect(sent.signature, drawn);
+        expect(reads.requested, isNot(contains('reception-link')));
+        final html = answer['html']! as String;
+        expect(html, contains('data-done'));
+        expect(html, contains('7F3A-91C2'));
+        expect(html, contains('<svg'));
+        expect(html, isNot(contains('data-pad')));
+      });
+
+      test(
+        'a signature that was not taken says why and leaves the pad',
+        () async {
+          for (final problem in ['signature_invalid', 'changed']) {
+            final reads = _FakeReads()
+              ..signedReceptionLinks = {code: link('open', problem: problem)};
+            final (status, answer) = await ask(reads, {
+              'token': code,
+              'hash': 'otra',
+              'signature': drawn,
+            });
+            expect(status, 200);
+            expect(answer['state'], 'open', reason: problem);
+            expect(answer['problem'], problem);
+            expect(answer['html'], contains('data-pad'));
+          }
+        },
+      );
+
+      test('«signed» without a signature to show is not said', () async {
+        final reads = _FakeReads()..receptionLinks = {code: link('signed')};
+        final (_, answer) = await ask(reads, {'token': code});
+        expect(answer['state'], 'closed');
+        expect(answer['html'], contains('Ya no hace falta firmarla'));
+        expect(answer['html'], isNot(contains('data-pad')));
+      });
+
+      test('a code that opens nothing, one that is not a code and a read '
+          'that fails', () async {
+        final reads = _FakeReads();
+        expect((await ask(reads, {'token': code})).$2, {'state': 'gone'});
+        expect(reads.requested, ['reception-link']);
+        for (final wrong in <Object>[
+          {'token': 'corto'},
+          {'token': '${'F' * 42}!'},
+          <String, Object?>{},
+          'nada',
+        ]) {
+          expect((await ask(reads, wrong)).$2, {'state': 'gone'});
+        }
+        expect(reads.requested, ['reception-link']);
+        for (final body in [
+          {'token': code},
+          {'token': code, 'hash': hash, 'signature': drawn},
+        ]) {
+          final (status, answer) = await ask(_FakeReads(fail: true), body);
+          expect(status, 503);
+          expect(answer, {'state': 'unavailable'});
+        }
+      });
+
+      test(
+        'its PDF: the one that went out, and the signed copy after',
+        () async {
+          Future<Response> pdf(_FakeReads reads, Object body) => _get(
+            reads,
+            '$path.pdf',
+            method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: jsonEncode(body),
+          );
+          for (final (answer, name) in [
+            (link('open'), 'filename="Recepcion PG-00781.pdf"'),
+            (link('signed', method: 'signature_link'), 'aceptada.pdf'),
+          ]) {
+            final response = await pdf(
+              _FakeReads()..receptionLinks = {code: answer},
+              {'token': code},
+            );
+            expect(response.statusCode, 200);
+            expect(response.headers['content-type'], 'application/pdf');
+            expect(response.headers['cache-control'], 'no-store');
+            expect(response.headers['content-disposition'], contains(name));
+            final bytes = await response
+                .read()
+                .expand((chunk) => chunk)
+                .toList();
+            expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+          }
+          expect((await pdf(_FakeReads(), {'token': 'corto'})).statusCode, 400);
+          expect((await pdf(_FakeReads(), {'token': code})).statusCode, 404);
+          expect(
+            (await pdf(_FakeReads(fail: true), {'token': code})).statusCode,
+            503,
+          );
+          expect((await _get(_FakeReads(), '$path.pdf')).statusCode, 405);
+        },
+      );
+    });
+
     test(
       'a workshop notice\'s PDF: the quote, the receipt or a supplier\'s '
       'order for its one-time code, with the name the recipient sees',
@@ -14039,7 +14317,7 @@ void main() {
               'method': method,
               'accepted_at': '2026-12-22T14:20:00+00:00',
               'code': '7F3A-91C2',
-              if (method == 'signature')
+              if (method.startsWith('signature'))
                 'signature': {
                   'width': 330,
                   'height': 200,
@@ -14118,6 +14396,12 @@ void main() {
       ]);
       expect(facts(reception(method: 'quote_button')), [
         ('Condiciones', 'Aceptadas el 22 dic 2026 · con el presupuesto'),
+      ]);
+      expect(facts(reception(method: 'signature_link')), [
+        (
+          'Condiciones',
+          'Aceptadas el 22 dic 2026 · con tu firma, por WhatsApp',
+        ),
       ]);
       expect(facts(reception()), [('Condiciones', 'Por aceptar')]);
       expect(facts({...reception(), 'job_id': 'other'}), isNull);

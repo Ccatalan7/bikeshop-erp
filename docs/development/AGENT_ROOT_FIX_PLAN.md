@@ -3419,6 +3419,12 @@ pidiendo respuesta: 10 en «Para hoy». → El recibo se cierra con el cargo del
 transferencias desde `20261224060000`; la reseña, leyendo su respuesta en Google. El aviso «Review Business Profile
 policies» no es una reseña: `mail_classify_message_internal` mira sólo la palabra.
 
+**R-197 · Un aviso no sale si el celular ya conversa a nombre de otra ficha (2026-12-24, abierto, leve).** La conversación de
+WhatsApp queda ligada a un cliente y no cambia de dueño. Si la misma persona tiene dos fichas con el mismo celular y el
+trabajo está a nombre de la otra, `ensure_whatsapp_conversation_binding` lo rechaza y el aviso queda «No salió». Son 7 de
+183 celulares; todavía no se ha perdido ninguno real: apareció con un trabajo de prueba. → Que el aviso salga por la
+conversación que ya tiene ese celular, sin cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
+
 ### Cerrado
 
 - 2026-12-24 · **La lista de pedidos web decía «Esperando transferencia» de un pedido que nadie había confirmado.** Qué

@@ -394,12 +394,17 @@ class WhatsAppService {
   /// `company_settings.workshop_reception_mode` los enciende.
   static const String workshopReceptionPdfTemplateName =
       'taller_recepcion_pdf_v1';
+
+  /// La que además abre la página para firmar con el dedo (20261224080000).
+  static const String workshopReceptionPdfV2TemplateName =
+      'taller_recepcion_pdf_v2';
   static const String workshopReceptionSignedTemplateName =
       'taller_recepcion_firmada_v1';
   static const String workshopReadyV5TemplateName = 'taller_lista_v5';
   static const String workshopStorageNoticeTemplateName =
       'taller_bodegaje_aviso_v2';
   static const List<String> workshopNoticeTemplateNames = [
+    workshopReceptionPdfV2TemplateName,
     workshopReceptionPdfTemplateName,
     workshopReceptionSignedTemplateName,
     workshopReadyV5TemplateName,

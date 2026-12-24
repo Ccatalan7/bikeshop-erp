@@ -13,7 +13,7 @@ está encendido hoy se lee en la base (`app.*`, ajustes del taller), no aquí.
 presupuesto y la entrega) tienen su propio contrato:
 [`documentos-para-el-cliente.md`](documentos-para-el-cliente.md). Desde el 2026-12-23
 (20261224020000) hay dos avisos más: `reception_copy`, la copia de la recepción ya
-aceptada, y `storage_notice`, unos días antes de que empiece el bodegaje. La bici lista
+aceptada o firmada, y `storage_notice`, unos días antes de que empiece el bodegaje. La bici lista
 dice hasta cuándo se retira sin costo (`taller_lista_v5`). Los dos primeros pasos salen
 sólo con «Recepción con condiciones» encendida.
 

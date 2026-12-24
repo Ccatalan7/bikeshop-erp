@@ -117,4 +117,16 @@ Deno.test("the reception puts its key only on the yes", () => {
   }, revision);
   assertEquals(payloads(components), [`job:${job}:accept_reception:${revision}`, "respuesta:1"]);
   assertEquals(whatsAppActionNames("accept_reception").negativeAction, null);
+
+  // Con «Firmar con el dedo» al lado, el enlace sigue en su lugar y la clave va en el primero.
+  const link = { type: "button", sub_type: "url", index: "1", parameters: [{ type: "text", text: "codigo" }] };
+  const both = withTemplateQuickReplies([link], {
+    templateName: "taller_recepcion_pdf_v2",
+    templateLanguage: "es_CL",
+    actionType: "accept_reception",
+    actionKind: "job",
+    actionTargetId: job,
+  }, revision);
+  assertEquals(both[0], link);
+  assertEquals(payloads(both), [`job:${job}:accept_reception:${revision}`]);
 });

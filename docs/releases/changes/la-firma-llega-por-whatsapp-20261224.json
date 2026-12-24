@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "la-firma-llega-por-whatsapp-20261224",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "El cliente firma su recepción desde el WhatsApp",
+  "summary": "El mensaje con que llega la recepción lleva dos botones: «Acepto las condiciones», de un toque, y «Firmar con el dedo», que abre su documento en vinabike.cl. Empieza cuando Meta apruebe el mensaje nuevo.",
+  "items": [
+    "«Firmar con el dedo» abre la recepción del cliente en su celular, con los plazos y el recuadro para firmar.",
+    "La firma queda en el documento con la hora y el celular, y la copia firmada le llega por el mismo chat.",
+    "En el trabajo se lee «Firmado por WhatsApp», y en la cuenta del cliente, «con tu firma, por WhatsApp»."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/models/job_phase_facts.dart",
+      "sha256": "eaee48fe98568d36d0acbebe7c7641cd0ebc04d33759ba943b8fb38b3fcbe3ed"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/workshop_customer_notice_service.dart",
+      "sha256": "b27037824d576debb80d631d474becb5c276ed1f820d853e375c00b3b8dfcafa"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "c2ed65b4bcbb06636950df09ac88b45f20af5f93c4c0943466c31110e3e1dd32"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/job_reception_pdf.dart",
+      "sha256": "a9702fffdd27c66f9e9922c49e6ec06dc5f2e1e0dd19d984532bc77f9b2d10fb"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_reads.dart",
+      "sha256": "dd021f907da7e254afe3274eccd8a5f52cba33f26ca94aa8541c94f5e788f472"
+    },
+    {
+      "path": "services/storefront_html/lib/src/portal_page_view.dart",
+      "sha256": "757b2cc67a54bdbdf97c3a53b36e1c5f3b92c6f2d8cc9a991a7671925c9cb94f"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "5b8527a914f10b90088abc212bf0acbdb7a61513ad5cc9da1d287c9ae376df98"
+    },
+    {
+      "path": "services/storefront_html/lib/src/reception_sign_route.dart",
+      "sha256": "27e61d198a58229fcdec26f0f87171f14deb1f0a0b67a174c12af1c53308c88b"
+    },
+    {
+      "path": "services/storefront_html/lib/src/reception_sign_script.dart",
+      "sha256": "959463c028bea9762d78954f33ec706b6386a997da00f4519839c126ab86a655"
+    },
+    {
+      "path": "services/storefront_html/lib/src/reception_sign_view.dart",
+      "sha256": "e3532a352c008c4ac1880ffa921bca3fc807f794e28405b70dba1b9c4f0254af"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "5dd018d9acb41105705ed4f1b42eb5a1202a79ecb2be44652377b84eb985d7ad"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "6947a3802205e1dbdae823a80ef80bb212829fd70c8e0e867b403ec000df5083"
+    }
+  ]
+}

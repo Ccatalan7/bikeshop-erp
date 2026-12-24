@@ -256,7 +256,7 @@ void main() {
       // Para cuándo llega un repuesto, y si se atrasó (20261218032000).
       // La recepción que se acepta, su copia firmada, «Lista» con el último día
       // sin costo y el aviso antes del bodegaje (20261224020000).
-      'taller_recepcion_pdf_v1',
+      'taller_recepcion_pdf_v2',
       'taller_recepcion_firmada_v1',
       'taller_repuesto_pedido_v1',
       'taller_repuesto_atraso_v1',
@@ -475,7 +475,7 @@ void main() {
         WorkshopNoticeTemplateState.approved);
     expect(state(true, ['taller_recibida_v3']),
         WorkshopNoticeTemplateState.missingFallback);
-    expect(state(true, ['taller_recibida_v3', 'taller_recepcion_pdf_v1']),
+    expect(state(true, ['taller_recibida_v3', 'taller_recepcion_pdf_v2']),
         WorkshopNoticeTemplateState.approved);
   });
 

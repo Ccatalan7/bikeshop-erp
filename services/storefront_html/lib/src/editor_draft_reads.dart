@@ -259,6 +259,16 @@ class EditorDraftReads implements PublicReads {
   Future<Object?> workshopNoticeDocument(String token) => _never();
 
   @override
+  Future<Object?> receptionByLink(String token) => _never();
+
+  @override
+  Future<Object?> signReceptionByLink(
+    String token, {
+    required String contentHash,
+    required Map<String, Object?> signature,
+  }) => _never();
+
+  @override
   Future<CustomerPortalReads> customerPortal(
     String accessToken, {
     bool files = true,

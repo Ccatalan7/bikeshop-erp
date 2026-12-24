@@ -6,8 +6,8 @@ aceptar el 2026-12-23: «me gustó lo que armaste de los documentos y la firma o
 aprobacion por whatsapp».
 
 - **Diseño aprobado:** el lienzo «Documentos para el cliente»,
-  <https://claude.ai/artifact/Wet3JkQkLQdLQvSyBwTjkL> (páginas «Documentos»,
-  «Cómo acepta el cliente» y «Como salen hoy»).
+  <https://claude.ai/artifact/Wet3JkQkLQdLQvSyBwTjkL> (páginas «Firma por
+  WhatsApp», «Documentos», «Cómo acepta el cliente» y «Como salen hoy»).
 - **Los avisos que los llevan:** [`avisos-del-taller.md`](avisos-del-taller.md).
 - **El registro de entrega y la garantía:**
   [`entrega-y-garantia.md`](entrega-y-garantia.md).
@@ -71,13 +71,23 @@ documento usa el nombre limpio que ya usa la tienda.
 
 ## Cómo acepta el cliente
 
-Hay dos formas y las dos quedan guardadas igual:
+Hay tres formas y las tres quedan guardadas igual:
 
-1. **Por WhatsApp**, para todos. Al recibir la bici le llega el documento con el
-   botón «Acepto las condiciones» y otro para consultar. Al aceptar recibe de
-   vuelta su copia con la aceptación puesta.
-2. **En el mesón, con el dedo**, en el paso «Condiciones y firma» del ingreso por
+1. **En el mesón, con el dedo**, en el paso «Condiciones y firma» del ingreso por
    el teléfono. La firma queda en el documento.
+2. **Por WhatsApp, con un toque.** Al recibir la bici le llega el documento con el
+   botón «Acepto las condiciones». Al aceptar recibe de vuelta su copia con la
+   aceptación puesta.
+3. **Por WhatsApp, con el dedo** (dueño, 2026-12-24: «pensé que daría la opción
+   para firmarla en el WhatsApp»). El mismo mensaje lleva un segundo botón, «Firmar
+   con el dedo», que abre su documento en vinabike.cl. Ahí lo lee, firma y recibe
+   la copia firmada por el mismo chat. Un mensaje de WhatsApp no tiene dónde dibujar
+   una firma, tampoco en sus formularios
+   ([los componentes de Flows](https://developers.facebook.com/docs/whatsapp/flows/reference/components)):
+   por eso se firma en una página.
+
+Quien aceptó con un toque puede firmar después: quedan las dos. Quien ya firmó, no
+firma otra vez.
 
 De cada aceptación se guarda: el trabajo, la versión exacta del documento con su
 huella, la forma, el teléfono o la firma, la fecha y hora, el texto del botón y el
@@ -146,8 +156,10 @@ aviso, ni a la marca, ni al bodegaje.
 1. **Se recibe la bici.** Si el trabajo entra (`job_reception_applies_internal`:
    bici o componente recibido después de encender, cliente con celular en la lista
    si es una prueba), el aviso de «recibida» lleva la recepción en PDF
-   (`taller_recepcion_pdf_v1`) con «Acepto las condiciones» y «Tengo una consulta».
-   Si Meta no la tiene aprobada, sale la de texto de siempre.
+   (`taller_recepcion_pdf_v2`) con «Acepto las condiciones» y «Firmar con el dedo».
+   Mientras Meta no la tenga aprobada como servicio sale la anterior
+   (`taller_recepcion_pdf_v1`, con «Acepto las condiciones» y «Tengo una consulta»),
+   y si tampoco, la de texto de siempre.
 2. **Se arma el documento.** `job_reception_current_internal` compara lo que hoy
    diría el papel con la última versión, por su huella (`content_hash`), y sólo si
    cambió crea otra en `mechanic_job_reception_documents`. Ahí quedan congelados el
@@ -163,9 +175,17 @@ aviso, ni a la marca, ni al bodegaje.
      aprobar acepta también las condiciones con que dejó la bici. Es la segunda
      oportunidad; si anotar la aceptación falla, el presupuesto queda aprobado igual.
    - `signature`: el dedo en «Condiciones y firma».
+   - `signature_link`: el dedo en `/cuenta/firmar`. El botón lleva un código de 43
+     caracteres que vale sólo para la versión de ese mensaje, por 120 días; la base
+     guarda su huella, el celular al que salió y en qué mensaje iba
+     (`mechanic_job_reception_links`). El código viaja en el fragmento de la
+     dirección, la página lo saca de ahí antes de dibujar nada y lo manda en el
+     cuerpo de la petición. Firmar exige la huella de la versión que se está viendo:
+     si no calza, la página muestra la vigente y pide la firma de nuevo.
 4. **Recibe su copia** (`taller_recepcion_firmada_v1`, aviso `reception_copy`) con
    la aceptación puesta. Si aceptó por el botón, la copia sale como respuesta en la
-   misma conversación, que está abierta.
+   misma conversación, que está abierta. La firma hecha en la página no abre la
+   conversación, así que esa copia sale como plantilla.
 5. **Queda el archivo.** Al enviar, la función guarda ese PDF exacto en el depósito
    privado `customer-papers` y anota su huella en `mechanic_job_reception_files`.
 6. **Sin aceptar, se ve y no frena.** El hecho `reception` de la fase
@@ -188,9 +208,9 @@ entran los trabajos; los anteriores no llevan condiciones.
 
 Si un día se apaga y se vuelve a encender:
 
-- Las cuatro plantillas tienen que estar aprobadas **y como servicio**: `taller_recepcion_pdf_v1`,
-  `taller_recepcion_firmada_v1`, `taller_lista_v5` y `taller_bodegaje_aviso_v2`. Se ve en
-  la misma pantalla.
+- Las plantillas tienen que estar aprobadas **y como servicio**: `taller_recepcion_pdf_v2` (o la
+  `_v1`), `taller_recepcion_firmada_v1`, `taller_lista_v5` y `taller_bodegaje_aviso_v2`. Se ve
+  en la misma pantalla.
 - Se enciende en Taller › Avisos y garantía y no por SQL: ahí queda la hora desde la que
   entran los trabajos.
 - La guía de ingreso muestra la firma con el dedo («La firma», parte 6), y el asistente la
@@ -200,10 +220,11 @@ Si un día se apaga y se vuelve a encender:
 
 | Qué | Dónde |
 |---|---|
-| Las tablas, los comandos y las reglas | `supabase/migrations/20261224010000_the_papers_carry_the_bike.sql` (lo que ya había, con la bici) y `20261224020000_the_customer_accepts_the_reception.sql` |
-| La prueba de la base | `supabase/tests/the_customer_accepts_the_reception.sql` |
+| Las tablas, los comandos y las reglas | `supabase/migrations/20261224010000_the_papers_carry_the_bike.sql` (lo que ya había, con la bici), `20261224020000_the_customer_accepts_the_reception.sql` y `20261224080000_the_customer_signs_from_whatsapp.sql` |
+| Las pruebas de la base | `supabase/tests/the_customer_accepts_the_reception.sql` y `the_customer_signs_from_whatsapp.sql` |
 | Leer, abrir, firmar y mandar desde la app | `job_reception_v1`, `open_job_reception_v1`, `note_job_arrival_v1`, `sign_job_reception_v1`, `send_job_reception_v1`, `job_storage_v1` |
 | Lo que ve el cliente en su cuenta | `list_my_job_reception_documents_v1` |
+| La página donde firma con el dedo | `/cuenta/firmar#c=<código>`: `reception_sign_view.dart`, `reception_sign_script.dart` y `reception_sign_route.dart` de `services/storefront_html`; `job_reception_by_link_v1` y `sign_job_reception_by_link_v1`, que sólo contestan a quien trae el código |
 | Los tres dibujos y sus piezas comunes | `packages/vinabike_public_core/lib/public_store/documents/`: `job_reception_pdf.dart`, `job_quote_pdf.dart`, `delivery_warranty_pdf.dart`, `workshop_paper.dart` (letras, colores, encabezado, condiciones, firma), `workshop_later.dart` |
 | Verlos con datos inventados o de un archivo | `packages/vinabike_public_core/tool/render_workshop_papers.dart` |
 | Quién los sirve | `services/storefront_html/lib/src/workshop_notice_document_route.dart` (`/cuenta/aviso.pdf`, lo pide WhatsApp) y `delivery_document_pdf_route.dart` (`/cuenta/recepcion.pdf` y `/cuenta/comprobante.pdf`, los pide el cliente) |
@@ -218,6 +239,12 @@ Si un día se apaga y se vuelve a encender:
   (`keep_reception_record_internal`). Un texto distinto es otra versión.
 - **La firma no se lee desde la app.** La columna `signature` no se puede pedir:
   sale sólo dentro del documento, por los comandos.
+- **El código de un enlace no queda a la vista de nadie:** la tabla del enlace guarda
+  su huella y el mensaje del chat queda sin él (`withoutLinkCodes`, en
+  `whatsapp_job_action_buttons.ts`). Sólo sigue en la cola de envío, que lee el
+  servidor y nadie más. Un botón nuevo con código pasa por ahí.
+- **La página de la firma se parece al papel, no a la tienda:** sin menú, carro ni chat
+  entre las condiciones y la firma, y con el botón «Firmar» siempre a la vista.
 - **Las palabras de las condiciones se congelan en la versión**, no en el dibujo:
   cambiar el PDF no cambia lo que alguien aceptó.
 - **Un trabajo de prueba usa el celular del taller**, con el interruptor en una

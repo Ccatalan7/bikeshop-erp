@@ -59,7 +59,7 @@ class JobPhaseReception {
 
   final DateTime? acceptedAt;
 
-  /// `whatsapp_button`, `quote_button` o `signature`.
+  /// `whatsapp_button`, `quote_button`, `signature` o `signature_link`.
   final String? method;
 
   bool get isAccepted => acceptedAt != null;

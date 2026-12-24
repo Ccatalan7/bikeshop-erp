@@ -56,8 +56,8 @@ export function whatsAppActionNames(actionType: string): WhatsAppActionNames {
       negativeTitle: "No, gracias",
     };
   }
-  // Las condiciones con que se dejó la bici (`taller_recepcion_pdf_v1`): quien no
-  // quiere aceptarlas no toca nada o consulta.
+  // Las condiciones con que se dejó la bici (`taller_recepcion_pdf_v1` y `_v2`):
+  // quien no quiere aceptarlas no toca nada o consulta.
   if (actionType === "accept_reception") {
     return {
       positiveAction: "accept_reception",
@@ -137,4 +137,23 @@ export function withTemplateQuickReplies(
       };
     }),
   ];
+}
+
+/// Lo que el chat guarda de una plantilla que salió: todo menos el código de un
+/// botón con enlace. Es la llave con que el cliente entra a lo suyo —su cuenta,
+/// su recepción por firmar— y va sólo a su celular.
+export function withoutLinkCodes(payload: JsonRecord): JsonRecord {
+  const template = payload.template as JsonRecord | undefined;
+  if (!template || !Array.isArray(template.components)) return payload;
+  return {
+    ...payload,
+    template: {
+      ...template,
+      components: template.components.map((component: JsonRecord) =>
+        component?.type === "button" && component.sub_type === "url"
+          ? { ...component, parameters: [{ type: "text", text: "…" }] }
+          : component
+      ),
+    },
+  };
 }

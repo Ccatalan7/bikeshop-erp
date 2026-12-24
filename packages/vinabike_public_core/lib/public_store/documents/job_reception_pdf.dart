@@ -103,7 +103,10 @@ class ReceptionCondition {
 enum ReceptionAcceptanceWay {
   whatsapp('whatsapp_button', 'Aceptado por WhatsApp'),
   quote('quote_button', 'Aceptado con el presupuesto'),
-  signature('signature', 'Firmado en el taller');
+  signature('signature', 'Firmado en el taller'),
+
+  /// With a finger, on the page its WhatsApp message opens (20261224080000).
+  link('signature_link', 'Firmado por WhatsApp');
 
   const ReceptionAcceptanceWay(this.code, this.title);
 
@@ -267,6 +270,7 @@ class JobReceptionPdfInput {
     required this.steps,
     required this.conditions,
     this.acceptButton,
+    this.signButton,
     this.acceptances = const [],
   });
 
@@ -317,6 +321,7 @@ class JobReceptionPdfInput {
           ?ReceptionCondition.read(one),
       ],
       acceptButton: paperText(value['accept_button']),
+      signButton: paperText(value['sign_button']),
       acceptances: [
         for (final said in value['acceptances'] as List? ?? const [])
           ?ReceptionAcceptance.read(said),
@@ -348,8 +353,10 @@ class JobReceptionPdfInput {
   final List<ReceptionStep> steps;
   final List<ReceptionCondition> conditions;
 
-  /// The button of the message it travels with, while it waits for a yes.
+  /// The buttons of the message it travels with, while it waits for a yes: the
+  /// one that accepts and the one that opens the page to sign.
   final String? acceptButton;
+  final String? signButton;
   final List<ReceptionAcceptance> acceptances;
 
   bool get isAccepted => acceptances.isNotEmpty;
@@ -391,10 +398,14 @@ class JobReceptionPdfInput {
     return '${said.sublist(0, said.length - 1).join(', ')} y ${said.last}.';
   }
 
-  /// How to accept it, while it waits: naming the button of its message.
-  String get howToAccept => acceptButton == null
-      ? 'En el taller, con tu firma, o respondiendo el mensaje con que llegó.'
-      : 'Con el botón «$acceptButton», o en el taller con tu firma.';
+  /// How to accept it, while it waits: naming the buttons of its message.
+  String get howToAccept => switch ((acceptButton, signButton)) {
+    (final accept?, final sign?) =>
+      'Con los botones «$accept» o «$sign», o en el taller con tu firma.',
+    (final accept?, null) =>
+      'Con el botón «$accept», o en el taller con tu firma.',
+    _ => 'En el taller, con tu firma, o respondiendo el mensaje con que llegó.',
+  };
 }
 
 /// Draws the reception: the bike and how it came above, and below a line of

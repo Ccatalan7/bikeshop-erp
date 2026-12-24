@@ -252,6 +252,10 @@ export const workshopPartLateTemplateName = "taller_repuesto_atraso_v1";
 /// antes de que empiece el bodegaje. Salen donde `workshop_reception_mode` está
 /// encendido y a quien le corresponde.
 export const workshopReceptionPdfTemplateName = "taller_recepcion_pdf_v1";
+/// La que además se puede firmar con el dedo (20261224080000; dueño, 2026-12-24:
+/// «pensé que daría la opción para firmarla en el WhatsApp»). WhatsApp no tiene
+/// dónde dibujar: «Firmar con el dedo» abre esa recepción en la tienda.
+export const workshopReceptionPdfV2TemplateName = "taller_recepcion_pdf_v2";
 export const workshopReceptionSignedTemplateName = "taller_recepcion_firmada_v1";
 export const workshopReadyV5TemplateName = "taller_lista_v5";
 export const workshopStorageNoticeTemplateName = "taller_bodegaje_aviso_v2";
@@ -265,6 +269,10 @@ export const workshopNoticeFooter = "Viñabike · Taller de bicicletas";
 /// cambiara de dominio, va una versión nueva.
 export const workshopNoticeClaimUrl = "https://vinabike.cl/cuenta/vincular#c={{1}}";
 const workshopNoticeClaimExample = "Qx7mP2kR9vT4wL8nB3cF6hJ1sD5gY0aZ";
+
+/// La página donde el cliente firma su recepción, con el código de ese mensaje
+/// (`mechanic_job_reception_links`, 120 días).
+export const workshopReceptionSignUrl = "https://vinabike.cl/cuenta/firmar#c={{1}}";
 
 export const defaultWhatsAppTemplates: TemplateDefinition[] = [
   {
@@ -963,6 +971,39 @@ export const defaultWhatsAppTemplates: TemplateDefinition[] = [
     buttons: [
       { type: "QUICK_REPLY", text: "Acepto las condiciones", action: "accept_reception" },
       { type: "QUICK_REPLY", text: "Tengo una consulta" },
+    ],
+    allowCategoryChange: false,
+    header: {
+      format: "DOCUMENT",
+      acceptedContentTypes: ["application/pdf"],
+      sampleFilename: "recepcion_PG-00671.pdf",
+      sampleLines: [
+        "Vinabike - Taller de bicicletas",
+        "Recepcion PG-00671: Trek 3700 azul, talla M",
+        "Retiro sin costo: 15 dias desde el aviso de que esta lista",
+        "Bodegaje: $1.000 por dia desde el dia 16, tope $30.000",
+        "Garantia: trabajo 45 dias, repuestos nuevos 6 meses",
+      ],
+      serverDocument: "workshop_notice",
+    },
+  },
+  {
+    // Un toque o el dedo. «Tengo una consulta» no va: se escribe en el mismo chat.
+    name: workshopReceptionPdfV2TemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    body:
+      "Hola {{1}}, ya tenemos tu {{2}} en el taller. Arriba va el comprobante, con el estado en que llegó y las condiciones del servicio: plazo de retiro, bodegaje y garantía. Puedes aceptarlas con un toque o firmar con el dedo. Si tienes alguna duda, la vemos por aquí.",
+    examples: ["Camila", "Trek 3700"],
+    footer: "Viñabike · Viña del Mar",
+    buttons: [
+      { type: "QUICK_REPLY", text: "Acepto las condiciones", action: "accept_reception" },
+      {
+        type: "URL",
+        text: "Firmar con el dedo",
+        url: workshopReceptionSignUrl,
+        example: workshopNoticeClaimExample,
+      },
     ],
     allowCategoryChange: false,
     header: {
