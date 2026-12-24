@@ -548,6 +548,7 @@ class _SiteFigures {
                 status: order.status,
                 paymentStatus: order.operationalPaymentStatus,
                 paymentNeedsAttention: order.hasPaymentProcessingAttention,
+                shopMustAct: service.orderWait(order)?.asksShop ?? false,
               ) ==
               OnlineOrderQueue.attend,
         )

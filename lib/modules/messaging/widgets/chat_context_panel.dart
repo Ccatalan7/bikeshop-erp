@@ -14,6 +14,7 @@ import '../../purchases/models/purchase_invoice.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../sales/models/sales_models.dart';
 import '../../sales/services/sales_service.dart';
+import '../../website/models/online_order_workflow_policy.dart';
 import '../../website/models/website_models.dart';
 import '../../website/services/website_service.dart';
 import '../../../shared/models/supplier.dart' as shared_supplier;
@@ -688,10 +689,12 @@ class _ChatContextPanelState extends State<ChatContextPanel> {
       children: [
         _buildStatusLead(
           theme,
-          label: _orderStatusLabel(order.status),
+          label: OnlineOrderWorkflowPolicy.stepLabel(
+            order,
+            wait: context.read<WebsiteService>().orderWait(order),
+          ),
           color: _orderStatusColor(theme.colorScheme, order.status),
-          detail:
-              '${_paymentStatusLabel(order.paymentStatus)} · $deliveryLabel',
+          detail: deliveryLabel,
         ),
         _section(
           theme,
@@ -1260,18 +1263,6 @@ class _ChatContextPanelState extends State<ChatContextPanel> {
       PurchaseInvoiceStatus.draft ||
       PurchaseInvoiceStatus.sent =>
         scheme.tertiary,
-    };
-  }
-
-  String _orderStatusLabel(String status) {
-    return switch (status.toLowerCase()) {
-      'confirmed' => 'Confirmado',
-      'processing' => 'En preparación',
-      'ready_for_pickup' => 'Listo para retiro',
-      'shipped' => 'Despachado',
-      'delivered' => 'Entregado',
-      'cancelled' => 'Cancelado',
-      _ => 'Pendiente',
     };
   }
 

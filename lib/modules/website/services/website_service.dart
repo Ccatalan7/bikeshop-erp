@@ -224,6 +224,11 @@ class WebsiteService extends ChangeNotifier {
   List<ThemePreset> _themePresets = [];
   List<OnlineOrder> _orders = [];
   final _inspectedOrders = <Object, String>{};
+  Map<String, OnlineOrderWait> _orderWaits = const {};
+
+  /// Qué le falta a un pedido por transferencia. El pedido solo no lo dice:
+  /// nace «confirmed» y sin pago, lo haya confirmado alguien o no.
+  OnlineOrderWait? orderWait(OnlineOrder order) => _orderWaits[order.id];
 
   /// Una ficha abierta desde «Hoy» puede quedar fuera de la página de
   /// Pedidos. Su pago o cancelación debe actualizarse en esa ficha igual.
@@ -394,6 +399,7 @@ class WebsiteService extends ChangeNotifier {
     _themePresets = [];
     _orders = [];
     _inspectedOrders.clear();
+    _orderWaits = const {};
     _blocks = [];
     _pages = [];
     _navigation = [];
@@ -2680,6 +2686,7 @@ class WebsiteService extends ChangeNotifier {
       _ordersEnrichmentWarning = null;
       if (!_isInitializing) _safeNotifyListeners();
 
+      final waitsRead = _readOrderWaits();
       // Load orders with items in a SINGLE query (no N+1 problem)
       // Limit to recent 100 orders for performance - use pagination for full list
       final response = await _supabase
@@ -2725,9 +2732,7 @@ class WebsiteService extends ChangeNotifier {
         _orders = enrichedOrders;
       } catch (enrichmentError) {
         if (!_ownsTenantScope(lease)) return;
-        _ordersEnrichmentWarning =
-            'Los pedidos están cargados, pero el estado operativo de algunos '
-            'pagos no está disponible. Actualiza nuevamente en unos minutos.';
+        _ordersEnrichmentWarning = _partialOrders;
         debugPrint(
           '⚠️ [WebsiteService] Payment processing enrichment unavailable: '
           '$enrichmentError',
@@ -2741,6 +2746,13 @@ class WebsiteService extends ChangeNotifier {
         // Sin el origen el pedido se maneja igual; sólo no muestra su
         // cotización.
         debugPrint('⚠️ [WebsiteService] Quote origin unavailable: $quoteError');
+      }
+      final waits = await waitsRead;
+      if (!_ownsTenantScope(lease)) return;
+      if (waits == null) {
+        _ordersEnrichmentWarning = _partialOrders;
+      } else {
+        _orderWaits = waits;
       }
 
       _error = null;
@@ -2757,6 +2769,31 @@ class WebsiteService extends ChangeNotifier {
         _isLoading = false;
         _safeNotifyListeners();
       }
+    }
+  }
+
+  static const _partialOrders =
+      'Los pedidos están cargados, pero el estado operativo de algunos '
+      'pagos no está disponible. Actualiza nuevamente en unos minutos.';
+
+  /// Lo que espera cada pedido por transferencia, con la regla de «Hoy». Nulo
+  /// si no se pudo leer. Vacío si la base todavía no la tiene o la sesión no es
+  /// del taller: la tienda usa esta misma clase.
+  Future<Map<String, OnlineOrderWait>?> _readOrderWaits() async {
+    try {
+      final rows = await _supabase.rpc('online_orders_waiting_v1');
+      return {
+        for (final row in rows as List)
+          if (OnlineOrderWait.parse((row as Map)['kind']) case final wait?)
+            row['order_id'].toString(): wait,
+      };
+    } on PostgrestException catch (error) {
+      if (const {'PGRST202', '42501'}.contains(error.code)) return const {};
+      debugPrint('⚠️ [WebsiteService] Order waits unavailable: $error');
+      return null;
+    } catch (error) {
+      debugPrint('⚠️ [WebsiteService] Order waits unavailable: $error');
+      return null;
     }
   }
 
@@ -3048,6 +3085,7 @@ class WebsiteService extends ChangeNotifier {
       final tenantId = await _tenantService.getTenantId();
       if (tenantId == null) return null;
 
+      final waitsRead = _readOrderWaits();
       final response = await _supabase
           .from('online_orders')
           .select()
@@ -3067,6 +3105,7 @@ class WebsiteService extends ChangeNotifier {
         tenantId,
       ))
           .single;
+      _orderWaits = await waitsRead ?? _orderWaits;
       try {
         return (await _attachQuoteOriginToOrders([enriched], tenantId)).single;
       } catch (quoteError) {
@@ -3248,6 +3287,15 @@ class WebsiteService extends ChangeNotifier {
         'p_count': count,
       });
 
+  /// Confirmar o contar no toca la fila del pedido, así que la lista no se
+  /// entera sola: toma lo que la misma operación contestó.
+  void _keepOrderWait(String orderId, OnlineOrderWait? wait) {
+    if (_orderWaits[orderId] == wait) return;
+    final waits = {..._orderWaits}..remove(orderId);
+    _orderWaits = wait == null ? waits : {...waits, orderId: wait};
+    _safeNotifyListeners();
+  }
+
   Future<OnlineOrderTransfer?> _transfer(
     OnlineOrder order,
     String command, {
@@ -3266,7 +3314,9 @@ class WebsiteService extends ChangeNotifier {
         ...?write,
       });
       if (!current()) return null;
-      return OnlineOrderTransfer.fromJson(result);
+      final state = OnlineOrderTransfer.fromJson(result);
+      _keepOrderWait(order.id, state.wait);
+      return state;
     } catch (error) {
       if (!current()) return null;
       // La app puede actualizarse antes que la base. Una escritura que

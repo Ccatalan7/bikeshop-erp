@@ -92,15 +92,36 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
   }
 
   /// Lo que hay en el estante, escrito por quien lo está mirando. Corrige la
-  /// ficha con su ajuste y vuelve a consultar el pedido.
+  /// ficha con su ajuste y vuelve a consultar el pedido. Si es lo único que
+  /// lleva, contarlo es haberlo visto: se confirma ahí mismo. En dos pasos, el
+  /// segundo quedó sin hacer y el cliente esperando (2026-12-23).
   Future<void> _count(String name, String productId, int seen) async {
-    final count = await showDialog<int>(
+    final alone = _state?.confirmedAt == null &&
+        _state?.shelf.length == 1 &&
+        widget.order.items.length == 1;
+    final answer = await showDialog<({int count, bool confirm})>(
       context: context,
-      builder: (_) => _ShelfCountDialog(name: name, seen: seen),
+      builder: (_) => _ShelfCountDialog(
+        name: name,
+        seen: seen,
+        confirmFrom: alone ? widget.order.items.single.quantity : null,
+        email: widget.order.customerEmail,
+      ),
     );
-    if (count == null || !mounted) return;
+    if (answer == null || !mounted) return;
     await _request(() => widget.service.countOrderProduct(widget.order,
-        productId: productId, seen: seen, count: count));
+        productId: productId, seen: seen, count: answer.count));
+    final counted = _state;
+    if (!answer.confirm ||
+        !mounted ||
+        _error != null ||
+        counted == null ||
+        !counted.active ||
+        counted.confirmedAt != null ||
+        counted.missing.isNotEmpty) {
+      return;
+    }
+    await _confirm(notifyShortage: false);
   }
 
   Future<void> _confirm({required bool notifyShortage}) =>
@@ -290,10 +311,20 @@ class _OnlineOrderTransferFlowState extends State<OnlineOrderTransferFlow> {
 }
 
 class _ShelfCountDialog extends StatefulWidget {
-  const _ShelfCountDialog({required this.name, required this.seen});
+  const _ShelfCountDialog({
+    required this.name,
+    required this.seen,
+    required this.confirmFrom,
+    required this.email,
+  });
 
   final String name;
   final int seen;
+
+  /// Desde cuántas unidades alcanza para confirmar el pedido. Nulo si lleva
+  /// otra cosa que mirar, o si ya está confirmado.
+  final num? confirmFrom;
+  final String email;
 
   @override
   State<_ShelfCountDialog> createState() => _ShelfCountDialogState();
@@ -313,35 +344,58 @@ class _ShelfCountDialogState extends State<_ShelfCountDialog> {
     super.dispose();
   }
 
-  void _save() {
-    if (_count case final count?) Navigator.pop(context, count);
+  /// Lo contado alcanza y no queda nada más que mirar.
+  bool get _confirms => switch ((widget.confirmFrom, _count)) {
+        (final num from, final int count) => count >= from,
+        _ => false,
+      };
+
+  void _save({required bool confirm}) {
+    if (_count case final count?) {
+      Navigator.pop(context, (count: count, confirm: confirm));
+    }
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
         scrollable: true,
         title: Text(widget.name),
-        content: TextField(
-          controller: _controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => _save(),
-          decoration: InputDecoration(
-            labelText: 'En el estante',
-            suffixText: 'u.',
-            helperText: 'ERP: ${widget.seen} u.',
-            border: const OutlineInputBorder(),
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(confirm: _confirms),
+              decoration: InputDecoration(
+                labelText: 'En el estante',
+                suffixText: 'u.',
+                helperText: 'ERP: ${widget.seen} u.',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_confirms) ...[
+              const SizedBox(height: 12),
+              Text('Al confirmar, datos de transferencia a ${widget.email}'),
+            ],
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Volver'),
           ),
+          if (_confirms)
+            TextButton(
+              onPressed: () => _save(confirm: false),
+              child: const Text('Sólo guardar'),
+            ),
           FilledButton(
-            onPressed: _count == null ? null : _save,
-            child: const Text('Guardar'),
+            onPressed: _count == null ? null : () => _save(confirm: _confirms),
+            child: Text(_confirms ? 'Guardar y confirmar' : 'Guardar'),
           ),
         ],
       );

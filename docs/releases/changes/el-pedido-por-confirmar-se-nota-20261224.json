@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "el-pedido-por-confirmar-se-nota-20261224",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "website",
+  "title": "Un pedido web por confirmar se nota",
+  "summary": "Antes la lista decía «Esperando transferencia» aunque nadie hubiera confirmado el pedido, y parecía que sólo faltaba la plata. Ahora dice «Por confirmar».",
+  "items": [
+    "En Pedidos online, un pedido por transferencia sin confirmar aparece en «Por atender», y al tocar su avance se abre la ficha.",
+    "Contar el único producto de un pedido ofrece «Guardar y confirmar» y muestra a qué correo se envía la cuenta.",
+    "El chat, el asistente y el PDF del cliente ya no dicen «Confirmado» antes de tiempo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/widgets/chat_context_panel.dart",
+      "sha256": "da1168dd1ce7deebbef74f634a06039f8de4d6789311c4a4539816380a5e5b40"
+    },
+    {
+      "path": "lib/modules/website/models/online_order_transfer.dart",
+      "sha256": "95f7b82cdeb60e6c48137f3d84e517004fc203d995da7a66c38d299837cce68b"
+    },
+    {
+      "path": "lib/modules/website/models/online_order_workflow_policy.dart",
+      "sha256": "64c77a3fdd414fe613e6bb92ec4f4b7c223f4d7dd696bfcb2769dc1fd9ab90a1"
+    },
+    {
+      "path": "lib/modules/website/pages/online_orders_page.dart",
+      "sha256": "27d87ed268e30be17ccf59415a49ca34cc3fc02582e900d3f5a45154610c1847"
+    },
+    {
+      "path": "lib/modules/website/pages/website_management_page.dart",
+      "sha256": "e763710294e38b27223e074d1d3aa4ab481ef12ad06d6dc9905cbffd04019ec8"
+    },
+    {
+      "path": "lib/modules/website/services/website_service.dart",
+      "sha256": "1a80e8731db55af6d61c2ff3ee147582c296f1216e95cfde51598f509302ce84"
+    },
+    {
+      "path": "lib/modules/website/widgets/online_order_transfer_flow.dart",
+      "sha256": "28f55b95240efdd417907fa4a951fd06792252e37a90b6fe3ed72dc2bda4a9f3"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "5d96b2b220f7b5bd92cc0230d5b42065a5e43d494f37a85919256912c7848fbe"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/order_summary_pdf.dart",
+      "sha256": "79f89b6b4c4f663e060f71cbecfb6a5a174c51d3f27f91fb8c5566e38100fd39"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/online_order.dart",
+      "sha256": "7ce4628398830d0499c412be135968da51f3fbea918aefe3ed900ab8345d3670"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/models/online_order_labels.dart",
+      "sha256": "34e719b4697132dbceed3b85223c093f24996f234b16a7c26bf12c2ef9c66c78"
+    }
+  ]
+}

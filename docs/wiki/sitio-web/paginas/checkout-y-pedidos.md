@@ -129,6 +129,13 @@ correos de más abajo describen lo que rige si se apaga. [Ed] [Dueño]
   recibo y Mi cuenta piden esperar. La página del pedido con token usa la
   misma cuenta que quedó en el correo. Las 24 horas hasta **Transferencia sin
   llegar** se cuentan desde la autorización, aparte del plazo de reserva. [Repo]
+- **En qué va, dicho igual en todas partes** (`20261224070000`). WEB-26-00027 pasó
+  más de un día por confirmar: «Hoy» lo sabía, la lista decía «Esperando
+  transferencia» con «Por atender» en cero y el asistente, «Confirmado».
+  `online_transfer_waits_internal` es la única regla y la preguntan Hoy, la lista
+  (`online_orders_waiting_v1`), el panel del chat y el pedido citado. Contar y
+  confirmar eran dos pasos y el segundo quedó sin hacer: con un solo producto,
+  **Guardar y confirmar** hace los dos. `[Prod 2026-12-24]`
 - **No depende de un clic** (`20261223330000`). Tras una hora con el taller
   abierto, el reloj `web_transfers` confirma solo si sobra al menos una unidad
   de cada producto, se contó, llegó o se vendió en los últimos 90 días

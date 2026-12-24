@@ -13,6 +13,7 @@ Map<String, Object?> _envelope({
   String status = 'confirmed',
   String paymentStatus = 'pending',
   String deliveryType = 'shipping',
+  Map<String, Object?> transfer = const {},
   Object? storefront = const {
     'schemaVersion': 1,
     'displayName': 'Viñabike',
@@ -34,6 +35,7 @@ Map<String, Object?> _envelope({
         'shippingCost': 8990,
         'discountAmount': 1000,
         'total': 96990,
+        ...transfer,
       },
       'items': [
         {
@@ -110,6 +112,32 @@ void main() {
       );
       expect(html, isNotNull);
       expect(_stated(html!), _stated(app));
+    });
+  }
+
+  // The customer's page says «Recibido» until the shop confirms the stock; the
+  // PDF said «Confirmado», the raw status every order is born with.
+  for (final (confirmed, paid, label) in [
+    (false, 'pending', 'Recibido'),
+    (true, 'pending', 'Confirmado'),
+    (false, 'paid', 'Confirmado'),
+  ]) {
+    test('a transfer order reads «$label»: stock $confirmed, $paid', () {
+      final envelope = _envelope(paymentStatus: paid, transfer: {
+        'paymentMethod': 'transfer',
+        'transferSubject': 'Recibimos su pedido',
+        'transferNotice': 'Revisaremos el stock.',
+        'transferStockConfirmed': confirmed,
+      });
+      final html = OrderSummaryPdfInput.fromPublicAccess(
+        envelope,
+        expectedOrderId: _order,
+      );
+      final app = orderSummaryInputOf(
+        onlineOrderFromPublicAccessResponse(envelope, expectedOrderId: _order),
+      );
+      expect(html!.statusLabel, label);
+      expect(app.statusLabel, label);
     });
   }
 

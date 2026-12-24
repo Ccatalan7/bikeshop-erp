@@ -247,6 +247,7 @@ const Set<String> _readsWithoutReadName = {
   'month_review_v1',
   'online_order_on_order_detail_v1',
   'online_order_shipment_expense_options',
+  'online_orders_waiting_v1',
   'online_shipping_bike_categories_for_editor',
   'online_shipping_zones_for_editor',
   'product_cost_card_v1',

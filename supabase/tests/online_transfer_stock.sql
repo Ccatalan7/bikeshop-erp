@@ -68,6 +68,16 @@ create function pg_temp.today_at(elapsed interval) returns text language sql as 
    where s.order_id=pg_temp.oid_for('first') and f.data#>>'{web,id}'=s.order_id::text
 $$;
 
+-- En qué va el pedido, como lo dicen la lista, el chat y el asistente.
+create function pg_temp.step() returns text language sql as $$
+  select concat_ws(' · ', public.online_order_step_internal(o),
+      (select w.kind from public.online_orders_waiting_v1() w where w.order_id=o.id),
+      (select r.status from public.assistant_reference_rows_internal_v1(pg_temp.t(),
+         '["ai.read.sales"]'::jsonb,
+         jsonb_build_array(jsonb_build_object('kind','onlineOrder','id',o.id))) r))
+    from public.online_orders o where o.id=pg_temp.oid_for('first')
+$$;
+
 select ok(not has_function_privilege('anon','public.confirm_online_order_stock_v1(uuid,boolean)','execute')
   and not has_function_privilege('authenticated','public.online_transfer_reserve_internal(public.online_orders)','execute')
   and not has_table_privilege('authenticated','public.online_transfer_stock','update'),
@@ -82,6 +92,7 @@ select ok((select shadow_at is not null and shadow_missing='[]'::jsonb and confi
 select is(pg_temp.action(),'{"active":false}'::jsonb,'sin botón activo en sombra');
 select is((select count(*) from public.agent_today_transfers_internal(pg_temp.t(),auth.uid(),now())),0::bigint,
     'la sombra no agrega pendientes');
+select is(pg_temp.step(),'Esperando transferencia · Esperando transferencia','en sombra espera la plata, como siempre');
 select ok(not (pg_temp.notice() ? 'transferNotice') and not (select render_payload ? 'transfer' from email),
     'la recepción sigue intacta en sombra');
 insert into public.online_transfer_settings values(pg_temp.t(),'off');
@@ -97,6 +108,17 @@ select ok((select waiting_since is null and clock_at is null from public.online_
 select ok(not (pg_temp.notice() ? 'transferNotice'),'su página sigue mostrando la cuenta');
 select is((select kind from public.agent_today_transfers_internal(pg_temp.t(),auth.uid(),clock_timestamp())),
    'web_stock','Hoy incluye pendientes que ya existían al encender');
+-- WEB-26-00027 (2026-12-23): Hoy lo sabía y los demás decían «Confirmado».
+select is(pg_temp.step(),'Por confirmar · web_stock · Por confirmar','sin confirmar, todos dicen que está por confirmar');
+select ok(not has_function_privilege('anon','public.online_orders_waiting_v1()','execute')
+  and not has_function_privilege('authenticated','public.online_transfer_waits_internal(uuid)','execute')
+  and not has_function_privilege('authenticated','public.online_order_step_internal(public.online_orders)','execute'),
+  'la lista pregunta por su propio taller');
+savepoint outsider;
+select set_config('request.jwt.claims','{"sub":"a1790000-0000-4000-8000-0000000000ff","role":"authenticated"}',true);
+select set_config('request.jwt.claim.sub','a1790000-0000-4000-8000-0000000000ff',true);
+select throws_ok('select * from public.online_orders_waiting_v1()','42501',null,'y sólo contesta a su equipo');
+rollback to outsider;
 savepoint before_live;
 insert into public.transactional_email_settings(tenant_id,enabled,delivery_mode,from_name,from_email)
   values(pg_temp.t(),true,'send','Prueba','tienda@example.invalid')
@@ -156,6 +178,7 @@ select ok((select subject like 'Su pedido está confirmado · WEB-%'
    from email where message_kind='transfer_stock_confirmed'),'asunto, banco y comprobante salen del editor');
 update public.website_settings set value='Otra cuenta' where tenant_id=pg_temp.t() and key='payment_transfer_account_number';
 select is(pg_temp.notice()#>>'{transferDetails,accountNumber}','00001234','la página conserva la cuenta del correo');
+select is(pg_temp.step(),'Esperando transferencia · web_transfer · Esperando transferencia','confirmado, ya espera al cliente');
 select is(pg_temp.today_at('23 hours 59 minutes 59 seconds'),null::text,'antes de 24 horas no molesta');
 select is(pg_temp.today_at('24 hours'),'web_transfer','el plazo comienza al confirmar');
 select ok(public.agent_today_v1()->>'next_transfer_at' is not null,'Hoy conoce el siguiente vencimiento');
@@ -166,11 +189,13 @@ select is((select array_agg(message_kind order by created_at) from email),
    array['order_received','transfer_stock_confirmed','payment_confirmed'],'un despacho pagado avisa el pago');
 select is((select status from public.online_orders where id=pg_temp.oid_for('first')),'confirmed',
    'y sigue por preparar');
+select is(pg_temp.step(),'Por preparar · Por preparar','pagado, le toca al taller prepararlo');
 rollback to shipped;
 select public.confirm_online_order_payment(pg_temp.oid_for('first'),'PRUEBA-ABONO',clock_timestamp());
 select public.confirm_online_order_payment(pg_temp.oid_for('first'),'PRUEBA-ABONO',clock_timestamp());
 select is((select status from public.online_orders where id=pg_temp.oid_for('first')),
    'ready_for_pickup','retiro pagado a mano');
+select is(pg_temp.step(),'Para retirar · Para retirar','pagado y visto, espera que lo retiren');
 select is((select array_agg(message_kind order by created_at) from email),
    array['order_received','transfer_stock_confirmed','ready_for_pickup'],
    'al pagar un retiro sale un solo correo, el de listo');

@@ -592,7 +592,13 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
         status: order.status,
         paymentStatus: order.operationalPaymentStatus,
         paymentNeedsAttention: order.hasPaymentProcessingAttention,
+        shopMustAct: _asksShop(order),
       );
+
+  /// Un pedido por transferencia que nadie ha confirmado, o con un comprobante
+  /// por revisar. Los botones de los dos están en su ficha.
+  bool _asksShop(OnlineOrder order) =>
+      context.read<WebsiteService>().orderWait(order)?.asksShop ?? false;
 
   String _emptyTitle(OnlineOrderList list) => switch (list) {
         OnlineOrderList.active => 'Ningún pedido activo',
@@ -888,7 +894,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     final created = DateFormat("d MMM", 'es')
         .format(shopTime(order.createdAt))
         .replaceAll('.', '');
-    final attention = order.hasPaymentProcessingAttention;
+    final attention = order.hasPaymentProcessingAttention || _asksShop(order);
     final roles = VinabikeThemeRoles.of(context);
 
     return InkWell(
@@ -1005,25 +1011,10 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
     return more == 0 ? first : '$first y $more más';
   }
 
-  /// Where the order stands, in the words of the shop.
-  String _stepLabel(OnlineOrder order) {
-    if (order.isCancelled) return 'Cancelado';
-    if (order.hasPaymentProcessingAttention) return 'Falta la venta ERP';
-    return switch (order.status) {
-      'delivered' => 'Entregado',
-      'shipped' => 'Despachado',
-      'ready_for_pickup' => 'Listo para retiro',
-      _ => switch (order.operationalPaymentStatus) {
-          'paid' =>
-            order.status == 'processing' ? 'En preparación' : 'Preparar',
-          'failed' => 'Pago rechazado',
-          'refunded' => 'Reembolsado',
-          _ => OnlineOrderWorkflowPolicy.isManualTransfer(order.paymentMethod)
-              ? 'Esperando transferencia'
-              : 'Esperando pago',
-        },
-    };
-  }
+  String _stepLabel(OnlineOrder order) => OnlineOrderWorkflowPolicy.stepLabel(
+        order,
+        wait: context.read<WebsiteService>().orderWait(order),
+      );
 
   Widget _buildTableHeader(
     String label,
@@ -1123,23 +1114,26 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
       paymentMethod: order.paymentMethod,
       hasInvoice: order.salesInvoiceId != null,
     );
-    final attention = order.hasPaymentProcessingAttention;
+    final attention = order.hasPaymentProcessingAttention || _asksShop(order);
     final hasNotes = [order.customerNotes, order.internalNotes, order.notes]
         .any((note) => note != null && note.trim().isNotEmpty);
     final pickup = order.deliveryType.toLowerCase() == 'pickup';
     final city = order.shippingCity?.trim() ?? '';
-    // The step cell carries the step's command: a payment to sort out, a
-    // transfer to confirm, or the next status.
-    final VoidCallback? progressAction = attention
+    // The step cell carries the step's command: a payment to sort out, an
+    // order to confirm in its sheet, a transfer that arrived, or the next
+    // status.
+    final VoidCallback? progressAction = order.hasPaymentProcessingAttention
         ? () => _showPaymentProcessingAction(order)
-        : canConfirmManualPayment
-            ? () => _handlePaymentConfirmation(
-                  order,
-                  context.read<WebsiteService>(),
-                )
-            : legalNextStatuses.isEmpty
-                ? null
-                : () => _showOrderStatusMenu(order);
+        : attention
+            ? () => _showOrderInspector(order)
+            : canConfirmManualPayment
+                ? () => _handlePaymentConfirmation(
+                      order,
+                      context.read<WebsiteService>(),
+                    )
+                : legalNextStatuses.isEmpty
+                    ? null
+                    : () => _showOrderStatusMenu(order);
 
     return Material(
       color: theme.colorScheme.surface,
@@ -1545,7 +1539,7 @@ class _OnlineOrdersPageState extends State<OnlineOrdersPage> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '${order.orderNumber} · ${order.statusDisplayName}',
+                            '${order.orderNumber} · ${_stepLabel(order)}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),

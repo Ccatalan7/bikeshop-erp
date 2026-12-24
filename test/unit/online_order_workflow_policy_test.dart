@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/modules/website/models/online_order_transfer.dart';
 import 'package:vinabike_erp/modules/website/models/online_order_workflow_policy.dart';
+import 'package:vinabike_erp/modules/website/models/website_models.dart';
 
 void main() {
   group('OnlineOrderWorkflowPolicy', () {
@@ -176,6 +178,54 @@ void main() {
       expect(queue('delivered', 'paid'), OnlineOrderQueue.closed);
       expect(queue('cancelled', 'pending'), OnlineOrderQueue.closed);
       expect(queue('confirmed', 'refunded'), OnlineOrderQueue.closed);
+    });
+
+    // 2026-12-23: WEB-26-00027 waited a day and a half for the shop while the
+    // list said «Esperando transferencia» and «Por atender 0». A transfer order
+    // is born `confirmed`, so its status never says whether somebody looked.
+    test('a transfer order nobody confirmed is the shop\'s turn', () {
+      OnlineOrder order(
+              {String payment = 'pending', String status = 'confirmed'}) =>
+          OnlineOrder.fromJson({
+            'id': 'order-1',
+            'tenant_id': 'tenant-1',
+            'order_number': 'WEB-1',
+            'customer_email': 'cliente@example.invalid',
+            'customer_name': 'Cliente',
+            'subtotal': 4202,
+            'tax_amount': 798,
+            'total': 5000,
+            'status': status,
+            'payment_status': payment,
+            'payment_method': 'transfer',
+            'created_at': '2026-12-22T20:53:00Z',
+            'updated_at': '2026-12-22T20:53:00Z',
+          });
+      String step(OnlineOrder order, [OnlineOrderWait? wait]) =>
+          OnlineOrderWorkflowPolicy.stepLabel(order, wait: wait);
+      OnlineOrderQueue queue(OnlineOrderWait wait) =>
+          OnlineOrderWorkflowPolicy.queueFor(
+            status: 'confirmed',
+            paymentStatus: 'pending',
+            shopMustAct: wait.asksShop,
+          );
+
+      expect(step(order(), OnlineOrderWait.stock), 'Por confirmar');
+      expect(queue(OnlineOrderWait.stock), OnlineOrderQueue.attend);
+      expect(step(order(), OnlineOrderWait.receipt), 'Comprobante por revisar');
+      expect(queue(OnlineOrderWait.receipt), OnlineOrderQueue.attend);
+      expect(
+          step(order(), OnlineOrderWait.transfer), 'Esperando transferencia');
+      expect(queue(OnlineOrderWait.transfer), OnlineOrderQueue.awaitingPayment);
+      // Sin la confirmación encendida, como siempre.
+      expect(step(order()), 'Esperando transferencia');
+      // Un pago manda sobre un aviso que llegó tarde.
+      expect(step(order(payment: 'paid'), OnlineOrderWait.stock), 'Preparar');
+      expect(
+          step(order(status: 'cancelled'), OnlineOrderWait.stock), 'Cancelado');
+
+      expect(OnlineOrderWait.parse('web_stock'), OnlineOrderWait.stock);
+      expect(OnlineOrderWait.parse('otra_cosa'), isNull);
     });
 
     // 2026-10-13: the page opens on what is still active, «Por atender» next.

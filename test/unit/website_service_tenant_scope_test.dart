@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/website/models/online_order_transfer.dart';
 import 'package:vinabike_erp/modules/website/services/website_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
 
@@ -649,6 +650,9 @@ void main() {
           'review_mail_id': 'correo-1',
         });
       }
+      if (uri.endsWith('/rpc/online_orders_waiting_v1')) {
+        return _jsonResponse(request, const []);
+      }
       if (uri.contains('/rpc/')) fail('RPC fuera del flujo de stock');
       return _jsonResponse(request, const []);
     }, tenantService: tenant.service);
@@ -666,6 +670,67 @@ void main() {
       {'p_order_id': order.id, 'p_notify_shortage': false},
       {'p_order_id': order.id, 'p_notify_shortage': true},
     ]);
+  });
+
+  test('la lista sabe qué pedido falta confirmar y se entera al confirmarlo',
+      () async {
+    var waits = <String, Object?>{'order_id': 'order-a', 'kind': 'web_stock'};
+    var status = 200;
+    final harness = _service((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/online_orders')) {
+        return _jsonResponse(request, [_order(_tenantA)]);
+      }
+      if (path.endsWith('/rpc/online_orders_waiting_v1')) {
+        return status == 200
+            ? _jsonResponse(request, [waits])
+            : http.Response(
+                jsonEncode({
+                  'code': status == 404 ? 'PGRST202' : '57014',
+                  'message': 'x'
+                }),
+                status,
+                request: request,
+              );
+      }
+      if (path.endsWith('/rpc/confirm_online_order_stock_v1')) {
+        return _jsonResponse(
+            request, {'active': true, 'confirmed_at': '2026-12-24T12:00:00Z'});
+      }
+      return _jsonResponse(request, const []);
+    }, tenantService: _MutableTenantContext().service);
+    addTearDown(harness.dispose);
+    final service = harness.service;
+    OnlineOrderWait? wait() => service.orderWait(service.orders.single);
+
+    await service.loadOrders();
+    expect(wait(), OnlineOrderWait.stock);
+    expect(service.ordersEnrichmentWarning, isNull);
+
+    var notified = 0;
+    service.addListener(() => notified++);
+    await service.confirmOrderStock(service.orders.single,
+        notifyShortage: false);
+    expect(wait(), OnlineOrderWait.transfer);
+    await Future<void>.delayed(Duration.zero);
+    expect(notified, greaterThan(0));
+
+    // Si no se pudo leer, la lista queda y lo dice: no inventa otro paso.
+    status = 500;
+    await service.loadOrders();
+    expect(wait(), OnlineOrderWait.transfer);
+    expect(service.ordersEnrichmentWarning, isNotNull);
+
+    // Una base sin la función no molesta: es como si nada esperara.
+    status = 404;
+    await service.loadOrders();
+    expect(wait(), isNull);
+    expect(service.ordersEnrichmentWarning, isNull);
+
+    status = 200;
+    waits = {'order_id': 'order-a', 'kind': 'web_receipt'};
+    await service.loadOrders();
+    expect(wait(), OnlineOrderWait.receipt);
   });
 
   test('page publish, home and delete are scoped to the session tenant',

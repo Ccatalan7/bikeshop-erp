@@ -1,3 +1,7 @@
+import 'package:vinabike_public_core/public_store/models/online_order.dart';
+
+import 'online_order_transfer.dart';
+
 /// Pure presentation policy for the employee-facing online-order lifecycle.
 ///
 /// The database remains authoritative. This policy deliberately exposes only
@@ -171,15 +175,40 @@ class OnlineOrderWorkflowPolicy {
     ];
   }
 
+  /// Where the order stands, in the words of the shop: one owner for the
+  /// orders list and the chat's side panel. [wait] is what a transfer order
+  /// still needs; its raw status says «confirmed» from the moment it comes in.
+  static String stepLabel(OnlineOrder order, {OnlineOrderWait? wait}) {
+    if (order.isCancelled) return 'Cancelado';
+    if (order.hasPaymentProcessingAttention) return 'Falta la venta ERP';
+    return switch (order.status) {
+      'delivered' => 'Entregado',
+      'shipped' => 'Despachado',
+      'ready_for_pickup' => 'Listo para retiro',
+      _ => switch (order.operationalPaymentStatus) {
+          'paid' =>
+            order.status == 'processing' ? 'En preparación' : 'Preparar',
+          'failed' => 'Pago rechazado',
+          'refunded' => 'Reembolsado',
+          _ => wait?.label ??
+              (isManualTransfer(order.paymentMethod)
+                  ? OnlineOrderWait.transfer.label
+                  : 'Esperando pago'),
+        },
+    };
+  }
+
   /// Which list an order belongs to, by what the shop has to do with it:
-  /// paid and waiting for the shop (or a payment to sort out) is «Por
-  /// atender»; not paid yet is «Esperando pago»; shipped or waiting at the
+  /// paid and waiting for the shop, a payment to sort out or a transfer order
+  /// nobody has confirmed ([shopMustAct]) is «Por atender»; not paid yet is
+  /// «Esperando pago»; shipped or waiting at the
   /// counter is «En camino»; delivered, cancelled or refunded is «Cerrados».
   /// [paymentStatus] is `OnlineOrder.operationalPaymentStatus`.
   static OnlineOrderQueue queueFor({
     required String status,
     required String paymentStatus,
     bool paymentNeedsAttention = false,
+    bool shopMustAct = false,
   }) {
     if (status == 'cancelled' ||
         status == 'delivered' ||
@@ -189,7 +218,7 @@ class OnlineOrderWorkflowPolicy {
     if (status == 'shipped' || status == 'ready_for_pickup') {
       return OnlineOrderQueue.onTheWay;
     }
-    if (paymentNeedsAttention || paymentStatus == 'paid') {
+    if (paymentNeedsAttention || shopMustAct || paymentStatus == 'paid') {
       return OnlineOrderQueue.attend;
     }
     return OnlineOrderQueue.awaitingPayment;

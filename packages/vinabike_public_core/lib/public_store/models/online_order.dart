@@ -86,13 +86,17 @@ class PublicTransferNotice {
     this.subject,
     this.body,
     this.stockConfirmed,
-    this.details,
-  );
+    this.details, {
+    required this.awaitsStock,
+  });
 
   final String subject;
   final String body;
   final bool stockConfirmed;
   final Map<String, String> details;
+
+  /// Nobody at the shop has confirmed the stock yet.
+  final bool awaitsStock;
 
   static PublicTransferNotice? fromOrder(
     Map<String, dynamic> order, {
@@ -144,6 +148,9 @@ class PublicTransferNotice {
       order['transferNotice'].toString(),
       confirmed && (portal || details.isNotEmpty),
       Map.unmodifiable(details),
+      awaitsStock:
+          order['paymentStatus'] == 'pending' &&
+          order['transferStockConfirmed'] != true,
     );
   }
 }
@@ -580,7 +587,10 @@ class OnlineOrder {
     );
   }
 
-  String get statusDisplayName => onlineOrderStatusLabel(status);
+  String get statusDisplayName => onlineOrderStatusLabel(
+    status,
+    awaitsStock: transferNotice?.awaitsStock ?? false,
+  );
 
   String get paymentStatusDisplayName =>
       onlineOrderPaymentStatusLabel(paymentStatus);

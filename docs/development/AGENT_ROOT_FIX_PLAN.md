@@ -3421,6 +3421,12 @@ policies» no es una reseña: `mail_classify_message_internal` mira sólo la pal
 
 ### Cerrado
 
+- 2026-12-24 · **La lista de pedidos web decía «Esperando transferencia» de un pedido que nadie había confirmado.** Qué
+  le falta a un pedido vivía dentro de la consulta de «Hoy», y las demás pantallas lo deducían del `status`, que nace
+  `confirmed`. WEB-26-00027 estuvo más de un día así, con «Por atender» en cero, y el dueño creyó que ya estaba. Además,
+  contar el estante y confirmar eran dos pasos: se hizo el primero y nadie volvió. → Una regla con nombre
+  (`online_transfer_waits_internal`, `20261224070000`) que preguntan Hoy, la lista, el resumen del sitio, el chat y el
+  asistente, y «Guardar y confirmar» cuando lo contado es lo único que lleva el pedido.
 - 2026-12-24 · **El asistente y el correo tenían su propia versión de algo que otra parte ya sabía.** «Requiere
   respuesta» del asistente era el último mensaje (20 chats; «Hoy», 3), y el correo pedía registrar 10 transferencias ya
   conciliadas en el banco. → El asistente le pregunta a la regla de «Hoy» (`20261224061000`) y el correo a la

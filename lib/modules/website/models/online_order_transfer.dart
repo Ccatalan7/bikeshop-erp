@@ -1,3 +1,23 @@
+/// Qué le falta a un pedido por transferencia, con la misma regla de «Hoy»
+/// (`online_transfer_waits_internal`). El `status` del pedido no lo dice: nace
+/// «confirmed» sin que nadie haya mirado el estante.
+enum OnlineOrderWait {
+  stock('web_stock', 'Por confirmar'),
+  receipt('web_receipt', 'Comprobante por revisar'),
+  transfer('web_transfer', 'Esperando transferencia');
+
+  const OnlineOrderWait(this.key, this.label);
+
+  final String key;
+  final String label;
+
+  /// El siguiente paso es del taller, no del cliente.
+  bool get asksShop => this != transfer;
+
+  static OnlineOrderWait? parse(Object? key) =>
+      values.where((wait) => wait.key == key).firstOrNull;
+}
+
 /// Una lectura por ficha. Una reserva, una venta y la aprobación del stock
 /// son hechos distintos. El servidor entrega esta última y sus faltantes.
 class OnlineOrderTransfer {
@@ -49,6 +69,14 @@ class OnlineOrderTransfer {
   final DateTime? bankThrough;
   final DateTime? bankCredit;
   final String? error;
+
+  OnlineOrderWait? get wait => !active
+      ? null
+      : review
+          ? OnlineOrderWait.receipt
+          : confirmedAt == null
+              ? OnlineOrderWait.stock
+              : OnlineOrderWait.transfer;
 
   factory OnlineOrderTransfer.fromJson(Object? raw) {
     if (raw is! Map || raw['active'] is! bool) {

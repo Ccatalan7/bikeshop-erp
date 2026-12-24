@@ -4,6 +4,7 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-24 — corrección — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado): un pedido por confirmar lo dice en la lista, el chat y el asistente, y contar lo único que lleva lo confirma. [Prod]
 - 2026-12-23 — capacidad — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado): contar manda aunque el pedido ya esté confirmado, el pago se anota aunque falte el producto, el reloj sólo le cree a lo que alguien vio en 90 días, y hay un recordatorio antes de vencer que espera su texto. [Prod]
 - 2026-12-23 — capacidad — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado) encendida: el reloj confirma solo tras una hora de taller si sobra stock, el pedido va primero en «Hoy» con su producto, y la ficha dice qué mirar antes de entregar. [Prod]
 - 2026-12-21 — corrección — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado): un solo correo al pagar un retiro, y la respuesta que sólo pregunta sigue en Correo. Pedido de prueba WEB-26-00026 en sombra, anulado sin mover stock ni libro. [Prod]

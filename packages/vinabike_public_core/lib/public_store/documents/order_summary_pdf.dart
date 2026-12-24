@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../shared/utils/chilean_utils.dart';
+import '../models/online_order.dart';
 import '../models/online_order_labels.dart';
 import '../models/storefront_tax_summary.dart';
 import 'store_document_style.dart';
@@ -78,6 +79,11 @@ class OrderSummaryPdfInput {
       createdAt: createdAt,
       statusLabel: onlineOrderStatusLabel(
         order['status']?.toString() ?? 'pending',
+        awaitsStock:
+            PublicTransferNotice.fromOrder(
+              Map<String, dynamic>.from(order),
+            )?.awaitsStock ??
+            false,
       ),
       paymentStatusLabel: onlineOrderPaymentStatusLabel(
         order['paymentStatus']?.toString() ?? 'pending',
