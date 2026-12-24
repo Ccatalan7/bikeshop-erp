@@ -3406,8 +3406,25 @@ y la lectura de facturas. Quien cambie un nombre en «Categorías» las apaga si
 una clave fija, como ya lo hace la ficha técnica (`spec_templates.key`), y el nombre queda sólo para leerlo. Hasta
 entonces una categoría de Componentes no se renombra.
 
+**R-195 · Lo que Claude le dice al cliente cuenta movimientos deshechos (2026-12-24, abierto, leve).**
+`job_progress_for_customer_internal` (`20261223290000`) toma la fecha del último cambio de estado del registro completo
+y no de `mechanic_job_standing_moves`. Un trabajo quieto más de dos semanas, movido y deshecho, parecería recién tocado
+y Claude le contaría al cliente en qué va. Hoy no cambia nada: 0 de 21 trabajos abiertos, con 3 movimientos deshechos en
+total. → Leer la vista en los dos lugares. Cambia lo que recibe el cliente: espera el sí del dueño. Mientras tanto
+`undone_moves_leave_no_trace.sql` queda en rojo, y con razón.
+
+**R-196 · Pendientes del correo que nadie puede cerrar solos (2026-12-24, abierto, leve).** Un recibo de Google Play o de
+WhatsApp no trae folio y la regla busca el gasto por folio: 9 en cuatro meses. Una reseña contestada en Google sigue
+pidiendo respuesta: 10 en «Para hoy». → El recibo se cierra con el cargo del banco ya conciliado con su gasto, como las
+transferencias desde `20261224060000`; la reseña, leyendo su respuesta en Google. El aviso «Review Business Profile
+policies» no es una reseña: `mail_classify_message_internal` mira sólo la palabra.
+
 ### Cerrado
 
+- 2026-12-24 · **El asistente y el correo tenían su propia versión de algo que otra parte ya sabía.** «Requiere
+  respuesta» del asistente era el último mensaje (20 chats; «Hoy», 3), y el correo pedía registrar 10 transferencias ya
+  conciliadas en el banco. → El asistente le pregunta a la regla de «Hoy» (`20261224061000`) y el correo a la
+  conciliación (`20261224060000`).
 - 2026-12-23 · **Las fichas técnicas no contestaban si algo calza (R-189).** Un cliente preguntó si un adaptador era IS
   y la ficha no lo decía. Eran 901 campos en 107 fichas; 377 no se habían llenado nunca, 540 no los leía nada, y 120 de
   150 tablas estaban vacías. → Cada ficha quedó corta, con lo que decide primero y en palabras de acá (`20261223520000`,

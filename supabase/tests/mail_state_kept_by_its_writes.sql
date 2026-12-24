@@ -198,7 +198,7 @@ select is(
                        'public.mail_state_stale_from_mail()'::regprocedure,
                        'public.mail_state_stale_from_mailbox()'::regprocedure)
       and t.tgtype & 1 = 1 and t.tgtype & 2 = 0),
-  20, 'twenty signals, every one by row and after the write');
+  22, 'twenty-two signals, every one by row and after the write');
 
 select is(
   (select count(distinct t.tgrelid)::integer from pg_trigger t
@@ -206,7 +206,7 @@ select is(
       and t.tgfoid in ('public.mail_state_stale_from_row()'::regprocedure,
                        'public.mail_state_stale_from_mail()'::regprocedure,
                        'public.mail_state_stale_from_mailbox()'::regprocedure)),
-  10, 'on the ten tables the state reads');
+  11, 'on the eleven tables the state reads');
 
 select is(
   (select count(*)::integer from pg_trigger t
@@ -241,7 +241,7 @@ select is(
       and has_function_privilege(role.name, p.oid, 'execute')),
   0, 'none of its functions can be called by the app or by the service role');
 
-select is(pg_temp.arm(), 20, 'the twenty signals are woken for this test');
+select is(pg_temp.arm(), 22, 'the twenty-two signals are woken for this test');
 
 -- ---------------------------------------------------------------------------
 -- 2. Lo guardado por primera vez es lo que dice la regla, y las listas lo leen
@@ -392,8 +392,61 @@ insert into public.bank_statement_imports (id, tenant_id, erp_account_id, file_s
   ('5f760000-0000-4000-8000-000000000031', '5f760000-0000-4000-8000-000000000001',
    '5f760000-0000-4000-8000-000000000069', md5('cartola') || md5('prueba'),
    '{"mail_message_id":"5f760000-0000-4000-8000-0000000001c1"}', '5f760000-0000-4000-8000-000000000091', now());
-select is(pg_temp.noted(), 'statement', 'an imported statement notes the statements');
+select is(pg_temp.noted(), 'statement,transfer', 'an imported statement notes the statements and the transfers it may settle');
 select is(pg_temp.listed('5f760000-0000-4000-8000-0000000001c1')->>'done', 'true', 'and the statement mail is done');
+select is((pg_temp.settle()->>'drift')::integer, 0, 'one round keeps it');
+
+-- La conciliación (20261224060000): paga otra persona, el nombre no calza, y
+-- el banco ya unió ese abono al pago de la venta.
+insert into public.mail_messages (
+  id, tenant_id, mailbox_id, provider_message_id, provider_thread_id, direction, kind,
+  from_address, subject, body_text, facts, received_at, provider_read)
+values ('5f760000-0000-4000-8000-0000000001a4', '5f760000-0000-4000-8000-000000000001',
+        '5f760000-0000-4000-8000-0000000000a1', 'tr-otra-persona', 'th-tr4', 'in', 'transfer',
+        'avisos@banco.example', 'Transferencia recibida', 'Monto',
+        '{"amount": "45990", "payer": "Paga Otro"}', now() - interval '20 days', false);
+insert into public.sales_payments (id, tenant_id, invoice_id, amount, date, payment_method_id) values
+  ('5f760000-0000-4000-8000-000000000083', '5f760000-0000-4000-8000-000000000001',
+   '5f760000-0000-4000-8000-000000000071', 45990, now() - interval '20 days', '5f760000-0000-4000-8000-000000000061');
+insert into public.bank_statement_rows (id, tenant_id, import_id, source_row_id, ordinal, booking_date, direction,
+  amount, description, normalized_description, source_page, source_line_start, source_line_end, fingerprint) values
+  ('5f760000-0000-4000-8000-000000000032', '5f760000-0000-4000-8000-000000000001', '5f760000-0000-4000-8000-000000000031',
+   'f-1', 1, public.tenant_business_date('5f760000-0000-4000-8000-000000000001', now() - interval '20 days') + 1, 'credit',
+   45990, 'Traspaso de otra persona', 'traspaso de otra persona', 1, 1, 1, md5('f') || md5('1'));
+select is((pg_temp.settle()->>'drift')::integer, 0, 'the new transfer, its payment and its credit, kept');
+select is(pg_temp.kept('5f760000-0000-4000-8000-0000000001a4')->>'done', 'false',
+  'the same amount from another name proves nothing by itself');
+insert into public.bank_reconciliation_allocations (id, tenant_id, import_id, row_id, target_kind, target_id,
+  bank_amount, target_amount, match_kind, confidence, created_by) values
+  ('5f760000-0000-4000-8000-000000000033', '5f760000-0000-4000-8000-000000000001', '5f760000-0000-4000-8000-000000000031',
+   '5f760000-0000-4000-8000-000000000032', 'sales_payment', '5f760000-0000-4000-8000-000000000083',
+   45990, 45990, 'direct', 'high', '5f760000-0000-4000-8000-000000000091');
+select is(pg_temp.noted(), 'transfer', 'a credit matched to its payment notes the transfers');
+select is(public.mail_message_state_internal('5f760000-0000-4000-8000-0000000001a4')->>'done_text',
+  'Ya conciliado en el banco con su pago', 'and the transfer reads as done, whoever paid');
+select is((pg_temp.settle()->>'drift')::integer, 0, 'one round keeps it');
+select is(pg_temp.kept('5f760000-0000-4000-8000-0000000001a4')->>'done', 'true', 'what is kept says it');
+
+-- Otro aviso del mismo monto esos días: ya no se sabe de cuál es el abono.
+insert into public.mail_messages (
+  id, tenant_id, mailbox_id, provider_message_id, provider_thread_id, direction, kind,
+  from_address, subject, body_text, facts, received_at, provider_read)
+values ('5f760000-0000-4000-8000-0000000001a5', '5f760000-0000-4000-8000-000000000001',
+        '5f760000-0000-4000-8000-0000000000a1', 'tr-gemela', 'th-tr5', 'in', 'transfer',
+        'avisos@banco.example', 'Transferencia recibida', 'Monto',
+        '{"amount": "45990", "payer": "Una Tercera"}', now() - interval '19 days', false);
+select is(pg_temp.noted(), '5f760000-0000-4000-8000-0000000001a5,transfer', 'a twin transfer notes the others');
+select is(pg_temp.listed('5f760000-0000-4000-8000-0000000001a4')->>'done', 'false',
+  'and with two of the same amount neither is taken for done');
+select is((pg_temp.settle()->>'drift')::integer, 0, 'one round keeps it');
+delete from public.mail_messages where id = '5f760000-0000-4000-8000-0000000001a5';
+select is((pg_temp.settle()->>'drift')::integer, 0, 'the twin gone, one round keeps it');
+select is(pg_temp.kept('5f760000-0000-4000-8000-0000000001a4')->>'done', 'true', 'and it is done again');
+
+-- La conciliación se deshace: vuelve a pedir.
+delete from public.bank_reconciliation_allocations where id = '5f760000-0000-4000-8000-000000000033';
+select is(pg_temp.noted(), 'transfer', 'an undone match notes the transfers');
+select is(pg_temp.listed('5f760000-0000-4000-8000-0000000001a4')->>'done', 'false', 'and the transfer asks again');
 select is((pg_temp.settle()->>'drift')::integer, 0, 'one round keeps it');
 
 -- La casilla de contacto se enciende: el reclamo nuevo es de ella.

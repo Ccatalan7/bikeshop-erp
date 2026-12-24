@@ -314,6 +314,32 @@ insert into public.messages (
    'a1740000-0000-4000-8000-000000000501', null,
    'a1740000-0000-4000-8000-000000000002', 'entrada privada única', 'text',
    'inbound', now());
+-- «Requiere respuesta» es la regla de «Hoy» (20261224061000): un «gracias» no
+-- espera nada, y una respuesta que rebotó no contesta.
+insert into public.conversations (
+  id, tenant_id, type, channel, status, counterparty_type, is_group, last_message_at
+) values
+  ('a1740000-0000-4000-8000-000000000503',
+   'a1740000-0000-4000-8000-000000000002', 'support', 'whatsapp', 'active', 'customer', false, now()),
+  ('a1740000-0000-4000-8000-000000000504',
+   'a1740000-0000-4000-8000-000000000002', 'support', 'whatsapp', 'active', 'customer', false, now());
+insert into public.messages (
+  id, conversation_id, sender_id, tenant_id, content, type,
+  message_direction, external_status, metadata, created_at
+) values
+  ('a1740000-0000-4000-8000-000000000513',
+   'a1740000-0000-4000-8000-000000000503', null,
+   'a1740000-0000-4000-8000-000000000002', 'Muchas gracias', 'text',
+   'inbound', null, '{}', now()),
+  ('a1740000-0000-4000-8000-000000000514',
+   'a1740000-0000-4000-8000-000000000504', null,
+   'a1740000-0000-4000-8000-000000000002', '¿Tienen cámaras aro 29?', 'text',
+   'inbound', null, '{}', now()),
+  ('a1740000-0000-4000-8000-000000000515',
+   'a1740000-0000-4000-8000-000000000504',
+   'a1740000-0000-4000-8000-000000000012',
+   'a1740000-0000-4000-8000-000000000002', 'Sí, quedan', 'text',
+   'outbound', 'failed', '{"client_message_id": "temp-1", "whatsapp_status": "failed"}', now());
 
 select set_config('request.jwt.claims', jsonb_build_object(
   'sub', 'a1740000-0000-4000-8000-000000000011',
@@ -412,6 +438,14 @@ select is((select payload#>>'{items,0,contextLabel}' from ai_conversations),
   'FV-AI-1', 'conversation context emits only stable folio label');
 select is((select payload#>>'{items,0,unreadCount}' from ai_conversations),
   '1', 'unread count follows exact message sequence after staff reply');
+create temp table ai_waiting as
+select public.assistant_search_conversations_v1(
+  null, 'whatsapp', 'any', 'any', false, true, 30, 10
+) payload;
+select ok((select payload::text like '%a1740000-0000-4000-8000-000000000504%' from ai_waiting),
+  'an answer that bounced leaves the customer waiting');
+select ok((select payload::text not like '%a1740000-0000-4000-8000-000000000503%' from ai_waiting),
+  'a thank-you waits for nothing');
 select ok((select payload::text not like '%entrada privada%'
     and payload::text not like '%salida privada%' from ai_conversations),
   'conversation projection emits no message content');

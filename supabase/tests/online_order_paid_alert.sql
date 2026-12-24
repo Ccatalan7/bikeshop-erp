@@ -1,14 +1,15 @@
 -- The durable ERP alert of a web order that becomes paid
 -- (20261009020000): one per order, a refund warning when the order was
--- already cancelled, nothing for a transfer the team confirmed, and never a
--- blocked payment. The trigger function runs on a stand-in table with the
+-- already cancelled, nothing for a transfer the team confirmed, one for a
+-- transfer the bank confirmed alone (20261223330000), and never a blocked
+-- payment. The trigger function runs on a stand-in table with the
 -- columns it reads, so the rules are tested without the checkout pipeline.
 begin;
 
 select set_config('request.jwt.claims', '{}', true);
 select set_config('request.jwt.claim.sub', '', true);
 
-select plan(9);
+select plan(10);
 
 select ok(
   not has_function_privilege(
@@ -52,6 +53,10 @@ insert into paid_alert_orders values
    '9e260000-0000-4000-8000-000000000001',
    'WEB-PAID-3', 'Ana Díaz', 9990, 'transfer', 'pending',
    'pickup', 'confirmed'),
+  ('9e260000-0000-4000-8000-000000000015',
+   '9e260000-0000-4000-8000-000000000001',
+   'WEB-PAID-5', 'Eva Mena', 8990, 'transfer', 'pending',
+   'pickup', 'confirmed'),
   -- Unknown tenant: the alert insert fails its foreign key.
   ('9e260000-0000-4000-8000-000000000014',
    '9e260000-0000-4000-8000-0000000000ff',
@@ -63,8 +68,18 @@ update paid_alert_orders
  where id in (
    '9e260000-0000-4000-8000-000000000011',
    '9e260000-0000-4000-8000-000000000012',
-   '9e260000-0000-4000-8000-000000000013'
+   '9e260000-0000-4000-8000-000000000015'
  );
+
+-- Una persona confirma la transferencia desde el ERP: ya lo sabe.
+select set_config('request.jwt.claims',
+  '{"sub": "9e260000-0000-4000-8000-000000000091", "role": "authenticated"}', true);
+select set_config('request.jwt.claim.sub', '9e260000-0000-4000-8000-000000000091', true);
+update paid_alert_orders
+   set payment_status = 'paid'
+ where id = '9e260000-0000-4000-8000-000000000013';
+select set_config('request.jwt.claims', '{}', true);
+select set_config('request.jwt.claim.sub', '', true);
 
 select is(
   (
@@ -100,6 +115,15 @@ select is(
   ),
   0,
   'a transfer the team confirmed leaves no alert'
+);
+select is(
+  (
+    select type
+      from public.erp_notifications
+     where entity_id = '9e260000-0000-4000-8000-000000000015'
+  ),
+  'online_order_paid',
+  'a transfer the bank confirmed alone leaves its alert'
 );
 
 update paid_alert_orders

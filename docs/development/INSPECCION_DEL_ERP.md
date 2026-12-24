@@ -1368,3 +1368,69 @@ Propuestas:
 2. **Encender la verificación del teléfono en el portal.** Nace de las dos cuentas
    que no ven sus trabajos. Le manda un WhatsApp al cliente, así que la enciende
    el dueño.
+
+### 2026-12-24 · Mensajería y correo (tarea nocturna)
+
+Medido desde las 02:41 de Chile: 164 conversaciones, 2.222 mensajes de WhatsApp
+e Instagram en 60 días, 1.057 correos y dos casillas.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Con menos de 15 % de margen sigue sólo la rodillera Leatt 3DF XXL (9,8 %), que
+  se dejó así el 2026-12-14.
+- Ningún terminado sin factura.
+- La base local estaba apagada y la primera corrida de la suite salió al instante
+  sin probar nada: hay que correr antes `scripts/db/ensure_local.sh`.
+- La suite tenía tres rojos de los cambios del 23:
+  - `job_for_staff_internal` preguntaba el taller en cada fila. Arreglada.
+  - El aviso de pedido pagado ahora también suena con una transferencia que
+    confirmó el banco solo (`20261223330000`). La prueba seguía con la regla de
+    antes: ahora prueba los dos casos.
+  - `job_progress_for_customer_internal` cuenta movimientos deshechos. Es una
+    falla real y queda en rojo: R-195.
+- La vuelta final, con las dos migraciones: 596 archivos en los tres relojes, 1.785 de
+  1.788, en 361 s con cuatro copias. Los 3 son ese mismo rojo.
+- Disco: 25 GB libres de 460.
+
+Lo que calza:
+- Ningún mensaje de WhatsApp perdido desde julio. Los 158 avisos de Meta sin su
+  mensaje son de marzo a junio, cada mes de una sola persona: conversaciones
+  borradas.
+- Las 85 reacciones tienen su mensaje. Ningún aviso de Meta quedó sin procesar.
+- Ningún chat con dos vínculos principales, con el cliente equivocado ni con el
+  trabajo de otro cliente.
+- El correo se sincronizó cada dos minutos, sin errores.
+
+Encontrado:
+- **El asistente decía que 20 chats esperaban respuesta y «Hoy» mostraba 3.** Tenía
+  su propia regla, del 11 de agosto: el último mensaje es de ellos. De los 20, 17
+  son de clientes: contaba «gracias», «voy en camino» y lo que Claude ya había
+  leído. **Arreglado:** los chats de clientes usan la regla de «Hoy»; los 3 de
+  proveedores siguen con el último mensaje.
+- **10 de 13 correos de transferencia pedían un pago ya registrado.** El correo sólo
+  miraba si el nombre de quien paga calza con el cliente, y a veces paga otra
+  persona. La conciliación ya había unido ese abono a su venta. **Arreglado:** se da
+  por hecho si hay un solo abono y un solo aviso de ese monto en esos días, y ese
+  abono está unido a un pago vigente. «Para hoy» del correo bajó de 35 a 31.
+- **Los recibos de Google Play y de WhatsApp nunca se pueden dar por hechos.** No
+  traen folio, y la regla busca el gasto por folio: 9 en cuatro meses. Salen solos a
+  los 45 días. R-196.
+- **Una reseña respondida en Google sigue pidiendo respuesta.** El ERP no sabe si se
+  contestó: 10 en «Para hoy». Una es un aviso de políticas de Google, tomado por
+  reseña porque su asunto dice «Review». R-196.
+- **El total de mensajes sin leer está escrito cinco veces en la app** (menú, barra
+  dos veces, burbuja y avisos). Hoy dicen lo mismo. No se tocó.
+- **Los mensajes que Meta entrega tarde siguen con la hora de llegada** (R-104): 3 de
+  822 en 60 días, hasta tres días y medio.
+- **Vivo sin uso, sin tocar:** `mail_counts_v1`, `mail_morning_summary_v1`,
+  `delete_conversation`, `mark_whatsapp_job_quote_sent` y
+  `reconcile_conversation_context_projections`. Ningún chat se ha marcado resuelto.
+
+Base: `20261224060000` y `20261224061000`, ensayadas en `begin … rollback` y releídas
+en producción. No hubo cambios en la app.
+
+Propuestas:
+1. **Leer de Google si la reseña ya tiene respuesta**, para que «Agradecer» se cierre
+   solo. Nace de las 10 que siguen pidiendo.
+2. **Que el progreso que Claude le dice al cliente no cuente un movimiento deshecho**
+   (R-195). Cambia lo que recibe el cliente, así que lo decide el dueño.

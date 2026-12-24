@@ -87,7 +87,7 @@ const coverage = {
   prepare_customer_contact:
     "Por nombre o correo, entre los clientes actualizados más recientemente. Una conversación vinculada por cliente y hasta tres tarjetas para elegir.",
   search_conversations:
-    "Hilos visibles con actividad en los días indicados incluido hoy. Busca en metadatos y último mensaje no automático, no en todo el historial. needsReply estima por última dirección en active/pending.",
+    "Hilos visibles con actividad en los días indicados incluido hoy. Busca en metadatos y último mensaje no automático, no en todo el historial. needsReply en clientes de WhatsApp, Instagram y Messenger es la misma regla de Hoy (preguntas de los últimos 6 días sin contestar). En el resto estima por última dirección. Sólo active/pending.",
   check_supplier_stock:
     "Fuentes habilitadas de proveedores activos seleccionados por historial, tienda o filtro de nombres, hasta cinco archivos y diez fuentes en total. Hasta ocho ofertas por fuente. Una fuente sin respuesta no implica falta de stock.",
   research_public_web:
