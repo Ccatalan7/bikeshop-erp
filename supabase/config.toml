@@ -649,8 +649,9 @@ verify_jwt = false
 verify_jwt = true
 
 [functions.whatsapp-catalog-sync]
-# Product-form saves invoke this with the current ERP user's authenticated session.
-verify_jwt = true
+# Product-form saves invoke this with the current ERP user's session, which the
+# function checks with Auth; the database signs what it asks for (20261224120000).
+verify_jwt = false
 
 [functions.website-remove-background]
 # Website editors invoke this with the current authenticated ERP session.

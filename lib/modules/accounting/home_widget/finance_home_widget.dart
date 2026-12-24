@@ -22,7 +22,7 @@ import '../services/financial_projection_refresh_coordinator.dart';
 ///
 /// En las demás plataformas no hay.
 abstract class FinanceHomeWidget {
-  /// Si ya lee por su cuenta como [user].
+  /// Si ya lee por su cuenta como [user], con la llave pública de esta app.
   Future<bool> isLinked(String user);
 
   /// Le deja la llave de este teléfono, y mira.
@@ -48,7 +48,11 @@ class PlatformFinanceHomeWidget implements FinanceHomeWidget {
 
   @override
   Future<bool> isLinked(String user) async =>
-      await _channel.invokeMethod<bool>('isLinked', user) ?? false;
+      await _channel.invokeMethod<bool>('isLinked', {
+        'user': user,
+        'apiKey': SupabaseConfig.anonKey,
+      }) ??
+      false;
 
   @override
   Future<void> connect({required String user, required String key}) =>

@@ -4677,7 +4677,7 @@ Newly published links must use the canonical builder.
 Edge Functions must be deployed individually and verified:
 
 ```bash
-scripts/supabase_cli.sh functions deploy whatsapp-catalog-sync --project-ref xzdvtzdqjeyqxnkqprtf
+scripts/supabase_cli.sh functions deploy whatsapp-catalog-sync --project-ref xzdvtzdqjeyqxnkqprtf --no-verify-jwt
 scripts/supabase_cli.sh functions deploy whatsapp-profile-admin --project-ref xzdvtzdqjeyqxnkqprtf --no-verify-jwt
 scripts/supabase_cli.sh functions deploy google-merchant-feed --project-ref xzdvtzdqjeyqxnkqprtf --no-verify-jwt
 ```

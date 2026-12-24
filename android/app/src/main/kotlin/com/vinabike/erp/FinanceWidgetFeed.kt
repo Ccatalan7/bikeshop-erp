@@ -47,7 +47,9 @@ internal object FinanceWidgetFeed {
         object Silence : Answer()
     }
 
-    fun isLinked(context: Context, user: String): Boolean = link(context)?.user == user
+    /** Con otra llave pública de la app hay que conectarlo de nuevo: la guardada puede no servir más. */
+    fun isLinked(context: Context, user: String, apiKey: String): Boolean =
+        link(context)?.let { it.user == user && it.apiKey == apiKey } ?: false
 
     fun connect(context: Context, user: String, url: String, apiKey: String, key: String) {
         val text = JSONObject().put("user", user).put("url", url).put("api_key", apiKey).put("key", key).toString()

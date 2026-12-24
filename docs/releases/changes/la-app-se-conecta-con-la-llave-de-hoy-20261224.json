@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "la-app-se-conecta-con-la-llave-de-hoy-20261224",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "La app renueva su conexión con la base de datos",
+  "summary": "La app se conectaba con una llave de 2025. Ahora usa la vigente, igual que la tienda. Las versiones anteriores van a dejar de conectarse en los próximos días: conviene actualizar cada equipo.",
+  "items": [
+    "Mac, Windows, Android y la web entran con la llave vigente; nadie tiene que iniciar sesión de nuevo.",
+    "El widget de ingresos y gastos se conecta solo al abrir la app una vez."
+  ],
+  "evidence": [
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/FinanceWidgetFeed.kt",
+      "sha256": "864cd639f3dbcb01ea63508f4db3cf30330993aad74310ecafe2b33f787eb7b8"
+    },
+    {
+      "path": "android/app/src/main/kotlin/com/vinabike/erp/MainActivity.kt",
+      "sha256": "2481498f5cdaf5d3aa0a1e6f7742ac27ff421f0b07a92e2dc7b02b314b207dd0"
+    },
+    {
+      "path": "lib/modules/accounting/home_widget/finance_home_widget.dart",
+      "sha256": "98951c5c6306af9f5329654fb8e3a52b5a4b8ed19751fb2a478950cf266e8a0e"
+    },
+    {
+      "path": "lib/shared/config/supabase_config.dart",
+      "sha256": "b778a1b82a478af8dfaeb0be4907e34e4336a247b5e3356baf5cd4f12d45034a"
+    }
+  ]
+}

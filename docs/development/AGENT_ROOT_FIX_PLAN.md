@@ -3433,8 +3433,18 @@ cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
 Hoy 1 de 21 trabajos abiertos espera un repuesto. → Que avisen, y releer ese trabajo con `JobPartsService.loadJob`.
 Leer también mueve el trabajo si la pieza llegó: probar que dos equipos abiertos no se respondan entre sí.
 
+**R-199 · El caché de borde de Cloudflare vive en otra cuenta (2026-12-24, abierto, leve).** `vinabike-edge-cache.vinabike.workers.dev`
+sigue con la llave pública de 2025. Lo usan sólo las páginas de la tienda que todavía cargan Flutter, y si no contesta leen
+directo de la base. La sesión de `wrangler` de este Mac es de la cuenta personal del dueño: publicar desde ahí crea otra
+copia en `catalan-sandoval7.workers.dev`, con su reloj de cuatro minutos (pasó ese día y se borró al tiro). → Retirarlo
+cuando la tienda no cargue Flutter, o publicarlo con la cuenta del sitio.
+
 ### Cerrado
 
+- 2026-12-24 · **La app entraba con la llave pública de 2025.** Mac, Windows, Android, la web, el widget y el generador de la
+  tienda la sacaban del mismo `SupabaseConfig.anonKey`; ahora es la vigente (`sb_publishable_…`), la que ya usaban la tienda
+  y las funciones. El widget la guarda al conectarse, así que se conecta de nuevo cuando la de la app cambia. El aviso del
+  catálogo de WhatsApp firma lo que pide en vez de presentarse con una llave (`20261224120000`).
 - 2026-12-24 · **La tabla de trabajos se enteraba a medias de lo que cambiaba en otro equipo.** El aviso de la base releía la
   fila, no lo que sigue en ella (`mechanic_job_next_steps_v1`, que sólo se leía en la carga entera). Con el estado nuevo y el
   plan viejo la fila perdía «Sigue» y no lo recuperaba: reproducido moviendo un trabajo de prueba desde afuera con la tabla

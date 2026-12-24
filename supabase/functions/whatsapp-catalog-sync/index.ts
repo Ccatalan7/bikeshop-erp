@@ -40,6 +40,8 @@ type CatalogSyncStatus =
 
 interface SyncRequest {
   productId?: string;
+  // When the database asked, inside what it signs.
+  askedAt?: string;
   product?: JsonRecord;
   operation?: string;
   // 'sync' (default) publishes/removes. 'refresh' only re-reads Meta's review
@@ -202,29 +204,6 @@ function sanitizeLogPayload(value: unknown): unknown {
   return output;
 }
 
-function decodeBase64Url(value: string) {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized.padEnd(
-    normalized.length + ((4 - (normalized.length % 4)) % 4),
-    "=",
-  );
-  return atob(padded);
-}
-
-function resolveJwtPayload(authHeader: string) {
-  const [scheme, token] = authHeader.split(/\s+/);
-  if (scheme?.toLowerCase() !== "bearer" || !token) return null;
-
-  const payloadPart = token.split(".")[1];
-  if (!payloadPart) return null;
-
-  try {
-    return JSON.parse(decodeBase64Url(payloadPart)) as JsonRecord;
-  } catch (_) {
-    return null;
-  }
-}
-
 async function graphRequest(path: string, options: RequestInit = {}) {
   let lastResult: {
     ok: boolean;
@@ -296,19 +275,36 @@ function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Whether the shop's own database asked for this: it signs the request with a
+ * secret that never leaves it, and the same database says if the signature is
+ * its own and recent (`whatsapp_catalog_sync_asked_here_v1`).
+ */
+async function askedByTheDatabase(
+  adminClient: AdminClient,
+  request: SyncRequest,
+  signature: string,
+) {
+  if (!signature) return false;
+  const { data, error } = await adminClient.rpc(
+    "whatsapp_catalog_sync_asked_here_v1",
+    { p_request: request, p_signature: signature },
+  );
+  if (error) throw error;
+  return data === true;
+}
+
+/** The shop of the signed-in person behind this request, or null. */
 async function resolveCallerTenant(
   adminClient: AdminClient,
   authHeader: string,
-  productTenantId: string,
 ) {
   const bearer = authHeader.replace(/^Bearer\s+/i, "");
-  if (bearer === SUPABASE_SERVICE_ROLE_KEY) return productTenantId;
-
-  // The Edge Function gateway verifies the JWT before this code runs.
-  const jwtPayload = resolveJwtPayload(authHeader);
-  if (stringValue(jwtPayload?.role) === "service_role") return productTenantId;
-
-  const userId = stringValue(jwtPayload?.sub);
+  if (!bearer) return null;
+  // The gateway does not check the session of this function: Auth does.
+  const { data: session, error: sessionError } = await adminClient.auth
+    .getUser(bearer);
+  const userId = sessionError ? "" : stringValue(session.user?.id);
   if (!userId) return null;
 
   const { data: profile, error } = await adminClient
@@ -960,7 +956,8 @@ serve(async (req: Request) => {
   }
 
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) {
+  const signature = req.headers.get("x-catalog-signature") ?? "";
+  if (!signature && !authHeader.startsWith("Bearer ")) {
     return jsonResponse({ error: "Missing Authorization header" }, 401);
   }
 
@@ -981,10 +978,11 @@ serve(async (req: Request) => {
   const adminClient = createAdminClient();
   let canPersistFailure = false;
   try {
+    const ours = await askedByTheDatabase(adminClient, request, signature);
     if (operation === "delete") {
-      if (!isServiceRoleAuth(authHeader)) {
+      if (!ours) {
         return jsonResponse({
-          error: "Only service-role callers can sync deleted product snapshots",
+          error: "Only the database can sync deleted product snapshots",
         }, 403);
       }
       const productRecord = recordValue(request.product);
@@ -1040,11 +1038,9 @@ serve(async (req: Request) => {
 
     let productRecord = product as unknown as JsonRecord;
     const productTenantId = stringValue(productRecord.tenant_id);
-    const callerTenantId = await resolveCallerTenant(
-      adminClient,
-      authHeader,
-      productTenantId,
-    );
+    const callerTenantId = ours
+      ? productTenantId
+      : await resolveCallerTenant(adminClient, authHeader);
     if (!callerTenantId || callerTenantId !== productTenantId) {
       return jsonResponse({ error: "Unauthorized for this product tenant" }, 403);
     }
@@ -1090,10 +1086,3 @@ serve(async (req: Request) => {
     }, 500);
   }
 });
-
-function isServiceRoleAuth(authHeader: string) {
-  const bearer = authHeader.replace(/^Bearer\s+/i, "");
-  if (bearer === SUPABASE_SERVICE_ROLE_KEY) return true;
-  const jwtPayload = resolveJwtPayload(authHeader);
-  return stringValue(jwtPayload?.role) === "service_role";
-}

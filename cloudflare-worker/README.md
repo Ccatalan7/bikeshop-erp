@@ -37,6 +37,10 @@ service-role key in this worker.
 
 ### 5. Deploy the Worker
 
+`npx wrangler whoami` first: the live worker (`vinabike.workers.dev`) belongs to
+the shop's Cloudflare account. Deploying from another account creates a second
+worker there and leaves the live one as it was (2026-12-24).
+
 ```bash
 npm run deploy
 ```

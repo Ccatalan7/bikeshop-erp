@@ -77,6 +77,9 @@ void main() {
     // La sesión de la app no se lee ni se renueva desde acá: la cerraría.
     expect(feed, isNot(contains('refresh_token')));
     expect(feed, isNot(contains('FlutterSharedPreferences')));
+    // Con otra llave pública de la app se conecta de nuevo: la que guardó al
+    // conectarse puede haber dejado de servir (2026-12-24).
+    expect(feed, contains('it.user == user && it.apiKey == apiKey'));
     final widget = _kotlin('FinanceWidget.kt');
     // No despierta el teléfono, pero mira apenas se enciende.
     expect(widget, contains('AlarmManager.ELAPSED_REALTIME,'));

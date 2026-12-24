@@ -6,7 +6,6 @@ lib/firebase_options.dart:gcp-api-key:47
 lib/firebase_options.dart:gcp-api-key:56
 lib/firebase_options.dart:gcp-api-key:67
 lib/firebase_options.dart:gcp-api-key:75
-lib/shared/config/supabase_config.dart:jwt:18
 web/firebase-messaging-sw.js:gcp-api-key:9
 
 # Historical test-only HMAC fixture from the first guarded Prepare attempt.

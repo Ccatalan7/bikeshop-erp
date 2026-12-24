@@ -358,9 +358,16 @@ class MainActivity : FlutterActivity() {
             homeWidgetChannelName,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "isLinked" -> result.success(
-                    FinanceWidgetFeed.isLinked(applicationContext, call.arguments as? String ?: ""),
-                )
+                "isLinked" -> {
+                    val link = call.arguments as? Map<*, *> ?: emptyMap<String, String>()
+                    result.success(
+                        FinanceWidgetFeed.isLinked(
+                            applicationContext,
+                            user = link["user"] as? String ?: "",
+                            apiKey = link["apiKey"] as? String ?: "",
+                        ),
+                    )
+                }
 
                 "connect" -> {
                     val link = call.arguments as? Map<*, *> ?: emptyMap<String, String>()
