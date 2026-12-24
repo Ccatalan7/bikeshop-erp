@@ -254,7 +254,7 @@ export const workshopPartLateTemplateName = "taller_repuesto_atraso_v1";
 export const workshopReceptionPdfTemplateName = "taller_recepcion_pdf_v1";
 export const workshopReceptionSignedTemplateName = "taller_recepcion_firmada_v1";
 export const workshopReadyV5TemplateName = "taller_lista_v5";
-export const workshopStorageNoticeTemplateName = "taller_bodegaje_aviso_v1";
+export const workshopStorageNoticeTemplateName = "taller_bodegaje_aviso_v2";
 
 /// El pie de todos los avisos con botón.
 export const workshopNoticeFooter = "Viñabike · Taller de bicicletas";
@@ -1034,14 +1034,16 @@ export const defaultWhatsAppTemplates: TemplateDefinition[] = [
     allowCategoryChange: false,
   },
   {
-    // Tres días antes del bodegaje. `{{3}}` concuerda con lo que se dejó
-    // («lista», «listo»); `{{5}}` es el día siguiente al último sin costo.
+    // Tres días antes del bodegaje. `{{4}}` concuerda con lo que se dejó
+    // («lista», «listo»); `{{6}}` es el día siguiente al último sin costo.
+    // Nombra el trabajo y lo que el cliente aceptó: la v1 no, y Meta la dejó
+    // como publicidad.
     name: workshopStorageNoticeTemplateName,
     language: "es_CL",
     category: "UTILITY",
     body:
-      "Hola {{1}}, tu {{2}} sigue {{3}} para el retiro. Puedes pasar sin costo hasta el {{4}}; desde el {{5}} se aplica el bodegaje del comprobante, {{6}} por día. Si necesitas más tiempo, cuéntanos y lo conversamos.",
-    examples: ["Camila", "Trek 3700", "lista", "12 de enero", "13", "$1.000"],
+      "Hola {{1}}, tu {{2}} (trabajo {{3}}) sigue {{4}} para el retiro. Según las condiciones que aceptaste, el retiro es sin costo hasta el {{5}} y desde el {{6}} se aplica el bodegaje, {{7}} por día. Si necesitas más tiempo, cuéntanos y lo conversamos.",
+    examples: ["Camila", "Trek 3700", "PG-00671", "lista", "12 de enero", "13", "$1.000"],
     footer: "Viñabike · Viña del Mar",
     buttons: [
       { type: "QUICK_REPLY", text: "Voy a retirarla" },

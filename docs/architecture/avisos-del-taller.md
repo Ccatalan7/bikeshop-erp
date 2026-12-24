@@ -359,7 +359,11 @@ de nombres compuestos.
   revisión sin categoría sigue valiendo), y la página de avisos dice «Meta la
   dejó como publicidad». `taller_lista_v3` dice lo mismo con «Puedes
   retirarlo …» en vez de «Te esperamos …», y Meta la dejó como UTILITY al
-  crearla `[2026-11-07]`. **Corregido el mismo día:** la página leía de la
+  crearla `[2026-11-07]`. Volvió a pasar el 2026-12-23 con
+  `taller_bodegaje_aviso_v1`, que partía ofreciendo «Puedes pasar sin costo
+  hasta el …»: la v2 nombra el trabajo y las condiciones que el cliente aceptó.
+  La categoría se sabe recién al aprobarse, no al crearla: se mira antes de dar
+  por lista una plantilla. **Corregido el 2026-11-07:** la página leía de la
   base sólo las `_v1` y mostraba «Falta crearla en Meta» para las `_v2` en
   revisión; la prueba de la página no lo vio porque su ficticio le daba las
   `_v2` directo. Ahora lee todas las `taller_*`, con su categoría.

@@ -27,12 +27,7 @@ class GuideScreens {
       {Finder? of, bool phone = false}) async {
     if (frameCaptureDir case final dir?) {
       final part = of == null ? null : tester.getRect(of);
-      // Una prueba dibuja las sombras como una franja negra.
-      debugDisableShadows = false;
-      tester.binding.renderViews.forEach(_repaint);
-      await tester.pump();
       await captureFrame(name);
-      debugDisableShadows = true;
       await tester
           .runAsync(() => _dress(File('$dir/$name.png'), part, phone: phone));
       return;
@@ -59,11 +54,6 @@ class GuideScreens {
             RegExp('title: "([^"]*)"').firstMatch(line)?.group(1) ??
                 line.trim(),
       ];
-}
-
-void _repaint(RenderObject object) {
-  object.markNeedsPaint();
-  object.visitChildren(_repaint);
 }
 
 Future<void> _dress(File file, Rect? part, {required bool phone}) async {

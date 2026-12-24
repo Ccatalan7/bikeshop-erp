@@ -50,7 +50,7 @@ insert into public.company_settings (tenant_id, key, value) values
 select public.record_whatsapp_template_reviews_v1(pg_temp.id(1), (
   select jsonb_agg(jsonb_build_object('name', name, 'language', 'es_CL', 'status', 'APPROVED', 'category', 'UTILITY'))
     from unnest(array['taller_recibida_v3', 'taller_recepcion_pdf_v1', 'taller_recepcion_firmada_v1', 'taller_lista_v4',
-                      'taller_lista_v5', 'taller_bodegaje_aviso_v1', 'taller_presupuesto_pdf_v2', 'taller_presupuesto_pdf_v4']) name));
+                      'taller_lista_v5', 'taller_bodegaje_aviso_v2', 'taller_presupuesto_pdf_v2', 'taller_presupuesto_pdf_v4']) name));
 
 insert into public.customers (id, tenant_id, name, phone, auth_user_id, is_active) values
   (pg_temp.id(11), pg_temp.id(1), 'Camila Rojas', '+56 9 5555 0101', pg_temp.id(93), true),
@@ -365,8 +365,8 @@ values (pg_temp.id(1), pg_temp.id(21), pg_temp.id(11), 'storage_notice', 'whatsa
         '2027-01-09 12:00-03', '2027-01-10 12:00-03', pg_temp.id(91));
 select is(public.workshop_notice_dispatch_whatsapp_internal((pg_temp.notice(21, 'storage_notice')).id, '2027-01-09 12:00-03', true), 'sent', 'el aviso sale');
 select is(pg_temp.said(21, 'storage_notice'),
-  'Hola Camila, tu Trek 3700 sigue lista para el retiro. Puedes pasar sin costo hasta el 12 de enero; desde el 13 se aplica el bodegaje del comprobante, $1.000 por día. Si necesitas más tiempo, cuéntanos y lo conversamos.',
-  'con el texto aprobado');
+  'Hola Camila, tu Trek 3700 (trabajo ' || (select job_number from public.mechanic_jobs where id = pg_temp.id(21)) || ') sigue lista para el retiro. Según las condiciones que aceptaste, el retiro es sin costo hasta el 12 de enero y desde el 13 se aplica el bodegaje, $1.000 por día. Si necesitas más tiempo, cuéntanos y lo conversamos.',
+  'nombra el trabajo y lo que aceptó (20261224050000)');
 
 -- «Lista» dice hasta cuándo es sin costo sólo a quien aceptó.
 delete from public.workshop_customer_notices where kind = 'ready' and tenant_id = pg_temp.id(1);

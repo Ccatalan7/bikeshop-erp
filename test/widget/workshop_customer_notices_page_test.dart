@@ -263,7 +263,7 @@ void main() {
       'taller_presupuesto_pdf_v4',
       'taller_lista_v4',
       'taller_lista_v5',
-      'taller_bodegaje_aviso_v1',
+      'taller_bodegaje_aviso_v2',
       // El comprobante que pregunta por la próxima mantención, y ese aviso
       // (20261218015000).
       'taller_entregada_pdf_v3',

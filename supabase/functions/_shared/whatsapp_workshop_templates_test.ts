@@ -461,9 +461,11 @@ Deno.test("the part notices write the text submitted to Meta, with no number or 
 // La recepción que el cliente acepta (20261224020000): cada texto que escribe la base es el que
 // se mandó a Meta, y el botón acepta con su propia clave.
 Deno.test("the reception, its signed copy, the pickup date and the storage notice say one text", async () => {
-  const reception = await Deno.readTextFile(
-    new URL("../../migrations/20261224020000_the_customer_accepts_the_reception.sql", import.meta.url),
-  );
+  // El aviso del bodegaje tiene su texto en la migración que le cambió la plantilla.
+  const reception = (await Promise.all([
+    "20261224020000_the_customer_accepts_the_reception.sql",
+    "20261224050000_the_storage_notice_is_a_service.sql",
+  ].map((file) => Deno.readTextFile(new URL(`../../migrations/${file}`, import.meta.url))))).join("\n");
   for (
     const name of [
       workshopReceptionPdfTemplateName,

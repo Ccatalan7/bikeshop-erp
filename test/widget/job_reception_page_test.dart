@@ -254,6 +254,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('hand-signature-clear')));
     await draw(tester);
     expect(enabled(tester, sign), isTrue);
+    await tester.pumpAndSettle();
     await captureFrame('firma-lista');
 
     await tester.tap(sign);

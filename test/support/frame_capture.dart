@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show OffsetLayer;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -95,6 +95,35 @@ Future<void> captureFrame(String name, {Finder? of}) async {
   final dir = frameCaptureDir;
   if (dir == null) return;
   await _decodeImages();
+  await _withShadows(() => _write(dir, name, of));
+}
+
+/// Una prueba dibuja cada sombra como una franja negra (`debugDisableShadows`):
+/// en la captura parece un borde grueso que la app no tiene (2026-12-23).
+Future<void> _withShadows(Future<void> Function() capture) async {
+  if (!debugDisableShadows) return capture();
+  final binding = TestWidgetsFlutterBinding.instance;
+  Future<void> redraw() {
+    binding.renderViews.forEach(_repaint);
+    return binding.pump();
+  }
+
+  debugDisableShadows = false;
+  try {
+    await redraw();
+    await capture();
+  } finally {
+    debugDisableShadows = true;
+  }
+  await redraw();
+}
+
+void _repaint(RenderObject object) {
+  object.markNeedsPaint();
+  object.visitChildren(_repaint);
+}
+
+Future<void> _write(String dir, String name, Finder? of) async {
   final target = of ?? find.byType(MaterialApp).first;
   final scale =
       double.tryParse(Platform.environment['VINABIKE_CAPTURE_SCALE'] ?? '') ??

@@ -398,7 +398,7 @@ class WhatsAppService {
       'taller_recepcion_firmada_v1';
   static const String workshopReadyV5TemplateName = 'taller_lista_v5';
   static const String workshopStorageNoticeTemplateName =
-      'taller_bodegaje_aviso_v1';
+      'taller_bodegaje_aviso_v2';
   static const List<String> workshopNoticeTemplateNames = [
     workshopReceptionPdfTemplateName,
     workshopReceptionSignedTemplateName,

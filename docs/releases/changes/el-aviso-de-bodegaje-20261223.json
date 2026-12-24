@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "el-aviso-de-bodegaje-20261223",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "7049a65e348190e502daa7ab9b413518f869e23f5ccd2bf5e3c19325f46b67eb"
+    }
+  ]
+}

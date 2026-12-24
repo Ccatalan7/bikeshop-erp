@@ -118,7 +118,11 @@ insert into public.mechanic_job_items (
    'product', 'Cadena KMC X11', null, 1, 18000, 18000),
   ('b2040000-0000-4000-8000-000000000053', 'b2040000-0000-4000-8000-000000000001',
    'b2040000-0000-4000-8000-000000000031', 'b2040000-0000-4000-8000-000000000041',
-   'adhoc', 'Limpieza de transmisión', null, 1, 5000, 5000);
+   'adhoc', 'Limpieza de transmisión', null, 1, 5000, 5000),
+  -- Lo agregó alguien en la factura al entregar.
+  ('b2040000-0000-4000-8000-000000000054', 'b2040000-0000-4000-8000-000000000001',
+   'b2040000-0000-4000-8000-000000000031', null,
+   'service', 'Bodegaje', null, 4, 1000, 4000);
 
 insert into public.sales_invoices (
   id, tenant_id, customer_id, invoice_number, customer_name, date, status, subtotal, iva_amount, total,
@@ -190,8 +194,15 @@ select results_eq(
            snapshot #>> '{bikes,0,work_performed}'
       from public.mechanic_job_delivery_documents
      where job_id = 'b2040000-0000-4000-8000-000000000031'$$,
-  $$values ('PG-T1'::text, 'Dora Pérez'::text, 3, 'Trek'::text, 'WTU123'::text, 'Ajuste de cambios y frenos'::text)$$,
+  $$values ('PG-T1'::text, 'Dora Pérez'::text, 4, 'Trek'::text, 'WTU123'::text, 'Ajuste de cambios y frenos'::text)$$,
   'el comprobante guarda quién, qué bici y lo que se hizo'
+);
+select is(
+  (select string_agg(line->>'name', ' | ' order by n) from public.mechanic_job_delivery_documents document
+     cross join lateral jsonb_array_elements(public.job_delivery_document_projection_internal(document.id) #> '{snapshot,lines}') with ordinality as lines(line, n)
+    where document.job_id = 'b2040000-0000-4000-8000-000000000031'),
+  'Mantención general | Cadena KMC X11 | Limpieza de transmisión',
+  'el bodegaje queda guardado y no sale como trabajo realizado (20261224050000)'
 );
 select results_eq(
   $$select snapshot ->> 'client_request', snapshot ->> 'diagnosis'
@@ -212,7 +223,8 @@ select results_eq(
            jsonb_array_elements(document.snapshot -> 'lines') line
      where document.job_id = 'b2040000-0000-4000-8000-000000000031'
      order by line ->> 'name'$$,
-  $$values ('part'::text, 'Cadena KMC X11'::text),
+  $$values ('service'::text, 'Bodegaje'::text),
+           ('part'::text, 'Cadena KMC X11'::text),
            ('other'::text, 'Limpieza de transmisión'::text),
            ('service'::text, 'Mantención general'::text)$$,
   'cada línea dice si es servicio, repuesto u otra cosa'

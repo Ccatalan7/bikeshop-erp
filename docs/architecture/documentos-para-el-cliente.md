@@ -175,9 +175,22 @@ aviso, ni a la marca, ni al bodegaje.
 7. **El bodegaje.** Corre sólo con la recepción aceptada, desde el aviso de «lista»
    que de verdad salió, con los plazos de la versión aceptada
    (`job_storage_internal`). Unos días antes le avisa al cliente
-   (`taller_bodegaje_aviso_v1`, aviso `storage_notice`). En la entrega se ve
+   (`taller_bodegaje_aviso_v2`, aviso `storage_notice`). En la entrega se ve
    cuántos días y cuánto suma, con «Agregar a la factura»: lo agrega una persona,
-   nunca el sistema.
+   nunca el sistema, con el servicio «Bodegaje» del catálogo ($1.000, fuera de la
+   web). Esa línea pasa de la factura al trabajo y no sale como «Trabajo realizado»
+   en el comprobante ni en el correo.
+
+**El día que se enciende:**
+
+- Las cuatro plantillas tienen que estar aprobadas **y como servicio**: `taller_recepcion_pdf_v1`,
+  `taller_recepcion_firmada_v1`, `taller_lista_v5` y `taller_bodegaje_aviso_v2`. Se ve en
+  la misma pantalla.
+- Se enciende en Taller › Avisos y garantía y no por SQL: ahí queda la hora desde la que
+  entran los trabajos.
+- La guía de ingreso gana el paso «Condiciones y firma», y su `asistente.json` también
+  (`docs/guides/README.md`). Antes confundiría: el botón todavía no aparece.
+- Se miran los primeros trabajos: cuántos aceptan y por dónde.
 
 ## Dónde vive cada cosa
 
@@ -193,6 +206,7 @@ aviso, ni a la marca, ni al bodegaje.
 | Las plantillas, los botones y sus respuestas | `supabase/functions/_shared/`: `whatsapp_templates.ts`, `whatsapp_job_action_buttons.ts`, `whatsapp_job_action_refusal.ts`; el envío y el archivo, `reception_papers.ts` y `whatsapp-send` |
 | La pantalla del mesón | `lib/modules/bikeshop/pages/job_reception_page.dart` (`/taller/pegas/firma/<id>`), `widgets/hand_signature_pad.dart`, `widgets/bike_arrival_sheet.dart`, `services/job_reception_service.dart`; se llega por «Condiciones y firma» al terminar el ingreso por el celular y desde el panel de la etapa |
 | Los plazos y el interruptor | Taller › Avisos y garantía: `workshop_customer_notices_page.dart`, `update_workshop_customer_notice_settings_v1` |
+| Lo que sabe el asistente | Dos fichas del manual del taller, «Qué garantía tiene lo que hace el taller» y «Con qué condiciones se deja una bici», escritas desde esos mismos ajustes (`shop_manual_terms_internal`, 20261224040000). Cambian solas al guardar un plazo o encender la recepción: no se escriben a mano |
 
 **Lo que no se cambia sin mirar esto:**
 

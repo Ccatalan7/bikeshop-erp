@@ -37,6 +37,7 @@ select is(pg_temp.dice('garantia'),
   E'45 días por el trabajo y 6 meses por los repuestos nuevos que puso el taller, desde el día en que se entrega. Es sin perjuicio de la garantía legal.\n'
   || 'Cada entrega conserva la garantía con que salió: hasta cuándo dura lo dice su comprobante.', 'la garantía de partida');
 select matches(pg_temp.dice('condiciones_recepcion'), 'todavía apagados.*ni se cobra bodegaje', 'con la recepción apagada, lo dice');
+select matches(pg_temp.dice('condiciones_recepcion'), 'Si no las acepta, la bici se recibe igual', 'y qué se hace con quien no acepta (20261224050000)');
 select matches(pg_temp.dice('condiciones_recepcion'), 'sin costo hasta 15 días después del aviso.*\$1\.000 por día, con tope de \$30\.000', 'y con qué plazos parte');
 select is((select string_agg(distinct entry.source_kind || ' ' || entry.area, ', ' order by entry.source_kind || ' ' || entry.area)
      from public.shop_manual_entries entry where entry.tenant_id = pg_temp.a() and entry.fact_key is not null),
