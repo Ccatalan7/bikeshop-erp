@@ -3445,6 +3445,10 @@ cuando la tienda no cargue Flutter, o publicarlo con la cuenta del sitio.
   tienda la sacaban del mismo `SupabaseConfig.anonKey`; ahora es la vigente (`sb_publishable_…`), la que ya usaban la tienda
   y las funciones. El widget la guarda al conectarse, así que se conecta de nuevo cuando la de la app cambia. El aviso del
   catálogo de WhatsApp firma lo que pide en vez de presentarse con una llave (`20261224120000`).
+- 2026-12-24 · **Una función creía el rol que traía escrito el token.** `whatsapp-template-manager` abría una puerta de servidor
+  si el token decía `service_role`, y nadie la usaba: en 24 horas, todas las llamadas eran de personas con sesión. Ahora sólo
+  entra quien Auth confirma, con el taller y el rol de su perfil. `test/unit/edge_function_caller_contract_test.dart` no deja
+  que otra función lo vuelva a hacer.
 - 2026-12-24 · **La tabla de trabajos se enteraba a medias de lo que cambiaba en otro equipo.** El aviso de la base releía la
   fila, no lo que sigue en ella (`mechanic_job_next_steps_v1`, que sólo se leía en la carga entera). Con el estado nuevo y el
   plan viejo la fila perdía «Sigue» y no lo recuperaba: reproducido moviendo un trabajo de prueba desde afuera con la tabla

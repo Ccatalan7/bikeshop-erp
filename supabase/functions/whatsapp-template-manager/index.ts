@@ -40,7 +40,7 @@ interface TemplateRequest {
 interface TenantAccess {
   adminClient: SupabaseClient;
   tenantId: string;
-  userId: string | null;
+  userId: string;
   role: string;
 }
 
@@ -149,22 +149,6 @@ async function uploadTemplateHeaderSample(template: TemplateDefinition) {
   return handle;
 }
 
-function decodeJwtPayload(authHeader: string) {
-  const token = authHeader.replace(/^Bearer\s+/i, "");
-  const payload = token.split(".")[1];
-  if (!payload) return null;
-
-  try {
-    const normalized = payload
-      .replace(/-/g, "+")
-      .replace(/_/g, "/")
-      .padEnd(Math.ceil(payload.length / 4) * 4, "=");
-    return JSON.parse(atob(normalized)) as JsonRecord;
-  } catch (_error) {
-    return null;
-  }
-}
-
 async function graphRequest(path: string, init?: RequestInit) {
   const response = await fetch(
     `https://graph.facebook.com/${WHATSAPP_API_VERSION}/${path}`,
@@ -206,6 +190,8 @@ async function listTemplates(businessAccountId: string) {
     : [];
 }
 
+/// Sólo entra una persona con sesión: Auth confirma quién es y su perfil dice
+/// de qué taller es y con qué rol. Nada se decide leyendo el token acá.
 async function requireTenantAccess(
   req: Request,
   body: TemplateRequest,
@@ -216,20 +202,6 @@ async function requireTenantAccess(
   }
 
   const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-  const jwtPayload = decodeJwtPayload(authHeader);
-  if (jwtPayload?.role === "service_role") {
-    const tenantId = cleanText(body.tenantId);
-    if (!tenantId) {
-      return { error: jsonResponse({ error: "tenantId is required for service role calls" }, 400) };
-    }
-    return {
-      adminClient,
-      tenantId,
-      userId: null as string | null,
-      role: "service_role",
-    };
-  }
-
   const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: authHeader } },
   });
@@ -295,7 +267,7 @@ serve(async (req) => {
   }
   if (
     action !== "list" &&
-    !["owner", "admin", "manager", "service_role"].includes(access.role)
+    !["owner", "admin", "manager"].includes(access.role)
   ) {
     return jsonResponse({ error: "Insufficient permissions" }, 403);
   }
