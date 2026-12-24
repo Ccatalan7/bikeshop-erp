@@ -286,11 +286,15 @@ The cutover is deliberately staged and may not be collapsed into one migration:
    columns and obsolete commands only after its client/Vault preflight passes;
 5. redact new and historical tenant backups and verify that raw backup access
    cannot bypass the credential permission; then
-6. null the legacy plaintext columns in a later forward migration after live
-   read-back proves the bridge is unused.
+6. drop the plaintext column once live read-back proves the bridge is unused.
 
-The copy-first interval is compatibility debt, not the final design. It must
-not become the permanent fallback after the Vault-aware client is released.
+All six are done. The last one ran on 2026-12-24 (`20261224130000`): the
+migration compares every password with its Vault copy before it touches
+anything, then drops `suppliers.portal_password`, the trigger that kept the two
+equal and the functions that made the copy. Emptying the column by hand would
+have deleted the Vault secret through that trigger. `portal_username` stays,
+because three reads use it to know which supplier has a portal; writing it no
+longer changes a credential.
 
 ### 5.1 Legacy login transport: the destination is what is legacy, not the page
 

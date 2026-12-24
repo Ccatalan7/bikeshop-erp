@@ -167,12 +167,17 @@ select set_config('request.jwt.claim.sub',
   'a1710000-0000-4000-8000-000000000013', true);
 
 insert into public.suppliers (
-  id, tenant_id, name, rut, portal_username, portal_password, bank_details,
-  is_active, updated_at
+  id, tenant_id, name, rut, bank_details, is_active, updated_at
 ) values
   ('a1710000-0000-4000-8000-000000000201',
    'a1710000-0000-4000-8000-000000000001', 'Proveedor Andes', '76.111.111-1',
-   'never-return-user', 'never-return-password', '{"account":"never-return"}', true, now());
+   '{"account":"never-return"}', true, now());
+select public.upsert_supplier_credential_v2(
+  'a1710000-0000-4000-8000-000000000001',
+  'a1710000-0000-4000-8000-000000000201',
+  'portal_password', 'default', gen_random_uuid(), null, null, null,
+  'Portal principal', 'never-return-user', 'never-return-password', false, false
+);
 
 select set_config('request.jwt.claims', jsonb_build_object(
   'sub', 'a1710000-0000-4000-8000-000000000014',
@@ -182,12 +187,17 @@ select set_config('request.jwt.claim.sub',
   'a1710000-0000-4000-8000-000000000014', true);
 
 insert into public.suppliers (
-  id, tenant_id, name, rut, portal_username, portal_password, bank_details,
-  is_active, updated_at
+  id, tenant_id, name, rut, bank_details, is_active, updated_at
 ) values
   ('a1710000-0000-4000-8000-000000000202',
    'a1710000-0000-4000-8000-000000000002', 'Proveedor Vecino Secreto', '76.222.222-2',
-   'neighbor-user', 'neighbor-password', '{"account":"neighbor"}', true, now());
+   '{"account":"neighbor"}', true, now());
+select public.upsert_supplier_credential_v2(
+  'a1710000-0000-4000-8000-000000000002',
+  'a1710000-0000-4000-8000-000000000202',
+  'portal_password', 'default', gen_random_uuid(), null, null, null,
+  'Portal principal', 'neighbor-user', 'neighbor-password', false, false
+);
 
 -- The remaining cross-tenant rows are neutral read fixtures; do not attribute
 -- their unrelated audit side effects to either credential manager.

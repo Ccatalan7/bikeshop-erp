@@ -201,9 +201,9 @@ select has_function(
   array['uuid', 'uuid', 'timestamp with time zone', 'uuid', 'jsonb'],
   'supplier OCR template has one narrow canonical write command'
 );
-select has_function(
-  'public', 'supplier_credential_acl_cutover_ready_internal', array[]::text[],
-  'credential cutover keeps an exact Vault readback preflight owner'
+select hasnt_column(
+  'public', 'suppliers', 'portal_password',
+  'a supplier row never carries its portal password: only Vault does'
 );
 select has_view(
   'public', 'supplier_economic_read_model',
@@ -293,25 +293,13 @@ select ok(
   'credential upsert/delete/origin commands lock supplier before credential coordination'
 );
 select ok(
-  pg_get_functiondef(
-    'public.sync_legacy_supplier_portal_credential()'::regprocedure
-  ) ilike '%v_operation_id uuid := gen_random_uuid()%'
-  and pg_get_functiondef(
-    'public.sync_legacy_supplier_portal_credential()'::regprocedure
-  ) not ilike '%legacy_supplier_portal_trigger_delete:%',
-  'each actual legacy portal transition owns a fresh receipt generation'
-);
-select ok(
-  position(
-    'for update' in lower(pg_get_functiondef(
-      'public.sync_legacy_supplier_portal_credential()'::regprocedure
-    ))
-  ) < position(
-    'supplier_credential:' in lower(pg_get_functiondef(
-      'public.sync_legacy_supplier_portal_credential()'::regprocedure
-    ))
+  not exists (
+    select 1
+    from pg_trigger trigger
+    where trigger.tgrelid = 'public.suppliers'::regclass
+      and trigger.tgname like 'trg_supplier_legacy_portal_credential%'
   ),
-  'legacy bridge owns the supplier row before credential coordination'
+  'nothing mirrors a portal password between the supplier row and Vault'
 );
 select ok(
   pg_get_triggerdef((
@@ -617,27 +605,19 @@ select is(
 
 select ok(
   not has_column_privilege(
-    'authenticated', 'public.suppliers', 'portal_password', 'SELECT'
-  ) and not has_column_privilege(
     'authenticated', 'public.suppliers', 'portal_username', 'SELECT'
-  ) and not has_column_privilege(
-    'anon', 'public.suppliers', 'portal_password', 'SELECT'
   ) and not has_column_privilege(
     'anon', 'public.suppliers', 'portal_username', 'SELECT'
   ),
-  'client roles cannot raw-read legacy supplier portal credentials'
+  'client roles cannot raw-read a supplier portal username'
 );
 select ok(
   not has_column_privilege(
-    'authenticated', 'public.suppliers', 'portal_password', 'INSERT'
-  ) and not has_column_privilege(
-    'authenticated', 'public.suppliers', 'portal_password', 'UPDATE'
-  ) and not has_column_privilege(
     'authenticated', 'public.suppliers', 'portal_username', 'INSERT'
   ) and not has_column_privilege(
     'authenticated', 'public.suppliers', 'portal_username', 'UPDATE'
   ),
-  'authenticated cannot bypass credential commands through legacy writes'
+  'authenticated cannot bypass credential commands by writing the supplier row'
 );
 select ok(
   has_column_privilege(
@@ -686,22 +666,6 @@ select ok(
     'EXECUTE'
   ),
   'OCR-template receipts stay private while the narrow command is authenticated-only'
-);
-select ok(
-  not has_function_privilege(
-    'public',
-    'public.supplier_credential_acl_cutover_ready_internal()',
-    'EXECUTE'
-  ) and not has_function_privilege(
-    'authenticated',
-    'public.supplier_credential_acl_cutover_ready_internal()',
-    'EXECUTE'
-  ) and not has_function_privilege(
-    'service_role',
-    'public.supplier_credential_acl_cutover_ready_internal()',
-    'EXECUTE'
-  ),
-  'global credential cutover preflight is migration-owner-only'
 );
 select ok(
   not has_table_privilege(
@@ -1022,66 +986,123 @@ insert into public.user_profiles (
   );
 
 insert into public.suppliers (
-  id, tenant_id, name, legal_name, rut, website,
-  portal_username, portal_password
+  id, tenant_id, name, legal_name, rut, website
 ) values
   (
     'a8082100-0001-4000-8000-000000000101',
     'a8082100-0000-4000-8000-000000000001',
     'Proveedor Base A', 'Proveedor Base A SpA', '76.123.456-7',
-    'https://portal.example.test', 'legacy-user', 'legacy-test-secret'
+    'https://portal.example.test'
   ),
   (
     'a8082100-0001-4000-8000-000000000102',
     'a8082100-0000-4000-8000-000000000002',
     'Proveedor Base B', 'Proveedor Base B SpA', null,
-    null, null, null
+    null
   ),
   (
     'a8082100-0001-4000-8000-000000000103',
     'a8082100-0000-4000-8000-000000000001',
     'Proveedor URL legado', null, null,
-    'https://user:password@example.test/path?token=redacted#fragment',
-    'dirty-user', 'dirty-test-secret'
+    'https://user:password@example.test/path?token=redacted#fragment'
   ),
   (
     'a8082100-0001-4000-8000-000000000104',
     'a8082100-0000-4000-8000-000000000001',
     'Proveedor Inactivo', null, null,
-    'https://inactive.example.test', 'inactive-user', 'inactive-secret'
+    'https://inactive.example.test'
   ),
   (
     'a8082100-0001-4000-8000-000000000105',
     'a8082100-0000-4000-8000-000000000001',
     'Proveedor Puente RUT A', null, '11.111.111-1',
-    null, null, null
+    null
   ),
   (
     'a8082100-0001-4000-8000-000000000106',
     'a8082100-0000-4000-8000-000000000001',
     'Proveedor Puente RUT B', null, '22.222.222-2',
-    null, null, null
+    null
   ),
   (
     'a8082100-0001-4000-8000-0000000001b7',
     'a8082100-0000-4000-8000-000000000001',
     'Proveedor Usuario Sin Clave', null, null,
-    'https://example.test/login?tenant=legacy',
-    'username-only', null
+    'https://example.test/login?tenant=legacy'
   ),
   (
     'a8082100-0001-4000-8000-0000000001b8',
     'a8082100-0000-4000-8000-000000000001',
     'Proveedor Usuario Origen Exacto', null, null,
-    'https://username-only.example.test',
-    'origin-username-only', null
+    'https://username-only.example.test'
   ),
   (
     'a8082100-0001-4000-8000-0000000001b9',
     'a8082100-0000-4000-8000-000000000001',
     'Proveedor Backfill Usuario', null, null,
-    'https://example.test/path', null, null
+    'https://example.test/path'
   );
+
+-- Un portal con clave entra por el comando. Uno que sólo tiene usuario es la ficha que dejó
+-- el traspaso de agosto: no hay comando que la cree, así que nace como quedó.
+create function pg_temp.supplier_portal(
+  p_tenant uuid, p_supplier uuid, p_username text, p_secret text
+) returns void
+language plpgsql
+as $$
+declare
+  v_origin text := (
+    select public.canonical_https_origin(supplier.website)
+    from public.suppliers supplier
+    where supplier.id = p_supplier
+  );
+begin
+  if p_secret is not null then
+    perform public.upsert_supplier_credential_v2(
+      p_tenant, p_supplier, 'portal_password', 'default', gen_random_uuid(),
+      null, null, v_origin, 'Portal principal', p_username, p_secret,
+      false, false
+    );
+    return;
+  end if;
+  update public.suppliers
+  set portal_username = p_username
+  where id = p_supplier;
+  insert into public.supplier_credentials (
+    tenant_id, supplier_id, credential_kind, credential_key,
+    origin_url, label, username, vault_secret_id
+  ) values (
+    p_tenant, p_supplier, 'portal_password', 'default',
+    v_origin, 'Portal principal', p_username, null
+  );
+  perform public.refresh_supplier_portal_origin_issue(p_tenant, p_supplier);
+end;
+$$;
+select pg_temp.supplier_portal(
+  'a8082100-0000-4000-8000-000000000001',
+  'a8082100-0001-4000-8000-000000000101',
+  'legacy-user', 'legacy-test-secret'
+);
+select pg_temp.supplier_portal(
+  'a8082100-0000-4000-8000-000000000001',
+  'a8082100-0001-4000-8000-000000000103',
+  'dirty-user', 'dirty-test-secret'
+);
+select pg_temp.supplier_portal(
+  'a8082100-0000-4000-8000-000000000001',
+  'a8082100-0001-4000-8000-000000000104',
+  'inactive-user', 'inactive-secret'
+);
+select pg_temp.supplier_portal(
+  'a8082100-0000-4000-8000-000000000001',
+  'a8082100-0001-4000-8000-0000000001b7',
+  'username-only', null
+);
+select pg_temp.supplier_portal(
+  'a8082100-0000-4000-8000-000000000001',
+  'a8082100-0001-4000-8000-0000000001b8',
+  'origin-username-only', null
+);
 
 update public.suppliers
 set is_active = false
@@ -1139,7 +1160,7 @@ select ok(
       and credential.credential_kind = 'portal_password'
       and credential.credential_key = 'default'
   ),
-  'legacy username-only portal state becomes metadata without a fake Vault secret or unsafe origin'
+  'a username-only portal is metadata without a fake Vault secret or unsafe origin'
 );
 select is(
   public.get_supplier_credential_status(
@@ -1168,7 +1189,7 @@ select ok(
       and candidate.issue_code = 'legacy_portal_origin_not_canonical'
       and candidate.status = 'pending'
   ),
-  'username-only backfill opens the non-canonical-origin review issue'
+  'a username-only portal opens the non-canonical-origin review issue'
 );
 select throws_ok(
   $$insert into public.supplier_credentials (
@@ -1197,41 +1218,6 @@ select throws_ok(
   '23514',
   null,
   'metadata-only portal rows are rejected outside the canonical default key'
-);
-set local session_replication_role = replica;
-update public.suppliers
-set portal_username = 'backfill-username'
-where id = 'a8082100-0001-4000-8000-0000000001b9';
-set local session_replication_role = origin;
-select is(
-  public.backfill_supplier_username_only_credentials(),
-  1,
-  'username-only backfill copies a previously unbridged legacy row once'
-);
-select is(
-  public.backfill_supplier_username_only_credentials(),
-  0,
-  'username-only backfill is idempotent on replay'
-);
-select ok(
-  (
-    select credential.username = 'backfill-username'
-      and credential.vault_secret_id is null
-      and credential.origin_url is null
-    from public.supplier_credentials credential
-    where credential.supplier_id =
-      'a8082100-0001-4000-8000-0000000001b9'
-      and credential.credential_kind = 'portal_password'
-      and credential.credential_key = 'default'
-  ) and exists (
-    select 1
-    from public.supplier_data_quality_candidates candidate
-    where candidate.supplier_id =
-      'a8082100-0001-4000-8000-0000000001b9'
-      and candidate.issue_code = 'legacy_portal_origin_not_canonical'
-      and candidate.status = 'pending'
-  ),
-  'backfill preserves username, rejects unsafe origin, and opens review'
 );
 select ok(
   (
@@ -2796,9 +2782,19 @@ select is(
   'promoted username-only credential reveals the exact newly stored secret'
 );
 
-update public.suppliers
-set portal_password = null
-where id = 'a8082100-0001-4000-8000-0000000001b7';
+create temporary table username_only_secret as
+select credential.vault_secret_id
+from public.supplier_credentials credential
+where credential.supplier_id = 'a8082100-0001-4000-8000-0000000001b7'
+  and credential.credential_kind = 'portal_password'
+  and credential.credential_key = 'default';
+update public.supplier_credentials credential
+set vault_secret_id = null
+where credential.supplier_id = 'a8082100-0001-4000-8000-0000000001b7'
+  and credential.credential_kind = 'portal_password'
+  and credential.credential_key = 'default';
+delete from vault.secrets
+where id in (select vault_secret_id from username_only_secret);
 select ok(
   (
     select credential.username = 'username-only'
@@ -2809,7 +2805,7 @@ select ok(
       and credential.credential_kind = 'portal_password'
       and credential.credential_key = 'default'
   ),
-  'legacy password removal retains username metadata and removes only the Vault secret'
+  'a portal can lose its Vault secret and keep its username'
 );
 select throws_ok(
   $$select public.get_supplier_credential_v2(
@@ -2819,7 +2815,7 @@ select throws_ok(
   )$$,
   'P0002',
   'Supplier credential not found',
-  'reveal fails closed again after the legacy bridge removes the secret'
+  'reveal fails closed again once the secret is gone'
 );
 select ok(
   (
@@ -2849,24 +2845,6 @@ select ok(
   'upsert replay preserves the historical applied secret while publishing current metadata-only state'
 );
 
-update public.suppliers
-set portal_username = 'username-only-b'
-where id = 'a8082100-0001-4000-8000-0000000001b7';
-update public.suppliers
-set portal_username = 'username-only'
-where id = 'a8082100-0001-4000-8000-0000000001b7';
-select is(
-  (
-    select username
-    from public.supplier_credentials
-    where supplier_id = 'a8082100-0001-4000-8000-0000000001b7'
-      and credential_kind = 'portal_password'
-      and credential_key = 'default'
-  ),
-  'username-only',
-  'legacy username-only A-to-B-to-A transitions preserve the exact newest metadata'
-);
-
 create temporary table username_only_deleted (payload jsonb);
 insert into username_only_deleted
 select public.delete_supplier_credential_v2(
@@ -2887,16 +2865,18 @@ select is(
   'true',
   'v2 delete removes a metadata-only credential without requiring a Vault row'
 );
-update public.suppliers
-set portal_username = 'username-only'
-where id = 'a8082100-0001-4000-8000-0000000001b7';
+select pg_temp.supplier_portal(
+  'a8082100-0000-4000-8000-000000000001',
+  'a8082100-0001-4000-8000-0000000001b7',
+  'username-only', null
+);
 select is(
   public.get_supplier_credential_status(
     'a8082100-0000-4000-8000-000000000001',
     'a8082100-0001-4000-8000-0000000001b7'
   )->'credentials'->0->>'has_secret',
   'false',
-  'legacy bridge recreates an explicitly deleted username-only metadata row without a fake secret'
+  'a username-only portal recreated after a delete claims no secret'
 );
 select ok(
   (
@@ -2917,71 +2897,6 @@ select ok(
     ) result
   ),
   'delete replay after username-only recreation reports the current metadata as secret-free'
-);
-
-update public.suppliers
-set portal_username = 'legacy-aba-user',
-    portal_password = 'legacy-aba-a'
-where id = 'a8082100-0001-4000-8000-000000000106';
-update public.suppliers
-set portal_password = 'legacy-aba-b'
-where id = 'a8082100-0001-4000-8000-000000000106';
-update public.suppliers
-set portal_password = 'legacy-aba-a'
-where id = 'a8082100-0001-4000-8000-000000000106';
-select is(
-  public.get_supplier_credential_v2(
-    'a8082100-0000-4000-8000-000000000001',
-    'a8082100-0001-4000-8000-000000000106',
-    'portal_password', 'default'
-  )->>'secret',
-  'legacy-aba-a',
-  'legacy A-to-B-to-A transition restores the exact newest Vault generation'
-);
-select is(
-  (
-    select count(*)
-    from public.supplier_credential_command_receipts receipt
-    where receipt.supplier_id =
-      'a8082100-0001-4000-8000-000000000106'
-      and receipt.command_kind = 'upsert'
-  ),
-  3::bigint,
-  'each actual legacy A-to-B-to-A transition owns a distinct upsert receipt'
-);
-update public.suppliers
-set portal_username = null,
-    portal_password = null
-where id = 'a8082100-0001-4000-8000-000000000106';
-update public.suppliers
-set portal_username = 'legacy-recreated-user',
-    portal_password = 'legacy-recreated-secret'
-where id = 'a8082100-0001-4000-8000-000000000106';
-update public.suppliers
-set portal_username = null,
-    portal_password = null
-where id = 'a8082100-0001-4000-8000-000000000106';
-select ok(
-  not exists (
-    select 1
-    from public.supplier_credentials credential
-    where credential.supplier_id =
-      'a8082100-0001-4000-8000-000000000106'
-      and credential.credential_kind = 'portal_password'
-      and credential.credential_key = 'default'
-  ),
-  'legacy delete-recreate-delete leaves no stale Vault credential metadata'
-);
-select is(
-  (
-    select count(*)
-    from public.supplier_credential_command_receipts receipt
-    where receipt.supplier_id =
-      'a8082100-0001-4000-8000-000000000106'
-      and receipt.command_kind = 'delete'
-  ),
-  2::bigint,
-  'each legacy delete generation owns a distinct durable tombstone'
 );
 
 select public.upsert_supplier_credential(
@@ -3041,93 +2956,6 @@ select ok(
       and credential.credential_key = 'default'
   ),
   'obsolete wrapper delete-recreate-delete leaves no stale credential'
-);
-
-select ok(
-  public.supplier_credential_acl_cutover_ready_internal(),
-  'credential cutover preflight accepts exact legacy username and decrypted Vault parity'
-);
-create temporary table cutover_secret_snapshot as
-select
-  credential.id as credential_id,
-  credential.vault_secret_id,
-  credential.username,
-  credential.origin_url,
-  supplier.portal_password as secret_value,
-  secret.name,
-  secret.description
-from public.suppliers supplier
-join public.supplier_credentials credential
-  on credential.tenant_id = supplier.tenant_id
- and credential.supplier_id = supplier.id
- and credential.credential_kind = 'portal_password'
- and credential.credential_key = 'default'
-join vault.secrets secret
-  on secret.id = credential.vault_secret_id
-where supplier.id = 'a8082100-0001-4000-8000-000000000101';
-select vault.update_secret(
-  vault_secret_id,
-  'cutover-mismatch',
-  name,
-  description
-)
-from cutover_secret_snapshot;
-select is(
-  public.supplier_credential_acl_cutover_ready_internal(),
-  false,
-  'credential cutover fails closed when decrypted Vault readback differs from the legacy copy'
-);
-select vault.update_secret(
-  vault_secret_id,
-  secret_value,
-  name,
-  description
-)
-from cutover_secret_snapshot;
-select ok(
-  public.supplier_credential_acl_cutover_ready_internal(),
-  'credential cutover preflight recovers only after exact decrypted readback is restored'
-);
-set local session_replication_role = replica;
-update public.supplier_credentials credential
-set username = 'cutover-mismatched-user'
-from cutover_secret_snapshot snapshot
-where credential.id = snapshot.credential_id;
-set local session_replication_role = origin;
-select is(
-  public.supplier_credential_acl_cutover_ready_internal(),
-  false,
-  'credential cutover fails closed when canonical username differs from the normalized legacy copy'
-);
-set local session_replication_role = replica;
-update public.supplier_credentials credential
-set username = snapshot.username
-from cutover_secret_snapshot snapshot
-where credential.id = snapshot.credential_id;
-set local session_replication_role = origin;
-select ok(
-  public.supplier_credential_acl_cutover_ready_internal(),
-  'credential cutover recovers after exact normalized username parity is restored'
-);
-set local session_replication_role = replica;
-update public.supplier_credentials credential
-set origin_url = 'https://cutover-mismatch.example.test'
-from cutover_secret_snapshot snapshot
-where credential.id = snapshot.credential_id;
-set local session_replication_role = origin;
-select ok(
-  public.supplier_credential_acl_cutover_ready_internal(),
-  'credential cutover keeps managed login origin independent from the public supplier website'
-);
-set local session_replication_role = replica;
-update public.supplier_credentials credential
-set origin_url = snapshot.origin_url
-from cutover_secret_snapshot snapshot
-where credential.id = snapshot.credential_id;
-set local session_replication_role = origin;
-select ok(
-  public.supplier_credential_acl_cutover_ready_internal(),
-  'credential cutover remains ready after managed origin metadata is restored'
 );
 
 create temporary table dirty_origin_repaired (payload jsonb);
@@ -3462,8 +3290,32 @@ select ok(
 );
 update public.suppliers
 set website = 'https://corporate.example.test',
-    portal_password = 'legacy-trigger-origin-preserved'
+    portal_username = 'written-on-the-row'
 where id = 'a8082100-0001-4000-8000-000000000101';
+select is(
+  public.get_supplier_credential_v2(
+    'a8082100-0000-4000-8000-000000000001',
+    'a8082100-0001-4000-8000-000000000101',
+    'portal_password', 'default'
+  )->>'secret',
+  'legacy-wrapper-secret',
+  'writing the supplier row leaves the Vault secret alone'
+);
+select public.upsert_supplier_credential(
+  'a8082100-0000-4000-8000-000000000001',
+  'a8082100-0001-4000-8000-000000000101',
+  'portal_password', 'Portal principal', 'legacy-rotated',
+  'rotated-origin-preserved'
+);
+select is(
+  (
+    select portal_username
+    from public.suppliers
+    where id = 'a8082100-0001-4000-8000-000000000101'
+  ),
+  'legacy-rotated',
+  'saving a credential keeps the username on the supplier row current'
+);
 select ok(
   (
     select credential.origin_url = 'https://portal.example.test'
@@ -3472,13 +3324,13 @@ select ok(
         credential.supplier_id,
         credential.credential_kind,
         credential.credential_key
-      )->>'secret' = 'legacy-trigger-origin-preserved'
+      )->>'secret' = 'rotated-origin-preserved'
     from public.supplier_credentials credential
     where credential.supplier_id = 'a8082100-0001-4000-8000-000000000101'
       and credential.credential_kind = 'portal_password'
       and credential.credential_key = 'default'
   ),
-  'legacy username/password trigger rotates the secret without replacing the managed login origin from the corporate website'
+  'rotating the secret keeps the managed login origin apart from the corporate website'
 );
 
 select is(
@@ -4670,13 +4522,17 @@ insert into public.user_profiles (
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select set_config('request.jwt.claim.sub', '', true);
 insert into public.suppliers (
-  id, tenant_id, name, legal_name, rut, website,
-  portal_username, portal_password
+  id, tenant_id, name, legal_name, rut, website
 ) values (
   'a8082100-0001-4000-8000-000000000107',
   'a8082100-0000-4000-8000-000000000003',
   'Proveedor Actual C', 'Proveedor Actual C SpA', '55.555.555-5',
-  'https://restore.example.test', 'restore-user', 'restore-secret'
+  'https://restore.example.test'
+);
+select pg_temp.supplier_portal(
+  'a8082100-0000-4000-8000-000000000003',
+  'a8082100-0001-4000-8000-000000000107',
+  'restore-user', 'restore-secret'
 );
 create temporary table restore_c_before as
 select supplier.party_id, credential.vault_secret_id

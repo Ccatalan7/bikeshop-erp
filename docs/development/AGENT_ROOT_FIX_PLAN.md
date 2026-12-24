@@ -3433,11 +3433,12 @@ cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
 Hoy 1 de 21 trabajos abiertos espera un repuesto. → Que avisen, y releer ese trabajo con `JobPartsService.loadJob`.
 Leer también mueve el trabajo si la pieza llegó: probar que dos equipos abiertos no se respondan entre sí.
 
-**R-199 · El caché de borde de Cloudflare vive en otra cuenta (2026-12-24, abierto, leve).** `vinabike-edge-cache.vinabike.workers.dev`
-sigue con la llave pública de 2025. Lo usan sólo las páginas de la tienda que todavía cargan Flutter, y si no contesta leen
-directo de la base. La sesión de `wrangler` de este Mac es de la cuenta personal del dueño: publicar desde ahí crea otra
-copia en `catalan-sandoval7.workers.dev`, con su reloj de cuatro minutos (pasó ese día y se borró al tiro). → Retirarlo
-cuando la tienda no cargue Flutter, o publicarlo con la cuenta del sitio.
+**R-199 · El caché de borde de Cloudflare sigue andando y ya nadie lo lee (2026-12-24, abierto, leve).** Se hizo para la portada
+en Flutter; hoy todas las páginas públicas salen del servidor de la tienda (medido ese día: ninguna de las nueve probadas
+carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minutos (360 veces al día), la precarga de
+`web/index.html`, la de `scripts/sync_seo_index.sh`, `_tryEdgeCache` en `website_service.dart` y la carpeta `cloudflare-worker/`.
+La sesión de `wrangler` de este Mac es de la cuenta personal del dueño y no de la del sitio: publicar desde ahí crea otra copia
+con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, y borrar el worker desde la cuenta del sitio.
 
 ### Cerrado
 
@@ -3445,6 +3446,10 @@ cuando la tienda no cargue Flutter, o publicarlo con la cuenta del sitio.
   tienda la sacaban del mismo `SupabaseConfig.anonKey`; ahora es la vigente (`sb_publishable_…`), la que ya usaban la tienda
   y las funciones. El widget la guarda al conectarse, así que se conecta de nuevo cuando la de la app cambia. El aviso del
   catálogo de WhatsApp firma lo que pide en vez de presentarse con una llave (`20261224120000`).
+- 2026-12-24 · **La clave de un portal de proveedor se guardaba dos veces.** Desde agosto iba a la bóveda y también a
+  `suppliers.portal_password`, que ninguna app leía; guardar una clave la volvía a copiar y un disparador igualaba las dos.
+  `20261224130000` compara cada clave con la de la bóveda y retira la columna, el disparador y las funciones del traspaso
+  (paso 6 de `supplier-relationship-domain.md` §5). En producción, las 13 credenciales quedaron idénticas.
 - 2026-12-24 · **Una función creía el rol que traía escrito el token.** `whatsapp-template-manager` abría una puerta de servidor
   si el token decía `service_role`, y nadie la usaba: en 24 horas, todas las llamadas eran de personas con sesión. Ahora sólo
   entra quien Auth confirma, con el taller y el rol de su perfil. `test/unit/edge_function_caller_contract_test.dart` no deja
