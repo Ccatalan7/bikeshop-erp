@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "el-servidor-de-la-tienda-va-antes-del-push-20261224",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/releases/gate_candidate.sh",
+      "sha256": "ee91e4d47bc98c38160c52ae43c5e18652a2506167ce6b94a8c8591fa9dec3bf"
+    }
+  ]
+}

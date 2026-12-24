@@ -58,9 +58,25 @@ wait_for() {
   return 1
 }
 
+# Un push sin `prepare_erp_update.sh` no publica el servidor HTML de la tienda:
+# la cuenta de GitHub no tiene permiso, su paso falla callado y la corrida sale
+# en rojo 13 minutos después (1.0.127, y otra vez el 2026-12-24).
+say_store_server() {
+  local source live
+  source="$(bash services/storefront_html/tool/source_id.sh 2>/dev/null || true)"
+  live="$(
+    curl -fsSI --max-time 20 https://vinabike.cl/cuenta 2>/dev/null |
+      awk 'tolower($1) == "x-storefront-source:" { gsub("\r", "", $2); print $2 }' || true
+  )"
+  if [[ -n "$source" && -n "$live" && "$source" != "$live" ]]; then
+    echo 'Cambió el servidor de la tienda. Antes de empujar: bash services/storefront_html/deploy_cloud_run.sh'
+  fi
+}
+
 known="$(runs)"
 if jq -e 'any(.[]; .conclusion == "success")' <<<"$known" >/dev/null; then
   echo "La suite completa ya pasó en GitHub con ${head_sha:0:9}."
+  say_store_server
   exit 0
 fi
 
@@ -96,6 +112,7 @@ fi
 echo "GitHub corre la suite completa de ${head_sha:0:9}: corrida $run_id."
 if wait_for "$run_id"; then
   echo "La suite completa pasó en GitHub con ${head_sha:0:9}."
+  say_store_server
   exit 0
 fi
 

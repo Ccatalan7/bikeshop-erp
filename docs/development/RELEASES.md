@@ -722,7 +722,11 @@ permisos siguen faltando, y el paso de GitHub falla sin detener la corrida: la
 minutos y los clientes siguieron recibiendo los documentos con el dibujo de
 antes hasta publicarlo a mano. El guion compara la fuente del commit con la que
 responde Cloud Run y sólo publica si cambió; `VINABIKE_SKIP_HTML_SERVER=YES` lo
-salta. Un push que no pasa por ese guion lo sigue necesitando a mano.
+salta. Un push que no pasa por ese guion lo sigue necesitando a mano: el
+2026-12-24 se olvidó otra vez, y desde ese día `gate_candidate.sh` lo dice al
+terminar, antes del push. Con la corrida ya en rojo: `deploy_cloud_run.sh` y
+después `gh run rerun <run> --failed`; `prepare_erp_update.sh` no sigue mientras
+la última publicación de la tienda esté en rojo.
 
 **Una migración que hace cumplir lo que la tienda nueva anuncia va después
 de Cloud Run (2026-11-03).** `20261103080000` rechaza en la base cotizar un
