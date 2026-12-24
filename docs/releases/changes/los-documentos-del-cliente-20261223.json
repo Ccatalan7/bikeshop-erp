@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "id": "los-documentos-del-cliente-20261223",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "Documentos nuevos para el cliente",
+  "summary": "El presupuesto y el comprobante de entrega tienen diseño nuevo. Se suma la recepción, que el cliente acepta por WhatsApp o con su firma en el mesón, con los días sin costo, el bodegaje y la garantía.",
+  "items": [
+    "El presupuesto y el comprobante salen con la bici, la lista por servicios y repuestos, y la garantía de 45 días y 6 meses sobre el calendario.",
+    "En Avisos y garantía se fijan los plazos y se enciende la recepción con condiciones; el cliente también la ve en su cuenta."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/job_reception_page.dart",
+      "sha256": "8cc20d69473d3fe158d24e4cc4f94e3545635e6164acdc7ef8f86e36cbfaadb6"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_reception_service.dart",
+      "sha256": "c329ae354b400df103721edf4274b444e8ad0857614dea6e91b25a17704beb39"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/hand_signature_pad.dart",
+      "sha256": "3287c733c160330446f712cc2ca1e8925083d1723c218f56d0efafcabe6546c3"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/bike_arrival_sheet.dart",
+      "sha256": "2ffb29d71d075468506f947c1c2c3f99c7746b78d6553178123bde1030331eaf"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/phone_intake_page.dart",
+      "sha256": "32aac3c879a5c9d242fa9887f9e05c062f9c20ac2b2bebb9adb8e4d59bc3896b"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/phone_handoff.dart",
+      "sha256": "b1b65dde922b53d9de3cbfa157a82f428e0126f1f0194118d6013473adeeee63"
+    },
+    {
+      "path": "lib/modules/bikeshop/pages/workshop_customer_notices_page.dart",
+      "sha256": "70664c9b943c191eff02be7fb12b39e74387a99e732c765f14e2807a142d166e"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/workshop_customer_notice_service.dart",
+      "sha256": "b7be413f5315257325982c847e284f9d76ac3b44a3f261c117ce341a4dc8ec61"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_phase_facts.dart",
+      "sha256": "7b57a1179dc2cdc6a40a391e384688ea6d9a21aae4521a0aaf2b781df8c914c0"
+    },
+    {
+      "path": "lib/modules/bikeshop/models/job_phase.dart",
+      "sha256": "533eddd9aeb6557b1591c6964927d643e23d508bb4c57adf1c36877a0e83cca2"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_next_step_runner.dart",
+      "sha256": "d2bc047a9bf9a0007bcc5bb922d9e7bc2b5f32d991a783ba5d294c99393b6241"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/job_phase_panel.dart",
+      "sha256": "7636c34d4cfb1f5b9568f66b0dccebccfa0a804df5817fd38720ca8bfb117eaf"
+    },
+    {
+      "path": "lib/modules/bikeshop/widgets/delivery_document_dialog.dart",
+      "sha256": "c8b8d6f8c09cc58a6df640906a1367119578fd26faac47af2d3e6cee7d638a72"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/delivery_document_service.dart",
+      "sha256": "1d2b89319162941371d4747509fd78a58fca86e04a6f2300f53c532b3763221d"
+    },
+    {
+      "path": "lib/shared/utils/store_document_logo.dart",
+      "sha256": "d82da464ab0727f16d50047402010ffdbe2a59a7224b6e7c6f0e5f3a7cc8b1cc"
+    },
+    {
+      "path": "lib/shared/services/whatsapp_service.dart",
+      "sha256": "83ea84f58cee7634828a9c8209cb6f5a4ef9ebacd3344c84769e90d225c94389"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "2d22d43b3c19f240af5931ad1c6753cb0275c73ffcfa8d9171520f7a874fc4e6"
+    },
+    {
+      "path": "lib/modules/pos/pages/pos_dashboard_page.dart",
+      "sha256": "10a38089f1d2aaad5d3c79a5db88032560f528d12b168356655a5c09084df5eb"
+    },
+    {
+      "path": "lib/modules/pos/widgets/receipt_preview.dart",
+      "sha256": "0f5c64cc86b3e6fd551e4025641404b0f8488dd9b8b55c63ada74ad6b4e6ac84"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/workshop_paper.dart",
+      "sha256": "45163d48f773cdaec351b0df75382778cd48ef3944029e986c2384e27ae57642"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/job_reception_pdf.dart",
+      "sha256": "98a307b0aa5fad627788461ccba55f4d2ea45549d1952ad10a17cc56145cd158"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/job_quote_pdf.dart",
+      "sha256": "a16b9cdc1f9c3b125fe816724f33ac1051d94a38341c4e6be57d567b55b224b0"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/delivery_warranty_pdf.dart",
+      "sha256": "410fb2b9b5eb9c899bbabb8264741757f4306ad12749a817f6ff326a44e24d22"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/store_document_style.dart",
+      "sha256": "8e6c9b72a8e28a4128a327008a2ea99fd00a8f7ae1e49aaaf950ee74732c5a43"
+    },
+    {
+      "path": "packages/vinabike_public_core/lib/public_store/documents/workshop_later.dart",
+      "sha256": "8c0070a8732f9d6c53d4492271c5e6d2609a3befa07eedf77a7f20b77ed0bb16"
+    },
+    {
+      "path": "packages/vinabike_public_core/tool/render_workshop_papers.dart",
+      "sha256": "e6338360cf3d605d6bd852db90879cfa792eb23baf78b5a8068d5ec0cf147057"
+    },
+    {
+      "path": "services/storefront_html/lib/storefront_html.dart",
+      "sha256": "3e30639b5b30eef5736fe1d872254c3c949c5b59d4ca342a2b3a2481f03d3d22"
+    },
+    {
+      "path": "services/storefront_html/lib/src/workshop_notice_document_route.dart",
+      "sha256": "570d397842358fc2cab47c182a94912adcda09b0eb6377099ec48d64bf3d7836"
+    },
+    {
+      "path": "services/storefront_html/lib/src/order_summary_pdf_route.dart",
+      "sha256": "a13d5df58d9756004711ab72de0d301a9ad566d815939fa685153a94d54e4416"
+    },
+    {
+      "path": "services/storefront_html/lib/src/delivery_document_pdf_route.dart",
+      "sha256": "c8b02512376ba268c2ec3464f85775ac14c93529d4e08d26f1b5f23124cc45ca"
+    },
+    {
+      "path": "services/storefront_html/lib/src/public_reads.dart",
+      "sha256": "444972c101664b78a9356768685f26fc0b20bd5313129b62ad1602403b15da2c"
+    },
+    {
+      "path": "services/storefront_html/lib/src/editor_draft_reads.dart",
+      "sha256": "d87d2948732218e83a2a115650b4cfe647d69eaca610bcfc43842ca189d69046"
+    },
+    {
+      "path": "services/storefront_html/lib/src/storefront_handler.dart",
+      "sha256": "4dba6e4649e324581b0f2ac34b29616a201b916dddfc98d5eb9abd4c8397ccf2"
+    },
+    {
+      "path": "services/storefront_html/lib/src/portal_page_view.dart",
+      "sha256": "45bc32af9cbdba37bb2614959e92b7007a3f900a162ec1246a02ed724d515996"
+    },
+    {
+      "path": "services/storefront_html/lib/src/portal_page_script.dart",
+      "sha256": "7af2318c25a0effb7aa5f83e0d78cfadf3b1c578c951d5fa8dec9dc8d8d11c20"
+    },
+    {
+      "path": "services/storefront_html/test/storefront_handler_test.dart",
+      "sha256": "c1ba0b39ae763b13027a5b3fd58f49d05e26bc9547c7b5e32912b29b0ccc7b81"
+    },
+    {
+      "path": "test/widget/job_reception_page_test.dart",
+      "sha256": "1f59e614386af9b1ce90f95702172276b54a7cc1b801ae17091d2b97a2793c1d"
+    },
+    {
+      "path": "test/widget/workshop_customer_notices_page_test.dart",
+      "sha256": "4737f94bc6f1b73c1d812fa12361de120c7c217ca0c8efabbb44096ef611eada"
+    },
+    {
+      "path": "test/widget/phone_intake_page_test.dart",
+      "sha256": "932edd752731b38d35b5fca6bb33a493800c21c31f300cb76849ddffaad2d2d3"
+    },
+    {
+      "path": "test/unit/job_reception_pdf_test.dart",
+      "sha256": "7678de5b2e8edb7f7960ffb521cf05dc8cacad38be390eb31e2e9e97c9c35159"
+    },
+    {
+      "path": "test/unit/job_quote_pdf_test.dart",
+      "sha256": "c908bf8368c4ab1787f1c6677509b86399ad58bd73f466350439eda910bf7657"
+    },
+    {
+      "path": "test/unit/delivery_warranty_pdf_test.dart",
+      "sha256": "3244c55c98d10d60d1e7e4d040465ba91dcbeeb9cfd359ffa7d4e2f996b48d15"
+    },
+    {
+      "path": "test/unit/job_phase_test.dart",
+      "sha256": "e9b7c425466da2dc75ea7dfbf2359030b58d60901c341f6e71958df54148f2a6"
+    },
+    {
+      "path": "test/unit/table_changes_broadcast_contract_test.dart",
+      "sha256": "0c18c546a5ce2656ece6b7723bec4591e1ca0a25d91d7987ac759b6136169977"
+    }
+  ]
+}

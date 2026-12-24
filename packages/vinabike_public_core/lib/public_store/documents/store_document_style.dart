@@ -19,8 +19,6 @@ const storeDocumentBrand = PdfColor.fromInt(0xFF174A68);
 const storeDocumentWarning = PdfColor.fromInt(0xFF7A5A20);
 const storeDocumentWarningSurface = PdfColor.fromInt(0xFFFFF8E8);
 
-/// What is dangerous to leave as it is, on a workshop paper.
-const storeDocumentUrgent = PdfColor.fromInt(0xFF9A3B12);
 const storeDocumentPositive = PdfColor.fromInt(0xFF1E6B45);
 const storeDocumentPositiveSurface = PdfColor.fromInt(0xFFE8F4EE);
 
@@ -131,6 +129,34 @@ String storeDocumentLongDate(DateTime value) {
   final local = _shopTime(value);
   return '${local.day} de ${_monthNames[local.month - 1]} de ${local.year}';
 }
+
+/// `6 de enero`, for a date close enough that its year is not in doubt.
+String storeDocumentDay(DateTime value) {
+  final local = _shopTime(value);
+  return '${local.day} de ${_monthNames[local.month - 1]}';
+}
+
+/// `23 dic 2027`: a date in a row of figures.
+String storeDocumentShortDate(DateTime value) {
+  final local = _shopTime(value);
+  return '${local.day} ${_monthNames[local.month - 1].substring(0, 3)} '
+      '${local.year}';
+}
+
+/// `15:40` on the shop's clock.
+String storeDocumentHour(DateTime value) {
+  final local = _shopTime(value);
+  return '${_two(local.hour)}:${_two(local.minute)}';
+}
+
+/// The day it is at the shop, as a plain date to count from.
+DateTime storeDocumentShopDay(DateTime value) {
+  final local = _shopTime(value);
+  return DateTime.utc(local.year, local.month, local.day);
+}
+
+/// `ene`, `feb`…
+String storeDocumentMonth(int month) => _monthNames[month - 1].substring(0, 3);
 
 const _monthNames = [
   'enero',

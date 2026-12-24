@@ -38,6 +38,7 @@ export 'src/portal_page_view.dart'
         PortalPage,
         customerBikeSvg,
         customerJobInvoiceFacts,
+        customerJobReceptionFacts,
         customerJobWarrantyFacts,
         portalActionPath,
         portalFilePath,

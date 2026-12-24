@@ -520,7 +520,7 @@ select set_config('request.jwt.claim.sub', 'a5e00000-0000-4000-8000-000000000091
 select is((select count(*)::integer from public.workshop_customer_notices), 24,
   'the shop''s staff reads its notices');
 select is((public.workshop_customer_notice_overview_v1('a5e00000-0000-4000-8000-000000000001')
-    -> 'warranty'), '{"service_days": 14, "parts_months": 2}'::jsonb,
+    -> 'warranty'), '{"service_days": 45, "parts_months": 6}'::jsonb,
   'the overview shows the warranty in force');
 select is((public.workshop_customer_notice_overview_v1('a5e00000-0000-4000-8000-000000000001')
     ->> 'can_edit'), 'true', 'and says an admin may change it');

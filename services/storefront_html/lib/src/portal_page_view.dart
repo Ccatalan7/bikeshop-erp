@@ -6,6 +6,8 @@ import 'package:jaspr/server.dart';
 import 'package:vinabike_public_core/modules/website/theme/website_theme_roles.dart';
 import 'package:vinabike_public_core/public_store/documents/delivery_warranty_pdf.dart'
     show DeliveryWarrantyPdfInput;
+import 'package:vinabike_public_core/public_store/documents/job_reception_pdf.dart'
+    show JobReceptionPdfInput, ReceptionAcceptanceWay;
 import 'package:vinabike_public_core/public_store/models/contact_greeting.dart';
 import 'package:vinabike_public_core/public_store/models/customer_bike_drawing_geometry.dart';
 import 'package:vinabike_public_core/public_store/models/customer_chat_words.dart';
@@ -1466,23 +1468,27 @@ Component Function(String id) _jobSheet(
         ),
         ('Total', total == null ? null : ChileanUtils.formatCurrency(total)),
       ]),
+      // How the bike was left and what was accepted then (20261224020000).
+      if (customerJobReceptionFacts(job) case final facts?) ...[
+        p(classes: 'pt-files-title', [_t('Recepción')]),
+        _facts(facts),
+        _documentButton(
+          'data-reception-doc',
+          job,
+          fileName: 'recepcion_${_fileSafe(number)}.pdf',
+          label: 'Descargar recepción',
+        ),
+      ],
       // A delivered job: its warranty, what is left of it, and its document
       // (20261104200000); its invoice when it has one.
       if (customerJobWarrantyFacts(job) case final facts?) ...[
         p(classes: 'pt-files-title', [_t('Garantía')]),
         _facts(facts),
-        button(
-          classes: 'pt-doc',
-          attributes: {
-            'type': 'button',
-            'data-delivery-doc': job['id']?.toString() ?? '',
-            'data-file-name':
-                'comprobante_entrega_${number.replaceAll(RegExp(r'[^0-9A-Za-z-]'), '_')}.pdf',
-          },
-          [
-            RawText(materialIcon(mdPictureAsPdfOutlined, size: 18)),
-            span([_t('Descargar comprobante')]),
-          ],
+        _documentButton(
+          'data-delivery-doc',
+          job,
+          fileName: 'comprobante_entrega_${_fileSafe(number)}.pdf',
+          label: 'Descargar comprobante',
         ),
       ],
       if (customerJobInvoiceFacts(job) case final facts?) ...[
@@ -1943,6 +1949,44 @@ String _arc(BikePoint center, double radius, double start, double sweep) {
 
 double _cos(double a) => math.cos(a);
 double _sin(double a) => math.sin(a);
+
+String _fileSafe(String number) =>
+    number.replaceAll(RegExp(r'[^0-9A-Za-z-]'), '_');
+
+/// One of the job's PDF documents: the script asks the server for it with the
+/// customer's session (`portal_page_script.dart`).
+Component _documentButton(
+  String attribute,
+  Map<String, dynamic> job, {
+  required String fileName,
+  required String label,
+}) => button(
+  classes: 'pt-doc',
+  attributes: {
+    'type': 'button',
+    attribute: job['id']?.toString() ?? '',
+    'data-file-name': fileName,
+  },
+  [
+    RawText(materialIcon(mdPictureAsPdfOutlined, size: 18)),
+    span([_t(label)]),
+  ],
+);
+
+/// How the bike was left, as the portal states it: when and how the customer
+/// accepted, or that it is still to be. Null when the job has no reception.
+List<(String, String?)>? customerJobReceptionFacts(Map<String, dynamic> job) {
+  final input = JobReceptionPdfInput.fromProjection(job['reception_document']);
+  if (input == null) return null;
+  final accepted = input.acceptances.firstOrNull;
+  if (accepted == null) return const [('Condiciones', 'Por aceptar')];
+  final how = switch (accepted.way) {
+    ReceptionAcceptanceWay.whatsapp => 'por WhatsApp',
+    ReceptionAcceptanceWay.quote => 'con el presupuesto',
+    ReceptionAcceptanceWay.signature => 'con tu firma en el taller',
+  };
+  return [('Condiciones', 'Aceptadas el ${portalDate(accepted.at)} · $how')];
+}
 
 /// A delivered job's warranty as the portal states it: what is left of the
 /// service's and the parts', from the job's delivery document. Null when the

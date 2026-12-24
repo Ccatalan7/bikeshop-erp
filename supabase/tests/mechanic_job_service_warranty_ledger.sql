@@ -459,10 +459,10 @@ select is(
   'the first delivery opens an active service-warranty window'
 );
 select ok(
-  (select warranty_days_remaining between 13 and 14
+  (select warranty_days_remaining between 44 and 45
    from public.mechanic_job_service_warranty_view
    where job_id = '99773000-0000-4000-8000-000000000040'),
-  'the default service-warranty window is fourteen days'
+  'the default service-warranty window is forty-five days (20261224020000)'
 );
 select is(
   (select actor_id
@@ -1824,7 +1824,7 @@ select is(
 select throws_ok(
   $$select public.extend_mechanic_job_service_warranty(
     '99773000-0000-4000-8000-000000000040',
-    clock_timestamp() + interval '30 days',
+    clock_timestamp() + interval '60 days',
     null,
     'test-extension-without-reason'
   )$$,
@@ -1835,7 +1835,7 @@ select throws_ok(
 select lives_ok(
   $$select public.extend_mechanic_job_service_warranty(
     '99773000-0000-4000-8000-000000000040',
-    clock_timestamp() + interval '30 days',
+    clock_timestamp() + interval '60 days',
     'Excepción comercial autorizada',
     'test-extension-with-reason'
   )$$,

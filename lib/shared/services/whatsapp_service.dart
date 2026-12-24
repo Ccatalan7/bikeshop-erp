@@ -387,7 +387,23 @@ class WhatsAppService {
       'taller_repuesto_pedido_v1';
   static const String workshopPartLateTemplateName =
       'taller_repuesto_atraso_v1';
+
+  /// La recepción que el cliente acepta (20261224020000): el PDF con «Acepto
+  /// las condiciones», su copia cuando firmó en el taller, «Lista» con el último
+  /// día sin costo y el aviso antes del bodegaje. Salen donde
+  /// `company_settings.workshop_reception_mode` los enciende.
+  static const String workshopReceptionPdfTemplateName =
+      'taller_recepcion_pdf_v1';
+  static const String workshopReceptionSignedTemplateName =
+      'taller_recepcion_firmada_v1';
+  static const String workshopReadyV5TemplateName = 'taller_lista_v5';
+  static const String workshopStorageNoticeTemplateName =
+      'taller_bodegaje_aviso_v1';
   static const List<String> workshopNoticeTemplateNames = [
+    workshopReceptionPdfTemplateName,
+    workshopReceptionSignedTemplateName,
+    workshopReadyV5TemplateName,
+    workshopStorageNoticeTemplateName,
     workshopReceivedV3TemplateName,
     workshopQuotePdfV4TemplateName,
     workshopQuotePdfV3TemplateName,

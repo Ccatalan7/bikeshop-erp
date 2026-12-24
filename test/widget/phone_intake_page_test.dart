@@ -44,11 +44,12 @@ void main() {
   Future<(FakePhoneHandoffs, FakeBikeIntake, PhoneHandoffSession)> phonePage(
       WidgetTester tester,
       {bool canReview = true,
+      bool canSign = false,
       FutureOr<BikeCapture?> capture,
       Map<String, dynamic>? answer,
       String? jobBikeId}) async {
     screen(tester, const Size(400, 860));
-    final server = FakePhoneHandoffs();
+    final server = FakePhoneHandoffs()..signs = canSign;
     final photos = FakeBikeIntake()
       ..answer = (_) =>
           answer ??
@@ -84,6 +85,10 @@ void main() {
                 intake:
                     BikeIntakeSession(gateway: photos, prepare: plainPhotos),
                 camera: (_) async => capture)),
+        GoRoute(
+            path: '/taller/pegas/firma/:id',
+            builder: (_, state) =>
+                Scaffold(body: Text('firma ${state.pathParameters['id']}'))),
         GoRoute(
             path: '/taller/pegas/revision/:id',
             builder: (_, state) =>
@@ -183,11 +188,39 @@ void main() {
     expect(desk.waiting, isFalse);
   });
 
-  testWidgets('sin trabajo que guardar no ofrece el diagnóstico',
+  testWidgets(
+      'con la recepción encendida, la firma va primero y abre la del trabajo',
       (tester) async {
     final (_, __, desk) = await phonePage(tester,
-        canReview: false, capture: BikeCapture.single(photo));
+        canSign: true, capture: BikeCapture.single(photo));
     await settlePhoto(tester);
+    final sign = find.byKey(const ValueKey('phone-intake-sign'));
+    expect(
+        find.descendant(of: sign, matching: find.text('Condiciones y firma')),
+        findsOneWidget);
+    expect(
+        tester.getTopLeft(sign).dy,
+        lessThan(tester
+            .getTopLeft(find.byKey(const ValueKey('phone-intake-review')))
+            .dy));
+    await captureFrame('celular-con-firma');
+    await tester.tap(sign);
+    await tester.pump();
+    await tester.pump();
+    expect(desk.current!.state, PhoneHandoffState.review,
+        reason: 'el computador guarda igual que para el diagnóstico');
+    expect(find.text('Guardando el ingreso'), findsOneWidget);
+    await desk.saved('bici-del-trabajo');
+    await tester.pumpAndSettle();
+    expect(find.text('firma trabajo-de-bici-del-trabajo'), findsOneWidget);
+  });
+
+  testWidgets('sin trabajo que guardar no ofrece ni la firma ni el diagnóstico',
+      (tester) async {
+    final (_, __, desk) = await phonePage(tester,
+        canReview: false, canSign: true, capture: BikeCapture.single(photo));
+    await settlePhoto(tester);
+    expect(find.byKey(const ValueKey('phone-intake-sign')), findsNothing);
     expect(find.byKey(const ValueKey('phone-intake-review')), findsNothing);
     expect(find.byKey(const ValueKey('phone-intake-done')), findsOneWidget);
     desk.close(saved: true);

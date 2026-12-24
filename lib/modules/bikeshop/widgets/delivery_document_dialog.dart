@@ -613,8 +613,11 @@ class _SidePanel extends StatelessWidget {
     if (loaded.input.claimUrl != null) {
       return '$who no tiene cuenta. El comprobante incluye el QR para crearla.';
     }
-    return '$who no tiene cuenta y esta vez el comprobante va sin QR: falta '
-        'la dirección de la tienda o no hubo conexión.';
+    if (loaded.input.accountUrl != null) {
+      return '$who no tiene cuenta. El QR del comprobante abre la entrada.';
+    }
+    return '$who no tiene cuenta y el comprobante va sin QR: falta la '
+        'dirección de la tienda.';
   }
 }
 

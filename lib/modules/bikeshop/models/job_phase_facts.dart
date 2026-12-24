@@ -51,6 +51,56 @@ class JobPhaseApproval {
   }
 }
 
+/// La recepción que el cliente acepta al dejar su bici (20261224020000). La
+/// que todavía no tiene documento también está por aceptar; lo que entró antes de
+/// encenderla no la trae.
+class JobPhaseReception {
+  const JobPhaseReception({this.acceptedAt, this.method});
+
+  final DateTime? acceptedAt;
+
+  /// `whatsapp_button`, `quote_button` o `signature`.
+  final String? method;
+
+  bool get isAccepted => acceptedAt != null;
+
+  static JobPhaseReception? fromMap(Object? raw) => raw is! Map
+      ? null
+      : JobPhaseReception(
+          acceptedAt: _time(raw['accepted_at']),
+          method: _text(raw['method']),
+        );
+}
+
+/// Hasta qué día el retiro es sin costo y el bodegaje que lleva
+/// (`job_storage_internal`). Es una cifra para quien entrega: nada la cobra.
+class JobPhaseStorage {
+  const JobPhaseStorage({
+    required this.freeUntil,
+    this.days = 0,
+    this.amount = 0,
+  });
+
+  /// `12-01`: el último día sin costo, en el calendario del taller.
+  final String freeUntil;
+  final int days;
+  final double amount;
+
+  bool get charges => amount >= 1;
+
+  static JobPhaseStorage? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final free = RegExp(r'^\d{4}-(\d{2})-(\d{2})')
+        .firstMatch(_text(raw['free_until']) ?? '');
+    if (free == null) return null;
+    return JobPhaseStorage(
+      freeUntil: '${free[2]}-${free[1]}',
+      days: _amount(raw['days'])?.toInt() ?? 0,
+      amount: _amount(raw['amount']) ?? 0,
+    );
+  }
+}
+
 class JobPhaseFacts {
   const JobPhaseFacts({
     this.workflowKind,
@@ -66,6 +116,8 @@ class JobPhaseFacts {
     this.quoteVersion,
     this.approval,
     this.invoice,
+    this.reception,
+    this.storage,
   });
 
   static const none = JobPhaseFacts();
@@ -85,6 +137,8 @@ class JobPhaseFacts {
   final int? quoteVersion;
   final JobPhaseApproval? approval;
   final JobPhaseInvoice? invoice;
+  final JobPhaseReception? reception;
+  final JobPhaseStorage? storage;
 
   bool get isQuotation => workflowKind == 'quotation';
 
@@ -107,6 +161,8 @@ class JobPhaseFacts {
       quoteVersion: int.tryParse(raw['quote_version']?.toString() ?? ''),
       approval: JobPhaseApproval.fromMap(raw['approval']),
       invoice: JobPhaseInvoice.fromMap(raw['invoice']),
+      reception: JobPhaseReception.fromMap(raw['reception']),
+      storage: JobPhaseStorage.fromMap(raw['storage']),
     );
   }
 }

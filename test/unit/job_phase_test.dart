@@ -98,6 +98,67 @@ void main() {
       expect(delivery.last.documents, isEmpty);
     });
 
+    // 20261224020000: la recepción reemplaza a la orden de ingreso donde está
+    // encendida, y la que falta aceptar se ve marcada.
+    test('la recepción dice si el cliente la aceptó', () {
+      JobDocumentOption first(Object? reception) => _board({
+            ...jobPhasePlanJson(code: 'PENDIENTE', stage: 'recepcion', steps: [
+              'diagnose'
+            ], facts: {
+              'intake_kind': 'bike',
+              'received_at': '2026-12-24T14:00:00Z',
+              if (reception != null) 'reception': reception,
+            }),
+            'missing': [],
+            'documents': {'job_number': 'PG-1'},
+          }).view(JobPhase.reception).steps.first.documents.first;
+      expect(first(null).kind, JobPhaseDocument.intake);
+      expect(first(null).pending, isFalse);
+      final waiting = first({'version': 1});
+      expect(waiting.kind, JobPhaseDocument.reception);
+      expect(waiting.label, 'Recepción sin aceptar');
+      expect(waiting.pending, isTrue);
+      expect(first(const {}).pending, isTrue,
+          reason: 'sin documento todavía, también falta');
+      final accepted = first({
+        'version': 2,
+        'accepted_at': '2026-12-24T14:05:00Z',
+        'method': 'signature'
+      });
+      expect(accepted.label, 'Recepción aceptada');
+      expect(accepted.pending, isFalse);
+    });
+
+    test('el bodegaje se ve en la entrega y nadie lo cobra solo', () {
+      JobPhaseStep delivery(Map<String, Object?> storage, {String? invoice}) =>
+          _board({
+            ...readyJson(paid: 0),
+            'invoice_id': invoice,
+            'missing': [],
+            'facts': {
+              ...readyJson(paid: 0)['facts'] as Map,
+              'storage': storage,
+            },
+            'documents': {'job_number': 'PG-1'},
+          }).view(JobPhase.handover).steps.last;
+      const free = {
+        'free_until': '2027-01-12',
+        'starts_on': '2027-01-13',
+        'days': 0,
+        'amount': 0
+      };
+      expect(delivery(free).note, 'Sin costo hasta el 12-01');
+      expect(delivery(free, invoice: 'i').documents, isEmpty);
+      final charged =
+          delivery({...free, 'days': 4, 'amount': 4000}, invoice: 'i');
+      expect(charged.note, 'Bodegaje \$4.000 · 4 días');
+      expect(charged.documents.single.kind, JobPhaseDocument.storage);
+      expect(charged.documents.single.label, 'Agregar a la factura');
+      expect(charged.documents.single.id, 'i');
+      expect(delivery({...free, 'days': 1, 'amount': 1000}).documents, isEmpty,
+          reason: 'sin factura no hay dónde agregarlo');
+    });
+
     test('Una garantía reabierta conserva el comprobante de la primera entrega',
         () {
       final board = _board({

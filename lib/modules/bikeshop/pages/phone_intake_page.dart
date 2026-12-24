@@ -10,10 +10,16 @@ import '../services/bike_photo_analysis.dart';
 import '../services/phone_handoff.dart';
 import '../widgets/bike_intake_card.dart';
 import 'bike_guided_camera_page.dart';
+import 'job_reception_page.dart' show jobReceptionRoute;
+
+/// Con qué se sigue en el celular cuando el computador guarda el ingreso.
+enum _Next { sign, review }
 
 /// Lo que se abre en el celular al tocar «Foto de la bici» (lámina 4 de GPT): la
-/// cámara de esa bici, su ficha llenándose y dos salidas. No guarda nada: lo que
-/// se lee aparece también en el computador, que es donde vive el formulario.
+/// cámara de esa bici, su ficha llenándose y sus salidas: la firma de las
+/// condiciones con el cliente al frente, el diagnóstico, o dejarlo ahí. No guarda
+/// nada: lo que se lee aparece también en el computador, que es donde vive el
+/// formulario.
 class PhoneIntakePage extends StatefulWidget {
   const PhoneIntakePage(
       {super.key,
@@ -56,6 +62,9 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
   /// Lo último que no salió. Va sobre los botones: un aviso flotante los tapaba.
   String? _notice;
 
+  /// Lo que se abre apenas el trabajo esté guardado.
+  _Next _next = _Next.review;
+
   /// Lleva un rato esperando que el computador guarde.
   bool _slow = false;
   Timer? _patience;
@@ -96,7 +105,7 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
       _loading = false;
       _refresh();
       if (!here) return;
-      if (_phone.current!.isReview) return _review();
+      if (_phone.current!.isReview) return _goOn();
       if (_intake.photo == null) await _photograph();
     } on Object catch (error) {
       debugPrint('No se abrió lo que mandó el computador: $error');
@@ -159,13 +168,14 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
     _refresh();
     if (_phone.current case final now?
         when now.state == PhoneHandoffState.review && now.jobBikeId != null) {
-      _review();
+      _goOn();
     }
   }
 
-  /// Pide el diagnóstico. Si el trabajo ya está guardado se abre al tiro; si
-  /// no, lo guarda el computador y contesta.
-  Future<void> _askReview() async {
+  /// Pide seguir con la firma o con el diagnóstico. Si el trabajo ya está
+  /// guardado se abre al tiro; si no, lo guarda el computador y contesta.
+  Future<void> _ask(_Next next) async {
+    _next = next;
     _say(null);
     _patience?.cancel();
     _patience = Timer(const Duration(seconds: 15), () {
@@ -176,18 +186,19 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
       await _phone.move(PhoneHandoffState.review);
       _moved();
     } on Object catch (error) {
-      debugPrint('No se pidió el diagnóstico: $error');
+      debugPrint('No se pidió seguir (${next.name}): $error');
       _say('No se pudo pedir. Revisa la conexión.');
     }
   }
 
-  void _review() {
-    final job = _phone.current?.jobBikeId;
-    if (job == null || _leaving) return;
+  void _goOn() {
+    final bike = _phone.current?.jobBikeId, job = _phone.current?.jobId;
+    if (bike == null || _leaving) return;
     _leaving = true;
     unawaited(_finish());
-    context
-        .pushReplacement('/taller/pegas/revision/${Uri.encodeComponent(job)}');
+    context.pushReplacement(_next == _Next.sign && job != null
+        ? jobReceptionRoute(job)
+        : '/taller/pegas/revision/${Uri.encodeComponent(bike)}');
   }
 
   Future<void> _finish() => _phone
@@ -298,20 +309,31 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
           elevation: 8,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-            child: waiting
-                ? _savingOnComputer(theme)
-                : _exits(theme, handoff.canReview),
+            child: waiting ? _savingOnComputer(theme) : _exits(theme, handoff),
           ),
         ),
     ]);
   }
 
   /// Con la foto arriba ya se puede salir: lo que falta de leer se termina solo.
-  Widget _exits(ThemeData theme, bool canReview) {
+  Widget _exits(ThemeData theme, PhoneHandoff handoff) {
     final sent = _intake.step.index > BikeIntakeStep.sending.index &&
         _intake.problem == null;
     final shape =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    Widget goOn(_Next next, String label, IconData icon) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: OutlinedButton.icon(
+            key: ValueKey('phone-intake-${next.name}'),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 54),
+                shape: shape,
+                side: BorderSide(color: theme.colorScheme.primary, width: 1.5)),
+            onPressed: sent ? () => _ask(next) : null,
+            icon: Icon(icon),
+            label: Text(label),
+          ),
+        );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_notice case final notice?)
         Semantics(
@@ -325,19 +347,10 @@ class _PhoneIntakePageState extends State<PhoneIntakePage> {
                     fontWeight: FontWeight.w600)),
           ),
         ),
-      if (canReview) ...[
-        OutlinedButton.icon(
-          key: const ValueKey('phone-intake-review'),
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 54),
-              shape: shape,
-              side: BorderSide(color: theme.colorScheme.primary, width: 1.5)),
-          onPressed: sent ? _askReview : null,
-          icon: const Icon(Icons.build_rounded),
-          label: const Text('Diagnóstico rápido'),
-        ),
-        const SizedBox(height: 10),
-      ],
+      if (handoff.canSign)
+        goOn(_Next.sign, 'Condiciones y firma', Icons.draw_rounded),
+      if (handoff.canReview)
+        goOn(_Next.review, 'Diagnóstico rápido', Icons.build_rounded),
       FilledButton.icon(
         key: const ValueKey('phone-intake-done'),
         style: FilledButton.styleFrom(

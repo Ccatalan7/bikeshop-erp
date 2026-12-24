@@ -9,6 +9,14 @@ Salió del Master Schema el 2026-12-22, con su texto completo. La arquitectura d
 Un «en sombra», «apagado» o «en el espejo» del texto es de la fecha de esa sección. Lo que
 está encendido hoy se lee en la base (`app.*`, ajustes del taller), no aquí.
 
+**Los papeles que viajan con los avisos** (la recepción con sus condiciones, el
+presupuesto y la entrega) tienen su propio contrato:
+[`documentos-para-el-cliente.md`](documentos-para-el-cliente.md). Desde el 2026-12-23
+(20261224020000) hay dos avisos más: `reception_copy`, la copia de la recepción ya
+aceptada, y `storage_notice`, unos días antes de que empiece el bodegaje. La bici lista
+dice hasta cuándo se retira sin costo (`taller_lista_v5`). Los dos primeros pasos salen
+sólo con «Recepción con condiciones» encendida.
+
 ## Avisos del taller al cliente (2026-11-05)
 
 El dueño pidió que el cliente sepa de su bici sin preguntar: «te llegará un

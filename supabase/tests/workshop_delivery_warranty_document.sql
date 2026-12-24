@@ -143,8 +143,8 @@ set local session_replication_role = origin;
 
 select results_eq(
   $$select service_days, parts_months from public.workshop_warranty_policy_v1('b2040000-0000-4000-8000-000000000001')$$,
-  $$values (14, 2)$$,
-  'sin ajustes, la garantía es de 14 días el servicio y 2 meses los repuestos'
+  $$values (45, 6)$$,
+  'sin ajustes, la garantía es de 45 días el servicio y 6 meses los repuestos (20261224020000)'
 );
 
 insert into public.company_settings (tenant_id, key, value) values
@@ -153,7 +153,7 @@ insert into public.company_settings (tenant_id, key, value) values
 
 select results_eq(
   $$select service_days, parts_months from public.workshop_warranty_policy_v1('b2040000-0000-4000-8000-000000000002')$$,
-  $$values (30, 2)$$,
+  $$values (30, 6)$$,
   'cada tienda pone sus días; un valor que no es número no rompe nada'
 );
 
@@ -169,12 +169,12 @@ update public.mechanic_jobs set status = 'ENTREGADO'
 
 select results_eq(
   $$select warranty_days_snapshot, parts_warranty_months_snapshot,
-           (warranty_expires_at - warranty_started_at) = interval '14 days',
-           parts_warranty_expires_at = warranty_started_at + interval '2 months'
+           (warranty_expires_at - warranty_started_at) = interval '45 days',
+           parts_warranty_expires_at = warranty_started_at + interval '6 months'
       from public.mechanic_job_delivery_events
      where job_id = 'b2040000-0000-4000-8000-000000000031'$$,
-  $$values (14, 2, true, true)$$,
-  'la primera entrega anota 14 días del servicio y 2 meses de los repuestos'
+  $$values (45, 6, true, true)$$,
+  'la primera entrega anota 45 días del servicio y 6 meses de los repuestos'
 );
 
 select is(
@@ -294,8 +294,8 @@ select is(
 );
 
 select ok(
-  (select (document ->> 'service_warranty_days_remaining')::integer between 13 and 14
-          and (document ->> 'parts_warranty_days_remaining')::integer between 55 and 62
+  (select (document ->> 'service_warranty_days_remaining')::integer between 44 and 45
+          and (document ->> 'parts_warranty_days_remaining')::integer between 179 and 185
           and document ->> 'customer_has_account' = 'false'
      from (select public.ensure_job_delivery_document_v1('b2040000-0000-4000-8000-000000000031') as document) d),
   'el comprobante dice cuántos días quedan de cada garantía y si el cliente tiene cuenta'
@@ -652,7 +652,7 @@ set local role authenticated;
 select results_eq(
   $$select document ->> 'job_number', document ->> 'parts_warranty_months'
       from jsonb_array_elements(public.list_my_job_delivery_documents_v1('b2040000-0000-4000-8000-000000000001')) document$$,
-  $$values ('PG-T1'::text, '2'::text)$$,
+  $$values ('PG-T1'::text, '6'::text)$$,
   'Dora ve su comprobante, no el de otros clientes'
 );
 select results_eq(

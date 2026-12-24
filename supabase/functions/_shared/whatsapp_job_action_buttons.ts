@@ -10,9 +10,10 @@ type JsonRecord = Record<string, unknown>;
 
 export interface WhatsAppActionNames {
   positiveAction: string;
-  negativeAction: string;
+  /// Null cuando no hay un «no» que aplicar.
+  negativeAction: string | null;
   positiveTitle: string;
-  negativeTitle: string;
+  negativeTitle: string | null;
 }
 
 /// Las dos respuestas de una acción: la que la acepta y la que no.
@@ -53,6 +54,16 @@ export function whatsAppActionNames(actionType: string): WhatsAppActionNames {
       negativeAction: "decline_change",
       positiveTitle: "Sí, háganlo",
       negativeTitle: "No, gracias",
+    };
+  }
+  // Las condiciones con que se dejó la bici (`taller_recepcion_pdf_v1`): quien no
+  // quiere aceptarlas no toca nada o consulta.
+  if (actionType === "accept_reception") {
+    return {
+      positiveAction: "accept_reception",
+      negativeAction: null,
+      positiveTitle: "Acepto las condiciones",
+      negativeTitle: null,
     };
   }
   if (actionType === "confirm_delivery") {

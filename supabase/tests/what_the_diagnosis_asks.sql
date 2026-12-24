@@ -23,7 +23,7 @@ select is(pg_temp.asks('{"front_brake": {"pad_wear_percent": 60}}', false), 'Pas
 select is(pg_temp.asks('{"front_brake": {"pad_wear_percent": 60}}', null), 'Pastillas o patines front Gastadas', 'y si no se sabe, lo dice');
 select is(pg_temp.asks('{"front_brake": {"pad_contamination_status": "contaminated", "rotor_trueness_status": "attention", "rotor_thickness_mm": 1.8},
     "drivetrain": {"rear_derailleur_condition": "bent", "shifter_condition": "sticky", "chain_wear_percent": 10, "cassette_condition": "attention"}}'),
-  'Cambios Desviador doblado', 'lo sucio, lo desviado y lo pegado no piden un repuesto');
+  'Cambios Cambio trasero doblado', 'lo sucio, lo desviado y lo pegado no piden un repuesto');
 select is(pg_temp.asks('{"front_wheel": {"hub_bearing_condition": "play", "spoke_condition": "uneven", "tire_condition": "worn"},
     "cockpit": {"headset_bearing_condition": "rough"}, "bottom_bracket": {"noise_status": "clicking"}, "suspension": {"fork_condition": "play"},
     "drivetrain": {"cable_condition": "frayed", "chain_lubrication_status": "dirty", "cassette_condition": "replace", "chain_wear_percent": 85}}'),

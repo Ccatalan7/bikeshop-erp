@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +11,7 @@ import '../../../shared/utils/shop_time.dart';
 import '../../../shared/utils/store_document_logo.dart';
 import '../models/job_next_step.dart';
 import '../models/job_phase.dart';
+import '../pages/job_reception_page.dart' show jobReceptionRoute;
 import '../services/bikeshop_service.dart';
 import '../services/job_approval_service.dart' show JobApprovalChannel;
 import 'delivery_document_dialog.dart';
@@ -153,6 +153,9 @@ class _JobPhasePanelState extends State<JobPhasePanel> {
                               key: ValueKey(
                                   'job-doc-${doc.kind.name}-${doc.id ?? plan?.jobId}'),
                               style: TextButton.styleFrom(
+                                foregroundColor: doc.pending
+                                    ? roles.warning.onContainer
+                                    : null,
                                 minimumSize: Size(0, touch ? 48 : 30),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding:
@@ -161,7 +164,12 @@ class _JobPhasePanelState extends State<JobPhasePanel> {
                                     fontWeight: FontWeight.w600,
                                     fontSize: touch ? 14 : 12.5),
                               ),
-                              icon: const Icon(Icons.description_outlined,
+                              icon: Icon(
+                                  doc.pending
+                                      ? Icons.error_outline_rounded
+                                      : doc.kind == JobPhaseDocument.storage
+                                          ? Icons.add_rounded
+                                          : Icons.description_outlined,
                                   size: 15),
                               label: Text(doc.label),
                               onPressed: () => widget.onAction(
@@ -683,6 +691,11 @@ Future<void> showJobPhaseDocument(
 
   try {
     switch (document.kind) {
+      case JobPhaseDocument.reception:
+        await navigate(jobReceptionRoute(jobId));
+      case JobPhaseDocument.storage:
+        await navigate('/sales/invoices/${Uri.encodeComponent(id!)}/edit'
+            '?referrer=job&jobId=${Uri.encodeComponent(jobId)}');
       case JobPhaseDocument.invoice:
         await navigate('/sales/invoices/${Uri.encodeComponent(id!)}');
       case JobPhaseDocument.payment:
@@ -734,9 +747,10 @@ Future<void> showJobPhaseDocument(
         if (input == null) throw StateError('quote_missing');
         final pdf = await buildJobQuotePdf(
           input,
-          regularFont: await rootBundle.load('assets/fonts/Barlow-Regular.ttf'),
-          boldFont: await rootBundle.load('assets/fonts/Barlow-Bold.ttf'),
-          logo: await loadStoreDocumentLogo(identityLogoUrl: input.logoUrl),
+          fonts: await loadWorkshopPaperFonts(),
+          logo: await loadStoreDocumentLogo(
+              identityLogoUrl: input.logoUrl, tenantId: tenantId),
+          bike: await loadBikeImageForPaper(input.bikeImageUrl),
         );
         if (!context.mounted) return;
         await showDialog<void>(

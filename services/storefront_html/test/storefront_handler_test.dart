@@ -348,6 +348,19 @@ class _FakeReads implements PublicReads {
   /// The account's delivery documents (`list_my_job_delivery_documents_v1`).
   List<Map<String, dynamic>> deliveryDocuments = const [];
 
+  /// The account's receptions (`list_my_job_reception_documents_v1`).
+  List<Map<String, dynamic>> receptionDocuments = const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> customerReceptionDocuments(
+    String accessToken,
+  ) async {
+    requested.add('reception-documents');
+    if (fail) throw PublicReadException('down');
+    if (portal == null) throw const CustomerSessionRefused();
+    return receptionDocuments;
+  }
+
   /// The workshop notices' documents by their one-time code
   /// (`workshop_notice_document_v1`).
   Map<String, Object?> noticeDocuments = const {};
@@ -13720,7 +13733,32 @@ void main() {
         final quoteCode = 'Q' * 43;
         final receiptCode = 'R' * 43;
         final orderCode = 'P' * 43;
+        final receptionCode = 'C' * 43;
+        final acceptedCode = 'A' * 43;
         const storefront = {'schemaVersion': 1, 'displayName': 'Viñabike'};
+        // The reception the customer accepts (20261224020000).
+        const receptionId = '7ec00000-0000-4000-8000-000000000001';
+        Map<String, Object?> reception([Object? acceptance]) => {
+          'kind': 'reception',
+          'document': {
+            'id': receptionId,
+            'job_number': 'PG-00781',
+            'received_at': '2026-12-23T18:40:00+00:00',
+            'customer': {'name': 'Camila Rojas'},
+            'item': 'Trek 3700',
+            'steps': [
+              {
+                'kind': 'free',
+                'title': '15 días sin costo',
+                'body': 'Desde el aviso de que está lista.',
+              },
+            ],
+            'conditions': <Object>[],
+            'accept_button': 'Acepto las condiciones',
+            'acceptances': [?acceptance],
+            'storefront': storefront,
+          },
+        };
         Future<Response> pdf(_FakeReads reads, Object body) => _get(
           reads,
           '/cuenta/aviso.pdf',
@@ -13730,6 +13768,14 @@ void main() {
         );
         final reads = _FakeReads()
           ..noticeDocuments = {
+            receptionCode: reception(),
+            acceptedCode: reception({
+              'method': 'whatsapp_button',
+              'accepted_at': '2026-12-23T18:44:00+00:00',
+              'phone': '56955550101',
+              'button_text': 'Acepto las condiciones',
+              'code': '7F3A-91C2',
+            }),
             quoteCode: {
               'kind': 'quote',
               'document': {
@@ -13802,6 +13848,26 @@ void main() {
         );
         final bytes = await quote.read().expand((chunk) => chunk).toList();
         expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+
+        // The reception names itself with its accent (RFC 6266) and says which
+        // version it is, so the sender keeps that exact file.
+        final left = await pdf(reads, {'token': receptionCode});
+        expect(left.statusCode, 200);
+        expect(
+          left.headers['content-disposition'],
+          'attachment; filename="Recepcion PG-00781.pdf"; '
+          "filename*=UTF-8''Recepci%C3%B3n%20PG-00781.pdf",
+        );
+        expect(left.headers['x-recepcion'], receptionId);
+        final leftBytes = await left.read().expand((chunk) => chunk).toList();
+        expect(String.fromCharCodes(leftBytes.take(5)), '%PDF-');
+        final accepted = await pdf(reads, {'token': acceptedCode});
+        expect(accepted.headers['x-recepcion'], '$receptionId; aceptada');
+        expect(
+          accepted.headers['content-disposition'],
+          contains('aceptada.pdf'),
+        );
+        expect(quote.headers.containsKey('x-recepcion'), isFalse);
 
         final receipt = await pdf(reads, {'token': receiptCode});
         expect(receipt.statusCode, 200);
@@ -13941,6 +14007,149 @@ void main() {
         )!.where((fact) => fact.$2 != null).map((fact) => fact.$1),
         ['Número', 'Total'],
       );
+    });
+
+    test('a job\'s reception: its PDF with the acceptance on it, only the '
+        'account\'s own, and how it was accepted in the job', () async {
+      const jobId = 'b2040000-0000-4000-8000-000000000032';
+      Map<String, dynamic> reception({String? method}) => {
+        'id': 'b2040000-0000-4000-8000-0000000000d1',
+        'job_id': jobId,
+        'job_number': 'PG-T2',
+        'received_at': '2026-12-22T14:00:00+00:00',
+        'customer': {'name': 'Dora Pérez'},
+        'bikes': [
+          {'name': 'Trek Marlin 5'},
+        ],
+        'asked': ['Mantención'],
+        'steps': [
+          {
+            'kind': 'free',
+            'title': 'Sin costo',
+            'body': '15 días desde el aviso de que está lista.',
+          },
+        ],
+        'conditions': [
+          {'title': 'Garantía', 'body': '45 días por el trabajo.'},
+        ],
+        'storefront': {'schemaVersion': 1, 'displayName': 'Viñabike'},
+        if (method != null)
+          'acceptances': [
+            {
+              'method': method,
+              'accepted_at': '2026-12-22T14:20:00+00:00',
+              'code': '7F3A-91C2',
+              if (method == 'signature')
+                'signature': {
+                  'width': 330,
+                  'height': 200,
+                  'strokes': [
+                    [10, 20, 60, 80, 120, 40],
+                  ],
+                },
+            },
+          ],
+      };
+      Future<Response> pdf(_FakeReads reads, Object body, {String? auth}) =>
+          _get(
+            reads,
+            '/cuenta/recepcion.pdf',
+            method: 'POST',
+            headers: {
+              'authorization': ?auth,
+              'content-type': 'application/json',
+            },
+            body: jsonEncode(body),
+          );
+      final session = 'Bearer ${token()}';
+      final reads = _FakeReads(portal: portal())
+        ..receptionDocuments = [reception(method: 'signature')];
+      final ok = await pdf(reads, {'job_id': jobId}, auth: session);
+      expect(ok.statusCode, 200);
+      expect(ok.headers['content-type'], 'application/pdf');
+      expect(ok.headers['cache-control'], 'no-store');
+      expect(
+        ok.headers['content-disposition'],
+        contains('filename="Recepcion PG-T2'),
+      );
+      final bytes = await ok.read().expand((chunk) => chunk).toList();
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      expect(reads.requested, ['reception-documents']);
+      // Another job's id, no session, one that expired, the base down.
+      expect(
+        (await pdf(reads, {
+          'job_id': 'b2040000-0000-4000-8000-000000000099',
+        }, auth: session)).statusCode,
+        404,
+      );
+      expect((await pdf(reads, {'job_id': jobId})).statusCode, 400);
+      expect(
+        (await pdf(_FakeReads(), {'job_id': jobId}, auth: session)).statusCode,
+        401,
+      );
+      expect(
+        (await pdf(_FakeReads(fail: true), {
+          'job_id': jobId,
+        }, auth: session)).statusCode,
+        503,
+      );
+      expect((await _get(reads, '/cuenta/recepcion.pdf')).statusCode, 405);
+
+      // Each job says how its own was accepted; without one, nothing.
+      List<(String, String?)>? facts(Map<String, dynamic> document) =>
+          customerJobReceptionFacts(
+            Map<String, dynamic>.from(
+              customerJobsWithDocuments(
+                    [
+                      {'id': jobId},
+                    ],
+                    documents: const [],
+                    invoices: const [],
+                    receptions: [document],
+                  ).single
+                  as Map,
+            ),
+          );
+      expect(facts(reception(method: 'signature')), [
+        ('Condiciones', 'Aceptadas el 22 dic 2026 · con tu firma en el taller'),
+      ]);
+      expect(facts(reception(method: 'whatsapp_button')), [
+        ('Condiciones', 'Aceptadas el 22 dic 2026 · por WhatsApp'),
+      ]);
+      expect(facts(reception(method: 'quote_button')), [
+        ('Condiciones', 'Aceptadas el 22 dic 2026 · con el presupuesto'),
+      ]);
+      expect(facts(reception()), [('Condiciones', 'Por aceptar')]);
+      expect(facts({...reception(), 'job_id': 'other'}), isNull);
+
+      // The job's sheet offers it.
+      Future<String> sheet({Map<String, dynamic>? document}) async =>
+          (await view(
+                _FakeReads(
+                  portal: portal(
+                    jobs: [
+                      {
+                        'id': jobId,
+                        'job_number': 'PG-T2',
+                        'status': 'pendiente',
+                        'created_at': '2026-12-22T14:00:00Z',
+                        'reception_document': ?document,
+                      },
+                    ],
+                  ),
+                ),
+                '/cuenta/servicios',
+              ))['html']
+              as String;
+      final offered = await sheet(document: reception(method: 'signature'));
+      expect(offered, contains('data-reception-doc="$jobId"'));
+      expect(offered, contains('data-file-name="recepcion_PG-T2.pdf"'));
+      expect(offered, contains('Descargar recepción'));
+      expect(offered, contains('con tu firma en el taller'));
+      // The drawing of the signature goes in the PDF, not in the page.
+      expect(offered, isNot(contains('strokes')));
+      expect(offered, isNot(contains('7F3A-91C2')));
+      expect(await sheet(), isNot(contains('data-reception-doc')));
     });
 
     test('enter links the code an account created from the QR left pending, '

@@ -19,8 +19,8 @@ class _FakeNotices implements WorkshopCustomerNoticeService {
   final updates = <Map<String, Object?>>[];
   List<String>? created;
   var whatsappSwitch = true;
-  var serviceDays = 14;
-  var partsMonths = 2;
+  var terms = const WorkshopTerms();
+  var receptionOn = false;
 
   Map<String, dynamic> _data() => {
         'started_at': '2026-11-05T09:00:00Z',
@@ -77,7 +77,19 @@ class _FakeNotices implements WorkshopCustomerNoticeService {
           {'name': 'taller_presupuesto_v1', 'status': 'APPROVED'},
           {'name': 'taller_entregada_pdf_v2', 'status': 'PENDING'},
         ],
-        'warranty': {'service_days': serviceDays, 'parts_months': partsMonths},
+        'warranty': {
+          'service_days': terms.serviceDays,
+          'parts_months': terms.partsMonths,
+        },
+        // Como `workshop_reception_terms_internal` (20261224020000).
+        'reception': {
+          'free_days': terms.freeDays,
+          'daily_amount': terms.dailyAmount,
+          'cap_amount': terms.capAmount,
+          'on': receptionOn,
+          'received': receptionOn ? 23 : 0,
+          'accepted': receptionOn ? 19 : 0,
+        },
       };
 
   @override
@@ -97,7 +109,22 @@ class _FakeNotices implements WorkshopCustomerNoticeService {
           sentAt: DateTime(2026, 11, 5, 12, 2),
           jobNumber: 'PG-00480',
           customerName: 'Rocío Fuentes',
+          accepted: receptionOn ? true : null,
         ),
+        if (receptionOn)
+          WorkshopNoticeRecord(
+            id: 'n0',
+            jobId: 'job-0',
+            kind: WorkshopNoticeKind.received,
+            channel: WorkshopNoticeChannel.whatsapp,
+            state: 'sent',
+            reason: null,
+            createdAt: DateTime(2026, 11, 5, 11, 0),
+            sentAt: DateTime(2026, 11, 5, 11, 2),
+            jobNumber: 'PG-00479',
+            customerName: 'Pedro Soto',
+            accepted: false,
+          ),
         WorkshopNoticeRecord(
           id: 'n2',
           jobId: 'job-1',
@@ -116,18 +143,18 @@ class _FakeNotices implements WorkshopCustomerNoticeService {
   Future<WorkshopNoticeOverview> update({
     bool? emailEnabled,
     bool? whatsappEnabled,
-    int? serviceWarrantyDays,
-    int? partsWarrantyMonths,
+    WorkshopTerms? terms,
+    bool? receptionOn,
   }) async {
     updates.add({
-      'email': emailEnabled,
-      'whatsapp': whatsappEnabled,
-      'days': serviceWarrantyDays,
-      'months': partsWarrantyMonths,
+      if (emailEnabled != null) 'email': emailEnabled,
+      if (whatsappEnabled != null) 'whatsapp': whatsappEnabled,
+      if (terms != null) 'terms': terms,
+      if (receptionOn != null) 'reception': receptionOn,
     });
     if (whatsappEnabled != null) whatsappSwitch = whatsappEnabled;
-    if (serviceWarrantyDays != null) serviceDays = serviceWarrantyDays;
-    if (partsWarrantyMonths != null) partsMonths = partsWarrantyMonths;
+    if (terms != null) this.terms = terms;
+    if (receptionOn != null) this.receptionOn = receptionOn;
     return WorkshopNoticeOverview.fromMap(_data(), templateCheckFailed: false);
   }
 
@@ -227,10 +254,16 @@ void main() {
     // desde aquí, aunque la preferida siga siendo la v2.
     expect(service.created, [
       // Para cuándo llega un repuesto, y si se atrasó (20261218032000).
+      // La recepción que se acepta, su copia firmada, «Lista» con el último día
+      // sin costo y el aviso antes del bodegaje (20261224020000).
+      'taller_recepcion_pdf_v1',
+      'taller_recepcion_firmada_v1',
       'taller_repuesto_pedido_v1',
       'taller_repuesto_atraso_v1',
       'taller_presupuesto_pdf_v4',
       'taller_lista_v4',
+      'taller_lista_v5',
+      'taller_bodegaje_aviso_v1',
       // El comprobante que pregunta por la próxima mantención, y ese aviso
       // (20261218015000).
       'taller_entregada_pdf_v3',
@@ -342,35 +375,108 @@ void main() {
     );
   });
 
-  testWidgets('the warranty is saved only with valid values', (tester) async {
+  testWidgets('the terms are saved only with valid values, all five together',
+      (tester) async {
     final service = _FakeNotices();
     await open(tester, service);
+    String text(String key) =>
+        tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
+    expect([
+      for (final key in [
+        'workshop-terms-free-days',
+        'workshop-terms-daily',
+        'workshop-terms-cap',
+        'workshop-warranty-days',
+        'workshop-warranty-months',
+      ])
+        text(key),
+    ], [
+      '15',
+      '1.000',
+      '30.000',
+      '45',
+      '6'
+    ]);
 
     final save = find.byKey(const Key('workshop-warranty-save'));
     await tester.enterText(
         find.byKey(const Key('workshop-warranty-days')), '400');
+    await tester.enterText(
+        find.byKey(const Key('workshop-terms-daily')), '25000');
     await tester.pump();
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('Entre 0 y 365 días.'), findsOneWidget);
+    expect(find.text('Entre \$0 y \$20.000.'), findsOneWidget);
     expect(service.updates, isEmpty);
 
+    // Bajo el mínimo de la ley se avisa, y se guarda igual.
     await tester.enterText(
         find.byKey(const Key('workshop-warranty-days')), '21');
     await tester.enterText(
         find.byKey(const Key('workshop-warranty-months')), '3');
+    await tester.enterText(
+        find.byKey(const Key('workshop-terms-daily')), '1500');
     await tester.pump();
+    expect(find.text('Mínimo legal: 30 días hábiles'), findsOneWidget);
+    expect(find.text('Mínimo legal: 6 meses'), findsOneWidget);
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(service.updates.single, {
-      'email': null,
-      'whatsapp': null,
-      'days': 21,
-      'months': 3,
-    });
-    expect(find.text('Garantía guardada. Rige desde la próxima entrega.'),
+    expect(
+        service.updates.single['terms'],
+        const WorkshopTerms(
+            dailyAmount: 1500, serviceDays: 21, partsMonths: 3));
+    expect(find.text('Plazos guardados. Rigen desde ahora.'), findsOneWidget);
+  });
+
+  testWidgets('the reception with terms is switched here and says who accepted',
+      (tester) async {
+    final service = _FakeNotices();
+    await open(tester, service);
+    final toggle = find.byKey(const Key('workshop-reception-switch'));
+    expect(find.descendant(of: toggle, matching: find.text('Apagada')),
         findsOneWidget);
+    expect(find.textContaining('Aceptada'), findsNothing);
+
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(service.updates.single, {'reception': true});
+    expect(find.text('19 de 23 aceptadas en 30 días'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, _FakeNotices()..receptionOn = true);
+    expect(find.text('Bici recibida · WhatsApp · Aceptada', findRichText: true),
+        findsOneWidget);
+    expect(
+        find.text('Bici recibida · WhatsApp · Sin aceptar', findRichText: true),
+        findsOneWidget);
+    expect(find.text('Bici recibida · Correo', findRichText: true),
+        findsOneWidget);
+  });
+
+  // Encendida, «Bici recibida» sale con la que se acepta; la de siempre la
+  // cubre mientras Meta la revisa.
+  test('with the reception on, the card follows the template that is accepted',
+      () {
+    WorkshopNoticeTemplateState state(bool on, List<String> approved) =>
+        WorkshopNoticeOverview.fromMap(
+          {
+            'reception': {'on': on},
+            'templates': [
+              for (final name in approved)
+                {'name': name, 'status': 'APPROVED', 'category': 'UTILITY'},
+            ],
+          },
+          templateCheckFailed: false,
+        ).templateState(WorkshopNoticeKind.received);
+    expect(state(false, ['taller_recibida_v3']),
+        WorkshopNoticeTemplateState.approved);
+    expect(state(true, ['taller_recibida_v3']),
+        WorkshopNoticeTemplateState.missingFallback);
+    expect(state(true, ['taller_recibida_v3', 'taller_recepcion_pdf_v1']),
+        WorkshopNoticeTemplateState.approved);
   });
 
   testWidgets('without permission everything reads but nothing changes',
@@ -383,7 +489,13 @@ void main() {
     expect(find.byKey(const Key('workshop-notices-create-templates')),
         findsNothing);
     expect(find.byKey(const Key('workshop-warranty-save')), findsNothing);
-    expect(find.text('Sólo administración la cambia.'), findsOneWidget);
+    expect(
+        tester
+            .widget<SwitchListTile>(
+                find.byKey(const Key('workshop-reception-switch')))
+            .onChanged,
+        isNull);
+    expect(find.text('Los cambia administración.'), findsOneWidget);
   });
 
   testWidgets('a phone stacks everything in one column, light and dark',

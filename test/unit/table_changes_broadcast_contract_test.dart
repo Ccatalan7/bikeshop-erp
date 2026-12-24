@@ -65,12 +65,13 @@ void main() {
     // Una tabla nueva también puede avisar desde su propia migración, con los
     // mismos disparadores que arma la lista (`problem_reports`,
     // 20261205003000). Se recorren en orden: un `drop` posterior la saca.
+    // La sentencia puede ir en una línea o en varias.
     final create = RegExp(
-      r'create trigger table_changes_broadcast_insert after insert on '
+      r'create\s+trigger\s+table_changes_broadcast_insert\s+after\s+insert\s+on\s+'
       r'public\.([a-z_]+)',
     );
     final drop = RegExp(
-      r'drop trigger (?:if exists )?table_changes_broadcast_insert on '
+      r'drop\s+trigger\s+(?:if\s+exists\s+)?table_changes_broadcast_insert\s+on\s+'
       r'public\.([a-z_]+)',
     );
     final announced = {...listed};
@@ -128,10 +129,12 @@ void main() {
     final today = sources[todayPath]!;
     expect(today, contains('..._webTables,'));
     expect(today, contains('for (final table in _tables)'));
-    final web =
-        today.split('static const _webTables = {').last.split('};').first;
-    for (final match in RegExp(r"'([a-z_]+)'").allMatches(web)) {
-      listened.putIfAbsent(match[1]!, () => {}).add(todayPath);
+    for (final list in ['_webTables', '_tables']) {
+      final names =
+          today.split('static const $list = {').last.split('};').first;
+      for (final match in RegExp(r"'([a-z_]+)'").allMatches(names)) {
+        listened.putIfAbsent(match[1]!, () => {}).add(todayPath);
+      }
     }
     expect(listened['online_transfer_stock'], contains(todayPath));
     expect(listened['online_transfer_receipts'], contains(todayPath));

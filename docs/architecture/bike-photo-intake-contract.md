@@ -253,7 +253,10 @@ celular con el diagnóstico rápido». El diseño es de GPT, láminas 3 y 4
    computador mira el mismo juego (`BikeIntakeSession.follow`) y llena su formulario, sin
    tocar lo que alguien escribió.
 4. **En el teléfono hay dos salidas:** «Listo», y «Diagnóstico rápido» cuando el ingreso
-   es de un trabajo y la revisión rápida está encendida.
+   es de un trabajo y la revisión rápida está encendida. Con «Recepción con condiciones»
+   encendida (2026-12-23) se suma «Condiciones y firma» (`phone_handoffs`, `canSign`): el
+   computador guarda igual que para el diagnóstico y el teléfono abre
+   `/taller/pegas/firma/<trabajo>` ([documentos-para-el-cliente.md](documentos-para-el-cliente.md)).
 
 **El formulario del computador es el único que guarda.** Al pedir el diagnóstico guarda
 la bici cuando termina de leerse, después el trabajo, y contesta con la bici de ese

@@ -21,7 +21,15 @@ const job = "9f032200-0000-4000-8000-000000000021";
 const code = "Zq81TfY0LwmR4pXc".padEnd(43, "q");
 const pdf = new TextEncoder().encode("%PDF-1.4\n%sintetico\n");
 
-function fakeDatabase(options: { storeUrl?: string; quotationStatus?: string } = {}) {
+interface Kept {
+  uploads: { bucket: string; path: string; size: number }[];
+  calls: { name: string; params: Record<string, unknown> }[];
+}
+
+function fakeDatabase(
+  options: { storeUrl?: string; quotationStatus?: string } = {},
+  kept: Kept = { uploads: [], calls: [] },
+) {
   return {
     from(table: string) {
       const filters: Record<string, unknown> = {};
@@ -74,7 +82,8 @@ function fakeDatabase(options: { storeUrl?: string; quotationStatus?: string } =
       };
       return query;
     },
-    rpc(name: string) {
+    rpc(name: string, params: Record<string, unknown> = {}) {
+      kept.calls.push({ name, params });
       return Promise.resolve({
         data: name === "ensure_whatsapp_conversation_binding"
           ? { binding_id: "binding", conversation_id: conversation, customer_id: customer }
@@ -82,7 +91,15 @@ function fakeDatabase(options: { storeUrl?: string; quotationStatus?: string } =
         error: null,
       });
     },
-    storage: { from: () => ({ download: () => Promise.resolve({ data: null, error: null }) }) },
+    storage: {
+      from: (bucket: string) => ({
+        download: () => Promise.resolve({ data: null, error: null }),
+        upload: (path: string, bytes: Uint8Array) => {
+          kept.uploads.push({ bucket, path, size: bytes.byteLength });
+          return Promise.resolve({ error: null });
+        },
+      }),
+    },
   } as unknown as TrustedWhatsAppOutbox["adminClient"];
 }
 
@@ -94,6 +111,7 @@ async function send(options: {
 }) {
   const previousFetch = globalThis.fetch;
   const calls: { url: string; request: Request }[] = [];
+  const kept: Kept = { uploads: [], calls: [] };
   const patches: Parameters<TrustedWhatsAppOutbox["persist"]>[0][] = [];
   globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -150,7 +168,7 @@ async function send(options: {
         }),
       }),
       {
-        adminClient: fakeDatabase(options),
+        adminClient: fakeDatabase(options, kept),
         userId: actor,
         tenantId: tenant,
         messageId: message,
@@ -158,7 +176,9 @@ async function send(options: {
         persist: async (patch) => { patches.push(patch); },
       },
     );
-    return { response, calls, patches };
+    // Lo que sigue después de contestar (guardar el PDF que salió).
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { response, calls, patches, kept };
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -347,6 +367,113 @@ Deno.test("the document template takes a code only from the queue, never with a 
         templateLanguage: "es_CL",
         templateDocumentToken: code,
         ...supplierOrderBody,
+      }),
+    }),
+  );
+  assertEquals(direct.status, 400);
+});
+
+// La recepción que el cliente acepta (20261224020000).
+const receptionVersion = "9f032200-0000-4000-8000-000000000181";
+const receptionStore = (accepted: boolean) => () =>
+  new Response(pdf, {
+    headers: {
+      "content-type": "application/pdf",
+      "content-disposition": accepted
+        ? "attachment; filename=\"Recepcion PG-00671, aceptada.pdf\"; filename*=UTF-8''Recepci%C3%B3n%20PG-00671%2C%20aceptada.pdf"
+        : "attachment; filename=\"Recepcion PG-00671.pdf\"; filename*=UTF-8''Recepci%C3%B3n%20PG-00671.pdf",
+      "x-recepcion": `${receptionVersion}${accepted ? "; aceptada" : ""}`,
+    },
+  });
+
+Deno.test("the reception goes out with its acceptance key and its exact PDF is kept", async () => {
+  const { response, calls, patches, kept } = await send({
+    store: receptionStore(false),
+    body: {
+      templateName: "taller_recepcion_pdf_v1",
+      caption: "Hola Camila, ya tenemos tu Trek 3700 en el taller.",
+      templateComponents: [{
+        type: "body",
+        parameters: [{ type: "text", text: "Camila" }, { type: "text", text: "Trek 3700" }],
+      }],
+      actionType: "accept_reception",
+      amount: undefined,
+      metadata: {
+        client_message_id: "workshop-notice:sintetico-recepcion",
+        template_purpose: "workshop_received",
+        workshop_notice_id: "9f032200-0000-4000-8000-000000000191",
+      },
+    },
+  });
+  assertEquals(response.status, 200, await response.clone().text());
+  const graph = calls.find((call) => call.url.endsWith("/synthetic-channel/messages"))!;
+  const components = (await graph.request.json()).template.components as Record<string, unknown>[];
+  assertEquals(
+    (components[0].parameters as { document: { filename: string } }[])[0].document.filename,
+    "Recepción PG-00671.pdf",
+  );
+  const accept = (components.find((component) =>
+    component.sub_type === "quick_reply" && component.index === "0"
+  )!.parameters as { payload: string }[])[0].payload;
+  assert(new RegExp(`^job:${job}:accept_reception:\\d{13}$`).test(accept), accept);
+
+  const metadata = patches.at(-1)!.metadata as Record<string, unknown>;
+  assertEquals(patches.at(-1)!.type, "action_request");
+  assertEquals(metadata.action_token, accept);
+  assertEquals(metadata.action_reject_token, null);
+  assertEquals(metadata.action_allowed_actions, ["accept_reception"]);
+  assertEquals(metadata.workshop_notice_id, "9f032200-0000-4000-8000-000000000191");
+
+  assertEquals(kept.uploads.length, 1);
+  assertEquals(kept.uploads[0].bucket, "customer-papers");
+  assert(
+    new RegExp(`^${tenant}/recepcion/${receptionVersion}/[0-9a-f]{16}\\.pdf$`).test(kept.uploads[0].path),
+    kept.uploads[0].path,
+  );
+  const registered = kept.calls.find((call) => call.name === "job_reception_file_kept_v1")!;
+  assertEquals(registered.params.p_tenant_id, tenant);
+  assertEquals(registered.params.p_document_id, receptionVersion);
+  assertEquals(registered.params.p_accepted, false);
+  assertEquals(registered.params.p_storage_path, kept.uploads[0].path);
+  assertEquals(registered.params.p_size_bytes, pdf.byteLength);
+});
+
+Deno.test("the accepted copy answers as a document, only from the queue", async () => {
+  const copy = {
+    type: "document",
+    templateName: undefined,
+    templateLanguage: undefined,
+    templateComponents: undefined,
+    caption: "Gracias, Camila. Te dejamos tu copia con la aceptación.",
+    documentFilename: "Recepción PG-00671, aceptada.pdf",
+    actionType: undefined,
+    actionKind: undefined,
+    actionTargetId: undefined,
+    amount: undefined,
+    metadata: { client_message_id: "card-reply:sintetico", source: "workshop_card_reply" },
+  };
+  const { response, calls, patches, kept } = await send({ store: receptionStore(true), body: copy });
+  assertEquals(response.status, 200, await response.clone().text());
+  const graph = calls.find((call) => call.url.endsWith("/synthetic-channel/messages"))!;
+  assertEquals((await graph.request.json()).document, {
+    id: "synthetic-media-id",
+    filename: "Recepción PG-00671, aceptada.pdf",
+    caption: "Gracias, Camila. Te dejamos tu copia con la aceptación.",
+  });
+  assertEquals(patches.at(-1)!.type, "file");
+  assertEquals((patches.at(-1)!.metadata as Record<string, unknown>).content_type, "application/pdf");
+  assert(kept.uploads[0].path.endsWith("-aceptada.pdf"), kept.uploads[0].path);
+
+  // Desde la app, un documento sigue pidiendo su archivo.
+  const direct = await handleWhatsAppSend(
+    new Request("https://outbox-test.invalid", {
+      method: "POST",
+      headers: { Authorization: "Bearer synthetic" },
+      body: JSON.stringify({
+        ...copy,
+        conversationId: conversation,
+        phoneNumber: "+56923234545",
+        templateDocumentToken: code,
       }),
     }),
   );

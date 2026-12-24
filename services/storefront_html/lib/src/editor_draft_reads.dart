@@ -276,6 +276,11 @@ class EditorDraftReads implements PublicReads {
   ) => _never();
 
   @override
+  Future<List<Map<String, dynamic>>> customerReceptionDocuments(
+    String accessToken,
+  ) => _never();
+
+  @override
   Future<Map<String, dynamic>> claimCodePeek(String code) => _never();
 
   @override

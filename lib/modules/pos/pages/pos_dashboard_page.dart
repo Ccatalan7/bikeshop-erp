@@ -3424,7 +3424,7 @@ class _CashierPanelState extends State<_CashierPanel> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Garantía 30 días con boleta',
+                        'Garantía legal de 6 meses con boleta',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant
                               .withValues(alpha: 0.6),

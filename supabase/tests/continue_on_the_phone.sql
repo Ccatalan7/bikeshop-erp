@@ -98,7 +98,7 @@ select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.
 select is((select count(*)::integer from public.phone_handoffs), 0, 'y nada queda anotado');
 select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.id(39), pg_temp.id(21), true) - 'createdAt',
   jsonb_build_object('id', pg_temp.id(71), 'kind', 'bike_photo', 'bikeId', pg_temp.id(39), 'customerId', pg_temp.id(21), 'customerName', 'Camila Rojas',
-    'canReview', true, 'setId', null, 'jobBikeId', null, 'toUser', pg_temp.id(11), 'rang', null, 'said', '{}'::jsonb, 'state', 'sent'), 'sale para una bici que todavía no se guarda');
+    'canReview', true, 'canSign', false, 'jobId', null, 'setId', null, 'jobBikeId', null, 'toUser', pg_temp.id(11), 'rang', null, 'said', '{}'::jsonb, 'state', 'sent'), 'sale para una bici que todavía no se guarda');
 select is(public.phone_handoff_start_v1(pg_temp.id(71), pg_temp.id(11), pg_temp.id(39), pg_temp.id(21), true) ->> 'state', 'sent', 'apretar dos veces no lo manda de nuevo');
 select is((select count(*)::integer from public.phone_handoffs), 1, 'sigue siendo uno');
 
@@ -153,7 +153,7 @@ select is(public.phone_handoff_move_v1(pg_temp.id(72), 'saved', null, pg_temp.id
 select is(public.phone_handoff_move_v1(pg_temp.id(72), 'review') ->> 'jobBikeId', pg_temp.id(51)::text, 'y ahí sí: contesta cuál revisar');
 select is(public.phone_handoff_start_v1(pg_temp.id(73), pg_temp.id(11), p_job_bike_id => pg_temp.id(51)) - 'createdAt',
   jsonb_build_object('id', pg_temp.id(73), 'kind', 'quick_review', 'bikeId', pg_temp.id(31), 'customerId', pg_temp.id(21), 'customerName', 'Camila Rojas',
-    'canReview', false, 'setId', null, 'jobBikeId', pg_temp.id(51), 'toUser', pg_temp.id(11), 'rang', null, 'said', '{}'::jsonb, 'state', 'sent'),
+    'canReview', false, 'canSign', false, 'jobId', pg_temp.id(41), 'setId', null, 'jobBikeId', pg_temp.id(51), 'toUser', pg_temp.id(11), 'rang', null, 'said', '{}'::jsonb, 'state', 'sent'),
   'con el trabajo guardado va directo al diagnóstico: la bici y el cliente salen del trabajo');
 select is(pg_temp.state(72) || ' ' || pg_temp.state(73), 'back sent', 'mandarla de nuevo deja sin efecto la anterior');
 select is(public.phone_handoff_start_v1(pg_temp.id(74), pg_temp.id(11), pg_temp.id(39), null, false, pg_temp.id(51)), '{"error":"job_not_found"}', 'un trabajo de otra bici, no');

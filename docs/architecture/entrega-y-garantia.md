@@ -12,7 +12,10 @@ Salió del Master Schema el 2026-12-22, con su texto completo. La arquitectura d
   Activos/Entregados filtering. Historical delivery truth now lives in
   append-only `mechanic_job_delivery_events`, written from the database clock
   with the authenticated actor.
-- the first delivery freezes a 14-day service-warranty window. Moving away from
+- the first delivery freezes the service-warranty window of the shop's policy
+  (45 days for the work and 6 months for new parts since 2026-12-23,
+  20261224020000; it was 14 days and 2 months). It is set in Taller › Avisos y
+  garantía and a delivery keeps the one it was given. Moving away from
   Entregado does not delete it, and a later delivery appends a re-delivery event
   without resetting the window. Explicit extensions append a reasoned event.
 - historical delivery transitions are backfilled from
@@ -77,7 +80,8 @@ Salió del Master Schema el 2026-12-22, con su texto completo. La arquitectura d
 
 - **La política es de la tienda y se congela en la entrega.**
   `workshop_warranty_policy_v1(tenant)` lee `workshop_service_warranty_days`
-  (14) y `workshop_parts_warranty_months` (2) de `company_settings`; la
+  y `workshop_parts_warranty_months` de `company_settings` (45 días y 6 meses
+  desde el 2026-12-23, 20261224020000; antes 14 y 2); la
   primera entrega guarda los dos en su evento
   (`parts_warranty_months_snapshot`, `parts_warranty_expires_at`). Cambiar la
   política no toca lo ya entregado. Se cambia en Taller › Avisos y garantía
@@ -135,6 +139,10 @@ Salió del Master Schema el 2026-12-22, con su texto completo. La arquitectura d
   (20261217231000): algo nuevo que mostrarle al cliente entra en su función.
 
 ### Los papeles que recibe el cliente (2026-12-17, 20261217230000)
+
+El diseño de los tres papeles, la recepción con sus condiciones y cómo se acepta están
+en [`documentos-para-el-cliente.md`](documentos-para-el-cliente.md) (2026-12-23). Aquí
+queda qué dato de cada trabajo entra en ellos.
 
 El PDF del presupuesto, el comprobante de entrega, los correos y «Mi cuenta»
 imprimían lo que el taller escribió para sí mismo: el texto de la ficha del

@@ -758,22 +758,23 @@ const portalPageScript = r'''
     saveGreeting({ style: button.dataset.greetingStyle });
   });
 
-  // A delivered job's document: the server draws it with this session, the
-  // same PDF the shop hands over (20261104200000).
+  // A job's reception or its delivery document: the server draws it with this
+  // session, the same PDF the shop hands over (20261104200000, 20261224020000).
   document.addEventListener('click', function (event) {
-    var button = event.target.closest && event.target.closest('[data-delivery-doc]');
+    var button = event.target.closest && event.target.closest('[data-delivery-doc],[data-reception-doc]');
     if (!button || !root.contains(button) || button.disabled) return;
     event.preventDefault();
     var label = button.querySelector('span'), before = label ? label.textContent : '';
     button.disabled = true;
     if (label) label.textContent = 'Preparando…';
-    var url = (location.pathname.indexOf('/_html/') === 0 ? '/_html' : '') + '/cuenta/comprobante.pdf';
+    var reception = button.dataset.receptionDoc;
+    var url = (location.pathname.indexOf('/_html/') === 0 ? '/_html' : '') + (reception ? '/cuenta/recepcion.pdf' : '/cuenta/comprobante.pdf');
     session.current().then(function (s) {
       if (!s) throw new Error('signed-out');
       return fetch(url, {
         method: 'POST',
         headers: { authorization: 'Bearer ' + s.access_token, 'content-type': 'application/json' },
-        body: JSON.stringify({ job_id: button.dataset.deliveryDoc }),
+        body: JSON.stringify({ job_id: reception || button.dataset.deliveryDoc }),
         credentials: 'omit', cache: 'no-store'
       });
     }).then(function (r) {
@@ -782,7 +783,7 @@ const portalPageScript = r'''
     }).then(function (blob) {
       var link = URL.createObjectURL(blob), a = document.createElement('a');
       a.href = link;
-      a.download = button.dataset.fileName || 'comprobante_entrega.pdf';
+      a.download = button.dataset.fileName || (reception ? 'recepcion.pdf' : 'comprobante_entrega.pdf');
       document.body.appendChild(a);
       a.click();
       a.remove();

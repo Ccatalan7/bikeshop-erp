@@ -40,6 +40,15 @@ export function workshopNoticeDocumentOrigin(storeUrl: unknown): string | null {
 export interface WorkshopNoticeDocument {
   bytes: Uint8Array;
   filename: string;
+  /// Cuando es una recepción: qué versión, y si ya va aceptada.
+  reception?: { documentId: string; accepted: boolean };
+}
+
+/// «<id de la versión>; aceptada», como lo dice la tienda en `x-recepcion`.
+export function receptionOfDocument(header: string | null): WorkshopNoticeDocument["reception"] {
+  const said = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(; aceptada)?$/
+    .exec(header?.trim() ?? "");
+  return said ? { documentId: said[1], accepted: said[2] != null } : undefined;
 }
 
 export type WorkshopNoticeDocumentResult =
@@ -58,9 +67,17 @@ export type WorkshopNoticeDocumentResult =
 /// El nombre con que lo ve el cliente, del `content-disposition` de la
 /// tienda («Presupuesto PG-00671.pdf»); sin uno usable, «documento.pdf».
 export function workshopNoticeDocumentFilename(disposition: string | null): string {
+  // Con tilde viaja en UTF-8 (RFC 6266): «Recepción PG-00781.pdf».
+  const encoded = /filename\*=UTF-8''([^;\s]{1,360})/i.exec(disposition ?? "")?.[1];
+  let accented: string | undefined;
+  try {
+    accented = encoded === undefined ? undefined : decodeURIComponent(encoded).slice(0, 120);
+  } catch (_error) {
+    // Mal codificado: vale el nombre simple.
+  }
   const quoted = /filename="([^"]{1,120})"/i.exec(disposition ?? "")?.[1];
   const bare = /filename=([^;\s"]{1,120})/i.exec(disposition ?? "")?.[1];
-  const raw = (quoted ?? bare ?? "").replace(/[\\/\u0000-\u001f]/g, "").trim();
+  const raw = (accented ?? quoted ?? bare ?? "").replace(/[\\/\u0000-\u001f]/g, "").trim();
   if (!raw || raw.startsWith(".")) return "documento.pdf";
   return /\.pdf$/i.test(raw) ? raw : `${raw}.pdf`;
 }
@@ -112,10 +129,12 @@ export async function fetchWorkshopNoticeDocument(params: {
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength > workshopNoticeDocumentMaxBytes) return { error: "too_large" };
   if (!startsWithPdfMagic(bytes)) return { error: "not_a_pdf" };
+  const reception = receptionOfDocument(response.headers.get("x-recepcion"));
   return {
     document: {
       bytes,
       filename: workshopNoticeDocumentFilename(response.headers.get("content-disposition")),
+      ...(reception ? { reception } : {}),
     },
   };
 }

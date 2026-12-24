@@ -339,8 +339,13 @@ class _JobStepRun {
       return false;
     }
     if (option is JobDocumentOption) {
-      await showJobPhaseDocument(
-          context, option as JobDocumentOption, navigate);
+      final document = option as JobDocumentOption;
+      await showJobPhaseDocument(context, document, navigate);
+      // De estos se vuelve con algo cambiado: la firma, la factura.
+      if (const {JobPhaseDocument.reception, JobPhaseDocument.storage}
+          .contains(document.kind)) {
+        await _refresh();
+      }
       return false;
     }
     if (plan.hasMovePlan &&

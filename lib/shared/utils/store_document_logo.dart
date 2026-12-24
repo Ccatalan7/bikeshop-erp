@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:vinabike_public_core/public_store/documents/store_document_style.dart';
+import 'package:vinabike_public_core/public_store/documents/workshop_paper.dart';
 
 /// The store's logo for a customer document —comprobante, cotización,
 /// resumen de pedido— by the documents' one rule ([storeDocumentLogoSource]):
@@ -33,6 +34,22 @@ Future<Uint8List?> loadStoreDocumentLogo({
 }
 
 final Map<String, Future<Uint8List?>> _logos = {};
+
+/// Las letras de los papeles del taller, del paquete de la app.
+Future<WorkshopPaperFonts> loadWorkshopPaperFonts() => WorkshopPaperFonts.load(
+    (face) => rootBundle.load('assets/fonts/$face.ttf'));
+
+/// La imagen de la bici para un papel, o null: el papel sale igual sin ella.
+Future<Uint8List?> loadBikeImageForPaper(String? url) async {
+  final source = _https(url);
+  if (source == null) return null;
+  try {
+    return await _read(source);
+  } catch (error) {
+    debugPrint('⚠️ [Papel] sin la imagen de la bici: $error');
+    return null;
+  }
+}
 
 Future<Uint8List?> _read(String source) async {
   // `assets/assets/images/…` is the web path of a bundled asset; the bundle

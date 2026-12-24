@@ -44,8 +44,14 @@ export type TemplateButtonDefinition =
     /// y `apply_whatsapp_job_action` la aplica. Sin acción, sólo responde.
     /// `review_quote` no aprueba: pide el resumen para confirmar.
     /// `approve_change` y `decline_change` son el sí y el no a un cambio
-    /// después de la aprobación (B3.3).
-    action?: "approve_quote" | "review_quote" | "approve_change" | "decline_change";
+    /// después de la aprobación (B3.3). `accept_reception` es el sí a las
+    /// condiciones con que se dejó la bici.
+    action?:
+      | "approve_quote"
+      | "review_quote"
+      | "approve_change"
+      | "decline_change"
+      | "accept_reception";
   };
 
 export interface TemplateDefinition {
@@ -237,6 +243,18 @@ export const workshopMaintenanceTemplateName = "taller_mantencion_v1";
 /// Salen donde `company_settings.job_parts_tell` los enciende.
 export const workshopPartOrderedTemplateName = "taller_repuesto_pedido_v1";
 export const workshopPartLateTemplateName = "taller_repuesto_atraso_v1";
+
+/// La recepción que el cliente acepta (20261224020000; dueño, 2026-12-23: «me
+/// gustó lo que armaste de los documentos y la firma o aprobacion por
+/// whatsapp»): el PDF con el estado en que llegó y las condiciones, con «Acepto
+/// las condiciones»; la misma ya firmada en el taller, sin nada que aceptar;
+/// «Lista» con la fecha hasta la que el retiro es sin costo; y el aviso tres días
+/// antes de que empiece el bodegaje. Salen donde `workshop_reception_mode` está
+/// encendido y a quien le corresponde.
+export const workshopReceptionPdfTemplateName = "taller_recepcion_pdf_v1";
+export const workshopReceptionSignedTemplateName = "taller_recepcion_firmada_v1";
+export const workshopReadyV5TemplateName = "taller_lista_v5";
+export const workshopStorageNoticeTemplateName = "taller_bodegaje_aviso_v1";
 
 /// El pie de todos los avisos con botón.
 export const workshopNoticeFooter = "Viñabike · Taller de bicicletas";
@@ -930,6 +948,105 @@ export const defaultWhatsAppTemplates: TemplateDefinition[] = [
       url: workshopNoticeClaimUrl,
       example: workshopNoticeClaimExample,
     }],
+    allowCategoryChange: false,
+  },
+  {
+    // Contrato: docs/architecture/documentos-para-el-cliente.md. El botón lleva
+    // la clave `accept_reception` y acepta la versión de este mismo mensaje.
+    name: workshopReceptionPdfTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    body:
+      "Hola {{1}}, ya tenemos tu {{2}} en el taller. Arriba va el comprobante, con el estado en que llegó y las condiciones del servicio: plazo de retiro, bodegaje y garantía. Revísalo con calma y, si tienes alguna duda, la vemos por aquí.",
+    examples: ["Camila", "Trek 3700"],
+    footer: "Viñabike · Viña del Mar",
+    buttons: [
+      { type: "QUICK_REPLY", text: "Acepto las condiciones", action: "accept_reception" },
+      { type: "QUICK_REPLY", text: "Tengo una consulta" },
+    ],
+    allowCategoryChange: false,
+    header: {
+      format: "DOCUMENT",
+      acceptedContentTypes: ["application/pdf"],
+      sampleFilename: "recepcion_PG-00671.pdf",
+      sampleLines: [
+        "Vinabike - Taller de bicicletas",
+        "Recepcion PG-00671: Trek 3700 azul, talla M",
+        "Retiro sin costo: 15 dias desde el aviso de que esta lista",
+        "Bodegaje: $1.000 por dia desde el dia 16, tope $30.000",
+        "Garantia: trabajo 45 dias, repuestos nuevos 6 meses",
+      ],
+      serverDocument: "workshop_notice",
+    },
+  },
+  {
+    // Firmó en el taller: es su copia.
+    name: workshopReceptionSignedTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    body:
+      "Hola {{1}}, ya tenemos tu {{2}} en el taller. Arriba va tu copia del comprobante que firmaste, con el estado en que llegó y las condiciones del servicio. Te iremos contando por aquí cómo va el trabajo y, si tienes alguna duda, la vemos en este mismo chat.",
+    examples: ["Camila", "Trek 3700"],
+    footer: "Viñabike · Viña del Mar",
+    buttons: [{
+      type: "URL",
+      text: "Seguir mi trabajo",
+      url: workshopNoticeClaimUrl,
+      example: workshopNoticeClaimExample,
+    }],
+    allowCategoryChange: false,
+    header: {
+      format: "DOCUMENT",
+      acceptedContentTypes: ["application/pdf"],
+      sampleFilename: "recepcion_PG-00671.pdf",
+      sampleLines: [
+        "Vinabike - Taller de bicicletas",
+        "Recepcion PG-00671: Trek 3700 azul, talla M",
+        "Retiro sin costo: 15 dias desde el aviso de que esta lista",
+        "Garantia: trabajo 45 dias, repuestos nuevos 6 meses",
+        "Firmado en el taller",
+      ],
+      serverDocument: "workshop_notice",
+    },
+  },
+  {
+    // La v4 con el último día sin costo (`{{4}}`), para quien aceptó sus
+    // condiciones.
+    name: workshopReadyV5TemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    headerLocation: true,
+    body:
+      "Hola {{1}}, terminamos el trabajo en tu {{2}} y ya está todo listo para el retiro. Puedes pasar {{3}}. El retiro es sin costo hasta el {{4}}. Si necesitas coordinarlo, avísanos por aquí.",
+    examples: [
+      "Camila",
+      "Trek 3700",
+      "de lunes a viernes de 10:30 a 19:00 y los sábados de 10:30 a 15:30",
+      "12 de enero",
+    ],
+    footer: workshopNoticeFooter,
+    buttons: [{
+      type: "URL",
+      text: "Ver mi trabajo",
+      url: workshopNoticeClaimUrl,
+      example: workshopNoticeClaimExample,
+    }],
+    allowCategoryChange: false,
+  },
+  {
+    // Tres días antes del bodegaje. `{{3}}` concuerda con lo que se dejó
+    // («lista», «listo»); `{{5}}` es el día siguiente al último sin costo.
+    name: workshopStorageNoticeTemplateName,
+    language: "es_CL",
+    category: "UTILITY",
+    body:
+      "Hola {{1}}, tu {{2}} sigue {{3}} para el retiro. Puedes pasar sin costo hasta el {{4}}; desde el {{5}} se aplica el bodegaje del comprobante, {{6}} por día. Si necesitas más tiempo, cuéntanos y lo conversamos.",
+    examples: ["Camila", "Trek 3700", "lista", "12 de enero", "13", "$1.000"],
+    footer: "Viñabike · Viña del Mar",
+    buttons: [
+      { type: "QUICK_REPLY", text: "Voy a retirarla" },
+      { type: "QUICK_REPLY", text: "Necesito más tiempo" },
+    ],
     allowCategoryChange: false,
   },
   {

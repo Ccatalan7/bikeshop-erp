@@ -49,6 +49,10 @@ const REASONS: ReadonlyArray<readonly [string, string]> = [
     "No salió el resumen para aprobar: falta el nombre del cliente o de quien atiende el trabajo.",
   ],
   [
+    "reception card has no document",
+    "No se encontró la recepción de ese mensaje.",
+  ],
+  [
     "aún no está terminado para confirmar entrega",
     "El trabajo todavía no estaba terminado.",
   ],
@@ -86,6 +90,7 @@ const BUTTON_LABELS: Readonly<Record<string, string>> = {
   defer_quote: "Todavía no",
   approve_change: "Sí, háganlo (un cambio)",
   decline_change: "No, gracias (un cambio)",
+  accept_reception: "Acepto las condiciones",
   confirm_delivery: "Confirmar entrega",
   cancel_delivery: "Cancelar entrega",
 };

@@ -37,6 +37,7 @@ import {
   withTemplateDocumentHeader,
 } from "../_shared/whatsapp_template_media.ts";
 import { type TemplateHeaderDefinition } from "../_shared/whatsapp_templates.ts";
+import { keepReceptionPaper } from "../_shared/reception_papers.ts";
 import {
   fetchWorkshopNoticeDocument,
   isWorkshopNoticeDocumentToken,
@@ -506,7 +507,7 @@ async function uploadMediaToWhatsApp(
   attachment?: PreparedMessagingAttachment,
   noticeDocument?: WorkshopNoticeDocument,
 ) {
-  if (request.type === "template" && noticeDocument) {
+  if (noticeDocument) {
     return await uploadBytesToWhatsApp({
       phoneNumberId,
       bytes: noticeDocument.bytes,
@@ -629,7 +630,7 @@ function buildActionInteractivePayload(
       action: {
         buttons: [
           { type: "reply", reply: { id: actionId(positiveAction), title: positiveTitle } },
-          { type: "reply", reply: { id: actionId(negativeAction), title: negativeTitle } },
+          { type: "reply", reply: { id: actionId(negativeAction!), title: negativeTitle } },
           { type: "reply", reply: { id: "respuesta:1", title: "Tengo una consulta" } },
         ],
       },
@@ -652,13 +653,9 @@ function buildActionInteractivePayload(
     },
     action: {
       buttons: [
-        {
-          type: "reply",
-          reply: {
-            id: actionId(negativeAction),
-            title: negativeTitle,
-          },
-        },
+        ...(negativeAction
+          ? [{ type: "reply", reply: { id: actionId(negativeAction), title: negativeTitle } }]
+          : []),
         {
           type: "reply",
           reply: {
@@ -872,7 +869,12 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
     return jsonResponse({ error: "text is required for text messages" }, 400);
   }
 
-  if (requestBody.type === "document" && !requestBody.attachmentId) {
+  // Un documento que dibuja la tienda —la copia de la recepción con su
+  // aceptación, contestada dentro de las 24 horas— llega sólo desde la cola y con
+  // su código de un solo uso.
+  const serverDrawnDocument = requestBody.type === "document" && outbox != null &&
+    !requestBody.attachmentId && isWorkshopNoticeDocumentToken(requestBody.templateDocumentToken);
+  if (requestBody.type === "document" && !requestBody.attachmentId && !serverDrawnDocument) {
     return jsonResponse({ error: "attachmentId is required for document messages" }, 400);
   }
 
@@ -918,7 +920,7 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
   } else if (templateHeader && !requestBody.attachmentId) {
     return jsonResponse({ error: "attachmentId is required for this template" }, 400);
   }
-  if (requestBody.templateDocumentToken != null && !serverDocumentHeader) {
+  if (requestBody.templateDocumentToken != null && !serverDocumentHeader && !serverDrawnDocument) {
     return jsonResponse({ error: "This template does not take a document code" }, 400);
   }
   if (requestBody.type === "template" && !templateHeader && requestBody.attachmentId) {
@@ -1018,16 +1020,21 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
     tenantId,
     requestBody.phoneNumberId,
   );
-  const preparedPromise = prepareMessagingAttachment({
-    adminClient,
-    request: requestBody,
-    tenantId,
-    userId,
-    queuedMessageId: outbox?.messageId,
-    templateHeader: serverDocumentHeader ? undefined : templateHeader,
-  });
+  const preparedPromise = serverDrawnDocument
+    ? Promise.resolve({
+      attachment: undefined as PreparedMessagingAttachment | undefined,
+      error: undefined as Response | undefined,
+    })
+    : prepareMessagingAttachment({
+      adminClient,
+      request: requestBody,
+      tenantId,
+      userId,
+      queuedMessageId: outbox?.messageId,
+      templateHeader: serverDocumentHeader ? undefined : templateHeader,
+    });
   const noticeDocumentPromise: Promise<WorkshopNoticeDocumentResult | null> =
-    serverDocumentHeader
+    serverDocumentHeader || serverDrawnDocument
       ? loadWorkshopNoticeDocument(adminClient, tenantId, requestBody.templateDocumentToken)
       : Promise.resolve(null);
   const [conversationLookup, channel, prepared, noticeDocumentResult] = await Promise.all([
@@ -1260,7 +1267,8 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
       revisionMs: actionRevisionMs,
     })
     : null;
-  const negativeActionToken = actionRevisionMs && verifiedActionJobId && actionDescriptor
+  const negativeActionToken = actionRevisionMs && verifiedActionJobId &&
+      actionDescriptor?.negativeAction
     ? buildJobActionToken({
       jobId: verifiedActionJobId,
       action: actionDescriptor.negativeAction,
@@ -1362,7 +1370,9 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
     action_token: positiveActionToken,
     action_reject_token: negativeActionToken,
     action_allowed_actions: actionDescriptor && verifiedActionJobId
-      ? [actionDescriptor.positiveAction, actionDescriptor.negativeAction]
+      ? [actionDescriptor.positiveAction, actionDescriptor.negativeAction].filter((action) =>
+        action != null
+      )
       : null,
     amount: requestBody.amount ?? null,
     status: "pending",
@@ -1853,6 +1863,14 @@ export async function handleWhatsAppSend(req: Request, outbox?: TrustedWhatsAppO
         graph_response: graphResult,
       }),
     });
+    if (noticeDocument?.reception) {
+      deferAfterResponse(keepReceptionPaper({
+        // deno-lint-ignore no-explicit-any
+        store: adminClient as any,
+        tenantId,
+        document: noticeDocument,
+      }));
+    }
     const receipt = durableWhatsAppSendReceipt({
       messageId: persisted.messageId,
       externalMessageId,

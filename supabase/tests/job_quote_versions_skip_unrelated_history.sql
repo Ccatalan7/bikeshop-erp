@@ -111,6 +111,9 @@ AS $function$
     'valid_until', job.quotation_valid_until,
     'customer', jsonb_build_object('name', nullif(btrim(customer.name), '')),
     'item', public.workshop_notice_item_internal(job),
+    -- La foto de la bici y la ciudad del taller (20261224010000).
+    'bike_image_url', public.job_bike_image_internal(job),
+    'city', public.shop_city_internal(job.tenant_id),
     'lines', coalesce((
       select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
           'kind', line.kind,

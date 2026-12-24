@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vinabike_public_core/public_store/documents/delivery_warranty_pdf.dart';
 
@@ -85,7 +84,6 @@ class DeliveryDocument {
       DeliveryWarrantyPdfInput.fromProjection(
         projection,
         claimUrl: customerHasAccount ? null : claimUrl,
-        hasAccount: customerHasAccount,
       )!;
 }
 
@@ -233,17 +231,15 @@ class DeliveryDocumentService {
 Future<Uint8List> buildDeliveryWarrantyPdfBytes(
   DeliveryWarrantyPdfInput document,
 ) async {
-  final regularFont = await rootBundle.load('assets/fonts/Barlow-Regular.ttf');
-  final boldFont = await rootBundle.load('assets/fonts/Barlow-Bold.ttf');
   final logo = await loadStoreDocumentLogo(
     identityLogoUrl: document.logoUrl,
     tenantId: await _tenantId(),
   );
   return buildDeliveryWarrantyPdf(
     document,
-    regularFont: regularFont,
-    boldFont: boldFont,
+    fonts: await loadWorkshopPaperFonts(),
     logo: logo,
+    bike: await loadBikeImageForPaper(document.bikeImageUrl),
   );
 }
 

@@ -249,7 +249,7 @@ class ReceiptPreview extends StatelessWidget {
             const SizedBox(height: 8),
 
             Text(
-              'Garantía 30 días',
+              'Garantía legal de 6 meses',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

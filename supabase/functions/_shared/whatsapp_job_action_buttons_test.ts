@@ -105,3 +105,16 @@ Deno.test("each action names its yes and its no", () => {
   assertEquals(whatsAppActionNames("review_quote").negativeAction, "defer_quote");
   assertEquals(whatsAppActionNames("confirm_quote").positiveAction, "approve_quote");
 });
+
+// Las condiciones con que se dejó la bici se aceptan; no hay un «no» que aplicar.
+Deno.test("the reception puts its key only on the yes", () => {
+  const components = withTemplateQuickReplies([], {
+    templateName: "taller_recepcion_pdf_v1",
+    templateLanguage: "es_CL",
+    actionType: "accept_reception",
+    actionKind: "job",
+    actionTargetId: job,
+  }, revision);
+  assertEquals(payloads(components), [`job:${job}:accept_reception:${revision}`, "respuesta:1"]);
+  assertEquals(whatsAppActionNames("accept_reception").negativeAction, null);
+});

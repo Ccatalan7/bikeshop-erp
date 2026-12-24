@@ -40,6 +40,7 @@ export '../../modules/bikeshop/pages/chat_review_page.dart';
 export '../../modules/bikeshop/pages/shop_manual_page.dart';
 export '../../modules/bikeshop/pages/workshop_metrics_page.dart';
 export '../../modules/bikeshop/pages/mechanic_job_form_page.dart';
+export '../../modules/bikeshop/pages/job_reception_page.dart';
 export '../../modules/bikeshop/pages/phone_intake_page.dart';
 export '../../modules/bikeshop/pages/quick_review_page.dart';
 export '../../modules/bikeshop/pages/workshop_calendar_page.dart';

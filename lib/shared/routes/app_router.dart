@@ -88,6 +88,7 @@ import 'erp_routes_barrel.dart' deferred as erp
         MechanicJobFormPage,
         PhoneIntakePage,
         QuickReviewPage,
+        JobReceptionPage,
         MedicalLeavesPage,
         MonthReviewPage,
         MyProfilePage,
@@ -1901,6 +1902,15 @@ class AppRouter {
               jobBikeId: state.pathParameters['jobBikeId']!,
               exitGuardScope: jobFormExitKey(state),
             ),
+          ),
+        ),
+        // Las condiciones con que el cliente deja su bici, y su firma.
+        GoRoute(
+          path: '/taller/pegas/firma/:jobId',
+          pageBuilder: (context, state) => _buildDeferredPageWithNoTransition(
+            context,
+            state,
+            () => erp.JobReceptionPage(jobId: state.pathParameters['jobId']!),
           ),
         ),
         GoRoute(

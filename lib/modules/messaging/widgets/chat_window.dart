@@ -14235,6 +14235,16 @@ class _ChatWindowState extends State<ChatWindow> {
         }
         iconColor = isMe ? quietInk : accentColor;
         break;
+      // Las condiciones con que dejó su bici (20261224020000).
+      case 'accept_reception':
+        icon = Icons.assignment_turned_in_outlined;
+        final accepted = status == 'accepted';
+        title = accepted ? 'Recepción aceptada' : 'Recepción por aceptar';
+        accentColor = accepted
+            ? VinabikeThemeRoles.of(context).success.accent
+            : VinabikeThemeRoles.of(context).warning.accent;
+        iconColor = isMe ? quietInk : accentColor;
+        break;
       case 'pay_now':
         icon = Icons.payment;
         title = 'Solicitud de Pago';

@@ -349,6 +349,13 @@ abstract interface class PublicReads {
     String accessToken,
   );
 
+  /// The account's reception documents (`list_my_job_reception_documents_v1`):
+  /// of each job, the one it accepted or the last it was given. Throws
+  /// [CustomerSessionRefused].
+  Future<List<Map<String, dynamic>>> customerReceptionDocuments(
+    String accessToken,
+  );
+
   /// What the QR of a reception or a delivery says before there is an
   /// account (`peek_customer_portal_claim_code_v1`): whether [code] works,
   /// the first name and which bike. Never the phone or the e-mail.
@@ -1611,6 +1618,19 @@ class SupabasePublicReads implements PublicReads {
         );
         return const <Object?>[];
       }),
+      // What the customer accepted when each bike was left (20261224020000);
+      // the jobs draw without it when it fails.
+      _customerRpc(accessToken, 'list_my_job_reception_documents_v1', {
+            'p_tenant_id': tenant,
+          })
+          .then<List<Object?>>((rows) => rows is List ? rows : const [])
+          .catchError((Object error) {
+            if (error is CustomerSessionRefused) throw error;
+            stderr.writeln(
+              'portal receptions unavailable: ${error.runtimeType}',
+            );
+            return const <Object?>[];
+          }),
     ]);
     final phoneState = second[7].isNotEmpty && second[7].first is Map
         ? Map<String, dynamic>.from(second[7].first as Map)
@@ -1627,6 +1647,7 @@ class SupabasePublicReads implements PublicReads {
       second[3],
       documents: second[5],
       invoices: second[6],
+      receptions: second[9],
     );
     final productIds = <String>{
       for (final order in orders)
@@ -2041,15 +2062,23 @@ class SupabasePublicReads implements PublicReads {
   @override
   Future<List<Map<String, dynamic>>> customerDeliveryDocuments(
     String accessToken,
+  ) => _customerJobDocuments(accessToken, 'list_my_job_delivery_documents_v1');
+
+  @override
+  Future<List<Map<String, dynamic>>> customerReceptionDocuments(
+    String accessToken,
+  ) => _customerJobDocuments(accessToken, 'list_my_job_reception_documents_v1');
+
+  Future<List<Map<String, dynamic>>> _customerJobDocuments(
+    String accessToken,
+    String function,
   ) async {
     if (_sessionUser(accessToken) == null) {
       throw const CustomerSessionRefused();
     }
-    final answer = await _customerRpc(
-      accessToken,
-      'list_my_job_delivery_documents_v1',
-      {'p_tenant_id': config.tenantId},
-    );
+    final answer = await _customerRpc(accessToken, function, {
+      'p_tenant_id': config.tenantId,
+    });
     return [
       if (answer is List)
         for (final row in answer)
@@ -2803,19 +2832,21 @@ class SupabasePublicReads implements PublicReads {
   }
 }
 
-/// Each job with its delivery and warranty document (`delivery_document`, by
-/// `job_id`) and its invoice (`invoice`, by the job's `invoice_id`), as the
-/// portal's job sheet draws them.
+/// Each job with its reception (`reception_document`), its delivery and
+/// warranty document (`delivery_document`), both by `job_id`, and its invoice
+/// (`invoice`, by the job's `invoice_id`), as the portal's job sheet draws them.
 List<Object?> customerJobsWithDocuments(
   List<Object?> jobs, {
   required List<Object?> documents,
   required List<Object?> invoices,
+  List<Object?> receptions = const [],
 }) {
-  final byJob = <String, Map<String, dynamic>>{
-    for (final document in documents)
-      if (document is Map && document['job_id'] != null)
-        document['job_id'].toString(): Map<String, dynamic>.from(document),
+  Map<String, Map<String, dynamic>> byJob(List<Object?> rows) => {
+    for (final row in rows)
+      if (row is Map && row['job_id'] != null)
+        row['job_id'].toString(): Map<String, dynamic>.from(row),
   };
+  final deliveries = byJob(documents), left = byJob(receptions);
   final byId = <String, Map<String, dynamic>>{
     for (final invoice in invoices)
       if (invoice is Map && invoice['id'] != null)
@@ -2826,7 +2857,8 @@ List<Object?> customerJobsWithDocuments(
       if (job is Map)
         {
           ...Map<String, dynamic>.from(job),
-          'delivery_document': ?byJob[job['id']?.toString()],
+          'reception_document': ?left[job['id']?.toString()],
+          'delivery_document': ?deliveries[job['id']?.toString()],
           'invoice': ?byId[job['invoice_id']?.toString()],
         }
       else

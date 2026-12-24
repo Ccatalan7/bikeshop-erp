@@ -16,7 +16,11 @@ import {
   workshopQuotePdfTemplateName,
   workshopQuoteReminderTemplateName,
   workshopReadyV3TemplateName,
+  workshopReadyV5TemplateName,
+  workshopReceptionPdfTemplateName,
+  workshopReceptionSignedTemplateName,
   workshopReleasedTemplateName,
+  workshopStorageNoticeTemplateName,
 } from "./whatsapp_templates.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -452,4 +456,52 @@ Deno.test("the part notices write the text submitted to Meta, with no number or 
     // «las pastillas» y «el volante» caben igual.
     assert(template.body.includes("esperando {{3}}"), `${name}: the part is what the shop waits for`);
   }
+});
+
+// La recepción que el cliente acepta (20261224020000): cada texto que escribe la base es el que
+// se mandó a Meta, y el botón acepta con su propia clave.
+Deno.test("the reception, its signed copy, the pickup date and the storage notice say one text", async () => {
+  const reception = await Deno.readTextFile(
+    new URL("../../migrations/20261224020000_the_customer_accepts_the_reception.sql", import.meta.url),
+  );
+  for (
+    const name of [
+      workshopReceptionPdfTemplateName,
+      workshopReceptionSignedTemplateName,
+      workshopReadyV5TemplateName,
+      workshopStorageNoticeTemplateName,
+    ]
+  ) {
+    const template = defaultWhatsAppTemplates.find((item) => item.name === name);
+    assert(template, `${name} is in the catalog`);
+    assert(
+      template.category === "UTILITY" && template.language === "es_CL" &&
+        template.allowCategoryChange === false,
+      `${name} is a utility template in es_CL and stays one`,
+    );
+    const asFormat = template.body.replace(/\{\{\d+\}\}/g, "%s");
+    assert(reception.includes(`'${asFormat}'`), `${name}: the migration writes «${asFormat}»`);
+    const parameters = new Set(template.body.match(/\{\{\d+\}\}/g) ?? []);
+    assert(parameters.size === template.examples.length, `${name}: one example per parameter`);
+    assert(
+      !/^\{\{\d+\}\}|\{\{\d+\}\}[.]?$/.test(template.body),
+      `${name}: Meta refuses a body that starts or ends with a parameter`,
+    );
+  }
+  const received = defaultWhatsAppTemplates.find((item) =>
+    item.name === workshopReceptionPdfTemplateName
+  )!;
+  assert(received.header?.serverDocument === "workshop_notice", "the store draws the reception");
+  assert(
+    received.buttons?.length === 2 && received.buttons[0].type === "QUICK_REPLY" &&
+      received.buttons[0].text === "Acepto las condiciones" &&
+      received.buttons[0].action === "accept_reception" &&
+      received.buttons[1].type === "QUICK_REPLY" && received.buttons[1].action === undefined,
+    "«Acepto las condiciones» accepts and «Tengo una consulta» only talks",
+  );
+  assert(
+    reception.includes("then 'Acepto las condiciones' end"),
+    "the PDF names the button of its message",
+  );
+  assert(reception.includes("'actionType', 'accept_reception'"), "the database asks for its key");
 });

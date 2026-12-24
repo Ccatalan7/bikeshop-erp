@@ -4,15 +4,17 @@ import 'dart:typed_data';
 import 'package:shelf/shelf.dart';
 import 'package:vinabike_public_core/public_store/documents/delivery_warranty_pdf.dart';
 import 'package:vinabike_public_core/public_store/documents/job_quote_pdf.dart';
+import 'package:vinabike_public_core/public_store/documents/job_reception_pdf.dart';
 import 'package:vinabike_public_core/public_store/documents/purchase_order_pdf.dart';
 
 import 'order_summary_pdf_route.dart';
 import 'public_reads.dart';
 
 /// Where whatsapp-send asks for the PDF that travels on top of a WhatsApp
-/// template the database sends by itself: the quote of «Presupuesto listo» or
-/// the receipt of «Trabajo entregado» (20261107130000), and the open order a
-/// supplier gets in the morning (20261122030000).
+/// template the database sends by itself: the reception the customer accepts
+/// (20261224020000), the quote of «Presupuesto listo» or the receipt of
+/// «Trabajo entregado» (20261107130000), and the open order a supplier gets in
+/// the morning (20261122030000).
 const workshopNoticeDocumentPdfPath = '/cuenta/aviso.pdf';
 
 final _noticeCode = RegExp(r'^[A-Za-z0-9_-]{43}$');
@@ -22,9 +24,11 @@ final _noticeCode = RegExp(r'^[A-Za-z0-9_-]{43}$');
 /// never in the address, and is only sent to Supabase
 /// (`workshop_notice_document_v1`), which counts each read. The receipt is
 /// the one the customer's account draws ([buildDeliveryWarrantyPdf]); the
-/// quote, [buildJobQuotePdf]; the supplier's order, [buildPurchaseOrderPdf],
-/// the same drawing the purchasing assistant attaches. The file name is the
-/// one the recipient sees in the chat.
+/// quote, [buildJobQuotePdf]; the reception, [buildJobReceptionPdf], whose
+/// answer also says in `x-recepcion` which version it is and whether it is
+/// accepted, so the sender keeps that exact file; the supplier's order,
+/// [buildPurchaseOrderPdf], the same drawing the purchasing assistant attaches.
+/// The file name is the one the recipient sees in the chat.
 Future<Response> workshopNoticeDocumentPdf(
   Request request, {
   required PublicReads reads,
@@ -51,8 +55,22 @@ Future<Response> workshopNoticeDocumentPdf(
   final document = answer['document'];
   final Uint8List bytes;
   final String fileName;
+  String? reception;
   try {
     switch (answer['kind']) {
+      case 'reception':
+        final input = JobReceptionPdfInput.fromProjection(document);
+        if (input == null) {
+          return documentTextResponse(404, 'Documento no encontrado.');
+        }
+        bytes = await buildJobReceptionPdf(
+          input,
+          fonts: await fonts.workshopFaces(),
+          logo: await fonts.storeLogo(input.logoUrl),
+          bike: await fonts.bikeImage(input.bikeImageUrl),
+        );
+        fileName = input.fileName;
+        reception = '${input.id}${input.isAccepted ? '; aceptada' : ''}';
       case 'quote':
         final input = JobQuotePdfInput.fromProjection(document);
         if (input == null) {
@@ -60,23 +78,23 @@ Future<Response> workshopNoticeDocumentPdf(
         }
         bytes = await buildJobQuotePdf(
           input,
-          regularFont: await fonts.face('Barlow-Regular'),
-          boldFont: await fonts.face('Barlow-Bold'),
+          fonts: await fonts.workshopFaces(),
           logo: await fonts.storeLogo(input.logoUrl),
+          bike: await fonts.bikeImage(input.bikeImageUrl),
         );
         fileName = input.fileName;
       case 'delivery':
-        // Without the QR nor the «ya está en tu cuenta» line: the notice's
-        // button «Guardar en mi cuenta» is how this one reaches the account.
+        // Its QR opens the account: the notice's button «Guardar en mi cuenta»
+        // is how this one reaches it.
         final input = DeliveryWarrantyPdfInput.fromProjection(document);
         if (input == null) {
           return documentTextResponse(404, 'Documento no encontrado.');
         }
         bytes = await buildDeliveryWarrantyPdf(
           input,
-          regularFont: await fonts.face('Barlow-Regular'),
-          boldFont: await fonts.face('Barlow-Bold'),
+          fonts: await fonts.workshopFaces(),
           logo: await fonts.storeLogo(input.logoUrl),
+          bike: await fonts.bikeImage(input.bikeImageUrl),
         );
         fileName =
             'Comprobante ${input.jobNumber.replaceAll(RegExp(r'[^0-9A-Za-z-]'), '_')}.pdf';
@@ -103,7 +121,8 @@ Future<Response> workshopNoticeDocumentPdf(
     bytes,
     headers: {
       'content-type': 'application/pdf',
-      'content-disposition': 'attachment; filename="$fileName"',
+      'content-disposition': documentDisposition(fileName),
+      'x-recepcion': ?reception,
       'cache-control': 'no-store',
       'x-robots-tag': 'noindex',
     },

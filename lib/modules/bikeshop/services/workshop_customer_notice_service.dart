@@ -18,10 +18,14 @@ enum WorkshopNoticeKind {
       WhatsAppService.workshopReceivedTemplateName,
       WhatsAppService.workshopReceivedV1TemplateName,
     ],
+    receptionTemplateName: WhatsAppService.workshopReceptionPdfTemplateName,
     // Los que dicen para cuándo llega un repuesto también se crean desde aquí;
-    // salen sólo donde `job_parts_tell` los enciende.
+    // salen sólo donde `job_parts_tell` los enciende. Los de la recepción que
+    // se acepta, donde `workshop_reception_mode`.
     ownTemplateNames: [
       WhatsAppService.workshopReceivedV3TemplateName,
+      WhatsAppService.workshopReceptionPdfTemplateName,
+      WhatsAppService.workshopReceptionSignedTemplateName,
       WhatsAppService.workshopPartOrderedTemplateName,
       WhatsAppService.workshopPartLateTemplateName,
     ],
@@ -58,6 +62,12 @@ enum WorkshopNoticeKind {
       WhatsAppService.workshopReadyV1TemplateName,
       'bicicleta_lista_retiro',
     ],
+    receptionTemplateName: WhatsAppService.workshopReadyV5TemplateName,
+    ownTemplateNames: [
+      WhatsAppService.workshopReadyV4TemplateName,
+      WhatsAppService.workshopReadyV5TemplateName,
+      WhatsAppService.workshopStorageNoticeTemplateName,
+    ],
   ),
   delivered(
     code: 'delivered',
@@ -85,6 +95,7 @@ enum WorkshopNoticeKind {
     required this.when,
     required this.templateName,
     this.fallbackTemplateNames = const [],
+    this.receptionTemplateName,
     this.ownTemplateNames,
   });
 
@@ -98,6 +109,9 @@ enum WorkshopNoticeKind {
   /// Las ya aprobadas con que sale mientras Meta revisa [templateName], en
   /// el orden en que la base las prefiere.
   final List<String> fallbackTemplateNames;
+
+  /// Con la recepción encendida, la que va primero; [templateName] la cubre.
+  final String? receptionTemplateName;
 
   final List<String>? ownTemplateNames;
 
@@ -215,6 +229,60 @@ enum WorkshopNoticeTemplateState {
   unknown,
 }
 
+/// Lo que el cliente acepta al dejar su bici y lo que el taller le garantiza.
+/// Cada documento guarda los que tenía al aceptarse (20261224020000).
+@immutable
+class WorkshopTerms {
+  const WorkshopTerms({
+    this.freeDays = 15,
+    this.dailyAmount = 1000,
+    this.capAmount = 30000,
+    this.serviceDays = 45,
+    this.partsMonths = 6,
+  });
+
+  /// De `reception` y `warranty` en `workshop_customer_notice_overview_v1`.
+  factory WorkshopTerms.fromMap(Map reception, Map warranty) {
+    int read(Object? value, int otherwise) =>
+        (value as num?)?.toInt() ?? otherwise;
+    return WorkshopTerms(
+      freeDays: read(reception['free_days'], 15),
+      dailyAmount: read(reception['daily_amount'], 1000),
+      capAmount: read(reception['cap_amount'], 30000),
+      serviceDays: read(warranty['service_days'], 45),
+      partsMonths: read(warranty['parts_months'], 6),
+    );
+  }
+
+  /// Días sin costo desde el aviso de que está lista.
+  final int freeDays;
+
+  /// Bodegaje por día, después. En cero no hay bodegaje.
+  final int dailyAmount;
+
+  /// Lo más que puede sumar el bodegaje. En cero no tiene tope.
+  final int capAmount;
+
+  /// Garantía del trabajo, en días.
+  final int serviceDays;
+
+  /// Garantía de los repuestos nuevos, en meses.
+  final int partsMonths;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkshopTerms &&
+      other.freeDays == freeDays &&
+      other.dailyAmount == dailyAmount &&
+      other.capAmount == capAmount &&
+      other.serviceDays == serviceDays &&
+      other.partsMonths == partsMonths;
+
+  @override
+  int get hashCode =>
+      Object.hash(freeDays, dailyAmount, capAmount, serviceDays, partsMonths);
+}
+
 class WorkshopNoticeOverview {
   const WorkshopNoticeOverview({
     required this.startedAt,
@@ -227,8 +295,10 @@ class WorkshopNoticeOverview {
     required this.lastSentAt,
     required this.templates,
     required this.templateCheckFailed,
-    required this.serviceWarrantyDays,
-    required this.partsWarrantyMonths,
+    this.terms = const WorkshopTerms(),
+    this.receptionOn = false,
+    this.receptionReceived = 0,
+    this.receptionAccepted = 0,
   });
 
   factory WorkshopNoticeOverview.fromMap(
@@ -257,9 +327,7 @@ class WorkshopNoticeOverview {
       if (name == null || name.isEmpty) continue;
       templates[name] = WhatsAppTemplateReviewStatus.fromMap(raw);
     }
-    final warranty = data['warranty'] is Map
-        ? Map<String, dynamic>.from(data['warranty'] as Map)
-        : const <String, dynamic>{};
+    final reception = data['reception'] as Map? ?? const {};
     return WorkshopNoticeOverview(
       startedAt: DateTime.tryParse('${data['started_at'] ?? ''}')?.toLocal(),
       canEdit: data['can_edit'] == true,
@@ -271,8 +339,11 @@ class WorkshopNoticeOverview {
       lastSentAt: DateTime.tryParse('${data['last_sent_at'] ?? ''}')?.toLocal(),
       templates: templates,
       templateCheckFailed: templateCheckFailed,
-      serviceWarrantyDays: (warranty['service_days'] as num?)?.toInt() ?? 14,
-      partsWarrantyMonths: (warranty['parts_months'] as num?)?.toInt() ?? 2,
+      terms: WorkshopTerms.fromMap(
+          reception, data['warranty'] as Map? ?? const {}),
+      receptionOn: reception['on'] == true,
+      receptionReceived: (reception['received'] as num?)?.toInt() ?? 0,
+      receptionAccepted: (reception['accepted'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -291,8 +362,15 @@ class WorkshopNoticeOverview {
   final DateTime? lastSentAt;
   final Map<String, WhatsAppTemplateReviewStatus> templates;
   final bool templateCheckFailed;
-  final int serviceWarrantyDays;
-  final int partsWarrantyMonths;
+  final WorkshopTerms terms;
+
+  /// La recepción con condiciones está encendida: el aviso de «Bici recibida»
+  /// lleva su documento y se acepta con un botón.
+  final bool receptionOn;
+
+  /// Trabajos con documento de recepción y con su sí, en 30 días.
+  final int receptionReceived;
+  final int receptionAccepted;
 
   bool get emailOn => emailSwitch && emailReady;
   bool get whatsappOn => whatsappSwitch && whatsappReady;
@@ -314,13 +392,16 @@ class WorkshopNoticeOverview {
       review.category != null && review.category != 'UTILITY';
 
   WorkshopNoticeTemplateState templateState(WorkshopNoticeKind kind) {
-    final own = templates[kind.templateName];
+    final reception = receptionOn ? kind.receptionTemplateName : null;
+    final own = templates[reception ?? kind.templateName];
     if (_usable(own)) return WorkshopNoticeTemplateState.approved;
     // Una anterior aprobada cubre el aviso, pero no dice nada de la nueva:
     // falta, está en revisión o la rechazaron (2026-11-07, al llegar las
     // `_v2` todas faltaban y la tarjeta las daba «en revisión»).
-    final covered =
-        kind.fallbackTemplateNames.any((name) => _usable(templates[name]));
+    final covered = [
+      if (reception != null) kind.templateName,
+      ...kind.fallbackTemplateNames,
+    ].any((name) => _usable(templates[name]));
     if (own == null) {
       if (templateCheckFailed) return WorkshopNoticeTemplateState.unknown;
       return covered
@@ -364,6 +445,7 @@ class WorkshopNoticeRecord {
     required this.sentAt,
     this.jobNumber,
     this.customerName,
+    this.accepted,
   });
 
   final String id;
@@ -377,7 +459,12 @@ class WorkshopNoticeRecord {
   final String? jobNumber;
   final String? customerName;
 
-  WorkshopNoticeRecord withJob(String? number, String? customer) =>
+  /// El cliente aceptó las condiciones de esa recepción. Nulo si ese aviso no
+  /// las lleva.
+  final bool? accepted;
+
+  WorkshopNoticeRecord withJob(String? number, String? customer,
+          {bool? accepted}) =>
       WorkshopNoticeRecord(
         id: id,
         jobId: jobId,
@@ -389,6 +476,7 @@ class WorkshopNoticeRecord {
         sentAt: sentAt,
         jobNumber: number,
         customerName: customer,
+        accepted: accepted,
       );
 }
 
@@ -411,8 +499,16 @@ class WorkshopCustomerNoticeService {
   SupabaseClient get _supabase => _client ?? Supabase.instance.client;
   WhatsAppService get _templates => _whatsApp ?? WhatsAppService();
 
+  static const freeDaysRange = (min: 0, max: 90);
+  static const dailyAmountRange = (min: 0, max: 20000);
+  static const capAmountRange = (min: 0, max: 500000);
   static const serviceDaysRange = (min: 0, max: 365);
   static const partsMonthsRange = (min: 0, max: 24);
+
+  /// Lo mínimo que garantiza la Ley 19.496: 30 días hábiles un servicio
+  /// (art. 41) y 6 meses un producto nuevo (art. 21).
+  static const legalServiceDays = 42;
+  static const legalPartsMonths = 6;
 
   /// El motivo de un aviso omitido, dicho al equipo.
   static String reasonLabel(String? reason) {
@@ -433,6 +529,7 @@ class WorkshopCustomerNoticeService {
       'no_channel' => 'Sin número de WhatsApp',
       'no_store_url' => 'Sin dirección de la tienda',
       'no_warranty' => 'Sin garantía registrada',
+      'no_reception' => 'Sin documento de recepción',
       'sender_not_enabled' => 'Correo sin remitente',
       _ => 'Omitido',
     };
@@ -518,11 +615,42 @@ class WorkshopCustomerNoticeService {
         names[row['id'].toString()] = row['name']?.toString();
       }
     }
+    // Cuáles llevaron condiciones y cuáles se aceptaron. Si no se puede leer,
+    // la lista se ve igual, sin esa marca.
+    final withTerms = <String>{}, accepted = <String>{};
+    final receivedIds = {
+      for (final record in records)
+        if (record.kind == WorkshopNoticeKind.received) record.jobId,
+    }.toList();
+    if (receivedIds.isNotEmpty) {
+      try {
+        final (documents, acceptances) = await (
+          _supabase
+              .from('mechanic_job_reception_documents')
+              .select('job_id')
+              .eq('tenant_id', tenantId)
+              .inFilter('job_id', receivedIds),
+          _supabase
+              .from('mechanic_job_reception_acceptances')
+              .select('job_id')
+              .eq('tenant_id', tenantId)
+              .inFilter('job_id', receivedIds),
+        ).wait;
+        withTerms.addAll(documents.map((row) => row['job_id'].toString()));
+        accepted.addAll(acceptances.map((row) => row['job_id'].toString()));
+      } catch (error) {
+        debugPrint('[WorkshopNotices] recepciones aceptadas: $error');
+      }
+    }
     return [
       for (final record in records)
         record.withJob(
           numbers[record.jobId],
           names[customerOf[record.id]],
+          accepted: record.kind == WorkshopNoticeKind.received &&
+                  withTerms.contains(record.jobId)
+              ? accepted.contains(record.jobId)
+              : null,
         ),
     ];
   }
@@ -530,8 +658,8 @@ class WorkshopCustomerNoticeService {
   Future<WorkshopNoticeOverview> update({
     bool? emailEnabled,
     bool? whatsappEnabled,
-    int? serviceWarrantyDays,
-    int? partsWarrantyMonths,
+    WorkshopTerms? terms,
+    bool? receptionOn,
   }) async {
     final tenantId = await _requireTenantId();
     final data = await _supabase.rpc(
@@ -541,10 +669,14 @@ class WorkshopCustomerNoticeService {
         'p_settings': {
           if (emailEnabled != null) 'email_enabled': emailEnabled,
           if (whatsappEnabled != null) 'whatsapp_enabled': whatsappEnabled,
-          if (serviceWarrantyDays != null)
-            'service_warranty_days': serviceWarrantyDays,
-          if (partsWarrantyMonths != null)
-            'parts_warranty_months': partsWarrantyMonths,
+          if (terms != null) ...{
+            'pickup_free_days': terms.freeDays,
+            'storage_daily_amount': terms.dailyAmount,
+            'storage_cap_amount': terms.capAmount,
+            'service_warranty_days': terms.serviceDays,
+            'parts_warranty_months': terms.partsMonths,
+          },
+          if (receptionOn != null) 'reception_mode': receptionOn ? 'on' : 'off',
         },
       },
     );

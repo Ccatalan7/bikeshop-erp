@@ -55,11 +55,17 @@ enum JobPhaseStepState {
 
 enum JobPhaseDocument {
   intake,
+
+  /// Las condiciones con que dejó su bici, aceptadas o por aceptar.
+  reception,
   quote,
   approval,
   invoice,
   payment,
   delivery,
+
+  /// El bodegaje, para quien decida sumarlo a la factura.
+  storage,
   original
 }
 
@@ -67,7 +73,7 @@ enum JobPhaseDocument {
 /// Así se cierra antes de abrir el documento, también en el teléfono.
 class JobDocumentOption extends JobStepOption {
   const JobDocumentOption(this.plan, this.kind, this.label,
-      {this.id, this.version})
+      {this.id, this.version, this.pending = false})
       : super(step: JobStepCode.document);
 
   final JobNextPlan plan;
@@ -75,6 +81,9 @@ class JobDocumentOption extends JobStepOption {
   final String label;
   final String? id;
   final int? version;
+
+  /// Todavía le falta algo: se ve marcado.
+  final bool pending;
 }
 
 /// Algo que se puede hacer desde un paso.
@@ -546,8 +555,15 @@ class _JobPhaseBuilder {
     switch ((phase, index)) {
       case (JobPhase.reception, 0):
         if (facts.isInShop && facts.receivedAt != null) {
-          yield JobDocumentOption(
-              plan, JobPhaseDocument.intake, 'Orden de ingreso');
+          yield switch (facts.reception) {
+            null => JobDocumentOption(
+                plan, JobPhaseDocument.intake, 'Orden de ingreso'),
+            JobPhaseReception(isAccepted: true) => JobDocumentOption(
+                plan, JobPhaseDocument.reception, 'Recepción aceptada'),
+            _ => JobDocumentOption(
+                plan, JobPhaseDocument.reception, 'Recepción sin aceptar',
+                pending: true),
+          };
         }
         if (id(links['warranty_source_job_id']) case final String original) {
           yield JobDocumentOption(
@@ -593,6 +609,15 @@ class _JobPhaseBuilder {
           }
         }
       case (JobPhase.handover, 2):
+        // Nunca se cobra solo: quien entrega lo suma a la factura, o no.
+        if (facts.storage case final storage?
+            when storage.charges && facts.deliveredAt == null) {
+          if (id(plan.invoiceId) case final String invoice) {
+            yield JobDocumentOption(
+                plan, JobPhaseDocument.storage, 'Agregar a la factura',
+                id: invoice);
+          }
+        }
         // Como en DeliveryDocumentPolicy, la primera entrega conserva
         // su comprobante, incluso si el trabajo volvió al taller.
         if (facts.workflowKind != 'sale' &&
@@ -935,7 +960,7 @@ class _JobPhaseBuilder {
         JobPhaseStep(
           label: 'Entrega',
           state: _stateOf(done: delivered, isNext: here && settled),
-          note: delivered ? _day(facts.deliveredAt) : null,
+          note: delivered ? _day(facts.deliveredAt) : _storageNote(),
           action: delivered
               ? null
               : withoutService
@@ -965,6 +990,15 @@ class _JobPhaseBuilder {
               case final JobPhaseAction back)
             back,
       ];
+
+  /// «Sin costo hasta el 12-01», «Bodegaje $4.000 · 4 días».
+  String? _storageNote() {
+    final storage = facts.storage;
+    if (storage == null || !facts.isInShop) return null;
+    if (!storage.charges) return 'Sin costo hasta el ${storage.freeUntil}';
+    return 'Bodegaje ${jobStepMoney(storage.amount)} · '
+        '${storage.days} ${storage.days == 1 ? 'día' : 'días'}';
+  }
 
   /// «$110.000 · v2 · 12-12», «$47.000 · enviado 14-12».
   String? _quoteNote() {

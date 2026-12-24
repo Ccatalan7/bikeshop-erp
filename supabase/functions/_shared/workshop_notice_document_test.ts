@@ -1,6 +1,7 @@
 import {
   fetchWorkshopNoticeDocument,
   isWorkshopNoticeDocumentToken,
+  receptionOfDocument,
   workshopNoticeDocumentFilename,
   workshopNoticeDocumentMaxBytes,
   workshopNoticeDocumentOrigin,
@@ -54,6 +55,25 @@ Deno.test("the customer sees the store's file name, always a PDF", () => {
   assertEquals(workshopNoticeDocumentFilename("attachment; filename=comprobante"), "comprobante.pdf");
   assertEquals(workshopNoticeDocumentFilename('attachment; filename="../x.pdf"'), "documento.pdf");
   assertEquals(workshopNoticeDocumentFilename(null), "documento.pdf");
+  // Un nombre con tilde viaja dos veces; manda el que la lleva.
+  assertEquals(
+    workshopNoticeDocumentFilename(
+      "attachment; filename=\"Recepcion PG-00781, aceptada.pdf\"; filename*=UTF-8''Recepci%C3%B3n%20PG-00781%2C%20aceptada.pdf",
+    ),
+    "Recepción PG-00781, aceptada.pdf",
+  );
+  assertEquals(
+    workshopNoticeDocumentFilename("attachment; filename=\"Recepcion.pdf\"; filename*=UTF-8''%E0%A4%A"),
+    "Recepcion.pdf",
+  );
+});
+
+Deno.test("the store says which reception it drew and whether it is accepted", () => {
+  const id = "9f032200-0000-4000-8000-000000000181";
+  assertEquals(receptionOfDocument(id), { documentId: id, accepted: false });
+  assertEquals(receptionOfDocument(`${id}; aceptada`), { documentId: id, accepted: true });
+  assertEquals(receptionOfDocument(null) === undefined, true);
+  assertEquals(receptionOfDocument(`${id}/../otra`) === undefined, true);
 });
 
 Deno.test("the PDF is asked with the code in the body, never in the address", async () => {

@@ -33,7 +33,24 @@ class FakePhoneHandoffs implements PhoneHandoffGateway {
     if (failure case final error?) throw error;
   }
 
-  PhoneHandoff _put(PhoneHandoff row) {
+  /// La recepción con condiciones está encendida: el cliente puede firmar en el
+  /// celular (`canSign`), en el mismo ingreso que admite el diagnóstico.
+  bool signs = false;
+
+  PhoneHandoff _put(PhoneHandoff said) {
+    final row = PhoneHandoff(
+        id: said.id,
+        bikeId: said.bikeId,
+        state: said.state,
+        customerName: said.customerName,
+        setId: said.setId,
+        rang: said.rang,
+        said: said.said,
+        canReview: said.canReview,
+        canSign: signs && said.canReview,
+        jobBikeId: said.jobBikeId,
+        jobId: said.jobBikeId == null ? null : 'trabajo-de-${said.jobBikeId}',
+        isReview: said.isReview);
     rows[row.id] = row;
     for (final (id, changed) in List.of(_ears)) {
       if (id == row.id) scheduleMicrotask(changed);

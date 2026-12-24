@@ -64,7 +64,8 @@ enum PhoneHandoffState {
   /// Las fotos ya están arriba.
   photo,
 
-  /// En el teléfono pidieron el diagnóstico: falta guardar el trabajo.
+  /// En el teléfono pidieron seguir con el diagnóstico o con la firma: falta
+  /// guardar el trabajo.
   review,
   done,
 
@@ -88,9 +89,11 @@ class PhoneHandoff {
     this.customerName,
     this.setId,
     this.jobBikeId,
+    this.jobId,
     this.rang,
     this.said = const {},
     this.canReview = false,
+    this.canSign = false,
     this.isReview = false,
   });
 
@@ -102,9 +105,11 @@ class PhoneHandoff {
       customerName: json['customerName'] as String?,
       setId: json['setId'] as String?,
       jobBikeId: json['jobBikeId'] as String?,
+      jobId: json['jobId'] as String?,
       rang: (json['rang'] as num?)?.toInt(),
       said: Map<String, String>.from(json['said'] as Map? ?? const {}),
       canReview: json['canReview'] == true,
+      canSign: json['canSign'] == true,
       isReview: json['kind'] == 'quick_review');
 
   final String id, bikeId;
@@ -117,6 +122,9 @@ class PhoneHandoff {
   /// La bici del trabajo, cuando el computador ya lo guardó.
   final String? jobBikeId;
 
+  /// El trabajo de esa bici.
+  final String? jobId;
+
   /// A cuántos teléfonos llegó la notificación: lo anota quien la manda
   /// (20261222180000). Nulo mientras no se sabe.
   final int? rang;
@@ -125,6 +133,10 @@ class PhoneHandoff {
   /// (20261222234000). Vacío es que la bici no lo tiene.
   final Map<String, String> said;
   final bool canReview;
+
+  /// El cliente puede firmar aquí las condiciones con que la deja
+  /// (`workshop_reception_mode`, 20261224020000).
+  final bool canSign;
 
   /// Va directo al diagnóstico de un trabajo ya guardado.
   final bool isReview;

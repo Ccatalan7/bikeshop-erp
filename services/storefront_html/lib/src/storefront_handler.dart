@@ -155,6 +155,12 @@ Handler storefrontHandler({
       }
       return deliveryDocumentPdf(request, reads: reads, fonts: fonts);
     }
+    if (path == receptionDocumentPdfPath) {
+      if (request.method != 'POST') {
+        return Response(405, headers: {'allow': 'POST'});
+      }
+      return receptionDocumentPdf(request, reads: reads, fonts: fonts);
+    }
     if (path == workshopNoticeDocumentPdfPath) {
       if (request.method != 'POST') {
         return Response(405, headers: {'allow': 'POST'});

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../shared/themes/vinabike_theme_roles.dart';
+import '../../../shared/utils/clp_amount_input_formatter.dart';
 import '../../../shared/widgets/branded_loading.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/widgets/vb_button.dart';
@@ -15,7 +16,8 @@ import '../services/workshop_customer_notice_service.dart';
 /// Taller › Avisos y garantía (20261105130000): lo que el taller le avisa al
 /// cliente —bici recibida, presupuesto listo, lista para retirar, entregada—
 /// por correo y por WhatsApp, cómo van las plantillas en Meta, lo último que
-/// salió, y la garantía que va en cada comprobante de entrega.
+/// salió, y los plazos: los que el cliente acepta al dejar su bici y la garantía
+/// de cada entrega (20261224020000).
 class WorkshopCustomerNoticesPage extends StatelessWidget {
   const WorkshopCustomerNoticesPage({super.key, this.service});
 
@@ -51,6 +53,7 @@ class _WorkshopCustomerNoticesViewState
   Object? _loadError;
   Object? _recentError;
   bool _savingChannel = false;
+  bool _savingReception = false;
   bool _creatingTemplates = false;
 
   @override
@@ -100,19 +103,32 @@ class _WorkshopCustomerNoticesViewState
     }
   }
 
-  Future<bool> _saveWarranty(int days, int months) async {
+  Future<bool> _saveTerms(WorkshopTerms terms) async {
     try {
-      final overview = await _service.update(
-        serviceWarrantyDays: days,
-        partsWarrantyMonths: months,
-      );
+      final overview = await _service.update(terms: terms);
       if (!mounted) return true;
       setState(() => _overview = _keepTemplates(overview));
-      _toast('Garantía guardada. Rige desde la próxima entrega.');
+      _toast('Plazos guardados. Rigen desde ahora.');
       return true;
     } catch (error) {
       _toast(WorkshopCustomerNoticeService.describeError(error));
       return false;
+    }
+  }
+
+  Future<void> _setReception(bool on) async {
+    setState(() => _savingReception = true);
+    try {
+      final overview = await _service.update(receptionOn: on);
+      if (!mounted) return;
+      setState(() => _overview = _keepTemplates(overview));
+      _toast(on
+          ? 'Recepción encendida para lo que entre desde ahora.'
+          : 'Recepción apagada.');
+    } catch (error) {
+      _toast(WorkshopCustomerNoticeService.describeError(error));
+    } finally {
+      if (mounted) setState(() => _savingReception = false);
     }
   }
 
@@ -149,8 +165,10 @@ class _WorkshopCustomerNoticesViewState
       lastSentAt: fresh.lastSentAt,
       templates: fresh.templates,
       templateCheckFailed: previous.templateCheckFailed,
-      serviceWarrantyDays: fresh.serviceWarrantyDays,
-      partsWarrantyMonths: fresh.partsWarrantyMonths,
+      terms: fresh.terms,
+      receptionOn: fresh.receptionOn,
+      receptionReceived: fresh.receptionReceived,
+      receptionAccepted: fresh.receptionAccepted,
     );
   }
 
@@ -205,13 +223,12 @@ class _WorkshopCustomerNoticesViewState
                   ? _createTemplates
                   : null,
         );
-        final warranty = _WarrantyCard(
-          key: ValueKey(
-              'warranty-${overview.serviceWarrantyDays}-${overview.partsWarrantyMonths}'),
-          days: overview.serviceWarrantyDays,
-          months: overview.partsWarrantyMonths,
-          canEdit: overview.canEdit,
-          onSave: _saveWarranty,
+        final terms = _TermsCard(
+          key: ValueKey('terms-${overview.terms.hashCode}'),
+          overview: overview,
+          switching: _savingReception,
+          onReception: overview.canEdit ? _setReception : null,
+          onSave: _saveTerms,
         );
         final recent = _RecentCard(
           records: _recent,
@@ -241,7 +258,7 @@ class _WorkshopCustomerNoticesViewState
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(width: 340, child: warranty),
+                    SizedBox(width: 340, child: terms),
                     const SizedBox(width: 16),
                     Expanded(child: recent),
                   ],
@@ -251,7 +268,7 @@ class _WorkshopCustomerNoticesViewState
                 const SizedBox(height: 16),
                 moments,
                 const SizedBox(height: 16),
-                warranty,
+                terms,
                 const SizedBox(height: 16),
                 recent,
               ],
@@ -763,152 +780,238 @@ class _MomentTile extends StatelessWidget {
   }
 }
 
-class _WarrantyCard extends StatefulWidget {
-  const _WarrantyCard({
+/// Un plazo que se escribe: su nombre, su unidad y entre qué valores va.
+enum _Term {
+  freeDays('workshop-terms-free-days', 'Retiro sin costo', 'días'),
+  daily('workshop-terms-daily', 'Bodegaje por día', null),
+  cap('workshop-terms-cap', 'Tope', null),
+  service('workshop-warranty-days', 'Trabajo', 'días'),
+  parts('workshop-warranty-months', 'Repuestos', 'meses');
+
+  const _Term(this.id, this.label, this.unit);
+
+  final String id;
+  final String label;
+
+  /// Nulo cuando va en pesos.
+  final String? unit;
+
+  bool get isMoney => unit == null;
+
+  int of(WorkshopTerms terms) => switch (this) {
+        freeDays => terms.freeDays,
+        daily => terms.dailyAmount,
+        cap => terms.capAmount,
+        service => terms.serviceDays,
+        parts => terms.partsMonths,
+      };
+
+  ({int min, int max}) get range => switch (this) {
+        freeDays => WorkshopCustomerNoticeService.freeDaysRange,
+        daily => WorkshopCustomerNoticeService.dailyAmountRange,
+        cap => WorkshopCustomerNoticeService.capAmountRange,
+        service => WorkshopCustomerNoticeService.serviceDaysRange,
+        parts => WorkshopCustomerNoticeService.partsMonthsRange,
+      };
+
+  String get problem {
+    String said(int value) => isMoney ? '\$${_pesos(value)}' : '$value';
+    final (:min, :max) = range;
+    return 'Entre ${said(min)} y ${said(max)}${isMoney ? '' : ' $unit'}.';
+  }
+
+  /// Lo que garantiza la ley: bajo eso se avisa, y se guarda igual.
+  String? belowTheLaw(int? value) => switch (this) {
+        service
+            when value != null &&
+                value < WorkshopCustomerNoticeService.legalServiceDays =>
+          'Mínimo legal: 30 días hábiles',
+        parts
+            when value != null &&
+                value < WorkshopCustomerNoticeService.legalPartsMonths =>
+          'Mínimo legal: 6 meses',
+        _ => null,
+      };
+
+  static String _pesos(int value) =>
+      NumberFormat('#,##0', 'es_CL').format(value);
+
+  String text(WorkshopTerms terms) =>
+      isMoney ? _pesos(of(terms)) : '${of(terms)}';
+}
+
+/// Los plazos que el cliente acepta al dejar su bici y la garantía de cada
+/// entrega, con el interruptor de la recepción que los lleva.
+class _TermsCard extends StatefulWidget {
+  const _TermsCard({
     super.key,
-    required this.days,
-    required this.months,
-    required this.canEdit,
+    required this.overview,
+    required this.switching,
+    required this.onReception,
     required this.onSave,
   });
 
-  final int days;
-  final int months;
-  final bool canEdit;
-  final Future<bool> Function(int days, int months) onSave;
+  final WorkshopNoticeOverview overview;
+  final bool switching;
+
+  /// Nulo para quien no administra.
+  final ValueChanged<bool>? onReception;
+  final Future<bool> Function(WorkshopTerms terms) onSave;
 
   @override
-  State<_WarrantyCard> createState() => _WarrantyCardState();
+  State<_TermsCard> createState() => _TermsCardState();
 }
 
-class _WarrantyCardState extends State<_WarrantyCard> {
-  late final _days = TextEditingController(text: '${widget.days}');
-  late final _months = TextEditingController(text: '${widget.months}');
-  String? _daysError;
-  String? _monthsError;
+class _TermsCardState extends State<_TermsCard> {
+  late final _fields = {
+    for (final term in _Term.values)
+      term: TextEditingController(text: term.text(widget.overview.terms)),
+  };
+  final _errors = <_Term>{};
   bool _saving = false;
 
   @override
   void dispose() {
-    _days.dispose();
-    _months.dispose();
+    for (final field in _fields.values) {
+      field.dispose();
+    }
     super.dispose();
   }
 
-  int? get _dayValue => int.tryParse(_days.text.trim());
-  int? get _monthValue => int.tryParse(_months.text.trim());
+  int? _value(_Term term) =>
+      int.tryParse(_fields[term]!.text.replaceAll('.', '').trim());
 
-  bool get _changed => _dayValue != widget.days || _monthValue != widget.months;
+  WorkshopTerms? get _written {
+    final read = {for (final term in _Term.values) term: _value(term)};
+    if (read.values.any((value) => value == null)) return null;
+    return WorkshopTerms(
+      freeDays: read[_Term.freeDays]!,
+      dailyAmount: read[_Term.daily]!,
+      capAmount: read[_Term.cap]!,
+      serviceDays: read[_Term.service]!,
+      partsMonths: read[_Term.parts]!,
+    );
+  }
 
   Future<void> _save() async {
-    const days = WorkshopCustomerNoticeService.serviceDaysRange;
-    const months = WorkshopCustomerNoticeService.partsMonthsRange;
-    final d = _dayValue;
-    final m = _monthValue;
-    setState(() {
-      _daysError = d == null || d < days.min || d > days.max
-          ? 'Entre ${days.min} y ${days.max} días.'
-          : null;
-      _monthsError = m == null || m < months.min || m > months.max
-          ? 'Entre ${months.min} y ${months.max} meses.'
-          : null;
-    });
-    if (_daysError != null || _monthsError != null) return;
+    final wrong = {
+      for (final term in _Term.values)
+        if (_value(term) case final value
+            when value == null ||
+                value < term.range.min ||
+                value > term.range.max)
+          term,
+    };
+    setState(() => _errors
+      ..clear()
+      ..addAll(wrong));
+    if (wrong.isNotEmpty) return;
     setState(() => _saving = true);
-    await widget.onSave(d!, m!);
+    await widget.onSave(_written!);
     if (mounted) setState(() => _saving = false);
+  }
+
+  Widget _field(_Term figure) {
+    final roles = VinabikeThemeRoles.of(context);
+    return TextField(
+      key: Key(figure.id),
+      controller: _fields[figure],
+      enabled: widget.overview.canEdit && !_saving,
+      keyboardType: TextInputType.number,
+      inputFormatters: [
+        if (figure.isMoney)
+          const ClpAmountInputFormatter()
+        else
+          FilteringTextInputFormatter.digitsOnly,
+      ],
+      onChanged: (_) => setState(() => _errors.remove(figure)),
+      decoration: InputDecoration(
+        labelText: figure.label,
+        prefixText: figure.isMoney ? '\$' : null,
+        suffixText: figure.unit,
+        errorText: _errors.contains(figure) ? figure.problem : null,
+        errorMaxLines: 2,
+        helperText: figure.belowTheLaw(_value(figure)),
+        helperMaxLines: 2,
+        helperStyle: TextStyle(
+            color: roles.warning.onContainer, fontWeight: FontWeight.w600),
+        border: const OutlineInputBorder(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
-    final enabled = widget.canEdit && !_saving;
-    Widget field({
-      required Key key,
-      required TextEditingController controller,
-      required String label,
-      required String suffix,
-      required String? error,
-    }) {
-      return TextField(
-        key: key,
-        controller: controller,
-        enabled: enabled,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        onChanged: (_) => setState(() {
-          _daysError = null;
-          _monthsError = null;
-        }),
-        decoration: InputDecoration(
-          labelText: label,
-          suffixText: suffix,
-          errorText: error,
-          border: const OutlineInputBorder(),
-        ),
-      );
-    }
-
+    final overview = widget.overview;
+    Widget group(String title) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            title,
+            style: theme.textTheme.labelLarge
+                ?.copyWith(color: roles.faintForeground),
+          ),
+        );
+    Widget pair(_Term left, _Term right) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _field(left)),
+            const SizedBox(width: 12),
+            Expanded(child: _field(right)),
+          ],
+        );
+    final written = _written;
     return _Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _SectionTitle('Garantía del taller'),
-          const SizedBox(height: 6),
-          Text(
-            'Va en el comprobante de cada entrega. Cambiarla no toca los '
-            'comprobantes ya emitidos.',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: roles.faintForeground),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: field(
-                  key: const Key('workshop-warranty-days'),
-                  controller: _days,
-                  label: 'Servicio',
-                  suffix: 'días',
-                  error: _daysError,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: field(
-                  key: const Key('workshop-warranty-months'),
-                  controller: _months,
-                  label: 'Repuestos',
-                  suffix: 'meses',
-                  error: _monthsError,
-                ),
-              ),
-            ],
+          const _SectionTitle('Plazos y garantía'),
+          SwitchListTile.adaptive(
+            key: const Key('workshop-reception-switch'),
+            contentPadding: EdgeInsets.zero,
+            value: overview.receptionOn,
+            onChanged: widget.switching ? null : widget.onReception,
+            title: const Text(
+              'Recepción con condiciones',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(!overview.receptionOn
+                ? 'Apagada'
+                : overview.receptionReceived == 0
+                    ? 'Encendida'
+                    : '${overview.receptionAccepted} de '
+                        '${overview.receptionReceived} aceptadas en 30 días'),
           ),
           const SizedBox(height: 12),
+          group('Retiro y bodegaje'),
+          _field(_Term.freeDays),
+          const SizedBox(height: 14),
+          pair(_Term.daily, _Term.cap),
+          const SizedBox(height: 18),
+          group('Garantía'),
+          pair(_Term.service, _Term.parts),
+          const SizedBox(height: 12),
           Text(
-            'Sin perjuicio de la garantía legal de los productos '
-            '(Ley 19.496).',
+            'Cada documento conserva los que tenía al aceptarse.',
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: roles.faintForeground),
           ),
-          if (widget.canEdit) ...[
+          if (overview.canEdit) ...[
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerRight,
               child: VbButton(
                 key: const Key('workshop-warranty-save'),
-                label: 'Guardar garantía',
+                label: 'Guardar plazos',
                 busy: _saving,
-                onPressed: enabled && _changed ? _save : null,
+                onPressed: !_saving && written != overview.terms ? _save : null,
               ),
             ),
           ] else ...[
             const SizedBox(height: 10),
             Text(
-              'Sólo administración la cambia.',
+              'Los cambia administración.',
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: roles.faintForeground),
             ),
@@ -1033,8 +1136,22 @@ class _RecentRow extends StatelessWidget {
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                    Text(
-                      '${record.kind.title} · ${record.channel.label}',
+                    Text.rich(
+                      TextSpan(
+                        text: '${record.kind.title} · ${record.channel.label}',
+                        children: [
+                          if (record.accepted case final accepted?)
+                            TextSpan(
+                              text: accepted ? ' · Aceptada' : ' · Sin aceptar',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: accepted
+                                    ? roles.success.onContainer
+                                    : roles.warning.onContainer,
+                              ),
+                            ),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall

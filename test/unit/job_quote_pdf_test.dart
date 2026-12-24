@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_public_core/public_store/documents/job_quote_pdf.dart';
+import 'package:vinabike_public_core/public_store/documents/workshop_paper.dart';
 
 Map<String, Object?> _projection({
   num discount = 0,
@@ -74,14 +75,12 @@ void main() {
     ]);
     expect(quote.later, isEmpty);
     expect(quote.total, 59990);
-    expect(quote.contactLine,
-        '¿Dudas? Escríbenos a contacto@example.invalid o al +56 9 0000 0000.');
+    expect(quote.forWhom, 'Trek Marlin 7 · Camila Torres');
+    expect(quote.dates,
+        '7 de noviembre de 2026 · Válido hasta el 21 de noviembre');
     // Without the button of its message, it names none.
     expect(quote.approveButton, isNull);
-    expect(
-        quote.howToApprove,
-        startsWith(
-            'Apruébalo desde el mensaje de WhatsApp o respóndenos por ahí.'));
+    expect(quote.howToApprove, startsWith('Desde el mensaje con que llegó. '));
   });
 
   test('the PDF names the button of the message it travels with', () {
@@ -96,9 +95,8 @@ void main() {
       expect(quote.approveButton, button);
       expect(
         quote.howToApprove,
-        'Toca «$button» en el mensaje de WhatsApp o respóndenos por ahí. '
-        'Empezamos apenas lo apruebes; si algo cambia al trabajar, te '
-        'consultamos antes.',
+        'Con el botón «$button». Si algo cambia al trabajar, te consultamos '
+        'antes. No es boleta ni factura.',
       );
     }
   });
@@ -162,7 +160,7 @@ void main() {
       },
       {'kind': 'service', 'name': 'Revisión', 'total': 0},
     ]))!;
-    expect(quote.lines.first.secondLine, r'Rueda trasera · 5 × $500');
+    expect(quote.lines.first.secondLine, r'5 × $500 · Rueda trasera');
     expect(quote.lines.last.totalLabel, 'Sin costo');
   });
 
@@ -189,55 +187,79 @@ void main() {
     expect(quote.total, 59990);
   });
 
+  test('work and parts go apart, also what someone typed by hand', () {
+    final quote = JobQuotePdfInput.fromProjection(_projection(lines: [
+      for (final (kind, name) in [
+        ('service', 'Mantención de freno'),
+        ('part', 'Cadena de 6 a 8 velocidades'),
+        ('other', 'INSTALACIÓN DE NEUMÁTICOS'),
+        ('other', 'Cambio de piola'),
+        ('other', 'Cambio trasero de segunda mano'),
+        ('other', 'Neumático de segunda mano'),
+        ('other', 'Enrayado con maza nueva'),
+      ])
+        {'kind': kind, 'name': name, 'total': 1000},
+    ]))!;
+    expect([
+      for (final line in quote.lines)
+        if (line.isWork) line.name
+    ], [
+      'Mantención de freno',
+      'INSTALACIÓN DE NEUMÁTICOS',
+      'Cambio de piola',
+      'Enrayado con maza nueva',
+    ]);
+  });
+
   // Set QUOTE_PDF_OUT=<dir> to keep the drawn files for a visual check.
-  test('the quote is drawn, with and without a discount', () async {
+  test('a quote takes the sheets its list needs', () async {
     final out = Platform.environment['QUOTE_PDF_OUT'];
-    final regular = File('assets/fonts/Barlow-Regular.ttf').readAsBytesSync();
-    final bold = File('assets/fonts/Barlow-Bold.ttf').readAsBytesSync();
+    final fonts = await WorkshopPaperFonts.load((face) async =>
+        ByteData.sublistView(File('assets/fonts/$face.ttf').readAsBytesSync()));
     final logo = File('assets/images/vinabike_logo.webp').readAsBytesSync();
-    for (final discount in [0, 5000]) {
+    for (final (lines, later, sheets) in [
+      (1, 0, 1),
+      (6, 2, 1),
+      (6, 4, 1),
+      (12, 0, 2),
+      (20, 3, 2),
+      (60, 0, 5),
+    ]) {
       final bytes = await buildJobQuotePdf(
         JobQuotePdfInput.fromProjection({
           ..._projection(
-            discount: discount,
-            // Más de las que caben juntas: termina en «y 4 más».
-            later: discount == 0
-                ? null
-                : [
-                    for (var i = 1; i <= 15; i++)
-                      {'name': 'Trabajo $i', 'reason': 'Suena', 'amount': 1000},
-                  ],
+            discount: lines == 12 ? 5000 : 0,
+            lines: [
+              for (var i = 1; i <= lines; i++)
+                {
+                  'kind': i.isOdd ? 'service' : 'part',
+                  'name': 'Trabajo o repuesto número $i',
+                  'detail': 'Marca · adelante y atrás',
+                  'reason': i % 3 == 0 ? 'Frena poco' : null,
+                  'safety': i % 3 == 0,
+                  'total': 10000 * i,
+                },
+            ],
+            later: [
+              for (var i = 1; i <= later; i++)
+                {'name': 'Puede esperar $i', 'reason': 'Suena', 'amount': 1000},
+            ],
           ),
           'approve_button': 'Revisar y aprobar',
-          'lines': [
-            {
-              'kind': 'service',
-              'name': 'Enrayado + centrado',
-              'detail': 'Rueda trasera · 26" · 32H',
-              'reason': 'Desviada',
-              'safety': true,
-              'quantity': 1,
-              'unit_price': 39990,
-              'total': 39990,
-            },
-            {
-              'kind': 'part',
-              'name': 'Cadena de 10 velocidades',
-              'quantity': 1,
-              'unit_price': 20000,
-              'total': 20000,
-            },
-          ],
+          'city': 'Viña del Mar',
         })!,
-        regularFont: ByteData.sublistView(regular),
-        boldFont: ByteData.sublistView(bold),
+        fonts: fonts,
         logo: logo,
       );
       if (out != null) {
-        File('$out/presupuesto-$discount.pdf').writeAsBytesSync(bytes);
+        File('$out/presupuesto-$lines-$later.pdf').writeAsBytesSync(bytes);
       }
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-      expect(bytes.length, greaterThan(2000));
+      expect(_sheets(bytes), sheets, reason: '$lines líneas y $later');
     }
   });
 }
+
+/// How many pages the file says it has.
+int _sheets(Uint8List bytes) =>
+    RegExp(r'/Type\s*/Page[^s]').allMatches(String.fromCharCodes(bytes)).length;

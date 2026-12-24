@@ -2,9 +2,9 @@
 titulo: Portal de clientes
 resumen: lo que ve un cliente con cuenta en /cuenta — pedidos, taller, bicis, soporte — cómo entra, cómo se ve y qué sigue pendiente
 fuentes: [repositorio]
-archivos: [packages/vinabike_public_core/lib/public_store/models/contact_greeting.dart, services/storefront_html/lib/src/workshop_notice_document_route.dart, packages/vinabike_public_core/lib/public_store/documents/job_quote_pdf.dart, supabase/functions/_shared/workshop_notice_document.ts, services/storefront_html/lib/src/claim_page_view.dart, services/storefront_html/lib/src/claim_page_script.dart, services/storefront_html/lib/src/delivery_document_pdf_route.dart, packages/vinabike_public_core/lib/public_store/documents/delivery_warranty_pdf.dart, packages/vinabike_public_core/lib/public_store/models/customer_claim_words.dart, packages/vinabike_public_core/lib/public_store/models/customer_phone_words.dart, supabase/functions/customer-phone-verification/index.ts, services/storefront_html/lib/src/portal_page_view.dart, services/storefront_html/lib/src/portal_forms_view.dart, services/storefront_html/lib/src/portal_page_route.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_forms.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_plans.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_snapshot.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_presentation.dart, lib/public_store/pages/customer_dashboard_page.dart, lib/public_store/pages/customer_orders_page.dart, lib/public_store/pages/customer_service_history_page.dart, lib/public_store/pages/customer_bikes_page.dart, lib/public_store/pages/customer_chat_hub_page.dart, lib/public_store/pages/customer_auth_page.dart, lib/public_store/widgets/customer_portal_style.dart, lib/public_store/widgets/customer_portal_layout.dart, lib/public_store/services/customer_account_service.dart, services/storefront_html/lib/src/android_download_page.dart, packages/vinabike_public_core/lib/public_store/models/android_download_words.dart, services/storefront_html/lib/src/portal_chat_view.dart, services/storefront_html/lib/src/portal_chat_script.dart, packages/vinabike_public_core/lib/public_store/models/customer_chat_words.dart]
-tablas: [customers, bikes, mechanic_jobs, online_orders, website_settings, conversations, messages, messaging_attachments, mechanic_job_delivery_documents, customer_portal_claim_codes, customer_portal_phone_verifications, customer_portal_verified_phones, customer_workshop_notice_preferences, workshop_customer_notices, workshop_notice_document_tokens, whatsapp_template_reviews]
-revisado: 2026-12-21
+archivos: [packages/vinabike_public_core/lib/public_store/models/contact_greeting.dart, services/storefront_html/lib/src/workshop_notice_document_route.dart, packages/vinabike_public_core/lib/public_store/documents/job_quote_pdf.dart, supabase/functions/_shared/workshop_notice_document.ts, services/storefront_html/lib/src/claim_page_view.dart, services/storefront_html/lib/src/claim_page_script.dart, services/storefront_html/lib/src/delivery_document_pdf_route.dart, packages/vinabike_public_core/lib/public_store/documents/delivery_warranty_pdf.dart, packages/vinabike_public_core/lib/public_store/documents/job_reception_pdf.dart, packages/vinabike_public_core/lib/public_store/models/customer_claim_words.dart, packages/vinabike_public_core/lib/public_store/models/customer_phone_words.dart, supabase/functions/customer-phone-verification/index.ts, services/storefront_html/lib/src/portal_page_view.dart, services/storefront_html/lib/src/portal_forms_view.dart, services/storefront_html/lib/src/portal_page_route.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_forms.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_plans.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_snapshot.dart, packages/vinabike_public_core/lib/public_store/models/customer_portal_presentation.dart, lib/public_store/pages/customer_dashboard_page.dart, lib/public_store/pages/customer_orders_page.dart, lib/public_store/pages/customer_service_history_page.dart, lib/public_store/pages/customer_bikes_page.dart, lib/public_store/pages/customer_chat_hub_page.dart, lib/public_store/pages/customer_auth_page.dart, lib/public_store/widgets/customer_portal_style.dart, lib/public_store/widgets/customer_portal_layout.dart, lib/public_store/services/customer_account_service.dart, services/storefront_html/lib/src/android_download_page.dart, packages/vinabike_public_core/lib/public_store/models/android_download_words.dart, services/storefront_html/lib/src/portal_chat_view.dart, services/storefront_html/lib/src/portal_chat_script.dart, packages/vinabike_public_core/lib/public_store/models/customer_chat_words.dart]
+tablas: [customers, bikes, mechanic_jobs, online_orders, website_settings, conversations, messages, messaging_attachments, mechanic_job_delivery_documents, mechanic_job_reception_documents, mechanic_job_reception_acceptances, customer_portal_claim_codes, customer_portal_phone_verifications, customer_portal_verified_phones, customer_workshop_notice_preferences, workshop_customer_notices, workshop_notice_document_tokens, whatsapp_template_reviews]
+revisado: 2026-12-23
 ---
 
 # Portal de clientes
@@ -34,7 +34,8 @@ lo que la página muestra ([qué ve de un trabajo](#qué-ve-de-un-trabajo-2026-1
 | `/cuenta/mensajes`, `/cuenta/mensajes/:id` | redirigen a `/cuenta/chats` y `/cuenta/chats/:id` (2026-10-07) | enlaces viejos del chat |
 | `/cuenta/vincular#c=<código>` | `claim_page_view.dart` del servidor HTML (2026-11-04) | el QR de la recepción o del comprobante: saluda por el nombre, crea la cuenta (Google o correo) y la liga a la ficha del taller |
 | `POST /cuenta/comprobante.pdf` | `delivery_document_pdf_route.dart` (2026-11-04) | el comprobante de entrega y garantía de un trabajo de la cuenta, dibujado con su sesión |
-| `POST /cuenta/aviso.pdf` | `workshop_notice_document_route.dart` (2026-11-07) | el PDF de un aviso de WhatsApp (presupuesto o comprobante), con el código de un solo uso del aviso; lo pide whatsapp-send, no un navegador |
+| `POST /cuenta/recepcion.pdf` | `delivery_document_pdf_route.dart` (2026-12-23) | la recepción de un trabajo de la cuenta, con la aceptación puesta, dibujada con su sesión |
+| `POST /cuenta/aviso.pdf` | `workshop_notice_document_route.dart` (2026-11-07) | el PDF de un aviso de WhatsApp (recepción, presupuesto o comprobante), con el código de un solo uso del aviso; lo pide whatsapp-send, no un navegador |
 
 Todas llevan `noindex` por cabecera ([rutas](rutas-y-navegacion.md)).
 
@@ -209,6 +210,15 @@ portal», `customer_portal_phone_verification_enabled`), sólo con la plantilla
 aprobada por Meta. El trabajo entregado muestra en `/cuenta/servicios` su
 garantía (días que quedan) con «Descargar comprobante», y su factura.
 
+**La recepción (2026-12-23).** Un trabajo que se recibió con condiciones muestra
+además «Recepción»: cuándo y cómo se aceptaron («por WhatsApp», «con el
+presupuesto», «con tu firma en el taller») o «Por aceptar», y «Descargar
+recepción», el mismo PDF que llegó por WhatsApp. Sale la versión que el cliente
+aceptó; si ninguna, la última que se le entregó (`list_my_job_reception_documents_v1`).
+La firma dibujada va en el PDF y nunca en el HTML de la página. Se acepta por
+WhatsApp o en el mesón, no desde la cuenta. El contrato es
+`docs/architecture/documentos-para-el-cliente.md` `[Repo 2026-12-23]`.
+
 ## Qué ve de un trabajo (2026-12-17)
 
 Su estado, sus fechas, el total y **«Trabajo y repuestos»**: los mismos nombres del
@@ -366,12 +376,15 @@ Las fotos del portal salen del editor (`theme_customer_portal_image`,
 - Tablas: `customers` (`auth_user_id`), `customer_addresses`, `online_orders`, `mechanic_jobs`, `bikes`.
 - El QR y la cuenta: `claim_page_view.dart`, `claim_page_script.dart`,
   palabras en `customer_claim_words.dart`; `claim-peek` y `claim` en
-  `portal_page_route.dart`. El comprobante: `delivery_document_pdf_route.dart`
-  y el PDF compartido con el ERP, `delivery_warranty_pdf.dart`; «Para más
-  adelante», el mismo en los dos papeles, en `workshop_later.dart`.
+  `portal_page_route.dart`. El comprobante y la recepción:
+  `delivery_document_pdf_route.dart` y los PDF compartidos con el ERP,
+  `delivery_warranty_pdf.dart` y `job_reception_pdf.dart`; las piezas que
+  comparten los tres papeles, en `workshop_paper.dart`, y «Para más
+  adelante», en `workshop_later.dart`.
 - Los PDF de los avisos: `workshop_notice_document_route.dart` (`POST
   /cuenta/aviso.pdf`, lectura `workshopNoticeDocument` →
-  `workshop_notice_document_v1`), el presupuesto en `job_quote_pdf.dart`; del
+  `workshop_notice_document_v1`), el presupuesto en `job_quote_pdf.dart` y la
+  recepción en `job_reception_pdf.dart`; del
   lado de WhatsApp, `supabase/functions/_shared/workshop_notice_document.ts`
   y `whatsapp-send`. Tabla: `workshop_notice_document_tokens` (sólo la huella).
 - El teléfono: `phone-send` y `phone-confirm` en `portal_page_route.dart`,

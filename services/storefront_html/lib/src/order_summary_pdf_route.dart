@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:shelf/shelf.dart';
 import 'package:vinabike_public_core/public_store/documents/order_summary_pdf.dart';
 import 'package:vinabike_public_core/public_store/documents/store_document_style.dart';
+import 'package:vinabike_public_core/public_store/documents/workshop_paper.dart';
 
 import 'public_reads.dart';
 import 'storefront_config.dart';
@@ -19,8 +20,10 @@ class OrderSummaryFonts {
   OrderSummaryFonts(
     this._load, {
     Future<Uint8List> Function(String source)? loadLogo,
+    Future<Uint8List> Function(Uri photo)? loadPhoto,
     this.tenantId,
-  }) : _loadLogo = loadLogo;
+  }) : _loadLogo = loadLogo,
+       _loadPhoto = loadPhoto;
 
   factory OrderSummaryFonts.forConfig(StorefrontConfig config) {
     final assets = config.assetsDir;
@@ -48,12 +51,21 @@ class OrderSummaryFonts {
       return fetch(Uri.parse('${config.storeOrigin}/$source'));
     }
 
+    // Sólo del depósito de fotos de la tienda, nunca de otra dirección.
+    Future<Uint8List> photo(Uri uri) {
+      if (uri.origin != Uri.parse(config.supabaseUrl).origin) {
+        throw ArgumentError('photo outside the store');
+      }
+      return fetch(uri);
+    }
+
     if (assets != null) {
       return OrderSummaryFonts(
         (face) async => ByteData.sublistView(
           await File('$assets/assets/fonts/$face.ttf').readAsBytes(),
         ),
         loadLogo: logo,
+        loadPhoto: photo,
         tenantId: config.tenantId,
       );
     }
@@ -64,6 +76,7 @@ class OrderSummaryFonts {
         ),
       ),
       loadLogo: logo,
+      loadPhoto: photo,
       tenantId: config.tenantId,
     );
   }
@@ -71,6 +84,7 @@ class OrderSummaryFonts {
   static const _timeout = Duration(seconds: 10);
   final Future<ByteData> Function(String face) _load;
   final Future<Uint8List> Function(String source)? _loadLogo;
+  final Future<Uint8List> Function(Uri photo)? _loadPhoto;
 
   /// The store this server answers for: whether the bundled logo is its own.
   final String? tenantId;
@@ -85,6 +99,21 @@ class OrderSummaryFonts {
       return ByteData(0);
     });
     return pending;
+  }
+
+  /// The faces of the three workshop papers.
+  Future<WorkshopPaperFonts> workshopFaces() => WorkshopPaperFonts.load(face);
+
+  /// The bike's own image, or null: the paper goes without it.
+  Future<Uint8List?> bikeImage(String? url) async {
+    final load = _loadPhoto;
+    if (load == null || url == null) return null;
+    try {
+      return await load(Uri.parse(url));
+    } on Object catch (error) {
+      stderr.writeln('bike image read failed: ${error.runtimeType}');
+      return null;
+    }
   }
 
   /// The store's logo by the documents' rule ([storeDocumentLogoSource]), or
@@ -178,6 +207,37 @@ Future<Map<String, Object?>?> readDocumentRequest(Request request) async {
   } on Object {
     return null;
   }
+}
+
+/// `attachment` with [fileName]. A header only carries ASCII: a name with an
+/// accent goes twice, plain and in UTF-8 (RFC 6266), and the chat shows the
+/// second.
+String documentDisposition(String fileName) {
+  const accents = {
+    'á': 'a',
+    'é': 'e',
+    'í': 'i',
+    'ó': 'o',
+    'ú': 'u',
+    'ü': 'u',
+    'ñ': 'n',
+    'Á': 'A',
+    'É': 'E',
+    'Í': 'I',
+    'Ó': 'O',
+    'Ú': 'U',
+    'Ü': 'U',
+    'Ñ': 'N',
+  };
+  final plain = fileName
+      .split('')
+      .map((letter) => accents[letter] ?? letter)
+      .join()
+      .replaceAll(RegExp(r'[^\x20-\x7e]|["\\]'), '_');
+  final said = 'attachment; filename="$plain"';
+  return plain == fileName
+      ? said
+      : "$said; filename*=UTF-8''${Uri.encodeComponent(fileName)}";
 }
 
 /// A document route's plain answer: never kept, never indexed.

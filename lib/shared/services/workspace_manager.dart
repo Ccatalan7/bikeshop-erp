@@ -506,6 +506,9 @@ String getRouteTitle(String path) {
   if (cleanPath.startsWith('/taller/pegas/revision/')) {
     return 'Diagnóstico rápido';
   }
+  if (cleanPath.startsWith('/taller/pegas/firma/')) {
+    return 'Condiciones y firma';
+  }
   if (cleanPath.startsWith('/taller/bicicletas/celular/')) {
     return 'Ficha de bicicleta';
   }

@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vinabike_public_core/public_store/documents/delivery_warranty_pdf.dart';
 import 'package:vinabike_public_core/public_store/documents/store_document_style.dart';
+import 'package:vinabike_public_core/public_store/documents/workshop_paper.dart';
 import 'package:vinabike_public_core/public_store/models/storefront_logo_source.dart';
 
 Map<String, Object?> _projection({
@@ -92,7 +93,6 @@ void main() {
 
     expect(document.storeName, 'Viñabike');
     expect(document.storeOrigin, 'https://www.vinabike.cl');
-    expect(document.storeHost, 'vinabike.cl');
     expect(document.jobNumber, 'PG-26-00412');
     expect(document.fileName, 'comprobante_entrega_PG-26-00412.pdf');
     expect(document.customerName, 'Pía Contreras');
@@ -100,7 +100,9 @@ void main() {
     expect(document.partsWarrantyLabel, '2 meses');
     expect(document.later, isEmpty);
     expect(document.bikes.single.title, 'Trek Marlin 7 2022');
-    expect(document.bikes.single.detail, 'Negra · N° de serie WTU123');
+    expect(document.bikes.single.facts,
+        ['Trek Marlin 7 2022 negra', 'Serie WTU123']);
+    expect(document.title, 'Tu Trek Marlin 7 2022 está lista');
     // A line without a name is not drawn.
     expect([
       for (final line in document.lines) line.name
@@ -112,40 +114,52 @@ void main() {
     expect([for (final line in document.lines) line.quantityLabel],
         [null, '× 2', null]);
     expect(document.hasParts, isTrue);
-    expect(
-      document.contactLine,
-      'contacto@example.invalid · +56 9 0000 0000',
-    );
     expect(document.thanksLine, 'Gracias por confiar en Viñabike.');
   });
 
-  test('the instructions are three short lines and the legal one', () {
-    final document = DeliveryWarrantyPdfInput.fromProjection(_projection())!;
-
-    expect(document.instructions, hasLength(3));
-    expect(document.instructions.first,
-        'Cubre la mano de obra y los repuestos instalados en este servicio.');
+  test('it says what it does not cover and that the law still stands', () {
+    expect(DeliveryWarrantyPdfInput.notCovered,
+        'No cubre golpes, mal uso ni desgaste normal.');
     expect(DeliveryWarrantyPdfInput.legalLine,
         'Sin perjuicio de la garantía legal (Ley 19.496).');
   });
 
-  test('the QR goes only to a customer without an account', () {
+  test('the QR makes the account, or opens the one there is', () {
     final url =
         customerPortalClaimUrl('https://www.vinabike.cl/', 'abc_DEF-123');
     expect(url, 'https://www.vinabike.cl/cuenta/vincular#c=abc_DEF-123');
+    expect(
+      DeliveryWarrantyPdfInput.fromProjection(_projection(), claimUrl: url)!
+          .accountUrl,
+      url,
+    );
+    expect(
+      DeliveryWarrantyPdfInput.fromProjection(_projection())!.accountUrl,
+      'https://www.vinabike.cl/cuenta',
+    );
+  });
 
-    final withoutAccount =
-        DeliveryWarrantyPdfInput.fromProjection(_projection(), claimUrl: url)!;
-    expect(withoutAccount.claimUrl, url);
-    expect(DeliveryWarrantyPdfInput.claimTitle, 'Crea tu cuenta');
+  test('the title agrees with what was left', () {
+    String title(String item, {List<Map<String, Object?>> bikes = const []}) {
+      final projection = _projection(bikes: bikes);
+      (projection['snapshot']! as Map<String, Object?>)['subject_notes'] = item;
+      return DeliveryWarrantyPdfInput.fromProjection(projection)!.title;
+    }
 
-    final withAccount = DeliveryWarrantyPdfInput.fromProjection(
-      _projection(),
-      hasAccount: true,
-    )!;
-    expect(withAccount.claimUrl, isNull);
-    expect(withAccount.accountLine,
-        'Este comprobante también está en tu cuenta en vinabike.cl.');
+    expect(title('Trek 3700'), 'Tu Trek 3700 está lista');
+    expect(title('Bicicleta'), 'Tu bicicleta está lista');
+    expect(title('Rueda trasera'), 'Tu rueda trasera está lista');
+    expect(title('Pastillas de freno'), 'Tus pastillas de freno están listas');
+    expect(title('Pedales'), 'Tus pedales están listos');
+    expect(title('Desviador trasero'), 'Tu desviador trasero está listo');
+    expect(title('Cuadro / Frame'), 'Tu cuadro está listo');
+    expect(
+      title('Trek 3700', bikes: [
+        {'job_bike_id': 'jb-1', 'model': 'Trek 3700'},
+        {'job_bike_id': 'jb-2', 'model': 'Oxford Merak'},
+      ]),
+      'Tus bicicletas están listas',
+    );
   });
 
   test('several bikes list their own work; loose lines go last', () {
@@ -206,7 +220,7 @@ void main() {
         DeliveryWarrantyPdfInput.fromProjection(_projection(storefront: null))!;
     expect(document.storeName, 'Tienda');
     expect(document.storeOrigin, isNull);
-    expect(document.accountLine, 'Este comprobante también está en tu cuenta.');
+    expect(document.accountUrl, isNull);
   });
 
   test('a job without parts says nothing of a parts warranty', () {
@@ -221,8 +235,6 @@ void main() {
       ),
     )!;
     expect(onlyService.showsPartsWarranty, isFalse);
-    expect(onlyService.instructions.first,
-        'Cubre la mano de obra de este servicio.');
   });
 
   test('a line says its wheel or side, as on the quote', () {
@@ -237,7 +249,11 @@ void main() {
             'detail': 'Rueda trasera · 26" · 32H',
             'quantity': 1,
           },
-          {'kind': 'part', 'name': 'Disco de freno 160 mm', 'detail': 'Delantero'},
+          {
+            'kind': 'part',
+            'name': 'Disco de freno 160 mm',
+            'detail': 'Delantero'
+          },
           {'kind': 'service', 'name': 'Regulación de cambios', 'quantity': 1},
         ],
       ),
@@ -283,10 +299,10 @@ void main() {
     ], isNot(contains(contains('NOTA'))));
   });
 
-  test('a shop without service warranty says so', () {
+  test('a shop without service warranty draws no bar for it', () {
     final document =
         DeliveryWarrantyPdfInput.fromProjection(_projection(serviceDays: 0))!;
-    expect(document.serviceWarrantyLabel, 'Sin garantía');
+    expect(document.showsServiceWarranty, isFalse);
   });
 
   test('the letterhead takes the store logo by the site\'s rule', () {
@@ -318,8 +334,8 @@ void main() {
 
   // Set DELIVERY_PDF_OUT=<dir> to keep the drawn files for a visual check.
   test('the document is drawn, with and without the QR', () async {
-    final regular = File('assets/fonts/Barlow-Regular.ttf').readAsBytesSync();
-    final bold = File('assets/fonts/Barlow-Bold.ttf').readAsBytesSync();
+    final fonts = await WorkshopPaperFonts.load((face) async =>
+        ByteData.sublistView(File('assets/fonts/$face.ttf').readAsBytesSync()));
     final logo = File('assets/images/vinabike_logo.webp').readAsBytesSync();
     final out = Platform.environment['DELIVERY_PDF_OUT'];
     final cases = {
@@ -333,11 +349,30 @@ void main() {
       'con-cuenta': DeliveryWarrantyPdfInput.fromProjection(
         _projection(
           later: [
-            {'name': 'Mantención de freno', 'reason': 'Frena poco', 'safety': true},
+            {
+              'name': 'Mantención de freno',
+              'reason': 'Frena poco',
+              'safety': true
+            },
             {'name': 'Puños', 'detail': 'Marca'},
           ],
         ),
-        hasAccount: true,
+      )!,
+      'sin-garantia': DeliveryWarrantyPdfInput.fromProjection(
+        _projection(serviceDays: 0, storefront: null),
+      )!,
+      'largo': DeliveryWarrantyPdfInput.fromProjection(
+        _projection(
+          lines: [
+            for (var i = 1; i <= 40; i++)
+              {
+                'kind': i.isOdd ? 'service' : 'part',
+                'name': 'Trabajo o repuesto número $i',
+                'detail': 'Marca · adelante y atrás',
+                'quantity': 1,
+              },
+          ],
+        ),
       )!,
       'varias-bicis': DeliveryWarrantyPdfInput.fromProjection(
         _projection(
@@ -371,8 +406,7 @@ void main() {
     for (final entry in cases.entries) {
       final bytes = await buildDeliveryWarrantyPdf(
         entry.value,
-        regularFont: ByteData.sublistView(regular),
-        boldFont: ByteData.sublistView(bold),
+        fonts: fonts,
         logo: logo,
       );
       if (out != null) {

@@ -182,6 +182,9 @@ const Set<String> _readsWithoutReadName = {
   'mechanic_job_quote_versions_v1',
   // Lo que la bici recuerda se calcula al preguntarlo (20261222232000).
   'bike_memory_v1',
+  // La recepción que el cliente acepta y su bodegaje (20261224020000).
+  'job_reception_v1',
+  'job_storage_v1',
   // Los repuestos que esperan los trabajos (20261218030000): al leer se ponen al
   // día, y leer dos veces da lo mismo.
   'job_parts_v1',
@@ -335,6 +338,10 @@ const Set<String> _notChangeRpcs = {
   'phone_link_offer_v1',
   'phone_link_accept_v1',
   'phone_link_change_v1',
+  // La recepción: dejar lista la versión que se muestra no cambia nada de la
+  // persona, y un envío que no salió se ve en la misma pantalla, con su botón.
+  'open_job_reception_v1',
+  'send_job_reception_v1',
   // «Otra» en una regla del manual: la deja para otro día, sin decidir nada.
   'skip_shop_manual_v1',
 };
@@ -388,6 +395,8 @@ const Map<String, String> _rpcLabels = {
   'bike_photo_set_attach_v1': 'Fotos de la bici',
   'convert_mechanic_job_to_billable': 'Factura del trabajo',
   'adjust_job_quote_v1': 'Presupuesto ajustado',
+  'sign_job_reception_v1': 'Firma de la recepción',
+  'note_job_arrival_v1': 'Estado al ingresar',
   'save_product_with_specs_v1': 'Producto',
   'save_product_with_specs_v2': 'Producto',
   'save_supplier_contact': 'Contacto del proveedor',
