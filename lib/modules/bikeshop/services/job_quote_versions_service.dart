@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/utils/coalesced_read.dart';
 import '../models/job_quote_version.dart';
 
 /// Las versiones del presupuesto de cada trabajo, leídas de la base
@@ -19,6 +22,16 @@ class JobQuoteVersionsService extends ChangeNotifier {
 
   JobQuoteHistory? historyFor(String? jobId) =>
       jobId == null ? null : _histories[jobId];
+
+  late final KeyedCoalescedReads<String> _noticeReads =
+      KeyedCoalescedReads<String>((jobId) => loadJobs([jobId]));
+
+  /// Un trabajo que espera el sí cambió en otra parte: su presupuesto pudo
+  /// salir o cambiar de monto ahí. Sin una pantalla que lo muestre, no se lee.
+  void rereadOnNotice(String jobId) {
+    if (!hasListeners) return;
+    unawaited(_noticeReads.request(jobId));
+  }
 
   Future<void> loadJobs(Iterable<String?> jobIds) async {
     final ids = {

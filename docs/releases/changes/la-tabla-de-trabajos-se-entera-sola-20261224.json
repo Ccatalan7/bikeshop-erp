@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "la-tabla-de-trabajos-se-entera-sola-20261224",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La lista de trabajos se pone al día sola",
+  "summary": "Un trabajo movido desde otro equipo cambiaba de estado en la lista abierta, pero perdía el botón «Sigue» hasta volver a cargarla. Ahora llega todo junto.",
+  "items": [
+    "«Sigue» muestra el paso que corresponde apenas el trabajo cambia en el celular o en otro computador.",
+    "Cuando el cliente acepta o firma su recepción, «Recepción sin aceptar» pasa sola a «Recepción aceptada».",
+    "Un presupuesto enviado o cambiado en otro equipo se ve al tiro en la fila del trabajo."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/pegas_table_page.dart",
+      "sha256": "85af560580520ac4e1d32021de3c38b643efe1938be08c6a4cd38470089ea72d"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/bikeshop_service.dart",
+      "sha256": "5c8e15c777891b0a4c2a404c7b93e9dec53af72c3ec296be7e0ce89d4a645b24"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_next_step_service.dart",
+      "sha256": "4aed648e31c25ed5fd6468a31ffc4daaa1a13248b9093a889352d676a1820ab4"
+    },
+    {
+      "path": "lib/modules/bikeshop/services/job_quote_versions_service.dart",
+      "sha256": "27019129e3757ca684328f428f62e63a66a1ec996fda667d2de27f3e258b8dd0"
+    }
+  ]
+}

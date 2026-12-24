@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/utils/coalesced_read.dart';
 import '../models/job_next_step.dart';
 import '../models/job_phase.dart';
 import '../models/job_phase_facts.dart';
@@ -28,6 +29,16 @@ class JobNextStepService extends ChangeNotifier {
   /// cambian con una lectura.
   final Map<String, ({String? statusName, JobPhaseBoard board})> _boards = {};
   Future<void>? _openRead;
+
+  /// El orden en que se pidió cada lectura. La que partió antes nunca pisa lo
+  /// que dejó otra más nueva: la de todos los abiertos tarda más que la de uno
+  /// y llegaba con lo viejo encima.
+  int _asked = 0;
+  int _openAsked = 0;
+  final Map<String, int> _jobAsked = {};
+
+  late final KeyedCoalescedReads<String> _noticeReads =
+      KeyedCoalescedReads<String>((jobId) => loadJobs([jobId]));
 
   JobNextStepMode get mode => _mode;
 
@@ -92,6 +103,25 @@ class JobNextStepService extends ChangeNotifier {
     return _read(ids);
   }
 
+  /// La base avisó que algo de este trabajo cambió en otra parte: otro
+  /// equipo, el celular o la respuesta de un cliente. Sin una pantalla que
+  /// muestre el plan no se lee nada: la que se abra lo pide entero.
+  ///
+  /// **Por qué (2026-12-24).** El aviso releía sólo la fila. Con el estado
+  /// nuevo y el plan viejo, la fila perdía «Sigue» hasta la próxima carga
+  /// entera de la tabla; y una recepción firmada, que no toca la fila, seguía
+  /// «sin aceptar».
+  void rereadOnNotice(String? jobId) {
+    if (jobId == null || jobId.isEmpty || !enabled || !hasListeners) return;
+    unawaited(_noticeReads.request(jobId));
+  }
+
+  /// Lo mismo cuando no se sabe de qué trabajos fue.
+  void rereadOpenOnNotice() {
+    if (!enabled || !hasListeners) return;
+    unawaited(loadOpen());
+  }
+
   /// La respuesta de un cambio de estado trae lo que sigue ahora
   /// (`next_steps` de `transition_mechanic_job_status_v2`): se usa sin otra
   /// lectura. Sin ella (un comprobante releído), se lee el trabajo.
@@ -101,7 +131,7 @@ class JobNextStepService extends ChangeNotifier {
       unawaited(loadJobs([jobId]));
       return;
     }
-    _apply(read, requested: [jobId]);
+    _apply(read, requested: [jobId], asked: ++_asked);
   }
 
   void clear() {
@@ -109,14 +139,19 @@ class JobNextStepService extends ChangeNotifier {
     _boards.clear();
     _targets = const {};
     _mode = JobNextStepMode.shadow;
+    // Lo que se pidió antes ya no dice nada.
+    _jobAsked.clear();
+    _openAsked = ++_asked;
     notifyListeners();
   }
 
   /// Sólo para pruebas: deja una lectura puesta sin ir a la base.
   @visibleForTesting
-  void debugApply(JobNextStepsRead read) => _apply(read, requested: null);
+  void debugApply(JobNextStepsRead read) =>
+      _apply(read, requested: null, asked: ++_asked);
 
   Future<void> _read(List<String>? jobIds) async {
+    final asked = ++_asked;
     try {
       final response = await Supabase.instance.client.rpc(
         'mechanic_job_next_steps_v1',
@@ -124,23 +159,37 @@ class JobNextStepService extends ChangeNotifier {
       );
       final read = JobNextStepsRead.fromMap(response);
       if (read == null) return;
-      _apply(read, requested: jobIds);
+      _apply(read, requested: jobIds, asked: asked);
     } catch (error) {
       // Sin la lectura no hay botón: el menú de siempre sigue ahí.
       debugPrint('[JobNextStep] read failed: $error');
     }
   }
 
-  void _apply(JobNextStepsRead read, {required List<String>? requested}) {
+  void _apply(
+    JobNextStepsRead read, {
+    required List<String>? requested,
+    required int asked,
+  }) {
+    // Una carga entera que partió después ya lo dijo todo.
+    if (asked < _openAsked) return;
+    bool isOld(String id) => (_jobAsked[id] ?? 0) > asked;
     _boards.clear();
     _mode = read.mode;
     if (read.targets.isNotEmpty) _targets = read.targets;
     if (requested == null) {
       _plans
-        ..clear()
-        ..addAll(read.plans);
+        ..removeWhere((id, _) => !isOld(id))
+        ..addAll({
+          for (final entry in read.plans.entries)
+            if (!isOld(entry.key)) entry.key: entry.value,
+        });
+      _openAsked = asked;
+      _jobAsked.removeWhere((_, at) => at < asked);
     } else {
       for (final id in requested) {
+        if (isOld(id)) continue;
+        _jobAsked[id] = asked;
         final plan = read.plans[id];
         if (plan == null) {
           _plans.remove(id);

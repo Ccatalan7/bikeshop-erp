@@ -21,6 +21,8 @@ import 'bike_type_review.dart';
 import 'job_attachments.dart';
 import 'job_line_save.dart';
 import 'job_completion_blocked.dart';
+import 'job_next_step_service.dart';
+import 'job_quote_versions_service.dart';
 import 'workshop_command_outbox.dart';
 import 'wheel_service_facts.dart';
 import 'mechanic_job_form_persistence_policy.dart';
@@ -76,6 +78,10 @@ class BikeshopService extends ChangeNotifier {
   TenantTableChangeSubscription?
       _salesInvoicesChannel; // For invoice status updates
 
+  /// El sí del cliente a las condiciones de su recepción: no toca la fila del
+  /// trabajo, así que avisa aparte.
+  TenantTableChangeSubscription? _receptionsChannel;
+
   /// Joining a topic is asynchronous: every detach takes the next number and
   /// a setup that finishes after it releases what it joined.
   int _realtimeSetupSerial = 0;
@@ -98,8 +104,14 @@ class BikeshopService extends ChangeNotifier {
 
   /// Un aviso pide la lectura y no espera su resultado: si falla, la lista
   /// sigue con lo que tenía y el aviso siguiente la pide otra vez.
-  void _refreshJobOnNotice(String jobId) {
-    unawaited(_jobRefreshes.request(jobId).catchError((Object _) {}));
+  ///
+  /// Relee la fila y, aparte, lo que sigue en ese trabajo.
+  void _refreshJobOnNotice(String jobId) =>
+      unawaited(_rereadJobOnNotice(jobId));
+
+  Future<void> _rereadJobOnNotice(String jobId) {
+    JobNextStepService.shared.rereadOnNotice(jobId);
+    return _jobRefreshes.request(jobId).catchError((Object _) {});
   }
 
   /// Los vuelve a leer: la base los movió en la lectura de sus repuestos.
@@ -129,7 +141,7 @@ class BikeshopService extends ChangeNotifier {
   /// socket.
   @visibleForTesting
   Future<void> refreshJobAsANoticeWould(String jobId) =>
-      _jobRefreshes.request(jobId).catchError((Object _) {});
+      _rereadJobOnNotice(jobId);
 
   /// Lo mismo para el aviso de una bici de un trabajo.
   @visibleForTesting
@@ -494,6 +506,7 @@ class BikeshopService extends ChangeNotifier {
       unawaited(_setupMechanicJobsRealtime(lease));
       unawaited(_setupMechanicJobBikesRealtime(lease));
       unawaited(_setupSalesInvoicesRealtime(lease));
+      unawaited(_setupReceptionsRealtime(lease));
     }
     if (hadCache) notifyListeners();
   }
@@ -3539,9 +3552,11 @@ class BikeshopService extends ChangeNotifier {
     final jobsChannel = _mechanicJobsChannel;
     final jobBikesChannel = _jobBikesChannel;
     final salesInvoicesChannel = _salesInvoicesChannel;
+    final receptionsChannel = _receptionsChannel;
     _mechanicJobsChannel = null;
     _jobBikesChannel = null;
     _salesInvoicesChannel = null;
+    _receptionsChannel = null;
     _realtimeSetupSerial++;
     _notifyDebounceTimer?.cancel();
     _invoiceNotifyDebounceTimer?.cancel();
@@ -3560,6 +3575,9 @@ class BikeshopService extends ChangeNotifier {
     }
     if (salesInvoicesChannel != null) {
       unawaited(salesInvoicesChannel.unsubscribe());
+    }
+    if (receptionsChannel != null) {
+      unawaited(receptionsChannel.unsubscribe());
     }
   }
 
@@ -3830,6 +3848,10 @@ class BikeshopService extends ChangeNotifier {
       if (!_cacheScope.owns(lease)) return true;
       final job = hydrated.first;
       _surgicalUpdateJob(job);
+      if (job.isQuotationWorkflow &&
+          job.quotationStatus == QuotationStatus.pending) {
+        JobQuoteVersionsService.shared.rereadOnNotice(jobId);
+      }
       debugPrint('🔧 [BikeshopService] Surgical update: ${job.jobNumber}');
 
       if (mounted) notifyListeners();
@@ -3933,6 +3955,37 @@ class BikeshopService extends ChangeNotifier {
       if (!kReleaseMode) {
         debugPrint(
             '❌ [BikeshopService] Failed to setup sales invoices realtime: $e');
+      }
+    }
+  }
+
+  /// El cliente acepta con el botón o firma por WhatsApp, o firma en el
+  /// mesón desde otro equipo: el panel de la etapa deja de decir «Recepción
+  /// sin aceptar» en todas las pantallas (2026-12-24).
+  Future<void> _setupReceptionsRealtime(AuthorityCacheLease lease) async {
+    try {
+      if (!_cacheScope.owns(lease)) return;
+      final serial = _realtimeSetupSerial;
+
+      final channel = await TenantTableChanges.instance.listen(
+        client: Supabase.instance.client,
+        tenantId: lease.scope.tenantId,
+        table: 'mechanic_job_reception_acceptances',
+        event: PostgresChangeEvent.insert,
+        readRows: false,
+        onChange: (payload) => JobNextStepService.shared
+            .rereadOnNotice(payload.newRecord['job_id']?.toString()),
+        onReload: JobNextStepService.shared.rereadOpenOnNotice,
+      );
+
+      if (serial != _realtimeSetupSerial || !_cacheScope.owns(lease)) {
+        await channel.unsubscribe();
+        return;
+      }
+      _receptionsChannel = channel;
+    } catch (e) {
+      if (!kReleaseMode) {
+        debugPrint('❌ [BikeshopService] Failed to hear receptions: $e');
       }
     }
   }

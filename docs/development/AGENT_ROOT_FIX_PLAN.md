@@ -3427,8 +3427,21 @@ trabajo está a nombre de la otra, `ensure_whatsapp_conversation_binding` lo rec
 se construye nada por ahora. → Si llega a pasar, que el aviso salga por la conversación que ya tiene ese celular, sin
 cambiar de quién es, y que la pantalla ofrezca juntar las dos fichas.
 
+**R-198 · El repuesto decidido en un equipo no llega a la tabla abierta en otro (2026-12-24, abierto, leve).**
+`job_parts_v1` se lee al cargar la tabla, y sus tablas (`supply_need_links`, `job_part_tells`) no avisan por
+`table-changes`. Con «pedido» marcado en el celular, el computador sigue diciendo «por pedir» hasta la próxima carga.
+Hoy 1 de 21 trabajos abiertos espera un repuesto. → Que avisen, y releer ese trabajo con `JobPartsService.loadJob`.
+Leer también mueve el trabajo si la pieza llegó: probar que dos equipos abiertos no se respondan entre sí.
+
 ### Cerrado
 
+- 2026-12-24 · **La tabla de trabajos se enteraba a medias de lo que cambiaba en otro equipo.** El aviso de la base releía la
+  fila, no lo que sigue en ella (`mechanic_job_next_steps_v1`, que sólo se leía en la carga entera). Con el estado nuevo y el
+  plan viejo la fila perdía «Sigue» y no lo recuperaba: reproducido moviendo un trabajo de prueba desde afuera con la tabla
+  abierta, sin botón a los 8 segundos; con el arreglo, a los 3 ya tiene el que corresponde. La recepción firmada seguía «sin
+  aceptar» porque aceptar no toca la fila. Ahora el aviso trae también el plan y, si espera el sí, las versiones del
+  presupuesto; `BikeshopService` escucha las aceptaciones. Una lectura que partió antes ya no pisa a otra más nueva. Sin una
+  pantalla que lo muestre no se lee nada.
 - 2026-12-24 · **La firma desde el WhatsApp se perdía entera.** Al firmar, `sign_job_reception_by_link_v1` marcaba el
   mensaje como respondido, y `guard_whatsapp_outbox_message_v1` rechaza a quien no sea el servidor: la tienda llama como
   `anon`. Sólo pasaba quien antes había tocado «Acepto las condiciones», que fue como se probó. La encontró el dueño con su

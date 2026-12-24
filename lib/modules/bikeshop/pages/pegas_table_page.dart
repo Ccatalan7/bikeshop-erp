@@ -1589,7 +1589,8 @@ class _PegasTablePageState extends State<PegasTablePage>
       isQuotationWorkflow: job.isQuotationWorkflow,
       isStandaloneQuotation: job.isStandaloneQuotation,
       isSaleWorkflow: job.isSaleWorkflow,
-      hasApproval: job.id != null && _approvalsByJob.containsKey(job.id),
+      hasApproval: (job.id != null && _approvalsByJob.containsKey(job.id)) ||
+          JobNextStepService.shared.planFor(job.id)?.facts.approval != null,
       quotationApproved: job.quotationStatus == QuotationStatus.approved,
       hasInvoice: job.invoiceId != null || job.isInvoiced,
       invoiceIsDraft: invoice?.status == InvoiceStatus.draft,

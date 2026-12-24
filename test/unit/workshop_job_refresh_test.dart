@@ -6,10 +6,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vinabike_erp/modules/bikeshop/models/job_next_step.dart';
 import 'package:vinabike_erp/modules/bikeshop/services/bikeshop_service.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_next_step_service.dart';
+import 'package:vinabike_erp/modules/bikeshop/services/job_quote_versions_service.dart';
 import 'package:vinabike_erp/shared/services/authority_scoped_cache.dart';
 import 'package:vinabike_erp/shared/services/database_service.dart';
 import 'package:vinabike_erp/shared/services/tenant_service.dart';
+
+import '../support/job_phase_fixtures.dart';
 
 /// Qué vuelve a leer el servicio del taller cuando la base avisa que cambió
 /// un trabajo (2026-12-04).
@@ -129,8 +134,27 @@ http.Response _allJobBikesNow(http.Request request) => _json(
       request,
     );
 
+/// Lo que sigue en los trabajos pedidos (null: todos los abiertos).
+late FutureOr<http.Response> Function(List<String>? ids, http.Request request)
+    _nextSteps;
+final List<List<String>?> _readsOfNextSteps = [];
+
+/// Los trabajos cuyas versiones del presupuesto se pidieron.
+final List<Object?> _readsOfQuotes = [];
+
 Future<http.Response> _server(http.Request request) async {
   final path = request.url.path;
+  if (path == '/rest/v1/rpc/mechanic_job_next_steps_v1') {
+    final body = request.body.isEmpty ? null : jsonDecode(request.body);
+    final ids = (body is Map ? body['p_job_ids'] as List? : null)
+        ?.map((id) => '$id')
+        .toList();
+    _readsOfNextSteps.add(ids);
+    return await _nextSteps(ids, request);
+  }
+  if (path == '/rest/v1/rpc/mechanic_job_quote_versions_v1') {
+    _readsOfQuotes.add((jsonDecode(request.body) as Map)['p_job_ids']);
+  }
   if (path == '/rest/v1/mechanic_jobs' && request.method == 'GET') {
     final id = request.url.queryParameters['id'];
     if (id == null) {
@@ -165,6 +189,17 @@ Future<http.Response> _server(http.Request request) async {
   // Proyecciones del trabajo, perfil y todo lo demás: sin filas.
   return _json(const <Object>[], request);
 }
+
+/// La respuesta de la base con el plan de esos trabajos en [status].
+Map<String, dynamic> _plansJson(Iterable<String> ids,
+        {String status = 's-1'}) =>
+    {
+      'mode': 'on',
+      'jobs': [
+        for (final id in ids)
+          waitingJson()..addAll({'job_id': id, 'status_id': status}),
+      ],
+    };
 
 Future<void> _signIn() async {
   String part(Object value) =>
@@ -206,6 +241,9 @@ void main() {
     _wholeLists.clear();
     _readsOfJobBikes.clear();
     _readsOfOneJobBike.clear();
+    _readsOfNextSteps.clear();
+    _readsOfQuotes.clear();
+    _nextSteps = (ids, request) => _json(_plansJson(ids ?? const []), request);
     _oneJob = (jobId, request) => _json([_job(jobId)], request);
     _bikesOfOneJob = (jobId, request) => _json(const <Object>[], request);
     _oneJobBike = (jobBikeId, request) => _json(const <Object>[], request);
@@ -312,6 +350,127 @@ void main() {
 
     expect(service.cachedJobs.map((job) => job.id), [_jobC, _jobB, _jobA]);
     expect(numberOf(_jobA), 'T-A');
+  });
+
+  group('lo que sigue en el trabajo que cambió', () {
+    // 2026-12-24: el aviso releía sólo la fila. Con el estado nuevo y el plan
+    // viejo, la fila perdía «Sigue» hasta la próxima carga entera.
+    final plans = JobNextStepService.shared;
+    void watching() {}
+
+    setUp(() {
+      plans.debugApply(
+          JobNextStepsRead.fromMap(_plansJson([_jobA, _jobB, _jobC]))!);
+      plans.addListener(watching);
+    });
+    tearDown(() {
+      plans
+        ..removeListener(watching)
+        ..clear();
+    });
+
+    test('el aviso trae también su plan, y sólo el suyo', () async {
+      _nextSteps =
+          (ids, request) => _json(_plansJson(ids!, status: 's-2'), request);
+
+      await service.refreshJobAsANoticeWould(_jobA);
+      await pumpEventQueue();
+
+      expect(_readsOfNextSteps, [
+        [_jobA]
+      ]);
+      expect(plans.planFor(_jobA)!.statusId, 's-2');
+      expect(plans.planFor(_jobB)!.statusId, 's-1');
+    });
+
+    test('una ráfaga del mismo trabajo son dos lecturas', () async {
+      final gates = <Completer<void>>[];
+      _nextSteps = (ids, request) async {
+        final gate = Completer<void>();
+        gates.add(gate);
+        await gate.future;
+        return _json(_plansJson(ids!, status: 's-${gates.length}'), request);
+      };
+      for (var i = 0; i < 6; i++) {
+        plans.rereadOnNotice(_jobA);
+      }
+      await pumpEventQueue();
+      expect(gates, hasLength(1));
+      gates[0].complete();
+      await pumpEventQueue();
+      expect(gates, hasLength(2));
+      gates[1].complete();
+      await pumpEventQueue();
+      expect(_readsOfNextSteps, hasLength(2));
+      expect(plans.planFor(_jobA)!.statusId, 's-2');
+    });
+
+    test('un trabajo que ya no tiene plan lo pierde', () async {
+      _nextSteps = (ids, request) => _json(_plansJson(const []), request);
+      plans.rereadOnNotice(_jobA);
+      await pumpEventQueue();
+      expect(plans.planFor(_jobA), isNull);
+      expect(plans.planFor(_jobB), isNotNull);
+    });
+
+    test('la carga de todos que partió antes no pisa lo que se leyó después',
+        () async {
+      final all = Completer<void>();
+      _nextSteps = (ids, request) async {
+        if (ids == null) {
+          await all.future;
+          return _json(_plansJson([_jobA, _jobB]), request);
+        }
+        return _json(_plansJson(ids, status: 's-2'), request);
+      };
+      final whole = plans.loadOpen();
+      plans.rereadOnNotice(_jobA);
+      await pumpEventQueue();
+      expect(plans.planFor(_jobA)!.statusId, 's-2');
+
+      all.complete();
+      await whole;
+      expect(plans.planFor(_jobA)!.statusId, 's-2', reason: 'es la más nueva');
+      expect(plans.planFor(_jobB)!.statusId, 's-1');
+      expect(plans.planFor(_jobC), isNull, reason: 'ya no está abierto');
+    });
+
+    test('su presupuesto se relee sólo si espera el sí', () async {
+      final quotes = JobQuoteVersionsService.shared;
+      quotes.addListener(watching);
+      addTearDown(() => quotes.removeListener(watching));
+      await service.refreshJobAsANoticeWould(_jobA);
+      await pumpEventQueue();
+      expect(_readsOfQuotes, isEmpty, reason: 'no es un presupuesto');
+
+      _oneJob = (jobId, request) => _json([
+            _job(jobId)
+              ..addAll({
+                'workflow_kind': 'quotation',
+                'quotation_status': 'pending',
+              }),
+          ], request);
+      await service.refreshJobAsANoticeWould(_jobA);
+      await pumpEventQueue();
+      expect(_readsOfQuotes, [
+        [_jobA]
+      ]);
+    });
+
+    test('sin nadie mirando, o en sombra, no se lee', () async {
+      plans.removeListener(watching);
+      plans.rereadOnNotice(_jobA);
+      plans.rereadOpenOnNotice();
+      plans.addListener(watching);
+      plans.debugApply(JobNextStepsRead.fromMap({
+        ..._plansJson([_jobA]),
+        'mode': 'shadow',
+      })!);
+      plans.rereadOnNotice(_jobA);
+      plans.rereadOpenOnNotice();
+      await pumpEventQueue();
+      expect(_readsOfNextSteps, isEmpty);
+    });
   });
 
   group('después de guardar las líneas de un trabajo', () {
