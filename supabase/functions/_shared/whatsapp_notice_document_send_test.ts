@@ -110,6 +110,12 @@ async function send(options: {
   body?: Record<string, unknown>;
 }) {
   const previousFetch = globalThis.fetch;
+  // Lo que la función deja para después de contestar. Se espera de verdad: una
+  // vuelta del reloj no alcanzaba en una máquina cargada (2026-12-25).
+  const later: Promise<unknown>[] = [];
+  const edge = globalThis as { EdgeRuntime?: unknown };
+  const previousEdge = edge.EdgeRuntime;
+  edge.EdgeRuntime = { waitUntil: (work: Promise<unknown>) => later.push(work) };
   const calls: { url: string; request: Request }[] = [];
   const kept: Kept = { uploads: [], calls: [] };
   const patches: Parameters<TrustedWhatsAppOutbox["persist"]>[0][] = [];
@@ -177,10 +183,11 @@ async function send(options: {
       },
     );
     // Lo que sigue después de contestar (guardar el PDF que salió).
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await Promise.all(later);
     return { response, calls, patches, kept };
   } finally {
     globalThis.fetch = previousFetch;
+    edge.EdgeRuntime = previousEdge;
   }
 }
 

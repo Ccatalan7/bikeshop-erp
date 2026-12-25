@@ -3458,6 +3458,10 @@ cambiadas de lugar. → Junto a las horas, lo marcado cuando difiere más de med
 
 ### Cerrado
 
+- 2026-12-25 · **Tres pruebas suponían que la máquina iba rápido.** Dos de los avisos por WhatsApp daban una vuelta de reloj
+  al trabajo que sigue después de contestar, y la de la cámara al recibir contaba veinte. Pasaban en el Mac y cayeron en
+  GitHub sin que nadie las tocara. → Las primeras esperan lo que la función entregó a `waitUntil`; la otra, a que la
+  pantalla aparezca.
 - 2026-12-25 · **Editar a un trabajador reescribía su ficha entera.** 5 de las 6 fichas figuran creadas después
   de su primera asistencia, y un dato vaciado volvía a aparecer. → `Employee.changesFrom`: viaja sólo lo que cambió, y lo vacío
   viaja vacío. Las fechas perdidas no se recuperan.
