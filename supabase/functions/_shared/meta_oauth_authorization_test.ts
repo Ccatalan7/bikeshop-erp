@@ -3,6 +3,7 @@ import {
   buildMetaDebugTokenUrl,
   buildMetaOAuthAuthorizationUrl,
   buildMetaSystemUserTokenExchangeUrl,
+  buildMetaSystemUserTokenRefreshUrl,
   earliestMetaTokenExpiresAt,
   missingRequiredMetaPageTasks,
   parseMetaDebugTokenEvidence,
@@ -301,4 +302,21 @@ Deno.test("uses the earliest conservative SUAT or Page-token expiry", () => {
     Error,
     "invalid_meta_token_expiry",
   );
+});
+
+Deno.test("la llave del negocio se renueva por otros 60 días", () => {
+  const url = buildMetaSystemUserTokenRefreshUrl({
+    graphVersion: "v25.0",
+    appId: "99999999999999999",
+    appSecret: "test-secret",
+    token: "llave-viva",
+  });
+  assertEquals(url.origin + url.pathname, "https://graph.facebook.com/v25.0/oauth/access_token");
+  assertEquals(Object.fromEntries(url.searchParams), {
+    grant_type: "fb_exchange_token",
+    client_id: "99999999999999999",
+    client_secret: "test-secret",
+    set_token_expires_in_60_days: "true",
+    fb_exchange_token: "llave-viva",
+  });
 });

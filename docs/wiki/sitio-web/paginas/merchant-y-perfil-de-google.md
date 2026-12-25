@@ -195,6 +195,16 @@ productos (dígito verificador correcto, sin el prefijo interno 2) `[Prod
   aparece como clic en Search Console. Para el taller, la ficha y sus reseñas
   pesan más que la página `[GSC 2026-11-11]`.
 
+- **Lo que trae la ficha, mes a mes (2026-12-25).** Interacciones de julio a
+  diciembre de 2026: 84, 81, 133, 98, 142 y 159. Cómo llegar: 48, 39, 71, 33,
+  82 y 98; llamadas: 15, 20, 24, 25, 12 y 28; WhatsApp: 7, 7, 12, 10, 14 y 14;
+  sitio web: 14, 15, 26, 30, 34 y 19. La vieron 5.583 personas en seis meses.
+  Desde el centro de Viña y sin sesión, el mapa la pone 3.ª en «taller de
+  bicicletas viña del mar», 2.ª en «arreglo de bicicletas», 1.ª en
+  «bicicletería» y 7.ª en «repuestos de bicicletas»; con la sesión del dueño
+  el orden cambia. Tiene 51 reseñas (4,6); los talleres vecinos, de 55 a 285.
+  Las diez últimas estaban sin responder `[Consola 2026-12-25]`.
+
 ## Trampas
 
 - Editar la ficha desde el panel «Tu negocio en Google» del buscador: el

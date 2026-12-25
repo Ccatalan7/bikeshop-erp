@@ -9806,11 +9806,13 @@ class _ChatWindowState extends State<ChatWindow> {
       final isExternalProvider = provider == 'whatsapp' ||
           provider == 'instagram' ||
           provider == 'facebook_messenger';
-      final isInbound = direction == 'inbound' ||
-          (isExternalProvider && direction != 'outbound' && !message.isMe) ||
-          (message.senderId == null &&
-              message.type != 'system' &&
-              message.content.trim().isNotEmpty);
+      final isInbound = cameFromContact(
+            direction: direction,
+            senderId: message.senderId,
+            type: message.type,
+            content: message.content,
+          ) ||
+          (isExternalProvider && direction != 'outbound' && !message.isMe);
       if (!isInbound) continue;
 
       if (latestCustomerMessageAt == null ||

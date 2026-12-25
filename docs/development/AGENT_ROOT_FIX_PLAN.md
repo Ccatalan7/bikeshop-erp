@@ -3456,17 +3456,18 @@ marcadas y la pantalla no muestra la diferencia. En las 18 semanas pagadas desde
 (redondeo); en la que está por pagar, una persona tiene 1,3 h menos y otra 0,8 h más, con dos cifras que parecen
 cambiadas de lugar. → Junto a las horas, lo marcado cuando difiere más de media hora. Es un aviso y no detiene nada.
 
-**R-203 · Lo que se responde en Instagram desde el celular no aparece en el ERP (2026-12-25, abierto).** Meta avisa cada
-respuesta y el ERP guarda el aviso, pero sólo lo une a un mensaje si salió del ERP: en 45 días llegaron 35 y 15 quedaron sin
-mensaje. El chat dice que nadie contestó a quien ya le contestaron. → Que el aviso cree el mensaje, y recuperar los que faltan.
-
-**R-204 · El permiso de Instagram y Messenger vence cada 60 días y nadie lo renueva (2026-12-25, abierto).** Se conectó el
-10-nov y dura hasta el 2027-01-09: ese día los dos dejan de entrar al ERP. `meta-oauth` guarda sólo la llave de la página, y
-renovarla necesita la del usuario de sistema. → Guardarla en Vault y renovarla sola antes de que venza; hasta entonces hay que
-conectar de nuevo.
-
 ### Cerrado
 
+- 2026-12-25 · **R-204: el permiso de Instagram y Messenger vencía cada 60 días y nadie lo renovaba.** `meta-oauth` guardaba
+  sólo la llave de cada página, y Meta renueva la del negocio, de la que nacen. → `20261225130000`: al conectar queda en
+  Vault, una pasada diaria la renueva cuando le quedan menos de 45 días y la campana avisa quince días antes de que algo venza.
+  La conexión de hoy es anterior y no la tiene: se conecta una vez más, antes del 2027-01-08 22:32 de Chile. Falta ver la
+  primera renovación real, quince días después de eso.
+- 2026-12-25 · **R-203: lo que se respondía en Instagram desde el celular no aparecía en el ERP.** Meta avisa cada respuesta
+  con un eco y sólo se unía a un mensaje si había salido del ERP: 15 de 35 en 45 días quedaron sin mensaje, el chat decía que
+  nadie había contestado y de noche Claude podía contestar otra vez. → `20261225120000`: el eco crea el mensaje, firmado por el
+  taller, y el chat queda leído. Se recuperaron 8; las que tienen mensajes después no, porque el chat se ordena por llegada y
+  habrían quedado al final.
 - 2026-12-25 · **Mandaba Google el horario del local, y «Guardar» lo habría cerrado entero.** La lectura diaria de la ficha
   escribía su horario sobre el del ERP y la pantalla decía «Ajuste manual»; además guardaba una forma que la base no lee:
   de 39 horas abiertas por semana a ninguna para los recordatorios y las métricas. El botón que lo publicaba nunca se usó, e

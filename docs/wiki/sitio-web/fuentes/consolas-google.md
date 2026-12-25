@@ -117,6 +117,17 @@ la tarea y éste no coinciden, manda éste, y lo que se mejore se mejora aquí.
      Enlaces (externos y sitios que enlazan), Acciones manuales, Problemas de
      seguridad y «Rendimiento en las funciones de IA» (clics y apariciones
      redondeadas, 3 meses).
+   - **Ficha de Google Maps** (desde el 2026-12-25; por ahí llegan más
+     clientes que por el sitio):
+     `google.com/local/business/u/2/1449166169386837611/promote/performance`.
+     El mes en curso contra los anteriores: interacciones, y cada pestaña
+     (llamadas, WhatsApp, cómo llegar, sitio web). Guarda seis meses. En
+     `business.google.com/u/2/reviews`, cuántas reseñas hay sin responder; no
+     se responde ninguna sin el sí del dueño.
+   - **Instagram** (Meta Business Suite › Estadísticas, 28 días): alcance,
+     conversaciones, porcentaje respondido y qué publicación llegó a más
+     gente. Los seguidores ya los trae la base. No se abre ningún chat: abrirlo
+     lo marca como leído.
 3. **Guardar las lecturas** en una sola llamada (escritura confirmada):
    `select public.web_presence_record_readings_v1('vinabike', date '<día de Chile>', '[…]'::jsonb)`.
    Cada lectura lleva `source` (`search_console` o `merchant`), `key`,
@@ -146,7 +157,13 @@ la tarea y éste no coinciden, manda éste, y lo que se mejore se mejora aquí.
    visitas y el camino a la compra, Merchant, qué cambio nuestro pudo causar
    qué) y las que empiezan con «→ » son 1 a 3 acciones concretas («Lo que
    haría»). Una compra pagada que Analytics no contó se dice: la franja de
-   Reportes cuenta las de `online_orders`.
+   Reportes cuenta las de `online_orders`. Lo de Google Maps e Instagram va en
+   dos líneas de la nota, con su cifra anterior: `web_presence_record_readings_v1`
+   sólo guarda Search Console y Merchant.
+   Lo primero de la nota es lo que trae clientes al local, no lo que más se
+   movió: el 2026-12-25 la ficha de Google Maps dio 159 interacciones en el mes
+   (98 «cómo llegar», 28 llamadas) y el sitio, 25 personas que tocaron un
+   contacto.
 6. **El aviso** al teléfono del dueño: dos líneas con lo que más cambió desde
    la nota anterior y «Sitio Web › Reportes».
 

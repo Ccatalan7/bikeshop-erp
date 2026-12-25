@@ -29,6 +29,21 @@ bool isWrittenByBusiness(
   return isStaffUser?.call(senderId) ?? false;
 }
 
+/// Lo que llegó del otro lado, para contar la ventana de 24 horas. El portal
+/// web no marca dirección: ahí un mensaje sin persona es del cliente. Uno que
+/// salió del taller nunca lo es, aunque no diga quién lo escribió: así llega lo
+/// que se contesta desde la app de Instagram (R-203).
+bool cameFromContact({
+  required String? direction,
+  required String? senderId,
+  required String? type,
+  required String content,
+}) {
+  if (direction == 'inbound') return true;
+  if (direction == 'outbound') return false;
+  return senderId == null && type != 'system' && content.trim().isNotEmpty;
+}
+
 /// Lo mandó Claude solo, porque nadie había contestado (20261211234457): sale
 /// con la cuenta de quien lo prendió, pero en el chat no lo firma esa persona.
 bool isClaudeAfterHoursReply(Message message) {

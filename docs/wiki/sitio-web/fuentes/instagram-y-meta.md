@@ -2,7 +2,7 @@
 titulo: Instagram y Meta Business Suite
 resumen: lo observado al publicar en la cuenta vina.bike y las guías consultadas sobre historias y sus enlaces, con fecha
 tipo: externa
-revisado: 2026-12-16
+revisado: 2026-12-25
 ---
 
 # Instagram y Meta Business Suite `[IG]`
@@ -37,6 +37,16 @@ no es documentación de Meta.
 | 2026-11-29 | app de Instagram, «Activity» › «Stories Insights» | por historia: espectadores, vistas, interacciones, «Link clicks» y navegación (adelante, salieron, siguiente historia, atrás). Lo Vásquez con la pastilla blanca, a 5 horas: 98 personas, 129 vistas, 7 toques al enlace, 1 me gusta, 23 salidas. Bicis de niños con botón propio, a 45 minutos: 38 personas, 43 vistas, sin toques al enlace todavía |
 | 2026-11-30 | Meta Business Suite › Estadísticas › Contenido (`/latest/insights/content`) | lista las historias y las publicaciones de Instagram con visualizaciones, alcance, interacciones, compartidas, «Clics en el enlace» y respuestas, sin el teléfono. Cada historia se reconoce por su miniatura (no tiene texto) y su hora sale en la zona del navegador (Seattle). Una historia borrada desaparece de la lista: sus números hay que leerlos antes de borrarla. Al entrar puede aparecer un aviso de «Objetivos», que se cierra con «Mostrar más tarde» |
 
+## Cuánto llega (2026-12-25)
+
+573 seguidores. En 30 días: 448 personas alcanzadas, 13 conversaciones con 12
+personas (9 nuevas), 73,3 % respondidas, en 3 h 17 min de mediana. Lo único
+que se escapó del promedio en 2026 fue el video del 8 de julio, 407 personas;
+las historias rondan las 140, sean fotos del taller o piezas diseñadas. No hubo
+publicaciones entre el 21 de agosto y el 29 de noviembre `[IG 2026-12-25]`. La
+ciudad de los seguidores no sirve: dice Santiago porque ahí salen a internet los
+celulares.
+
 ## Qué deja leer la API con los permisos del canal (2026-12-16)
 
 Documentación de Meta, [cuenta](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user)
@@ -47,6 +57,16 @@ los seguidores, la cantidad de publicaciones y, de cada una, los me gusta
 El alcance, las vistas y los toques al enlace son de `insights` y piden
 `instagram_manage_insights`, que no está pedido: hoy se miran en la app o en
 Meta Business Suite.
+
+## Cuánto dura la conexión (2026-12-25)
+
+Meta entrega una llave del negocio que vence a los 60 días y de ella salen las
+de cada página. Se cambia por otra de 60 días sólo mientras siga viva
+(`grant_type=fb_exchange_token` con `set_token_expires_in_60_days=true`,
+[documentación de Meta](https://developers.facebook.com/docs/business-management-apis/system-users/install-apps-and-generate-tokens/));
+vencida, hay que conectar de nuevo desde el ERP `[IG 2026-12-25]`. Meta no
+dice si la de la página sigue viva después: el ERP toma la fecha más próxima.
+Al conectar queda guardada en Vault y una pasada diaria la renueva `[Repo]`.
 
 ## Guías leídas (2026-11-29)
 

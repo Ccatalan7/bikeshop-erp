@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "instagram-lo-contestado-en-el-celular-20261225",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "messaging",
+  "title": "Lo contestado en Instagram desde el celular está en el chat",
+  "summary": "Una respuesta escrita en la app de Instagram o de Messenger aparece en Mensajería como de Viñabike, y el chat queda contestado.",
+  "items": [
+    "Se recuperaron las que faltaban al final de una conversación."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/messaging/services/messaging_service.dart",
+      "sha256": "a1f21e997f523aabc38631dfb77bf8003d570f6571acce27403ec1b7874f4a58"
+    },
+    {
+      "path": "lib/modules/messaging/utils/message_side.dart",
+      "sha256": "8c75d358a2b3ddfc06e1492e7ba0679a942104161601f9c7ff2a36da40ceb027"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "21d6f64783aa8093fb95d46b735863eea7d846ad97cdddce28c0fdb172c1906d"
+    }
+  ]
+}

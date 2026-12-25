@@ -327,6 +327,24 @@ export function buildMetaSystemUserTokenExchangeUrl(
   return tokenUrl;
 }
 
+/**
+ * La misma llave del negocio por otros 60 días. Meta la entrega sólo mientras
+ * la anterior siga viva.
+ */
+export function buildMetaSystemUserTokenRefreshUrl(
+  options: Omit<MetaSystemUserTokenExchangeUrlOptions, "redirectUri" | "code"> & { token: string },
+): URL {
+  const tokenUrl = new URL(
+    `https://graph.facebook.com/${options.graphVersion}/oauth/access_token`,
+  );
+  tokenUrl.searchParams.set("grant_type", "fb_exchange_token");
+  tokenUrl.searchParams.set("client_id", options.appId);
+  tokenUrl.searchParams.set("client_secret", options.appSecret);
+  tokenUrl.searchParams.set("set_token_expires_in_60_days", "true");
+  tokenUrl.searchParams.set("fb_exchange_token", options.token);
+  return tokenUrl;
+}
+
 export function buildMetaDebugTokenUrl(
   graphVersion: string,
   inputToken: string,

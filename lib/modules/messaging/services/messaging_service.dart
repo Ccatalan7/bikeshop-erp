@@ -10,6 +10,7 @@ import '../models/conversation_context_hint.dart';
 import '../models/message.dart';
 import '../models/message_reaction.dart';
 import '../utils/conversation_activity.dart';
+import '../utils/message_side.dart';
 import '../utils/whatsapp_message_filters.dart';
 import 'messaging_attachment_service.dart';
 import 'messaging_command_idempotency_store.dart';
@@ -3243,11 +3244,12 @@ class MessagingService {
 
         for (final message in messages) {
           final direction = message['message_direction']?.toString();
-          final senderId = message['sender_id']?.toString();
-          final type = message['type']?.toString();
-          final content = message['content']?.toString().trim() ?? '';
-          final isInbound = direction == 'inbound' ||
-              (senderId == null && type != 'system' && content.isNotEmpty);
+          final isInbound = cameFromContact(
+            direction: direction,
+            senderId: message['sender_id']?.toString(),
+            type: message['type']?.toString(),
+            content: message['content']?.toString() ?? '',
+          );
 
           if (isInbound) {
             return message['created_at']?.toString();
