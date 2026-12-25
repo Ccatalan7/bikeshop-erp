@@ -3456,8 +3456,23 @@ marcadas y la pantalla no muestra la diferencia. En las 18 semanas pagadas desde
 (redondeo); en la que está por pagar, una persona tiene 1,3 h menos y otra 0,8 h más, con dos cifras que parecen
 cambiadas de lugar. → Junto a las horas, lo marcado cuando difiere más de media hora. Es un aviso y no detiene nada.
 
+**R-203 · Lo que se responde en Instagram desde el celular no aparece en el ERP (2026-12-25, abierto).** Meta avisa cada
+respuesta y el ERP guarda el aviso, pero sólo lo une a un mensaje si salió del ERP: en 45 días llegaron 35 y 15 quedaron sin
+mensaje. El chat dice que nadie contestó a quien ya le contestaron. → Que el aviso cree el mensaje, y recuperar los que faltan.
+
+**R-204 · El permiso de Instagram y Messenger vence cada 60 días y nadie lo renueva (2026-12-25, abierto).** Se conectó el
+10-nov y dura hasta el 2027-01-09: ese día los dos dejan de entrar al ERP. `meta-oauth` guarda sólo la llave de la página, y
+renovarla necesita la del usuario de sistema. → Guardarla en Vault y renovarla sola antes de que venza; hasta entonces hay que
+conectar de nuevo.
+
 ### Cerrado
 
+- 2026-12-25 · **Mandaba Google el horario del local, y «Guardar» lo habría cerrado entero.** La lectura diaria de la ficha
+  escribía su horario sobre el del ERP y la pantalla decía «Ajuste manual»; además guardaba una forma que la base no lee:
+  de 39 horas abiertas por semana a ninguna para los recordatorios y las métricas. El botón que lo publicaba nunca se usó, e
+  Instagram decía otra hora desde octubre. → `20261225090000` y `20261225110000`: una sola forma (la convierte un disparador),
+  manda el ERP, se publica solo y avisa si otro lugar cambia
+  ([horario de atención](../wiki/sitio-web/paginas/horario-de-atencion.md)).
 - 2026-12-25 · **La fecha de «Recibir» se salía de la fila en un celular.** Con «viernes 25 de diciembre» faltaban 7 px en
   412 de ancho. La prueba cayó sólo en GitHub, donde ya era 25 y en el Mac todavía 24: una prueba que falla sólo allá se
   corre primero con `TZ=UTC`. → La fecha se achica hasta caber.

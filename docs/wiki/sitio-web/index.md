@@ -23,6 +23,9 @@ qué pide Google y el oficio, qué está en vivo y qué falta. Cómo se mantiene
   quién decide el aspecto y el gusto del dueño.
 - [Rutas, redirecciones y navegación](paginas/rutas-y-navegacion.md) — cada URL
   pública, qué se indexa, redirecciones, 404, menús.
+- [Horario de atención](paginas/horario-de-atencion.md) — lo manda el ERP; cómo
+  llega al sitio, Google Maps, Facebook, Instagram y WhatsApp, y cómo avisa si
+  uno cambia por su cuenta.
 - [Publicación y despliegue](paginas/publicacion-y-despliegue.md) — cuándo lo
   guardado llega al HTML de Google, el build de la tienda, `release.json`, el
   build diario y «Publicar» desde el editor.

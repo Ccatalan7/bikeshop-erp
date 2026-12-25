@@ -404,8 +404,11 @@ class _SettingsPageState extends State<SettingsPage> {
               'Razón social, RUT, giro, contacto y dirección',
               Icons.badge_outlined,
               '/settings/company'),
-          entry('Horario de atención', 'Semana laboral, tienda y nóminas',
-              Icons.schedule_rounded, '/settings/business-hours'),
+          entry(
+              'Horario de atención',
+              'Semana, días cerrados y dónde se muestra',
+              Icons.schedule_rounded,
+              '/settings/business-hours'),
           if (profile?.canManageUsers == true)
             entry(
                 'Usuarios y roles',

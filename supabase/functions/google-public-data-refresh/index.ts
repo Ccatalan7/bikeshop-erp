@@ -60,7 +60,7 @@ const settingsKeys = [
   "google_reviews_last_synced_at",
   "google_reviews_auto_refresh_enabled",
   "google_reviews_source",
-  "business_hours_source",
+  "business_hours_json",
 ];
 
 const staleAfterMs = 23 * 60 * 60 * 1000;
@@ -235,12 +235,12 @@ async function refreshTenant(
     updates.seo_address_country_code = /^[A-Z]{2}$/.test(country)
       ? country
       : "";
-    if (
-      place.opening_hours &&
-      settings.business_hours_source !== "erp_settings"
-    ) {
+    // El horario lo manda el ERP (20261225090000): el de Google sólo entra
+    // cuando el negocio todavía no tiene uno. Comparar los dos y avisar es de
+    // business-hours-sync.
+    if (place.opening_hours && !settings.business_hours_json?.trim()) {
       updates.business_hours_json = JSON.stringify(place.opening_hours);
-      updates.business_hours_source = "google_places";
+      updates.business_hours_source = "erp_settings";
     }
 
     await upsertSettings(supabase, tenantId, updates);

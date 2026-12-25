@@ -482,6 +482,12 @@ authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
 
+[functions.business-hours-sync]
+# The database calls it with a hashed, single-use ticket that the service-only
+# redeem RPC consumes; the person who connects Google Maps arrives with their
+# own session, and the database checks the permission.
+verify_jwt = false
+
 [functions.google-oauth-callback]
 # Google redirects the browser back here without a Supabase Authorization header.
 # POST start/status requests still revalidate website settings authority inside

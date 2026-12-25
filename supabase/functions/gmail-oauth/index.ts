@@ -17,6 +17,10 @@ import {
   withMailProviderRateLimit,
   withoutMailProviderRateLimit,
 } from "../_shared/mail_provider_rate_limit.ts";
+import {
+  completeGoogleBusinessConnection,
+  googleBusinessStatePrefix,
+} from "../_shared/google_business_connection.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,6 +49,11 @@ serve(async (req) => {
   }
 
   if (req.method === "GET") {
+    // La cuenta de la ficha de Google Maps vuelve por esta misma dirección, la
+    // única registrada en el cliente de Google; su state la distingue.
+    if (url.searchParams.get("state")?.startsWith(googleBusinessStatePrefix)) {
+      return await handleGoogleBusinessReturn(url);
+    }
     return handleOAuthRedirect(url);
   }
 
@@ -88,6 +97,20 @@ serve(async (req) => {
     return jsonResponse({ error: message }, status);
   }
 });
+
+async function handleGoogleBusinessReturn(url: URL) {
+  let answer: { status: number; text: string };
+  try {
+    answer = await completeGoogleBusinessConnection(url, adminClient());
+  } catch (error) {
+    console.error("google_business_connection_failed", error instanceof Error ? error.message : "");
+    answer = { status: 502, text: "Google no respondió. Conectar de nuevo desde el ERP." };
+  }
+  return new Response(answer.text, {
+    status: answer.status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
 
 function handleOAuthRedirect(url: URL) {
   const code = url.searchParams.get("code");

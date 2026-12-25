@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "horario-manda-el-erp-20261225",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "settings",
+  "title": "El horario del ERP manda en todos los lugares",
+  "summary": "Lo que se guarda en Configuración › Horario de atención llega solo a la página web, Facebook y el WhatsApp de los avisos, y a Google Maps al conectar la cuenta.",
+  "items": [
+    "«Dónde se muestra» dice si cada lugar tiene el mismo horario, también Instagram y el WhatsApp del local, que se cambian a mano.",
+    "Si un lugar cambia por su cuenta llega un aviso, y se elige entre volver al del ERP o usar ese en todos.",
+    "Los días cerrados se publican en Google Maps, y un cierre que se quita también se quita allá."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/settings/pages/business_hours_settings_page.dart",
+      "sha256": "ed23145f0bd70691b063f91532c39d4102c53457dc0226ddc5a5cd64efd1659b"
+    },
+    {
+      "path": "lib/modules/settings/pages/settings_page.dart",
+      "sha256": "b85518f86238d15dd08bd4ecfd191567b9e568919166e6c69101159e106f3c21"
+    },
+    {
+      "path": "lib/modules/settings/services/business_hours_service.dart",
+      "sha256": "c771cbb9d36bb34903f0b09dea50446fdc85620654c3615d979a16c359ccf47c"
+    },
+    {
+      "path": "lib/modules/settings/widgets/business_hours_places_card.dart",
+      "sha256": "7a2218912782ab77275df2a6ec0806b693db0180b9e1c021577520eeb7ebcd0c"
+    },
+    {
+      "path": "lib/modules/settings/widgets/business_hours_week_card.dart",
+      "sha256": "6f9e95c846b05498e2a29d8042ba3bf983a178052262f9ecfac56af0011ffc94"
+    },
+    {
+      "path": "lib/modules/website/services/google_business_service.dart",
+      "sha256": "c6dde6b960fb904dc09136f05aca18033e404dae2849d02d10fb98e3308c7e02"
+    }
+  ]
+}

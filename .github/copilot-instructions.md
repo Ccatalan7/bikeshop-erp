@@ -4993,8 +4993,16 @@ curl -s "https://xzdvtzdqjeyqxnkqprtf.supabase.co/rest/v1/website_settings?tenan
 
 Public storefront business facts must come from connected business data, not page-local placeholders.
 
+**Opening hours are the exception: the ERP rules** (owner, 2026-12-25: «ese
+horario es el que debería mandar y propagarse para todo el resto»). They live in
+`business_hours_json` (always in the Google Places shape; a trigger converts
+whatever arrives), are edited in Configuración › Horario de atención and travel
+to Google Maps, Facebook and WhatsApp through `business-hours-sync`. A place that
+changes on its own raises a notice instead of overwriting the ERP. Until that day
+the daily Google refresh wrote its hours over the ERP's without anyone knowing.
+Owner page: `docs/wiki/sitio-web/paginas/horario-de-atencion.md`.
+
 This applies to:
-- opening / working hours
 - address and map links
 - phone numbers and WhatsApp numbers
 - business name
@@ -5008,8 +5016,8 @@ This applies to:
 4. If the data is missing, show an honest fallback such as a Google Maps CTA or an empty state. Never invent schedules, addresses, phone numbers, emails, or other business facts.
 
 **Canonical settings currently used:**
-- Business/Profile hours: `google_business_regular_hours`
-- Google Places hours fallback: `business_hours_json`
+- Opening hours, ruled by the ERP: `business_hours_json`
+- What the Business Profile sync saw last, only for a business without its own hours: `google_business_regular_hours`
 - Google Maps place id: `google_maps_place_id`
 - Maps URLs: `seo_google_maps_url`, `business_google_maps_url`, `google_maps_url`
 - Review URL: `business_google_review_url`
@@ -5019,9 +5027,9 @@ This applies to:
 **Implementation pattern:**
 - Google Business Profile sync lives in `lib/modules/website/services/google_business_service.dart` and the website editor sync UI in `lib/modules/website/widgets/website_editor_panel.dart`.
 - The `google-business-reviews` Edge Function already fetches Business Profile location data including `regularHours` and `metadata`.
-- The `google-places-proxy` Edge Function serves only the checkout address lookup (autocomplete + details with `place_id`, `formatted_address`, `address_components`, `geometry`). Since 2026-09-24 it no longer requests `opening_hours` or the Maps URL: Google bills them as contact data and no caller read them. Opening hours and the Maps URL come from `google-public-data-refresh`. Do not expose or call the Places API key directly from public Flutter code.
+- The `google-places-proxy` Edge Function serves only the checkout address lookup (autocomplete + details with `place_id`, `formatted_address`, `address_components`, `geometry`). Since 2026-09-24 it no longer requests `opening_hours` or the Maps URL: Google bills them as contact data and no caller read them. The Maps URL comes from `google-public-data-refresh`; opening hours belong to the ERP. Do not expose or call the Places API key directly from public Flutter code.
 - The `google-public-data-refresh` Edge Function is the automatic refresh path for public Google review/rating data. It reads saved `google_maps_place_id` + tenant `google_places_api_key`, writes normalized reviews/rating totals back to `website_settings`, and is scheduled in production through `pg_cron` + `pg_net` using a private `GOOGLE_PUBLIC_DATA_REFRESH_SECRET` header. Manual Business Profile review sync may still exist for editor workflows, but public storefront freshness should not depend on a browser session or temporary OAuth provider token.
-- If `google_reviews_auto_sync_status = error` and `google_reviews_auto_sync_error` contains `Google Places details failed (REQUEST_DENIED): You must enable Billing on the Google Cloud Project`, the public Google Places refresh is blocked at Google Cloud billing. A Firebase deploy, Flutter code change, or Supabase cron retry will not refresh hours/reviews until billing/API access is fixed or the editor-side Google Business Profile sync writes fresh `google_business_regular_hours`.
+- If `google_reviews_auto_sync_status = error` and `google_reviews_auto_sync_error` contains `Google Places details failed (REQUEST_DENIED): You must enable Billing on the Google Cloud Project`, the public Google Places refresh is blocked at Google Cloud billing. A Firebase deploy, Flutter code change, or Supabase cron retry will not refresh reviews until billing/API access is fixed.
 - Public renderers such as `lib/public_store/pages/contact_page.dart` should support both Google Business Profile `regularHours` and Google Places `opening_hours` payload shapes when displaying hours.
 
 **Before displaying or changing business facts:**
