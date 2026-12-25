@@ -1434,3 +1434,71 @@ Propuestas:
    solo. Nace de las 10 que siguen pidiendo.
 2. **Que el progreso que Claude le dice al cliente no cuente un movimiento deshecho**
    (R-195). Cambia lo que recibe el cliente, así que lo decide el dueño.
+
+### 2026-12-25 · Recursos humanos y sueldos (tarea nocturna)
+
+Medido desde las 02:56 de Chile: 6 trabajadores, 597 asistencias desde diciembre de
+2025, 51 nóminas (50 pagadas), 11 anticipos y 154 turnos publicados.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Nada a pedido con menos de 15 % de margen.
+- Ningún terminado sin factura.
+- La suite tenía once rojos y ninguno del ERP nuevo: siete por un secreto que dejaba una
+  migración del 24 en la copia, tres porque el 25 de diciembre el taller está cerrado, y
+  R-195, que sigue esperando. Al vaciar los secretos cayó una más, que usaba el de la
+  migración sin decirlo: ahora crea el suyo. Arreglados todos menos R-195.
+- Vuelta con los arreglos, a la hora real: 598 de 600 archivos; la que usaba el secreto se
+  corrigió después y pasó sola, 39 de 39. A las 21:30: 599 de 600.
+- Disco: 21 GB libres de 460.
+
+Lo que calza:
+- Toda asistencia tiene su salida, sus horas son la resta de las dos, y ninguna se cruza
+  con otra de la misma persona. Ninguna hora extra.
+- El total de cada nómina es la suma de sus líneas, y toda línea pagada desde agosto tiene
+  su gasto por el mismo monto, pagado completo.
+- Los 10 anticipos aplicados tienen su aplicación por el monto entero.
+
+Encontrado:
+- **«Disponible» y «Hoy» pedían la semana sin descontar el anticipo ya entregado.**
+  Nóminas lo descuenta desde el 2026-11-08; la función del 2026-12-19 no lo sabía. La
+  semana por pagar salía 9 % más alta que en Nóminas. **Arreglado** con el mismo reparto.
+- **El costo de las horas usaba la tarifa de hoy para todas las semanas.** Noviembre
+  salía 8 % bajo lo que se pagó. **Arreglado:** cada hora vale lo que dice la nómina de
+  su semana, en los cortes del negocio, en el mes y en el indicador del taller.
+- **Una persona lleva 7 nóminas con una tarifa 20 % más alta que la de su ficha.** Se
+  escribe a mano cada semana. No se tocó: la tarifa la confirma el dueño. R-201.
+- **En la nómina que está por pagar, las horas de dos personas no calzan con lo marcado:**
+  1,3 h menos y 0,8 h más. No se tocó. R-202.
+- **La ficha decía que todos llegan tarde:** 597 de 597 marcas. Comparaba con un horario
+  fijo de 9:00 a 18:00 y el local abre a las 10:30. También mostraba horas extra, que aquí
+  no existen. **Arreglado:** quedan las horas, el promedio y los días.
+- **Editar a un trabajador reescribía su ficha entera:** 5 de las 6
+  figuran creadas después de su primera asistencia, y un dato que se borraba volvía. **Arreglado.**
+- **El filtro «Licencia» de Trabajadores salía siempre vacío:** buscaba `onLeave` y la
+  base guarda `on_leave`. **Arreglado.**
+- **Una nota de asistencia no se podía borrar.** **Arreglado.** Se sacó también el campo
+  «Horas extra» de esa ventana, que la base volvía a dejar en cero.
+- **Quien deja de estar activo a mitad de semana desaparece de su nómina.** Hoy no pasa.
+  R-200.
+- **La planificación sigue publicando turnos de gente que no viene:** de 76 turnos
+  publicados a dos personas, 60 no tienen ninguna marca, y quien trabaja tres días por
+  semana no tiene ninguno. El horario base parte a las 10:00.
+- **36 de las últimas 100 entradas se marcaron más de una hora después.**
+- **Vivo sin uso, sacado de la app:** horarios de trabajo, dos modelos de contrato,
+  liquidaciones mensuales, el resumen de asistencia y dos contadores. Unas 1.200 líneas
+  sobre tablas con 0 filas.
+- **Vivo sin uso, sin tocar:** `payroll_records`, `payroll_runs`, `payroll_entries`,
+  `shifts`, `leave_requests`, `attendance_records`, `employee_contracts`, `work_schedules`
+  y `medical_leaves` (0 filas); `calculate_payroll`, que además lee un campo que no existe;
+  `generate_payroll_voucher_draft` y `shift_attendance_variances`. La entrada «Contratos»
+  del menú abre una página que dice «Próximamente».
+
+Base: `20261225060000`, ensayada en `begin … rollback` y releída en producción: la semana
+por pagar bajó justo el anticipo, octubre y las horas no cambiaron.
+
+Propuestas:
+1. **Al guardar una nómina con otra tarifa, ofrecer dejarla en la ficha, y mostrar lo
+   marcado cuando las horas difieren.** Nace de las 7 semanas y de la nómina por pagar.
+2. **Sacar «Contratos» y «Licencias Médicas» del menú** mientras no se usen: 0 filas en un
+   año. Los turnos, o se ponen al día o dejan de publicarse solos.

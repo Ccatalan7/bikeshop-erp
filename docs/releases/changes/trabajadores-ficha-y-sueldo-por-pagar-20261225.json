@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "trabajadores-ficha-y-sueldo-por-pagar-20261225",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "hr",
+  "title": "El sueldo por pagar descuenta el anticipo",
+  "summary": "«Disponible» y «Hoy» muestran la semana por pagar sin el anticipo que ya se entregó, igual que Nóminas.",
+  "items": [
+    "La ficha de un trabajador muestra sus horas, su promedio y sus días, sin atrasos contra un horario que no es el del local.",
+    "Editar a un trabajador guarda sólo lo que cambió, y un dato que se borra queda borrado.",
+    "El filtro «Licencia» de Trabajadores muestra a quienes están con licencia, y la nota de una asistencia se puede borrar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/hr/models/hr_models.dart",
+      "sha256": "8300d79480508fb91c18f32c41552b79ab9d43b8cc0d718ef756382416c70a60"
+    },
+    {
+      "path": "lib/modules/hr/pages/attendances_page.dart",
+      "sha256": "8cdf435d9517a5651c4370736450dceeaf7b304f6fab4c8a7665f6a163c58ca0"
+    },
+    {
+      "path": "lib/modules/hr/pages/employee_detail_page.dart",
+      "sha256": "8b86ab19f0fdae29d4937a92edceb99b218a73a2801d6220b58f67782698fd1c"
+    },
+    {
+      "path": "lib/modules/hr/pages/employee_list_page.dart",
+      "sha256": "75662963d5284ca464f0c36df81e9ca1c503f734ae4da8144e7abe8b0177dca9"
+    },
+    {
+      "path": "lib/modules/hr/services/hr_service.dart",
+      "sha256": "7eb91d354af69011d756a0c147f938161c250d78a3b40a10a1e8ba0d26ed86cd"
+    },
+    {
+      "path": "supabase/migrations/20261225060000_wages_owed_less_open_advances.sql",
+      "sha256": "9ec01032691d3ffba3e734d0b0c5166e655095bfa5d5531ada287210a255bc7e"
+    }
+  ]
+}

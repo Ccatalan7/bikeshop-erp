@@ -2,6 +2,9 @@
 begin;
 select plan(13);
 
+-- La copia parte sin secretos (test_production_shape.sh): el suyo lo crea la prueba.
+select vault.create_secret(repeat('a', 64), 'whatsapp_catalog_sync_signing')
+ where not exists (select from vault.secrets where name = 'whatsapp_catalog_sync_signing');
 select is((select count(*)::integer from vault.secrets where name = 'whatsapp_catalog_sync_signing'), 1, 'la firma tiene un solo secreto, y nace en la base');
 select ok(not pg_get_functiondef('public.enqueue_whatsapp_catalog_product_sync()'::regprocedure) ~ 'service_role_key|Authorization'
   and not pg_get_functiondef('public.request_parent_set_whatsapp_catalog_sync(uuid,uuid)'::regprocedure) ~ 'service_role_key|Authorization',

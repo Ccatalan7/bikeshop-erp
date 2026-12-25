@@ -87,6 +87,10 @@ asistente sabía de las nóminas; el chat contestaba bien y la lista no las tra�
 
 - Lo que falta de cada persona es la misma cuenta de Nóminas: su línea menos pagos,
   anticipos y conceptos incluidos. La prueba compara las dos.
+- El anticipo vigente también se descuenta (`20261225060000`, 2026-12-25): del primer
+  sueldo impago que cierra ese día o después, y lo que sobra pasa a la semana siguiente.
+  Es el reparto de `PayrollAdvanceProjection`, el de «A pagar» en Nóminas. Hasta ese día
+  «Disponible» y «Hoy» pedían la semana completa con el anticipo ya entregado.
 - Una pagada vuelve en cero, no ausente: ausente caería en el promedio.
 - Nóminas deja pagar desde el último día de la semana: «Hoy» dice «Ver» antes y
   «Pagar» desde ahí.

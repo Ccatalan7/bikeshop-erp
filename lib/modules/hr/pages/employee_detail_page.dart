@@ -423,6 +423,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
         rut: _rutController.text.isEmpty ? null : _rutController.text.trim(),
         birthDate: _birthDate,
         hireDate: _hireDate,
+        terminationDate: _employee!.terminationDate,
         departmentId: _departmentId,
         jobTitle: _jobTitleController.text.trim(),
         systemRole: _selectedSystemRole,
@@ -457,7 +458,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
         salaryAccountId: _salaryAccountId,
       );
 
-      await hrService.updateEmployee(updatedEmployee);
+      await hrService.updateEmployee(updatedEmployee, before: _employee!);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2162,7 +2163,11 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
   // SALARY & HOURS TAB (Refined Professional UI)
   // ============================================================================
   Widget _buildSalaryHoursTab(ThemeData theme) {
-    final currencyFormat = NumberFormat.currency(locale: 'es_CL', symbol: '\$');
+    final currencyFormat = NumberFormat.currency(
+        locale: 'es_CL',
+        symbol: '\$',
+        decimalDigits: 0,
+        customPattern: '\u00A4#,##0');
     final monthFormat = DateFormat('MMMM yyyy', 'es_ES');
 
     return SingleChildScrollView(
@@ -2448,9 +2453,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
     final hourlyRate = double.tryParse(_hourlyRateController.text) ?? 0;
 
     // Calculate total estimate
-    final baseEarnings = summary.estimatedEarnings(hourlyRate);
-    final overtimeBonus = summary.overtimeEarnings(hourlyRate);
-    final totalEstimate = baseEarnings + overtimeBonus;
+    final totalEstimate = summary.estimatedEarnings(hourlyRate);
 
     return Column(
       children: [
@@ -2469,10 +2472,9 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
             Expanded(
               child: _buildKpiCard(
                 theme,
-                label: 'HORAS EXTRA',
-                value: summary.totalOvertime.toStringAsFixed(1),
+                label: 'PROMEDIO DIARIO',
+                value: summary.averageHoursPerDay.toStringAsFixed(1),
                 sublabel: 'hrs',
-                isHighlight: summary.totalOvertime > 0,
               ),
             ),
             const SizedBox(width: 12),
@@ -2486,37 +2488,6 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
             ),
           ],
         ),
-        const SizedBox(height: 16),
-
-        // Performance Grid (Table-like)
-        Card(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: theme.dividerColor),
-          ),
-          child: Column(
-            children: [
-              _buildDataRow(theme, 'Promedio Diario',
-                  '${summary.averageHoursPerDay.toStringAsFixed(1)} horas'),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              _buildDataRow(theme, 'Puntualidad',
-                  '${summary.attendanceScore.toStringAsFixed(0)}%'),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              _buildDataRow(theme, 'Días Perfectos (8h+)',
-                  '${summary.perfectAttendanceDays} días'),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              _buildDataRow(
-                  theme, 'Llegadas Tarde', '${summary.lateArrivals} días',
-                  isWarning: summary.lateArrivals > 0),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              _buildDataRow(
-                  theme, 'Salidas Tempranas', '${summary.earlyDepartures} días',
-                  isWarning: summary.earlyDepartures > 0),
-            ],
-          ),
-        ),
-
         const SizedBox(height: 24),
 
         // Financial Estimate (Clean, Professional)
@@ -2546,24 +2517,10 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
                   children: [
                     Text(
                         'Base (${summary.totalHours.toStringAsFixed(1)}h × ${currencyFormat.format(hourlyRate)}/h)'),
-                    Text(currencyFormat.format(baseEarnings),
+                    Text(currencyFormat.format(totalEstimate),
                         style: const TextStyle(fontWeight: FontWeight.w500)),
                   ],
                 ),
-                if (overtimeBonus > 0) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Horas Extra (x1.5)',
-                          style: TextStyle(color: Colors.green[700])),
-                      Text('+ ${currencyFormat.format(overtimeBonus)}',
-                          style: TextStyle(
-                              color: Colors.green[700],
-                              fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ],
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   child: Divider(),
@@ -2637,26 +2594,6 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage>
                     theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDataRow(ThemeData theme, String label, String value,
-      {bool isWarning = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: theme.textTheme.bodyMedium),
-          Text(
-            value,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-              color: isWarning ? Colors.red[700] : null,
-            ),
           ),
         ],
       ),

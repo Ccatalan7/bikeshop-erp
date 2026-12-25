@@ -11,6 +11,8 @@ $$;
 insert into public.tenants(id,shop_name,owner_email,timezone,is_active)
 values (pg_temp.k(1),'Taller cierre','cierre-hoy@example.invalid','America/Santiago',true),
        (pg_temp.k(2),'Taller vecino','vecino-cierre@example.invalid','America/Santiago',true);
+-- El reloj es el de hoy y hoy puede ser feriado: el 25 de diciembre dejó esta prueba en rojo.
+delete from public.workshop_calendar_days where tenant_id in (pg_temp.k(1), pg_temp.k(2));
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
   raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values (pg_temp.k(3),'authenticated','authenticated','operador-cierre@example.invalid','',now(),'{}','{}',now(),now());

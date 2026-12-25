@@ -183,6 +183,9 @@ select is(
   'operation replay creates no duplicate trace'
 );
 
+-- El aviso del catálogo se firma (20261224120000), y la copia parte sin secretos.
+select vault.create_secret(repeat('a', 64), 'whatsapp_catalog_sync_signing')
+ where not exists (select from vault.secrets where name = 'whatsapp_catalog_sync_signing');
 update public.products
 set whatsapp_catalog_sync_status = 'synced',
     whatsapp_catalog_sync_error = null,

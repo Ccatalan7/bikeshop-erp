@@ -709,8 +709,9 @@ class _EmployeeFormDialogState extends State<_EmployeeFormDialog> {
         throw Exception('User does not have a tenant_id. Cannot proceed.');
       }
 
+      final before = widget.employee;
       final employee = Employee(
-        id: widget.employee?.id,
+        id: before?.id,
         tenantId: tenantId,
         employeeNumber: _employeeNumberController.text,
         firstName: _firstNameController.text,
@@ -729,12 +730,24 @@ class _EmployeeFormDialogState extends State<_EmployeeFormDialog> {
             _addressController.text.isEmpty ? null : _addressController.text,
         city: _cityController.text.isEmpty ? null : _cityController.text,
         notes: _notesController.text.isEmpty ? null : _notesController.text,
+        // Lo que este formulario no muestra queda como estaba.
+        terminationDate: before?.terminationDate,
+        photoUrl: before?.photoUrl,
+        emergencyContactName: before?.emergencyContactName,
+        emergencyContactPhone: before?.emergencyContactPhone,
+        hourlyRate: before?.hourlyRate,
+        preferredPaymentMethod: before?.preferredPaymentMethod,
+        preferredPaymentMethodId: before?.preferredPaymentMethodId,
+        bankName: before?.bankName,
+        bankAccountNumber: before?.bankAccountNumber,
+        bankAccountType: before?.bankAccountType,
+        salaryAccountId: before?.salaryAccountId,
       );
 
       // Save employee first
-      final saved = widget.employee == null
+      final saved = before == null
           ? await hrService.createEmployee(employee)
-          : await hrService.updateEmployee(employee);
+          : await hrService.updateEmployee(employee, before: before);
 
       if (!mounted) return;
 

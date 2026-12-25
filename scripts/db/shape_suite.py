@@ -17,6 +17,7 @@ TESTS = ROOT / "supabase/tests"
 MIGRATIONS = ROOT / "supabase/migrations"
 INVARIANTS = ROOT / "scripts/db/deploy_invariants.sql"
 STANDING = TESTS / "workshop_recovery_reviews_every_effect.sql"
+NO_SECRETS = b"delete from vault.decrypted_secrets; delete from vault.secrets;"
 CLOCKS = shape_receipt.CLOCKS
 TCP = {"supplier_relationship_foundation.sql", "search_documents_never_keep_an_old_sheet.sql"}
 
@@ -269,6 +270,12 @@ def run(args, log):
         log_result(result, log, False)
         if not result.ok:
             raise ValueError(f"Migración fallida. Sin ejecutar {len(tests)} archivos.")
+    # A migration may create a secret (20261224120000). The copy has none, and
+    # the restore suites take a filled vault for production and refuse to run.
+    result = psql(args.container, args.db, NO_SECRETS, "vault sin secretos")
+    log_result(result, log, False)
+    if not result.ok:
+        raise ValueError("No se pudo vaciar el vault de la copia")
     result = psql(args.container, args.db, INVARIANTS.read_bytes(), label(INVARIANTS))
     log_result(result, log, not args.all)
     if not result.ok:

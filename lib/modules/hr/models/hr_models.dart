@@ -1,5 +1,5 @@
 // HR Module Models for Vinabike ERP
-// Includes: Department, Employee, WorkSchedule, EmployeeContract, Attendance
+// Includes: Department, Employee, Attendance, MedicalLeave
 
 import 'package:flutter/material.dart';
 
@@ -92,7 +92,19 @@ class Department {
 // ============================================================================
 enum EmploymentType { fullTime, partTime, contractor, intern }
 
-enum EmployeeStatus { active, inactive, onLeave, terminated }
+/// [storageValue] es lo que guarda la base (`employees_status_check`). El
+/// nombre de Dart no sirve para filtrar: con `onLeave` la lista de quienes
+/// están con licencia salía siempre vacía.
+enum EmployeeStatus {
+  active('active'),
+  inactive('inactive'),
+  onLeave('on_leave'),
+  terminated('terminated');
+
+  const EmployeeStatus(this.storageValue);
+
+  final String storageValue;
+}
 
 enum PaymentMethod { cash, transfer, check }
 
@@ -308,7 +320,7 @@ class Employee {
       'job_title': jobTitle,
       if (systemRole != null) 'system_role': systemRole, // NEW: save role link
       'employment_type': _employmentTypeToString(employmentType),
-      'status': _employeeStatusToString(status),
+      'status': status.storageValue,
       if (photoUrl != null) 'photo_url': photoUrl,
       if (address != null) 'address': address,
       if (city != null) 'city': city,
@@ -331,6 +343,50 @@ class Employee {
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt.toUtc().toIso8601String(),
     };
+  }
+
+  /// Las columnas que un formulario puede cambiar, también las vacías.
+  Map<String, dynamic> _editableColumns() => {
+        for (final column in const [
+          'email',
+          'phone',
+          'rut',
+          'birth_date',
+          'termination_date',
+          'department_id',
+          'system_role',
+          'photo_url',
+          'address',
+          'city',
+          'emergency_contact_name',
+          'emergency_contact_phone',
+          'notes',
+          'hourly_rate',
+          'preferred_payment_method',
+          'preferred_payment_method_id',
+          'bank_name',
+          'bank_account_number',
+          'bank_account_type',
+          'salary_account_id',
+        ])
+          column: null,
+        ...toMap(),
+      }..removeWhere((column, _) => const {
+            'id',
+            'tenant_id',
+            'user_id',
+            'created_at',
+            'updated_at',
+          }.contains(column));
+
+  /// Sólo lo que cambió desde [before]; un dato vaciado viaja como `null`.
+  ///
+  /// Guardar la ficha entera reescribía la fecha de creación con la de ese
+  /// momento y dejaba puesto lo que la persona había borrado (2026-12-25).
+  Map<String, dynamic> changesFrom(Employee before) {
+    final previous = before._editableColumns();
+    return _editableColumns()
+      ..removeWhere((column, value) => previous[column] == value);
   }
 
   static EmploymentType _employmentTypeFromString(String? value) {
@@ -369,19 +425,6 @@ class Employee {
         return EmployeeStatus.terminated;
       default:
         return EmployeeStatus.active;
-    }
-  }
-
-  static String _employeeStatusToString(EmployeeStatus status) {
-    switch (status) {
-      case EmployeeStatus.active:
-        return 'active';
-      case EmployeeStatus.inactive:
-        return 'inactive';
-      case EmployeeStatus.onLeave:
-        return 'on_leave';
-      case EmployeeStatus.terminated:
-        return 'terminated';
     }
   }
 
@@ -492,368 +535,32 @@ class Employee {
 // ============================================================================
 // EMPLOYEE HOURS SUMMARY MODEL (for salary/hours statistics)
 // ============================================================================
+/// Lo que muestra «Horas trabajadas» de una persona.
+///
+/// Hasta el 2026-12-25 traía además puntualidad, llegadas tarde y salidas
+/// tempranas contra un horario fijo de 9:00 a 18:00: con el local abriendo a
+/// las 10:30, las 597 marcas del taller salían atrasadas. Tampoco hay horas
+/// extra: cada hora se paga a la tarifa (dueño, 2026-09-10).
 class EmployeeHoursSummary {
   final int totalDaysWorked;
   final double totalHours;
-  final double totalOvertime;
-  final int totalBreakMinutes;
   final double averageHoursPerDay;
-  final String? earliestCheckIn; // Time string (HH:mm)
-  final String? latestCheckOut; // Time string (HH:mm)
-  final int daysWithOvertime;
-  final int lateArrivals;
-  final int earlyDepartures;
-  final int perfectAttendanceDays;
-  final int shortDays;
 
-  EmployeeHoursSummary({
+  const EmployeeHoursSummary({
     required this.totalDaysWorked,
     required this.totalHours,
-    required this.totalOvertime,
-    required this.totalBreakMinutes,
     required this.averageHoursPerDay,
-    this.earliestCheckIn,
-    this.latestCheckOut,
-    required this.daysWithOvertime,
-    required this.lateArrivals,
-    required this.earlyDepartures,
-    required this.perfectAttendanceDays,
-    required this.shortDays,
   });
 
   factory EmployeeHoursSummary.fromMap(Map<String, dynamic> map) {
     return EmployeeHoursSummary(
       totalDaysWorked: map['total_days_worked'] ?? 0,
       totalHours: (map['total_hours'] ?? 0).toDouble(),
-      totalOvertime: (map['total_overtime'] ?? 0).toDouble(),
-      totalBreakMinutes: map['total_break_minutes'] ?? 0,
       averageHoursPerDay: (map['average_hours_per_day'] ?? 0).toDouble(),
-      earliestCheckIn: map['earliest_check_in'],
-      latestCheckOut: map['latest_check_out'],
-      daysWithOvertime: map['days_with_overtime'] ?? 0,
-      lateArrivals: map['late_arrivals'] ?? 0,
-      earlyDepartures: map['early_departures'] ?? 0,
-      perfectAttendanceDays: map['perfect_attendance_days'] ?? 0,
-      shortDays: map['short_days'] ?? 0,
     );
   }
 
-  /// Calculate estimated earnings based on hourly rate
   double estimatedEarnings(double hourlyRate) => hourlyRate * totalHours;
-
-  /// Calculate overtime earnings (typically 1.5x rate)
-  double overtimeEarnings(double hourlyRate, {double multiplier = 1.5}) =>
-      hourlyRate * totalOvertime * multiplier;
-
-  /// Attendance score (0-100) based on perfect days and punctuality
-  double get attendanceScore {
-    if (totalDaysWorked == 0) return 100;
-    final perfectRatio = perfectAttendanceDays / totalDaysWorked;
-    final lateRatio = lateArrivals / totalDaysWorked;
-    final earlyRatio = earlyDepartures / totalDaysWorked;
-    return ((perfectRatio * 0.6) +
-            ((1 - lateRatio) * 0.2) +
-            ((1 - earlyRatio) * 0.2)) *
-        100;
-  }
-}
-
-// ============================================================================
-// WORK SCHEDULE MODEL
-// ============================================================================
-class WorkSchedule {
-  final String? id;
-  final String name;
-  final String? description;
-  final TimeOfDay? mondayStart;
-  final TimeOfDay? mondayEnd;
-  final TimeOfDay? tuesdayStart;
-  final TimeOfDay? tuesdayEnd;
-  final TimeOfDay? wednesdayStart;
-  final TimeOfDay? wednesdayEnd;
-  final TimeOfDay? thursdayStart;
-  final TimeOfDay? thursdayEnd;
-  final TimeOfDay? fridayStart;
-  final TimeOfDay? fridayEnd;
-  final TimeOfDay? saturdayStart;
-  final TimeOfDay? saturdayEnd;
-  final TimeOfDay? sundayStart;
-  final TimeOfDay? sundayEnd;
-  final double weeklyHours;
-  final String timezone;
-  final bool active;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  WorkSchedule({
-    this.id,
-    required this.name,
-    this.description,
-    this.mondayStart,
-    this.mondayEnd,
-    this.tuesdayStart,
-    this.tuesdayEnd,
-    this.wednesdayStart,
-    this.wednesdayEnd,
-    this.thursdayStart,
-    this.thursdayEnd,
-    this.fridayStart,
-    this.fridayEnd,
-    this.saturdayStart,
-    this.saturdayEnd,
-    this.sundayStart,
-    this.sundayEnd,
-    this.weeklyHours = 45.0,
-    this.timezone = 'America/Santiago',
-    this.active = true,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
-
-  factory WorkSchedule.fromMap(Map<String, dynamic> map) {
-    return WorkSchedule(
-      id: map['id'],
-      name: map['name'] ?? '',
-      description: map['description'],
-      mondayStart: _timeFromString(map['monday_start']),
-      mondayEnd: _timeFromString(map['monday_end']),
-      tuesdayStart: _timeFromString(map['tuesday_start']),
-      tuesdayEnd: _timeFromString(map['tuesday_end']),
-      wednesdayStart: _timeFromString(map['wednesday_start']),
-      wednesdayEnd: _timeFromString(map['wednesday_end']),
-      thursdayStart: _timeFromString(map['thursday_start']),
-      thursdayEnd: _timeFromString(map['thursday_end']),
-      fridayStart: _timeFromString(map['friday_start']),
-      fridayEnd: _timeFromString(map['friday_end']),
-      saturdayStart: _timeFromString(map['saturday_start']),
-      saturdayEnd: _timeFromString(map['saturday_end']),
-      sundayStart: _timeFromString(map['sunday_start']),
-      sundayEnd: _timeFromString(map['sunday_end']),
-      weeklyHours: (map['weekly_hours'] ?? 45.0).toDouble(),
-      timezone: map['timezone'] ?? 'America/Santiago',
-      active: map['active'] ?? true,
-      createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'])
-          : DateTime.now(),
-      updatedAt: map['updated_at'] != null
-          ? DateTime.parse(map['updated_at'])
-          : DateTime.now(),
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      if (id != null) 'id': id,
-      'name': name,
-      if (description != null) 'description': description,
-      if (mondayStart != null) 'monday_start': _timeToString(mondayStart!),
-      if (mondayEnd != null) 'monday_end': _timeToString(mondayEnd!),
-      if (tuesdayStart != null) 'tuesday_start': _timeToString(tuesdayStart!),
-      if (tuesdayEnd != null) 'tuesday_end': _timeToString(tuesdayEnd!),
-      if (wednesdayStart != null)
-        'wednesday_start': _timeToString(wednesdayStart!),
-      if (wednesdayEnd != null) 'wednesday_end': _timeToString(wednesdayEnd!),
-      if (thursdayStart != null)
-        'thursday_start': _timeToString(thursdayStart!),
-      if (thursdayEnd != null) 'thursday_end': _timeToString(thursdayEnd!),
-      if (fridayStart != null) 'friday_start': _timeToString(fridayStart!),
-      if (fridayEnd != null) 'friday_end': _timeToString(fridayEnd!),
-      if (saturdayStart != null)
-        'saturday_start': _timeToString(saturdayStart!),
-      if (saturdayEnd != null) 'saturday_end': _timeToString(saturdayEnd!),
-      if (sundayStart != null) 'sunday_start': _timeToString(sundayStart!),
-      if (sundayEnd != null) 'sunday_end': _timeToString(sundayEnd!),
-      'weekly_hours': weeklyHours,
-      'timezone': timezone,
-      'active': active,
-      'created_at': createdAt.toUtc().toIso8601String(),
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
-  }
-
-  static TimeOfDay? _timeFromString(String? value) {
-    if (value == null) return null;
-    final parts = value.split(':');
-    if (parts.length != 2) return null;
-    return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
-  }
-
-  static String _timeToString(TimeOfDay time) {
-    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-// ============================================================================
-// EMPLOYEE CONTRACT MODEL
-// ============================================================================
-enum ContractType { indefinite, fixedTerm, projectBased, seasonal }
-
-enum ContractStatus { draft, active, expired, terminated }
-
-enum SalaryPeriod { monthly, biweekly, weekly, hourly }
-
-class EmployeeContract {
-  final String? id;
-  final String employeeId;
-  final ContractType contractType;
-  final DateTime startDate;
-  final DateTime? endDate;
-  final double salaryAmount;
-  final String salaryCurrency;
-  final SalaryPeriod salaryPeriod;
-  final String? workScheduleId;
-  final double? weeklyHours;
-  final String positionTitle;
-  final String? departmentId;
-  final ContractStatus status;
-  final String? notes;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  EmployeeContract({
-    this.id,
-    required this.employeeId,
-    this.contractType = ContractType.indefinite,
-    required this.startDate,
-    this.endDate,
-    required this.salaryAmount,
-    this.salaryCurrency = 'CLP',
-    this.salaryPeriod = SalaryPeriod.monthly,
-    this.workScheduleId,
-    this.weeklyHours,
-    required this.positionTitle,
-    this.departmentId,
-    this.status = ContractStatus.draft,
-    this.notes,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
-
-  factory EmployeeContract.fromMap(Map<String, dynamic> map) {
-    return EmployeeContract(
-      id: map['id'],
-      employeeId: map['employee_id'] ?? '',
-      contractType: _contractTypeFromString(map['contract_type']),
-      startDate: DateTime.parse(map['start_date']),
-      endDate: map['end_date'] != null ? DateTime.parse(map['end_date']) : null,
-      salaryAmount: (map['salary_amount'] ?? 0).toDouble(),
-      salaryCurrency: map['salary_currency'] ?? 'CLP',
-      salaryPeriod: _salaryPeriodFromString(map['salary_period']),
-      workScheduleId: map['work_schedule_id'],
-      weeklyHours: map['weekly_hours']?.toDouble(),
-      positionTitle: map['position_title'] ?? '',
-      departmentId: map['department_id'],
-      status: _contractStatusFromString(map['status']),
-      notes: map['notes'],
-      createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'])
-          : DateTime.now(),
-      updatedAt: map['updated_at'] != null
-          ? DateTime.parse(map['updated_at'])
-          : DateTime.now(),
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      if (id != null) 'id': id,
-      'employee_id': employeeId,
-      'contract_type': _contractTypeToString(contractType),
-      'start_date': startDate.toIso8601String().split('T')[0],
-      if (endDate != null) 'end_date': endDate!.toIso8601String().split('T')[0],
-      'salary_amount': salaryAmount,
-      'salary_currency': salaryCurrency,
-      'salary_period': _salaryPeriodToString(salaryPeriod),
-      if (workScheduleId != null) 'work_schedule_id': workScheduleId,
-      if (weeklyHours != null) 'weekly_hours': weeklyHours,
-      'position_title': positionTitle,
-      if (departmentId != null) 'department_id': departmentId,
-      'status': _contractStatusToString(status),
-      if (notes != null) 'notes': notes,
-      'created_at': createdAt.toUtc().toIso8601String(),
-      'updated_at': updatedAt.toUtc().toIso8601String(),
-    };
-  }
-
-  static ContractType _contractTypeFromString(String? value) {
-    switch (value) {
-      case 'fixed_term':
-        return ContractType.fixedTerm;
-      case 'project_based':
-        return ContractType.projectBased;
-      case 'seasonal':
-        return ContractType.seasonal;
-      default:
-        return ContractType.indefinite;
-    }
-  }
-
-  static String _contractTypeToString(ContractType type) {
-    switch (type) {
-      case ContractType.indefinite:
-        return 'indefinite';
-      case ContractType.fixedTerm:
-        return 'fixed_term';
-      case ContractType.projectBased:
-        return 'project_based';
-      case ContractType.seasonal:
-        return 'seasonal';
-    }
-  }
-
-  static ContractStatus _contractStatusFromString(String? value) {
-    switch (value) {
-      case 'active':
-        return ContractStatus.active;
-      case 'expired':
-        return ContractStatus.expired;
-      case 'terminated':
-        return ContractStatus.terminated;
-      default:
-        return ContractStatus.draft;
-    }
-  }
-
-  static String _contractStatusToString(ContractStatus status) {
-    switch (status) {
-      case ContractStatus.draft:
-        return 'draft';
-      case ContractStatus.active:
-        return 'active';
-      case ContractStatus.expired:
-        return 'expired';
-      case ContractStatus.terminated:
-        return 'terminated';
-    }
-  }
-
-  static SalaryPeriod _salaryPeriodFromString(String? value) {
-    switch (value) {
-      case 'biweekly':
-        return SalaryPeriod.biweekly;
-      case 'weekly':
-        return SalaryPeriod.weekly;
-      case 'hourly':
-        return SalaryPeriod.hourly;
-      default:
-        return SalaryPeriod.monthly;
-    }
-  }
-
-  static String _salaryPeriodToString(SalaryPeriod period) {
-    switch (period) {
-      case SalaryPeriod.monthly:
-        return 'monthly';
-      case SalaryPeriod.biweekly:
-        return 'biweekly';
-      case SalaryPeriod.weekly:
-        return 'weekly';
-      case SalaryPeriod.hourly:
-        return 'hourly';
-    }
-  }
 }
 
 // ============================================================================
@@ -1034,41 +741,6 @@ class DailyAttendanceBriefingEntry {
 
   final Attendance attendance;
   final Employee employee;
-}
-
-// ============================================================================
-// ATTENDANCE SUMMARY MODEL (for reports)
-// ============================================================================
-class AttendanceSummary {
-  final String tenantId;
-  final int totalDays;
-  final double totalHours;
-  final double totalOvertime;
-  final double averageHours;
-  final int lateArrivals;
-  final int earlyDepartures;
-
-  AttendanceSummary({
-    required this.tenantId,
-    required this.totalDays,
-    required this.totalHours,
-    required this.totalOvertime,
-    required this.averageHours,
-    required this.lateArrivals,
-    required this.earlyDepartures,
-  });
-
-  factory AttendanceSummary.fromMap(Map<String, dynamic> map) {
-    return AttendanceSummary(
-      tenantId: map['tenant_id']?.toString() ?? '',
-      totalDays: map['total_days'] ?? 0,
-      totalHours: (map['total_hours'] ?? 0).toDouble(),
-      totalOvertime: (map['total_overtime'] ?? 0).toDouble(),
-      averageHours: (map['average_hours'] ?? 0).toDouble(),
-      lateArrivals: map['late_arrivals'] ?? 0,
-      earlyDepartures: map['early_departures'] ?? 0,
-    );
-  }
 }
 
 // ============================================================================
@@ -1297,479 +969,6 @@ class MedicalLeave {
         return Colors.red;
       case LeaveStatus.paid:
         return Colors.blue;
-    }
-  }
-}
-
-// ============================================================================
-// EMPLOYMENT CONTRACT MODEL (CHILEAN LABOR LAW)
-// ============================================================================
-enum ChileanContractType {
-  indefinido,
-  plazoFijo,
-  obraFaena,
-  partTime,
-  honorarios
-}
-
-enum ChileanContractStatus { active, terminated, suspended }
-
-enum ChileanPaymentFrequency { monthly, biweekly, weekly }
-
-class EmploymentContract {
-  final String? id;
-  final String tenantId;
-  final String employeeId;
-  final ChileanContractType contractType;
-  final DateTime startDate;
-  final DateTime? endDate;
-  final String positionTitle;
-  final String? department;
-  final String? jobDescription;
-  final int weeklyHours;
-  final String? workSchedule;
-  final double baseSalary;
-  final ChileanPaymentFrequency paymentFrequency;
-  final String paymentMethod;
-  final bool includesTransportation;
-  final bool includesLunch;
-  final bool includesHousing;
-  final bool includesHealthInsurance;
-  final bool includesLifeInsurance;
-  final int vacationDays;
-  final ChileanContractStatus status;
-  final DateTime? terminationDate;
-  final String? terminationReason;
-  final String? contractUrl;
-  final List<String>? addendumUrls;
-  final String? notes;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  EmploymentContract({
-    this.id,
-    required this.tenantId,
-    required this.employeeId,
-    required this.contractType,
-    required this.startDate,
-    this.endDate,
-    required this.positionTitle,
-    this.department,
-    this.jobDescription,
-    this.weeklyHours = 45,
-    this.workSchedule,
-    required this.baseSalary,
-    this.paymentFrequency = ChileanPaymentFrequency.monthly,
-    this.paymentMethod = 'bank_transfer',
-    this.includesTransportation = false,
-    this.includesLunch = false,
-    this.includesHousing = false,
-    this.includesHealthInsurance = false,
-    this.includesLifeInsurance = false,
-    this.vacationDays = 15,
-    this.status = ChileanContractStatus.active,
-    this.terminationDate,
-    this.terminationReason,
-    this.contractUrl,
-    this.addendumUrls,
-    this.notes,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
-
-  factory EmploymentContract.fromMap(Map<String, dynamic> map) {
-    return EmploymentContract(
-      id: map['id'],
-      tenantId: map['tenant_id']?.toString() ?? '',
-      employeeId: map['employee_id']?.toString() ?? '',
-      contractType: _contractTypeFromString(map['contract_type']),
-      startDate: DateTime.parse(map['start_date']),
-      endDate: map['end_date'] != null ? DateTime.parse(map['end_date']) : null,
-      positionTitle: map['position_title'] ?? '',
-      department: map['department'],
-      jobDescription: map['job_description'],
-      weeklyHours: map['weekly_hours'] ?? 45,
-      workSchedule: map['work_schedule'],
-      baseSalary: (map['base_salary'] ?? 0).toDouble(),
-      paymentFrequency: _paymentFrequencyFromString(map['payment_frequency']),
-      paymentMethod: map['payment_method'] ?? 'bank_transfer',
-      includesTransportation: map['includes_transportation'] ?? false,
-      includesLunch: map['includes_lunch'] ?? false,
-      includesHousing: map['includes_housing'] ?? false,
-      includesHealthInsurance: map['includes_health_insurance'] ?? false,
-      includesLifeInsurance: map['includes_life_insurance'] ?? false,
-      vacationDays: map['vacation_days'] ?? 15,
-      status: _contractStatusFromString(map['status']),
-      terminationDate: map['termination_date'] != null
-          ? DateTime.parse(map['termination_date'])
-          : null,
-      terminationReason: map['termination_reason'],
-      contractUrl: map['contract_url'],
-      addendumUrls: map['addendum_urls'] != null
-          ? List<String>.from(map['addendum_urls'])
-          : null,
-      notes: map['notes'],
-      createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'])
-          : DateTime.now(),
-      updatedAt: map['updated_at'] != null
-          ? DateTime.parse(map['updated_at'])
-          : DateTime.now(),
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      if (id != null) 'id': id,
-      'tenant_id': tenantId,
-      'employee_id': employeeId,
-      'contract_type': _contractTypeToString(contractType),
-      'start_date': startDate.toIso8601String().split('T')[0],
-      if (endDate != null) 'end_date': endDate!.toIso8601String().split('T')[0],
-      'position_title': positionTitle,
-      if (department != null) 'department': department,
-      if (jobDescription != null) 'job_description': jobDescription,
-      'weekly_hours': weeklyHours,
-      if (workSchedule != null) 'work_schedule': workSchedule,
-      'base_salary': baseSalary,
-      'payment_frequency': _paymentFrequencyToString(paymentFrequency),
-      'payment_method': paymentMethod,
-      'includes_transportation': includesTransportation,
-      'includes_lunch': includesLunch,
-      'includes_housing': includesHousing,
-      'includes_health_insurance': includesHealthInsurance,
-      'includes_life_insurance': includesLifeInsurance,
-      'vacation_days': vacationDays,
-      'status': _contractStatusToString(status),
-      if (terminationDate != null)
-        'termination_date': terminationDate!.toIso8601String().split('T')[0],
-      if (terminationReason != null) 'termination_reason': terminationReason,
-      if (contractUrl != null) 'contract_url': contractUrl,
-      if (addendumUrls != null) 'addendum_urls': addendumUrls,
-      if (notes != null) 'notes': notes,
-    };
-  }
-
-  static ChileanContractType _contractTypeFromString(String? value) {
-    switch (value) {
-      case 'indefinido':
-        return ChileanContractType.indefinido;
-      case 'plazo_fijo':
-        return ChileanContractType.plazoFijo;
-      case 'obra_faena':
-        return ChileanContractType.obraFaena;
-      case 'part_time':
-        return ChileanContractType.partTime;
-      case 'honorarios':
-        return ChileanContractType.honorarios;
-      default:
-        return ChileanContractType.indefinido;
-    }
-  }
-
-  static String _contractTypeToString(ChileanContractType type) {
-    switch (type) {
-      case ChileanContractType.indefinido:
-        return 'indefinido';
-      case ChileanContractType.plazoFijo:
-        return 'plazo_fijo';
-      case ChileanContractType.obraFaena:
-        return 'obra_faena';
-      case ChileanContractType.partTime:
-        return 'part_time';
-      case ChileanContractType.honorarios:
-        return 'honorarios';
-    }
-  }
-
-  static ChileanContractStatus _contractStatusFromString(String? value) {
-    switch (value) {
-      case 'active':
-        return ChileanContractStatus.active;
-      case 'terminated':
-        return ChileanContractStatus.terminated;
-      case 'suspended':
-        return ChileanContractStatus.suspended;
-      default:
-        return ChileanContractStatus.active;
-    }
-  }
-
-  static String _contractStatusToString(ChileanContractStatus status) {
-    switch (status) {
-      case ChileanContractStatus.active:
-        return 'active';
-      case ChileanContractStatus.terminated:
-        return 'terminated';
-      case ChileanContractStatus.suspended:
-        return 'suspended';
-    }
-  }
-
-  static ChileanPaymentFrequency _paymentFrequencyFromString(String? value) {
-    switch (value) {
-      case 'monthly':
-        return ChileanPaymentFrequency.monthly;
-      case 'biweekly':
-        return ChileanPaymentFrequency.biweekly;
-      case 'weekly':
-        return ChileanPaymentFrequency.weekly;
-      default:
-        return ChileanPaymentFrequency.monthly;
-    }
-  }
-
-  static String _paymentFrequencyToString(ChileanPaymentFrequency freq) {
-    switch (freq) {
-      case ChileanPaymentFrequency.monthly:
-        return 'monthly';
-      case ChileanPaymentFrequency.biweekly:
-        return 'biweekly';
-      case ChileanPaymentFrequency.weekly:
-        return 'weekly';
-    }
-  }
-
-  String get contractTypeLabel {
-    switch (contractType) {
-      case ChileanContractType.indefinido:
-        return 'Indefinido';
-      case ChileanContractType.plazoFijo:
-        return 'Plazo Fijo';
-      case ChileanContractType.obraFaena:
-        return 'Obra o Faena';
-      case ChileanContractType.partTime:
-        return 'Part-Time';
-      case ChileanContractType.honorarios:
-        return 'Honorarios';
-    }
-  }
-
-  String get statusLabel {
-    switch (status) {
-      case ChileanContractStatus.active:
-        return 'Activo';
-      case ChileanContractStatus.terminated:
-        return 'Terminado';
-      case ChileanContractStatus.suspended:
-        return 'Suspendido';
-    }
-  }
-
-  Color get statusColor {
-    switch (status) {
-      case ChileanContractStatus.active:
-        return Colors.green;
-      case ChileanContractStatus.terminated:
-        return Colors.red;
-      case ChileanContractStatus.suspended:
-        return Colors.orange;
-    }
-  }
-}
-
-// ============================================================================
-// PAYROLL RECORD MODEL (LIQUIDACIÓN DE SUELDO)
-// ============================================================================
-class PayrollRecord {
-  final String? id;
-  final String tenantId;
-  final String employeeId;
-  final int periodMonth;
-  final int periodYear;
-  final DateTime paymentDate;
-
-  // Haberes (Income)
-  final double baseSalary;
-  final double overtimePay;
-  final double bonuses;
-  final double commissions;
-  final double mobilityAllowance;
-  final double lunchAllowance;
-  final double housingAllowance;
-  final double otherIncome;
-  final double totalHaberes;
-
-  // Descuentos (Deductions)
-  final double afpContribution;
-  final double healthContribution;
-  final double unemploymentInsurance;
-  final double incomeTax;
-  final double otherDeductions;
-  final double totalDescuentos;
-
-  // Líquido
-  final double netPay;
-
-  // Status
-  final String status;
-  final DateTime? paidAt;
-  final String? paymentReference;
-  final String? payslipUrl;
-  final String? notes;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  PayrollRecord({
-    this.id,
-    required this.tenantId,
-    required this.employeeId,
-    required this.periodMonth,
-    required this.periodYear,
-    required this.paymentDate,
-    required this.baseSalary,
-    this.overtimePay = 0,
-    this.bonuses = 0,
-    this.commissions = 0,
-    this.mobilityAllowance = 0,
-    this.lunchAllowance = 0,
-    this.housingAllowance = 0,
-    this.otherIncome = 0,
-    double? totalHaberes,
-    required this.afpContribution,
-    required this.healthContribution,
-    this.unemploymentInsurance = 0,
-    this.incomeTax = 0,
-    this.otherDeductions = 0,
-    double? totalDescuentos,
-    double? netPay,
-    this.status = 'draft',
-    this.paidAt,
-    this.paymentReference,
-    this.payslipUrl,
-    this.notes,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  })  : totalHaberes = totalHaberes ??
-            (baseSalary +
-                overtimePay +
-                bonuses +
-                commissions +
-                mobilityAllowance +
-                lunchAllowance +
-                housingAllowance +
-                otherIncome),
-        totalDescuentos = totalDescuentos ??
-            (afpContribution +
-                healthContribution +
-                unemploymentInsurance +
-                incomeTax +
-                otherDeductions),
-        netPay = netPay ??
-            ((totalHaberes ??
-                    (baseSalary +
-                        overtimePay +
-                        bonuses +
-                        commissions +
-                        mobilityAllowance +
-                        lunchAllowance +
-                        housingAllowance +
-                        otherIncome)) -
-                (totalDescuentos ??
-                    (afpContribution +
-                        healthContribution +
-                        unemploymentInsurance +
-                        incomeTax +
-                        otherDeductions))),
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
-
-  factory PayrollRecord.fromMap(Map<String, dynamic> map) {
-    return PayrollRecord(
-      id: map['id'],
-      tenantId: map['tenant_id']?.toString() ?? '',
-      employeeId: map['employee_id']?.toString() ?? '',
-      periodMonth: map['period_month'] ?? 1,
-      periodYear: map['period_year'] ?? DateTime.now().year,
-      paymentDate: DateTime.parse(map['payment_date']),
-      baseSalary: (map['base_salary'] ?? 0).toDouble(),
-      overtimePay: (map['overtime_pay'] ?? 0).toDouble(),
-      bonuses: (map['bonuses'] ?? 0).toDouble(),
-      commissions: (map['commissions'] ?? 0).toDouble(),
-      mobilityAllowance: (map['mobility_allowance'] ?? 0).toDouble(),
-      lunchAllowance: (map['lunch_allowance'] ?? 0).toDouble(),
-      housingAllowance: (map['housing_allowance'] ?? 0).toDouble(),
-      otherIncome: (map['other_income'] ?? 0).toDouble(),
-      totalHaberes: (map['total_haberes'] ?? 0).toDouble(),
-      afpContribution: (map['afp_contribution'] ?? 0).toDouble(),
-      healthContribution: (map['health_contribution'] ?? 0).toDouble(),
-      unemploymentInsurance: (map['unemployment_insurance'] ?? 0).toDouble(),
-      incomeTax: (map['income_tax'] ?? 0).toDouble(),
-      otherDeductions: (map['other_deductions'] ?? 0).toDouble(),
-      totalDescuentos: (map['total_descuentos'] ?? 0).toDouble(),
-      netPay: (map['net_pay'] ?? 0).toDouble(),
-      status: map['status'] ?? 'draft',
-      paidAt: map['paid_at'] != null ? DateTime.parse(map['paid_at']) : null,
-      paymentReference: map['payment_reference'],
-      payslipUrl: map['payslip_url'],
-      notes: map['notes'],
-      createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'])
-          : DateTime.now(),
-      updatedAt: map['updated_at'] != null
-          ? DateTime.parse(map['updated_at'])
-          : DateTime.now(),
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      if (id != null) 'id': id,
-      'tenant_id': tenantId,
-      'employee_id': employeeId,
-      'period_month': periodMonth,
-      'period_year': periodYear,
-      'payment_date': paymentDate.toIso8601String().split('T')[0],
-      'base_salary': baseSalary,
-      'overtime_pay': overtimePay,
-      'bonuses': bonuses,
-      'commissions': commissions,
-      'mobility_allowance': mobilityAllowance,
-      'lunch_allowance': lunchAllowance,
-      'housing_allowance': housingAllowance,
-      'other_income': otherIncome,
-      'total_haberes': totalHaberes,
-      'afp_contribution': afpContribution,
-      'health_contribution': healthContribution,
-      'unemployment_insurance': unemploymentInsurance,
-      'income_tax': incomeTax,
-      'other_deductions': otherDeductions,
-      'total_descuentos': totalDescuentos,
-      'net_pay': netPay,
-      'status': status,
-      if (paidAt != null) 'paid_at': paidAt!.toUtc().toIso8601String(),
-      if (paymentReference != null) 'payment_reference': paymentReference,
-      if (payslipUrl != null) 'payslip_url': payslipUrl,
-      if (notes != null) 'notes': notes,
-    };
-  }
-
-  String get periodLabel => '$periodMonth/$periodYear';
-
-  Color get statusColor {
-    switch (status) {
-      case 'draft':
-        return Colors.grey;
-      case 'approved':
-        return Colors.blue;
-      case 'paid':
-        return Colors.green;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  String get statusLabel {
-    switch (status) {
-      case 'draft':
-        return 'Borrador';
-      case 'approved':
-        return 'Aprobada';
-      case 'paid':
-        return 'Pagada';
-      default:
-        return 'Desconocido';
     }
   }
 }

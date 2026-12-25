@@ -3440,7 +3440,30 @@ carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minu
 La sesión de `wrangler` de este Mac es de la cuenta personal del dueño y no de la del sitio: publicar desde ahí crea otra copia
 con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, y borrar el worker desde la cuenta del sitio.
 
+**R-200 · Quien deja de estar «Activo» a mitad de semana desaparece de su nómina (2026-12-25, abierto).**
+`prepare_payroll_voucher_draft_v2` y `get_payroll_attendance_summary_for_period_v2` parten de las personas con
+`status = 'active'`: si alguien trabajó el lunes y el miércoles queda con licencia o desvinculado, sus horas no entran y
+nada lo dice. «Disponible» sí las cuenta. Hoy no pasa: las 6 fichas están activas. → Entran las activas y las que tengan
+horas marcadas en la semana, con su prueba; toca el comando que crea la nómina.
+
+**R-201 · La tarifa se corrige a mano cada semana (2026-12-25, abierto; falta la palabra del dueño).** Una persona lleva 7
+nóminas seguidas con una tarifa 20 % más alta que la de su ficha, 6 ya pagadas. Cada borrador parte con la de la ficha y
+alguien la vuelve a escribir; la semana que no se guarda se estima con la antigua. → Confirmada la tarifa, se escribe en
+la ficha. Al guardar una nómina con otra tarifa, ofrecer «Dejarla en la ficha».
+
+**R-202 · Una hora mal escrita en la nómina no se nota (2026-12-25, abierto).** Las horas se escriben a mano sobre las
+marcadas y la pantalla no muestra la diferencia. En las 18 semanas pagadas desde agosto nadie difiere en más de media hora
+(redondeo); en la que está por pagar, una persona tiene 1,3 h menos y otra 0,8 h más, con dos cifras que parecen
+cambiadas de lugar. → Junto a las horas, lo marcado cuando difiere más de media hora. Es un aviso y no detiene nada.
+
 ### Cerrado
+
+- 2026-12-25 · **Editar a un trabajador reescribía su ficha entera.** 5 de las 6 fichas figuran creadas después
+  de su primera asistencia, y un dato vaciado volvía a aparecer. → `Employee.changesFrom`: viaja sólo lo que cambió, y lo vacío
+  viaja vacío. Las fechas perdidas no se recuperan.
+- 2026-12-25 · **La copia de las pruebas de la base partía con un secreto, y tres pruebas fallaban en feriado.** Una
+  migración crea el suyo (`20261224120000`) y las siete pruebas que toman una bóveda con algo por producción se negaban a
+  correr; `shape_suite.py` la vacía después de aplicar. Las otras tres suponían que hoy el taller abre.
 
 - 2026-12-24 · **La app entraba con la llave pública de 2025.** Mac, Windows, Android, la web, el widget y el generador de la
   tienda la sacaban del mismo `SupabaseConfig.anonKey`; ahora es la vigente (`sb_publishable_…`), la que ya usaban la tienda

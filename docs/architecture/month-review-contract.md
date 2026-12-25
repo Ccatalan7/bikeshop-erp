@@ -24,7 +24,8 @@ la misma cuenta del asistente y de sus gráficos. Cuatro reglas:
   `inventory_cost_settlement`, cuentas 4203 y 6198) van aparte, en «Ajustes de bodega»,
   que se abre y dice de qué es cada uno.
 - **El arriendo y los sueldos que nadie anotó se estiman y se dice**: con el último
-  arriendo y con las horas marcadas. El mes que va corriendo lleva el arriendo de sus
+  arriendo y con las horas marcadas, cada una a la tarifa de la nómina de su semana y, sin
+  nómina guardada, a la de la ficha (`worked_hour_rate_internal`, 2026-12-25). El mes que va corriendo lleva el arriendo de sus
   días y no se compara con uno entero.
 - **Lo de adentro suma lo de afuera** (`month_details_internal`). Lo que está en el libro
   y no en una venta es «Ventas sin registrar»; una venta que nunca llegó al libro,

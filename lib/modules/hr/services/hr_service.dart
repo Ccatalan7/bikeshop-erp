@@ -1,5 +1,5 @@
 // HR Service for Vinabike ERP
-// Handles all HR operations: employees, departments, contracts, schedules, and attendances
+// Handles all HR operations: employees, departments, shifts and attendances
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -274,7 +274,7 @@ class HRService extends ChangeNotifier {
       var query = _client.from('employees').select();
 
       if (status != null) {
-        query = query.eq('status', status.name);
+        query = query.eq('status', status.storageValue);
       }
 
       if (departmentId != null) {
@@ -358,12 +358,21 @@ class HRService extends ChangeNotifier {
     }
   }
 
-  Future<Employee> updateEmployee(Employee employee) async {
+  /// Escribe sólo lo que cambió desde [before], la ficha que se abrió.
+  Future<Employee> updateEmployee(
+    Employee employee, {
+    required Employee before,
+  }) async {
+    final changes = employee.changesFrom(before);
+    if (changes.isEmpty) return before;
     try {
       final tenantId = await _requireTenantId();
       final response = await _client
           .from('employees')
-          .update(employee.toMap())
+          .update({
+            ...changes,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
           .eq('id', employee.id!)
           .eq('tenant_id', tenantId)
           .select()
@@ -551,200 +560,6 @@ class HRService extends ChangeNotifier {
   }
 
   // ============================================================================
-  // WORK SCHEDULES
-  // ============================================================================
-
-  Future<List<WorkSchedule>> getWorkSchedules({bool activeOnly = true}) async {
-    try {
-      var query = _client.from('work_schedules').select();
-
-      if (activeOnly) {
-        query = query.eq('active', true);
-      }
-
-      final response = await query.order('name');
-      return (response as List)
-          .map((json) => WorkSchedule.fromMap(json))
-          .toList();
-    } catch (e) {
-      debugPrint('Error getting work schedules: $e');
-      rethrow;
-    }
-  }
-
-  Future<WorkSchedule?> getWorkScheduleById(String id) async {
-    try {
-      final tenantId = await _requireTenantId();
-      final response = await _client
-          .from('work_schedules')
-          .select()
-          .eq('id', id)
-          .eq('tenant_id', tenantId)
-          .single();
-      return WorkSchedule.fromMap(response);
-    } catch (e) {
-      debugPrint('Error getting work schedule: $e');
-      return null;
-    }
-  }
-
-  Future<WorkSchedule> createWorkSchedule(WorkSchedule schedule) async {
-    try {
-      final response = await _client
-          .from('work_schedules')
-          .insert(schedule.toMap())
-          .select()
-          .single();
-      notifyListeners();
-      return WorkSchedule.fromMap(response);
-    } catch (e) {
-      debugPrint('Error creating work schedule: $e');
-      rethrow;
-    }
-  }
-
-  Future<WorkSchedule> updateWorkSchedule(WorkSchedule schedule) async {
-    try {
-      final tenantId = await _requireTenantId();
-      final response = await _client
-          .from('work_schedules')
-          .update(schedule.toMap())
-          .eq('id', schedule.id!)
-          .eq('tenant_id', tenantId)
-          .select()
-          .single();
-      notifyListeners();
-      return WorkSchedule.fromMap(response);
-    } catch (e) {
-      debugPrint('Error updating work schedule: $e');
-      rethrow;
-    }
-  }
-
-  Future<void> deleteWorkSchedule(String id) async {
-    try {
-      final tenantId = await _requireTenantId();
-      await _client
-          .from('work_schedules')
-          .delete()
-          .eq('id', id)
-          .eq('tenant_id', tenantId);
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Error deleting work schedule: $e');
-      rethrow;
-    }
-  }
-
-  // ============================================================================
-  // CONTRACTS
-  // ============================================================================
-
-  Future<List<EmployeeContract>> getContracts({
-    String? employeeId,
-    ContractStatus? status,
-  }) async {
-    try {
-      var query = _client.from('employee_contracts').select();
-
-      if (employeeId != null) {
-        query = query.eq('employee_id', employeeId);
-      }
-
-      if (status != null) {
-        query = query.eq('status', status.name);
-      }
-
-      final response = await query.order('start_date', ascending: false);
-      return (response as List)
-          .map((json) => EmployeeContract.fromMap(json))
-          .toList();
-    } catch (e) {
-      debugPrint('Error getting contracts: $e');
-      rethrow;
-    }
-  }
-
-  Future<EmployeeContract?> getContractById(String id) async {
-    try {
-      final tenantId = await _requireTenantId();
-      final response = await _client
-          .from('employee_contracts')
-          .select()
-          .eq('id', id)
-          .eq('tenant_id', tenantId)
-          .single();
-      return EmployeeContract.fromMap(response);
-    } catch (e) {
-      debugPrint('Error getting contract: $e');
-      return null;
-    }
-  }
-
-  Future<EmployeeContract?> getActiveContract(String employeeId) async {
-    try {
-      final response = await _client
-          .from('employee_contracts')
-          .select()
-          .eq('employee_id', employeeId)
-          .eq('status', 'active')
-          .maybeSingle();
-      return response != null ? EmployeeContract.fromMap(response) : null;
-    } catch (e) {
-      debugPrint('Error getting active contract: $e');
-      return null;
-    }
-  }
-
-  Future<EmployeeContract> createContract(EmployeeContract contract) async {
-    try {
-      final response = await _client
-          .from('employee_contracts')
-          .insert(contract.toMap())
-          .select()
-          .single();
-      notifyListeners();
-      return EmployeeContract.fromMap(response);
-    } catch (e) {
-      debugPrint('Error creating contract: $e');
-      rethrow;
-    }
-  }
-
-  Future<EmployeeContract> updateContract(EmployeeContract contract) async {
-    try {
-      final tenantId = await _requireTenantId();
-      final response = await _client
-          .from('employee_contracts')
-          .update(contract.toMap())
-          .eq('id', contract.id!)
-          .eq('tenant_id', tenantId)
-          .select()
-          .single();
-      notifyListeners();
-      return EmployeeContract.fromMap(response);
-    } catch (e) {
-      debugPrint('Error updating contract: $e');
-      rethrow;
-    }
-  }
-
-  Future<void> deleteContract(String id) async {
-    try {
-      final tenantId = await _requireTenantId();
-      await _client
-          .from('employee_contracts')
-          .delete()
-          .eq('id', id)
-          .eq('tenant_id', tenantId);
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Error deleting contract: $e');
-      rethrow;
-    }
-  }
-
-  // ============================================================================
   // ATTENDANCES
   // ============================================================================
 
@@ -894,28 +709,6 @@ class HRService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error getting checked-in employees: $e');
       return [];
-    }
-  }
-
-  Future<AttendanceSummary?> getAttendanceSummary(
-    String employeeId,
-    DateTime startDate,
-    DateTime endDate,
-  ) async {
-    try {
-      final response = await _client.rpc('get_attendance_summary', params: {
-        'p_employee_id': employeeId,
-        'p_start_date': startDate.toIso8601String().split('T')[0],
-        'p_end_date': endDate.toIso8601String().split('T')[0],
-      });
-
-      if (response is List && response.isNotEmpty) {
-        return AttendanceSummary.fromMap(response.first);
-      }
-      return null;
-    } catch (e) {
-      debugPrint('Error getting attendance summary: $e');
-      return null;
     }
   }
 
@@ -1191,48 +984,6 @@ class HRService extends ChangeNotifier {
     }
   }
 
-  // Get employees count by department
-  Future<Map<String, int>> getEmployeeCountByDepartment() async {
-    try {
-      final employees = await getEmployees(status: EmployeeStatus.active);
-      final Map<String, int> counts = {};
-
-      for (final employee in employees) {
-        final deptId = employee.departmentId ?? 'sin_departamento';
-        counts[deptId] = (counts[deptId] ?? 0) + 1;
-      }
-
-      return counts;
-    } catch (e) {
-      debugPrint('Error getting employee count by department: $e');
-      return {};
-    }
-  }
-
-  // Get today's attendance rate
-  Future<double> getTodayAttendanceRate() async {
-    try {
-      final today = DateTime.now();
-      final startOfDay = DateTime(today.year, today.month, today.day);
-
-      final activeEmployees = await getEmployees(status: EmployeeStatus.active);
-      final todayAttendances = await getAttendances(
-        startDate: startOfDay,
-        endDate: startOfDay,
-      );
-
-      if (activeEmployees.isEmpty) return 0.0;
-
-      final uniqueEmployees =
-          todayAttendances.map((a) => a.employeeId).toSet().length;
-
-      return (uniqueEmployees / activeEmployees.length) * 100;
-    } catch (e) {
-      debugPrint('Error getting today attendance rate: $e');
-      return 0.0;
-    }
-  }
-
   /// Resends a pending invitation through the tenant-authorized admin service.
   Future<void> resendInvitation(String invitationId) async {
     final result = await _invokeIdentityAdmin({
@@ -1362,208 +1113,6 @@ class HRService extends ChangeNotifier {
       debugPrint('✅ Deleted medical leave: $id');
     } catch (e) {
       debugPrint('❌ Error deleting medical leave: $e');
-      rethrow;
-    }
-  }
-
-  // ============================================================================
-  // EMPLOYMENT CONTRACTS
-  // ============================================================================
-
-  List<EmploymentContract> _contracts = [];
-  List<EmploymentContract> get contracts => _contracts;
-
-  Future<void> loadContracts() async {
-    try {
-      _isLoading = true;
-      notifyListeners();
-
-      final response = await _client
-          .from('employment_contracts')
-          .select()
-          .order('start_date', ascending: false);
-
-      _contracts = (response as List)
-          .map((json) => EmploymentContract.fromMap(json))
-          .toList();
-
-      debugPrint('✅ Loaded ${_contracts.length} employment contracts');
-    } catch (e) {
-      debugPrint('❌ Error loading contracts: $e');
-      _contracts = [];
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<EmploymentContract> createEmploymentContract(
-      EmploymentContract contract) async {
-    try {
-      final response = await _client
-          .from('employment_contracts')
-          .insert(contract.toMap())
-          .select()
-          .single();
-
-      final newContract = EmploymentContract.fromMap(response);
-      _contracts.insert(0, newContract);
-      notifyListeners();
-
-      debugPrint('✅ Created contract: ${newContract.id}');
-      return newContract;
-    } catch (e) {
-      debugPrint('❌ Error creating contract: $e');
-      rethrow;
-    }
-  }
-
-  Future<EmploymentContract> updateEmploymentContract(
-      EmploymentContract contract) async {
-    try {
-      final tenantId = await _requireTenantId();
-      final response = await _client
-          .from('employment_contracts')
-          .update(contract.toMap())
-          .eq('id', contract.id!)
-          .eq('tenant_id', tenantId)
-          .select()
-          .single();
-
-      final updatedContract = EmploymentContract.fromMap(response);
-      final index = _contracts.indexWhere((c) => c.id == contract.id);
-      if (index != -1) {
-        _contracts[index] = updatedContract;
-      }
-      notifyListeners();
-
-      debugPrint('✅ Updated contract: ${updatedContract.id}');
-      return updatedContract;
-    } catch (e) {
-      debugPrint('❌ Error updating contract: $e');
-      rethrow;
-    }
-  }
-
-  Future<void> deleteEmploymentContract(String id) async {
-    try {
-      final tenantId = await _requireTenantId();
-      await _client
-          .from('employment_contracts')
-          .delete()
-          .eq('id', id)
-          .eq('tenant_id', tenantId);
-
-      _contracts.removeWhere((c) => c.id == id);
-      notifyListeners();
-
-      debugPrint('✅ Deleted contract: $id');
-    } catch (e) {
-      debugPrint('❌ Error deleting contract: $e');
-      rethrow;
-    }
-  }
-
-  // ============================================================================
-  // PAYROLL RECORDS (LIQUIDACIONES)
-  // ============================================================================
-
-  List<PayrollRecord> _payrollRecords = [];
-  List<PayrollRecord> get payrollRecords => _payrollRecords;
-
-  Future<void> loadPayrollRecords({int? month, int? year}) async {
-    try {
-      _isLoading = true;
-      notifyListeners();
-
-      var query = _client.from('payroll_records').select();
-
-      if (month != null) {
-        query = query.eq('period_month', month);
-      }
-      if (year != null) {
-        query = query.eq('period_year', year);
-      }
-
-      final response = await query
-          .order('period_year', ascending: false)
-          .order('period_month', ascending: false);
-
-      _payrollRecords = (response as List)
-          .map((json) => PayrollRecord.fromMap(json))
-          .toList();
-
-      debugPrint('✅ Loaded ${_payrollRecords.length} payroll records');
-    } catch (e) {
-      debugPrint('❌ Error loading payroll records: $e');
-      _payrollRecords = [];
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<PayrollRecord> createPayrollRecord(PayrollRecord record) async {
-    try {
-      final response = await _client
-          .from('payroll_records')
-          .insert(record.toMap())
-          .select()
-          .single();
-
-      final newRecord = PayrollRecord.fromMap(response);
-      _payrollRecords.insert(0, newRecord);
-      notifyListeners();
-
-      debugPrint('✅ Created payroll record: ${newRecord.id}');
-      return newRecord;
-    } catch (e) {
-      debugPrint('❌ Error creating payroll record: $e');
-      rethrow;
-    }
-  }
-
-  Future<PayrollRecord> updatePayrollRecord(PayrollRecord record) async {
-    try {
-      final tenantId = await _requireTenantId();
-      final response = await _client
-          .from('payroll_records')
-          .update(record.toMap())
-          .eq('id', record.id!)
-          .eq('tenant_id', tenantId)
-          .select()
-          .single();
-
-      final updatedRecord = PayrollRecord.fromMap(response);
-      final index = _payrollRecords.indexWhere((r) => r.id == record.id);
-      if (index != -1) {
-        _payrollRecords[index] = updatedRecord;
-      }
-      notifyListeners();
-
-      debugPrint('✅ Updated payroll record: ${updatedRecord.id}');
-      return updatedRecord;
-    } catch (e) {
-      debugPrint('❌ Error updating payroll record: $e');
-      rethrow;
-    }
-  }
-
-  Future<void> deletePayrollRecord(String id) async {
-    try {
-      final tenantId = await _requireTenantId();
-      await _client
-          .from('payroll_records')
-          .delete()
-          .eq('id', id)
-          .eq('tenant_id', tenantId);
-
-      _payrollRecords.removeWhere((r) => r.id == id);
-      notifyListeners();
-
-      debugPrint('✅ Deleted payroll record: $id');
-    } catch (e) {
-      debugPrint('❌ Error deleting payroll record: $e');
       rethrow;
     }
   }

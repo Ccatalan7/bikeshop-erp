@@ -1518,7 +1518,6 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
   late DateTime _checkIn;
   late DateTime? _checkOut;
   late String _notes;
-  late int _overtimeMinutes;
 
   @override
   void initState() {
@@ -1526,7 +1525,6 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
     _checkIn = widget.attendance.checkIn;
     _checkOut = widget.attendance.checkOut;
     _notes = widget.attendance.notes ?? '';
-    _overtimeMinutes = ((widget.attendance.overtimeHours ?? 0) * 60).toInt();
   }
 
   Future<void> _pickDateTime(bool isCheckIn) async {
@@ -1598,8 +1596,10 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
     final updatedAttendance = widget.attendance.copyWith(
       checkIn: _checkIn,
       checkOut: _checkOut,
-      notes: _notes.isNotEmpty ? _notes : null,
-      overtimeHours: _overtimeMinutes > 0 ? _overtimeMinutes / 60 : null,
+      // Vacía también se guarda: si no, una nota borrada seguía puesta.
+      notes: _notes.trim().isEmpty && widget.attendance.notes == null
+          ? null
+          : _notes.trim(),
     );
     widget.onSave(updatedAttendance);
   }
@@ -1849,38 +1849,6 @@ class _AttendanceDetailDialogState extends State<_AttendanceDetailDialog> {
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Overtime (Horas extra)
-                    Text(
-                      'Horas extra',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Text(
-                          '-${(_overtimeMinutes / 60).toStringAsFixed(0)}:${(_overtimeMinutes % 60).toString().padLeft(2, '0')}',
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: textColor,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        TextButton.icon(
-                          icon: const Icon(Icons.close, size: 16),
-                          label: const Text('Rechazar'),
-                          onPressed: _overtimeMinutes > 0
-                              ? () => setState(() => _overtimeMinutes = 0)
-                              : null,
-                        ),
-                      ],
                     ),
                     const SizedBox(height: 24),
 
