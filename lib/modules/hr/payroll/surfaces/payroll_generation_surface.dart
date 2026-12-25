@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../shared/services/unsaved_work.dart';
+import '../payroll_marked_hours.dart';
 import '../theme/payroll_tokens.dart';
 import 'payroll_accent_action.dart';
 import 'payroll_person_avatar.dart';
@@ -116,6 +117,7 @@ class PayrollGenerationWorkerLine {
     this.overtimeHours = 0,
     this.overtimeRateAmount,
     this.isIncluded = true,
+    this.markedHours,
   })  : assert(hours >= 0),
         assert(overtimeHours >= 0),
         assert(rateAmount >= 0),
@@ -131,6 +133,16 @@ class PayrollGenerationWorkerLine {
   final int? overtimeRateAmount;
   final int totalAmount;
   final bool isIncluded;
+
+  /// Las que marcó en Asistencias, extras incluidas. `null` si no se leyeron.
+  final double? markedHours;
+
+  /// Las horas normales que calzan con lo marcado, si lo escrito no calza.
+  double? get hoursToMatchMarked =>
+      payrollHoursDiffer(hours + overtimeHours, markedHours) &&
+              markedHours! >= overtimeHours
+          ? markedHours! - overtimeHours
+          : null;
 
   double get totalHours => hours + overtimeHours;
   int get resolvedOvertimeRateAmount =>
@@ -154,6 +166,7 @@ class PayrollGenerationWorkerLine {
       overtimeRateAmount: overtimeRateAmount ?? this.overtimeRateAmount,
       totalAmount: totalAmount ?? this.totalAmount,
       isIncluded: isIncluded ?? this.isIncluded,
+      markedHours: markedHours,
     );
   }
 
@@ -721,6 +734,19 @@ class _GenerationEditingBindings {
   final void Function(String workerId, _DraftField field, String value)
       onChanged;
   final bool enabled;
+
+  void useMarkedHours(PayrollGenerationWorkerLine worker) {
+    final hours = worker.hoursToMatchMarked;
+    if (hours == null) return;
+    final value = payrollHoursFigure(hours);
+    hoursControllerFor(worker.workerId).text = value;
+    onChanged(worker.workerId, _DraftField.hours, value);
+  }
+}
+
+String? _markedHoursSuggestion(PayrollGenerationWorkerLine worker) {
+  final hours = worker.hoursToMatchMarked;
+  return hours == null ? null : 'Usar ${payrollHoursFigure(hours)} marcadas';
 }
 
 class _GenerationPanel extends StatelessWidget {
@@ -1554,6 +1580,8 @@ class _DesktopWorkerRow extends StatelessWidget {
             errorText: editing.errorFor(worker.workerId, _DraftField.hours),
             enabled: editing.enabled,
             decimal: true,
+            suggestion: _markedHoursSuggestion(worker),
+            onSuggestion: () => editing.useMarkedHours(worker),
             onChanged: (value) =>
                 editing.onChanged(worker.workerId, _DraftField.hours, value),
           ),
@@ -1667,6 +1695,9 @@ class _WorkerNumberField extends StatelessWidget {
     required this.unitSuffix,
     this.label,
     this.detail,
+    this.suggestion,
+    this.onSuggestion,
+    this.touch = false,
   });
 
   final Key fieldKey;
@@ -1675,6 +1706,11 @@ class _WorkerNumberField extends StatelessWidget {
   final String? label;
   final String unitSuffix;
   final String? detail;
+
+  /// Otra cifra para este campo, a un toque: «Usar 8,27 marcadas».
+  final String? suggestion;
+  final VoidCallback? onSuggestion;
+  final bool touch;
   final String? errorText;
   final bool enabled;
   final bool decimal;
@@ -1730,6 +1766,21 @@ class _WorkerNumberField extends StatelessWidget {
             style: visual.monoS.copyWith(color: visual.inkMuted),
           ),
         ],
+        if (suggestion != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: enabled ? onSuggestion : null,
+              style: TextButton.styleFrom(
+                foregroundColor: visual.warningFg,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: Size(0, touch ? PayrollTokens.touchMobile : 28),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: visual.bodyS.copyWith(fontWeight: FontWeight.w600),
+              ),
+              child: Text(suggestion!, textAlign: TextAlign.right),
+            ),
+          ),
       ],
     );
   }
@@ -1840,6 +1891,9 @@ class _CompactWorkerRow extends StatelessWidget {
                           ),
                           enabled: editing.enabled,
                           decimal: true,
+                          suggestion: _markedHoursSuggestion(worker),
+                          onSuggestion: () => editing.useMarkedHours(worker),
+                          touch: true,
                           onChanged: (value) => editing.onChanged(
                             worker.workerId,
                             _DraftField.hours,

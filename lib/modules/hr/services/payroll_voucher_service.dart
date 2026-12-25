@@ -327,6 +327,24 @@ class PayrollVoucherService extends ChangeNotifier {
     }
   }
 
+  /// Horas marcadas en Asistencias en la semana de la nómina, por persona.
+  Future<Map<String, double>> fetchMarkedHours(PayrollVoucher voucher) async {
+    final rows = await _db.rpc(
+          'get_payroll_attendance_summary_for_period_v2',
+          params: {
+            'p_start_date': voucher.periodStart.toIso8601String().split('T')[0],
+            'p_end_date': voucher.periodEnd.toIso8601String().split('T')[0],
+          },
+        ) as List<dynamic>? ??
+        const [];
+    return <String, double>{
+      for (final row in rows)
+        row['employee_id'] as String:
+            ((row['total_hours'] as num?)?.toDouble() ?? 0) +
+                ((row['overtime_hours'] as num?)?.toDouble() ?? 0),
+    };
+  }
+
   /// Prepares one weekly payroll draft from server-owned Attendance data.
   ///
   /// The client sends no worker, hour, rate, payment-method, or account

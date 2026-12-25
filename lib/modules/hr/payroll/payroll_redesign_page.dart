@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +24,7 @@ import '../services/payroll_payment_workspace_service.dart';
 import '../services/payroll_voucher_service.dart';
 import '../widgets/payroll_advance_entry.dart' show showPayrollAdvanceEntry;
 import 'payroll_draft_editor_adapter.dart';
+import 'payroll_marked_hours.dart';
 import 'payment_workspace/payroll_payment_workspace_adapter.dart';
 import 'payment_workspace/payroll_payment_workspace_controller.dart';
 import 'payment_workspace/payroll_payment_workspace_models.dart';
@@ -232,7 +235,12 @@ class PayrollRedesignActions {
     this.settlePaymentTarget,
     this.settlePaymentBatch,
     this.loadAdditionalExpenseAccounts,
+    this.loadMarkedHours,
   });
+
+  /// Horas marcadas en Asistencias en la semana de esa nómina, por persona.
+  final Future<Map<String, double>> Function(PayrollVoucher voucher)?
+      loadMarkedHours;
 
   /// Saca una línea del borrador (`is_included = false`). No es una capacidad
   /// nueva: `updateLine` ya existe y ya rechaza semanas confirmadas. Lo que
@@ -373,6 +381,10 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
   /// una plata que nadie movió y bloquea el reintento legítimo.
   bool _fencedMovementWasConfirmed = false;
   int _loadEpoch = 0;
+
+  /// Horas marcadas de cada semana abierta ya terminada, por persona. Si no se
+  /// pueden leer, la nómina sigue igual: sólo falta el aviso.
+  Map<String, Map<String, double>> _markedHours = const {};
 
   _PayrollScope _scope = _PayrollScope.weeks;
   String? _selectedVoucherId;
@@ -641,6 +653,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
         );
       },
       hydrateHistoryVoucher: service.hydrateVoucherSettlements,
+      loadMarkedHours: service.fetchMarkedHours,
       loadHistoryPage: ({cursor}) =>
           service.fetchPayrollHistoryPage(cursor: cursor),
       loadHistoryVoucher: service.fetchVoucherDetail,
@@ -845,6 +858,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
           _scope = _PayrollScope.history;
         }
       });
+      unawaited(_loadMarkedHours(open, epoch));
       if (_scope == _PayrollScope.history) {
         await _hydrateSelectedHistory();
       }
@@ -859,6 +873,31 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
       debugPrint('❌ [PayrollRedesign] load: $error');
       return false;
     }
+  }
+
+  Future<void> _loadMarkedHours(List<PayrollVoucher> open, int epoch) async {
+    final load = _resolveActions().loadMarkedHours;
+    if (load == null) return;
+    final now = DateTime.now();
+    final read = <String, Map<String, double>>{};
+    await Future.wait([
+      for (final week in open)
+        if (week.id != null && !week.periodEnd.isAfter(now))
+          load(week).then<void>(
+            (hours) => read[week.id!] = hours,
+            onError: (Object error) =>
+                debugPrint('[PayrollRedesign] horas marcadas: $error'),
+          ),
+    ]);
+    if (!mounted || epoch != _loadEpoch || read.isEmpty) return;
+    setState(() => _markedHours = read);
+  }
+
+  String _markedHoursLabel(PayrollVoucher week, PayrollVoucherLine line) {
+    final marked = _markedHours[week.id]?[line.employeeId];
+    return payrollHoursDiffer(line.totalHours, marked)
+        ? 'Marcadas ${payrollHoursFigure(marked!)} h'
+        : '';
   }
 
   bool _isOpen(PayrollVoucher v) =>
@@ -1545,6 +1584,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
       voucher: voucher,
       sourceSnapshotLabel:
           'Borrador guardado · versión ${voucher.reconciliationVersion}',
+      markedHours: _markedHours[voucherId] ?? const <String, double>{},
     );
     var saved = false;
     await showGeneralDialog<bool>(
@@ -2564,6 +2604,7 @@ class _PayrollRedesignPageState extends State<PayrollRedesignPage> {
         // horas—. Los otros tres son de la semana o de la app.
         blockedReasonIsPersonal: status == PayrollRowStatus.nothingToPay,
         hours: '${line.totalHours.toStringAsFixed(1).replaceAll('.', ',')} h',
+        markedHours: _markedHoursLabel(week, line),
         rate: '${_clp(line.hourlyRate)} / h',
         paymentsSummary: line.settledAmount > 0.01
             ? 'Pago registrado ${_clp(line.settledAmount)}'
@@ -5964,6 +6005,16 @@ class _MobilePersonCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (vm.markedHours.isNotEmpty)
+                              Text(
+                                vm.markedHours,
+                                style: visual.monoS.copyWith(
+                                  fontSize: 10,
+                                  color: visual.warningFg,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                           ],
                         ),
                       ),

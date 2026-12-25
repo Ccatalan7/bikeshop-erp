@@ -116,6 +116,7 @@ class PayrollPersonRowVM {
     String? appliedAdvances,
     this.advancesToDiscount = '',
     this.advancesToDiscountLabel = '',
+    this.markedHours = '',
   }) : appliedAdvances = appliedAdvances ?? advances;
   final String personId;
   final String name;
@@ -137,6 +138,10 @@ class PayrollPersonRowVM {
 
   /// Rótulo corto de [advancesToDiscount]: «Anticipo del 07/11».
   final String advancesToDiscountLabel;
+
+  /// Lo que marcó en Asistencias, sólo cuando [hours] no calza con eso:
+  /// «Marcadas 8,27 h». Vacío en todos los demás casos.
+  final String markedHours;
 
   /// Lo que la semana debe en dinero **después** de consumir anticipos, no el
   /// saldo pendiente: 5a la lee junto a `paid`, y `total − anticipos − pagado`
@@ -1288,6 +1293,13 @@ class _PersonRowState extends State<_PersonRow> {
                                 Text(vm.hours,
                                     style: visual.monoS.copyWith(
                                         fontSize: 9.5, color: visual.inkFaint)),
+                              ],
+                              if (vm.markedHours.isNotEmpty) ...[
+                                const SizedBox(width: 7),
+                                Text(vm.markedHours,
+                                    style: visual.monoS.copyWith(
+                                        fontSize: 9.5,
+                                        color: visual.warningFg)),
                               ],
                             ],
                           ),

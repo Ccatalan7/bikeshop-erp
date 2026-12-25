@@ -3443,7 +3443,7 @@ con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, 
 **R-200 · Quien deja de estar «Activo» a mitad de semana desaparece de su nómina (2026-12-25, abierto).**
 `prepare_payroll_voucher_draft_v2` y `get_payroll_attendance_summary_for_period_v2` parten de las personas con
 `status = 'active'`: si alguien trabajó el lunes y el miércoles queda con licencia o desvinculado, sus horas no entran y
-nada lo dice. «Disponible» sí las cuenta. Hoy no pasa: las 6 fichas están activas. → Entran las activas y las que tengan
+nada lo dice. «Disponible» sí las cuenta. Hoy no pasa: nadie inactivo marcó horas esta semana. → Entran las activas y las que tengan
 horas marcadas en la semana, con su prueba; toca el comando que crea la nómina.
 
 **R-201 · La tarifa se corrige a mano cada semana (2026-12-25, abierto; falta la palabra del dueño).** Una persona lleva 7
@@ -3451,13 +3451,12 @@ nóminas seguidas con una tarifa 20 % más alta que la de su ficha, 6 ya pagadas
 alguien la vuelve a escribir; la semana que no se guarda se estima con la antigua. → Confirmada la tarifa, se escribe en
 la ficha. Al guardar una nómina con otra tarifa, ofrecer «Dejarla en la ficha».
 
-**R-202 · Una hora mal escrita en la nómina no se nota (2026-12-25, abierto).** Las horas se escriben a mano sobre las
-marcadas y la pantalla no muestra la diferencia. En las 18 semanas pagadas desde agosto nadie difiere en más de media hora
-(redondeo); en la que está por pagar, una persona tiene 1,3 h menos y otra 0,8 h más, con dos cifras que parecen
-cambiadas de lugar. → Junto a las horas, lo marcado cuando difiere más de media hora. Es un aviso y no detiene nada.
-
 ### Cerrado
 
+- 2026-12-25 · **R-202: una hora mal escrita en la nómina no se notaba.** Se escriben a mano sobre las marcadas y nada
+  mostraba la diferencia: en la semana del 14 al 20, 7 anotadas y 8,27 marcadas. → Junto a las horas, «Marcadas 8,27 h» cuando
+  difieren más de media hora (en 18 semanas pagadas nadie pasó de ahí: es el redondeo del taller), y en el borrador «Usar 8,27
+  marcadas». Avisa y no detiene nada.
 - 2026-12-25 · **R-205: ninguna página de Configuración salía en el buscador, y el asistente no sabía dónde está ninguna
   pantalla.** La lista vivía dentro de la pantalla de Configuración. Con «horario», además, el servidor «corregía» a los
   clientes que se llaman Horacio: no conoce el menú, y así tapaba cualquier pantalla cuyo nombre se parezca al de alguien. El

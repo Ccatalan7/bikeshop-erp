@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "la-nomina-dice-las-horas-marcadas-20261225",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "hr",
+  "title": "La nómina dice las horas marcadas cuando no calzan",
+  "summary": "Si las horas anotadas de una persona se apartan más de media hora de las que marcó en Asistencias, la semana lo muestra junto a su nombre.",
+  "items": [
+    "Al editar el borrador, un toque pone las horas marcadas."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/hr/payroll/payroll_draft_editor_adapter.dart",
+      "sha256": "f4838ad2de448fa0b6ad8d4c57c361cb6d3e9e038561dc28aee6925ae8433db0"
+    },
+    {
+      "path": "lib/modules/hr/payroll/payroll_marked_hours.dart",
+      "sha256": "6672caa7ae1feb35a8e0bfe908670947aacf0462d41ad8c820c54d2bc646a62b"
+    },
+    {
+      "path": "lib/modules/hr/payroll/payroll_redesign_page.dart",
+      "sha256": "d8a6148e8ae4445699c568243756d4330bdb3146a3f67d0e82367adcf88b9bf6"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_generation_surface.dart",
+      "sha256": "2bef4312b99d6074c2e8f1a565f984846a0b5e4cbbca3d16503b4decbfd30ebb"
+    },
+    {
+      "path": "lib/modules/hr/payroll/surfaces/payroll_queue_surface.dart",
+      "sha256": "bb9e0a013d078c51260fd75e0cb5c51e92813906c6c98fec6f8b7bc7affb4461"
+    },
+    {
+      "path": "lib/modules/hr/services/payroll_voucher_service.dart",
+      "sha256": "d498f1d0b80bc9eed265190f04292e222d71231234b7506a3ae6cbeff56357cd"
+    }
+  ]
+}

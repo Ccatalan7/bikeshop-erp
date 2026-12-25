@@ -9,6 +9,7 @@ import 'surfaces/payroll_generation_surface.dart';
 PayrollGenerationPreview payrollGenerationPreviewFromVoucher({
   required PayrollVoucher voucher,
   required String sourceSnapshotLabel,
+  Map<String, double> markedHours = const <String, double>{},
 }) {
   final week = PayrollGenerationWeek.containing(voucher.periodStart);
   _validateWeek(voucher, week);
@@ -28,6 +29,7 @@ PayrollGenerationPreview payrollGenerationPreviewFromVoucher({
           overtimeRateAmount: line.overtimeRate.round(),
           totalAmount: line.totalAmount.round(),
           isIncluded: line.isIncluded,
+          markedHours: markedHours[line.employeeId],
         ),
     ],
     totalAmount: voucher.totalAmount.round(),
