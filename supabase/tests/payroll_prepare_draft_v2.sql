@@ -615,5 +615,35 @@ select throws_ok(
 
 reset role;
 
+-- 20261225140000: quien trabajó y ya no está activo entra con sus horas.
+set local session_replication_role = replica;
+insert into public.attendances (id, tenant_id, employee_id, check_in, check_out, worked_hours, overtime_hours, status)
+values
+  ('7f292100-0000-4000-8000-000000000511', '7f292100-0000-4000-8000-000000000001', '7f292100-0000-4000-8000-000000000201',
+   '2026-08-03 13:00:00+00', '2026-08-03 18:00:00+00', 5, 0, 'completed');
+update public.employees set status = 'terminated'
+ where id in ('7f292100-0000-4000-8000-000000000201', '7f292100-0000-4000-8000-000000000202');
+set local session_replication_role = origin;
+set local role authenticated;
+select results_eq(
+  $$select employee_id, total_hours from public.get_payroll_attendance_summary_for_period_v2('2026-08-03', '2026-08-09') order by employee_id$$,
+  $$values ('7f292100-0000-4000-8000-000000000201'::uuid, 5.00::numeric), ('7f292100-0000-4000-8000-000000000203'::uuid, 0.00::numeric)$$,
+  'the summary keeps who worked that week and drops who left without hours'
+);
+select lives_ok(
+  $$select public.prepare_payroll_voucher_draft_v2('2026-08-03', '2026-08-09', 'Semana 32', 'prepare-last-week-0001')$$,
+  'the last week of someone who left can be prepared'
+);
+reset role;
+select results_eq(
+  $$select line.employee_id, line.worked_hours, line.total_amount, line.is_included
+      from public.payroll_voucher_lines line join public.payroll_vouchers voucher on voucher.id = line.voucher_id
+     where voucher.tenant_id = '7f292100-0000-4000-8000-000000000001' and voucher.period_start = '2026-08-03'
+     order by line.employee_id$$,
+  $$values ('7f292100-0000-4000-8000-000000000201'::uuid, 5.00::numeric(10,2), 17500.00::numeric, true),
+           ('7f292100-0000-4000-8000-000000000203'::uuid, 0.00::numeric(10,2), 0.00::numeric, false)$$,
+  'their hours are in the draft at their own rate'
+);
+
 select * from finish();
 rollback;

@@ -14,7 +14,8 @@
   "title": "La nómina dice las horas marcadas cuando no calzan",
   "summary": "Si las horas anotadas de una persona se apartan más de media hora de las que marcó en Asistencias, la semana lo muestra junto a su nombre.",
   "items": [
-    "Al editar el borrador, un toque pone las horas marcadas."
+    "Al editar el borrador, un toque pone las horas marcadas.",
+    "Quien deja de estar activo a mitad de semana conserva sus horas en la nómina de esa semana."
   ],
   "evidence": [
     {
@@ -39,7 +40,7 @@
     },
     {
       "path": "lib/modules/hr/services/payroll_voucher_service.dart",
-      "sha256": "d498f1d0b80bc9eed265190f04292e222d71231234b7506a3ae6cbeff56357cd"
+      "sha256": "05e75fe8493431dad87543c8fbe7b8eda00cdaab33086b7377988205b5b4c993"
     }
   ]
 }

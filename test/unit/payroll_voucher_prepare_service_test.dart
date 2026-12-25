@@ -159,6 +159,48 @@ void main() {
     },
   );
 
+  test('generatePreview shows the people the server draft will have', () async {
+    // El resumen trae a las activas y a quien trabajó esa semana y ya no lo
+    // está (20261225140000); quien no viene ahí no entra en la nómina.
+    final database = _PrepareDatabaseService()
+      ..employeeRows.addAll([
+        for (final (id, status) in [
+          ('activa', 'active'),
+          ('se-fue-el-miercoles', 'terminated'),
+          ('se-fue-en-marzo', 'terminated'),
+        ])
+          <String, dynamic>{
+            'id': id,
+            'first_name': id,
+            'last_name': '',
+            'status': status,
+            'hourly_rate': 4000,
+          },
+      ])
+      ..attendanceRows.addAll([
+        <String, dynamic>{'employee_id': 'activa', 'total_hours': 0},
+        <String, dynamic>{
+          'employee_id': 'se-fue-el-miercoles',
+          'total_hours': 5,
+        },
+      ]);
+    final service = PayrollVoucherService(database);
+    addTearDown(() {
+      service.dispose();
+      database.dispose();
+    });
+
+    final preview = await service.generatePreview(
+      DateTime(2026, 8, 3),
+      DateTime(2026, 8, 9),
+    );
+
+    expect(
+      {for (final line in preview.lines) line.employeeId: line.totalAmount},
+      {'activa': 0, 'se-fue-el-miercoles': 20000},
+    );
+  });
+
   test('commitVoucher is the canonical lifecycle command API', () async {
     final database = _PrepareDatabaseService();
     final service = PayrollVoucherService(database);

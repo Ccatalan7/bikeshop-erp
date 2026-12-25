@@ -224,12 +224,7 @@ class PayrollVoucherService extends ChangeNotifier {
       _setLoading(true);
       _setError(null);
 
-      // Fetch active employees with their salary info
-      final employees = await _db.select(
-        'employees',
-        where: 'status=active',
-        orderBy: 'first_name',
-      );
+      final employees = await _db.select('employees', orderBy: 'first_name');
 
       // Fetch attendance records for the period
       final attendances = await _db.rpc(
@@ -269,8 +264,11 @@ class PayrollVoucherService extends ChangeNotifier {
       for (var emp in employees) {
         final empId = emp['id'] as String;
         final attendanceHours = hoursMap[empId];
-        final workedHours = attendanceHours?.workedHours ?? 0;
-        final overtimeHours = attendanceHours?.overtimeHours ?? 0;
+        // Las personas las dice el resumen, igual que en el borrador: las
+        // activas y quien trabajó esa semana aunque ya no lo esté.
+        if (attendanceHours == null) continue;
+        final workedHours = attendanceHours.workedHours;
+        final overtimeHours = attendanceHours.overtimeHours;
         final hourlyRate = (emp['hourly_rate'] as num?)?.toDouble() ?? 0;
         final overtimeRate = hourlyRate * 1.5;
         final regularAmount = workedHours * hourlyRate;

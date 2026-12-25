@@ -3440,12 +3440,6 @@ carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minu
 La sesión de `wrangler` de este Mac es de la cuenta personal del dueño y no de la del sitio: publicar desde ahí crea otra copia
 con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, y borrar el worker desde la cuenta del sitio.
 
-**R-200 · Quien deja de estar «Activo» a mitad de semana desaparece de su nómina (2026-12-25, abierto).**
-`prepare_payroll_voucher_draft_v2` y `get_payroll_attendance_summary_for_period_v2` parten de las personas con
-`status = 'active'`: si alguien trabajó el lunes y el miércoles queda con licencia o desvinculado, sus horas no entran y
-nada lo dice. «Disponible» sí las cuenta. Hoy no pasa: nadie inactivo marcó horas esta semana. → Entran las activas y las que tengan
-horas marcadas en la semana, con su prueba; toca el comando que crea la nómina.
-
 **R-201 · La tarifa se corrige a mano cada semana (2026-12-25, abierto; falta la palabra del dueño).** Una persona lleva 7
 nóminas seguidas con una tarifa 20 % más alta que la de su ficha, 6 ya pagadas. Cada borrador parte con la de la ficha y
 alguien la vuelve a escribir; la semana que no se guarda se estima con la antigua. → Confirmada la tarifa, se escribe en
@@ -3453,6 +3447,10 @@ la ficha. Al guardar una nómina con otra tarifa, ofrecer «Dejarla en la ficha�
 
 ### Cerrado
 
+- 2026-12-25 · **R-200: quien dejaba de estar «Activo» a mitad de semana desaparecía de su nómina.** El borrador y el resumen
+  de Asistencias partían sólo de las fichas activas; en la última semana de quien se va, sus horas no entraban y nada lo decía.
+  → `20261225140000`: entran las activas y las que tengan horas cerradas en la semana. Ensayado con 22 semanas reales: las 88
+  filas de antes quedan iguales y vuelven 4, todas de semanas que sí se habían pagado.
 - 2026-12-25 · **R-202: una hora mal escrita en la nómina no se notaba.** Se escriben a mano sobre las marcadas y nada
   mostraba la diferencia: en la semana del 14 al 20, 7 anotadas y 8,27 marcadas. → Junto a las horas, «Marcadas 8,27 h» cuando
   difieren más de media hora (en 18 semanas pagadas nadie pasó de ahí: es el redondeo del taller), y en el borrador «Usar 8,27
