@@ -54,6 +54,11 @@ llave queda en Vault y sólo la lee el servidor. Google muestra un aviso de
 `[Consola 2026-12-25]`. Si alguien quita el permiso, la pantalla vuelve a decir
 «Conectar» y se sigue leyendo lo público.
 
+Las API de Business Profile piden una aprobación aparte de habilitarlas: sin
+ella la cuota es cero y todo responde 429. El proyecto `vinabikeapp` ya la tiene,
+con 300 pedidos por minuto `[Consola 2026-12-25]`. El mismo permiso alcanza para
+leer y contestar las reseñas de la ficha.
+
 ## Trampas
 
 - **Una sola forma.** Google usa dos (Places, `{"open":{"day":1,"time":"1030"}}`,
