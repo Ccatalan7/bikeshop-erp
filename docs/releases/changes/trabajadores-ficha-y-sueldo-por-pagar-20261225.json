@@ -16,7 +16,7 @@
   "items": [
     "La ficha de un trabajador muestra sus horas, su promedio y sus días, sin atrasos contra un horario que no es el del local.",
     "Editar a un trabajador guarda sólo lo que cambió, y un dato que se borra queda borrado.",
-    "El filtro «Licencia» de Trabajadores muestra a quienes están con licencia, y la nota de una asistencia se puede borrar."
+    "En Trabajadores, el filtro «Licencia» muestra a quienes la tienen, y en el celular cada tarjeta cabe entera."
   ],
   "evidence": [
     {
@@ -33,7 +33,7 @@
     },
     {
       "path": "lib/modules/hr/pages/employee_list_page.dart",
-      "sha256": "75662963d5284ca464f0c36df81e9ca1c503f734ae4da8144e7abe8b0177dca9"
+      "sha256": "fb4e151b2ad09de7da7887d1ddb9ab369649673f4ebc69e35467578af835cb14"
     },
     {
       "path": "lib/modules/hr/services/hr_service.dart",

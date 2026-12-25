@@ -1477,6 +1477,9 @@ Encontrado:
   figuran creadas después de su primera asistencia, y un dato que se borraba volvía. **Arreglado.**
 - **El filtro «Licencia» de Trabajadores salía siempre vacío:** buscaba `onLeave` y la
   base guarda `on_leave`. **Arreglado.**
+- **En un celular la lista de Trabajadores se salía de la tarjeta,** con el nombre y el
+  correo debajo de los botones. Y la fecha de «Recibir» no cabía con «viernes 25 de
+  diciembre». **Arregladas** las dos.
 - **Una nota de asistencia no se podía borrar.** **Arreglado.** Se sacó también el campo
   «Horas extra» de esa ventana, que la base volvía a dejar en cero.
 - **Quien deja de estar activo a mitad de semana desaparece de su nómina.** Hoy no pasa.

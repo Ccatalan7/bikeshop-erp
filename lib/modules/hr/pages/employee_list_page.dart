@@ -379,7 +379,7 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
                         itemCount: _employees.length,
                         itemBuilder: (context, index) {
                           final employee = _employees[index];
-                          return _EmployeeCard(
+                          return EmployeeListCard(
                             employee: employee,
                             departments: _departments,
                             onEdit: () => _showEmployeeForm(employee),
@@ -394,13 +394,14 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
   }
 }
 
-class _EmployeeCard extends StatelessWidget {
+class EmployeeListCard extends StatelessWidget {
   final Employee employee;
   final List<Department> departments;
   final VoidCallback onEdit;
   final VoidCallback onRetire;
 
-  const _EmployeeCard({
+  const EmployeeListCard({
+    super.key,
     required this.employee,
     required this.departments,
     required this.onEdit,
@@ -441,6 +442,21 @@ class _EmployeeCard extends StatelessWidget {
     );
     return dept.name;
   }
+
+  Widget _detail(IconData icon, String text) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Colors.grey[500]),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+            ),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -492,7 +508,10 @@ class _EmployeeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           employee.fullName,
@@ -501,7 +520,6 @@ class _EmployeeCard extends StatelessWidget {
                             fontSize: 16,
                           ),
                         ),
-                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
@@ -530,42 +548,15 @@ class _EmployeeCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Row(
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
                       children: [
-                        Icon(Icons.badge, size: 14, color: Colors.grey[500]),
-                        const SizedBox(width: 4),
-                        Text(
-                          employee.employeeNumber,
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 13,
-                          ),
-                        ),
-                        if (employee.rut != null) ...[
-                          const SizedBox(width: 12),
-                          Icon(Icons.credit_card,
-                              size: 14, color: Colors.grey[500]),
-                          const SizedBox(width: 4),
-                          Text(
-                            employee.rut!,
-                            style: TextStyle(
-                              color: Colors.grey[600],
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                        if (employee.email != null) ...[
-                          const SizedBox(width: 12),
-                          Icon(Icons.email, size: 14, color: Colors.grey[500]),
-                          const SizedBox(width: 4),
-                          Text(
-                            employee.email!,
-                            style: TextStyle(
-                              color: Colors.grey[600],
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
+                        _detail(Icons.badge, employee.employeeNumber),
+                        if (employee.rut != null)
+                          _detail(Icons.credit_card, employee.rut!),
+                        if (employee.email != null)
+                          _detail(Icons.email, employee.email!),
                       ],
                     ),
                   ],
