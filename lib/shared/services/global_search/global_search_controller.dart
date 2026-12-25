@@ -132,8 +132,19 @@ class GlobalSearchController extends ChangeNotifier {
   String? get corrected {
     final answer = _answer;
     if (answer == null || answer.text != _text.trim()) return null;
-    return answer.corrected;
+    return _namesAScreen ? null : answer.corrected;
   }
+
+  /// Lo escrito es el nombre de una pantalla, o una palabra entera de su
+  /// nombre: no tiene ninguna letra mal puesta. El servidor no conoce el menú
+  /// y con «horario» mostraba a los clientes que se llaman Horacio, en vez de
+  /// «Horario de atención» (2026-12-25).
+  bool get _namesAScreen => rankGlobalSearch(
+        query: GlobalSearchQuery.parse(_text),
+        entries: _destinations,
+      ).flattened.any(
+            (row) => row.tier.index <= GlobalSearchTier.nameWords.index,
+          );
 
   /// La respuesta publicada es de lo escrito ahora.
   bool get isSettled => !_waiting;
@@ -436,12 +447,20 @@ class GlobalSearchController extends ChangeNotifier {
       final current = answer != null && answer.text == _text.trim();
       // Si el servidor corrigió lo escrito, las filas se ordenan por lo que
       // buscó: «darnika» ordena como «darinka», con la ficha arriba.
-      final corrected = current ? answer.corrected : null;
+      final corrected = this.corrected;
+      // Una corrección que no vale tampoco trae sus filas.
+      final discarded =
+          current && answer.corrected != null && corrected == null;
       _outcome = rankGlobalSearch(
         query: corrected == null ? query : GlobalSearchQuery.parse(corrected),
-        entries: <GlobalSearchEntry>[..._destinations, ..._records(query)],
+        entries: <GlobalSearchEntry>[
+          ..._destinations,
+          if (!discarded) ..._records(query),
+        ],
         usage: _usage,
-        totals: current ? answer.totals : const <GlobalSearchKind, int>{},
+        totals: current && !discarded
+            ? answer.totals
+            : const <GlobalSearchKind, int>{},
       );
     }
   }

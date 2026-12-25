@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/shared/navigation/settings_destinations.dart';
 import 'package:vinabike_erp/shared/services/global_search/global_search_destination_names.dart';
 import 'package:vinabike_erp/shared/utils/bike_finder_search.dart';
 
@@ -19,6 +20,8 @@ void main() {
       r"MenuSubItem\(\s*(?:icon:[^,]+,\s*)?title:\s*'([^']+)',\s*route:\s*'([^']+)'",
     ).allMatches(source))
       match.group(2)!: match.group(1)!,
+    for (final section in kSettingsSections)
+      for (final page in section.pages) page.route: page.title,
   };
 
   test('el menú se lee', () {
@@ -52,8 +55,13 @@ void main() {
     for (final entry in kGlobalSearchDestinationNames.entries) {
       for (final name in entry.value) {
         final owner = titles[normalizeBikeFinderSearch(name)];
+        // «WhatsApp» es la mensajería y también una página de Configuración: el
+        // buscador pone el panel primero.
+        final panelBeforeItsSettings = entry.key.startsWith('tool:') &&
+            owner != null &&
+            owner.startsWith('/settings/');
         expect(
-          owner == null || owner == entry.key,
+          owner == null || owner == entry.key || panelBeforeItsSettings,
           isTrue,
           reason: '«$name» es el título de $owner, no de ${entry.key}.',
         );

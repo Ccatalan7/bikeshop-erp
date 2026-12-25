@@ -50,6 +50,7 @@ import type {
 } from "./tool_executor.ts";
 import { INVESTIGATE_RULE, InvestigationEvidence, QUERY_DATA_TOOL_NAME } from "./data_tools.ts";
 import { AgentToolRegistry, ToolRegistryError } from "./tool_registry.ts";
+import { ERP_SCREENS } from "./erp_screens.ts";
 import { ERP_USAGE_GUIDE } from "./erp_usage_guide.ts";
 import {
   type AgentProviderObserver,
@@ -2701,6 +2702,11 @@ function buildSystemInstruction(
   base += " Los datos de shop_clock dicen qué día y hora es en el taller y cuándo abre: de ahí" +
     " salen hoy, mañana y los días de la semana. «A primera hora» es cuando abre; si algo cae" +
     " con el taller cerrado, dilo.";
+  // «No pude confirmar en qué menú está la pantalla» (2026-12-25): leía la base,
+  // y el menú vive en la app.
+  base += ` PANTALLAS_DEL_ERP, por módulo del menú:\n${ERP_SCREENS}\nPara decir dónde se ve o se` +
+    " cambia algo, nombra su pantalla tal como sale ahí: «Configuración › Horario de atención»." +
+    " Lo que no sale ahí no lo inventes: di que no sabes en qué pantalla está.\n";
   // El dueño, 2026-12-16, sobre un análisis financiero con todas las cifras bien:
   // decía «la caja está sana» sin restar arriendo ni sueldos ni mirar hasta qué
   // día llegaban los libros, sumaba dos veces lo que cobran los trabajos y

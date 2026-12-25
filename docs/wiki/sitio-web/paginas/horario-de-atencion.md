@@ -82,6 +82,9 @@ llave queda en Vault y sólo la lee el servidor. Google muestra un aviso de
 - Pruebas: `supabase/tests/one_schedule_ruled_by_the_erp.sql`,
   `business_hours_test.ts`, `business_hours_sync_test.ts` y
   `test/widget/business_hours_settings_page_test.dart`.
+- El asistente lo explica con la ficha `horario_del_local` del manual del
+  taller (`shop_manual_entries`): si cambia un botón de la pantalla, se corrige
+  ahí también.
 
 ## Fuentes
 

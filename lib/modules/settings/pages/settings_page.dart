@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/models/current_user_profile.dart';
+import '../../../shared/navigation/settings_destinations.dart';
 import '../../../shared/services/current_user_profile_navigation.dart';
 import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/device_identity.dart';
@@ -374,153 +375,50 @@ class _SettingsPageState extends State<SettingsPage> {
       }
     }
 
-    ModuleStartEntry entry(
-      String title,
-      String description,
-      IconData icon,
-      String route, {
-      bool destructive = false,
-      String? compactAttention,
-    }) =>
-        ModuleStartEntry(
-          key: ValueKey('settings-entry-$route'),
-          title: title,
-          description: description,
-          icon: icon,
-          destructive: destructive,
-          compactAttention: compactAttention,
-          onTap: () => context.push(route),
-        );
+    final attention = <String, String?>{
+      '/settings/meta': expired.isEmpty
+          ? null
+          : expiredSince == null
+              ? 'Autorización vencida'
+              : 'Autorización vencida el ${_date(expiredSince, year: false)}',
+      '/settings/backup':
+          backup == null || !(backup.isStale(now) || !backup.scheduled)
+              ? null
+              : [
+                  if (backup.lastBackupAt == null)
+                    'Sin respaldos'
+                  else
+                    'Último ${_age(now.difference(backup.lastBackupAt!))}',
+                  if (!backup.scheduled) 'sin agenda',
+                ].join(' · '),
+    };
+
+    ModuleStartEntry entry(SettingsDestination page) {
+      final route = page.route;
+      return ModuleStartEntry(
+        key: ValueKey('settings-entry-$route'),
+        title: page.titleOn(phone: DeviceIdentity.isPhone),
+        description: page.description,
+        icon: page.icon,
+        destructive: page.destructive,
+        compactAttention: attention[route],
+        onTap: () => context.push(route),
+      );
+    }
 
     return [
-      ModuleStartGroup(
-        title: 'Empresa y acceso',
-        description: 'Datos, horario, usuarios y apariencia',
-        icon: Icons.apartment_rounded,
-        tone: ModuleStartTone.a,
-        entries: [
-          entry(
-              'Datos de la empresa',
-              'Razón social, RUT, giro, contacto y dirección',
-              Icons.badge_outlined,
-              '/settings/company'),
-          entry(
-              'Horario de atención',
-              'Semana, días cerrados y dónde se muestra',
-              Icons.schedule_rounded,
-              '/settings/business-hours'),
-          if (profile?.canManageUsers == true)
-            entry(
-                'Usuarios y roles',
-                'Invitaciones, permisos y estado de acceso',
-                Icons.group_outlined,
-                '/settings/users'),
-          entry('Apariencia', 'Tema, logo e ícono de inicio',
-              Icons.contrast_rounded, '/settings/appearance'),
-        ],
-      ),
-      ModuleStartGroup(
-        title: 'Canales y avisos',
-        description: 'WhatsApp, Meta y notificaciones',
-        icon: Icons.chat_bubble_outline_rounded,
-        tone: ModuleStartTone.d,
-        entries: [
-          entry('WhatsApp', 'Canales, plantilla inicial y costos de Meta',
-              Icons.forum_outlined, '/settings/whatsapp'),
-          entry(
-            'Instagram y Messenger',
-            'Conexión, permisos y estado de los canales',
-            Icons.camera_alt_outlined,
-            '/settings/meta',
-            compactAttention: expired.isEmpty
-                ? null
-                : expiredSince == null
-                    ? 'Autorización vencida'
-                    : 'Autorización vencida el ${_date(expiredSince, year: false)}',
-          ),
-          entry('Notificaciones', 'Preferencias del dispositivo y pruebas',
-              Icons.notifications_none_rounded, '/settings/notifications'),
-        ],
-      ),
-      ModuleStartGroup(
-        title: 'Operación y dispositivos',
-        description: 'Celulares, lectores e impresora',
-        icon: Icons.qr_code_scanner_rounded,
-        tone: ModuleStartTone.c,
-        entries: [
-          entry(
-              DeviceIdentity.isPhone
-                  ? 'Computadores vinculados'
-                  : 'Celulares vinculados',
-              'Fotos y diagnósticos en el celular',
-              Icons.phonelink_ring_rounded,
-              '/settings/phones'),
-          entry(
-              'Lector USB o teclado',
-              'Captura de códigos desde un lector tipo teclado',
-              Icons.keyboard_outlined,
-              '/settings/keyboard-scanner'),
-          entry(
-              'Lector Bluetooth',
-              'Conexión de un lector inalámbrico compatible',
-              Icons.bluetooth_rounded,
-              '/settings/bluetooth-scanner'),
-          entry('Escáner móvil', 'Usa un celular como lector remoto',
-              Icons.phone_android_rounded, '/settings/remote-scanner'),
-          entry(
-              'Impresora de etiquetas',
-              'NIIMBOT y ajustes de impresión térmica',
-              Icons.print_outlined,
-              '/settings/label-printer'),
-        ],
-      ),
-      ModuleStartGroup(
-        title: 'Finanzas',
-        description: 'Pagos, terminales y cuentas',
-        icon: Icons.account_balance_wallet_outlined,
-        tone: ModuleStartTone.b,
-        entries: [
-          entry(
-              'Métodos de pago',
-              'Efectivo, transferencias, tarjetas y cuentas',
-              Icons.payments_outlined,
-              '/settings/payment-methods'),
-          entry(
-              'Terminales y abonos',
-              'Débito, crédito, comisiones y plazos por terminal',
-              Icons.point_of_sale_rounded,
-              '/settings/payment-terminals'),
-          entry('Plan de cuentas', 'Cuentas contables que usan ventas y pagos',
-              Icons.menu_book_outlined, '/accounting/accounts'),
-        ],
-      ),
-      ModuleStartGroup(
-        title: 'Sistema y datos',
-        description: 'Respaldo y reinicio',
-        icon: Icons.storage_rounded,
-        tone: ModuleStartTone.danger,
-        entries: [
-          entry(
-            'Respaldo y restauración',
-            'Copias, agenda y recuperación',
-            Icons.cloud_upload_outlined,
-            '/settings/backup',
-            compactAttention:
-                backup == null || !(backup.isStale(now) || !backup.scheduled)
-                    ? null
-                    : [
-                        if (backup.lastBackupAt == null)
-                          'Sin respaldos'
-                        else
-                          'Último ${_age(now.difference(backup.lastBackupAt!))}',
-                        if (!backup.scheduled) 'sin agenda',
-                      ].join(' · '),
-          ),
-          entry('Reinicio de datos', 'Eliminación controlada por módulo',
-              Icons.restart_alt_rounded, '/settings/factory-reset',
-              destructive: true),
-        ],
-      ),
+      for (final section in kSettingsSections)
+        ModuleStartGroup(
+          title: section.title,
+          description: section.description,
+          icon: section.icon,
+          tone: section.tone,
+          entries: [
+            for (final page in section.pages)
+              if (!page.managersOnly || profile?.canManageUsers == true)
+                entry(page),
+          ],
+        ),
       ModuleStartGroup(
         title: 'Plataforma',
         tone: ModuleStartTone.neutral,

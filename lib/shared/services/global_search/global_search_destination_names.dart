@@ -90,6 +90,29 @@ const Map<String, List<String>> kGlobalSearchDestinationNames =
   '/website/product-visibility': <String>[
     'Visibilidad productos', // su nombre antes de «Catálogo de la tienda»
   ],
+  // Barra derecha: con estos nombres se pide el panel y no su configuración
+  'tool:messages': <String>['WhatsApp', 'Instagram', 'Chats', 'Mensajes'],
+  'tool:notifications': <String>['Notificaciones', 'Avisos', 'Campana'],
+  // Configuración
+  '/settings': <String>['Ajustes', 'Configurar'],
+  '/settings/company': <String>['Datos del negocio', 'Razón social'],
+  '/settings/business-hours': <String>[
+    'Horario',
+    'Horario del local',
+    'Días cerrados',
+    'Feriados',
+    'Cerrar por vacaciones',
+  ],
+  '/settings/users': <String>['Usuarios', 'Permisos', 'Invitar a alguien'],
+  '/settings/appearance': <String>['Modo oscuro', 'Tema', 'Logo'],
+  '/settings/phones': <String>['Vincular celular', 'Vincular teléfono'],
+  '/settings/label-printer': <String>['Impresora', 'Imprimir etiquetas'],
+  '/settings/payment-methods': <String>['Medios de pago', 'Formas de pago'],
+  '/settings/payment-terminals': <String>[
+    'Máquinas de tarjeta',
+    'Comisiones de tarjeta',
+  ],
+  '/settings/backup': <String>['Respaldos', 'Copias de seguridad'],
 };
 
 /// Los títulos del menú tal como estaban el 2026-12-18, por ruta. Lo lee la

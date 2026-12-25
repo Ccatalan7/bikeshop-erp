@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/current_user_profile_service.dart';
+import '../../services/device_identity.dart';
 import '../../services/global_search/global_search_commands.dart';
 import '../../services/global_search/global_search_controller.dart';
 import '../../services/global_search/global_search_engine.dart';
@@ -716,6 +717,8 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
           performanceEnabled: QueryPerformanceService.isEnabled,
           performancePinned: toolbar.isGaugePinned,
         ).toSet(),
+        canManageUsers: canManageHr,
+        phone: DeviceIdentity.isPhone,
       ),
     );
 

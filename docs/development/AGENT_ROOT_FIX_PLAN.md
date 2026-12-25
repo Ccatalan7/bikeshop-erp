@@ -3458,6 +3458,12 @@ cambiadas de lugar. → Junto a las horas, lo marcado cuando difiere más de med
 
 ### Cerrado
 
+- 2026-12-25 · **R-205: ninguna página de Configuración salía en el buscador, y el asistente no sabía dónde está ninguna
+  pantalla.** La lista vivía dentro de la pantalla de Configuración. Con «horario», además, el servidor «corregía» a los
+  clientes que se llaman Horacio: no conoce el menú, y así tapaba cualquier pantalla cuyo nombre se parezca al de alguien. El
+  asistente leía la base para contestar dónde se cambia algo y terminaba en «no pude confirmar en qué menú está». → Una sola
+  lista (`kSettingsSections`); el nombre de una pantalla no se corrige; y el menú entero viaja al asistente en
+  `erp_screens.ts`, que sale de la app y no deja pasar un cambio de nombre sin rehacerse.
 - 2026-12-25 · **R-204: el permiso de Instagram y Messenger vencía cada 60 días y nadie lo renovaba.** `meta-oauth` guardaba
   sólo la llave de cada página, y Meta renueva la del negocio, de la que nacen. → `20261225130000`: al conectar queda en
   Vault, una pasada diaria la renueva cuando le quedan menos de 45 días y la campana avisa quince días antes de que algo venza.

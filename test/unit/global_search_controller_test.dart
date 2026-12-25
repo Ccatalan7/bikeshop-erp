@@ -156,6 +156,18 @@ void main() {
       expect(top.tier.index, lessThan(GlobalSearchTier.tolerant.index));
     });
 
+    test('el nombre de una pantalla no se corrige', () {
+      final controller = GlobalSearchController(entries: [clients]);
+      controller.updateText('clientes');
+      controller.applyAnswer(corrected('clientes', 'ejemplo', [ana]));
+      expect(controller.corrected, isNull);
+      expect(
+        controller.visibleResults.map((row) => row.entry.id),
+        [clients.id],
+        reason: 'ni sus filas, que son de otra palabra',
+      );
+    });
+
     test('al escribir otra cosa la corrección deja de valer', () {
       final controller = GlobalSearchController(entries: [clients]);
       controller.updateText('ejmeplo');

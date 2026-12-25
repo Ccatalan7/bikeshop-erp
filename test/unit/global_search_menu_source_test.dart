@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vinabike_erp/shared/services/global_search/global_search_engine.dart';
 import 'package:vinabike_erp/shared/services/global_search/global_search_entry.dart';
 import 'package:vinabike_erp/shared/services/global_search/global_search_menu_source.dart';
+import 'package:vinabike_erp/shared/services/global_search/global_search_query.dart';
 import 'package:vinabike_erp/shared/services/right_toolbar_service.dart';
 import 'package:vinabike_erp/shared/widgets/expandable_menu_item.dart';
 import 'package:vinabike_erp/shared/widgets/main_layout.dart';
@@ -103,5 +105,54 @@ void main() {
     expect(ids, contains('menu:tool:tasks'));
     expect(ids, contains('menu:tool:calculator'));
     expect(ids, contains('menu:tool:notifications'));
+  });
+
+  group('Configuración', () {
+    String first(String typed) => rankGlobalSearch(
+          query: GlobalSearchQuery.parse(typed),
+          entries: build(),
+        ).flattened.first.entry.id;
+
+    test('sus páginas se encuentran por su título y como se piden', () {
+      // Hasta el 2026-12-25 «horario» no encontraba nada.
+      expect(first('configuración'), 'menu:/settings');
+      expect(first('horario'), 'menu:/settings/business-hours');
+      expect(first('horario de atencion'), 'menu:/settings/business-hours');
+      expect(first('feriados'), 'menu:/settings/business-hours');
+      expect(first('impresora'), 'menu:/settings/label-printer');
+      expect(first('medios de pago'), 'menu:/settings/payment-methods');
+      expect(first('respaldo'), 'menu:/settings/backup');
+    });
+
+    test('lo de todos los días va antes que su configuración', () {
+      expect(first('whatsapp'), 'menu:tool:messages');
+      expect(first('instagram'), 'menu:tool:messages');
+      expect(first('notificaciones'), 'menu:tool:notifications');
+    });
+
+    test('dice de dónde es cada una', () {
+      final hours = find('menu:/settings/business-hours');
+      expect(hours.subtitle, 'Configuración');
+      expect(hours.haystack, contains('semana'));
+    });
+
+    test('«Usuarios y roles» sólo sale a quien los administra', () {
+      final ids = buildGlobalSearchMenuEntries(
+        modules: const <AppDestinationModule>[],
+        fixedModules: const <AppDestinationModule>[],
+        canManageUsers: false,
+      ).map((entry) => entry.id);
+      expect(ids, isNot(contains('menu:/settings/users')));
+      expect(ids, contains('menu:/settings/company'));
+    });
+
+    test('en un celular, los vinculados son los computadores', () {
+      final phone = buildGlobalSearchMenuEntries(
+        modules: const <AppDestinationModule>[],
+        fixedModules: const <AppDestinationModule>[],
+        phone: true,
+      ).firstWhere((entry) => entry.id == 'menu:/settings/phones');
+      expect(phone.title, 'Computadores vinculados');
+    });
   });
 }

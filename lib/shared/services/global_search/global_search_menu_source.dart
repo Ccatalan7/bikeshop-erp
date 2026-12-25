@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../navigation/settings_destinations.dart';
 import '../../services/right_toolbar_service.dart';
 import '../../utils/bike_finder_search.dart';
 import '../../widgets/toolbar_tool_presentation.dart';
@@ -39,6 +40,7 @@ const List<({String title, String module, String route, IconData icon})>
 /// Cómo se llama, en el menú de este ERP, el lugar donde se abren los paneles
 /// del rail derecho.
 const String _toolsModuleLabel = 'Herramientas';
+const String _settingsLabel = 'Configuración';
 
 Set<String> _words(String value) => normalizeBikeFinderSearch(value)
     .split(RegExp(r'[^a-z0-9]+'))
@@ -61,11 +63,14 @@ final RegExp _createTitle = RegExp(r'^(nuevo|nueva)\b');
 ///
 /// [visibleTools] son las herramientas del rail que esa persona ve
 /// (`resolveVisibleToolbarTools`): el Kiosko sin RR.HH. no se ofrece. `null`
-/// las ofrece todas (pruebas).
+/// las ofrece todas (pruebas). [canManageUsers] deja o saca «Usuarios y roles»,
+/// y [phone] dice cómo se llama cada página ahí.
 List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
   required List<AppDestinationModule> modules,
   required List<AppDestinationModule> fixedModules,
   Set<ToolbarTool>? visibleTools,
+  bool canManageUsers = true,
+  bool phone = false,
 }) {
   final entries = <GlobalSearchEntry>[
     GlobalSearchEntry(
@@ -101,8 +106,7 @@ List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
     final kind = isAction ? GlobalSearchKind.action : GlobalSearchKind.menu;
     final id = '${isAction ? 'action' : 'menu'}:$route';
     if (!seen.add(id)) return;
-    final otherNames =
-        kGlobalSearchDestinationNames[route] ?? const <String>[];
+    final otherNames = kGlobalSearchDestinationNames[route] ?? const <String>[];
 
     entries.add(
       GlobalSearchEntry(
@@ -192,6 +196,28 @@ List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
       tool: presentation.opensPanel ? entry.key : null,
       moduleIsName: false,
     );
+  }
+
+  // Configuración es una sola puerta en la barra, no un módulo: sus páginas
+  // se agregan desde la lista que dibuja su pantalla.
+  add(
+    title: _settingsLabel,
+    module: 'Empresa, canales, dispositivos, pagos y respaldo',
+    route: '/settings',
+    icon: Icons.settings_outlined,
+    moduleIsName: false,
+  );
+  for (final section in kSettingsSections) {
+    for (final page in section.pages) {
+      if (page.managersOnly && !canManageUsers) continue;
+      add(
+        title: page.titleOn(phone: phone),
+        module: _settingsLabel,
+        searchContext: '${section.title} ${page.description}',
+        route: page.route,
+        icon: page.icon,
+      );
+    }
   }
 
   for (final action in _routerOnlyActions) {

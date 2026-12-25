@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "el-buscador-encuentra-configuracion-20261225",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "general",
+  "title": "El buscador encuentra las páginas de Configuración",
+  "summary": "Horario de atención, medios de pago, impresora, respaldo y las demás páginas de Configuración se encuentran por su nombre o por como se piden.",
+  "items": [
+    "El nombre de una pantalla ya no se toma por un error de tipeo: «horario» mostraba a los clientes que se llaman Horacio."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/settings/pages/settings_page.dart",
+      "sha256": "7708f85ccfd44f7a821c8f99003fc991666a1431574e8255568a6616de7fb26e"
+    },
+    {
+      "path": "lib/shared/navigation/settings_destinations.dart",
+      "sha256": "026dcb83b13faa10ba0385ad951c8c4934624cee641e656e0c97cc75af979796"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_controller.dart",
+      "sha256": "bdd4c7c1479d0400a91185f15d46781bbea97a927a459f73c7e1b23c0c7163c1"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_destination_names.dart",
+      "sha256": "a4e93941d5b373328556d82c8715b82b02d81488082f5c645e6159523a8f6235"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_engine.dart",
+      "sha256": "7df6770bffcb2aa9662fd79c4beed6713ad4a3a4fc6a553c1def55a09a6a9831"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_menu_source.dart",
+      "sha256": "db7e9ff3b7f022554713f9d02dd1f9e97f4339a1cf740d0ea9c81ed1f96ef6d0"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_overlay.dart",
+      "sha256": "7a67a4255698e6679eb94a14e61fdb806d7a25058e7a8e6fbe02ef106e403fb1"
+    }
+  ]
+}

@@ -244,8 +244,8 @@ GlobalSearchResult? _rank({
   // verbo sobra y el sustantivo es lo único que nombra el destino.
   final createNoun = query.createNoun;
   if (entry.kind == GlobalSearchKind.action && createNoun != null) {
-    final nounScore =
-        bikeFinderRelationalSearchScore(query: createNoun, fields: entry.fields);
+    final nounScore = bikeFinderRelationalSearchScore(
+        query: createNoun, fields: entry.fields);
     if (nounScore > textScore) textScore = nounScore;
   }
 
@@ -290,8 +290,9 @@ GlobalSearchResult? _rank({
     entry: entry,
     tier: tier,
     subtier: subtier,
-    score: (tier == GlobalSearchTier.determined && subtier == 0 ? 0 : textScore) +
-        bonus,
+    score:
+        (tier == GlobalSearchTier.determined && subtier == 0 ? 0 : textScore) +
+            bonus,
   );
 }
 
@@ -356,11 +357,14 @@ bool _satisfiedByData(GlobalSearchTerm term, GlobalSearchEntry entry) {
           samePhrase(module, phrase)) {
         return (GlobalSearchTier.destination, 1);
       }
+      // Una página de Configuración que se llama como algo de todos los días
+      // («WhatsApp», «Notificaciones») va después de eso.
+      final after = entry.route.startsWith('/settings/') ? 2 : 0;
       if (samePhrase(entry.names.first, phrase)) {
-        return (GlobalSearchTier.destination, 2);
+        return (GlobalSearchTier.destination, 2 + after);
       }
       if (entry.names.skip(1).any((name) => samePhrase(name, phrase))) {
-        return (GlobalSearchTier.destination, 3);
+        return (GlobalSearchTier.destination, 3 + after);
       }
     }
   } else {
