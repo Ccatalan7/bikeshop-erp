@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "informe-google-cuenta-los-renombres-20261225",
+  "source": "ai",
+  "scope": "internal",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web"
+  ],
+  "module": "general",
+  "title": "",
+  "summary": "",
+  "items": [],
+  "evidence": [
+    {
+      "path": "scripts/knowledge/informe_google.sql",
+      "sha256": "0598b373e2ee53b6bde93b25d678f0f3ed0df42f37e4be3eaf54269d77da848d"
+    }
+  ]
+}

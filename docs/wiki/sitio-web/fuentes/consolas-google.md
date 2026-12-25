@@ -123,11 +123,16 @@ la tarea y éste no coinciden, manda éste, y lo que se mejore se mejora aquí.
      El mes en curso contra los anteriores: interacciones, y cada pestaña
      (llamadas, WhatsApp, cómo llegar, sitio web). Guarda seis meses. En
      `business.google.com/u/2/reviews`, cuántas reseñas hay sin responder; no
-     se responde ninguna sin el sí del dueño.
-   - **Instagram** (Meta Business Suite › Estadísticas, 28 días): alcance,
-     conversaciones, porcentaje respondido y qué publicación llegó a más
-     gente. Los seguidores ya los trae la base. No se abre ningún chat: abrirlo
-     lo marca como leído.
+     se responde ninguna sin el sí del dueño. La página muestra 10 por vez y no
+     da el total: se pasan las páginas y se suman los botones «Reply»
+     («Responder»), que las respondidas no tienen.
+   - **Instagram** (Meta Business Suite › Estadísticas,
+     `business.facebook.com/latest/insights/overview`, 30 días, que es lo que
+     trae puesto): alcance, conversaciones, porcentaje respondido y qué
+     publicación llegó a más gente. La página abre en Facebook: se cambia a
+     Instagram en el selector de arriba, y vuelve a Facebook cada vez que se
+     recarga. Los seguidores ya los trae la base. No se abre ningún chat:
+     abrirlo lo marca como leído.
 3. **Guardar las lecturas** en una sola llamada (escritura confirmada):
    `select public.web_presence_record_readings_v1('vinabike', date '<día de Chile>', '[…]'::jsonb)`.
    Cada lectura lleva `source` (`search_console` o `merchant`), `key`,
@@ -140,10 +145,13 @@ la tarea y éste no coinciden, manda éste, y lo que se mejore se mejora aquí.
    función reemplaza las del mismo día y de la misma fuente.
 4. **Leer la base para el análisis:** `scripts/db/query.sh production --file
    scripts/knowledge/informe_google.sql` (ventanas, meses, semanas, búsquedas,
-   páginas, `destacadas`: la última semana página por página, indexación y
-   visitas), `scripts/knowledge/informe_google_negocio.sql` (reseñas, pedidos
-   web y despacho), y el camino a la compra de `web_presence_funnel`
-   (`period_days` 28, `actual` contra `anterior`). Comparar con la nota
+   páginas, `destacadas`: la última semana página por página, indexación,
+   `renombres` y visitas), `scripts/knowledge/informe_google_negocio.sql`
+   (reseñas, pedidos web y despacho), y el camino a la compra de
+   `web_presence_funnel` (`period_days` 28, `actual` contra `anterior`). Una
+   baja de páginas indexadas se compara primero con `renombres`: las fichas
+   que cambiaron de dirección porque cambió su nombre, y cuántas ya tomó
+   Google con la nueva. Comparar con la nota
    anterior de `web_presence_notes` (`source` `analisis-google`).
 5. **La nota** («Lo que vi», arriba en Reportes): una fila en
    `public.web_presence_notes` con kind `analisis`, day = la fecha de Chile,
@@ -230,6 +238,10 @@ vive en Reportes; ya no se actualiza.
   (2026-11-24):** antes de creer que es la ficha estrella, comparar sus vistas
   por semana con las vistas de la portada. La cámara Maxxis aro 29 sumaba el
   37 % porque la portada la contaba en cada visita ([medición](../paginas/medicion.md#trampas)).
+  Mientras el período anterior incluya días hasta el 23 de noviembre, su
+  «abrieron un producto» viene inflado y la baja no es real: el 2026-12-25 la
+  revisión leyó 208 personas contra 280, con las visitas en alza. Los 28 días
+  anteriores quedan limpios recién desde el 2027-01-19.
 - **GA4, informes por dirección (2026-11-24):** con `?authuser=2#/a362547457p498064152/reports/explorer?`
   van `r=ecomm-product` (Compras de comercio electrónico, por artículo: vistos,
   al carro, comprados), `r=landing-page`, `r=top-events` y

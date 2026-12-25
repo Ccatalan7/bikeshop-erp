@@ -169,6 +169,24 @@ destacadas as (
          (select desde::text from sem7 where periodo = 'ahora'), (select hasta::text from sem7 where periodo = 'ahora')
     from (select g.pagina, g.clics, g.vistas, g.posicion, g.clics_antes, g.vistas_antes
             from pg7agg g order by g.clics desc, g.vistas desc, g.pagina limit 5) p),
+-- «renombres»: las fichas que en las últimas 4 semanas cambiaron de dirección
+-- porque cambió el nombre del producto (mismo SKU, otra dirección; la vieja
+-- responde 301). Una baja de `indexacion` de ese tamaño no es una falla: el
+-- 2026-12-24 bajó de 1.277 a 1.248 y 27 eran esto.
+fichas as (
+  select x.url, x.in_sitemap, x.first_seen_at, x.verdict,
+         substring(x.url from '/productos/[^/]+/([^/?]+)$') as sku
+    from public.web_presence_urls x, t
+   where x.tenant_id = t.id and x.url ~ '/productos/[^/]+/[^/?]+$'
+     and x.url !~ '/productos/categoria/'),
+renombres as (
+  select date_trunc('week', n.first_seen_at)::date::text as semana, count(*) as fichas,
+         count(*) filter (where n.verdict = 'PASS') as ya_indexadas
+    from fichas n
+   where n.in_sitemap and n.first_seen_at >= now() - interval '28 days'
+     and exists (select 1 from fichas v
+                  where v.sku = n.sku and not v.in_sitemap and v.first_seen_at < n.first_seen_at)
+   group by 1),
 pedidos as (
   select i.product_sku as sku, o.created_at::date::text as fecha, o.total::numeric as monto,
          o.order_number as pedido, i.product_name as producto
@@ -182,6 +200,7 @@ select json_build_object(
   'meses', (select json_agg(row_to_json(m) order by m.mes) from meses m),
   'semanas', (select json_agg(row_to_json(s) order by s.semana) from semanas s),
   'indexacion', (select json_agg(row_to_json(i) order by i.dia) from indexacion i),
+  'renombres', (select json_agg(row_to_json(r) order by r.semana) from renombres r),
   'visitas', (select json_agg(row_to_json(v) order by v.semana) from visitas v),
   -- Las tablas «Qué búsquedas crecieron» y «Qué páginas traen los clics» muestran
   -- `nombre` en su primera columna y siguen este orden; sin él salen con «—».

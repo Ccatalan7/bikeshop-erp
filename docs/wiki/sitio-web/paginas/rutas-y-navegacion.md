@@ -313,6 +313,16 @@ Flutter sólo podía imitar en el navegador:
 - Rutas con `#`: Google no las resuelve `[GSC]`.
 - Cambiar el slug de un producto o categoría sin alias: se pierde la URL que
   Google tenía.
+- **Cambiar el nombre web de un producto le cambia la dirección** (el slug sale
+  del nombre). La vieja redirige sola con 301 y Google la vuelve a tomar: de las
+  14 fichas renombradas entre el 16 y el 30 de noviembre, 13 ya están indexadas
+  con la nueva. Mientras tanto bajan las páginas indexadas: 27 nombres
+  cambiados el 23-dic («sillín» a «asiento» y otros) llevaron de 1.277 a 1.248
+  de un día para otro, sin perder clics, porque ninguna ficha pasa de uno por
+  semana `[Prod 2026-12-25]`. Por eso no se fija el slug; los cambios de
+  nombre van juntos en una tanda, y `renombres` de
+  `scripts/knowledge/informe_google.sql` dice cuántos van y cuántos ya tomó
+  Google.
 - Un `/tienda/...` en un enlace público: es la ruta del ERP, no la de la tienda.
 - Armar el enlace de una ficha con el nombre comercial: llega igual, por un 301
   (manda el SKU), pero no es la dirección canónica. El slug sale del nombre web
