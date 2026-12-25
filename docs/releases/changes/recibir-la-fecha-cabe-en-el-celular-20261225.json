@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "recibir-la-fecha-cabe-en-el-celular-20261225",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "android",
+    "macos",
+    "windows",
+    "web"
+  ],
+  "module": "workshop",
+  "title": "La fecha de «Recibir» cabe en el celular",
+  "summary": "En un celular, una fecha larga se salía del borde al recibir una bici. Ahora se ajusta al espacio.",
+  "items": [
+    "Al recibir en un celular angosto, el título y la fecha se ven completos."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/mechanic_job_form_page.dart",
+      "sha256": "1b874f0d6a73195f2cd6647d69b1df7a3243da78924adc57a92e933aa7eac387"
+    }
+  ]
+}

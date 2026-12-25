@@ -52,15 +52,6 @@ void main() {
     }
   }
 
-  /// Hasta que aparezca: abrir la ficha y la cámara espera trabajo de verdad, y
-  /// en una máquina cargada de GitHub veinte vueltas no alcanzaron (2026-12-25).
-  Future<void> settleUntil(WidgetTester tester, Finder wanted) async {
-    for (var i = 0; i < 25 && wanted.evaluate().isEmpty; i++) {
-      await settle(tester, 10);
-    }
-    await settle(tester);
-  }
-
   Future<IntakeShop> receive(WidgetTester tester, List<Bike> bikes,
       {bool camera = true,
       TargetPlatform on = TargetPlatform.macOS,
@@ -149,20 +140,29 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  // El 25 de diciembre la fecha se salió de la fila en un celular de 412, y la
+  // prueba de abajo falló sólo en GitHub, donde ya era ese día. En uno angosto
+  // no cabe casi ninguna fecha.
+  testWidgets('la fecha cabe en un celular angosto, cualquier día',
+      (tester) async {
+    await receive(tester, [camilasBike()],
+        on: TargetPlatform.android, size: const Size(320, 800));
+    expect(tester.takeException(), isNull);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('en un celular parte en la cámara, y al volver no se abre sola',
       (tester) async {
     await receive(tester, [camilasBike()],
         on: TargetPlatform.android, size: const Size(412, 915));
-    await settleUntil(tester, chip('b'));
     final target = tester.getSize(chip('b'));
     expect(target.height, greaterThanOrEqualTo(48));
     await captureFrame('recibir-conocida-celular');
     await tester.tap(chip('b'));
-    await settleUntil(tester, find.byType(BikeGuidedCameraPage));
+    await settle(tester);
     expect(find.byType(BikeGuidedCameraPage), findsOneWidget);
     Navigator.of(tester.element(find.byType(BikeGuidedCameraPage))).pop();
     await settle(tester);
-    await settleUntil(tester, find.byKey(const ValueKey('bike-intake-start')));
     expect(find.byType(BikeGuidedCameraPage), findsNothing);
     expect(find.byType(BikeFormDialog), findsOneWidget);
     expect(find.byKey(const ValueKey('bike-intake-start')), findsOneWidget,

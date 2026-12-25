@@ -3458,10 +3458,11 @@ cambiadas de lugar. → Junto a las horas, lo marcado cuando difiere más de med
 
 ### Cerrado
 
-- 2026-12-25 · **Tres pruebas suponían que la máquina iba rápido.** Dos de los avisos por WhatsApp daban una vuelta de reloj
-  al trabajo que sigue después de contestar, y la de la cámara al recibir contaba veinte. Pasaban en el Mac y cayeron en
-  GitHub sin que nadie las tocara. → Las primeras esperan lo que la función entregó a `waitUntil`; la otra, a que la
-  pantalla aparezca.
+- 2026-12-25 · **La fecha de «Recibir» se salía de la fila en un celular.** Con «viernes 25 de diciembre» faltaban 7 px en
+  412 de ancho. La prueba cayó sólo en GitHub, donde ya era 25 y en el Mac todavía 24: una prueba que falla sólo allá se
+  corre primero con `TZ=UTC`. → La fecha se achica hasta caber.
+- 2026-12-25 · **Dos pruebas de los avisos por WhatsApp suponían que la máquina iba rápido.** Daban una vuelta de reloj al
+  trabajo que sigue después de contestar. → Esperan lo que la función entregó a `waitUntil`.
 - 2026-12-25 · **Editar a un trabajador reescribía su ficha entera.** 5 de las 6 fichas figuran creadas después
   de su primera asistencia, y un dato vaciado volvía a aparecer. → `Employee.changesFrom`: viaja sólo lo que cambió, y lo vacío
   viaja vacío. Las fechas perdidas no se recuperan.

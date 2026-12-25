@@ -7609,11 +7609,18 @@ Si tienes alguna duda o necesitas coordinar algo, puedes responder por este mism
               letterSpacing: -0.3,
             ),
           ),
-          const Spacer(),
-          Text(
-            jobIntakeHeaderDate(_selectedArrivalDate),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          const SizedBox(width: 12),
+          // «miércoles 25 de diciembre» no cabe siempre en un celular.
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                jobIntakeHeaderDate(_selectedArrivalDate),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
         ],
