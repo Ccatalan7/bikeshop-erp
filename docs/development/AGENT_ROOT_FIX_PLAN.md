@@ -3447,6 +3447,11 @@ la ficha. Al guardar una nómina con otra tarifa, ofrecer «Dejarla en la ficha�
 
 ### Cerrado
 
+- 2026-12-26 · **R-206: el ERP decidía por su cuenta qué vende la tienda, en dos lugares.** El Catálogo sólo miraba el stock:
+  153 productos que se compran con el plazo del proveedor salían «Agotado», y ocho categorías publicadas (Cascos, Horquillas,
+  Bicicletas…) contaban cero. El editor del sitio sólo miraba el interruptor «Vender en la web»: daba por visibles 215 que la
+  regla no deja vender. → `20261226060000`: `catalog_web_states_internal_v1` es la dueña del estado y los dos le preguntan.
+  Comprobado en producción: la tienda lista 408 productos y el Catálogo da por vendidos los mismos 408.
 - 2026-12-25 · **R-200: quien dejaba de estar «Activo» a mitad de semana desaparecía de su nómina.** El borrador y el resumen
   de Asistencias partían sólo de las fichas activas; en la última semana de quien se va, sus horas no entraban y nada lo decía.
   → `20261225140000`: entran las activas y las que tengan horas cerradas en la semana. Ensayado con 22 semanas reales: las 88

@@ -502,15 +502,12 @@ class _WebsiteLinkPickerDialogState extends State<WebsiteLinkPickerDialog> {
   }
 
   void _chooseProduct(Map<String, dynamic> product) {
-    final seen = product['is_active'] == true &&
-        product['is_published'] == true &&
-        product['show_on_website'] == true;
     _choose(
       _Destination(
         href: '/productos/${product['id']}',
         name: product['name']?.toString() ?? '',
         icon: Icons.inventory_2_outlined,
-        state: seen ? null : 'No publicado',
+        state: WebsiteEditorCatalog.hidden(product),
         owner: WebsiteWorkspacePanel.catalogProducts,
         ownerName: 'Productos',
       ),

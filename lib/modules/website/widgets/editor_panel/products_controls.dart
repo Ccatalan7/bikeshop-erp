@@ -936,13 +936,7 @@ class _SelectedProductRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final product = this.product ?? const <String, dynamic>{};
     final id = productId;
-    final statusText = product['is_active'] != true
-        ? 'Inactivo'
-        : !WebsiteEditorCatalog.hasStock(product)
-            ? 'Sin stock'
-            : product['is_published'] != true
-                ? 'No publicado'
-                : null;
+    final statusText = WebsiteEditorCatalog.notSelling(product);
 
     final name = product['name']?.toString().trim() ?? '';
     // One the catalog no longer has: named so it can be taken out.

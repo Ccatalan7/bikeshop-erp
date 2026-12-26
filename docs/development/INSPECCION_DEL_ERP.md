@@ -1505,3 +1505,57 @@ Propuestas:
    marcado cuando las horas difieren.** Nace de las 7 semanas y de la nómina por pagar.
 2. **Sacar «Contratos» y «Licencias Médicas» del menú** mientras no se usen: 0 filas en un
    año. Los turnos, o se ponen al día o dejan de publicarse solos.
+
+### 2026-12-26 · Sitio web y tienda (tarea nocturna)
+
+Medido desde las 02:41 de Chile: 1.892 fichas (71 servicios), 17 páginas, 100 bloques, 149
+entradas de menú y 84 pedidos web, 78 de ellos de prueba.
+
+Antes del área:
+- Los dos archivos de proveedor están al día y sin fallas.
+- Nada a pedido con menos de 15 % de margen.
+- Ningún terminado sin factura.
+- La suite tenía dos rojos: R-195, que sigue esperando, y los avisos con botón, que guardaban
+  un horario roto y desde el 25 la base no lo acepta. Arreglada. Vuelta con el arreglo:
+  603 de 604 archivos en los tres relojes, en 340 s con cuatro copias.
+- Disco: 11 GB libres de 460, con 14 GB en la Papelera.
+
+Lo que calza:
+- Los dos interruptores de la web dicen lo mismo en las 1.892 fichas.
+- Los pedidos web reales calzan con su venta. En los de prueba, 7 siguen «confirmado» con la
+  venta anulada.
+- Ningún bloque sin página, y ninguna reserva activa de un pedido cerrado.
+- La tienda publicada es el último commit de `main`; las ocho rutas probadas responden bien.
+
+Encontrado:
+- **El Catálogo decía «Agotado» de 153 productos que la tienda vende** con el plazo del
+  proveedor. «En venta» mostraba 255 y son 408. Ocho categorías publicadas (Cascos,
+  Horquillas, Bicicletas, Protectores…) contaban cero, y «Enlaces» las marcaba «Sin
+  productos». **Arreglado:** R-206.
+- **El editor daba por visible lo que la tienda no muestra.** Miraba sólo el interruptor: 215
+  productos sin foto o bajo el costo se elegían y enlazaban sin aviso. **Arreglado** con la
+  misma regla.
+- **La guía «En bici a Lo Vásquez» muestra 9 de los 13 productos elegidos,** y la de frenos
+  uno menos: tres se sacaron de la web, a uno le falta la foto y un servicio está oculto. No
+  se tocó: es contenido.
+- **Un pedido por transferencia sigue abierto desde el 22,** con el stock confirmado el 24 y
+  lo apartado vencido el 25. «Hoy» lo muestra. El recordatorio antes de vencer no sale porque
+  su texto está vacío en el editor.
+- **68 productos con stock no salen a la venta:** 52 sin foto y 16 bajo el costo.
+- **22 entradas del menú apuntan a categorías que no se publican.** La tienda no las muestra.
+- **Vivo sin uso, sacado:** `getWebsiteProducts`, que leía el catálogo entero.
+- **Vivo sin uso, sin tocar:** doce ajustes que ni la app ni la tienda nombran: `body_font`, `body_size`, `heading_font`,
+  `heading_size`, `page_background`, `header_nav_links`, `enable_orders`, `enable_reviews`,
+  `require_login`, `show_prices`, `show_stock` y `site_description`.
+
+Base: `20261226060000`, ensayada en `begin … rollback` y releída en producción: sólo cambió el
+estado de esos 153, y la tienda y el Catálogo dan los mismos 408.
+
+Pruebas: 121 archivos de la app, y el Catálogo con datos reales en escritorio y teléfono, en
+claro.
+
+Propuestas:
+1. **Escribir el texto del recordatorio** antes de que venza lo apartado. Nace del pedido del
+   22. Le llega al cliente, así que lo decide el dueño.
+2. **Que un bloque del editor diga cuántos de sus elegidos se ven** («9 de 13»). Nace de la guía
+   de Lo Vásquez, que perdió cuatro sin que nadie lo notara.

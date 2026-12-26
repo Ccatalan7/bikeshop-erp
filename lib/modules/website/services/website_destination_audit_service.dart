@@ -457,9 +457,9 @@ class WebsiteDestinationAuditService {
           title = _text(product['name']).isEmpty
               ? _text(product['sku'])
               : _text(product['name']);
-          if (!_isMarkedForWebsite(product)) {
+          if (WebsiteEditorCatalog.hidden(product) case final reason?) {
             health = WebsiteDestinationHealth.warning;
-            message = 'Producto sin publicar';
+            message = reason;
           }
         }
         break;
@@ -542,12 +542,6 @@ class WebsiteDestinationAuditService {
     return (response as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList(growable: false);
-  }
-
-  static bool _isMarkedForWebsite(Map<String, dynamic> product) {
-    return product['is_active'] == true &&
-        product['is_published'] == true &&
-        product['show_on_website'] == true;
   }
 
   static String _text(dynamic value) => value?.toString().trim() ?? '';

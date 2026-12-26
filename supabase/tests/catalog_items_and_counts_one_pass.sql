@@ -273,7 +273,10 @@ select ok(
 select ok(
   pg_get_functiondef('public.catalog_web_items_v1(uuid)'::regprocedure)
     like '%suggested as materialized%'
+  -- Desde 20261226060000 el estado lo decide su dueña, y la lista se lo pide.
   and pg_get_functiondef('public.catalog_web_items_v1(uuid)'::regprocedure)
+    like '%catalog_web_states_internal_v1(p_tenant_id)%'
+  and pg_get_functiondef('public.catalog_web_states_internal_v1(uuid,uuid[])'::regprocedure)
     like '%catalog_product_web_block_v1(p, v_policy)%',
   'la lista corre esa regla una vez por producto y le pasa la política como valor');
 

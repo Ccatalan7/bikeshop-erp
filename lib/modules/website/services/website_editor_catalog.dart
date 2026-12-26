@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../catalog/catalog_web_models.dart' show CatalogReasons;
+
 /// One screenful of what a search of the catalog found, and how many it
 /// found in all.
 class WebsiteEditorProductPage {
@@ -70,9 +72,42 @@ class WebsiteEditorCatalog {
           .eq('tenant_id', tenantId)
           .inFilter('id', asked.skip(at).take(100).toList(growable: false));
       guard?.call();
-      found.addAll(List<Map<String, dynamic>>.from(rows));
+      found.addAll(await _withStates(rows));
     }
     return found;
+  }
+
+  /// [rows] with where each stands in the store, as the server decides it
+  /// (`catalog_web_states_v1`, the rule «Catálogo» and the store follow).
+  ///
+  /// The editor used to read only the «Vender en la web» switch: on
+  /// 2026-12-26 it took for shown 215 products the store does not sell (no
+  /// photo, under their cost), and for sold out 153 it does.
+  Future<List<Map<String, dynamic>>> _withStates(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (rows.isEmpty) return rows;
+    final answer = await _client.rpc<dynamic>(
+      'catalog_web_states_v1',
+      params: {
+        'p_tenant_id': tenantId,
+        'p_product_ids': [for (final row in rows) row['id'].toString()],
+      },
+    );
+    guard?.call();
+    final states = <String, Map<String, dynamic>>{
+      for (final state in answer as List)
+        (state as Map)['product_id'].toString():
+            Map<String, dynamic>.from(state),
+    };
+    return [
+      for (final row in rows)
+        {
+          ...row,
+          'web_state': states[row['id'].toString()]?['state'],
+          'web_block': states[row['id'].toString()]?['block'],
+        },
+    ];
   }
 
   /// The product a link names, by its id or by its SKU.
@@ -86,7 +121,7 @@ class WebsiteEditorCatalog {
         .limit(1)
         .maybeSingle();
     guard?.call();
-    return row;
+    return row == null ? null : (await _withStates([row])).single;
   }
 
   /// The active products that answer [query], by their name.
@@ -111,7 +146,7 @@ class WebsiteEditorCatalog {
         asked = asked.or(condition);
       }
     }
-    // The same as [hasStock], asked of the server.
+    // A service and what keeps no stock always have some.
     if (inStock) {
       asked = asked.or(
         'track_stock.is.false,product_type.eq.service,inventory_qty.gt.0,'
@@ -124,8 +159,10 @@ class WebsiteEditorCatalog {
         .range(offset, offset + limit - 1)
         .count(CountOption.exact);
     guard?.call();
+    final rows = List<Map<String, dynamic>>.from(answer.data);
     return WebsiteEditorProductPage(
-      products: List<Map<String, dynamic>>.from(answer.data),
+      // Who asks for its own columns (the photos) does not show the state.
+      products: columns == productColumns ? await _withStates(rows) : rows,
       total: answer.count,
     );
   }
@@ -142,11 +179,21 @@ class WebsiteEditorCatalog {
     return List<Map<String, dynamic>>.from(rows);
   }
 
-  /// Whether there is any of it to sell. A service has no stock to run out of.
-  static bool hasStock(Map<String, dynamic> product) =>
-      product['track_stock'] == false ||
-      product['product_type']?.toString() == 'service' ||
-      ((product['inventory_qty'] ?? product['stock_quantity'] ?? 0) as num) > 0;
+  /// Why the store does not show the product, in a word or two; null when its
+  /// page is there.
+  static String? hidden(Map<String, dynamic> product) =>
+      switch (product['web_block']?.toString()) {
+        null => null,
+        'inactive' => 'Inactivo',
+        'web_off' => 'No publicado',
+        'workshop_consumable' => 'Consumible del taller',
+        final block => CatalogReasons.blockShort(block),
+      };
+
+  /// Why the product cannot be bought: [hidden], or sold out.
+  static String? notSelling(Map<String, dynamic> product) =>
+      hidden(product) ??
+      (product['web_state'] == 'agotado' ? 'Sin stock' : null);
 
   /// What a search asks of a product, a condition for each of its words: they
   /// may come in any order, in its name (the shop's or the one its customers

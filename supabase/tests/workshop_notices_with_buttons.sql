@@ -82,8 +82,16 @@ update public.website_settings set value = jsonb_build_object('periods', jsonb_b
 select is(public.workshop_notice_hours_internal('b7e00000-0000-4000-8000-000000000001'), null,
   'two shifts in one day are not guessed: the notice says it generically');
 
+-- Desde 20261225090000 un horario que no se entiende no se guarda; uno que
+-- quedó así de antes sigue sin decirse.
+select throws_ok($$
+  update public.website_settings set value = 'no es json'
+   where tenant_id = 'b7e00000-0000-4000-8000-000000000001' and key = 'business_hours_json'
+$$, '22023', 'business_hours_unreadable', 'broken hours are not saved');
+set local session_replication_role = replica;
 update public.website_settings set value = 'no es json'
  where tenant_id = 'b7e00000-0000-4000-8000-000000000001' and key = 'business_hours_json';
+set local session_replication_role = origin;
 select is(public.workshop_notice_hours_internal('b7e00000-0000-4000-8000-000000000001'), null,
   'broken hours are no hours');
 

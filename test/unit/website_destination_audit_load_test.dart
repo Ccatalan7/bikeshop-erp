@@ -12,6 +12,7 @@ const _full = '7e300917-0000-4000-8000-0000000000c1';
 const _empty = '7e300917-0000-4000-8000-0000000000c2';
 const _hidden = '7e300917-0000-4000-8000-0000000000c3';
 const _outOfStock = '7e300917-0000-4000-8000-0000000000c4';
+const _noPhoto = '7e300917-0000-4000-8000-0000000000d1';
 
 Map<String, dynamic> _category(
   String id,
@@ -75,6 +76,7 @@ void main() {
               _link('Borrada', '/productos?category=${_full}9'),
               _link('Shimano', '/productos?brand=$_full', type: 'page'),
               _link('Promo', '/pagina/promo', type: 'page'),
+              _link('Casco', '/productos/$_noPhoto', type: 'page'),
             ],
           'tenants' => [
               {'subdomain': 'tienda', 'custom_domain': 'tienda.test'},
@@ -84,6 +86,21 @@ void main() {
               _category(_empty, 'Vacía'),
               _category(_hidden, 'Oculta', seen: false, selling: 3),
               _category(_outOfStock, 'Agotada', outOfStock: 4),
+            ],
+          // Marked for the web, and the store does not sell it.
+          'products' => {
+              'id': _noPhoto,
+              'name': 'Casco',
+              'is_active': true,
+              'is_published': true,
+              'show_on_website': true,
+            },
+          'catalog_web_states_v1' => [
+              {
+                'product_id': _noPhoto,
+                'state': 'falta',
+                'block': 'missing_image',
+              },
             ],
           _ => const <Object>[],
         };
@@ -116,10 +133,12 @@ void main() {
         'Borrada': 'La categoría ya no existe',
         'Shimano': '',
         'Promo': 'Página oculta',
+        'Casco': 'Sin foto',
       },
     );
-    // The products are counted by the server, never read to be counted.
+    // The products are counted by the server, never read to be counted: only
+    // the one a link names is read.
     expect(asked, contains('catalog_category_counts_v1'));
-    expect(asked, isNot(contains('products')));
+    expect(asked.where((what) => what == 'products'), hasLength(1));
   });
 }

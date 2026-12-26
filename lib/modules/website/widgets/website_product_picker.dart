@@ -280,13 +280,7 @@ class _WebsiteProductSearchListState extends State<WebsiteProductSearchList> {
     final chosen = widget.selectedIds.contains(id);
     final name = product['name']?.toString() ?? '';
     final photo = product['image_url']?.toString() ?? '';
-    final state = product['is_active'] == false
-        ? 'Inactivo'
-        : !WebsiteEditorCatalog.hasStock(product)
-            ? 'Sin stock'
-            : product['is_published'] != true
-                ? 'No publicado'
-                : null;
+    final state = WebsiteEditorCatalog.notSelling(product);
     return Semantics(
       button: true,
       selected: chosen,

@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "id": "catalogo-dice-lo-que-la-tienda-vende-20261226",
+  "source": "ai",
+  "scope": "release",
+  "kind": "fix",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "website",
+  "title": "El Catálogo cuenta lo que se vende a pedido",
+  "summary": "Lo que la tienda vende con el plazo del proveedor ya no sale «Agotado» en el Catálogo, y el editor avisa cuando un producto elegido no se ve en la tienda.",
+  "items": [
+    "En Catálogo de la tienda, lo que trae el proveedor sale «En venta» y dice «A pedido» en vez de «Agotado».",
+    "Al elegir o enlazar un producto en el editor, dice si la tienda no lo muestra y por qué: sin foto, bajo el costo o sin publicar."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/website/catalog/catalog_featured_view.dart",
+      "sha256": "566220f8433529c7baad3f9ffba4f8950d59e26480c0859377cf1ef755c32481"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_item_detail.dart",
+      "sha256": "339312f5eed375b2692b642e934460eb825bcd0d64a5290ffa91d420aec9bb59"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_products_view.dart",
+      "sha256": "b7ae0a7651a51078db3b8363e598c0c36b0e65f2fbeccba70aa74ff2921ca2b9"
+    },
+    {
+      "path": "lib/modules/website/catalog/catalog_web_models.dart",
+      "sha256": "c584ca393da7c8a24c732007c98d24a6b7911275adfc941e2528ce0d763467cc"
+    },
+    {
+      "path": "lib/modules/website/services/website_destination_audit_service.dart",
+      "sha256": "8a03685cd9f150a38ab18f6fe7d3c3d613972fdc83a8bc4730c80875b29d064f"
+    },
+    {
+      "path": "lib/modules/website/services/website_editor_catalog.dart",
+      "sha256": "e1cf03c4e5d4f8aa39680e80447c3da5d7999b7b217ec27563174ee2779aed84"
+    },
+    {
+      "path": "lib/modules/website/services/website_service.dart",
+      "sha256": "b5ee16cc49e6c59146ea744889d17813d47d608898a4f8c59a1bed6bd50fa1db"
+    },
+    {
+      "path": "lib/modules/website/widgets/editor_panel/products_controls.dart",
+      "sha256": "48fd23ed8cf7f19e28e1e0cf785eee6f2a632541472d36e5a615937ab1fd45c9"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_link_picker.dart",
+      "sha256": "79e1127749929fd09caf914af65ff037d5d7efdacd1a378ad6120cb24aca207e"
+    },
+    {
+      "path": "lib/modules/website/widgets/website_product_picker.dart",
+      "sha256": "5adfcbd2d058e4c9776f870f4a16cab90bb2ac1ca60b8fe3467b9c23845617bf"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "e2e5a180a92db047ee3af68c2bc53961034be996fbd05ce3ed2aca3c14fbb470"
+    },
+    {
+      "path": "supabase/migrations/20261226060000_catalog_says_on_sale_what_the_store_sells.sql",
+      "sha256": "94a02ee88e5e4bb016802934730c2fde6115a3e318802b45fc515065f7e38b65"
+    }
+  ]
+}

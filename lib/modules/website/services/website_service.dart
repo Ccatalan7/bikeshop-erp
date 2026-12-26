@@ -21,7 +21,6 @@ import '../models/public_shipping_quote.dart';
 import '../models/online_order_correction.dart';
 import '../models/online_order_transfer.dart';
 import '../models/website_page_models.dart';
-import '../../../shared/models/product.dart';
 import '../../../shared/models/product_tax_treatment.dart';
 import '../../../shared/services/tenant_service.dart';
 import '../../../shared/services/tenant_table_changes.dart';
@@ -3692,37 +3691,6 @@ class WebsiteService extends ChangeNotifier {
       _error = 'Error al actualizar categorías públicas: $error';
       _safeNotifyListeners();
       rethrow;
-    }
-  }
-
-  Future<List<Product>> getWebsiteProducts() async {
-    try {
-      final response = await _supabase
-          .from('products')
-          .select(Product.storefrontPreviewSelect)
-          .eq('show_on_website', true)
-          .eq('is_published', true)
-          .eq('is_active', true)
-          .order('name');
-
-      final products = (response as List)
-          .map((json) => Product.fromJson(json))
-          .toList(growable: false);
-      final hydrated = <Product>[];
-      for (final product in products) {
-        final available =
-            product.isSet ? await _loadSetAvailability(product.id) : null;
-        final setAware = available == null
-            ? product
-            : product.copyWith(fullSetsAvailable: available);
-        if (!setAware.tracksInventory || setAware.availableStockQuantity > 0) {
-          hydrated.add(setAware);
-        }
-      }
-      return hydrated;
-    } catch (e) {
-      debugPrint('Error loading website products: $e');
-      return [];
     }
   }
 

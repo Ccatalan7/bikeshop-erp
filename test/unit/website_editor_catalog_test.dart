@@ -15,6 +15,7 @@ WebsiteEditorCatalog _catalog(
   List<Uri> asked, {
   List<Map<String, dynamic>> rows = const [],
   int total = 0,
+  List<Map<String, dynamic>> answers = const [],
   void Function()? guard,
 }) =>
     WebsiteEditorCatalog(
@@ -25,9 +26,10 @@ WebsiteEditorCatalog _catalog(
         'clave-de-prueba',
         authOptions: const AuthClientOptions(autoRefreshToken: false),
         httpClient: MockClient((request) async {
-          asked.add(request.url);
+          final states = request.url.path.endsWith('/catalog_web_states_v1');
+          if (!states) asked.add(request.url);
           return http.Response(
-            jsonEncode(rows),
+            jsonEncode(states ? answers : rows),
             200,
             headers: {
               'content-type': 'application/json',
@@ -146,15 +148,47 @@ void main() {
     await expectLater(catalog.search(), throwsStateError);
   });
 
-  test('a service and what keeps no stock always have some', () {
-    bool has(Map<String, dynamic> product) =>
-        WebsiteEditorCatalog.hasStock(product);
-    expect(has({'product_type': 'service', 'inventory_qty': 0}), isTrue);
-    expect(has({'track_stock': false, 'inventory_qty': 0}), isTrue);
-    expect(has({'inventory_qty': 2}), isTrue);
-    expect(has({'stock_quantity': 2}), isTrue);
-    // What the shop counts wins over the old figure.
-    expect(has({'inventory_qty': 0, 'stock_quantity': 2}), isFalse);
-    expect(has(const {}), isFalse);
+  test('each product comes with where the store has it', () async {
+    final page = await _catalog(
+      [],
+      rows: const [
+        {'id': _one, 'is_published': true, 'inventory_qty': 0},
+        {'id': _two, 'is_published': true, 'inventory_qty': 5},
+      ],
+      answers: const [
+        {'product_id': _two, 'state': 'falta', 'block': 'below_cost'},
+        {'product_id': _one, 'state': 'venta', 'block': null},
+      ],
+    ).search();
+    // Nothing on the shelf, but its supplier brings it: it sells.
+    expect(WebsiteEditorCatalog.notSelling(page.products.first), isNull);
+    // Marked for the web and in stock, and the store does not show it.
+    expect(WebsiteEditorCatalog.notSelling(page.products.last), 'Bajo costo');
+  });
+
+  test('a list of photos does not ask for the state', () async {
+    final page = await _catalog(
+      [],
+      rows: const [
+        {'id': _one},
+      ],
+    ).search(columns: 'id,image_url');
+    expect(page.products.single.containsKey('web_state'), isFalse);
+  });
+
+  test('why a product is not seen, and why it is not sold', () {
+    Map<String, dynamic> product(String state, [String? block]) =>
+        {'web_state': state, 'web_block': block};
+    String? hidden(String state, [String? block]) =>
+        WebsiteEditorCatalog.hidden(product(state, block));
+    expect(hidden('oculto', 'web_off'), 'No publicado');
+    expect(hidden('oculto', 'inactive'), 'Inactivo');
+    expect(hidden('falta', 'missing_image'), 'Sin foto');
+    expect(hidden('taller', 'workshop_consumable'), 'Consumible del taller');
+    expect(hidden('falta', 'a_step_of_tomorrow'), 'No sale a la venta');
+    // A sold out product keeps its page: a link to it is good.
+    expect(hidden('agotado'), isNull);
+    expect(WebsiteEditorCatalog.notSelling(product('agotado')), 'Sin stock');
+    expect(WebsiteEditorCatalog.notSelling(product('venta')), isNull);
   });
 }

@@ -62,6 +62,8 @@ class _CatalogProductsViewState extends State<CatalogProductsView> {
     switch (_state) {
       case CatalogItemState.selling:
         rows.sort((a, b) {
+          // What the supplier brings does not run out: after what is here.
+          if (a.soldOnOrder != b.soldOnOrder) return a.soldOnOrder ? 1 : -1;
           final byStock = a.sellable.compareTo(b.sellable);
           return byStock != 0 ? byStock : byName(a, b);
         });
@@ -773,7 +775,9 @@ class _Row extends StatelessWidget {
                       ? 'No lleva'
                       : item.available == null
                           ? '—'
-                          : '${item.sellable}',
+                          : item.soldOnOrder
+                              ? 'A pedido'
+                              : '${item.sellable}',
                   textAlign: TextAlign.right,
                   style: numbers?.copyWith(
                     color: item.sellable > 0 ? null : scheme.onSurfaceVariant,
@@ -890,7 +894,9 @@ class _Card extends StatelessWidget {
                       else ...[
                         item.sellable > 0
                             ? '${item.sellable} en stock'
-                            : 'sin stock',
+                            : item.soldOnOrder
+                                ? 'a pedido'
+                                : 'sin stock',
                         if (margin != null) 'margen ${margin.round()} %',
                       ],
                     ].join(' · '),

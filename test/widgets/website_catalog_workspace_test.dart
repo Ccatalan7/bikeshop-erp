@@ -187,6 +187,27 @@ void main() {
     }
   }
 
+  test('what the supplier brings is on sale and says so', () {
+    CatalogWebItem item(String state, int stock, {String kind = 'product'}) =>
+        CatalogWebItem.fromRow(
+            row('x', 'Casco', state: state, stock: stock, kind: kind));
+    expect(item('venta', 0).soldOnOrder, isTrue);
+    expect(item('venta', 0).reason, 'A pedido, con el plazo del proveedor');
+    expect(item('venta', 3).soldOnOrder, isFalse);
+    expect(item('agotado', 0).soldOnOrder, isFalse);
+    expect(item('venta', 0, kind: 'service').soldOnOrder, isFalse);
+  });
+
+  testWidgets('«En venta» lists what comes on order after what is here',
+      (tester) async {
+    service.rows.add(row('p10', 'Aro del proveedor', stock: 0));
+    await pump(tester, size: const Size(1600, 1000));
+    expect(find.text('A pedido'), findsOneWidget);
+    double top(String name) => tester.getTopLeft(find.text(name).first).dy;
+    expect(top('Aro del proveedor'),
+        greaterThan(top('Bolso triangular para cuadro')));
+  });
+
   testWidgets('a search without results is answered with a group\'s word',
       (tester) async {
     await pump(

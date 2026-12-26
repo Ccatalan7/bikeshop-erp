@@ -208,7 +208,7 @@ class _CatalogFeaturedViewState extends State<CatalogFeaturedView> {
                         title: Text(item.displayName,
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(
-                            '${catalogMoney(item.webPrice)} · ${item.sellable} en stock'),
+                            '${catalogMoney(item.webPrice)} · ${item.soldOnOrder ? 'a pedido' : '${item.sellable} en stock'}'),
                         trailing: const Icon(Icons.add_circle_outline),
                         onTap: () {
                           _search.clear();
@@ -387,7 +387,7 @@ class _FeaturedRow extends StatelessWidget {
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text(
                   shown
-                      ? 'Se muestra · ${item.sellable} en stock'
+                      ? 'Se muestra · ${item.soldOnOrder ? 'a pedido' : '${item.sellable} en stock'}'
                       : item.state == CatalogItemState.selling
                           ? 'De reserva: entra si uno se agota'
                           : 'No se muestra: ${item.reason.toLowerCase()}',

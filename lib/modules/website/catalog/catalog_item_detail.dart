@@ -702,11 +702,17 @@ class _WhyList extends StatelessWidget {
                     '$stock ${stock == 1 ? 'disponible' : 'disponibles'}',
                     'Descontando lo reservado por pedidos web.'
                   )
-                : (
-                    _Check.no,
-                    'Sin stock',
-                    'La ficha queda visible con «Agotado».'
-                  ));
+                : item.soldOnOrder
+                    ? (
+                        _Check.yes,
+                        'A pedido',
+                        'Se compra con el plazo del proveedor.'
+                      )
+                    : (
+                        _Check.no,
+                        'Sin stock',
+                        'La ficha queda visible con «Agotado».'
+                      ));
       }
     }
 

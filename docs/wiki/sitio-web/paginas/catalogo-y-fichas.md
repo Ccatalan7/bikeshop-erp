@@ -4,7 +4,7 @@ resumen: qué producto sale en la tienda y por qué, cómo se arman categorías,
 fuentes: [repositorio, google-search-central]
 archivos: [packages/vinabike_public_core/lib/public_store/models/public_size_guide.dart, lib/modules/inventory/models/product_size_guide.dart, lib/modules/website/catalog/website_catalog_workspace.dart, lib/modules/website/catalog/catalog_web_models.dart, packages/vinabike_public_core/lib/shared/models/public_product_visibility_policy.dart, packages/vinabike_public_core/lib/public_store/models/public_category_route.dart, packages/vinabike_public_core/lib/public_store/models/public_catalog_facets.dart, services/storefront_html/lib/src/catalog_page_model.dart, packages/vinabike_public_core/lib/public_store/seo/public_catalog_seo.dart, packages/vinabike_public_core/lib/public_store/models/public_commerce_product_projection.dart, packages/vinabike_public_core/lib/public_store/models/public_product_seo_copy.dart, lib/public_store/pages/product_catalog_page.dart, lib/public_store/pages/product_detail_page.dart, packages/vinabike_public_core/lib/public_store/utils/public_spec_display.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_price_list.dart, services/storefront_html/lib/src/catalog_price_list_view.dart, lib/public_store/widgets/catalog_price_list_view.dart, packages/vinabike_public_core/lib/modules/website/models/website_catalog_guide.dart, lib/public_store/widgets/catalog_collection_guide.dart, packages/vinabike_public_core/lib/public_store/seo/storefront_seo_route.dart, services/storefront_html/lib/src/product_question_view.dart, packages/vinabike_public_core/lib/public_store/models/public_product_question.dart, packages/vinabike_public_core/lib/public_store/models/public_product_model.dart, services/storefront_html/lib/src/product_page_view.dart, services/storefront_html/lib/src/storefront_script.dart, lib/modules/inventory/widgets/product_model_section.dart, lib/modules/inventory/models/product_model_draft.dart, services/storefront_html/lib/src/retired_product_view.dart]
 tablas: [products, spec_facts, product_categories, product_url_aliases, website_settings, featured_products, catalog_issue_dismissals, catalog_search_terms, catalog_search_misses, catalog_search_documents, catalog_search_words, product_models, product_model_members]
-revisado: 2026-12-19
+revisado: 2026-12-26
 ---
 
 # Catálogo, categorías y fichas de producto
@@ -58,6 +58,16 @@ La escalera, de arriba abajo; el primero que calza es el motivo:
 | Bajo el costo con IVA | `below_cost` | productos con costo, salvo liquidación vigente (`web_clearance_until`) |
 | Falta foto / nombre web / descripción / marca | `missing_image`, `missing_web_name`, `missing_description`, `missing_brand` | según los ajustes; foto, nombre y marca sólo productos (foto desde `20261010040000`: `/servicios` es una lista sin fotos) |
 | Categoría que no se muestra | `category_hidden` | sólo si el ajuste lo pide |
+
+**Quién decide el estado (2026-12-26, `20261226060000`).**
+`catalog_web_states_internal_v1` junta la regla de arriba, lo que hay para vender
+y lo que se vende con el plazo del proveedor
+(`product_on_order_offer_internal_v1`). La lista del Catálogo y los selectores y
+enlaces del editor (`catalog_web_states_v1`, hasta 200 productos) le preguntan a
+ella. Antes el Catálogo miraba sólo el stock y el editor sólo el interruptor: 153
+productos a la venta salían «Agotado» y 215 que la tienda no muestra se elegían
+sin aviso. Ese día la tienda listaba 408 productos y el Catálogo, los mismos
+`[Prod 2026-12-26]`. Un producto a la venta sin stock dice «A pedido».
 
 Estados en el ERP: **En venta**, **Agotado** (se vende, sin stock: la ficha
 queda con «Agotado»), **Falta algo**, **Oculto** (apagado o inactivo) y

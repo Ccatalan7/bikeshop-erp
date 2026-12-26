@@ -5,7 +5,7 @@ import '../../../shared/utils/chilean_utils.dart';
 /// Where an item stands in the store, as `catalog_web_items_v1` decides it
 /// with the same rule the store lists by (`catalog_product_web_block_v1`).
 enum CatalogItemState {
-  /// Listed, bought and sent to Google.
+  /// Listed, bought and sent to Google: in stock, or brought by its supplier.
   selling,
 
   /// Out of stock: the page stays with «Agotado» and no cart.
@@ -162,6 +162,12 @@ abstract final class CatalogReasons {
         'empty_record' => 'Fichas que no son productos',
         _ => code,
       };
+
+  /// Why the store does not sell it, in a word or two.
+  static String blockShort(String code) {
+    final short = issueShort(code);
+    return short == code ? 'No sale a la venta' : short;
+  }
 
   static String issueShort(String code) => switch (code) {
         'missing_image' => 'Sin foto',
@@ -373,6 +379,11 @@ class CatalogWebItem {
   /// Stock the store can sell, for sorting and display.
   int get sellable => available ?? stock;
 
+  /// On sale with nothing on the shelf: its supplier brings it and the store
+  /// sells it with its days (`catalog_web_states_internal_v1`).
+  bool get soldOnOrder =>
+      state == CatalogItemState.selling && available != null && available! <= 0;
+
   /// Value of the sellable stock at the store price.
   double get stockValue => sellable > 0 ? sellable * webPrice : 0;
 
@@ -383,6 +394,7 @@ class CatalogWebItem {
     if (state == CatalogItemState.selling) {
       if (kind == CatalogItemKind.service) return 'Publicado en /servicios';
       if (onClearance) return 'En liquidación';
+      if (soldOnOrder) return 'A pedido, con el plazo del proveedor';
       return 'Todo en orden';
     }
     return CatalogReasons.block(block, minPrice: minWebPrice);
