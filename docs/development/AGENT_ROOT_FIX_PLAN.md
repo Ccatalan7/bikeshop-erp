@@ -3440,11 +3440,6 @@ carga Flutter). Queda su reloj, que le pide los datos a la base cada cuatro minu
 La sesión de `wrangler` de este Mac es de la cuenta personal del dueño y no de la del sitio: publicar desde ahí crea otra copia
 con su propio reloj (pasó ese día y se borró al tiro). → Sacar el código, y borrar el worker desde la cuenta del sitio.
 
-**R-201 · La tarifa se corrige a mano cada semana (2026-12-25, abierto; falta la palabra del dueño).** Una persona lleva 7
-nóminas seguidas con una tarifa 20 % más alta que la de su ficha, 6 ya pagadas. Cada borrador parte con la de la ficha y
-alguien la vuelve a escribir; la semana que no se guarda se estima con la antigua. → Confirmada la tarifa, se escribe en
-la ficha. Al guardar una nómina con otra tarifa, ofrecer «Dejarla en la ficha».
-
 **R-207 · El celular no dice qué versión corre (2026-12-26, abierto, leve).** `app_installations` acepta Android, pero sólo la
 escribe `desktop_update_prompt.dart`: hay tres filas y las tres son de Mac. Un celular de trabajo pasó cinco días sin abrir la
 app y volvió con una versión vieja; se supo por los registros del servidor, que duran siete días. En Android además nada se
@@ -3453,6 +3448,9 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-26 · **R-201 y R-202: no eran fallas.** Los ajustes que se hacen a mano en una nómina, en las horas o en el valor hora, son a
+  propósito (dueño). Que difieran de las marcas o de la ficha no es un hallazgo: no se reporta ni se ofrece corregir. Donde
+  hay nómina guardada, sus cifras mandan.
 - 2026-12-26 · **R-210: a la página web no le llegaban avisos con ella cerrada, y los del teléfono no miraban la hora.** Un
   iPhone usa el ERP desde la pantalla de inicio y quedaba sin nada. Ahora recibe Web Push directo, sin Firebase
   (`docs/NOTIFICATION_IMPLEMENTATION.md`). A quién le suena y cuándo tiene un solo dueño, `notice_devices_v1`: quien no

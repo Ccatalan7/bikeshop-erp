@@ -1466,43 +1466,14 @@ Encontrado:
 - **El costo de las horas usaba la tarifa de hoy para todas las semanas.** Noviembre
   salía 8 % bajo lo que se pagó. **Arreglado:** cada hora vale lo que dice la nómina de
   su semana, en los cortes del negocio, en el mes y en el indicador del taller.
-- **Una persona lleva 7 nóminas con una tarifa 20 % más alta que la de su ficha.** Se
-  escribe a mano cada semana. No se tocó: la tarifa la confirma el dueño. R-201.
-- **En la nómina que está por pagar, las horas de dos personas no calzan con lo marcado:**
-  1,3 h menos y 0,8 h más. No se tocó. R-202.
-- **La ficha decía que todos llegan tarde:** 597 de 597 marcas. Comparaba con un horario
-  fijo de 9:00 a 18:00 y el local abre a las 10:30. También mostraba horas extra, que aquí
-  no existen. **Arreglado:** quedan las horas, el promedio y los días.
-- **Editar a un trabajador reescribía su ficha entera:** 5 de las 6
-  figuran creadas después de su primera asistencia, y un dato que se borraba volvía. **Arreglado.**
-- **El filtro «Licencia» de Trabajadores salía siempre vacío:** buscaba `onLeave` y la
-  base guarda `on_leave`. **Arreglado.**
-- **En un celular la lista de Trabajadores se salía de la tarjeta,** con el nombre y el
-  correo debajo de los botones. Y la fecha de «Recibir» no cabía con «viernes 25 de
-  diciembre». **Arregladas** las dos.
-- **Una nota de asistencia no se podía borrar.** **Arreglado.** Se sacó también el campo
-  «Horas extra» de esa ventana, que la base volvía a dejar en cero.
-- **Quien deja de estar activo a mitad de semana desaparece de su nómina.** Hoy no pasa.
-  R-200.
-- **La planificación sigue publicando turnos de gente que no viene:** de 76 turnos
-  publicados a dos personas, 60 no tienen ninguna marca, y quien trabaja tres días por
-  semana no tiene ninguno. El horario base parte a las 10:00.
-- **36 de las últimas 100 entradas se marcaron más de una hora después.**
-- **Vivo sin uso, sacado de la app:** horarios de trabajo, dos modelos de contrato,
-  liquidaciones mensuales, el resumen de asistencia y dos contadores. Unas 1.200 líneas
-  sobre tablas con 0 filas.
-- **Vivo sin uso, sin tocar:** `payroll_records`, `payroll_runs`, `payroll_entries`,
-  `shifts`, `leave_requests`, `attendance_records`, `employee_contracts`, `work_schedules`
-  y `medical_leaves` (0 filas); `calculate_payroll`, que además lee un campo que no existe;
-  `generate_payroll_voucher_draft` y `shift_attendance_variances`. La entrada «Contratos»
-  del menú abre una página que dice «Próximamente».
-
+- **Las nóminas llevan horas y valores hora distintos de las marcas y de la ficha.** No es
+  un hallazgo: son ajustes a propósito (dueño, 2026-12-26, después de preguntárselo varias
+  veces). No se reporta, no se corrige y no se le pregunta. R-201 y R-202.
 Base: `20261225060000`, ensayada en `begin … rollback` y releída en producción: la semana
 por pagar bajó justo el anticipo, octubre y las horas no cambiaron.
 
 Propuestas:
-1. **Al guardar una nómina con otra tarifa, ofrecer dejarla en la ficha, y mostrar lo
-   marcado cuando las horas difieren.** Nace de las 7 semanas y de la nómina por pagar.
+1. *(Descartada por el dueño el 2026-12-26: los ajustes de nómina son a propósito.)*
 2. **Sacar «Contratos» y «Licencias Médicas» del menú** mientras no se usen: 0 filas en un
    año. Los turnos, o se ponen al día o dejan de publicarse solos.
 

@@ -39,9 +39,9 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "una app más vieja eso fallaba, y se arregla actualizándola.\n" +
   "- Inicio: quien tiene ficha de trabajador y no lleva la contabilidad abre en «Mi " +
   "semana» (pago esperado, horas de cada día) y «Mis semanas»; quien la lleva, en " +
-  "ingresos y gastos. Cada cuenta ve sólo lo suyo. Una semana pagada muestra lo de su " +
-  "nómina; las demás, las horas marcadas por su valor hora. Un anticipo sale en la " +
-  "próxima semana que se paga. Desde la versión 1.18.0.\n" +
+  "ingresos y gastos. Cada cuenta ve sólo lo suyo. Con nómina guardada muestra lo de la " +
+  "nómina; sin ella, y en la semana en curso, las horas marcadas por su valor hora. Un " +
+  "anticipo sale en la próxima semana que se paga. Desde la versión 1.18.0.\n" +
   "- Avisos en el teléfono: quien no lleva la contabilidad los recibe sólo con el " +
   "taller abierto, según el horario y los días cerrados del ERP; los demás, a toda " +
   "hora. Un teléfono suena para la última cuenta que entró en él. En un iPhone se usa " +

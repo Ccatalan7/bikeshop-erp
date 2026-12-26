@@ -1,7 +1,7 @@
 begin;
 select no_plan();
 
--- Cada trabajador ve sus horas y su pago, y sólo los suyos (20261226190000). Necesita la forma de
+-- Cada trabajador ve sus horas y su pago, y sólo los suyos (20261226190000 y 20261226233000). Necesita la forma de
 -- producción: scripts/db/test_production_shape.sh. Todo inventado.
 
 create function pg_temp.id(p_n integer) returns uuid language sql immutable as
@@ -68,13 +68,17 @@ select is((v #>> '{weeks,0,hours}')::numeric, 16.5, 'vale lo de su nómina, no l
 select is((v #>> '{weeks,0,amount}')::numeric, 18150::numeric, 'y su plata también') from mine;
 select is((v #>> '{weeks,0,paidOn}')::date, pg_temp.monday() - 14, 'con el día en que se pagó') from mine;
 select is((v #>> '{weeks,1,hours}')::numeric || ' ' || (v #>> '{weeks,1,amount}')::numeric || ' ' || (v #>> '{weeks,1,state}'),
-  '10.0 10000 due', 'un borrador no manda: horas marcadas por su valor, por pagar') from mine;
+  '7.0 7000.00 due', 'un borrador ya dice lo que se va a pagar, con sus ajustes') from mine;
 select is((v #>> '{weeks,2,hours}')::numeric || ' ' || (v #>> '{weeks,2,amount}')::numeric, '20.3 20300', 'sin guardar, igual, con un decimal') from mine;
 select is((v #>> '{weeks,3,state}'), 'running', 'la de ahora va en curso') from mine;
 select is(jsonb_array_length(v -> 'days'), 7, 'los siete días de esta semana') from mine;
 select is((v #>> '{days,0,hours}')::numeric, 0.5, 'con lo del lunes') from mine;
 select is((v ->> 'usualHours')::numeric, 16.5, 'su semana habitual es la del medio') from mine;
 select is(v ->> 'openSince', null, 'sin turno abierto') from mine;
+
+-- La semana en curso no la fija un borrador: sigue sumando.
+select pg_temp.voucher(33, 21, pg_temp.monday(), 'draft', 30.0, 1000);
+select is((pg_temp.weeks(11) #>> '{weeks,3,hours}')::numeric, 0.5, 'la de ahora sale de las marcas');
 
 -- Un turno abierto hoy.
 insert into public.attendances (tenant_id, employee_id, check_in, status)
