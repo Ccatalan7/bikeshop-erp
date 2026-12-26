@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:vinabike_public_core/public_store/seo/public_guide.dart';
 
+import '../access/erp_access.dart';
 import '../widgets/copyable_text_scope.dart';
 import '../widgets/deferred_load_notice.dart';
 import '../widgets/main_layout.dart';
@@ -3520,7 +3521,13 @@ class AppRouter {
             );
           }
           if (snapshot.connectionState == ConnectionState.done) {
-            return widgetBuilder();
+            // Una zona con permiso pregunta antes de construir su pantalla.
+            final access = erpAccessOf(state.uri.path);
+            if (access == null) return widgetBuilder();
+            return ErpRouteGate(
+              access: access,
+              builder: (_) => widgetBuilder(),
+            );
           }
           // Use MainLayout as skeleton to preserve sidebar during load
           return const MainLayout(

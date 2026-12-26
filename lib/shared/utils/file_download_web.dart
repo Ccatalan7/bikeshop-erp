@@ -1,6 +1,7 @@
 // Web implementation using package:web
 // This file is only used on web platform
 
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 import 'package:web/web.dart' as web;
@@ -27,8 +28,12 @@ Future<FileDownloadResult> downloadFile({
   final anchor = web.document.createElement('a') as web.HTMLAnchorElement;
   anchor.href = url;
   anchor.download = fileName;
+  web.document.body?.append(anchor);
   anchor.click();
+  anchor.remove();
 
-  web.URL.revokeObjectURL(url);
+  // Safari baja el archivo después del clic: si la dirección ya no existe, no
+  // baja nada y no avisa.
+  Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
   return const FileDownloadResult.handedToBrowser();
 }

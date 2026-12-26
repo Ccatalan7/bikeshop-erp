@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../access/erp_access.dart';
 import '../../services/current_user_profile_service.dart';
 import '../../services/device_identity.dart';
 import '../../services/global_search/global_search_commands.dart';
@@ -716,8 +717,10 @@ class _GlobalSearchPanelState extends State<_GlobalSearchPanel> {
           canManageHr: canManageHr,
           performanceEnabled: QueryPerformanceService.isEnabled,
           performancePinned: toolbar.isGaugePinned,
+          profile: profile?.profile,
         ).toSet(),
         canManageUsers: canManageHr,
+        reaches: (route) => erpReaches(profile?.profile, route),
         phone: DeviceIdentity.isPhone,
       ),
     );

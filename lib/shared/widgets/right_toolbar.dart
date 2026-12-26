@@ -456,7 +456,9 @@ class _RightToolbarState extends State<RightToolbar>
         profileService.loadIssue == null &&
         profileService.profile?.canManageUsers == true;
     final requestedTool = toolbarService.activeTool;
-    final activeTool = requestedTool == ToolbarTool.kiosk && !canManageHr
+    final activeTool = requestedTool == null ||
+            requestedTool == ToolbarTool.kiosk && !canManageHr ||
+            !toolbarToolReaches(requestedTool, profileService?.profile)
         ? null
         : requestedTool;
 
@@ -492,6 +494,7 @@ class _RightToolbarState extends State<RightToolbar>
       canManageHr: canManageHr,
       performanceEnabled: QueryPerformanceService.isEnabled,
       performancePinned: toolbarService.isGaugePinned,
+      profile: profileService?.profile,
     );
     final blurEnabled = appearanceService.rightToolbarBlurEnabled;
     final isDark = theme.brightness == Brightness.dark;

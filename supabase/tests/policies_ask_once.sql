@@ -107,9 +107,9 @@ select is((select string_agg(who::text, ',' order by who) from (select distinct 
 select ok((select bool_and(has_function_privilege('authenticated', p.oid, 'execute'))
                and not bool_or(has_function_privilege('anon', p.oid, 'execute'))
                and not bool_or(has_function_privilege('service_role', p.oid, 'execute'))
-               and count(*) = 5
+               and count(*) = 6
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where n.nspname = 'public' and p.proname like 'rls\_%'), 'las cinco listas: sólo authenticated');
+         where n.nspname = 'public' and p.proname like 'rls\_%'), 'las seis listas: sólo authenticated');
 
 -- 3. De punta a punta, con las políticas instaladas.
 insert into public.customers (id, tenant_id, name, is_active) values

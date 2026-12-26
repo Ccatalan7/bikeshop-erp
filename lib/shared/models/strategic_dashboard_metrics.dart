@@ -172,6 +172,7 @@ class WorkshopValueMetrics {
     required this.attendanceEstimatedMechanicCost,
     required this.mechanicCostSource,
     required this.mechanicCostUsed,
+    this.hasMechanicCost = true,
     required this.laborContribution,
     required this.laborContributionRate,
     required this.jobAssignmentCoverageRate,
@@ -212,6 +213,10 @@ class WorkshopValueMetrics {
   final double attendanceEstimatedMechanicCost;
   final String mechanicCostSource;
   final double mechanicCostUsed;
+
+  /// Si la base mandó lo que cuestan los mecánicos: a quien no ve la
+  /// contabilidad no se lo manda, y su ganancia por hora tampoco.
+  final bool hasMechanicCost;
   final double laborContribution;
   final double? laborContributionRate;
   final double? jobAssignmentCoverageRate;
@@ -259,6 +264,7 @@ class WorkshopValueMetrics {
           _number(json['attendanceEstimatedMechanicCost']),
       mechanicCostSource: json['mechanicCostSource']?.toString() ?? '',
       mechanicCostUsed: _number(json['mechanicCostUsed']),
+      hasMechanicCost: json.containsKey('mechanicCostUsed'),
       laborContribution: _number(json['laborContribution']),
       laborContributionRate: _nullableNumber(json['laborContributionRate']),
       jobAssignmentCoverageRate:

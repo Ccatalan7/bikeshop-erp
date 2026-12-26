@@ -378,10 +378,21 @@ class ModuleStartWorkspaces extends StatelessWidget {
     // starts 12 px early and the icons line up with the band's text.
     final inset = phone ? 0.0 : 12.0;
     final gutter = moduleStartGutter(phone) - inset;
-    final columns = wideColumns ??
-        [
-          for (var i = 0; i < groups.length; i++) [i],
-        ];
+    // Un grupo sin nada que abrir (a quien le falta el permiso) no se dibuja,
+    // y una columna que se queda sin grupos tampoco.
+    bool offered(int group) => groups[group].entries.isNotEmpty;
+    final shown = [
+      for (var i = 0; i < groups.length; i++)
+        if (offered(i)) i,
+    ];
+    final columns = [
+      for (final column in wideColumns ??
+          [
+            for (final i in shown) [i]
+          ])
+        if (column.where(offered).toList() case final kept when kept.isNotEmpty)
+          kept,
+    ];
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, phone ? 18 : 34, gutter, 48),
       child: Column(
@@ -451,7 +462,7 @@ class ModuleStartWorkspaces extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < groups.length; i++)
+                  for (final (i, group) in shown.indexed)
                     DecoratedBox(
                       decoration: BoxDecoration(
                         border: Border(
@@ -465,7 +476,8 @@ class ModuleStartWorkspaces extends StatelessWidget {
                           top: i == 0 ? (title == null ? 0 : 10) : 22,
                           bottom: 14,
                         ),
-                        child: _GroupBlock(group: groups[i], compact: phone),
+                        child:
+                            _GroupBlock(group: groups[group], compact: phone),
                       ),
                     ),
                 ],

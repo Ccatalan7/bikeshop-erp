@@ -293,14 +293,22 @@ Deno.test("authorized delivery rotates only the hash and never returns the capab
     "invitation must explain the assigned role and two-step new-user flow",
   );
   assert(
+    evidence.emails[0].html.includes('href="https://project-vinabike.web.app"') &&
+      evidence.emails[0].html.includes("«Agregar a inicio»") &&
+      evidence.emails[0].html.includes("/cuenta/descargas/android"),
+    "invitation must say how the ERP stays on an iPhone and on an Android phone",
+  );
+  assert(
     evidence.emails[0].text.includes("Perfil asignado: Gerente") &&
-      evidence.emails[0].text.includes("recibirás un segundo mensaje"),
+      evidence.emails[0].text.includes("recibirás un segundo mensaje") &&
+      evidence.emails[0].text.includes("https://project-vinabike.web.app") &&
+      evidence.emails[0].text.includes("/cuenta/descargas/android"),
     "plain text fallback must preserve the complete onboarding explanation",
   );
   assert(
-    !/(?:src|href)\s*=\s*["']https?:\/\/(?!vinabike\.cl\/accept-invitation#)/i
+    !/(?:src|href)\s*=\s*["']https?:\/\/(?!vinabike\.cl\/accept-invitation#|vinabike\.cl\/cuenta\/descargas\/android"|project-vinabike\.web\.app")/i
       .test(evidence.emails[0].html),
-    "invitation cannot load remote images or tracking resources",
+    "invitation links only to its own pages: no remote images or tracking resources",
   );
   assertEquals(payload.emailSent, true, "response must report delivery");
   assert(!responseText.includes(fixedToken), "response cannot expose the token");

@@ -11,6 +11,7 @@ import '../services/desktop_update_service.dart';
 import '../services/network/unsaved_changes_journal.dart';
 import '../services/unsaved_work.dart';
 import '../services/workspace_manager.dart';
+import 'open_dialog.dart';
 
 /// La versión nueva: se baja sola y se instala sola cuando nadie está usando
 /// la app ([autoUpdateWait]). El aviso queda para quien la quiera al tiro.
@@ -143,31 +144,8 @@ class _DesktopUpdatePromptState extends State<DesktopUpdatePrompt> {
       absence: absence,
       isSaving: UnsavedChangesJournal.instance.hasWritesInFlight,
       hasUnsavedWork: () =>
-          UnsavedWork.any || _hasDialogOpen() || hasTouchedForm(),
+          UnsavedWork.any || hasDialogOpen(context) || hasTouchedForm(),
     ));
-  }
-
-  /// Un diálogo, una hoja o un menú abierto, en la app o en cualquiera de sus
-  /// pestañas: alguien dejó una pregunta a medio contestar.
-  bool _hasDialogOpen() {
-    bool onTop(NavigatorState? navigator) {
-      Route<dynamic>? top;
-      // Se detiene en la primera: mira la de encima sin cerrar ninguna.
-      navigator?.popUntil((route) {
-        top = route;
-        return true;
-      });
-      return top is PopupRoute;
-    }
-
-    if (onTop(Navigator.maybeOf(context, rootNavigator: true))) return true;
-    final workspaces =
-        context.read<WorkspaceManager?>()?.workspaces ?? const <Workspace>[];
-    return workspaces.any(
-      (workspace) => onTop(
-        workspace.router?.routerDelegate.navigatorKey.currentState,
-      ),
-    );
   }
 
   Future<void> _report(

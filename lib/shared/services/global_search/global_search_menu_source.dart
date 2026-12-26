@@ -64,14 +64,17 @@ final RegExp _createTitle = RegExp(r'^(nuevo|nueva)\b');
 /// [visibleTools] son las herramientas del rail que esa persona ve
 /// (`resolveVisibleToolbarTools`): el Kiosko sin RR.HH. no se ofrece. `null`
 /// las ofrece todas (pruebas). [canManageUsers] deja o saca «Usuarios y roles»,
-/// y [phone] dice cómo se llama cada página ahí.
+/// [reaches] lo que esa persona no puede abrir (`erpReaches`), y [phone] dice
+/// cómo se llama cada página ahí.
 List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
   required List<AppDestinationModule> modules,
   required List<AppDestinationModule> fixedModules,
   Set<ToolbarTool>? visibleTools,
   bool canManageUsers = true,
+  bool Function(String route)? reaches,
   bool phone = false,
 }) {
+  bool offered(String route) => reaches == null || reaches(route);
   final entries = <GlobalSearchEntry>[
     GlobalSearchEntry(
       kind: GlobalSearchKind.menu,
@@ -210,6 +213,7 @@ List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
   for (final section in kSettingsSections) {
     for (final page in section.pages) {
       if (page.managersOnly && !canManageUsers) continue;
+      if (!offered(page.route)) continue;
       add(
         title: page.titleOn(phone: phone),
         module: _settingsLabel,
@@ -221,6 +225,7 @@ List<GlobalSearchEntry> buildGlobalSearchMenuEntries({
   }
 
   for (final action in _routerOnlyActions) {
+    if (!offered(action.route)) continue;
     add(
       title: action.title,
       module: action.module,

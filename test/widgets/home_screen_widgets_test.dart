@@ -983,6 +983,33 @@ void main() {
       expect(find.text('9'), findsOneWidget, reason: 'la misma suma');
     });
 
+    testWidgets('sin la contabilidad no se ve lo que cuestan los mecánicos',
+        (tester) async {
+      final controller = HomeOperationsController(
+        loadMetrics: (_) async => sampleMetrics(mechanicCost: false),
+        loadDeliveries: (day) async =>
+            HomeDeliveries(today: day, byDay: const {}),
+        today: () => today,
+      );
+      addTearDown(controller.dispose);
+      await tester.runAsync(controller.load);
+      for (final layout in HomeLayout.values) {
+        await pumpAt(
+          tester,
+          layout == HomeLayout.phone ? 390 : 1320,
+          HomeWorkshopView(
+            controller: controller,
+            queues: sampleQueues(),
+            layout: layout,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('Capacidad'), findsOneWidget);
+        expect(find.text('Servicios del taller'), findsNothing);
+        expect(find.text('Costo de mecánicos'), findsNothing);
+      }
+    });
+
     // 2026-12-18: un tramo de color sin hijo dentro de una fila sin estirar
     // mide cero de alto, y la barra de contribución y costo no se veía.
     testWidgets('las barras partidas se dibujan con su alto', (tester) async {

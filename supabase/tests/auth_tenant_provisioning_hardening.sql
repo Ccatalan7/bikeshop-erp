@@ -4793,8 +4793,8 @@ set local role authenticated;
 
 select is(
   (select count(*)::integer from public.journal_entries),
-  1,
-  'mechanic sees journal entries only in the DB-backed active tenant'
+  0,
+  'without accounting access, a mechanic sees no journal entries, forged metadata or not'
 );
 select lives_ok(
   $$
@@ -4812,8 +4812,8 @@ select lives_ok(
 );
 select is(
   (select count(*)::integer from public.journal_lines),
-  1,
-  'mechanic sees journal lines only in the DB-backed active tenant'
+  0,
+  'without accounting access, a mechanic sees no journal lines, forged metadata or not'
 );
 select lives_ok(
   $$

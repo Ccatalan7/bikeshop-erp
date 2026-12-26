@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:vinabike_erp/shared/access/erp_access.dart';
 import 'package:vinabike_erp/shared/models/current_user_profile.dart';
 import 'package:vinabike_erp/shared/services/current_user_profile_service.dart';
 import 'package:vinabike_erp/shared/widgets/erp_authorization_gate.dart';
@@ -186,6 +187,40 @@ void main() {
 
     expect(find.text('unavailable'), findsOneWidget);
     expect(protectedBuilds, 0);
+  });
+
+  testWidgets('las demás zonas avisan que no hay acceso, y sin perfil esperan',
+      (tester) async {
+    final gateway = _GateProfileGateway(
+      getProfile: () async =>
+          _profileResponse(role: 'mechanic', permissions: const {}),
+    );
+    final service = CurrentUserProfileService(gateway: gateway);
+    addTearDown(service.dispose);
+
+    Future<void> pump(ErpAccess access) => tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: service,
+            child: MaterialApp(
+              home: ErpRouteGate(
+                access: access,
+                blockedBuilder: (_) => Text('sin ${access.name}'),
+                builder: (_) => Text('zona ${access.name}'),
+              ),
+            ),
+          ),
+        );
+
+    // Un corte de red no deja a nadie sin sus pantallas: cierra la base.
+    await pump(ErpAccess.accounting);
+    expect(find.text('zona accounting'), findsOneWidget);
+
+    await service.synchronize(
+      identity: _identity,
+      resolveTenantId: () async => 'tenant-a',
+    );
+    await tester.pump();
+    expect(find.text('sin accounting'), findsOneWidget);
   });
 }
 

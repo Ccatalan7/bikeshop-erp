@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
+import '../access/erp_access.dart';
+import '../models/current_user_profile.dart';
 import '../utils/row_search.dart';
 import '../services/auth_service.dart';
 import '../services/current_user_profile_service.dart';
@@ -757,6 +759,38 @@ class AppDestinationModule {
   /// sidebar, rail and drawer all consume the same resolved route.
   final String? badgeTapRoute;
 
+  /// Lo que [profile] puede abrir de este módulo, o `null` si nada. El contable
+  /// y el del sitio piden su permiso enteros: ni la caja del mostrador, que es
+  /// de quien cobra, ni la tienda, que la ve cualquiera, alcanzan para
+  /// mostrárselos a un mecánico.
+  AppDestinationModule? reachableBy(CurrentUserProfile? profile) {
+    final whole = switch (key) {
+      'accounting' => ErpAccess.accounting,
+      _websiteSectionKey => ErpAccess.settings,
+      _ => null,
+    };
+    if (whole != null && !erpCan(profile, whole)) return null;
+    final reachable = [
+      for (final item in items)
+        if (item.isHeader || erpReaches(profile, item.route)) item,
+    ];
+    if (reachable.length == items.length) return this;
+    if (reachable.every((item) => item.isHeader)) return null;
+    return AppDestinationModule(
+      key: key,
+      title: title,
+      icon: icon,
+      activeIcon: activeIcon,
+      items: reachable,
+      isSingleItem: isSingleItem,
+      enabled: enabled,
+      badgeCount: badgeCount,
+      subItemBadgeCounts: subItemBadgeCounts,
+      resolveRoute: resolveRoute,
+      badgeTapRoute: badgeTapRoute,
+    );
+  }
+
   bool matchesLocation(String location) =>
       _moduleMatchesLocation(location, items);
 
@@ -788,9 +822,8 @@ bool _moduleMatchesLocation(String location, List<MenuSubItem> items) {
 List<AppDestinationModule> resolveOrderedAppModules(BuildContext context) {
   final navigationService = context.watch<NavigationService>();
   final chatProvider = context.watch<ChatProvider>();
-  final visibleHrItems = _visibleHrMenuItems(
-    context.watch<CurrentUserProfileService>(),
-  );
+  final profileService = context.watch<CurrentUserProfileService>();
+  final visibleHrItems = _visibleHrMenuItems(profileService);
 
   final byKey = <String, AppDestinationModule>{
     'accounting': const AppDestinationModule(
@@ -899,7 +932,9 @@ List<AppDestinationModule> resolveOrderedAppModules(BuildContext context) {
 
   return [
     for (final moduleKey in navigationService.moduleOrder)
-      if (byKey[moduleKey] case final module?) module,
+      if (byKey[moduleKey]?.reachableBy(profileService.profile)
+          case final module?)
+        module,
   ];
 }
 
@@ -915,6 +950,7 @@ List<AppDestinationModule> resolveFixedAppModules(
   final onlineOrderAlerts = NotificationService().onlineOrderAlertCount.value;
   final visibleOrderAlerts =
       currentLocation.startsWith('/website/orders') ? 0 : onlineOrderAlerts;
+  final profile = context.watch<CurrentUserProfileService>().profile;
 
   return [
     AppDestinationModule(
@@ -943,7 +979,7 @@ List<AppDestinationModule> resolveFixedAppModules(
           ? MailAccountManager.instance.unreadCount
           : MailTodayBadge.instance.value,
     ),
-  ];
+  ].map((module) => module.reachableBy(profile)).nonNulls.toList();
 }
 
 /// Shows the sidebar options menu with live-updating zoom controls
@@ -2484,6 +2520,7 @@ class _CompactWorkspaceToolsSheetState
       canManageHr: canManageHr,
       performanceEnabled: QueryPerformanceService.isEnabled,
       performancePinned: toolbarService.isGaugePinned,
+      profile: profileService?.profile,
     );
 
     return ValueListenableBuilder<int>(
@@ -4344,6 +4381,14 @@ class _AppDrawerState extends State<AppDrawer> {
 
   void _showReorderSheet(BuildContext overlayContext) {
     final navigationService = overlayContext.read<NavigationService>();
+    final profile = overlayContext.read<CurrentUserProfileService>().profile;
+    // Lo que se ordena es lo que se ve: la puerta de cada módulo con permiso.
+    const doors = <String, String>{
+      'accounting': '/accounting',
+      'tax_reports': '/tax-reports',
+      'purchases': '/purchases',
+      'pos': '/pos',
+    };
     final canSeeHr = _visibleHrMenuItems(
       overlayContext.read<CurrentUserProfileService>(),
     ).isNotEmpty;
@@ -4378,6 +4423,8 @@ class _AppDrawerState extends State<AppDrawer> {
             // Get a mutable copy of the order
             final moduleOrder = navigationService.moduleOrder
                 .where((moduleKey) => moduleKey != 'hr' || canSeeHr)
+                .where((moduleKey) =>
+                    erpReaches(profile, doors[moduleKey] ?? '/dashboard'))
                 .toList(growable: false);
 
             return DraggableScrollableSheet(

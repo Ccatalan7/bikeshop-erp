@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/models/product.dart';
 import '../../../shared/services/network/operation_identity.dart';
 import '../../../shared/services/network/transport_failure.dart';
@@ -35,9 +36,6 @@ import '../../inventory/widgets/product_detail_sheet.dart';
 import '../../inventory/widgets/product_editor_dialog.dart';
 import '../../messaging/widgets/entity_chat_sidebar.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
-import 'package:file_picker/file_picker.dart';
-import 'dart:io' show Platform, File;
 
 import '../models/sales_models.dart';
 import '../services/sales_service.dart';
@@ -4052,32 +4050,17 @@ class _InvoiceFormPageState extends State<InvoiceFormPage> {
       );
       final bytes = await pdf.save();
 
-      if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
-        final initialDirectory =
-            await InvoicePdfGenerator.resolveDefaultSaveDirectory();
-        final String? outputFile = await FilePicker.platform.saveFile(
-          dialogTitle: 'Guardar Factura PDF',
-          fileName: mode.fileNameFor(currentInvoice.invoiceNumber),
-          initialDirectory: initialDirectory,
-          allowedExtensions: ['pdf'],
-          type: FileType.custom,
-        );
-        if (outputFile != null) {
-          final file = File(outputFile);
-          await file.writeAsBytes(bytes);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('PDF guardado en: $outputFile'),
-                backgroundColor: Colors.green,
-              ),
-            );
-          }
-        }
-      } else {
-        await Printing.sharePdf(
-          bytes: bytes,
-          filename: mode.fileNameFor(currentInvoice.invoiceNumber),
+      final result = await saveOrSharePdf(
+        bytes: bytes,
+        fileName: mode.fileNameFor(currentInvoice.invoiceNumber),
+      );
+      final savedPath = result.readablePath;
+      if (savedPath != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('PDF guardado en: $savedPath'),
+            backgroundColor: Colors.green,
+          ),
         );
       }
     } catch (e) {

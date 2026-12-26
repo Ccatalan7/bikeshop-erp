@@ -196,6 +196,32 @@ class CurrentUserProfile {
       role == 'accountant' ||
       permissions['access_accounting'] == true;
 
+  bool get canEditSettings =>
+      role == 'owner' ||
+      role == 'admin' ||
+      permissions['edit_settings'] == true;
+
+  /// Los mismos roles que reciben el resumen del correo.
+  bool get canReadBusinessMail =>
+      role == 'owner' ||
+      role == 'admin' ||
+      role == 'manager' ||
+      role == 'accountant' ||
+      role == 'cashier' ||
+      permissions['read_mail'] == true;
+
+  /// Cobrar y contar la caja del mostrador.
+  bool get canUseRegister =>
+      canAccessAccounting ||
+      role == 'cashier' ||
+      permissions['access_pos'] == true;
+
+  bool get canEditPrices =>
+      role == 'owner' ||
+      role == 'admin' ||
+      role == 'manager' ||
+      permissions['edit_prices'] == true;
+
   /// Mirrors the server-owned capability returned by get_my_erp_profile.
   /// Role names are intentionally not reinterpreted in Flutter.
   bool get canManageSupplierCredentials =>

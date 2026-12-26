@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "el-erp-en-el-navegador-se-pone-al-dia-solo-20261226",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "web"
+  ],
+  "module": "general",
+  "title": "El ERP en el navegador se pone al día solo",
+  "summary": "La página que queda abierta, también en la pantalla de inicio de un iPhone, pasa sola a la versión nueva al volver a ella.",
+  "items": [
+    "Con algo escrito o a medias no se recarga: queda el aviso «Versión nueva» con «Actualizar».",
+    "El asistente funciona en el navegador; antes mostraba «Algo salió mal».",
+    "Las facturas de venta y los documentos de compra se bajan en PDF desde el navegador; antes daba error."
+  ],
+  "evidence": [
+    {
+      "path": "lib/main.dart",
+      "sha256": "2d0ffeab1ff2249006d241eecb45af2a8a690f538b7cdd9b5e28d7309e23673d"
+    },
+    {
+      "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
+      "sha256": "4886ae91fd5a97fd7fce92c3e1708825b997fc029291e1fc0c665fd5c929ec38"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_form_page.dart",
+      "sha256": "8921e4258d3f694bb4bd7c3929e134dd63d16a7270dd6b9305f461e43abe8e2d"
+    },
+    {
+      "path": "lib/modules/sales/pages/invoice_list_page.dart",
+      "sha256": "322d6d1a0567721ce091c55e6450ba9bb03f7543ebbb6df195386146590bece4"
+    },
+    {
+      "path": "lib/modules/sales/widgets/sales_invoice_editor.dart",
+      "sha256": "fd13406919b50e300b01a978b901b0274f54d16f79c7088815cad4bc9718fe5d"
+    },
+    {
+      "path": "lib/shared/config/supabase_config.dart",
+      "sha256": "8380292bed6f1a8a00664c14b8124ce4f709447b6420ba3905bce8e66175e02a"
+    },
+    {
+      "path": "lib/shared/services/web_release.dart",
+      "sha256": "c736f23b28303704e13974ec6a1f799ad9be6715087f951fb97904e11dbc762d"
+    },
+    {
+      "path": "lib/shared/utils/file_download_web.dart",
+      "sha256": "1a69c0d02f7a27270fd6fb03f19652b1a963c6035bb715a4dc745912398cb751"
+    },
+    {
+      "path": "lib/shared/utils/pdf_save.dart",
+      "sha256": "0e0dd77dab73a78fe39c97d49b8d6d0c432a5d3dd47ac9f36e2f88b0adac6f38"
+    },
+    {
+      "path": "lib/shared/widgets/desktop_update_prompt.dart",
+      "sha256": "93fd3827ae5e2e9be17bcb58f115f9703c86972d4cac09bced3d740eb1ab9721"
+    },
+    {
+      "path": "lib/shared/widgets/open_dialog.dart",
+      "sha256": "14c9c1bb7d902f0769f6100c966973b8d48d232d5d051fa7bcb0964c42145a3c"
+    },
+    {
+      "path": "lib/shared/widgets/web_update_prompt.dart",
+      "sha256": "10e0db531dcff09d1fcfd2e478febe05d5faf029d5edc06118c98b8105017e53"
+    }
+  ]
+}

@@ -20,11 +20,13 @@ class SupabaseConfig {
     defaultValue: 'sb_publishable_eLSccr3yALb7otPqdliKaQ_LYWjqazu',
   );
 
-  /// Modern public API key. New server boundaries use this value and never
-  /// require the legacy anon JWT. Launches that have not migrated yet keep the
-  /// legacy public key for existing services, while the gateway stays disabled.
+  /// La llave con que el asistente llama a su servidor. Es la misma de arriba:
+  /// quien compila puede pasar otra (una base local), pero ninguna versión sale
+  /// sin una. La página web se compilaba sin pasarla y el asistente no abría
+  /// ahí, mientras el Mac y Android sí la pasaban (2026-12-26).
   static const String publishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: anonKey,
   );
 
   /// Indicates whether both URL and anon key look configured.

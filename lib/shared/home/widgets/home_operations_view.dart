@@ -167,11 +167,14 @@ class HomeWorkshopView extends StatelessWidget {
                   ),
                 ),
               ),
-              _Pair(
-                wide: pairs,
-                left: _CapacityCard(metrics: metrics),
-                right: _ServiceCard(metrics: metrics),
-              ),
+              if (metrics.value.hasMechanicCost)
+                _Pair(
+                  wide: pairs,
+                  left: _CapacityCard(metrics: metrics),
+                  right: _ServiceCard(metrics: metrics),
+                )
+              else
+                _CapacityCard(metrics: metrics),
             ],
           ),
         );

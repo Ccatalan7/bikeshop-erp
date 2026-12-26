@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -12,8 +11,8 @@ import 'package:printing/printing.dart';
 // import 'package:flutter/foundation.dart' show kIsWeb; // Unused
 // Conditional import for web-only features
 // import 'dart:html' as html; // Removed - causes issues on native platforms
-import 'package:file_picker/file_picker.dart';
 
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/services/authority_scoped_cache.dart';
 import '../../../shared/services/database_service.dart';
 import '../../../shared/services/list_pager.dart';
@@ -2358,31 +2357,18 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
         diagnosisNarratives: diagnosisNarratives,
       );
       final bytes = await pdf.save();
-      if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
-        final initialDirectory =
-            await InvoicePdfGenerator.resolveDefaultSaveDirectory();
-        final String? outputFile = await FilePicker.platform.saveFile(
-          dialogTitle: 'Guardar Factura PDF',
-          fileName: mode.fileNameFor(freshInvoice.invoiceNumber),
-          initialDirectory: initialDirectory,
-          allowedExtensions: ['pdf'],
-          type: FileType.custom,
+      final result = await saveOrSharePdf(
+        bytes: bytes,
+        fileName: mode.fileNameFor(freshInvoice.invoiceNumber),
+      );
+      final savedPath = result.readablePath;
+      if (savedPath != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('PDF guardado en: $savedPath'),
+            backgroundColor: Colors.green,
+          ),
         );
-        if (outputFile != null) {
-          final file = File(outputFile);
-          await file.writeAsBytes(bytes);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                  content: Text('PDF guardado en: $outputFile'),
-                  backgroundColor: Colors.green),
-            );
-          }
-        }
-      } else {
-        await Printing.sharePdf(
-            bytes: bytes,
-            filename: 'factura_${freshInvoice.invoiceNumber}.pdf');
       }
     } catch (e) {
       debugPrint('Error generating PDF: $e');

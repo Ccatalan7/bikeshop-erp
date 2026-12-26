@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../access/erp_access.dart';
+import '../models/current_user_profile.dart';
 import '../services/right_toolbar_service.dart';
 
 /// Visual grouping used by both the desktop rail and compact tool launcher.
@@ -32,6 +34,7 @@ class ToolbarToolPresentation {
     required this.group,
     this.description,
     this.route,
+    this.access,
   });
 
   final String title;
@@ -57,6 +60,9 @@ class ToolbarToolPresentation {
 
   /// A route means this entry is an immediate navigation command, not a panel.
   final String? route;
+
+  /// El permiso que pide, o `null` si es de todo el equipo.
+  final ErpAccess? access;
 
   bool get opensPanel => route == null;
 }
@@ -123,18 +129,21 @@ const Map<ToolbarTool, ToolbarToolPresentation> toolbarToolPresentationCatalog =
     description: 'Cobrar sin salir de la pantalla',
     icon: Icons.flash_on,
     group: ToolbarToolGroup.operations,
+    access: ErpAccess.register,
   ),
   ToolbarTool.expenses: ToolbarToolPresentation(
     title: 'Gastos Rápidos',
     description: 'Anotar un gasto al vuelo',
     icon: Icons.receipt_long_outlined,
     group: ToolbarToolGroup.operations,
+    access: ErpAccess.accounting,
   ),
   ToolbarTool.purchases: ToolbarToolPresentation(
     title: 'Compras',
     description: 'Lo que falta y el pedido a cada proveedor',
     icon: Icons.shopping_cart_outlined,
     group: ToolbarToolGroup.operations,
+    access: ErpAccess.accounting,
   ),
   ToolbarTool.tasks: ToolbarToolPresentation(
     title: 'Tareas',
@@ -169,16 +178,25 @@ extension ToolbarToolPresentationLookup on ToolbarTool {
 /// One permission and availability projection shared by the desktop rail and
 /// compact tool launcher. A hidden tool must never reappear merely because the
 /// shell crossed a responsive breakpoint.
+///
+/// [profile] deja o saca lo que pide un permiso; sin perfil todavía se ofrece.
 List<ToolbarTool> resolveVisibleToolbarTools({
   required bool canManageHr,
   required bool performanceEnabled,
   required bool performancePinned,
+  CurrentUserProfile? profile,
 }) {
   return ToolbarTool.values.where((tool) {
     if (tool == ToolbarTool.kiosk) return canManageHr;
     if (tool == ToolbarTool.performance) {
       return performanceEnabled && performancePinned;
     }
-    return true;
+    return toolbarToolReaches(tool, profile);
   }).toList(growable: false);
+}
+
+/// Si [profile] puede abrir [tool].
+bool toolbarToolReaches(ToolbarTool tool, CurrentUserProfile? profile) {
+  final access = tool.toolbarPresentation.access;
+  return access == null || erpCan(profile, access);
 }

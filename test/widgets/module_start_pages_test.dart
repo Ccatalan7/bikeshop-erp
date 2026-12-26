@@ -68,6 +68,20 @@ CurrentUserProfile _admin() => const CurrentUserProfile(
       employee: null,
     );
 
+CurrentUserProfile _mechanic() => const CurrentUserProfile(
+      userId: 'user-2',
+      email: 'mecanico@example.cl',
+      emailVerified: true,
+      displayName: 'Mecánico',
+      tenantId: _tenantId,
+      tenantName: 'Viñabike',
+      tenantSubdomain: 'vinabike',
+      role: 'mechanic',
+      permissions: {'access_pos': true},
+      employeeLinkState: EmployeeLinkState.unlinked,
+      employee: null,
+    );
+
 class _Overview extends SettingsOverviewService {
   _Overview(this._value) : super(client: _offlineClient());
 
@@ -254,6 +268,40 @@ void main() {
         expect(find.text(title), findsOneWidget, reason: title);
       }
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sin permiso no se ofrecen sus páginas ni sus cifras',
+        (tester) async {
+      for (final size in const [Size(1600, 1000), Size(390, 1600)]) {
+        await setSize(tester, size);
+        final overview = _Overview(_realisticOverview());
+        await tester.pumpWidget(
+          host(
+            SettingsPage(
+              key: ValueKey(size),
+              overviewService: overview,
+              readVersion: () async => '1.0.36+62',
+            ),
+            profile: _mechanic(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(overview.requested, isEmpty);
+        expect(find.text('Apariencia'), findsOneWidget);
+        expect(find.text('Notificaciones'), findsOneWidget);
+        for (final hidden in const [
+          'Datos de la empresa',
+          'Usuarios y roles',
+          'WhatsApp',
+          'Finanzas',
+          'Respaldo y restauración',
+          'Usuarios con acceso',
+        ]) {
+          expect(find.text(hidden), findsNothing, reason: '$size · $hidden');
+        }
+      }
     });
 
     testWidgets('a phone keeps the band short and says what needs attention',

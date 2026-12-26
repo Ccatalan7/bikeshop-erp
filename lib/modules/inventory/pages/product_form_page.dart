@@ -11,9 +11,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:vinabike_public_core/public_store/models/public_size_guide.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
+import '../../../shared/access/erp_access.dart';
 import '../../../shared/constants/storage_constants.dart';
 import '../../../shared/models/product_tax_treatment.dart';
 import '../../../shared/models/stock_adjustment_origin.dart';
+import '../../../shared/services/current_user_profile_service.dart';
 import '../../../shared/services/image_service.dart';
 import '../../../shared/services/inventory_service.dart' as shared_inventory;
 import '../../../shared/services/tenant_service.dart';
@@ -10030,6 +10032,15 @@ class _ProductFormPageState extends State<ProductFormPage>
     );
   }
 
+  /// El precio de un producto que ya existe lo cambia quien tiene «Editar
+  /// precios». La base lo exige igual (`product_price_needs_permission`).
+  bool get _pricesLocked =>
+      _existingProduct != null &&
+      !erpCan(
+        context.read<CurrentUserProfileService?>()?.profile,
+        ErpAccess.prices,
+      );
+
   List<Widget> _buildPricingFields(ThemeData theme) {
     return [
       LayoutBuilder(builder: (context, constraints) {
@@ -10039,9 +10050,11 @@ class _ProductFormPageState extends State<ProductFormPage>
             flex: isMobile ? 0 : 1,
             child: TextFormField(
               controller: _priceController,
+              readOnly: _pricesLocked,
               decoration: InputDecoration(
                 labelText:
                     _isServiceForm ? 'Tarifa al cliente' : 'Precio de venta',
+                helperText: _pricesLocked ? 'Sin permiso para cambiarlo' : null,
                 prefixText: 'CLP ',
               ),
               keyboardType: const TextInputType.numberWithOptions(
@@ -10529,6 +10542,7 @@ class _ProductFormPageState extends State<ProductFormPage>
               flex: isNarrow ? 0 : 1,
               child: TextFormField(
                 controller: _websitePriceController,
+                readOnly: _pricesLocked,
                 decoration: InputDecoration(
                   labelText: 'Precio web',
                   hintText: _priceController.text.trim().isEmpty

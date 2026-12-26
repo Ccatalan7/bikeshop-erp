@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../access/erp_access.dart';
 import '../models/current_user_profile.dart';
 import '../services/auth_service.dart';
 import '../services/current_user_profile_service.dart';
@@ -77,6 +78,89 @@ class ErpAuthorizationGate extends StatelessWidget {
           area: area,
           decision: decision,
         );
+  }
+}
+
+/// La compuerta de las demás zonas con permiso ([erpAccessOf]): una ruta
+/// escrita a mano o un enlace viejo dice que no hay acceso, en vez de abrir
+/// una pantalla vacía.
+///
+/// Mientras el perfil no llega deja pasar, a diferencia de RR.HH. y Nóminas:
+/// quien cierra es la base, y un corte de red no puede dejar a un
+/// administrador sin sus pantallas.
+class ErpRouteGate extends StatelessWidget {
+  const ErpRouteGate({
+    super.key,
+    required this.access,
+    required this.builder,
+    this.blockedBuilder,
+  });
+
+  final ErpAccess access;
+  final WidgetBuilder builder;
+
+  /// Lo que se muestra sin acceso, para probarlo sin el armazón entero.
+  final WidgetBuilder? blockedBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = context.watch<CurrentUserProfileService?>()?.profile;
+    if (erpCan(profile, access)) return builder(context);
+    return blockedBuilder?.call(context) ?? _ErpNoAccess(access: access);
+  }
+}
+
+class _ErpNoAccess extends StatelessWidget {
+  const _ErpNoAccess({required this.access});
+
+  final ErpAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MainLayout(
+      title: access.label,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.lock_outline,
+                size: 36,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Sin acceso a ${access.label}',
+                key: ValueKey('erp-no-access-${access.name}'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Lo da un administrador en Usuarios y roles',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 24),
+              OutlinedButton.icon(
+                // return-contract: explicit-destination
+                onPressed: () => context.go('/dashboard'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                ),
+                icon: const Icon(Icons.home_outlined),
+                label: const Text('Inicio'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

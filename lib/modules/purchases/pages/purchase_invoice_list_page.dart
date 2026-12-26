@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/widgets/main_layout.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
 import '../../../shared/widgets/document_accounting_preview.dart';
@@ -31,12 +32,9 @@ import 'purchase_receiving_page.dart';
 import 'purchase_supplier_return_page.dart';
 import 'supplier_box_page.dart';
 import '../../../shared/models/tax_treatment.dart';
-import 'package:printing/printing.dart';
 import '../../settings/services/appearance_service.dart';
 import '../../../shared/services/inventory_service.dart';
 import '../../../shared/widgets/branded_loading.dart';
-import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:vinabike_erp/shared/utils/row_search.dart';
 
 // Purchase Invoice List Page with Split-Pane View
@@ -3951,35 +3949,18 @@ class _PurchaseInvoiceListPageState extends State<PurchaseInvoiceListPage> {
         inventoryService: inventoryService,
       );
 
-      // Platform-specific download
-      if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
-        // Desktop: Use Save As dialog
-        final String? outputFile = await FilePicker.platform.saveFile(
-          dialogTitle: 'Guardar documento de compra PDF',
-          fileName:
-              PurchaseDocumentPdfGenerator.fileNameFor(invoice.invoiceNumber),
-          allowedExtensions: ['pdf'],
-          type: FileType.custom,
-        );
-
-        if (outputFile != null) {
-          final file = File(outputFile);
-          await file.writeAsBytes(bytes);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('PDF guardado en: $outputFile'),
-                backgroundColor: Colors.green,
-              ),
-            );
-          }
-        }
-      } else {
-        // Use printing package for mobile/share
-        await Printing.sharePdf(
-          bytes: bytes,
-          filename:
-              PurchaseDocumentPdfGenerator.fileNameFor(invoice.invoiceNumber),
+      final result = await saveOrSharePdf(
+        bytes: bytes,
+        fileName:
+            PurchaseDocumentPdfGenerator.fileNameFor(invoice.invoiceNumber),
+      );
+      final savedPath = result.readablePath;
+      if (savedPath != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('PDF guardado en: $savedPath'),
+            backgroundColor: Colors.green,
+          ),
         );
       }
     } catch (e) {

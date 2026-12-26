@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/access/erp_access.dart';
 import '../../../shared/models/current_user_profile.dart';
 import '../../../shared/navigation/settings_destinations.dart';
 import '../../../shared/services/current_user_profile_navigation.dart';
@@ -63,6 +64,14 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// Las cifras de arriba, y la página que abre cada una.
+  static const _figureRoutes = [
+    '/settings/company',
+    '/settings/users',
+    '/settings/backup',
+    '/settings/meta',
+  ];
+
   void _loadOverviewFor(String tenantId) {
     if (tenantId.isEmpty || tenantId == _overviewTenant) return;
     _overviewTenant = tenantId;
@@ -100,7 +109,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final profileService = context.watch<CurrentUserProfileService>();
     final profile = profileService.profile;
     final phone = MediaQuery.sizeOf(context).width < 600;
-    if (profile != null) _loadOverviewFor(profile.tenantId);
+    if (profile != null && _figureRoutes.any((r) => erpReaches(profile, r))) {
+      _loadOverviewFor(profile.tenantId);
+    }
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -320,38 +331,44 @@ class _SettingsPageState extends State<SettingsPage> {
       onTap: () => open('/settings/meta'),
     );
 
+    final figureCompany = ModuleStartFigure(
+      key: const ValueKey('settings-figure-company'),
+      label: 'Empresa',
+      shortLabel: 'Empresa',
+      value: company == null
+          ? null
+          : (company.legalName.trim().isNotEmpty
+              ? company.legalName.trim()
+              : company.displayName),
+      caption: company == null
+          ? (loaded ? 'sin datos de la empresa' : null)
+          : [
+              if (company.taxId.trim().isNotEmpty)
+                'RUT ${company.taxId.trim()}',
+              if (company.comuna.trim().isNotEmpty)
+                company.comuna.trim()
+              else if (company.city.trim().isNotEmpty)
+                company.city.trim(),
+            ].join(' · '),
+      kind: ModuleStartValueKind.text,
+      onTap: () => open('/settings/company'),
+    );
+
+    // Una cifra que lleva a una página sin permiso no se muestra.
+    final figures = [
+      for (final (index, figure)
+          in [figureCompany, figureUsers, figureBackup, figureChannels].indexed)
+        if (erpReaches(profile, _figureRoutes[index])) figure,
+    ];
     return ModuleStartBand(
       phone: phone,
       lead: lead,
       actions: actions,
-      figures: [
-        ModuleStartFigure(
-          key: const ValueKey('settings-figure-company'),
-          label: 'Empresa',
-          shortLabel: 'Empresa',
-          value: company == null
-              ? null
-              : (company.legalName.trim().isNotEmpty
-                  ? company.legalName.trim()
-                  : company.displayName),
-          caption: company == null
-              ? (loaded ? 'sin datos de la empresa' : null)
-              : [
-                  if (company.taxId.trim().isNotEmpty)
-                    'RUT ${company.taxId.trim()}',
-                  if (company.comuna.trim().isNotEmpty)
-                    company.comuna.trim()
-                  else if (company.city.trim().isNotEmpty)
-                    company.city.trim(),
-                ].join(' · '),
-          kind: ModuleStartValueKind.text,
-          onTap: () => open('/settings/company'),
-        ),
-        figureUsers,
-        figureBackup,
-        figureChannels,
+      figures: figures,
+      phoneFigures: [
+        for (final figure in figures)
+          if (!identical(figure, figureCompany)) figure,
       ],
-      phoneFigures: [figureUsers, figureBackup, figureChannels],
     );
   }
 
@@ -406,6 +423,10 @@ class _SettingsPageState extends State<SettingsPage> {
       );
     }
 
+    bool offered(SettingsDestination page) =>
+        (!page.managersOnly || profile?.canManageUsers == true) &&
+        erpReaches(profile, page.route);
+
     return [
       for (final section in kSettingsSections)
         ModuleStartGroup(
@@ -415,8 +436,7 @@ class _SettingsPageState extends State<SettingsPage> {
           tone: section.tone,
           entries: [
             for (final page in section.pages)
-              if (!page.managersOnly || profile?.canManageUsers == true)
-                entry(page),
+              if (offered(page)) entry(page),
           ],
         ),
       ModuleStartGroup(

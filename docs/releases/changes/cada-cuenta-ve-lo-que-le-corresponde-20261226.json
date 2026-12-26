@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "cada-cuenta-ve-lo-que-le-corresponde-20261226",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "settings",
+  "title": "Cada cuenta ve lo que le corresponde",
+  "summary": "Los permisos de «Usuarios y roles» valen en toda la app: menú, buscador, paneles, Configuración e Inicio muestran sólo lo que esa cuenta puede abrir.",
+  "items": [
+    "Un mecánico ya no ve Contabilidad, Compras, RR.HH., Correo ni Sitio Web; antes salían en el menú y abrían vacíos.",
+    "Una página sin permiso dice «Sin acceso» y quién lo da, también si se llega por un enlace.",
+    "El precio de un producto que ya existe lo cambia quien tiene «Editar precios»; los demás lo ven."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/inventory/pages/product_form_page.dart",
+      "sha256": "254f3cbcaa7702703a6accdb180be07989b11dffb4462a223601e758a46cdd8c"
+    },
+    {
+      "path": "lib/modules/settings/pages/settings_page.dart",
+      "sha256": "918de053035765145ca46330f52a454856db65667de776bb1d066cf55c0db142"
+    },
+    {
+      "path": "lib/shared/access/erp_access.dart",
+      "sha256": "4a663959f097c15c724e0eb3baa1359502e947786caa26494da05b0c6003b5f3"
+    },
+    {
+      "path": "lib/shared/home/widgets/home_operations_view.dart",
+      "sha256": "30d8f4356f2a6369d52ed4b6bd23a05c93df664f95e9b8ef5d695a4f03b273cb"
+    },
+    {
+      "path": "lib/shared/models/current_user_profile.dart",
+      "sha256": "edb47f9486a7ec9cc0fddbaa5c54ec6e6705467b97884c4905f3bded23423372"
+    },
+    {
+      "path": "lib/shared/models/strategic_dashboard_metrics.dart",
+      "sha256": "33ed29cd4ee8844ce4dae92dda65d6459a7e1219b468c0e46d98d8f428eff03a"
+    },
+    {
+      "path": "lib/shared/routes/app_router.dart",
+      "sha256": "57656cc3110e51e9c5eebbdd5ca2e45310c7531db8c40679b772c32c6d888205"
+    },
+    {
+      "path": "lib/shared/services/global_search/global_search_menu_source.dart",
+      "sha256": "0b4e76b97741d54e27b9e4f17ed9e7d440b1c69a22d9153cb94f8d2b656f4ed3"
+    },
+    {
+      "path": "lib/shared/widgets/erp_authorization_gate.dart",
+      "sha256": "8fb9e14c59164a3d4882cf11070913946866e93d4ae3dbe846a330c6e0beeb01"
+    },
+    {
+      "path": "lib/shared/widgets/global_search/global_search_overlay.dart",
+      "sha256": "a947fb5189c199c47b4b0146b56427ff1b023f5806b5cd52834a4ab54ca4fdc8"
+    },
+    {
+      "path": "lib/shared/widgets/main_layout.dart",
+      "sha256": "3796f735b42d5eab7f65d4725ad2cd842439287e262cff92a10c9ee24a4601ec"
+    },
+    {
+      "path": "lib/shared/widgets/module_start_page.dart",
+      "sha256": "6c50306d6610359f5d0ae70d416f61a06342191c0e6f4952e53e424f8d8dd4c7"
+    },
+    {
+      "path": "lib/shared/widgets/right_toolbar.dart",
+      "sha256": "86f2c7631c0e2edcbd8481630a97926647696c45c10a5d2f6dae328ef182d83c"
+    },
+    {
+      "path": "lib/shared/widgets/toolbar_tool_presentation.dart",
+      "sha256": "0b22d38ca10a732566bda92cfca161152e6280cfaef3795887f35dff62d5c8f3"
+    }
+  ]
+}

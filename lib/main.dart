@@ -124,6 +124,7 @@ import 'shared/widgets/workspace_prompt_bar.dart';
 import 'shared/services/form_drafts/form_draft_store.dart';
 import 'shared/widgets/desktop_update_prompt.dart';
 import 'shared/widgets/android_update_prompt.dart';
+import 'shared/widgets/web_update_prompt.dart';
 import 'shared/widgets/incoming_share_prompt.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'shared/services/remote_scanner_service.dart';
@@ -1040,6 +1041,10 @@ class VinabikeApp extends StatelessWidget {
           debugPrint('✅ [Main] User is AUTHENTICATED - using WORKSPACE SYSTEM');
 
           return MaterialApp(
+            // Con la misma identidad que la pantalla de carga, el tema pasaba de
+            // uno a otro animado y el primer cuadro del ERP salía con el de la
+            // carga, que no trae sus colores: un aviso ya pendiente se caía.
+            key: const ValueKey('authenticated-erp-app'),
             title: 'Vinabike',
             // Canonical authenticated ERP theme owner. Public store and
             // unauthenticated router hosts retain their separate theme
@@ -1135,6 +1140,7 @@ class VinabikeApp extends StatelessWidget {
                     prompts: const [
                       ConnectionStatusPrompt(),
                       AndroidUpdatePrompt(),
+                      WebUpdatePrompt(),
                     ],
                   );
                 },

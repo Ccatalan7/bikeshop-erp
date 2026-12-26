@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../shared/utils/pdf_save.dart';
 import '../../../shared/models/product.dart';
 import '../../../shared/services/network/operation_identity.dart';
 import '../../../shared/models/tax_treatment.dart';
@@ -32,9 +33,6 @@ import '../services/sales_service.dart';
 import 'responsive_invoice_section_card.dart';
 import 'sales_corrections_menu.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
-import 'dart:io' show Platform, File;
-import 'package:file_picker/file_picker.dart';
 import '../../../shared/widgets/save_failure_feedback.dart';
 
 /// A reusable, embeddable widget for creating and editing sales invoices.
@@ -1460,34 +1458,17 @@ class _SalesInvoiceEditorState extends State<SalesInvoiceEditor>
       );
       final bytes = await pdf.save();
 
-      // Platform-specific download
-      if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
-        final initialDirectory =
-            await InvoicePdfGenerator.resolveDefaultSaveDirectory();
-        final String? outputFile = await FilePicker.platform.saveFile(
-          dialogTitle: 'Guardar Factura PDF',
-          fileName: mode.fileNameFor(_loadedInvoice!.invoiceNumber),
-          initialDirectory: initialDirectory,
-          allowedExtensions: ['pdf'],
-          type: FileType.custom,
-        );
-
-        if (outputFile != null) {
-          final file = File(outputFile);
-          await file.writeAsBytes(bytes);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('PDF guardado en: $outputFile'),
-                backgroundColor: Colors.green,
-              ),
-            );
-          }
-        }
-      } else {
-        await Printing.sharePdf(
-          bytes: bytes,
-          filename: mode.fileNameFor(_loadedInvoice!.invoiceNumber),
+      final result = await saveOrSharePdf(
+        bytes: bytes,
+        fileName: mode.fileNameFor(_loadedInvoice!.invoiceNumber),
+      );
+      final savedPath = result.readablePath;
+      if (savedPath != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('PDF guardado en: $savedPath'),
+            backgroundColor: Colors.green,
+          ),
         );
       }
     } catch (e) {

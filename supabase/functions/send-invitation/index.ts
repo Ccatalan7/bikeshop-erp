@@ -10,6 +10,9 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 const FIREBASE_PREVIEW_ORIGIN = /^https:\/\/project-vinabike--[a-z0-9-]+\.web\.app$/;
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Where the ERP opens in a browser. An iPhone has no app to install: it adds
+// this page to its home screen.
+const ERP_WEB_HOST = "project-vinabike.web.app";
 const RESEND_TIMEOUT_MS = 15_000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -518,6 +521,9 @@ function buildInvitationEmail(
   const safeShopName = escapeHtml(shopName);
   const safeRole = escapeHtml(roleDisplay);
   const safeLink = escapeHtml(link);
+  const androidUrl = new URL("/cuenta/descargas/android", `${baseUrl}/`).toString();
+  const safeAndroidUrl = escapeHtml(androidUrl);
+  const safeErpWebUrl = escapeHtml(`https://${ERP_WEB_HOST}`);
 
   return {
     to: invitation.email,
@@ -604,8 +610,14 @@ function buildInvitationEmail(
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;background:#F6F9FB;border-collapse:separate;border-radius:12px;table-layout:fixed;">
                 <tr>
                   <td style="padding:16px 18px;overflow-wrap:anywhere;word-break:break-word;">
-                    <div style="margin:0 0 5px;color:#102A3A;font-size:13px;font-weight:750;line-height:18px;">Qué ocurrirá</div>
-                    <div style="color:#586A75;font-size:13px;line-height:20px;">Primero aceptarás la invitación. Si tu correo todavía no tiene una cuenta, después recibirás un segundo mensaje para verificar la dirección y terminar el alta.</div>
+                    <div style="margin:0 0 5px;color:#102A3A;font-size:13px;font-weight:750;line-height:18px;">Cómo entrar</div>
+                    <div style="color:#586A75;font-size:13px;line-height:20px;">1. Acepta la invitación y crea tu contraseña.</div>
+                    <div style="margin-top:4px;color:#586A75;font-size:13px;line-height:20px;">2. Si tu correo todavía no tiene una cuenta, después recibirás un segundo mensaje para verificar la dirección.</div>
+                    <div style="margin-top:4px;color:#586A75;font-size:13px;line-height:20px;">3. Déjala en tu celular:</div>
+                    <div style="margin:4px 0 0 16px;color:#586A75;font-size:13px;line-height:20px;"><strong style="color:#102A3A;">iPhone:</strong> abre <a class="breakable" href="${safeErpWebUrl}" style="color:#0B6FCB;font-weight:700;text-decoration:underline;">${
+      escapeHtml(ERP_WEB_HOST)
+    }</a> en Safari, toca Compartir y «Agregar a inicio». Entra desde el ícono que queda.</div>
+                    <div style="margin:4px 0 0 16px;color:#586A75;font-size:13px;line-height:20px;"><strong style="color:#102A3A;">Android:</strong> <a class="breakable" href="${safeAndroidUrl}" style="color:#0B6FCB;font-weight:700;text-decoration:underline;">descarga la app</a> con esta misma cuenta.</div>
                   </td>
                 </tr>
               </table>
@@ -635,7 +647,12 @@ function buildInvitationEmail(
       `Perfil asignado: ${roleDisplay}.`,
       `Acepta la invitación: ${link}`,
       "",
-      "Si tu correo todavía no tiene una cuenta, después recibirás un segundo mensaje para verificar la dirección y terminar el alta.",
+      "Cómo entrar:",
+      "1. Acepta la invitación y crea tu contraseña.",
+      "2. Si tu correo todavía no tiene una cuenta, después recibirás un segundo mensaje para verificar la dirección.",
+      "3. Déjala en tu celular:",
+      `   iPhone: abre https://${ERP_WEB_HOST} en Safari, toca Compartir y «Agregar a inicio». Entra desde el ícono que queda.`,
+      `   Android: descarga la app con esta misma cuenta en ${androidUrl}`,
       "",
       `El enlace es personal, puede utilizarse una sola vez y expira el ${expiryLabel}. No lo compartas.`,
       "Si necesitas ayuda, escribe a contacto@vinabike.cl.",

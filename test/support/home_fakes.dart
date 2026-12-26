@@ -126,7 +126,6 @@ class FakeReports extends FinancialReportsService {
       const [];
 }
 
-
 /// La franja con un trabajo en cada fila (los números son de prueba).
 HomeQueues sampleQueues({bool empty = false}) => HomeQueues.fromJson({
       'today': '2026-12-18',
@@ -205,8 +204,10 @@ HomeQueues sampleQueues({bool empty = false}) => HomeQueues.fromJson({
       },
     });
 
-/// Las métricas de 31 días, con cifras de prueba.
-StrategicDashboardMetrics sampleMetrics() => StrategicDashboardMetrics.fromJson({
+/// Las métricas de 31 días, con cifras de prueba. Sin [mechanicCost], como las
+/// recibe quien no ve la contabilidad.
+StrategicDashboardMetrics sampleMetrics({bool mechanicCost = true}) =>
+    StrategicDashboardMetrics.fromJson({
       'period': {'start': '2026-11-18', 'end': '2026-12-18', 'days': 31},
       'flow': {
         'approvalMedianHours': 3.6,
@@ -239,8 +240,8 @@ StrategicDashboardMetrics sampleMetrics() => StrategicDashboardMetrics.fromJson(
         'mechanicEquivalentCoverage': 0.77,
         'serviceSalesPerAttendanceHour': 5900,
         'netSalesPerAttendanceHour': 13000,
-        'mechanicCostUsed': 490000,
-        'laborContribution': 460000,
+        if (mechanicCost) 'mechanicCostUsed': 490000,
+        if (mechanicCost) 'laborContribution': 460000,
       },
       'inventory': {
         'soldProducts': 78,
@@ -249,8 +250,18 @@ StrategicDashboardMetrics sampleMetrics() => StrategicDashboardMetrics.fromJson(
         'stagnantProductCount': 419,
         'stagnantStockValue': 4199472,
         'topProducts': [
-          {'productId': 'p1', 'name': 'Producto de prueba A', 'units': 9, 'sales': 73000},
-          {'productId': 'p2', 'name': 'Producto de prueba B', 'units': 7, 'sales': 94000},
+          {
+            'productId': 'p1',
+            'name': 'Producto de prueba A',
+            'units': 9,
+            'sales': 73000
+          },
+          {
+            'productId': 'p2',
+            'name': 'Producto de prueba B',
+            'units': 7,
+            'sales': 94000
+          },
         ],
       },
       'weekly': [],
