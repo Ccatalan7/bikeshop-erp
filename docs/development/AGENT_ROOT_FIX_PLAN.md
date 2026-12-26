@@ -3445,6 +3445,12 @@ nóminas seguidas con una tarifa 20 % más alta que la de su ficha, 6 ya pagadas
 alguien la vuelve a escribir; la semana que no se guarda se estima con la antigua. → Confirmada la tarifa, se escribe en
 la ficha. Al guardar una nómina con otra tarifa, ofrecer «Dejarla en la ficha».
 
+**R-207 · El celular no dice qué versión corre (2026-12-26, abierto, leve).** `app_installations` acepta Android, pero sólo la
+escribe `desktop_update_prompt.dart`: hay tres filas y las tres son de Mac. Un celular de trabajo pasó cinco días sin abrir la
+app y volvió con una versión vieja; se supo por los registros del servidor, que duran siete días. En Android además nada se
+instala solo: espera un toque. → Que `android_update_prompt.dart` anote su versión al abrir, y que «Hoy» avise de un celular
+atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
+
 ### Cerrado
 
 - 2026-12-26 · **R-206: el ERP decidía por su cuenta qué vende la tienda, en dos lugares.** El Catálogo sólo miraba el stock:
