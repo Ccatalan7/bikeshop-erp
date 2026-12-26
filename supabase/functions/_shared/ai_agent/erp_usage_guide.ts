@@ -36,6 +36,20 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "del sí: el cambio queda anotado. Al registrar el sí, la etiqueta queda aprobada y " +
   "ofrece «Facturar presupuesto» al tiro, sin recargar, desde la versión 1.0.98: con " +
   "una app más vieja eso fallaba, y se arregla actualizándola.\n" +
+  "- Inicio: quien tiene ficha de trabajador y no lleva la contabilidad abre en «Mi " +
+  "semana» (pago esperado, horas de cada día) y «Mis semanas»; quien la lleva, en " +
+  "ingresos y gastos. Cada cuenta ve sólo lo suyo. Una semana pagada muestra lo de su " +
+  "nómina; las demás, las horas marcadas por su valor hora. Un anticipo sale en la " +
+  "próxima semana que se paga. Desde la versión 1.18.0.\n" +
+  "- Avisos en el teléfono: quien no lleva la contabilidad los recibe sólo con el " +
+  "taller abierto, según el horario y los días cerrados del ERP; los demás, a toda " +
+  "hora. Un teléfono suena para la última cuenta que entró en él. En un iPhone se usa " +
+  "la página agregada a la pantalla de inicio: ahí se toca «Recibir avisos» → " +
+  "«Activar» → «Permitir», o Configuración → Notificaciones → «Avisos con el ERP " +
+  "cerrado», y llega «Avisos activados». Si dice «Bloqueados», se permiten en los " +
+  "ajustes del iPhone.\n" +
+  "- Un módulo que no aparece en el menú, o una página que dice «Sin acceso», es por " +
+  "los permisos de esa cuenta: Configuración → Usuarios y roles.\n" +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +
   "aprobado después. «Deshacer» quita uno, el más nuevo, y el presupuesto vuelve a " +
   "pendiente cuando no queda ninguno. Para facturar no hace falta deshacer nada.\n" +
