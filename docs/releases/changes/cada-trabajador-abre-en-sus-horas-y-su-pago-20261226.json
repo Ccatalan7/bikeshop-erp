@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "cada-trabajador-abre-en-sus-horas-y-su-pago-20261226",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "hr",
+  "title": "Cada trabajador abre en sus horas y su pago",
+  "summary": "El Inicio de quien trabaja en el taller parte con lo que lleva trabajado en la semana y lo que va a cobrar. El de quien administra no cambia.",
+  "items": [
+    "«Mi semana»: pago esperado, horas de cada día y cuánto va de una semana habitual. Con el turno abierto suma sola.",
+    "«Mis semanas»: las últimas 13, u 8 en el teléfono, en horas o en pago; cada una dice si está por pagar o qué día se pagó.",
+    "Cada cuenta recibe sólo sus horas y su pago."
+  ],
+  "evidence": [
+    {
+      "path": "lib/shared/home/widgets/home_ui.dart",
+      "sha256": "f54869162e8d4e8b29ce8950489ae3d55bd46ed0d8ff697f50559058f67f9dca"
+    },
+    {
+      "path": "lib/shared/home/widgets/worker_weeks_view.dart",
+      "sha256": "43e18a9e9c91c0918b42afa03fc761900a997e2bda37ff93b1b6c8830aad6775"
+    },
+    {
+      "path": "lib/shared/home/worker_weeks.dart",
+      "sha256": "041bc6cff62624f9451acf42e9c75fe0e58a712fae8f4be3c5d419f91207a279"
+    },
+    {
+      "path": "lib/shared/screens/dashboard_screen.dart",
+      "sha256": "3447a6d4244668d490f25852ea89771cb251992076a540c13883c97d7b000eea"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "9f952ac99d8cb4b14c9decf5741c45244f967d8424ac89fd965a662f39bf9419"
+    }
+  ]
+}

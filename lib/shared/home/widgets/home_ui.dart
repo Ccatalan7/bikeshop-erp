@@ -214,35 +214,42 @@ class HomeSegmented<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onSelect,
+    this.touch = false,
   });
 
   final Map<T, String> options;
   final T selected;
   final ValueChanged<T> onSelect;
 
+  /// Para el dedo: la cápsula crece un poco y cada opción se toca en 48 px.
+  final bool touch;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final scheme = theme.colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final entry in options.entries)
-              Semantics(
-                button: true,
-                selected: entry.key == selected,
-                label: entry.value,
-                excludeSemantics: true,
-                onTap: () => onSelect(entry.key),
+    final capsule = BoxDecoration(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: scheme.outlineVariant),
+    );
+    final options = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final entry in this.options.entries)
+          Semantics(
+            button: true,
+            selected: entry.key == selected,
+            label: entry.value,
+            excludeSemantics: true,
+            onTap: () => onSelect(entry.key),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: touch ? () => onSelect(entry.key) : null,
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: touch ? 7 : 0),
                 child: Material(
                   color: entry.key == selected
                       ? scheme.surface
@@ -254,7 +261,10 @@ class HomeSegmented<T> extends StatelessWidget {
                     onTap: () => onSelect(entry.key),
                     borderRadius: BorderRadius.circular(7),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 28),
+                      constraints: BoxConstraints(
+                        minHeight: touch ? 34 : 28,
+                        minWidth: touch ? 48 : 0,
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 11),
                         child: Center(
@@ -276,9 +286,28 @@ class HomeSegmented<T> extends StatelessWidget {
                   ),
                 ),
               ),
-          ],
+            ),
+          ),
+      ],
+    );
+    if (!touch) {
+      return DecoratedBox(
+        decoration: capsule,
+        child: Padding(padding: const EdgeInsets.all(3), child: options),
+      );
+    }
+    return Stack(
+      children: [
+        Positioned.fill(
+          top: 4,
+          bottom: 4,
+          child: DecoratedBox(decoration: capsule),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: options,
+        ),
+      ],
     );
   }
 }

@@ -13,9 +13,11 @@ import '../home/home_money.dart';
 import '../home/home_operations_controller.dart';
 import '../home/home_queues.dart';
 import '../home/home_range.dart';
+import '../home/worker_weeks.dart';
 import '../home/widgets/home_attention_band.dart';
 import '../home/widgets/home_finance_view.dart';
 import '../home/widgets/home_operations_view.dart';
+import '../home/widgets/worker_weeks_view.dart';
 import '../models/current_user_profile.dart';
 import '../services/current_user_profile_service.dart';
 import '../services/database_service.dart';
@@ -31,7 +33,9 @@ enum HomeView { finance, shop, products }
 /// Productos. Sin saludo ni grilla de módulos.
 ///
 /// Finanzas es de quien administra la contabilidad del taller: sin esa
-/// autoridad la pestaña no aparece y el Inicio abre en Taller.
+/// autoridad la pestaña no aparece y el Inicio abre en Taller. A quien trabaja
+/// ahí sin administrarla, lo primero que se le muestra es su semana
+/// ([homeOpensOnWorkerWeeks]).
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -46,6 +50,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   HomeView? _view;
   HomeFinanceController? _finance;
   HomeOperationsController? _operations;
+  WorkerWeeksController? _work;
+  String? _workOwner;
+  AppLifecycleListener? _workLifecycle;
   FinancialProjectionRefreshCoordinator? _coordinator;
   StreamSubscription<FinancialProjectionRefreshSignal>? _signals;
   bool _surfaceActive = true;
@@ -72,6 +79,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } else if (!wasActive && _surfaceActive && _queuesStale) {
       // De vuelta al Inicio desde otra pestaña del espacio de trabajo.
       unawaited(_loadQueues());
+      unawaited(_work?.resume());
     } else if (wasActive && !_surfaceActive) {
       _queuesStale = true;
     }
@@ -91,7 +99,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
     unawaited(_signals?.cancel());
     _finance?.dispose();
     _operations?.dispose();
+    _dropWork();
     super.dispose();
+  }
+
+  void _dropWork() {
+    _workLifecycle?.dispose();
+    _work?.dispose();
+    _workLifecycle = null;
+    _work = null;
+    _workOwner = null;
+  }
+
+  /// Las semanas de quien está en la app, o `null` si su Inicio es otro. Se
+  /// leen de nuevo al volver a la app: en el teléfono queda abierta de un día
+  /// para otro.
+  WorkerWeeksController? _workController(CurrentUserProfile? profile) {
+    if (!homeOpensOnWorkerWeeks(profile)) {
+      if (_work != null) _dropWork();
+      return null;
+    }
+    final owner = '${profile!.tenantId}/${profile.employee!.id}';
+    if (_work != null && _workOwner == owner) return _work;
+    _dropWork();
+    final work = _work = WorkerWeeksController(
+      load: WorkerWeeksService(context.read<DatabaseService>()).load,
+    );
+    _workOwner = owner;
+    _workLifecycle =
+        AppLifecycleListener(onResume: () => unawaited(work.resume()));
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(work.load()));
+    return work;
   }
 
   /// Lo que falta cobrar cambia con un pago; un taller nuevo, con todo.
@@ -182,6 +220,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Sin autoridad contable conocida, Finanzas no aparece; mientras el
     // perfil no llega se ofrece y la base decide (42501 → «Lo ve quien…»).
     final finance = profile?.canAccessAccounting ?? true;
+    final work = _workController(profile);
     final views = [
       if (finance) HomeView.finance,
       HomeView.shop,
@@ -248,6 +287,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onRefresh: () async {
             await Future.wait([
               _loadQueues(),
+              if (work != null) work.load(),
               if (view == HomeView.finance) financeController!.refresh(),
               if (view != HomeView.finance) operations.load(),
             ]);
@@ -266,6 +306,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (!compactShell) ...[
                   _Heading(today: today),
                   const SizedBox(height: 16),
+                ],
+                if (work != null) ...[
+                  WorkerWeeksView(controller: work),
+                  SizedBox(height: phone ? 14 : 18),
                 ],
                 HomeAttentionBand(
                   queues: _queues,
