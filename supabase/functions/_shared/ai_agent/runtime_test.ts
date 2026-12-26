@@ -8327,8 +8327,9 @@ Deno.test("outside report mode the report tool is never offered", async () => {
         "a normal question is not told to refine a report",
       );
       assert(
-        !providerRequest.systemInstruction.includes("GUIA_DE_USO"),
-        "the usage guide travels only with a report",
+        // Cómo se usa el ERP lo sabe siempre (2026-12-26).
+        providerRequest.systemInstruction.includes("GUIA_DE_USO"),
+        "how the ERP is used travels with every question",
       );
       return Promise.resolve(finalTurn());
     }),

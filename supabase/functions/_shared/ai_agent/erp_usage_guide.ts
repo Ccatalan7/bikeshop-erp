@@ -1,5 +1,5 @@
-/// Cómo funciona hoy lo que más se confunde con una falla, para el modo
-/// «Reportar un problema» (2026-12-12).
+/// Cómo funciona hoy lo que más se confunde con una falla (2026-12-12). Va en
+/// toda conversación desde el 2026-12-26; antes, sólo en «Reportar un problema».
 ///
 /// El dueño, ese día: «Supongamos que Vicente piensa que algo es un error
 /// pero la verdad es que solo no sabe cómo funciona la nueva implementación…
@@ -17,7 +17,8 @@
 /// reporte»). Cuando una función cambia lo que dice una línea, la línea cambia
 /// en la misma tarea.
 export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
-  "si lo que te cuentan es esto, no es una falla: explícalo con el camino exacto):\n" +
+  "si preguntan cómo se hace o por qué algo de esto es así, contesta con esto y su " +
+  "camino exacto, sin buscarlo en los datos; si te lo cuentan como falla, no lo es):\n" +
   "- Pantallazos en el asistente: hasta cuatro por mensaje, desde la versión 1.0.101. " +
   "En el computador se pegan con ⌘V (Ctrl+V en Windows), se arrastran al panel o se " +
   "eligen con el clip; en el teléfono, el clip abre «Galería» y «Cámara». Van con el " +
