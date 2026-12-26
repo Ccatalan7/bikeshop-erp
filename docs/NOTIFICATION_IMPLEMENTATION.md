@@ -513,55 +513,29 @@ hora pasada, el historial entero. Su verificación mide lo que lee
 
 ---
 
-### Problem 2: Web Push Caused 4-Second Timeout
+### Problem 2: La página del ERP y Firebase (cerrado el 2026-12-26)
 
-**Symptom**: `prepareServiceWorker took more than 4000ms` error on web.
+Los avisos web por Firebase nunca se encendieron: su service worker chocaba con
+el de Flutter, el paquete pedía el permiso al partir (el navegador exige un
+toque) y Safari se colgaba al arrancar. La página ya no usa Firebase para esto:
 
-**Root Cause**: FCM service worker (`firebase-messaging-sw.js`) conflicted with Flutter's service worker.
-
-**Solution**: Removed explicit FCM service worker registration from `index.html`. The `firebase_messaging` package handles it internally:
-```html
-<!-- NOTE: FCM Service Worker registration DISABLED for now -->
-<script src="flutter_bootstrap.js" async></script>
-```
-
----
-
-### Problem 3: Chrome Policy Violation on Permission Request
-
-**Symptom**: `[Violation] Only request notification permission in response to a user gesture`
-
-**Root Cause**: `firebase_messaging` package auto-requests permission during initialization, violating Chrome's requirement for user gesture.
-
-**Current Status**: ⚠️ **Not fully resolved**. The violation is a warning, not a blocking error. App continues to work.
-
-**Future Fix Options**:
-1. Use conditional imports to exclude `firebase_messaging` from web build
-2. Implement user-initiated permission request via settings button
-3. Wait for `firebase_messaging` package update with proper web handling
-
----
-
-### Problem 4: Duplicate Notifications on Web
-
-**Symptom**: Two notifications appeared for each message.
-
-**Root Cause**: Both:
-1. FCM's `webpush.notification` config displayed notification
-2. Service worker's `onBackgroundMessage` also displayed
-
-**Solution Applied**:
-1. Removed `showNotification()` from service worker's `onBackgroundMessage`
-2. Keep `webpush.notification` config in Edge Function for FCM to handle display
-
-**Service Worker** [`web/firebase-messaging-sw.js`](file:///Users/Claudio/Dev/bikeshop-erp/web/firebase-messaging-sw.js):
-```javascript
-messaging.onBackgroundMessage((payload) => {
-  console.log('[FCM SW] Background message received:', payload);
-  // FCM handles display via webpush.notification config
-  // Do NOT call showNotification here
-});
-```
+- **Navegador:** `lib/shared/services/web_notices/` pide el permiso desde el
+  toque, registra `web/notices-sw.js` y anota la dirección con
+  `save_web_push_device_v1`. Se ofrece una vez a quien abre el ERP desde la
+  pantalla de inicio («Recibir avisos») y se cambia en Configuración ›
+  Notificaciones.
+- **Servidor:** `push-notification/browser_push.ts` cifra y firma cada aviso
+  (Web Push, RFC 8291 y 8292). La firma nace en la función y su mitad privada
+  vive en la bóveda; cambiarla obliga a cada navegador a registrarse de nuevo.
+- **A quién y cuándo:** `notice_devices_v1`, para teléfonos y navegadores. Quien
+  no lleva la contabilidad recibe avisos sólo con el taller abierto, y un aviso
+  que no alcanzó a llegar vence al cierre.
+- **Safari retira el permiso** si llegan tres avisos sin mostrar nada, también
+  con la app al frente: por eso el service worker siempre muestra algo, y a un
+  navegador no se le mandan señales silenciosas (`conversation_read`).
+- **Si alguien dice que no le llegan:** `web_push_devices.told_status` guarda lo
+  que contestó el servicio la última vez (201 es aceptado; 404 y 410 borran la
+  dirección). Al activarlos llega «Avisos activados».
 
 ---
 
@@ -648,7 +622,6 @@ dependencies:
 
 #### 3. Clean Up Unused Code
 - Remove unused `_initWeb()` method in NotificationService (currently has lint warning)
-- Remove `firebase-messaging-sw.js` if not using web push
 
 ---
 
@@ -673,7 +646,7 @@ dependencies:
 | [`lib/modules/messaging/pages/employee_chat_page.dart`](file:///Users/Claudio/Dev/bikeshop-erp/lib/modules/messaging/pages/employee_chat_page.dart) | Handles deep link navigation to specific chat |
 | [`lib/main.dart`](file:///Users/Claudio/Dev/bikeshop-erp/lib/main.dart) | WorkspaceRouterView listens for notification taps |
 | [`web/index.html`](file:///Users/Claudio/Dev/bikeshop-erp/web/index.html) | Safari/iOS detection, service worker comments |
-| [`web/firebase-messaging-sw.js`](file:///Users/Claudio/Dev/bikeshop-erp/web/firebase-messaging-sw.js) | FCM service worker for web background push |
+| `web/notices-sw.js` | Muestra el aviso en un navegador y abre lo que tocaron |
 
 ---
 
@@ -724,7 +697,6 @@ dependencies:
 
 | Variable | Location | Purpose |
 |----------|----------|---------|
-| `VAPID_KEY` | NotificationService | Web push authentication |
 | `FIREBASE_PROJECT_ID` | Edge Function secrets | FCM API endpoint |
 | `FIREBASE_SERVICE_ACCOUNT` | Edge Function secrets | FCM authentication |
 | Supabase `xzdvtzdqjeyqxnkqprtf` | Edge Function | Project reference |

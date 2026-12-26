@@ -3445,11 +3445,6 @@ nóminas seguidas con una tarifa 20 % más alta que la de su ficha, 6 ya pagadas
 alguien la vuelve a escribir; la semana que no se guarda se estima con la antigua. → Confirmada la tarifa, se escribe en
 la ficha. Al guardar una nómina con otra tarifa, ofrecer «Dejarla en la ficha».
 
-**R-210 · En la página web no llegan avisos con ella cerrada (2026-12-26, abierto).** `NotificationService` la deja sólo con los
-avisos dentro de la app («Web push disabled»). iPhone los permite desde iOS 16.4 en una página agregada a la pantalla de
-inicio, pidiendo el permiso con un toque. Lo pidió el dueño para un mecánico, y sólo en el horario del taller
-(`company_business_hours`).
-
 **R-207 · El celular no dice qué versión corre (2026-12-26, abierto, leve).** `app_installations` acepta Android, pero sólo la
 escribe `desktop_update_prompt.dart`: hay tres filas y las tres son de Mac. Un celular de trabajo pasó cinco días sin abrir la
 app y volvió con una versión vieja; se supo por los registros del servidor, que duran siete días. En Android además nada se
@@ -3458,6 +3453,12 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-26 · **R-210: a la página web no le llegaban avisos con ella cerrada, y los del teléfono no miraban la hora.** Un
+  iPhone usa el ERP desde la pantalla de inicio y quedaba sin nada. Ahora recibe Web Push directo, sin Firebase
+  (`docs/NOTIFICATION_IMPLEMENTATION.md`). A quién le suena y cuándo tiene un solo dueño, `notice_devices_v1`: quien no
+  lleva la contabilidad, sólo con el taller abierto. **Lo que se encontró de paso:** un teléfono seguía sonando para todas
+  las cuentas que alguna vez entraron en él, y tras cerrar la sesión; ahora suena para la última, o para ninguna. Probado
+  con un aviso real a un navegador vacío; en un iPhone de verdad lo confirma el aviso «Avisos activados».
 - 2026-12-26 · **R-208: en la página web del ERP se caían cosas que el Mac y Android no notan.** Nadie la usaba a diario, y
   se vio al darle cuenta a un mecánico con iPhone. (1) El asistente mostraba «Algo salió mal»: la web se compilaba sin
   `SUPABASE_PUBLISHABLE_KEY` y su cliente la exige al armarse; ahora `SupabaseConfig.publishableKey` cae en la llave pública de

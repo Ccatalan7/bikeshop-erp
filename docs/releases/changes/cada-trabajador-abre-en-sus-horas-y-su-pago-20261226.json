@@ -17,7 +17,7 @@
   "items": [
     "«Mi semana»: pago esperado, horas de cada día y cuánto va de una semana habitual. Con el turno abierto suma sola.",
     "«Mis semanas»: las últimas 13, u 8 en el teléfono, en horas o en pago; cada una dice si está por pagar o qué día se pagó.",
-    "Cada cuenta recibe sólo sus horas y su pago."
+    "Los avisos al teléfono le llegan sólo con el taller abierto. Un teléfono suena para la última cuenta que entró en él."
   ],
   "evidence": [
     {
@@ -38,7 +38,7 @@
     },
     {
       "path": "lib/shared/services/network/request_safety.dart",
-      "sha256": "9f952ac99d8cb4b14c9decf5741c45244f967d8424ac89fd965a662f39bf9419"
+      "sha256": "e6a78ef30a2beae8f3b1dfed1a935646d55b8e1a70f64d7001b9875f51808bc9"
     }
   ]
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../shared/services/notification_service.dart';
+import '../../../../shared/services/web_notices/web_notices.dart';
 
 class NotificationSettingsPage extends StatefulWidget {
   const NotificationSettingsPage({super.key});
@@ -85,6 +86,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       ),
       body: ListView(
         children: [
+          const _ClosedPageNotices(),
           _buildSectionHeader(context, 'Configuración General'),
           ListTile(
             leading: const Icon(Icons.notifications_active, color: Colors.blue),
@@ -193,6 +195,42 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
           color: Theme.of(context).colorScheme.primary,
         ),
       ),
+    );
+  }
+}
+
+/// En la página del ERP: los avisos con ella cerrada, en este navegador.
+class _ClosedPageNotices extends StatelessWidget {
+  const _ClosedPageNotices();
+
+  @override
+  Widget build(BuildContext context) {
+    final notices = WebNotices.instance;
+    return ListenableBuilder(
+      listenable: notices,
+      builder: (context, _) {
+        final state = notices.state;
+        if (state == WebNoticesState.unavailable) {
+          return const SizedBox.shrink();
+        }
+        return SwitchListTile(
+          secondary: Icon(
+            Icons.notifications_active_outlined,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          title: const Text('Avisos con el ERP cerrado'),
+          subtitle: Text(switch (state) {
+            WebNoticesState.blocked => 'Bloqueados en los ajustes del aparato',
+            _ when notices.failed => 'No se activaron',
+            WebNoticesState.on => 'Activos en este navegador',
+            _ => 'Apagados en este navegador',
+          }),
+          value: state == WebNoticesState.on,
+          onChanged: notices.busy || state == WebNoticesState.blocked
+              ? null
+              : (on) => on ? notices.turnOn() : notices.turnOff(),
+        );
+      },
     );
   }
 }

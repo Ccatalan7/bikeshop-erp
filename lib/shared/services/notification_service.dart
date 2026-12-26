@@ -19,6 +19,7 @@ import 'device_identity.dart';
 import 'mail_notification_gate.dart';
 import 'tenant_broadcast_channel.dart';
 import 'tenant_service.dart';
+import 'web_notices/web_notices.dart';
 
 /// Top-level function required by firebase_messaging for background handling.
 /// Must be outside any class and cannot be an anonymous function.
@@ -1386,13 +1387,12 @@ class NotificationService {
   Future<void> _initInternal() async {
     if (_isInitialized) return;
 
-    // Web: Skip FCM for now - causes service worker conflicts and permission violations
-    // TODO: Re-enable web push with proper user-initiated permission flow
+    // La página no usa Firebase: con ella cerrada avisa el navegador mismo
+    // ([WebNotices]), y sólo si la persona lo activó.
     if (kIsWeb) {
       await _loadSettings();
       _isInitialized = true;
-      debugPrint(
-          'ℹ️ [NotificationService] Web push disabled - using in-app only');
+      WebNotices.instance.start(_deliverNotificationTap);
       return;
     }
 
@@ -1486,8 +1486,7 @@ class NotificationService {
       }
     });
 
-    if (kIsWeb ||
-        defaultTargetPlatform == TargetPlatform.android ||
+    if (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS) {
       await _initMobile();
     } else {
@@ -1535,11 +1534,7 @@ class NotificationService {
           await Future.delayed(const Duration(seconds: 2));
         }
       } else {
-        _fcmToken = await firebaseMessaging.getToken(
-          vapidKey: kIsWeb
-              ? 'BEiJc0XNBT3YycnP1Rk1_lojF3EKAEQzyiOceq1vWM20OmeoS4bkDShbVSHIuVCuNP6uHDHYhpaFbNayxv24Iws'
-              : null,
-        );
+        _fcmToken = await firebaseMessaging.getToken();
       }
 
       // 4. Save Token to Database
@@ -1716,61 +1711,17 @@ class NotificationService {
     }).toString();
   }
 
-  /// Request web notification permission - MUST be called from user gesture (click/tap)
-  Future<bool> requestWebNotificationPermission() async {
-    if (!kIsWeb) return false;
-
+  /// Al cerrar la sesión: este aparato deja de sonar para esa cuenta. Se
+  /// llama antes, mientras la base todavía sabe quién es.
+  Future<void> leaveThisDevice() async {
+    if (kIsWeb) return WebNotices.instance.leave();
+    final token = _fcmToken;
+    if (token == null) return;
     try {
-      final firebaseMessaging = FirebaseMessaging.instance;
-
-      NotificationSettings settings = await firebaseMessaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-
-      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        debugPrint('✅ Web push permission granted');
-        await _setupWebMessaging(firebaseMessaging);
-        return true;
-      }
-    } catch (e) {
-      debugPrint('❌ Error requesting web permission: $e');
+      await _supabase.rpc('forget_phone_v1', params: {'p_token': token});
+    } catch (error) {
+      debugPrint('Este teléfono no se borró de los avisos: $error');
     }
-    return false;
-  }
-
-  /// Set up FCM messaging after permission is granted
-  Future<void> _setupWebMessaging(FirebaseMessaging firebaseMessaging) async {
-    // Get FCM token with VAPID key
-    _fcmToken = await firebaseMessaging.getToken(
-      vapidKey:
-          'BEiJc0XNBT3YycnP1Rk1_lojF3EKAEQzyiOceq1vWM20OmeoS4bkDShbVSHIuVCuNP6uHDHYhpaFbNayxv24Iws',
-    );
-
-    debugPrint('🔑 Web FCM Token: $_fcmToken');
-
-    if (_fcmToken != null) {
-      await _saveTokenToDatabase(_fcmToken!);
-    }
-
-    // Listen for foreground messages
-    await _foregroundMessageSubscription?.cancel();
-    _foregroundMessageSubscription =
-        FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      if (kDebugMode) debugPrint('🔔 Web foreground notification received');
-      _messageStreamController.add(message);
-      // The in-app notification overlay will handle display
-    });
-
-    // Listen for token refresh
-    await _tokenRefreshSubscription?.cancel();
-    _tokenRefreshSubscription =
-        firebaseMessaging.onTokenRefresh.listen((newToken) {
-      debugPrint('🔄 Web FCM token refreshed');
-      _fcmToken = newToken;
-      _saveTokenToDatabase(newToken);
-    });
   }
 
   // ignore: unused_element

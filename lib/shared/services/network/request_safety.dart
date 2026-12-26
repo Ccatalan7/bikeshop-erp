@@ -195,6 +195,8 @@ const Set<String> _readsWithoutReadName = {
   'global_search_v1',
   // Las horas y el pago de quien abre la app (20261226190000).
   'my_work_weeks_v1',
+  // Con qué firma el servidor los avisos a este navegador (20261226200000).
+  'web_push_public_key_v1',
   // R-93 (2026-12-14): `STABLE` o `IMMUTABLE` en todas sus definiciones, o
   // sea lecturas que la base no deja escribir. La prueba
   // `request_safety_database_reads_test.dart` lee las migraciones y exige
@@ -331,6 +333,11 @@ const Set<String> _notChangeRpcs = {
   'issue_customer_portal_claim_code_v1',
   // Qué versión corre en este equipo: se dice de nuevo en la próxima revisión.
   'app_installation_checkin_v1',
+  // Este navegador recibe avisos, o ya no: se dice de nuevo al abrir el ERP.
+  'save_web_push_device_v1',
+  'confirm_web_push_device_v1',
+  'forget_web_push_device_v1',
+  'forget_phone_v1',
   // Avisa que llegaron las fotos del ingreso. Si no sale, la ficha lo dice y las
   // manda de nuevo desde ahí: en «Sin guardar» sería repetir el aviso.
   'bike_photo_set_start_v1',

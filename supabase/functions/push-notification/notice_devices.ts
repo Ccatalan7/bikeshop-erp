@@ -1,0 +1,133 @@
+import {
+  type BrowserNotice,
+  type PushIdentity,
+  ringBrowser,
+} from "./browser_push.ts";
+
+/**
+ * A quién le suena ahora lo dice la base (`notice_devices_v1`,
+ * 20261226200000): quien no lleva la contabilidad recibe avisos sólo con el
+ * taller abierto (dueño, 2026-12-26), y un aviso que lleva a una pantalla con
+ * permiso, sólo quien puede abrirla.
+ */
+export interface NoticeDevice {
+  user_id: string;
+  /** `app`: un teléfono con la app, por Firebase. `browser`: Web Push. */
+  kind: "app" | "browser";
+  address: string;
+  p256dh: string | null;
+  auth: string | null;
+  origin: string | null;
+  device_type: string | null;
+  device_name: string | null;
+  device_key: string | null;
+  updated_at: string;
+  /** Cuándo cierra el taller, si la cuenta tiene horario. */
+  rings_until: string | null;
+}
+
+/** Lo que se usa del cliente de Supabase. */
+interface Database {
+  rpc(
+    name: string,
+    args?: Record<string, unknown>,
+  ): PromiseLike<{ data: unknown; error: unknown }>;
+}
+
+export async function noticeDevices(
+  supabase: Database,
+  tenantId: string,
+  userIds: string[],
+  route: string | null = null,
+): Promise<NoticeDevice[]> {
+  const { data, error } = await supabase.rpc("notice_devices_v1", {
+    p_tenant_id: tenantId,
+    p_user_ids: userIds,
+    p_route: route,
+  });
+  if (error) throw error;
+  return (data ?? []) as NoticeDevice[];
+}
+
+/** Lo que espera un aviso a un navegador apagado. */
+const browserSeconds = 4 * 60 * 60;
+
+/**
+ * Cuántos segundos vale un aviso: lo que pidió quien lo manda, y nunca más
+ * allá del cierre para quien tiene horario. Un teléfono apagado que se prende
+ * de noche ya no lo recibe. `null`: sin límite.
+ */
+export function noticeSeconds(
+  device: Pick<NoticeDevice, "rings_until">,
+  now: Date,
+  wanted: number | null = null,
+): number | null {
+  if (device.rings_until == null) return wanted;
+  const left = Math.max(
+    0,
+    Math.floor((Date.parse(device.rings_until) - now.getTime()) / 1000),
+  );
+  return wanted == null ? left : Math.min(left, wanted);
+}
+
+/** Lo que Firebase necesita para que un aviso venza a los [seconds]. */
+export function expiresIn(seconds: number | null, now: Date) {
+  return seconds == null ? { android: {}, apns: {} } : {
+    android: { ttl: `${seconds}s` },
+    apns: {
+      "apns-expiration": String(Math.floor(now.getTime() / 1000) + seconds),
+    },
+  };
+}
+
+/**
+ * Hace sonar los navegadores y cuenta los que lo recibieron. La base anota la
+ * respuesta de cada uno y borra el que ya no existe.
+ */
+export async function ringBrowsers(
+  supabase: Database,
+  devices: NoticeDevice[],
+  notice: Omit<BrowserNotice, "navigate"> & { route: string },
+  options: { urgency: "high" | "normal"; ttlSeconds?: number | null },
+): Promise<number> {
+  if (devices.length === 0) return 0;
+  const { data, error } = await supabase.rpc("web_push_identity_v1");
+  const identity = data as PushIdentity | null;
+  if (error || !identity) {
+    console.error("Browser push identity missing", error);
+    return 0;
+  }
+  const now = new Date();
+  const rang = await Promise.all(devices.map(async (device) => {
+    try {
+      const { route, ...words } = notice;
+      const status = await ringBrowser(
+        identity,
+        {
+          address: device.address,
+          p256dh: device.p256dh!,
+          auth: device.auth!,
+        },
+        { ...words, navigate: new URL(route, device.origin!).href },
+        {
+          urgency: options.urgency,
+          ttlSeconds: noticeSeconds(
+            device,
+            now,
+            options.ttlSeconds ?? browserSeconds,
+          )!,
+        },
+      );
+      const { error: noteError } = await supabase.rpc("web_push_told_v1", {
+        p_endpoint: device.address,
+        p_status: status,
+      });
+      if (noteError) console.error("Browser push not noted", noteError);
+      return status >= 200 && status < 300;
+    } catch (failure) {
+      console.error("Browser push failed", failure);
+      return false;
+    }
+  }));
+  return rang.filter(Boolean).length;
+}

@@ -17,6 +17,7 @@ import 'shared/services/deferred_load_failure.dart';
 import 'shared/services/device_identity.dart';
 import 'shared/services/memory_hygiene.dart';
 import 'shared/services/notification_service.dart';
+import 'shared/services/web_notices/web_notices.dart';
 import 'shared/services/tenant_broadcast_channel.dart';
 import 'shared/services/mail_notification_gate.dart';
 import 'shared/services/chat_notification_gate.dart';
@@ -124,6 +125,7 @@ import 'shared/widgets/workspace_prompt_bar.dart';
 import 'shared/services/form_drafts/form_draft_store.dart';
 import 'shared/widgets/desktop_update_prompt.dart';
 import 'shared/widgets/android_update_prompt.dart';
+import 'shared/widgets/web_notices_prompt.dart';
 import 'shared/widgets/web_update_prompt.dart';
 import 'shared/widgets/incoming_share_prompt.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -329,6 +331,7 @@ Future<void> main() async {
     // NOTE: Don't await - let init run in background to avoid blocking app startup
     if (!isPublicStoreHost) {
       NotificationService().init(); // No await - non-blocking
+      AuthService.onSigningOut = NotificationService().leaveThisDevice;
       _logTiming('NOTIFICATIONS_INIT_STARTED');
     } else {
       _logTiming('NOTIFICATIONS_INIT_SKIPPED', 'public_store_host');
@@ -1141,6 +1144,7 @@ class VinabikeApp extends StatelessWidget {
                       ConnectionStatusPrompt(),
                       AndroidUpdatePrompt(),
                       WebUpdatePrompt(),
+                      WebNoticesPrompt(),
                     ],
                   );
                 },
@@ -1383,6 +1387,7 @@ class _WorkspaceDeepLinkBridgeState extends State<_WorkspaceDeepLinkBridge>
       unawaited(MailAccountManager.instance.reset());
       return;
     }
+    unawaited(WebNotices.instance.sync());
     unawaited(_initializeNotificationLifecycle(userId, epoch));
     unawaited(_startWorkshopOutbox(userId, epoch));
   }

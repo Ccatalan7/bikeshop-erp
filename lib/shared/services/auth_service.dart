@@ -391,9 +391,18 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// Lo que el ERP hace antes de cerrar la sesión, mientras la base todavía
+  /// sabe quién es: este aparato deja de sonar para esa cuenta. La tienda no
+  /// tiene avisos y no lo usa.
+  static Future<void> Function()? onSigningOut;
+
   Future<void> signOut() async {
     final signingOutUserId = _currentUser?.id;
     if (_client.auth.currentSession != null) {
+      // Sin red no se espera: quien entre después se lo queda igual.
+      await onSigningOut
+          ?.call()
+          .timeout(const Duration(seconds: 4), onTimeout: () {});
       await _client.auth.signOut();
     }
     await BrowserProfileService.clearWebsiteData(userId: signingOutUserId);

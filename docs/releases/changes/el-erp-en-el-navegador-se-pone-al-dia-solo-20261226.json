@@ -8,17 +8,17 @@
     "web"
   ],
   "module": "general",
-  "title": "El ERP en el navegador se pone al día solo",
-  "summary": "La página que queda abierta, también en la pantalla de inicio de un iPhone, pasa sola a la versión nueva al volver a ella.",
+  "title": "El ERP en el navegador se pone al día y avisa",
+  "summary": "La página que queda abierta pasa sola a la versión nueva, y un iPhone con el ERP en la pantalla de inicio recibe avisos aunque esté cerrado.",
   "items": [
-    "Con algo escrito o a medias no se recarga: queda el aviso «Versión nueva» con «Actualizar».",
-    "El asistente funciona en el navegador; antes mostraba «Algo salió mal».",
-    "Las facturas de venta y los documentos de compra se bajan en PDF desde el navegador; antes daba error."
+    "Al volver a la página se recarga sola; con algo escrito o a medias espera, con «Versión nueva» y «Actualizar».",
+    "Los avisos se activan en «Recibir avisos» o en Configuración › Notificaciones, y al tocar uno se abre su pantalla.",
+    "El asistente y la descarga en PDF de facturas y compras funcionan en el navegador; antes daban error."
   ],
   "evidence": [
     {
       "path": "lib/main.dart",
-      "sha256": "2d0ffeab1ff2249006d241eecb45af2a8a690f538b7cdd9b5e28d7309e23673d"
+      "sha256": "44cd131597c74492e9ef2e42a05564284f034875a7f8e0020f8715b87690096c"
     },
     {
       "path": "lib/modules/purchases/pages/purchase_invoice_list_page.dart",
@@ -37,8 +37,36 @@
       "sha256": "fd13406919b50e300b01a978b901b0274f54d16f79c7088815cad4bc9718fe5d"
     },
     {
+      "path": "lib/modules/settings/pages/notification_settings_page.dart",
+      "sha256": "2ef302fa7c26156d99346e38572e49eb778caa0bf20489bcd3ce8562fe5d43d6"
+    },
+    {
       "path": "lib/shared/config/supabase_config.dart",
       "sha256": "8380292bed6f1a8a00664c14b8124ce4f709447b6420ba3905bce8e66175e02a"
+    },
+    {
+      "path": "lib/shared/services/auth_service.dart",
+      "sha256": "d3a8e52f488effee70c8a894076b0ec566490afd036778476035694e4cc793a6"
+    },
+    {
+      "path": "lib/shared/services/notification_service.dart",
+      "sha256": "beacf91e4980745b1627562e8dab4dc3b07797a6489fbda33af567b2e527c548"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser.dart",
+      "sha256": "bbde638f1f9af9e619a393adaad6d33ee85f01c3bd9d68ab46fff2525ff9b0ac"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser_stub.dart",
+      "sha256": "4d3a1da15973f913631167ac09088d1df211e4cc3200e61f8a5386b18523edd5"
+    },
+    {
+      "path": "lib/shared/services/web_notices/notices_browser_web.dart",
+      "sha256": "f46adabaf656593eaf4cadb8cb836ff4c788f3d3c65b64ea6cda3462fb7e18fd"
+    },
+    {
+      "path": "lib/shared/services/web_notices/web_notices.dart",
+      "sha256": "1eb82b8994b214a83d158de181a53a3029a4cdcc0eadc6f38042549efc4831d3"
     },
     {
       "path": "lib/shared/services/web_release.dart",
@@ -59,6 +87,10 @@
     {
       "path": "lib/shared/widgets/open_dialog.dart",
       "sha256": "14c9c1bb7d902f0769f6100c966973b8d48d232d5d051fa7bcb0964c42145a3c"
+    },
+    {
+      "path": "lib/shared/widgets/web_notices_prompt.dart",
+      "sha256": "9c43d61e89222fe5f96f487b8b06ca94882b86db696c6589a913a67a4027f765"
     },
     {
       "path": "lib/shared/widgets/web_update_prompt.dart",

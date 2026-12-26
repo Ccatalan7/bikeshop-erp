@@ -94,6 +94,15 @@ import type {
   FinanceWidgetToken,
 } from "./finance_widget_push.ts";
 
+import { newPushIdentity } from "./browser_push.ts";
+import {
+  expiresIn,
+  type NoticeDevice,
+  noticeDevices,
+  noticeSeconds,
+  ringBrowsers,
+} from "./notice_devices.ts";
+
 interface NotificationPayload {
   type: "INSERT";
   table: "messages";
@@ -208,6 +217,28 @@ interface FinanceWidgetPayload {
   schema: "public";
 }
 
+/** The signature for browsers is born here, once (20261226200000). */
+interface WebPushIdentityPayload {
+  type: "WEB_PUSH_IDENTITY";
+  table: "web_push_identity";
+  schema: "public";
+}
+
+/** A browser just turned its notices on (20261226220000): it gets one. */
+interface WebPushConfirmPayload {
+  type: "WEB_PUSH_CONFIRM";
+  table: "web_push_devices";
+  record: {
+    user_id?: string;
+    address?: string;
+    p256dh?: string;
+    auth?: string;
+    origin?: string;
+    at_all_hours?: boolean;
+  };
+  schema: "public";
+}
+
 interface TenantMemberRow {
   user_id?: string | null;
   auth_user_id?: string | null;
@@ -318,7 +349,9 @@ Deno.serve(async (req) => {
     | DatabaseStrainPayload
     | ErpNoticePayload
     | PhoneHandoffPayload
-    | FinanceWidgetPayload;
+    | FinanceWidgetPayload
+    | WebPushIdentityPayload
+    | WebPushConfirmPayload;
   try {
     payload = await req.json();
   } catch (_) {
@@ -366,6 +399,18 @@ Deno.serve(async (req) => {
     payload.table === "finance_widget_devices"
   ) {
     return await handleFinanceWidget(payload);
+  }
+  if (
+    payload.type === "WEB_PUSH_IDENTITY" &&
+    payload.table === "web_push_identity"
+  ) {
+    return await handleWebPushIdentity();
+  }
+  if (
+    payload.type === "WEB_PUSH_CONFIRM" &&
+    payload.table === "web_push_devices"
+  ) {
+    return await handleWebPushConfirm(payload);
   }
 
   if (payload.type !== "INSERT" || payload.table !== "messages") {
@@ -482,21 +527,23 @@ Deno.serve(async (req) => {
     });
   }
 
-  const { data: tokens, error: tokenError } = await supabase
-    .from("user_fcm_tokens")
-    .select("fcm_token, user_id")
-    .in("user_id", recipientIds);
-
-  if (tokenError) {
-    console.error("FCM token lookup failed", tokenError);
+  let devices: NoticeDevice[];
+  try {
+    devices = await noticeDevices(
+      supabase,
+      conversation.tenant_id,
+      recipientIds,
+    );
+  } catch (error) {
+    console.error("Notice device lookup failed", error);
     return jsonResponse(
       { error: "Could not resolve notification devices" },
       500,
     );
   }
-  if (!tokens?.length) {
+  if (devices.length === 0) {
     return jsonResponse({
-      message: "Eligible recipients have no registered devices",
+      message: "No device to ring now",
       message_id: record.id,
       recipient_count: recipientIds.length,
     });
@@ -524,97 +571,218 @@ Deno.serve(async (req) => {
     conversation.counterparty_type ?? null,
   );
 
-  let accessToken: string;
-  try {
-    accessToken = await getAccessToken();
-  } catch (error) {
-    console.error("Firebase authorization failed", error);
+  return await ringDevices(supabase, devices, {
+    subject: "Message",
+    ids: { message_id: record.id, conversation_id: record.conversation_id },
+    recipients: recipientIds.length,
+    title: senderName,
+    body,
+    route: `/chat?conversation=${record.conversation_id}`,
+    tag: record.conversation_id,
+    app: (expires) => ({
+      data,
+      android: {
+        priority: "high",
+        ...expires.android,
+        notification: {
+          title: senderName,
+          body,
+          channel_id: "chat_messages",
+          tag: record.conversation_id,
+        },
+      },
+      apns: {
+        headers: expires.apns,
+        payload: {
+          aps: {
+            contentAvailable: true,
+            mutableContent: true,
+            alert: { title: senderName, body },
+            threadId: record.conversation_id,
+          },
+        },
+      },
+    }),
+  });
+});
+
+/**
+ * Rings [devices], the phones with the app through Firebase and the browsers
+ * directly, and answers with how many got it. Neither waits for the other:
+ * a Firebase failure does not silence a browser.
+ */
+async function ringDevices(
+  supabase: ReturnType<typeof createClient>,
+  devices: NoticeDevice[],
+  notice: {
+    subject: string;
+    ids: Record<string, string>;
+    recipients?: number;
+    title: string;
+    body: string;
+    route: string;
+    tag: string;
+    urgency?: "high" | "normal";
+    ttlSeconds?: number;
+    /** The Firebase message, without its token. */
+    app: (expires: ReturnType<typeof expiresIn>) => Record<string, unknown>;
+  },
+) {
+  const phones = devices.filter((device) => device.kind === "app");
+  const [onPhones, onBrowsers] = await Promise.all([
+    ringPhones(supabase, phones, notice),
+    ringBrowsers(
+      supabase,
+      devices.filter((device) => device.kind === "browser"),
+      {
+        title: notice.title,
+        body: notice.body,
+        route: notice.route,
+        tag: notice.tag,
+      },
+      { urgency: notice.urgency ?? "high", ttlSeconds: notice.ttlSeconds },
+    ),
+  ]);
+  if (onPhones == null && onBrowsers === 0) {
     return jsonResponse(
       { error: "Could not authorize Firebase delivery" },
       500,
     );
   }
+  const delivered = (onPhones ?? 0) + onBrowsers;
+  return jsonResponse({
+    message: delivered === devices.length
+      ? `${notice.subject} alert sent`
+      : `${notice.subject} alert delivery incomplete`,
+    ...notice.ids,
+    ...(notice.recipients == null
+      ? {}
+      : { recipient_count: notice.recipients }),
+    device_count: devices.length,
+    delivered,
+    failed: devices.length - delivered,
+  }, delivered > 0 ? 200 : 502);
+}
 
-  const results = await Promise.all(tokens.map(async (tokenRow) => {
+/** `null`: Firebase did not let us in. */
+async function ringPhones(
+  supabase: ReturnType<typeof createClient>,
+  phones: NoticeDevice[],
+  notice: {
+    subject: string;
+    ids: Record<string, string>;
+    ttlSeconds?: number;
+    app: (expires: ReturnType<typeof expiresIn>) => Record<string, unknown>;
+  },
+): Promise<number | null> {
+  if (phones.length === 0) return 0;
+  let accessToken: string;
+  try {
+    accessToken = await getAccessToken();
+  } catch (error) {
+    console.error("Firebase authorization failed", error);
+    return null;
+  }
+  const now = new Date();
+  const rang = await Promise.all(phones.map(async (phone) => {
     try {
-      const response = await fetch(
-        `https://fcm.googleapis.com/v1/projects/${
-          Deno.env.get("FIREBASE_PROJECT_ID")
-        }/messages:send`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({
-            message: {
-              token: tokenRow.fcm_token,
-              data,
-              android: {
-                priority: "high",
-                notification: {
-                  title: senderName,
-                  body,
-                  channel_id: "chat_messages",
-                  tag: record.conversation_id,
-                },
-              },
-              apns: {
-                payload: {
-                  aps: {
-                    contentAvailable: true,
-                    mutableContent: true,
-                    alert: { title: senderName, body },
-                    threadId: record.conversation_id,
-                  },
-                },
-              },
-              webpush: {
-                headers: { Urgency: "high" },
-                notification: {
-                  title: senderName,
-                  body,
-                  icon: "/icons/Icon-192.png",
-                  badge: "/icons/Icon-192.png",
-                  tag: record.conversation_id,
-                  renotify: true,
-                },
-                fcm_options: {
-                  link: `/chat?conversation=${record.conversation_id}`,
-                },
-              },
-            },
-          }),
-        },
-      );
+      const response = await sendFcmMessage(accessToken, {
+        token: phone.address,
+        ...notice.app(
+          expiresIn(noticeSeconds(phone, now, notice.ttlSeconds ?? null), now),
+        ),
+      });
       if (!response.ok) {
-        console.error("FCM delivery rejected", {
-          message_id: record.id,
+        console.error(`${notice.subject} alert delivery rejected`, {
+          ...notice.ids,
           status: response.status,
         });
-        await pruneIfUnregistered(supabase, response, tokenRow);
+        await pruneIfUnregistered(supabase, response, {
+          fcm_token: phone.address,
+          user_id: phone.user_id,
+        });
       }
       return response.ok;
     } catch (error) {
-      console.error("FCM delivery failed", error);
+      console.error(`${notice.subject} alert delivery failed`, error);
       return false;
     }
   }));
+  return rang.filter(Boolean).length;
+}
 
-  const delivered = results.filter((result) => result).length;
-  return jsonResponse({
-    message: delivered === results.length
-      ? "Notifications sent"
-      : "Notification delivery incomplete",
-    message_id: record.id,
-    conversation_id: record.conversation_id,
-    recipient_count: recipientIds.length,
-    device_count: tokens.length,
-    delivered,
-    failed: results.length - delivered,
-  }, delivered > 0 ? 200 : 502);
-});
+/** The one notice that says the rest will arrive, and when. */
+async function handleWebPushConfirm(payload: WebPushConfirmPayload) {
+  const { user_id, address, p256dh, auth, origin, at_all_hours } =
+    payload.record ?? {};
+  if (!user_id || !address || !p256dh || !auth || !origin) {
+    return jsonResponse({ error: "A browser address is required" }, 400);
+  }
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const rang = await ringBrowsers(
+    createClient(supabaseUrl, serviceRoleKey),
+    [{
+      user_id,
+      kind: "browser",
+      address,
+      p256dh,
+      auth,
+      origin,
+      device_type: "web",
+      device_name: null,
+      device_key: null,
+      updated_at: new Date().toISOString(),
+      rings_until: null,
+    }],
+    {
+      title: "Avisos activados",
+      body: at_all_hours ? "A toda hora" : "Con el taller abierto",
+      route: "/",
+      tag: "avisos-activados",
+    },
+    { urgency: "high", ttlSeconds: 120 },
+  );
+  return jsonResponse({ message: "Browser told", delivered: rang });
+}
+
+/**
+ * Creates the pair that signs what goes to a browser, if there is none. Its
+ * private half goes straight to the vault and is never answered.
+ */
+async function handleWebPushIdentity() {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({
+      error: "Supabase service configuration is incomplete",
+    }, 500);
+  }
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const { data: known, error: readError } = await supabase.rpc(
+    "web_push_identity_v1",
+  );
+  if (readError) {
+    console.error("Browser push identity lookup failed", readError);
+    return jsonResponse({ error: "Could not read the identity" }, 500);
+  }
+  if (known) return jsonResponse({ message: "Identity already there" });
+  const born = await newPushIdentity();
+  const { error } = await supabase.rpc("web_push_identity_create_v1", {
+    p_public_key: born.publicKey,
+    p_private_key: born.privateKey,
+  });
+  if (error) {
+    console.error("Browser push identity not saved", error);
+    return jsonResponse({ error: "Could not save the identity" }, 500);
+  }
+  return jsonResponse({ message: "Identity created" });
+}
 
 async function sendFcmMessage(
   accessToken: string,
@@ -1596,126 +1764,78 @@ async function deliverStaffAlert(
     return jsonResponse({ message: "No staff to alert" });
   }
 
-  let deviceQuery = supabase
-    .from("user_fcm_tokens")
-    .select("fcm_token, user_id")
-    .in("user_id", staffIds);
-  if (context.phonesOnly) {
-    deviceQuery = deviceQuery.in("device_type", ["android", "ios"])
-      .not("device_name", "is", null);
-  }
-  if (context.deviceKey) {
-    deviceQuery = deviceQuery.eq("device_key", context.deviceKey)
-      .order("updated_at", { ascending: false }).limit(1);
-  }
-  const { data: tokens, error: tokenError } = await deviceQuery;
-  if (tokenError) {
-    console.error(`${context.subject} alert token lookup failed`, tokenError);
+  let devices: NoticeDevice[];
+  try {
+    devices = await noticeDevices(
+      supabase,
+      tenantId,
+      staffIds,
+      // Someone named by the notice gets it whatever it opens, like the bell.
+      context.recipientIds == null ? push.route : null,
+    );
+  } catch (error) {
+    console.error(`${context.subject} alert device lookup failed`, error);
     return jsonResponse({ error: "Could not resolve devices" }, 500);
   }
-  const devices = (tokens ?? []) as Array<
-    { fcm_token: string; user_id: string }
-  >;
-  if (devices.length === 0) {
-    return jsonResponse({ message: "No staff devices registered" });
-  }
-
-  let accessToken: string;
-  try {
-    accessToken = await getAccessToken();
-  } catch (error) {
-    console.error("Firebase authorization failed", error);
-    return jsonResponse(
-      { error: "Could not authorize Firebase delivery" },
-      500,
+  if (context.phonesOnly) {
+    devices = devices.filter((device) =>
+      device.kind === "app" && device.device_name != null &&
+      ["android", "ios"].includes(device.device_type ?? "")
     );
   }
+  if (context.deviceKey) {
+    devices = devices
+      .filter((device) => device.device_key === context.deviceKey)
+      .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+      .slice(0, 1);
+  }
+  if (devices.length === 0) {
+    return jsonResponse({ message: "No staff device to ring now" });
+  }
 
-  const results = await Promise.all(devices.map(async (tokenRow) => {
-    try {
-      const response = await sendFcmMessage(accessToken, {
-        token: tokenRow.fcm_token,
-        data: push.data,
-        // A record has one alert at a time (a transfer order never gets the
-        // paid one and Mercado Pago never the transfer one; a quote replaces
-        // its own), so a repeated request for it replaces the shown alert:
-        // same tag on Android and web, without renotify, and the same
-        // collapse id on iOS.
-        android: {
-          // A morning summary can wait for the phone to wake; an order or a
-          // quote cannot.
-          priority: context.priority ?? "high",
-          collapse_key: push.tag,
-          ...(context.ttlSeconds ? { ttl: `${context.ttlSeconds}s` } : {}),
-          ...(context.dataOnly ? {} : {
-            notification: {
-              title: push.title,
-              body: push.body,
-              // The app's loud channel; an unknown one would land silent.
-              channel_id: "chat_messages",
-              tag: push.tag,
-            },
-          }),
-        },
-        apns: {
-          headers: {
-            "apns-collapse-id": push.tag,
-            ...(context.ttlSeconds
-              ? {
-                "apns-expiration": String(
-                  Math.floor(Date.now() / 1000) + context.ttlSeconds,
-                ),
-              }
-              : {}),
-          },
-          payload: {
-            aps: {
-              alert: { title: push.title, body: push.body },
-              sound: "default",
-              threadId: push.tag,
-            },
-          },
-        },
-        webpush: {
-          headers: {
-            Urgency: (context.priority ?? "high") === "high"
-              ? "high"
-              : "normal",
-          },
+  return await ringDevices(supabase, devices, {
+    subject: context.subject,
+    ids: context.ids,
+    title: push.title,
+    body: push.body,
+    route: push.route,
+    tag: push.tag,
+    urgency: context.priority ?? "high",
+    ttlSeconds: context.ttlSeconds,
+    // A record has one alert at a time (a transfer order never gets the paid
+    // one and Mercado Pago never the transfer one; a quote replaces its own),
+    // so a repeated request for it replaces the shown alert: same tag on
+    // Android and in a browser, and the same collapse id on iOS.
+    app: (expires) => ({
+      data: push.data,
+      android: {
+        // A morning summary can wait for the phone to wake; an order or a
+        // quote cannot.
+        priority: context.priority ?? "high",
+        collapse_key: push.tag,
+        ...expires.android,
+        ...(context.dataOnly ? {} : {
           notification: {
             title: push.title,
             body: push.body,
-            icon: "/icons/Icon-192.png",
-            badge: "/icons/Icon-192.png",
+            // The app's loud channel; an unknown one would land silent.
+            channel_id: "chat_messages",
             tag: push.tag,
-            renotify: false,
           },
-          fcm_options: { link: push.route },
+        }),
+      },
+      apns: {
+        headers: { "apns-collapse-id": push.tag, ...expires.apns },
+        payload: {
+          aps: {
+            alert: { title: push.title, body: push.body },
+            sound: "default",
+            threadId: push.tag,
+          },
         },
-      });
-      if (!response.ok) {
-        console.error(`${context.subject} alert delivery rejected`, {
-          ...context.ids,
-          status: response.status,
-        });
-        await pruneIfUnregistered(supabase, response, tokenRow);
-      }
-      return response.ok;
-    } catch (error) {
-      console.error(`${context.subject} alert delivery failed`, error);
-      return false;
-    }
-  }));
-  const delivered = results.filter((result) => result).length;
-  return jsonResponse({
-    message: delivered === results.length
-      ? `${context.subject} alert sent`
-      : `${context.subject} alert delivery incomplete`,
-    ...context.ids,
-    device_count: devices.length,
-    delivered,
-    failed: results.length - delivered,
-  }, delivered > 0 ? 200 : 502);
+      },
+    }),
+  });
 }
 
 async function getAccessToken() {

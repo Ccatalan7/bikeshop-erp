@@ -1,0 +1,82 @@
+import { assertEquals } from "jsr:@std/assert@1";
+import {
+  expiresIn,
+  type NoticeDevice,
+  noticeSeconds,
+  ringBrowsers,
+} from "./notice_devices.ts";
+import { newPushIdentity, toBase64Url } from "./browser_push.ts";
+
+const now = new Date("2026-12-26T18:00:00Z");
+const until = (minutes: number) =>
+  new Date(now.getTime() + minutes * 60_000).toISOString();
+
+Deno.test("un aviso no pasa del cierre para quien tiene horario", () => {
+  assertEquals(noticeSeconds({ rings_until: null }, now), null);
+  assertEquals(noticeSeconds({ rings_until: null }, now, 90), 90);
+  assertEquals(noticeSeconds({ rings_until: until(30) }, now), 1800);
+  assertEquals(noticeSeconds({ rings_until: until(30) }, now, 90), 90);
+  assertEquals(noticeSeconds({ rings_until: until(1) }, now, 90), 60);
+  assertEquals(noticeSeconds({ rings_until: until(-5) }, now), 0);
+});
+
+Deno.test("a Firebase se le dice sólo si hay un límite", () => {
+  assertEquals(expiresIn(null, now), { android: {}, apns: {} });
+  assertEquals(expiresIn(60, now), {
+    android: { ttl: "60s" },
+    apns: { "apns-expiration": String(now.getTime() / 1000 + 60) },
+  });
+});
+
+Deno.test("cada navegador se anota con su respuesta, y uno que falla no calla a otro", async () => {
+  const identity = await newPushIdentity();
+  const told: unknown[] = [];
+  const supabase = {
+    rpc: (name: string, args?: unknown) => {
+      if (name === "web_push_told_v1") told.push(args);
+      return Promise.resolve({
+        data: name === "web_push_identity_v1" ? identity : null,
+        error: null,
+      });
+    },
+  };
+  const theirs = await newPushIdentity();
+  const device = (n: number): NoticeDevice => ({
+    user_id: `u${n}`,
+    kind: "browser",
+    address: `https://web.push.apple.com/${n}`,
+    p256dh: theirs.publicKey,
+    auth: toBase64Url(new Uint8Array(16)),
+    origin: "https://erp.example",
+    device_type: "web",
+    device_name: null,
+    device_key: null,
+    updated_at: now.toISOString(),
+    rings_until: null,
+  });
+  const original = globalThis.fetch;
+  globalThis.fetch = (input) => {
+    const address = String(input);
+    if (address.endsWith("/1")) return Promise.reject(new Error("sin red"));
+    return Promise.resolve(
+      new Response(null, { status: address.endsWith("/2") ? 410 : 201 }),
+    );
+  };
+  try {
+    assertEquals(
+      await ringBrowsers(
+        supabase,
+        [device(1), device(2), device(3)],
+        { title: "Persona", body: "Hola", route: "/chat", tag: "1" },
+        { urgency: "high" },
+      ),
+      1,
+    );
+    assertEquals(told, [
+      { p_endpoint: "https://web.push.apple.com/2", p_status: 410 },
+      { p_endpoint: "https://web.push.apple.com/3", p_status: 201 },
+    ]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
