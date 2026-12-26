@@ -49,6 +49,14 @@ export const ERP_USAGE_GUIDE = "\n\nGUIA_DE_USO (cómo funciona hoy el ERP; " +
   "«Activar» → «Permitir», o Configuración → Notificaciones → «Avisos con el ERP " +
   "cerrado», y llega «Avisos activados». Si dice «Bloqueados», se permiten en los " +
   "ajustes del iPhone.\n" +
+  "- Reseñas de Google: la ficha del cliente dice «Reseña» junto a sus visitas " +
+  "(estrellas y fecha, «Pedida 18 dic» o «Sin pedir») y debajo lo que escribió; la " +
+  "lista de Clientes tiene «Con reseña». El ERP reconoce de quién es por el nombre y " +
+  "por su visita o el pedido de esos días. Las que no reconoce se asignan ahí mismo: " +
+  "«Con reseña» → «N sin cliente» → «Elegir cliente», o en la ficha, tocando " +
+  "«Reseña» → «Es suya»; si está mal, «No es suya». A quien ya la dejó no se le " +
+  "vuelve a pedir, ni sola ni desde el chat; a los demás, una vez al año. Se guardan " +
+  "en google_reviews. Desde la versión 1.19.0.\n" +
   "- Un módulo que no aparece en el menú, o una página que dice «Sin acceso», es por " +
   "los permisos de esa cuenta: Configuración → Usuarios y roles.\n" +
   "- Aprobaciones: cada sí se guarda aparte, el del presupuesto y el de cada cambio " +

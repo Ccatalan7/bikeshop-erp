@@ -5,6 +5,7 @@ import '../../../shared/utils/row_search.dart';
 import '../../bikeshop/models/bikeshop_models.dart';
 import '../../sales/models/sales_models.dart';
 import '../models/crm_models.dart';
+import '../models/google_review.dart';
 import 'customer_directory.dart';
 
 class CustomerDirectoryQuery {
@@ -66,6 +67,7 @@ class CustomerDirectoryQuery {
       allCount: all.length,
       workshopCount: all.where((row) => row.inWorkshop).length,
       owedCount: owing.length,
+      reviewedCount: all.where((row) => row.review != null).length,
       owedTotal: amount(invoices),
       owedInvoiceCount: invoices.length,
       oldestOwed: oldest(invoices),
@@ -99,6 +101,8 @@ class CustomerDirectoryPage implements ListBlock<CustomerDirectoryEntry> {
     required this.unassignedTotal,
     required this.unassignedOldest,
     required this.unassignedNumbers,
+    this.reviewedCount = 0,
+    this.googleReviews,
     this.invoicesFailed = false,
   });
 
@@ -114,7 +118,11 @@ class CustomerDirectoryPage implements ListBlock<CustomerDirectoryEntry> {
       workshopCount,
       owedCount,
       owedInvoiceCount,
+      reviewedCount,
       unassignedCount;
+
+  /// Las reseñas del local, con las que no se sabe de quién son.
+  final GoogleReviewTotals? googleReviews;
   final DateTime? oldestOwed, unassignedOldest;
   final String unassignedNumbers;
   final double owedTotal, unassignedTotal;
@@ -147,6 +155,10 @@ class CustomerDirectoryPage implements ListBlock<CustomerDirectoryEntry> {
             .map(Invoice.fromJson)
             .toList(),
         hasActivity: row['has_activity'] as bool,
+        review: row['review'] is Map
+            ? GoogleReview.fromJson(
+                Map<String, dynamic>.from(row['review'] as Map))
+            : null,
       );
     }
 
@@ -162,6 +174,11 @@ class CustomerDirectoryPage implements ListBlock<CustomerDirectoryEntry> {
       allCount: json['all_count'] as int,
       workshopCount: json['workshop_count'] as int,
       owedCount: json['owed_count'] as int,
+      reviewedCount: json['reviewed_count'] as int? ?? 0,
+      googleReviews: json['google_reviews'] is Map
+          ? GoogleReviewTotals.fromJson(
+              Map<String, dynamic>.from(json['google_reviews'] as Map))
+          : null,
       owedTotal: (json['owed_total'] as num).toDouble(),
       owedInvoiceCount: json['owed_invoice_count'] as int,
       oldestOwed: date(json['oldest_owed']),

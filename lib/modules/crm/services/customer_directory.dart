@@ -7,11 +7,15 @@ import '../../bikeshop/services/bike_directory_entries.dart';
 import '../../bikeshop/services/mechanic_job_visibility_policy.dart';
 import '../../sales/models/sales_models.dart';
 import '../models/crm_models.dart';
+import '../models/google_review.dart';
 
 /// Lo que muestra la lista de clientes. «Con actividad» va primero: 1265 de
 /// los 1757 clientes son importados de Zoho sin bicis, trabajos ni facturas
 /// (2026-10-02), y en «Todos» tapaban a los que sí vienen.
-enum CustomerListView { active, workshop, owed, all }
+///
+/// «Con reseña» son los que ya la dejaron en Google (2026-12-26): a ellos no se
+/// les vuelve a pedir.
+enum CustomerListView { active, workshop, owed, reviewed, all }
 
 /// Una factura que todavía se debe: asentada, no anulada y con saldo.
 ///
@@ -36,6 +40,7 @@ class CustomerDirectoryEntry {
     required this.paid,
     required this.owedInvoices,
     required this.hasActivity,
+    this.review,
   });
 
   final Customer customer;
@@ -61,6 +66,9 @@ class CustomerDirectoryEntry {
 
   /// Tiene alguna bici, trabajo o factura.
   final bool hasActivity;
+
+  /// Su reseña en Google, si ya la dejó.
+  final GoogleReview? review;
 
   bool get inWorkshop => workshopJob != null;
 
@@ -104,6 +112,7 @@ List<CustomerDirectoryEntry> buildCustomerDirectory({
   required List<MechanicJob> jobs,
   required Map<String, List<MechanicJobBike>> jobBikesByJobId,
   required List<Invoice> invoices,
+  Map<String, GoogleReview> reviewsByCustomerId = const {},
 }) {
   final bikesById = {
     for (final bike in bikes)
@@ -161,6 +170,7 @@ List<CustomerDirectoryEntry> buildCustomerDirectory({
           jobs: jobsByCustomer[id] ?? const [],
           hadJobs: anyJob.contains(id),
           invoices: invoicesByCustomer[id] ?? const [],
+          review: reviewsByCustomerId[id],
           bikesById: bikesById,
           jobBikesByJobId: jobBikesByJobId,
         ),
@@ -173,6 +183,7 @@ CustomerDirectoryEntry _entryFor(
   required List<MechanicJob> jobs,
   required bool hadJobs,
   required List<Invoice> invoices,
+  required GoogleReview? review,
   required Map<String, Bike> bikesById,
   required Map<String, List<MechanicJobBike>> jobBikesByJobId,
 }) {
@@ -227,6 +238,7 @@ CustomerDirectoryEntry _entryFor(
     paid: paid,
     owedInvoices: owed,
     hasActivity: bikes.isNotEmpty || hadJobs || invoices.isNotEmpty,
+    review: review,
   );
 }
 
@@ -234,6 +246,7 @@ CustomerDirectoryEntry _entryFor(
 /// - con actividad: los que vinieron hace menos, primero;
 /// - en el taller: lo que más espera, primero;
 /// - por cobrar: el saldo más alto, primero;
+/// - con reseña: la más nueva, primero;
 /// - todos: por nombre.
 List<CustomerDirectoryEntry> customerDirectoryView(
   Iterable<CustomerDirectoryEntry> rows,
@@ -244,6 +257,8 @@ List<CustomerDirectoryEntry> customerDirectoryView(
     CustomerListView.workshop => rows.where((row) => row.inWorkshop).toList(),
     CustomerListView.owed =>
       rows.where((row) => row.owedInvoices.isNotEmpty).toList(),
+    CustomerListView.reviewed =>
+      rows.where((row) => row.review != null).toList(),
     CustomerListView.all => rows.toList(),
   };
   int byId(CustomerDirectoryEntry a, CustomerDirectoryEntry b) =>
@@ -279,6 +294,20 @@ List<CustomerDirectoryEntry> customerDirectoryView(
       list.sort((a, b) {
         final byOwed = b.owed.compareTo(a.owed);
         return byOwed != 0 ? byOwed : byName(a, b);
+      });
+    case CustomerListView.reviewed:
+      list.sort((a, b) {
+        final aDate = a.review!.reviewedAt;
+        final bDate = b.review!.reviewedAt;
+        if (aDate != null && bDate != null) {
+          final byDate = bDate.compareTo(aDate);
+          if (byDate != 0) return byDate;
+        } else if (aDate != null) {
+          return -1;
+        } else if (bDate != null) {
+          return 1;
+        }
+        return byName(a, b);
       });
     case CustomerListView.all:
       list.sort(byName);

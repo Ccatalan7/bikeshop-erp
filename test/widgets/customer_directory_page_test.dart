@@ -73,6 +73,8 @@ class _Db extends DatabaseService {
       'owed_count': 0,
       'owed_total': 0,
       'owed_invoice_count': 0,
+      'reviewed_count': 29,
+      'google_reviews': {'total': 51, 'without_customer': 22, 'average': 4.6},
       'unassigned_count': 0,
       'unassigned_total': 0,
       'rows': [
@@ -84,6 +86,13 @@ class _Db extends DatabaseService {
             'bikes': [],
             'owed_invoices': [],
             'paid': 0,
+            if (q['view'] == 'reviewed' && n == 0)
+              'review': {
+                'stars': 5,
+                'comment': 'Quedó suave.\nVolveré.',
+                'reviewed_at': '2026-12-17T22:52:00+00:00',
+                'reviewed_precision': 'time',
+              },
           },
       ],
     };
@@ -172,6 +181,19 @@ void main() {
       expect(
           db.requests.single, {'page': 1, 'page_size': 50, 'view': 'active'});
       expect(find.text('Ficha 0'), findsOneWidget);
+      // Quién ya dejó su reseña en Google, con las que no tienen cliente.
+      await tester.tap(find.text(width > 1000 ? 'Con reseña 29' : 'Reseña 29'));
+      await tester.pumpAndSettle();
+      expect(db.requests.last['view'], 'reviewed');
+      expect(find.text('«Quedó suave. Volveré.»'), findsOneWidget);
+      expect(find.text('4,6'), findsOneWidget);
+      expect(find.text('51 reseñas en Google'), findsOneWidget);
+      expect(find.text('22 sin cliente'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester
+          .tap(find.text(width > 1000 ? 'Con actividad 100' : 'Activos 100'));
+      await tester.pumpAndSettle();
+      db.requests.removeRange(1, db.requests.length);
       final scrollable = find
           .ancestor(of: find.text('Ficha 0'), matching: find.byType(Scrollable))
           .first;

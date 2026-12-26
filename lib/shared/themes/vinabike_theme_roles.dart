@@ -188,6 +188,7 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
     required this.danger,
     required this.info,
     required this.neutral,
+    required this.rating,
     required this.selectionContainer,
     required this.onSelectionContainer,
     required this.hairline,
@@ -226,6 +227,10 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
   final VinabikeSemanticTone danger;
   final VinabikeSemanticTone info;
   final VinabikeSemanticTone neutral;
+
+  /// Las estrellas de una calificación. No es [warning]: cinco estrellas no
+  /// piden atención, y su tinta oscura las volvía café.
+  final Color rating;
   final Color selectionContainer;
   final Color onSelectionContainer;
 
@@ -303,6 +308,7 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
     VinabikeSemanticTone? danger,
     VinabikeSemanticTone? info,
     VinabikeSemanticTone? neutral,
+    Color? rating,
     Color? selectionContainer,
     Color? onSelectionContainer,
     Color? hairline,
@@ -335,6 +341,7 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
       danger: danger ?? this.danger,
       info: info ?? this.info,
       neutral: neutral ?? this.neutral,
+      rating: rating ?? this.rating,
       selectionContainer: selectionContainer ?? this.selectionContainer,
       onSelectionContainer: onSelectionContainer ?? this.onSelectionContainer,
       hairline: hairline ?? this.hairline,
@@ -374,6 +381,7 @@ class VinabikeThemeRoles extends ThemeExtension<VinabikeThemeRoles> {
       danger: danger.lerp(other.danger, t),
       info: info.lerp(other.info, t),
       neutral: neutral.lerp(other.neutral, t),
+      rating: Color.lerp(rating, other.rating, t)!,
       selectionContainer:
           Color.lerp(selectionContainer, other.selectionContainer, t)!,
       onSelectionContainer:

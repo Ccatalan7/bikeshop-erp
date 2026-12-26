@@ -927,6 +927,9 @@ abstract final class VinabikeThemeResolver {
                   onContainer: Color(0xFF37414C),
                   border: Color(0xFFD5DBE1),
                 ),
+      // Dorado de estrella con 3:1 sobre la superficie: el de Google queda en
+      // 1,7:1 sobre blanco.
+      rating: isDark ? const Color(0xFFF5B545) : const Color(0xFFCC8100),
       selectionContainer: scheme.primaryContainer,
       onSelectionContainer: scheme.onPrimaryContainer,
       // Separador interno: una capa diseñada de la escalera de superficies

@@ -2,6 +2,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 // @ts-ignore - Deno imports
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { noteGoogleReviews } from "../_shared/google_reviews.ts";
 
 type SettingRow = {
   tenant_id: string;
@@ -61,6 +62,7 @@ const settingsKeys = [
   "google_reviews_auto_refresh_enabled",
   "google_reviews_source",
   "business_hours_json",
+  "business_google_location_id",
 ];
 
 const staleAfterMs = 23 * 60 * 60 * 1000;
@@ -179,7 +181,7 @@ async function refreshTenant(
     return { tenantId, status: "skipped", reason: "auto_refresh_disabled" };
   }
 
-  if (!options.force && !isReviewDataStale(settings.google_reviews_last_synced_at)) {
+  if (!options.force && !(await isDue(supabase, tenantId, settings))) {
     return { tenantId, status: "skipped", reason: "fresh" };
   }
 
@@ -245,10 +247,20 @@ async function refreshTenant(
 
     await upsertSettings(supabase, tenantId, updates);
 
+    // De qué cliente es cada reseña (20261227000000): al que ya la dejó no se
+    // le vuelve a pedir.
+    const known = await noteGoogleReviews({
+      db: supabase,
+      tenantId,
+      publicReviews: place.reviews,
+      location: settings.business_google_location_id,
+    });
+
     return {
       tenantId,
       status: "updated",
       reviews: reviews.length,
+      known,
       rating: place.rating ?? null,
       total: place.user_ratings_total ?? null,
     };
@@ -266,6 +278,16 @@ async function refreshTenant(
 function isCoordinate(value: unknown, limit: number): value is number {
   return typeof value === "number" && Number.isFinite(value) &&
     Math.abs(value) <= limit;
+}
+
+/** Una vez al día, y apenas Google avisa por correo que hay una reseña nueva. */
+async function isDue(
+  supabase: SupabaseAdminClient,
+  tenantId: string,
+  settings: TenantSettings,
+): Promise<boolean> {
+  const { data, error } = await supabase.rpc("google_reviews_due_v1", { p_tenant_id: tenantId });
+  return error ? isReviewDataStale(settings.google_reviews_last_synced_at) : data === true;
 }
 
 function isReviewDataStale(lastSyncedAt?: string): boolean {

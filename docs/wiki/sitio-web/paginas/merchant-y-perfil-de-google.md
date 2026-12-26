@@ -2,9 +2,9 @@
 titulo: Google Merchant Center y perfil de Google
 resumen: por qué la cuenta de Merchant está suspendida, qué mira Google para levantarla, cómo se arma el feed y el papel de la ficha de Google y las reseñas
 fuentes: [merchant-center, consolas-google, repositorio]
-archivos: [supabase/functions/google-merchant-feed/index.ts, supabase/functions/_shared/google_merchant_feed.ts, supabase/functions/google-business-reviews/index.ts, supabase/functions/google-public-data-refresh/index.ts, lib/modules/website/services/google_business_service.dart]
-tablas: [products, website_settings]
-revisado: 2026-11-11
+archivos: [supabase/functions/google-merchant-feed/index.ts, supabase/functions/_shared/google_merchant_feed.ts, supabase/functions/google-business-reviews/index.ts, supabase/functions/google-public-data-refresh/index.ts, supabase/functions/_shared/google_reviews.ts, lib/modules/website/services/google_business_service.dart]
+tablas: [products, website_settings, google_reviews]
+revisado: 2026-12-26
 ---
 
 # Google Merchant Center y perfil de Google
@@ -115,9 +115,18 @@ productos (dígito verificador correcto, sin el prefijo interno 2) `[Prod
 
 - `google-business-reviews` es el proxy de la API de Business Profile; las
   reseñas se guardan en `website_settings` (`google_reviews_*`) y las refresca
-  `google-public-data-refresh` (pg_cron `google-public-data-refresh-daily`,
-  08:17 UTC); el bloque `googleReviews` de la portada las muestra `[Repo]`
-  `[Prod]`.
+  `google-public-data-refresh` (pg_cron `google-public-data-refresh-daily`, que
+  mira cada hora si toca: una vez al día, y apenas llega el correo de Google que
+  avisa de una nueva); el bloque `googleReviews` de la portada las muestra
+  `[Repo]` `[Prod 2026-12-26]`.
+- **De qué cliente es cada una (2026-12-26).** `google_reviews` guarda cada
+  reseña con su cliente, y a quien ya la dejó no se le vuelve a pedir. De las 51,
+  29 tienen cliente reconocido. Desde el 5-nov, que es cuando se empezaron a
+  pedir, llegaron 12, y 8 eran de personas a las que se les pidió: 8 de 93
+  pedidos (9 %). Las reglas están en `docs/architecture/avisos-del-taller.md`,
+  «De qué cliente es cada reseña». Google deja guardar el texto hasta 30 días
+  sin volver a leerlo: el de todas aparece recién con la cuenta conectada
+  (Configuración › Horario de atención) `[Prod 2026-12-26]`.
 - Desde el 2026-10-07 ese mismo refresco (y la sincronización del editor con
   la ficha) guarda dónde está el local: `seo_geo_latitude`,
   `seo_geo_longitude` y `seo_address_country_code`, campos básicos de Places

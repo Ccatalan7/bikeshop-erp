@@ -68,6 +68,9 @@ abstract final class VbSegmentedMetrics {
   /// `F-04` escala · 10.
   static const double segmentPadding = 10;
 
+  /// Con cinco opciones, para que las etiquetas quepan en un teléfono.
+  static const double tightSegmentPadding = 3;
+
   /// `F-04` trazo · anillo de foco 3.
   static const double focusRingWidth = 3;
 
@@ -117,7 +120,7 @@ class VbSegmentedOption<T> {
 /// `S-04 VbSegmented` — selection, never navigation.
 ///
 /// The guide draws the boundary itself: *"Es selección, no navegación: para eso
-/// están los tabs (T-04)"*, and caps the control at *"2–4 opciones, etiquetas de
+/// están los tabs (T-04)"*, and caps the control at *"2–5 opciones, etiquetas de
 /// 1–2 palabras, conjunto estable. Sin ícono solo, sin badge de conteo, sin
 /// scroll horizontal."*
 ///
@@ -146,8 +149,8 @@ class VbSegmented<T> extends StatefulWidget {
     this.groupLabel,
     this.showDisabledReasons = true,
   })  : assert(
-          options.length >= 2 && options.length <= 4,
-          'S-04: 2–4 opciones. Con más, es un select (S-05/S-06).',
+          options.length >= 2 && options.length <= 5,
+          'S-04: 2–5 opciones. Con más, es un select (S-05/S-06).',
         ),
         assert(
           onChanged != null ||
@@ -352,6 +355,7 @@ class _VbSegmentedState<T> extends State<VbSegmented<T>> {
                     child: _VbSegment(
                       option: widget.options[i],
                       selected: i == _selectedIndex,
+                      tight: widget.options.length > 4,
                       groupEnabled: _groupEnabled,
                       unavailableReason: _reasonFor(widget.options[i]),
                       labelStyle: baseLabelStyle,
@@ -404,6 +408,7 @@ class _VbSegment<T> extends StatelessWidget {
   const _VbSegment({
     required this.option,
     required this.selected,
+    required this.tight,
     required this.groupEnabled,
     required this.unavailableReason,
     required this.labelStyle,
@@ -415,6 +420,7 @@ class _VbSegment<T> extends StatelessWidget {
 
   final VbSegmentedOption<T> option;
   final bool selected;
+  final bool tight;
   final bool groupEnabled;
 
   /// Why this segment cannot be chosen, or null when it can.
@@ -466,8 +472,10 @@ class _VbSegment<T> extends StatelessWidget {
           duration: duration,
           curve: VbSegmentedMetrics.motionCurve,
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(
-            horizontal: VbSegmentedMetrics.segmentPadding,
+          padding: EdgeInsets.symmetric(
+            horizontal: tight
+                ? VbSegmentedMetrics.tightSegmentPadding
+                : VbSegmentedMetrics.segmentPadding,
           ),
           decoration: BoxDecoration(
             color: background,

@@ -48,6 +48,10 @@ select pg_temp.key(1),r.* from fixture,jsonb_to_recordset(f->'links') r(
 insert into public.sales_invoices(tenant_id,id,customer_id,invoice_number,date,status,paid_amount,balance,total)
 select pg_temp.key(1),r.* from fixture,jsonb_to_recordset(f->'invoices') r(
   id uuid,customer_id uuid,invoice_number text,date timestamptz,status text,paid_amount numeric,balance numeric,total numeric);
+insert into public.google_reviews(tenant_id,id,customer_id,source,author_name,stars,comment,reviewed_at,reviewed_precision,match_basis)
+select pg_temp.key(1),r.* from fixture,jsonb_to_recordset(f->'reviews') r(
+  id uuid,customer_id uuid,source text,author_name text,stars smallint,comment text,reviewed_at timestamptz,
+  reviewed_precision text,match_basis text);
 insert into public.sales_invoices(tenant_id,id,invoice_number,status,balance,total)
 values(pg_temp.key(2),pg_temp.key(5),'FV-999999','confirmed',888,888);
 set local session_replication_role=origin;

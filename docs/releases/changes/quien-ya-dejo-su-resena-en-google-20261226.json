@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "quien-ya-dejo-su-resena-en-google-20261226",
+  "source": "ai",
+  "scope": "release",
+  "kind": "feature",
+  "platforms": [
+    "macos",
+    "windows",
+    "android",
+    "web",
+    "ios"
+  ],
+  "module": "sales",
+  "title": "Quién ya dejó su reseña en Google, en la ficha del cliente",
+  "summary": "La ficha de cada cliente dice si ya dejó su reseña en Google, con sus estrellas, el día y lo que escribió. A quien ya la dejó no se le vuelve a pedir.",
+  "items": [
+    "Clientes › «Con reseña»: quiénes la dejaron, de la más nueva a la más antigua. El ERP los reconoce por su nombre y por su visita.",
+    "Las que no reconoce quedan «sin cliente»: se elige de quién son ahí mismo, o en la ficha del cliente, en «Reseña».",
+    "El mensaje que pide la reseña se salta a quien ya la dejó, y el chat la muestra donde antes ofrecía pedirla."
+  ],
+  "evidence": [
+    {
+      "path": "lib/modules/bikeshop/pages/client_logbook_page.dart",
+      "sha256": "12c323cf5bc2ba570fbdf158380ca40c081199533d48d1dcab0ef3e1e7b6bb65"
+    },
+    {
+      "path": "lib/modules/crm/models/google_review.dart",
+      "sha256": "c872ccf564248d3dbffbc77961359410ed360f731e1b8663b70fb6980116c24d"
+    },
+    {
+      "path": "lib/modules/crm/pages/customer_list_page.dart",
+      "sha256": "0d6cd4f8d5dc3887a0b442d06c70e8124370897c9a7accda5b8d81a8279ef719"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_directory.dart",
+      "sha256": "d175facb2df19cbae36158161eca495bf53263160b7110b5f705705c99c19588"
+    },
+    {
+      "path": "lib/modules/crm/services/customer_directory_page.dart",
+      "sha256": "e763f99b1262a7b67e66c827b1505a4a06efba1c08adac9c4cd77a1a6630bba7"
+    },
+    {
+      "path": "lib/modules/crm/services/google_reviews_service.dart",
+      "sha256": "14e1ff458a36187e5aa063ed3b1453ab39d550cb442aa5562e12f2ded483be16"
+    },
+    {
+      "path": "lib/modules/crm/widgets/google_review_widgets.dart",
+      "sha256": "1f13dc8f3c863da8034bb889290be8a679d794ba6adea275bf38a1e94539a484"
+    },
+    {
+      "path": "lib/modules/messaging/widgets/chat_window.dart",
+      "sha256": "eb0b5dd469ada20c033bf891065b2ab5e9c9f173fe32add4e48536499072fda5"
+    },
+    {
+      "path": "lib/modules/settings/services/google_review_request_service.dart",
+      "sha256": "b28b2ce28106ea474ce17c72b7b3bc2b2a50bc08d72edeed36de419ce5911e4e"
+    },
+    {
+      "path": "lib/modules/settings/widgets/google_review_request_card.dart",
+      "sha256": "f9e3b80c59e54d31898a25c9f4d681241324ead54c4fde6ea80c36a1a2c24729"
+    },
+    {
+      "path": "lib/shared/services/network/request_safety.dart",
+      "sha256": "d4c7445257f25de4f3ca0a92a07c160b0e2f908a095dc66a9b8072c3e6c0b657"
+    },
+    {
+      "path": "lib/shared/themes/vinabike_theme_resolver.dart",
+      "sha256": "61ad084b937cf5041fba2971ace368b8637d10422cc12e482843cb67763cfeb2"
+    },
+    {
+      "path": "lib/shared/themes/vinabike_theme_roles.dart",
+      "sha256": "353f940c44183a3a2e9a040ca6ee6c681bc4b9cd27f6f6ddcbafc081aca4054d"
+    },
+    {
+      "path": "lib/shared/widgets/vb_segmented.dart",
+      "sha256": "1abd18986a83489c9e6712a82de3c28163d803ed1fe65f4d4b38320ed17f3625"
+    }
+  ]
+}

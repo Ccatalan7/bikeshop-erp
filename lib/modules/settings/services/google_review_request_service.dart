@@ -150,6 +150,8 @@ class GoogleReviewRequestService {
     }
     return switch (value) {
       'asked_this_year' => 'ya se le pidió este año',
+      'already_reviewed' => 'ya dejó su reseña',
+      'open_complaint' => 'con un reclamo abierto',
       'no_mobile' => 'sin celular',
       'no_customer' => 'sin cliente',
       'job_not_delivered' => 'ya no figuraba entregado',

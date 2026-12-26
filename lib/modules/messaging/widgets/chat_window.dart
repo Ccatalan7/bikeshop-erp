@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
     show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 
+import '../../../shared/services/database_service.dart';
 import '../../../shared/utils/row_search.dart';
 import 'counterparty_avatar_image.dart';
 import '../../../shared/themes/vinabike_theme_roles.dart';
@@ -28,6 +29,9 @@ import '../../bikeshop/widgets/job_next_step_runner.dart';
 import '../../bikeshop/widgets/job_phase_cell.dart';
 import '../../bikeshop/widgets/job_phase_track.dart' show JobPhaseTrack;
 import '../../bikeshop/widgets/chat_review_note.dart';
+import '../../crm/models/google_review.dart';
+import '../../crm/services/google_reviews_service.dart';
+import '../../crm/widgets/google_review_widgets.dart';
 import '../../purchases/models/purchase_invoice.dart';
 import '../../purchases/services/purchase_service.dart';
 import '../../sales/services/sales_service.dart';
@@ -1092,6 +1096,35 @@ class _ChatWindowState extends State<ChatWindow> {
       onError: (Object _) {},
     ));
     return future;
+  }
+
+  /// Si el cliente de este chat ya dejó su reseña en Google: a él no se le
+  /// vuelve a pedir. Null mientras no se sepa.
+  CustomerReviewState? _googleReviewState;
+  String? _googleReviewConversationId;
+
+  CustomerReviewState? get _googleReviewHere =>
+      _googleReviewConversationId == widget.conversation.id
+          ? _googleReviewState
+          : null;
+
+  Future<void> _loadGoogleReviewState() async {
+    final conversationId = widget.conversation.id;
+    try {
+      final reviews = GoogleReviewsService(context.read<DatabaseService>());
+      final contact = await _getConversationContactFuture();
+      final customerId = contact?['customer_id']?.toString() ?? '';
+      if (customerId.isEmpty) return;
+      final state = await reviews.ofCustomer(customerId);
+      if (!mounted || widget.conversation.id != conversationId) return;
+      setState(() {
+        _googleReviewState = state;
+        _googleReviewConversationId = conversationId;
+      });
+      _composerMenuOverlayEntry?.markNeedsBuild();
+    } catch (error) {
+      debugPrint('No se leyó si el cliente ya dejó su reseña: $error');
+    }
   }
 
   Map<String, dynamic>? _whatsAppContactSnapshotFor(String conversationId) =>
@@ -9148,6 +9181,7 @@ class _ChatWindowState extends State<ChatWindow> {
         onTap: () {
           setState(() => _showAutomaticMessagesPanel = true);
           _composerMenuOverlayEntry?.markNeedsBuild();
+          unawaited(_loadGoogleReviewState());
         },
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
@@ -9218,14 +9252,33 @@ class _ChatWindowState extends State<ChatWindow> {
             onTap: _sendTransferDataMessage,
           ),
           const Divider(height: 1, color: Color(0xFFE5E7EB)),
-          _buildAutomaticMessageTile(
-            icon: Icons.rate_review_outlined,
-            title: 'Pedir reseña en Google',
-            subtitle: 'Solicita una reseña con enlace a Google Maps',
-            onTap: _sendGoogleMapsReviewRequestMessage,
-          ),
+          _buildReviewRequestTile(),
         ],
       ),
+    );
+  }
+
+  /// Pedir la reseña, o la que ya dejó.
+  Widget _buildReviewRequestTile() {
+    final state = _googleReviewHere;
+    final (:title, :detail) =
+        googleReviewRequestWords(state, today: DateTime.now());
+    if (state?.left != true) {
+      return _buildAutomaticMessageTile(
+        icon: Icons.rate_review_outlined,
+        title: title,
+        subtitle: detail,
+        onTap: _sendGoogleMapsReviewRequestMessage,
+      );
+    }
+    final url = state!.review!.authorUrl;
+    return _buildAutomaticMessageTile(
+      icon: Icons.star_rounded,
+      iconColor: VinabikeThemeRoles.of(context).rating,
+      title: title,
+      subtitle: detail,
+      trailingIcon: url == null ? null : Icons.north_east,
+      onTap: url == null ? null : () => unawaited(openGoogleReview(url)),
     );
   }
 
@@ -9233,7 +9286,9 @@ class _ChatWindowState extends State<ChatWindow> {
     required IconData icon,
     required String title,
     required String subtitle,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
+    Color iconColor = const Color(0xFF093357),
+    IconData? trailingIcon = Icons.send_outlined,
   }) {
     final theme = Theme.of(context);
     return InkWell(
@@ -9246,10 +9301,10 @@ class _ChatWindowState extends State<ChatWindow> {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: const Color(0xFF093357).withValues(alpha: 0.08),
+                color: iconColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icon, color: const Color(0xFF093357), size: 18),
+              child: Icon(icon, color: iconColor, size: 18),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -9272,8 +9327,10 @@ class _ChatWindowState extends State<ChatWindow> {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            const Icon(Icons.send_outlined, size: 17, color: Color(0xFF64748B)),
+            if (trailingIcon != null) ...[
+              const SizedBox(width: 8),
+              Icon(trailingIcon, size: 17, color: const Color(0xFF64748B)),
+            ],
           ],
         ),
       ),

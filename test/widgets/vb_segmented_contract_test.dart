@@ -107,15 +107,20 @@ void main() {
       expect(trackHeight(tester), desktop);
     });
 
-    testWidgets('rechaza conjuntos fuera de 2–4 opciones', (tester) async {
-      expect(
-        () => VbSegmented<String>(
-          options: const [VbSegmentedOption<String>(value: 'a', label: 'A')],
-          value: 'a',
-          onChanged: (_) {},
-        ),
-        throwsAssertionError,
-      );
+    testWidgets('rechaza conjuntos fuera de 2–5 opciones', (tester) async {
+      for (final count in [1, 6]) {
+        expect(
+          () => VbSegmented<int>(
+            options: [
+              for (var index = 0; index < count; index++)
+                VbSegmentedOption<int>(value: index, label: '$index'),
+            ],
+            value: 0,
+            onChanged: (_) {},
+          ),
+          throwsAssertionError,
+        );
+      }
     });
   });
 

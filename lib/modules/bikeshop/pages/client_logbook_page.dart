@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/services/current_user_profile_service.dart';
+import '../../../shared/services/database_service.dart';
 import '../../../shared/services/return_navigation.dart';
 import '../../../shared/services/unsaved_work.dart';
 import '../../../shared/services/user_management_navigation.dart';
@@ -18,12 +19,15 @@ import '../../../shared/widgets/vb_button.dart';
 import '../../../shared/widgets/vb_edit_dock.dart';
 import '../../../shared/widgets/vb_segmented.dart' show VbDensity;
 import '../../../shared/widgets/vb_sub_tabs.dart';
+import '../../crm/models/google_review.dart';
 import '../../crm/services/client_data_draft.dart';
 import '../../../shared/utils/contact_greeting.dart';
 import '../../crm/services/customer_directory.dart'
     show customerLastVisit, invoiceIsOwed;
 import '../../crm/services/customer_service.dart';
+import '../../crm/services/google_reviews_service.dart';
 import '../../crm/widgets/client_data_sheet.dart';
+import '../../crm/widgets/google_review_widgets.dart';
 import '../../mail/work/mail_record_history.dart';
 import '../../messaging/models/conversation.dart';
 import '../../messaging/services/messaging_service.dart';
@@ -121,6 +125,10 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
   bool _chatsFailed = false;
   Conversation? _selectedChat;
 
+  /// Si ya dejó su reseña en Google, y cuándo se le pidió.
+  CustomerReviewState? _review;
+  bool _reviewFailed = false;
+
   late ClientPageTab _tab = clientPageTabFor(widget.initialTab);
   String? _openedBikeId;
 
@@ -181,6 +189,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
         _invoices = null;
         _chats = null;
         _selectedChat = null;
+        _review = null;
         _openedBikeId = null;
         _loading = true;
         _tab = clientPageTabFor(widget.initialTab);
@@ -255,6 +264,7 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     unawaited(_loadVisits(generation));
     unawaited(_loadInvoices(generation, force: refresh));
     unawaited(_loadChats(generation));
+    unawaited(_loadReview(generation));
     _openInitialBike();
   }
 
@@ -305,6 +315,36 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
       if (!mounted || generation != _generation) return;
       setState(() => _invoicesFailed = true);
     }
+  }
+
+  GoogleReviewsService get _reviews =>
+      GoogleReviewsService(context.read<DatabaseService>());
+
+  Future<void> _loadReview(int generation) async {
+    if (!mounted) return;
+    setState(() => _reviewFailed = false);
+    try {
+      final review = await _reviews.ofCustomer(widget.customerId);
+      if (!mounted || generation != _generation) return;
+      setState(() => _review = review);
+    } catch (error) {
+      debugPrint('Client review load failed: $error');
+      if (!mounted || generation != _generation) return;
+      setState(() => _reviewFailed = true);
+    }
+  }
+
+  Future<void> _openReview(BuildContext anchorContext) async {
+    if (_reviewFailed) return _loadReview(_generation);
+    final state = _review;
+    if (state == null) return;
+    final changed = await showCustomerReviewPanel(
+      anchorContext: anchorContext,
+      service: _reviews,
+      customerId: widget.customerId,
+      state: state,
+    );
+    if (changed && mounted) await _loadReview(_generation);
   }
 
   Future<void> _loadChats(int generation) async {
@@ -1075,9 +1115,11 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final alerts = _alerts(context, narrow: false);
-    final facts = _facts(record);
+    final facts =
+        _factCells(context, record, const EdgeInsets.fromLTRB(24, 14, 16, 14));
     final columns = width >= 820 ? facts.length : 3;
     final cellWidth = (width - 2) / columns;
+    final review = _review?.review;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -1168,7 +1210,6 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
                 for (var index = 0; index < facts.length; index++)
                   Container(
                     width: cellWidth,
-                    padding: const EdgeInsets.fromLTRB(24, 14, 16, 14),
                     decoration: BoxDecoration(
                       border: Border(
                         left: index % columns == 0
@@ -1179,11 +1220,17 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
                             : BorderSide.none,
                       ),
                     ),
-                    child: _factCell(context, facts[index]),
+                    child: facts[index],
                   ),
               ],
             ),
           ),
+          if (review?.comment != null)
+            ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(15)),
+              child: GoogleReviewStrip(review: review!, narrow: false),
+            ),
         ],
       ),
     );
@@ -1193,7 +1240,9 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
     final theme = Theme.of(context);
     final roles = VinabikeThemeRoles.of(context);
     final alerts = _alerts(context, narrow: true);
-    final facts = _facts(record);
+    final facts =
+        _factCells(context, record, const EdgeInsets.fromLTRB(14, 10, 10, 10));
+    final review = _review?.review;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1227,30 +1276,40 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: theme.colorScheme.outlineVariant),
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final half = (constraints.maxWidth - 2) / 2;
-              return Wrap(
-                children: [
-                  for (var index = 0; index < facts.length; index++)
-                    Container(
-                      width: half,
-                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          right: index.isEven
-                              ? BorderSide(color: roles.hairline)
-                              : BorderSide.none,
-                          top: index >= 2
-                              ? BorderSide(color: roles.hairline)
-                              : BorderSide.none,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final half = (constraints.maxWidth - 2) / 2;
+                  return Wrap(
+                    children: [
+                      for (var index = 0; index < facts.length; index++)
+                        Container(
+                          width: half,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              right: index.isEven
+                                  ? BorderSide(color: roles.hairline)
+                                  : BorderSide.none,
+                              top: index >= 2
+                                  ? BorderSide(color: roles.hairline)
+                                  : BorderSide.none,
+                            ),
+                          ),
+                          child: facts[index],
                         ),
-                      ),
-                      child: _factCell(context, facts[index]),
-                    ),
-                ],
-              );
-            },
+                    ],
+                  );
+                },
+              ),
+              if (review?.comment != null)
+                ClipRRect(
+                  borderRadius:
+                      const BorderRadius.vertical(bottom: Radius.circular(11)),
+                  child: GoogleReviewStrip(review: review!, narrow: true),
+                ),
+            ],
           ),
         ),
         const SizedBox(height: 14),
@@ -1298,6 +1357,106 @@ class _ClientLogbookPageState extends State<ClientLogbookPage>
         warn: false
       ),
     ];
+  }
+
+  List<Widget> _factCells(
+          BuildContext context, ClientRecord record, EdgeInsets padding) =>
+      [
+        for (final fact in _facts(record))
+          Padding(padding: padding, child: _factCell(context, fact)),
+        _reviewCell(context, padding),
+      ];
+
+  /// Si ya dejó su reseña en Google: «★ 5 · 17 dic», «Pedida 18 dic» o «Sin
+  /// pedir». Abre la reseña, o las que podrían ser suyas.
+  Widget _reviewCell(BuildContext context, EdgeInsets padding) {
+    final theme = Theme.of(context);
+    final roles = VinabikeThemeRoles.of(context);
+    final state = _review;
+    final review = state?.review;
+    final asked = state?.askedAt;
+    final date = review == null ? '' : googleReviewDate(review, today: _today);
+    final String value;
+    if (_reviewFailed) {
+      value = 'Reintentar';
+    } else if (state == null) {
+      value = '—';
+    } else if (review != null) {
+      value = [
+        if (review.stars case final stars?) '$stars' else 'Ya la dejó',
+        if (date.isNotEmpty) date,
+      ].join(' · ');
+    } else {
+      value = asked == null
+          ? 'Sin pedir'
+          : 'Pedida ${bikeShortDate(asked, today: _today)}';
+    }
+    final stars = review?.stars;
+    final spoken = stars == null
+        ? value
+        : [googleReviewStarsText(stars), if (date.isNotEmpty) date].join(', ');
+    final enabled = state != null || _reviewFailed;
+    final low = (stars ?? 5) <= 2;
+    return Builder(
+      builder: (anchor) => Semantics(
+        container: true,
+        button: enabled,
+        label: 'Reseña en Google: $spoken',
+        excludeSemantics: true,
+        onTap: enabled ? () => _openReview(anchor) : null,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: const ValueKey('customer-review-cell'),
+            onTap: enabled ? () => _openReview(anchor) : null,
+            child: Padding(
+              padding: padding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('RESEÑA', style: BikeModuleText.label(context)),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      if (review != null) ...[
+                        Icon(Icons.star_rounded, size: 17, color: roles.rating),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: review == null
+                                ? FontWeight.w500
+                                : FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: _reviewFailed
+                                ? theme.colorScheme.primary
+                                : review == null
+                                    ? roles.faintForeground
+                                    : low
+                                        ? roles.warning.onContainer
+                                        : theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (state != null)
+                        Icon(Icons.chevron_right,
+                            size: 18,
+                            color: theme.colorScheme.onSurfaceVariant),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _factCell(

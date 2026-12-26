@@ -132,7 +132,8 @@ class _GoogleReviewRequestCardState extends State<GoogleReviewRequestCard> {
                         'Tres horas después de entregar una bicicleta, el '
                         'cliente recibe por WhatsApp el enlace para dejar su '
                         'reseña. Sale entre las 10:00 y las 20:00, una vez al '
-                        'año por cliente, a nombre de quien entregó la bici.',
+                        'año por cliente y nunca a quien ya la dejó, a nombre '
+                        'de quien entregó la bici.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

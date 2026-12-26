@@ -477,3 +477,44 @@ que decide con esa misma pregunta; el porqué y las cifras están en
   restaurar no repita pedidos. Se enciende por tienda en Configuración ›
   WhatsApp (`company_settings.whatsapp_review_request_enabled`), y la tarjeta
   sólo deja encenderlo con la plantilla ya aprobada por Meta.
+- **A quien ya la dejó no se le pide nunca (20261227000000).** Queda omitida con
+  `already_reviewed`, también si vino en otra ficha con el mismo celular. Antes
+  de eso, a una clienta que la dejó el 23 de octubre se le pidió el 21 de
+  noviembre.
+- **Pedida es el mensaje que salió (20261227020000).** `google_review_asks_internal`
+  lo lee de los mensajes: el de una entrega y el que manda una persona desde el
+  chat, con el enlace o con la plantilla, mientras WhatsApp no lo haya rechazado.
+  La pantalla no lo anota: al apretar el botón todavía puede no salir nada (sin
+  conversación en 24 horas se abren las plantillas). Con los datos reales, 2 de
+  los 94 pedidos nunca llegaron y esos clientes figuraban como pedidos todo el año.
+
+### De qué cliente es cada reseña (2026-12-26)
+
+El dueño: «que tenemos un registro de las personas que ya han dejado review,
+como en su perfil formal de cliente… para no volver a ofrecerle». La tabla es
+`google_reviews`: una fila por reseña del local, con `customer_id` y cómo se
+supo (`match_basis`).
+
+- **La reconoce la base** (`google_review_customer_internal`), en este orden: el
+  nombre calza y se le había pedido en los 30 días anteriores (`asked`); calza y
+  vino en los 60 días anteriores (`visit`); calza sólo el nombre de pila y se le
+  pidió hasta tres días antes (`asked`); calza el nombre completo y nada más
+  (`name`). «Calza» es que un nombre contiene entero al otro con dos palabras o
+  más; una letra distinta se perdona sólo con el pedido o la visita. Si calzan
+  dos personas, ninguna; dos fichas con el mismo celular son una.
+- **La hora sola no basta.** Medido con datos reales: una reseña llegó ocho
+  minutos después de que otro cliente leyera su pedido, y no era de él. Por eso
+  el rato desde que leyó sólo ordena las opciones que ve la persona.
+- **Una persona manda** (`set_google_review_customer_v1`): lo que descarta no se
+  le vuelve a poner solo (`not_customer_ids`). Si el cliente la dejó y no
+  aparece, se anota sin reseña (`mark_google_review_left_v1`, `source = person`).
+- **De dónde salen.** `google-public-data-refresh` lee las cinco más nuevas
+  (Places) y, con la cuenta de Google conectada (Configuración › Horario de
+  atención), todas (`_shared/google_reviews.ts`). Toca una vez al día y apenas
+  llega el correo de Google que avisa de una nueva (`google_reviews_due_v1`).
+- **El texto y la foto son de Google** y se guardan hasta 30 días sin volver a
+  leerlos ([su política](https://developers.google.com/my-business/content/policies));
+  después se borran solos. Que ya la dejó, las estrellas y el día se quedan. Sin
+  la cuenta conectada, sólo se ve el texto de las cinco últimas.
+- La primera carga (2026-12-26) fueron las 51 que mostraba Google, 29 con su
+  cliente. De las antiguas se sabe el mes o el año (`reviewed_precision`).

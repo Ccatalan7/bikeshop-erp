@@ -4,6 +4,7 @@ Una línea por operación, la más nueva arriba: `fecha — operación — qué 
 Operaciones: **ingesta**, **consulta archivada**, **revisión** (lint),
 **corrección**.
 
+- 2026-12-26 — capacidad — [merchant](paginas/merchant-y-perfil-de-google.md#ficha-de-google-business-profile-y-reseñas): cada reseña de Google queda con su cliente (29 de 51 reconocidas) y a quien ya la dejó no se le vuelve a pedir; la lectura mira cada hora si toca. [Prod]
 - 2026-12-26 — corrección — [catálogo](paginas/catalogo-y-fichas.md#cuándo-sale-un-producto): el estado de un producto lo decide `catalog_web_states_internal_v1`; lo que se vende con plazo está «En venta» en el ERP, y el editor avisa si la tienda no muestra lo elegido. [Prod]
 - 2026-12-24 — corrección — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado): un pedido por confirmar lo dice en la lista, el chat y el asistente, y contar lo único que lleva lo confirma. [Prod]
 - 2026-12-23 — capacidad — [Transferencias](paginas/checkout-y-pedidos.md#transferencias-con-stock-confirmado): contar manda aunque el pedido ya esté confirmado, el pago se anota aunque falte el producto, el reloj sólo le cree a lo que alguien vio en 90 días, y hay un recordatorio antes de vencer que espera su texto. [Prod]

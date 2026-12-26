@@ -197,6 +197,9 @@ const Set<String> _readsWithoutReadName = {
   'my_work_weeks_v1',
   // Con qué firma el servidor los avisos a este navegador (20261226200000).
   'web_push_public_key_v1',
+  // Quién ya dejó su reseña en Google (20261227000000).
+  'customer_google_review_v1',
+  'google_reviews_without_customer_v1',
   // R-93 (2026-12-14): `STABLE` o `IMMUTABLE` en todas sus definiciones, o
   // sea lecturas que la base no deja escribir. La prueba
   // `request_safety_database_reads_test.dart` lee las migraciones y exige

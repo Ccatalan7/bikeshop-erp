@@ -3448,6 +3448,11 @@ atrasado como avisa de un Mac (`agent_today_apps_internal` mira sólo `macos`).
 
 ### Cerrado
 
+- 2026-12-26 · **R-211: a quien ya había dejado su reseña en Google se le volvía a pedir.** El pedido automático sólo miraba
+  si se le pidió en el año, y de las 51 reseñas se guardaban las cinco últimas, sin decir de quién eran. Ahora
+  `google_reviews` guarda cada una con su cliente (29 de 51 reconocidas por la base) y a él no se le pide más; sale en su
+  ficha, en la lista de clientes y en el chat ([contrato](../architecture/avisos-del-taller.md)). **Lo que se encontró de
+  paso:** la hora no identifica a nadie. Una reseña llegó ocho minutos después de que otro cliente leyera su pedido.
 - 2026-12-26 · **R-201 y R-202: no eran fallas.** Los ajustes que se hacen a mano en una nómina, en las horas o en el valor hora, son a
   propósito (dueño). Que difieran de las marcas o de la ficha no es un hallazgo: no se reporta ni se ofrece corregir. Donde
   hay nómina guardada, sus cifras mandan.

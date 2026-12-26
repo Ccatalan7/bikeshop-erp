@@ -1,6 +1,6 @@
 // flutter test --no-pub --dart-define=CUSTOMER_PARITY_SQL=/tmp/directory.sql \
 //   test/unit/customer_directory_page_parity_test.dart
-// Run the result on the offline shape with 20261220030000 applied.
+// Run the result on the offline shape with 20261227000000 applied.
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:vinabike_erp/modules/bikeshop/models/bikeshop_models.dart';
 import 'package:vinabike_erp/modules/crm/models/crm_models.dart';
+import 'package:vinabike_erp/modules/crm/models/google_review.dart';
 import 'package:vinabike_erp/modules/crm/services/customer_directory.dart';
 import 'package:vinabike_erp/modules/crm/services/customer_directory_page.dart';
 import 'package:vinabike_erp/modules/sales/models/sales_models.dart';
@@ -38,6 +39,23 @@ _Json _bike(int n, int owner, String brand, String model,
       'serial_number': 'Z-${n + 1000}',
       'is_active': active,
       'created_at': _day(n - 30),
+    };
+_Json _review(int n, int? owner,
+        {int? stars,
+        int? day,
+        String? comment,
+        String precision = 'time',
+        String source = 'google'}) =>
+    {
+      'id': _id(n),
+      'customer_id': owner == null ? null : _id(owner),
+      'source': source,
+      'author_name': source == 'google' ? 'Persona $n' : null,
+      'stars': stars,
+      'comment': comment,
+      'reviewed_at': day == null ? null : _day(day),
+      'reviewed_precision': precision,
+      'match_basis': owner == null ? null : 'person',
     };
 _Json _job(int n, int owner, int day,
         {String status = 'PENDIENTE',
@@ -150,17 +168,35 @@ final _fixture = {
     _bill(72, null, 'confirmada', 88),
     _bill(73, 19, 'pagada', 0, paid: 45),
   ],
+  // Dos el mismo día, una que sólo tiene el mes, una anotada por el equipo y
+  // una que no se sabe de quién es.
+  'reviews': [
+    _review(81, 17, stars: 5, day: 4, comment: 'Quedó suave.'),
+    _review(82, 11, stars: 4, day: 4),
+    _review(83, 14, stars: 1, day: 2, precision: 'month'),
+    _review(84, 19, source: 'person'),
+    _review(85, null, stars: 5, day: 9, comment: 'De nadie.'),
+  ],
+};
+final _reviews = {
+  for (final row in _fixture['reviews']!)
+    if (row['customer_id'] != null)
+      row['customer_id'] as String: GoogleReview.fromJson(row),
 };
 final _bills = _fixture['invoices']!.map(Invoice.fromJson).toList();
-final _directory = buildCustomerDirectory(
-  customers: _fixture['customers']!.map(Customer.fromJson).toList(),
-  jobs: _fixture['jobs']!.map(MechanicJob.fromJson).toList(),
-  bikes: _fixture['bikes']!.map(Bike.fromJson).toList(),
-  jobBikesByJobId: {
-    _id(41): _fixture['links']!.map(MechanicJobBike.fromJson).toList()
-  },
-  invoices: _bills,
-);
+List<CustomerDirectoryEntry> _directoryWith(
+        Map<String, GoogleReview> reviews) =>
+    buildCustomerDirectory(
+      customers: _fixture['customers']!.map(Customer.fromJson).toList(),
+      jobs: _fixture['jobs']!.map(MechanicJob.fromJson).toList(),
+      bikes: _fixture['bikes']!.map(Bike.fromJson).toList(),
+      jobBikesByJobId: {
+        _id(41): _fixture['links']!.map(MechanicJobBike.fromJson).toList()
+      },
+      invoices: _bills,
+      reviewsByCustomerId: reviews,
+    );
+final _directory = _directoryWith(_reviews);
 final _unassigned = _bills.reversed
     .where((b) => b.customerId == null && invoiceIsOwed(b))
     .toList();
@@ -174,6 +210,9 @@ _Json _expected(CustomerDirectoryPage p) => {
       'active_count': p.activeCount,
       'workshop_count': p.workshopCount,
       'owed_count': p.owedCount,
+      'reviewed_count': p.reviewedCount,
+      // Las cifras del local no dependen de la vista ni de la búsqueda.
+      'google_reviews': {'total': 4, 'without_customer': 1, 'average': 3.8},
       'owed_total': p.owedTotal,
       'owed_invoice_count': p.owedInvoiceCount,
       'oldest_owed': _date(p.oldestOwed),
@@ -205,6 +244,14 @@ _Json _expected(CustomerDirectoryPage p) => {
             'has_activity': r.hasActivity,
             'last_visit_at': _date(r.lastVisitAt),
             'paid': r.paid,
+            'review': r.review == null
+                ? null
+                : {
+                    'stars': r.review!.stars,
+                    'comment': r.review!.comment,
+                    'reviewed_at': _date(r.review!.reviewedAt),
+                    'reviewed_precision': r.review!.precision.name,
+                  },
             'owed_invoices': [
               for (final i in r.owedInvoices)
                 {
@@ -307,7 +354,9 @@ void main() {
       () async {
     const q = CustomerDirectoryQuery(view: CustomerListView.owed);
     final result = await CustomerDirectoryReader(_Reader()).fetch(q, 1);
-    expect(_expected(result), _expected(q.filter(_directory, _unassigned)));
+    // Una base anterior tampoco sabe quién dejó su reseña.
+    expect(_expected(result),
+        _expected(q.filter(_directoryWith(const {}), _unassigned)));
     final failed =
         await CustomerDirectoryReader(_Reader(failBills: true)).fetch(q, 1);
     expect(failed.invoicesFailed, isTrue);
@@ -376,7 +425,7 @@ void main() {
         }
       }
     }
-    expect(count, 740);
+    expect(count, 925);
     if (path.isEmpty) return;
     final template = File('test/fixtures/customer_directory_page_parity.sql')
         .readAsStringSync();
