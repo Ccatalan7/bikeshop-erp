@@ -185,6 +185,8 @@ Revisión del 2026-12-13: 694 trabajos, 10 nuevos en siete días.
 Revisión del 2026-12-20: 710 trabajos, 16 nuevos en siete días; al ritmo de
 esa semana el tope de 1.000 llega a mediados de 2027.
 
+Revisión del 2026-12-27: 729 trabajos, 19 nuevos en siete días.
+
 **R-04 · Los acompañantes del tablero se releen para todos los trabajos.**
 Cada carga pide la atención de insumos de los 664 trabajos (7 pedidos) y las
 líneas compactas; y un equipo que sólo mira no los actualiza con un aviso,
@@ -584,6 +586,13 @@ ya con la 1.0.140 y el taller cerrado (3 h 20 min): `messages` 191, último
 mensaje 106, bandeja 81. No se compara con un día hábil: **falta medir el lunes
 12-21** y, si la bandeja sigue pesando, mirar qué equipo quedó en la versión
 anterior.
+
+Revisión del 2026-12-27, en horario del taller y ya con la bandeja nueva: el
+lunes 12-21 fueron unos 8.600 pedidos y el chat, el 40 % (`messages` 1.478,
+último mensaje 961, bandeja 346, contadores 347); el miércoles 12-23, unos
+8.700 y el 25 % (458, 700, 247 y 247). Era el 47 % el 12-18 y el 54 % el
+12-11. Lo que queda es el último mensaje, que se pide más que la lista, y la
+bandeja entera unas 250 veces al día: **falta medir** qué la gatilla.
 
 **R-21 · Una venta se guarda en varios pedidos sin transacción
 (2026-12-06).** La venta rápida (`quick_sale_panel.dart`) guarda la factura,
@@ -1971,6 +1980,7 @@ solo taller» a «por taller», y la regla vive en una variable que nadie creó.
 propiedad se lea de la base (o crear la variable, si se queda como defensa) y
 una prueba que llame la función con la configuración de producción. Liviano;
 no toca el guardado.
+Revisión del 2026-12-27: abierta; el 12-26 falló las dos veces que se pidió.
 
 **R-83 · Las notificaciones del ERP se releen unas 900 veces al día
 (2026-12-13).** Viernes 12-11 en horario del taller: `GET erp_notifications`
@@ -1985,12 +1995,23 @@ sábado, donde ya es **el pedido más frecuente** (29 %) con el taller cerrado. 
 depende de que haya trabajo: sigue siendo lo primero que falta medir de esta
 entrada.
 
+Medido el 2026-12-27 sobre el miércoles 12-23 (1.003 pedidos, 11,5 %: el más
+frecuente del ERP). **Es el reloj, no los avisos.** Cada relectura son dos
+listas (`loadOnlineOrderAlerts` y `loadNotifications`, 304 veces cada una) más
+el conteo del día. En la conexión del taller, 83 de 88 fueron cada cinco
+minutos exactos: `_erpNotificationsLiveReadEvery` en `lib/main.dart` relee
+aunque el canal en vivo esté sano. La otra conexión, con varias apps abiertas,
+hizo 216, y 17 tenían el ritmo de un minuto del canal caído. Arreglo: con el canal sano no se
+relee por reloj; se relee al reconectar y al volver a la app, y las dos listas
+son un solo pedido.
+
 **R-84 · El pago de la tienda pide el costo de despacho antes de saber la
 región (2026-12-13).** Visto en el navegador, escritorio y teléfono: al abrir
 `/checkout` con un producto, `quote_public_online_shipping` responde 400 y
 queda un error en la consola; la página se ve bien y el total espera la
 región. Raíz: `checkout_page_script.dart` cotiza al cargar con la región
 vacía. Arreglo: no cotizar sin región. Chico; viaja con la tienda.
+Revisión del 2026-12-27: sigue igual, un 400 por cada vez que se abre el pago.
 
 **R-86 · El chat del asistente no dibuja tablas (2026-12-13). Cerrada el
 2026-12-14.** El dueño pidió dos veces «una tabla comparativa» de proveedores y
@@ -2046,6 +2067,8 @@ las dos fichas a la vez; un filtro «Bajo cero» sólo habría mostrado una.
 
 Revisión del 2026-12-20: 34 fichas activas bajo cero (eran 29 el 12-14). La
 pantalla «Contar» está desde el 12-17; crecieron igual.
+
+Revisión del 2026-12-27: 30 fichas activas bajo cero (eran 34).
 
 **R-93 · La app trataba como guardados 69 lecturas porque las reconocía por
 el nombre (2026-12-14).** `request_safety.dart` decide si un pedido lee o escribe
@@ -2815,6 +2838,9 @@ NULL` en las 27 por lotes, fuera de horario, con `nowait` y reintentos. Si no, c
 dice qué camino escribió sin taller, y ése se arregla primero. Las 10 vacías y las tres
 funciones de asientos rotas van en otro bloque.
 
+Leída el 2026-12-27: vacía. Se puede hacer el `NOT NULL` en las 27, en una sesión de
+trabajo y fuera de horario.
+
 **R-132 · La ficha de producto de la tienda es lo que más pesa en la base (2026-12-18).**
 `pg_stat_statements`, acumulado desde el 2026-12-04 (14 días y medio):
 
@@ -3224,6 +3250,32 @@ falló 1 de 154 veces en la semana (`maximum call stack size exceeded`, 12-16,
 modelo grande, sin detalle en los registros): **falta medir** si se repite. El
 disco del Mac del dueño quedó en 9,6 GB libres, con 21 GB en
 `.claude/worktrees` de sesiones en curso o ya terminadas.
+
+**Salud en la revisión del 2026-12-27 (domingo, 04:05 en Chile).** Cuadre
+contable: cero descuadres. Siete días de tareas de fondo y de pg_cron: cero
+errores. API en 24 horas: ningún 5xx; de las funciones, dos, los dos de R-82.
+Tienda: ningún 5xx, y de punta a punta hasta antes de pagar, en teléfono y
+escritorio, sin fallas salvo R-84 y R-210. GitHub Actions: lo último en `main`
+en verde, y la web del ERP y la tienda en ese mismo commit. El asistente: 57
+de 57 respuestas bien; la falla del 12-16 no se repitió. De los avisos al
+cliente falló uno, el ya anotado en R-197.
+- **«Hoy» creció y se cortó dos veces.** `agent_today_v1` promedia 977 ms desde
+  el reinicio del 12-20 (era 722 cuando se decidió dejarla): el 10,8 % del
+  tiempo de la base y lo segundo que más pesa. En horario del taller el 10 %
+  más lento pasa de 1,5 a 2,2 s, y el 12-23 dos lecturas pasaron el límite y
+  respondieron 500. Sigue bajo el 1,5 s que se puso para retomarla, pero el
+  promedio no muestra los cortes: **falta medir** qué parte creció.
+- **La vigilancia de los modelos corre cada diez minutos** (`claude_models`,
+  779 pasadas en siete días, ninguna encontró nada; 64 sin aviso). Es
+  liviana; anotada por ser un reloj.
+- **El disco del Mac del dueño: 14 GB libres.** `.claude/worktrees` ocupa 18 GB
+  en 18 copias; 10 no tienen nada sin guardar ni commits fuera de `main`.
+
+**R-210 · La foto de una cámara muestra otra medida que su ficha (2026-12-27, abierto).**
+En la tienda, la 10TEN aro 26 (código 23209, 2 en stock) se vende como 1.95-2.20 y la caja de la
+foto dice 2.30/2.50. O la foto es de otra o la medida está mal: se resuelve mirando la caja en la
+bodega. No se sabe si hay más: **falta medir**, comparando lo que se lee en la foto con el nombre y
+la ficha técnica. De raíz: que quien lee la foto para llenar la ficha avise cuando choca con el nombre.
 
 **R-165 · Las fotos de un ingreso que nadie guardó no se van nunca (2026-12-22,
 espera la palabra del dueño).** La foto de la bici sube antes que la bici. Si el ingreso
@@ -5026,6 +5078,10 @@ datos. Si cae dentro del horario del taller, hace sólo lo más liviano.
    motivo, los cinco razonables (cuatro vueltas atrás desde terminado o en
    curso y una cancelación desde «Esperando aprobación»). La excepción de
    «Retiro sin servicio» sigue pendiente antes de encenderla.
+   Revisión del 2026-12-27 (siete días): 2 de 11 presupuestos entraron al taller
+   sin aprobación registrada (eran 6 de 9). En sombra, seis cambios de 84
+   habrían pedido motivo: dos vueltas a «Pendiente» y cuatro cancelaciones, una
+   desde «Entregado». Faltó leer esos seis uno por uno.
 5. **El registro (§4):** lo que cambió de tamaño, lo que ya se puede cerrar,
    lo que falta medir.
 6. **La plata:** `just db-accounting` (`scripts/db/accounting_integrity.sql`).
