@@ -30,10 +30,11 @@ Deno.test("a Firebase se le dice sólo si hay un límite", () => {
 
 Deno.test("cada navegador se anota con su respuesta, y uno que falla no calla a otro", async () => {
   const identity = await newPushIdentity();
-  const told: unknown[] = [];
+  // Los navegadores contestan a la vez: el orden en que se anotan no importa.
+  const told: { p_endpoint: string; p_status: number }[] = [];
   const supabase = {
     rpc: (name: string, args?: unknown) => {
-      if (name === "web_push_told_v1") told.push(args);
+      if (name === "web_push_told_v1") told.push(args as typeof told[number]);
       return Promise.resolve({
         data: name === "web_push_identity_v1" ? identity : null,
         error: null,
@@ -72,7 +73,7 @@ Deno.test("cada navegador se anota con su respuesta, y uno que falla no calla a 
       ),
       1,
     );
-    assertEquals(told, [
+    assertEquals(told.sort((a, b) => a.p_endpoint.localeCompare(b.p_endpoint)), [
       { p_endpoint: "https://web.push.apple.com/2", p_status: 410 },
       { p_endpoint: "https://web.push.apple.com/3", p_status: 201 },
     ]);
